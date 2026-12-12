@@ -214,9 +214,12 @@ namespace SkiResortMod.Systems
 
         /// <summary>Lay with the trail's joins: <paramref name="end0"/> at the start, <paramref name="end1"/> at the end
         /// (JoinsOf finds them). A joined end is laid ExtendM longer; every lookup along the trail (segments, slide, noise, UVs) keeps the
-        /// trail's own arc length, so a join never moves the look of the rest.</summary>
+        /// trail's own arc length, so a join never moves the look of the rest. <paramref name="flatTopM"/> over 0: the interior lift is this
+        /// (plus the seed's bias) whatever the depth (a base runout, BaseApronRules). <paramref name="clip"/>: a signed distance to more
+        /// obstacles (negative inside), holes like the keep-clear circles.</summary>
         public static RibbonPlan Lay(TrailShape s0, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, bool prefilter, SlideLook slide,
-                                     RibbonEnd end0, RibbonEnd end1, float show = 1f, float melt = 0f)
+                                     RibbonEnd end0, RibbonEnd end1, float show = 1f, float melt = 0f, float flatTopM = 0f,
+                                     Func<float2, float> clip = null)
         {
             var p = new RibbonPlan();
             if (s0 == null || s0.Count < 2)
@@ -314,12 +317,18 @@ namespace SkiResortMod.Systems
                         bed = Smooth(math.saturate(0.5f + fDeb / AvalancheLookRules.BedBlendM));
                     }
                     float2 q = center[k] + right[k] * offV + fwd[k] * (atV - at[k]);
-                    float top = math.lerp(BaseLiftM + depthLift, AvalancheLookRules.BedLiftM, bed) + bias;
+                    float top = (flatTopM > 0f ? flatTopM : math.lerp(BaseLiftM + depthLift, AvalancheLookRules.BedLiftM, bed)) + bias;
                     // a slide draws over thin snow and bare ground too (the slide line, DebrisSpillM in)
                     float lift = LiftAt(frame, top, cover, half[k], offV, atTV, hasDebris ? fDeb - DebrisSpillM : -FarM, out float fShape, out float fCover);
                     float keep = candStart != null ? KeepFactor(q, keepClear, cand, c0, c1) : KeepFactor(q, keepClear);
                     // the keep-clear term on the final (jittered) position, so a circle stays round inside a slide too
                     float fKeep = candStart != null ? KeepDistance(q, keepClear, cand, c0, c1) : KeepDistance(q, keepClear);
+                    if (clip != null)
+                    {
+                        float fClip = clip(q);
+                        fKeep = math.min(fKeep, fClip);
+                        keep = math.min(keep, math.saturate(fClip / KeepClearPadM));
+                    }
                     float fv = SmoothMin(fShape, fKeep, CornerRoundM);
                     fv = math.min(fv, fCover);
                     int vi = k * cols + c;
@@ -369,6 +378,8 @@ namespace SkiResortMod.Systems
                         {
                             float2 qc = 0.25f * (p.Xz[a] + p.Xz[b] + p.Xz[e] + p.Xz[f]);
                             float hc = candStart != null ? KeepDistance(qc, keepClear, cand, candStart[k], candStart[k + 1]) : KeepDistance(qc, keepClear);
+                            if (clip != null)
+                                hc = math.min(hc, clip(qc));
                             float errBe = math.abs(0.5f * (hole[b] + hole[e]) - hc), errAf = math.abs(0.5f * (hole[a] + hole[f]) - hc);
                             other2 = errBe > DiagonalErrorM && errAf < errBe;   // a big circle bends too little to matter: keep the default
                         }

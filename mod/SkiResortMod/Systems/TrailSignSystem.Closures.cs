@@ -5,6 +5,8 @@
 //     only that trail's rope sets stand or go (Standing.Closures: planned with the trail, stood only while closed) and every gantry with a
 //     blade naming it stands again (Write Everywhere freezes a blade's text per entity, so "(Closed)" needs a new blade; the A2 sash too).
 //     One [closed] line per ClosureLogS of real time at most.
+//   * THE SEASONAL LAYER. In the same check, each trail's slow, merge and caution signs (TrailSignRules.IsSeasonal; Standing.Seasonal:
+//     planned with the trail) stand only while its area is in season, so a summer hill shows no slow zone (CheckSeasonal).
 //   * HazardClosed is the one-function seam to the hazard system: HazardRules.ClosesTrail(SkiHazardSystem.On, SkiHazardSystem.ReasonOf),
 //     the rule HazardRules.TakesSkiers reads, so the ropes stand exactly while a hazard keeps skiers out. With "Mountain hazards"
 //     off, or before the first hazard pass, ReasonOf reads None: the layer follows the two flag bits alone. A hazard reason change moves
@@ -38,6 +40,10 @@ namespace SkiResortMod.Systems
         /// <summary>Each piste's closed state as the layer last saw it (true = its ropes stand, its blades read closed).</summary>
         private readonly Dictionary<Entity, bool> m_ClosedNow = new Dictionary<Entity, bool>();
         private readonly HashSet<int> m_AreasInSeason = new HashSet<int>();
+        /// <summary>Each trail's seasonal state as the layer last saw it (true = its slow, merge and caution signs stand).</summary>
+        private readonly Dictionary<Entity, bool> m_SeasonNow = new Dictionary<Entity, bool>();
+        private readonly List<Entity> m_SeasonChanged = new List<Entity>();
+        private int m_SeasonSwaps, m_SeasonSigns;
         private readonly HashSet<Entity> m_ClosedSeen = new HashSet<Entity>();
         private readonly List<Entity> m_ClosedChanged = new List<Entity>(), m_ClosedGone = new List<Entity>();
         private readonly List<ulong> m_GantryRequeue = new List<ulong>();
@@ -69,6 +75,8 @@ namespace SkiResortMod.Systems
         {
             m_ClosedNow.Clear();
             m_ClosedSeen.Clear();
+            m_SeasonNow.Clear();
+            m_SeasonSwaps = m_SeasonSigns = 0;
             m_TrailheadOf.Clear();
             m_LodgeEntities.Clear();
             m_ClosureFrame = m_ClosureSwaps = m_ClosureRopes = m_ClosureGantries = 0;
@@ -94,6 +102,7 @@ namespace SkiResortMod.Systems
                 if (IsPiste(e.Trail.m_Kind) && (FlagsOf(e) & TrailRules.FlagOpen) != 0)
                     m_AreasInSeason.Add(AreaOf(e.Gate));
             }
+            CheckSeasonal(trails);
             m_ClosedChanged.Clear();
             m_ClosedSeen.Clear();
             for (int i = 0; i < trails.Count; i++)
@@ -116,7 +125,7 @@ namespace SkiResortMod.Systems
                     m_ClosedGone.Add(t);
             foreach (Entity t in m_ClosedGone)
                 m_ClosedNow.Remove(t);   // a deleted trail or one no longer a piste: the re-plan removes its signs
-            if (m_ClosedChanged.Count == 0)
+            if (m_ClosedChanged.Count == 0 && m_SeasonChanged.Count == 0)
                 return;
             int ropes = 0;
             foreach (Entity t in m_ClosedChanged)
@@ -136,8 +145,10 @@ namespace SkiResortMod.Systems
                         shown++;
                 Mod.Log.Info($"TrailSigns [closed]: {m_ClosureSwaps} trail(s) changed state since the last line ({shown} of {m_ClosedNow.Count} " +
                              $"piste(s) show closed now; areas in season {m_AreasInSeason.Count}): {m_ClosureRopes} rope set(s) queued or removed, " +
-                             $"{m_ClosureGantries} gantr(ies) stood again for their blades; hazard closures from SkiHazardSystem (HazardClosed)");
+                             $"{m_ClosureGantries} gantr(ies) stood again for their blades; hazard closures from SkiHazardSystem (HazardClosed); " +
+                             $"seasonal layer: {m_SeasonSwaps} trail(s) changed season, {m_SeasonSigns} slow, merge or caution sign(s) queued or removed");
                 m_ClosureSwaps = m_ClosureRopes = m_ClosureGantries = 0;
+                m_SeasonSwaps = m_SeasonSigns = 0;
             }
         }
 
@@ -164,6 +175,61 @@ namespace SkiResortMod.Systems
             st.ClosureSigns.Clear();
             st.ClosureAt.Clear();
             m_Queue.RemoveAll(p => p.Trail == trail && p.Closure);
+            return n;
+        }
+
+        /// <summary>The seasonal layer (TrailSignRules.IsSeasonal): each trail's slow, merge and caution signs stand while its area is in
+        /// season (m_AreasInSeason, just computed). Fills m_SeasonChanged and stands or removes the changed trails' signs.</summary>
+        private void CheckSeasonal(IReadOnlyList<TrailSystem.Entry> trails)
+        {
+            m_SeasonChanged.Clear();
+            for (int i = 0; i < trails.Count; i++)
+            {
+                TrailSystem.Entry e = trails[i];
+                bool on = m_AreasInSeason.Contains(AreaOf(e.Gate));
+                if (m_SeasonNow.TryGetValue(e.Entity, out bool was) && was == on)
+                    continue;
+                m_SeasonNow[e.Entity] = on;
+                m_SeasonChanged.Add(e.Entity);
+            }
+            if (m_SeasonNow.Count > trails.Count)
+            {
+                var live = new HashSet<Entity>();
+                for (int i = 0; i < trails.Count; i++)
+                    live.Add(trails[i].Entity);
+                var gone = new List<Entity>();
+                foreach (Entity t in m_SeasonNow.Keys)
+                    if (!live.Contains(t))
+                        gone.Add(t);
+                foreach (Entity t in gone)
+                    m_SeasonNow.Remove(t);   // a deleted trail: the re-plan removes its signs
+            }
+            foreach (Entity t in m_SeasonChanged)
+                if (m_Standing.TryGetValue(t, out Standing st))
+                    m_SeasonSigns += ShowSeasonal(t, st, m_SeasonNow[t]);
+            m_SeasonSwaps += m_SeasonChanged.Count;
+        }
+
+        /// <summary>Stands (queues) or removes one trail's seasonal signs. Returns the signs queued or removed.</summary>
+        private int ShowSeasonal(Entity trail, Standing st, bool show)
+        {
+            if (show)
+            {
+                if (st.SeasonShown)
+                    return 0;
+                st.SeasonShown = true;
+                foreach (SignSpot s in st.Seasonal)
+                    m_Queue.Add(new Pending { Trail = trail, Spot = s, Seasonal = true });
+                return st.Seasonal.Count;
+            }
+            if (!st.SeasonShown)
+                return 0;
+            st.SeasonShown = false;
+            int n = st.Seasonal.Count;
+            m_Deletes.AddRange(st.SeasonalSigns);
+            st.SeasonalSigns.Clear();
+            st.SeasonalAt.Clear();
+            m_Queue.RemoveAll(p => p.Trail == trail && p.Seasonal);
             return n;
         }
 

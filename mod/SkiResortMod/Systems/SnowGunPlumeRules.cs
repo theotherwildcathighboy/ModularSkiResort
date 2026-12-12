@@ -43,6 +43,20 @@ namespace SkiResortMod.Systems
         /// silently (:224). The plume system WARNs once per load when more guns than this want a plume.</summary>
         public const int PlumeMaxCount = 256;
 
+        /// <summary>The plume's look, written at every load onto the plume rows of our gun prefabs (SkiSnowGunPlumeSystem.WriteLook; the
+        /// Effect row's scale, intensity and rotation reach the VFX graph's instance data, VFXSystem.cs:80-82). The vanilla graph is a
+        /// factory's vapor: at the prefab's own uniform scale it rose like smoke from a fire. A snow gun's plume is a low, thin fan along
+        /// its aim: narrower, shorter, fainter, pitched down toward the gun's aim (its local +z). Absolute values: a second load changes
+        /// nothing.</summary>
+        public const float PlumeWidthShare = 0.75f;   // x and z of the row's scale over the gun's base scale
+        public const float PlumeHeightShare = 0.5f;   // y: half the rise
+        public const float PlumeIntensity = 0.6f;
+        public const float PlumePitchDeg = 35f;       // from straight up toward the aim
+
+        /// <summary>The base scale of a gun's plume (the prefab JSON's uniform scale): a lance's thin jet, else a tower's or a fan's.</summary>
+        public static float PlumeBaseScale(string gunName) =>
+            gunName != null && gunName.StartsWith("SkiSnowGunLance", StringComparison.Ordinal) ? 0.35f : 0.6f;
+
         /// <summary>The run's pack in meters on the stop-depth scale. The value is NaN when nothing was measured (targetSum not above
         /// zero, or a non-finite sum).</summary>
         public static float PackDepthM(double targetSum, double packSum)

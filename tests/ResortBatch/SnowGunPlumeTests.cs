@@ -1,7 +1,7 @@
 // Tests for the pure rules in SnowGunPlumeRules.cs. Snow injection (raise / bill) and the plume system (vapor) share the one predicate
 // there. Program.Main calls Run(check) like the other test files.
 //   GP-1 constants   GP-2 pack measure   GP-3 gun state cases and hysteresis   GP-4 plume of one gun
-//   GP-5 lease   GP-6 hours from bare to the stop depth, and the gun season
+//   GP-5 lease   GP-6 hours from bare to the stop depth, and the gun season   GP-7 the plume look (low, thin, pitched)
 // Oracles are literal hand values (the comments show the arithmetic).
 
 using System;
@@ -23,6 +23,7 @@ namespace ResortBatch
             Plume();
             Lease();
             Research();
+            Look();
         }
 
         private static bool Near(double a, double b, double tol) => Math.Abs(a - b) <= tol;
@@ -195,6 +196,19 @@ namespace ResortBatch
             C(S.InGunSeason("SeasonSpring", 2.5f / 12f, 11f / 12f, 14f / 12f) && !S.InGunSeason("SeasonSpring", 3.5f / 12f, 11f / 12f, 14f / 12f), W, "December winter: the window wraps the year");
             C(!S.RaisesThisPass(S.GunState.Running, false) && S.RaisesThisPass(S.GunState.Running, true), W, "T135 out of season the guns raise nothing");
             C(!S.GunsRunning(S.GunState.Running, 100, false) && S.GunsRunning(S.GunState.Running, 100, true), W, "T135 out of season no gun runs (no plume)");
+        }
+
+        // GP-7: the plume's look on the gun rows: thinner and lower than the prefab's uniform scale, fainter, pitched toward the aim
+        private static void Look()
+        {
+            const string W = "plume GP-7 look";
+            C(S.PlumeHeightShare < S.PlumeWidthShare && S.PlumeWidthShare < 1f && S.PlumeHeightShare >= 0.3f, W,
+              "the plume is lower than it is wide, both under the prefab's scale, and still visible (y share at least 0.3)");
+            C(S.PlumeIntensity > 0.3f && S.PlumeIntensity < 1f, W, "fainter than the vanilla vapor, never gone");
+            C(S.PlumePitchDeg > 15f && S.PlumePitchDeg < 60f, W, "pitched toward the aim, not lying flat");
+            C(S.PlumeBaseScale("SkiSnowGunLanceTall") == 0.35f && S.PlumeBaseScale("SkiSnowGunLance") == 0.35f &&
+              S.PlumeBaseScale("SkiSnowGunTower") == 0.6f && S.PlumeBaseScale("SkiSnowGunFan") == 0.6f, W,
+              "the base scales are the prefab JSON's: lances 0.35, towers and the fan 0.6");
         }
     }
 }

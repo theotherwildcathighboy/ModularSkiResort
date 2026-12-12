@@ -13,6 +13,8 @@
 //                slot 8 "Hazard [replay]" line at the 821 m start zone (+290 m): year snowfall 13.6, scale 0.88, 47 snow-hours, T 1.0 closed on
 //                days 0 and 10, T 0.8 on day 10. Pinned without the guard; with the r14 second-storm guard both close on 1 day. Both tables
 //                are in AV-12's set as well.
+//   AV-16        the experts' hold: the rules, Step with the area's danger, and how often a season holds an Experts-only trail (INFO
+//                per fixture climate; at most 2 held days and 1 all-day closure).
 //   AV-15        r15: the measured Corwen year (slot 9, fixtures/climate/CorwenMeasuredClimate.csv): storms 5.2 / 5.0 at scale 0.88; the
 //                r14 ratio guard (0.81) closes 2 days, the r15 cap (the second storm scaled to SecondStormFresh = CloseFresh - 0.01)
 //                closes 1 day at T 1.0, at most 1 at T 0.8, 0 days on a patrolled trail. INFO: the cap sweep over every fixture climate.
@@ -59,6 +61,7 @@ namespace ResortBatch
             StormScale();
             CorwenFieldYear();
             CorwenMeasuredYear();
+            ExpertsHold();
             Perf();
             Coverage();
             HazardsOff();
@@ -525,6 +528,71 @@ namespace ResortBatch
             }
             tempC = t.ToArray();
             precip = p.ToArray();
+        }
+
+        // ------------------------------------------------------------------------------------------------------------------------ AV-16
+
+        /// <summary>The experts' hold: a covered Experts-only trail opens after the rest on a Considerable day, stays closed on a High one,
+        /// and opens with the rest otherwise; how often a season holds it (the area's danger at 05:00, a T 1.0 natural trail as the area's
+        /// steepest, every fixture climate).</summary>
+        private static void ExpertsHold()
+        {
+            Check(AvalancheRules.ExpertsHeld(true, 0.45) && !AvalancheRules.ExpertsHeld(true, 0.39) && !AvalancheRules.ExpertsHeld(false, 0.9),
+                  "AV-16", "the hold needs an Experts-only trail and the area at Considerable (0.40) or above");
+            Check(Near(AvalancheRules.MorningDanger(0.2, 0.45, true), 0.45, 1e-12) && Near(AvalancheRules.MorningDanger(0.2, 0.45, false), 0.2, 1e-12),
+                  "AV-16", "the morning decision reads the area's danger for an Experts-only trail only");
+            // 09:00 + (1 + 2 x 0.45) h + 2 h = 12:54; High: the night close; not held: the trail's own 09:00 + (1 + 0.7) h = 10:42
+            Check(Near(AvalancheRules.MorningOpenHour(0.35, 0.45, true), 12.9, 1e-9) && Near(AvalancheRules.MorningOpenHour(0.35, 0.65, true), 21.0, 1e-9) &&
+                  Near(AvalancheRules.MorningOpenHour(0.35, 0.45, false), 10.7, 1e-9), "AV-16", "open hours 12:54 (Considerable), 21:00 (High), 10:42 (no hold)");
+            // A groomed steep trail at H 0.2 (under ControlAt) on a Considerable morning: held to 09:00 + 1.9 h + 2 h = 12:54; a Blue beside it
+            // at the same H opens at 09:00 (no control)
+            uint day = At(240.0);
+            HazardState ex = AvalancheRules.Step(Fresh(), 0.2, 0.2, true, day + At(5), 5.0, 10, 0.45, true);
+            HazardState blue = AvalancheRules.Step(Fresh(), 0.2, 0.2, true, day + At(5), 5.0, 10, 0.45, false);
+            Check((ex.Flags & AvalancheRules.FlagControlToday) != 0 && AvalancheRules.ReasonOf(ex, day + At(12.8)) == HazardReason.Control &&
+                  AvalancheRules.ReasonOf(ex, day + At(13.0)) == HazardReason.None, "AV-16", "the Experts-only trail opens at 12:54, not before");
+            Check((blue.Flags & AvalancheRules.FlagControlToday) == 0 && blue.UntilFrame == 0, "AV-16", "the Blue opens with the lifts");
+            HazardState high = AvalancheRules.Step(Fresh(), 0.3, 0.3, true, day + At(5), 5.0, 10, 0.7, true);
+            Check(AvalancheRules.ReasonOf(high, day + At(16.5)) == HazardReason.Control && AvalancheRules.ReasonOf(high, day + At(21.1)) == HazardReason.None,
+                  "AV-16", "High: closed through the lift day, open after 21:00 (the next morning decides again)");
+            HazardState low = AvalancheRules.Step(Fresh(), 0.2, 0.2, true, day + At(5), 5.0, 10, 0.35, true);
+            Check((low.Flags & AvalancheRules.FlagControlToday) == 0, "AV-16", "Moderate: the Experts-only trail opens with the rest");
+            // The area reaches Considerable at 13:00 (the trail's own H stays 0.2): the Experts-only trail closes 2 h for control, once
+            HazardState mid = AvalancheRules.Step(low, 0.2, 0.2, true, day + At(13), 13.0, 10, 0.45, true);
+            HazardState mid2 = AvalancheRules.Step(mid, 0.2, 0.2, true, day + At(16), 16.0, 10, 0.5, true);
+            Check((mid.Flags & AvalancheRules.FlagRiseToday) != 0 && AvalancheRules.ReasonOf(mid, day + At(14.9)) == HazardReason.Control &&
+                  AvalancheRules.ReasonOf(mid, day + At(15.1)) == HazardReason.None && mid2.UntilFrame == 0, "AV-16",
+                  "a mid-day Considerable closes the Experts-only trail 2 h for control, once a day");
+            HazardState open = AvalancheRules.Step(Fresh(), 0.2, 0.2, false, day + At(5), 5.0, 10, 0.7, true);
+            Check(open.UntilFrame == 0 && (open.Flags & AvalancheRules.FlagRiskClosed) == 0, "AV-16", "an uncovered trail follows its own danger");
+            // How often: days whose 05:00 area danger is Considerable or above, and High or above (a T 1.0 natural trail, frequency 100)
+            int worstC = 0, worstH = 0;
+            foreach ((string name, float[] heights) in s_Climates)
+            {
+                string path = Path.Combine(ClimateDir, name + ".csv");
+                if (!File.Exists(path))
+                    continue;
+                ReadClimate(path, out float[] tempC, out float[] precip);
+                foreach (float above in heights)
+                {
+                    double scale = AvalancheRules.StormScaleAt(precip, tempC, above, 0f, 0.01f, 0f, out _, out _, out _, out _);
+                    int cons = 0, hi = 0;
+                    for (int d = 0; d < tempC.Length / 24; d++)
+                    {
+                        AvalancheRules.Weather(precip, tempC, d * 24 + 5, AvalancheRules.RingHours, above, 0f, 0.01f, 0f, out double fresh, out int warm);
+                        double h = AvalancheRules.DangerOf(1f, fresh, warm, scale, 100);
+                        if (AvalancheRules.LevelOf(h) >= DangerLevel.Considerable)
+                            cons++;
+                        if (AvalancheRules.LevelOf(h) >= DangerLevel.High)
+                            hi++;
+                    }
+                    worstC = Math.Max(worstC, cons);
+                    worstH = Math.Max(worstH, hi);
+                    Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                        "INFO  hazard/AV-16 {0,-30} +{1,4} m: Experts-only held {2} day(s), closed all day {3} day(s) a season", name, above, cons, hi));
+                }
+            }
+            Check(worstC <= 2 && worstH <= 1, "AV-16", $"the hold stays rare: at most {worstC} held day(s) and {worstH} all-day closure(s) a season (want <= 2 and <= 1)");
         }
 
         /// <summary>Report only: the rules' share of one hourly pass (Weather + Danger + Step) over 200 trails on this host. The game's

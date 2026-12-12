@@ -4,7 +4,9 @@
 // - The run's guns ran in the injection's last pass. A cat track has no injection, so there the test is that its guns can run.
 // - The gun's own elevation is cold.
 // A trail's gun follows its own 10 m segment (TrailSnowSystem.GunsMakingAt: making snow now), not one flag per run (a
-// segment stops when ITS depth reaches the stop, so a deep top stops while a thin run-out keeps going).
+// segment stops when ITS depth reaches the stop, so a deep top stops while a thin run-out keeps going). A gun farther than the trail's
+// half width plus TrailSnowRules.GunReachM from its spine makes no snow for it and shows no plume.
+// The plume's look (scale, intensity, a pitch toward the gun's aim) is written onto the gun prefabs' plume rows at every load (WriteLook).
 // The effect shows at most PlumeMaxCount instances. When more guns want a plume, the ones nearest the camera keep it and the rest
 // wait (re-chosen every pass), so the cap never drops the guns in view.
 // FanIdle, hydrants and the folded lance carry no plume entry. The system never touches them.
@@ -12,7 +14,7 @@
 // on, and cat tracks).
 // Cadence: every PlumeIntervalFrames (64) sim frames, after the injection (Mod.cs). Not load-bearing: it reads per-run flags.
 // Logs (silence must be impossible):
-// - An ARMED / inert line per load.
+// - An ARMED / inert line per load, and the look line (WriteLook).
 // - Per-run start/stop lines.
 // - A census on change.
 // - A [cap] line once per load when guns exceed the effect's m_MaxCount (the nearest keep their plume).
@@ -30,6 +32,7 @@ using Game.Simulation;
 using Game.Tools;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
@@ -150,6 +153,7 @@ namespace SkiResortMod.Systems
             try
             {
                 Resolve();
+                WriteLook();
                 int withEntry = 0;
                 foreach (Entity gun in m_GunPrefabs)
                 {
@@ -380,6 +384,43 @@ namespace SkiResortMod.Systems
                     return true;
             }
             return false;
+        }
+
+        /// <summary>The plume's look (SnowGunPlumeRules.Plume*) onto the plume rows of every gun prefab: scale, intensity and the pitch toward
+        /// the aim. Absolute values at every load. One INFO line with what was written.</summary>
+        private void WriteLook()
+        {
+            if (m_PlumeEffect == Entity.Null)
+                return;
+            Entity[] guns = PrefabLookup.Resolve(m_PrefabSystem, m_PrefabScanQuery, "StaticObjectPrefab", GunNames);
+            quaternion pitch = quaternion.RotateX(math.radians(SnowGunPlumeRules.PlumePitchDeg));
+            int rows = 0, prefabs = 0;
+            for (int g = 0; g < GunNames.Length; g++)
+            {
+                if (guns[g] == Entity.Null || !EntityManager.HasBuffer<Effect>(guns[g]))
+                    continue;
+                float b = SnowGunPlumeRules.PlumeBaseScale(GunNames[g]);
+                var scale = new float3(b * SnowGunPlumeRules.PlumeWidthShare, b * SnowGunPlumeRules.PlumeHeightShare, b * SnowGunPlumeRules.PlumeWidthShare);
+                DynamicBuffer<Effect> buf = EntityManager.GetBuffer<Effect>(guns[g]);   // main-thread ok: once per load, a prefab's buffer
+                bool any = false;
+                for (int i = 0; i < buf.Length; i++)
+                {
+                    Effect row = buf[i];
+                    if (row.m_Effect != m_PlumeEffect)
+                        continue;
+                    row.m_Scale = scale;
+                    row.m_Intensity = SnowGunPlumeRules.PlumeIntensity;
+                    row.m_Rotation = pitch;
+                    buf[i] = row;
+                    rows++;
+                    any = true;
+                }
+                if (any)
+                    prefabs++;
+            }
+            Mod.Log.Info($"Plume: look written on {rows} plume row(s) of {prefabs} gun prefab(s): scale x/z {SnowGunPlumeRules.PlumeWidthShare:F2}, " +
+                         $"y {SnowGunPlumeRules.PlumeHeightShare:F2} of the gun's base (towers and fan 0.6, lances 0.35), intensity " +
+                         $"{SnowGunPlumeRules.PlumeIntensity:F2}, pitched {SnowGunPlumeRules.PlumePitchDeg:F0} deg toward the aim");
         }
 
         // House pattern: a fast PrefabID path with a name-scan fallback. The code tolerates a missing prefab. It caches the result for the session.

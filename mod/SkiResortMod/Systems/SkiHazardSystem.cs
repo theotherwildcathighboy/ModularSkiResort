@@ -119,6 +119,8 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, TrailMemo> m_Memo = new Dictionary<Entity, TrailMemo>();
         private readonly Dictionary<Entity, HazardReason> m_Reason = new Dictionary<Entity, HazardReason>();
         private readonly Dictionary<Entity, double> m_AreaDanger = new Dictionary<Entity, double>();
+        private readonly List<KeyValuePair<Entity, double>> m_PassTrails = new List<KeyValuePair<Entity, double>>();   // Pass: each trail's danger
+        private int m_ExpertsHeld;   // Experts-only trails held past the others' control time (AvalancheRules.ExpertsHeld), this load
         private readonly Dictionary<Entity, double> m_AreaCoverage = new Dictionary<Entity, double>();
         private readonly Dictionary<Entity, int> m_ControlsByGate = new Dictionary<Entity, int>();   // Trails put on morning control this pass, per ski area
         private readonly Dictionary<Entity, string> m_CoverageLine = new Dictionary<Entity, string>();
@@ -206,7 +208,7 @@ namespace SkiResortMod.Systems
             m_HqOf.Clear();
             m_Covered.Clear();
             m_Passes = m_CoverageChecks = m_CoverageBuilds = m_CoverageSkips = m_ScaleRefreshes = m_Added = m_Controls = m_RiskCloses =
-                m_Reopens = m_Published = 0;
+                m_Reopens = m_Published = m_ExpertsHeld = 0;
             m_PassMaxMs = m_CoverMaxMs = m_ScaleMaxMs = m_ReplayMaxMs = 0.0;
             m_PassMs.Clear();
             m_Version++;
@@ -614,11 +616,27 @@ namespace SkiResortMod.Systems
             int controlsNow = 0;
             m_NextExpiry = 0;
             m_AreaDanger.Clear();
-            foreach (KeyValuePair<Entity, TrailMemo> kv in new List<KeyValuePair<Entity, TrailMemo>>(m_Memo))
+            // First every trail's danger and the areas' (the experts' hold reads the area's danger at the morning decision), then the steps
+            m_PassTrails.Clear();
+            foreach (KeyValuePair<Entity, TrailMemo> kv in m_Memo)
             {
                 Entity trail = kv.Key;
                 TrailMemo m = kv.Value;
                 if (!EntityManager.Exists(trail) || EntityManager.HasComponent<Deleted>(trail))
+                    continue;
+                int armedFrame = EntityManager.TryGetComponent(trail, out SkiTrailHazard had) ? had.m_ArmFrame : (int)now;   // a new one arms now
+                int armed = AvalancheRules.ArmedHours(now, armedFrame);
+                AvalancheRules.Weather(precip, ambient, hourNow, armed, m.StartY, baseH, lapse, freezing, out double fresh, out int warm);
+                double hNow = AvalancheRules.DangerOf(m.Terrain * m.Anchor, fresh, warm, m.StormScale, frequency);   // X the forest anchor
+                m_PassTrails.Add(new KeyValuePair<Entity, double>(trail, hNow));
+                if (m.Gate != Entity.Null && m.Terrain > 0f)   // Only an area with a trail that can slide has a danger word
+                    m_AreaDanger[m.Gate] = m_AreaDanger.TryGetValue(m.Gate, out double d) ? Math.Max(d, hNow) : hNow;
+            }
+            foreach (KeyValuePair<Entity, double> pt in m_PassTrails)
+            {
+                Entity trail = pt.Key;
+                double h = pt.Value;
+                if (!m_Memo.TryGetValue(trail, out TrailMemo m))
                     continue;
                 SkiTrailHazard hz;
                 if (!EntityManager.TryGetComponent(trail, out hz))
@@ -628,11 +646,12 @@ namespace SkiResortMod.Systems
                     EntityManager.AddComponentData(trail, hz);
                     m_Added++;
                 }
-                int armed = AvalancheRules.ArmedHours(now, hz.m_ArmFrame);
-                AvalancheRules.Weather(precip, ambient, hourNow, armed, m.StartY, baseH, lapse, freezing, out double fresh, out int warm);
-                double h = AvalancheRules.DangerOf(m.Terrain * m.Anchor, fresh, warm, m.StormScale, frequency);   // X the forest anchor
                 HazardState before = hz.State;
-                HazardState after = AvalancheRules.Step(before, h, m.PrevH, m.Covered, now, hourOfDay, dayKey);
+                double areaH = m.Gate != Entity.Null && m_AreaDanger.TryGetValue(m.Gate, out double ad) ? ad : double.NaN;
+                bool experts = m.Covered && m_Catalog.TryGetRow(trail, out SkiRunCatalogSystem.RunRow row) && row.Band == (sbyte)SlopeBand.DoubleBlack;
+                HazardState after = AvalancheRules.Step(before, h, m.PrevH, m.Covered, now, hourOfDay, dayKey, areaH, experts);
+                if (experts && AvalancheRules.ExpertsHeld(true, areaH) && (after.Flags & AvalancheRules.FlagControlToday) != 0 && before.DayKey != after.DayKey)
+                    m_ExpertsHeld++;
                 if (after.Flags != before.Flags || after.UntilFrame != before.UntilFrame || after.DayKey != before.DayKey)
                     EntityManager.SetComponentData(trail, hz.WithState(after));
                 if ((after.Flags & AvalancheRules.FlagControlToday) != 0 && before.DayKey != after.DayKey)
@@ -654,8 +673,6 @@ namespace SkiResortMod.Systems
                 m.PrevH = h;
                 m.H = h;
                 m_Memo[trail] = m;
-                if (m.Gate != Entity.Null && m.Terrain > 0f)   // Only an area with a trail that can slide has a danger word
-                    m_AreaDanger[m.Gate] = m_AreaDanger.TryGetValue(m.Gate, out double d) ? Math.Max(d, h) : h;
                 changed |= SlideStep(trail, m, now, hourOfDay, dayKey, frequency);   // SkiHazardSystem.Slide.cs
                 changed |= DaySlideStep(trail, m, now, hourOfDay, dayKey);           // daytime slides (SkiHazardSystem.Daytime.cs)
                 ControlStep(trail, m, now, hourOfDay, dayKey);                       // the visible controlled release, a look only (SkiHazardSystem.Look.cs)
@@ -664,7 +681,9 @@ namespace SkiResortMod.Systems
             changed |= ExpireLifts(now);
             RoadTick(now);   // roads cleared by a crew or the fallback (SkiHazardSystem.Roads.cs)
             if (controlsNow > 0)
-                Mod.Log.Info($"Hazard [event] Avalanche control: {controlsNow} trail(s) open late (day {dayKey}, {hourOfDay:F1} h)");
+                Mod.Log.Info($"Hazard [event] Avalanche control: {controlsNow} trail(s) open late (day {dayKey}, {hourOfDay:F1} h); " +
+                             $"Experts-only trails held past the others {m_ExpertsHeld} time(s) this load (area danger Considerable: " +
+                             $"+{AvalancheRules.ExpertsHoldHours:F0} h, High or above: closed until {SkiDayRules.NightCloseHour:F0}:00)");
             foreach (KeyValuePair<Entity, int> area in m_ControlsByGate)   // The ledger kind 11, one event per ski area
                 SkiResortDaySystem.Current?.NoteHazardEvent(area.Key, SkiDayEventKind.AvalancheControl, area.Key, area.Value);
             m_ControlsByGate.Clear();

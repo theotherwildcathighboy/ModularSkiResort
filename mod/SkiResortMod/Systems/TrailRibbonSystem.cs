@@ -7,6 +7,7 @@
 // Game mode only, PreCulling (the frame's camera is set, nothing simulates; paused included). A one-shot "!!!" disables it until the next load.
 // Log discipline: [material] once, [color] once (the vanilla snow binding, TrailRibbonSystem.Look.cs), [build] at a new slowest stage
 // (each stage named), [terrain] at most once per TerrainLogS when a check queued trails. Joins: TrailRibbonSystem.Joins.cs (Status).
+// Base runouts to the lift stations: TrailRibbonSystem.Apron.cs ([apron]).
 // Engine notes: EngineNotes/TrailRibbonSystem.md
 
 using System;
@@ -304,7 +305,7 @@ namespace SkiResortMod.Systems
         /// <summary>Ribbons built since the load and the slowest build stage (ms), for the dev trigger and the log.</summary>
         internal string Status => $"{m_Ribbons.Count} ribbon(s), {m_Built} build(s), slowest stage {m_StageMsMax:F1} ms, queue {m_Queue.Count}, " +
                                   $"terrain checks {m_TerrainChecks} ({m_TerrainQueued} trail(s) queued by the terrain), look rebuilds queued " +
-                                  $"{m_LookQueued}, {m_JoinedEnds} joined end(s), {m_Dissolving} dissolving or growing back (closed for snow), visible {m_Visible}, last build raised {m_SagRaised} vertex(es) for terrain bulges (most {m_SagMost:F2} m); " + SlideStatus;
+                                  $"{m_LookQueued}, {m_JoinedEnds} joined end(s), {m_Dissolving} dissolving or growing back (closed for snow), visible {m_Visible}, last build raised {m_SagRaised} vertex(es) for terrain bulges (most {m_SagMost:F2} m); " + ApronStatus + "; " + SlideStatus;
 
         protected override void OnCreate()
         {
@@ -328,6 +329,7 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Game = mode.IsGame();
             m_Disabled = false;
+            m_ApronsOff = false;
             ClearAll();
             m_SeenTrails = m_SeenLook = m_SeenProps = -1;
             m_Built = m_TerrainChecks = m_TerrainQueued = m_TerrainQueuedLogged = m_LookQueued = 0;
@@ -371,6 +373,7 @@ namespace SkiResortMod.Systems
                             r.Go.SetActive(show);
                         ShowParts(r, show);
                     }
+                    ShowAprons(show);
                 }
                 if (!m_Visible)
                 {
@@ -378,7 +381,8 @@ namespace SkiResortMod.Systems
                     return;
                 }
                 Sync();
-                Advance();   // one build stage this frame at most
+                if (!Advance())   // one build stage this frame at most
+                    AdvanceApronsSafe();   // the base runouts only on a frame the trails left idle (TrailRibbonSystem.Apron.cs)
                 MoveSlides();   // the piles' rise, sink and LOD (transforms only)
             }
             catch (Exception ex)
@@ -546,37 +550,40 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>One main-thread stage of the build in flight, else stage 1 of the first queued trail that is due.</summary>
-        private void Advance()
+        /// <summary>One main-thread stage of the build in flight, else stage 1 of the first queued trail that is due. False when it ran
+        /// none (a layout on its worker thread, jobs still running, nothing due).</summary>
+        private bool Advance()
         {
             if (m_PendingMesh != null)
             {
                 AttachMesh();            // stage 4
-                return;
+                return true;
             }
             if (m_Relief != null)
             {
                 ReliefStage();           // stages 5-7 of a slide trail (curb, pile, pile LOD 1)
-                return;
+                return true;
             }
             if (m_Pending == null)
             {
                 if (m_Queue.Count > 0 && !MaterialsReady())
-                    return;              // a material setup step this frame (before the session's first build)
+                    return true;         // a material setup step this frame (before the session's first build)
                 StartBuild();
-                return;
+                return m_Pending != null;
             }
             if (!m_Pending.Heights)
             {
-                if (m_Pending.Work.IsCompleted)
-                    ScheduleHeights();   // stage 2
-                return;                  // the layout still runs: nothing this frame
+                if (!m_Pending.Work.IsCompleted)
+                    return false;        // the layout still runs: nothing this frame
+                ScheduleHeights();       // stage 2
+                return true;
             }
             // Stage 3 waits for the jobs (height, sag, raise) up to MaxJobWaitFrames, so the main thread never blocks on worker work;
             // then it completes them anyway (TempJob arrays live at most 4 frames)
             if (!m_Pending.Job.IsCompleted && ++m_Pending.WaitFrames < MaxJobWaitFrames)
-                return;
+                return false;
             FinishBuild();               // stage 3
+            return true;
         }
 
         private const int MaxJobWaitFrames = 3;
@@ -691,6 +698,18 @@ namespace SkiResortMod.Systems
                 m_Pending = null;   // nothing to draw (a stroke too short), or the terrain went away: Sync queues it again on a change
                 return;
             }
+            ScheduleDrape(p, lo, hd);
+            JobHandle readers = p.Job;
+            p.Relief = ScheduleRelief(p, lo, hd, ref readers);   // the curb and the pile drape on the same terrain read
+            m_Terrain.AddCPUHeightReader(readers);
+            p.Heights = true;
+            p.ScheduleMs = SkiFrameCost.Ms(t0);
+        }
+
+        /// <summary>The drape of a laid plan (a ribbon's or a base runout's): the height job over its vertices and its p.SigCount signature
+        /// points, the sag check, the raise, then the mesh frame (tangents, bounds) into p.Job. The caller registers p.Job as a CPU height reader.</summary>
+        private static void ScheduleDrape(PendingBuild p, LaidOut lo, TerrainHeightData hd)
+        {
             p.Plan = lo.Plan;
             p.Tris = lo.Tris;
             int n = p.Plan.Xz.Length, sig = p.SigCount;   // the grid, the outline points and their skirt points
@@ -727,11 +746,6 @@ namespace SkiResortMod.Systems
                 Pos = p.Pos, Nrm = p.Nrm, Uv = p.Uv, Tri = p.Idx, S = p.TanS, T = p.TanT, Tan = p.Tan, Bounds = p.Bounds, Vertices = n,
                 OutlineStart = p.Plan.OutlineStart, OutlinePoints = p.Plan.OutlinePoints,
             }.Schedule(raise);
-            JobHandle readers = p.Job;
-            p.Relief = ScheduleRelief(p, lo, hd, ref readers);   // the curb and the pile drape on the same terrain read
-            m_Terrain.AddCPUHeightReader(readers);
-            p.Heights = true;
-            p.ScheduleMs = SkiFrameCost.Ms(t0);
         }
 
         /// <summary>Stage 3: the heights are in (TerrainSystem completes its readers before it writes, so the job is done or finishes
@@ -758,20 +772,7 @@ namespace SkiResortMod.Systems
                 r.SigPoints = p.SigPoints;
                 // A NEW mesh, filled straight from the job's arrays (no managed copy); stage 4 attaches it next frame, so the
                 // ribbon never shows a half-written mesh
-                var mesh = new Mesh { name = "SkiTrailRibbon " + SkiLog.Ent(e) };
-                mesh.indexFormat = n > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
-                mesh.SetVertices(p.Pos, 0, n);
-                mesh.SetNormals(p.Nrm, 0, n);
-                mesh.SetTangents(p.Tan, 0, n);   // from MeshFrameJob
-                mesh.SetUVs(0, p.Uv, 0, n);
-                mesh.subMeshCount = TrailRibbonRules.Surfaces;
-                int triCount = 0;
-                for (int s = 0; s < TrailRibbonRules.Surfaces; s++)
-                {
-                    mesh.SetTriangles(p.Tris[s], s, false);
-                    triCount += p.Tris[s].Length / 3;
-                }
-                mesh.bounds = BoundsOf(p.Bounds);   // from MeshFrameJob (SetTriangles above computes none)
+                Mesh mesh = UploadMesh(p, "SkiTrailRibbon " + SkiLog.Ent(e), out int triCount);
                 m_PendingMesh = new PendingMesh
                 {
                     Trail = e, R = r, Mesh = mesh, Plan = plan, Triangles = triCount, KeepCount = p.KeepCount, Relief = p.Relief,
@@ -784,6 +785,28 @@ namespace SkiResortMod.Systems
             {
                 Dispose(p);
             }
+        }
+
+        /// <summary>A NEW mesh filled straight from a finished drape's arrays (no managed copy): vertices, normals, the MeshFrameJob
+        /// tangents and bounds, one submesh per surface.</summary>
+        private static Mesh UploadMesh(PendingBuild p, string name, out int triCount)
+        {
+            int n = p.Plan.Xz.Length;
+            var mesh = new Mesh { name = name };
+            mesh.indexFormat = n > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            mesh.SetVertices(p.Pos, 0, n);
+            mesh.SetNormals(p.Nrm, 0, n);
+            mesh.SetTangents(p.Tan, 0, n);   // from MeshFrameJob
+            mesh.SetUVs(0, p.Uv, 0, n);
+            mesh.subMeshCount = TrailRibbonRules.Surfaces;
+            triCount = 0;
+            for (int s = 0; s < TrailRibbonRules.Surfaces; s++)
+            {
+                mesh.SetTriangles(p.Tris[s], s, false);
+                triCount += p.Tris[s].Length / 3;
+            }
+            mesh.bounds = BoundsOf(p.Bounds);   // from MeshFrameJob (SetTriangles above computes none)
+            return mesh;
         }
 
         /// <summary>Stage 4: the uploaded mesh swapped onto the ribbon, the old one destroyed. Bounds and tangents come with
@@ -877,6 +900,7 @@ namespace SkiResortMod.Systems
                 }
             }
             DropRelief(true);
+            DropApronWork();
             if (m_Pending == null)
                 return;
             PendingBuild p = m_Pending;
@@ -1144,6 +1168,7 @@ namespace SkiResortMod.Systems
                 m_PendingMesh = null;
             }
             DropRelief(false);
+            ClearAprons();
             foreach (Ribbon r in m_Ribbons.Values)
                 Destroy(r);
             m_Ribbons.Clear();

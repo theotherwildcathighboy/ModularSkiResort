@@ -774,5 +774,38 @@ namespace SkiResortMod.Systems
 
         /// <summary>Whether any segment's guns made snow in the last pass (plumes, the hub's gun line).</summary>
         public static bool AnyMaking(TrailSnowModel m) => m.MakingAreaM2 > 0f;
+
+        /// <summary>A gun makes snow only for the trail it stands beside: past this beyond the trail's half width (guns stand
+        /// TrailPropRules.EdgeOutsideM outside the wall; the slack covers the half segment past the end centers), it is not its gun.</summary>
+        public const float GunReachM = 10f;
+
+        /// <summary>The segment a gun at <paramref name="xz"/> makes snow for: the nearest on the polyline of the segment centers, or -1
+        /// when the gun stands farther than the half width there plus GunReachM from it (a gun of another trail's corridor, or one left
+        /// behind by an edit).</summary>
+        public static int GunSegment(TrailSnowModel m, float2 xz)
+        {
+            if (m == null || m.Count == 0 || m.Pos == null)
+                return -1;
+            int best = 0;
+            float bd = float.MaxValue, line = math.distance(m.Pos[0], xz);
+            for (int i = 0; i < m.Count; i++)
+            {
+                float d = math.distancesq(m.Pos[i], xz);
+                if (d < bd)
+                {
+                    bd = d;
+                    best = i;
+                }
+                if (i + 1 < m.Count)
+                {
+                    float2 a = m.Pos[i], ab = m.Pos[i + 1] - a;
+                    float l2 = math.lengthsq(ab);
+                    float t = l2 > 1e-9f ? math.saturate(math.dot(xz - a, ab) / l2) : 0f;
+                    line = math.min(line, math.distance(a + ab * t, xz));
+                }
+            }
+            float half = m.WidthM != null && best < m.WidthM.Length ? 0.5f * m.WidthM[best] : 0f;
+            return line <= half + GunReachM ? best : -1;
+        }
     }
 }

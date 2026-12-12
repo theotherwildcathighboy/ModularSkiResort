@@ -288,7 +288,9 @@ namespace SkiResortMod.Systems
             var pos = new float3(xz.x, 0f, xz.y);
             pos.y = TerrainUtils.SampleHeight(ref hd, pos) + Tuning.LiftM;
             var label = new Label { Text = text, Pos = pos, ExtentM = extentM };
-            BuildMeshes(label, color);
+            // the overlay text material reads vertex colors as linear: hand it the linear form (RunLabelRules.VertexByte, as the run names),
+            // so a pod's band color and the cat track yellow draw as chosen, not washed out
+            BuildMeshes(label, new Color32(RunLabelRules.VertexByte(color.r), RunLabelRules.VertexByte(color.g), RunLabelRules.VertexByte(color.b), color.a));
             if (label.Parts.Count != 0)
                 m_Labels.Add(label);
         }
