@@ -1599,19 +1599,22 @@ namespace SkiResortMod.Systems
             return areaClosed && HoldsWhenClosed(type);
         }
 
-        /// <summary>The billing's area state: every type bills NoOpenRun while its area has no open run. The tram's share of it is
-        /// <see cref="NoOpenRunShare"/>. The type argument stays for the callers and the tests.</summary>
-        public static bool AreaOpenForBilling(bool areaRunOpen, LiftTypeDef type)
+        /// <summary>The billing's area state: a lift bills NoOpenRun only while its area has no counted
+        /// run AND the lift is held for it (<paramref name="liftHeld"/> = ClosedForLift: the season hold). A lift that runs without a counted
+        /// run bills in full: the tram for summer sightseeing, and a Loop lift until the published closed state follows the
+        /// run count (LiftClosedRule.Step, at most HoldFrames). The night hold (LiftHoursRules.OutOfHours) is no input: within a season day
+        /// a lift bills in full by night too.</summary>
+        public static bool AreaOpenForBilling(bool areaRunOpen, bool liftHeld)
         {
-            return areaRunOpen;
+            return areaRunOpen || !liftHeld;
         }
 
-        /// <summary>The share of the full rate a lift bills while its area has no open run. A Shuttle type keeps running for sightseers and
-        /// bills SkiMoneyRules.ShuttleNoOpenRunShare (50 %). A Loop type or an untyped row stands and bills SkiMoneyRules.LiftReducedShare
-        /// (25 %).</summary>
+        /// <summary>The share of the full rate a held lift bills while its area has no counted run: SkiMoneyRules.LiftReducedShare (25 %)
+        /// for every type. A running tram bills in full (AreaOpenForBilling). The type
+        /// argument stays for the callers.</summary>
         public static float NoOpenRunShare(LiftTypeDef type)
         {
-            return HoldsWhenClosed(type) ? SkiMoneyRules.LiftReducedShare : SkiMoneyRules.ShuttleNoOpenRunShare;
+            return SkiMoneyRules.LiftReducedShare;
         }
     }
 }

@@ -3,6 +3,7 @@
 //   DS-2 first look of a load, NaN
 //   DS-3 clock fallback 17:00-07:00 and the source choice
 //   DS-4 the light gate and the required flags it writes
+//   DS-5 the floods' night session and gate (off after the night close + 30 min, off out of season, off without a night run)
 // Oracles are literal hand values.
 
 using System;
@@ -22,6 +23,7 @@ namespace ResortBatch
             FirstLook();
             Clock();
             Gate();
+            Floods();
         }
 
         private static void C(bool ok, string where, string msg) => s_Check(ok, where, msg);
@@ -95,6 +97,30 @@ namespace ResortBatch
             C(R.RequiredFor(LightGate.Off, 0x4) == 0x4 && R.RequiredFor(LightGate.On, 0) == 0, "DS-4 not Night-gated: untouched", "");
             C(R.LightsOn(LightGate.Vanilla, true) && !R.LightsOn(LightGate.Vanilla, false), "DS-4 vanilla follows the flag", "");
             C(R.LightsOn(LightGate.On, false) && !R.LightsOn(LightGate.Off, true), "DS-4 the gate beats the flag", "");
+        }
+
+        private static void Floods()
+        {
+            const string w = "DS-5 floods";
+            C(R.FloodGraceHours == 0.5, w, "grace " + R.FloodGraceHours);
+            // In season, night run open: 08:00 to 21:30
+            C(!R.NightSession(true, false, 7.99), w, "07:59 before the opening");
+            C(R.NightSession(true, false, 8.0), w, "08:00 the opening");
+            C(R.NightSession(true, false, 17.5), w, "17:30 the evening");
+            C(R.NightSession(true, false, 21.0), w, "21:00 the night close: still lit (grace)");
+            C(R.NightSession(true, false, 21.49), w, "21:29 inside the grace");
+            C(!R.NightSession(true, false, 21.5), w, "21:30 the grace is over");
+            C(!R.NightSession(true, false, 22.75), w, "22:45 (the playtest): off");
+            C(!R.NightSession(true, false, double.NaN), w, "NaN: no session");
+            // Out of season (November before the snow, summer) or no night run: never
+            C(!R.NightSession(true, true, 18.0), w, "off-season at 18:00: off");
+            C(!R.NightSession(false, false, 18.0), w, "no night run at 18:00: off");
+            // The gate: the dark gate in a session, else Off whatever the sun says
+            C(R.FloodGateFor(LightGate.On, true) == LightGate.On && R.FloodGateFor(LightGate.Off, true) == LightGate.Off &&
+              R.FloodGateFor(LightGate.Vanilla, true) == LightGate.Vanilla, w, "in a session the floods follow the dark gate");
+            C(R.FloodGateFor(LightGate.On, false) == LightGate.Off && R.FloodGateFor(LightGate.Vanilla, false) == LightGate.Off, w,
+              "no session: Off even when dark");
+            C(!R.LightsOn(R.FloodGateFor(LightGate.Vanilla, false), true), w, "no session on the clock fallback at night: not lit");
         }
     }
 }

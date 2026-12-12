@@ -68,10 +68,6 @@ namespace SkiResortMod.Systems
         public static float LiftRate(LiftBilling billing, float lengthM, float fixedPerMonth, float perKmPerMonth)
             => LiftRate(billing, lengthM, fixedPerMonth, perKmPerMonth, LiftReducedShare);
 
-        /// <summary>The share a Shuttle type (the tram, sightseeing) bills while its ski area has no open run. It keeps running, so the share is
-        /// half the full rate instead of the quarter of a stopped lift.</summary>
-        public const float ShuttleNoOpenRunShare = 0.5f;
-
         /// <summary>LiftRate with the type's share for NoOpenRun (<paramref name="noOpenRunShare"/>, LiftClosedRule.NoOpenRunShare).
         /// Unfinished and NoPower keep LiftReducedShare. A share that is not finite or not in 0..1 reads LiftReducedShare.</summary>
         public static float LiftRate(LiftBilling billing, float lengthM, float fixedPerMonth, float perKmPerMonth, float noOpenRunShare)
@@ -434,6 +430,11 @@ namespace SkiResortMod.Systems
             }
             return taken;
         }
+
+        /// <summary>An arrival takes no lesson when it is a resident who already took one today (SkiLiftTicketSystem's takers of the day).
+        /// A resident arrives at every new on-site spell, and the lesson roll is per household and day, so the same yes paid twice. A tourist
+        /// party is counted once a day per area already.</summary>
+        public static bool LessonAlreadyTaken(bool tourist, bool residentTookOneToday) => !tourist && residentTookOneToday;
 
         public static int LessonsPaid(int taken, int lessonPrice, int moneyAfter)
             => taken <= 0 || lessonPrice <= 0 || moneyAfter <= 0 ? 0 : math.min(taken, moneyAfter / lessonPrice);

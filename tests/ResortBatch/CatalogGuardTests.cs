@@ -78,8 +78,8 @@ namespace ResortBatch
                                            "SkiResort.Hub.MONEY_TIP[Lifts]", "SkiResort.Hub.MONEY_TIP[LiftsTypes]" })
             {
                 if (Check(loc.TryGetValue(key, out string text), W, key + " not single-line"))
-                    Check(text.Contains("a tram half") && SkiMoneyRules.ShuttleNoOpenRunShare == 0.5f, W,
-                          key + " = \"" + text + "\" must say the tram bills half with no open run (T137 S1, ShuttleNoOpenRunShare 0.5)");
+                    Check(!text.Contains("tram half") && (key.Contains("LIFT_COST_REDUCED") || text.Contains("A running tram pays in full")), W,
+                          key + " = \"" + text + "\" must say a running tram pays in full and never a tram half (r117, LiftClosedRule.AreaOpenForBilling)");
             }
         }
 

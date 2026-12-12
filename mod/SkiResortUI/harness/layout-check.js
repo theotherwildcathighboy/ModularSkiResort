@@ -329,6 +329,14 @@
           fail(`header area name at text scale 1: "${text}" is ${need} px, the game showed only ${budget} px of text there ("${HEADER_SHOWN_IN_GAME}")${over > 1 ? `, cut +${over} px here` : ""}: text of ours must fit, only a name the player chose may cut`);
       }
     }
+    // A dock fact is ONE node. Gameface stacked "150 kW", "·" and "Levels the ground" (a number
+    // element and two text nodes) on 3 lines over the Tram chip, where Chrome drew one line. So the harness cannot see the wrap: it fails the
+    // shape instead, in every scenario with a dock (the tram base station's among them), at every text scale.
+    for (const f of qa(cls("dockFact"), document)) {
+      const nodes = [...f.childNodes].filter((c) => c.nodeType === 1 || (c.nodeType === 3 && (c.textContent || "").trim() !== ""));
+      if (nodes.length > 1)
+        fail(`dock fact "${(f.textContent || "").trim()}" holds ${nodes.length} nodes: Gameface stacks them (r116 D1); make it one text node (one LocText)`);
+    }
     const rec = (view, state, m) => {
       // A Runs / Lifts view (its full list carries listAll) may scroll. It must list every row (no pager row).
       const scrolls = !!q(cls("listAll"), panel());

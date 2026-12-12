@@ -145,7 +145,9 @@ function featureTip(t: Translate, what: "guns" | "lights"): string {
  * each button carries its key as the vanilla key cap: the player's Build key (keys.build, no cap when unbound) and Esc (the frontend's Back
  * closes the tool, which discards the trail). A blocked Create is off and its tooltip says why (C# pendingBlock: too short, no money; a
  * stroke too long or not finite, which a brush stroke hardly makes, has no tip: the cursor tooltip names every refusal). */
-const CREATE_BLOCK: Readonly<Record<string, LocEntry>> = { REFUSE_SHORT: HUB_LOC.dockCreateShort, REFUSE_MONEY: HUB_LOC.mergeCardNoMoney };
+const CREATE_BLOCK: Readonly<Record<string, LocEntry>> = {
+  REFUSE_SHORT: HUB_LOC.dockCreateShort, REFUSE_MONEY: HUB_LOC.mergeCardNoMoney, REFUSE_HIGHWAY: HUB_LOC.dockCreateHighway,
+};
 function pendingCells(draw: DrawRun, buildKey: string, t: Translate): DockCell[] {
   const block = draw.pendingBlock;
   const reason = CREATE_BLOCK[block];
@@ -343,7 +345,8 @@ function vanillaCells(active: OrderedBuildItem, siblings: readonly OrderedBuildI
     const power = drawFacts(active.id, t, true)[0];
     if (power || terrain) {
       cells.push({ key: "facts", label: power ? power.label : "", wide: true, fact: true, control: (
-        <Fact dim={!power}>{power ? <>{power.value}{terrain ? <>{" · "}{t(terrain)}</> : null}</> : t(terrain!)}</Fact>
+        <Fact dim={!power}>{power && terrain ? <LocText entry={HUB_FMT.dockStationFacts} args={{ POWER: power.value, TERRAIN: t(terrain) }} />
+          : power ? power.value : t(terrain!)}</Fact>
       ) });
     }
     return cells;

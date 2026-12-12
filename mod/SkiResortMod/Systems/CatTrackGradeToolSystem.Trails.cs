@@ -27,7 +27,8 @@ namespace SkiResortMod.Systems
         {
             GradeParams p = m_PlanParams ?? m_Params;
             TrailShape shape = TrailEditRules.FromLine(m_Path.Xz, p.TopWidthM);
-            why = shape == null ? "no center line" : TrailRules.Refusal(shape);
+            // The same major road rule as a trail (TrailSystem.Create would refuse it after the grade): checked before any grade
+            why = shape == null ? "no center line" : TrailRules.Refusal(shape, Trails.MajorRoads(true));
             return why == null ? shape : null;
         }
 
@@ -40,7 +41,7 @@ namespace SkiResortMod.Systems
             {
                 Say($"Grade [apply]: REFUSED — the trail rules refuse the track ({why})", why == "REFUSE_SHORT"
                     ? GradeMsg.Of("TRAIL_SHORT", ("SHORT", TrailRules.MinLengthM))
-                    : why == "REFUSE_LONG" ? GradeMsg.Of("TRAIL_LONG") : GradeMsg.Of("TRAIL_SHAPE"));
+                    : why == "REFUSE_LONG" ? GradeMsg.Of("TRAIL_LONG") : why == "REFUSE_HIGHWAY" ? GradeMsg.Of("TRAIL_HIGHWAY") : GradeMsg.Of("TRAIL_SHAPE"));
                 return;
             }
             int fee = TrailRules.Fee(TrailRules.TrailCatTrack, TrailRules.FlagTwoWay, TrailRules.AreaM2(shape));

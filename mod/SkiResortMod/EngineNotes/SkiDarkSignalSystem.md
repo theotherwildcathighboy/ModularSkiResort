@@ -43,6 +43,19 @@ Citations: decompile 1.6.4f1. The cited files are byte-identical in 1.6.2f1.
 - `SkiNightLightSystem` runs every 2048 sim frames. A run prop can see the flip up to about 11 game minutes late. Groomers check
   every frame.
 
+## The floods' night session (r117)
+
+- Playtest: the trail floodlights stayed on at 22:45, after the 21:00 close, and in November before the season. The dark signal was
+  their only condition.
+- `SkiPisteFloodSource` now has its own gate, `DarkSignalRules.FloodGateFor`: the dark gate while some area runs a night session, else Off.
+  `NightSession` has three conditions. The area's night run is open (`SkiDaySystem.TryNightRunOpen`). It is not off-season
+  (`OffSeasonStaffSystem.IsOffSeason`). The hour is from 08:00 to 21:00 + 30 min (`FloodGraceHours`: the last skiers and the sweep get
+  down in light).
+- The session is polled every 64 frames. One `DarkSignal [floods]` line per start and end. `SkiNightLightSystem` re-stamps the run props on
+  a flip of `LightsOn` or `FloodsOn`.
+- City-wide, not per trail: the effect is one shared prefab. A closed lit trail lights while another area's session runs. Accepted.
+  Groomer lights and gun beacons keep the dark gate (groomers work at night).
+
 ## Registration
 
 - `UpdateBefore<SkiDarkSignalSystem, SkiGroomerSystem>(Modification4B)`. It runs every frame, paused too. The groomer reads

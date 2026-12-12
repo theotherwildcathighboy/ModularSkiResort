@@ -6,6 +6,9 @@
 // :614-621). Our four light effects are our own prefabs (no vanilla object uses them), so this system rewrites their required flags at
 // dusk and dawn. The consumers (SkiNightLightSystem, SkiGroomerSystem) then stamp EffectsUpdated as before.
 // Readers: SkiGroomerSystem (work window, lights), SkiNightLightSystem (run props). Known stays false until the lighting had frames to run.
+// The trail floodlights (SkiPisteFloodSource) get their own gate, DarkSignalRules.FloodGateFor: the dark gate only while some area runs
+// a night session (DarkSignalRules.NightSession: its night run open, in season, the opening to the night close + 30 min), else Off. The
+// session is polled every SessionPollFrames; one [floods] line per session start and end. Groomer lights and gun beacons keep the dark gate.
 // Log discipline: one ARMED line per load, one [dark] line per dusk or dawn, one WARN per missing effect prefab, a one-shot "!!!" catch.
 // Game mode only. Any other load restores the prefabs' own conditions.
 // Engine notes: EngineNotes/SkiDarkSignalSystem.md
@@ -31,6 +34,12 @@ namespace SkiResortMod.Systems
             "SkiPisteFloodSource", "SkiSnowGunBeaconSource", "SkiGroomerFloodSource", "SkiGroomerBeaconSource",
         };
 
+        /// <summary>The index of SkiPisteFloodSource in EffectNames (the floods' own gate).</summary>
+        private const int FloodIndex = 0;
+
+        /// <summary>Frames between two night-session polls (a session starts and ends on the game clock: minutes are fine).</summary>
+        private const int SessionPollFrames = 64;
+
         /// <summary>Frames after a load before the signal is known: LightingSystem (PreCulling) must have run on the new city.</summary>
         private const int WarmupFrames = 30;
 
@@ -47,8 +56,12 @@ namespace SkiResortMod.Systems
         private bool m_Disabled;
         private int m_Frames;
         private bool m_HaveLight;
-        private LightGate m_Applied;
+        private LightGate m_Applied, m_FloodApplied;
         private bool m_AppliedValid;
+        private SkiDaySystem m_SkiDay;
+        private OffSeasonStaffSystem m_OffSeason;
+        private bool m_AnySession, m_SessionKnown;
+        private int m_SessionFrames;
 
         /// <summary>False until the first look after a load.</summary>
         public bool Known { get; private set; }
@@ -67,6 +80,11 @@ namespace SkiResortMod.Systems
         /// <summary>Whether our Night-gated lights are lit now: the signal, or the game's Night flag where the prefab conditions are vanilla.</summary>
         public bool LightsOn => DarkSignalRules.LightsOn(Gate, m_EffectFlags.GetData().m_IsNightTime);
 
+        /// <summary>The floods' gate now (FloodGateFor), and whether they are lit. SkiNightLightSystem re-stamps the run props on a flip of
+        /// either.</summary>
+        public LightGate FloodGate => m_AppliedValid ? m_FloodApplied : LightGate.Vanilla;
+        public bool FloodsOn => DarkSignalRules.LightsOn(FloodGate, m_EffectFlags.GetData().m_IsNightTime);
+
         protected override void OnCreate()
         {
             base.OnCreate();
@@ -74,6 +92,8 @@ namespace SkiResortMod.Systems
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
             m_EffectFlags = World.GetOrCreateSystemManaged<EffectFlagSystem>();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
+            m_SkiDay = World.GetOrCreateSystemManaged<SkiDaySystem>();
+            m_OffSeason = World.GetOrCreateSystemManaged<OffSeasonStaffSystem>();
         }
 
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
@@ -84,13 +104,15 @@ namespace SkiResortMod.Systems
             Source = DarkSource.None;
             m_Frames = 0;
             m_HaveLight = false;
+            m_AnySession = m_SessionKnown = false;
+            m_SessionFrames = 0;
             m_Armed = false;
             m_Disabled = false;
             try
             {
                 Resolve();
                 // Back to the prefabs' own conditions on every load. A Game load moves them again at its first look.
-                Apply(LightGate.Vanilla);
+                Apply(LightGate.Vanilla, LightGate.Vanilla);
                 if (mode != GameMode.Game || m_Disabled)
                     return;
                 m_Armed = true;
@@ -153,15 +175,37 @@ namespace SkiResortMod.Systems
             Known = true;
             Dark = dark;
             Source = source;
+            // The night session, polled (its own log line on a flip)
+            if (!m_SessionKnown || ++m_SessionFrames >= SessionPollFrames)
+            {
+                m_SessionFrames = 0;
+                bool session = AnyNightSession(time);
+                if (!m_SessionKnown || session != m_AnySession)
+                {
+                    Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
+                        "DarkSignal [floods]: {0} at {1:00}:{2:00}; trail floodlights {3}", session ? "a night session runs" : "no night session",
+                        (int)(time * 24f) % 24, (int)(time * 1440f) % 60, session ? "follow the dark signal" : "off"));
+                    m_SessionKnown = true;
+                    m_AnySession = session;
+                    Apply(DarkSignalRules.GateFor(source, dark), DarkSignalRules.FloodGateFor(DarkSignalRules.GateFor(source, dark), session));
+                }
+            }
             if (!changed)
                 return;
             LightGate gate = DarkSignalRules.GateFor(source, dark);
-            Apply(gate);
+            Apply(gate, DarkSignalRules.FloodGateFor(gate, m_AnySession));
             Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
                 "DarkSignal [dark]: {0}{1} at {2:00}:{3:00}, brightness {4:0.000} (source {5}); our lights {6}",
                 dark ? "DUSK, dark" : "DAWN, light", first ? " (first look of the load)" : "",
                 (int)(time * 24f) % 24, (int)(time * 1440f) % 60, brightness, source,
                 gate == LightGate.Vanilla ? "on the game's 18:00-06:00 Night flag" : gate == LightGate.On ? "on" : "off"));
+        }
+
+        /// <summary>Some armed area runs a night session now (DarkSignalRules.NightSession over SkiDaySystem's areas). Main thread.</summary>
+        private bool AnyNightSession(float normalizedTime)
+        {
+            double hour = SkiDayRules.HourOf(normalizedTime);
+            return m_SkiDay != null && m_SkiDay.AnyNightSession(m_OffSeason, hour);
         }
 
         private void Resolve()
@@ -188,9 +232,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>Writes the required flags of a gate to our light effects. A prefab component write: it syncs on the effect jobs that
         /// read EffectData, twice per game day.</summary>
-        private void Apply(LightGate gate)
+        private void Apply(LightGate gate, LightGate floodGate)
         {
-            if (m_AppliedValid && m_Applied == gate)
+            if (m_AppliedValid && m_Applied == gate && m_FloodApplied == floodGate)
                 return;
             for (int i = 0; i < m_Effects.Length; i++)
             {
@@ -198,13 +242,14 @@ namespace SkiResortMod.Systems
                 if (e == Entity.Null || !EntityManager.Exists(e) || !EntityManager.HasComponent<EffectData>(e))
                     continue;
                 EffectData data = EntityManager.GetComponentData<EffectData>(e);
-                int want = DarkSignalRules.RequiredFor(gate, m_Original[i]);
+                int want = DarkSignalRules.RequiredFor(i == FloodIndex ? floodGate : gate, m_Original[i]);
                 if ((int)data.m_Flags.m_RequiredFlags == want)
                     continue;
                 data.m_Flags.m_RequiredFlags = (EffectConditionFlags)want;
                 EntityManager.SetComponentData(e, data);
             }
             m_Applied = gate;
+            m_FloodApplied = floodGate;
             m_AppliedValid = true;
         }
 
@@ -219,7 +264,7 @@ namespace SkiResortMod.Systems
             try
             {
                 m_AppliedValid = false;
-                Apply(LightGate.Vanilla);
+                Apply(LightGate.Vanilla, LightGate.Vanilla);
             }
             catch (Exception)
             {

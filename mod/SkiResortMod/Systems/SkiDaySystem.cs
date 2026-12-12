@@ -399,6 +399,20 @@ namespace SkiResortMod.Systems
             return false;
         }
 
+        /// <summary>Some area with a pass runs a night session at <paramref name="hour"/> (DarkSignalRules.NightSession: its night run open,
+        /// not off-season, inside the night lift hours). The trail floodlights' gate (SkiDarkSignalSystem). Main thread, no allocation.</summary>
+        internal bool AnyNightSession(OffSeasonStaffSystem offSeason, double hour)
+        {
+            if (!IsArmed)
+                return false;
+            foreach (KeyValuePair<Entity, AreaMemory> pair in m_State)
+            {
+                if (pair.Value.HasPass && DarkSignalRules.NightSession(pair.Value.NightRunOpen, offSeason != null && offSeason.IsOffSeason(pair.Key), hour))
+                    return true;
+            }
+            return false;
+        }
+
         /// <summary>TryNightRunOpen, but true only after a pass that ran on a known, released score. After a load the passes run on a held
         /// score first (the attractiveness first write waits for the snow and the ratings), and a held or missing score reads "no night
         /// run": the patrol took the 16:30 closing on a night-run day. Main thread, no job sync.</summary>

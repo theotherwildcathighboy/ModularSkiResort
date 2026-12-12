@@ -19,6 +19,11 @@ namespace SkiResortMod.Systems
     public sealed partial class SkiLiftTicketSystem
     {
         private readonly List<Entity> m_LessonTakers = new List<Entity>();   // this batch's resident lesson takers (main thread)
+        // The residents who took a lesson on day m_LessonTodayKey (memory only; ScheduleJob clears it at a new day key), and the repeat
+        // arrivals it kept from a second lesson since the load (the lessons log line)
+        private readonly HashSet<Entity> m_LessonToday = new HashSet<Entity>();
+        private int m_LessonTodayKey = int.MinValue;
+        private int m_LessonRepeatsSkipped;
         private int m_JobSeasonKey;                                           // the season key the in-flight job was scheduled in
         private long m_AbilityLessons, m_AbilityAdded, m_AbilityTierUps;
         private bool m_AbilityFirstLogged;

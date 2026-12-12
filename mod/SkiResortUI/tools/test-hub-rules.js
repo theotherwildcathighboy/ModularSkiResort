@@ -1525,7 +1525,7 @@ function run(srcDir) {
       "histSegNext", "infoHeader", "lodgeRow", "mergeAction", "monthNow", "monthRise", "monthSale", "monthWinter", "overlayItemOn", "pagerButtonOff", "pagerButtonText", "pickerChipOn", "planRow", "planRowOff",
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tileOn",
       // r25 hubbuild: state and spacing modifiers of the family and dock buttons
-      "famButtonOn", "famButtonEmpty", "rowToggleOn", "dockChipOn", "dockChipNext", "dockGlyphButtonOn", "dockMoreOn",
+      "famButtonOn", "famButtonEmpty", "rowToggleOn", "rowToggleIdle", "dockChipOn", "dockChipNext", "dockGlyphButtonOn", "dockMoreOn",
       "mapLabel", "mapLabelDisc", "toolButtonOn", "tileWide",
       // r31: the History header button while its view shows (a headerButton modifier)
       "headerButtonOn",
@@ -3236,6 +3236,22 @@ function run(srcDir) {
           BIND.LIFT_CLOSED_WHY.Night, textOf("todayLiftsNight"), fs.readFileSync(path.join(srcDir, "hub", "TodayCard.tsx"), "utf8").includes("todayLifts(lifts, closedIds, nightIds)")],
         [[BIND.entityId(E(1))], [], { kind: "night" }, { kind: "closed" }, { kind: "closed" }, { kind: "closedSome", n: 1 }, { kind: "closed" },
           7, "Closed for the night", true]);
+      const statusTsx = fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8");
+      eq("T-r117.1 areaNight: the status line reads the Today card's night (every counted lift closed only for the night); not ready, one open, one closed by the player: not night; StatusBlock uses it and says the Today word",
+        [R.areaNight(twoRunning, [cnt(1, false, 7), cnt(2, false, 7)]), R.areaNight(twoRunning, null), R.areaNight(twoRunning, [cnt(1, false, 7), cnt(2, false, 0)]),
+          R.areaNight(twoRunning, [cnt(1, true, 1), cnt(2, false, 7)]), R.areaNight([], [cnt(1, false, 7)]),
+          statusTsx.includes("areaNight(liftsOf(allLifts, sign), riders.lifts)"), statusTsx.includes("if (night) return <>{t(HUB_LOC.todayLiftsNight)}</>;")],
+        [true, false, false, false, false, true, true]);
+      const ord = (ns) => R.trailListOrder(ns.map((n, i) => ({ number: n, k: i }))).map((r) => `${r.number}:${r.k}`);
+      eq("T-r117.2 trailListOrder: numbered trails by number (7 before 10), unnumbered (cat tracks, 0) after in C#'s order; the view sorts with it",
+        [ord([0, 1, 2, 3, 4, 0, 0, 5, 6, 0, 8, 9, 10, 7]), ord([]), ord([0, 0]),
+          fs.readFileSync(path.join(srcDir, "hub", "RunsView.tsx"), "utf8").includes("trailListOrder(runsOf(runs, selected))")],
+        [["1:1", "2:2", "3:3", "4:4", "5:7", "6:8", "7:13", "8:10", "9:11", "10:12", "0:0", "0:5", "0:6", "0:9"], [], ["0:0", "0:1"], true]);
+      const runListSrc = fs.readFileSync(path.join(srcDir, "hub", "RunList.tsx"), "utf8");
+      eq("T-r117.3 source facts: an on toggle off-season is on-but-idle with its why (guns: the out-of-season gun word; lights, groomed: their own)",
+        [runListSrc.includes("g.idle ? styles.rowToggleIdle : styles.rowToggleOn"), runListSrc.includes("gunWhy === RUN_GUN_WHY.OutOfSeason"),
+          runListSrc.includes("t(HUB_LOC.runLightsSeason)"), runListSrc.includes("t(HUB_LOC.runGroomedSeason)"), textOf("runLightsSeason"), textOf("runGroomedSeason")],
+        [true, true, true, true, "Lights off: out of season", "No grooming: out of season"]);
       const tilesTsx = fs.readFileSync(path.join(srcDir, "hub", "ViewTiles.tsx"), "utf8");
       const tableTsx = fs.readFileSync(path.join(srcDir, "hub", "LiftTable.tsx"), "utf8");
       const liftsViewTsx = fs.readFileSync(path.join(srcDir, "hub", "LiftsView.tsx"), "utf8");

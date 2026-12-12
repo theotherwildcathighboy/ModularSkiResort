@@ -110,7 +110,8 @@ namespace SkiResortMod.Systems
             }
             if (RefuseBowl(e, what, source))
                 return;
-            string refusal = TrailRules.Refusal(shape);
+            // An edit may not add a major road crossing; one a save holds stays (the old shape's crossings count)
+            string refusal = TrailRules.Refusal(shape, MajorRoads(true), ShapeOf(e));
             if (refusal != null)
             {
                 Refuse(refusal, 0, $"[{what}] {SkiLog.Ent(e)}: {refusal}", source);
@@ -225,10 +226,12 @@ namespace SkiResortMod.Systems
                 return;
             }
             SkiTrail ta = EntityManager.GetComponentData<SkiTrail>(a), tb = EntityManager.GetComponentData<SkiTrail>(b);
-            if (ta.m_Kind != tb.m_Kind || (ta.m_Flags & TrailRules.FeatureMask) != (tb.m_Flags & TrailRules.FeatureMask) || ta.m_Source != tb.m_Source)
+            // The effective feature bits (a natural trail's stale bits from an older save never refuse a join)
+            int bitsA = TrailRules.JoinFeatureBits(ta.m_Kind, ta.m_Flags), bitsB = TrailRules.JoinFeatureBits(tb.m_Kind, tb.m_Flags);
+            if (ta.m_Kind != tb.m_Kind || bitsA != bitsB || ta.m_Source != tb.m_Source)
             {
-                Refuse("REFUSE_JOIN_KIND", 0, $"[join] {SkiLog.Ent(a)} + {SkiLog.Ent(b)}: kind {ta.m_Kind}/{tb.m_Kind}, features 0x{ta.m_Flags & TrailRules.FeatureMask:X}/" +
-                                               $"0x{tb.m_Flags & TrailRules.FeatureMask:X} or source {SkiLog.Ent(ta.m_Source)}/{SkiLog.Ent(tb.m_Source)} differ", source);
+                Refuse("REFUSE_JOIN_KIND", 0, $"[join] {SkiLog.Ent(a)} + {SkiLog.Ent(b)}: kind {ta.m_Kind}/{tb.m_Kind}, features 0x{bitsA:X}/" +
+                                               $"0x{bitsB:X} or source {SkiLog.Ent(ta.m_Source)}/{SkiLog.Ent(tb.m_Source)} differ", source);
                 return;
             }
             string refusal = TrailRules.Refusal(j);
@@ -361,6 +364,12 @@ namespace SkiResortMod.Systems
                 return;   // a bowl is natural: no snowmaking, no lights; closing it and its sign bit stay open
             // The pin is a conversion's and a geometry edit's, never a feature toggle's; the park flag is the park actions'
             // (TrailSystem.Park.cs)
+            // The switch to natural clears the guns and lights bits (still free; the paid steps stay paid)
+            if (TrailRules.NaturalClearsMask(t.m_Kind, k2, 0) != 0)
+            {
+                mask |= TrailRules.FeatureMask;
+                bits &= ~TrailRules.FeatureMask;
+            }
             mask = TrailRules.FeatureRequestMask(mask);
             int f2 = (t.m_Flags & ~mask) | (bits & mask);
             // a park that becomes natural is no park: the flag goes. Its layout stays dormant (saved, paid,

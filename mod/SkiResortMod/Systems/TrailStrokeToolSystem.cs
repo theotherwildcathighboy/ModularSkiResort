@@ -505,7 +505,7 @@ namespace SkiResortMod.Systems
         /// stroke being drawn, the pending trail).</summary>
         private Live Readout(TrailShape shape)
         {
-            var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape), Kind = Kind, Flags = Flags };
+            var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape, m_Trails.MajorRoads()), Kind = Kind, Flags = Flags };
             Func<float2, float> height = Height();
             live.Profile = TrailRules.Profile(shape, height);
             live.Fee = TrailRules.Fee(Kind, Flags, live.Profile.AreaM2);

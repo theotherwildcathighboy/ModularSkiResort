@@ -58,6 +58,7 @@ namespace SkiResortMod.Systems
         {
             public int Slot; public Entity Household; public int People; public byte Tourist; public byte Outing; public int SpendPerPerson; public byte Covered; public Entity Citizen;
             public byte LunchLater; public float SpendMultiplier; public byte Lunch;
+            public byte LessonDone;   // A resident who took a lesson today already (m_LessonToday): no second lesson (ScheduleJob sets it)
         }
         private const byte LunchHill = 1, LunchBase = 2;
         // RunStateKnown = score present and not held. SchoolActive = the area's score is known and its ski school is installed and not
@@ -295,6 +296,9 @@ namespace SkiResortMod.Systems
             m_SlotGate.Clear();
             m_PassWrites.Clear();
             m_PassLog.Reset();   // flushed in OnGamePreload. Nothing carries over
+            m_LessonToday.Clear();   // Memory only (a load may sell a resident a second lesson that day)
+            m_LessonTodayKey = int.MinValue;
+            m_LessonRepeatsSkipped = 0;
             m_LessonLog.Reset(); // flushed in OnGamePreload. Nothing carries over
             m_Arrivals.Clear();
             m_SlotOf.Clear();
@@ -651,6 +655,27 @@ namespace SkiResortMod.Systems
             NativeQueue<ServiceFeeSystem.FeeEvent> feeQueue = m_ServiceFeeSystem.GetFeeQueue(out JobHandle feeDeps);
             int seasonKey = JobSeasonKeyNow();
             m_JobSeasonKey = seasonKey;   // The season the job's lessons count in (ApplyAbility)
+            // A resident arrives at every new on-site spell and the lesson roll is per
+            // household and day, so a second arrival the same day paid a second lesson. One lesson per resident per day: the takers of the day.
+            int dayKey = JobDayKeyNow();
+            if (dayKey != m_LessonTodayKey)
+            {
+                m_LessonToday.Clear();
+                m_LessonTodayKey = dayKey;
+            }
+            if (m_LessonToday.Count > 0)
+            {
+                for (int i = 0; i < m_Requests.Length; i++)
+                {
+                    TicketRequest q = m_Requests[i];
+                    if (SkiMoneyRules.LessonAlreadyTaken(q.Tourist != 0, q.Citizen != Entity.Null && m_LessonToday.Contains(q.Citizen)))
+                    {
+                        q.LessonDone = 1;
+                        m_Requests[i] = q;
+                        m_LessonRepeatsSkipped++;
+                    }
+                }
+            }
             var job = new TicketJob
             {
                 Requests = m_Requests.AsArray(),
@@ -740,7 +765,10 @@ namespace SkiResortMod.Systems
                 lessonIncome += r.LessonIncome;
                 // A resident who paid for a lesson keeps what it learned (a tourist's progress leaves town with the tourist)
                 if (!quiet && r.Lessons > 0 && q.Tourist == 0 && q.Citizen != Entity.Null)
+                {
                     m_LessonTakers.Add(q.Citizen);
+                    m_LessonToday.Add(q.Citizen);   // One lesson per resident per day
+                }
                 if (!quiet && r.Lessons > 0)   // The day ledger's lessons per area (and the resident taker's area of the day)
                     SkiResortDaySystem.Current?.NoteLessons(sign, r.Lessons, q.Tourist == 0 ? q.Citizen : Entity.Null);
                 passSold += r.PassSold;
@@ -870,7 +898,7 @@ namespace SkiResortMod.Systems
             }
             // The stream only with diagnostics on: Guests [month] carries the totals.
             if (SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
-                m_LessonLog.Offer($"{lessons} lesson(s) +{income} ({LessonMultiplier:0.0#} × each area's lift ticket; first area {unit} each; share {LessonShare} %)",
+                m_LessonLog.Offer($"{lessons} lesson(s) +{income} ({LessonMultiplier:0.0#} × each area's lift ticket; first area {unit} each; share {LessonShare} %; {m_LessonRepeatsSkipped} repeat resident arrival(s) kept from a second lesson today since the load)",
                                   false, lessons, income);
         }
 
@@ -1347,7 +1375,7 @@ namespace SkiResortMod.Systems
                                     EconomyUtils.AddResources(Resource.Money, -r.DestIncome, buffer);
                                     Book(ref r, ds.DestFee, destPaid);
                                     LessonsAndSpend(ref r, buffer, money - r.DestIncome, people, destPaid, q.SpendPerPerson,
-                                                    SlotSchool(q.Slot), q.Household, qs.LessonPrice);
+                                                    SlotSchool(q.Slot) && q.LessonDone == 0, q.Household, qs.LessonPrice);
                                 }
                                 r.DestPaid = destPaid;
                                 r.Unpaid = people - destPaid;
@@ -1371,7 +1399,7 @@ namespace SkiResortMod.Systems
                             // takes lessons and spends at the lodge from what is left (shopping, not the gate).
                             r.PassHolders = people;
                             LessonsAndSpend(ref r, buffer, money, people, people, q.SpendPerPerson,
-                                            SlotSchool(q.Slot), q.Household, qs.LessonPrice);
+                                            SlotSchool(q.Slot) && q.LessonDone == 0, q.Household, qs.LessonPrice);
                             Results[i] = r;
                             continue;
                         }
@@ -1383,7 +1411,7 @@ namespace SkiResortMod.Systems
                             Book(ref r, price, paid);
                             // The lessons of the people counted, then the lodge spend of the paying guests, each from what the ticket left.
                             LessonsAndSpend(ref r, buffer, money - r.Income, people, paid, q.SpendPerPerson,
-                                            SlotSchool(q.Slot), q.Household, qs.LessonPrice);
+                                            SlotSchool(q.Slot) && q.LessonDone == 0, q.Household, qs.LessonPrice);
                         }
                     }
                     r.Paid = paid;

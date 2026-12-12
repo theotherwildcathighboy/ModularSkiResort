@@ -9,19 +9,20 @@
  * is the Today card (the header's History button opens it too), a chevron at its end and the hub's one selected
  * look (.buttonOn) while History shows; a second click returns to the view before. Same height, same tooltip.
  * Otherwise it stays the plain row, and an open card closes (this leaf reads the live row, so HubPanel subscribes none).
- * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, problems$, city$, view$.
+ * after the last ride the line reads "Closed for the night", the Today card's own state (hubRules.areaNight: lifts$ + liftRiders$).
+ * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, problems$, city$, view$, lifts$, liftRiders$.
  */
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { PROBLEM, REACH_CAUSE, city$, hubTriggers, lodgeParking$, problems$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
+import { PROBLEM, REACH_CAUSE, city$, hubTriggers, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
 import type { BuildItemId, CityStats, ProblemRow, ResortLive, ResortRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import {
-  BAND_SLOTS, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, problemClick, problemIcon, problemVariant,
+  BAND_SLOTS, areaNight, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, problemClick, problemIcon, problemVariant,
   RULE_DIST_M, SLOPESIDE_M, statusHint, statusVariant, statusWord, todayAvailable,
 } from "./hubRules";
 import type { BandRow, ProblemClick, ProblemVariant } from "./hubRules";
@@ -30,15 +31,17 @@ import { HUB_FMT, HUB_LOC, LODGE_BUILDING, SEASON_HINT_TEXT, SEASON_TIP_TEXT, ST
 import { Glyph, LocText, NotifIcon, Tip, TipLines, cx, depthValue, numArg, useUnits } from "./parts";
 import { IconText } from "./iconText";
 import { snowReportTipLines } from "./SnowReport";
-import { currentResort, resortEntries } from "./resortData";
+import { currentResort, liftsOf, resortEntries } from "./resortData";
 import styles from "./hub.module.scss";
 
-function StatusSentence({ row, live, t }: { row: ResortRow | null; live: ResortLive | null; t: Translate }): JSX.Element {
+function StatusSentence({ row, live, night, t }: { row: ResortRow | null; live: ResortLive | null; night: boolean; t: Translate }): JSX.Element {
   const v = statusVariant(row, live);
   if (v === "unlinked") return <>{t(HUB_LOC.statusUnlinked)}</>;
   if (v === "noRuns") return <>{t(HUB_LOC.statusNoRuns)}</>;
   if (v === "settling") return <>{t(HUB_LOC.statusSettling)}</>;
   if (v === "unknown" || !row || !live) return <>{"–"}</>;
+  // The Today card's Lifts word, one state for both (never "Open" over "Closed for the night")
+  if (night) return <>{t(HUB_LOC.todayLiftsNight)}</>;
   const STATE = t(STATUS_WORD[statusWord(live.status)]);
   const OPEN = numArg(live.runsOpen, Unit.Integer);
   const TOTAL = numArg(row.runs, Unit.Integer);
@@ -55,9 +58,9 @@ function StatusSentence({ row, live, t }: { row: ResortRow | null; live: ResortL
   }
 }
 
-function StatusMark({ row, live }: { row: ResortRow | null; live: ResortLive | null }): JSX.Element {
+function StatusMark({ row, live, night }: { row: ResortRow | null; live: ResortLive | null; night: boolean }): JSX.Element {
   if (row && row.kind === 1) return <Glyph src="Media/Glyphs/Warning.svg" className={cx(styles.statusMark, styles.glyphWarnTone)} />;
-  const s = live ? live.status : -1;
+  const s = !live ? -1 : night && live.status > 0 ? 1 : live.status;   // Closed for the night: the closed mark
   const shape = s === 3 ? styles.openFull : s === 2 ? styles.openPartly : s >= 0 ? styles.openClosed : null;
   return (
     <div className={styles.statusMark}>
@@ -392,12 +395,16 @@ export function StatusBlock({ statusRef, problemsRef }: {
   const live = useValue(resortLive$);
   const problems = useValue(problems$);
   const city = useValue(city$);
+  const allLifts = useValue(lifts$);
+  const riders = useValue(liftRiders$);
   const inches = useUnits().depthImperial;   // snow depth in cm or inches (Options > Weather); the temperature follows unitLoc
 
   const cur = currentResort(resortEntries(resorts), selected);
   const row = cur.row;
   const sign = row && row.kind === 1 ? null : row ? row.sign : null;
   const l = row ? liveOf(live, sign) : null;
+  // The riders snapshot is of the shown area; another area's (just switched) or a not-ready one reads not night
+  const night = !!sign && !!riders && riders.ready && sameEntity(riders.sign, sign) && areaNight(liftsOf(allLifts, sign), riders.lifts);
   const band = foldBandRows(bandRowsOf(problems, sign));   // per-lift rows of one code fold into one
   const factors = factorRowsOf(problems, sign);
   const { slots, more } = bandSlots(band);
@@ -415,8 +422,8 @@ export function StatusBlock({ statusRef, problemsRef }: {
   const todayOpen = todayOk && view === "history";
   const statusInner = (
     <>
-      <StatusMark row={row} live={l} />
-      <div className={styles.statusText}><StatusSentence row={row} live={l} t={t} /></div>
+      <StatusMark row={row} live={l} night={night} />
+      <div className={styles.statusText}><StatusSentence row={row} live={l} night={night} t={t} /></div>
       <div className={styles.statusSpacer} />
       {/* hubui round 2: the snow pair's mark (the hub's snow icon as a glyph), so "64 cm · 88%" names itself */}
       {snow && <Glyph src="Media/Game/Climate/Snow.svg" className={styles.statusSnowGlyph} />}

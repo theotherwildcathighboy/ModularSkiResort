@@ -280,6 +280,17 @@ namespace SkiResortMod.Systems
         /// <summary>A member's speed on its line: its own, capped at the party's slowest (0 or less = no cap).</summary>
         public static float CapSpeed(float own, float partyMin) => partyMin > 0f ? math.min(own, partyMin) : own;
 
+        // ------------------------------------------------------------ the way home after the last ride
+
+        /// <summary>A family waiting at its base to
+        /// go home (HomeWait) leaves together when nobody is elsewhere, after the regroup cap, or at once when the lift takes no riders (closed
+        /// for the night, the season or by the player). A closed lift's line holds nobody: the members elsewhere go home on their own.</summary>
+        public static bool HomeWaitEnds(int elsewhere, bool timedOut, bool liftTakesRiders) => elsewhere <= 0 || timedOut || !liftTakesRiders;
+
+        /// <summary>A member whose run ends home at a base waits in that line for its family only while the lift takes riders. Else it
+        /// goes home from the base at once (the caller's release, as for a skier in no family).</summary>
+        public static bool HomeWaitInLine(bool liftTakesRiders) => liftTakesRiders;
+
         // ------------------------------------------------------------ regroup (PT-4)
 
         /// <summary>A party in a line: board when every member in custody is ready here; wait while some are elsewhere and the wait since

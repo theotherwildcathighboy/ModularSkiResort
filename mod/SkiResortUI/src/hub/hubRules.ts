@@ -1807,6 +1807,14 @@ export function nightLiftIds(counts: ReadonlyArray<{ entity: Entity; closed: boo
   return s;
 }
 
+/** the area is closed for the night: the Today card's Lifts value is "night" (every counted lift closed only for the night). The
+ *  status line reads the same state, so the header never says "Open" next to "Closed for the night". counts = the liftRiders rows of
+ *  the same area (null while not ready or of another area: not night). */
+export function areaNight(lifts: readonly LiftRow[], counts: ReadonlyArray<{ entity: Entity; closed: boolean; closedWhy: number } | null | undefined> | null | undefined): boolean {
+  if (!counts) return false;
+  return todayLifts(lifts, closedLiftIds(counts), nightLiftIds(counts)).kind === "night";
+}
+
 /** Unfinished lines and lone stations of an area: lift rows minus complete lifts (never below 0).
  *  0 when the live row does not know the complete count (no live row, or
  *  liftsComplete -1: the Not linked entry, or a sign without a score result). The hub shows no number
@@ -2509,4 +2517,15 @@ export function todayEvents(a: SkiDayArea | null): { rows: SkiDayArea["events"];
   const all = (a.events ?? []).filter((e) => !!e && e.kind > 0);
   const rows = all.slice(0, SKI_DAY_EVENTS_SHOWN);
   return { rows, more: Math.max(0, all.length - rows.length) + Math.max(0, a.moreEvents | 0) };
+}
+
+/** the Trails list order. Numbered trails by their shown number ("7 Lower Chickadee" before "10 Clear Creek"), then the
+ *  unnumbered rows (cat tracks, bowls, unlinked: number 0) in C#'s order (SkiRunCatalogSystem.DisplayOrder: top height). A copy; ties keep C#'s
+ *  order (index tie-break, no reliance on a stable sort). */
+export function trailListOrder<T extends { number: number }>(rows: readonly T[]): T[] {
+  return rows.map((r, i) => ({ r, i })).sort((a, b) => {
+    const na = a.r.number > 0 ? a.r.number : Number.MAX_SAFE_INTEGER;
+    const nb = b.r.number > 0 ? b.r.number : Number.MAX_SAFE_INTEGER;
+    return na !== nb ? na - nb : a.i - b.i;
+  }).map((x) => x.r);
 }

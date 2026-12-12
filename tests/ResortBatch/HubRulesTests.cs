@@ -169,9 +169,10 @@ namespace ResortBatch
             // Status
             Eq(HubRules.Status(0, 0, 0), ResortStatus.NoRuns, w, "Status(0,0,0)");
             Eq(HubRules.Status(7, 0, 0), ResortStatus.Closed, w, "Status(7,0,0)");
-            Eq(HubRules.Status(7, 4, 1), ResortStatus.Partly, w, "Status(7,4,1)");
+            Eq(HubRules.Status(7, 4, 1), ResortStatus.Open, w, "Status(7,4,1)");   // One fully open trail = Open
             Eq(HubRules.Status(7, 0, 2), ResortStatus.Partly, w, "Status(7,0,2)");
-            Eq(HubRules.Status(7, 6, 1), ResortStatus.Partly, w, "Status(7,6,1)");
+            Eq(HubRules.Status(7, 6, 1), ResortStatus.Open, w, "Status(7,6,1)");
+            Eq(HubRules.Status(14, 13, 0), ResortStatus.Open, w, "Status(14,13,0): one trail without a lift never reads Patchy");
             Eq(HubRules.Status(7, 7, 0), ResortStatus.Open, w, "Status(7,7,0)");
             Eq(HubRules.Status(1, 1, 0), ResortStatus.Open, w, "Status(1,1,0)");
 
@@ -983,14 +984,15 @@ namespace ResortBatch
             // area was closed for the summer). The other rows stay. In season they are back.
             x.NoGuestsNearTenthsKm = 12;
             x.OffSeason = true;
-            Expect("P33b off-season: no ski-day rows", x, o,
-                P(HubProblemCode.Efficiency, 2, pct: 50, ifFixed: 69, factor: elec),
+            // Off-season the Efficiency row and its Factor rows are muted too (EfficiencyMuted); the lift row stays.
+            Expect("P33b off-season: no ski-day rows, no efficiency rows", x, o,
                 P(HubProblemCode.LiftNoPower, 2, liftIndex: 1),
-                P(HubProblemCode.RunsFlat, 1, count: 1),
-                P(HubProblemCode.Factor, 0, pct: -50, factor: elec));
+                P(HubProblemCode.RunsFlat, 1, count: 1));
             Check(HubProblems.SkiDayRowsMuted(in x), "hub P33b", "SkiDayRowsMuted is true off-season");
+            Check(HubProblems.EfficiencyMuted(in x), "hub P33b", "EfficiencyMuted is true off-season");
             x.OffSeason = false;
             Check(!HubProblems.SkiDayRowsMuted(in x), "hub P33b", "SkiDayRowsMuted is false in season");
+            Check(!HubProblems.EfficiencyMuted(in x), "hub P33b", "EfficiencyMuted is false in season");
             Expect("P33c in season: the ski-day rows are back", x, o,
                 P(HubProblemCode.Efficiency, 2, pct: 50, ifFixed: 69, factor: elec),
                 P(HubProblemCode.LiftNoPower, 2, liftIndex: 1),
@@ -1252,9 +1254,9 @@ namespace ResortBatch
                     for (int partly = 0; partly <= runs - open; partly++)
                     {
                         ResortStatus s = HubRules.Status(runs, open, partly);
-                        bool ok = (s == ResortStatus.Open) == (open == runs && runs > 0) &&
+                        bool ok = (s == ResortStatus.Open) == (open > 0 && runs > 0) &&
                                   (s == ResortStatus.Closed) == (open + partly == 0 && runs > 0) &&
-                                  (s == ResortStatus.Partly) == (open + partly > 0 && open < runs) &&
+                                  (s == ResortStatus.Partly) == (open == 0 && partly > 0 && runs > 0) &&
                                   (s == ResortStatus.NoRuns) == (runs == 0);
                         Check(ok, "hub D", $"Status({runs},{open},{partly}) = {s}");
                     }

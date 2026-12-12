@@ -164,8 +164,10 @@ namespace ResortBatch
 
             Month summer = Summer(mid);
             Print(mid.Name + ", closed summer month", summer);
-            check(summer.Cost <= 30000 && summer.Cost <= m500.Cost / 3.0, W,
-                  $"FR8 a closed summer month costs {summer.Cost:0}: at most 30,000 and a third of the winter month ({m500.Cost:0})");
+            // The summer tram runs for sightseers and bills in full (about +5,300 over its old half share).
+            // The caps moved with it: 30,000 to 32,500, a third of the winter month to 36 %.
+            check(summer.Cost <= 32500 && summer.Cost <= m500.Cost * 0.36, W,
+                  $"FR8 a closed summer month costs {summer.Cost:0}: at most 32,500 (r117: the running tram in full) and 36 % of the winter month ({m500.Cost:0})");
         }
 
         /// <summary>Mt Corwen's hill (two fixed grips, a detachable, a gondola and a tram, 5.8 km; its runs) with the lodges a mid-size
@@ -362,8 +364,9 @@ namespace ResortBatch
             foreach ((string type, double km) in r.Lifts)
             {
                 LiftTypeDef d = LiftType(type);
-                float share = d.Mover == MoverKind.Shuttle ? SkiMoneyRules.ShuttleNoOpenRunShare : SkiMoneyRules.LiftReducedShare;
-                m.Lifts += SkiMoneyRules.LiftRate(SkiMoneyRules.LiftBilling.NoOpenRun, (float)(km * 1000.0), d.FixedPerMonth, d.PerKmPerMonth, share);
+                // The summer tram runs for sightseers and bills in full; the held lifts a quarter
+                SkiMoneyRules.LiftBilling billing = d.Mover == MoverKind.Shuttle ? SkiMoneyRules.LiftBilling.Full : SkiMoneyRules.LiftBilling.NoOpenRun;
+                m.Lifts += SkiMoneyRules.LiftRate(billing, (float)(km * 1000.0), d.FixedPerMonth, d.PerKmPerMonth, SkiMoneyRules.LiftReducedShare);
             }
             foreach (string id in r.Lodges)
                 m.Upkeep += 0.1 * Lodge(id).Upkeep;

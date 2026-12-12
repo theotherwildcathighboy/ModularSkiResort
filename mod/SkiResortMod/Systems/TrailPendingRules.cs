@@ -10,6 +10,7 @@
 // Never saved: it lives in the tool only. A load, a tool switch or a mode change drops it.
 
 using System.Collections.Generic;
+using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
@@ -108,10 +109,13 @@ namespace SkiResortMod.Systems
                 m_History.RemoveAt(0);
         }
 
-        /// <summary>Why Create is off: the first piece's TrailRules.Refusal key, "REFUSE_SHAPE" for a kind without a fee, "REFUSE_MONEY"
-        /// when the city cannot pay the total; null = Create may go. <paramref name="fee"/> = the total fee of all pieces (0 when a piece
-        /// is refused or the kind is unknown).</summary>
+        /// <summary>Why Create is off: the first piece's TrailRules.Refusal key (with <paramref name="roads"/>, "REFUSE_HIGHWAY" for a
+        /// piece across a major road), "REFUSE_SHAPE" for a kind without a fee, "REFUSE_MONEY" when the city cannot pay the total; null =
+        /// Create may go. <paramref name="fee"/> = the total fee of all pieces (0 when a piece is refused or the kind is unknown).</summary>
         public static string Blocker(IReadOnlyList<TrailShape> pieces, byte kind, int flags, long money, out int fee)
+            => Blocker(pieces, kind, flags, money, null, out fee);
+
+        public static string Blocker(IReadOnlyList<TrailShape> pieces, byte kind, int flags, long money, IReadOnlyList<float2[]> roads, out int fee)
         {
             fee = 0;
             if (pieces == null || pieces.Count == 0)
@@ -119,7 +123,7 @@ namespace SkiResortMod.Systems
             long sum = 0;
             for (int i = 0; i < pieces.Count; i++)
             {
-                string refusal = TrailRules.Refusal(pieces[i]);
+                string refusal = TrailRules.Refusal(pieces[i], roads);
                 if (refusal != null)
                     return refusal;
                 int f = TrailRules.Fee(kind, flags, TrailRules.AreaM2(pieces[i]));

@@ -311,11 +311,14 @@ namespace SkiResortMod.Systems
         public const float FollowMinIntervalS = 2f;  // at most one follow per 2 s of real time
         public const float FollowQuietAfterUserS = 2f;  // no follow within 2 s of the player's own switch
 
+        /// <summary>The area's status word. Open while at least one trail is fully open: the area takes skiers, and the Trails tile
+        /// says how many.
+        /// Partly ("Patchy") only while no trail is fully open but some are partly open. Closed when none is open.</summary>
         public static ResortStatus Status(int runs, int runsOpen, int runsPartly)
         {
             if (runs <= 0)
                 return ResortStatus.NoRuns;
-            if (runsOpen >= runs)
+            if (runsOpen > 0)
                 return ResortStatus.Open;
             if (runsOpen + runsPartly <= 0)
                 return ResortStatus.Closed;
@@ -1046,7 +1049,8 @@ namespace SkiResortMod.Systems
                 if (input.Factors[i].EffectPct <= -HubRules.FactorRowMinLossPct)
                     listed++;
             }
-            bool showEfficiency = input.EfficiencyPct >= 0 &&
+            // Muted off-season (EfficiencyMuted): the resort sends its own staff home then, so the row was noise on a closed area.
+            bool showEfficiency = !EfficiencyMuted(input) && input.EfficiencyPct >= 0 &&
                                   (input.EfficiencyPct <= HubRules.EfficiencyProblemPct ||
                                    (input.EfficiencyRowWasOn && input.EfficiencyPct < HubRules.EfficiencyClearPct));
             if (showEfficiency)
@@ -1208,7 +1212,7 @@ namespace SkiResortMod.Systems
             // Only a factor that costs at least FactorRowMinLossPct points (EffectPct <= −5) gets a row. Small factors near 0 % coming and
             // going churned the band. A pure threshold, no dwell. The Overview's factor list and the Efficiency row's tooltip read these
             // rows (hubRules.ts factorRowsOf), so they follow.
-            if (input.EfficiencyPct >= 0)
+            if (input.EfficiencyPct >= 0 && !EfficiencyMuted(input))
             {
                 for (int i = 0; i < factors; i++)
                 {
@@ -1222,6 +1226,12 @@ namespace SkiResortMod.Systems
         /// <summary>True while the ski-day problem rows (cannot reach, no guests near, no parking, far from the runs) are not listed: the area is
         /// off-season (closed for the summer), so no ski day can fail. The one place of the rule (HubRulesTests P-offseason).</summary>
         public static bool SkiDayRowsMuted(in HubProblemInput input) => input.OffSeason;
+
+        /// <summary>True while the Efficiency row and its Factor rows are not listed: the area is off-season (closed for the summer). Its
+        /// lodges are closed and OffSeasonStaffSystem sends the staff home, so an "Efficiency 87 %" warning on a closed area named a loss
+        /// nobody pays now. The rows come back with the season. Lift and structure rows stay: they still matter
+        /// (a tram runs in summer).</summary>
+        public static bool EfficiencyMuted(in HubProblemInput input) => input.OffSeason;
 
         /// <summary>The CustomName of the <paramref name="n"/>-th (1-based) lone base of state 4 in `lifts` order (false when there is
         /// none). O(lifts) per call, no allocation. It is called once per paired top, and an area has a handful of lift rows.</summary>

@@ -1,3 +1,4 @@
+// The trail floods follow SkiDarkSignalSystem.FloodsOn (the night session); a flip of either value re-stamps.
 // Makes Night-gated lights on our run props follow the day/night cycle: SkiDarkSignalSystem.LightsOn (real dusk and dawn; the
 // game's fixed 18:00-06:00 Night flag where the signal falls back).
 // Why: nothing in the engine re-evaluates EffectConditionFlags.Night on a static prop. A light loaded at night therefore stays ON next day
@@ -43,7 +44,7 @@ namespace SkiResortMod.Systems
         private bool m_Disabled;
         private bool m_ErrorLogged;
         private bool m_HaveFlag;
-        private bool m_LastNight;
+        private bool m_LastNight, m_LastFloods;
         private int m_SettleRemaining;
 
         protected override void OnCreate()
@@ -126,11 +127,15 @@ namespace SkiResortMod.Systems
 
                 // The dark signal once known; until then the game's Night flag (the effects still carry their own conditions)
                 bool night = m_Dark.Known ? m_Dark.LightsOn : m_EffectFlagSystem.GetData().m_IsNightTime;
+                // The trail floods have their own gate (the night session): a flip of it re-stamps too
+                bool floods = m_Dark.Known ? m_Dark.FloodsOn : night;
 
-                bool flip = m_HaveFlag && night != m_LastNight;
+                bool floodFlip = m_HaveFlag && floods != m_LastFloods;
+                bool flip = m_HaveFlag && night != m_LastNight || floodFlip;
                 bool firstPass = !m_HaveFlag;
                 m_HaveFlag = true;
                 m_LastNight = night;
+                m_LastFloods = floods;
 
                 if (flip)
                     m_SettleRemaining = Tuning.SettlePasses;
@@ -144,7 +149,7 @@ namespace SkiResortMod.Systems
                 int stamped = StampRunProps();
                 if (flip || firstPass)
                 {
-                    Mod.Log.Info($"NightLight: {(night ? "-> NIGHT" : "-> DAY")}" +
+                    Mod.Log.Info($"NightLight: {(night ? "-> NIGHT" : "-> DAY")}, floods {(floods ? "on" : "off")}" +
                                  (firstPass ? " (initial hygiene pass)" : "") +
                                  $" — EffectsUpdated stamped on {stamped} run prop(s)" +
                                  (stamped == 0 ? " (none present — nothing to refresh)" : ""));

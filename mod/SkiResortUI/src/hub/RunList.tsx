@@ -42,6 +42,8 @@ export interface RunLineProps {
   focused: boolean;
   renaming: boolean;
   gating: boolean;
+  /** the area is off-season (hubRules.todaySummer of its live row): an on toggle reads on-but-idle. */
+  offSeason: boolean;
   onPick: (row: RunRow) => void;
   /** Toggle the rename field of this row (id = entityId(row.entity)). */
   onPen: (row: RunRow) => void;
@@ -194,21 +196,22 @@ export function featureTip(t: Translate, what: "guns" | "lights", catTrack: bool
   return [...lines, t(HUB_LOC.trailPropsSpacing)].join(" ");
 }
 
-/** One toggle of a trail row: `on` null = it does not apply here (the disabled look; the tooltip says why). */
-interface RowToggle { key: "groomed" | "guns" | "lights"; on: boolean | null; lines: string[]; onSet: (on: boolean) => void }
+/** One toggle of a trail row: `on` null = it does not apply here (the disabled look; the tooltip says why). `idle`: on, but it does
+ *  nothing in this season (the on-but-idle look; the tooltip's last line says why). */
+interface RowToggle { key: "groomed" | "guns" | "lights"; on: boolean | null; idle: boolean; lines: string[]; onSet: (on: boolean) => void }
 
 /** The three toggles of a row (pure on the row: hubRules-free so it reads RunRow directly). A trail (contract 70): Groomed on a groomed or
  *  natural trail, Snowmaking and Night lights on a groomed trail or a cat track. A 1.0.x run area: Groomed (not a cat track); its snow gun and
  *  light spacings are the detail's sliders, so those two show their state and do not click here. */
-export function rowToggles(row: RunRow, t: Translate): RowToggle[] {
+export function rowToggles(row: RunRow, t: Translate, offSeason = false, gunWhy: number = RUN_GUN_WHY.None): RowToggle[] {
   const kind = row.trailKind;
   const name = { groomed: t(HUB_LOC.runPropsGroomed), guns: t(HUB_LOC.runPropsGuns), lights: t(HUB_LOC.runPropsLights) };
   if (kind === TRAIL_KIND.Area) {
     const cat = row.kind === RUN_KIND.CatTrack;
     return [
-      { key: "groomed", on: cat ? null : row.kind !== RUN_KIND.Natural, lines: [name.groomed, t(HUB_LOC.runPropsGroomedTip)], onSet: (on) => hubTriggers.setRunGroomed(row.entity, on) },
-      { key: "guns", on: null, lines: [name.guns, t(row.gunSpacingM > 0 ? HUB_LOC.runPropsOn : HUB_LOC.runPropsOff)], onSet: () => {} },
-      { key: "lights", on: null, lines: [name.lights, t(row.lightSpacingM > 0 ? HUB_LOC.runPropsOn : HUB_LOC.runPropsOff)], onSet: () => {} },
+      { key: "groomed", on: cat ? null : row.kind !== RUN_KIND.Natural, idle: false, lines: [name.groomed, t(HUB_LOC.runPropsGroomedTip)], onSet: (on) => hubTriggers.setRunGroomed(row.entity, on) },
+      { key: "guns", on: null, idle: false, lines: [name.guns, t(row.gunSpacingM > 0 ? HUB_LOC.runPropsOn : HUB_LOC.runPropsOff)], onSet: () => {} },
+      { key: "lights", on: null, idle: false, lines: [name.lights, t(row.lightSpacingM > 0 ? HUB_LOC.runPropsOn : HUB_LOC.runPropsOff)], onSet: () => {} },
     ];
   }
   const bowl = kind === TRAIL_KIND.Bowl;
@@ -216,23 +219,32 @@ export function rowToggles(row: RunRow, t: Translate): RowToggle[] {
   const groomable = kind === TRAIL_KIND.Groomed || kind === TRAIL_KIND.Natural;
   const carries = kind === TRAIL_KIND.Groomed || catTrack;
   const needs = bowl ? t(HUB_LOC.trailBowlNote) : t(HUB_LOC.trailPropsNeedsGroomed);
+  // An on toggle that does nothing now (August) is on-but-idle, its why last. Groomed and lights rest off-season; the
+  // guns also by their own gate (RunLive.gunWhy OutOfSeason, the shoulder months too).
+  const groomedOn = groomable ? kind === TRAIL_KIND.Groomed : null;
+  const gunsOn = carries ? row.gunSpacingM > 0 : null;
+  const lightsOn = carries ? row.lightSpacingM > 0 : null;
+  const groomedIdle = !!groomedOn && offSeason;
+  const gunsIdle = !!gunsOn && (offSeason || gunWhy === RUN_GUN_WHY.OutOfSeason);
+  const lightsIdle = !!lightsOn && offSeason;
   return [
-    { key: "groomed", on: groomable ? kind === TRAIL_KIND.Groomed : null,
-      lines: [name.groomed, groomable ? t(HUB_LOC.runPropsGroomedTip) : bowl ? t(HUB_LOC.trailBowlNote) : t(HUB_LOC.trailRowGroomedCatTrack)],
+    { key: "groomed", on: groomedOn, idle: groomedIdle,
+      lines: [name.groomed, groomable ? t(HUB_LOC.runPropsGroomedTip) : bowl ? t(HUB_LOC.trailBowlNote) : t(HUB_LOC.trailRowGroomedCatTrack),
+        ...(groomedIdle ? [t(HUB_LOC.runGroomedSeason)] : [])],
       onSet: (on) => hubTriggers.setRunGroomed(row.entity, on) },
-    { key: "guns", on: carries ? row.gunSpacingM > 0 : null, lines: [name.guns, carries ? featureTip(t, "guns", catTrack) : needs],
+    { key: "guns", on: gunsOn, idle: gunsIdle, lines: [name.guns, carries ? featureTip(t, "guns", catTrack) : needs, ...(gunsIdle ? [t(HUB_LOC.runGunsSeason)] : [])],
       onSet: (on) => hubTriggers.setTrailGuns(row.entity, on) },
-    { key: "lights", on: carries ? row.lightSpacingM > 0 : null, lines: [name.lights, carries ? featureTip(t, "lights", catTrack) : needs],
+    { key: "lights", on: lightsOn, idle: lightsIdle, lines: [name.lights, carries ? featureTip(t, "lights", catTrack) : needs, ...(lightsIdle ? [t(HUB_LOC.runLightsSeason)] : [])],
       onSet: (on) => hubTriggers.setTrailLights(row.entity, on) },
   ];
 }
 
 /** The row's toggle cell: three small glyph buttons with the vanilla toggle look (the dock's glyph button: lit = the highlight gradient),
  *  each a cs2/ui Button in its own Tip. A toggle that does not apply is disabled and dim. */
-function TrailToggles({ row, t }: { row: RunRow; t: Translate }): JSX.Element {
+function TrailToggles({ row, t, offSeason, gunWhy }: { row: RunRow; t: Translate; offSeason: boolean; gunWhy: number }): JSX.Element {
   return (
     <div className={styles.rowToggles} data-toggles="1">
-      {rowToggles(row, t).map((g) => (
+      {rowToggles(row, t, offSeason, gunWhy).map((g) => (
         <Tip key={g.key} tip={<TipLines lines={g.lines} />}>
           {g.on === null ? (
             // Not a button: a disabled button takes no hover, so its tooltip (why it does not apply) would never show
@@ -240,7 +252,7 @@ function TrailToggles({ row, t }: { row: RunRow; t: Translate }): JSX.Element {
               <Glyph src={TRAIL_TOGGLE_GLYPH[g.key]} className={styles.rowToggleGlyph} />
             </div>
           ) : (
-            <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.rowToggle, g.on && styles.rowToggleOn) }}
+            <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.rowToggle, g.on && (g.idle ? styles.rowToggleIdle : styles.rowToggleOn)) }}
               selected={g.on} onSelect={() => g.onSet(!g.on)}>
               <Glyph src={TRAIL_TOGGLE_GLYPH[g.key]} className={styles.rowToggleGlyph} />
             </Button>
@@ -264,7 +276,7 @@ function RunDot({ state, hazard }: { state: number; hazard: number }): JSX.Eleme
 }
 
 function RunLineImpl(p: RunLineProps): JSX.Element {
-  const { row, live, t, samples, focused, renaming, onPick, onPen, onRename, onRenameClose } = p;
+  const { row, live, t, samples, focused, renaming, offSeason, onPick, onPen, onRename, onRenameClose } = p;
   const typeName = isRunKind(row.kind) ? t(runFeaturesEntry(row.kind, row.gunSpacingM, row.lightSpacingM)) : "";
   const name = trailLabel(row.number, row.name || typeName);   // contract 87: "12 Falcon Plunge" (number 0 = the name alone)
   const units = useUnits();   // the tooltip's area, slopes and snow depth (Options > Lengths and elevation, Slope, Weather)
@@ -297,7 +309,7 @@ function RunLineImpl(p: RunLineProps): JSX.Element {
       onMouseEnter={() => sendHoverRun(row.entity)}
     >
       <RowShell renaming={renaming} flyClass={styles.runFly} tip={renaming ? null : runTip(p, name, units, twelve)} onPick={() => onPick(row)}
-        penLines={[t(HUB_LOC.rename), t(HUB_LOC.renameTip)]} onPen={() => onPen(row)} extra={<TrailToggles row={row} t={t} />}>
+        penLines={[t(HUB_LOC.rename), t(HUB_LOC.renameTip)]} onPen={() => onPen(row)} extra={<TrailToggles row={row} t={t} offSeason={offSeason} gunWhy={live ? live.gunWhy : RUN_GUN_WHY.None} />}>
         {inner}
       </RowShell>
     </div>
