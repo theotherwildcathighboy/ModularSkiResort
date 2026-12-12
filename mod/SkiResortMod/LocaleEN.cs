@@ -2188,6 +2188,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY[Lifts]", "Lifts" },
                 { "SkiResort.Hub.TODAY[AllRunning]", "All running" },
                 { "SkiResort.Hub.TODAY[LiftsClosed]", "Closed" },
+                { "SkiResort.Hub.TODAY[LiftsNight]", "Closed for the night" },
                 { "SkiResort.Hub.TODAY_TIP[Lifts]", "A lift stops without power or with a missing section. A lift you close counts as closed, not stopped." },
                 { "SkiResort.Hub.TODAY[LastRide]", "Last ride" },
                 { "SkiResort.Hub.TODAY_TIP[LastRide]", "Latest boarding of a day skier. A long lift stops boarding earlier." },

@@ -231,7 +231,7 @@ namespace ResortBatch
             // whitespace collapsed to one space, comments kept: the checks read statement order, not layout
             string d = Flat(File.ReadAllText(day)), s = Flat(File.ReadAllText(storm)), h = Flat(File.ReadAllText(hz)), l = Flat(File.ReadAllText(led));
             Check(!d.Contains("StormHeldSeam") && d.Contains("ReadClose(baseStation, top, out bool player, out bool debris, out bool storm, out bool baseDestroyed, out bool topDestroyed); " +
-                "return HubRules.LiftClosedWhyOf(player, m_TopBlocked.Contains(baseStation), m_TopWaits.Contains(baseStation), baseDestroyed || topDestroyed, debris, storm);"),
+                "return HubRules.LiftClosedWhyOf(player, m_TopBlocked.Contains(baseStation), m_TopWaits.Contains(baseStation), baseDestroyed || topDestroyed, debris, storm, night);"),
                 "AV-W10", "ClosedWhyOf passes ReadClose's storm to LiftClosedWhyOf; no seam stub left");
             Check(s.Contains("stopped: storm (level {m_StormLevel})\"); NoteStormEvent(b, true);") && s.Contains("open again: storm over\"); NoteStormEvent(b, false);") &&
                   Count(s, "NoteStormEvent(") == 3, "AV-W10", "each storm event line raises its ledger event, once");

@@ -143,11 +143,11 @@ namespace SkiResortMod.Systems
                     // back to the nearest
                     Entity leaderCitizen = em.HasComponent<Game.Creatures.Resident>(leader) ? em.GetComponentData<Game.Creatures.Resident>(leader).m_Citizen : Entity.Null;
                     lift = EntryLift(lodge, nearest, CitizenHash(leaderCitizen), now);
-                    walk = GroupWalk(lift);
+                    walk = IntakeWalk(now, GroupWalk(lift));   // The lodge wait before the 07:30 intake counts as walk
                     if (lift != nearest && !SkiLiftDayRules.MayBoard(now + walk, deadline, RideFramesAt(lift)))
                     {
                         lift = nearest;
-                        walk = GroupWalk(lift);
+                        walk = IntakeWalk(now, GroupWalk(lift));
                     }
                     if (!SkiLiftDayRules.MayBoard(now + walk, deadline, RideFramesAt(lift)))
                         other = true;
@@ -155,6 +155,10 @@ namespace SkiResortMod.Systems
             }
             return SkiPartyRules.FirstReason(pet, unclaimed, reach, other);
         }
+
+        /// <summary>A walk of <paramref name="walk"/> frames from <paramref name="now"/> stretched so it ends no earlier than the 07:30
+        /// intake (SkiLiftDayRules.IntakeReadyAt): the party waits inside the lodge, its boot walk planned to end then.</summary>
+        private uint IntakeWalk(uint now, uint walk) => SkiLiftDayRules.IntakeReadyAt(now, walk, SkiDayRules.HourOf(m_Time.normalizedTime)) - now;
 
         /// <summary>The longest walk of the group's members (m_GroupMembers) to this lift's load point, frames.</summary>
         private uint GroupWalk(Entity lift)

@@ -35,6 +35,7 @@ namespace SkiResortMod.Systems
         // Mirrors of TrailRules (saved values that never change), so this file and AvalancheRules stay pure without TrailRules' chain.
         // Gate: LiftBatch LD-H asserts each equals its TrailRules constant.
         public const int FlagPlayerClosed = 1 << 1;   // TrailRules.FlagClosed
+        public const int FlagSnowOpen = 1 << 7;       // TrailRules.FlagOpen
         public const byte TrailKindGroomed = 1, TrailKindNatural = 2, TrailKindBowl = 4;   // TrailRules.TrailGroomed / TrailNatural / TrailBowl
 
         /// <summary>A trail takes new skiers. <paramref name="hazardsOn"/> = the "Mountain hazards" switch: off reads the player's Close
@@ -45,6 +46,15 @@ namespace SkiResortMod.Systems
         /// <summary>A hazard closes the trail: the switch is on and the trail has a reason. The one rule TakesSkiers and the signs' closed
         /// layer (TrailSignSystem.HazardClosed) share, so a rope never stands on a trail skiers still enter.</summary>
         public static bool ClosesTrail(bool hazardsOn, HazardReason hazard) => hazardsOn && hazard != HazardReason.None;
+
+        /// <summary>A run the skier graph routes new skiers onto: it takes skiers (<paramref name="takesSkiers"/>, the
+        /// catalog's Open, TakesSkiers) and its snow holds it open (FlagSnowOpen, the bit the trail signs read, TrailSignRules.ShowsClosed).
+        /// Gated by snow are the pistes only (<paramref name="trailKind"/> groomed or natural), the trails the signs rope off
+        /// (TrailSignSystem.IsPiste): a bowl (no snow-open bit, its snow stays on the grid), a cat track and a run with no SkiTrail (kind 0,
+        /// a 1.0.x area run) are not. The snow bit already carries its own hysteresis (RunSnowRules.NextState), so a "Patchy" trail does not
+        /// flip the graph each poll.</summary>
+        public static bool RoutesSkiers(bool takesSkiers, byte trailKind, int trailFlags) =>
+            takesSkiers && (!(trailKind == TrailKindGroomed || trailKind == TrailKindNatural) || (trailFlags & FlagSnowOpen) != 0);
 
         /// <summary>The lift's top offers <paramref name="runsAtTop"/> runs (open or closed), <paramref name="openRunsAtTop"/> of them open,
         /// and <paramref name="transfersAtTop"/> top transfers. Blocks boarding only for a loop lift (not <paramref name="shuttle"/>) when

@@ -399,7 +399,7 @@ namespace SkiResortMod.Systems
                 return;   // no released score: not stepped, reads in season
             m_Areas.TryGetValue(sign, out OffSeasonState st);
             bool wasKnown = st.Known, wasOff = st.Off;
-            OffSeasonRules.Step(ref st, v.Result.RunsCounted == 0, now);
+            OffSeasonRules.Step(ref st, v.Result.SeasonRuns == 0, now);   // The area-season state
             m_Areas[sign] = st;
             if (!wasKnown && st.Known)
                 m_ObservedThisPoll.Add(sign);

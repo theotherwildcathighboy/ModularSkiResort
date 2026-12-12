@@ -189,6 +189,11 @@ namespace SkiResortMod.Systems
             public double ParkValue;
             public int ParksCounted;
 
+            /// <summary>THE area-season state, as a count (derived, not a field: Equals and every layout stay as they were). The
+            /// counted runs while the area is open for skiing; 0 while it is closed for the season (SummerMode: no counted run but cat
+            /// tracks, so a cat track alone never keeps an area open). See <see cref="SeasonRunsOf"/>.</summary>
+            public int SeasonRuns => SeasonRunsOf(RunsCounted, Flags);
+
             /// <summary>Exact field compare (for the Generation). It is bit-exact in any run order, because RunsValue (and RunsValueFull and
             /// RunsCapacity) is summed in ascending order. Every field, doubles bit for bit (Same). The lift sums are ascending too and the
             /// ladder's selection is order-free. So the Result is bit-exact in any lift or lodge order.</summary>
@@ -619,6 +624,14 @@ namespace SkiResortMod.Systems
 
         /// <summary>A lit piste (the Night kind) counts toward NightRunsCounted. A lit cat track does not.</summary>
         public static bool CountsAsNight(RunFeatures f) => f.IsPiste && f.Lights;
+
+        /// <summary>The one area-season state: the area is open for skiing while a counted run other than a cat track exists (the
+        /// summer flag is clear); it is closed for the season otherwise, and this returns 0. Every surface reads it, so they agree: the lift
+        /// closure and its billing (SkiLiftChargeSystem), the ski-day claims (SkiDaySystem), the ticket gate with its lessons and passes
+        /// (SkiLiftTicketSystem, the hub's gate line), off-season staffing (OffSeasonStaffSystem), the tourism bonus and the hub's summer
+        /// note (SummerMode itself).</summary>
+        public static int SeasonRunsOf(int runsCounted, ScoreFlags flags) =>
+            (flags & ScoreFlags.SummerMode) != 0 || runsCounted < 0 ? 0 : runsCounted;
 
         /// <summary>The skiers factor of RunSkiersPerDay: natural NaturalSkiersFactor, cat track CatTrackSkiersFactor, else 1.</summary>
         public static double SkiersFactorOf(RunFeatures f) => f.IsNatural ? NaturalSkiersFactor : f.IsCatTrack ? CatTrackSkiersFactor : 1.0;

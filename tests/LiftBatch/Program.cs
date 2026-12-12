@@ -199,6 +199,7 @@ namespace LiftBatch
             R106Tests.Run(Check);   // the patrol call after a load, the lunch deck after a prop swap (PS106-*, LU106-*)
             foreach (string line in R106Tests.Report)
                 Console.WriteLine("R106  " + line);
+            R108Tests.Run(Check);   // The lift hours, the idle loop gate, the intake, snow-closed trails out of the graph (LH108-*)
             R107Tests.Run(Check);   // the open slots: the first try on duty, the late roster fills a waiting slot (PS107-*)
             foreach (string line in R107Tests.Report)
                 Console.WriteLine("R107  " + line);

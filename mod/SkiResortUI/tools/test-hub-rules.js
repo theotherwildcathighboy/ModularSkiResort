@@ -3161,7 +3161,7 @@ function run(srcDir) {
       const textOf = (k) => (hubTextTs.match(new RegExp("\\b" + k + ': \\["[^"]+", "([^"]*)"\\]')) || [, null])[1];
       const why = (cw) => { const i = R.liftWhyIndex(cw); return i < 0 ? null : (textOf("liftServiceWhy") || "").replace("{WORD}", textOf("liftServiceClosed")).replace("{REASON}", textOf(R.LIFT_WHY_WORDS[i])); };
       eq("T-haz.5 a storm hold reads \"Closed: storm\"; the player's Close and None read no reason; C# LiftClosedWhy copies LIFT_CLOSED_WHY; LiftRiders uses the hubRules table",
-        [/Storm = 6 \}/.test(hubRulesCs) && BIND.LIFT_CLOSED_WHY.Storm === 6, why(BIND.LIFT_CLOSED_WHY.Storm), why(BIND.LIFT_CLOSED_WHY.Debris), why(BIND.LIFT_CLOSED_WHY.NoTrail),
+        [/Storm = 6, Night = 7 \}/.test(hubRulesCs) && BIND.LIFT_CLOSED_WHY.Storm === 6 && BIND.LIFT_CLOSED_WHY.Night === 7, why(BIND.LIFT_CLOSED_WHY.Storm), why(BIND.LIFT_CLOSED_WHY.Debris), why(BIND.LIFT_CLOSED_WHY.NoTrail),
           why(BIND.LIFT_CLOSED_WHY.Player), why(BIND.LIFT_CLOSED_WHY.None), ridersTsx.includes("liftWhyIndex(c.closedWhy)") && ridersTsx.includes("LIFT_WHY_WORDS.map(")],
         [true, "Closed: storm", "Closed: avalanche debris", "Closed: no open trail", null, null, true]);
       // r15 (slot 9 note, contract 89): closures count. The Trails and Lifts tiles subtract them, a Running row reads Storm / Debris /
@@ -3182,6 +3182,14 @@ function run(srcDir) {
         [[...R.closedLiftIds([cnt(1, true, 1), cnt(2, false, 6), cnt(3, false, 0), null])], [...R.closedLiftIds(null)],
           R.todayLifts(twoRunning, R.closedLiftIds([cnt(1, false, 6), cnt(2, false, 0)])), R.todayLifts(twoRunning, R.closedLiftIds([cnt(1, false, 6), cnt(2, false, 4)]))],
         [[BIND.entityId(E(1)), BIND.entityId(E(2))], [], { kind: "closedSome", n: 1 }, { kind: "closed" }]);
+      const nightOf = (cs) => R.todayLifts(twoRunning, R.closedLiftIds(cs), R.nightLiftIds(cs));
+      eq("T-r108.1 nightLiftIds + todayLifts: every lift closed only for the night is Closed for the night; one closed by the player, a storm or one open is not; no night set keeps the old answer",
+        [[...R.nightLiftIds([cnt(1, false, 7), cnt(2, true, 7), cnt(3, false, 6), null])], [...R.nightLiftIds(null)],
+          nightOf([cnt(1, false, 7), cnt(2, false, 7)]), nightOf([cnt(1, true, 1), cnt(2, false, 7)]), nightOf([cnt(1, false, 6), cnt(2, false, 7)]),
+          nightOf([cnt(1, false, 7), cnt(2, false, 0)]), R.todayLifts(twoRunning, R.closedLiftIds([cnt(1, false, 7), cnt(2, false, 7)])),
+          BIND.LIFT_CLOSED_WHY.Night, textOf("todayLiftsNight"), fs.readFileSync(path.join(srcDir, "hub", "TodayCard.tsx"), "utf8").includes("todayLifts(lifts, closedIds, nightIds)")],
+        [[BIND.entityId(E(1))], [], { kind: "night" }, { kind: "closed" }, { kind: "closed" }, { kind: "closedSome", n: 1 }, { kind: "closed" },
+          7, "Closed for the night", true]);
       const tilesTsx = fs.readFileSync(path.join(srcDir, "hub", "ViewTiles.tsx"), "utf8");
       const tableTsx = fs.readFileSync(path.join(srcDir, "hub", "LiftTable.tsx"), "utf8");
       const liftsViewTsx = fs.readFileSync(path.join(srcDir, "hub", "LiftsView.tsx"), "utf8");

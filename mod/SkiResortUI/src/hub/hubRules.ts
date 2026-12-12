@@ -1784,6 +1784,14 @@ export function closedLiftIds(counts: ReadonlyArray<{ entity: Entity; closed: bo
   return s;
 }
 
+/** The base stations (entityId) of the lifts closed only for the night (closedWhy Night: outside the lift hours, not closed by
+ *  the player). The Today card says "Closed for the night" when every counted lift is one of them. */
+export function nightLiftIds(counts: ReadonlyArray<{ entity: Entity; closed: boolean; closedWhy: number } | null | undefined> | null | undefined): Set<string> {
+  const s = new Set<string>();
+  for (const c of counts ?? []) if (c && !c.closed && c.closedWhy === LIFT_CLOSED_WHY.Night) s.add(entityId(c.entity));
+  return s;
+}
+
 /** Unfinished lines and lone stations of an area: lift rows minus complete lifts (never below 0).
  *  0 when the live row does not know the complete count (no live row, or
  *  liftsComplete -1: the Not linked entry, or a sign without a score result). The hub shows no number
@@ -2407,22 +2415,26 @@ export function todayAvailable(row: ResortRow | null, live: ResortLive | null): 
   return v !== "unlinked" && v !== "noRuns" && v !== "settling" && v !== "unknown";
 }
 
-export type TodayLifts = { kind: "none" } | { kind: "all" } | { kind: "closed" } | { kind: "stopped"; n: number } | { kind: "closedSome"; n: number };
+export type TodayLifts = { kind: "none" } | { kind: "all" } | { kind: "closed" } | { kind: "night" } | { kind: "stopped"; n: number } | { kind: "closedSome"; n: number };
 
 /** The Today card's Lifts value. Unfinished lifts do not count. A lift without power, with a missing section or with its chairs
  *  stopped is stopped. A lift held for want of an open trail (LIFT_STATUS.Closed) or closed by the player (closedIds: entityId of its
- *  base station, LiftRiderCount.closed) is closed, never stopped. Stopped wins, then all closed, then some closed. */
-export function todayLifts(lifts: readonly LiftRow[], closedIds: ReadonlySet<string>): TodayLifts {
-  let counted = 0, stopped = 0, closed = 0;
+ *  base station, LiftRiderCount.closed) is closed, never stopped. Stopped wins, then all closed, then some closed. All closed and
+ *  every one of them only for the night (nightIds: closedWhy Night, outside the lift hours) is "night". */
+export function todayLifts(lifts: readonly LiftRow[], closedIds: ReadonlySet<string>, nightIds?: ReadonlySet<string>): TodayLifts {
+  let counted = 0, stopped = 0, closed = 0, night = 0;
   for (const l of lifts) {
     if (!l || l.status === LIFT_STATUS.Unfinished) continue;
     counted++;
     if (l.status === LIFT_STATUS.NoPower || l.status === LIFT_STATUS.SectionMissing || l.status === LIFT_STATUS.ChairsStopped) stopped++;
-    else if (l.status === LIFT_STATUS.Closed || closedIds.has(entityId(l.entity))) closed++;
+    else if (l.status === LIFT_STATUS.Closed || closedIds.has(entityId(l.entity))) {
+      closed++;
+      if (l.status !== LIFT_STATUS.Closed && nightIds && nightIds.has(entityId(l.entity))) night++;
+    }
   }
   if (counted === 0) return { kind: "none" };
   if (stopped > 0) return { kind: "stopped", n: stopped };
-  if (closed === counted) return { kind: "closed" };
+  if (closed === counted) return night === counted ? { kind: "night" } : { kind: "closed" };
   if (closed > 0) return { kind: "closedSome", n: closed };
   return { kind: "all" };
 }

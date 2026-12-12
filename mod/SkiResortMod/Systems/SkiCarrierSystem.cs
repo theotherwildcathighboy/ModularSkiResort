@@ -822,11 +822,17 @@ namespace SkiResortMod.Systems
         /// after any change.</summary>
         private int m_SyncedHazards = int.MinValue;
 
+        /// <summary>TrailSnowSystem.OpenVersion at the last sync. A snow-open flip re-reads every row's Open (RoutesSkiers)
+        /// without waiting for a catalog rebuild, so a trail the signs rope off takes no new skier and a lift whose top it was then
+        /// blocks (PublishTopBlocked at the open pass).</summary>
+        private int m_SyncedSnow = int.MinValue;
+
         private void SyncSpines()
         {
-            if (m_Catalog.Rebuilds != m_SyncedRebuilds)
+            if (m_Catalog.Rebuilds != m_SyncedRebuilds || TrailSnowSystem.OpenVersion != m_SyncedSnow)
             {
                 m_SyncedRebuilds = m_Catalog.Rebuilds;
+                m_SyncedSnow = TrailSnowSystem.OpenVersion;
                 if (SkiHazardSystem.Version != m_SyncedHazards)
                 {
                     // a hazard reason moved (Control -> Danger keeps Open false): the top's timed wait is rebuilt now
@@ -851,13 +857,14 @@ namespace SkiResortMod.Systems
                     run.Seen = true;
                     run.Name = row.Name;
                     run.Features = row.Features;
-                    if (run.Band != row.Band || run.Open != row.Open)
+                    bool open = RoutesSkiers(row);
+                    if (run.Band != row.Band || run.Open != open)
                     {
-                        OweOpenPass(run.Open != row.Open
-                            ? $"\"{row.Name}\" {(row.Open ? "opened" : "closed")}"
+                        OweOpenPass(run.Open != open
+                            ? $"\"{row.Name}\" {(open ? "opened" : "closed")}"
                             : $"\"{row.Name}\" band {run.Band} -> {row.Band}");   // a flag, not a geometry change
                         run.Band = row.Band;
-                        run.Open = row.Open;
+                        run.Open = open;
                         m_TopCache.Clear();
                     }
                     if (!ReferenceEquals(run.Outline, row.OutlineXZ))
@@ -882,6 +889,15 @@ namespace SkiResortMod.Systems
             if (m_RepackOwed)
                 Repack();
         }
+
+        /// <summary>The row's Open for the skier graph: the catalog's (the player's Close and a hazard) and, for a piste, its snow
+        /// (HazardRules.RoutesSkiers, LiftBatch LH108-ROUTE). One component read per row, at a sync only.</summary>
+        private bool RoutesSkiers(SkiRunCatalogSystem.RunRow row) =>
+            row.Entity != Entity.Null && EntityManager.HasComponent<SkiTrail>(row.Entity)
+                ? RoutesSkiers(row.Open, EntityManager.GetComponentData<SkiTrail>(row.Entity))
+                : row.Open;
+
+        private static bool RoutesSkiers(bool open, SkiTrail trail) => HazardRules.RoutesSkiers(open, trail.m_Kind, trail.m_Flags);
 
         private void DropRun(int i)
         {
@@ -1418,8 +1434,11 @@ namespace SkiResortMod.Systems
             CreateGearOf(line.Board == SkiCarrierRules.BoardNone ? m_Skis : m_Board, pose, line.GearSeed);
 
         /// <summary>The gear of a WALKER. A skier on foot carries the pair clamped base to base (SkiSkierSkisCarry, one bundle) when that
-        /// prefab is loaded, else the worn pair as before. A boarder's board is the same prefab in every phase.</summary>
-        private Entity CreateWalkGear(Transform pose, SkiLine line) =>
+        /// prefab is loaded, else the worn pair as before. A boarder's board is the same prefab in every phase. None on a walk to
+        /// or from a lift (<paramref name="station"/>, its base) whose area is closed for the season: a summer sightseer walks to the tram
+        /// with empty hands (SkiRiderSystem.SeasonClosedStation).</summary>
+        private Entity CreateWalkGear(Transform pose, SkiLine line, Entity station) =>
+            m_Riders.SeasonClosedStation(station) ? Entity.Null :
             line.Board == SkiCarrierRules.BoardNone && m_SkisCarry.Prefab != Entity.Null
                 ? CreateGearOf(m_SkisCarry, pose, line.GearSeed)
                 : CreateGear(pose, line);
@@ -1592,7 +1611,7 @@ namespace SkiResortMod.Systems
                     em.AddComponent<Deleted>(c.Gear);   // gear carries nobody
                 if (c.Poles != Entity.Null && Live(c.Poles))
                     em.AddComponent<Deleted>(c.Poles);
-                c.Gear = walk && (c.Flags & FlagWalkHidden) != 0 ? Entity.Null : walk ? CreateWalkGear(pose, c.Line) : CreateGear(pose, c.Line);   // hidden at the door: none
+                c.Gear = walk && (c.Flags & FlagWalkHidden) != 0 ? Entity.Null : walk ? CreateWalkGear(pose, c.Line, c.Base) : CreateGear(pose, c.Line);   // hidden at the door: none
                 c.Poles = walk ? Entity.Null : CreatePoles(pose, c.Line);   // a walker carries no poles
                 c.Carrier = carrier;
                 c.Flags &= unchecked((byte)~FlagGone);

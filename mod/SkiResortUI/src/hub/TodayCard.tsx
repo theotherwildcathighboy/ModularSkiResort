@@ -21,7 +21,7 @@ import { SKI_DAY_EVENT, entityId, isNullEntity, liftRiders$, lifts$, lodgeSeats$
 import type { LiftRow, LodgeSeatRow, ResortLive, RunRow, SkiDayArea, SkiDayEvent } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { DANGER_WORDS, closedLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, skiDayOf, sweepLine, todayEvents, todayLastRide, todayLifts, todayNewSnowCm, todaySummer } from "./hubRules";
+import { DANGER_WORDS, closedLiftIds, nightLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, skiDayOf, sweepLine, todayEvents, todayLastRide, todayLifts, todayNewSnowCm, todaySummer } from "./hubRules";
 import { todayOpen$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, twelveHour, useUnits } from "./parts";
@@ -180,8 +180,9 @@ export function TodayCard(): JSX.Element {
   // The lifts that take no riders now, by base station (hubRules.closedLiftIds): the player's Close (LiftRiderCount.closed) and,
   // any closedWhy (a storm hold, debris, a blocked top): closed, never stopped, never "All running".
   const closedIds = useMemo(() => closedLiftIds(riders && riders.ready ? riders.lifts : null), [riders]);
+  const nightIds = useMemo(() => nightLiftIds(riders && riders.ready ? riders.lifts : null), [riders]);   // Outside the lift hours
   const summer = todaySummer(l);
-  const liftsNow = todayLifts(lifts, closedIds);
+  const liftsNow = todayLifts(lifts, closedIds, nightIds);
   const lastRide = clockText(todayLastRide(lifts), twelve);
   const events = todayEvents(a);
   const report = l ? l.snowReport : null;
@@ -193,6 +194,7 @@ export function TodayCard(): JSX.Element {
   switch (liftsNow.kind) {
     case "all": liftsValue = t(HUB_LOC.todayAllRunning); break;
     case "closed": liftsValue = t(HUB_LOC.todayLiftsClosed); break;
+    case "night": liftsValue = t(HUB_LOC.todayLiftsNight); break;
     case "stopped": liftsValue = <LocText entry={HUB_FMT.todayStopped} args={{ N: numArg(liftsNow.n, Unit.Integer) }} />; break;
     case "closedSome": liftsValue = <LocText entry={HUB_FMT.todayClosedSome} args={{ N: numArg(liftsNow.n, Unit.Integer) }} />; break;
     default: liftsValue = DASH;

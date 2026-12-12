@@ -42,7 +42,7 @@ namespace SkiResortMod.Systems
     /// <summary>bindings.ts LIFT_CLOSED_WHY (gate R17), LiftRiderCount.closedWhy (contract 88): why a lift takes no new riders. None = it
     /// takes riders. Player = the Close lift check box. NoTrail = every trail at its top is closed (no top transfer). Destroyed = a station is a
     /// ruin. Debris = a slide's debris close. Opening = only a timed morning avalanche control keeps its trails shut: the line waits.</summary>
-    public enum LiftClosedWhy : byte { None = 0, Player = 1, NoTrail = 2, Destroyed = 3, Debris = 4, Opening = 5, Storm = 6 }
+    public enum LiftClosedWhy : byte { None = 0, Player = 1, NoTrail = 2, Destroyed = 3, Debris = 4, Opening = 5, Storm = 6, Night = 7 }
 
     /// <summary>bindings.ts PROBLEM (gate R17). APPEND ONLY, never renumber.</summary>
     public enum HubProblemCode : byte
@@ -248,9 +248,10 @@ namespace SkiResortMod.Systems
             plannerActive || queueRunning || sheetArea == shownArea;
 
         /// <summary>The reason word of a lift that takes no riders. The order: a ruin, a slide's debris close, the player's Close (its own check
-        /// box says it), a timed morning control (the line waits), every trail at the top closed. None while it takes riders
-        /// (HazardRules.IsClosedForRiders says none of the inputs holds).</summary>
-        public static LiftClosedWhy LiftClosedWhyOf(bool player, bool topBlocked, bool topWaits, bool destroyed, bool debris, bool storm = false)
+        /// box says it), a timed morning control (the line waits), every trail at the top closed, then outside the lift hours
+        /// (<paramref name="night"/>: Night, display only; boarding never reads it). None while it takes riders.</summary>
+        public static LiftClosedWhy LiftClosedWhyOf(bool player, bool topBlocked, bool topWaits, bool destroyed, bool debris, bool storm = false,
+                                                    bool night = false)
         {
             if (destroyed)
                 return LiftClosedWhy.Destroyed;
@@ -262,7 +263,7 @@ namespace SkiResortMod.Systems
                 return LiftClosedWhy.Player;
             if (topBlocked)
                 return topWaits ? LiftClosedWhy.Opening : LiftClosedWhy.NoTrail;
-            return LiftClosedWhy.None;
+            return night ? LiftClosedWhy.Night : LiftClosedWhy.None;   // Outside the lift hours (SkiLiftChargeSystem.IsOutOfHours)
         }
 
         /// <summary>Simulation frames after a load before the hub's live numbers are facts. The ski-day, snow and lodge systems run in the

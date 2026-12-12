@@ -923,7 +923,11 @@ namespace SkiResortMod.Systems
             bool area = m_Charge != null && m_Charge.IsLiftClosed(run.Base, run.Top);
             bool player = m_Riders != null && m_Riders.IsLiftClosedForLoop(run.Base, run.Top);   // The player's Close only
             bool occupied = m_Riders != null && m_Riders.CarrierRiders(run.Base) > 0;
-            return LiftLoopHold.ClosedForGate(area, player, occupied);
+            // Outside the carriers' hours with an empty line the tram rests too. A tram is never
+            // top-blocked, so its idle input is the hours alone
+            bool rests = m_Charge != null && m_Charge.RestsOutOfHours(run.Base, run.Top);
+            bool idle = m_Riders != null && m_Riders.IdleForLoop(run.Base, rests);
+            return LiftLoopHold.ClosedForGate(area, player, occupied, idle);
         }
 
         private SkiRiderSystem m_Riders;   // resolved lazily (GetExistingSystemManaged, never created here)

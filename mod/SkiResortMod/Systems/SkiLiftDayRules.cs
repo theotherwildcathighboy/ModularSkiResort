@@ -173,6 +173,23 @@ namespace SkiResortMod.Systems
         /// <summary>Wrap-safe "a is at or after b" for frame stamps less than half the uint range apart.</summary>
         public static bool AtOrAfter(uint a, uint b) => (int)(a - b) >= 0;
 
+        /// <summary>A skier taken in at its lodge stands in the line no earlier than
+        /// this hour, half an hour before the first chair (= LiftHoursRules.SpinUpHour, when the carriers start; LiftBatch pins the pair).
+        /// The claims still start at SkiDayRules.ClaimStartHour: an early guest waits inside the lodge (hidden, its boot walk planned to
+        /// end at the intake), never in a line.</summary>
+        public const double IntakeStartHour = SkiDayRules.LiftsOpenHour - 0.5;
+
+        /// <summary>The frame a rider taken in at <paramref name="now"/> (game hour <paramref name="hourNow"/>) stands in its line: the end
+        /// of its walk (<paramref name="walkFrames"/>), never before today's IntakeStartHour. From the intake on (and for NaN) the walk's end.</summary>
+        public static uint IntakeReadyAt(uint now, uint walkFrames, double hourNow)
+        {
+            uint ready = now + walkFrames;
+            if (!(hourNow < IntakeStartHour) || !(hourNow >= 0.0))
+                return ready;
+            uint open = now + (uint)math.ceil((IntakeStartHour - hourNow) * (FramesPerDay / 24.0));
+            return AtOrAfter(ready, open) ? ready : open;
+        }
+
         /// <summary>Line order: holding riders first (their carrier was taken away), then by the frame the rider reached the line (FIFO),
         /// then by entity index (a stable tie). Negative: a boards before b.</summary>
         public static int LineOrder(bool holdingA, uint readyA, int indexA, bool holdingB, uint readyB, int indexB)

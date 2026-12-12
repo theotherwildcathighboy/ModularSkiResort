@@ -2,7 +2,8 @@
 // station pair (transient, no save data) and uses this arithmetic. Linked into tests/LiftBatch (LoopHoldTests).
 // Chair i stands at s_i = (offset_i + PhaseOf) % L. Rebase at the resume keeps spacing (every offset shifts by the same amount).
 // GateOf fails open: a loop the census cannot explain keeps running. ExpectsLoop: a Shuttle (the tram) never owes a loop.
-// Pure file: System and Unity.Mathematics only, plus the pure siblings LiftServedRule.cs and SkiCatalog.cs. Static and
+// LiftHoursRules: the carriers' and the hub's lift hours.
+// Pure file: System and Unity.Mathematics only, plus the pure siblings LiftServedRule.cs, SkiCatalog.cs and SkiDayRules.cs. Static and
 // Burst-safe except HeldSuffix (a log string, managed callers only). net48: no double.IsFinite (use math.isfinite), no Math.Clamp.
 // Engine notes: EngineNotes/LiftLoopHold.md
 
@@ -28,6 +29,18 @@ namespace SkiResortMod.Systems
         /// or the player closed the lift (<paramref name="playerClosed"/>, SkiLiftService bit 0), and no rider of ours is on a carrier: a lift
         /// runs until it is empty, then holds. A power cut is not this input (GateOf holds an unpowered lift whatever rides it).</summary>
         public static bool ClosedForGate(bool areaClosed, bool playerClosed, bool occupied) => (areaClosed || playerClosed) && !occupied;
+
+        /// <summary>ClosedForGate with the idle input (<see cref="IdleForGate"/>): an idle lift also runs until empty, then holds.</summary>
+        public static bool ClosedForGate(bool areaClosed, bool playerClosed, bool occupied, bool idle) =>
+            (areaClosed || playerClosed || idle) && !occupied;
+
+        /// <summary>The lift has nothing to do. Outside the carriers' hours (<paramref name="restsOutOfHours"/>,
+        /// LiftHoursRules.Rests) while nobody waits in its line ready to board (<paramref name="lineWaiting"/>: a night patroller or a
+        /// last guest starts it again), or its top offers no open trail (<paramref name="topBlocked"/>, HazardRules.TopBlocksBoarding)
+        /// unless that top only waits for a timed morning control (<paramref name="topWaitsForOpening"/>: its line waits, the lift must take
+        /// it at the opening).</summary>
+        public static bool IdleForGate(bool restsOutOfHours, bool lineWaiting, bool topBlocked, bool topWaitsForOpening) =>
+            (restsOutOfHours && !lineWaiting) || (topBlocked && !topWaitsForOpening);
 
         /// <summary>The phase a held loop stands at: speed x frozenTimeS, the product ChairPinSystem.PhaseOf computes at the frozen
         /// clock, bit for bit.</summary>
@@ -69,5 +82,26 @@ namespace SkiResortMod.Systems
             string why = p > 0 && c > 0 ? p + " no power, " + c + " closed" : p > 0 ? "no power" : "closed";
             return ", " + (p + c) + " held (" + why + ")";
         }
+    }
+
+    /// <summary>The lift hours of the carriers and of the hub. The guests' hours are SkiDayRules':
+    /// the first chair at LiftsOpenHour (08:00), the closing at CloseHourOf (16:30, 21:00 with a night run). The carriers spin up
+    /// SpinUpLeadHours before the opening (SkiLiftDayRules.IntakeStartHour takes the first guests into the line then), so a line never
+    /// waits at a held lift. Pure.</summary>
+    public static class LiftHoursRules
+    {
+        /// <summary>The carriers start this long before the opening: the line forms from then on (game hours).</summary>
+        public const double SpinUpLeadHours = 0.5;
+
+        /// <summary>The hour the carriers start (07:30).</summary>
+        public const double SpinUpHour = SkiDayRules.LiftsOpenHour - SpinUpLeadHours;
+
+        /// <summary>Outside the guests' lift hours: before the opening or at or after <paramref name="closeHour"/> (the hub's "closed for
+        /// the night"). NaN reads outside.</summary>
+        public static bool OutOfHours(double hour, double closeHour) => !(hour >= SkiDayRules.LiftsOpenHour && hour < closeHour);
+
+        /// <summary>Outside the carriers' hours: before the spin-up or at or after <paramref name="closeHour"/>. A lift rests then once
+        /// its carriers and its line are empty (LiftLoopHold.IdleForGate). NaN reads outside.</summary>
+        public static bool Rests(double hour, double closeHour) => !(hour >= SpinUpHour && hour < closeHour);
     }
 }

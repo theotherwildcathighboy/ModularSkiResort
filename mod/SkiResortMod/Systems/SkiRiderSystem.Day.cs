@@ -134,6 +134,36 @@ namespace SkiResortMod.Systems
                 DebrisClosed(baseStation) || DebrisClosed(top) || SkiHazardSystem.StormHeld(baseStation));   // + a storm hold
         }
 
+        /// <summary>The loop gate's idle input (LiftLoopHold.IdleForGate, read by ChairPinSystem and TramShuttleSystem with
+        /// ClosedForGate: an idle lift runs until empty, then holds). <paramref name="restsOutOfHours"/> = SkiLiftChargeSystem.RestsOutOfHours
+        /// (outside 07:30 to the closing); a ready rider in its line (LineWaitingAt) starts it again. A top with no open trail idles too,
+        /// unless it only waits for a timed morning control. A tram is never top-blocked (SkiCarrierSystem.PublishTopBlocked).</summary>
+        public bool IdleForLoop(Entity baseStation, bool restsOutOfHours)
+        {
+            return LiftLoopHold.IdleForGate(restsOutOfHours, restsOutOfHours && LineWaitingAt(baseStation),
+                m_TopBlocked.Contains(baseStation), m_TopWaits.Contains(baseStation));
+        }
+
+        private readonly HashSet<Entity> m_ReadyLineBases = new HashSet<Entity>();
+        private uint m_ReadyLineFrame = uint.MaxValue;
+
+        /// <summary>A rider stands in this base station's line ready to board now (in line, not leaving, its walk done: ReadyAt
+        /// reached). Hidden riders still walking or on a hidden run down do not count. One walk over the table per sim frame (the
+        /// set is cached for the frame). Main thread.</summary>
+        internal bool LineWaitingAt(Entity baseStation)
+        {
+            uint now = m_Simulation.frameIndex;
+            if (now != m_ReadyLineFrame)
+            {
+                m_ReadyLineFrame = now;
+                m_ReadyLineBases.Clear();
+                foreach (Rider r in m_Riders.Values)
+                    if (r.State == CustodyState.Line && !r.Leaving && r.Host != Entity.Null && SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
+                        m_ReadyLineBases.Add(r.Host);
+            }
+            return m_ReadyLineBases.Contains(baseStation);
+        }
+
         /// <summary>The lift is closed for riders ONLY because every run at its top is in a timed morning Control
         /// (HazardRules.WaitsForOpening): its line waits for the opening (no reroute, no leaving for the day) and the ski day counts it.</summary>
         public bool WaitsForOpening(Entity baseStation, Entity top)
@@ -278,8 +308,11 @@ namespace SkiResortMod.Systems
         public LiftClosedWhy ClosedWhyOf(Entity baseStation)
         {
             TopOf(baseStation, out Entity top);
+            // Outside the lift hours the hub reads the lift closed for the night (lowest precedence: display only, boarding unchanged)
+            bool night = m_Charge != null && m_Charge.IsOutOfHours(baseStation, top);
             ReadClose(baseStation, top, out bool player, out bool debris, out bool storm, out bool baseDestroyed, out bool topDestroyed);
-            return HubRules.LiftClosedWhyOf(player, m_TopBlocked.Contains(baseStation), m_TopWaits.Contains(baseStation), baseDestroyed || topDestroyed, debris, storm);
+            return HubRules.LiftClosedWhyOf(player, m_TopBlocked.Contains(baseStation), m_TopWaits.Contains(baseStation), baseDestroyed || topDestroyed, debris, storm,
+                night);
         }
 
         /// <summary>Riders of ours on the carriers of the lift(s) at this station (base or top). Last frame's count.</summary>
@@ -758,6 +791,14 @@ namespace SkiResortMod.Systems
         }
 
         // ================================================================ top, leave, reroute
+
+        /// <summary>The lift's ski area is closed for the season (SkiLiftChargeSystem.IsSeasonClosedAt, the tram included): no ski
+        /// carrier at its top, no skis on a boot walk to or from it (IsSeasonClosedStation). Main thread.</summary>
+        internal bool SeasonClosedAt(in RideLoop loop) => m_Charge != null && m_Charge.IsSeasonClosedAt(loop.Base, loop.Top);
+
+        /// <summary><paramref name="station"/> belongs to a lift closed for the season (SkiLiftChargeSystem.IsSeasonClosedStation):
+        /// SkiCarrierSystem.CreateWalkGear gives its walkers no skis. Main thread.</summary>
+        internal bool SeasonClosedStation(Entity station) => m_Charge != null && m_Charge.IsSeasonClosedStation(station);
 
         /// <summary>The lap bookkeeping at the top, before any ski carrier.</summary>
         private TopExit DayExitAtTop(in RideLoop loop, Rider r) =>
@@ -1336,13 +1377,16 @@ namespace SkiResortMod.Systems
             Entity lift = EntryLift(lodge, nearest, CitizenHash(citizen), now);
             // On long lifts: no walk to a line where the rider could not board in time (MayBoard: by the deadline, the ride ending
             // within deadline + grace; vanilla keeps the visit). a farther entry lift that fails it falls back to the nearest.
+            // Never in the line before the intake hour (07:30): an early guest waits inside the lodge (IntakeReadyAt)
+            double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
             uint walk = SkiLiftDayRules.WalkFrames(math.distance(at.xz, LoadPointOf(lift).xz));
-            if (lift != nearest && !SkiLiftDayRules.MayBoard(now + walk, deadline, RideFramesAt(lift)))
+            if (lift != nearest && !SkiLiftDayRules.MayBoard(SkiLiftDayRules.IntakeReadyAt(now, walk, hour), deadline, RideFramesAt(lift)))
             {
                 lift = nearest;
                 walk = SkiLiftDayRules.WalkFrames(math.distance(at.xz, LoadPointOf(lift).xz));
             }
-            if (!SkiLiftDayRules.MayBoard(now + walk, deadline, RideFramesAt(lift)))
+            uint readyAt = SkiLiftDayRules.IntakeReadyAt(now, walk, hour);
+            if (!SkiLiftDayRules.MayBoard(readyAt, deadline, RideFramesAt(lift)))
                 return SkiOutingRules.SoloSkip(true, true, true, false, false);
             Anchor a = AnchorAt(lift, SkiCustodyRules.KindLineAnchor);
             if (a == null || !CanSeat(creature))
@@ -1351,7 +1395,7 @@ namespace SkiResortMod.Systems
             {
                 Body = creature, State = CustodyState.Line, Vehicle = a.Entity, Host = lift, HeldSince = now, Day = true,
                 Deadline = deadline,
-                ReadyAt = now + walk,
+                ReadyAt = readyAt,
                 Outing = outing,
             };
             if (!m_GroupGuard && InWalkingGroup(em, creature))
