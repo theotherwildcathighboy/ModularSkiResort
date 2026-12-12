@@ -86,7 +86,7 @@ namespace SkiResortMod.Systems
         public const float KeepDepthM = 0.30f;
         public const float KeepNorm = KeepDepthM / SnowHeightScaleM;
 
-        // ---- Snow settling (r121). Vanilla's snow map never settles or compacts (SnowSystem only adds and melts) and saturates at
+        // ---- Snow settling. Vanilla's snow map never settles or compacts (SnowSystem only adds and melts) and saturates at
         // kSnowHeightScale (8 m): Mt Corwen's map read 7-8 m in February (278-315 in on the hub). The map is read as snow AS FALLEN:
         // its add rate (about 0.6 m per precipitation hour on Corwen, field calibrated) is fresh snow, so its depth is the season's
         // cumulative snowfall less the melt. Our natural snow is that snow settled on the ground:
@@ -224,7 +224,7 @@ namespace SkiResortMod.Systems
             return Math.Abs(now - rawBeforeM) < SettleNoiseM ? rawBeforeM : now;
         }
 
-        // The depth a 1.0.x run not yet converted SHOWS (its mean of the map, made snow included): the r118 curve, as is up to
+        // The depth a 1.0.x run not yet converted SHOWS (its mean of the map, made snow included): a display curve, as is up to
         // LegacyShowFromM, then toward LegacyShowCapM (a full 8 m map reads 3.35 m). Its rules read the map itself (the 1.0.x model,
         // kept until the conversion). Trails, bowls and the snow report read the settled model above, not this.
         public const float LegacyShowFromM = 1.0f;

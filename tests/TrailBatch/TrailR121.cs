@@ -1,4 +1,4 @@
-// r121: the natural snow settles in the model (RunSnowRules.SettledEquilibriumM / SettleStartM / SettleStepM; TrailSnowRules.Step).
+// The natural snow settles in the model (RunSnowRules.SettledEquilibriumM / SettleStartM / SettleStepM; TrailSnowRules.Step).
 //   TB-ST1a..e  the equilibrium (a table of the closed form): 0 at 0, monotone, concave, under the raw depth; bulk densities in the settled band (250-400 kg/m3);
 //               a full 8 m map settles into the plausible base band (1.5-3.5 m)
 //   TB-ST2a..f  the step: fresh snow lands as fallen and settles toward the equilibrium (monotone, never below it); a fall takes the
@@ -197,7 +197,7 @@ namespace TrailBatch
             const float dt = 0.25f;
             // a natural trail from the climate base up 290 m (Corwen's start zone, CorwenAbove), 1 km
             TrailSnowModel m = SnowLine(1000f, 30f, TrailRules.TrailNatural, 0, 290f, 290f);
-            TrailSnowModel old = SnowLine(1000f, 30f, TrailRules.TrailNatural, 0, 290f, 290f);   // the r118 model: the bars on the map depth
+            TrailSnowModel old = SnowLine(1000f, 30f, TrailRules.TrailNatural, 0, 290f, 290f);   // the model before settling: the bars on the map depth
             float[] raw = new float[m.Count];
             RunSnowRules.PackParams p = RunSnowRules.PackParams.Default;
             uint frame = 1;

@@ -5,7 +5,7 @@
 //          ground; a glade trail's edit fells nothing (EditFells)
 // - TB-TF3 glades keep their trees: a trail drawn across another live glade trail fells nothing inside that glade's ring and all the
 //          rest of its own ring
-// - TB-TF6 r121 crowns: a crown more than CrownOverhangM over the skied width falls; members, old ground and glades keep theirs
+// - TB-TF6 crowns: a crown more than CrownOverhangM over the skied width falls; members, old ground and glades keep theirs
 // - TB-TF4 the tool paths (source scan): the stroke tool and skiResortDev.trail create and edit through TrailSystem (no fellTrees:
 //          false), TrailSystem fells on Op.Create and on Edit (the old ring, a glade trail skipped), the planner's build calls the same
 //          FellTreesIn (no felling of its own), the cat track tool opts out (its grade cleared the top), the ECS half keeps the planner's
@@ -30,7 +30,7 @@ namespace TrailBatch
             TfCrowns();
         }
 
-        // TB-TF6 (r121): a crown over the skied width falls; branch tips over the edge, members, old ground and glades stay
+        // TB-TF6: a crown over the skied width falls; branch tips over the edge, members, old ground and glades stay
         private static void TfCrowns()
         {
             TrailShape s = TrailRules.Line(new float2(0f, 0f), new float2(0f, 400f), 30f);   // walls at x = -15 and +15

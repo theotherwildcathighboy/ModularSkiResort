@@ -4,7 +4,7 @@
 //   TB-Y2a..e  the shown share: an open trail is drawn at once (one truth with the ticket gate), a closed trail whose guns
 //              or groomer build its base grows back, a closed trail with nothing made dissolves; first sight; the name follows the snow
 //   TB-Y3a..e  the legacy shown depth (an unconverted 1.0.x run): identity up to LegacyShowFromM, monotone, under the cap; a trail on an
-//              8 m map shows the settled model depth its rules read (r121)
+//              8 m map shows the settled model depth its rules read
 //   TB-Y4a..c  the sag raise: SagEdgeCapM on the drawn outline, 0 on the skirts, SagMaxM inside (no raised slab with a hard step)
 //   TB-Y5a..f  the melt: the warmth and melt rules, a warm thin trail's edge recedes and frays, the keys move with the melt step
 //   TB-Y6a..c  the trail light pool: a softer rim, a darker middle, the same far guard (the range)
@@ -100,8 +100,8 @@ namespace TrailBatch
             Check(building > 0f && building < 1f && v == 1f, "TB-Y2a", $"the D7 sequence: building {building:F2}, then open and drawn {v:F2} in the same poll");
         }
 
-        // TB-Y3 (r121: the display-only settle is retired; trails, bowls and the snow report settle in the model, TrailR121.cs TB-ST*).
-        // The r118 curve stays only as the shown depth of a 1.0.x run not yet converted (RunSnowRules.LegacyShownDepthM).
+        // TB-Y3: trails, bowls and the snow report settle in the model (TrailR121.cs TB-ST*); the display curve is only the shown depth
+        // of a 1.0.x run not yet converted (RunSnowRules.LegacyShownDepthM).
         private static void R118Settle()
         {
             bool identity = true;

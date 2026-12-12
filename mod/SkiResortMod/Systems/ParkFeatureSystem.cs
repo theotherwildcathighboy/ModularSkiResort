@@ -178,7 +178,7 @@ namespace SkiResortMod.Systems
             int from = math.clamp((int)math.floor(it.AtM / m.StepM), 0, m.Count - 1);
             int to = math.clamp((int)math.floor((it.AtM + spec.LengthM) / m.StepM), 0, m.Count - 1);
             for (int i = from; i <= to; i++)
-                if (m.WorkableDepth(i) < TerrainParkRules.PipeSnowM)   // the snow the pipe cutter shapes (TrailSnowModel.GunNatural, r121)
+                if (m.WorkableDepth(i) < TerrainParkRules.PipeSnowM)   // the snow the pipe cutter shapes (TrailSnowModel.GunNatural)
                     return false;
             return true;
         }

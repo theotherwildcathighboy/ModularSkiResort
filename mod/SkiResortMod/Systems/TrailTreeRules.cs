@@ -3,7 +3,7 @@
 // skiResortDev.trail. The ECS side is TrailSystem.Trees.cs (the search, the filter, the bulldozer's end state).
 //   * Footprint: the trunk stands inside the trail's ring (RunSourceRules.TrailRing: the left wall forward, the right wall back, no
 //     margin), even-odd point in polygon (the planner's GradeRaster.Inside, same formula).
-//   * Crowns (r121): a tree outside the ring falls too when its grown crown (LiftTreeCorridor.CrownFromSizes, the lift corridor's
+//   * Crowns: a tree outside the ring falls too when its grown crown (LiftTreeCorridor.CrownFromSizes, the lift corridor's
 //     GrowthScaleData radius, capped at MaxCrownM) reaches more than CrownOverhangM over the skied width: its trunk
 //     stands closer to the ring's edge than crown - CrownOverhangM. Branch tips over the edge stay (a cut trail's natural edge); a crown
 //     over the skiers falls. The tags, the glade and the new-ground rules below apply to crowns as to trunks (a crown that already hung

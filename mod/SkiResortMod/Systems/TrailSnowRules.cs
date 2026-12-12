@@ -88,13 +88,13 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The effective depth of segment i: the larger of the settled natural snow and the made pack. The rules and the hub
-        /// read it (one depth since r121).</summary>
+        /// read it (one depth).</summary>
         public float Depth(int i) => math.max(Natural[i] > 0f ? Natural[i] : 0f, Made[i] > 0f ? Made[i] : 0f);
 
         /// <summary>The natural snow of segment i as the gun stop reads it: as fallen (the grid's depth, the 1.0.x stop) once the settled
         /// natural snow alone holds the open bar (SkiableDepthM), else the settled depth. So the guns stop on natural snow where they did
         /// before (2.0 m as fallen) only when that snow also opens the trail: a trail with a thin made pack never sits closed with its guns
-        /// off on 2.0-2.9 m as fallen (0.72-0.91 m settled); there the guns run on (r121). The settled depth when never read.</summary>
+        /// off on 2.0-2.9 m as fallen (0.72-0.91 m settled); there the guns run on. The settled depth when never read.</summary>
         public float GunNatural(int i)
         {
             float settled = Natural[i] > 0f ? Natural[i] : 0f;
@@ -104,7 +104,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The snow on segment i there is to work with: the made pack or the natural snow as the gun stop reads it (GunNatural).
-        /// The gun stop and the halfpipe's snow test read it (r121).</summary>
+        /// The gun stop and the halfpipe's snow test read it.</summary>
         public float WorkableDepth(int i) => math.max(Made[i] > 0f ? Made[i] : 0f, GunNatural(i));
     }
 
