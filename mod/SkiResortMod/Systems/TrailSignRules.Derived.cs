@@ -232,6 +232,14 @@ namespace SkiResortMod.Systems
         public static bool ShowsClosed(int flags, bool hazardClosed, bool areaInSeason) =>
             areaInSeason && ((flags & TrailRules.FlagClosed) != 0 || (flags & TrailRules.FlagOpen) == 0 || hazardClosed);
 
+        /// <summary>The seasonal layer: the SLOW, merge and caution signs speak to skiers, so they stand only while the trail's area is in
+        /// season (as the closed layer: an area with at least one trail open by snow). A July hill shows no slow zone. Trailheads (the
+        /// name and grading), park gates and the plain signs stand all year.</summary>
+        public static bool IsSeasonal(SignKind kind) => kind == SignKind.Slow || kind == SignKind.Merge || kind == SignKind.Caution;
+
+        /// <summary>Whether a sign of <paramref name="kind"/> stands now (the seasonal layer).</summary>
+        public static bool StandsNow(SignKind kind, bool areaInSeason) => !IsSeasonal(kind) || areaInSeason;
+
         /// <summary>The ropes of a span: how many and the class (RopeSpans) of each.</summary>
         public static void RopeLayout(float widthM, out int spans, out float classM)
         {

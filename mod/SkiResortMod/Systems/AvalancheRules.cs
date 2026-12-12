@@ -29,6 +29,11 @@
 //   Not covered: closed at H >= CloseAt until H < ReopenAt (hysteresis, often into the next day as the 24 h window slides on). A control
 //   closure already decided runs to its end when the coverage goes (a coverage flicker never wipes a saved control time).
 //   A trail that becomes covered while risk-closed: patrol takes over, closed RiseCloseHours, then open.
+//   Experts' hold: a covered Experts-only trail (double black) opens after the rest when its area's danger word is Considerable or
+//   higher. The morning decision reads the area's danger when it is above the trail's own, and the trail opens ExpertsHoldHours after
+//   that control time; at High or Extreme it stays closed all day (until the night close). An area that reaches Considerable later in the
+//   day closes it RiseCloseHours (the rise closure, once a day). The area's danger is the highest H of its
+//   trails that can slide (the hub's word), so a groomed steep trail does not open with the cruisers on a big storm day.
 // Frame stamps are i32 (as SkiTrailSnow.m_GroomFrame): compare with a signed difference (FrameAfter), never with < on raw values.
 
 using System;
@@ -150,6 +155,27 @@ namespace SkiResortMod.Systems
         public static DangerLevel LevelOf(double h) =>
             !(h >= ModerateAt) ? DangerLevel.Low : h < ConsiderableAt ? DangerLevel.Moderate : h < HighAt ? DangerLevel.Considerable
             : h < ExtremeAt ? DangerLevel.High : DangerLevel.Extreme;
+
+        /// <summary>The experts' hold (file header): an Experts-only trail opens this many hours after the control time of its area's danger.</summary>
+        public const double ExpertsHoldHours = 2.0;
+
+        /// <summary>Whether the experts' hold applies: an Experts-only trail in an area whose danger word is Considerable or higher.</summary>
+        public static bool ExpertsHeld(bool expertsOnly, double areaH) => expertsOnly && LevelOf(areaH) >= DangerLevel.Considerable;
+
+        /// <summary>The danger the morning decision reads: the trail's own, or under the experts' hold the area's when that is higher.</summary>
+        public static double MorningDanger(double h, double areaH, bool expertsOnly) =>
+            ExpertsHeld(expertsOnly, areaH) ? Math.Max(h, areaH) : h;
+
+        /// <summary>The hour a trail controlled this morning opens: ControlOpenHour of the morning danger, ExpertsHoldHours later under the
+        /// experts' hold, and the night close (closed all day) when the area is at High or above.</summary>
+        public static double MorningOpenHour(double h, double areaH, bool expertsOnly)
+        {
+            if (!ExpertsHeld(expertsOnly, areaH))
+                return ControlOpenHour(h);
+            if (LevelOf(areaH) >= DangerLevel.High)
+                return SkiDayRules.NightCloseHour;
+            return ControlOpenHour(MorningDanger(h, areaH, true)) + ExpertsHoldHours;
+        }
 
         /// <summary>The hour of the day a controlled trail opens: the first chair (09:00) + (1 + 2H) h.</summary>
         public static double ControlOpenHour(double h) => ControlOpenBaseHour + ControlMinHours + ControlPerDangerHours * math.saturate(h);
@@ -333,8 +359,10 @@ namespace SkiResortMod.Systems
 
         /// <summary>One hourly (or on-demand) pass over one trail. <paramref name="h"/> = this pass's danger, <paramref name="prevH"/> =
         /// the last pass's (this load; NaN at the first pass: no rise). <paramref name="hourOfDay"/> 0..24, <paramref name="dayKey"/> the
-        /// calendar day (SkiDayRules.DayKey). Writes only OwnMask bits, UntilFrame and DayKey.</summary>
-        public static HazardState Step(HazardState s, double h, double prevH, bool covered, uint now, double hourOfDay, int dayKey)
+        /// calendar day (SkiDayRules.DayKey). Writes only OwnMask bits, UntilFrame and DayKey. <paramref name="areaH"/> = the area's danger
+        /// this pass and <paramref name="expertsOnly"/> = an Experts-only trail (the experts' hold, file header); NaN / false: none.</summary>
+        public static HazardState Step(HazardState s, double h, double prevH, bool covered, uint now, double hourOfDay, int dayKey,
+                                       double areaH = double.NaN, bool expertsOnly = false)
         {
             bool risk = (s.Flags & FlagRiskClosed) != 0;
             if (!covered)
@@ -356,21 +384,22 @@ namespace SkiResortMod.Systems
                 if (hourOfDay >= ControlHour && s.DayKey != dayKey)
                 {
                     s.DayKey = dayKey;
-                    bool control = h >= ControlAt;
+                    bool control = MorningDanger(h, areaH, expertsOnly) >= ControlAt;
                     s.Flags = control ? s.Flags | FlagControlToday : s.Flags & ~FlagControlToday;
                     s.Flags &= ~FlagRiseToday;
                     if (control)
                     {
-                        double toOpen = ControlOpenHour(h) - hourOfDay;
+                        double toOpen = MorningOpenHour(h, areaH, expertsOnly) - hourOfDay;
                         if (toOpen > 0.0)
                             s.UntilFrame = Later(s.UntilFrame, FrameIn(now, toOpen), now);
                     }
                 }
                 else if (hourOfDay >= ControlHour && s.DayKey == dayKey && (s.Flags & (FlagControlToday | FlagRiseToday)) == 0 &&
-                         prevH < ControlAt && h >= ControlAt)
+                         prevH < ControlAt && MorningDanger(h, areaH, expertsOnly) >= ControlAt)
                 {
                     // One rise closure a day, and none after a morning control (H wobbling around 0.30 as hours leave the
-                    // 24 h window gave a 2 h closure per upward crossing)
+                    // 24 h window gave a 2 h closure per upward crossing). An Experts-only trail closes the same way when its area
+                    // reaches Considerable during the day (the experts' hold: control first)
                     s.Flags |= FlagRiseToday;
                     s.UntilFrame = Later(s.UntilFrame, FrameIn(now, RiseCloseHours), now);
                 }

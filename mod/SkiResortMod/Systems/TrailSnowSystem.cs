@@ -464,23 +464,14 @@ namespace SkiResortMod.Systems
         /// <summary>Whether a trail's guns made snow on any segment in the last pass (plumes, the hub's gun line).</summary>
         internal bool GunsMaking(Entity trail) => m_Models.TryGetValue(trail, out TrailSnowModel m) && TrailSnowRules.AnyMaking(m);
 
-        /// <summary>Whether the guns make snow on the segment nearest <paramref name="xz"/> (a plume at that gun).</summary>
+        /// <summary>Whether the guns make snow on the segment a gun at <paramref name="xz"/> stands beside (a plume at that gun):
+        /// false for a gun farther than the trail's half width plus TrailSnowRules.GunReachM from its spine.</summary>
         internal bool GunsMakingAt(Entity trail, float2 xz)
         {
-            if (!m_Models.TryGetValue(trail, out TrailSnowModel m) || m.Count == 0)
+            if (!m_Models.TryGetValue(trail, out TrailSnowModel m))
                 return false;
-            int best = 0;
-            float bd = float.MaxValue;
-            for (int i = 0; i < m.Count; i++)
-            {
-                float d = math.distancesq(m.Pos[i], xz);
-                if (d < bd)
-                {
-                    bd = d;
-                    best = i;
-                }
-            }
-            return (m.Flags[best] & TrailSnowRules.SegMaking) != 0;
+            int seg = TrailSnowRules.GunSegment(m, xz);
+            return seg >= 0 && (m.Flags[seg] & TrailSnowRules.SegMaking) != 0;
         }
 
         /// <summary>Hook: skiers on each segment per hour over the trail's capacity per hour (null = the CCC estimate).</summary>

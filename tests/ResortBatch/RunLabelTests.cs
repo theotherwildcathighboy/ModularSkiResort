@@ -357,6 +357,10 @@ namespace ResortBatch
             Check(RunLabelRules.VertexByte(214) == 171 && RunLabelRules.VertexByte(48) == 8 && RunLabelRules.VertexByte(40) == 5, W,
                   $"the European red 214,48,40 goes in as {RunLabelRules.VertexByte(214)},{RunLabelRules.VertexByte(48)},{RunLabelRules.VertexByte(40)}");
             Check(RunLabelRules.VertexByte(10) == 1, W, "the linear toe: 10 -> 0.003 -> 1");
+            // The plan view's labels (ResortPlanLabelSystem) go through the same conversion: the cat track yellow 240,209,71 -> linear
+            // 0.871, 0.638, 0.063 -> 222,163,16 (hand values); its lift names stay white
+            Check(RunLabelRules.VertexByte(240) == 222 && RunLabelRules.VertexByte(209) == 163 && RunLabelRules.VertexByte(71) == 16, W,
+                  $"the plan view's cat track yellow 240,209,71 goes in as {RunLabelRules.VertexByte(240)},{RunLabelRules.VertexByte(209)},{RunLabelRules.VertexByte(71)}");
             Check(RunLabelRules.NamesShown(0) && RunLabelRules.NamesShown(1) && !RunLabelRules.NamesShown(2), W,
                   "Name and marker, Name only: shown; Marker only: hidden (DistrictVisibilityUtils.IsNameVisible)");
         }

@@ -76,6 +76,12 @@ namespace SkiResortMod.Systems
             public readonly List<Entity> ClosureSigns = new List<Entity>();
             public readonly List<float3> ClosureAt = new List<float3>();
             public bool ClosedShown;
+            /// <summary>The trail's seasonal signs (TrailSignRules.IsSeasonal: slow, merge, caution; planned with the trail, stood only while
+            /// its area is in season), their props and ground points, and whether they stand.</summary>
+            public readonly List<SignSpot> Seasonal = new List<SignSpot>();
+            public readonly List<Entity> SeasonalSigns = new List<Entity>();
+            public readonly List<float3> SeasonalAt = new List<float3>();
+            public bool SeasonShown;
         }
 
         private struct Pending
@@ -84,6 +90,8 @@ namespace SkiResortMod.Systems
             public SignSpot Spot;
             /// <summary>A closure rope set (stood into Standing.ClosureSigns).</summary>
             public bool Closure;
+            /// <summary>A seasonal sign (stood into Standing.SeasonalSigns).</summary>
+            public bool Seasonal;
         }
 
         private TrailSystem m_Trails;
@@ -412,6 +420,7 @@ namespace SkiResortMod.Systems
                 st.Key = key;
                 changed++;
                 st.Closures.Clear();
+                st.Seasonal.Clear();
                 foreach (SignSpot s in m_ByTrail[i])
                 {
                     if (s.Kind == SignKind.Closure)
@@ -419,11 +428,18 @@ namespace SkiResortMod.Systems
                         st.Closures.Add(s);   // The live layer stands them while the trail shows closed
                         continue;
                     }
+                    if (TrailSignRules.IsSeasonal(s.Kind))
+                    {
+                        st.Seasonal.Add(s);   // The live layer stands them while the area is in season
+                        continue;
+                    }
                     m_Queue.Add(new Pending { Trail = trail, Spot = s });
                     queued++;
                 }
                 if (m_ClosedNow.TryGetValue(trail, out bool closedNow) && closedNow)
                     queued += ShowClosures(trail, st, true);
+                if (m_SeasonNow.TryGetValue(trail, out bool inSeason) && inSeason)
+                    queued += ShowSeasonal(trail, st, true);
             }
             var gone = new List<Entity>();
             foreach (KeyValuePair<Entity, Standing> kv in m_Standing)
@@ -447,11 +463,15 @@ namespace SkiResortMod.Systems
                 m_TrailheadOf.Remove(e);
             m_Deletes.AddRange(st.Signs);
             m_Deletes.AddRange(st.ClosureSigns);
+            m_Deletes.AddRange(st.SeasonalSigns);
             st.Signs.Clear();
             st.At.Clear();
             st.ClosureSigns.Clear();
             st.ClosureAt.Clear();
             st.ClosedShown = false;
+            st.SeasonalSigns.Clear();
+            st.SeasonalAt.Clear();
+            st.SeasonShown = false;
             m_Queue.RemoveAll(p => p.Trail == trail);
         }
 
@@ -485,14 +505,14 @@ namespace SkiResortMod.Systems
                 Pending p = m_Queue[i];
                 if (!m_Standing.TryGetValue(p.Trail, out Standing st))
                     continue;
-                List<Entity> into = p.Closure ? st.ClosureSigns : st.Signs;
+                List<Entity> into = p.Closure ? st.ClosureSigns : p.Seasonal ? st.SeasonalSigns : st.Signs;
                 int before = into.Count;
                 if (!Stand(p.Spot, ref heights, into, out float3 at))
                 {
                     m_BurstSkipped++;
                     continue;
                 }
-                (p.Closure ? st.ClosureAt : st.At).Add(at);
+                (p.Closure ? st.ClosureAt : p.Seasonal ? st.SeasonalAt : st.At).Add(at);
                 if (m_StandStrip != Entity.Null)
                     m_TrailheadOf[m_StandStrip] = p.Trail;   // The Write Everywhere name (SkiSignWe.TrailheadName) reads the strip, not the header
                 StandingCount += into.Count - before;
@@ -567,7 +587,7 @@ namespace SkiResortMod.Systems
             int junctions = CheckJunctionHeights(ref heights), moved = 0;
             foreach (Standing st in m_Standing.Values)
             {
-                if (Drifted(st.At, ref heights) || Drifted(st.ClosureAt, ref heights))
+                if (Drifted(st.At, ref heights) || Drifted(st.ClosureAt, ref heights) || Drifted(st.SeasonalAt, ref heights))
                 {
                     st.Key = 0;   // re-stood by the next re-plan
                     moved++;
