@@ -55,6 +55,10 @@
     <Compile Include="Relief.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailMapRules.cs" Link="TrailMapRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRibbonRules.cs" Link="TrailRibbonRules.cs" />
+    <!-- r109 P6: the skiers stand on the ribbon (SR-1..SR-4, SkierRibbon.cs); SkiCarrierRules for the gear pose (SC-12R / SC-16R) -->
+    <Compile Include="SkierRibbon.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkierRibbonRules.cs" Link="SkierRibbonRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCarrierRules.cs" Link="SkiCarrierRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailPropRules.cs" Link="TrailPropRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunPropPlacerRules.cs" Link="RunPropPlacerRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunPropDensityRules.cs" Link="RunPropDensityRules.cs" />

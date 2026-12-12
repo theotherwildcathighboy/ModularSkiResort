@@ -25,6 +25,7 @@
 // - SC-15 gear colors: the replayed MeshColorSystem pick; 100 riders give at least 5 of the 6 worn colors (skis / board and poles apart).
 // - SC-16 the board on the terrain: flat on any cross slope with no lean, nose and tail above the snow, no edge deeper than 0.035 m.
 //         The skis get the same lift (BoardLift, at most 0.03 m along the terrain normal; DECISIONS 724): SC-12 gates their edge.
+//         Both measure the terrain; TrailBatch SC-12R / SC-16R measure the same gear against the drawn trail ribbon (SkierRibbonRules).
 // - SC-P  host cost: 1,000 carriers posed and advanced per frame (managed .NET, no Burst: an upper bound of the job's worker time).
 
 using System;

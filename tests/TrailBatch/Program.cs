@@ -24,6 +24,8 @@
 // - T338 (Determinism.cs, TB-JS21..TB-JS24): one plan per city (shuffled inputs), the whole footprint clear, stations, unsigned reasons
 // - T355c (Park.cs, TB-PK1..TB-PK8): terrain park features (TerrainParkRules.cs): placement, the halfpipe, Auto line, re-projection, money, season
 // - r29 (Closed.cs, TB-CL1..TB-CL5): the hub's Closed check: FlagClosed set and clear, no other bit, the save round trip, the readers' bit
+// - SkierRibbon.cs (SR-1..SR-4): the skiers stand on the drawn ribbon (SkierRibbonRules vs TrailRibbonRules.Lay), the ramps, and
+//   SC-12R / SC-16R: the ski and board edges measured against the ribbon (LiftBatch SC-12 / SC-16 measure them against the terrain)
 // Run from the repo root: dotnet run --project tests/TrailBatch/TrailBatch.csproj -c Release
 // Prints `FAIL  where: msg` lines and one SUMMARY line. Environment.ExitCode = failures (the LiftBatch convention).
 
@@ -87,6 +89,7 @@ namespace TrailBatch
             TrailTreeTests();   // r17: trails fell trees like the planner
             EdgeFixTests();   // r19: the drape, round ends, the debris outline, the glade log (TrailEdgeFix.cs)
             AvaLookTests();   // r21: the slide look and the mesh frame (AvaLook.cs)
+            SkierRibbonTests();   // the skiers stand on the drawn ribbon (SkierRibbon.cs, SR-1..SR-4)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

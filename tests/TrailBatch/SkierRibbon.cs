@@ -1,0 +1,312 @@
+// The skiers stand on the drawn trail ribbon (SkierRibbonRules), not on the terrain under it.
+//   SR-1  the surface: on laid ribbons (TrailRibbonRules.Lay: straight, S bend, a narrow trail, a widening trail, snow depths 0.35 to
+//         1.5 m), SkierRibbonRules.SurfaceLift equals the plan's lift at every grid vertex of the lane (the formula copy, within 2 mm),
+//         and MeshLift at every skier position (the usable lane, every 0.5 m across and 1.5 m along) matches the mesh's bilinear lift
+//         within 0.01 m on whole cells, the round ends included; bare ground gives 0. A ribbon rewrite that moves the surface fails here.
+//   SR-2  thin snow (patches): the skier stands at the cover share of the top; the error against the drawn patches is reported, the
+//         mean gated (the patches are not modeled: PatchNoise is not Burst-safe).
+//   SR-3  the ramps: PathShare is 1 on the spine part and 0 ExitRampM before the entry and after the end; a skier crossing from full
+//         snow onto bare ground, the "Snow on trails" toggle and a load never move the lift more than MaxRateMps x dt in a frame, at 1x
+//         and 8x; Approach reaches the target.
+//   SR-4  SC-12R / SC-16R: the inside ski edge (SC-12's boot point) and the board's base edges (SC-16's stations) measured against the
+//         RIBBON at their own plan point, for fall lines 0..35 deg, travel 0..90 deg off them, leans -25..25 deg, at skier positions over
+//         a laid ribbon: in the flat middle within SC-12's 0.04 m and SC-16's 0.035 m; at the lane edges, where the mesh rises across
+//         the wall feather under gear that lies on the terrain normal, 0.01 m more. The same pose on the terrain (the older
+//         placement) is reported and must sink: it is the playtest's sunk gear.
+
+using System;
+using SkiResortMod.Systems;
+using Unity.Mathematics;
+
+namespace TrailBatch
+{
+    internal static partial class Program
+    {
+        private static void SkierRibbonTests()
+        {
+            SrSurface();
+            SrThinSnow();
+            SrRamps();
+            SrGearOnRibbon();
+        }
+
+        /// <summary>The plan's lift at (at, off) in its own parameters: rows evenly spaced along the trail, columns evenly across each row
+        /// (no slide: no jitter), bilinear in the cell (the mesh's two triangles differ from it by far under the gate).</summary>
+        private static float PlanLift(RibbonPlan p, float at, float off, out bool whole, out float half)
+        {
+            float fk = math.clamp(at / p.LengthM * (p.Rows - 1), 0f, p.Rows - 1);
+            int k = math.min((int)fk, p.Rows - 2);
+            float v = fk - k;
+            float l0 = RowLift(p, k, off, out int c0, out float h0), l1 = RowLift(p, k + 1, off, out int c1, out float h1);
+            whole = p.Part[p.CellIndex(k, c0)] == 2 && p.Part[p.CellIndex(k, math.min(c1, p.Cols - 2))] == 2;
+            half = math.lerp(h0, h1, v);
+            return math.lerp(l0, l1, v);
+        }
+
+        private static float RowLift(RibbonPlan p, int k, float off, out int c, out float half)
+        {
+            float2 a = p.Xz[k * p.Cols], b = p.Xz[k * p.Cols + p.Cols - 1];
+            half = 0.5f * math.distance(a, b);
+            float fc = math.clamp((off + half) / math.max(2f * half, 1e-3f) * (p.Cols - 1), 0f, p.Cols - 1);
+            c = math.min((int)fc, p.Cols - 2);
+            float u = fc - c;
+            return math.lerp(p.Lift[k * p.Cols + c], p.Lift[k * p.Cols + c + 1], u);
+        }
+
+        private static TrailShape SBend()
+        {
+            var s = new TrailShape(31);
+            for (int i = 0; i < s.Count; i++)
+            {
+                float d = i * 10f;
+                s.Pos[i] = new float2(25f * math.sin(d / 60f), d);
+                s.Width[i] = 34f;
+            }
+            return s;
+        }
+
+        private static TrailShape Widening()
+        {
+            var s = new TrailShape(21);
+            for (int i = 0; i < s.Count; i++)
+            {
+                s.Pos[i] = new float2(0f, i * 10f);
+                s.Width[i] = math.lerp(14f, 44f, i / 20f);
+            }
+            return s;
+        }
+
+        private static void SrSurface()
+        {
+            var cases = new (string Name, TrailShape Shape, Func<float, float> Depth, uint Seed)[]
+            {
+                ("straight 30 m, 1.0 m snow", TrailRules.Line(float2.zero, new float2(0f, 200f), 30f), _ => 1.0f, 7u),
+                ("S bend 34 m, 0.35-1.5 m", SBend(), at => 0.35f + 1.15f * math.saturate(at / 300f), 41u),
+                ("narrow 12 m, 0.6 m", TrailRules.Line(float2.zero, new float2(0f, 160f), 12f), _ => 0.6f, 1234u),
+                ("widening 14-44 m, 0.8 m", Widening(), _ => 0.8f, 99u),
+            };
+            float worstAll = 0f;
+            string report = "";
+            foreach (var cs in cases)
+            {
+                RibbonPlan p = TrailRibbonRules.Lay(cs.Shape, at => Seg(cs.Depth(at)), null, cs.Seed);
+                float len = p.LengthM, worst = 0f, worstEnd = 0f, sumAbs = 0f, worstVertex = 0f;
+                float2 ends = 0.5f * new float2(cs.Shape.Width[0], cs.Shape.Width[cs.Shape.Count - 1]);
+                int n = 0;
+                string worstAt = "", worstEndAt = "";
+                // the formula at the plan's own vertices (rows evenly along, columns evenly across): the copy, without the mesh's
+                // interpolation (the widening trail's round ends read the end row's half width there, the skier's the local one)
+                for (int k = 0; k < p.Rows; k++)
+                {
+                    float at = len * k / (p.Rows - 1), half = 0.5f * math.distance(p.Xz[k * p.Cols], p.Xz[k * p.Cols + p.Cols - 1]);
+                    for (int c = 0; c < p.Cols; c++)
+                    {
+                        float off = math.lerp(-half, half, (float)c / (p.Cols - 1));
+                        if (p.Field[k * p.Cols + c] <= 0f || half - math.abs(off) < SkiCarrierRules.EdgeMarginM)
+                            continue;
+                        float mine = SkierRibbonRules.SurfaceLift(SkierRibbonRules.CenterLift(cs.Depth(at), cs.Seed), half, off, at, len, cs.Seed, ends);
+                        float d = mine - p.Lift[k * p.Cols + c];
+                        if (math.abs(d) > math.abs(worstVertex))
+                            worstVertex = d;
+                    }
+                }
+                Check(math.abs(worstVertex) <= 0.002f, "SR-1e",
+                      $"{cs.Name}: the formula {worstVertex:0.000} m off the plan at a grid vertex");
+                for (float at = 0.5f; at < len - 0.5f; at += 1.5f)
+                {
+                    PlanLift(p, at, 0f, out _, out float halfC);
+                    float usable = math.max(0f, halfC - SkiCarrierRules.EdgeMarginM);
+                    // the round ends and the end taper: the lift curves within a grid cell there, the mesh draws it in straight pieces
+                    bool nearEnd = math.min(at, len - at) < halfC + TrailRibbonRules.EndTaperM + TrailRibbonRules.EndInsetMaxM;
+                    for (float off = -usable; off <= usable + 1e-3f; off += 0.5f)
+                    {
+                        float plan = PlanLift(p, at, off, out bool whole, out float half);
+                        if (!whole)
+                            continue;
+                        float mine = SkierRibbonRules.MeshLift(SkierRibbonRules.CenterLift(cs.Depth(at), cs.Seed), half, off, at, len, cs.Seed, p.Cols, ends);
+                        float d = mine - plan;
+                        sumAbs += math.abs(d);
+                        n++;
+                        string here = $"at {at:0.0} off {off:0.0} (plan {plan:0.000}, skier {mine:0.000})";
+                        if (nearEnd)
+                        {
+                            if (math.abs(d) > math.abs(worstEnd))
+                            {
+                                worstEnd = d;
+                                worstEndAt = here;
+                            }
+                        }
+                        else if (math.abs(d) > math.abs(worst))
+                        {
+                            worst = d;
+                            worstAt = here;
+                        }
+                    }
+                }
+                Check(n > 200, "SR-1a", $"{cs.Name}: {n} skier positions on whole cells");
+                Check(math.abs(worst) <= 0.01f, "SR-1b", $"{cs.Name}: the skier {worst:0.000} m off the ribbon at {worstAt}");
+                Check(math.abs(worstEnd) <= 0.01f, "SR-1b", $"{cs.Name}: near an end the skier {worstEnd:0.000} m off the ribbon at {worstEndAt}");
+                worstAll = math.max(worstAll, math.abs(worst));
+                report += $"{cs.Name}: worst {worst:0.000} m (near the ends {worstEnd:0.000}, at a vertex {worstVertex:0.000}), " +
+                          $"mean |d| {sumAbs / math.max(1, n):0.0000} m over {n}; ";
+            }
+            // bare ground draws nothing: the skier stands on the terrain
+            Check(SkierRibbonRules.CenterLift(0f, 7u) == 0f && SkierRibbonRules.CenterLift(TrailRibbonRules.PatchyNoneM * 0.5f, 7u) == 0f, "SR-1c",
+                  "bare ground: no lift");
+            Check(SkierRibbonRules.SurfaceLift(0f, 15f, 0f, 100f, 200f, 7u) == 0f && SkierRibbonRules.MeshLift(0f, 15f, 0f, 100f, 200f, 7u, 13) == 0f, "SR-1c", "no center lift: none at the lane");
+            // the interior: base + depth lift + bias, the cap on deep snow
+            float deep = SkierRibbonRules.CenterLift(5f, 7u);
+            Check(math.abs(deep - (TrailRibbonRules.BaseLiftM + TrailRibbonRules.MaxDepthLiftM + TrailRibbonRules.OverlapBias(7u))) < 1e-6f, "SR-1d",
+                  $"deep snow lift {deep}");
+            Console.WriteLine($"SR-1  surface: {report}worst of all {worstAll:0.000} m");
+        }
+
+        private static void SrThinSnow()
+        {
+            TrailShape s = TrailRules.Line(float2.zero, new float2(0f, 240f), 30f);
+            foreach (float depth in new[] { 0.08f, 0.15f, 0.24f })
+            {
+                RibbonPlan p = TrailRibbonRules.Lay(s, _ => Seg(depth), null, 5u);
+                float center = SkierRibbonRules.CenterLift(depth, 5u), top = center / math.max(TrailRibbonRules.Cover(depth), 1e-3f);
+                float worstSink = 0f, worstFloat = 0f, sum = 0f;
+                int n = 0;
+                for (float at = 10f; at < p.LengthM - 10f; at += 1.5f)
+                    for (float off = -12f; off <= 12f; off += 0.5f)
+                    {
+                        float plan = PlanLift(p, at, off, out bool whole, out float half);
+                        float mine = SkierRibbonRules.MeshLift(center, half, off, at, p.LengthM, 5u, p.Cols);
+                        float ground = whole ? plan : 0f;   // a patch's whole cell draws the plan; elsewhere the skier sees the terrain (or a patch edge)
+                        float d = mine - ground;
+                        worstSink = math.min(worstSink, d);
+                        worstFloat = math.max(worstFloat, d);
+                        sum += math.abs(d);
+                        n++;
+                    }
+                float mean = sum / math.max(1, n);
+                Check(mean <= 0.5f * top, "SR-2", $"thin snow {depth} m: mean error {mean:0.000} m (top {top:0.000})");
+                Console.WriteLine($"SR-2  thin snow {depth:0.00} m (cover {TrailRibbonRules.Cover(depth):0.00}): skier at {center:0.000} m; " +
+                                  $"worst sink {worstSink:0.000} m in a patch, worst float {worstFloat:0.000} m over bare, mean |d| {mean:0.000} m");
+            }
+        }
+
+        private static void SrRamps()
+        {
+            Check(SkierRibbonRules.PathShare(50f, 40f, 300f) == 1f && SkierRibbonRules.PathShare(40f - SkierRibbonRules.ExitRampM, 40f, 300f) == 0f &&
+                  SkierRibbonRules.PathShare(300f + SkierRibbonRules.ExitRampM, 40f, 300f) == 0f && SkierRibbonRules.PathShare(37f, 40f, 300f) == 0.5f,
+                  "SR-3a", "the glide-in and lead-out ramps");
+            float worstStep = 0f;
+            foreach (float simSpeed in new[] { 1f, 8f })
+            {
+                float dt = simSpeed / 60f, maxStep = SkierRibbonRules.MaxRateMps * dt;
+                // a skier at 15 m/s crosses full snow (0.27 m) onto bare ground and back; the ribbons are hidden mid-run and shown again
+                float lift = 0f, x = 0f;
+                int frames = 0, settle = -1;
+                for (int f = 0; f < 4000; f++)
+                {
+                    x += 15f * dt;
+                    bool bare = x > 300f && x < 330f, hidden = x > 600f && x < 700f;
+                    float target = hidden || bare ? 0f : SkierRibbonRules.CenterLift(1.2f, 3u);
+                    float next = SkierRibbonRules.Approach(lift, target, maxStep);
+                    worstStep = math.max(worstStep, math.abs(next - lift));
+                    Check(math.abs(next - lift) <= maxStep + 1e-6f, "SR-3b", $"{simSpeed}x: a {math.abs(next - lift):0.000} m step at x {x:0.0}");
+                    lift = next;
+                    frames++;
+                    if (settle < 0 && x > 330f && math.abs(lift - target) < 1e-4f)
+                        settle = f;
+                }
+                Check(settle >= 0, "SR-3c", $"{simSpeed}x: the lift reaches the target");
+                Console.WriteLine($"SR-3  {simSpeed}x: largest step {worstStep:0.0000} m a frame (cap {maxStep:0.0000}); back on the snow " +
+                                  $"{(settle >= 0 ? (settle * dt * 15f - 330f).ToString("0.0") : "never")} m after the bare patch");
+            }
+            Check(SkierRibbonRules.Approach(0.2f, 0f, -1f) == 0.2f, "SR-3d", "a negative step moves nothing");
+        }
+
+        /// <summary>SC-12R / SC-16R: the gear edges against the ribbon at their own plan point.</summary>
+        private static void SrGearOnRibbon()
+        {
+            TrailShape s = TrailRules.Line(float2.zero, new float2(0f, 200f), 30f);
+            const uint seed = 17u;
+            float depth = 1.2f;
+            RibbonPlan p = TrailRibbonRules.Lay(s, _ => Seg(depth), null, seed);
+            float center = SkierRibbonRules.CenterLift(depth, seed);
+            float[] slopes = { 0f, 10f, 20f, 35f }, travs = { -90f, -30f, 0f, 30f, 90f };
+            // SC-16's board base stations (along, half width), the tips left out (SC-16 gates them apart)
+            float2[] board = { new float2(-0.6045f, 0.146f), new float2(0f, 0.124f), new float2(0.6045f, 0.146f), new float2(-0.721f, 0.128f), new float2(0.721f, 0.128f) };
+            // [0] the flat middle, [1] the wall feather and the grid cell inside it (the mesh rises across them; the gear lies on the terrain normal)
+            float[] worstSki = { float.MaxValue, float.MaxValue }, worstBoard = { float.MaxValue, float.MaxValue };
+            float worstSkiOld = float.MaxValue, worstBoardOld = float.MaxValue;
+            string[] skiAt = { "", "" }, boardAt = { "", "" };
+            int poses = 0;
+            for (float at = 20f; at <= 180f; at += 8f)
+                for (float off = -13.5f; off <= 13.5f; off += 1.5f)
+                {
+                    float plan = PlanLift(p, at, off, out bool whole, out float half);
+                    if (!whole)
+                        continue;
+                    float foot = SkierRibbonRules.MeshLift(center, half, off, at, p.LengthM, seed, p.Cols);
+                    int band = half - math.abs(off) >= TrailRibbonRules.WallInsetMaxM + TrailRibbonRules.FeatherM + TrailRibbonRules.MaxColumnSpacingM ? 0 : 1;
+                    foreach (float slope in slopes)
+                        foreach (float trav in travs)
+                            for (float lean = -25f; lean <= 25.01f; lean += 12.5f)
+                                foreach (bool isBoard in new[] { false, true })
+                                {
+                                    GearPose(slope, trav, lean, out float3 sf, out float3 su, out float3 n, out float relRoll);
+                                    float3 side = math.cross(su, sf);
+                                    float lift = SkiCarrierRules.BoardLift(relRoll);
+                                    poses++;
+                                    if (!isBoard)
+                                        foreach (float x in new[] { -0.164f, 0.164f })
+                                            Edge(side * x, n, lift, foot, at, off, p, ref worstSki[band], ref worstSkiOld, ref skiAt[band], slope, trav, lean);
+                                    else
+                                        foreach (float2 st in board)
+                                            foreach (float sg in new[] { -1f, 1f })
+                                                Edge(sf * st.x + side * (sg * st.y), n, lift, foot, at, off, p, ref worstBoard[band], ref worstBoardOld, ref boardAt[band], slope, trav, lean);
+                                }
+                }
+            // the middle: SC-12's and SC-16's own gates; the feather: 0.01 m more (the ribbon's cross rise, up to about 4 deg, under a
+            // 0.164 m ski edge or a 0.146 m board edge)
+            Check(worstSki[0] >= -0.04f, "SC-12R", $"a ski edge {-worstSki[0]:0.000} m into the ribbon at {skiAt[0]}");
+            Check(worstBoard[0] >= -0.035f, "SC-16R", $"a board edge {-worstBoard[0]:0.000} m into the ribbon at {boardAt[0]}");
+            Check(worstSki[1] >= -0.05f, "SC-12R", $"in the wall feather a ski edge {-worstSki[1]:0.000} m into the ribbon at {skiAt[1]}");
+            Check(worstBoard[1] >= -0.045f, "SC-16R", $"in the wall feather a board edge {-worstBoard[1]:0.000} m into the ribbon at {boardAt[1]}");
+            Check(worstSkiOld < -0.05f && worstBoardOld < -0.05f, "SC-12R", "the terrain placement (the older build) sinks the gear: the test sees the sunk gear");
+            Console.WriteLine($"SR-4  SC-12R ski edge vs the ribbon: middle {worstSki[0]:0.000} m ({skiAt[0]}), feather {worstSki[1]:0.000} m ({skiAt[1]}); " +
+                              $"SC-16R board edge: middle {worstBoard[0]:0.000} m ({boardAt[0]}), feather {worstBoard[1]:0.000} m ({boardAt[1]}); " +
+                              $"on the terrain (the older build): ski {worstSkiOld:0.000} m, board {worstBoardOld:0.000} m; {poses} poses");
+        }
+
+        /// <summary>One gear point <paramref name="local"/> (from the foot, before the board lift) against the ribbon under it: height along
+        /// the terrain normal over the ribbon's surface at the point's own plan position. The ribbon is lifted vertically, so a vertical
+        /// lift difference counts n.y along the normal.</summary>
+        private static void Edge(float3 local, float3 n, float boardLift, float foot, float at, float off, RibbonPlan p, ref float worst, ref float worstOld,
+            ref string where, float slope, float trav, float lean)
+        {
+            float3 w = local + n * boardLift;                          // the foot at the origin, x = right of travel = the trail's right
+            float under = PlanLift(p, at + w.z, off + w.x, out _, out _);
+            float h = math.dot(w, n) + (foot - under) * n.y;
+            float hOld = math.dot(w, n) + (0f - under) * n.y;
+            if (h < worst)
+            {
+                worst = h;
+                where = $"at {at} off {off} slope {slope} traverse {trav} lean {lean}";
+            }
+            worstOld = math.min(worstOld, hOld);
+        }
+
+        /// <summary>LiftBatch SC-12's PoseOn: the skier travels +z over a plane whose fall line is <paramref name="slopeDeg"/> steep and
+        /// <paramref name="traverseDeg"/> off the travel; the gear axes, the plane normal and the roll the board lift reads.</summary>
+        private static void GearPose(float slopeDeg, float traverseDeg, float leanDeg, out float3 sf, out float3 su, out float3 n, out float relRoll)
+        {
+            float t = math.tan(math.radians(slopeDeg)), a = math.radians(traverseDeg);
+            float tz = t * math.cos(a), tx = t * math.sin(a);
+            float P = SkiCarrierRules.SlopeProbeM;
+            float3 behind = new float3(0f, P * tz, -P), ahead = new float3(0f, -P * tz, P), left = new float3(-P, P * tx, 0f), right = new float3(P, -P * tx, 0f);
+            float3 fwdH = new float3(0f, 0f, 1f);
+            n = SkiCarrierRules.TerrainNormal(behind, ahead, left, right);
+            float cross = SkiCarrierRules.CrossSlope(n, fwdH);
+            float roll = SkiCarrierRules.StackRoll(math.radians(leanDeg), cross);
+            relRoll = roll - cross;
+            SkiCarrierRules.GearAxes(behind, ahead, n, relRoll, out sf, out su);
+        }
+    }
+}
