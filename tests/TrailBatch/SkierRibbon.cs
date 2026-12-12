@@ -1,10 +1,11 @@
 // The skiers stand on the drawn trail ribbon (SkierRibbonRules), not on the terrain under it.
 //   SR-1  the surface: on laid ribbons (TrailRibbonRules.Lay: straight, S bend, a narrow trail, a widening trail, snow depths 0.35 to
-//         1.5 m), SkierRibbonRules.SurfaceLift equals the plan's lift at every grid vertex of the lane (the formula copy, within 2 mm),
-//         and MeshLift at every skier position (the usable lane, every 0.5 m across and 1.5 m along) matches the mesh's bilinear lift
-//         within 0.01 m on whole cells, the round ends included; bare ground gives 0. A ribbon rewrite that moves the surface fails here.
-//   SR-2  thin snow (patches): the skier stands at the cover share of the top; the error against the drawn patches is reported, the
-//         mean gated (the patches are not modeled: PatchNoise is not Burst-safe).
+//         1.5 m, a natural end yielding into a groomed neighbor and a groomed end winning over it), SkierRibbonRules.SurfaceLift equals
+//         the plan's lift at every grid vertex of the lane (both call TrailRibbonRules.LiftAt; within 2 mm), and MeshLift at every
+//         skier position (the usable lane, every 0.5 m across and 1.5 m along) matches the mesh's bilinear lift within 0.01 m on whole
+//         cells, the frayed free ends and the square joined ends included; bare ground gives 0.
+//   SR-2  thin snow (patches): the skier stands on the drawn patches (LiftAt's thin-snow term) and on the terrain between them; the
+//         error against the drawn patches is reported, the mean gated.
 //   SR-3  the ramps: PathShare is 1 on the spine part and 0 ExitRampM before the entry and after the end; a skier crossing from full
 //         snow onto bare ground, the "Snow on trails" toggle and a load never move the lift more than MaxRateMps x dt in a frame, at 1x
 //         and 8x; Approach reaches the target.
@@ -13,6 +14,8 @@
 //         a laid ribbon: in the flat middle within SC-12's 0.04 m and SC-16's 0.035 m; at the lane edges, where the mesh rises across
 //         the wall feather under gear that lies on the terrain normal, 0.01 m more. The same pose on the terrain (the older
 //         placement) is reported and must sink: it is the playtest's sunk gear.
+//   SR-5  a joined end: the skier on a natural trail's end that yields under a groomed neighbor stands on the higher of the two drawn
+//         ribbons (VisibleJoin), not on its own sunk ribbon; the error against max(both plans) is reported and gated.
 
 using System;
 using SkiResortMod.Systems;
@@ -28,6 +31,7 @@ namespace TrailBatch
             SrThinSnow();
             SrRamps();
             SrGearOnRibbon();
+            SrVisibleJoin();
         }
 
         /// <summary>The plan's lift at (at, off) in its own parameters: rows evenly spaced along the trail, columns evenly across each row
@@ -78,20 +82,28 @@ namespace TrailBatch
 
         private static void SrSurface()
         {
-            var cases = new (string Name, TrailShape Shape, Func<float, float> Depth, uint Seed)[]
+            TrailShape nb = TrailRules.Line(new float2(0f, 0f), new float2(0f, 300f), 30f);
+            TrailShape jb = TrailRules.Line(new float2(200f, 150f), new float2(10f, 150f), 20f);   // ends inside nb's corridor
+            TrailRibbonRules.JoinOf(jb, 1, nb, out float jExt, out _);
+            float nbTop = TrailRibbonRules.BaseLiftM + TrailRibbonRules.MaxDepthLiftM + TrailRibbonRules.OverlapBias(29u);
+            RibbonEnd yieldEnd = TrailRibbonRules.JoinEnd(jb, 1, nb, jExt, true, false, nbTop), winEnd = TrailRibbonRules.JoinEnd(jb, 1, nb, jExt, false, true, nbTop);
+            var cases = new (string Name, TrailShape Shape, Func<float, float> Depth, uint Seed, RibbonEnd End1)[]
             {
-                ("straight 30 m, 1.0 m snow", TrailRules.Line(float2.zero, new float2(0f, 200f), 30f), _ => 1.0f, 7u),
-                ("S bend 34 m, 0.35-1.5 m", SBend(), at => 0.35f + 1.15f * math.saturate(at / 300f), 41u),
-                ("narrow 12 m, 0.6 m", TrailRules.Line(float2.zero, new float2(0f, 160f), 12f), _ => 0.6f, 1234u),
-                ("widening 14-44 m, 0.8 m", Widening(), _ => 0.8f, 99u),
+                ("straight 30 m, 1.0 m snow", TrailRules.Line(float2.zero, new float2(0f, 200f), 30f), _ => 1.0f, 7u, default),
+                ("S bend 34 m, 0.35-1.5 m", SBend(), at => 0.35f + 1.15f * math.saturate(at / 300f), 41u, default),
+                ("narrow 12 m, 0.6 m", TrailRules.Line(float2.zero, new float2(0f, 160f), 12f), _ => 0.6f, 1234u, default),
+                ("widening 14-44 m, 0.8 m", Widening(), _ => 0.8f, 99u, default),
+                ("joined, yielding 20 m, 1.0 m", jb, _ => 1.0f, 23u, yieldEnd),
+                ("joined, winning 20 m, 1.0 m", jb, _ => 1.0f, 23u, winEnd),
             };
             float worstAll = 0f;
             string report = "";
             foreach (var cs in cases)
             {
-                RibbonPlan p = TrailRibbonRules.Lay(cs.Shape, at => Seg(cs.Depth(at)), null, cs.Seed);
-                float len = p.LengthM, worst = 0f, worstEnd = 0f, sumAbs = 0f, worstVertex = 0f;
+                RibbonPlan p = TrailRibbonRules.Lay(cs.Shape, at => Seg(cs.Depth(at)), null, cs.Seed, true, default(SlideLook), default(RibbonEnd), cs.End1);
+                float len = p.LengthM, worst = 0f, worstEnd = 0f, sumAbs = 0f, worstVertex = 0f, ext0 = p.ExtendStartM;
                 float2 ends = 0.5f * new float2(cs.Shape.Width[0], cs.Shape.Width[cs.Shape.Count - 1]);
+                RibbonFrame frame = TrailRibbonRules.FrameOf(len - p.ExtendStartM - p.ExtendEndM, ends.x, ends.y, cs.Seed, default, cs.End1);
                 int n = 0;
                 string worstAt = "", worstEndAt = "";
                 // the formula at the plan's own vertices (rows evenly along, columns evenly across): the copy, without the mesh's
@@ -104,7 +116,7 @@ namespace TrailBatch
                         float off = math.lerp(-half, half, (float)c / (p.Cols - 1));
                         if (p.Field[k * p.Cols + c] <= 0f || half - math.abs(off) < SkiCarrierRules.EdgeMarginM)
                             continue;
-                        float mine = SkierRibbonRules.SurfaceLift(SkierRibbonRules.CenterLift(cs.Depth(at), cs.Seed), half, off, at, len, cs.Seed, ends);
+                        float mine = SkierRibbonRules.SurfaceLift(cs.Depth(at - ext0), half, off, at - ext0, frame, false);
                         float d = mine - p.Lift[k * p.Cols + c];
                         if (math.abs(d) > math.abs(worstVertex))
                             worstVertex = d;
@@ -112,7 +124,7 @@ namespace TrailBatch
                 }
                 Check(math.abs(worstVertex) <= 0.002f, "SR-1e",
                       $"{cs.Name}: the formula {worstVertex:0.000} m off the plan at a grid vertex");
-                for (float at = 0.5f; at < len - 0.5f; at += 1.5f)
+                for (float at = 0.5f; at < len - p.ExtendEndM - 0.5f; at += 1.5f)   // the skier's lane: the trail, not the extension
                 {
                     PlanLift(p, at, 0f, out _, out float halfC);
                     float usable = math.max(0f, halfC - SkiCarrierRules.EdgeMarginM);
@@ -123,7 +135,7 @@ namespace TrailBatch
                         float plan = PlanLift(p, at, off, out bool whole, out float half);
                         if (!whole)
                             continue;
-                        float mine = SkierRibbonRules.MeshLift(SkierRibbonRules.CenterLift(cs.Depth(at), cs.Seed), half, off, at, len, cs.Seed, p.Cols, ends);
+                        float mine = SkierRibbonRules.MeshLift(cs.Depth(at - ext0), half, off, at - ext0, frame, p.Cols, false);
                         float d = mine - plan;
                         sumAbs += math.abs(d);
                         n++;
@@ -153,7 +165,9 @@ namespace TrailBatch
             // bare ground draws nothing: the skier stands on the terrain
             Check(SkierRibbonRules.CenterLift(0f, 7u) == 0f && SkierRibbonRules.CenterLift(TrailRibbonRules.PatchyNoneM * 0.5f, 7u) == 0f, "SR-1c",
                   "bare ground: no lift");
-            Check(SkierRibbonRules.SurfaceLift(0f, 15f, 0f, 100f, 200f, 7u) == 0f && SkierRibbonRules.MeshLift(0f, 15f, 0f, 100f, 200f, 7u, 13) == 0f, "SR-1c", "no center lift: none at the lane");
+            RibbonFrame f200 = TrailRibbonRules.FrameOf(200f, 15f, 15f, 7u, default, default);
+            Check(SkierRibbonRules.SurfaceLift(0f, 15f, 0f, 100f, f200) == 0f && SkierRibbonRules.MeshLift(0f, 15f, 0f, 100f, f200, 13) == 0f &&
+                  SkierRibbonRules.MeshLift(TrailRibbonRules.PatchyNoneM * 0.5f, 15f, 0f, 100f, f200, 13) == 0f, "SR-1c", "no snow drawn: none at the lane");
             // the interior: base + depth lift + bias, the cap on deep snow
             float deep = SkierRibbonRules.CenterLift(5f, 7u);
             Check(math.abs(deep - (TrailRibbonRules.BaseLiftM + TrailRibbonRules.MaxDepthLiftM + TrailRibbonRules.OverlapBias(7u))) < 1e-6f, "SR-1d",
@@ -167,15 +181,18 @@ namespace TrailBatch
             foreach (float depth in new[] { 0.08f, 0.15f, 0.24f })
             {
                 RibbonPlan p = TrailRibbonRules.Lay(s, _ => Seg(depth), null, 5u);
-                float center = SkierRibbonRules.CenterLift(depth, 5u), top = center / math.max(TrailRibbonRules.Cover(depth), 1e-3f);
+                RibbonFrame frame = TrailRibbonRules.FrameOf(p.LengthM, 15f, 15f, 5u, default, default);
+                float center = SkierRibbonRules.CenterLift(depth, 5u), top = SkierRibbonRules.TopLift(depth, 5u);
                 float worstSink = 0f, worstFloat = 0f, sum = 0f;
                 int n = 0;
                 for (float at = 10f; at < p.LengthM - 10f; at += 1.5f)
                     for (float off = -12f; off <= 12f; off += 0.5f)
                     {
                         float plan = PlanLift(p, at, off, out bool whole, out float half);
-                        float mine = SkierRibbonRules.MeshLift(center, half, off, at, p.LengthM, 5u, p.Cols);
+                        float mine = SkierRibbonRules.MeshLift(depth, half, off, at, frame, p.Cols);
                         float ground = whole ? plan : 0f;   // a patch's whole cell draws the plan; elsewhere the skier sees the terrain (or a patch edge)
+                        if (!whole && mine > 0f && mine < TrailRibbonRules.EdgeLiftM + 0.02f)
+                            continue;   // a clipped cell: the patch edge (the mesh draws part of it at about the edge lift)
                         float d = mine - ground;
                         worstSink = math.min(worstSink, d);
                         worstFloat = math.max(worstFloat, d);
@@ -183,8 +200,8 @@ namespace TrailBatch
                         n++;
                     }
                 float mean = sum / math.max(1, n);
-                Check(mean <= 0.5f * top, "SR-2", $"thin snow {depth} m: mean error {mean:0.000} m (top {top:0.000})");
-                Console.WriteLine($"SR-2  thin snow {depth:0.00} m (cover {TrailRibbonRules.Cover(depth):0.00}): skier at {center:0.000} m; " +
+                Check(mean <= 0.1f * top, "SR-2", $"thin snow {depth} m: mean error {mean:0.000} m (top {top:0.000})");
+                Console.WriteLine($"SR-2  thin snow {depth:0.00} m (cover {TrailRibbonRules.Cover(depth):0.00}): mean lift {center:0.000} m, on the patches; " +
                                   $"worst sink {worstSink:0.000} m in a patch, worst float {worstFloat:0.000} m over bare, mean |d| {mean:0.000} m");
             }
         }
@@ -228,7 +245,7 @@ namespace TrailBatch
             const uint seed = 17u;
             float depth = 1.2f;
             RibbonPlan p = TrailRibbonRules.Lay(s, _ => Seg(depth), null, seed);
-            float center = SkierRibbonRules.CenterLift(depth, seed);
+            RibbonFrame frame = TrailRibbonRules.FrameOf(p.LengthM, 15f, 15f, seed, default, default);
             float[] slopes = { 0f, 10f, 20f, 35f }, travs = { -90f, -30f, 0f, 30f, 90f };
             // SC-16's board base stations (along, half width), the tips left out (SC-16 gates them apart)
             float2[] board = { new float2(-0.6045f, 0.146f), new float2(0f, 0.124f), new float2(0.6045f, 0.146f), new float2(-0.721f, 0.128f), new float2(0.721f, 0.128f) };
@@ -243,7 +260,7 @@ namespace TrailBatch
                     float plan = PlanLift(p, at, off, out bool whole, out float half);
                     if (!whole)
                         continue;
-                    float foot = SkierRibbonRules.MeshLift(center, half, off, at, p.LengthM, seed, p.Cols);
+                    float foot = SkierRibbonRules.MeshLift(depth, half, off, at, frame, p.Cols);
                     int band = half - math.abs(off) >= TrailRibbonRules.WallInsetMaxM + TrailRibbonRules.FeatherM + TrailRibbonRules.MaxColumnSpacingM ? 0 : 1;
                     foreach (float slope in slopes)
                         foreach (float trav in travs)
@@ -307,6 +324,69 @@ namespace TrailBatch
             float roll = SkiCarrierRules.StackRoll(math.radians(leanDeg), cross);
             relRoll = roll - cross;
             SkiCarrierRules.GearAxes(behind, ahead, n, relRoll, out sf, out su);
+        }
+
+        /// <summary>The plan's outline field at (at, off), bilinear like PlanLift: positive where the ribbon draws.</summary>
+        private static float PlanField(RibbonPlan p, float at, float off)
+        {
+            float fk = math.clamp(at / p.LengthM * (p.Rows - 1), 0f, p.Rows - 1);
+            int k = math.min((int)fk, p.Rows - 2);
+            float v = fk - k;
+            float RowField(int row)
+            {
+                float2 a = p.Xz[row * p.Cols], b = p.Xz[row * p.Cols + p.Cols - 1];
+                float half = 0.5f * math.distance(a, b);
+                float fc = math.clamp((off + half) / math.max(2f * half, 1e-3f) * (p.Cols - 1), 0f, p.Cols - 1);
+                int c = math.min((int)fc, p.Cols - 2);
+                return math.lerp(p.Field[row * p.Cols + c], p.Field[row * p.Cols + c + 1], fc - c);
+            }
+            return math.lerp(RowField(k), RowField(k + 1), v);
+        }
+
+        /// <summary>SR-5: the skier at a joined end against the higher of the two drawn ribbons.</summary>
+        private static void SrVisibleJoin()
+        {
+            TrailShape a = TrailRules.Line(new float2(0f, 0f), new float2(0f, 300f), 30f);        // groomed; its right is +x
+            TrailShape b = TrailRules.Line(new float2(200f, 150f), new float2(10f, 150f), 20f);   // natural, ends 5 m inside a's corridor; its right is +z
+            const uint seedA = 29u, seedB = 23u;
+            TrailRibbonRules.JoinOf(b, 1, a, out float ext, out float nAt);
+            float aTop = TrailRibbonRules.BaseLiftM + TrailRibbonRules.MaxDepthLiftM + TrailRibbonRules.OverlapBias(seedA);
+            RibbonEnd e1 = TrailRibbonRules.JoinEnd(b, 1, a, ext, true, false, aTop);
+            e1.NeighborNowM = SkierRibbonRules.TopLift(1f, seedA);
+            RibbonPlan pa = TrailRibbonRules.Lay(a, _ => Seg(1f), null, seedA);
+            RibbonPlan pb = TrailRibbonRules.Lay(b, _ => Seg(1f, groomed: false), null, seedB, true, default(SlideLook), default(RibbonEnd), e1);
+            float lenB = pb.LengthM - pb.ExtendEndM;
+            RibbonFrame fb = TrailRibbonRules.FrameOf(lenB, 10f, 10f, seedB, default, e1);
+            float worst = 0f, worstOwn = 0f, sum = 0f;
+            int n = 0;
+            string at0 = "";
+            for (float at = lenB - 25f; at < lenB - 0.5f; at += 0.5f)
+                for (float off = -7f; off <= 7f; off += 0.5f)
+                {
+                    float2 q = new float2(200f - at, 150f + off);
+                    float la = PlanLift(pa, q.y, q.x, out _, out _), lb = PlanLift(pb, at, off, out _, out float hb);
+                    bool wa = PlanField(pa, q.y, q.x) > 0f, wb = PlanField(pb, at, off) > 0f;   // drawn there (the outline field)
+                    if (!wa && !wb)
+                        continue;
+                    float seen = math.max(wa ? la : 0f, wb ? lb : 0f);
+                    float mine = SkierRibbonRules.MeshLift(1f, hb, off, at, fb, pb.Cols);
+                    float own = SkierRibbonRules.MeshLift(1f, hb, off, at, fb, pb.Cols, false);
+                    float d = mine - seen;
+                    sum += math.abs(d);
+                    n++;
+                    if (math.abs(d) > math.abs(worst))
+                    {
+                        worst = d;
+                        at0 = $"at {at:0.0} off {off:0.0} (seen {seen:0.000}, skier {mine:0.000})";
+                    }
+                    if (math.abs(own - seen) > math.abs(worstOwn))
+                        worstOwn = own - seen;
+                }
+            float mean = sum / math.max(1, n);
+            Console.WriteLine($"SR-5  a natural end yielding into a groomed trail: the skier vs the higher ribbon worst {worst:0.000} m at {at0}, mean |d| " +
+                              $"{mean:0.0000} m over {n}; on its own sunk ribbon it would be {worstOwn:0.000} m off");
+            Check(n > 200 && math.abs(worst) <= 0.06f && mean <= 0.01f, "SR-5a", $"at a yielding join the skier stands on the higher ribbon (worst {worst:0.000} m, mean {mean:0.000} m)");
+            Check(worstOwn < -0.1f, "SR-5b", $"the test sees the sunk end (own ribbon {worstOwn:0.000} m under the neighbor)");
         }
     }
 }

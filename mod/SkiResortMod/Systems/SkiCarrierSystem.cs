@@ -137,7 +137,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<float2> Pos, Tan;
             [ReadOnly] public NativeArray<float> Half;
             [ReadOnly] public NativeArray<SpineSlice> Slices;
-            [ReadOnly] public NativeArray<float> RibbonLift;          // per spine sample: SkierRibbonRules.CenterLift (SkiCarrierSystem.Ribbon.cs)
+            [ReadOnly] public NativeArray<float> RibbonDepth;         // per spine sample: the trail's snow depth, m (SkiCarrierSystem.Ribbon.cs)
             [ReadOnly] public NativeArray<RibbonSlice> RibbonSlices;  // per slice
             public float RibbonStep;                                  // SkierRibbonRules.MaxRateMps x DtS
             [ReadOnly] public TerrainHeightData Heights;
@@ -283,7 +283,7 @@ namespace SkiResortMod.Systems
             }
 
             /// <summary>The ribbon lift the skier heads for at path arc s: the drawn surface at its lane on the spine part
-            /// (SkierRibbonRules.SurfaceLift), ramped out over the glide in and the lead-out; 0 where the spine has no drawn ribbon.</summary>
+            /// (SkierRibbonRules.MeshLift: the ribbon's own LiftAt), ramped out over the glide in and the lead-out; 0 where the spine has no drawn ribbon.</summary>
             private float RibbonTarget(ref PackedSpine spine, SpineSlice slice, in CarrierState c, float s)
             {
                 if (c.Slice < 0 || c.Slice >= RibbonSlices.Length)
@@ -294,17 +294,16 @@ namespace SkiResortMod.Systems
                     return 0f;
                 float on = math.clamp(s, c.Path.SStart, c.Path.SEnd);
                 spine.Sample(on, out _, out _, out float half);
-                float center;
+                float depth;
                 if (slice.Count < 2)
-                    center = slice.Count > 0 ? RibbonLift[slice.Offset] : 0f;
+                    depth = slice.Count > 0 ? RibbonDepth[slice.Offset] : 0f;
                 else
                 {
                     SkiCarrierRules.Locate(on, slice.Step, slice.Count, spine.LengthM, out int i, out float t);
-                    center = math.lerp(RibbonLift[slice.Offset + i], RibbonLift[slice.Offset + i + 1], t);
+                    depth = math.lerp(RibbonDepth[slice.Offset + i], RibbonDepth[slice.Offset + i + 1], t);
                 }
                 float lateral = SkiCarrierRules.Lateral(c.Line, c.Path, on, SkiCarrierRules.UsableHalfWidth(half));
-                return share * SkierRibbonRules.MeshLift(center, half, rs.TrailOffset(lateral), rs.TrailArc(on, spine.LengthM), rs.TrailLenM, rs.Seed, rs.Cols,
-                    rs.EndHalfM);
+                return share * SkierRibbonRules.MeshLift(depth, half, rs.TrailOffset(lateral), rs.TrailArc(on, spine.LengthM), rs.Frame, rs.Cols);
             }
 
             private void Write(Entity e, float3 pos, quaternion rot)
@@ -459,7 +458,7 @@ namespace SkiResortMod.Systems
             m_Tan = new NativeList<float2>(4096, Allocator.Persistent);
             m_Half = new NativeList<float>(4096, Allocator.Persistent);
             m_Slices = new NativeList<SpineSlice>(64, Allocator.Persistent);
-            m_RibbonLift = new NativeList<float>(4096, Allocator.Persistent);
+            m_RibbonDepth = new NativeList<float>(4096, Allocator.Persistent);
             m_RibbonSlices = new NativeList<RibbonSlice>(64, Allocator.Persistent);
             m_Allocated = true;
             Mod.Log.Info($"{nameof(SkiCarrierSystem)} created");
@@ -477,7 +476,7 @@ namespace SkiResortMod.Systems
                     m_Tan.Dispose();
                     m_Half.Dispose();
                     m_Slices.Dispose();
-                    m_RibbonLift.Dispose();
+                    m_RibbonDepth.Dispose();
                     m_RibbonSlices.Dispose();
                     m_Allocated = false;
                 }
@@ -542,7 +541,7 @@ namespace SkiResortMod.Systems
                 m_Tan.Clear();
                 m_Half.Clear();
                 m_Slices.Clear();
-                m_RibbonLift.Clear();
+                m_RibbonDepth.Clear();
                 m_RibbonSlices.Clear();
             }
             m_RibbonKey = -1;
@@ -665,7 +664,7 @@ namespace SkiResortMod.Systems
                 Tan = m_Tan.AsArray(),
                 Half = m_Half.AsArray(),
                 Slices = m_Slices.AsArray(),
-                RibbonLift = m_RibbonLift.AsArray(),
+                RibbonDepth = m_RibbonDepth.AsArray(),
                 RibbonSlices = m_RibbonSlices.AsArray(),
                 RibbonStep = SkierRibbonRules.MaxRateMps * dt,
                 Heights = heights,

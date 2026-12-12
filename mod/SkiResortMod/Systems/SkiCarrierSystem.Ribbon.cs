@@ -1,10 +1,12 @@
 // SkiCarrierSystem.Ribbon - the trail ribbon under the skis. The ribbon (TrailRibbonSystem) is drawn over the
-// terrain, so skiers placed on the terrain sank their skis 0.07-0.24 m into it. Per spine sample, the ribbon's center lift
-// (SkierRibbonRules.CenterLift of the trail segment's snow there) sits in m_RibbonLift, parallel to m_Pos; per slice, the trail's seed,
-// length, direction, grid columns and end widths sit in m_RibbonSlices, parallel to m_Slices. MoveJob feathers it to the skier's lane as the
-// ribbon mesh draws it (SkierRibbonRules.MeshLift) and rate-limits the result per carrier (CarrierState.RibbonLift), so no step is a one-frame jump.
-// The table is rebuilt with every repack and when the snow look (TrailSnowSystem.LookVersion) or the "Snow on trails" option changes:
-// hidden ribbons, bowls and 1.0.x run areas give 0 (the skier on the terrain). Runtime only: nothing here is saved.
+// terrain, so skiers placed on the terrain sank their skis 0.07-0.24 m into it. Per spine sample, the trail segment's snow depth there
+// sits in m_RibbonDepth, parallel to m_Pos; per slice, the trail's ribbon frame (TrailRibbonRules.FrameOf: length, joined ends, round
+// ends, the shown share of a piste closed for lack of snow), grid columns and direction sit in m_RibbonSlices, parallel to m_Slices.
+// MoveJob reads the ribbon's own per-vertex lift at the skier's lane as the mesh draws it (SkierRibbonRules.MeshLift over
+// TrailRibbonRules.LiftAt) and rate-limits the result per carrier (CarrierState.RibbonLift), so no step is a one-frame jump.
+// The table is rebuilt with every repack and when the snow look (TrailSnowSystem.LookVersion), the ribbon's joins or shown shares
+// (TrailRibbonSystem.SkierVersion) or the "Snow on trails" option change: hidden ribbons, bowls and 1.0.x run areas give 0 (the skier
+// on the terrain). Runtime only: nothing here is saved.
 
 using Unity.Collections;
 using Unity.Mathematics;
@@ -13,61 +15,74 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiCarrierSystem
     {
-        private NativeList<float> m_RibbonLift;           // per spine sample (parallel to m_Pos): SkierRibbonRules.CenterLift, m
+        private NativeList<float> m_RibbonDepth;          // per spine sample (parallel to m_Pos): the trail segment's snow depth, m
         private NativeList<RibbonSlice> m_RibbonSlices;   // per slice (parallel to m_Slices)
-        private long m_RibbonKey = -1;                    // the look the table was built for: 0 = ribbons hidden, else LookVersion + 1
-        private int m_RibbonRefreshes, m_RibbonDrawn;     // the summary line's counters (refreshes this load, drawn slices now)
+        private long m_RibbonKey = -1;                    // the look the table was built for: 0 = ribbons hidden
+        private int m_RibbonRefreshes, m_RibbonDrawn, m_RibbonJoined;   // the summary line's counters
+        private TrailRibbonSystem m_RibbonSystem;
 
-        /// <summary>Rebuilds the ribbon table when <paramref name="force"/> (a repack) or when the snow look or the option changed. Slices
-        /// follow Repack's order (m_Spines with a slice).</summary>
+        /// <summary>Rebuilds the ribbon table when <paramref name="force"/> (a repack) or when the snow look, the ribbon's joins or shown
+        /// shares, or the option changed. Slices follow Repack's order (m_Spines with a slice).</summary>
         private void RefreshRibbon(bool force)
         {
             if (!m_Allocated)
                 return;
+            if (m_RibbonSystem == null)
+                m_RibbonSystem = World.GetExistingSystemManaged<TrailRibbonSystem>();
             bool shown = Mod.Settings == null || Mod.Settings.ShowTrailRibbons;
-            long key = shown ? m_TrailSnow.LookVersion + 1L : 0L;
+            long key = shown ? ((long)m_TrailSnow.LookVersion << 32) + (uint)TrailRibbonSystem.SkierVersion + 1L : 0L;
             if (!force && key == m_RibbonKey)
                 return;
             m_RibbonKey = key;
             m_RibbonRefreshes++;
-            m_RibbonLift.Clear();
+            m_RibbonDepth.Clear();
             m_RibbonSlices.Clear();
             m_RibbonDrawn = 0;
+            m_RibbonJoined = 0;
             foreach (Spine sp in m_Spines)
             {
                 if (sp.Slice < 0 || sp.U.Pos == null)
                     continue;
                 RunEntry run = sp.Owner;
                 bool drawn = shown && run != null && run.Source == SourceTrail && sp.TrailLengthM > 0f;
+                uint seed = run != null ? (uint)run.Run.Index : 0u;   // TrailRibbonSystem's seed: the trail's entity index
+                RibbonEnd e0 = default, e1 = default;
+                float show = 1f;
+                if (drawn && m_RibbonSystem != null)
+                {
+                    m_RibbonSystem.JoinedEndsOf(run.Run, sp.TrailLengthM, out e0, out e1);
+                    show = m_RibbonSystem.ShowOf(run.Run);
+                    m_RibbonJoined += (e0.Joined ? 1 : 0) + (e1.Joined ? 1 : 0);
+                }
+                float2 ends = EndHalves(sp.U.Half, sp.Reversed);
                 var rs = new RibbonSlice
                 {
-                    Seed = run != null ? (uint)run.Run.Index : 0u,   // TrailRibbonSystem's seed: the trail's entity index
+                    Frame = TrailRibbonRules.FrameOf(sp.TrailLengthM, ends.x, ends.y, seed, e0, e1, show),
                     TrailLenM = sp.TrailLengthM,
                     Cols = TrailRibbonRules.Columns(2f * MaxHalf(sp.U.Half)),
-                    EndHalfM = EndHalves(sp.U.Half, sp.Reversed),
-                    Drawn = drawn,
+                    Drawn = drawn && show > 0f,
                     Reversed = sp.Reversed,
                 };
                 m_RibbonSlices.Add(rs);
-                TrailSnowModel model = drawn ? m_TrailSnow.ModelOf(run.Run) : null;   // null: the ribbon draws full snow, and so does this
+                TrailSnowModel model = rs.Drawn ? m_TrailSnow.ModelOf(run.Run) : null;   // null: the ribbon draws full snow, and so does this
                 for (int k = 0; k < sp.U.Pos.Length; k++)
                 {
-                    if (!drawn)
+                    if (!rs.Drawn)
                     {
-                        m_RibbonLift.Add(0f);
+                        m_RibbonDepth.Add(0f);
                         continue;
                     }
                     float at = rs.TrailArc(k * sp.U.Step, sp.Length);
-                    m_RibbonLift.Add(SkierRibbonRules.CenterLift(TrailRibbonRules.SegmentAt(model, at).DepthM, rs.Seed));
+                    m_RibbonDepth.Add(TrailRibbonRules.SegmentAt(model, at).DepthM);
                 }
-                if (drawn)
+                if (rs.Drawn)
                     m_RibbonDrawn++;
             }
-            if (m_RibbonLift.Length != m_Pos.Length || m_RibbonSlices.Length != m_Slices.Length)
+            if (m_RibbonDepth.Length != m_Pos.Length || m_RibbonSlices.Length != m_Slices.Length)
             {
                 // never expected (Repack's own order); the skiers stand on the terrain rather than read a wrong sample (once per table build)
-                int samples = m_RibbonLift.Length, slices = m_RibbonSlices.Length;
-                m_RibbonLift.Clear();
+                int samples = m_RibbonDepth.Length, slices = m_RibbonSlices.Length;
+                m_RibbonDepth.Clear();
                 m_RibbonSlices.Clear();
                 m_RibbonDrawn = 0;
                 Mod.Log.Error($"Skiers [ribbon]: the ribbon table ({samples} samples, {slices} slices) does not match the spines ({m_Pos.Length} " +
@@ -96,6 +111,6 @@ namespace SkiResortMod.Systems
         /// <summary>The summary line's ribbon part.</summary>
         private string RibbonSummary() =>
             $"ribbon under the skis: {m_RibbonDrawn} of {m_RibbonSlices.Length} spines drawn ({(m_RibbonKey == 0L ? "Snow on trails off" : "on")}), " +
-            $"{m_RibbonRefreshes} table builds";
+            $"{m_RibbonJoined} joined end(s), {m_RibbonRefreshes} table builds";
     }
 }

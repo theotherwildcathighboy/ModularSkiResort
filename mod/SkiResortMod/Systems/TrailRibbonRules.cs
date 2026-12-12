@@ -58,14 +58,34 @@ namespace SkiResortMod.Systems
     /// <summary>One end of a ribbon where it joins another trail: the end reaches ExtendM past the trail's end into the
     /// neighbor, square, with no inset taper and no lift taper. Yield: this trail's surface ranks lower (natural into groomed), so in
     /// the neighbor's corridor it sinks under the neighbor; Win: it ranks higher and rises over the neighbor's top (NeighborTopM).
-    /// Neighbor: the neighbor's spine near the join (for the per-vertex depth into its corridor). Default: not joined.</summary>
+    /// The neighbor near the join is a straight line in the end's own frame (JoinEnd): its signed distance from the neighbor's spine is
+    /// NeighborS0 + NeighborPerX x (m past this trail's end, outward) + NeighborPerOff x (m right of this trail's point order), so the
+    /// lift needs no managed shape and runs in Burst (the skiers read the same end). Default: not joined.</summary>
     internal struct RibbonEnd
     {
         public bool Joined;
         public float ExtendM;
         public bool Yield, Win;
         public float NeighborTopM;
-        public TrailShape Neighbor;
+        public float NeighborHalfM;
+        public float NeighborS0, NeighborPerX, NeighborPerOff;
+        public float NeighborNowM;     // the neighbor's top where the end lands, now (the skiers stand on the higher ribbon; 0 unknown)
+    }
+
+    /// <summary>What the per-vertex lift needs of a whole ribbon (TrailRibbonRules.LiftAt): the trail's own length, the joined ends'
+    /// extensions, the round ends' radii, the fray length, the ends and the seed. Burst-safe: SkierRibbonRules carries one per spine.</summary>
+    internal struct RibbonFrame
+    {
+        public uint Seed;
+        public float LenM;              // the trail's own arc length
+        public float Ext0, Ext1;        // joined ends laid this much longer (0: not joined)
+        public float Cap0, Cap1;        // the round ends' radii (EndCapRadius over the laid length)
+        public bool Tube0, Tube1;       // a short wide trail: the caps' tangent band
+        public float FrayM;             // a free end dissolves over this
+        public float Show;              // 1 drawn, 0 hidden; between, the snow dissolves into patches (a trail closed for lack of snow)
+        public RibbonEnd End0, End1;
+
+        public float LaidM => LenM + Ext0 + Ext1;
     }
 
     internal static class TrailRibbonRules
@@ -185,7 +205,7 @@ namespace SkiResortMod.Systems
         /// (JoinsOf finds them). A joined end is laid ExtendM longer; every lookup along the trail (segments, slide, noise, UVs) keeps the
         /// trail's own arc length, so a join never moves the look of the rest.</summary>
         public static RibbonPlan Lay(TrailShape s0, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, bool prefilter, SlideLook slide,
-                                     RibbonEnd end0, RibbonEnd end1)
+                                     RibbonEnd end0, RibbonEnd end1, float show = 1f)
         {
             var p = new RibbonPlan();
             if (s0 == null || s0.Count < 2)
@@ -261,25 +281,19 @@ namespace SkiResortMod.Systems
             var hole = new float[grid];                                   // the round-hole terms (keep-clear, debris gaps) per vertex
             var state = new float[grid];                                  // the surface state field (StateValue): bands 0 base, 1 chop, 2 ice
             float bias = OverlapBias(seed);
-            // each end is a half circle of the end's half width (the trail tool's brush is round): its center that far inside the end
-            float cap0 = EndCapRadius(half[0], len), cap1 = EndCapRadius(half[rows - 1], len);
-            bool tube0 = cap0 < half[0] - 1e-3f, tube1 = cap1 < half[rows - 1] - 1e-3f;   // a short wide trail: a stadium of the cap's width
-            float fray = math.min(EndFrayM, 0.2f * len0);
+            // the per-vertex lift and outline terms (walls, round or joined ends, fray, thin snow) are LiftAt's: the skiers stand on the
+            // same function (SkierRibbonRules)
+            RibbonFrame frame = FrameOf(len0, half[0], half[rows - 1], seed, end0, end1, show);
             for (int k = 0; k < rows; k++)
             {
                 float depthLift = math.min(MaxDepthLiftM, DepthLiftPerM * math.max(0f, seg[k].DepthM));
                 float cover = Cover(seg[k].DepthM);
-                // a joined end's walls: the inset grows from (about) 0 at the join, so no strip of vanilla snow runs into the neighbor
-                float joinT = math.min(end0.Joined ? math.saturate((at[k] - ext0) / JoinInsetTaperM) : 1f,
-                                       end1.Joined ? math.saturate((len - ext1 - at[k]) / JoinInsetTaperM) : 1f);
-                float insetL = math.max(0.05f, WallInset(atT[k], 0, seed, half[k]) * joinT), insetR = math.max(0.05f, WallInset(atT[k], 1, seed, half[k]) * joinT);
                 int c0 = candStart != null ? candStart[k] : 0, c1 = candStart != null ? candStart[k + 1] : 0;
                 for (int c = 0; c < cols; c++)
                 {
                     float u = (float)c / (cols - 1);
                     float off = math.lerp(-half[k], half[k], u);
                     float atV = at[k], offV = off, atTV = atT[k];
-                    float iL = insetL, iR = insetR;
                     float fDeb = -FarM, bed = 0f;
                     if (hasDebris)
                     {
@@ -289,28 +303,9 @@ namespace SkiResortMod.Systems
                         bed = Smooth(math.saturate(0.5f + fDeb / AvalancheLookRules.BedBlendM));
                     }
                     float2 q = center[k] + right[k] * offV + fwd[k] * (atV - at[k]);
-                    float fWall = half[k] - math.abs(offV) - (offV < 0f ? iL : iR);
-                    float endD = math.min(atV, len - atV);
-                    int endI = atV < 0.5f * len ? 0 : 1;
-                    RibbonEnd je = endI == 0 ? end0 : end1;
-                    float fEnd = endD - EndInset(offV, endI, seed, len);   // straight across: the lift's end taper, a joined end's line
-                    float fCap, fFray = FarM;
-                    if (je.Joined)
-                        fCap = fEnd;   // square: it runs on into the neighbor
-                    else
-                    {
-                        fCap = EndCap(endD, offV, endI == 0 ? cap0 : cap1, endI, seed, len, offV < 0f ? iL : iR, endI == 0 ? tube0 : tube1);
-                        if (endD < fray)
-                            fFray = FrayField(endD, fray, atTV, offV, seed);   // the end dissolves into patches (no round blob)
-                    }
-                    float fSnow = cover >= 1f ? FarM : (cover - math.max(1e-3f, PatchNoise(atTV, offV, seed))) * PatchScaleM;
+                    float top = math.lerp(BaseLiftM + depthLift, AvalancheLookRules.BedLiftM, bed) + bias;
                     // a slide draws over thin snow and bare ground too (the slide line, DebrisSpillM in)
-                    float fCover = hasDebris ? math.max(fSnow, fDeb - DebrisSpillM) : fSnow;
-                    float fShape = math.min(fWall, fCap);   // the cap meets the wall on a tangent: no corner to round
-                    if (fFray < FarM)
-                        fShape = SmoothMin(fShape, fFray, CornerRoundM);
-                    float wallT = math.saturate(math.min(fShape, fCover) / FeatherM);
-                    float endT = je.Joined ? 1f : math.saturate(fEnd / EndTaperM);
+                    float lift = LiftAt(frame, top, cover, half[k], offV, atTV, hasDebris ? fDeb - DebrisSpillM : -FarM, out float fShape, out float fCover);
                     float keep = candStart != null ? KeepFactor(q, keepClear, cand, c0, c1) : KeepFactor(q, keepClear);
                     // the keep-clear term on the final (jittered) position, so a circle stays round inside a slide too
                     float fKeep = candStart != null ? KeepDistance(q, keepClear, cand, c0, c1) : KeepDistance(q, keepClear);
@@ -325,10 +320,6 @@ namespace SkiResortMod.Systems
                         // points on two edges of that point, and the sliver between them (under 1e-6 m2) dropped out and left a crack
                         dField[vi] = fDeb >= 0f ? math.max(fDeb, DebrisSnapM) : math.min(fDeb, -DebrisSnapM);
                     }
-                    float top = math.lerp(BaseLiftM + depthLift, AvalancheLookRules.BedLiftM, bed) + bias;
-                    float lift = EdgeLiftM + (top - EdgeLiftM) * Smooth(wallT) * Smooth(endT);
-                    if (je.Joined && je.Neighbor != null && (je.Yield || je.Win) && endD < (endI == 0 ? ext0 : ext1) + JoinMaxExtendM + 2f * half[k])
-                        lift = JoinLift(lift, q, je);
                     p.Xz[vi] = q;
                     p.Lift[vi] = EdgeLiftM + (lift - EdgeLiftM) * keep;
                     p.Uv[vi] = new float2(off / TileM, atTV / TileM);
@@ -469,18 +460,137 @@ namespace SkiResortMod.Systems
             return (cover - n) * PatchScaleM / EndFrayNoiseScale;
         }
 
-        /// <summary>A joined end's lift at plan point <paramref name="q"/>: in the neighbor's corridor a yielding end sinks under the
-        /// neighbor's edge (JoinYieldLiftM) and a winning one rises over its top (+JoinWinM), both blended over the corridor's edge.</summary>
-        public static float JoinLift(float lift, float2 q, RibbonEnd e)
+        /// <summary>A joined end's lift at <paramref name="xM"/> past the trail's end (outward) and <paramref name="offM"/> across: in the
+        /// neighbor's corridor a yielding end sinks under the neighbor's edge (JoinYieldLiftM) and a winning one rises over its top
+        /// (+JoinWinM), both blended over the corridor's edge.</summary>
+        public static float JoinLift(float lift, float xM, float offM, in RibbonEnd e)
         {
-            float d = TrailRules.DistanceToSpine(e.Neighbor, q, out _, out float w);
-            if (!(d < float.MaxValue))
-                return lift;
-            float inside = 0.5f * w - d;
+            float inside = e.NeighborHalfM - math.abs(e.NeighborS0 + e.NeighborPerX * xM + e.NeighborPerOff * offM);
             if (e.Yield)
                 return math.lerp(lift, math.min(lift, JoinYieldLiftM), Smooth(math.saturate(inside / FeatherM)));
             return math.max(lift, math.lerp(lift, e.NeighborTopM + JoinWinM, Smooth(math.saturate((inside + 1f) / 2f))));
         }
+
+        /// <summary>A joined end of <paramref name="s"/> (end 0 its start, 1 its end) into <paramref name="n"/>, laid
+        /// <paramref name="extendM"/> on (JoinOf): the neighbor's spine and half width where the extended end lands, as a line in the
+        /// end's frame (RibbonEnd). <paramref name="neighborTopM"/>: the neighbor's highest top.</summary>
+        public static RibbonEnd JoinEnd(TrailShape s, int end, TrailShape n, float extendM, bool yield, bool win, float neighborTopM)
+        {
+            float2 e = end == 0 ? s.Pos[0] : s.Pos[s.Count - 1];
+            float2 o = -EndDirection(s, end);                                         // outward
+            float2 r = end == 1 ? new float2(o.y, -o.x) : new float2(-o.y, o.x);      // right of the trail's point order
+            TrailRules.DistanceToSpine(n, e + o * extendM, out float nAt, out float w);
+            float[] arc = TrailRules.Arc(n.Pos);
+            float nLen = arc[arc.Length - 1];
+            float2 np = TrailRules.PointAt(n.Pos, arc, math.clamp(nAt, 0f, nLen));
+            float2 d = TrailRules.PointAt(n.Pos, arc, math.min(nLen, nAt + 6f)) - TrailRules.PointAt(n.Pos, arc, math.max(0f, nAt - 6f));
+            float dl = math.length(d);
+            d = dl > 1e-4f ? d / dl : new float2(0f, 1f);
+            return new RibbonEnd
+            {
+                Joined = true,
+                ExtendM = extendM,
+                Yield = yield,
+                Win = win,
+                NeighborTopM = neighborTopM,
+                NeighborHalfM = 0.5f * w,
+                NeighborS0 = Cross(d, e - np),
+                NeighborPerX = Cross(d, o),
+                NeighborPerOff = Cross(d, r),
+            };
+        }
+
+        private static float Cross(float2 a, float2 b) => a.x * b.y - a.y * b.x;
+
+        /// <summary>The frame of a ribbon of a trail <paramref name="lenM"/> long whose laid ends are <paramref name="half0"/> /
+        /// <paramref name="half1"/> wide (half widths), as Lay lays it.</summary>
+        public static RibbonFrame FrameOf(float lenM, float half0, float half1, uint seed, RibbonEnd end0, RibbonEnd end1, float show = 1f)
+        {
+            var f = new RibbonFrame
+            {
+                Seed = seed,
+                LenM = lenM,
+                Ext0 = end0.Joined ? math.max(0f, end0.ExtendM) : 0f,
+                Ext1 = end1.Joined ? math.max(0f, end1.ExtendM) : 0f,
+                FrayM = math.min(EndFrayM, 0.2f * lenM),
+                Show = math.saturate(show),
+                End0 = end0,
+                End1 = end1,
+            };
+            float laid = f.LaidM;
+            // each end is a half circle of the end's half width (the trail tool's brush is round): its center that far inside the end
+            f.Cap0 = EndCapRadius(half0, laid);
+            f.Cap1 = EndCapRadius(half1, laid);
+            f.Tube0 = f.Cap0 < half0 - 1e-3f;   // a short wide trail: a stadium of the cap's width
+            f.Tube1 = f.Cap1 < half1 - 1e-3f;
+            return f;
+        }
+
+        /// <summary>THE ribbon's lift over the terrain at one point (m), shared by Lay (per grid vertex) and the skiers
+        /// (SkierRibbonRules, Burst): the interior <paramref name="top"/> feathered at the walls (with the noise insets, tapering to
+        /// about 0 at a joined end), at the round or square ends (the end taper on a free end), at the fray of a free end and at the
+        /// thin-snow patches (<paramref name="cover"/> x the frame's Show against PatchNoise); a joined end sinks under or rises over its
+        /// neighbor. <paramref name="atT"/>: m along the trail from its first point (negative / past its length on a joined end's
+        /// extension); <paramref name="offM"/>: right of the point order. <paramref name="coverFloor"/>: a slide's cover term (-FarM
+        /// none). <paramref name="fShape"/> / <paramref name="fCover"/>: the outline's terms (m inside; the drawn area is where both
+        /// are positive, before the keep-clear points).</summary>
+        public static float LiftAt(in RibbonFrame f, float top, float cover, float halfM, float offM, float atT, float coverFloor,
+                                   out float fShape, out float fCover)
+        {
+            float laid = f.LaidM, atV = atT + f.Ext0;
+            float endD = math.min(atV, laid - atV);
+            int endI = atV < 0.5f * laid ? 0 : 1;
+            RibbonEnd je = endI == 0 ? f.End0 : f.End1;
+            // a joined end's walls: the inset grows from (about) 0 at the join, so no strip of vanilla snow runs into the neighbor
+            float joinT = math.min(f.End0.Joined ? math.saturate(atT / JoinInsetTaperM) : 1f,
+                                   f.End1.Joined ? math.saturate((f.LenM - atT) / JoinInsetTaperM) : 1f);
+            float inset = math.max(0.05f, WallInset(atT, offM < 0f ? 0 : 1, f.Seed, halfM) * joinT);
+            float fWall = halfM - math.abs(offM) - inset;
+            float fEnd = endD - EndInset(offM, endI, f.Seed, laid);   // straight across: the lift's end taper, a joined end's line
+            float fCap, fFray = FarM;
+            if (je.Joined)
+                fCap = fEnd;   // square: it runs on into the neighbor
+            else
+            {
+                fCap = EndCap(endD, offM, endI == 0 ? f.Cap0 : f.Cap1, endI, f.Seed, laid, inset, endI == 0 ? f.Tube0 : f.Tube1);
+                if (endD < f.FrayM)
+                    fFray = FrayField(endD, f.FrayM, atT, offM, f.Seed);   // the end dissolves into patches (no round blob)
+            }
+            float shown = cover * f.Show;
+            float fSnow = shown >= 1f ? FarM : (shown - math.max(1e-3f, PatchNoise(atT, offM, f.Seed))) * PatchScaleM;
+            fCover = math.max(fSnow, coverFloor);
+            fShape = math.min(fWall, fCap);   // the cap meets the wall on a tangent: no corner to round
+            if (fFray < FarM)
+                fShape = SmoothMin(fShape, fFray, CornerRoundM);
+            float wallT = math.saturate(math.min(fShape, fCover) / FeatherM);
+            float endT = je.Joined ? 1f : math.saturate(fEnd / EndTaperM);
+            float lift = EdgeLiftM + (top - EdgeLiftM) * Smooth(wallT) * Smooth(endT);
+            if (je.Joined && (je.Yield || je.Win) && endD < (endI == 0 ? f.Ext0 : f.Ext1) + JoinMaxExtendM + 2f * halfM)
+                lift = JoinLift(lift, endI == 0 ? -atT : atT - f.LenM, offM, je);
+            return lift;
+        }
+
+        /// <summary>A closed piste's ribbon (closed for lack of snow) dissolves over this much game time, and grows back as long once
+        /// reopened (TrailRibbonSystem.Show.cs): the snow thins out into the thin-snow patches, no pop.</summary>
+        public const float DissolveGameHours = 3f;
+        /// <summary>The shown share moves in this many steps (each step one look rebuild).</summary>
+        public const int ShowSteps = 10;
+
+        /// <summary>The shown share after <paramref name="hours"/> of game time: toward 1 when open, toward 0 when closed, at
+        /// 1 / DissolveGameHours an hour.</summary>
+        public static float NextShow(float show, bool open, float hours)
+        {
+            float step = math.max(0f, hours) / DissolveGameHours;
+            return math.saturate(open ? show + step : show - step);
+        }
+
+        /// <summary>The step of a shown share (0..ShowSteps; a share just above 0 shows one step, so a dissolving ribbon is gone only
+        /// at 0).</summary>
+        public static int ShowKey(float show) =>
+            show <= 0f ? 0 : show >= 1f ? ShowSteps : math.clamp((int)math.ceil(show * ShowSteps - 1e-4f), 1, ShowSteps);
+
+        /// <summary>The share a ribbon draws at: its step's share.</summary>
+        public static float ShowStepped(float show) => ShowKey(show) / (float)ShowSteps;
 
         /// <summary>The rank of a segment's base for joins: groomed over natural (the brief: the higher grooming state wins the overlap).</summary>
         public static int JoinRank(RibbonSegment s) => s.Groomed ? 1 : 0;
@@ -1076,10 +1186,8 @@ namespace SkiResortMod.Systems
             0.8f * ValueNoise(atM / PatchCellM, offM / PatchCellM, seed ^ 0x9E37u) +
             0.2f * ValueNoise(atM / (0.6f * PatchCellM), offM / (0.6f * PatchCellM), seed ^ 0x51EDu);
 
-        private static readonly float[] s_PatchQuantiles = PatchQuantiles();
-
-        /// <summary>The quantiles of PatchRaw (a fixed sample), so PatchNoise is close to uniform: a cover of x draws about x of the area.</summary>
-        private static float[] PatchQuantiles()
+        /// <summary>The quantiles of PatchRaw over a fixed sample (computed; PatchQuantile holds them baked, TB-X9 checks they agree).</summary>
+        public static float[] PatchQuantiles()
         {
             const int n = 96;
             var v = new float[n * n];
@@ -1093,25 +1201,67 @@ namespace SkiResortMod.Systems
             return q;
         }
 
+        /// <summary>Quantile <paramref name="m"/> (0..PatchQuantileSteps) of PatchRaw, baked from PatchQuantiles: a switch, not a managed
+        /// array, so PatchNoise runs in Burst (the skiers' lift at the thin-snow patches and the fray).</summary>
+        public static float PatchQuantile(int m)
+        {
+            switch (m)
+            {
+                case 0: return 0.062124327f;
+                case 1: return 0.18518534f;
+                case 2: return 0.22827639f;
+                case 3: return 0.260276f;
+                case 4: return 0.28570053f;
+                case 5: return 0.3081986f;
+                case 6: return 0.32712072f;
+                case 7: return 0.34896606f;
+                case 8: return 0.3694351f;
+                case 9: return 0.38796023f;
+                case 10: return 0.40309227f;
+                case 11: return 0.41839314f;
+                case 12: return 0.43490413f;
+                case 13: return 0.450323f;
+                case 14: return 0.46752214f;
+                case 15: return 0.48503026f;
+                case 16: return 0.5031733f;
+                case 17: return 0.51940227f;
+                case 18: return 0.5356728f;
+                case 19: return 0.5511665f;
+                case 20: return 0.56644905f;
+                case 21: return 0.58272547f;
+                case 22: return 0.59958154f;
+                case 23: return 0.61667633f;
+                case 24: return 0.6359219f;
+                case 25: return 0.6562113f;
+                case 26: return 0.6740627f;
+                case 27: return 0.69482225f;
+                case 28: return 0.71998864f;
+                case 29: return 0.74400663f;
+                case 30: return 0.7821424f;
+                case 31: return 0.81779873f;
+                case 32: return 0.9502122f;
+                default: return m < 0 ? -1f : 2f;
+            }
+        }
+
         /// <summary>The thin-snow noise at (arc, offset) in meters: smooth 2-D value noise made about uniform 0..1 (stable for a seed).
         /// A vertex shows snow where the cover is above it, so the ground shows through as smooth blobs.</summary>
         public static float PatchNoise(float atM, float offM, uint seed)
         {
             float v = PatchRaw(atM, offM, seed);
-            float[] q = s_PatchQuantiles;
-            if (v <= q[0])
+            if (v <= PatchQuantile(0))
                 return 0f;
-            if (v >= q[PatchQuantileSteps])
+            if (v >= PatchQuantile(PatchQuantileSteps))
                 return 1f;
             int lo = 0, hi = PatchQuantileSteps;
             while (hi - lo > 1)
             {
                 int mid = (lo + hi) >> 1;
-                if (q[mid] <= v) lo = mid;
+                if (PatchQuantile(mid) <= v) lo = mid;
                 else hi = mid;
             }
-            float span = q[hi] - q[lo];
-            return (lo + (span > 1e-9f ? (v - q[lo]) / span : 0.5f)) / PatchQuantileSteps;
+            float qLo = PatchQuantile(lo), span = PatchQuantile(hi) - qLo;
+            return (lo + (span > 1e-9f ? (v - qLo) / span : 0.5f)) / PatchQuantileSteps;
         }
 
         /// <summary>The surface that covers most of a segment: Hole when bare, Icy, Packed (more than half chopped up), else its base

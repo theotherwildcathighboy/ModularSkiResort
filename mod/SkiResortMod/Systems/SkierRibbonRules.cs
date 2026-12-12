@@ -1,29 +1,29 @@
 // SkierRibbonRules - where a skier's skis or board stand on a trail: on the drawn trail ribbon (TrailRibbonRules), not on the bare
-// terrain under it (on the terrain the gear sat 0.07-0.24 m under the ribbon). Pure (Unity.Mathematics + TrailRibbonRules'
-// public constants and noise), Burst-callable: SkiCarrierSystem's MoveJob adds the lift to the terrain height.
-// The lift copies the ribbon's per-vertex formula (TrailRibbonRules.Lay, TrailRibbonRules.cs:193-240):
-//   lift = EdgeLiftM + (top - EdgeLiftM) * Smooth(wallT) * Smooth(endT), top = BaseLiftM + depth lift + OverlapBias(seed),
-//   wallT = min(half - |off| - WallInset, EndCap) / FeatherM, endT = (end distance - EndInset) / EndTaperM.
-// Not copied (the skier stands at the formula's value there): the thin-snow patches (PatchNoise reads a managed quantile table, not
-// Burst-safe: CenterLift takes the cover share instead), the keep-clear points (guns, masts, stations), a slide's bed, and the drape's
-// sag raise over convex bumps (RibbonSagJob, up to SagMaxM). The ribbon's seed is its trail's entity index (TrailRibbonSystem.cs:619).
-// MeshLift blends the formula at the four grid vertices around the skier (rows every RowStepM, Columns of the widest width), as the
-// mesh draws it: the smooth formula alone floats the skis up to 0.06 m over the drawn chords of the wall feather and the round ends.
-// TrailBatch SR-1..SR-4 lay real ribbons with TrailRibbonRules.Lay and gate this file against them, so a ribbon rewrite that moves the
-// surface fails there first.
+// terrain under it (on the terrain the gear sat 0.07-0.24 m under the ribbon). Pure (Unity.Mathematics + TrailRibbonRules),
+// Burst-callable: SkiCarrierSystem's MoveJob adds the lift to the terrain height.
+// The lift IS the ribbon's: TrailRibbonRules.LiftAt, the one per-vertex function Lay lays every grid vertex with (walls and their
+// noise insets, round or joined ends, the fray of a free end, the thin-snow patches, a closed piste's dissolve, a joined end's
+// sink or rise). A ribbon change moves both. The frame (RibbonFrame: length, joined ends, caps, shown share) is the trail's, built
+// with TrailRibbonRules.FrameOf from the same inputs the ribbon system lays with.
+// Not modeled (the skier stands at LiftAt's value there): the keep-clear points (guns, masts, stations), a slide's bed, the drape's
+// sag raise over convex bumps (RibbonSagJob, up to SagMaxM), and the per-row snow depth (the skier reads its own spine sample).
+// MeshLift blends LiftAt at the four grid vertices around the skier (rows every RowStepM along the laid length, Columns of the widest
+// width), as the mesh draws it: the smooth function alone floats the skis up to 0.06 m over the drawn chords of the feathers.
+// At a joined end the skier stands on the higher of the two ribbons (VisibleJoin): a yielding end sinks under its neighbor, and the
+// neighbor's own surface is what the eye sees there.
+// TrailBatch SR-1..SR-5 lay real ribbons with TrailRibbonRules.Lay and gate this file against them.
 
 using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
-    /// <summary>What a skier's move job needs of one spine's ribbon: the trail's seed and length, whether the spine runs against the
+    /// <summary>What a skier's move job needs of one spine's ribbon: the trail's ribbon frame, whether the spine runs against the
     /// trail's points, and whether a ribbon is drawn at all (a trail with "Snow on trails" on; never a bowl or a 1.0.x run area).</summary>
     internal struct RibbonSlice
     {
-        public uint Seed;          // TrailRibbonRules' seed of the trail: its entity index
+        public RibbonFrame Frame;  // TrailRibbonRules.FrameOf of the trail (its seed is the trail's entity index)
         public float TrailLenM;    // the trail's own arc length (TrailRules.Arc), m
         public int Cols;           // the ribbon grid's columns (TrailRibbonRules.Columns of the trail's widest width)
-        public float2 EndHalfM;    // the trail's half width at its first (x) and last (y) point: the round ends' radii
         public bool Drawn;
         public bool Reversed;      // the spine runs from the trail's last point to its first
 
@@ -47,75 +47,90 @@ namespace SkiResortMod.Systems
         /// <summary>Outside the drawn outline the lift falls from the edge lift to the terrain over this, m.</summary>
         public const float OutsideFadeM = 1f;
         /// <summary>The fastest the skier's lift changes, m per simulated second: a step in the target (the "Snow on trails" toggle, a
-        /// depth change, a spine rebuild) becomes a slope, 0.25 m in about 0.4 s, never a one-frame jump.</summary>
+        /// depth change, a spine rebuild, a dissolve step) becomes a slope, 0.25 m in about 0.4 s, never a one-frame jump.</summary>
         public const float MaxRateMps = 0.6f;
 
-        /// <summary>The ribbon's interior lift over the terrain on a segment of <paramref name="depthM"/> snow, before the wall and end
-        /// feather (TrailRibbonRules.Lay's <c>top</c>), m. 0 where nothing draws (TrailRibbonRules.Cover 0: bare). Thin snow draws patches
-        /// over a cover share of the area (Cover between 0 and 1): the skier stands at that share of the top.</summary>
+        /// <summary>The ribbon's interior lift over the terrain on <paramref name="depthM"/> of snow (Lay's <c>top</c>: base + depth lift +
+        /// the trail's bias), m.</summary>
+        public static float TopLift(float depthM, uint seed) =>
+            TrailRibbonRules.BaseLiftM + math.min(TrailRibbonRules.MaxDepthLiftM, TrailRibbonRules.DepthLiftPerM * math.max(0f, depthM)) +
+            TrailRibbonRules.OverlapBias(seed);
+
+        /// <summary>The mean lift over a stretch of <paramref name="depthM"/> snow (the top times the cover share; 0 on bare ground): what
+        /// the thin-snow patches average to.</summary>
         public static float CenterLift(float depthM, uint seed)
         {
             float cover = TrailRibbonRules.Cover(depthM);
-            if (!(cover > 0f))
-                return 0f;
-            float top = TrailRibbonRules.BaseLiftM + math.min(TrailRibbonRules.MaxDepthLiftM, TrailRibbonRules.DepthLiftPerM * math.max(0f, depthM)) +
-                        TrailRibbonRules.OverlapBias(seed);
-            return top * cover;
+            return cover > 0f ? TopLift(depthM, seed) * cover : 0f;
         }
 
-        /// <summary>The drawn surface's lift over the terrain at a point of the trail, m: <paramref name="center"/> (CenterLift) feathered
-        /// at the walls and the ends as TrailRibbonRules.Lay feathers it, with the same noise insets; outside the drawn outline it falls to 0
-        /// over OutsideFadeM. <paramref name="offM"/>: right of the trail's point order; <paramref name="atM"/>: along the trail from its
-        /// first point; <paramref name="lenM"/>: the trail's length; <paramref name="halfM"/>: the half width there.</summary>
-        public static float SurfaceLift(float center, float halfM, float offM, float atM, float lenM, uint seed, float2 endHalfM = default)
+        /// <summary>The drawn surface's lift over the terrain at a point of the trail, m: TrailRibbonRules.LiftAt on
+        /// <paramref name="depthM"/> of snow; outside the drawn outline it falls to 0 over OutsideFadeM. <paramref name="offM"/>: right
+        /// of the trail's point order; <paramref name="atM"/>: along the trail from its first point; <paramref name="halfM"/>: the half
+        /// width there.</summary>
+        public static float SurfaceLift(float depthM, float halfM, float offM, float atM, in RibbonFrame f, bool visibleJoin = true)
         {
-            if (!(center > 0f))
+            float cover = TrailRibbonRules.Cover(depthM);
+            if (!(cover > 0f) || !(f.Show > 0f))
                 return 0f;
-            float lift = VertexLift(center, halfM, offM, atM, lenM, seed, endHalfM, out float inside);
+            float lift = Vertex(TopLift(depthM, f.Seed), cover, halfM, offM, atM, f, visibleJoin, out float inside);
             return inside >= 0f ? lift : lift * math.saturate(1f + inside / OutsideFadeM);
         }
 
-        /// <summary>The lift as the ribbon's mesh draws it, m: SurfaceLift's formula at the four grid vertices around the point (rows every
-        /// TrailRibbonRules.RowStepM evenly along the trail, <paramref name="cols"/> columns evenly across the half width here), blended
-        /// bilinearly. The mesh draws the wall feather and the end taper as straight pieces between vertices, up to 0.06 m under the smooth
-        /// formula; standing on the formula would float the skis that much over the drawn snow there.</summary>
-        public static float MeshLift(float center, float halfM, float offM, float atM, float lenM, uint seed, int cols, float2 endHalfM = default)
+        /// <summary>The lift as the ribbon's mesh draws it, m: LiftAt at the four grid vertices around the point (rows every
+        /// TrailRibbonRules.RowStepM evenly along the laid length, a joined end's extension included; <paramref name="cols"/> columns
+        /// evenly across the half width here), blended bilinearly, and faded out past the drawn outline at the point itself.</summary>
+        public static float MeshLift(float depthM, float halfM, float offM, float atM, in RibbonFrame f, int cols, bool visibleJoin = true)
         {
-            if (!(center > 0f))
+            float cover = TrailRibbonRules.Cover(depthM);
+            if (!(cover > 0f) || !(f.Show > 0f))
                 return 0f;
-            if (cols < 2 || !(halfM > 1e-3f) || !(lenM > 1e-3f))
-                return SurfaceLift(center, halfM, offM, atM, lenM, seed, endHalfM);
-            int rows = math.clamp((int)math.ceil(lenM / TrailRibbonRules.RowStepM) + 1, 2, TrailRibbonRules.MaxRows);
-            float rowStep = lenM / (rows - 1), colStep = 2f * halfM / (cols - 1);
-            float fk = math.clamp(atM / rowStep, 0f, rows - 1), fc = math.clamp((offM + halfM) / colStep, 0f, cols - 1);
+            float top = TopLift(depthM, f.Seed), laid = f.LaidM;
+            if (cols < 2 || !(halfM > 1e-3f) || !(laid > 1e-3f))
+                return SurfaceLift(depthM, halfM, offM, atM, f, visibleJoin);
+            int rows = math.clamp((int)math.ceil(laid / TrailRibbonRules.RowStepM) + 1, 2, TrailRibbonRules.MaxRows);
+            float rowStep = laid / (rows - 1), colStep = 2f * halfM / (cols - 1);
+            float fk = math.clamp((atM + f.Ext0) / rowStep, 0f, rows - 1), fc = math.clamp((offM + halfM) / colStep, 0f, cols - 1);
             int k = math.min((int)fk, rows - 2), c = math.min((int)fc, cols - 2);
             float v = fk - k, u = fc - c;
-            float a0 = k * rowStep, a1 = a0 + rowStep, o0 = c * colStep - halfM, o1 = o0 + colStep;
-            float l00 = VertexLift(center, halfM, o0, a0, lenM, seed, endHalfM, out _), l01 = VertexLift(center, halfM, o1, a0, lenM, seed, endHalfM, out _);
-            float l10 = VertexLift(center, halfM, o0, a1, lenM, seed, endHalfM, out _), l11 = VertexLift(center, halfM, o1, a1, lenM, seed, endHalfM, out _);
+            float a0 = k * rowStep - f.Ext0, a1 = a0 + rowStep, o0 = c * colStep - halfM, o1 = o0 + colStep;
+            float l00 = Vertex(top, cover, halfM, o0, a0, f, visibleJoin, out _), l01 = Vertex(top, cover, halfM, o1, a0, f, visibleJoin, out _);
+            float l10 = Vertex(top, cover, halfM, o0, a1, f, visibleJoin, out _), l11 = Vertex(top, cover, halfM, o1, a1, f, visibleJoin, out _);
             float lift = math.lerp(math.lerp(l00, l01, u), math.lerp(l10, l11, u), v);
-            VertexLift(center, halfM, offM, atM, lenM, seed, endHalfM, out float inside);
+            Vertex(top, cover, halfM, offM, atM, f, visibleJoin, out float inside);
             return inside >= 0f ? lift : lift * math.saturate(1f + inside / OutsideFadeM);
         }
 
-        /// <summary>TrailRibbonRules.Lay's lift at one point (its per-vertex formula), m, and how far inside the drawn outline the point
-        /// is (<paramref name="inside"/>, m; negative outside).</summary>
-        private static float VertexLift(float center, float halfM, float offM, float atM, float lenM, uint seed, float2 endHalfM, out float inside)
+        /// <summary>LiftAt at one point, m, and how far inside the drawn outline it is (<paramref name="inside"/>, m; negative outside).
+        /// <paramref name="visibleJoin"/>: at a joined end, the higher of this ribbon and the neighbor's (VisibleJoin).</summary>
+        private static float Vertex(float top, float cover, float halfM, float offM, float atM, in RibbonFrame f, bool visibleJoin, out float inside)
         {
-            float inset = TrailRibbonRules.WallInset(atM, offM < 0f ? 0 : 1, seed, halfM);
-            float fWall = halfM - math.abs(offM) - inset;
-            float endD = math.min(atM, lenM - atM);
-            int end = atM < 0.5f * lenM ? 0 : 1;
-            float fEnd = endD - TrailRibbonRules.EndInset(offM, end, seed, lenM);
-            // the round end (the brush's half circle), as Lay's fCap: its radius from the end's half width (unknown: the half width here)
-            float endHalf = end == 0 ? endHalfM.x : endHalfM.y;
-            float capHalf = endHalf > 0f ? endHalf : halfM;
-            float cap = TrailRibbonRules.EndCapRadius(capHalf, lenM);
-            float fShape = math.min(fWall, TrailRibbonRules.EndCap(endD, offM, cap, end, seed, lenM, inset, cap < capHalf - 1e-3f));
-            float edge = math.min(TrailRibbonRules.EdgeLiftM, center);
-            float wallT = math.saturate(fShape / TrailRibbonRules.FeatherM), endT = math.saturate(fEnd / TrailRibbonRules.EndTaperM);
-            inside = math.min(fShape, fEnd);
-            return edge + (center - edge) * math.smoothstep(0f, 1f, wallT) * math.smoothstep(0f, 1f, endT);
+            float lift = TrailRibbonRules.LiftAt(f, top, cover, halfM, offM, atM, -1e6f, out float fShape, out float fCover);
+            inside = math.min(fShape, fCover);
+            if (!visibleJoin)
+                return lift;
+            if (f.End0.Joined)
+                lift = VisibleJoin(lift, -atM, offM, f.End0, ref inside);
+            if (f.End1.Joined)
+                lift = VisibleJoin(lift, atM - f.LenM, offM, f.End1, ref inside);
+            return lift;
+        }
+
+        /// <summary>The higher of this ribbon's lift and its neighbor's at a joined end: the neighbor's surface rises from its edge lift
+        /// at its drawn wall (the mean wall inset in) to <see cref="RibbonEnd.NeighborNowM"/> over FeatherM. Inside the neighbor's drawn
+        /// area the point counts as drawn (a yielding end lies under the neighbor there).</summary>
+        public static float VisibleJoin(float lift, float xM, float offM, in RibbonEnd e, ref float inside)
+        {
+            if (!(e.NeighborNowM > 0f))
+                return lift;
+            float insideN = e.NeighborHalfM - math.abs(e.NeighborS0 + e.NeighborPerX * xM + e.NeighborPerOff * offM) -
+                            0.5f * (TrailRibbonRules.WallInsetMinM + TrailRibbonRules.WallInsetMaxM);
+            if (insideN < 0f)
+                return lift;
+            inside = math.max(inside, insideN);
+            float t = math.saturate(insideN / TrailRibbonRules.FeatherM);
+            float n = TrailRibbonRules.EdgeLiftM + (e.NeighborNowM - TrailRibbonRules.EdgeLiftM) * t * t * (3f - 2f * t);
+            return math.max(lift, n);
         }
 
         /// <summary>How much of the on-trail lift applies at path arc <paramref name="s"/>: 1 on the spine part, ramping to 0 over

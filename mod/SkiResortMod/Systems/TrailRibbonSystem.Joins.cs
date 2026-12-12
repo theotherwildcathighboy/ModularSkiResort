@@ -1,9 +1,10 @@
-// r110 (P7): where trails join, the ribbons join too. A trail end that lies inside another trail's corridor, or within
+// Where trails join, the ribbons join too. A trail end that lies inside another trail's corridor, or within
 // TrailRibbonRules.JoinReachM of its wall, is joined (a geometric test: TrailEditRules' end-to-end finder logged "0 junction(s)" for
 // Corwen's 11 trails). The joined end is laid square and longer, into the neighbor (TrailRibbonRules.JoinOf, RibbonEnd); in the
 // overlap the higher grooming state wins (groomed over natural; equal: the seed bias, OverlapBiasM). The geometry is found once per
 // trails version (every pair, a box test first); the ranks read the models each Sync, so a first grooming pass rebuilds the join.
-// Pure inputs only: the layout gets copies (RibbonEnd holds a copied piece of the neighbor's spine). Nothing is saved.
+// Pure inputs only: RibbonEnd holds the neighbor near the join as a line in the end's frame (Burst-safe: the skiers read the same
+// ends, SkiCarrierSystem.Ribbon). Nothing is saved.
 
 using System.Collections.Generic;
 using Unity.Entities;
@@ -31,6 +32,7 @@ namespace SkiResortMod.Systems
             if (m_JoinGeoVersion == m_Trails.Version)
                 return;
             m_JoinGeoVersion = m_Trails.Version;
+            s_SkierVersion++;   // the skiers' table reads the joined ends too
             m_JoinGeo.Clear();
             m_JoinedEnds = 0;
             int n = trails.Count;
@@ -118,25 +120,22 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The RibbonEnd of one end for the layout: the neighbor's spine piece copied, the ranks compared, the neighbor's
+        /// <summary>The RibbonEnd of one end for the layout: the neighbor near the join as a line (JoinEnd), the ranks compared, the neighbor's
         /// highest possible top (so a deeper neighbor never rises over a winning end between rebuilds).</summary>
         private RibbonEnd EndOf(Entity e, Entity n, float ext, float nAt, float ownAtM)
         {
             if (n == Entity.Null || !m_Trails.IsLiveTrail(n))
                 return default;
-            TrailShape ns = m_Trails.ShapeOf(n);
-            if (ns == null || ns.Count < 2)
+            TrailShape ns = m_Trails.ShapeOf(n), own = m_Trails.ShapeOf(e);
+            if (ns == null || ns.Count < 2 || own == null || own.Count < 2)
                 return default;
-            int own = RankAt(e, ownAtM), other = RankAt(n, nAt);
-            return new RibbonEnd
-            {
-                Joined = true,
-                ExtendM = ext,
-                Yield = own < other,
-                Win = own > other,
-                NeighborTopM = TrailRibbonRules.BaseLiftM + TrailRibbonRules.MaxDepthLiftM + TrailRibbonRules.OverlapBias((uint)n.Index),
-                Neighbor = TrailRibbonRules.Piece(ns, nAt, 40f),
-            };
+            int mine = RankAt(e, ownAtM), other = RankAt(n, nAt);
+            RibbonEnd re = TrailRibbonRules.JoinEnd(own, ownAtM > 0f ? 1 : 0, ns, ext, mine < other, mine > other,
+                TrailRibbonRules.BaseLiftM + TrailRibbonRules.MaxDepthLiftM + TrailRibbonRules.OverlapBias((uint)n.Index));
+            TrailSnowModel nm = m_Snow.ModelOf(n);
+            RibbonSegment ns0 = nm != null ? TrailRibbonRules.SegmentAt(nm, nAt) : new RibbonSegment { DepthM = 1f };
+            re.NeighborNowM = TrailRibbonRules.Cover(ns0.DepthM) > 0f ? TrailRibbonRules.TopLift(ns0, (uint)n.Index) * ShowOf(n) : 0f;
+            return re;
         }
 
         /// <summary>Both ends of a trail for the layout (default: not joined).</summary>
