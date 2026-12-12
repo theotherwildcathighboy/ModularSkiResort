@@ -1,6 +1,7 @@
 // SkiStance: the ski stance from vanilla clips.
-// Production: every slope skier rides with RidePassengerAnimation { Squats }, the frame pinned at SquatT0 of the clip and blended SquatMixW
-// toward Vehicle_ElectricScooterStopped. Snowboarders show Vehicle_Scooter01Stopped:
+// Production: every slope skier rides with RidePassengerAnimation { Squats }, the frame pinned at SquatT0 of the clip (a frame either way
+// per skier, RiderGearRules.StanceVariant), no blend (SquatMixW 0: the e-scooter clip is the bridge's comparison only). Snowboarders show
+// Vehicle_Scooter01Stopped:
 // their relabeled Skateboarding_Gliding, pinned at BoardT0, blended at BoardMixW0 = 1 toward that clip (route 1b). Nothing here is
 // saved (Animated is IEmptySerializable, the relabel is a run-time edit of prefab-entity buffers, redone at every load;
 // RidePassengerAnimation holds a vanilla activity). Mod removed: a saved Squats rider plays the squat loop (vanilla picks it).
@@ -17,6 +18,12 @@
 //          69-clip group. Its buffer element becomes Idle + an activity no human Body Idle clip uses, variation 0 of 1, FullLoop, so the
 //          passenger path picks it for every boarder (FindAnimationClip, :4721-4729).
 //          Restored at every load's OnGamePreload (prefab entities live for the whole session) and redone by SkiCarrierSystem's prefab step.
+//          Label fields only (ClipLabelRules): the relabel and the restore write m_Type, m_Activity, the variation pairs and m_Playback on
+//          the LIVE element and never the rest. The element also holds m_InfoIndex, the renderer's slot of the loaded clip
+//          (AnimatedSystem.LoadAnimation writes it, :1490; a game session never unloads a loaded clip, only the editor does, :1620-1680).
+//          A restore of the whole element saved at the first relabel writes m_InfoIndex -1 back. Boarders drawn in that load had the
+//          clip loaded and marked loaded, so after the next load the clip stays "loaded" with index -1, and SetAnimationFrame draws the
+//          rest pose for a Body0 clip with no info (:345-380): every boarder in a bind pose (T-pose).
 //          The look is Vehicle_Scooter01Stopped at w 1 (feet about +-0.25 m on the +-0.265 bindings, knees bent).
 //          That clip is not relabeled itself: it is Standing / Idle with the Scooter01 prop, the clip vanilla asks for when a Scooter01
 //          rider stops (GetPropID, ObjectInterpolateSystem.cs:4807-4828). A relabel would leave that rider without it: on a miss
@@ -46,10 +53,13 @@ namespace SkiResortMod.Systems
         }
 
         // ---- production values ----
-        /// <summary>The held squat frame, a fraction of Gympark_Squats (11.73 s): mid flex, the owner's pick.</summary>
-        internal const float SquatT0 = 0.19f;
-        /// <summary>The blend weight toward the e-scooter clip: bends the arms to a pole grip, keeps the knee flex.</summary>
-        internal const float SquatMixW = 0.5f;
+        /// <summary>The held squat frame, a fraction of Gympark_Squats (11.73 s, 357 frames): frame 42, on the first squat's way down,
+        /// knees 58 deg, the pelvis 0.84 m up, the hands at the hips (0.93 m up, 0.24 m ahead, 0.47 m apart), both feet planted. No
+        /// e-scooter blend: it holds the hands at chest height 0.39 m ahead with one foot on the deck, and the poles read as oars.
+        /// RiderGearRules.StanceVariant moves it by a frame either way per skier (RiderGearRules.StancePinOffset).</summary>
+        internal const float SquatT0 = RiderGearRules.SquatPinT;
+        /// <summary>No blend in production: the squat frame alone has the arms low. The e-scooter clip stays for the bridge's comparison.</summary>
+        internal const float SquatMixW = 0f;
         internal const string SquatMixClip = "ElectricScooterStopped";
         /// <summary>The boarders' carrier clip (relabeled at load: it gives the boarders their own activity) and its held frame. The pin also
         /// holds the blend clip still (Body0I plays at the Body0 time).</summary>
@@ -75,8 +85,29 @@ namespace SkiResortMod.Systems
         internal static bool BoardFlip = SkiCarrierRules.BoardMeshFlip; // the board mesh yawed 180 more (the highbacks on the heel side)
         internal static int Version;                                   // bumped on each change: the compose system rebuilds its style map
 
-        // The whole original element: a relabel also changes the variation and playback fields (see Relabel).
-        private static readonly List<(Entity Style, int Index, AnimationClip Original)> s_Relabeled = new List<(Entity, int, AnimationClip)>();
+        // The original label of each relabeled element (ClipLabelRules: the label fields only, never m_InfoIndex or the rest).
+        private static readonly List<(Entity Style, int Index, ClipLabel Original)> s_Relabeled = new List<(Entity, int, ClipLabel)>();
+
+        /// <summary>The label fields of a clip element (ClipLabelRules).</summary>
+        internal static ClipLabel LabelOf(in AnimationClip c) => new ClipLabel
+        {
+            Type = (int)c.m_Type, Activity = (int)c.m_Activity, Variation = c.m_VariationIndex, VariationCount = c.m_VariationCount,
+            PropVariation = c.m_PropVariationIndex, PropVariationCount = c.m_PropVariationCount, Playback = (int)c.m_Playback,
+        };
+
+        /// <summary>The live element <paramref name="c"/> with its label fields set to <paramref name="l"/>: m_InfoIndex, m_ClipState and
+        /// every other field stay as the live element has them.</summary>
+        internal static AnimationClip WithLabel(AnimationClip c, in ClipLabel l)
+        {
+            c.m_Type = (AnimationType)l.Type;
+            c.m_Activity = (ActivityType)l.Activity;
+            c.m_VariationIndex = (byte)l.Variation;
+            c.m_VariationCount = (byte)l.VariationCount;
+            c.m_PropVariationIndex = (byte)l.PropVariation;
+            c.m_PropVariationCount = (byte)l.PropVariationCount;
+            c.m_Playback = (AnimationPlayback)l.Playback;
+            return c;
+        }
 
         /// <summary>The ride activity of a skier (board = 0) or a boarder. A boarder without its relabeled clip rides the skier stance.</summary>
         internal static ActivityType ActivityFor(byte board)
@@ -156,7 +187,7 @@ namespace SkiResortMod.Systems
                 DynamicBuffer<AnimationClip> clips = em.GetBuffer<AnimationClip>(r.Style);
                 if (r.Index >= clips.Length)
                     continue;
-                clips[r.Index] = r.Original;
+                clips[r.Index] = WithLabel(clips[r.Index], r.Original);   // the label only: the live m_InfoIndex stays
             }
             s_Relabeled.Clear();
             BoardActivity = (byte)ActivityType.None;
@@ -221,21 +252,16 @@ namespace SkiResortMod.Systems
                     continue;
                 DynamicBuffer<AnimationClip> clips = em.GetBuffer<AnimationClip>(s);
                 AnimationClip c = clips[i];
-                s_Relabeled.Add((s, i, c));
+                ClipLabel was = LabelOf(c);
+                s_Relabeled.Add((s, i, was));
                 names.Append(names.Length > 0 ? "," : "").Append('"').Append(ClipName(prefabs, s, i)).Append(" was ").Append(c.m_Activity).Append('/')
                      .Append(c.m_Type).Append(" var ").Append(c.m_VariationIndex).Append('/').Append(c.m_VariationCount).Append(' ')
-                     .Append(c.m_Playback).Append('"');
-                c.m_Type = AnimationType.Idle;
-                c.m_Activity = free;
-                // The skateboard clips are variations of one group (Skateboarding_Gliding: 54 of 69). FindAnimationClip
-                // skips a clip whose variation index differs from a per-citizen random pick when the count is over 1
-                // [ObjectInterpolateSystem.cs:4721-4729], so without this only about 1 citizen in 69 gets it. Playback Once -> FullLoop.
-                c.m_VariationIndex = 0;
-                c.m_VariationCount = 1;
-                c.m_PropVariationIndex = 0;
-                c.m_PropVariationCount = 1;
-                c.m_Playback = AnimationPlayback.FullLoop;
-                clips[i] = c;
+                     .Append(c.m_Playback).Append(" info ").Append(c.m_InfoIndex).Append('"');
+                // Idle + the free activity, variation 0 of 1 (the skateboard clips are variations of one group, Skateboarding_Gliding 54
+                // of 69: FindAnimationClip skips a clip whose variation index differs from a per-citizen pick when the count is over 1,
+                // ObjectInterpolateSystem.cs:4721-4729, so without this only about 1 citizen in 69 gets it), playback Once -> FullLoop.
+                // The label only (ClipLabelRules.Boarder): the live m_InfoIndex stays.
+                clips[i] = WithLabel(c, ClipLabelRules.Boarder(was, (int)AnimationType.Idle, (int)free, (int)AnimationPlayback.FullLoop));
                 done++;
             }
             report.Append("\"relabel\":{\"as\":\"").Append(free).Append("\",\"styles\":").Append(done).Append(",\"clips\":[").Append(names).Append("]}");

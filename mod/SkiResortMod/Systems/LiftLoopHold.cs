@@ -85,7 +85,7 @@ namespace SkiResortMod.Systems
     }
 
     /// <summary>The lift hours of the carriers and of the hub. The guests' hours are SkiDayRules':
-    /// the first chair at LiftsOpenHour (08:00), the closing at CloseHourOf (16:30, 21:00 with a night run). The carriers spin up
+    /// the first chair at LiftsOpenHour (09:00), the closing at CloseHourOf (16:30, 21:00 with a night run). The carriers spin up
     /// SpinUpLeadHours before the opening (SkiLiftDayRules.IntakeStartHour takes the first guests into the line then), so a line never
     /// waits at a held lift. Pure.</summary>
     public static class LiftHoursRules
@@ -93,7 +93,7 @@ namespace SkiResortMod.Systems
         /// <summary>The carriers start this long before the opening: the line forms from then on (game hours).</summary>
         public const double SpinUpLeadHours = 0.5;
 
-        /// <summary>The hour the carriers start (07:30).</summary>
+        /// <summary>The hour the carriers start (08:30).</summary>
         public const double SpinUpHour = SkiDayRules.LiftsOpenHour - SpinUpLeadHours;
 
         /// <summary>Outside the guests' lift hours: before the opening or at or after <paramref name="closeHour"/> (the hub's "closed for

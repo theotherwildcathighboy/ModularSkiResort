@@ -783,8 +783,8 @@ namespace SkiResortMod.Systems
                     AddEvent(sign, area, SkiDayEventKind.Powder, minute, KeyOf(sign));
                 }
                 // The powder-day rush line, once a day (a log line and the ledger kind 10 PowderRush): the longest line at a base station of this
-                // area over the claim window (every pass from the first chair at 08:00 to 08:30: SkiDayRules.RushWatchStep),
-                // decided at the first pass from 08:30 on the max, when it holds RushLineMark.
+                // area over the claim window (every pass from the first chair at 09:00 to 09:30: SkiDayRules.RushWatchStep),
+                // decided at the first pass from 09:30 on the max, when it holds RushLineMark.
                 int watch = SkiDayRules.RushWatchStep(hour);
                 if (!area.RushChecked && watch > 0)
                 {
@@ -827,7 +827,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, Entity> m_RushMaxAt = new Dictionary<Entity, Entity>();   // the station of the morning's max
 
         /// <summary>"Day [rush] Powder rush: N in line at ...": the longest line at one of the area's base stations: the max
-        /// over the claim window (08:00 to the first pass from 08:30) on a powder day, when it holds SkiDayRules.RushLineMark or more. Main
+        /// over the claim window (09:00 to the first pass from 09:30) on a powder day, when it holds SkiDayRules.RushLineMark or more. Main
         /// thread, once per area and day. The same line is the Today event PowderRush (ledger kind 10: Count = skiers in line,
         /// Subject = the base station). Under the mark: a Measurement diagnostics line with the max.</summary>
         private void LogPowderRush(Entity sign, SkiDayArea area)
@@ -836,11 +836,11 @@ namespace SkiResortMod.Systems
             m_RushMaxAt.TryGetValue(sign, out Entity at);
             if (best < SkiDayRules.RushLineMark && SkiResortSettings.DiagnosticsOn)
                 Mod.Log.Info(FormattableString.Invariant(
-                    $"Day [rush] no rush event at area {sign.Index}:{sign.Version}: the longest line from 08:00 to 08:30 was {best} (mark {SkiDayRules.RushLineMark}, {area.RushSamples} samples)"));
+                    $"Day [rush] no rush event at area {sign.Index}:{sign.Version}: the longest line from 09:00 to 09:30 was {best} (mark {SkiDayRules.RushLineMark}, {area.RushSamples} samples)"));
             if (best < SkiDayRules.RushLineMark)
                 return;
             Mod.Log.Info(FormattableString.Invariant(
-                $"Day [rush] Powder rush: {best} in line at base station {at.Index}:{at.Version} of area {sign.Index}:{sign.Version} ({minute / 60:D2}:{minute % 60:D2}; the longest line from 08:00 to 08:30, {area.RushSamples} samples)"));
+                $"Day [rush] Powder rush: {best} in line at base station {at.Index}:{at.Version} of area {sign.Index}:{sign.Version} ({minute / 60:D2}:{minute % 60:D2}; the longest line from 09:00 to 09:30, {area.RushSamples} samples)"));
             NoteHazardEvent(Entity.Null, SkiDayEventKind.PowderRush, at, best);   // the ledger kind 10 (Null: the station's area; queued like a hook event)
         }
 

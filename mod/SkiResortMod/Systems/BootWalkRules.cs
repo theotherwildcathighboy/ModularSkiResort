@@ -464,8 +464,9 @@ namespace SkiResortMod.Systems
         /// shoulder). The roll is -90 deg, so the top sheet (the worn color, the bindings) faces outward (+x). The worn pair's base is
         /// fixed black (SKIS-POLES-ASSET-SPEC: `ski_black`); a roll of +90 would turn that base outward, the face every side camera sees.
         /// The vanilla walk clip swings both arms (ActivityType has no carry clip), so no hand holds the front: the bundle rests on the
-        /// shoulder alone.</summary>
-        public const float SkisCarryPitchDeg = 18f, SkisCarryRollDeg = -90f, SkisCarryBackM = 0.14f;
+        /// shoulder alone. 30 deg nose down: from the game's raised camera a pair 18 deg down projects near level and a walker seen from
+        /// the side or a quarter reads as carrying it across the shoulders (wings); at 30 deg the tips visibly point at the snow ahead.</summary>
+        public const float SkisCarryPitchDeg = 30f, SkisCarryRollDeg = -90f, SkisCarryBackM = 0.14f;
         /// <summary>The bundle's half height on edge, m: a ski's widest half width (RiderGearRules.SkiHalfWidthM).</summary>
         public const float SkisCarryHalfM = 0.0637f;
         /// <summary>The carry offset in the body frame: the bundle's lower edge touches ShoulderTop where it crosses the shoulder (z of

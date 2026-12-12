@@ -71,7 +71,7 @@ namespace SkiResortMod.Systems
             EntityManager em = EntityManager;
             bool pet = false, unclaimed = false, reach = false, other = m_GroupMembers.Count < 2;
             float farthest = 0f;
-            bool anyDeadline = false;
+            bool anyDeadline = false, anyClaimed = false;
             m_GroupOuting.Clear();   // the members taken as sightseeing tourists (TakeParty reads it)
             float3 lodgePos = Live(lodge) && em.HasComponent<Transform>(lodge) ? em.GetComponentData<Transform>(lodge).m_Position : default;
             if (!Live(lodge) || !em.HasComponent<Transform>(lodge))
@@ -119,6 +119,7 @@ namespace SkiResortMod.Systems
                 }
                 farthest = math.max(farthest, d);
                 uint dl;
+                anyClaimed |= claimedHere;
                 if (claimedHere)
                     dl = DayDeadline(em.GetComponentData<Leisure>(citizen).m_LastPossibleFrame);
                 else
@@ -143,7 +144,7 @@ namespace SkiResortMod.Systems
                     // back to the nearest
                     Entity leaderCitizen = em.HasComponent<Game.Creatures.Resident>(leader) ? em.GetComponentData<Game.Creatures.Resident>(leader).m_Citizen : Entity.Null;
                     lift = EntryLift(lodge, nearest, CitizenHash(leaderCitizen), now);
-                    walk = IntakeWalk(now, GroupWalk(lift));   // The lodge wait before the 07:30 intake counts as walk
+                    walk = IntakeWalk(now, GroupWalk(lift));   // The lodge wait before the 08:30 intake counts as walk
                     if (lift != nearest && !SkiLiftDayRules.MayBoard(now + walk, deadline, RideFramesAt(lift)))
                     {
                         lift = nearest;
@@ -151,12 +152,28 @@ namespace SkiResortMod.Systems
                     }
                     if (!SkiLiftDayRules.MayBoard(now + walk, deadline, RideFramesAt(lift)))
                         other = true;
+                    else if (!anyClaimed && m_GroupOuting.Count > 0)
+                    {
+                        // a party of sightseeing tourists taken in before the first chair: one staggered start (the leader's draw), the
+                        // stays from then (SkiOutingRules.StartAt, ShiftDeadline)
+                        uint start = OutingStartAt(leaderCitizen, now + walk);
+                        uint shift = start - (now + walk);
+                        if (shift > 0u && OutingClosing(lodge, out uint closing))
+                        {
+                            uint later = SkiOutingRules.ShiftDeadline(deadline, shift, closing);
+                            if (SkiLiftDayRules.MayBoard(start, later, RideFramesAt(lift)))
+                            {
+                                walk += shift;
+                                deadline = later;
+                            }
+                        }
+                    }
                 }
             }
             return SkiPartyRules.FirstReason(pet, unclaimed, reach, other);
         }
 
-        /// <summary>A walk of <paramref name="walk"/> frames from <paramref name="now"/> stretched so it ends no earlier than the 07:30
+        /// <summary>A walk of <paramref name="walk"/> frames from <paramref name="now"/> stretched so it ends no earlier than the 08:30
         /// intake (SkiLiftDayRules.IntakeReadyAt): the party waits inside the lodge, its boot walk planned to end then.</summary>
         private uint IntakeWalk(uint now, uint walk) => SkiLiftDayRules.IntakeReadyAt(now, walk, SkiDayRules.HourOf(m_Time.normalizedTime)) - now;
 

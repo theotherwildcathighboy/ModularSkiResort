@@ -96,9 +96,9 @@ namespace ResortBatch
             Check(G(dis: false) == DaySlideGate.DisastersOff, "AV-D1", "the city's Natural disasters off rolls");
             Check(G(cov: true) == DaySlideGate.Covered && G(cov: true, h: 1.0) == DaySlideGate.Covered, "AV-D1",
                   "a covered (patrolled) trail rolls by day: no injury on a covered trail");
-            Check(G(hour: 7.99) == DaySlideGate.NotNow && G(hour: 8.0) == DaySlideGate.Roll && G(hour: 16.0) == DaySlideGate.Roll &&
+            Check(G(hour: 8.99) == DaySlideGate.NotNow && G(hour: 9.0) == DaySlideGate.Roll && G(hour: 16.0) == DaySlideGate.Roll &&
                   G(hour: 16.5) == DaySlideGate.NotNow && G(hour: 5.0) == DaySlideGate.NotNow, "AV-D1",
-                  "lift hours are not 08:00 up to 16:30 (the morning window belongs to the early slides)");
+                  "lift hours are not 09:00 up to 16:30 (the morning window belongs to the early slides)");
             Check(G(open: false) == DaySlideGate.Closed && G(debris: true) == DaySlideGate.Debris, "AV-D1", "a closed trail or one with debris rolls");
             Check(G(h: 0.39) == DaySlideGate.Low && G(h: double.NaN) == DaySlideGate.Low && G(h: 0.40) == DaySlideGate.Roll, "AV-D1", "the 0.40 floor");
         }

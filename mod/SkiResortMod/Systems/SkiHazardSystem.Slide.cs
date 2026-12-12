@@ -14,7 +14,7 @@
 //              (2) every lift whose line chord crosses the corridor, and every lift whose station is destroyed, gets the debris close
 //              (SkiLiftService bit 1 + m_Spare0: the Close lift path, boarding stops at once, the empty loop holds); (3) the buildings get
 //              vanilla's Damage + Destroy events (DestroyAbandonedSystem's and DebugSystem's path: no EventPrefab, no target buffer, so the
-//              InitializeSystem :649 trap does not apply) and vanilla's destroyed icon. The window lies before lift hours (08:00) and outside lunch, so the hill is
+//              InitializeSystem :649 trap does not apply) and vanilla's destroyed icon. The window lies before lift hours (09:00) and outside lunch, so the hill is
 //              empty; the occupancy check proves it per building. This file calls no custody API (gate HAZARDCUSTODY): it never moves,
 //              releases or seats a rider; it waits for them.
 //   Clear      debris and the lift close end after 12 game hours with an active patrol building in the ski area at the slide, 36 without

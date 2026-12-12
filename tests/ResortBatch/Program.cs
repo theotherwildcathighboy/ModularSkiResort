@@ -89,6 +89,9 @@ namespace ResortBatch
             RushTests.Run(Check);     // 1.1 T354d: powder-day rush (RU-1..5, RU-OFF, RU-SRC)
             MorningTests.Run(Check);  // r53: the morning tilt (TL-1..4, TL-OFF, TL-SRC) and the trip measure (TR-1..3, TR-SRC)
             OutingTests.Run(Check);   // r69: sightseeing tourists ski (OT-1..9, OT-SRC)
+            R123OutingTests.Run(Check);   // the outing skiers' staggered start, the day model (OS-*)
+            foreach (string line in R123OutingTests.Report)
+                Console.WriteLine("OUTING  " + line);
             HazardStormTests.Run(Check);   // 1.1 T354e: storm holds (AV-W)
             HazardSlideTests.Run(Check);   // 1.1 T354b: avalanche slides, the storm normalization, the destroy order (AV-S)
             HazardCloudTests.Run(Check);   // 1.1 T357: the avalanche powder cloud (AV-C)

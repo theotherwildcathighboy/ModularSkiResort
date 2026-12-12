@@ -136,7 +136,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The loop gate's idle input (LiftLoopHold.IdleForGate, read by ChairPinSystem and TramShuttleSystem with
         /// ClosedForGate: an idle lift runs until empty, then holds). <paramref name="restsOutOfHours"/> = SkiLiftChargeSystem.RestsOutOfHours
-        /// (outside 07:30 to the closing); a ready rider in its line (LineWaitingAt) starts it again. A top with no open trail idles too,
+        /// (outside 08:30 to the closing); a ready rider in its line (LineWaitingAt) starts it again. A top with no open trail idles too,
         /// unless it only waits for a timed morning control. A tram is never top-blocked (SkiCarrierSystem.PublishTopBlocked).</summary>
         public bool IdleForLoop(Entity baseStation, bool restsOutOfHours)
         {
@@ -1377,7 +1377,7 @@ namespace SkiResortMod.Systems
             Entity lift = EntryLift(lodge, nearest, CitizenHash(citizen), now);
             // On long lifts: no walk to a line where the rider could not board in time (MayBoard: by the deadline, the ride ending
             // within deadline + grace; vanilla keeps the visit). a farther entry lift that fails it falls back to the nearest.
-            // Never in the line before the intake hour (07:30): an early guest waits inside the lodge (IntakeReadyAt)
+            // Never in the line before the intake hour (08:30): an early guest waits inside the lodge (IntakeReadyAt)
             double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
             uint walk = SkiLiftDayRules.WalkFrames(math.distance(at.xz, LoadPointOf(lift).xz));
             if (lift != nearest && !SkiLiftDayRules.MayBoard(SkiLiftDayRules.IntakeReadyAt(now, walk, hour), deadline, RideFramesAt(lift)))
@@ -1386,6 +1386,12 @@ namespace SkiResortMod.Systems
                 walk = SkiLiftDayRules.WalkFrames(math.distance(at.xz, LoadPointOf(lift).xz));
             }
             uint readyAt = SkiLiftDayRules.IntakeReadyAt(now, walk, hour);
+            if (outing)
+            {
+                // taken in before the first chair: a start spread over the morning, the stay from then (SkiOutingRules.StartAt)
+                readyAt = OutingStartAt(citizen, readyAt);
+                deadline = OutingDeadline(citizen, lodge, readyAt);
+            }
             if (!SkiLiftDayRules.MayBoard(readyAt, deadline, RideFramesAt(lift)))
                 return SkiOutingRules.SoloSkip(true, true, true, false, false);
             Anchor a = AnchorAt(lift, SkiCustodyRules.KindLineAnchor);

@@ -93,8 +93,19 @@ namespace SkiResortMod.Systems
 
         /// <summary>Kept free at each trail edge, m (a body plus skis).</summary>
         public const float EdgeMarginM = 1.5f;
-        /// <summary>The lane tapers to the spine over this length at each end of the spine part, m (spike Q12: 40 m).</summary>
+        /// <summary>The lane tapers to the spine over this length before the end of the spine part, m (spike Q12: 40 m; none at the entry,
+        /// Lateral).</summary>
         public const float LaneTaperM = 40f;
+        /// <summary>The skiers of one carrier leave its top one after another, this far apart along the glide, m (a ski's 1.65 and a
+        /// gap): the k-th starts UnloadGapM x k before the glide's begin and stands at the unload point until its turn (Point clamps the
+        /// arc, the speed there is GlideSpeedMps). A cabin of 8 empties in about 5 s at 1x.</summary>
+        public const float UnloadGapM = 2f;
+        /// <summary>The most skiers one top staggers in one frame (a tram cabin's crowd waits at most 24 x UnloadGapM).</summary>
+        public const int UnloadSlotsMax = 24;
+
+        /// <summary>The start arc of the <paramref name="slot"/>-th skier handed off at one top in one frame (0 = the first: the glide's
+        /// begin).</summary>
+        public static float UnloadStartS(float begin, int slot) => begin - UnloadGapM * math.clamp(slot, 0, UnloadSlotsMax);
         /// <summary>Speed at the glide start and at the lead-out end, m/s, and the ramp length, m.</summary>
         public const float GlideSpeedMps = 3f;
         public const float RampM = 30f;
@@ -217,11 +228,14 @@ namespace SkiResortMod.Systems
 
         public static float UsableHalfWidth(float halfWidthM) => math.max(0f, halfWidthM - EdgeMarginM);
 
-        /// <summary>The lateral offset at s in the spine part (positive = right), within +-usable.</summary>
+        /// <summary>The lateral offset at s in the spine part (positive = right), within +-usable. The lane holds from the entry on and
+        /// tapers to the middle only toward the end (the lead-out); the turns fade in from the entry and out toward the end. A taper at
+        /// the entry would send every skier of a cabin to one point (merged skiers at a gondola top); each glides to its own lane point
+        /// (Point).</summary>
         public static float Lateral(in SkiLine line, in SkiPath path, float s, float usableHalfM)
         {
             float edge = math.max(0f, math.min(s - path.SStart, path.SEnd - s));
-            float laneTaper = math.smoothstep(0f, 1f, math.saturate(edge / LaneTaperM));
+            float laneTaper = math.smoothstep(0f, 1f, math.saturate(math.max(0f, path.SEnd - s) / LaneTaperM));
             float wave = math.max(1f, line.WaveM);
             float turnTaper = math.saturate(edge / (wave * 0.5f));
             float frac = line.LaneFrac * laneTaper +
@@ -235,9 +249,11 @@ namespace SkiResortMod.Systems
             s = math.clamp(s, path.Begin, path.Finish);
             if (s < path.SStart)
             {
-                spine.Sample(path.SStart, out float2 entry, out _, out _);
+                // the glide-in ends at the skier's own lane point at the entry, not the spine's middle (the unload spread)
+                spine.Sample(path.SStart, out float2 entry, out float2 et, out float eh);
+                float2 lane = SpineMath.Offset(entry, et, Lateral(line, path, path.SStart, UsableHalfWidth(eh)));
                 float f = path.GlideLen > 1e-3f ? (path.SStart - s) / path.GlideLen : 0f;
-                return math.lerp(entry, path.GlideFrom, math.saturate(f));
+                return math.lerp(lane, path.GlideFrom, math.saturate(f));
             }
             if (s > path.SEnd)
             {
@@ -263,6 +279,23 @@ namespace SkiResortMod.Systems
         public static SkiPose Pose<TSpine>(ref TSpine spine, in SkiLine line, in SkiPath path, float s) where TSpine : ISpineSource
         {
             const float ds = PoseWindowM;
+            if (s < path.Begin)
+            {
+                // waiting at the unload point for its turn (UnloadStartS): standing, facing the glide, the wait at GlideSpeedMps per
+                // arc meter (a stretch from the clamped window would shorten it up to five times)
+                float2 g = Point(ref spine, line, path, path.Begin + ds) - path.GlideFrom;
+                float gl = math.length(g);
+                float2 gh;
+                if (gl > 1e-4f)
+                    gh = g / gl;
+                else
+                    spine.Sample(0f, out _, out gh, out _);
+                return new SkiPose
+                {
+                    Position = path.GlideFrom, Heading = gh, Up = math.up(), LeanRad = 0f, SideAccel = float2.zero, Stretch = 1f,
+                    SpeedMps = GlideSpeedMps,
+                };
+            }
             float2 p0 = Point(ref spine, line, path, s - ds);
             float2 p1 = Point(ref spine, line, path, s);
             float2 p2 = Point(ref spine, line, path, s + ds);

@@ -103,16 +103,16 @@ namespace ResortBatch
         {
             const string w = "DS-5 floods";
             C(R.FloodGraceHours == 0.5, w, "grace " + R.FloodGraceHours);
-            // The flood session (r124): the lift hours + the grace. In season, night run open: 08:00 to 21:30
-            C(!R.FloodSession(true, false, 7.99), w, "07:59 before the opening");
-            C(R.FloodSession(true, false, 8.0), w, "08:00 the opening");
+            // The flood session: the lift hours + the grace. In season, night run open: the first chair (09:00) to 21:30
+            C(!R.FloodSession(true, false, 8.99), w, "08:59 before the opening");
+            C(R.FloodSession(true, false, 9.0), w, "09:00 the opening");
             C(R.FloodSession(true, false, 17.5), w, "17:30 the evening");
             C(R.FloodSession(true, false, 21.0), w, "21:00 the night close: still lit (grace)");
             C(R.FloodSession(true, false, 21.49), w, "21:29 inside the grace");
             C(!R.FloodSession(true, false, 21.5), w, "21:30 the grace is over");
             C(!R.FloodSession(true, false, 22.75), w, "22:45 (the playtest): off");
             C(!R.FloodSession(true, false, double.NaN), w, "NaN: no session");
-            // No night run: the day's lift hours, 08:00 to 16:30 + the grace (the station floods light a 16:00 winter dusk)
+            // No night run: the day's lift hours, 09:00 to 16:30 + the grace (the station floods light a 16:00 winter dusk)
             C(R.FloodSession(false, false, 16.25), w, "16:15 no night run: the lifts still run, lit when dark");
             C(R.FloodSession(false, false, 16.99), w, "16:59 no night run: inside the grace");
             C(!R.FloodSession(false, false, 17.0), w, "17:00 no night run: off");
@@ -120,7 +120,7 @@ namespace ResortBatch
             // Out of season (November before the snow, summer): never
             C(!R.FloodSession(true, true, 18.0) && !R.FloodSession(false, true, 12.0), w, "off-season: off");
             // The lift hours with a lead and a lag (the groomers' park window: an hour before the first chair, half an hour after the last)
-            C(R.LiftSession(false, false, 7.0, 1.0, 0.5) && !R.LiftSession(false, false, 6.99, 1.0, 0.5), w, "lead: from 07:00");
+            C(R.LiftSession(false, false, 8.0, 1.0, 0.5) && !R.LiftSession(false, false, 7.99, 1.0, 0.5), w, "lead: from 08:00");
             C(R.LiftSession(true, false, 21.49, 1.0, 0.5) && !R.LiftSession(true, false, 21.5, 1.0, 0.5), w, "lag: to 21:30 with a night run");
             C(!R.LiftSession(false, false, double.NaN, 1.0, 0.5), w, "NaN: no session");
             // The gate: the dark gate in a session, else Off whatever the sun says

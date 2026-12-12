@@ -30,7 +30,11 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
 - Closed (no open run, or Close lift by the player): the lift runs until it is empty, then holds (`LiftLoopHold.ClosedForGate` in
   `ChairPinSystem` and `TramShuttleSystem`).
 - The lift day (`SkiRiderSystem.Day.cs`, `SkiLiftDayRules.cs`): the arrival intercept, the hidden walk, the corral, laps and the end of the
-  day.
+  day. The first chair is `SkiDayRules.LiftsOpenHour` (09:00). The intake and the carriers' spin-up are half an hour before it.
+- **outing start**: a sightseeing skier taken in before the first chair gets a drawn start time (`SkiOutingRules.StartAt`). The draw
+  falls in `StartSpreadHours` from the intake hour, one draw per citizen and day. Its stay counts from that start
+  (`OutingDeadline(citizen, lodge, start)`). An all-outing party starts at the draw of its leader (`ClassifyGroup`). The walk grows
+  by the shift, and `ShiftDeadline` keeps the deadline at or before the closing. The skier waits hidden until the start.
 
 ## Carriers and anchors
 
@@ -38,6 +42,15 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
   change. One is `AmusementRideCart` (`ResidentAISystem` skips its riders, `:1136-1140`). The other is `SkiCustodyVehicle` with its kind.
 - Never a `Temp` tool-preview carrier. The loop lists hold none (`ChairPinSystem.cs:324-330`), and this system checks again.
 - Anchors are `SkiSkierCarrierA` entities (`SkiSkierCarrier.cs`), ownerless, with `SkiCustodyVehicle.m_Host` = the base station.
+- **seats**: a boarding takes the lowest FREE seat (`SkiCustodyRules.FreeSeat` over `SeatsTaken`: the seats its riders' `Relative`
+  offsets map to, `SeatIndexOf`). A chair that comes in with riders on (a ride-on, a held rider) never gets a second rider on a held seat.
+  `SeatsTaken` scans only when the chair carries someone (`LoadOf`).
+- **load point**: `ChairPinSystem.TryLoadPoint` takes the point of the straight up lane nearest the station origin
+  (`SkiLiftDayRules.FindLoadPoint`). Its travel is within `LoadAlignCos` of base-to-top. A coarse pass and two refines find it. A
+  sample on the back of a fixed-grip bullwheel has a lateral tangent and never counts.
+- **anchor pose**: `RefreshLoops` moves every live line anchor whose pose differs from `LinePose` (`SkiLiftDayRules.AnchorMoves`:
+  0.25 m or about 3 deg). This moves the fallback pose of a new lift and an anchor from an older save to the corral beside the up
+  lane. Each move writes one "Riders [anchor]" line (`LogAfterFrame`).
 
 ## Persistence
 

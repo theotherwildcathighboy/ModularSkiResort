@@ -49,7 +49,7 @@ Citations: decompile 1.6.4f1. The cited files are byte-identical in 1.6.2f1.
   their only condition.
 - `SkiPisteFloodSource` now has its own gate, `DarkSignalRules.FloodGateFor`: the dark gate while some area runs a night session, else Off.
   `NightSession` has three conditions. The area's night run is open (`SkiDaySystem.TryNightRunOpen`). It is not off-season
-  (`OffSeasonStaffSystem.IsOffSeason`). The hour is from 08:00 to 21:00 + 30 min (`FloodGraceHours`: the last skiers and the sweep get
+  (`OffSeasonStaffSystem.IsOffSeason`). The hour is from the first chair (09:00) to 21:00 + 30 min (`FloodGraceHours`: the last skiers and the sweep get
   down in light).
 - The session is polled every 64 frames. One `DarkSignal [floods]` line per start and end. `SkiNightLightSystem` re-stamps the run props on
   a flip of `LightsOn` or `FloodsOn`.

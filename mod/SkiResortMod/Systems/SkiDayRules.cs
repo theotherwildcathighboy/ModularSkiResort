@@ -26,7 +26,9 @@ namespace SkiResortMod.Systems
         public const int MaxFramesPerRenderFrame = 8;                // SimulationSystem.cs:255 (=): ≤ 8 sim frames per render frame
         public const int MinLeisureToTripRatio = 4;
         public const int NoMonth = int.MinValue;                     // = SkiResortLedger.NoMonth
-        public const double ClaimStartHour = 5.0, LiftsOpenHour = 8.0, CloseHour = 16.5, NightCloseHour = 21.0;   // (LiftsOpenHour: ARMED line only)
+        // LiftsOpenHour: the first chair, 09:00. A winter map is still dark at 08:00 (a February save: full night at 08:01, daylight at
+        // 09:04). Real resorts open 08:30-09:00.
+        public const double ClaimStartHour = 5.0, LiftsOpenHour = 9.0, CloseHour = 16.5, NightCloseHour = 21.0;
         public const double MinStayHours = 2.0;
         public const double WalkMaxM = 900.0;
         public const double NearKm = 1.0;
@@ -61,7 +63,7 @@ namespace SkiResortMod.Systems
         // 0.5. Full from 05:00 to 09:00, linear down to 1 at 10:00. The event line (RushEventHour) needs RushLineMark in one line.
         public const double RushStartHour = 5.0, RushFullEndHour = 9.0, RushEndHour = 10.0;
         public const double ResidentRushShare = 1.0, TouristRushShare = 0.5;
-        public const double RushEventHour = 8.5;
+        public const double RushEventHour = LiftsOpenHour + 0.5;   // half an hour after the first chair
         public const int RushLineMark = 20;
         // the morning tilt (MorningTilt). A resident's ski-day chance follows the hour: raw weight TiltMorningRatio from 05:00 to 09:00,
         // linear down to 1 at 11:00, 1 after. The weight is divided by its mean over the hours a claim can fit (05:00 to closing minus
@@ -1135,7 +1137,11 @@ namespace SkiResortMod.Systems
 
         /// <summary>Skiers a day one lift serves (see LiftOperatingShare).</summary>
         public static double LiftSkiersPerDay(double peoplePerHour) =>
-            peoplePerHour > 0.0 ? peoplePerHour * (CloseHour - LiftsOpenHour) * LiftOperatingShare / MeanLapsPerSkier : 0.0;
+            peoplePerHour > 0.0 ? peoplePerHour * LiftDayHours * LiftOperatingShare / MeanLapsPerSkier : 0.0;
+
+        /// <summary>The lift day of the room on the hill, h: the balance the guest capacity is tuned on (8.5 h), kept apart from the
+        /// clock's first chair (LiftsOpenHour) so the opening time never moves the capacity.</summary>
+        public const double LiftDayHours = 8.5;
 
         /// <summary>The lift gate on the room on the hill (applied after the powder boost: a powder day adds no chairs, as with parking).
         /// <paramref name="liftPeople"/> &lt; 0 = ungated (no Complete lift known: a lift-less area is limited by its runs and lodges as in

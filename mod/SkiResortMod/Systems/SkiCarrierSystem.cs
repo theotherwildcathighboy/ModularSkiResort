@@ -248,10 +248,12 @@ namespace SkiResortMod.Systems
                 }
                 if (c.Poles != Entity.Null && Exists.Exists(c.Poles) && !Deleteds.HasComponent(c.Poles))
                 {
-                    // The poles: the body frame, counter-rotated about the grips by the body's pitch (more where the snow allows), so the
-                    // shafts point down and back to the snow instead of reading as a bar at chest height (RiderGearRules.PoleCounterRad)
-                    float counter = RiderGearRules.PoleCounterRad(rot, normal, SlopeShare * slopeDown + tilt, RiderGearRules.TipMarginM);
-                    RiderGearRules.CounterPose(pos, rot, counter, out float3 polePos, out quaternion poleRot);
+                    // The poles: the grips in the hands of the body's stance variant (RiderGearRules.StanceHand, the compose job's pin of the
+                    // same body), counter-rotated about the grips by the body's pitch (more where the snow allows), so the shafts point down
+                    // and back to the snow instead of reading as a bar at chest height (RiderGearRules.PoleCounterRad)
+                    float3 hand = RiderGearRules.StanceHand(RiderGearRules.StanceVariant(c.Body.Index, c.Body.Version));
+                    float counter = RiderGearRules.PoleCounterRad(rot, normal, SlopeShare * slopeDown + tilt, RiderGearRules.TipMarginM, hand);
+                    RiderGearRules.CounterPose(pos, rot, counter, hand, out float3 polePos, out quaternion poleRot);
                     Write(c.Poles, polePos, poleRot);   // the grips stay in the hands
                 }
                 c.Prev2 = c.Prev1;
@@ -1235,6 +1237,20 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the top handoff (the rider system calls it inside its Proximity pass)
 
+        // the top hand-offs of this frame per top station (UnloadSlot): one carrier's riders unload in one frame
+        private readonly Dictionary<Entity, (uint Frame, int Count)> m_UnloadSlots = new Dictionary<Entity, (uint, int)>();
+
+        /// <summary>The order of this skier among the top hand-offs at <paramref name="topStation"/> in this frame (0 = the first).</summary>
+        private int UnloadSlot(Entity topStation)
+        {
+            uint now = m_Simulation.frameIndex;
+            int k = m_UnloadSlots.TryGetValue(topStation, out (uint Frame, int Count) at) && at.Frame == now ? at.Count : 0;
+            if (m_UnloadSlots.Count > 256 && k == 0)
+                m_UnloadSlots.Clear();   // old frames only: nothing to keep
+            m_UnloadSlots[topStation] = (now, k + 1);
+            return k;
+        }
+
         private bool OnTopHandoff(Entity creature, Entity topStation)
         {
             try
@@ -1335,7 +1351,9 @@ namespace SkiResortMod.Systems
                 {
                     Carrier = carrier, Body = creature, Run = sp.Run, Gear = CreateGear(pose, line), Poles = CreatePoles(pose, line),
                     Slice = sp.Slice, SpineId = sp.Id, Skill = skill,
-                    S = path.Begin, Path = path, Line = line, LastPos = composed.m_Position, LastUp = math.up(),
+                    // the riders of one carrier leave one after another (SkiCarrierRules.UnloadStartS), not side by side into one point
+                    S = SkiCarrierRules.UnloadStartS(path.Begin, UnloadSlot(topStation)), Path = path, Line = line,
+                    LastPos = composed.m_Position, LastUp = math.up(),
                     Prev1 = composed.m_Position.xz, Prev2 = composed.m_Position.xz,
                 });
                 NoteRun(creature, sp);

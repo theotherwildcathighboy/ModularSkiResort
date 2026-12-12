@@ -119,9 +119,9 @@ namespace SkiResortMod.Systems
         /// and whether the powder event fired.</summary>
         public readonly HashSet<long> StoppedToday = new HashSet<long>();
         public bool PowderToday;
-        /// <summary>The powder-rush check ran today (once, at the first pass from 08:30; log line only, no ledger kind).</summary>
+        /// <summary>The powder-rush check ran today (once, at the first pass from 09:30; log line only, no ledger kind).</summary>
         public bool RushChecked;
-        /// <summary>The longest line seen at a base station from 08:00 to the check (SkiDayRules.RushWatchStep), its minute, and the
+        /// <summary>The longest line seen at a base station from 09:00 to the check (SkiDayRules.RushWatchStep), its minute, and the
         /// samples taken. Memory only, cleared with the day.</summary>
         public int RushMax, RushMaxMinute = -1, RushSamples;
         /// <summary>Snapshots, not counters (Clear keeps them): trails groomed since yesterday's close of the groomed-kind trails (-1 unknown),
@@ -319,7 +319,7 @@ namespace SkiResortMod.Systems
         /// <summary>The ledger day rolls here (SkiDayRules.ClaimStartHour, ResortBatch RD-K checks the copy).</summary>
         public const double RollHour = 5.0;
         /// <summary>SkiDayRules.LiftsOpenHour / CloseHour / NightCloseHour (copies, RD-K).</summary>
-        public const double LiftsOpenHour = 8.0, CloseHour = 16.5, NightCloseHour = 21.0;
+        public const double LiftsOpenHour = 9.0, CloseHour = 16.5, NightCloseHour = 21.0;
         /// <summary>SkiDayRules.PowderMarkAt (copy, RD-K): the hub's "Powder day" hint.</summary>
         public const double PowderMarkAt = 0.5;
         /// <summary>A load later than this into the ledger day makes the day "since load" (a load at 05:00 sharp misses nothing).</summary>

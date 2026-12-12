@@ -112,6 +112,36 @@ namespace SkiResortMod.Systems
             return (uint)math.floor(hours * SkiDayRules.FramesPerHour);
         }
 
+        /// <summary>Outing skiers taken in before the first chair start spread over this many hours from the intake hour (08:30 to 10:30),
+        /// one draw per citizen and day (StartAt). Most sightseeing tourists reach their lodge before the first chair: with all of them in
+        /// line at the intake and a stay of 3-6 hours from it, the mountain fills at the first chair and empties from noon (a check session:
+        /// 169 of 377 outing intakes from 07:00 to 08:00, 3 after 13:00). 2 hours: the R123OutingTests model of that session keeps 10:00 at
+        /// about 80 % of the old count and raises 11:00 to 16:00; 3 hours empties 10:00 further for little gain after 13:00.</summary>
+        public const double StartSpreadHours = 2.0;
+
+        /// <summary>The frame an outing skier taken in at <paramref name="now"/> (game hour <paramref name="hourNow"/>) stands in its line:
+        /// <paramref name="ready"/> (its walk's end, SkiLiftDayRules.IntakeReadyAt) from the first chair on (<paramref name="openHour"/>);
+        /// taken in before it, a start spread over StartSpreadHours from <paramref name="intakeHour"/> (one draw per citizen and day),
+        /// never before <paramref name="ready"/>. It waits inside the lodge until then (hidden), and its stay counts from that start
+        /// (Deadline with the start as its first argument). NaN hours read "after the opening".</summary>
+        public static uint StartAt(uint now, uint ready, double hourNow, double openHour, double intakeHour, uint citizenHash, uint dayStamp)
+        {
+            if (!(hourNow >= 0.0) || !(hourNow < openHour))
+                return ready;
+            uint h = math.hash(new uint2(citizenHash, dayStamp ^ 0x7374u));
+            double u = h / 4294967296.0;
+            double startHour = intakeHour + StartSpreadHours * u;
+            uint start = now + (uint)math.max(0.0, math.ceil((startHour - hourNow) * SkiDayRules.FramesPerHour));
+            return (int)(ready - start) >= 0 ? ready : start;
+        }
+
+        /// <summary>A party's deadline moved later by its staggered start (<paramref name="shift"/> frames), never past the closing.</summary>
+        public static uint ShiftDeadline(uint deadline, uint shift, uint closingFrame)
+        {
+            uint moved = deadline + shift;
+            return (int)(moved - closingFrame) >= 0 ? closingFrame : moved;
+        }
+
         /// <summary>An outing skier's deadline: now + its stay, never past today's closing (<paramref name="closingFrame"/>, the area's: 16:30,
         /// 21:00 with an open night run). Outside the lift day (<paramref name="inHours"/> false) it is now: the intercept refuses it
         /// (SkiLiftDayRules.Intercept wants MinDayLeftFrames) and an adopted rider leaves at the next line pass. Wrap-safe.</summary>

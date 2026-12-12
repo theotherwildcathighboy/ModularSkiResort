@@ -4,7 +4,7 @@
 // thread, no per-frame work.
 //   Trigger    the chance is weighted by the skiers on or above the start zone (SkiCarrierSystem.SkiersAbove: their carriers stand
 //              no lower than the zone's lower end less 2 m): x (1 + 0.5 n), n at most 4 (HazardWorldRules.SkierWeight).
-//   The roll   per trail at each hourly pass in lift hours (08:00..16:00): HazardWorldRules.DayGate (switches, "Avalanches can injure
+//   The roll   per trail at each hourly pass in lift hours (09:00..16:00): HazardWorldRules.DayGate (switches, "Avalanches can injure
 //              people", the city's Natural disasters, not covered, open, no debris, H >= 0.40), then the hour's dice (saved facts: the
 //              trail's top, the day key, the hour; a reload rolls the same answer) against DayChance. Nothing is saved for it.
 //   Custody    the day occupancy without the skiers on the trail (m_DayOccupancy): a rider of ours at a building in the path or on the

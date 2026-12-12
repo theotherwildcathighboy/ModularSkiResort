@@ -214,7 +214,7 @@ namespace ResortBatch
             Check(Rules.TicksPerDay == 262144 && Rules.FramesPerHour == 262144 / 24.0 && Near(Rules.FramesPerHour, 10922.667, 0.001), w, "TicksPerDay / FramesPerHour");
             Check(Rules.SliceGroups == 16 && Rules.MaxFramesPerRenderFrame == 8 && Rules.MinLeisureToTripRatio == 4, w, "SliceGroups 16, MaxFramesPerRenderFrame 8, MinLeisureToTripRatio 4");
             Check(Rules.NoMonth == int.MinValue && Rules.NoMonth == SkiResortLedger.NoMonth, w, "NoMonth = int.MinValue = SkiResortLedger.NoMonth");
-            Check(Rules.ClaimStartHour == 5.0 && Rules.LiftsOpenHour == 8.0 && Rules.CloseHour == 16.5 && Rules.NightCloseHour == 21.0, w, "hours 5 / 8 / 16.5 / 21");
+            Check(Rules.ClaimStartHour == 5.0 && Rules.LiftsOpenHour == 9.0 && Rules.CloseHour == 16.5 && Rules.NightCloseHour == 21.0, w, "hours 5 / 9 / 16.5 / 21");
             Check(Rules.MinStayHours == 2.0 && Rules.WalkMaxM == 900.0 && Rules.NearKm == 1.0 && Rules.DetourFactor == 1.3, w, "MinStayHours 2, WalkMaxM 900, NearKm 1, DetourFactor 1.3");
             Check(Rules.StartSpeedWalk == 0.3 && Rules.StartSpeedCar == 2.2 && Rules.StartSpeedNoCar == 1.2, w, "start speeds 0.3 / 2.2 / 1.2");
             Check(Rules.MinSpeedWalk == 0.1 && Rules.MaxSpeedWalk == 1.0 && Rules.MinSpeedCar == 0.5 && Rules.MaxSpeedCar == 8.0 &&

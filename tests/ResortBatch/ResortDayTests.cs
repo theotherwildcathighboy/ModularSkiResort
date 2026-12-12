@@ -119,7 +119,7 @@ namespace ResortBatch
             const string W = "dayledger/RD-4 wait";
             const long day = 2000000;
             long open = R.LiftsOpenFrame(day);
-            C(open == day + H(3.0) && H(3.0) == 32768, W, "the lifts open 3 h after the roll (32,768 frames)");
+            C(open == day + H(SkiDayRules.LiftsOpenHour - R.RollHour) && R.RollHour == 5.0, W, "the lifts open at the first chair, 4 h after the 05:00 roll");
             uint now = (uint)(open + 6000);
             C(R.WaitFrames(now, (uint)(open - 50000), open) == 6000u, W, "a rider in line before the opening waits from the opening");
             C(R.WaitFrames(now, (uint)(open + 2400), open) == 3600u, W, "a rider in line after the opening waits from ReadyAt");
@@ -228,8 +228,8 @@ namespace ResortBatch
             const string W = "dayledger/RD-10 event tests";
             C(R.NoPowerEvent(true, H(1.0)) && !R.NoPowerEvent(true, H(1.0) - 1) && !R.NoPowerEvent(false, H(5.0)), W,
               "NoPower: in lift hours, after at least an hour's run");
-            C(!R.InLiftHours(7.99, false) && R.InLiftHours(8.0, false) && R.InLiftHours(16.49, false) && !R.InLiftHours(16.5, false), W,
-              "the lift hours are 08:00 to 16:30");
+            C(!R.InLiftHours(8.99, false) && R.InLiftHours(9.0, false) && R.InLiftHours(16.49, false) && !R.InLiftHours(16.5, false), W,
+              "the lift hours are 09:00 to 16:30");
             C(R.InLiftHours(20.0, true) && !R.InLiftHours(21.0, true), W, "an open night run keeps them until 21:00");
             C(R.LocalUpEvent(true, 1, 2) && R.LocalUpEvent(true, 0, 3) && !R.LocalUpEvent(false, 1, 2) && !R.LocalUpEvent(true, 2, 3)
               && !R.LocalUpEvent(true, 0, 1), W, "LocalUp: a local crossing into Advanced, once");

@@ -17,7 +17,9 @@ SC-P). They cover lines across the width, S-turns, the lean, the time budget and
   the top. The skier glides on its carrier straight to the line of that lift (`PhaseTransfer`, `SkiCarrierSystem.Graph.cs`).
 - **down**: the job glides from the unload point to the run and skis the line. The skier has its own lane and turns. It leans INTO the turn
   by the sideways acceleration only, with the tier cap and 32 deg at most. It writes `Transform`, `InterpolatedTransform` and the culling
-  bounds.
+  bounds. The glide ends on the skier's own lane point at the entry. The lane holds from the entry and tapers only toward the end.
+- **unload**: the riders of one carrier come off at one top in one frame. Each starts `UnloadGapM` after the one before it
+  (`UnloadSlot`, `SkiCarrierRules.UnloadStartS`). A later rider stands at the unload point until its turn. So a cabin empties one by one.
 - **bottom**: near the end, the time budget decides (`SkiCarrierRules.AtBottom`: `Leisure.m_LastPossibleFrame` against a lap estimate, and
   the bottom lift accepting riders). Another lap: a lead-out to the line gate of the base station within `BottomReachM` of the end of the
   run. Then `TakeIntoLine` of the rider system takes it. Home: `ReleaseFromCarrier` of the rider system (the walk lanes of the station, else
@@ -45,8 +47,13 @@ The custody rules (the custody section of the pipeline doc) hold here without ex
   parent prefab (`ObjectInterpolateSystem.GetPropID:4807`, `RelativeObjectSystem:307-370`, decompile 1.7.0f1).
 - At load the system writes the e-scooter prop ID (found by clip name, `ElectricScooter`) on the `SkiSkierCarrierA` prefab. The prop ID serves
   only the riders of the holding anchor (Standing). Line riders (`WaitingAccess`) do not use it.
-- Every rider activity write goes through `SkiStance.ActivityFor(line.Board)`. Skiers get `Squats` (`SkiStance.cs`, pinned and blended by
-  `SkiRiderComposeSystem`). Boarders get the relabeled glide clip (relabeled in `SetUpPrefab`, once per load).
+- Every rider activity write goes through `SkiStance.ActivityFor(line.Board)`. Skiers get `Squats` (`SkiStance.cs`, pinned by
+  `SkiRiderComposeSystem` at frame 42 of 357, no blend: knees 58 deg, hands at the hips). `RiderGearRules.StanceVariant` is a hash of
+  the body entity. It moves the pin one frame either way, so three stances mix on a run. The pole grips follow the hands of that
+  variant (`StanceHand`). Boarders get the relabeled glide clip (relabeled in `SetUpPrefab`, once per load).
+- The relabel and its restore write the label fields only (`SkiStance.WithLabel`, `ClipLabelRules`). They never write `m_InfoIndex`,
+  the renderer's slot of the loaded clip. A restore of the whole element writes a stale -1 over a loaded clip (`AnimatedSystem:1490`).
+  A Body0 clip with no info draws the rest pose (`:345-380`). Then every boarder shows a T-pose from the second load of a session.
 - The bridge op `skier pose` overrides the values until the next load (`SkiCarrierSystem.Stance.cs`).
 
 ## Body frame and gear

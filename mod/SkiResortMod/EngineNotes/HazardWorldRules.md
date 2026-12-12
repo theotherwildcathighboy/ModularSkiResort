@@ -5,7 +5,7 @@ The rules the pure file HazardWorldRules.cs implements (daytime slides that hurt
 ```
   Daytime    a trail may roll for a DAYTIME slide only when ALL hold: "Mountain hazards", "Avalanches" and "Avalanches can injure people"
              on, the city's Natural disasters on, the trail NOT covered by patrol (a patrolled trail never slides by day), the trail
-             open (no player Close, no hazard reason), no debris on it, a lift hour (08:00 up to 16:30, the passes at 08:00..16:00),
+             open (no player Close, no hazard reason), no debris on it, a lift hour (09:00 up to 16:30, the passes at 09:00..16:00),
              danger H >= SlideFrom 0.40. An open uncovered trail has H under CloseAt 0.50 (the risk closure), so the band is
              0.40..0.50. Chance per hourly pass: DayHourShare x (H - 0.40) / 0.60 x SkierWeight. SkierWeight = 1 + 0.5 x the skiers on
              or above the start zone (at most 4 counted: x3): a skier on the slab is the common real trigger, a natural release stays

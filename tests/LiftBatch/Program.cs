@@ -54,6 +54,18 @@ namespace LiftBatch
                 return s_Failures;
             }
 
+            if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "people")
+            {
+                R123Tests.Run(Check);
+                R115Tests.Run(Check);
+                foreach (string line in R123Tests.Report)
+                    Console.WriteLine("R123  " + line);
+                foreach (string line in R115Tests.Report)
+                    Console.WriteLine("R115  " + line);
+                Console.WriteLine("SUMMARY  LiftBatch (people + GR115 only) checks=" + s_Checks + " failures=" + s_Failures);
+                return s_Failures;
+            }
+
             if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "reload")
             {
                 ReloadTests.Run(Check);
@@ -213,6 +225,9 @@ namespace LiftBatch
             R115Tests.Run(Check);   // the riders' gear on chairs and in the line, the skiers' poles (GR115-*)
             foreach (string line in R115Tests.Report)
                 Console.WriteLine("R115  " + line);
+            R123Tests.Run(Check);   // the people pass: clip labels, bindings, seats, the unload, the load point, the stance (people/*)
+            foreach (string line in R123Tests.Report)
+                Console.WriteLine("R123  " + line);
             R107Tests.Run(Check);   // the open slots: the first try on duty, the late roster fills a waiting slot (PS107-*)
             foreach (string line in R107Tests.Report)
                 Console.WriteLine("R107  " + line);

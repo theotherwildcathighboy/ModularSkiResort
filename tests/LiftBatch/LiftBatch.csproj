@@ -136,6 +136,9 @@
     <!-- the riders' gear off the runs and the skiers' poles (GR115-*). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\RiderGearRules.cs" Link="RiderGearRules.cs" />
     <Compile Include="R115Tests.cs" />
+    <!-- the people pass: clip labels, seat bindings, free seats, the unload, the load point, the stance (people/*). -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\ClipLabelRules.cs" Link="ClipLabelRules.cs" />
+    <Compile Include="R123Tests.cs" />
     <Compile Include="R88Tests.cs" />
     <Compile Include="R90Tests.cs" />
     <!-- The day ledger's resident facts (1.1 T342): RF-1..RF-7. The day half (RD-*) is in ResortBatch. -->
