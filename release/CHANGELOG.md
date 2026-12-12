@@ -51,6 +51,7 @@ Notes...
 - Each finished trail shows its rating at once.
 - The cat track tool builds its cat tracks as trails.
 - Each trail keeps its own snow every 10 m: made snow, grooming, ice and bare spots. Its snow bill follows that snow.
+- Trails without snow guns open on 50 cm (20 in) of snow and stay open on 16 cm (6 in). Trails with snow guns still open at 91 cm (3 ft).
 - Trails show their snow: corduroy where groomed, packed snow, an icy glaze, and the ground where the snow is gone.
 - Snow guns and light masts stand along the edges of trails with snowmaking or lights.
 - At night, snow groomers drive the groomed trails and cat tracks.

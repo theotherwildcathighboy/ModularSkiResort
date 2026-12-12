@@ -1010,6 +1010,16 @@ function run(srcDir) {
   const snowRulesCs = fs.readFileSync(path.join(csDir, "Systems", "RunSnowRules.cs"), "utf8");
   const csDepthCm = (name) => { const m = snowRulesCs.match(new RegExp("const float " + name + " = ([0-9.]+)f;")); return m ? Math.round(parseFloat(m[1]) * 100) : -1; };
   eq("T29.5 hubRules snow bars equal RunSnowRules.cs (SkiableDepthM, KeepDepthM) in cm", [R.SNOW_OPEN_CM, R.SNOW_KEEP_CM], [csDepthCm("SkiableDepthM"), csDepthCm("KeepDepthM")]);
+  eq("T29.5b the no-gun trail bars equal RunSnowRules.cs (NaturalSkiableDepthM, NaturalKeepDepthM) in cm",
+    [R.SNOW_OPEN_NATURAL_CM, R.SNOW_KEEP_NATURAL_CM], [csDepthCm("NaturalSkiableDepthM"), csDepthCm("NaturalKeepDepthM")]);
+  // T29.5c a row's bars (RunSnowRules.TrailOpenBarM): a trail without snowmaking (natural, bowl, groomed or cat track with the guns off)
+  // names the natural bars; a gun trail and a 1.0.x run area (trailKind 0, even a natural one) name the gun bars
+  const bars = (trailKind, gunSpacingM) => { const b = R.snowBarsCm({ trailKind, gunSpacingM }); return b.open + "/" + b.keep; };
+  eq("T29.5c snowBarsCm by trail kind and snowmaking",
+    [bars(2, -1), bars(4, -1), bars(1, 0), bars(3, 0), bars(1, 40), bars(3, 60), bars(0, -1), bars(0, 0), bars(0, 40)],
+    ["50/16", "50/16", "50/16", "50/16", "91/30", "91/30", "91/30", "91/30", "91/30"]);
+  eq("T29.5d RunList names the row's own bars (snowBarsCm), never the gun bars for every row",
+    [read(path.join("hub", "RunList.tsx")).includes("snowBarsCm(row)"), /depthArg\(SNOW_(OPEN|KEEP)_CM\)/.test(read(path.join("hub", "RunList.tsx")))], [true, false]);
   const stripSrc = read(path.join("hub", "BuildStrip.tsx"));
   const buildTilesSrc = read(path.join("hub", "buildTiles.tsx"));
   const dockSrc = read(path.join("hub", "BuildDock.tsx"));
