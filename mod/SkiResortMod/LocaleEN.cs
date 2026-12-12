@@ -864,6 +864,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_GROUP[LiftSectionMissing]", "Section missing: {NAMES}" },
                 { "SkiResort.Hub.TILE_TIP_POWERED", "Running with power: {N}" },
                 { "SkiResort.Hub.TILE_TIP_CLOSED", "Closed now: {N}" },   // the Trails and Lifts tiles' closed count
+                // The Lifts tile's complete lifts that carry nobody now (closed, no power, chairs stopped).
+                { "SkiResort.Hub.TILE_TIP_LIFTS_OFF", "Not running now: {N}" },
                 { "SkiResort.Hub.TILE_TIP_MONEY_EXACT", "Exact amount: {AMOUNT}" },
                 { "SkiResort.Hub.PAGE_POSITION", "{N} / {COUNT}" },
                 { "SkiResort.Hub.PAGE_PREV", "Previous page" },
@@ -1388,6 +1390,11 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RUN_SNOW_FMT[ThinOne]", "Too thin to ski: {M} in one stretch" },
                 { "SkiResort.Hub.RUN_SNOW_FMT[Icy]", "Icy: {M}" },
                 { "SkiResort.Hub.LIFT_FMT[LastRide]", "Last ride {TIME}" },
+                // The lift row's clock while it takes riders (its posted last ride) and while closed for the night before any ride.
+                { "SkiResort.Hub.LIFT_FMT[Closes]", "Closes {TIME}" },
+                { "SkiResort.Hub.LIFT_FMT[Opens]", "Opens {TIME}" },
+                // Line 2 of a lift that runs but gets no riders (the reason is in its tooltip and the band).
+                { "SkiResort.Hub.LIFT_FMT[NoRiders]", "{CAP} skiers/h · no riders" },
                 // The snow report.
                 { "SkiResort.Hub.SNOW_REPORT[Title]", "Snow report" },
                 { "SkiResort.Hub.SNOW_REPORT[Depth]", "Snow depth" },
@@ -1564,6 +1571,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_TIP[LiftUnfinished]", "The line does not join a base station and a top station yet." },
                 { "SkiResort.Hub.PROBLEM_TIP[Stations]", "A station is placed, but no line joins it to its partner yet." },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftChairsStopped]", "Complete and still scoring, but its chairs stopped. The mod log says why." },
+                { "SkiResort.Hub.PROBLEM_TIP[LiftNoRiders]", "Skiers come to a lift from a lodge near its base or down a trail that ends there. Without riders it still costs its upkeep." },
                 { "SkiResort.Hub.PROBLEM_TIP[RunsUnrateable]", "The outline is too large or too thin, or has no terrain under it. These trails add only a few points each." },
                 { "SkiResort.Hub.PROBLEM_TIP[RunsRating]", "Trails are rated one at a time. A new trail adds 0 until rated. A reshaped trail keeps its last rating." },
                 { "SkiResort.Hub.PROBLEM_TIP[FreeLodges]", "They are out of range of every Welcome Sign, so they add nothing to any ski area." },
@@ -2109,6 +2117,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.STATUS_LINE_ONE", "{STATE}" },
                 { "SkiResort.Hub.STATUS_LINE_EST", "{STATE} ≈" },
                 { "SkiResort.Hub.STATUS_LINE_ONE_EST", "{STATE} ≈" },
+                // No lift runs and at least one is closed for the night; {TIME} = the first chair.
+                { "SkiResort.Hub.STATUS_LINE_NIGHT", "Closed for the night · opens {TIME}" },
                 { "SkiResort.Hub.STATUS_LINE_PARTLY", "{STATE} · {PARTLY} patchy" },
                 { "SkiResort.Hub.STATUS_LINE_PARTLY_ONE", "{STATE} · {PARTLY} patchy" },
                 { "SkiResort.Hub.STATUS_LINE_PARTLY_EST", "{STATE} · ≈ {PARTLY} patchy" },
@@ -2134,6 +2144,9 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM[StationsBaseOnly]", "{NAME}: no top station yet" },
                 { "SkiResort.Hub.PROBLEM[StationsTopOnly]", "{NAME}: no base station yet" },
                 { "SkiResort.Hub.PROBLEM[LiftChairsStopped]", "{NAME}: chairs stopped" },
+                // C# HubProblemCode LiftNoRiders (Detail = LiftFeed): the lift runs but no skier can reach its base.
+                { "SkiResort.Hub.PROBLEM[LiftNoRidersWay]", "{NAME}: no trail or lift reaches its base" },
+                { "SkiResort.Hub.PROBLEM[LiftNoRidersUnfed]", "{NAME}: reached only from lifts without riders" },
                 // C# HubProblemCode MixedLiftTypes and SummitLodgeNotLiftServed.
                 { "SkiResort.Hub.PROBLEM[MixedLiftTypes]", "{NAME} mixes lift types" },
                 // C# HubProblemCode LiftBend: {DEG} = the bend, one decimal, rounded up; {N} = the tower number its plates show.
@@ -2208,13 +2221,18 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY_TIP[Lifts]", "A lift stops without power or with a missing section. A lift you close counts as closed, not stopped." },
                 { "SkiResort.Hub.TODAY[LastRide]", "Last ride" },
                 { "SkiResort.Hub.TODAY_TIP[LastRide]", "Latest boarding of a day skier. A long lift stops boarding earlier." },
+                // The clock row while a lift runs (Lifts close) and while closed for the night before any ride (Lifts open).
+                { "SkiResort.Hub.TODAY[LiftsClose]", "Lifts close" },
+                { "SkiResort.Hub.TODAY_TIP[LiftsClose]", "A long lift stops boarding earlier: its row shows its own time." },
+                { "SkiResort.Hub.TODAY[LiftsOpen]", "Lifts open" },
+                { "SkiResort.Hub.TODAY_TIP[LiftsOpen]", "The first chair of the day." },
                 { "SkiResort.Hub.TODAY_TIP[NewSnow]", "Snowfall at the summit in the last 24 hours. A powder day brings more skiers." },
                 { "SkiResort.Hub.TODAY[Groomed]", "Groomed last night" },
                 { "SkiResort.Hub.TODAY_TIP[Groomed]", "Trails the groomers passed since the lifts closed yesterday, of the trails they can groom." },
                 { "SkiResort.Hub.TODAY[Rides]", "Lift rides" },
                 { "SkiResort.Hub.TODAY_TIP[Rides]", "Boardings on this ski area's lifts today." },
                 { "SkiResort.Hub.TODAY[Vertical]", "Vertical skied" },
-                { "SkiResort.Hub.TODAY_TIP[Vertical]", "The drop of every trail skied today, added up." },
+                { "SkiResort.Hub.TODAY_TIP[Vertical]", "The rise of every lift ride today, added up, as resorts count it." },
                 { "SkiResort.Hub.TODAY[Busiest]", "Busiest lift" },
                 { "SkiResort.Hub.TODAY[Lunches]", "Lunches" },
                 { "SkiResort.Hub.TODAY_TIP[Lunches]", "Skiers who stopped for lunch in a lodge near a lift station today." },
@@ -2243,7 +2261,13 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RIDER_FMT[Board]", "{LEVEL} snowboarder" },
                 { "SkiResort.Hub.TODAY_FMT[Stopped]", "{N} stopped" },
                 { "SkiResort.Hub.TODAY_FMT[ClosedSome]", "{N} closed" },
+                // The Lifts row in every mix of running, closed and stopped lifts.
+                { "SkiResort.Hub.TODAY_FMT[ClosedStopped]", "{N} closed · {M} stopped" },
+                { "SkiResort.Hub.TODAY_FMT[NightStopped]", "Closed for the night · {N} stopped" },
+                { "SkiResort.Hub.TODAY_FMT[AllClosedStopped]", "Closed · {N} stopped" },
                 { "SkiResort.Hub.TODAY_FMT[OfTotal]", "{N} of {TOTAL}" },
+                // Groomed last night, of the trails the groomers can groom.
+                { "SkiResort.Hub.TODAY_FMT[GroomedOf]", "{N} of {TOTAL} groomable trails" },
                 { "SkiResort.Hub.TODAY_FMT[Yesterday]", "Yesterday: {N}" },
                 { "SkiResort.Hub.TODAY_FMT[BusiestTip]", "{NAME}: {N} rides today." },
                 { "SkiResort.Hub.TODAY_FMT[LunchesTip]", "Busiest: {NAME}, {N} eating at once at {TIME}." },

@@ -20,6 +20,8 @@
 //        line empties at about 19:10 and no carrier holds a rider past closing + grace.
 // - LD-12 the hub's "Last ride HH:MM" (1.1 T6, DECISIONS 736): LD-11's last boarding as a clock time, floored to the minute, never
 //        after the closing (wave 3, DECISIONS 745 call 3: the slot showed "Last ride 21:16" at a 21:00 closing).
+// - LD-12b the posted time: the hub and the trail sign post LD-12's minute floored to the quarter hour (Gully 19:10 -> 19:00),
+//        never later than the minute a rider still boards; a closing on the quarter hour stays; -1 (no time) stays.
 // - LD-13 day custody on a run (critic 2026-12-04 item 3): a day skier counts on site at its lodge through the whole lap, the ski
 //        carrier included, so its claim never resolves Left mid-day and the counter books ONE arrival (one ticket) per day; a lodge
 //        gone or a creature off its carrier stops the count.
@@ -59,6 +61,7 @@ namespace LiftBatch
             Ld10DayDeadline();
             Ld11LastBoarding();
             Ld12LastRideTime();
+            Ld12bPostedMinute();
             Ld13DayCustody();
             Ld14LinePassBudget();
             Ld15CloseDrain();
@@ -327,6 +330,27 @@ namespace LiftBatch
                 s_Check(SkiLiftDayRules.MayBoard(at, close, ride) && !SkiLiftDayRules.MayBoard(next, close, ride), W,
                         $"ride {ride}: minute {m} boards, minute {m + 1} does not");
             }
+        }
+
+        /// <summary>LD-12b: PostedMinute floors LastRideMinute to the quarter hour; never later than it, so the posted time always boards.</summary>
+        private static void Ld12bPostedMinute()
+        {
+            const string W = "lift-day/LD-12b";
+            int gully = SkiLiftDayRules.LastRideMinute(21.0, SkiLiftDayRules.RideFrames(1284f, 2.5f));
+            s_Check(SkiLiftDayRules.PostedMinute(gully) == 19 * 60, W, $"Gully: 19:10 posts 19:00 ({SkiLiftDayRules.PostedMinute(gully)})");
+            s_Check(SkiLiftDayRules.PostedMinute(16 * 60 + 30) == 16 * 60 + 30, W, "16:30 stays 16:30");
+            s_Check(SkiLiftDayRules.PostedMinute(16 * 60 + 29) == 16 * 60 + 15, W, "16:29 posts 16:15");
+            s_Check(SkiLiftDayRules.PostedMinute(21 * 60) == 21 * 60, W, "21:00 stays 21:00");
+            s_Check(SkiLiftDayRules.PostedMinute(-1) == -1 && SkiLiftDayRules.PostedMinute(0) == 0, W, "-1 (no time) and midnight stay");
+            bool safe = true;
+            foreach (double closeHour in new[] { 16.5, 21.0 })
+                for (uint r = 0; r <= 40000u; r += 250u)
+                {
+                    int m = SkiLiftDayRules.LastRideMinute(closeHour, r), p = SkiLiftDayRules.PostedMinute(m);
+                    if (p > m || m - p >= SkiLiftDayRules.PostedStepMinutes || p % SkiLiftDayRules.PostedStepMinutes != 0)
+                        safe = false;
+                }
+            s_Check(safe, W, "posted <= the last ride minute, within one step, on the quarter hour, for every ride and both closings");
         }
 
         /// <summary>LD-10 (wave 1, WAVE1-MERGE 5.8, T-L2 closing): a day rider's deadline is its Leisure deadline, never past the day's latest

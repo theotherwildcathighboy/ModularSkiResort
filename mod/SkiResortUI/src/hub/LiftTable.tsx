@@ -3,8 +3,10 @@
  * Line 1 = [fly part | pen]. It holds the status mark, the name, and the status word in a StableWidth of the five LIFT_STATUS words,
  * so the name never moves. Line 2 is ONE inert nowrap text node from hubRules.liftLine2. It shows what the lift does for the resort
  * (skiers/h and runs served). The row's tooltip, one layer down, shows the length, rise and ride time.
- * line 2 ends with "Last ride HH:MM" (LiftRow.lastRideMin, the game's 12 / 24 hour clock), right-aligned beside
- * the text node, which keeps its ellipsis. -1 = no time (no area, a lift not running for day riders): nothing shown.
+ * line 2 ends with the lift's clock (hubRules.liftClock): "Closes HH:MM" while it takes riders (LiftRow.lastRideMin, C#'s posted
+ * quarter hour), "Last ride HH:MM" once it closed for the night after rides today, "Opens 08:00" before the first chair; nothing while it
+ * is stopped or closed for another reason. Right-aligned beside the text node, which keeps its ellipsis. A lift that runs without riders
+ * keeps its capacity on line 2 in the warning tone (the why: its tooltip and the band's LiftNoRiders row).
  * LiftRow.powered is the raw LiftPower. `counted` follows the one predicate LiftServedRule.IsPowered.
  * Both arrive from C#, and the UI decides nothing. While renaming, the fly part is a plain div (an <input> is never inside a <button>).
  * hubRules.liftCostReason gives the "billed at 25 %" reason, and liftCostReducedEntry maps it. The row shows the rise with its sign
@@ -16,10 +18,11 @@ import { memo } from "react";
 import { Unit } from "cs2/l10n";
 import { LocalizedFraction } from "../cs2shim";
 import { LIFT_FEED, LIFT_STATE, LIFT_STATUS } from "../bindings";
-import type { LiftRow } from "../bindings";
+import type { LiftRow, ProblemRow } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
-import { liftCostReason, liftKey, liftLine2, liftMark, liftRowShown, sameFields } from "./hubRules";
+import { liftClock, liftCostReason, liftKey, liftLine2, liftMark, liftRowShown, sameFields } from "./hubRules";
 import type { LiftCostReason } from "./hubRules";
+import { ProblemText as LiftFactText } from "./StatusBlock";
 import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_TYPE, liftStatusEntry } from "./hubText";
 import { clockText } from "./trailMapRules";
 import { HalfDot, LocText, Num, RowShell, StableWidth, TipLines, cx, numArg, speedArg, useTwelveHour, useUnits } from "./parts";
@@ -38,15 +41,16 @@ export function liftId(row: LiftRow): string {
 /** Line 2 as ONE text node (one <LocText> per variant: gate R13) */
 function Line2Text({ row, partner, feed, t }: { row: LiftRow; partner: boolean; feed: number; t: Translate }): JSX.Element {
   const v = liftLine2(row, partner, feed);
-  if (v === "detail" || v === "detailOne" || v === "detailNone") {
+  if (v === "detail" || v === "detailOne" || v === "detailNone" || v === "noRidersWay" || v === "noRidersUnfed") {
     const CAP = row.capacityPerHour >= 0 ? numArg(row.capacityPerHour, Unit.Integer) : "–";
     if (v === "detailOne") return <LocText entry={HUB_FMT.liftDetailOne} args={{ CAP }} />;
     if (v === "detailNone") return <LocText entry={HUB_FMT.liftDetailNone} args={{ CAP }} />;
+    // A lift without riders keeps its capacity on the row (the total below is the sum of the rows); the why is its tooltip's
+    // and the band's (problem tone)
+    if (v === "noRidersWay" || v === "noRidersUnfed") return <LocText entry={HUB_FMT.liftDetailNoRiders} args={{ CAP }} />;
     return <LocText entry={HUB_FMT.liftDetail} args={{ CAP, N: numArg(row.runsServed, Unit.Integer) }} />;
   }
   switch (v) {
-    case "noRidersWay": return <>{t(HUB_LOC.liftNoRidersWay)}</>;
-    case "noRidersUnfed": return <>{t(HUB_LOC.liftNoRidersUnfed)}</>;
     case "sectionMissing": return <>{t(HUB_LOC.liftLine2SectionMissing)}</>;
     case "stationsPair": return <>{t(HUB_LOC.liftLine2StationsPair)}</>;
     case "stationsBaseOnly": return <>{t(HUB_LOC.liftLine2StationsBaseOnly)}</>;
@@ -72,7 +76,7 @@ export function liftTypeWord(row: LiftRow, t: Translate): string | null {
   return e ? t(e) : null;
 }
 
-function liftTip(row: LiftRow, partner: boolean, feed: number, t: Translate, imperial: boolean): JSX.Element {
+function liftTip(row: LiftRow, partner: boolean, feed: number, t: Translate, imperial: boolean, facts: readonly ProblemRow[] | undefined): JSX.Element {
   const straight = row.alignKnown &&
     Math.abs(row.alignOffsetM) <= ALIGN_TOLERANCE_M && Math.abs(row.alignYawDeg) <= ALIGN_TOLERANCE_DEG;
   const complete = row.state === LIFT_STATE.Running || row.state === LIFT_STATE.Static;
@@ -88,6 +92,8 @@ function liftTip(row: LiftRow, partner: boolean, feed: number, t: Translate, imp
         // the row's second line says why in full words; the tooltip repeats it where the line is cut short
         feed === LIFT_FEED.NoWayIn && t(HUB_LOC.liftNoRidersWay),
         feed === LIFT_FEED.OnlyFromUnfed && t(HUB_LOC.liftNoRidersUnfed),
+        // The line's geometry facts (a low span, a sharp bend, a tower past its wheels) live on the lift, not in the band
+        ...(facts ?? []).map((p, i) => <LiftFactText key={`f${i}`} p={p} t={t} />),
         { label: t(HUB_LOC.liftLength), value: row.lengthM >= 0 ? <Num value={row.lengthM} unit={Unit.Length} /> : "–" },
         { label: t(HUB_LOC.liftRise), value: <Num value={row.riseM} unit={Unit.Height} signed /> },
         {
@@ -139,6 +145,10 @@ export interface LiftLineProps {
   /** The lift-type words, translated (the type cell's StableWidth blinds), while the shown area's rows span two or more
    *  types. A null value means no type cell (a one-type area keeps the plain row) */
   typeWords: readonly string[] | null;
+  /** The area had lift rides in today's ski day (hubRules.rodeToday): a lift closed for the night then reads "Last ride", else "Opens" */
+  rodeToday: boolean;
+  /** The lift's geometry facts (hubRules.liftFactsOf), lines of its tooltip; undefined = none */
+  facts: readonly ProblemRow[] | undefined;
   focused: boolean;
   renaming: boolean;
   onPick: (row: LiftRow) => void;
@@ -147,8 +157,12 @@ export interface LiftLineProps {
   onRenameClose: () => void;
 }
 
-function LiftLine2Impl({ row, partner, t, words, why, feed, typeWords, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
-  const lastRide = clockText(row.lastRideMin, useTwelveHour());
+function LiftLine2Impl({ row, partner, t, words, why, feed, typeWords, rodeToday, facts, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
+  // "Closes HH:MM" while it takes riders, "Last ride" after it closed today, "Opens" before the first chair (hubRules.liftClock)
+  const clock = liftClock(row, why, rodeToday);
+  const twelve = useTwelveHour();   // a hook: called on every render
+  const clockTime = clock ? clockText(clock.min, twelve) : null;
+  const noRiders = feed === LIFT_FEED.NoWayIn || feed === LIFT_FEED.OnlyFromUnfed;
   const imperial = useUnits().lengthImperial;   // a hook: called on every render, not only while the tip shows (React #300)
   // a Running lift that takes no riders now reads Closed (Storm, Debris): hubRules.liftRowShown
   const shown = liftRowShown(row.status, why);
@@ -182,14 +196,20 @@ function LiftLine2Impl({ row, partner, t, words, why, feed, typeWords, focused, 
   return (
     <div className={cx(styles.liftRow2, focused && styles.runRowFocused)}>
       <div className={styles.liftLine1}>
-        <RowShell renaming={renaming} flyClass={styles.liftFly} tip={renaming ? null : liftTip(row, partner, feed, t, imperial)} onPick={() => onPick(row)}
+        <RowShell renaming={renaming} flyClass={styles.liftFly} tip={renaming ? null : liftTip(row, partner, feed, t, imperial, facts)} onPick={() => onPick(row)}
           penLines={[t(HUB_LOC.rename), t(HUB_LOC.liftNameTip), t(HUB_LOC.renameTip)]} onPen={() => onPen(row)}>
           {inner}
         </RowShell>
       </div>
       <div className={styles.liftLine2}>
-        <div className={styles.liftLine2Main}><Line2Text row={row} partner={partner} feed={feed} t={t} /></div>
-        {lastRide && <div className={styles.liftLastRide}><LocText entry={HUB_FMT.liftLastRide} args={{ TIME: lastRide }} /></div>}
+        <div className={cx(styles.liftLine2Main, noRiders && styles.liftWordWarn)}><Line2Text row={row} partner={partner} feed={feed} t={t} /></div>
+        {clock && clockTime && (
+          <div className={styles.liftLastRide}>
+            {clock.kind === "closes" ? <LocText entry={HUB_FMT.liftCloses} args={{ TIME: clockTime }} />
+              : clock.kind === "opens" ? <LocText entry={HUB_FMT.liftOpens} args={{ TIME: clockTime }} />
+              : <LocText entry={HUB_FMT.liftLastRide} args={{ TIME: clockTime }} />}
+          </div>
+        )}
       </div>
     </div>
   );

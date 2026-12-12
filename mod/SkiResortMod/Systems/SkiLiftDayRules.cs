@@ -191,6 +191,15 @@ namespace SkiResortMod.Systems
             return minutes <= 0.0 ? 0 : (int)math.floor(minutes);
         }
 
+        /// <summary>Minutes a posted lift time steps by (a quarter hour, as a resort posts its last chair).</summary>
+        public const int PostedStepMinutes = 15;
+
+        /// <summary>The lift's time as the hub posts it ("Closes 16:15", "Last ride 16:15"): LastRideMinute floored to the quarter
+        /// hour, so a long lift reads 16:15, not 16:23. Never later than the exact minute, so a rider who reads it always boards; boarding
+        /// itself still runs to the exact minute (MayBoard). Negative stays as is (no time).</summary>
+        public static int PostedMinute(int lastRideMinute) =>
+            lastRideMinute < 0 ? lastRideMinute : lastRideMinute - lastRideMinute % PostedStepMinutes;
+
         /// <summary>Wrap-safe "a is at or after b" for frame stamps less than half the uint range apart.</summary>
         public static bool AtOrAfter(uint a, uint b) => (int)(a - b) >= 0;
 

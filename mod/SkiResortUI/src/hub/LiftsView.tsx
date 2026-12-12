@@ -6,7 +6,9 @@
  * Click -> focused$ + focusLift (C# flies to the gap while a section is missing).
  * Pen -> rename(row.entity, text). C# renames the base station, else the top.
  * the Resort Planner's plan sheet (LiftSheetAside) sits on top while the planner is closed and lifts are planned.
- * One list, no pager: this view and the Runs view may scroll. Panel file (gate R11): subscribes resorts$, selectedResort$, lifts$, liftRiders$.
+ * One list, no pager: this view and the Runs view may scroll. Panel file (gate R11): subscribes resorts$, selectedResort$, lifts$, liftRiders$,
+ * problems$ (each lift's geometry facts, hubRules.liftFactsOf, in its tooltip) and skiDay$ (rides today pick the clock word).
+ * "Capacity, all lifts" is the sum of the capacities the rows show (hubRules.liftsCapacitySum).
  * Contract 64: the picked lift's rider rows (LiftRiders.tsx LiftRiderRows) open under its row as one expanded block (.liftOpen: the
  * row and its .liftDetail share the focus tint), so the rows plainly belong to that lift. Nothing is drawn while no lift is picked or while
  * C# lists no count for it. The view tells C# which lift's riders to list (ridersOpen: the picked row's base station, Null when none or on
@@ -22,10 +24,10 @@ import { useCallback, useEffect, useMemo } from "react";
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
-import { LIFT_FEED, NULL_ENTITY, entityId, hubTriggers, liftLine$, liftRiders$, lifts$, resorts$, selectedResort$ } from "../bindings";
-import type { LiftRiderCount, LiftRidersState, LiftRow } from "../bindings";
+import { LIFT_FEED, NULL_ENTITY, entityId, hubTriggers, liftLine$, liftRiders$, lifts$, problems$, resorts$, selectedResort$, skiDay$ } from "../bindings";
+import type { LiftRiderCount, LiftRidersState, LiftRow, ProblemRow } from "../bindings";
 import { useT } from "../l10n";
-import { liftKey, liftTypesOf, loneStations, partnerPlaced, pickFolds } from "./hubRules";
+import { liftFactsOf, liftKey, liftTypesOf, liftsCapacitySum, loneStations, partnerPlaced, pickFolds, rodeToday, skiDayOf } from "./hubRules";
 import { NO_FOCUS, editLift$, focused$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_STATUS_TEXT, LIFT_TYPE } from "./hubText";
 import { LiftLine2, liftId } from "./LiftTable";
@@ -57,6 +59,8 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
   const riders = useValue(liftRiders$);
   const liftTool = useValue(liftLine$);
   const editing = useValue(editLift$);
+  const problems = useValue(problems$);
+  const day = useValue(skiDay$);
   const { renaming, onPen, onRename, onRenameClose } = useRowRename(liftId);
 
   // The status words plus Storm / Debris (hubRules.liftRowShown): the word cell's StableWidth samples, so a row never changes width
@@ -81,6 +85,18 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
 
   const row = currentResort(resortEntries(resorts), selected).row;
   const lifts = liftsOf(liftRows, selected);
+  // A lift closed for the night reads "Last ride" after rides today, else "Opens" (the ledger day rolls at 05:00)
+  const rode = rodeToday(skiDayOf(day, selected));
+  // The lifts' geometry facts by row name (stable between renders while problems$ holds still, so the rows' memo holds)
+  const factsByName = useMemo(() => {
+    const m = new Map<string, ProblemRow[]>();
+    for (const l of lifts) if (l && l.name && !m.has(l.name)) {
+      const f = liftFactsOf(problems, selected, l.name);
+      if (f.length > 0) m.set(l.name, f);
+    }
+    return m;
+  }, [problems, liftRows, selected]);
+  const capacity = liftsCapacitySum(lifts);
   // Lone stations pair across rows (the census never puts both on one row)
   const lone = loneStations(lifts);
   const typeWords = liftTypesOf(lifts).length >= 2 ? allTypeWords : null;
@@ -138,6 +154,8 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
                 why={l.hasBase ? whyOf.get(entityId(l.entity)) ?? 0 : 0}
                 feed={l.hasBase ? feedOf.get(entityId(l.entity)) ?? 0 : 0}
                 typeWords={typeWords}
+                rodeToday={rode}
+                facts={factsByName.get(l.name)}
                 focused={id === focusedId}
                 renaming={seen === 0 && id === renaming}
                 onPick={onPick}
@@ -160,7 +178,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
       {/* One total on the surface. The total length is a row of its tooltip (Finances' Lifts row names it too). */}
       <InfoLine
         label={t(HUB_LOC.liftsTotalCapacity)}
-        value={row && row.capacityPerHour >= 0 ? <LocText entry={HUB_FMT.capacityValue} args={{ CAP: numArg(row.capacityPerHour, Unit.Integer) }} /> : "–"}
+        value={capacity >= 0 ? <LocText entry={HUB_FMT.capacityValue} args={{ CAP: numArg(capacity, Unit.Integer) }} /> : "–"}
         tip={<TipLines lines={[
           t(HUB_LOC.liftsTotalCapacityTip),
           { label: t(HUB_LOC.liftsTotalLength), value: row ? <Num value={row.liftLengthM} unit={Unit.Length} /> : "–" },

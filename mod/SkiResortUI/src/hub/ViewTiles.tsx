@@ -84,6 +84,12 @@ function tileValue(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: b
   }
 }
 
+/** The Finances tile's tone: +1 a gain, -1 a loss, 0 none (another tile, unknown, or zero), as vanilla's budget colors its net. */
+function moneyTone(v: HubView, l: ResortLive | null): number {
+  if (v !== "money" || !l || !(l.runsOpen >= 0) || !Number.isFinite(l.netMonth)) return 0;
+  return l.netMonth > 0 ? 1 : l.netMonth < 0 ? -1 : 0;
+}
+
 function tileMark(v: HubView, l: ResortLive | null, unlinked: boolean): "≈" | "" {
   if (!l || unlinked) return "";
   // (overview: the held "…" is the value itself, no corner mark)
@@ -113,7 +119,9 @@ function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boo
       const powered = unlinked ? null : liftsPoweredTip(row, l);
       return <TipLines lines={[unlinked ? t(HUB_LOC.unlinkedNote) : t(HUB_LOC.tileTipLifts),
         n > 0 && <LocText key="u" entry={HUB_FMT.tileTipUnfinished} args={{ N: numArg(n, Unit.Integer) }} />,
-        !!lt && lt.closed > 0 && <LocText key="c" entry={HUB_FMT.tileTipClosed} args={{ N: numArg(lt.closed, Unit.Integer) }} />,
+        // C# counts every complete lift that carries nobody now (closed, no power, chairs stopped): "6 / 6" never stands beside
+        // "Lift 6: no power"
+        !!lt && lt.closed > 0 && <LocText key="c" entry={HUB_FMT.tileTipLiftsOff} args={{ N: numArg(lt.closed, Unit.Integer) }} />,
         powered !== null && <LocText key="p" entry={HUB_FMT.tileTipPowered} args={{ N: numArg(powered, Unit.Integer) }} />]} />;
     }
     case "buildings":
@@ -162,7 +170,9 @@ export function ViewTiles({ tilesRef }: { tilesRef: RefObject<HTMLDivElement> })
               selected={on}
               onSelect={() => { if (!on) view$.update(v); }}
             >
-              <div className={styles.tileValue}>{row ? tileValue(v, row, l, unlinked, bt) : DASH}</div>
+              <div className={cx(styles.tileValue, !on && moneyTone(v, l) > 0 && styles.tileValueGood, !on && moneyTone(v, l) < 0 && styles.tileValueBad)}>
+                {row ? tileValue(v, row, l, unlinked, bt) : DASH}
+              </div>
               {v === "money" ? (
                 // The Money tile's "≈" sits in a fixed trailing slot of the caption (always reserved), because the absolute corner
                 // mark overlapped the last digit at 130-150 % text. The slot is a fixed-width flex item in a flex row. It is not an

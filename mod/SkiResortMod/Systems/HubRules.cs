@@ -63,6 +63,9 @@ namespace SkiResortMod.Systems
         // (hub contract 88): trails the hazard system closed, counted per area. HazardClosed: Danger closures, Count = their number.
         // HazardDebris: trails a slide buried (the debris closure), Count = their number.
         HazardClosed = 33, HazardDebris = 34,
+        // A running lift (state 0, powered) that no skier can reach. Detail = the LiftFeed (NoWayIn: no trail or lift leads to its
+        // base, severity 2; OnlyFromUnfed: reached only from lifts without riders, severity 1: the first lift is the cause).
+        LiftNoRiders = 35,
     }
 
     /// <summary>bindings.ts SKI_DAY_STATE (gate R17): ResortLive.skiDaysState, the Guests view's state line. The hub's display state.
@@ -114,6 +117,7 @@ namespace SkiResortMod.Systems
         public int State; public bool Powered, HasBase, HasTop, CustomName; public byte Type; public bool Mixed; public int BendTenths, BendTower, TrainTower;
         public bool LowSpan, Cabins; public int LowFrom, LowTo, LowTenths;
         public int IfPowered;
+        public byte Feed;   // LiftFeed at its base station (SkiCarrierSystem.FeedOf), Unknown = 0 (the LiftNoRiders row)
     }
 
     /// <summary>The inputs of HubProblems.Build for ONE area.</summary>
@@ -521,6 +525,17 @@ namespace SkiResortMod.Systems
         {
             return carries ? capacity : -1f;
         }
+
+        /// <summary>A complete lift row (state 0 Running or 1 chairs stopped) carries riders now: it carries (LiftServedRule.Carries:
+        /// powered, not held for no open run), its chairs or cabins run (state 0) and nothing closes its boarding (closedWhy None: no
+        /// storm, debris, the player's Close, the night). The Lifts tile counts the others as not running (ResortLive.LiftsClosed): "6 / 6"
+        /// stood beside "Lift 6: no power" before. Rows of state 2 to 4 are not complete: false.</summary>
+        public static bool LiftCarriesNow(int state, bool carries, LiftClosedWhy closedWhy) =>
+            state == 0 && carries && closedWhy == LiftClosedWhy.None;
+
+        /// <summary>The LiftFeed values the LiftNoRiders row reads (SkiLiftSpreadRules.cs LiftFeed; test-hub-rules ties the pair).
+        /// HubRules.cs stays free of the spread rules' file for the test hosts that link it.</summary>
+        public const byte FeedNoWayIn = 3, FeedOnlyFromUnfed = 4;
 
         public static int OpenSharePct(double runsValue, double runsValueFull)
         {
@@ -1090,6 +1105,12 @@ namespace SkiResortMod.Systems
                             output.Add(Row(HubProblemCode.LiftNoPower, 2, liftIndex: k, ifFixed: HubRules.GainOrNone(l.IfPowered, input.Attraction)));
                         else if (l.State == 1)
                             output.Add(Row(HubProblemCode.LiftChairsStopped, 1, liftIndex: k));
+                        // A running lift no skier can reach (the hub's line 2 said so in the spec-line gray, and "All running"
+                        // stood above it). No way in is the cause (2); only from lifts without riders follows from another row (1).
+                        else if (l.Feed == HubRules.FeedNoWayIn)
+                            output.Add(Row(HubProblemCode.LiftNoRiders, 2, liftIndex: k, detail: l.Feed));
+                        else if (l.Feed == HubRules.FeedOnlyFromUnfed)
+                            output.Add(Row(HubProblemCode.LiftNoRiders, 1, liftIndex: k, detail: l.Feed));
                         break;
                     case 2:
                         output.Add(Row(HubProblemCode.LiftSectionMissing, 2, liftIndex: k, buildItem: lineItem));

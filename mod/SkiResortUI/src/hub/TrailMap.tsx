@@ -633,7 +633,7 @@ export function TrailMapPanel(): JSX.Element | null {
   const bands = row ? [row.flat | 0, row.green | 0, row.blue | 0, row.black | 0, row.doubleBlack | 0] : [0, 0, 0, 0, 0];
   // ONE source for the heights and the counts (trailMapRules frameFacts): the hub's Mountain values and its Runs / Lifts totals
   const live = liveOf(liveRows, sign);
-  const ff = frameFacts(row, live ? live.liftsComplete : -1, map.summitM ?? -1, map.baseM ?? -1);
+  const ff = frameFacts(row, live ? live.liftsComplete : -1, map.summitM ?? -1, map.baseM ?? -1, units.lengthImperial);
   const unfinishedLifts = live && live.liftsComplete >= 0 ? Math.max(0, ff.lifts - live.liftsComplete) : 0;
   const frame = mapFrame({
     summitM: ff.summitM, baseM: ff.baseM, verticalM: ff.verticalM, longestM: facts.longestM, trails: ff.trails,

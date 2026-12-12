@@ -149,6 +149,7 @@ export const HUB_LOC = {
   problemTipLiftUnfinished: ["SkiResort.Hub.PROBLEM_TIP[LiftUnfinished]", "The line does not join a base station and a top station yet."],
   problemTipStations: ["SkiResort.Hub.PROBLEM_TIP[Stations]", "A station is placed, but no line joins it to its partner yet."],
   problemTipLiftChairsStopped: ["SkiResort.Hub.PROBLEM_TIP[LiftChairsStopped]", "Complete and still scoring, but its chairs stopped. The mod log says why."],
+  problemTipLiftNoRiders: ["SkiResort.Hub.PROBLEM_TIP[LiftNoRiders]", "Skiers come to a lift from a lodge near its base or down a trail that ends there. Without riders it still costs its upkeep."],
   problemTipRunsUnrateable: ["SkiResort.Hub.PROBLEM_TIP[RunsUnrateable]", "The outline is too large or too thin, or has no terrain under it. These trails add only a few points each."],
   problemTipRunsRating: ["SkiResort.Hub.PROBLEM_TIP[RunsRating]", "Trails are rated one at a time. A new trail adds 0 until rated. A reshaped trail keeps its last rating."],
   problemTipFreeLodges: ["SkiResort.Hub.PROBLEM_TIP[FreeLodges]", "They are out of range of every Welcome Sign, so they add nothing to any ski area."],
@@ -1001,13 +1002,18 @@ export const HUB_LOC = {
   todayTipLifts: ["SkiResort.Hub.TODAY_TIP[Lifts]", "A lift stops without power or with a missing section. A lift you close counts as closed, not stopped."],
   todayLastRide: ["SkiResort.Hub.TODAY[LastRide]", "Last ride"],
   todayTipLastRide: ["SkiResort.Hub.TODAY_TIP[LastRide]", "Latest boarding of a day skier. A long lift stops boarding earlier."],
+  /* The clock row while a lift runs ("Lifts close") and while closed for the night before any ride ("Lifts open") */
+  todayLiftsClose: ["SkiResort.Hub.TODAY[LiftsClose]", "Lifts close"],
+  todayTipLiftsClose: ["SkiResort.Hub.TODAY_TIP[LiftsClose]", "A long lift stops boarding earlier: its row shows its own time."],
+  todayLiftsOpen: ["SkiResort.Hub.TODAY[LiftsOpen]", "Lifts open"],
+  todayTipLiftsOpen: ["SkiResort.Hub.TODAY_TIP[LiftsOpen]", "The first chair of the day."],
   todayTipNewSnow: ["SkiResort.Hub.TODAY_TIP[NewSnow]", "Snowfall at the summit in the last 24 hours. A powder day brings more skiers."],
   todayGroomed: ["SkiResort.Hub.TODAY[Groomed]", "Groomed last night"],
   todayTipGroomed: ["SkiResort.Hub.TODAY_TIP[Groomed]", "Trails the groomers passed since the lifts closed yesterday, of the trails they can groom."],
   todayRides: ["SkiResort.Hub.TODAY[Rides]", "Lift rides"],
   todayTipRides: ["SkiResort.Hub.TODAY_TIP[Rides]", "Boardings on this ski area's lifts today."],
   todayVertical: ["SkiResort.Hub.TODAY[Vertical]", "Vertical skied"],
-  todayTipVertical: ["SkiResort.Hub.TODAY_TIP[Vertical]", "The drop of every trail skied today, added up."],
+  todayTipVertical: ["SkiResort.Hub.TODAY_TIP[Vertical]", "The rise of every lift ride today, added up, as resorts count it."],
   todayBusiest: ["SkiResort.Hub.TODAY[Busiest]", "Busiest lift"],
   /* the Lunches row, once a lunch was served today or yesterday. Its tip: the busiest lodge. */
   todayLunches: ["SkiResort.Hub.TODAY[Lunches]", "Lunches"],
@@ -1074,6 +1080,8 @@ export const HUB_FMT = {
   tileTipPowered: ["SkiResort.Hub.TILE_TIP_POWERED", "Running with power: {N}"],
   // the Trails and Lifts tiles' closed count (a hazard, a storm hold, the player's Close)
   tileTipClosed: ["SkiResort.Hub.TILE_TIP_CLOSED", "Closed now: {N}"],
+  /* The Lifts tile's count of complete lifts that carry nobody now (closed, no power, chairs stopped) */
+  tileTipLiftsOff: ["SkiResort.Hub.TILE_TIP_LIFTS_OFF", "Not running now: {N}"],
   /* the Finances tile shows the short form (1.2M) from 1,000,000: {AMOUNT} = the exact signed Net */
   tileTipMoneyExact: ["SkiResort.Hub.TILE_TIP_MONEY_EXACT", "Exact amount: {AMOUNT}"],
   pagePosition: ["SkiResort.Hub.PAGE_POSITION", "{N} / {COUNT}"],
@@ -1120,6 +1128,9 @@ export const HUB_FMT = {
   problemStationsBaseOnly: ["SkiResort.Hub.PROBLEM[StationsBaseOnly]", "{NAME}: no top station yet"],
   problemStationsTopOnly: ["SkiResort.Hub.PROBLEM[StationsTopOnly]", "{NAME}: no base station yet"],
   problemLiftChairsStopped: ["SkiResort.Hub.PROBLEM[LiftChairsStopped]", "{NAME}: chairs stopped"],
+  /* C# HubProblemCode LiftNoRiders (detail = LIFT_FEED): the lift runs but no skier can reach its base */
+  problemLiftNoRidersWay: ["SkiResort.Hub.PROBLEM[LiftNoRidersWay]", "{NAME}: no trail or lift reaches its base"],
+  problemLiftNoRidersUnfed: ["SkiResort.Hub.PROBLEM[LiftNoRidersUnfed]", "{NAME}: reached only from lifts without riders"],
   problemMixedLiftTypes: ["SkiResort.Hub.PROBLEM[MixedLiftTypes]", "{NAME} mixes lift types"],
   /* {DEG} = the bend in tenths shown with one decimal (detail / 10), {N} = the tower number (count) */
   problemLiftBend: ["SkiResort.Hub.PROBLEM[LiftBend]", "{NAME}: rope turns {DEG} at tower {N}"],
@@ -1468,6 +1479,13 @@ export const HUB_FMT = {
   runThinOne: ["SkiResort.Hub.RUN_SNOW_FMT[ThinOne]", "Too thin to ski: {M} in one stretch"],
   runIcy: ["SkiResort.Hub.RUN_SNOW_FMT[Icy]", "Icy: {M}"],
   liftLastRide: ["SkiResort.Hub.LIFT_FMT[LastRide]", "Last ride {TIME}"],
+  /* The lift row's clock while it takes riders (its posted last ride) and while it is closed for the night before any ride */
+  liftCloses: ["SkiResort.Hub.LIFT_FMT[Closes]", "Closes {TIME}"],
+  liftOpens: ["SkiResort.Hub.LIFT_FMT[Opens]", "Opens {TIME}"],
+  /* Line 2 of a lift that runs but gets no riders (the reason is its tooltip's and the band's) */
+  liftDetailNoRiders: ["SkiResort.Hub.LIFT_FMT[NoRiders]", "{CAP} skiers/h · no riders"],
+  /* The status line while no lift runs and at least one is closed for the night; {TIME} = the first chair */
+  statusLineNight: ["SkiResort.Hub.STATUS_LINE_NIGHT", "Closed for the night · opens {TIME}"],
   /* skier levels and the Today card */
   skiersMissingTip: ["SkiResort.Hub.SKIERS_FMT[MissingTip]", "{N} skiers at the {LEVEL} level found no trail of their level from a lift top today. They skied easier trails."],
   skiersAdvancedPlus: ["SkiResort.Hub.SKIERS_FMT[AdvancedPlus]", "Advanced or expert: {N}"],
@@ -1475,7 +1493,13 @@ export const HUB_FMT = {
   riderBoard: ["SkiResort.Hub.RIDER_FMT[Board]", "{LEVEL} snowboarder"],
   todayStopped: ["SkiResort.Hub.TODAY_FMT[Stopped]", "{N} stopped"],
   todayClosedSome: ["SkiResort.Hub.TODAY_FMT[ClosedSome]", "{N} closed"],
+  /* The Lifts row in every mix of running, closed and stopped lifts (hubRules.todayLifts) */
+  todayClosedStopped: ["SkiResort.Hub.TODAY_FMT[ClosedStopped]", "{N} closed · {M} stopped"],
+  todayNightStopped: ["SkiResort.Hub.TODAY_FMT[NightStopped]", "Closed for the night · {N} stopped"],
+  todayAllClosedStopped: ["SkiResort.Hub.TODAY_FMT[AllClosedStopped]", "Closed · {N} stopped"],
   todayOfTotal: ["SkiResort.Hub.TODAY_FMT[OfTotal]", "{N} of {TOTAL}"],
+  /* Groomed last night, of the trails the groomers can groom */
+  todayGroomedOf: ["SkiResort.Hub.TODAY_FMT[GroomedOf]", "{N} of {TOTAL} groomable trails"],
   todayYesterday: ["SkiResort.Hub.TODAY_FMT[Yesterday]", "Yesterday: {N}"],
   todayBusiestTip: ["SkiResort.Hub.TODAY_FMT[BusiestTip]", "{NAME}: {N} rides today."],
   /* {NAME} = the lodge (its seat row's name), {N} = the most skiers eating there at once, {TIME} = when that was first reached */

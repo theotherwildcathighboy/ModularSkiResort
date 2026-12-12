@@ -269,6 +269,17 @@ namespace ResortBatch
             a.NoteVertical(double.NaN);
             a.NoteVertical(double.PositiveInfinity);
             C(Near(a.VerticalM, 350.0, 1e-9), W, "the vertical adds drops; negative, NaN and infinity are ignored");
+            // The vertical per lift ride, riders x rise (358 rides of a 300 m lift: 107,400 m); a falling, NaN or infinite rise and
+            // zero or negative riders add nothing
+            var v = new SkiDayArea();
+            v.Clear(false);
+            v.NoteRideVertical(358, 300.0);
+            v.NoteRideVertical(4, -12.0);
+            v.NoteRideVertical(0, 300.0);
+            v.NoteRideVertical(-2, 300.0);
+            v.NoteRideVertical(3, double.NaN);
+            v.NoteRideVertical(3, double.PositiveInfinity);
+            C(Near(v.VerticalM, 107400.0, 1e-6), W, "NoteRideVertical: riders x rise; bad inputs add nothing");
         }
 
         // RD-14

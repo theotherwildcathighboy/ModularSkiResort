@@ -154,6 +154,7 @@ export const PROBLEM = {
   LiftLowSpan: 32,  // a complete or open lift has a span whose carriers pass under the floor (sev 1). `count` / `more` = the tower numbers at its ends (0 = a station). `detail` = their height above the ground in tenths (0 = at or below it). `pct` = 1 cabins / 0 chairs. `subject` = the span's net edge, `subjectTop` null
   HazardClosed: 33,  // contract 88: trails the avalanche danger closed (sev 1). Uses `count`. `subject` = null; the row opens the run list
   HazardDebris: 34,  // contract 88: trails a slide buried (sev 1). Uses `count`
+  LiftNoRiders: 35,  // A running lift no skier can reach (sev 2 no way in, 1 only from lifts without riders). `detail` = LIFT_FEED. `subject` = its base station
 } as const;
 
 /** ProblemRow.detail of PROBLEM.SkiDaysCannotReach (contract 55): C# SkiDayRules.ReachCause, the cause that holds at least half of
