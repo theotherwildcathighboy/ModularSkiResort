@@ -5,8 +5,8 @@
 // build stage runs per frame. A trail is queued only when what its ribbon DRAWS changed (shape, keep-clear points, look, terrain signature).
 // Options "Snow on trails" (ShowTrailRibbons) hides them all.
 // Game mode only, PreCulling (the frame's camera is set, nothing simulates; paused included). A one-shot "!!!" disables it until the next load.
-// Log discipline: [material] once, [build] at a new slowest stage (each stage named), [terrain] at most once per TerrainLogS when a
-// check queued trails.
+// Log discipline: [material] once, [color] once (the vanilla snow binding, TrailRibbonSystem.Look.cs), [build] at a new slowest stage
+// (each stage named), [terrain] at most once per TerrainLogS when a check queued trails. Joins: TrailRibbonSystem.Joins.cs (Status).
 // Engine notes: EngineNotes/TrailRibbonSystem.md
 
 using System;
@@ -136,9 +136,10 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<float2> Uv;
             [ReadOnly] public NativeArray<int> Tri;
             public NativeArray<float3> S, T;
-            [WriteOnly] public NativeArray<float4> Tan;
+            public NativeArray<float4> Tan;
             [WriteOnly] public NativeArray<float3> Bounds;
             public int Vertices;
+            public int OutlineStart, OutlinePoints;   // each skirt point takes its outline point tangent (0 points: none)
 
             public void Execute()
             {
@@ -158,6 +159,8 @@ namespace SkiResortMod.Systems
                     min = math.min(min, q);
                     max = math.max(max, q);
                 }
+                for (int i = 0; i < OutlinePoints; i++)
+                    Tan[OutlineStart + OutlinePoints + i] = Tan[OutlineStart + i];   // TrailRibbonRules.CopySkirtTangents
                 Bounds[0] = min;
                 Bounds[1] = max;
             }
@@ -183,6 +186,7 @@ namespace SkiResortMod.Systems
             public GameObject Go;
             public Mesh Mesh;
             public int ShapeKey, LookKey, KeepKey;   // of the state last built (or being built)
+            public int JoinKey;                      // its joined ends (TrailRibbonSystem.Joins.cs; 0 = none)
             public int DebrisKey;                    // the slide look (SlideLook.Key) of the state last built (0 = none)
             public bool Now;                         // a slide's stage changed: due at once (no MinRebuildS wait)
             public float PileShare;                  // the pile's shown share now (motion, cleanup; SkiHazardSystem.TrySlideLook)
@@ -290,7 +294,7 @@ namespace SkiResortMod.Systems
         /// <summary>Ribbons built since the load and the slowest build stage (ms), for the dev trigger and the log.</summary>
         internal string Status => $"{m_Ribbons.Count} ribbon(s), {m_Built} build(s), slowest stage {m_StageMsMax:F1} ms, queue {m_Queue.Count}, " +
                                   $"terrain checks {m_TerrainChecks} ({m_TerrainQueued} trail(s) queued by the terrain), look rebuilds queued " +
-                                  $"{m_LookQueued}, visible {m_Visible}, last build raised {m_SagRaised} vertex(es) for terrain bulges (most {m_SagMost:F2} m); " + SlideStatus;
+                                  $"{m_LookQueued}, {m_JoinedEnds} joined end(s), visible {m_Visible}, last build raised {m_SagRaised} vertex(es) for terrain bulges (most {m_SagMost:F2} m); " + SlideStatus;
 
         protected override void OnCreate()
         {
@@ -397,6 +401,7 @@ namespace SkiResortMod.Systems
             m_SeenLook = m_Snow.LookVersion;
             m_SeenProps = m_Placer.TrailPropsChanged;
             IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
+            RefreshJoins(trails);   // the join geometry once per trails version
             var live = new HashSet<Entity>();
             foreach (TrailSystem.Entry t in trails)
             {
@@ -409,7 +414,7 @@ namespace SkiResortMod.Systems
                     Enqueue(t.Entity, null, true);
                     continue;
                 }
-                if (r.ShapeKey != ShapeKey(t) || r.KeepKey != m_Placer.TrailPropStamp(t.Entity))
+                if (r.ShapeKey != ShapeKey(t) || r.KeepKey != m_Placer.TrailPropStamp(t.Entity) || r.JoinKey != JoinKeyOf(t.Entity, LengthOf(t.Shape)))
                     Enqueue(t.Entity, r, true);
                 else if (r.LookKey != TrailRibbonRules.DrawKey(m_Snow.ModelOf(t.Entity)))
                 {
@@ -596,6 +601,10 @@ namespace SkiResortMod.Systems
             TrailSnowModel model = m_Snow.ModelOf(e);
             RibbonSegment[] segs = TrailRibbonRules.SegmentTable(model);   // a copy: the model steps on while the layout runs
             float stepM = model != null ? model.StepM : 0f;
+            SkiTrail trail = EntityManager.GetComponentData<SkiTrail>(e);
+            bool groomedDefault = GroomedDefault(trail.m_Kind);   // no model yet: a natural trail never shows corduroy
+            float lenM = LengthOf(shape);
+            EndsOf(e, lenM, out RibbonEnd end0, out RibbonEnd end1);   // joined ends (copies)
             float3[] keep = KeepClear(e, shape);
             if (r == null)
             {
@@ -603,14 +612,15 @@ namespace SkiResortMod.Systems
                 m_Ribbons[e] = r;
             }
             // the keys of the state being built: a change while it builds queues the trail again (Sync compares with these)
-            r.ShapeKey = ShapeKey(new TrailSystem.Entry { Entity = e, Shape = shape, Trail = EntityManager.GetComponentData<SkiTrail>(e) });
+            r.ShapeKey = ShapeKey(new TrailSystem.Entry { Entity = e, Shape = shape, Trail = trail });
+            r.JoinKey = JoinKeyOf(e, lenM);
             r.LookKey = TrailRibbonRules.DrawKey(model);
             r.KeepKey = m_Placer.TrailPropStamp(e);
             r.DebrisKey = SlideKeyOf(e, r, out SlideLook look, out float pileShare, out bool moving, segs, stepM);
             r.PileShare = pileShare;
             r.Moving = moving;
             r.Now = false;
-            bool groomedCrown = look.Any && TrailRibbonRules.SegmentAt(segs, stepM, look.CrownM).Groomed;
+            bool groomedCrown = look.Any && TrailRibbonRules.SegmentAt(segs, stepM, look.CrownM, groomedDefault).Groomed;
             r.BuiltAt = UnityEngine.Time.realtimeSinceStartup;
             r.Urgent = false;
             m_SigScratch.Clear();
@@ -625,7 +635,7 @@ namespace SkiResortMod.Systems
                 Work = Task.Run(() =>
                 {
                     long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                    RibbonPlan plan = TrailRibbonRules.Lay(shape, at => TrailRibbonRules.SegmentAt(segs, stepM, at), keep, seed, look);
+                    RibbonPlan plan = TrailRibbonRules.Lay(shape, at => TrailRibbonRules.SegmentAt(segs, stepM, at, groomedDefault), keep, seed, true, look, end0, end1);
                     int[][] tris = null;
                     int[] top = null;
                     if (plan.Rows >= 2)
@@ -691,7 +701,11 @@ namespace SkiResortMod.Systems
             p.TanT = new NativeArray<float3>(n, Allocator.TempJob);
             p.Tan = new NativeArray<float4>(n, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
             p.Bounds = new NativeArray<float3>(2, Allocator.TempJob);
-            p.Job = new MeshFrameJob { Pos = p.Pos, Nrm = p.Nrm, Uv = p.Uv, Tri = p.Idx, S = p.TanS, T = p.TanT, Tan = p.Tan, Bounds = p.Bounds, Vertices = n }.Schedule(raise);
+            p.Job = new MeshFrameJob
+            {
+                Pos = p.Pos, Nrm = p.Nrm, Uv = p.Uv, Tri = p.Idx, S = p.TanS, T = p.TanT, Tan = p.Tan, Bounds = p.Bounds, Vertices = n,
+                OutlineStart = p.Plan.OutlineStart, OutlinePoints = p.Plan.OutlinePoints,
+            }.Schedule(raise);
             JobHandle readers = p.Job;
             p.Relief = ScheduleRelief(p, lo, hd, ref readers);   // the curb and the pile drape on the same terrain read
             m_Terrain.AddCPUHeightReader(readers);
@@ -876,10 +890,12 @@ namespace SkiResortMod.Systems
             return keep.ToArray();
         }
 
+        // per surface an albedo (2 s) and a normal map (2 s + 1), in TrailRibbonRules.Surface* order; then the pile's
         private static readonly string[] s_TextureNames =
-            { "corduroy albedo", "corduroy normal", "packed albedo", "packed normal", "icy albedo", "flat normal", "scour albedo", "scour normal",
+            { "corduroy albedo", "corduroy normal", "chop albedo", "chop normal", "icy albedo", "icy normal", "scour albedo", "scour normal",
+              "natural albedo", "natural normal",
               "blocks albedo", "blocks normal", "blocks dirt albedo" };   // the slide's bed and its pile
-        private const int BlockTextureFrom = 8;   // s_TextureNames from here: AvalancheLookRules.BlockTextureSize px
+        private const int BlockTextureFrom = 2 * TrailRibbonRules.Surfaces;   // s_TextureNames from here: AvalancheLookRules.BlockTextureSize px
         private const int ReliefMaterials = 2;    // the pile's: blocks, blocks with the dirt accent
 
         /// <summary>The textures' pixels (pure TrailRibbonRules and AvalancheLookRules; any thread), in s_TextureNames order: even = albedo,
@@ -887,9 +903,10 @@ namespace SkiResortMod.Systems
         private static byte[][] TexturePixels() => new[]
         {
             TrailRibbonRules.CorduroyAlbedo(TextureSize), TrailRibbonRules.CorduroyNormal(TextureSize),
-            TrailRibbonRules.PackedAlbedo(TextureSize), TrailRibbonRules.PackedNormal(TextureSize),
-            TrailRibbonRules.IcyAlbedo(TextureSize), TrailRibbonRules.FlatNormal(TextureSize),
+            TrailRibbonRules.PackedAlbedo(TrailRibbonRules.NaturalTextureSize), TrailRibbonRules.PackedNormal(TrailRibbonRules.NaturalTextureSize),
+            TrailRibbonRules.IcyAlbedo(TextureSize), TrailRibbonRules.IcyNormal(TextureSize),
             AvalancheLookRules.ScourAlbedo(TextureSize), AvalancheLookRules.ScourNormal(TextureSize),
+            TrailRibbonRules.NaturalAlbedo(TrailRibbonRules.NaturalTextureSize), TrailRibbonRules.NaturalNormal(TrailRibbonRules.NaturalTextureSize),
             AvalancheLookRules.BlockAlbedo(AvalancheLookRules.BlockTextureSize, false), AvalancheLookRules.BlockNormal(AvalancheLookRules.BlockTextureSize),
             AvalancheLookRules.BlockAlbedo(AvalancheLookRules.BlockTextureSize, true),
         };
@@ -927,16 +944,19 @@ namespace SkiResortMod.Systems
             if (m_TexturesMade < m_Textures.Length)
             {
                 int i = m_TexturesMade++;
-                m_Textures[i] = Tex(s_TextureNames[i], m_TexturePixels.Result[i], (i & 1) == 1, i >= BlockTextureFrom ? AvalancheLookRules.BlockTextureSize : TextureSize);
+                int size = i >= BlockTextureFrom ? AvalancheLookRules.BlockTextureSize : TrailRibbonRules.TextureSizeOf((byte)(i / 2), TextureSize);
+                m_Textures[i] = Tex(s_TextureNames[i], m_TexturePixels.Result[i], (i & 1) == 1, size);
                 step = s_TextureNames[i];
             }
+            else if (!m_VanillaSnowTried)
+                step = FindVanillaSnow();   // one step between the textures and the materials
             else
             {
                 if (m_MaterialsBuilding == null)
                     m_MaterialsBuilding = new Material[TrailRibbonRules.Surfaces + ReliefMaterials];
                 int s = m_MaterialsMade++;
                 m_MaterialsBuilding[s] = s < TrailRibbonRules.Surfaces
-                    ? MaterialFor(s, m_Textures[2 * s], m_Textures[2 * s + 1], TrailRibbonRules.Smoothness((byte)s))
+                    ? SurfaceMaterial(s)
                     : MaterialFor(s, m_Textures[s == TrailRibbonRules.Surfaces ? BlockTextureFrom : BlockTextureFrom + 2], m_Textures[BlockTextureFrom + 1],
                                   AvalancheLookRules.BlockSmoothness);   // the pile's two
                 step = "material " + s;
@@ -947,7 +967,7 @@ namespace SkiResortMod.Systems
                 return false;
             m_ReliefMaterials = new Material[ReliefMaterials];
             Array.Copy(m_MaterialsBuilding, TrailRibbonRules.Surfaces, m_ReliefMaterials, 0, ReliefMaterials);
-            Array.Resize(ref m_MaterialsBuilding, TrailRibbonRules.Surfaces);   // the ribbon's renderer takes exactly its four
+            Array.Resize(ref m_MaterialsBuilding, TrailRibbonRules.Surfaces);   // the ribbon's renderer takes exactly its five
             m_Materials = m_MaterialsBuilding;
             m_MaterialsBuilding = null;
             m_TexturePixels = null;
@@ -957,9 +977,22 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The packed-snow material for the snow shed roof strips (SnowShedSystem), or null while the staged setup runs (one
-        /// step per call, the same steps as a first ribbon build: a city with sheds and no trail still gets it). Shared: never destroy it.</summary>
-        internal Material RoofSnowMaterial() => MaterialsReady() ? m_Materials[TrailRibbonRules.SurfacePacked] : null;
+        /// <summary>The natural-snow material for the snow shed roof strips (SnowShedSystem), or null while the staged setup runs (one
+        /// step per call, the same steps as a first ribbon build: a city with sheds and no trail still gets it). Shared: never destroy it.
+        /// Natural, not packed (no skier ever chopped a roof).</summary>
+        internal Material RoofSnowMaterial() => MaterialsReady() ? m_Materials[TrailRibbonRules.SurfaceNatural] : null;
+
+        /// <summary>A ribbon surface's material: its albedo (or vanilla's snow, tinted: Natural and Packed, TrailRibbonSystem.Look.cs), its
+        /// normal map, its smoothness and its tiling (TrailRibbonRules.TileScale).</summary>
+        private Material SurfaceMaterial(int s)
+        {
+            BaseColorOf(s, m_Textures[2 * s], out Texture albedo, out Color tint);
+            Material m = MaterialFor(s, albedo, m_Textures[2 * s + 1], TrailRibbonRules.Smoothness((byte)s), tint);
+            float scale = TrailRibbonRules.TileScale((byte)s);
+            if (scale != 1f)
+                m.SetTextureScale("_BaseColorMap", new Vector2(scale, scale));   // HDRP Lit: _BaseColorMap_ST maps every texture of the layer
+            return m;
+        }
 
         /// <summary>The materials now, synchronously (a fallback: a build reached stage 4 without the staged setup).</summary>
         private void EnsureMaterials()
@@ -986,7 +1019,9 @@ namespace SkiResortMod.Systems
             return t;
         }
 
-        private Material MaterialFor(int surface, Texture2D albedo, Texture2D normal, float smoothness)
+        private Material MaterialFor(int surface, Texture albedo, Texture2D normal, float smoothness) => MaterialFor(surface, albedo, normal, smoothness, Color.white);
+
+        private Material MaterialFor(int surface, Texture albedo, Texture2D normal, float smoothness, Color baseColor)
         {
             Shader sh = Shader.Find("HDRP/Lit");
             Material m;
@@ -1006,7 +1041,7 @@ namespace SkiResortMod.Systems
             }
             m.name = "SkiTrailRibbon " + surface;
             m.SetTexture("_BaseColorMap", albedo);
-            m.SetColor("_BaseColor", Color.white);
+            m.SetColor("_BaseColor", baseColor);
             m.SetTexture("_NormalMap", normal);
             m.SetFloat("_NormalScale", 1f);
             m.SetFloat("_Smoothness", smoothness);

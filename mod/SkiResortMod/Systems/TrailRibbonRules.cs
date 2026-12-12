@@ -1,7 +1,9 @@
 // The trail ribbon's layout and textures. Pure (Unity.Mathematics only), so tests/TrailBatch lays ribbons and writes the texture previews
 // headless (TB-R*). TrailRibbonSystem samples the terrain under the plan (a Burst job) and turns it into a mesh with one submesh per surface.
 // Geometry: rows every RowStepM along the spine, columns across the full width; each vertex is lifted straight up over the terrain. Each cell
-// has one opaque surface (Groomed, Packed, Icy, Debris). The drawn outline is a smooth field clipped per cell, never a cell staircase.
+// has one opaque base surface (Groomed or Natural, or Debris under a slide); chop (Packed) and ice are patches cut out of it along the
+// state field's band lines (StateValue), never per 10 m segment. The drawn outline is a smooth field clipped per cell, never a cell
+// staircase. A joined end (JoinOf / RibbonEnd) runs square into its neighbor; a free end dissolves into patches (FrayField).
 // A slide's scoured bed is the fourth surface (the Debris slot; AvalancheLookRules, SkiTrailHazard's span passed to Lay as <debris>).
 // The crown and the debris pile are separate relief objects.
 // DebrisJitter, DebrisLiftMinM / DebrisLiftMaxM and DebrisGapDistance are from an earlier debris look and have no caller.
@@ -25,13 +27,17 @@ namespace SkiResortMod.Systems
         public float2[] Uv;
         public float[] Field;          // per grid vertex: the outline field (m, positive draws)
         public float[] Debris;         // per grid vertex: the debris field (m, positive buried); null without a slide
-        public byte[] Cell;            // (Rows - 1) x (Cols - 1): TrailRibbonRules.Surface*, or Hole (nothing of the cell draws);
+        public float[] State;          // per grid vertex: the surface state (TrailRibbonRules.StateValue: under 1 base, 1-2 chop, 2+ ice)
+        public float ExtendStartM, ExtendEndM;   // a joined end laid this much past the trail's end (the plan's arc starts ExtendStartM early)
+        public byte[] Cell;            // (Rows - 1) x (Cols - 1): the cell's BASE surface (Groomed or Natural; chop and ice patches are
+                                       // in Tri, banded by State), or Hole (nothing of the cell draws);
                                        // a cell the debris line splits is Debris when its corners' mean debris field is 0 or more
         public byte[] Part;            // per cell: 0 nothing drawn, 1 clipped by the outline or split by the debris line, 2 whole
         public int[][] Tri;            // per surface: triangles in the (a, e, b) winding (TrailRibbonRules.Triangles flips them)
         public float LengthM;
         public int Holes, Clipped;
-        public int SplitStart, SplitPoints;                  // vertex range of the split points (after the grid)
+        public int SplitStart, SplitPoints;                  // vertex range of the split points (after the grid): the debris line and the
+                                                             // state bands' lines inside the drawn area
         public int OutlineStart, OutlinePoints, SkirtStart;   // vertex ranges: outline [OutlineStart, +OutlinePoints), skirts after
         public int OutlineSegments, TopTriangles;
         public int[] Segments;         // outline segments as (from, to) vertex pairs, in the clipped polygon order (the (a, e, b) winding)
@@ -40,18 +46,33 @@ namespace SkiResortMod.Systems
         public int CellIndex(int row, int col) => row * (Cols - 1) + col;
     }
 
-    /// <summary>What the ribbon reads of one segment: depth, ice, groomed.</summary>
+    /// <summary>What the ribbon reads of one segment: depth, ice, the groomed base and the wear.</summary>
     internal struct RibbonSegment
     {
         public float DepthM;
         public bool Icy;
-        public bool Groomed;
+        public bool Groomed;   // the base: corduroy (a groomed trail the groomer has worked), else natural snow
+        public float Wear;     // 0..1: the share of the surface skiers have chopped up (WearShare); drawn as Packed patches
+    }
+
+    /// <summary>One end of a ribbon where it joins another trail: the end reaches ExtendM past the trail's end into the
+    /// neighbor, square, with no inset taper and no lift taper. Yield: this trail's surface ranks lower (natural into groomed), so in
+    /// the neighbor's corridor it sinks under the neighbor; Win: it ranks higher and rises over the neighbor's top (NeighborTopM).
+    /// Neighbor: the neighbor's spine near the join (for the per-vertex depth into its corridor). Default: not joined.</summary>
+    internal struct RibbonEnd
+    {
+        public bool Joined;
+        public float ExtendM;
+        public bool Yield, Win;
+        public float NeighborTopM;
+        public TrailShape Neighbor;
     }
 
     internal static class TrailRibbonRules
     {
-        public const byte SurfaceGroomed = 0, SurfacePacked = 1, SurfaceIcy = 2, SurfaceDebris = 3, Hole = 255;
-        public const int Surfaces = 4;
+        // Surface ids are submesh indices and material slots; Natural comes last (never renumber: the slide code names the others)
+        public const byte SurfaceGroomed = 0, SurfacePacked = 1, SurfaceIcy = 2, SurfaceDebris = 3, SurfaceNatural = 4, Hole = 255;
+        public const int Surfaces = 5;
 
         // ---- tuning
         public const float RowStepM = 2f;
@@ -80,10 +101,37 @@ namespace SkiResortMod.Systems
         private const float FarM = 1e6f, FieldSnapM = 1e-4f, DebrisSnapM = 0.02f;
         public const float PatchyFullM = 0.30f;        // the 1.0.x keep bar: full cover from here
         public const float PatchyNoneM = 0.03f;        // nothing under this
-        public const float GroomedWearMax = 400f;      // worn past this a groomed segment draws packed
+        // ---- the surface state field: wear and ice draw as patches with wavy edges, never per 10 m segment across the trail
+        public const float WearPatchFromPermille = 150f; // skier chop starts to show from this wear (permille; TrailSnowRules wear)
+        public const float WearPatchFullPermille = 800f; // and covers the whole surface here (the 1.0.x switch at 400 now shows ~40 %)
+        public const float IcyFullShare = 0.9f;          // an icy segment shows ice on this share (a few snow patches stay: natural, readable)
+        public const float StateBlendM = 5f;             // the wear and ice shares blend over +-this along the spine between 10 m segments
+        public const float WearStretch = 1.7f;           // the chop patches run this much longer along the trail (skier lanes)
+        public const float StateWarpM = 6f;              // the shares are read up to +-this along the spine, varying across the trail (a
+        public const float StateWarpWaveM = 7f;          // wave of about this across): an icy stretch's ends meander, not one row across
+        public const float StateSnap = 0.01f;            // a state value stays this far off a band's threshold (no 0-area split)
+        // ---- joins
+        public const float JoinReachM = 6f;              // an end within this of another trail's wall (or inside it) joins it
+        public const float JoinOverlapM = 3f;            // a joined end reaches at least this far past the neighbor's wall
+        public const float JoinMinExtendM = 2f;          // and at least this far past its own end (end to end: both ends overlap)
+        public const float JoinMaxExtendM = 12f;
+        public const float JoinInsetTaperM = 8f;         // the wall inset grows from 0 at a joined end over this
+        public const float JoinWinM = 0.02f;             // a winning end rises this far over the neighbor's top in its corridor
+        public const float JoinYieldLiftM = 0.04f;       // a yielding end sinks to this in the neighbor's corridor (under its edge lift)
+        // ---- unjoined ends (r110): the last EndFrayM dissolve into patches like thin snow (no round blob)
+        public const float EndFrayM = 9f, EndFrayCoverMin = 0.3f, EndFrayNoiseScale = 2f;
+        // ---- the skirt: an apron out and down, lit like the top
+        public const float SkirtOutM = 0.45f;
         public const float TileM = 11.2f;              // two groomer passes of 5.6 m
+        public const float NaturalTileScale = 0.25f;   // natural snow and chop tile 4 x TileM (44.8 m): no visible repeat from 50-300 m
         public const float GroovePitchM = 0.35f;
-        public const float SnowAlbedo = 0.88f;
+        public const float SnowAlbedo = 0.88f;         // the old neutral mean, kept for the debris and relief textures (AvalancheLookRules)
+        /// <summary>The snow albedo (LINEAR) that renders like vanilla's terrain snow in the same light. Measured on playtest
+        /// shots (box means): the old ribbon showed R:G:B 1.03:1.03:1, vanilla snow 0.88-0.96:0.98-1.0:1 at about the
+        /// same brightness. Every snow surface's texture mean is this (the corduroy's grooves and the chop shade around it); a bound
+        /// vanilla snow texture is tinted to it (TintFor). The bridge check measures the ribbon against vanilla and tunes this one value.</summary>
+        public static readonly float3 SnowLinear = new float3(0.60f, 0.695f, 0.80f);
+        public static readonly float3 IceLinear = new float3(0.30f, 0.38f, 0.48f);   // ~0.6 in sRGB, blue-gray: reads as ice, not as snow
         public const float DebrisAlbedoMean = 0.72f;   // dirt
         public const float DebrisLiftMinM = 0.2f, DebrisLiftMaxM = 1.2f;   // over the packed lift, a lumpy field
         public const int DebrisRampRows = 2;           // rows at each end of a column's span that ramp the lift (2 m a row)
@@ -130,14 +178,23 @@ namespace SkiResortMod.Systems
         /// <summary>Lay with the keep-clear points tested per row only when they can reach it (<paramref name="prefilter"/>, the build) or
         /// against every vertex and cell (false: the reference the host compares with, TB-R9). Both give the same plan: a point farther from
         /// a row's center than the row's half width + RowStepM + its radius + KeepClearPadM touches no vertex or cell of that row.</summary>
-        public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, bool prefilter, SlideLook slide)
+        public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, bool prefilter, SlideLook slide) =>
+            Lay(s, segment, keepClear, seed, prefilter, slide, default(RibbonEnd), default(RibbonEnd));
+
+        /// <summary>Lay with the trail's joins: <paramref name="end0"/> at the start, <paramref name="end1"/> at the end
+        /// (JoinsOf finds them). A joined end is laid ExtendM longer; every lookup along the trail (segments, slide, noise, UVs) keeps the
+        /// trail's own arc length, so a join never moves the look of the rest.</summary>
+        public static RibbonPlan Lay(TrailShape s0, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, bool prefilter, SlideLook slide,
+                                     RibbonEnd end0, RibbonEnd end1)
         {
             var p = new RibbonPlan();
-            if (s == null || s.Count < 2)
+            if (s0 == null || s0.Count < 2)
                 return p;
+            float ext0 = end0.Joined ? math.max(0f, end0.ExtendM) : 0f, ext1 = end1.Joined ? math.max(0f, end1.ExtendM) : 0f;
+            TrailShape s = Extended(s0, ext0, ext1);
             float[] arc = TrailRules.Arc(s.Pos);
             float len = arc[arc.Length - 1];
-            if (!(len >= 4f))
+            if (!(len - ext0 - ext1 >= 4f))
                 return p;
             float maxW = 0f;
             for (int i = 0; i < s.Count; i++)
@@ -157,10 +214,16 @@ namespace SkiResortMod.Systems
             var at = new float[rows];
             var seg = new RibbonSegment[rows];
             var fwd = new float2[rows];
+            var atT = new float[rows];      // the trail's own arc length (the laid one less the start's extension)
+            var wearS = new float[rows];    // the wear share and the ice share, blended over +-StateBlendM
+            var iceS = new float[rows];
+            float len0 = len - ext0 - ext1;
+            Func<float, RibbonSegment> segAt = d => segment != null ? segment(math.clamp(d, 0f, len0)) : new RibbonSegment { DepthM = 1f, Groomed = true };
             for (int k = 0; k < rows; k++)
             {
                 float d = len * k / (rows - 1);
                 at[k] = d;
+                atT[k] = d - ext0;
                 int j = TrailRules.SegmentAt(arc, d);
                 float span = math.max(1e-4f, arc[j + 1] - arc[j]);
                 float f = math.saturate((d - arc[j]) / span);
@@ -171,8 +234,20 @@ namespace SkiResortMod.Systems
                 float tl = math.length(t);
                 t = tl > 1e-4f ? t / tl : new float2(0f, 1f);
                 right[k] = new float2(t.y, -t.x);
-                seg[k] = segment != null ? segment(d) : new RibbonSegment { DepthM = 1f, Groomed = true };
+                seg[k] = segAt(atT[k]);
                 fwd[k] = t;
+                // the shares blend across segment borders (a triangle filter), so the patches' noise threshold draws a wavy border
+                float w = 0f, ic = 0f;
+                for (int j2 = -2; j2 <= 2; j2++)
+                {
+                    RibbonSegment sj = j2 == 0 ? seg[k] : segAt(atT[k] + j2 * 0.5f * StateBlendM);
+                    float wt = 3 - math.abs(j2);
+                    bool snow = sj.DepthM >= TrailSnowRules.BareDepthM;
+                    w += wt * (snow ? math.saturate(sj.Wear) : 0f);
+                    ic += wt * (snow && sj.Icy ? 1f : 0f);
+                }
+                wearS[k] = w / 9f;
+                iceS[k] = ic / 9f;
             }
             bool hasDebris = slide.Any;
             // the keep-clear points that can reach each row (rows x points, not vertices x points); null = test them all
@@ -184,42 +259,58 @@ namespace SkiResortMod.Systems
             var field = new float[grid];
             float[] dField = hasDebris ? new float[grid] : null;
             var hole = new float[grid];                                   // the round-hole terms (keep-clear, debris gaps) per vertex
+            var state = new float[grid];                                  // the surface state field (StateValue): bands 0 base, 1 chop, 2 ice
             float bias = OverlapBias(seed);
             // each end is a half circle of the end's half width (the trail tool's brush is round): its center that far inside the end
             float cap0 = EndCapRadius(half[0], len), cap1 = EndCapRadius(half[rows - 1], len);
             bool tube0 = cap0 < half[0] - 1e-3f, tube1 = cap1 < half[rows - 1] - 1e-3f;   // a short wide trail: a stadium of the cap's width
+            float fray = math.min(EndFrayM, 0.2f * len0);
             for (int k = 0; k < rows; k++)
             {
                 float depthLift = math.min(MaxDepthLiftM, DepthLiftPerM * math.max(0f, seg[k].DepthM));
                 float cover = Cover(seg[k].DepthM);
-                float insetL = WallInset(at[k], 0, seed, half[k]), insetR = WallInset(at[k], 1, seed, half[k]);
+                // a joined end's walls: the inset grows from (about) 0 at the join, so no strip of vanilla snow runs into the neighbor
+                float joinT = math.min(end0.Joined ? math.saturate((at[k] - ext0) / JoinInsetTaperM) : 1f,
+                                       end1.Joined ? math.saturate((len - ext1 - at[k]) / JoinInsetTaperM) : 1f);
+                float insetL = math.max(0.05f, WallInset(atT[k], 0, seed, half[k]) * joinT), insetR = math.max(0.05f, WallInset(atT[k], 1, seed, half[k]) * joinT);
                 int c0 = candStart != null ? candStart[k] : 0, c1 = candStart != null ? candStart[k + 1] : 0;
                 for (int c = 0; c < cols; c++)
                 {
                     float u = (float)c / (cols - 1);
                     float off = math.lerp(-half[k], half[k], u);
-                    float atV = at[k], offV = off;
+                    float atV = at[k], offV = off, atTV = atT[k];
                     float iL = insetL, iR = insetR;
                     float fDeb = -FarM, bed = 0f;
                     if (hasDebris)
                     {
                         // the slid area (start zone, track, deposit) is one flat bed in the ribbon; the crown, the flanks and the
                         // debris itself are relief over it (AvalancheLookRules). No jitter, no lumps and no gaps here.
-                        fDeb = AvalancheLookRules.Distance(atV, offV, half[k], slide, seed);
+                        fDeb = AvalancheLookRules.Distance(atTV, offV, half[k], slide, seed);
                         bed = Smooth(math.saturate(0.5f + fDeb / AvalancheLookRules.BedBlendM));
                     }
                     float2 q = center[k] + right[k] * offV + fwd[k] * (atV - at[k]);
                     float fWall = half[k] - math.abs(offV) - (offV < 0f ? iL : iR);
                     float endD = math.min(atV, len - atV);
                     int endI = atV < 0.5f * len ? 0 : 1;
-                    float fEnd = endD - EndInset(offV, endI, seed, len);   // straight across: only the lift's end taper reads it now
-                    float fCap = EndCap(endD, offV, endI == 0 ? cap0 : cap1, endI, seed, len, offV < 0f ? iL : iR, endI == 0 ? tube0 : tube1);
-                    float fSnow = cover >= 1f ? FarM : (cover - math.max(1e-3f, PatchNoise(atV, offV, seed))) * PatchScaleM;
+                    RibbonEnd je = endI == 0 ? end0 : end1;
+                    float fEnd = endD - EndInset(offV, endI, seed, len);   // straight across: the lift's end taper, a joined end's line
+                    float fCap, fFray = FarM;
+                    if (je.Joined)
+                        fCap = fEnd;   // square: it runs on into the neighbor
+                    else
+                    {
+                        fCap = EndCap(endD, offV, endI == 0 ? cap0 : cap1, endI, seed, len, offV < 0f ? iL : iR, endI == 0 ? tube0 : tube1);
+                        if (endD < fray)
+                            fFray = FrayField(endD, fray, atTV, offV, seed);   // the end dissolves into patches (no round blob)
+                    }
+                    float fSnow = cover >= 1f ? FarM : (cover - math.max(1e-3f, PatchNoise(atTV, offV, seed))) * PatchScaleM;
                     // a slide draws over thin snow and bare ground too (the slide line, DebrisSpillM in)
                     float fCover = hasDebris ? math.max(fSnow, fDeb - DebrisSpillM) : fSnow;
                     float fShape = math.min(fWall, fCap);   // the cap meets the wall on a tangent: no corner to round
+                    if (fFray < FarM)
+                        fShape = SmoothMin(fShape, fFray, CornerRoundM);
                     float wallT = math.saturate(math.min(fShape, fCover) / FeatherM);
-                    float endT = math.saturate(fEnd / EndTaperM);
+                    float endT = je.Joined ? 1f : math.saturate(fEnd / EndTaperM);
                     float keep = candStart != null ? KeepFactor(q, keepClear, cand, c0, c1) : KeepFactor(q, keepClear);
                     // the keep-clear term on the final (jittered) position, so a circle stays round inside a slide too
                     float fKeep = candStart != null ? KeepDistance(q, keepClear, cand, c0, c1) : KeepDistance(q, keepClear);
@@ -236,13 +327,18 @@ namespace SkiResortMod.Systems
                     }
                     float top = math.lerp(BaseLiftM + depthLift, AvalancheLookRules.BedLiftM, bed) + bias;
                     float lift = EdgeLiftM + (top - EdgeLiftM) * Smooth(wallT) * Smooth(endT);
+                    if (je.Joined && je.Neighbor != null && (je.Yield || je.Win) && endD < (endI == 0 ? ext0 : ext1) + JoinMaxExtendM + 2f * half[k])
+                        lift = JoinLift(lift, q, je);
                     p.Xz[vi] = q;
                     p.Lift[vi] = EdgeLiftM + (lift - EdgeLiftM) * keep;
-                    p.Uv[vi] = new float2(off / TileM, at[k] / TileM);
+                    p.Uv[vi] = new float2(off / TileM, atTV / TileM);
+                    float rw = k + StateWarp(atTV, offV, seed) / RowStepM;
+                    state[vi] = StateValue(RowLerp(iceS, rw) * IcyFullShare - IceNoise(atTV, offV, seed), RowLerp(wearS, rw) - WearNoise(atTV, offV, seed));
                 }
             }
-            // cells: a surface each, then both triangles clipped at the outline field's zero and split at the debris field's zero
-            var o = new Outline(p.Xz, p.Lift, p.Uv, field, dField, grid);
+            // cells: a base surface each, then both triangles clipped at the outline field's zero, split at the debris field's zero and
+            // banded by the state field (chop and ice patches)
+            var o = new Outline(p.Xz, p.Lift, p.Uv, field, dField, state, grid);
             p.Part = new byte[p.Cell.Length];
             for (int k = 0; k < rows - 1; k++)
             {
@@ -252,11 +348,11 @@ namespace SkiResortMod.Systems
                 for (int c = 0; c < cols - 1; c++)
                 {
                     int ci = p.CellIndex(k, c);
-                    byte surface = SurfaceOf(sg);
+                    byte surface = BaseOf(sg);         // chop and ice come from the state field, per vertex
                     if (surface == Hole)
-                        surface = SurfaceOf(other);   // a cell between a bare and a covered row: the field draws its wavy line
+                        surface = BaseOf(other);   // a cell between a bare and a covered row: the field draws its wavy line
                     if (surface == Hole && hasDebris)
-                        surface = SurfacePacked;      // bare under a slide: only the debris side draws (the field stops short of the line)
+                        surface = SurfaceNatural;     // bare under a slide: only the debris side draws (the field stops short of the line)
                     int part = 0;
                     int a = k * cols + c, b = a + 1, e = a + cols, f = e + 1;
                     if (surface != Hole)
@@ -287,7 +383,160 @@ namespace SkiResortMod.Systems
             o.Finish(p);
             p.Field = field;
             p.Debris = dField;
+            p.State = state;
+            p.ExtendStartM = ext0;
+            p.ExtendEndM = ext1;
             return p;
+        }
+
+        /// <summary>The shape laid for a trail with joined ends: the end points pushed out along the end's direction by
+        /// <paramref name="ext0"/> / <paramref name="ext1"/> (a new first / last point, the end's width). The shape itself when neither.</summary>
+        public static TrailShape Extended(TrailShape s, float ext0, float ext1)
+        {
+            if (!(ext0 > 1e-3f) && !(ext1 > 1e-3f))
+                return s;
+            int n = s.Count, add0 = ext0 > 1e-3f ? 1 : 0, add1 = ext1 > 1e-3f ? 1 : 0;
+            var x = new TrailShape(n + add0 + add1);
+            Array.Copy(s.Pos, 0, x.Pos, add0, n);
+            Array.Copy(s.Width, 0, x.Width, add0, n);
+            Array.Copy(s.Flags, 0, x.Flags, add0, n);
+            if (add0 == 1)
+            {
+                x.Pos[0] = s.Pos[0] - EndDirection(s, 0) * ext0;
+                x.Width[0] = s.Width[0];
+                x.Flags[0] = s.Flags[0];
+            }
+            if (add1 == 1)
+            {
+                x.Pos[n + add0] = s.Pos[n - 1] - EndDirection(s, 1) * ext1;
+                x.Width[n + add0] = s.Width[n - 1];
+                x.Flags[n + add0] = s.Flags[n - 1];
+            }
+            return x;
+        }
+
+        /// <summary>The unit direction INTO the trail at end <paramref name="end"/> (0 start, 1 end): over the first (last) 6 m of the
+        /// spine, so one short last step does not tip it.</summary>
+        public static float2 EndDirection(TrailShape s, int end)
+        {
+            float[] arc = TrailRules.Arc(s.Pos);
+            float len = arc[arc.Length - 1];
+            float2 a = end == 0 ? s.Pos[0] : s.Pos[s.Count - 1];
+            float2 b = TrailRules.PointAt(s.Pos, arc, end == 0 ? math.min(len, 6f) : math.max(0f, len - 6f));
+            float2 d = b - a;
+            float l = math.length(d);
+            return l > 1e-4f ? d / l : new float2(0f, 1f);
+        }
+
+        /// <summary>The surface state at a vertex from the ice term (share x IcyFullShare less the ice noise) and the wear term (share
+        /// less the chop noise): 2 and over = ice, 1 to 2 = chop (Packed), under 1 = the base. StateSnap keeps every value off a threshold.</summary>
+        public static float StateValue(float ice, float wear)
+        {
+            if (ice > 0f)
+                return 2f + math.max(ice, StateSnap);
+            if (wear > 0f)
+                return 1f + math.clamp(wear, StateSnap, 1f - StateSnap);
+            return 1f + math.min(wear, -StateSnap);
+        }
+
+        /// <summary>How far along the spine (m, +-StateWarpM) a vertex reads the wear and ice shares: the thin-snow noise (uniform, so
+        /// the whole range shows) squeezed to waves of about StateWarpWaveM across the trail and stretched 3x along it, so a stretch's
+        /// border meanders across the trail instead of following a row.</summary>
+        public static float StateWarp(float atM, float offM, uint seed) =>
+            (2f * PatchNoise(atM / 3f, offM * (PatchCellM / StateWarpWaveM), seed ^ 0x5A17u) - 1f) * StateWarpM;
+
+        /// <summary>A per-row array read at a fractional row (linear, clamped to the ends).</summary>
+        public static float RowLerp(float[] a, float r)
+        {
+            r = math.clamp(r, 0f, a.Length - 1);
+            int i = math.min((int)r, a.Length - 2);
+            return i < 0 ? a[0] : math.lerp(a[i], a[i + 1], r - i);
+        }
+
+        /// <summary>The chop noise: the thin-snow noise (uniform 0..1) stretched WearStretch along the trail (skier lanes).</summary>
+        public static float WearNoise(float atM, float offM, uint seed) => PatchNoise(atM / WearStretch, offM, seed ^ 0x3A7Eu);
+
+        /// <summary>The ice noise: the thin-snow noise on its own seed (ice patches 6-15 m across).</summary>
+        public static float IceNoise(float atM, float offM, uint seed) => PatchNoise(atM, offM, seed ^ 0x1CE5u);
+
+        /// <summary>The fray of an unjoined end (m inside, negative = not drawn): the cover falls from 1.5 at <paramref name="frayM"/> from
+        /// the end to EndFrayCoverMin at the end, against a finer thin-snow noise, so the end dissolves into patches like thin snow.</summary>
+        public static float FrayField(float endD, float frayM, float atM, float offM, uint seed)
+        {
+            float t = math.saturate(endD / math.max(1e-3f, frayM));
+            float cover = math.lerp(EndFrayCoverMin, 1.5f, Smooth(t));
+            float n = math.max(1e-3f, PatchNoise(atM * EndFrayNoiseScale, offM * EndFrayNoiseScale, seed ^ 0xF7A1u));
+            return (cover - n) * PatchScaleM / EndFrayNoiseScale;
+        }
+
+        /// <summary>A joined end's lift at plan point <paramref name="q"/>: in the neighbor's corridor a yielding end sinks under the
+        /// neighbor's edge (JoinYieldLiftM) and a winning one rises over its top (+JoinWinM), both blended over the corridor's edge.</summary>
+        public static float JoinLift(float lift, float2 q, RibbonEnd e)
+        {
+            float d = TrailRules.DistanceToSpine(e.Neighbor, q, out _, out float w);
+            if (!(d < float.MaxValue))
+                return lift;
+            float inside = 0.5f * w - d;
+            if (e.Yield)
+                return math.lerp(lift, math.min(lift, JoinYieldLiftM), Smooth(math.saturate(inside / FeatherM)));
+            return math.max(lift, math.lerp(lift, e.NeighborTopM + JoinWinM, Smooth(math.saturate((inside + 1f) / 2f))));
+        }
+
+        /// <summary>The rank of a segment's base for joins: groomed over natural (the brief: the higher grooming state wins the overlap).</summary>
+        public static int JoinRank(RibbonSegment s) => s.Groomed ? 1 : 0;
+
+        /// <summary>The top lift of a trail's ribbon at a segment (no feather): base + depth term + the trail's overlap bias.</summary>
+        public static float TopLift(RibbonSegment s, uint seed) => BaseLiftM + math.min(MaxDepthLiftM, DepthLiftPerM * math.max(0f, s.DepthM)) + OverlapBias(seed);
+
+        /// <summary>How end <paramref name="end"/> of <paramref name="s"/> joins <paramref name="n"/> (another trail): joined when the end
+        /// point lies inside n's corridor or within JoinReachM of its wall. The extension walks the end's outward direction in 0.5 m steps
+        /// until JoinOverlapM past n's wall (at least JoinMinExtendM, at most JoinMaxExtendM). False when not joined.</summary>
+        public static bool JoinOf(TrailShape s, int end, TrailShape n, out float extendM, out float neighborAtM)
+        {
+            extendM = 0f;
+            neighborAtM = 0f;
+            if (s == null || n == null || s.Count < 2 || n.Count < 2)
+                return false;
+            float2 e = end == 0 ? s.Pos[0] : s.Pos[s.Count - 1];
+            float d = TrailRules.DistanceToSpine(n, e, out float at, out float w);
+            if (!(d <= 0.5f * w + JoinReachM))
+                return false;
+            float2 outward = -EndDirection(s, end);
+            float x = 0f;
+            for (; x <= JoinMaxExtendM; x += 0.5f)
+            {
+                float dx = TrailRules.DistanceToSpine(n, e + outward * x, out at, out w);
+                if (0.5f * w - dx >= JoinOverlapM)
+                    break;
+            }
+            if (x > JoinMaxExtendM)
+            {
+                // it never gets JoinOverlapM in (it runs along the neighbor's wall, or the neighbor is narrow): joined only when the end
+                // itself is inside the corridor, with the longest extension that stays inside it
+                if (!(d <= 0.5f * w))
+                    return false;
+                x = JoinMinExtendM;
+            }
+            extendM = math.clamp(x, JoinMinExtendM, JoinMaxExtendM);
+            TrailRules.DistanceToSpine(n, e + outward * extendM, out neighborAtM, out _);
+            return true;
+        }
+
+        /// <summary>The spine of <paramref name="n"/> within <paramref name="radiusM"/> of <paramref name="p"/> along its arc (a copy; the
+        /// whole shape when short): what a joined end's lift reads per vertex.</summary>
+        public static TrailShape Piece(TrailShape n, float atM, float radiusM)
+        {
+            float[] arc = TrailRules.Arc(n.Pos);
+            int i0 = 0, i1 = n.Count - 1;
+            while (i0 < n.Count - 2 && arc[i0 + 1] < atM - radiusM)
+                i0++;
+            while (i1 > i0 + 1 && arc[i1 - 1] > atM + radiusM)
+                i1--;
+            var x = new TrailShape(i1 - i0 + 1);
+            Array.Copy(n.Pos, i0, x.Pos, 0, x.Count);
+            Array.Copy(n.Width, i0, x.Width, 0, x.Count);
+            Array.Copy(n.Flags, i0, x.Flags, 0, x.Count);
+            return x;
         }
 
         /// <summary>A slide's span ends at offset <paramref name="offM"/> across a trail of half width <paramref name="halfM"/> (m along
@@ -381,10 +630,15 @@ namespace SkiResortMod.Systems
         private sealed class Outline
         {
             private readonly float2[] m_Xz, m_Uv;
-            private readonly float[] m_Lift, m_F, m_D;
+            private readonly float[] m_Lift, m_F, m_D, m_S;
             private readonly int m_Grid;
             private readonly List<float2> m_EXz = new List<float2>(), m_EUv = new List<float2>();
-            private readonly List<float> m_ELift = new List<float>(), m_ED = new List<float>();
+            private readonly List<float> m_ELift = new List<float>(), m_ED = new List<float>(), m_ES = new List<float>();
+            // the state bands' points on grid edges, made once per (edge, threshold): both triangles of an edge share them
+            private readonly Dictionary<long, int>[] m_OnEdgeS = { new Dictionary<long, int>(), new Dictionary<long, int>() };
+            private readonly List<int> m_Lo = new List<int>(8), m_Hi = new List<int>(8), m_Lo2 = new List<int>(8), m_Hi2 = new List<int>(8);
+            private readonly List<bool> m_LoOut = new List<bool>(8), m_HiOut = new List<bool>(8), m_Lo2Out = new List<bool>(8), m_Hi2Out = new List<bool>(8);
+            private readonly List<bool> m_TriOut = new List<bool> { false, false, false };
             private readonly List<bool> m_ESplit = new List<bool>();      // a point on the debris line inside the drawn area (no skirt)
             private readonly List<long> m_ECarrier = new List<long>();    // the grid edge (lo * grid + hi) the point lies on, -1 inside a triangle
             private readonly Dictionary<long, int> m_OnEdge = new Dictionary<long, int>();
@@ -393,28 +647,138 @@ namespace SkiResortMod.Systems
             private readonly List<int> m_P = new List<int>(8), m_A = new List<int>(8), m_B = new List<int>(8);
             private readonly List<bool> m_POut = new List<bool>(8);    // the polygon edge from this point to the next is outline
 
-            public Outline(float2[] xz, float[] lift, float2[] uv, float[] f, float[] d, int grid)
+            public Outline(float2[] xz, float[] lift, float2[] uv, float[] f, float[] d, float[] s, int grid)
             {
-                m_Xz = xz; m_Lift = lift; m_Uv = uv; m_F = f; m_D = d; m_Grid = grid;
-                for (int s = 0; s < Surfaces; s++)
-                    m_Tris[s] = new List<int>();
+                m_Xz = xz; m_Lift = lift; m_Uv = uv; m_F = f; m_D = d; m_S = s; m_Grid = grid;
+                for (int i = 0; i < Surfaces; i++)
+                    m_Tris[i] = new List<int>();
             }
 
             private float2 X(int i) => i < m_Grid ? m_Xz[i] : m_EXz[i - m_Grid];
             private float L(int i) => i < m_Grid ? m_Lift[i] : m_ELift[i - m_Grid];
             private float2 U(int i) => i < m_Grid ? m_Uv[i] : m_EUv[i - m_Grid];
             private float D(int i) => i < m_Grid ? m_D[i] : m_ED[i - m_Grid];
+            private float S(int i) => i < m_Grid ? m_S[i] : m_ES[i - m_Grid];
 
-            private int Add(int i, int j, float t, float d, bool split, long carrier)
+            private int Add(int i, int j, float t, float d, bool split, long carrier, float s = float.NaN)
             {
                 int v = m_Grid + m_EXz.Count;
                 m_EXz.Add(math.lerp(X(i), X(j), t));
                 m_ELift.Add(math.lerp(L(i), L(j), t));
                 m_EUv.Add(math.lerp(U(i), U(j), t));
                 m_ED.Add(d);
+                m_ES.Add(float.IsNaN(s) ? (m_S != null ? math.lerp(S(i), S(j), t) : 0f) : s);
                 m_ESplit.Add(split);
                 m_ECarrier.Add(carrier);
                 return v;
+            }
+
+            /// <summary>The band of a state value: 0 base, 1 chop, 2 ice.</summary>
+            private static int Band(float s) => s >= 2f ? 2 : s >= 1f ? 1 : 0;
+
+            private static int BandSurface(int band, int baseSurface) => band == 2 ? SurfaceIcy : band == 1 ? SurfacePacked : baseSurface;
+
+            /// <summary>The grid edge polygon edge (u, v) lies on (lo * grid + hi), or -1 (an outline segment or a split line inside one
+            /// triangle).</summary>
+            private long Carrier(int u, int v)
+            {
+                if (u < m_Grid && v < m_Grid)
+                    return (long)math.min(u, v) * m_Grid + math.max(u, v);
+                long cu = u >= m_Grid ? m_ECarrier[u - m_Grid] : -1, cv = v >= m_Grid ? m_ECarrier[v - m_Grid] : -1;
+                if (u >= m_Grid && v >= m_Grid)
+                    return cu == cv ? cu : -1;
+                long c = u >= m_Grid ? cu : cv;
+                if (c < 0)
+                    return -1;
+                int g = u < m_Grid ? u : v;
+                return g == (int)(c / m_Grid) || g == (int)(c % m_Grid) ? c : -1;
+            }
+
+            /// <summary>The point where the state field crosses <paramref name="th"/> on polygon edge (u, v): on the grid edge under it
+            /// (made once, shared with the neighbor), else on the edge itself (an outline segment: an outline point that gets a skirt).</summary>
+            private int StatePoint(int u, int v, bool outline, float th)
+            {
+                long c = outline ? -1 : Carrier(u, v);
+                if (c >= 0)
+                {
+                    Dictionary<long, int> map = m_OnEdgeS[th >= 2f ? 1 : 0];
+                    if (map.TryGetValue(c, out int x))
+                        return x;
+                    int lo = (int)(c / m_Grid), hi = (int)(c % m_Grid);
+                    float t = math.saturate((th - m_S[lo]) / (m_S[hi] - m_S[lo]));
+                    x = Add(lo, hi, t, m_D != null ? math.lerp(m_D[lo], m_D[hi], t) : -1f, true, c, th);
+                    map[c] = x;
+                    return x;
+                }
+                float su = S(u), sv = S(v);
+                float tu = math.saturate((th - su) / (sv - su));
+                return Add(u, v, tu, m_D != null ? math.lerp(D(u), D(v), tu) : -1f, !outline, -1, th);
+            }
+
+            /// <summary>Splits a convex polygon (edge j runs from poly[j] to poly[j + 1]; outs[j]: it is outline) at state <paramref name="th"/>:
+            /// the part under it into lo, the rest into hi. The split line between the two crossings is not outline. A linear field
+            /// crosses a convex polygon at most twice, and the band lines of one triangle are parallel, so a second split never cuts the
+            /// first one's line (no T-junction).</summary>
+            private void SplitPoly(List<int> poly, List<bool> outs, float th, List<int> lo, List<bool> loOut, List<int> hi, List<bool> hiOut)
+            {
+                lo.Clear(); loOut.Clear(); hi.Clear(); hiOut.Clear();
+                int n = poly.Count;
+                for (int j = 0; j < n; j++)
+                {
+                    int u = poly[j], v = poly[(j + 1) % n];
+                    bool au = S(u) >= th, av = S(v) >= th, o = outs[j];
+                    (au ? hi : lo).Add(u);
+                    (au ? hiOut : loOut).Add(o);
+                    if (au != av)
+                    {
+                        int x = StatePoint(u, v, o, th);
+                        // u's side: u -> x is part of this edge (u's flag above), then x -> the next crossing is the split line
+                        (au ? hi : lo).Add(x);
+                        (au ? hiOut : loOut).Add(false);
+                        (av ? hi : lo).Add(x);
+                        (av ? hiOut : loOut).Add(o);
+                    }
+                }
+            }
+
+            /// <summary>A drawn snow polygon in its bands: base under 1, chop 1-2, ice 2 and over (two splits), each fanned with its outline
+            /// segments. Without a state field: the base whole.</summary>
+            private bool StateFan(List<int> poly, List<bool> outs, int baseSurface)
+            {
+                if (m_S == null)
+                {
+                    Emit(poly, outs, baseSurface);
+                    return false;
+                }
+                int b0 = Band(S(poly[0]));
+                bool one = true;
+                for (int j = 1; j < poly.Count && one; j++)
+                    one = Band(S(poly[j])) == b0;
+                if (one)
+                {
+                    Emit(poly, outs, BandSurface(b0, baseSurface));
+                    return false;
+                }
+                SplitPoly(poly, outs, 1f, m_Lo, m_LoOut, m_Hi, m_HiOut);
+                Emit(m_Lo, m_LoOut, baseSurface);
+                if (m_Hi.Count >= 3)
+                {
+                    SplitPoly(m_Hi, m_HiOut, 2f, m_Lo2, m_Lo2Out, m_Hi2, m_Hi2Out);
+                    Emit(m_Lo2, m_Lo2Out, SurfacePacked);
+                    Emit(m_Hi2, m_Hi2Out, SurfaceIcy);
+                }
+                return true;
+            }
+
+            private void Emit(List<int> poly, List<bool> outs, int s)
+            {
+                int n = poly.Count;
+                if (n < 3)
+                    return;
+                Fan(poly, s);
+                for (int j = 0; j < n; j++)
+                    if (outs[j])
+                        Segment(poly[j], poly[(j + 1) % n], s);
             }
 
             /// <summary>The outline point on grid edge (i, j) (one in, one out), made once: the outline field's zero along the edge.</summary>
@@ -468,13 +832,17 @@ namespace SkiResortMod.Systems
                 if (!in0 && !in1 && !in2)
                     return 0;
                 if (in0 && in1 && in2)
-                {   // the common case: whole, on one side of the debris line
+                {   // the common case: whole, on one side of the debris line, in one state band
                     bool d0 = m_D != null && m_D[i0] >= 0f;
                     if (m_D == null || (m_D[i1] >= 0f) == d0 && (m_D[i2] >= 0f) == d0)
                     {
-                        List<int> t = m_Tris[d0 ? debris : snow];
-                        t.Add(i0); t.Add(i1); t.Add(i2);
-                        return 2;
+                        int b0 = m_S != null ? Band(m_S[i0]) : 0;
+                        if (d0 || m_S == null || Band(m_S[i1]) == b0 && Band(m_S[i2]) == b0)
+                        {
+                            List<int> t = m_Tris[d0 ? debris : BandSurface(b0, snow)];
+                            t.Add(i0); t.Add(i1); t.Add(i2);
+                            return 2;
+                        }
                     }
                 }
                 m_P.Clear();
@@ -491,14 +859,15 @@ namespace SkiResortMod.Systems
                     for (int j = 0; j < n; j++)
                         if (D(m_P[j]) >= 0f)
                             pos++;
-                if (m_D == null || pos == 0 || pos == n)
+                if (m_D != null && pos == n)
                 {
-                    int s = m_D != null && pos == n ? debris : snow;
-                    Fan(m_P, s);
-                    for (int j = 0; j < n; j++)
-                        if (m_POut[j])
-                            Segment(m_P[j], m_P[(j + 1) % n], s);
+                    Emit(m_P, m_POut, debris);
                     return whole ? 2 : 1;
+                }
+                if (m_D == null || pos == 0)
+                {
+                    bool banded = StateFan(m_P, m_POut, snow);
+                    return whole && !banded ? 2 : 1;
                 }
                 m_A.Clear();
                 m_B.Clear();
@@ -583,6 +952,18 @@ namespace SkiResortMod.Systems
                 Array.Copy(m_Xz, xz, m_Grid);
                 Array.Copy(m_Lift, lift, m_Grid);
                 Array.Copy(m_Uv, uv, m_Grid);
+                // each skirt point lies SkirtOutM outward of its outline point, so the skirt is an apron that runs
+                // out and down into the terrain instead of a wall that shows as a lit band. Outward: the left normal of the outline
+                // segments (every polygon is walked clockwise in plan, the (a, e, b) winding, so the drawn side is on the right)
+                var outward = new float2[e];
+                for (int i = 0; i < m_Segments.Count; i += 3)
+                {
+                    int a = m_Segments[i] - m_Grid, b = m_Segments[i + 1] - m_Grid;
+                    float2 d = m_EXz[b] - m_EXz[a];
+                    float2 nrm = new float2(-d.y, d.x);
+                    outward[a] += nrm;
+                    outward[b] += nrm;
+                }
                 for (int i = 0; i < e; i++)
                 {
                     int v = map[i];
@@ -591,7 +972,8 @@ namespace SkiResortMod.Systems
                     lift[v] = m_ELift[i];
                     if (!m_ESplit[i])
                     {
-                        xz[v + outs] = m_EXz[i];
+                        float ol = math.length(outward[i]);
+                        xz[v + outs] = m_EXz[i] + (ol > 1e-6f ? outward[i] / ol * SkirtOutM : float2.zero);
                         uv[v + outs] = m_EUv[i];
                         lift[v + outs] = m_ELift[i] - SkirtDepthM;
                     }
@@ -732,17 +1114,31 @@ namespace SkiResortMod.Systems
             return (lo + (span > 1e-9f ? (v - q[lo]) / span : 0.5f)) / PatchQuantileSteps;
         }
 
-        /// <summary>The surface a segment draws: Hole when bare, Icy, Groomed (a groomed segment not yet worn), else Packed.</summary>
+        /// <summary>The surface that covers most of a segment: Hole when bare, Icy, Packed (more than half chopped up), else its base
+        /// (Groomed or Natural). The ribbon draws the base per cell and the chop and ice as patches (the state field).</summary>
         public static byte SurfaceOf(RibbonSegment s)
         {
             if (!(s.DepthM >= TrailSnowRules.BareDepthM))
                 return Hole;
             if (s.Icy)
                 return SurfaceIcy;
-            return s.Groomed ? SurfaceGroomed : SurfacePacked;
+            return s.Wear >= 0.5f ? SurfacePacked : s.Groomed ? SurfaceGroomed : SurfaceNatural;
         }
 
-        /// <summary>The ribbon state of a model segment: depth, ice, groomed (a groomed or cat-track trail, groomed and not worn).</summary>
+        /// <summary>The base surface of a segment: Hole when bare, Groomed (corduroy) on a groomed base, else Natural.</summary>
+        public static byte BaseOf(RibbonSegment s)
+        {
+            if (!(s.DepthM >= TrailSnowRules.BareDepthM))
+                return Hole;
+            return s.Groomed ? SurfaceGroomed : SurfaceNatural;
+        }
+
+        /// <summary>The chopped-up share of a surface at a wear (permille): 0 up to WearPatchFromPermille, 1 from WearPatchFullPermille.</summary>
+        public static float WearShare(float wearPermille) =>
+            math.saturate((wearPermille - WearPatchFromPermille) / (WearPatchFullPermille - WearPatchFromPermille));
+
+        /// <summary>The ribbon state of a model segment: depth, ice, the base (groomed: a groomed or cat-track trail the groomer has
+        /// worked; a natural trail, or a groomed one before its first pass, shows natural snow) and the wear share.</summary>
         public static RibbonSegment SegmentOf(TrailSnowModel m, int i)
         {
             if (m == null || i < 0 || i >= m.Count)
@@ -751,7 +1147,8 @@ namespace SkiResortMod.Systems
             {
                 DepthM = m.Depth(i),
                 Icy = (m.Flags[i] & TrailSnowRules.SegIcy) != 0,
-                Groomed = m.Features.Groomed && m.GroomFrame[i] != 0 && m.Wear[i] < GroomedWearMax,
+                Groomed = m.Features.Groomed && m.GroomFrame[i] != 0,
+                Wear = WearShare(m.Wear[i]),
             };
         }
 
@@ -775,11 +1172,12 @@ namespace SkiResortMod.Systems
             return t;
         }
 
-        /// <summary>SegmentAt on a SegmentTable copy: the same answer as SegmentAt on the model it was taken from.</summary>
-        public static RibbonSegment SegmentAt(RibbonSegment[] table, float stepM, float atM)
+        /// <summary>SegmentAt on a SegmentTable copy: the same answer as SegmentAt on the model it was taken from. With no table (no
+        /// model yet) full snow on the base <paramref name="groomedDefault"/> (the trail kind's: a natural trail never shows corduroy).</summary>
+        public static RibbonSegment SegmentAt(RibbonSegment[] table, float stepM, float atM, bool groomedDefault = true)
         {
             if (table == null || table.Length == 0 || !(stepM > 0f))
-                return new RibbonSegment { DepthM = 1f, Groomed = true };
+                return new RibbonSegment { DepthM = 1f, Groomed = groomedDefault };
             return table[math.clamp((int)(atM / stepM), 0, table.Length - 1)];
         }
 
@@ -967,6 +1365,15 @@ namespace SkiResortMod.Systems
             return tan;
         }
 
+        /// <summary>Each skirt point takes its outline point's tangent. A skirt quad has no UV area
+        /// (its points share the outline's UVs), so its bottom points got no tangent from their triangles and the normal map turned
+        /// their shading any way.</summary>
+        public static void CopySkirtTangents(float4[] tan, int outlineStart, int outlinePoints)
+        {
+            for (int i = 0; i < outlinePoints; i++)
+                tan[outlineStart + outlinePoints + i] = tan[outlineStart + i];
+        }
+
         /// <summary>The top triangles of a plan (every surface, no skirt) as one flat (a, e, b) list: what the sag check walks.</summary>
         public static int[] TopTriangles(RibbonPlan p)
         {
@@ -1082,6 +1489,7 @@ namespace SkiResortMod.Systems
         /// <summary>Depth steps of the look key: the patchy cover from BareDepthM to PatchyFullM, the lift's depth term in steps of
         /// LookLiftStepM.</summary>
         public const int LookCoverSteps = 5;
+        public const int LookWearSteps = 5;   // the chop share in fifths: a ski day rebuilds a trail about five times (LookRebuildS apart at least)
         public const float LookLiftStepM = 0.03f;
 
         /// <summary>A key of what the ribbon DRAWS from the model (critic item 1: the model's own LookKey moves at every 5 cm of depth on
@@ -1098,11 +1506,12 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < m.Count; i++)
                 {
                     RibbonSegment s = SegmentOf(m, i);
-                    int surface = SurfaceOf(s);
+                    int surface = BaseOf(s) | (s.Icy ? 0x10 : 0);
+                    int wear = (int)math.round(math.saturate(s.Wear) * LookWearSteps);   // the chop patches grow in steps, not per permille
                     int cover = (int)math.round(math.saturate((s.DepthM - TrailSnowRules.BareDepthM) /
                                                               (PatchyFullM - TrailSnowRules.BareDepthM)) * LookCoverSteps);
                     int lift = (int)math.round(math.min(MaxDepthLiftM, DepthLiftPerM * math.max(0f, s.DepthM)) / LookLiftStepM);
-                    h = h * 31 + (surface | (cover << 8) | (lift << 12));
+                    h = h * 31 + (surface | (cover << 8) | (lift << 12) | (wear << 20));
                 }
                 return h;
             }
@@ -1163,26 +1572,39 @@ namespace SkiResortMod.Systems
             return math.cross(f, r).y > 0f;
         }
 
-        // ---- textures (RGBA32, row-major from the bottom row, linear)
+        // ---- textures (RGBA32, row-major from the bottom row). Albedo textures are sRGB textures (TrailRibbonSystem.Tex): the snow
+        // surfaces write LINEAR values through PutLinear (sRGB-encoded bytes), so SnowLinear is what renders (a byte of 0.88 would read
+        // as 0.75 linear).
 
-        /// <summary>The corduroy albedo: snow white with a cool tint; across (x) a +-3 % stripe per groomer pass (two passes per tile) and
-        /// grooves every GroovePitchM a touch darker in the bottoms; along (y) faint low-frequency noise so the tile does not read.</summary>
+        public const int NaturalTextureSize = 512;   // natural and chop: 512 px over 44.8 m (natural) and 22.4 m (chop)
+        public const float PackedTileScale = 0.5f;   // the chop tiles 2 x TileM (22.4 m): 4.4 cm a pixel for the ski tracks
+
+        /// <summary>The material tiling of a surface's textures (HDRP _BaseColorMap_ST.xy; the mesh UV is meters / TileM).</summary>
+        public static float TileScale(byte surface) =>
+            surface == SurfaceNatural ? NaturalTileScale : surface == SurfacePacked ? PackedTileScale : 1f;
+
+        /// <summary>The texture size of a surface's textures (the debris pair and the groomed / icy pairs 256, natural and chop 512).</summary>
+        public static int TextureSizeOf(byte surface, int baseSize) =>
+            surface == SurfaceNatural || surface == SurfacePacked ? NaturalTextureSize : baseSize;
+
+        /// <summary>The corduroy albedo, mean SnowLinear: across (x) a soft +-0.8 % swell per groomer pass (two per tile; a
+        /// square stripe reads as striped fabric from far away) and grooves every GroovePitchM a touch darker in the bottoms;
+        /// along (y) faint low-frequency noise so the tile does not read.</summary>
         public static byte[] CorduroyAlbedo(int size)
         {
-            var px = new byte[size * size * 4];
             float grooves = TileM / GroovePitchM;
+            var m = new float[size * size];
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
                 {
                     float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
-                    float pass = math.sin(u * 2f * math.PI * 2f) >= 0f ? 1.03f : 0.97f;   // two passes across the tile
+                    float pass = 1f + 0.008f * math.sin(u * 2f * math.PI * 2f);   // two passes across the tile, a soft swell
                     float groove = 0.5f + 0.5f * math.sin(u * grooves * 2f * math.PI);
-                    float g = 1f - 0.035f * (1f - groove);
+                    float g = 1f - 0.03f * (1f - groove);
                     float n = 1f + 0.01f * (math.sin(v * 2f * math.PI * 3f + u * 2f * math.PI) + math.sin(v * 2f * math.PI * 7f));   // whole cycles: tiles
-                    float a = SnowAlbedo * pass * g * n;
-                    Put(px, x, y, size, new float3(a * 0.985f, a * 0.995f, math.min(1f, a * 1.03f)), 1f);
+                    m[y * size + x] = pass * g * n;
                 }
-            return px;
+            return AlbedoOf(m, size, SnowLinear);
         }
 
         /// <summary>The corduroy normal map (tangent space, x across, y along): grooves every GroovePitchM across, strong.</summary>
@@ -1201,50 +1623,182 @@ namespace SkiResortMod.Systems
             return px;
         }
 
-        /// <summary>The packed (worn, ungroomed) normal: low chopped bumps, about 1.6 m across (7 per tile), no direction. Every term has a
-        /// whole number of cycles per tile, so the tile wraps without a seam.</summary>
-        public static byte[] PackedNormal(int size, float strength = 0.35f)
+        /// <summary>The natural snow height (m) at tile coordinates (u, v) of the natural tile (TileM / NaturalTileScale = 44.8 m): five
+        /// octaves of wrapping value noise from 9 m wind swells down to 0.46 m grain, prime lattice periods so no octave lines up with
+        /// another and nothing repeats inside the tile. No direction.</summary>
+        public static float NaturalHeight(float u, float v) =>
+            0.08f * TileNoise(u, v, 5, 0xA11u) + 0.035f * TileNoise(u, v, 11, 0xA12u) + 0.012f * TileNoise(u, v, 23, 0xA13u) +
+            0.005f * TileNoise(u, v, 47, 0xA14u) + 0.002f * TileNoise(u, v, 97, 0xA15u);
+
+        /// <summary>The natural snow normal map: the gradient of NaturalHeight (soft, non-periodic inside its 44.8 m tile, no direction).</summary>
+        public static byte[] NaturalNormal(int size, float relief = 2.5f)
         {
-            var px = new byte[size * size * 4];
+            float tileM = TileM / NaturalTileScale;
+            return NormalFromHeight(NaturalHeight, size, tileM, relief);
+        }
+
+        /// <summary>The natural albedo, mean SnowLinear: the swells' crests a touch brighter (+-2 %), no pattern.</summary>
+        public static byte[] NaturalAlbedo(int size)
+        {
+            var m = new float[size * size];
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
                 {
-                    float u = (x + 0.5f) / size * 2f * math.PI, v = (y + 0.5f) / size * 2f * math.PI;
-                    float dx = math.cos(7f * u) * math.sin(5f * v + 1.3f) + 0.5f * math.cos(16f * u + 7f * v);
-                    float dy = math.sin(6f * u + 0.4f) * math.cos(7f * v) + 0.5f * math.cos(7f * u + 13f * v);
-                    PutNormal(px, x, y, size, math.normalize(new float3(-dx * strength, -dy * strength, 1f)));
+                    float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+                    m[y * size + x] = 1f + 0.02f * (2f * TileNoise(u, v, 7, 0xB01u) - 1f) + 0.01f * (2f * TileNoise(u, v, 31, 0xB02u) - 1f);
                 }
-            return px;
+            return AlbedoOf(m, size, SnowLinear);
         }
 
-        /// <summary>The packed albedo: snow, a little grayer than the corduroy (traffic), faint mottling.</summary>
+        /// <summary>The chop height (m) at tile coordinates of the chop tile (TileM / PackedTileScale = 22.4 m): lumps of pushed snow
+        /// (three wrapping octaves, 1.4 m to 0.28 m) and ChopTracks sinuous ski tracks down the fall line (v) that fade in and out, each a
+        /// 12 cm groove: irregular skier chop, no lattice (a regular pattern reads as grooming).</summary>
+        public static float ChopHeight(float u, float v)
+        {
+            float h = 0.03f * TileNoise(u, v, 16, 0xC01u) + 0.015f * TileNoise(u, v, 37, 0xC02u) + 0.007f * TileNoise(u, v, 79, 0xC03u);
+            float tileM = TileM / PackedTileScale;
+            for (int i = 0; i < ChopTracks; i++)
+            {
+                uint s = 0xC100u + (uint)i;
+                float x0 = Hash01((uint)i, 1u, s), phase = Hash01((uint)i, 2u, s);
+                int turns = 3 + (int)(Hash01((uint)i, 3u, s) * 6f);                          // 3-8 turn pairs per tile: 2.8-7.5 m apart
+                float amp = (0.6f + 2.2f * Hash01((uint)i, 4u, s)) / tileM;                  // 0.6-2.8 m sideways
+                float w = TileNoise1(v * 4f, 4, s ^ 0x77u);                                  // the track comes and goes along the slope
+                if (w < 0.35f)
+                    continue;
+                float cx = x0 + amp * math.sin(2f * math.PI * (v * turns + phase));
+                float dxdv = amp * 2f * math.PI * turns * math.cos(2f * math.PI * (v * turns + phase));
+                float d = math.abs(Wrap(u - cx)) * tileM / math.sqrt(1f + dxdv * dxdv);   // m across the track
+                float groove = math.saturate(1f - d / 0.12f);
+                h -= 0.02f * math.saturate((w - 0.35f) / 0.25f) * groove * groove * (3f - 2f * groove);
+            }
+            return h;
+        }
+
+        public const int ChopTracks = 28;
+
+        /// <summary>The chop (worn, ungroomed) normal map: the gradient of ChopHeight.</summary>
+        public static byte[] PackedNormal(int size, float relief = 2.2f) => NormalFromHeight(ChopHeight, size, TileM / PackedTileScale, relief);
+
+        /// <summary>The chop albedo: 3 % grayer than the snow (traffic), the lumps' tops a touch brighter, the tracks' bottoms darker.</summary>
         public static byte[] PackedAlbedo(int size)
         {
-            var px = new byte[size * size * 4];
+            var m = new float[size * size];
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
                 {
                     float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
-                    float m = 1f + 0.02f * math.sin(u * 2f * math.PI * 5f + math.sin(v * 2f * math.PI * 3f) * 2f);
-                    float a = SnowAlbedo * 0.97f * m;
-                    Put(px, x, y, size, new float3(a * 0.99f, a, math.min(1f, a * 1.02f)), 1f);
+                    m[y * size + x] = 1f + 0.9f * ChopHeight(u, v) + 0.015f * (2f * TileNoise(u, v, 9, 0xC21u) - 1f);
+                }
+            return AlbedoOf(m, size, SnowLinear * 0.97f);
+        }
+
+        /// <summary>The icy albedo, mean IceLinear (~0.6 in sRGB, blue-gray, so it does not read as snow): scraped streaks down the
+        /// fall line, +-8 %.</summary>
+        public static byte[] IcyAlbedo(int size)
+        {
+            var m = new float[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+                    m[y * size + x] = 1f + 0.08f * (2f * IceStreaks(u, v) - 1f) + 0.03f * (2f * TileNoise(u, v, 5, 0xD02u) - 1f);
+                }
+            return AlbedoOf(m, size, IceLinear);
+        }
+
+        /// <summary>Ice streak strength at (u, v) 0..1: thin scrapes along the fall line (v), their spacing and length irregular.</summary>
+        public static float IceStreaks(float u, float v)
+        {
+            float x = u * 61f + 0.35f * TileNoise(u, v, 3, 0xD11u) * 61f / 3f;   // the streaks wander a little across
+            float fx = x - math.floor(x);
+            uint ix = (uint)((int)math.floor(x) % 61 + 61) % 61;
+            float line = math.saturate(1f - math.abs(fx - 0.5f) / (0.1f + 0.3f * Hash01(ix, 7u, 0xD12u)));
+            return line * TileNoise1(v * 2f + Hash01(ix, 8u, 0xD13u) * 2f, 2, 0xD14u ^ ix);
+        }
+
+        /// <summary>The icy normal map: a faint scraped-streak relief (the streaks as shallow grooves), so a low sun draws specular streaks.</summary>
+        public static byte[] IcyNormal(int size, float relief = 0.6f) => NormalFromHeight((u, v) => -0.004f * IceStreaks(u, v), size, TileM, relief);
+
+        /// <summary>sRGB encoding of a linear value (IEC 61966-2-1).</summary>
+        public static float LinearToSrgb(float c) =>
+            c <= 0.0031308f ? 12.92f * c : 1.055f * math.pow(c, 1f / 2.4f) - 0.055f;
+
+        /// <summary>sRGB decoding of a byte value 0..1.</summary>
+        public static float SrgbToLinear(float c) =>
+            c <= 0.04045f ? c / 12.92f : math.pow((c + 0.055f) / 1.055f, 2.4f);
+
+        /// <summary>The mean linear color of an sRGB albedo texture (what a material samples).</summary>
+        public static float3 MeanLinear(byte[] px)
+        {
+            double r = 0, g = 0, b = 0;
+            int n = px.Length / 4;
+            for (int i = 0; i < px.Length; i += 4)
+            {
+                r += SrgbToLinear(px[i] / 255f);
+                g += SrgbToLinear(px[i + 1] / 255f);
+                b += SrgbToLinear(px[i + 2] / 255f);
+            }
+            return new float3((float)(r / n), (float)(g / n), (float)(b / n));
+        }
+
+        /// <summary>The _BaseColor tint that brings a texture of mean (linear) <paramref name="mean"/> to <paramref name="target"/>: per
+        /// channel, clamped 0.25..1.6 (a nearly black or far too dark texture is not stretched to snow).</summary>
+        public static float3 TintFor(float3 mean, float3 target) => math.clamp(target / math.max(mean, 1e-3f), 0.25f, 1.6f);
+
+        /// <summary>An sRGB albedo texture of <paramref name="mean"/> (linear) times a pattern <paramref name="m"/> normalized to mean 1.</summary>
+        private static byte[] AlbedoOf(float[] m, int size, float3 mean)
+        {
+            double sum = 0;
+            for (int i = 0; i < m.Length; i++)
+                sum += m[i];
+            float k = sum > 0 ? (float)(m.Length / sum) : 1f;
+            var px = new byte[size * size * 4];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                    PutLinear(px, x, y, size, mean * (m[y * size + x] * k));
+            return px;
+        }
+
+        /// <summary>A normal map from a height field (m) over a tile of <paramref name="tileM"/> m: central differences that wrap.</summary>
+        private static byte[] NormalFromHeight(Func<float, float, float> height, int size, float tileM, float relief)
+        {
+            var h = new float[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                    h[y * size + x] = height((x + 0.5f) / size, (y + 0.5f) / size);
+            float pxM = tileM / size;
+            var px = new byte[size * size * 4];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (h[y * size + (x + 1) % size] - h[y * size + (x + size - 1) % size]) / (2f * pxM);
+                    float dy = (h[((y + 1) % size) * size + x] - h[((y + size - 1) % size) * size + x]) / (2f * pxM);
+                    PutNormal(px, x, y, size, math.normalize(new float3(-dx * relief, -dy * relief, 1f)));
                 }
             return px;
         }
 
-        /// <summary>The icy albedo: a gray-blue glaze, never darker than 0.78 (the band is never darker than the snow by much).</summary>
-        public static byte[] IcyAlbedo(int size)
+        /// <summary>Smooth value noise 0..1 that wraps on the unit tile: <paramref name="period"/> lattice cells per tile.</summary>
+        public static float TileNoise(float u, float v, int period, uint seed)
         {
-            var px = new byte[size * size * 4];
-            for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++)
-                {
-                    float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
-                    float s = 1f + 0.03f * math.sin(u * 2f * math.PI * 2f + v * 2f * math.PI * 9f);
-                    Put(px, x, y, size, new float3(0.78f * s, 0.82f * s, 0.88f * s), 1f);
-                }
-            return px;
+            float x = (u - math.floor(u)) * period, y = (v - math.floor(v)) * period;
+            int ix = (int)math.floor(x), iy = (int)math.floor(y);
+            float tx = Smooth(x - ix), ty = Smooth(y - iy);
+            uint x0 = (uint)(ix % period), x1 = (uint)((ix + 1) % period), y0 = (uint)(iy % period), y1 = (uint)((iy + 1) % period);
+            float a = math.lerp(Hash01(x0, y0, seed), Hash01(x1, y0, seed), tx), b = math.lerp(Hash01(x0, y1, seed), Hash01(x1, y1, seed), tx);
+            return math.lerp(a, b, ty);
         }
+
+        /// <summary>Smooth 1-D value noise 0..1 that wraps every <paramref name="period"/>.</summary>
+        public static float TileNoise1(float x, int period, uint seed)
+        {
+            float f = x - math.floor(x / period) * period;
+            int i = (int)math.floor(f);
+            return math.lerp(Hash01((uint)(i % period), 0x71u, seed), Hash01((uint)((i + 1) % period), 0x71u, seed), Smooth(f - i));
+        }
+
+        private static float Wrap(float x) => x - math.round(x);
 
         // ---- debris textures
 
@@ -1335,9 +1889,11 @@ namespace SkiResortMod.Systems
             return px;
         }
 
-        /// <summary>The smoothness per surface (HDRP _Smoothness): groomed 0.25, packed 0.2, icy 0.7, debris 0.15.</summary>
+        /// <summary>The smoothness per surface (HDRP _Smoothness): groomed 0.25, chop 0.2, natural 0.3 (a little sparkle), icy 0.85
+        /// (specular streaks under a low sun), the scoured bed AvalancheLookRules.ScourSmoothness.</summary>
         public static float Smoothness(byte surface) =>
-            surface == SurfaceIcy ? 0.7f : surface == SurfacePacked ? 0.2f : surface == SurfaceDebris ? AvalancheLookRules.ScourSmoothness : 0.25f;   // the scoured bed
+            surface == SurfaceIcy ? 0.85f : surface == SurfacePacked ? 0.2f : surface == SurfaceNatural ? 0.3f :
+            surface == SurfaceDebris ? AvalancheLookRules.ScourSmoothness : 0.25f;
 
         private static void Put(byte[] px, int x, int y, int size, float3 rgb, float a)
         {
@@ -1347,6 +1903,10 @@ namespace SkiResortMod.Systems
             px[i + 2] = (byte)math.round(math.saturate(rgb.z) * 255f);
             px[i + 3] = (byte)math.round(math.saturate(a) * 255f);
         }
+
+        /// <summary>A linear color into an sRGB texture's bytes (the snow surfaces).</summary>
+        private static void PutLinear(byte[] px, int x, int y, int size, float3 rgb) =>
+            Put(px, x, y, size, new float3(LinearToSrgb(math.saturate(rgb.x)), LinearToSrgb(math.saturate(rgb.y)), LinearToSrgb(math.saturate(rgb.z))), 1f);
 
         private static void PutNormal(byte[] px, int x, int y, int size, float3 n) =>
             Put(px, x, y, size, 0.5f + 0.5f * n, 1f);

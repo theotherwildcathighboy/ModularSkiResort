@@ -192,6 +192,11 @@ namespace TrailBatch
             Png(Path.Combine(dir, "tex-packed-normal.png"), TrailRibbonRules.PackedNormal(n), n, n);
             Png(Path.Combine(dir, "tex-icy-albedo.png"), TrailRibbonRules.IcyAlbedo(n), n, n);
             Png(Path.Combine(dir, "tex-flat-normal.png"), TrailRibbonRules.FlatNormal(n), n, n);
+            Png(Path.Combine(dir, "tex-icy-normal.png"), TrailRibbonRules.IcyNormal(n), n, n);
+            const int nn = TrailRibbonRules.NaturalTextureSize;   // natural snow and the chop at their game size
+            Png(Path.Combine(dir, "tex-natural-albedo.png"), TrailRibbonRules.NaturalAlbedo(nn), nn, nn);
+            Png(Path.Combine(dir, "tex-natural-normal.png"), TrailRibbonRules.NaturalNormal(nn), nn, nn);
+            Png(Path.Combine(dir, "tex-chop-normal.png"), TrailRibbonRules.PackedNormal(nn), nn, nn);
 #if AVALOOK
             var sw = System.Diagnostics.Stopwatch.StartNew();
             const int b = AvalancheLookRules.BlockTextureSize;

@@ -2,7 +2,7 @@
 //   TB-R12a  a trail with no debris span lays bit for bit as before (the span argument is inert at or under from)
 //   TB-R12b  the span's cells are Debris, the cells outside are not; the span ignores bare ground and thin snow, never a keep-clear circle
 //   TB-R12c  the lift: the middle of the span rises DebrisLiftM over the packed lift, ramps over DebrisRampRows rows, tapers at the walls
-//   TB-R12d  triangles: four submeshes, the debris one holds two triangles per Debris cell
+//   TB-R12d  triangles: one submesh per surface, the debris one holds two triangles per Debris cell
 //   TB-R12e  the textures: albedo mean ~0.80 and no seam worse than an interior step, normals valid and chunkier than the packed one
 //   TB-R12g  r17: the debris meets the snow on one smooth line on its field's zero, the gaps are round closed loops, one closed sheet
 //            (the old cell squares and square holes); also on the lit preview and with the toe on bare ground
@@ -180,8 +180,8 @@ namespace TrailBatch
                         wrongSide++;
                 }
             }
-            Check(t.Length == 4 && debrisTop >= 2 * debrisWhole && debrisInSpan && wrongSide == 0, "TB-R12d",
-                $"four submeshes, the debris one holds its {debrisWhole} whole cells x 2 triangles plus the split and clipped parts ({debrisTop} top triangles), " +
+            Check(t.Length == TrailRibbonRules.Surfaces && debrisTop >= 2 * debrisWhole && debrisInSpan && wrongSide == 0, "TB-R12d",
+                $"{TrailRibbonRules.Surfaces} submeshes, the debris one holds its {debrisWhole} whole cells x 2 triangles plus the split and clipped parts ({debrisTop} top triangles), " +
                 $"all inside the span; every triangle on its side of the debris line ({wrongSide} on the wrong side by over 0.15 m)");
             RibbonPlan again = TrailRibbonRules.Lay(s, seg, keep, 9u, new float2(60f, 120f));
             Check(again.Cell.AsSpan().SequenceEqual(p.Cell) && again.Lift.AsSpan().SequenceEqual(p.Lift), "TB-R12d", "a rebuild lays the same plan (stable for a seed)");
@@ -416,9 +416,18 @@ namespace TrailBatch
             {
                 img[i] = 92; img[i + 1] = 74; img[i + 2] = 58; img[i + 3] = 255;
             }
-            const int tex = 256;
-            byte[][] alb = { TrailRibbonRules.CorduroyAlbedo(tex), TrailRibbonRules.PackedAlbedo(tex), TrailRibbonRules.IcyAlbedo(tex), TrailRibbonRules.DebrisAlbedo(tex) };
-            byte[][] nrm = { TrailRibbonRules.CorduroyNormal(tex), TrailRibbonRules.PackedNormal(tex), TrailRibbonRules.FlatNormal(tex), TrailRibbonRules.DebrisNormal(tex) };
+            // per surface its own texture size and material tiling (natural 512 px over 44.8 m, chop 512 px over 22.4 m)
+            int[] texN = new int[TrailRibbonRules.Surfaces];
+            float[] tile = new float[TrailRibbonRules.Surfaces];
+            for (byte k = 0; k < TrailRibbonRules.Surfaces; k++)
+            {
+                texN[k] = TrailRibbonRules.TextureSizeOf(k, 256);
+                tile[k] = TrailRibbonRules.TileScale(k);
+            }
+            byte[][] alb = { TrailRibbonRules.CorduroyAlbedo(texN[0]), TrailRibbonRules.PackedAlbedo(texN[1]), TrailRibbonRules.IcyAlbedo(texN[2]),
+                             TrailRibbonRules.DebrisAlbedo(texN[3]), TrailRibbonRules.NaturalAlbedo(texN[4]) };
+            byte[][] nrm = { TrailRibbonRules.CorduroyNormal(texN[0]), TrailRibbonRules.PackedNormal(texN[1]), TrailRibbonRules.IcyNormal(texN[2]),
+                             TrailRibbonRules.DebrisNormal(texN[3]), TrailRibbonRules.NaturalNormal(texN[4]) };
             float3 light = math.normalize(new float3(-0.6f, 0.55f, 0.6f));   // x right, y up (plan north in the image), z up out of the surface
             // r17: per triangle (the clipped outline included), the lift's slope over the triangle (a rough geometric normal added to the
             // texture normal) and the UV by barycentric weights
@@ -429,7 +438,8 @@ namespace TrailBatch
                 float la = p.Lift[i0], lb = p.Lift[i1], lc = p.Lift[i2];
                 float dLx = ((lb - la) * (c.y - a.y) - (lc - la) * (b.y - a.y)) / det;
                 float dLy = ((lc - la) * (b.x - a.x) - (lb - la) * (c.x - a.x)) / det;
-                float2 uv = bc.x * p.Uv[i0] + bc.y * p.Uv[i1] + bc.z * p.Uv[i2];
+                float2 uv = (bc.x * p.Uv[i0] + bc.y * p.Uv[i1] + bc.z * p.Uv[i2]) * tile[s];
+                int tex = texN[s];
                 int tx = ((int)math.floor((uv.x - math.floor(uv.x)) * tex)) % tex, ty = ((int)math.floor((uv.y - math.floor(uv.y)) * tex)) % tex;
                 int ti = (ty * tex + tx) * 4;
                 float3 col = new float3(alb[s][ti], alb[s][ti + 1], alb[s][ti + 2]) / 255f;
