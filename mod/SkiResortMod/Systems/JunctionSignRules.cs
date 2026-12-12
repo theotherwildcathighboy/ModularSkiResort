@@ -816,7 +816,7 @@ namespace SkiResortMod.Systems
             Unsigned(input.Trails, into.Report.Decisions, into.Spots, into.Junctions, into.Report);
         }
 
-        /// <summary>The plan reads every trail in the skier's direction (2026-12-11 playtest P11: a trail drawn uphill had every sign facing
+        /// <summary>The plan reads every trail in the skier's direction (a trail drawn uphill would have every sign facing
         /// away, its trailhead at the bottom and its forks read backward). A trail whose first point stands lower than its last
         /// (TrailRules.DrawnUphill, the rule SkiCarrierSystem's spine uses) gets a reversed copy of its shape (the saved shape is not
         /// touched), and the park gate slots on it, arc lengths from its drawn first point, move to the length less the slot. No height

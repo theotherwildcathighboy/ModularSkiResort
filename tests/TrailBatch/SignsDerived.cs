@@ -20,7 +20,7 @@
 //           point signed, the same plan from 8 shuffled input orders
 // - TB-SD12 park gate slots (T355c fills them): a gate on the right wall at the slot; its size letter picks SkiParkGateS / M / L; TB-SD12d (r17)
 //           two parks in both input orders: each gate follows its own trail through the canonical reorder
-// - TB-SD13 (r111, playtest P11) a trail drawn uphill plans as the same trail drawn downhill (OrientDownhill: the shape reversed,
+// - TB-SD13 a trail drawn uphill plans as the same trail drawn downhill (OrientDownhill: the shape reversed,
 //           a park gate slot at len - at); no height or flat ground keeps the drawn order; TrailRules.DrawnUphill reads NaN as false
 // - TB-JS25 lodge rows: a lodge door within LodgeReachM of an exit's end gets a Lodge blade after the lifts, before the trails, three
 //           color rows, the lodge plate; lodge art off = none and two rows
