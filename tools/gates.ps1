@@ -89,11 +89,13 @@ Add-Gate 'ui-typecheck' 'heavy' $Ui 'npm run typecheck' '' $nm
 Add-Gate 'ui-contract' 'node' $Ui 'node tools\check-bundle.js --contract-only' '' $nm   # local only
 Add-Gate 'ui-build' 'heavy' $Ui 'npm run build' 'ui-typecheck' $nm
 Add-Gate 'ui-hub-layout' 'heavy' $Ui 'node tools\test-hub-layout.js --quick' 'ui-build' $nm
-foreach ($h in 'LiftBatch', 'ResortBatch', 'SlopeBatch', 'GladeBatch', 'GradeBatch', 'BuildingBatch', 'BindingBatch', 'AutoGenBatch') {
+# Every test host under tests\ (2026-12-11: TrailBatch, MigrationBatch and PanoramaBatch were missing, so a merge broke TrailBatch unseen).
+foreach ($h in 'LiftBatch', 'ResortBatch', 'SlopeBatch', 'GladeBatch', 'GradeBatch', 'BuildingBatch', 'BindingBatch', 'AutoGenBatch', 'TrailBatch', 'MigrationBatch', 'PanoramaBatch') {
     $proj = "tests\$h\$h.csproj"
     if (Test-Path (Join-Path $Repo $proj)) { Add-Gate $h 'heavy' $Repo "dotnet run --project $proj -c Release" '' '' 'full' }
 }
 Add-Gate 'SaveBatch' 'heavy' $Repo 'dotnet run --project tests\SaveBatch\SaveBatch.csproj -c Release' 'compile' '' 'full'
+Add-Gate 'testbridge-compile' 'heavy' (Join-Path $Repo 'tools\testbridge') 'dotnet build -t:Compile' '' '' 'full'   # the bridge companion mod, compile check only
 Add-Gate 'preflight' 'heavy' $Repo 'powershell -NoProfile -ExecutionPolicy Bypass -File tools\preflight.ps1' '' '' 'full'
 
 if ($List) { $G | Format-Table name, kind, set, after -AutoSize; exit 0 }
