@@ -554,7 +554,8 @@ namespace SkiResortMod.Systems
                 WatchLifts(frame, hour, minute);
                 WatchTrails(frame, hour, minute);
                 WatchSeason(hour, minute);   // H-D: SeasonOpen and Record (SkiResortDaySystem.Chirps.cs)
-                if (m_LastHourly == long.MinValue || frame - m_LastHourly >= (long)SkiResortDayRules.FramesPerHour)
+                // the grooming row turns from last night to tonight at the area's close, not up to an hour later
+                if (m_LastHourly == long.MinValue || frame - m_LastHourly >= (long)SkiResortDayRules.FramesPerHour || GroomPhaseMoved(tod))
                 {
                     m_LastHourly = frame;
                     Hourly();
@@ -848,11 +849,16 @@ namespace SkiResortMod.Systems
         /// and the summit's snowfall over 24 hours (the snow report).</summary>
         private void Hourly()
         {
-            long since = SkiResortDayRules.GroomWindowStart(m_DayStart);
+            long lastNight = SkiResortDayRules.GroomWindowStart(m_DayStart), tonightStart = SkiResortDayRules.GroomTonightStart(m_DayStart);
+            double hoursIn = SkiResortDayRules.HoursIntoDay(m_Time.normalizedTime);
             foreach (Entity sign in m_Signs)
             {
                 if (!m_Areas.TryGetValue(sign, out SkiDayArea area))
                     continue;
+                m_SkiDays.TryNightRunOpen(sign, out bool nightRun);
+                bool tonight = SkiResortDayRules.GroomTonight(hoursIn, nightRun, area.Rides);
+                // last night: [yesterday's close, today's close); tonight: from today's close
+                long since = tonight ? tonightStart : lastNight, until = tonight ? 0L : tonightStart;
                 int groomable = 0, groomed = 0;
                 if (m_AreaTrails.TryGetValue(sign, out List<Entity> trails))
                     foreach (Entity trail in trails)
@@ -864,21 +870,48 @@ namespace SkiResortMod.Systems
                         DynamicBuffer<SkiTrailSnow> seg = EntityManager.GetBuffer<SkiTrailSnow>(trail, true);
                         int done = 0;
                         for (int i = 0; i < seg.Length; i++)
-                            if (SkiResortDayRules.GroomedSince(seg[i].m_GroomFrame, since))
+                            if (SkiResortDayRules.GroomedBetween(seg[i].m_GroomFrame, since, until))
                                 done++;
                         if (SkiResortDayRules.TrailGroomed(done, seg.Length))
                             groomed++;
                     }
                 int snow = m_SnowReport.GetReport(sign).SummitNew24Cm;
-                int groomedShown = groomable > 0 ? groomed : -1;
-                if (groomedShown != area.Groomed || groomable != area.Groomable || snow != area.NewSnowCm)
+                // the avalanche danger word moved (Today shows the word; a move is the day's event). Hourly, so one move an hour at most.
+                if (SkiHazardSystem.Current != null)
                 {
+                    SkiHazardSystem.Current.AreaHub(sign, out int danger, out _);
+                    bool liftHours = SkiResortDayRules.InLiftHours(SkiResortDayRules.HourOf(m_Time.normalizedTime), nightRun);
+                    if (SkiResortDayRules.DangerEvent(area.DangerSeen, danger, liftHours))
+                        AddEvent(sign, area, SkiDayEventKind.DangerChange, MinuteNow, KeyOf(sign), danger, area.DangerSeen);
+                    if (danger >= 0 && (liftHours || area.DangerSeen < 0))
+                        area.DangerSeen = danger;
+                }
+                int groomedShown = groomable > 0 ? groomed : -1;
+                if (groomedShown != area.Groomed || groomable != area.Groomable || snow != area.NewSnowCm || tonight != area.GroomTonight)
+                {
+                    area.GroomTonight = tonight;
                     area.Groomed = groomedShown;
                     area.Groomable = groomable;
                     area.NewSnowCm = snow;
                     Revision++;
                 }
             }
+        }
+
+        /// <summary>An area's grooming row would change its night (SkiResortDayRules.GroomTonight differs from the last count): the
+        /// pass recounts at once. A few dictionary reads per area and pass (every 512 frames).</summary>
+        private bool GroomPhaseMoved(float tod)
+        {
+            double hoursIn = SkiResortDayRules.HoursIntoDay(tod);
+            foreach (Entity sign in m_Signs)
+            {
+                if (!m_Areas.TryGetValue(sign, out SkiDayArea area))
+                    continue;
+                m_SkiDays.TryNightRunOpen(sign, out bool nightRun);
+                if (SkiResortDayRules.GroomTonight(hoursIn, nightRun, area.Rides) != area.GroomTonight)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>One ledger event. <paramref name="slide"/> / <paramref name="flag"/> go to the chirp offer only (SkiChirpRules.EventOf).</summary>

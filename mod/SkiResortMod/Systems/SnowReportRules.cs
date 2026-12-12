@@ -80,6 +80,17 @@ namespace SkiResortMod.Systems
             return (int)Math.Round(cm, MidpointRounding.AwayFromZero);
         }
 
+        /// <summary>The 24-hour new snow the report shows: what fell (<paramref name="fallenCm"/>), never more than the depth the ground holds
+        /// now at the same node (<paramref name="depthCm"/>). Snow that fell on a cold night and melted in the rain by noon, or that the snow
+        /// map never laid on green ground, reads 0: the report never claims snow the ground does not show. -1 (unknown) fallen stays -1; an
+        /// unknown depth (-1) keeps the fallen value.</summary>
+        public static int NewShownCm(int fallenCm, int depthCm)
+        {
+            if (fallenCm < 0)
+                return -1;
+            return depthCm < 0 ? fallenCm : Math.Min(fallenCm, depthCm);
+        }
+
         /// <summary>A depth in m (0..8, the snow map) as whole cm. Negative or not finite gives -1.</summary>
         public static int DepthCm(float depthM) => IsBad(depthM) || depthM < 0f ? -1 : WholeCm(depthM * 100f);
 

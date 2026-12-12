@@ -120,6 +120,13 @@ namespace ResortBatch
                 RunLabelRules.BandRgb(t.band, out byte r, out byte g, out byte b);
                 Check(r == t.r && g == t.g && b == t.b, W, $"band {t.band} = ({t.r},{t.g},{t.b}), got ({r},{g},{b})");
             }
+            // at night a black or double-black name reads light; the colored ones keep their color, day or night
+            RunLabelRules.LabelRgb(3, GradeScheme.NorthAmerican, 30f, true, out byte nr, out byte ng, out byte nb);
+            Check(nr == RunLabelRules.NightLight && ng == nr && nb == nr, W, "black name at night = light");
+            RunLabelRules.LabelRgb(4, GradeScheme.NorthAmerican, 50f, false, out nr, out ng, out nb);
+            Check(nr == 0 && ng == 0 && nb == 0, W, "double black by day = black");
+            RunLabelRules.LabelRgb(2, GradeScheme.NorthAmerican, 20f, true, out nr, out ng, out nb);
+            Check(nr == 52 && ng == 120 && nb == 220, W, "blue at night stays blue");
         }
 
         private static void SectionD()

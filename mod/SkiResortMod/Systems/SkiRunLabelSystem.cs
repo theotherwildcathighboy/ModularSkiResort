@@ -4,7 +4,8 @@
 // fits between its sides with a gap (RunLabelRules.AcrossAt, FitLabel); a trail too narrow on screen for its name hides the name. The
 // fit holds along the whole text, and a spot off the run moves to the run's deepest point (RunLabelRules.Place). It draws
 // over the piste map outlines (RunLabelRules.QueueAbove, as the plan labels). The name uses the piste-map color of the
-// difficulty. It shows at the zoom range where the piste map reads, and fades in and out like the district names. Default on
+// difficulty; at night (SkiDarkSignalSystem) a black or double-black name reads light (RunLabelRules.LabelRgb). It shows at
+// the zoom range where the piste map reads, and fades in and out like the district names. Default on
 // (option ShowRunNamesOnTheHill). Built like the vanilla district labels (own TMP mesh per run, Graphics.DrawMesh), because
 // vanilla's label paths cannot target a Surface-area run.
 // The size follows vanilla's 1.7 label curve (a name keeps its size on screen, RunLabelRules.NameScaleK), no name is drawn
@@ -64,6 +65,7 @@ namespace SkiResortMod.Systems
             public sbyte Band;
             public float GradePct;      // the crux, % (European grading reads its class from it)
             public GradeScheme Scheme;  // the grading the meshes were colored with (a switch recolors them)
+            public bool Dark;           // colored for the night (RunLabelRules.LabelRgb: a black name reads light)
             public float3 Pos;          // world (x, terrain + LiftM, z)
             public float TextWidth;     // local units of the mesh (before the scale)
             public float TextHeight;    // the same
@@ -107,6 +109,8 @@ namespace SkiResortMod.Systems
         private int m_BuiltRevision = int.MinValue;
         private long m_BuiltRebuilds = -1;
         private GradeScheme m_BuiltScheme;   // the label color follows the run grading: a change rebuilds
+        private SkiDarkSignalSystem m_DarkSignal;   // night recolors the dark names (RunLabelRules.LabelRgb)
+        private bool m_BuiltDark;
         private int m_Step = -1;
 
         // tool prefab reference → "is one of our run prefabs" cache (re-resolved only when the reference changes).
@@ -140,6 +144,7 @@ namespace SkiResortMod.Systems
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
+            m_DarkSignal = World.GetOrCreateSystemManaged<SkiDarkSignalSystem>();
             m_GladeTool = World.GetOrCreateSystemManaged<SkiGladeToolSystem>();
             m_Ribbon = World.GetOrCreateSystemManaged<TrailRibbonSystem>();
             m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
@@ -237,7 +242,7 @@ namespace SkiResortMod.Systems
 
                 int revision = m_Catalog.Revision;
                 long rebuilds = m_Catalog.Rebuilds;
-                if (revision != m_BuiltRevision || rebuilds != m_BuiltRebuilds || m_BuiltScheme != DisplayState.Scheme)
+                if (revision != m_BuiltRevision || rebuilds != m_BuiltRebuilds || m_BuiltScheme != DisplayState.Scheme || DarkNow() != m_BuiltDark)
                     Rebuild(revision, rebuilds);
                 if (m_Labels.Count == 0)
                     return;
@@ -299,6 +304,7 @@ namespace SkiResortMod.Systems
             m_BuiltRevision = revision;
             m_BuiltRebuilds = rebuilds;
             m_BuiltScheme = DisplayState.Scheme;
+            m_BuiltDark = DarkNow();
             Rebuilds++;
             m_Seen.Clear();
             m_Draw.Clear();
@@ -334,8 +340,9 @@ namespace SkiResortMod.Systems
                 label.Pos = pos;
                 label.ExtentM = extent;
                 if (label.Parts.Count == 0 || label.Text != text || label.Band != row.Band || label.GradePct != row.GradePct ||
-                    label.Scheme != m_BuiltScheme)
+                    label.Scheme != m_BuiltScheme || label.Dark != m_BuiltDark)
                 {
+                    label.Dark = m_BuiltDark;
                     label.Text = text;
                     label.Band = row.Band;
                     label.GradePct = row.GradePct;
@@ -360,11 +367,14 @@ namespace SkiResortMod.Systems
                 m_Draw.Add(kv.Value);
         }
 
+        /// <summary>Night by the dark signal (the lights' own window); false until it is ready.</summary>
+        private bool DarkNow() => m_DarkSignal != null && m_DarkSignal.Ready && m_DarkSignal.DarkNow;
+
         /// <summary>The game's TextMeshPro text mesh -> one Mesh per atlas page, vertex colors = the band color (TextLabelMesh).</summary>
         private void BuildMeshes(Label label)
         {
             DisposeParts(label);
-            RunLabelRules.BandRgb(label.Band, m_BuiltScheme, label.GradePct, out byte r, out byte g, out byte b);
+            RunLabelRules.LabelRgb(label.Band, m_BuiltScheme, label.GradePct, label.Dark, out byte r, out byte g, out byte b);
             // the overlay text material reads vertex colors as linear: hand it the linear form, so the name draws in the band's color (r124)
             var colour = new Color32(RunLabelRules.VertexByte(r), RunLabelRules.VertexByte(g), RunLabelRules.VertexByte(b), 255);
             TextLabelMesh.Build(m_Overlay.GetTextMesh(), label.Text, colour, new Vector2(Tuning.SizeW, Tuning.SizeH),

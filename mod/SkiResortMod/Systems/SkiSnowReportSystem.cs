@@ -192,8 +192,9 @@ namespace SkiResortMod.Systems
                 int seasonHours = SnowReportRules.SeasonHours(hourKey, SnowReportRules.MonthStartHour(first - 1, days), m_Precip.Length);
                 float baseH = m_SnowLine.GetBaseHeight(), lapse = m_SnowLine.GetLapsePerM(), freezing = m_SnowLine.GetFreezingTemperature();
                 r.SeasonFirstMonth = first;
-                r.BaseNew24Cm = Whole(SnowReportRules.HoursInWindow, hourKey, x.BaseM, baseH, lapse, freezing);
-                r.SummitNew24Cm = Whole(SnowReportRules.HoursInWindow, hourKey, x.SummitM, baseH, lapse, freezing);
+                // never more new snow than the ground holds at the node now (rain on a cold night's snow, a green summit in October)
+                r.BaseNew24Cm = SnowReportRules.NewShownCm(Whole(SnowReportRules.HoursInWindow, hourKey, x.BaseM, baseH, lapse, freezing), r.BaseDepthCm);
+                r.SummitNew24Cm = SnowReportRules.NewShownCm(Whole(SnowReportRules.HoursInWindow, hourKey, x.SummitM, baseH, lapse, freezing), r.SummitDepthCm);
                 r.BaseSeasonCm = Whole(seasonHours, hourKey, x.BaseM, baseH, lapse, freezing);
                 r.SummitSeasonCm = Whole(seasonHours, hourKey, x.SummitM, baseH, lapse, freezing);
             }

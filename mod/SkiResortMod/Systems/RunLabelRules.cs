@@ -605,6 +605,19 @@ namespace SkiResortMod.Systems
             BandRgb(band, out r, out g, out b);
         }
 
+        /// <summary>The name's color. By day the band color (BandRgb). At night a dark color (luma under NightDarkLuma: the black and
+        /// double-black names) reads NightLight: black text on night snow could not be read. The piste map's black runs carry a white edge
+        /// for the same reason.</summary>
+        public static void LabelRgb(int band, GradeScheme scheme, float gradePct, bool dark, out byte r, out byte g, out byte b)
+        {
+            BandRgb(band, scheme, gradePct, out r, out g, out b);
+            if (dark && 0.2126 * r + 0.7152 * g + 0.0722 * b < NightDarkLuma)
+                r = g = b = NightLight;
+        }
+
+        public const double NightDarkLuma = 60.0;
+        public const byte NightLight = 235;
+
         /// <summary>The piste map's fill color of a catalog band (SkiPisteMapSystem.s_Fill, alpha dropped), North American grading.</summary>
         public static void BandRgb(int band, out byte r, out byte g, out byte b)
         {
