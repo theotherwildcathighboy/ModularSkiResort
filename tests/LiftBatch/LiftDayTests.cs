@@ -546,12 +546,12 @@ namespace LiftBatch
                     s_Check(seen.Add(((int)math.round(p.x * 100f), (int)math.round(p.y * 100f))), W, "slot " + s + " repeats a spot (depth " + depth + ")");
                     s_Check(p.y < 0f && p.x >= -1e-4f, W, "slot " + s + " behind the load point on the right: " + p);
                     float gap = math.distance(p, prev);
-                    s_Check(gap >= SkiCustodyRules.SlotSpacingM - 1e-3f && gap <= 1.6f, W, "slot " + s + " gap " + gap.ToString("F3"));
-                    float2 toAhead = math.normalizesafe(prev - p);
-                    s_Check(math.dot(toAhead, face) > 0.6f, W, "slot " + s + " faces the slot ahead (depth " + depth + ")");
+                    s_Check(gap >= SkiCustodyRules.SlotSpacingM - 1e-3f && gap <= SkiLiftDayRules.FileStepM + 1e-3f, W, "slot " + s + " gap " + gap.ToString("F3"));
+                    s_Check(face.x == 0f && face.y == 1f, W, "slot " + s + " faces the lift (depth " + depth + ")");
                     prev = p;
                 }
-                int inTerminal = (int)math.floor(depth / SkiCustodyRules.SlotSpacingM);
+                int inTerminal = SkiLiftDayRules.TerminalSlots(depth);
+                s_Check(inTerminal == (depth > 0f ? (int)math.floor(depth / SkiLiftDayRules.FileStepM) : 0), W, "terminal slots at depth " + depth);
                 float2 last = SkiLiftDayRules.CorralSlot(inTerminal, depth, out _);
                 s_Check(math.abs(last.x) < 1e-5f, W, "terminal slots single file at depth " + depth);
             }

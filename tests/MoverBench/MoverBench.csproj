@@ -35,6 +35,25 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\StationAlign.cs" Link="StationAlign.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMath.cs" Link="SkiMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\EntityRef.cs" Link="EntityRef.cs" />
+    <!-- B-6: the riders' gear pose and the skiers' pole counter-rotation at 500 riders -->
+    <Compile Include="RiderGearBench.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RiderGearRules.cs" Link="RiderGearRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCarrierRules.cs" Link="SkiCarrierRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCustodyRules.cs" Link="SkiCustodyRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLiftDayRules.cs" Link="SkiLiftDayRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\ISpineSource.cs" Link="ISpineSource.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LiftLoopHold.cs" Link="LiftLoopHold.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayRules.cs" Link="SkiDayRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRules.cs" Link="TrailRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LiftServedRule.cs" Link="LiftServedRule.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiParkingRules.cs" Link="SkiParkingRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\PatrolRule.cs" Link="PatrolRule.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SchoolRule.cs" Link="SchoolRule.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMoneyRules.cs" Link="SkiMoneyRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RingMath.cs" Link="RingMath.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunBindingRules.cs" Link="SkiRunBindingRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortScore.cs" Link="SkiResortScore.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSlopeClassifier.cs" Link="SkiSlopeClassifier.cs" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="Game"><HintPath>$(GameManaged)\Game.dll</HintPath></Reference>

@@ -574,6 +574,12 @@ namespace SkiResortMod
             // (ResidentAISystem's next tick deletes a passenger whose vehicle has no PrefabRef, :1136-1140). The job writes the carriers'
             // Transform before Rendering, where SkiRiderComposeSystem composes the drawn skiers.
             updateSystem.UpdateBefore<SkiCarrierSystem, SkiCustodyHeal>(SystemUpdatePhase.Modification4B);
+            // The riders' gear off the runs (chairs, lift lines). Load-bearing: Modification4B right AFTER ChairPinSystem, whose
+            // mover job writes the chairs' Transform this frame (the pose job reads it on Dependency), and so after SkiRiderSystem and
+            // SkiCarrierSystem (anchored before vanilla's 4B ride cleanup, ahead of every mod UpdateAt): a rider that boarded, unloaded
+            // or went hidden this frame has its gear moved or deleted in the same frame. The gear's drawn pose is written here; vanilla
+            // copies the chair's Transform to its drawn pose at Rendering, so the gear never lags its chair.
+            updateSystem.UpdateAfter<SkiRiderGearSystem, ChairPinSystem>(SystemUpdatePhase.Modification4B);
             // Babies who grow up here: marks a citizen born while a resort exists (SkiAbility Local bit). Anchor AND phase are
             // load-bearing: it must read a new citizen's m_BirthDay as its creator wrote it (BirthSystem 0, immigrants an age-group code),
             // in the frame the citizen carries Created, BEFORE CitizenInitializeSystem (Modification5, SystemOrder.cs:235) overwrites it with
