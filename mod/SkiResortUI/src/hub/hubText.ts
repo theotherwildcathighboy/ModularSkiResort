@@ -1507,9 +1507,9 @@ export const HUB_FMT = {
   todayWaitTip: ["SkiResort.Hub.TODAY_FMT[WaitTip]", "{NAME}, at {TIME}."],
   todayMoreEvents: ["SkiResort.Hub.TODAY_FMT[MoreEvents]", "{N} more events today"],
   todayDayTip: ["SkiResort.Hub.TODAY_FMT[DayTip]", "A ski day ends at {TIME}, so at night this card shows the day that just ended."],
-  todaySummer: ["SkiResort.Hub.TODAY_FMT[Summer]", "The lifts are closed for the summer. Winter starts in {MONTH}."],
+  todaySummer: ["SkiResort.Hub.TODAY_FMT[Summer]", "The lifts are closed for the summer. The ski season can open in {MONTH}."],
   /* the summer note while a tram runs (a Shuttle lift runs with no open trail: sightseeing) */
-  todaySummerTram: ["SkiResort.Hub.TODAY_FMT[SummerTram]", "Only trams are open in summer, for sightseeing. Winter starts in {MONTH}."],
+  todaySummerTram: ["SkiResort.Hub.TODAY_FMT[SummerTram]", "Only trams are open in summer, for sightseeing. The ski season can open in {MONTH}."],
   todayEventNoPower: ["SkiResort.Hub.TODAY_EVENT[NoPower]", "{NAME} stopped: no power"],
   todayEventPowerBack: ["SkiResort.Hub.TODAY_EVENT[PowerBack]", "{NAME} running again"],
   todayEventTrailThin: ["SkiResort.Hub.TODAY_EVENT[TrailThin]", "{NAME} closed: thin snow"],

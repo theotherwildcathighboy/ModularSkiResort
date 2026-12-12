@@ -101,6 +101,7 @@ namespace TrailBatch
             R118Tests();   // TB-Y: chop, shown share, settled depth, sag at the outline, melt edge, light pools (TrailR118.cs)
             R121SettleTests();   // TB-ST: the natural snow settles in the model (TrailR121.cs)
             R124Tests();   // TB-L: the night wash and the corduroy (TrailR124.cs)
+            R125SeasonTests();   // TB-R125: the season rules (the thaw, the morning check, the open season, the guns by day) (TrailR125.cs)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

@@ -139,6 +139,8 @@
     <!-- the people pass: clip labels, seat bindings, free seats, the unload, the load point, the stance (people/*). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\ClipLabelRules.cs" Link="ClipLabelRules.cs" />
     <Compile Include="R123Tests.cs" />
+    <!-- the tram line, its riders and summer lodge; no power and storm stops (TS125-*). -->
+    <Compile Include="R125Tests.cs" />
     <Compile Include="R88Tests.cs" />
     <Compile Include="R90Tests.cs" />
     <!-- The day ledger's resident facts (1.1 T342): RF-1..RF-7. The day half (RD-*) is in ResortBatch. -->

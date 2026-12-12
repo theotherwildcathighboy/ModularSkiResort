@@ -43,6 +43,11 @@ namespace SkiResortMod.Systems
         public bool Day;               // the traffic and sun window
         public float TrafficLoad;      // skiers on the trail per hour over its capacity per hour (the CCC estimate; the carriers' per-segment load replaces it when given)
         public bool Continuity;        // Options "Runs need snow top to bottom"
+        // the season rules (below; the system sets them, a host sim that leaves Seasons off runs the plain pass rules).
+        public bool Seasons;           // the season rules on
+        public bool MorningCheck;      // this pass crossed MorningCheckHour (the patrol's daily open / close decision)
+        public bool OpenSeason;        // the date lets a closed trail open (SnowGunPlumeRules.InOpenSeason: from a month before winter)
+        public bool Raining;           // it rains: the live precipitation at or over SkiDayRules.SnowPrecipMin (no gun where the air is above freezing)
     }
 
     /// <summary>One trail's live snow: the segment arrays and the trail's state. Runtime only; SkiTrailSnow saves the segment fields.</summary>
@@ -73,6 +78,7 @@ namespace SkiResortMod.Systems
         public float MakingAreaM2, ColdAreaM2, IcyShare, BareShare;
         public int LookVersion;        // ++ when the ribbon would draw something else (depth quantum, ice, bare, groom, melt step)
         public float Warmth = float.NaN;   // runtime only: the air above freezing (C), area weighted, smoothed (TrailSnowRules.WarmthTauHours)
+        public float OpenHeldHours;        // runtime only (r125): game hours a closed trail has held the open bar (TrailSnowRules.GatedState)
 
         public TrailSnowModel(int n)
         {
@@ -360,7 +366,11 @@ namespace SkiResortMod.Systems
                 warmSum += m.AreaM2[i] * math.max(0f, air - p.FreezingC);
                 warmW += m.AreaM2[i];
                 float made = m.Made[i] >= 0f ? m.Made[i] : 0f;   // NaN from a hand-edited save
-                m.Made[i] = math.max(0f, made - RunSnowRules.PackMeltM(p, made, air, dt));
+                // the made / groomed pack melts by its own law (degree hours, the sun on a sunny aspect in the day window), not the
+                // game's 0.333 m per hour of loose snow: a spring thaw over days, edges and sunny pitches first
+                float packMelt = e.Seasons ? PackThawM(made, air + (e.Day ? SunWarmC * m.Sun[i] : 0f), p.FreezingC, dt)
+                                           : RunSnowRules.PackMeltM(p, made, air, dt);
+                m.Made[i] = math.max(0f, made - packMelt);
                 // The natural snow: the grid's as-fallen depth (this pass's read, or the last one), settled (RunSnowRules.SettleStepM:
                 // the first read of a load starts at SettleStartM; fresh snow lands as fallen and settles over SettleTauHours).
                 float rawBefore = m.RawNatural[i], rawNow = rawBefore;
@@ -417,7 +427,7 @@ namespace SkiResortMod.Systems
                     ? RunSnowRules.PackGun.Running : RunSnowRules.PackGun.Stopped;
                 if (available && cold)
                     m.ColdAreaM2 += m.AreaM2[i];
-                if (RunSnowRules.PackGunsMaking(p, m.Gun[i], air, available))
+                if (RunSnowRules.PackGunsMaking(p, m.Gun[i], air, available) && (!e.Seasons || GunWeatherOk(air, p.FreezingC, e.Day, e.Raining)))
                 {
                     RunSnowRules.PackResult r = RunSnowRules.PackStep(p, made, air, true, m.Gun[i], dt, RunSnowRules.MeanRampRate, applyMelt: false);
                     made = r.DepthM;
@@ -435,6 +445,12 @@ namespace SkiResortMod.Systems
                     // the groomer packs the fresh snow: the natural snow is at its settled equilibrium after the pass
                     if (!float.IsNaN(m.RawNatural[i]))
                         m.Natural[i] = math.min(m.Natural[i], RunSnowRules.SettledEquilibriumM(m.RawNatural[i]));
+                    // with Seasons the groomed natural snow is the pack (it melts by PackThawM, not by the game's loose-snow law)
+                    if (e.Seasons)
+                    {
+                        made = GroomedPackM(made, m.Natural[i], p.StopDepthM);
+                        m.Made[i] = made;
+                    }
                     m.Wear[i] = 0f;
                     flags &= ~(SegThawed | SegIcy);
                     m.IceFrame[i] = 0;
@@ -469,9 +485,23 @@ namespace SkiResortMod.Systems
                 flags = hasSnow ? flags & ~SegBare : flags | SegBare;
                 m.Flags[i] = flags;
             }
-            Measure(m, e.Continuity && f.IsPiste);   // cat tracks keep the area rule (1.0.x)
+            if (e.Seasons)
+                Measure(m, e.Continuity && f.IsPiste, e.MorningCheck, e.OpenSeason, dt, e.Day);   // the patrol's daily decision (GatedState)
+            else
+                Measure(m, e.Continuity && f.IsPiste);   // cat tracks keep the area rule (1.0.x)
             if (LookKey(m) != lookBefore)
                 m.LookVersion++;
+        }
+
+        /// <summary>Measure with the season state gate (GatedState): the share as Measure reads it, the state from the patrol's morning
+        /// check.</summary>
+        public static void Measure(TrailSnowModel m, bool continuity, bool morningCheck, bool openSeason, float dtHours, bool daylight = true)
+        {
+            RunSnowState before = m.State;
+            Measure(m, continuity);
+            float held = m.OpenHeldHours;
+            m.State = GatedState(before, m.OpenShare, ref held, dtHours, morningCheck, openSeason, daylight);
+            m.OpenHeldHours = held;
         }
 
         /// <summary>The trail's open share and state from the segments (see the header). Sets Share (the area share the label reads),
@@ -533,6 +563,101 @@ namespace SkiResortMod.Systems
                 }
                 return h * 31 + MeltStep(m);
             }
+        }
+
+        // ---- the season rules (TrailSnowEnv.Seasons)
+        //
+        // Spring must not be a one-night switch (deep winter at 10:18, all green at 07:30 the next morning, runs closed in the dark), and
+        // the season must not open on thin made snow and close runs again the same morning. The game's loose-snow law (at least 0.333 m
+        // per game hour at ANY air above freezing) would melt a 2 m base in 6 warm hours, and an open state that follows every pass flips
+        // at any hour. The rules:
+        // - The pack thaws by degree hours (PackThawM): PackThawPerDegreeHourM per C above freezing per game hour, the sun's SunWarmC on a
+        //   sunny aspect in the day window. A 2 m base at +4 C lasts about two game days (two months of the compressed year); a south pitch
+        //   and the low end go first, so the runs close one by one over days.
+        // - The groomer packs the natural snow on a groomed trail into that pack (GroomedPackM, up to the gun stop depth): groomed snow
+        //   lasts like made snow, loose natural snow beside the trail melts by the game's law first.
+        // - The patrol decides once a day (GatedState): at the morning check (MorningCheckHour, before the lifts open) a trail opens when
+        //   it has held the open bar OpenHoldHours, and closes when it is under the keep bar; between checks only a trail whose snow is
+        //   gone (open share under HardCloseShare) closes, and only in daylight: in the dark the next morning check closes it. A trail opens only in the open season (from OpenMonthsBeforeWinter before the
+        //   climate winter). So a trail does not open at 01:51 and close at 11:08.
+        // - The guns run only where it does not rain (Raining, the air above freezing) and, in the day window, only at or below freezing
+        //   plus DayGunMarginC: snowmaking is night work, not a midday plume at +3 C in the sun or in rain.
+
+        /// <summary>Meters of pack per C above freezing per game hour (the pack's degree-hour factor). 2.0 m / (48 h x 4 C) = 0.0104.</summary>
+        public const float PackThawPerDegreeHourM = 0.0104f;
+        /// <summary>The patrol's morning check (game hour): before SkiLiftDayRules.IntakeStartHour (07:30) and the lifts (08:00).</summary>
+        public const double MorningCheckHour = 7.0;
+        /// <summary>A closed trail opens at a morning check only after holding the open bar this many game hours (OpenHeldHours).</summary>
+        public const float OpenHoldHours = 12f;
+        /// <summary>Under this open share an open trail closes at once (no grass run waits for the morning).</summary>
+        public const float HardCloseShare = 0.20f;
+        /// <summary>In the day window the guns run only at or below freezing plus this (C).</summary>
+        public const float DayGunMarginC = 0f;
+
+        /// <summary>Meters a pack of <paramref name="depthM"/> thaws in <paramref name="dtHours"/> at <paramref name="surfaceC"/> (the air
+        /// plus the sun term): PackThawPerDegreeHourM x (surface - freezing) x hours, at most the depth. 0 at or below freezing and for NaN.</summary>
+        public static float PackThawM(float depthM, float surfaceC, float freezingC, float dtHours)
+        {
+            float above = surfaceC - freezingC;
+            if (!(depthM > 0f) || !(above > 0f) || !(dtHours > 0f))
+                return 0f;
+            return math.min(depthM, PackThawPerDegreeHourM * above * dtHours);
+        }
+
+        /// <summary>The pack after a grooming pass: the larger of the pack and the groomed natural snow (settled), never above
+        /// <paramref name="stopDepthM"/> (the gun stop depth) unless the pack already was. NaN and negatives read 0.</summary>
+        public static float GroomedPackM(float madeM, float naturalM, float stopDepthM)
+        {
+            float made = madeM > 0f ? madeM : 0f;
+            float nat = naturalM > 0f ? math.min(naturalM, stopDepthM > 0f ? stopDepthM : 0f) : 0f;
+            return math.max(made, nat);
+        }
+
+        /// <summary>The guns may make snow in this weather (with the season rules): no rain where the air is above freezing, and in the day
+        /// window only at or below freezing plus DayGunMarginC (the gun threshold, freezing plus the margin, still applies on top).</summary>
+        public static bool GunWeatherOk(float airC, float freezingC, bool day, bool raining)
+        {
+            if (raining && airC > freezingC)
+                return false;
+            return !day || airC <= freezingC + DayGunMarginC;
+        }
+
+        /// <summary>The trail's state with the patrol's daily decision. <paramref name="previous"/> the state before this pass,
+        /// <paramref name="openShare"/> the measured share (RunSnowRules.NextState reads it), <paramref name="heldHours"/> the hours a closed
+        /// trail has held the open bar (in and out). Unknown (no state yet): the share decides at once, but never open out of the open
+        /// season. Closed: opens only at a morning check in the open season after OpenHoldHours at the bar. Open: closes at a morning check
+        /// under the keep bar, or under HardCloseShare at once in <paramref name="daylight"/> (in the dark it waits for the check).</summary>
+        public static RunSnowState GatedState(RunSnowState previous, float openShare, ref float heldHours, float dtHours, bool morningCheck,
+            bool openSeason, bool daylight = true)
+        {
+            RunSnowState raw = RunSnowRules.NextState(previous, openShare);
+            float dt = dtHours > 0f ? dtHours : 0f;
+            switch (previous)
+            {
+                case RunSnowState.Closed:
+                    heldHours = raw == RunSnowState.Open ? heldHours + dt : 0f;
+                    return raw == RunSnowState.Open && morningCheck && openSeason && heldHours >= OpenHoldHours - 1e-3f
+                        ? RunSnowState.Open : RunSnowState.Closed;
+                case RunSnowState.Open:
+                    heldHours = 0f;
+                    if (raw == RunSnowState.Closed && (morningCheck || (daylight && !(openShare >= HardCloseShare))))
+                        return RunSnowState.Closed;
+                    return RunSnowState.Open;
+                default:
+                    heldHours = 0f;
+                    return raw == RunSnowState.Open && !openSeason ? RunSnowState.Closed : raw;
+            }
+        }
+
+        /// <summary>This pass crossed the morning check: the hour went from before MorningCheckHour to at or after it (the day may roll
+        /// between). A first pass (NaN before) or a jump of more than a day reads no check.</summary>
+        public static bool CrossedMorningCheck(double hourBefore, double hourNow, float dtHours)
+        {
+            if (double.IsNaN(hourBefore) || double.IsNaN(hourNow) || !(dtHours >= 0f) || dtHours >= 24f)
+                return false;
+            if (hourNow >= hourBefore)
+                return hourBefore < MorningCheckHour && hourNow >= MorningCheckHour;
+            return hourBefore < MorningCheckHour || hourNow >= MorningCheckHour;   // the day rolled at midnight
         }
 
         /// <summary>The trail's warmth is smoothed over this many game hours: a sunny spring day frays the edges, a night frost does not

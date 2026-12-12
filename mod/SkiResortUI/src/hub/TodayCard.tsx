@@ -32,6 +32,8 @@ import styles from "./hub.module.scss";
 const DASH = "–";
 /** The ledger day's roll (C# SkiResortDayRules.RollHour = 5.0): minutes after midnight, for the day tooltip. */
 const DAY_ROLL_MIN = 5 * 60;
+/** A trail may open from this many months before the climate winter (C# SnowGunPlumeRules.OpenMonthsBeforeWinter = 1). */
+const OPEN_MONTHS_BEFORE_WINTER = 1;
 
 /** The text of a plain event kind (no name in the sentence). */
 const PLAIN_EVENT: Readonly<Record<number, LocEntry>> = {
@@ -215,10 +217,11 @@ export function TodayCard(): JSX.Element {
   // "4 of 4" named its noun: of the trails the groomers can groom (natural trails and bowls are not groomed)
   const groomed = a && a.groomable > 0 && a.groomed >= 0
     ? <LocText entry={HUB_FMT.todayGroomedOf} args={{ N: numArg(a.groomed, Unit.Integer), TOTAL: numArg(a.groomable, Unit.Integer) }} /> : DASH;
-  // The calendar month the climate winter starts in: the season's first month (1..12) plus the winter's start position (months into the
-  // season). Not the season's first month itself: that is the pass sale's July, and the lifts do not open then. "–" while unknown.
-  const winterMonth = l && l.seasonFirstMonth >= 1 && Number.isFinite(l.winterStart) && l.winterStart >= 0
-    ? monthName((l.seasonFirstMonth - 1 + Math.floor(l.winterStart)) % 12, t) : DASH;
+  // The calendar month a trail may first open in (C# SnowGunPlumeRules.InOpenSeason): the climate winter's month (the season's
+  // first month 1..12 plus the winter's start position, months into the season) less OPEN_MONTHS_BEFORE_WINTER. Not the season's first
+  // month itself: that is the pass sale's July, and the lifts do not open then. "–" while unknown.
+  const openMonth = l && l.seasonFirstMonth >= 1 && Number.isFinite(l.winterStart) && l.winterStart >= 0
+    ? monthName((l.seasonFirstMonth - 1 + Math.floor(l.winterStart) - OPEN_MONTHS_BEFORE_WINTER + 12) % 12, t) : DASH;
   const timeSamples = useMemo(() => [clockText(1439, twelve) ?? "", clockText(599, twelve) ?? ""].map((s) => s.replace(/[0-9]/g, "0")), [twelve]);
   if (!todayAvailable(cur.row, l)) return <></>;
 
@@ -246,8 +249,8 @@ export function TodayCard(): JSX.Element {
         <div className={styles.noteArea}>
           {/* A running tram (the Lifts tile counts it open) is said, never "the lifts are closed" under "1 / 5" */}
           <div className={styles.note2}>{tramRuns
-            ? <LocText entry={HUB_FMT.todaySummerTram} args={{ MONTH: winterMonth }} />
-            : <LocText entry={HUB_FMT.todaySummer} args={{ MONTH: winterMonth }} />}</div>
+            ? <LocText entry={HUB_FMT.todaySummerTram} args={{ MONTH: openMonth }} />
+            : <LocText entry={HUB_FMT.todaySummer} args={{ MONTH: openMonth }} />}</div>
         </div>
       ) : (
         <>

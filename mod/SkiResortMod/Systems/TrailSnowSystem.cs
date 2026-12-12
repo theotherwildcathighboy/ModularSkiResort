@@ -52,6 +52,10 @@ namespace SkiResortMod.Systems
         private SimulationSystem m_Simulation;
         private SkiDarkSignalSystem m_Dark;
         private TerrainSystem m_Terrain;
+        private TimeSystem m_Time;            // the morning check
+        private SkiDaySystem m_SkiDays;       // the live precipitation (lazily: no update order between the two)
+        private double m_LastHour = double.NaN;
+        private int m_MorningChecks;
 
         private readonly Dictionary<Entity, TrailSnowModel> m_Models = new Dictionary<Entity, TrailSnowModel>();
         private readonly Dictionary<Entity, float[]> m_Traffic = new Dictionary<Entity, float[]>();
@@ -90,6 +94,7 @@ namespace SkiResortMod.Systems
             m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_Dark = World.GetOrCreateSystemManaged<SkiDarkSignalSystem>();
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
+            m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
             Mod.Log.Info($"{nameof(TrailSnowSystem)} created (per-segment trail snow: 1-D model, open state, bill, row 19)");
         }
 
@@ -107,6 +112,8 @@ namespace SkiResortMod.Systems
             m_Resampled = 0;
             m_SnapPasses = m_Measured = 0;
             m_RegisteredVersion = -1;
+            m_LastHour = double.NaN;
+            m_MorningChecks = 0;
             m_LookVersion++;
         }
 
@@ -146,6 +153,15 @@ namespace SkiResortMod.Systems
             bool dark = m_Dark.Ready && m_Dark.DarkNow;
             GunSeason = m_Injection.GunSeasonForTrails;
             bool snapKnown = m_Injection.TryGetSnapshotFrame(out uint snapFrame);
+            // the season rules: the patrol's morning check (TrailSnowRules.GatedState), the open season, the rain gate of the guns.
+            double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
+            bool check = TrailSnowRules.CrossedMorningCheck(m_LastHour, hour, dtHours);
+            m_LastHour = hour;
+            if (check)
+                m_MorningChecks++;
+            if (m_SkiDays == null)
+                m_SkiDays = World.GetExistingSystemManaged<SkiDaySystem>();
+            float precip = m_SkiDays != null ? m_SkiDays.LivePrecipitation : float.NaN;
             var env = new TrailSnowEnv
             {
                 AirAtBaseC = ambient,
@@ -162,6 +178,10 @@ namespace SkiResortMod.Systems
                 Day = !dark,
                 TrafficLoad = TrailSnowRules.EstimatedTrafficLoad,
                 Continuity = true,   // The top-to-bottom rule is always on
+                Seasons = true,
+                MorningCheck = check,
+                OpenSeason = m_Injection.OpenSeasonForTrails,
+                Raining = precip >= SkiDayRules.SnowPrecipMin,   // NaN (no ring yet) reads dry
             };
             bool relayout = m_Passes % RelayoutPasses == RelayoutPasses - 1;
             bool generation = false;
@@ -383,7 +403,8 @@ namespace SkiResortMod.Systems
             int n = m_Models.Count;
             Mod.Log.Info($"{Tag} [status] {n} trail(s), {segs} segment(s), {open} open; mean icy {icy / n:P0}, bare {bare / n:P0}; " +
                          $"gun season {GunSeason}; pass mean {m_PassMsSum / Math.Max(1, m_Passes):F3} ms, max {m_PassMsMax:F3} ms; " +
-                         $"{m_Resampled} resample(s) since the load; natural snow deepest {natMax:F2} m settled ({rawMax:F2} m as fallen)");
+                         $"{m_Resampled} resample(s) since the load; natural snow deepest {natMax:F2} m settled ({rawMax:F2} m as fallen); " +
+                         $"open season {m_Injection.OpenSeasonForTrails}, {m_MorningChecks} morning check(s) since the load");
         }
 
         // ------------------------------------------------------------------------------------------------------------ reads (main thread)

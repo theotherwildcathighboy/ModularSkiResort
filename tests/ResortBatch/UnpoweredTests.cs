@@ -1,5 +1,6 @@
-// Unpowered lifts: an unpowered lift of every type carries no guests and does nothing for the resort, but still
-// pays its full upkeep. The checks run per lift type in SkiCatalog.Lifts, with power ON, OFF and Unknown, through the pure rules that the
+// Unpowered lifts: an unpowered lift of every type carries no guests and does nothing for the resort. Its upkeep: LiftUpkeepBillingOf
+// (below) has no power input; the lift charge bills LiftChargeBillingOf, 25 % once the lift has had no power past the debounce
+// (LiftBatch TS125-POWER). The checks run per lift type in SkiCatalog.Lifts, with power ON, OFF and Unknown, through the pure rules that the
 // systems call (tags `unpowered/...`):
 //   UP-1 served (LiftServedRule.Assign), UP-1b runs in reach (CountInReach, power ignored)   UP-2 attraction (SkiResortScore.Compute)   UP-3 summit served
 //   UP-4 upkeep (LiftUpkeepBillingOf has no power input. OFF keeps the full rate while the area counts a run.

@@ -147,6 +147,23 @@ namespace BuildingBatch
             OffSeasonRules.CloseAction a2 = OffSeasonRules.CloseActionOf(true, true, true, true, false, inactive, closedByUs);
             OffSeasonRules.CloseAction a3 = OffSeasonRules.CloseActionOf(true, true, true, false, false, inactive, closedByUs);
             check(a1 == Close && a2 == None && a3 == Open, "OS9i", $"replay: May edge {a1}, June {a2}, November in season {a3}");
+
+            // OS125: the summer lodge. A lodge within SkiLiftSpreadRules.TramReachM of a tram base is the tram's sightseers' lodge: never
+            // closed off-season, and one the resort closed before opens again (else the tram's line runs dry on June 1)
+            check(OffSeasonRules.CloseActionOf(true, true, true, true, true, false, false, true) == None, "OS125a",
+                  "the tram's lodge on the off-season edge: stays open");
+            check(OffSeasonRules.CloseActionOf(true, true, true, true, false, true, true, true) == Open &&
+                  OffSeasonRules.CloseActionOf(true, true, true, true, true, true, true, true) == Open, "OS125b",
+                  "the tram's lodge the resort closed (an older save, or a tram built in summer): opens again off-season");
+            check(OffSeasonRules.CloseActionOf(true, true, true, true, false, true, false, true) == None, "OS125c",
+                  "the tram's lodge the player switched off: never opened");
+            for (int m = 0; m < 128; m++)
+            {
+                bool en = (m & 1) != 0, li = (m & 2) != 0, kn = (m & 4) != 0, of = (m & 8) != 0, du = (m & 16) != 0, ina = (m & 32) != 0, ours = (m & 64) != 0;
+                if (!check(OffSeasonRules.CloseActionOf(en, li, kn, of, du, ina, ours, false) == OffSeasonRules.CloseActionOf(en, li, kn, of, du, ina, ours),
+                           "OS125d", "a lodge with no tram in reach: the old rule, case " + m))
+                    break;
+            }
         }
     }
 }

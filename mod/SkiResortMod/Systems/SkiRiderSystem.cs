@@ -936,7 +936,10 @@ namespace SkiResortMod.Systems
                 EntityManager.SetComponentData(v, new InterpolatedTransform(vt));
             Dictionary<Entity, Anchor> map = AnchorMap(a.Kind);
             if (a.Host != Entity.Null && !map.ContainsKey(a.Host))
+            {
                 map[a.Host] = a;
+                RePoseTramLine(a);
+            }
         }
 
         /// <summary>The station (or lodge) -> anchor map of an anchor kind: line, holding or lunch seat.</summary>
@@ -2009,6 +2012,8 @@ namespace SkiResortMod.Systems
                 return at;   // the line's head at the lift's own load point
             if (kind == SkiCustodyRules.KindDeckSeat)
                 return LunchSeatPose(station);   // the lodge's own position on the terrain (SkiRiderSystem.Lunch.cs)
+            if (kind == SkiCustodyRules.KindLineAnchor && TramLinePose(station, out Transform tram))
+                return tram;   // behind the tram hall, facing it (SkiLiftDayRules.TramCorralLocal)
             float3 s = em.GetComponentData<Transform>(station).m_Position;
             float3 dir = new float3(0f, 0f, 1f);
             if (m_BaseLoop.TryGetValue(station, out int l) && Live(m_Loops[l].Top))
@@ -2022,6 +2027,34 @@ namespace SkiResortMod.Systems
             if (heights.isCreated)
                 p.y = TerrainUtils.SampleHeight(ref heights, p);
             return new Transform(p, quaternion.LookRotationSafe(-side, math.up()));
+        }
+
+        /// <summary>The line anchor's pose at a tram base (a Shuttle loop): SkiLiftDayRules.TramCorralLocal in the station's frame on the
+        /// terrain, facing the hall (the station's -z, where the line leaves), so CorralSlot's lanes run across the axis and back from the
+        /// hall. False for any other station.</summary>
+        private bool TramLinePose(Entity station, out Transform pose)
+        {
+            pose = default;
+            if (!m_BaseLoop.TryGetValue(station, out int l) || !m_Loops[l].Shuttle || !EntityManager.HasComponent<Transform>(station))
+                return false;
+            Transform st = EntityManager.GetComponentData<Transform>(station);
+            float3 p = st.m_Position + math.mul(st.m_Rotation, SkiLiftDayRules.TramCorralLocal);
+            TerrainHeightData heights = m_Terrain.GetHeightData();
+            if (heights.isCreated)
+                p.y = TerrainUtils.SampleHeight(ref heights, p);
+            pose = new Transform(p, math.mul(st.m_Rotation, quaternion.RotateY(math.PI)));
+            return true;
+        }
+
+        /// <summary>A saved tram line anchor (older builds stood it inside the hall) moves to TramLinePose at adoption. Nothing saved
+        /// changes shape: the anchor's Transform is a vanilla component.</summary>
+        private void RePoseTramLine(Anchor a)
+        {
+            if (a.Kind != SkiCustodyRules.KindLineAnchor || !TramLinePose(a.Host, out Transform pose) || !EntityManager.HasComponent<Transform>(a.Entity))
+                return;
+            EntityManager.SetComponentData(a.Entity, pose);
+            if (EntityManager.HasComponent<InterpolatedTransform>(a.Entity))
+                EntityManager.SetComponentData(a.Entity, new InterpolatedTransform(pose));
         }
 
         private void DropAnchor(Anchor a)

@@ -1599,6 +1599,27 @@ namespace SkiResortMod.Systems
             return areaClosed && HoldsWhenClosed(type);
         }
 
+        /// <summary>ClosedForLift with the tram's summer intake: a Shuttle runs off-season only while it can take riders, that is while a
+        /// lodge stands within SkiLiftSpreadRules.TramReachM of its base (<paramref name="sightseeingIntake"/>: the sightseers come from
+        /// there; the off-season keeps that lodge open, OffSeasonRules.CloseActionOf). A tram with no such lodge would turn empty all
+        /// summer: it holds like a chairlift (and bills the held share). Loop types ignore the intake.</summary>
+        public static bool ClosedForLift(bool areaClosed, LiftTypeDef type, bool sightseeingIntake)
+        {
+            return areaClosed && (HoldsWhenClosed(type) || !sightseeingIntake);
+        }
+
+        /// <summary>A complete lift that has had no power for at least SkiCustodyRules.PowerDebounceFrames (the custody's power-cut
+        /// debounce, about 11 game minutes) cannot run: it takes no new line, its line leaves (SkiRiderSystem), and it bills the held share
+        /// (SkiMoneyRules.LiftChargeBillingOf). A shorter blip changes nothing.</summary>
+        public static bool NoPowerHeld(bool complete, bool powered, uint unpoweredFrames)
+        {
+            return complete && !powered && unpoweredFrames >= NoPowerHoldFrames;
+        }
+
+        /// <summary>The no-power hold debounce (sim frames): SkiCustodyRules.PowerDebounceFrames, kept here so the hosts without the custody
+        /// rules compile this file (LiftBatch checks the two agree).</summary>
+        public const uint NoPowerHoldFrames = 2048;
+
         /// <summary>The billing's area state: a lift bills NoOpenRun only while its area has no counted
         /// run AND the lift is held for it (<paramref name="liftHeld"/> = ClosedForLift: the season hold). A lift that runs without a counted
         /// run bills in full: the tram for summer sightseeing, and a Loop lift until the published closed state follows the

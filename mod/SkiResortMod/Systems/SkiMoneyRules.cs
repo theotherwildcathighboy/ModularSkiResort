@@ -40,6 +40,13 @@ namespace SkiResortMod.Systems
         public static LiftBilling LiftUpkeepBillingOf(bool complete, bool areaRunOpen)
             => LiftBillingOf(complete, true, areaRunOpen);
 
+        /// <summary>The lift charge's billing: a lift bills in full only while it can run. Unfinished; else NoPower once it has had no power
+        /// past the debounce (<paramref name="noPowerHeld"/>, LiftClosedRule.NoPowerHeld); else NoOpenRun while held for the season
+        /// (<paramref name="areaOpenForBilling"/> false, LiftClosedRule.AreaOpenForBilling); else Full. Every reduced billing bills
+        /// LiftReducedShare (25 %). A power blip shorter than the debounce keeps the full rate.</summary>
+        public static LiftBilling LiftChargeBillingOf(bool complete, bool noPowerHeld, bool areaOpenForBilling)
+            => LiftBillingOf(complete, !noPowerHeld, areaOpenForBilling);
+
         /// <summary>The lift's ski area has a counted run, for billing. Unknown reads true (full rate): not linked, no score yet, or the
         /// area's first score after a load still held.</summary>
         public static bool LiftAreaRunOpen(bool linked, bool scoreKnown, bool writeHeld, int runsCounted)
