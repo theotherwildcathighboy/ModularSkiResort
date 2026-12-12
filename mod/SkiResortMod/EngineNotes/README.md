@@ -116,6 +116,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiResortTourism.md`](SkiResortTourism.md) -> SkiResortTourism: the game's city tourism formula and the per-resort figures derived from it
 - [`SkiRiderSystem.DeckSeats.md`](SkiRiderSystem.DeckSeats.md) -> SkiRiderSystem.DeckSeats: visible lunch on the own seats of the lodge
 - [`SkiRiderSystem.Lunch.md`](SkiRiderSystem.Lunch.md) -> SkiRiderSystem.Lunch: the skier lunch break on top of the custody core
+- [`SkiRiderSystem.Outfits.md`](SkiRiderSystem.Outfits.md) -> SkiRiderSystem.Outfits: winter outfits for our skiers (seed + Cold, never MeshGroup)
 - [`SkiRiderSystem.md`](SkiRiderSystem.md) -> SkiRiderSystem: the custody core
 - [`SkiRunAreaTypeSystem.md`](SkiRunAreaTypeSystem.md) -> SkiRunAreaTypeSystem: why the cat track prefab is switched to AreaType Space
 - [`SkiRunBinding.md`](SkiRunBinding.md) -> SkiRunBinding: the persisted run-to-sign link and its save-format contract
