@@ -646,13 +646,15 @@ export interface EngagedModes {
   catDelete: boolean;
   /** The merge overlay is armed (the Lodges family's Merge tile: a tool, no longer a view toggle). */
   merge?: boolean;
+  /** The object tool places one of our signs (contract 100, signTool.active). */
+  sign?: boolean;
 }
 
 /** The actions a close (a click on the open family) sends to end every engaged tool: the lit tile's launch (it returns to the
  *  default tool), the tree tool's and the planner's toggles. The lift tool lights its type's tile and the cat track tool lights the Cat track
  *  tile (C# ActiveItemIndex), so their own toggles go only when no tile is lit: a toggle after the launch would open the tool again. The
  *  merge overlay is a tool (the Merge tile), so a close disarms it. */
-export type CloseCancel = "launch" | "tree" | "quickRuns" | "liftTool" | "catDelete" | "merge";
+export type CloseCancel = "launch" | "tree" | "quickRuns" | "liftTool" | "catDelete" | "merge" | "sign";
 export function closeCancel(m: EngagedModes): CloseCancel[] {
   const out: CloseCancel[] = [];
   if (m.activeId) out.push("launch");
@@ -661,6 +663,7 @@ export function closeCancel(m: EngagedModes): CloseCancel[] {
   if (!m.activeId && m.liftTool) out.push("liftTool");
   if (!m.activeId && m.catDelete) out.push("catDelete");
   if (m.merge) out.push("merge");
+  if (m.sign) out.push("sign");
   return out;
 }
 
@@ -674,8 +677,9 @@ export function stripSlots(tileCounts: readonly number[]): number {
 }
 
 /** The tool whose options the dock shows. "vanilla" = a tile that starts the game's own tool (a station, a building, the fence, a
- *  shed): the dock shows its facts. "merge" = the merge overlay armed (the Lodges family's Merge tile). */
-export type DockTool = "trail" | "bowl" | "park" | "catTrack" | "trees" | "planner" | "liftLine" | "vanilla" | "merge";
+ *  shed): the dock shows its facts. "merge" = the merge overlay armed (the Lodges family's Merge tile). "signs" = the game's object tool
+ *  placing one of our signs (the Safety family's Signs tile, contract 100). */
+export type DockTool = "trail" | "bowl" | "park" | "catTrack" | "trees" | "planner" | "liftLine" | "vanilla" | "merge" | "signs";
 
 export interface DockInput {
   activeId: string | null;
@@ -688,28 +692,34 @@ export interface DockInput {
   liftTool: boolean;
   /** The merge overlay is armed. */
   merge?: boolean;
+  /** The object tool places one of our signs (signTool.active). No build item is lit then: the sign prefabs are no build items. */
+  sign?: boolean;
 }
 
 /** The engaged tool, in activeToolKey's order: the planner and the tree tool win (their own tools), then the lift tool, the trail tool (its
- *  mode), the cat track tool (its tile or its Delete mode), then any other lit tile, then the merge overlay. Null = nothing engaged. */
+ *  mode), the cat track tool (its tile or its Delete mode), the object tool on a sign, then any other lit tile, then the merge overlay.
+ *  Null = nothing engaged. */
 export function dockTool(d: DockInput): DockTool | null {
   if (d.quickRuns) return "planner";
   if (d.tree) return "trees";
   if (d.liftTool || d.activeKind === "line") return "liftLine";
   if (d.trail.active) return d.trail.park ? "park" : d.trail.bowl ? "bowl" : "trail";
   if (d.catDelete || d.activeId === "runCatTrack") return "catTrack";
+  if (d.sign) return "signs";
   if (d.activeId) return "vanilla";
   if (d.merge) return "merge";
   return null;
 }
 
 /** The family that holds the engaged tool (its live bar while another family shows). The trail, cat track, tree and planner tools are
- *  Trails'; the lift tool (with or without a lit tile) is Lifts'; the merge overlay is Lodges'; a tile takes its tile's family (the sign: none). */
+ *  Trails'; the lift tool (with or without a lit tile) is Lifts'; the merge overlay is Lodges'; the signs are Safety's; a tile takes its tile's
+ *  family (the sign: none). */
 export function dockFamily(tool: DockTool | null, activeId: string | null, meta: readonly PickerMeta[], has?: ReadonlySet<BuildFamily>): BuildFamily | null {
   if (!tool) return null;
   if (tool === "trail" || tool === "bowl" || tool === "park" || tool === "catTrack" || tool === "trees" || tool === "planner") return "trails";
   if (tool === "liftLine") return "lifts";
   if (tool === "merge") return "lodges";
+  if (tool === "signs") return "safety";
   return familyOfItem(activeId, meta);
 }
 

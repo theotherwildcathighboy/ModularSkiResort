@@ -81,6 +81,7 @@ namespace TrailBatch
             ReliefTests();
             PlannerTests();
             SignTests();
+            PlacedSignTests();   // P14: the hand-placed signs (PlacedSigns.cs, PS-1..PS-8)
             JunctionTests();
             DeterminismTests();
             DerivedTests();   // T355b

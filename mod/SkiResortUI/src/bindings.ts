@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 99;
+export const HUB_CONTRACT = 100;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -380,6 +380,15 @@ export interface WorldPick {
   seq: number;
   kind: number;
   entity: Entity;
+}
+
+/** Contract 100: the Signs dock (the Safety family). kinds = the sign kind ids offered now (C# PlacedSignRules.Kinds: the grading
+ *  scheme's markers, then the hazard signs), costs = what the object tool charges for each, the same order. active = the kind the
+ *  vanilla object tool places now ("" = none). placeSign(id) arms a kind; the active one again or "" stops. */
+export interface SignToolState {
+  active: string;
+  kinds: string[];
+  costs: number[];
 }
 
 /** Contract 70: the Trail tile's option row. Active while the trail tool is open. `bowl` = the tool's bowl brush (else a stroke
@@ -1981,6 +1990,7 @@ export const BINDING = {
   lodgeSeats: "lodgeSeats",  // contract 80: seats and people inside per lodge
   runReplaced: "runReplaced",  // contract 32: a re-emitted run's old and new entity
   worldPick: "worldPick",  // contract 98: a world click on a trail (always observed: HubRoot)
+  signTool: "signTool",  // contract 100: the Signs dock (offered kinds, costs, the active kind)
   drawRun: "drawRun",  // contract 33: the Run tile's option row
   keyHints: "keyHints",  // contract 93: the player's keys for the build dock's status line
   mergeCard: "mergeCard",  // contract 35: the merge card
@@ -2067,6 +2077,7 @@ export const TRIGGER = {
   trailMapExport: "trailMapExport",  // contract 81: save the map as a picture (TRAIL_MAP_EXPORT_SIZE, names on or off)
   editLift: "editLift",  // contract 94: a lift row's Edit (lift, top): the lift tool on that lift, the camera flies there
   setTrailClosed: "setTrailClosed",  // contract 94: a trail row's Closed check (trail, closed)
+  placeSign: "placeSign",  // contract 100: arm the object tool with a sign kind ("" = stop)
 } as const;
 
 /**
@@ -2146,6 +2157,7 @@ export const FALLBACK = {
   lodgeSeats: EMPTY_LODGE_SEATS,
   runReplaced: { seq: 0, from: NULL_ENTITY, to: NULL_ENTITY } as RunReplaced,
   worldPick: { seq: 0, kind: 0, entity: NULL_ENTITY } as WorldPick,
+  signTool: { active: "", kinds: [], costs: [] } as SignToolState,
   drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "" } as DrawRun,
   keyHints: { trail: "", liftLine: "", build: "", catTrack: "", catDelete: "", skiWay: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "" } as KeyHints,
   mergeCard: { shown: false, building: { index: 0, version: 0 }, name: "", area: "", tier: -1, allowedMask: 0, refusal: 0, state: 6, outcome: 0, charge: [], monthly: [], near: false, geometry: true, reachM: 0, affordMask: 0 } as MergeCardState,
@@ -2224,6 +2236,8 @@ export const lodgeSeats$: ValueBinding<readonly LodgeSeatRow[]> = bindValue<read
 export const runReplaced$: ValueBinding<RunReplaced> = bindValue<RunReplaced>(GROUP, BINDING.runReplaced, FALLBACK.runReplaced);
 /** Contract 98: the last world click on a trail. Not a panel binding: HubRoot reads it with the hub closed. */
 export const worldPick$: ValueBinding<WorldPick> = bindValue<WorldPick>(GROUP, BINDING.worldPick, FALLBACK.worldPick);
+/** Contract 100: the Signs dock. Panel only (no Demand): the build strip reads it. */
+export const signTool$: ValueBinding<SignToolState> = bindValue<SignToolState>(GROUP, BINDING.signTool, FALLBACK.signTool);
 /** Contract 33 (70: the Trail tile): the option row (the Runs view shows it while the trail tool is open). */
 export const drawRun$: ValueBinding<DrawRun> = bindValue<DrawRun>(GROUP, BINDING.drawRun, FALLBACK.drawRun);
 /** Contract 93: the player's keys (the build dock's key hints). Panel only (no Demand). */
@@ -2395,6 +2409,9 @@ export const hubTriggers = {
   /** Contract 94: a trail's Closed check. C# queues TrailSystem.RequestClosed (FlagClosed only: free, undoable) and answers by pushing
    *  RunRow.closed. */
   setTrailClosed: (trail: Entity, closed: boolean): void => fire(TRIGGER.setTrailClosed, wire(trail), closed),
+  /** Contract 100: arm the vanilla object tool with a sign kind (SignToolState.kinds). The active kind again or "" stops (the
+   *  default tool). C# answers through signTool$.active. */
+  placeSign: (id: string): void => fire(TRIGGER.placeSign, id),
   /** Open (true) or close (false) the trail map. C# owns the value (trailMap$.open). */
   trailMapOpen: (open: boolean): void => fire(TRIGGER.trailMapOpen, open),
   /** Contract 74: the relief image did not show. C# logs one line and sends "" for the rest of the load: the map draws its cells. */

@@ -464,13 +464,17 @@
   const skiDay = { ready: true, areas: [dayAsh, dayEmpty(SIGN2)] };
   const residentSkiers = { known: true, seasonKnown: true, rows: 5120, onSkis: 3870, skiedThisSeason: 2140, lessonThisSeason: 310, movedUp: 655, grewUp: 412,
     advancedPlus: 905, localAdvanced: 88 };
-  const base = { hubOpen: false, contract: 99, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  // Contract 100 (r114): the Signs dock. C# offers the grading scheme's markers and the hazard signs; a sign costs 50, the rope line 100.
+  const SIGNS_NA = ["naGreen", "naBlue", "naBlack", "naDouble", "caution", "slow", "merge", "rope"];
+  const SIGNS_EU = ["euGreen", "euBlue", "euRed", "euBlack", "euRoute", "caution", "slow", "merge", "rope"];
+  const signTool = (kinds, active) => ({ active: active || "", kinds, costs: kinds.map((k) => (k === "rope" ? 100 : 50)) });
+  const base = { hubOpen: false, contract: 100, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking, lodgeSeats, buildings,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
     drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL, parkTrailName: "", pending: false, pendingBlock: "" }, mergedLodges, mergeCard,
     mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 800 }, snowCard: snowCardHidden,
-    liftRiders, convert: convertNone, trailMap: trailMapClosed,
+    liftRiders, convert: convertNone, trailMap: trailMapClosed, signTool: signTool(SIGNS_NA),
     // Contract 93 (r25 hubbuild): the player's own keys (the defaults of a fresh install; the trail tool's is Ctrl+Shift+T)
     keyHints: { trail: "Ctrl+Shift+T", liftLine: "Ctrl+Shift+L", build: "Enter", catTrack: "Ctrl+Shift+K", catDelete: "Ctrl+Shift+D", skiWay: "Ctrl+Shift+J",
       glade: "Ctrl+Shift+G", gladeDensity: "Shift+G", gladeTarget: "Alt+G", planner: "Ctrl+Shift+Q", slope: "" } };
@@ -1220,6 +1224,12 @@
     S["r26 dock: fence, priced"] = ashWith({ build: buildItems({ active: "safetyFence", built: ["school"], fencePriced: true }) });
     // r25 + r24: the Safety family's ONE snow shed tile; the 24 m shed running shows the dock's Width row (8 / 16 / 24 m)
     S["r25 dock: snow shed 24 m"] = ashWith({ build: onTile("snowShed24") });
+    // r114 (contract 100): the Signs dock: the object tool places a black diamond (North American), a red piste disc (European), the rope
+    // line (its own cost in the status line). No signs offered (the prefabs missing): no Signs tile in Safety.
+    S["r114 dock: signs, North American"] = ashWith({ signTool: signTool(SIGNS_NA, "naBlack") });
+    S["r114 dock: signs, European"] = ashWith({ gradeScheme: 1, signTool: signTool(SIGNS_EU, "euRed") });
+    S["r114 dock: signs, rope line"] = ashWith({ signTool: signTool(SIGNS_NA, "rope") });
+    S["r114: signs not offered"] = ashWith({ signTool: signTool([]) });
     // r28 families (DECISIONS 820): the ONE Lifts family's Type row. A gondola top station (a vanilla tool: the row is free), the lift tool
     // opened by its key before the first station (no lit tile: no chip lit, the row free), the same tool with a line drawn from a detachable
     // base (r31: C# sends liftLine.type, so the Detachable chip is lit and the others are locked), and the trail tool in its bowl mode (the Trail

@@ -131,11 +131,12 @@ export const FAMILY_ICON: Readonly<Partial<Record<BuildFamily, string>>> = {
 export const FAMILY_GLYPH: Readonly<Partial<Record<BuildFamily, ToolGlyphName>>> = {};
 
 /** The tool tiles. They are no build items (C# sends none): each maps to an existing trigger. Trees = the tree tool (gladeToggle), Planner =
- *  the Resort Planner (quickRunsToggle), both in Trails; Merge = the merge overlay (armMergeOverlay), in Lodges. Drawn on the ok panel
+ *  the Resort Planner (quickRunsToggle), both in Trails; Merge = the merge overlay (armMergeOverlay), in Lodges; Signs = the hand-placed
+ *  trail signs (placeSign, contract 100), in Safety, while C# offers a kind. Drawn on the ok panel
  *  only (they read non-core bindings). Their cards are glyph cards until card art exists. No Bowl tile (Bowl is a Mode chip of the trail
  *  tool, like Park). */
-export type ToolTileId = "trees" | "planner" | "merge";
-export const TOOL_TILE_GLYPH: Readonly<Record<ToolTileId, ToolGlyphName>> = { trees: "tree", planner: "planner", merge: "merge" };
+export type ToolTileId = "trees" | "planner" | "merge" | "signs";
+export const TOOL_TILE_GLYPH: Readonly<Record<ToolTileId, ToolGlyphName>> = { trees: "tree", planner: "planner", merge: "merge", signs: "signs" };
 
 /** The Trails family's tile order: the build items and the tool tiles, interleaved (a sent id or a tool tile id). Items C# did not send
  *  are skipped. */

@@ -28,6 +28,8 @@ import iconEuGreenBlue from "./icons/eugreenblue.svg";
 import iconEuRed from "./icons/eured.svg";
 import iconEuBlack from "./icons/eublack.svg";
 import iconEuRoute from "./icons/euroute.svg";
+import iconEuGreen from "./icons/eugreen.svg";
+import iconEuBlue from "./icons/eublue.svg";
 import glyphPlanner from "./toolGlyphs/planner.svg";
 import glyphMerge from "./toolGlyphs/merge.svg";
 import glyphTree from "./toolGlyphs/tree.svg";
@@ -46,6 +48,11 @@ import glyphPipe from "./toolGlyphs/parkPipe.svg";
 import glyphGroomed from "./toolGlyphs/groomed.svg";
 import glyphSnowmaking from "./toolGlyphs/snowmaking.svg";
 import glyphLights from "./toolGlyphs/lights.svg";
+import glyphSigns from "./toolGlyphs/signs.svg";
+import glyphCaution from "./toolGlyphs/caution.svg";
+import glyphSlow from "./toolGlyphs/slow.svg";
+import glyphSignMerge from "./toolGlyphs/signMerge.svg";
+import glyphRope from "./toolGlyphs/rope.svg";
 
 export interface HubIcon {
   /** The image URL: a webpack asset (coui://ui-mods/SkiResortMod-img/...) or a vanilla Media/ path. */
@@ -97,7 +104,7 @@ export const HUB_ICON_GROUPS: ReadonlyArray<{ title: LocEntry; names: readonly H
  * mask) and lift (the cabin redrawn with a 2 px rope). The game's Trash and Slope stay. The Trail map button left the strip (the header
  * owns it), so the strip has seven tools.
  */
-export type ToolGlyphName = "tree" | "planner" | "catDelete" | "skiWay" | "slope" | "lift" | "merge" | "bowl" | "shed";
+export type ToolGlyphName = "tree" | "planner" | "catDelete" | "skiWay" | "slope" | "lift" | "merge" | "bowl" | "shed" | "signs";
 export const TOOL_GLYPH: Readonly<Record<ToolGlyphName, string>> = {
   tree: glyphTree,
   planner: glyphPlanner,
@@ -108,6 +115,31 @@ export const TOOL_GLYPH: Readonly<Record<ToolGlyphName, string>> = {
   merge: glyphMerge,
   bowl: glyphBowl,   // the Bowl tool tile's glyph card; drawn nowhere (Bowl is a Mode chip), kept in the glyph set
   shed: glyphShed,   // the Hazards family's glyph card; drawn nowhere (Safety shows the Patrol HQ card), kept in the glyph set
+  signs: glyphSigns,   // the Safety family's Signs tile (hand-placed trail signs)
+};
+
+/** Contract 100: the Signs dock's kinds (bindings.ts SignToolState.kinds, C# PlacedSignRules.Kinds ids). A difficulty marker shows
+ *  its rating icon in color (`img`, the hub's own icons; `wide` = a 24 x 16 box); a hazard sign a mask glyph the stylesheet tints. */
+export interface SignKindArt {
+  src: string;
+  /** A one-color mask (a hazard sign), else a colored icon (a marker). */
+  mask: boolean;
+  wide: boolean;
+}
+export const SIGN_KIND_ART: Readonly<Record<string, SignKindArt>> = {
+  naGreen: { src: iconGreen, mask: false, wide: false },
+  naBlue: { src: iconBlue, mask: false, wide: false },
+  naBlack: { src: iconBlack, mask: false, wide: false },
+  naDouble: { src: iconDblack, mask: false, wide: true },
+  euGreen: { src: iconEuGreen, mask: false, wide: false },
+  euBlue: { src: iconEuBlue, mask: false, wide: false },
+  euRed: { src: iconEuRed, mask: false, wide: false },
+  euBlack: { src: iconEuBlack, mask: false, wide: false },
+  euRoute: { src: iconEuRoute, mask: false, wide: false },
+  caution: { src: glyphCaution, mask: true, wide: false },
+  slow: { src: glyphSlow, mask: true, wide: false },
+  merge: { src: glyphSignMerge, mask: true, wide: false },
+  rope: { src: glyphRope, mask: true, wide: false },
 };
 
 /** the park dock's palette glyphs, by PARK_PICKS index (kickers S M L, rail, kinked rail, box, wide box, halfpipe). */

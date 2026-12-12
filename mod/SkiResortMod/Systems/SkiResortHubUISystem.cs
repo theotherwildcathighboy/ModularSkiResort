@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 99;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 100;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -557,6 +557,7 @@ namespace SkiResortMod.Systems
             TrailMapExport,                  // contract 81: save the map as a picture (Int = size, Bool = names; SkiResortHubUISystem.TrailMapExport.cs)
             SetTrailPark, EditParkFeatures, ParkAutoLine, ParkClear,   // contract 90: the terrain park rows (SkiResortHubUISystem.Trails.cs; Bool = on)
             EditLift, SetTrailClosed,        // contract 94: the lift row's Edit (Entity2 = the top, may be Null), the trail's Closed (Bool)
+            PlaceSign,                       // contract 100: the Signs dock (Text = the kind id, "" = stop; SkiResortHubUISystem.Signs.cs)
         }
 
         private struct Request
@@ -905,6 +906,7 @@ namespace SkiResortMod.Systems
             AddBinding(m_Buildings);   // contract 95: every building of every area (the Buildings view and tile), panel binding, no Demand
             InitBuildings();
             AddBinding(m_WorldPickBinding = new ValueBinding<HubWorldPick>(Group, "worldPick", default));   // contract 98: not a panel binding (HubRoot, .WorldPick.cs)
+            AddBinding(m_SignToolBinding = new ValueBinding<HubSignTool>(Group, "signTool", default));   // contract 100: panel binding, no Demand (.Signs.cs)
 
             // Triggers (UI → C#): bindings.ts TRIGGER.
             AddBinding(new TriggerBinding(Group, "toggleHub", OnToggleHub));
@@ -983,6 +985,8 @@ namespace SkiResortMod.Systems
             // trail row's Closed check (TrailSystem.RequestClosed: FlagClosed). SkiResortHubUISystem.Trails.cs.
             AddBinding(new TriggerBinding<Entity, Entity>(Group, "editLift", OnEditLift));
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailClosed", OnSetTrailClosed));
+            // Contract 100: the Signs dock arms the vanilla object tool with a sign prefab (SkiResortHubUISystem.Signs.cs).
+            AddBinding(new TriggerBinding<string>(Group, "placeSign", OnPlaceSign));
 
             Mod.Log.Info($"{nameof(SkiResortHubUISystem)} created — group '{Group}', contract {HubContract}, " +
                          $"DLL stamp {s_DllStamp} (UI bundled at build: {BuildStamp.UiBundled}); 21 value bindings, " +
@@ -1071,6 +1075,7 @@ namespace SkiResortMod.Systems
                 m_RunReplacedSeq = 0;
                 m_RunReplaced.Update(default);
                 ResetWorldPick();   // contract 98: no pick, no world hover
+                ResetSignTool();    // contract 100: no sign kind armed
                 FollowsSuppressedClosed = FollowsSuppressedRule = FollowsSuppressedUser = FollowsSuppressedSoon = 0;
                 m_LastFollowAt = m_LastUserSelectAt = float.NegativeInfinity;
                 m_RuleSwitchedThisPass = false;
@@ -1631,6 +1636,9 @@ namespace SkiResortMod.Systems
                     break;
                 case RequestKind.TrailMapReliefFailed:
                     ApplyTrailMapReliefFailed("ui" + SourceSuffix(r.Source));
+                    break;
+                case RequestKind.PlaceSign:
+                    ApplyPlaceSign(r.Text, "hub" + SourceSuffix(r.Source));
                     break;
             }
         }
@@ -3378,6 +3386,7 @@ namespace SkiResortMod.Systems
             if (m_DrawRunBinding.active)
                 PushDrawRun();  // contract 70: the trail tool's mode follows its toggle key too (ValueBinding dedups)
             PushKeyHints();     // contract 93: the player's keys for the dock's status line, while observed
+            PushSignTool();     // contract 100: the Signs dock, while observed
 
             if (cityActive)
                 m_City.Update(m_Stats.City);   // our comparer dedups (struct, field by field)

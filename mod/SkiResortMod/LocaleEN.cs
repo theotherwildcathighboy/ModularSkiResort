@@ -1425,6 +1425,13 @@ namespace SkiResortMod
                 // The Buildings tab's Mergeable buildings toggle (contract 37; label MERGE_OVERLAY) and the green / gray legend beside the tile's footer and the fold's chip.
                 { "SkiResort.Hub.MERGE_TILE[Fact]", "A landmark, signature or recreation building near the trails can serve as a lodge" },
                 { "SkiResort.Hub.MERGE_TILE[Armed]", "Outlined buildings can join this ski area as lodges" },
+                // Contract 100: the Safety family's Signs tile (hand-placed trail signs) and its dock's kinds.
+                { "SkiResort.Hub.SIGNS_TILE[Name]", "Hand-placed signs" },
+                { "SkiResort.Hub.SIGNS_TILE[Fact]", "Signs you place stay when a trail's own signs are off. Trail signs keep clear of them." },
+                { "SkiResort.Hub.SIGN_KIND[Caution]", "Caution" },
+                { "SkiResort.Hub.SIGN_KIND[Slow]", "Slow" },
+                { "SkiResort.Hub.SIGN_KIND[Merge]", "Merge" },
+                { "SkiResort.Hub.SIGN_KIND[Rope]", "Rope line" },
                 { "SkiResort.Hub.MERGE_WARN[NoGeometry]", "No trails or lifts yet. Merges need one within {M}." },
                 { "SkiResort.Hub.MERGE_LEGEND[Fits]", "Tier fits" },
                 { "SkiResort.Hub.MERGE_LEGEND[TooSmall]", "Too small" },
@@ -2049,6 +2056,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.DOCK[Water]", "Water" },
                 { "SkiResort.Hub.DOCK[Garbage]", "Garbage" },
                 { "SkiResort.Hub.DOCK[SignsTip]", "A new trail gets its own trail signs at its junctions." },
+                { "SkiResort.Hub.DOCK[Difficulty]", "Difficulty" },
+                { "SkiResort.Hub.DOCK[Hazard]", "Hazard" },
                 { "SkiResort.Hub.DOCK[ParkTip]", "Terrain park features go on one groomed trail." },
                 { "SkiResort.Hub.DOCK[Create]", "Create" },
                 { "SkiResort.Hub.DOCK[Cancel]", "Cancel" },
@@ -2059,6 +2068,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUILD_LABEL[Trees]", "Trees" },
                 { "SkiResort.Hub.BUILD_LABEL[Planner]", "Planner" },
                 { "SkiResort.Hub.BUILD_LABEL[Merge]", "Merge" },
+                { "SkiResort.Hub.BUILD_LABEL[Signs]", "Signs" },
                 // The tiles' visible labels.
                 { "SkiResort.Hub.BUILD_LABEL[Base]", "Base" },
                 { "SkiResort.Hub.BUILD_LABEL[Top]", "Top" },
