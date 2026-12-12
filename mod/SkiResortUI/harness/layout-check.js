@@ -409,10 +409,13 @@
         await settle();
       }
     }
-    // 1.1 hub life (H-C): the Today card. The status line is its button while the area has a day to show; the card takes the view slot,
-    // so every page of it must fit like a view's (the pager pages it), and a second click closes it again (no card left for the next pass).
+    // 1.1 hub life (H-C): the Today card. The status line is its button while the area has a day to show. The card is the History view's
+    // first page (the status line opens History, a second click returns to the view before), so every page of it must fit like a view's.
+    // The view loop above ends on History: the check starts from the first view, so the first click opens History and not the way back.
     const statusBtn = () => q(cls("statusButton"), panel());
     if (statusBtn()) {
+      tiles()[0].click();
+      await settle();
       statusBtn().click();
       await settle();
       if (!q(cls("todayLead"), panel())) fail("the status line button did not open the Today card");
@@ -499,6 +502,16 @@
           }
         }
         out.liftTool.push({ scenario: name, fs, present: true, rowRem: Math.round(dock.getBoundingClientRect().height / rem()), rows: rows.length });
+        // r111 (playtest 2026-12-11 P10: "More options (2)" opened two facts): a fold page holds at least one control (a button in a cell)
+        const more = q(cls("dockMore"), dock);
+        if (more) {
+          more.click(); await settle();
+          const page = q("[data-dock]", q(cls("buildFooter")));
+          const ctl = page ? qa(`${cls("dockCell")} button`, page).length : 0;
+          if (ctl === 0) fail(`the dock's More options page in family ${tabName} holds no control (facts never go behind the fold)`);
+          const back = page ? q(cls("dockMore"), page) : null;
+          if (back) { back.click(); await settle(); }
+        }
       }
       // The check hovers every tile in turn. Its tooltip and the one status line must not cut.
       for (const cell of qa(cls("buildCell"), foot)) {

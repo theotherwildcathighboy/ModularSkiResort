@@ -39,7 +39,7 @@
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
 *            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass)
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -1243,6 +1243,23 @@ const R47 = [
   ["r47-04-lift-other-row-1080", 1080, { scenario: PICK, view: 2, clickLifts: ["Meadow Quad", "Lift 3"] }],
 ];
 
+// r111 (playtest 2026-12-11 P10, P16-P18, P21): the trail rows' toggles beside long names, the picked trail's stats, the shorter row
+// tooltip, a toggle's tooltip, the tram station's dock (no fold) and History opening on Today. `--list=r111` picks this list.
+const R111_LONG = "Ash Flat (runs, lifts, problems), long trail names";
+const R111 = [];
+for (const [h, fs0, tag] of [[1080, 1, "1080"], [1080, 1.25, "fs125-1080"], [2160, 1, "2160"]]) {
+  R111.push([`r111-01-trail-rows-${tag}`, h, { scenario: R111_LONG, view: 1, fs: fs0 }]);
+  R111.push([`r111-02-trail-picked-stats-${tag}`, h, { scenario: PICK, view: 1, clickRun: "Trail 2", fs: fs0 }]);
+  R111.push([`r111-03-tram-station-dock-${tag}`, h, { scenario: "r25 dock: tram base station", view: 0, fs: fs0 }]);
+  R111.push([`r111-04-history-today-${tag}`, h, { scenario: ASH, view: 6, fs: fs0 }]);
+}
+R111.push(["r111-05-row-tip-1080", 1080, { scenario: PICK, view: 1, hover: "Trail 2" }]);
+R111.push(["r111-06-toggle-tip-1080", 1080, { scenario: PICK, view: 1, hoverSel: '[class*="sr-rowToggle_"]', hoverIdx: 1 }]);
+R111.push(["r111-07-cat-track-toggle-tip-1080", 1080, { scenario: PICK, view: 1, hoverSel: '[class*="sr-rowToggle_"]', hoverIdx: 12 }]);
+R111.push(["r111-08-trail-picked-cat-track-1080", 1080, { scenario: PICK, view: 1, clickRun: "Cat Track" }]);
+R111.push(["r111-09-history-page2-1080", 1080, { scenario: ASH, view: 6, page: 2 }]);
+R111.push(["r111-10-lodge-dock-1080", 1080, { scenario: "r25 dock: vanilla lodge", view: 0 }]);
+
 async function shots(b, base, dir, list) {
   fs.mkdirSync(dir, { recursive: true });
   for (const [file, h, p0] of list) {
@@ -1510,6 +1527,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r37")) { await shots(b, base, path.resolve(shotsArg), R37); return 0; }
     if (shotsArg && process.argv.includes("--list=r65")) { await shots(b, base, path.resolve(shotsArg), R65); return 0; }
     if (shotsArg && process.argv.includes("--list=r103")) { await shots(b, base, path.resolve(shotsArg), R103); return 0; }
+    if (shotsArg && process.argv.includes("--list=r111")) { await shots(b, base, path.resolve(shotsArg), R111); return 0; }
     if (shotsArg && process.argv.includes("--list=r47")) { await shots(b, base, path.resolve(shotsArg), R47); return 0; }
     if (shotsArg && process.argv.includes("--list=r33")) { await shots(b, base, path.resolve(shotsArg), R33); return 0; }
     if (shotsArg) {

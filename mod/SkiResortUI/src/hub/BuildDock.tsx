@@ -4,7 +4,8 @@
  * footer (core `build` only) never mounts a non-core subscription.
  * - The dock takes the tile row's place and height while a tool runs: the active tile at the left (a click stops the tool), a hairline, then
  *   DOCK_ROWS rows of labeled cells (label left, control right; hubRules.dockLayout). Cells past two rows go to a second page behind the
- *   "More options (n)" fold (dockMore$), so the dock never grows and never scrolls.
+ *   "More options (n)" fold (dockMore$), so the dock never grows and never scrolls. A second page of facts alone drops instead (r111):
+ *   the fold always opens an option.
  * - One cell builder per tool (trail, bowl, park, cat track, trees, planner, lift line, a vanilla tool's facts; the merge overlay has none).
  *   A lift station or line adds the Type row (one chip per complete lift type; locked while a line is drawn). Each control is a cs2/ui
  *   Button with focusKey={FOCUS_DISABLED} in its own Tip (one focusable child per vanilla Tooltip).
@@ -21,7 +22,7 @@ import type { DrawRun, GladeState, KeyHints, LiftLineState, MergeOverlayState, Q
 import type { Translate } from "../l10n";
 import { BUILD_ITEMS, buildMeta } from "./buildItems";
 import type { OrderedBuildItem } from "./buildItems";
-import { DOCK_COLUMNS, DOCK_ROWS, GLADE_STOPS, PLANNER_STEPS, RULE_DIST_M, dockLayout, liftTypeChip, liftTypeLocked } from "./hubRules";
+import { DOCK_COLUMNS, DOCK_ROWS, GLADE_STOPS, PLANNER_STEPS, RULE_DIST_M, dockLayout, line1Variant, liftTypeChip, liftTypeLocked } from "./hubRules";
 import type { DockTool, KeyHint } from "./hubRules";
 import { dockMore$ } from "./hubState";
 import { BUILD_LABEL, HUB_FMT, HUB_LOC, KEY_WORD, LIFT_TYPE, gladeLevelEntry } from "./hubText";
@@ -42,6 +43,8 @@ export interface DockCell {
   wide?: boolean;
   /** A fact cell: its value keeps its whole width and the label gives way (shrinks, then ellipsis). */
   fact?: boolean;
+  /** A cell that holds no control (a dim note, a step readout); a fact cell holds none either. A fold page never holds these alone. */
+  info?: boolean;
   control: JSX.Element;
 }
 
@@ -147,14 +150,14 @@ function trailCells(draw: DrawRun, t: Translate): DockCell[] {
 }
 
 function bowlCells(draw: DrawRun, t: Translate): DockCell[] {
-  return [modeCell(draw, t), { key: "note", label: "", wide: true, control: <Fact dim>{t(HUB_LOC.trailBowlNote)}</Fact> }];
+  return [modeCell(draw, t), { key: "note", label: "", wide: true, info: true, control: <Fact dim>{t(HUB_LOC.trailBowlNote)}</Fact> }];
 }
 
 function parkCells(draw: DrawRun, t: Translate): DockCell[] {
   const picking = draw.parkPicking || draw.parkTrailName === "";
   return [
     modeCell(draw, t),
-    { key: "trail", label: t(HUB_LOC.dockTrail), control: <Fact dim={picking}>{picking ? t(HUB_LOC.dockNoTrail) : draw.parkTrailName}</Fact> },
+    { key: "trail", label: t(HUB_LOC.dockTrail), info: true, control: <Fact dim={picking}>{picking ? t(HUB_LOC.dockNoTrail) : draw.parkTrailName}</Fact> },
     {
       key: "feature", label: t(HUB_LOC.dockFeature), wide: true,
       control: (
@@ -214,7 +217,7 @@ function treeCells(g: GladeState, t: Translate): DockCell[] {
 
 function plannerCells(q: QuickRunsState, t: Translate): DockCell[] {
   const steps = PLANNER_STEPS.map((s) => ({ key: s, label: t(STEP_TEXT[s]), tip: STEP_TIP[s] ? t(STEP_TIP[s]!) : undefined }));
-  return [{ key: "step", label: t(HUB_LOC.dockStep), wide: true, control: <Steps steps={steps} now={plannerNow(q)} /> }];
+  return [{ key: "step", label: t(HUB_LOC.dockStep), wide: true, info: true, control: <Steps steps={steps} now={plannerNow(q)} /> }];
 }
 
 /** The lift tool's step: PickBase 0, PickTop 1, then the towers (Edit, Emitted, Applying). */
@@ -249,7 +252,7 @@ function liftCells(line: LiftLineState, active: OrderedBuildItem | null, types: 
   const lit = liftTypeChip(active ? active.id : null, types.map((s) => [s.id, buildMeta(s.id)?.liftType ?? ""] as const), line.active ? line.type : "");
   const type = typeCell(types, lit, liftTypeLocked(line.active, line.state), t);
   if (type) cells.push(type);
-  cells.push({ key: "step", label: t(HUB_LOC.dockStep), wide: true, control: <Steps steps={steps} now={liftStepIndex(line.state)} /> });
+  cells.push({ key: "step", label: t(HUB_LOC.dockStep), wide: true, info: true, control: <Steps steps={steps} now={liftStepIndex(line.state)} /> });
   // The lift costs read "<money> per km of line": one cell each over the whole row.
   if (active) for (const f of costFacts(active, t)) cells.push({ key: "f" + cells.length, label: f.label, wide: true, fact: true, control: <Fact>{f.value}</Fact> });
   return cells;
@@ -270,15 +273,27 @@ function vanillaCells(active: OrderedBuildItem, siblings: readonly OrderedBuildI
       <Seg items={siblings.map((s) => ({ key: s.id, label: t(BUILD_LABEL[s.id] ?? labelEntry(s.id)), on: s.id === active.id, onSelect: () => hubTriggers.launch(s.id) }))} />
     ) });
   }
-  const station = kindOf(active.id) === "station";
-  const lift = station || kindOf(active.id) === "line";   // lift costs read "<money> per km of line": whole row
-  // A station's monthly fact is a sentence (the whole lift is billed by length): the tile's tooltip carries it, the dock does not
-  // (it would run under More options).
-  const costs = costFacts(active, t);
-  for (const f of station ? costs.slice(0, 1) : costs) cells.push({ key: "c" + cells.length, label: f.label, wide: lift || kindOf(active.id) === "fence", fact: true, control: <Fact>{f.value}</Fact> });
-  for (const f of drawFacts(active.id, t, true)) cells.push({ key: "d" + cells.length, label: f.label, fact: true, control: <Fact>{f.value}</Fact> });
+  const kind = kindOf(active.id);
   const terrain = terrainLine(active.id);
-  if (terrain) cells.push({ key: "terrain", label: "", wide: true, control: <Fact dim>{t(terrain)}</Fact> });
+  // A fold never opens facts alone. The status line names the one-time cost ("<name> · <cost>",
+  // Line1), so the dock does not repeat it. A station: its power and terrain as ONE fact line under the Type row (its monthly fact is a
+  // sentence, the whole lift is billed by length: the tile's tooltip carries it). Every fact past the first page drops (dockLayout), never
+  // behind the fold: the tile's tooltip has them all, so the terrain line comes before the draws.
+  if (kind === "station") {
+    const power = drawFacts(active.id, t, true)[0];
+    if (power || terrain) {
+      cells.push({ key: "facts", label: power ? power.label : "", wide: true, fact: true, control: (
+        <Fact dim={!power}>{power ? <>{power.value}{terrain ? <>{" · "}{t(terrain)}</> : null}</> : t(terrain!)}</Fact>
+      ) });
+    }
+    return cells;
+  }
+  const costs = costFacts(active, t);
+  const shown = line1Variant(kind, active.item) === "cost" ? costs.filter((f) => f.label !== t(HUB_LOC.buildTipOnce)) : costs;
+  const lift = kind === "line";   // lift costs read "<money> per km of line": whole row
+  for (const f of shown) cells.push({ key: "c" + cells.length, label: f.label, wide: lift || kind === "fence", fact: true, control: <Fact>{f.value}</Fact> });
+  if (terrain) cells.push({ key: "terrain", label: "", fact: true, control: <Fact dim>{t(terrain)}</Fact> });
+  for (const f of drawFacts(active.id, t, true)) cells.push({ key: "d" + cells.length, label: f.label, fact: true, control: <Fact>{f.value}</Fact> });
   return cells;
 }
 
@@ -301,7 +316,7 @@ export function dockCells(tool: DockTool, d: DockInfo | null, active: OrderedBui
 /* ---- the dock ------------------------------------------------------------------------------------------------------------------ */
 
 export function Dock({ tile, cells, more, t }: { tile: TileView | null; cells: readonly DockCell[]; more: boolean; t: Translate }): JSX.Element {
-  const layout = dockLayout(cells.map((c) => (c.wide ? DOCK_COLUMNS : 1)), more);
+  const layout = dockLayout(cells.map((c) => (c.wide ? DOCK_COLUMNS : 1)), more, cells.map((c) => !c.fact && !c.info));
   // The fold page holds fewer rows than DOCK_ROWS: the fold button gets a row of its own, so a long fact keeps its row (the lift line's
   // monthly cost would run under the button).
   const rows: readonly (readonly number[])[] = layout.fold && layout.rows.length < DOCK_ROWS ? [...layout.rows, []] : layout.rows;

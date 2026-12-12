@@ -455,14 +455,24 @@ a07-runs-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; rad
 a07-runs-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-1080 | control | pisteToggle.h-selected "Ground colors" | h=19.2; pad=1 4 1 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-1080 | control | runFly "1 Ash Flat Meadow↑1.4 km000 " | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a07-runs-1080 | control | rowToggle.rowToggleOn.h-selected | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a07-runs-1080 | control | rowToggle | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a07-runs-1080 | control | rowToggle #2 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a07-runs-1080 | control | h-iconbtn.rowPen | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-1080 | control | runFly "Trail 2↑2.2 km000 m0.0 km00." | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a07-runs-1080 | control | rowToggle.rowToggleOn.h-selected #2 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a07-runs-1080 | control | rowToggle.rowToggleOn.h-selected #3 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a07-runs-1080 | control | rowToggle #3 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a07-runs-1080 | control | h-iconbtn.rowPen #2 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-1080 | control | runFly "3 North Face1.8 km000 m0.0 k" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a07-runs-1080 | control | rowToggle #4 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a07-runs-1080 | control | h-iconbtn.rowPen #3 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-1080 | control | runFly "Trail 4↑960 m000 m0.0 km00.0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a07-runs-1080 | control | rowToggle.rowToggleOn.h-selected #4 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
 a07-runs-1080 | control | h-iconbtn.rowPen #4 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-1080 | control | runFly "Cat Track↑2.4 km000 m0.0 km0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a07-runs-1080 | control | rowToggle.rowToggleOn.h-selected #5 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a07-runs-1080 | control | rowToggle #5 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a07-runs-1080 | control | h-iconbtn.rowPen #5 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -508,14 +518,24 @@ a07-runs-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; rad
 a07-runs-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-2160 | control | pisteToggle.h-selected "Ground colors" | h=19.2; pad=0.5 4 0.5 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-2160 | control | runFly "1 Ash Flat Meadow↑1.4 km000 " | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a07-runs-2160 | control | rowToggle.rowToggleOn.h-selected | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a07-runs-2160 | control | rowToggle | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a07-runs-2160 | control | rowToggle #2 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a07-runs-2160 | control | h-iconbtn.rowPen | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-2160 | control | runFly "Trail 2↑2.2 km000 m0.0 km00." | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a07-runs-2160 | control | rowToggle.rowToggleOn.h-selected #2 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a07-runs-2160 | control | rowToggle.rowToggleOn.h-selected #3 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a07-runs-2160 | control | rowToggle #3 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a07-runs-2160 | control | h-iconbtn.rowPen #2 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-2160 | control | runFly "3 North Face1.8 km000 m0.0 k" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a07-runs-2160 | control | rowToggle #4 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a07-runs-2160 | control | h-iconbtn.rowPen #3 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-2160 | control | runFly "Trail 4↑960 m000 m0.0 km00.0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a07-runs-2160 | control | rowToggle.rowToggleOn.h-selected #4 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
 a07-runs-2160 | control | h-iconbtn.rowPen #4 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-2160 | control | runFly "Cat Track↑2.4 km000 m0.0 km0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a07-runs-2160 | control | rowToggle.rowToggleOn.h-selected #5 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a07-runs-2160 | control | rowToggle #5 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a07-runs-2160 | control | h-iconbtn.rowPen #5 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -1028,7 +1048,7 @@ a11-history-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; font
 a11-history-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a11-history-1080 | control | h-iconbtn.h-selected.headerButton.headerButtonOn | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(75, 195, 241); border=-
 a11-history-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a11-history-1080 | control | statusButton "Open64 cm · 88%" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a11-history-1080 | control | statusButton.buttonOn "Open64 cm · 88%" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgb(75, 195, 241)
 a11-history-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a11-history-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a11-history-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1037,12 +1057,7 @@ a11-history-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; r
 a11-history-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a11-history-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a11-history-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a11-history-1080 | control | h-btn.h-selected.segButton.histSeg.buttonOn "This ski area" | h=26; pad=6 5 6 5; font=14; radius=4; bg=rgb(30, 131, 170); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
-a11-history-1080 | control | h-btn.segButton.histSeg.histSegNext "Whole city" | h=26; pad=6 5 6 5; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
-a11-history-1080 | control | h-btn.h-selected.segButton.histSeg.buttonOn "12 months" | h=26; pad=6 5 6 5; font=14; radius=4; bg=rgb(30, 131, 170); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
-a11-history-1080 | control | h-btn.segButton.histSeg.histSegNext "This season vs last" | h=26; pad=6 5 6 5; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
-a11-history-1080 | control | h-btn.segButton.histSeg.histSegNext "By season" | h=26; pad=6 5 6 5; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
-a11-history-1080 | control | pagerButton.pagerButtonText "This season" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a11-history-1080 | control | pagerButton.pagerButtonText "Guests" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a11-history-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a11-history-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -1060,14 +1075,13 @@ a11-history-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restau
 a11-history-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a11-history-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a11-history-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
-a11-history-1080 | font | 12 | buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel histAxisCell histGutterSize histLegendText histScaleLabel histScaleLabel.histScaleBottom histScaleLabel.histScaleMid histVs keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
-a11-history-1080 | font | 14 | h-btn.h-selected.segButton.histSeg.buttonOn h-btn.segButton.histSeg.histSegNext infoLabel infoValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText
+a11-history-1080 | font | 12 | buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
+a11-history-1080 | font | 14 | infoLabel infoValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText todayEventDim todayEventText todayName
 a11-history-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue
 a11-history-1080 | font | 22 | h-panel-close
-a11-history-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn statusText tileValue
-a11-history-1080 | color | rgb(255, 255, 255) | h-btn.h-selected.segButton.histSeg.buttonOn h-btn.segButton.histSeg.histSegNext
+a11-history-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn statusText tileValue todayEventText todayName
 a11-history-1080 | color | rgb(75, 195, 241) | busCardTitle pagerLabel.pagerLabelNext problemMoreButton
-a11-history-1080 | color | rgba(240, 251, 255, 0.7) | div dockChip.dockChipNext dockLabel famLabel histAxisCell histGutterSize histLegendText histScaleLabel histScaleLabel.histScaleBottom histScaleLabel.histScaleMid histVs infoLabel mergeTierFee pickerLabel tileCaption
+a11-history-1080 | color | rgba(240, 251, 255, 0.7) | div dockChip.dockChipNext dockLabel famLabel infoLabel mergeTierFee pickerLabel stableValue tileCaption todayEventDim
 a11-history-2160 | control | h-iconbtn.headerButton | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a11-history-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; radius=4; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a11-history-2160 | control | h-iconbtn.headerButton #2 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
@@ -1076,7 +1090,7 @@ a11-history-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; font
 a11-history-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a11-history-2160 | control | h-iconbtn.h-selected.headerButton.headerButtonOn | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(75, 195, 241); border=-
 a11-history-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a11-history-2160 | control | statusButton "Open64 cm · 88%" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a11-history-2160 | control | statusButton.buttonOn "Open64 cm · 88%" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgb(75, 195, 241)
 a11-history-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a11-history-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a11-history-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1085,12 +1099,7 @@ a11-history-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; r
 a11-history-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a11-history-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a11-history-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a11-history-2160 | control | h-btn.h-selected.segButton.histSeg.buttonOn "This ski area" | h=26; pad=6 5 6 5; font=14; radius=4; bg=rgb(30, 131, 170); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a11-history-2160 | control | h-btn.segButton.histSeg.histSegNext "Whole city" | h=26; pad=6 5 6 5; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a11-history-2160 | control | h-btn.h-selected.segButton.histSeg.buttonOn "12 months" | h=26; pad=6 5 6 5; font=14; radius=4; bg=rgb(30, 131, 170); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a11-history-2160 | control | h-btn.segButton.histSeg.histSegNext "This season vs last" | h=26; pad=6 5 6 5; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a11-history-2160 | control | h-btn.segButton.histSeg.histSegNext "By season" | h=26; pad=6 5 6 5; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a11-history-2160 | control | pagerButton.pagerButtonText "This season" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a11-history-2160 | control | pagerButton.pagerButtonText "Guests" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a11-history-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a11-history-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -1108,14 +1117,13 @@ a11-history-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restau
 a11-history-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a11-history-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a11-history-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a11-history-2160 | font | 12 | buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel histAxisCell histGutterSize histLegendText histScaleLabel histScaleLabel.histScaleBottom histScaleLabel.histScaleMid histVs keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
-a11-history-2160 | font | 14 | h-btn.h-selected.segButton.histSeg.buttonOn h-btn.segButton.histSeg.histSegNext infoLabel infoValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText
+a11-history-2160 | font | 12 | buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
+a11-history-2160 | font | 14 | infoLabel infoValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText todayEventDim todayEventText todayName
 a11-history-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue
 a11-history-2160 | font | 22 | h-panel-close
-a11-history-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn statusText tileValue
-a11-history-2160 | color | rgb(255, 255, 255) | h-btn.h-selected.segButton.histSeg.buttonOn h-btn.segButton.histSeg.histSegNext
+a11-history-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn statusText tileValue todayEventText todayName
 a11-history-2160 | color | rgb(75, 195, 241) | busCardTitle pagerLabel.pagerLabelNext problemMoreButton
-a11-history-2160 | color | rgba(240, 251, 255, 0.7) | div dockChip.dockChipNext dockLabel famLabel histAxisCell histGutterSize histLegendText histScaleLabel histScaleLabel.histScaleBottom histScaleLabel.histScaleMid histVs infoLabel mergeTierFee pickerLabel tileCaption
+a11-history-2160 | color | rgba(240, 251, 255, 0.7) | div dockChip.dockChipNext dockLabel famLabel infoLabel mergeTierFee pickerLabel stableValue tileCaption todayEventDim
 a12-tab-lifts-1080 | control | h-iconbtn.headerButton | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a12-tab-lifts-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; radius=4; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-1080 | control | h-iconbtn.headerButton #2 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
@@ -1716,14 +1724,24 @@ a18-planner-1080 | control | planRow.h-selected "Existing lift · Fixed-grip ·"
 a18-planner-1080 | control | planRow.h-selected "Other trails002Cat tracks: 6" | h=35.2; pad=2 10 2 10; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-1080 | control | pisteToggle.h-selected "Ground colors" | h=19.2; pad=1 4 1 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-1080 | control | runFly "1 Ash Flat Meadow↑1.4 km000 " | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a18-planner-1080 | control | rowToggle.rowToggleOn.h-selected | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a18-planner-1080 | control | rowToggle | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a18-planner-1080 | control | rowToggle #2 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a18-planner-1080 | control | h-iconbtn.rowPen | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-1080 | control | runFly "Trail 2↑2.2 km000 m0.0 km00." | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a18-planner-1080 | control | rowToggle.rowToggleOn.h-selected #2 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a18-planner-1080 | control | rowToggle.rowToggleOn.h-selected #3 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a18-planner-1080 | control | rowToggle #3 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a18-planner-1080 | control | h-iconbtn.rowPen #2 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-1080 | control | runFly "3 North Face1.8 km000 m0.0 k" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a18-planner-1080 | control | rowToggle #4 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a18-planner-1080 | control | h-iconbtn.rowPen #3 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-1080 | control | runFly "Trail 4↑960 m000 m0.0 km00.0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a18-planner-1080 | control | rowToggle.rowToggleOn.h-selected #4 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
 a18-planner-1080 | control | h-iconbtn.rowPen #4 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-1080 | control | runFly "Cat Track↑2.4 km000 m0.0 km0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a18-planner-1080 | control | rowToggle.rowToggleOn.h-selected #5 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a18-planner-1080 | control | rowToggle #5 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a18-planner-1080 | control | h-iconbtn.rowPen #5 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a18-planner-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -1783,14 +1801,24 @@ a18-planner-2160 | control | planRow.h-selected "Existing lift · Fixed-grip ·"
 a18-planner-2160 | control | planRow.h-selected "Other trails002Cat tracks: 6" | h=35.2; pad=2 10 2 10; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-2160 | control | pisteToggle.h-selected "Ground colors" | h=19.2; pad=0.5 4 0.5 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-2160 | control | runFly "1 Ash Flat Meadow↑1.4 km000 " | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a18-planner-2160 | control | rowToggle.rowToggleOn.h-selected | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a18-planner-2160 | control | rowToggle | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a18-planner-2160 | control | rowToggle #2 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a18-planner-2160 | control | h-iconbtn.rowPen | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-2160 | control | runFly "Trail 2↑2.2 km000 m0.0 km00." | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a18-planner-2160 | control | rowToggle.rowToggleOn.h-selected #2 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a18-planner-2160 | control | rowToggle.rowToggleOn.h-selected #3 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a18-planner-2160 | control | rowToggle #3 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a18-planner-2160 | control | h-iconbtn.rowPen #2 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-2160 | control | runFly "3 North Face1.8 km000 m0.0 k" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a18-planner-2160 | control | rowToggle #4 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a18-planner-2160 | control | h-iconbtn.rowPen #3 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-2160 | control | runFly "Trail 4↑960 m000 m0.0 km00.0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a18-planner-2160 | control | rowToggle.rowToggleOn.h-selected #4 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
 a18-planner-2160 | control | h-iconbtn.rowPen #4 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-2160 | control | runFly "Cat Track↑2.4 km000 m0.0 km0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a18-planner-2160 | control | rowToggle.rowToggleOn.h-selected #5 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a18-planner-2160 | control | rowToggle #5 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a18-planner-2160 | control | h-iconbtn.rowPen #5 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a18-planner-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -1835,64 +1863,124 @@ a19-runs-big-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14;
 a19-runs-big-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a19-runs-big-1080 | control | pisteToggle.h-selected "Ground colors" | h=19.2; pad=1 4 1 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a19-runs-big-1080 | control | runFly "1 Trail 1↑1.4 km000 m0.0 km0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #2 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "Lower Meadow Traverse 2↑2.2 " | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #2 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #3 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #3 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #2 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "3 Summit Chute 31.8 km000 m0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle #4 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #3 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "Trail 4↑960 m000 m0.0 km00.0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #4 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #4 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "Lower Meadow Traverse 5↑2.4 " | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #5 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #5 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #5 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "1 Summit Chute 6↑1.4 km000 m" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #6 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #6 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #7 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #6 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "Trail 7↑2.2 km000 m0.0 km00." | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #7 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #8 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #8 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #7 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "3 Lower Meadow Traverse 81.8" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle #9 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #8 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "Summit Chute 9↑960 m000 m0.0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #9 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #9 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "Trail 10↑2.4 km000 m0.0 km00" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #10 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #10 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #10 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "1 Lower Meadow Traverse 11↑1" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #11 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #11 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #12 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #11 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "Summit Chute 12↑2.2 km000 m0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #12 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #13 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #13 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #12 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "3 Trail 131.8 km000 m0.0 km0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle #14 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #13 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "Lower Meadow Traverse 14↑960" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #14 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #14 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "Summit Chute 15↑2.4 km000 m0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #15 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #15 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #15 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "1 Trail 16↑1.4 km000 m0.0 km" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #16 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #16 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #17 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #16 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "Lower Meadow Traverse 17↑2.2" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #17 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #18 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #18 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #17 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "3 Summit Chute 181.8 km000 m" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle #19 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #18 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "Trail 19↑960 m000 m0.0 km00." | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #19 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #19 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "Lower Meadow Traverse 20↑2.4" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #20 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #20 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #20 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "1 Summit Chute 21↑1.4 km000 " | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #21 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #21 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #22 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #21 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "Trail 22↑2.2 km000 m0.0 km00" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #22 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #23 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #23 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #22 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "3 Lower Meadow Traverse 231." | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle #24 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #23 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "Summit Chute 24↑960 m000 m0." | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #24 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #24 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "Trail 25↑2.4 km000 m0.0 km00" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #25 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #25 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #25 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "1 Lower Meadow Traverse 26↑1" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #26 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #26 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #27 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #26 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "Summit Chute 27↑2.2 km000 m0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #27 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #28 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #28 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #27 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "3 Trail 281.8 km000 m0.0 km0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle #29 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #28 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "Lower Meadow Traverse 29↑960" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #29 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #29 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "Summit Chute 30↑2.4 km000 m0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | rowToggle.rowToggleOn.h-selected #30 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-1080 | control | rowToggle #30 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #30 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a19-runs-big-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -1938,64 +2026,124 @@ a19-runs-big-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14;
 a19-runs-big-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a19-runs-big-2160 | control | pisteToggle.h-selected "Ground colors" | h=19.2; pad=0.5 4 0.5 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a19-runs-big-2160 | control | runFly "1 Trail 1↑1.4 km000 m0.0 km0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #2 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "Lower Meadow Traverse 2↑2.2 " | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #2 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #3 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #3 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #2 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "3 Summit Chute 31.8 km000 m0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle #4 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #3 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "Trail 4↑960 m000 m0.0 km00.0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #4 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #4 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "Lower Meadow Traverse 5↑2.4 " | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #5 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #5 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #5 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "1 Summit Chute 6↑1.4 km000 m" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #6 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #6 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #7 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #6 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "Trail 7↑2.2 km000 m0.0 km00." | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #7 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #8 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #8 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #7 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "3 Lower Meadow Traverse 81.8" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle #9 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #8 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "Summit Chute 9↑960 m000 m0.0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #9 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #9 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "Trail 10↑2.4 km000 m0.0 km00" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #10 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #10 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #10 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "1 Lower Meadow Traverse 11↑1" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #11 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #11 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #12 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #11 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "Summit Chute 12↑2.2 km000 m0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #12 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #13 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #13 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #12 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "3 Trail 131.8 km000 m0.0 km0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle #14 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #13 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "Lower Meadow Traverse 14↑960" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #14 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #14 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "Summit Chute 15↑2.4 km000 m0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #15 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #15 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #15 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "1 Trail 16↑1.4 km000 m0.0 km" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #16 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #16 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #17 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #16 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "Lower Meadow Traverse 17↑2.2" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #17 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #18 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #18 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #17 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "3 Summit Chute 181.8 km000 m" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle #19 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #18 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "Trail 19↑960 m000 m0.0 km00." | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #19 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #19 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "Lower Meadow Traverse 20↑2.4" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #20 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #20 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #20 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "1 Summit Chute 21↑1.4 km000 " | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #21 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #21 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #22 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #21 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "Trail 22↑2.2 km000 m0.0 km00" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #22 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #23 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #23 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #22 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "3 Lower Meadow Traverse 231." | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle #24 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #23 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "Summit Chute 24↑960 m000 m0." | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #24 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #24 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "Trail 25↑2.4 km000 m0.0 km00" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #25 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #25 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #25 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "1 Lower Meadow Traverse 26↑1" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #26 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #26 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #27 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #26 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "Summit Chute 27↑2.2 km000 m0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #27 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #28 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #28 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #27 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "3 Trail 281.8 km000 m0.0 km0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle #29 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #28 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "Lower Meadow Traverse 29↑960" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #29 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #29 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "Summit Chute 30↑2.4 km000 m0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | rowToggle.rowToggleOn.h-selected #30 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a19-runs-big-2160 | control | rowToggle #30 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #30 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a19-runs-big-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -2131,14 +2279,24 @@ a21-trail-map-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14
 a21-trail-map-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-1080 | control | pisteToggle.h-selected "Ground colors" | h=19.2; pad=1 4 1 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-1080 | control | runFly "1 Ash Flat Meadow↑1.4 km000 " | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a21-trail-map-1080 | control | rowToggle.rowToggleOn.h-selected | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a21-trail-map-1080 | control | rowToggle | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a21-trail-map-1080 | control | rowToggle #2 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a21-trail-map-1080 | control | h-iconbtn.rowPen | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a21-trail-map-1080 | control | runFly "Trail 2↑2.2 km000 m0.0 km00." | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a21-trail-map-1080 | control | rowToggle.rowToggleOn.h-selected #2 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a21-trail-map-1080 | control | rowToggle.rowToggleOn.h-selected #3 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a21-trail-map-1080 | control | rowToggle #3 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a21-trail-map-1080 | control | h-iconbtn.rowPen #2 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a21-trail-map-1080 | control | runFly "3 North Face1.8 km000 m0.0 k" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a21-trail-map-1080 | control | rowToggle #4 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a21-trail-map-1080 | control | h-iconbtn.rowPen #3 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a21-trail-map-1080 | control | runFly "Trail 4↑960 m000 m0.0 km00.0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a21-trail-map-1080 | control | rowToggle.rowToggleOn.h-selected #4 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
 a21-trail-map-1080 | control | h-iconbtn.rowPen #4 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a21-trail-map-1080 | control | runFly "Cat Track↑2.4 km000 m0.0 km0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a21-trail-map-1080 | control | rowToggle.rowToggleOn.h-selected #5 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a21-trail-map-1080 | control | rowToggle #5 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a21-trail-map-1080 | control | h-iconbtn.rowPen #5 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a21-trail-map-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a21-trail-map-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -2199,14 +2357,24 @@ a21-trail-map-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14
 a21-trail-map-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-2160 | control | pisteToggle.h-selected "Ground colors" | h=19.2; pad=0.5 4 0.5 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-2160 | control | runFly "1 Ash Flat Meadow↑1.4 km000 " | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a21-trail-map-2160 | control | rowToggle.rowToggleOn.h-selected | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a21-trail-map-2160 | control | rowToggle | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a21-trail-map-2160 | control | rowToggle #2 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a21-trail-map-2160 | control | h-iconbtn.rowPen | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a21-trail-map-2160 | control | runFly "Trail 2↑2.2 km000 m0.0 km00." | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a21-trail-map-2160 | control | rowToggle.rowToggleOn.h-selected #2 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a21-trail-map-2160 | control | rowToggle.rowToggleOn.h-selected #3 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a21-trail-map-2160 | control | rowToggle #3 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a21-trail-map-2160 | control | h-iconbtn.rowPen #2 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a21-trail-map-2160 | control | runFly "3 North Face1.8 km000 m0.0 k" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a21-trail-map-2160 | control | rowToggle #4 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a21-trail-map-2160 | control | h-iconbtn.rowPen #3 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a21-trail-map-2160 | control | runFly "Trail 4↑960 m000 m0.0 km00.0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a21-trail-map-2160 | control | rowToggle.rowToggleOn.h-selected #4 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
 a21-trail-map-2160 | control | h-iconbtn.rowPen #4 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a21-trail-map-2160 | control | runFly "Cat Track↑2.4 km000 m0.0 km0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a21-trail-map-2160 | control | rowToggle.rowToggleOn.h-selected #5 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a21-trail-map-2160 | control | rowToggle #5 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a21-trail-map-2160 | control | h-iconbtn.rowPen #5 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a21-trail-map-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a21-trail-map-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -2267,14 +2435,24 @@ a22-trail-map-panorama-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2
 a22-trail-map-panorama-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-1080 | control | pisteToggle.h-selected "Ground colors" | h=19.2; pad=1 4 1 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-1080 | control | runFly "1 Ash Flat Meadow↑1.4 km000 " | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a22-trail-map-panorama-1080 | control | rowToggle.rowToggleOn.h-selected | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a22-trail-map-panorama-1080 | control | rowToggle | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a22-trail-map-panorama-1080 | control | rowToggle #2 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-1080 | control | h-iconbtn.rowPen | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-1080 | control | runFly "Trail 2↑2.2 km000 m0.0 km00." | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a22-trail-map-panorama-1080 | control | rowToggle.rowToggleOn.h-selected #2 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a22-trail-map-panorama-1080 | control | rowToggle.rowToggleOn.h-selected #3 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a22-trail-map-panorama-1080 | control | rowToggle #3 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-1080 | control | h-iconbtn.rowPen #2 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-1080 | control | runFly "3 North Face1.8 km000 m0.0 k" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a22-trail-map-panorama-1080 | control | rowToggle #4 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-1080 | control | h-iconbtn.rowPen #3 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-1080 | control | runFly "Trail 4↑960 m000 m0.0 km00.0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a22-trail-map-panorama-1080 | control | rowToggle.rowToggleOn.h-selected #4 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-1080 | control | h-iconbtn.rowPen #4 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-1080 | control | runFly "Cat Track↑2.4 km000 m0.0 km0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a22-trail-map-panorama-1080 | control | rowToggle.rowToggleOn.h-selected #5 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a22-trail-map-panorama-1080 | control | rowToggle #5 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-1080 | control | h-iconbtn.rowPen #5 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a22-trail-map-panorama-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -2343,14 +2521,24 @@ a22-trail-map-panorama-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2
 a22-trail-map-panorama-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-2160 | control | pisteToggle.h-selected "Ground colors" | h=19.2; pad=0.5 4 0.5 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-2160 | control | runFly "1 Ash Flat Meadow↑1.4 km000 " | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a22-trail-map-panorama-2160 | control | rowToggle.rowToggleOn.h-selected | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a22-trail-map-panorama-2160 | control | rowToggle | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a22-trail-map-panorama-2160 | control | rowToggle #2 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-2160 | control | h-iconbtn.rowPen | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-2160 | control | runFly "Trail 2↑2.2 km000 m0.0 km00." | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a22-trail-map-panorama-2160 | control | rowToggle.rowToggleOn.h-selected #2 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a22-trail-map-panorama-2160 | control | rowToggle.rowToggleOn.h-selected #3 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a22-trail-map-panorama-2160 | control | rowToggle #3 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-2160 | control | h-iconbtn.rowPen #2 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-2160 | control | runFly "3 North Face1.8 km000 m0.0 k" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a22-trail-map-panorama-2160 | control | rowToggle #4 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-2160 | control | h-iconbtn.rowPen #3 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-2160 | control | runFly "Trail 4↑960 m000 m0.0 km00.0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a22-trail-map-panorama-2160 | control | rowToggle.rowToggleOn.h-selected #4 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-2160 | control | h-iconbtn.rowPen #4 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-2160 | control | runFly "Cat Track↑2.4 km000 m0.0 km0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a22-trail-map-panorama-2160 | control | rowToggle.rowToggleOn.h-selected #5 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=-
+a22-trail-map-panorama-2160 | control | rowToggle #5 | h=18; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-2160 | control | h-iconbtn.rowPen #5 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a22-trail-map-panorama-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-

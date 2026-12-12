@@ -211,7 +211,7 @@ const SETTLE_MS = 500;
  */
 export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject<HTMLElement>, enabled: boolean, resetKey: string,
   foldRowClass: string, geometryKey = "", openRowClass = "", foldSeq = 0, keepTailClass = "",
-  titleClasses: readonly string[] = [], labelClasses: readonly string[] = [], skipClass = "", settleKey = ""): FitPage {
+  titleClasses: readonly string[] = [], labelClasses: readonly string[] = [], skipClass = "", settleKey = "", breakClass = ""): FitPage {
   const [pages, setPages] = useState(1);
   const [page, setPage] = useState(0);
   // the next page's title (nextPageTitleRow over the rows' titles) and the pager row, drawn in the footer by HubPanel
@@ -365,10 +365,13 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
       const pageOf: number[] = [];
       let p = 0, acc = 0, start = 0;
       for (let i = 0; i < rows.length; i++) {
-        if (acc + heights[i] > room && i > start) {
+        // A breakClass row (History's Today card end) starts a page of its own, wherever the page would have ended
+        const forced = !!breakClass && rows[i].className.indexOf(breakClass) >= 0;
+        if ((forced || acc + heights[i] > room) && i > start) {
           // Rows moved to the next page with row i: the whole keep block when i is inside it, else a fold header (kept with its first row)
           let from = i;
-          if (keepBlockOf[i] >= 0 && i > keepBlockOf[i] && keepBlockOf[i] > start) from = keepBlockOf[i];
+          if (forced) from = i;
+          else if (keepBlockOf[i] >= 0 && i > keepBlockOf[i] && keepBlockOf[i] > start) from = keepBlockOf[i];
           else if (i - 1 > start && rows[i - 1].className.indexOf(foldRowClass) >= 0) from = i - 1;
           acc = 0;
           for (let j = from; j < i; j++) { pageOf[j] = p + 1; acc += heights[j]; }
@@ -390,9 +393,10 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
       if (isFresh) anchorRef.current = { row: rows[pageOf.indexOf(shown)] ?? null, page: shown, key: keyRef.current };
 
       rows.forEach((r, i) => setDisplay(r, pageOf[i] === shown ? "" : "none"));
-      // name the next page by its first section (a hidden row keeps its text, so the title reads the same before it is shown)
+      // name the next page by its first section (a hidden row keeps its text, so the title reads the same before it is shown); a page
+      // break row names nothing, so the page after it is named by its own first part
       const ti = nextPageTitleRow(pageOf, rows.map((r) => rowTitle(r, titleClasses, labelClasses) !== null), shown,
-        rows.map((r) => !!skipClass && r.className.indexOf(skipClass) >= 0));
+        rows.map((r) => (!!skipClass && r.className.indexOf(skipClass) >= 0) || (!!breakClass && r.className.indexOf(breakClass) >= 0)));
       const title = ti >= 0 ? rowTitle(rows[ti], titleClasses, labelClasses) || "" : "";
       if (title !== nextTitleRef.current) { nextTitleRef.current = title; setNextTitle(title); }
       if (n !== state.current.pages) setPages(n);

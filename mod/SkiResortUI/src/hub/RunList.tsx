@@ -1,6 +1,8 @@
 /*
  * src/hub/RunList.tsx - one run row of the Runs view (RunLine) and the list header (RunHeader).
- * Row `div.runRow` (fixed 1.9 em): [fly part | pen]. The fly part leads with the state dot (RunDot). A cat track's trash lives in the
+ * Row `div.runRow` (fixed 1.9 em): [fly part | toggles | pen]. The fly part leads with the state dot (RunDot).
+ * The toggles are three glyph buttons (groomed, snowmaking, night lights; rowToggles), always shown, siblings of the fly part (never nested).
+ * The tooltip is the name, the state and the problems (P17); the stats are the picked trail's detail (TrailStats, RunPropControls). A cat track's trash lives in the
  * context area once the track is picked (TrashButton in parts.tsx; a trail's too). The pen is a
  * sibling Button, never nested. While a row renames, the fly part is a plain div
  * with RenameField (an <input> is never inside a <button>).
@@ -11,15 +13,19 @@
  */
 import { memo } from "react";
 import { Unit } from "cs2/l10n";
-import { OPEN_STATE, RUN_END, RUN_GUN_WHY, RUN_HAZARD, RUN_KIND, RUN_SNOW_GAP, gradeScheme$ } from "../bindings";
+import { Button } from "cs2/ui";
+import { FOCUS_DISABLED } from "cs2/input";
+import { OPEN_STATE, RUN_END, RUN_GUN_WHY, RUN_HAZARD, RUN_KIND, RUN_SNOW_GAP, TRAIL_KIND, gradeScheme$, hubTriggers } from "../bindings";
 import type { RunLive, RunRow } from "../bindings";
+import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import { isRunKind } from "./buildItems";
 import { DANGER_WORDS, PATROL_RADIUS_M, SNOW_KEEP_CM, SNOW_OPEN_CM, hectares, sameFields } from "./hubRules";
 import { clockText } from "./trailMapRules";
 import { sendHoverRun } from "./hubState";
 import { HUB_FMT, HUB_LOC, bandEntry, runFeaturesEntry } from "./hubText";
-import { BandMarker, HalfDot, KindStripe, LocText, Num, NumCell, Tip, TipLines, areaArg, cx, depthValue, numArg, RowShell, slopeArg, useTwelveHour, useUnits } from "./parts";
+import { BandMarker, Glyph, HalfDot, InfoLine, LocText, Num, NumCell, Tip, TipLines, areaArg, cx, depthValue, numArg, RowShell, slopeArg, useTwelveHour, useUnits } from "./parts";
+import { TRAIL_TOGGLE_GLYPH } from "./hubIcons";
 import type { DisplayUnits } from "./units";
 import type { NumberSamples } from "./parts";
 import { RenameField } from "./RenameField";
@@ -43,10 +49,15 @@ export interface RunLineProps {
   onRenameClose: () => void;
 }
 
-function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayUnits, twelve: boolean): JSX.Element {
+/** A trail's state and problem lines (the row's tooltip and the picked trail's detail read the same lines). */
+interface TrailState {
+  open: string | JSX.Element | null;
+  lines: Array<string | JSX.Element | false | null>;
+  depth: JSX.Element | null;
+}
+
+function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: Translate, units: DisplayUnits, twelve: boolean): TrailState {
   const imperial = units.depthImperial;   // snow depth in cm or inches (Options > Weather)
-  const { row, live, liftName, t, gating } = p;
-  const rated = row.band >= 0;
   let openLine: string | JSX.Element | null = null;
   // A trail a hazard keeps shut never reads "Open": its snow line says "Snow", and the hazard line below says why.
   // Contract 94: so does a trail the player closed (RunRow.closed), with the Closed line below
@@ -60,14 +71,14 @@ function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayU
         : live.openState === 0 ? t(HUB_LOC.runOpenEstClosed) : null;
   } else if (live && live.snowPct >= 0) {
     // The share is counted at the run's bar: SNOW_OPEN_CM while closed, SNOW_KEEP_CM once open (RunSnowRules.MeasuredShare). A patchy
-    // run can be either (opening or closing), so its line names no depth
+    // run can be either (opening or closing), so its line names no depth. An open trail reads "Open · 100 %".
     const PCT = numArg(live.snowPct, Unit.Percentage);
     const depthArg = (cm: number) => imperial
       ? <LocText entry={HUB_FMT.snowDepthIn} args={{ DEPTH: numArg(depthValue(cm, true), Unit.Integer) }} />
       : <LocText entry={HUB_FMT.snowDepth} args={{ DEPTH: numArg(cm, Unit.Integer) }} />;
     openLine = live.openState === 2
       ? (shut ? <LocText key="o" entry={HUB_FMT.runOpenSnow} args={{ PCT, KEEP: depthArg(SNOW_KEEP_CM) }} />
-        : <LocText key="o" entry={HUB_FMT.runOpenOpen} args={{ PCT, KEEP: depthArg(SNOW_KEEP_CM) }} />)
+        : <LocText key="o" entry={HUB_FMT.runOpenOpen} args={{ PCT }} />)
       : live.openState === 1 ? <LocText key="o" entry={HUB_FMT.runOpenPartly} args={{ PCT }} />
         : live.openState === 0
           // While the top-to-bottom rule keeps it shut, "It opens at 60 %" would be false: the gap line below says why
@@ -85,11 +96,11 @@ function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayU
     : live.thinCount === 1 ? <LocText key="th" entry={HUB_FMT.runThinOne} args={{ M: numArg(live.thinM, Unit.Length) }} />
       : <LocText key="th" entry={HUB_FMT.runThin} args={{ M: numArg(live.thinM, Unit.Length), N: numArg(live.thinCount, Unit.Integer) }} />;
   const icyLine = live && live.icyM > 0 ? <LocText key="ic" entry={HUB_FMT.runIcy} args={{ M: numArg(live.icyM, Unit.Length) }} /> : null;
-  // Why it is open or closed (the measured mean depth) and, on a gun run, what its snow guns do now
-  const depthLine = row.bound && gating && live && live.snowDepthCm >= 0
+  // The measured mean depth (the detail's Snow depth row) and, on a gun run, what its snow guns do now
+  const depth = row.bound && gating && live && live.snowDepthCm >= 0
     ? (imperial
-      ? <LocText key="d" entry={HUB_FMT.runDepthIn} args={{ DEPTH: numArg(depthValue(live.snowDepthCm, true), Unit.Integer) }} />
-      : <LocText key="d" entry={HUB_FMT.runDepth} args={{ DEPTH: numArg(live.snowDepthCm, Unit.Integer) }} />)
+      ? <LocText key="d" entry={HUB_FMT.snowDepthIn} args={{ DEPTH: numArg(depthValue(live.snowDepthCm, true), Unit.Integer) }} />
+      : <LocText key="d" entry={HUB_FMT.snowDepth} args={{ DEPTH: numArg(live.snowDepthCm, Unit.Integer) }} />)
     : null;
   const gunWhy = live ? live.gunWhy : RUN_GUN_WHY.None;
   const gunLine = gunWhy === RUN_GUN_WHY.Making ? t(HUB_LOC.runGunsMaking)
@@ -101,63 +112,142 @@ function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayU
   // Why a trail takes no skiers for a hazard now, and its own danger word while it is Moderate or worse
   const hz = live ? live.hazard : RUN_HAZARD.None;
   const until = live ? clockText(live.hazardUntilMin, twelve) : null;
-  const hazardLines: Array<string | JSX.Element | false> = [
-    hz === RUN_HAZARD.Control && (until ? <LocText key="hc" entry={HUB_FMT.runHazardControl} args={{ TIME: until }} /> : t(HUB_LOC.runHazardControlNoTime)),
-    hz === RUN_HAZARD.Danger && t(HUB_LOC.runHazardDanger),
-    hz === RUN_HAZARD.Danger && <LocText key="hl" entry={HUB_FMT.runHazardLever} args={{ DIST: numArg(PATROL_RADIUS_M, Unit.Length) }} />,
-    hz === RUN_HAZARD.Debris && (until ? <LocText key="hd" entry={HUB_FMT.runHazardDebrisTime} args={{ TIME: until }} /> : t(HUB_LOC.runHazardDebris)),
-    !!live && live.hazardLevel >= 1 && live.hazardLevel < DANGER_WORDS.length
-      && <LocText key="hv" entry={HUB_FMT.runHazardLevel} args={{ LEVEL: t(HUB_LOC[DANGER_WORDS[live.hazardLevel]]) }} />,
-  ];
-  let servedLine: string | JSX.Element | null = null;
-  if (row.served) {
-    servedLine = liftName ? <LocText key="s" entry={HUB_FMT.runServed} args={{ NAME: liftName }} /> : t(HUB_LOC.runServedAnon);
-  } else if (row.member) {
-    servedLine = <LocText key="s" entry={HUB_FMT.runNotServed} args={{ PCT: numArg(Math.round(row.servedFactor * 100), Unit.Percentage) }} />;
-  }
+  return {
+    open: openLine,
+    depth,
+    lines: [
+      hz === RUN_HAZARD.Control && (until ? <LocText key="hc" entry={HUB_FMT.runHazardControl} args={{ TIME: until }} /> : t(HUB_LOC.runHazardControlNoTime)),
+      hz === RUN_HAZARD.Danger && t(HUB_LOC.runHazardDanger),
+      hz === RUN_HAZARD.Danger && <LocText key="hl" entry={HUB_FMT.runHazardLever} args={{ DIST: numArg(PATROL_RADIUS_M, Unit.Length) }} />,
+      hz === RUN_HAZARD.Debris && (until ? <LocText key="hd" entry={HUB_FMT.runHazardDebrisTime} args={{ TIME: until }} /> : t(HUB_LOC.runHazardDebris)),
+      !!live && live.hazardLevel >= 1 && live.hazardLevel < DANGER_WORDS.length
+        && <LocText key="hv" entry={HUB_FMT.runHazardLevel} args={{ LEVEL: t(HUB_LOC[DANGER_WORDS[live.hazardLevel]]) }} />,
+      gapLine,
+      thinLine,
+      icyLine,
+      gunLine,
+      // A served run whose end reaches no lift (directly, by a run-out or through other runs) sends its skiers home there
+      row.served && !!live && live.runEnd === RUN_END.Nowhere && t(HUB_LOC.runEndNowhere),
+      // The lever line alone. A natural trail counts less (SkiResortScore.TypeFactorOf: natural green 0.5, blue 0.75); groomed
+      // it counts 1. A bowl cannot be groomed, a cat track always rates green (its own rule): neither gets the line.
+      leverShown(row) && t(HUB_LOC.runTypeNote),
+    ],
+  };
+}
+
+/** The "groom it" lever line: a counted natural trail (or 1.0.x natural run area) whose type keeps it under its full value. */
+export function leverShown(row: RunRow): boolean {
+  return row.member && row.typeFactor < 1 && row.kind === RUN_KIND.Natural && row.trailKind !== TRAIL_KIND.Bowl;
+}
+
+/** The row's tooltip is the name, the state and the problems. The stats live in the picked trail's detail
+ *  (TrailStats). */
+function runTip(p: RunLineProps, name: string, units: DisplayUnits, twelve: boolean): JSX.Element {
+  const s = trailState(p.row, p.live, p.gating, p.t, units, twelve);
+  return <TipLines lines={[name, s.open, !!p.row.closed && p.t(HUB_LOC.trailClosed), ...s.lines]} />;
+}
+
+/** The picked trail's stats at the top of its detail (RunPropControls): type and band, the open / snow state
+ *  and its problems (icy, thin, hazards, guns), snow depth, the lift that serves it, the pitches, area, upkeep. */
+export function TrailStats({ row, live, liftName, gating }: { row: RunRow; live: RunLive | undefined; liftName: string | undefined; gating: boolean }): JSX.Element {
+  const t = useT();
+  const units = useUnits();
+  const twelve = useTwelveHour();
+  const s = trailState(row, live, gating, t, units, twelve);
+  const typeName = isRunKind(row.kind) ? t(runFeaturesEntry(row.kind, row.gunSpacingM, row.lightSpacingM)) : "";
+  const rated = row.band >= 0;
+  const notes = [s.open, ...s.lines].filter((l): l is string | JSX.Element => !!l);
   return (
-    <TipLines
-      lines={[
-        name,
-        `${typeName} · ${t(bandEntry(row.band, gradeScheme$.value, row.gradePct))}`,
-        openLine,
-        !!row.closed && t(HUB_LOC.trailClosed),
-        ...hazardLines,
-        gapLine,
-        thinLine,
-        icyLine,
-        depthLine,
-        gunLine,
-        servedLine,
-        // A served run whose end reaches no lift (directly, by a run-out or through other runs) sends its skiers home there
-        row.served && live && live.runEnd === RUN_END.Nowhere && t(HUB_LOC.runEndNowhere),
-        row.member && row.typeFactor < 1 && row.kind !== RUN_KIND.CatTrack && t(HUB_LOC.runTypeNote),
-        row.kind === RUN_KIND.CatTrack && t(HUB_LOC.runCatTrackNote),   // counts a quarter in the score and the capacity; always green
-        row.member && {
-          label: t(HUB_LOC.runValue),
-          value: <LocText entry={HUB_FMT.runValueOf} args={{
-            NOW: numArg(live ? live.valueNow : -1, Unit.FloatSingleFraction),
-            FULL: numArg(row.valueFull, Unit.FloatSingleFraction),
-          }} />,
-        },
-        row.member && <LocText key="v" entry={HUB_FMT.runValueParts} args={{
-          B: numArg(row.bandValue, Unit.FloatTwoFractions),
-          S: numArg(row.sizeFactor, Unit.FloatTwoFractions),
-          T: numArg(row.typeFactor, Unit.FloatTwoFractions),
-          L: numArg(row.servedFactor, Unit.FloatTwoFractions),
-          O: numArg(live ? live.openFactor : -1, Unit.FloatTwoFractions),
-        }} />,
-        // A cat track's green is the tool's (graded under 25 %), not the rater's. The rater's crux / steepest read hairpins and
-        // crossings higher (GradeBatch GR-20), so the rows stay off. Shown in degrees; the data stays percent grade.
-        rated && row.kind !== RUN_KIND.CatTrack && row.gradePct >= 0 && { label: t(HUB_LOC.cruxPitch), value: slopeArg(row.gradePct, units) },
-        rated && row.kind !== RUN_KIND.CatTrack && row.steepestPct > row.gradePct && { label: t(HUB_LOC.steepestPatch), value: slopeArg(row.steepestPct, units) },
-        { label: t(HUB_LOC.colArea), value: areaArg(hectares(row.areaM2), units.lengthImperial) },
-        row.kind !== RUN_KIND.Natural && row.bound && {
-          label: t(HUB_LOC.runCost),
-          value: live && live.costMonth >= 0 ? <Num value={live.costMonth} unit={Unit.MoneyPerMonth} /> : "–",
-        },
-      ]}
-    />
+    <>
+      <InfoLine label={typeName} value={t(bandEntry(row.band, gradeScheme$.value, row.gradePct))} />
+      {notes.length > 0 && (
+        <div className={styles.noteArea}>
+          {notes.map((l, i) => <div key={i} className={styles.note1}>{l}</div>)}
+        </div>
+      )}
+      {s.depth && <InfoLine label={t(HUB_LOC.mountainSnowDepth)} value={s.depth} />}
+      {row.served && liftName && <InfoLine label={t(HUB_LOC.colLift)} value={liftName} />}
+      {(row.served && !liftName) || (!row.served && row.member) ? (
+        <div className={styles.noteArea}>
+          <div className={styles.note1}>
+            {row.served ? t(HUB_LOC.runServedAnon)
+              : <LocText entry={HUB_FMT.runNotServed} args={{ PCT: numArg(Math.round(row.servedFactor * 100), Unit.Percentage) }} />}
+          </div>
+        </div>
+      ) : null}
+      {/* A cat track's green is the tool's (graded under 25 %), not the rater's: no pitch rows (GradeBatch GR-20). Degrees; the data stays percent. */}
+      {rated && row.kind !== RUN_KIND.CatTrack && row.gradePct >= 0 && <InfoLine label={t(HUB_LOC.cruxPitch)} value={slopeArg(row.gradePct, units)} />}
+      {rated && row.kind !== RUN_KIND.CatTrack && row.steepestPct > row.gradePct && <InfoLine label={t(HUB_LOC.steepestPatch)} value={slopeArg(row.steepestPct, units)} />}
+      <InfoLine label={t(HUB_LOC.colArea)} value={areaArg(hectares(row.areaM2), units.lengthImperial)} />
+      {row.kind !== RUN_KIND.Natural && row.bound && (
+        <InfoLine label={t(HUB_LOC.runCost)} value={live && live.costMonth >= 0 ? <Num value={live.costMonth} unit={Unit.MoneyPerMonth} /> : "–"} />
+      )}
+    </>
+  );
+}
+
+/* A trail feature's tooltip: what it does and what Off saves (the build dock has the same words). A cat track's own lines. */
+export function featureTip(t: Translate, what: "guns" | "lights", catTrack: boolean): string {
+  const lines = what === "guns"
+    ? catTrack ? [t(HUB_LOC.runPropsGunsCatTrack), t(HUB_LOC.runPropsGunsOffCatTrack)] : [t(HUB_LOC.runPropsGunsOff)]
+    : catTrack ? [t(HUB_LOC.runPropsLightsCatTrack), t(HUB_LOC.runPropsLightsOff)] : [t(HUB_LOC.runPropsLightsEvening), t(HUB_LOC.runPropsLightsOff)];
+  return [...lines, t(HUB_LOC.trailPropsSpacing)].join(" ");
+}
+
+/** One toggle of a trail row: `on` null = it does not apply here (the disabled look; the tooltip says why). */
+interface RowToggle { key: "groomed" | "guns" | "lights"; on: boolean | null; lines: string[]; onSet: (on: boolean) => void }
+
+/** The three toggles of a row (pure on the row: hubRules-free so it reads RunRow directly). A trail (contract 70): Groomed on a groomed or
+ *  natural trail, Snowmaking and Night lights on a groomed trail or a cat track. A 1.0.x run area: Groomed (not a cat track); its snow gun and
+ *  light spacings are the detail's sliders, so those two show their state and do not click here. */
+export function rowToggles(row: RunRow, t: Translate): RowToggle[] {
+  const kind = row.trailKind;
+  const name = { groomed: t(HUB_LOC.runPropsGroomed), guns: t(HUB_LOC.runPropsGuns), lights: t(HUB_LOC.runPropsLights) };
+  if (kind === TRAIL_KIND.Area) {
+    const cat = row.kind === RUN_KIND.CatTrack;
+    return [
+      { key: "groomed", on: cat ? null : row.kind !== RUN_KIND.Natural, lines: [name.groomed, t(HUB_LOC.runPropsGroomedTip)], onSet: (on) => hubTriggers.setRunGroomed(row.entity, on) },
+      { key: "guns", on: null, lines: [name.guns, t(row.gunSpacingM > 0 ? HUB_LOC.runPropsOn : HUB_LOC.runPropsOff)], onSet: () => {} },
+      { key: "lights", on: null, lines: [name.lights, t(row.lightSpacingM > 0 ? HUB_LOC.runPropsOn : HUB_LOC.runPropsOff)], onSet: () => {} },
+    ];
+  }
+  const bowl = kind === TRAIL_KIND.Bowl;
+  const catTrack = kind === TRAIL_KIND.CatTrack;
+  const groomable = kind === TRAIL_KIND.Groomed || kind === TRAIL_KIND.Natural;
+  const carries = kind === TRAIL_KIND.Groomed || catTrack;
+  const needs = bowl ? t(HUB_LOC.trailBowlNote) : t(HUB_LOC.trailPropsNeedsGroomed);
+  return [
+    { key: "groomed", on: groomable ? kind === TRAIL_KIND.Groomed : null,
+      lines: [name.groomed, groomable ? t(HUB_LOC.runPropsGroomedTip) : bowl ? t(HUB_LOC.trailBowlNote) : t(HUB_LOC.trailRowGroomedCatTrack)],
+      onSet: (on) => hubTriggers.setRunGroomed(row.entity, on) },
+    { key: "guns", on: carries ? row.gunSpacingM > 0 : null, lines: [name.guns, carries ? featureTip(t, "guns", catTrack) : needs],
+      onSet: (on) => hubTriggers.setTrailGuns(row.entity, on) },
+    { key: "lights", on: carries ? row.lightSpacingM > 0 : null, lines: [name.lights, carries ? featureTip(t, "lights", catTrack) : needs],
+      onSet: (on) => hubTriggers.setTrailLights(row.entity, on) },
+  ];
+}
+
+/** The row's toggle cell: three small glyph buttons with the vanilla toggle look (the dock's glyph button: lit = the highlight gradient),
+ *  each a cs2/ui Button in its own Tip. A toggle that does not apply is disabled and dim. */
+function TrailToggles({ row, t }: { row: RunRow; t: Translate }): JSX.Element {
+  return (
+    <div className={styles.rowToggles} data-toggles="1">
+      {rowToggles(row, t).map((g) => (
+        <Tip key={g.key} tip={<TipLines lines={g.lines} />}>
+          {g.on === null ? (
+            // Not a button: a disabled button takes no hover, so its tooltip (why it does not apply) would never show
+            <div className={cx(styles.rowToggle, styles.rowToggleOff)}>
+              <Glyph src={TRAIL_TOGGLE_GLYPH[g.key]} className={styles.rowToggleGlyph} />
+            </div>
+          ) : (
+            <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.rowToggle, g.on && styles.rowToggleOn) }}
+              selected={g.on} onSelect={() => g.onSet(!g.on)}>
+              <Glyph src={TRAIL_TOGGLE_GLYPH[g.key]} className={styles.rowToggleGlyph} />
+            </Button>
+          )}
+        </Tip>
+      ))}
+    </div>
   );
 }
 
@@ -186,7 +276,6 @@ function RunLineImpl(p: RunLineProps): JSX.Element {
     <>
       <RunDot state={state} hazard={hazard} />
       <BandMarker band={row.band} gradePct={row.gradePct} />
-      <KindStripe kind={row.kind} />
       <div className={styles.rowName}>
         {renaming ? (
           <RenameField key="rename" initial={row.name} onCommit={(text) => onRename(row, text)} onClose={onRenameClose} />
@@ -207,8 +296,8 @@ function RunLineImpl(p: RunLineProps): JSX.Element {
         (state === OPEN_STATE.Closed || hazard !== RUN_HAZARD.None) && !renaming && styles.runRowClosed, state === OPEN_STATE.Partly && styles.runRowPatchy)}
       onMouseEnter={() => sendHoverRun(row.entity)}
     >
-      <RowShell renaming={renaming} flyClass={styles.runFly} tip={renaming ? null : runTip(p, name, typeName, units, twelve)} onPick={() => onPick(row)}
-        penLines={[t(HUB_LOC.rename), t(HUB_LOC.renameTip)]} onPen={() => onPen(row)}>
+      <RowShell renaming={renaming} flyClass={styles.runFly} tip={renaming ? null : runTip(p, name, units, twelve)} onPick={() => onPick(row)}
+        penLines={[t(HUB_LOC.rename), t(HUB_LOC.renameTip)]} onPen={() => onPen(row)} extra={<TrailToggles row={row} t={t} />}>
         {inner}
       </RowShell>
     </div>
@@ -241,6 +330,7 @@ export function RunHeader({ t, samples }: { t: Translate; samples: NumberSamples
           </NumCell>
         </div>
       </Tip>
+      <div className={styles.rowTogglesSpacer} />
       <div className={styles.penSpacer} />
     </div>
   );

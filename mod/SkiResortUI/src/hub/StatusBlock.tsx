@@ -5,12 +5,12 @@
  * so its height never changes. It carries the "+N" button that opens the popover with the others. Two or more rows of one per-lift code
  * fold into one (hubRules.foldBandRows). A row is ONE text node. Clickable rows (hubRules.problemClick) are a cs2/ui Button, and inert rows are
  * a plain div. The row text is the tooltip's first line, so the ellipsis is the net.
- * While the area has a day to show (hubRules.todayAvailable), the status line is a cs2/ui Button that opens
- * the Today card in place of the view, a chevron at its end and the hub's one selected look (.buttonOn) while open. Same height, same tooltip.
+ * While the area has a day to show (hubRules.todayAvailable), the status line is a cs2/ui Button that opens the History view, whose first page
+ * is the Today card (the header's History button opens it too), a chevron at its end and the hub's one selected
+ * look (.buttonOn) while History shows; a second click returns to the view before. Same height, same tooltip.
  * Otherwise it stays the plain row, and an open card closes (this leaf reads the live row, so HubPanel subscribes none).
- * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, problems$, city$, todayOpen$.
+ * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, problems$, city$, view$.
  */
-import { useEffect } from "react";
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
@@ -25,7 +25,7 @@ import {
   RULE_DIST_M, SLOPESIDE_M, statusHint, statusVariant, statusWord, todayAvailable,
 } from "./hubRules";
 import type { BandRow, ProblemClick, ProblemVariant } from "./hubRules";
-import { problemsOpen$, todayOpen$, view$ } from "./hubState";
+import { historyBack$, problemsOpen$, view$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, LODGE_BUILDING, SEASON_HINT_TEXT, SEASON_TIP_TEXT, STATUS_WORD, factorEntry } from "./hubText";
 import { Glyph, LocText, NotifIcon, Tip, TipLines, cx, depthValue, numArg, useUnits } from "./parts";
 import { IconText } from "./iconText";
@@ -411,9 +411,8 @@ export function StatusBlock({ statusRef, problemsRef }: {
   const snow = hintKind === "snow" && l;
   // the status line opens the Today card only while there is a day to show; when that ends, an open card closes.
   const todayOk = todayAvailable(row, l);
-  const todayWanted = useValue(todayOpen$);
-  const todayOpen = todayWanted && todayOk;
-  useEffect(() => { if (todayWanted && !todayOk) todayOpen$.update(false); }, [todayWanted, todayOk]);
+  const view = useValue(view$);
+  const todayOpen = todayOk && view === "history";
   const statusInner = (
     <>
       <StatusMark row={row} live={l} />
@@ -438,7 +437,10 @@ export function StatusBlock({ statusRef, problemsRef }: {
         <div ref={statusRef} className={cx(styles.statusRow, todayOk && styles.statusRowButton)}>
           {todayOk ? (
             <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.statusButton, todayOpen && styles.buttonOn) }}
-              onSelect={() => todayOpen$.update(!todayOpen)}>
+              onSelect={() => {
+                if (view === "history") view$.update(historyBack$.value);
+                else { historyBack$.update(view); view$.update("history"); }
+              }}>
               {statusInner}
               <Glyph src={todayOpen ? "Media/Glyphs/ThickStrokeArrowUp.svg" : "Media/Glyphs/ThickStrokeArrowDown.svg"} className={styles.statusChevron} />
             </Button>

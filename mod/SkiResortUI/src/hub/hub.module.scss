@@ -1054,49 +1054,6 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubTextDim);
 }
 
-// Run type marker: a vertical bar. Groomed = solid snow white, Snowmaking = cyan outline,
-// Night = solid floodlight amber (the Build strip's run stripes use the same colors). Natural =
-// two short bars (.kindNatural, hub-v3 block below).
-.runMarker {
-  flex-grow: 0;
-  flex-shrink: 0;
-  box-sizing: border-box;
-  width: 0.42em;
-  height: 1.05em;
-  margin-right: 0.45em;
-  border-radius: 0.21em;
-}
-
-.kindGroomed {
-  background-color: var(--hubKindGroomed);
-}
-
-.kindSnowmaking {
-  background-color: rgba(0, 0, 0, 0);
-  border-style: solid;
-  border-top-width: 0.12em;
-  border-right-width: 0.12em;
-  border-bottom-width: 0.12em;
-  border-left-width: 0.12em;
-  border-top-color: var(--hubKindSnowmaking);
-  border-right-color: var(--hubKindSnowmaking);
-  border-bottom-color: var(--hubKindSnowmaking);
-  border-left-color: var(--hubKindSnowmaking);
-}
-
-.kindNight {
-  background-color: var(--hubKindNight);
-}
-
-.kindUnknown {
-  background-color: var(--hubKindUnknown);
-}
-
-// T54 probe 1: the cat track's marker, a green bar (the track is green-only).
-.kindCatTrack {
-  background-color: var(--hubKindCatTrack);
-}
-
 // Text ellipsis needs overflow:hidden + nowrap, and the font's ellipsis glyph (research 2.F.1).
 .rowName {
   flex-grow: 1;
@@ -3059,6 +3016,14 @@ $tabH: calc(24rem * var(--fontScale));
   padding: 0rem;
 }
 
+// r111 (P21): a row with no height where the pager starts a new page (fit.tsx breakClass): the end of History's Today card
+.pageBreak {
+  flex-shrink: 0;
+  height: 0rem;
+  margin: 0rem;
+  padding: 0rem;
+}
+
 // -- score bar, ticks, labels (design 5.2) ------------------------------------------------------------
 .scoreBar {
   display: flex;
@@ -3403,8 +3368,7 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--textColorDisabled);
 }
 
-.runRowClosed .bandMarker,
-.runRowClosed .runMarker {
+.runRowClosed .bandMarker {
   opacity: 0.55;
 }
 
@@ -3444,29 +3408,69 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--hoverColorNormal);
 }
 
+// r111 (playtest 2026-12-11 P16): a trail row's three toggles (groomed, snowmaking, night lights) between the fly part and the pen, always
+// shown. The vanilla toggle look of the dock's glyph buttons (.dockGlyphButton): a section box, lit = the highlight gradient. Packed: 20 rem
+// a toggle (fontScale), 1 rem apart, so the name keeps its room. A toggle that does not apply (a cat track's groomed, a natural trail's guns)
+// is disabled and dim. .rowTogglesSpacer keeps the list header's columns over them.
+.rowToggles {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-grow: 0;
+  flex-shrink: 0;
+  margin-left: 2rem;
+}
+
+.rowToggle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: calc(15rem * var(--fontScale));
+  height: calc(18rem * var(--fontScale));
+  margin-left: 1rem;
+  padding: 0rem;
+  background-color: var(--sectionBackgroundColor);
+  border-radius: 3rem;
+}
+
+.rowToggle:hover {
+  background-color: var(--hoverColorNormal);
+}
+
+.rowToggleOn,
+.rowToggleOn:hover {
+  background-color: rgba(0, 0, 0, 0);
+  background-image: linear-gradient(var(--gradientHighlightStart), var(--gradientHighlightEnd));
+}
+
+.rowToggleOff,
+.rowToggleOff:hover {
+  background-color: rgba(0, 0, 0, 0);
+}
+
+.rowToggleGlyph {
+  width: calc(12rem * var(--fontScale));
+  height: calc(12rem * var(--fontScale));
+  background-color: var(--normalTextColor);
+}
+
+.rowToggleOff .rowToggleGlyph {
+  opacity: 0.3;
+}
+
+.rowTogglesSpacer {
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: calc(5rem + 45rem * var(--fontScale));   // .rowToggles margin 2 rem + 3 x (1 rem + a 15 rem toggle)
+}
+
 // The cat track row's trash after its first click: fully visible and tinted red until the second click, 4 s or leaving the row.
 .rowTrashArmed {
   opacity: 1;
   background-color: var(--hubBad);
-}
-
-.kindNatural {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  background-color: rgba(0, 0, 0, 0);
-}
-
-.kindNaturalBar {
-  flex-grow: 0;
-  flex-shrink: 0;
-  height: 0.4em;
-  border-radius: 0.1em;
-  background-color: var(--hubKindNatural);
-}
-
-.kindNaturalBarNext {
-  margin-top: 0.25em;
 }
 
 // -- lifts view (design 5.2) --------------------------------------------------------------------------
@@ -6198,16 +6202,9 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--hubTextDim);
 }
 
-// The Today card's lead: TODAY ON THE MOUNTAIN and its Close button in the value column (the lead row's height, the T46 button height).
+// The Today card's lead: TODAY ON THE MOUNTAIN (r111: no Close button; the card is History's first page).
 .todayLead {
   margin-top: 2rem;
-}
-
-.todayClose {
-  flex-grow: 0;
-  flex-shrink: 0;
-  margin-left: 8rem;
-  max-width: 45%;
 }
 
 // A lift name in a value cell (Busiest lift, Longest wait): a name the player chose, cut with an ellipsis; the tooltip has it whole.

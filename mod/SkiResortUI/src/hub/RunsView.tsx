@@ -76,9 +76,12 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   const focusedRow = focusedId ? rows.find((r) => r.entity && entityId(r.entity) === focusedId) : undefined;
   const reshaping = !!focusedRow && draw.active && sameEntity(reshape, focusedRow.entity);
   const parkWhy = focusedRow ? parkUncounted(focusedRow, liveMap.get(focusedId)?.openState) : null;
+  // The picked trail's detail opens with its stats (RunList TrailStats): its live row, the lift that serves it, snow gating
+  const focusedLive = focusedId ? liveMap.get(focusedId) : undefined;
+  const focusedLift = focusedRow && focusedRow.served ? liftNames.get(entityId(focusedRow.servedBy)) : undefined;
   const toolRows = quick?.active ? <QuickRunsRows />
-    : reshaping && focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing draw={draw} parkWhy={parkWhy} />
-    : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={false} draw={draw} parkWhy={parkWhy} /> : null;
+    : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} />
+    : null;
   // The plan sheet's lifts stay with the planner closed, above whatever else the area holds (the open planner draws them itself).
   const contextRows = !quick?.active && sheetShows(quick) ? (toolRows ? <><LiftSheetRows /><Divider />{toolRows}</> : <LiftSheetRows />) : toolRows;
   const context = contextRows && <>{contextRows}<Divider /></>;

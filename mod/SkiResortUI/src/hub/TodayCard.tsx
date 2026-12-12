@@ -1,7 +1,8 @@
 /*
  * src/hub/TodayCard.tsx - 1.1 hub life, round H-C: "Today on the mountain" (DESIGN-HUB-LIFE.md section 2). The status line is the day's
- * state at a glance; a click on it opens this card IN PLACE OF the view (todayOpen$, the Sync card idiom), inside the paged view slot, so
- * the pager keeps "never a scrollbar" at every window size. The card is flat rows of the view slot (no wrapper), with two named parts
+ * state at a glance; a click on it opens the History view, whose first page is this card (the header's
+ * History button opens it too). HistoryView mounts it first, then a page break (styles.pageBreak), inside the paged view slot, so
+ * the pager keeps "never a scrollbar" at every window size. No Close button: the view tiles and the History button leave it. The card is flat rows of the view slot (no wrapper), with two named parts
  * (Today, Events), so a small window pages it like a view.
  * Rows (InfoLine, values in the value column): Lifts, Last ride, New snow, Groomed last night, Skiers today, Lift rides, Vertical skied,
  * Lessons (only while the area sold lessons this month or last), Lunches (contract 82: once a lunch was served today or yesterday;
@@ -14,15 +15,12 @@
  */
 import { useMemo } from "react";
 import { useValue } from "cs2/api";
-import { Button } from "cs2/ui";
-import { FOCUS_DISABLED } from "cs2/input";
 import { LocalizedEntityName, Unit, useLocalization } from "cs2/l10n";
 import { SKI_DAY_EVENT, entityId, isNullEntity, liftRiders$, lifts$, lodgeSeats$, resortLive$, resorts$, runs$, sameEntity, selectedResort$, skiDay$ } from "../bindings";
 import type { LiftRow, LodgeSeatRow, ResortLive, RunRow, SkiDayArea, SkiDayEvent } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { DANGER_WORDS, closedLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, skiDayOf, sweepLine, todayEvents, todayLastRide, todayLifts, todayNewSnowCm, todaySummer } from "./hubRules";
-import { todayOpen$ } from "./hubState";
+import { DANGER_WORDS, closedLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, skiDayOf, sweepLine, todayAvailable, todayEvents, todayLastRide, todayLifts, todayNewSnowCm, todaySummer } from "./hubRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, twelveHour, useUnits } from "./parts";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
@@ -157,7 +155,7 @@ function DayRows({ a, l, lifts, lodges, twelve, t }: {
   );
 }
 
-/** The card for the shown ski area. Mounted by HubPanel only while todayOpen$ is on and the status line offers it. */
+/** The card for the shown ski area, the History view's first page. Nothing while the status line offers no day (hubRules.todayAvailable). */
 export function TodayCard(): JSX.Element {
   const t = useT();
   const loc = useLocalization();
@@ -186,7 +184,6 @@ export function TodayCard(): JSX.Element {
   const events = todayEvents(a);
   const report = l ? l.snowReport : null;
   const newSnow = todayNewSnowCm(a, report);   // held back with the ledger
-  const close = (): void => todayOpen$.update(false);
   const translate = (id: string): string | null => (loc ? loc.translate(id) : null);
 
   let liftsValue: JSX.Element | string;
@@ -204,17 +201,15 @@ export function TodayCard(): JSX.Element {
   const winterMonth = l && l.seasonFirstMonth >= 1 && Number.isFinite(l.winterStart) && l.winterStart >= 0
     ? monthName((l.seasonFirstMonth - 1 + Math.floor(l.winterStart)) % 12, t) : DASH;
   const timeSamples = useMemo(() => [clockText(1439, twelve) ?? "", clockText(599, twelve) ?? ""].map((s) => s.replace(/[0-9]/g, "0")), [twelve]);
+  if (!todayAvailable(cur.row, l)) return <></>;
 
   return (
     <>
       <PagePart name={t(HUB_LOC.pageToday)} />
-      {/* The card's lead: the title (uppercase, like every lead) and its Close button in the value column. */}
+      {/* The card's lead: the title (uppercase, like every lead). */}
       <Tip tip={<LocText entry={HUB_FMT.todayDayTip} args={{ TIME: clockText(DAY_ROLL_MIN, twelve) ?? DASH }} />}>
         <div className={cx(styles.infoLine, styles.infoHeader, styles.todayLead)}>
           <div className={styles.infoLabel}>{t(HUB_LOC.todayTitle)}</div>
-          <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.actionButton, styles.fitText, styles.todayClose)} onSelect={close}>
-            {t(HUB_LOC.todayClose)}
-          </Button>
         </div>
       </Tip>
       {!summer && (

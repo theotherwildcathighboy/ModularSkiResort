@@ -1198,6 +1198,12 @@
     S["r25 dock: vanilla lodge"] = ashWith({ build: onTile("lodgeMid") });
     S["r25 dock: vanilla school"] = ashWith({ build: buildItems({ active: "school" }) });
     S["r25 dock: fence"] = ashWith({ build: onTile("safetyFence") });
+    // r111 (playtest P10): the tram base station (the shot's case: Type row, then power and terrain as one fact line, no fold)
+    S["r25 dock: tram base station"] = ashWith({ build: onTile("baseStationTram") });
+    // r111 (playtest P16): long trail names beside the row toggles (the name keeps its room at text scale 1 and 1.25)
+    const longNames = { 201: { name: "Lower Whistle Stop", number: 6 }, 202: { name: "Upper Ptarmigan Ridge Traverse", customName: true, number: 12 },
+      203: { name: "Widowmaker Couloir Chutes", number: 14 } };
+    S["Ash Flat (runs, lifts, problems), long trail names"] = ashWith({ runs: runs.map((r) => Object.assign({}, r, longNames[r.entity.index] || {})) });
     // r30 buildings (contract 95): an area with no building (Resort 2), the Not linked view (a merged building and a patrol hut in no area),
     // and no building anywhere. r31: all three start with the main scenario's name, so the layout check runs them (r30 had renamed the first
     // two to keep the cut texts they found outside the Buildings view out of the check; r31 fixed those texts).
