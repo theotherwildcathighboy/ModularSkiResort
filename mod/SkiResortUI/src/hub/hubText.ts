@@ -363,6 +363,9 @@ export const HUB_LOC = {
   runGunsSeason: ["SkiResort.Hub.RUN_GUNS[OutOfSeason]", "Snow guns off: out of season"],
   runGunsWaiting: ["SkiResort.Hub.RUN_GUNS[Waiting]", "Snow guns: off until the trail's snow is first read"],
   runGunsHeld: ["SkiResort.Hub.RUN_GUNS[Held]", "Snow guns off: too warm, but the made snow still holds"],
+  /* a row toggle that is on but idle off-season (RunList rowToggles) */
+  runLightsSeason: ["SkiResort.Hub.RUN_LIGHTS[OutOfSeason]", "Lights off: out of season"],
+  runGroomedSeason: ["SkiResort.Hub.RUN_GROOMED[OutOfSeason]", "No grooming: out of season"],
   runOpenGating: ["SkiResort.Hub.RUN_OPEN_GATING", "Counts as open: Snow & season gating is off in Options."],
   runOpenNone: ["SkiResort.Hub.RUN_OPEN_NONE", "Not linked: no open or closed state."],
   runServedAnon: ["SkiResort.Hub.RUN_SERVED_ANON", "A running lift reaches its top."],
@@ -459,11 +462,11 @@ export const HUB_LOC = {
   liftCost: ["SkiResort.Hub.LIFT_COST", "Upkeep"],
   // Power does not lower the bill, so a reduced row whose status is No power is billed reduced only for NoOpenRun.
   // hubRules.liftCostReason picks this key for it, so the text names that reason.
-  liftCostReducedNoPower: ["SkiResort.Hub.LIFT_COST_REDUCED[NoPower]", "Quarter upkeep: no open trail (a tram half)"],
+  liftCostReducedNoPower: ["SkiResort.Hub.LIFT_COST_REDUCED[NoPower]", "Quarter upkeep: no open trail"],
   liftCostReducedUnfinished: ["SkiResort.Hub.LIFT_COST_REDUCED[Unfinished]", "Upkeep at a quarter while unfinished"],
   liftCostReducedSectionMissing: ["SkiResort.Hub.LIFT_COST_REDUCED[SectionMissing]", "Upkeep at a quarter while a section is missing"],
   // a complete, powered lift in a ski area with no counted run
-  liftCostReducedNoOpenRun: ["SkiResort.Hub.LIFT_COST_REDUCED[NoOpenRun]", "Quarter upkeep: no open trail (a tram half)"],
+  liftCostReducedNoOpenRun: ["SkiResort.Hub.LIFT_COST_REDUCED[NoOpenRun]", "Quarter upkeep: no open trail"],
   liftsTotalLength: ["SkiResort.Hub.LIFTS_TOTAL_LENGTH", "Total lift length"],
   liftsTotalCapacity: ["SkiResort.Hub.LIFTS_TOTAL_CAPACITY", "Capacity, all lifts"],
   liftSections: ["SkiResort.Hub.LIFT_SECTIONS", "Sections"],
@@ -839,6 +842,8 @@ export const HUB_LOC = {
   dockCreate: ["SkiResort.Hub.DOCK[Create]", "Create"],
   dockCancel: ["SkiResort.Hub.DOCK[Cancel]", "Cancel"],
   dockCreateShort: ["SkiResort.Hub.DOCK[CreateShort]", "Too short"],
+  /* a drawn trail across a highway or a major road (C# TrailRules REFUSE_HIGHWAY) */
+  dockCreateHighway: ["SkiResort.Hub.DOCK[CreateHighway]", "Crosses a highway"],
   dockFamilyEmpty: ["SkiResort.Hub.DOCK[FamilyEmpty]", "Nothing to build in this group yet."],
   drawShape: ["SkiResort.Hub.DRAW_SHAPE", "Shape"],
   drawShapeTrail: ["SkiResort.Hub.DRAW_SHAPE[Trail]", "Trail"],
@@ -1098,6 +1103,8 @@ export const HUB_FMT = {
   statusTipPowder: ["SkiResort.Hub.STATUS_TIP_POWDER", "Fresh snow at the top: powder {PCT}. More skiers come."],
   statusSnow: ["SkiResort.Hub.STATUS_SNOW", "{DEPTH} cm · {PCT}"],
   statusSnowIn: ["SkiResort.Hub.STATUS_SNOW_IN", "{DEPTH} in · {PCT}"], // US customary units
+  /* a lift station's one dock fact line, ONE text node (Gameface stacked the number and two text nodes on 3 lines) */
+  dockStationFacts: ["SkiResort.Hub.DOCK_STATION_FACTS", "{POWER} · {TERRAIN}"],
   problemLodgesSomeOff: ["SkiResort.Hub.PROBLEM[LodgesSomeOff]", "Lodges deactivated: {N}"],
   /* the Overview line for the lodges the resort closed for the off-season (a fact, no problem) */
   lodgesOffSeason: ["SkiResort.Hub.LODGES_OFF_SEASON", "Lodges closed for the off-season: {N}"],
@@ -1332,12 +1339,12 @@ export const HUB_FMT = {
   moneyRowLifts: ["SkiResort.Hub.MONEY_ROW[Lifts]", "Lifts · {N} · {LEN}"],
   // an unpowered lift still pays in full. The two remaining reductions are unfinished and no open run
   // (SkiMoneyRules.LiftUpkeepBillingOf)
-  moneyTipLifts: ["SkiResort.Hub.MONEY_TIP[Lifts]", "{BASE} a month + {PERKM} per km per lift, in full even without power. A quarter while unfinished or no trail is open (a tram half). Full {FULL}, reduced {REDUCED}."],
+  moneyTipLifts: ["SkiResort.Hub.MONEY_TIP[Lifts]", "{BASE} a month + {PERKM} per km per lift, in full even without power. A quarter while unfinished or no trail is open. A running tram pays in full. Full {FULL}, reduced {REDUCED}."],
   /*
    * MONEY_TIP[Lifts] when two or more lift types are offered (each has its own rates, and one MONEY_TIP_LIFT_RATE line per type
    * follows)
    */
-  moneyTipLiftsTypes: ["SkiResort.Hub.MONEY_TIP[LiftsTypes]", "Each lift: its type's base a month + a rate per km, in full even without power. A quarter while unfinished or no trail is open (a tram half). Full {FULL}, reduced {REDUCED}."],
+  moneyTipLiftsTypes: ["SkiResort.Hub.MONEY_TIP[LiftsTypes]", "Each lift: its type's base a month + a rate per km, in full even without power. A quarter while unfinished or no trail is open. A running tram pays in full. Full {FULL}, reduced {REDUCED}."],
   moneyTipLiftRate: ["SkiResort.Hub.MONEY_TIP_LIFT_RATE", "{TYPE}: {BASE} per month + {PERKM} per km"],
   moneyTipBuildings: ["SkiResort.Hub.MONEY_TIP[Buildings]", "Upkeep {UPKEEP} · wages {WAGES} for {FILLED} of {JOBS} staff, at the Parks & Recreation budget."],
   buildLineRun: ["SkiResort.Hub.BUILD_LINE_RUN", "{NAME} · {FEE} + {PERHA} / ha"],
@@ -1477,6 +1484,8 @@ export const HUB_FMT = {
   todayMoreEvents: ["SkiResort.Hub.TODAY_FMT[MoreEvents]", "{N} more events today"],
   todayDayTip: ["SkiResort.Hub.TODAY_FMT[DayTip]", "A ski day ends at {TIME}, so at night this card shows the day that just ended."],
   todaySummer: ["SkiResort.Hub.TODAY_FMT[Summer]", "The lifts are closed for the summer. Winter starts in {MONTH}."],
+  /* the summer note while a tram runs (a Shuttle lift runs with no open trail: sightseeing) */
+  todaySummerTram: ["SkiResort.Hub.TODAY_FMT[SummerTram]", "Only trams are open in summer, for sightseeing. Winter starts in {MONTH}."],
   todayEventNoPower: ["SkiResort.Hub.TODAY_EVENT[NoPower]", "{NAME} stopped: no power"],
   todayEventPowerBack: ["SkiResort.Hub.TODAY_EVENT[PowerBack]", "{NAME} running again"],
   todayEventTrailThin: ["SkiResort.Hub.TODAY_EVENT[TrailThin]", "{NAME} closed: thin snow"],

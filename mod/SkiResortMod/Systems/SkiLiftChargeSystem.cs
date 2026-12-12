@@ -1,7 +1,8 @@
 // The lift running charge: every lift census row bills SkiMoneyRules.LiftRate per month. The charge accrues like the run upkeep and is
 // debited from PlayerMoney. Each lift's share is booked in the ledger under its ski area.
-// The bill is full when the lift is complete. It is reduced (Loop types 25 %, the tram 50 %, LiftClosedRule.NoOpenRunShare) while the
-// lift is unfinished, or complete while its ski area has no counted run. Power does not change the bill: an unpowered complete lift bills in full.
+// The bill is full when the lift is complete. It is reduced to 25 % (LiftClosedRule.NoOpenRunShare) while the lift is unfinished, or complete,
+// held for the season and its ski area has no counted run.
+// The night hold changes no bill. Power does not change the bill: an unpowered complete lift bills in full.
 // Phase: GameSimulation, UpdateAfter<SkiLiftChargeSystem, SkiRunUpkeepSystem> (Mod.cs, keeps the two monthly debits together, not
 // load-bearing). GetUpdateInterval 4 = the upkeep's slot (UpdateSystem.cs:400-431). The real cadence is self-gated. Pause stops it.
 // A snapshot is a Transform sync point (sign index, TryLiveXz): once per snapshot, never per frame.
@@ -326,8 +327,8 @@ namespace SkiResortMod.Systems
                              $"{SkiMoneyRules.TicksPerDay} — the month length of the lift charge and the ledger is off (rebuild the mod)");
             SkiLog.Armed("Lifts [charge]", $"Lifts [charge]: ARMED — per lift per month {SkiMoneyRules.LiftFixedPerMonth:F0} + " +
                          $"{SkiMoneyRules.LiftPerKmPerMonth:F0}/km of line ({TypeRatesText()}); reduced to " +
-                         $"{SkiMoneyRules.LiftReducedShare * 100f:F0} % while unfinished or while its ski area has no counted run (a tram " +
-                         $"{SkiMoneyRules.ShuttleNoOpenRunShare * 100f:F0} %); ski area within {SkiRunOwnershipSystem.TetherMeters:F0} m; charge pass every " +
+                         $"{SkiMoneyRules.LiftReducedShare * 100f:F0} % while unfinished or while held for its ski area's season (no counted run; " +
+                         "a lift that runs, the summer tram, in full; the night hold changes no bill); ski area within {SkiRunOwnershipSystem.TetherMeters:F0} m; charge pass every " +
                          $"{Tuning.ChargeIntervalFrames} sim frames; LogWindowS={Tuning.LogWindowS:0} (one folded line per window)");
         }
 
@@ -456,12 +457,12 @@ namespace SkiResortMod.Systems
                 // result). An unpowered complete lift is billed like a powered one, so its area is read too. The same read (AreaRunState) also
                 // steps the area's closed state, once per area per snapshot.
                 bool areaRunOpen = AreaRunState(sign, frame, out bool areaClosed);
-                // A Shuttle type (the tram, sightseeing) runs with no open run: never closed. It bills NoOpenRun at
-                // LiftClosedRule.NoOpenRunShare (50 %, Loop types 25 %).
+                // A Shuttle type (the tram, sightseeing) runs with no open run: never closed, so it bills in full. A held lift bills
+                // NoOpenRun at LiftClosedRule.NoOpenRunShare (25 %).
                 LiftTypeDef def = SkiCatalog.LiftByIndex(r.Type) ?? SkiCatalog.Lifts[0];
                 bool seasonClosed = complete && areaClosed;   // Before the tram's exemption (its sightseers walk without skis)
                 areaClosed = LiftClosedRule.ClosedForLift(areaClosed, def);
-                bool areaOpen = !complete || LiftClosedRule.AreaOpenForBilling(areaRunOpen, def);
+                bool areaOpen = !complete || LiftClosedRule.AreaOpenForBilling(areaRunOpen, areaClosed);   // AreaClosed: the lift's own hold
                 // No power input. `powered` still feeds LiftCharge.Powered, the Operating count and the state line.
                 SkiMoneyRules.LiftBilling billing = SkiMoneyRules.LiftUpkeepBillingOf(complete, areaOpen);
                 // The row type's two rate numbers. An untyped row bills as fixed-grip (Lifts[0]) (def: above).
@@ -612,9 +613,9 @@ namespace SkiResortMod.Systems
             {
                 case SkiMoneyRules.LiftBilling.Full: billed = "full"; break;
                 case SkiMoneyRules.LiftBilling.NoPower: billed = "at 25 %: no power"; break; // unreachable (LiftUpkeepBillingOf), kept for the enum
-                // Without this case the default would print "unfinished". The type's share (the tram 50 %, sightseeing. The others 25 %).
+                // Without this case the default would print "unfinished". Held for the season.
                 case SkiMoneyRules.LiftBilling.NoOpenRun:
-                    billed = $"at {LiftClosedRule.NoOpenRunShare(SkiCatalog.LiftByIndex(c.Type)) * 100f:F0} %: no open run in its ski area";
+                    billed = $"at {LiftClosedRule.NoOpenRunShare(SkiCatalog.LiftByIndex(c.Type)) * 100f:F0} %: held, no open run in its ski area";
                     break;
                 default: billed = "at 25 %: unfinished"; break;
             }

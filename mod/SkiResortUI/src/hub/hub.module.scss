@@ -3462,6 +3462,23 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: rgba(0, 0, 0, 0);
 }
 
+// On but idle in this season (August snow guns): the highlight as an outline, not the lit fill, the glyph dimmed.
+// The tooltip's last line says why ("Snow guns off: out of season").
+.rowToggleIdle,
+.rowToggleIdle:hover {
+  background-color: rgba(0, 0, 0, 0);
+  border-width: 1rem;
+  border-style: solid;
+  border-top-color: var(--gradientHighlightStart);
+  border-right-color: var(--gradientHighlightStart);
+  border-bottom-color: var(--gradientHighlightStart);
+  border-left-color: var(--gradientHighlightStart);
+}
+
+.rowToggleIdle .rowToggleGlyph {
+  opacity: 0.6;
+}
+
 .rowToggleGlyph {
   width: calc(12rem * var(--fontScale));
   height: calc(12rem * var(--fontScale));

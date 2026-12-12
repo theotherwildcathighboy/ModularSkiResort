@@ -319,6 +319,14 @@ namespace ResortBatch
             }
             check(band, w, "roll rate within 3 points of the share at 5..50 over 20,000 households:" + bandText);
 
+            // One lesson per resident per day. The roll is per household and day, so a resident's second arrival
+            // rolls the same yes: LessonAlreadyTaken keeps it from paying again. A tourist party is never held back by it.
+            check(SkiMoneyRules.LessonsTaken(1, 77, 5000, 100) == 1 && SkiMoneyRules.LessonsTaken(1, 77, 5000, 100) == 1, w,
+                  "control: the same resident rolls the same yes twice a day");
+            check(SkiMoneyRules.LessonAlreadyTaken(false, true) && !SkiMoneyRules.LessonAlreadyTaken(false, false) &&
+                  !SkiMoneyRules.LessonAlreadyTaken(true, true) && !SkiMoneyRules.LessonAlreadyTaken(true, false), w,
+                  "a resident who took a lesson today takes no second one; a tourist party and a first arrival are not held back");
+
             // LessonsTaken: people x roll, one lesson per person at most.
             check(SkiMoneyRules.LessonsTaken(0, 1, 5000, 100) == 0 && SkiMoneyRules.LessonsTaken(-3, 1, 5000, 100) == 0, w, "no people, no lessons");
             check(SkiMoneyRules.LessonsTaken(4, 9, 5000, 100) == 4 && SkiMoneyRules.LessonsTaken(4, 9, 5000, 0) == 0, w,
@@ -568,10 +576,9 @@ namespace ResortBatch
                   "LiftFullRate(3000, 11000, 4500) " + SkiMoneyRules.LiftFullRate(3000f, 11000f, 4500f));
             check(SkiMoneyRules.LiftRate(Billing.Full, 3000f, 11000f, 4500f) == 24500f, w, "LiftRate(Full, 3000, 11000, 4500)");
             check(SkiMoneyRules.LiftRate(Billing.NoOpenRun, 2000f, 8000f, 3000f) == 3500f, w, "LiftRate(NoOpenRun, 2000, 8000, 3000)");
-            // The per-type no-open-run share (the tram 50 %). Unfinished keeps 25 %. A bad share reads 25 %.
-            check(SkiMoneyRules.ShuttleNoOpenRunShare == 0.5f, w, "ShuttleNoOpenRunShare 0.5 (T137 S1)");
+            // The share argument. Unfinished keeps 25 %. A bad share reads 25 %.
             check(SkiMoneyRules.LiftRate(Billing.NoOpenRun, 2233f, 11000f, 4500f, 0.5f) == 10524.25f, w,
-                  "the playthrough tram 2,233 m off-season: 10,524.25 (half of 21,048.5; was 21,048.5 full) " +
+                  "a share of 0.5 at 2,233 m: 10,524.25 (half of 21,048.5) " +
                   SkiMoneyRules.LiftRate(Billing.NoOpenRun, 2233f, 11000f, 4500f, 0.5f));
             check(SkiMoneyRules.LiftRate(Billing.Unfinished, 2233f, 11000f, 4500f, 0.5f) == 5262.125f, w,
                   "Unfinished keeps the 25 % share whatever the type's no-open-run share");

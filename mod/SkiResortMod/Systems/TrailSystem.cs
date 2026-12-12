@@ -196,6 +196,7 @@ namespace SkiResortMod.Systems
             m_Requests.Clear();
             m_PendingNames.Clear();
             m_PlannedOut.Clear();   // a planner build never spans a load
+            ForgetMajorRoads();      // The road cache is the city's (TrailSystem.Roads.cs)
             m_Undo.Clear();   // undo never crosses a load
             m_Cache.Clear();
             m_CacheVersion = -1;
@@ -369,7 +370,7 @@ namespace SkiResortMod.Systems
 
         private Entity Create(TrailShape shape, byte kind, int flags, string source, bool pushUndo)
         {
-            string refusal = TrailRules.Refusal(shape);
+            string refusal = TrailRules.Refusal(shape, MajorRoads(true));   // No new trail across a major road
             if (refusal != null)
             {
                 Notice(refusal, 0);

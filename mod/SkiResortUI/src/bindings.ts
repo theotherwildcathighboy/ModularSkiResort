@@ -411,7 +411,7 @@ export interface DrawRun {
   parkTrailName: string;
   /** Contract 98: a drawn trail waits for Create (the dock shows Create and Cancel). */
   pending: boolean;
-  /** Contract 98: why Create is off, a C# TrailRules refusal key ("REFUSE_SHORT", "REFUSE_LONG", "REFUSE_SHAPE", "REFUSE_MONEY"); "" = it may go. */
+  /** Contract 98: why Create is off, a C# TrailRules refusal key ("REFUSE_SHORT", "REFUSE_LONG", "REFUSE_SHAPE", "REFUSE_MONEY", "REFUSE_HIGHWAY"); "" = it may go. */
   pendingBlock: string;
 }
 

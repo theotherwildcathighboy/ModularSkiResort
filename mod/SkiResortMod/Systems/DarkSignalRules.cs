@@ -2,7 +2,9 @@
 //   * The light hysteresis on the game's sun brightness (LightingSystem.dayLightBrightness, 0..1).
 //   * The clock fallback when the brightness cannot say dark (the day/night visual cycle is off).
 //   * The gate our own Night-gated light effects get from the signal, and the required flags that gate writes.
-// SkiDarkSignalSystem is the only caller. Linked into tests/ResortBatch (DarkSignalTests). `System` + `Unity.Mathematics` only.
+//   * The trail floods' night session (NightSession, FloodGateFor).
+// SkiDarkSignalSystem and SkiDaySystem.AnyNightSession call it. Linked into tests/ResortBatch (DarkSignalTests). `System` + `Unity.Mathematics`,
+// plus the pure sibling SkiDayRules.cs.
 // Engine notes: EngineNotes/SkiDarkSignalSystem.md
 
 using Unity.Mathematics;
@@ -82,6 +84,21 @@ namespace SkiResortMod.Systems
             int withoutNight = originalRequired & ~NightFlag;
             return gate == LightGate.On ? withoutNight : withoutNight | OccurringFlag;
         }
+
+        /// <summary>The trail floodlights (SkiPisteFloodSource) run a night session only: they stay on past the night
+        /// close for this long, so the last skiers and the sweep get down in light (game hours).</summary>
+        public const double FloodGraceHours = 0.5;
+
+        /// <summary>An area runs a night session at <paramref name="hour"/>: its night run is open (SkiDaySystem.TryNightRunOpen: lifts
+        /// to 21:00), it is not off-season (OffSeasonStaffSystem.IsOffSeason: November before the snow, summer), and the hour is inside the
+        /// lift hours, from the opening to the night close plus FloodGraceHours. NaN reads no session.</summary>
+        public static bool NightSession(bool nightRunOpen, bool offSeason, double hour) =>
+            nightRunOpen && !offSeason && hour >= SkiDayRules.LiftsOpenHour && hour < SkiDayRules.NightCloseHour + FloodGraceHours;
+
+        /// <summary>The floodlights' gate. The dark signal's gate while some area runs a night session, else Off: never lit after the
+        /// night session or out of season, whatever the sun says. The effect is one shared prefab, so the gate is city-wide: a closed lit trail
+        /// lights while another area's session runs (engine notes: a per-prop condition is not possible on a shared prefab).</summary>
+        public static LightGate FloodGateFor(LightGate darkGate, bool anySession) => anySession ? darkGate : LightGate.Off;
 
         /// <summary>Whether our lights are lit under a gate. vanillaNight is the game's Night flag (EffectFlagSystem m_IsNightTime).</summary>
         public static bool LightsOn(LightGate gate, bool vanillaNight)

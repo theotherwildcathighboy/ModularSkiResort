@@ -477,6 +477,7 @@ namespace SkiResortMod
                 { "SkiResort.Trail.NOTICE_REFUSE_SHORT", "Not built: a trail is at least {MIN} long" },
                 { "SkiResort.Trail.NOTICE_REFUSE_LONG", "Not built: the trail is too long" },
                 { "SkiResort.Trail.NOTICE_REFUSE_SHAPE", "Not built: the stroke could not become a trail" },
+                { "SkiResort.Trail.NOTICE_REFUSE_HIGHWAY", "Not built: the trail crosses a highway or a major road" },
                 { "SkiResort.Trail.NOTICE_REFUSE_MONEY", "Not built: it costs {MONEY}, more than the city has" },
                 { "SkiResort.Trail.NOTICE_REFUSE_UNDO_MONEY", "Not restored: it costs {MONEY}, more than the city has" },
                 // The bowl brush (the trail tool's area mode; TrailTooltipSystem.Bowls.cs, TrailSystem.Bowls.cs)
@@ -1746,6 +1747,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RUN_GUNS[OutOfSeason]", "Snow guns off: out of season" },
                 { "SkiResort.Hub.RUN_GUNS[Waiting]", "Snow guns: off until the trail's snow is first read" },
                 { "SkiResort.Hub.RUN_GUNS[Held]", "Snow guns off: too warm, but the made snow still holds" },
+                { "SkiResort.Hub.RUN_LIGHTS[OutOfSeason]", "Lights off: out of season" },
+                { "SkiResort.Hub.RUN_GROOMED[OutOfSeason]", "No grooming: out of season" },
                 { "SkiResort.Hub.RUN_OPEN_GATING", "Counts as open: Snow & season gating is off in Options." },
                 { "SkiResort.Hub.RUN_OPEN_NONE", "Not linked: no open or closed state." },
                 { "SkiResort.Hub.RUN_SERVED_ANON", "A running lift reaches its top." },
@@ -1831,11 +1834,11 @@ namespace SkiResortMod
                 // Power does not lower the bill (SkiMoneyRules.LiftUpkeepBillingOf), so a reduced row whose status is No power is billed
                 // reduced only because its ski area has no counted run (NoOpenRun). hubRules.ts liftCostReason picks this key for that
                 // row, so the key names the true reason.
-                { "SkiResort.Hub.LIFT_COST_REDUCED[NoPower]", "Quarter upkeep: no open trail (a tram half)" },
+                { "SkiResort.Hub.LIFT_COST_REDUCED[NoPower]", "Quarter upkeep: no open trail" },
                 { "SkiResort.Hub.LIFT_COST_REDUCED[Unfinished]", "Upkeep at a quarter while unfinished" },
                 { "SkiResort.Hub.LIFT_COST_REDUCED[SectionMissing]", "Upkeep at a quarter while a section is missing" },
                 // A complete, powered lift whose ski area has no counted run (hubText.ts liftCostReducedNoOpenRun).
-                { "SkiResort.Hub.LIFT_COST_REDUCED[NoOpenRun]", "Quarter upkeep: no open trail (a tram half)" },
+                { "SkiResort.Hub.LIFT_COST_REDUCED[NoOpenRun]", "Quarter upkeep: no open trail" },
                 { "SkiResort.Hub.LIFTS_TOTAL_LENGTH", "Total lift length" },
                 { "SkiResort.Hub.LIFTS_TOTAL_CAPACITY", "Capacity, all lifts" },
                 { "SkiResort.Hub.SECTION[Guests]", "Guests" },
@@ -2062,6 +2065,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.DOCK[Create]", "Create" },
                 { "SkiResort.Hub.DOCK[Cancel]", "Cancel" },
                 { "SkiResort.Hub.DOCK[CreateShort]", "Too short" },
+                { "SkiResort.Hub.DOCK[CreateHighway]", "Crosses a highway" },
                 { "SkiResort.Hub.DOCK[FamilyEmpty]", "Nothing to build in this group yet." },
                 { "SkiResort.Hub.DOCK_FMT[More]", "More options ({N})" },
                 { "SkiResort.Hub.DOCK_FMT[Key]", "Key: {KEY}" },
@@ -2115,6 +2119,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.STATUS_TIP_POWDER", "Fresh snow at the top: powder {PCT}. More skiers come." },
                 { "SkiResort.Hub.STATUS_SNOW", "{DEPTH} cm · {PCT}" },
                 { "SkiResort.Hub.STATUS_SNOW_IN", "{DEPTH} in · {PCT}" },  // US customary units
+                { "SkiResort.Hub.DOCK_STATION_FACTS", "{POWER} · {TERRAIN}" },
                 { "SkiResort.Hub.PROBLEM[LodgesSomeOff]", "Lodges deactivated: {N}" },
                 { "SkiResort.Hub.LODGES_OFF_SEASON", "Lodges closed for the off-season: {N}" },
                 { "SkiResort.Hub.PROBLEM[Efficiency]", "Efficiency {PCT}: {REASON}" },
@@ -2246,6 +2251,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY_FMT[MoreEvents]", "{N} more events today" },
                 { "SkiResort.Hub.TODAY_FMT[DayTip]", "A ski day ends at {TIME}, so at night this card shows the day that just ended." },
                 { "SkiResort.Hub.TODAY_FMT[Summer]", "The lifts are closed for the summer. Winter starts in {MONTH}." },
+                { "SkiResort.Hub.TODAY_FMT[SummerTram]", "Only trams are open in summer, for sightseeing. Winter starts in {MONTH}." },
                 { "SkiResort.Hub.TODAY_EVENT[NoPower]", "{NAME} stopped: no power" },
                 { "SkiResort.Hub.TODAY_EVENT[PowerBack]", "{NAME} running again" },
                 { "SkiResort.Hub.TODAY_EVENT[TrailThin]", "{NAME} closed: thin snow" },
@@ -2420,9 +2426,9 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_ROW[CatTracks]", "Cat tracks · {HA} with guns on" },
                 { "SkiResort.Hub.MONEY_ROW[Lifts]", "Lifts · {N} · {LEN}" },
                 // The third reduced case; an unpowered lift still pays in full, two reductions remain.
-                { "SkiResort.Hub.MONEY_TIP[Lifts]", "{BASE} a month + {PERKM} per km per lift, in full even without power. A quarter while unfinished or no trail is open (a tram half). Full {FULL}, reduced {REDUCED}." },
+                { "SkiResort.Hub.MONEY_TIP[Lifts]", "{BASE} a month + {PERKM} per km per lift, in full even without power. A quarter while unfinished or no trail is open. A running tram pays in full. Full {FULL}, reduced {REDUCED}." },
                 // The lifts row's tooltip when two or more lift types are offered (each type's rates on its own line).
-                { "SkiResort.Hub.MONEY_TIP[LiftsTypes]", "Each lift: its type's base a month + a rate per km, in full even without power. A quarter while unfinished or no trail is open (a tram half). Full {FULL}, reduced {REDUCED}." },
+                { "SkiResort.Hub.MONEY_TIP[LiftsTypes]", "Each lift: its type's base a month + a rate per km, in full even without power. A quarter while unfinished or no trail is open. A running tram pays in full. Full {FULL}, reduced {REDUCED}." },
                 { "SkiResort.Hub.MONEY_TIP_LIFT_RATE", "{TYPE}: {BASE} per month + {PERKM} per km" },
                 { "SkiResort.Hub.MONEY_TIP[Buildings]", "Upkeep {UPKEEP} · wages {WAGES} for {FILLED} of {JOBS} staff, at the Parks & Recreation budget." },
                 { "SkiResort.Hub.BUILD_LINE_RUN", "{NAME} · {FEE} + {PERHA} / ha" },
@@ -2721,6 +2727,7 @@ namespace SkiResortMod
                 { "SkiResort.CatTrack.TRAIL_SHORT", "Not built: a cat track is at least {SHORT} long." },
                 { "SkiResort.CatTrack.TRAIL_LONG", "Not built: the track is longer than one trail can be." },
                 { "SkiResort.CatTrack.TRAIL_SHAPE", "Not built: the track outline is not valid here." },
+                { "SkiResort.CatTrack.TRAIL_HIGHWAY", "Not built: the track crosses a highway or a major road." },
                 { "SkiResort.CatTrack.TRAIL_MONEY", "Not built: the track costs {MONEY} and the city cannot pay it." },
                 { "SkiResort.CatTrack.TERRAIN_UNREAD", "The terrain could not be read. Try again." },
                 { "SkiResort.CatTrack.ALREADY_FITS", "The ground already fits this track." },

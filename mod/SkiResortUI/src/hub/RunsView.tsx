@@ -8,7 +8,7 @@
  * The piste-map check box shows C#'s value (pisteMap$), never a guess: a click sends setPisteMap(!value), and C# answers by pushing it.
  * RunLine sends hoverRun on enter (dedup). Leaving the list and unmounting send Null once (HubPanel covers the area switch and the panel unmount).
  * Joins: runLive by entityId (hubRules.runLiveMap), lift names by LiftRow.entity. The code memoizes both, so a live push re-renders only the
- * rows that moved. Panel file: subscribes selectedResort$, runs$, runLive$, lifts$, pisteMap$, city$, quickRuns$ and drawRun$, and the
+ * rows that moved. Panel file: subscribes selectedResort$, runs$, runLive$, resortLive$, lifts$, pisteMap$, city$, quickRuns$ and drawRun$, and the
  * locals focused$ and reshapeRun$. While the trail tool is on for the picked trail's Edit, the area keeps that trail's rows.
  * The prop rows (RunPropRows) act on the focused run: a click on its row picks it.
  */
@@ -17,10 +17,10 @@ import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { NULL_ENTITY, city$, drawRun$, entityId, sameEntity, hubTriggers, lifts$, pisteMap$, quickRuns$, runLive$, runs$, selectedResort$ } from "../bindings";
+import { NULL_ENTITY, city$, drawRun$, entityId, sameEntity, hubTriggers, lifts$, pisteMap$, quickRuns$, resortLive$, runLive$, runs$, selectedResort$ } from "../bindings";
 import type { RunRow } from "../bindings";
 import { useT } from "../l10n";
-import { parkUncounted, runLiveMap } from "./hubRules";
+import { liveOf, parkUncounted, runLiveMap, todaySummer, trailListOrder } from "./hubRules";
 import { focused$, reshapeRun$, sendHoverRun } from "./hubState";
 import { HUB_LOC } from "./hubText";
 import { CheckBox, Divider, Tip, cx, useFalling, useNumberSamples, useRowRename } from "./parts";
@@ -67,7 +67,9 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
     hubTriggers.focusRun(row.entity);
   }, []);
 
-  const rows = runsOf(runs, selected);
+  const rows = useMemo(() => trailListOrder(runsOf(runs, selected)), [runs, selected]);   // Numbered trails by number
+  const areaLive = useValue(resortLive$);
+  const offSeason = todaySummer(liveOf(areaLive, selected));   // On toggles read on-but-idle off-season
   const focusedId = focused.kind === "run" ? entityId(focused.entity) : "";
   const gating = city.snowGating;
 
@@ -124,6 +126,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
                 focused={id === focusedId}
                 renaming={id === renaming}
                 gating={gating}
+                offSeason={offSeason}
                 onPick={onPick}
                 onPen={onPen}
                 onRename={onRename}

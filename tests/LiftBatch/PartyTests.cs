@@ -69,7 +69,20 @@ namespace LiftBatch
             T350Lift();
             R9Meet();
             R9Reach();
+            R117HomeWait();
             s_Check = null;
+        }
+
+        /// <summary>No family stands in a closed lift's line after the last ride.</summary>
+        private static void R117HomeWait()
+        {
+            const string W = "R117-D10";
+            s_Check(!SkiPartyRules.HomeWaitEnds(1, false, true), W, "open lift, a member elsewhere, under the cap: the family waits (unchanged)");
+            s_Check(SkiPartyRules.HomeWaitEnds(0, false, true), W, "open lift, nobody elsewhere: home together (unchanged)");
+            s_Check(SkiPartyRules.HomeWaitEnds(2, true, true), W, "open lift, past the cap: home (unchanged)");
+            s_Check(SkiPartyRules.HomeWaitEnds(2, false, false), W, "closed lift (night, season, player): home at once, no wait in its line");
+            s_Check(SkiPartyRules.HomeWaitInLine(true) && !SkiPartyRules.HomeWaitInLine(false), W,
+                    "a member whose run ends home waits in the line only while the lift takes riders");
         }
 
         private static void T350Off()

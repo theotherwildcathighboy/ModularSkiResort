@@ -95,6 +95,8 @@ namespace TrailBatch
             AvaLookTests();   // r21: the slide look and the mesh frame (AvaLook.cs)
             SkierRibbonTests();   // the skiers stand on the drawn ribbon (SkierRibbon.cs, SR-1..SR-4)
             R110Tests();   // natural snow, vanilla color, joins, patchy wear and ice (TrailR110.cs)
+            NaturalSwitchTests();   // the switch to natural clears guns + lights; billing; the join bits (NaturalRoads.cs)
+            MajorRoadTests();   // no new trail across a highway or a major road (NaturalRoads.cs)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

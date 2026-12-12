@@ -20,7 +20,7 @@ import { SKI_DAY_EVENT, entityId, isNullEntity, liftRiders$, lifts$, lodgeSeats$
 import type { LiftRow, LodgeSeatRow, ResortLive, RunRow, SkiDayArea, SkiDayEvent } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { DANGER_WORDS, closedLiftIds, nightLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, skiDayOf, sweepLine, todayAvailable, todayEvents, todayLastRide, todayLifts, todayNewSnowCm, todaySummer } from "./hubRules";
+import { DANGER_WORDS, closedLiftIds, liftsTile, nightLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, skiDayOf, sweepLine, todayAvailable, todayEvents, todayLastRide, todayLifts, todayNewSnowCm, todaySummer } from "./hubRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, twelveHour, useUnits } from "./parts";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
@@ -180,6 +180,8 @@ export function TodayCard(): JSX.Element {
   const closedIds = useMemo(() => closedLiftIds(riders && riders.ready ? riders.lifts : null), [riders]);
   const nightIds = useMemo(() => nightLiftIds(riders && riders.ready ? riders.lifts : null), [riders]);   // Outside the lift hours
   const summer = todaySummer(l);
+  const liftsNowTile = cur.row && !cur.isUnlinked ? liftsTile(cur.row, l) : null;
+  const tramRuns = summer && !!liftsNowTile && liftsNowTile.open > 0;   // Only a Shuttle runs in summer (LiftClosedRule.ClosedForLift)
   const liftsNow = todayLifts(lifts, closedIds, nightIds);
   const lastRide = clockText(todayLastRide(lifts), twelve);
   const events = todayEvents(a);
@@ -227,7 +229,10 @@ export function TodayCard(): JSX.Element {
         tip={t(HUB_LOC.todayTipNewSnow)} />
       {summer ? (
         <div className={styles.noteArea}>
-          <div className={styles.note2}><LocText entry={HUB_FMT.todaySummer} args={{ MONTH: winterMonth }} /></div>
+          {/* A running tram (the Lifts tile counts it open) is said, never "the lifts are closed" under "1 / 5" */}
+          <div className={styles.note2}>{tramRuns
+            ? <LocText entry={HUB_FMT.todaySummerTram} args={{ MONTH: winterMonth }} />
+            : <LocText entry={HUB_FMT.todaySummer} args={{ MONTH: winterMonth }} />}</div>
         </div>
       ) : (
         <>

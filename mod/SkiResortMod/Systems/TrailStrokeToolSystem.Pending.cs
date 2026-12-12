@@ -84,7 +84,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"{Tag} [pending] create ignored while {m_Mode} ({source})");
                 return "busy: " + m_Mode;
             }
-            string block = TrailPending.Blocker(m_Pending.Pieces, Kind, Flags, m_Trails.CityMoney, out int fee);
+            string block = TrailPending.Blocker(m_Pending.Pieces, Kind, Flags, m_Trails.CityMoney, m_Trails.MajorRoads(), out int fee);
             if (block != null)
             {
                 int cost = block == "REFUSE_MONEY" ? fee : 0;
@@ -358,7 +358,7 @@ namespace SkiResortMod.Systems
                 PendingFee = 0;
                 return;
             }
-            PendingBlock = TrailPending.Blocker(m_Pending.Pieces, Kind, Flags, m_Trails.CityMoney, out int fee);
+            PendingBlock = TrailPending.Blocker(m_Pending.Pieces, Kind, Flags, m_Trails.CityMoney, m_Trails.MajorRoads(), out int fee);
             PendingFee = fee;
             int focus = math.clamp(m_FocusPiece, 0, m_Pending.Count - 1);
             TrailShape preview = m_DragPiece >= 0 ? DragPreview : null;

@@ -58,6 +58,8 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_GateMembers = new List<Entity>();      // the members of the gate's party (GatePlan order)
         private readonly List<MemberPlace> m_GatePlaces = new List<MemberPlace>();
         private readonly List<GateAct> m_GateActs = new List<GateAct>();
+        private int m_HomeWaitClosedEnds;   // Family home waits ended early because the base lift closed (its line holds nobody)
+        private int m_HomeWaitClosedSkips;  // Members at a closed lift's base sent home instead of into its line
         private int m_RegroupRerouteHeld;   // members a rerouted party waits for on their way to the closed line (ViaClosed), once per reroute
         private int m_RegroupRerouteBoards; // rerouted parties that boarded at the new line inside the hold (with every member that could come)
         private int m_RegroupWaitMoved;     // waits that moved to the new line with a Close lift reroute (started again there)
@@ -75,6 +77,7 @@ namespace SkiResortMod.Systems
             m_WaitSamples.Clear();
             m_Regroups = m_RegroupWaits = m_RegroupTimeouts = m_PartySplits = m_PartyApart = m_PartyLeaves = m_PartyLeaveSplit = 0;
             m_PartyReroutes = m_PartyHomes = m_PartyHomeTimeouts = m_PartyHomeWaits = 0;
+            m_HomeWaitClosedEnds = m_HomeWaitClosedSkips = 0;
             m_RegroupUnreachable = m_RegroupReleased = m_RegroupRerouteHeld = m_RegroupRerouteBoards = m_RegroupWaitMoved = 0;
             m_UnreachScratch.Clear();
             m_GateMembers.Clear();
@@ -508,6 +511,11 @@ namespace SkiResortMod.Systems
             Party p = PartyOfRider(creature);
             if (p == null || (p.HomeWait && p.HomeBase != baseStation && Live(p.HomeBase)))
                 return false;
+            if (!SkiPartyRules.HomeWaitInLine(AcceptsRiders(baseStation)))
+            {
+                m_HomeWaitClosedSkips++;
+                return false;   // A closed lift's line holds nobody (the caller sends it home)
+            }
             Anchor a = AnchorAt(baseStation, SkiCustodyRules.KindLineAnchor);
             if (a == null)
                 return false;
@@ -575,14 +583,17 @@ namespace SkiResortMod.Systems
                 foreach (Entity gone in m_MemberScratch)
                     LeaveParty(gone);
                 bool timeout = (int)(now - p.HomeSince) >= (int)SkiPartyRules.RegroupMaxFrames;
-                if (elsewhere > 0 && !timeout && m_Parties.ContainsKey(p.Id))
+                bool takes = AcceptsRiders(p.HomeBase);
+                if (!SkiPartyRules.HomeWaitEnds(elsewhere, timeout, takes) && m_Parties.ContainsKey(p.Id))
                     continue;
                 if (m_ReleaseBudget < waiting)
                 {
                     m_LineBacklog = true;   // one frame for the whole party: the next pass
                     continue;
                 }
-                if (elsewhere > 0)
+                if (elsewhere > 0 && !timeout && !takes)
+                    m_HomeWaitClosedEnds++;   // The lift closed: no wait in its line
+                else if (elsewhere > 0)
                     m_PartyHomeTimeouts++;
                 m_PartyHomes++;
                 m_MemberScratch.Clear();
@@ -822,6 +833,7 @@ namespace SkiResortMod.Systems
                    $"\"regroupWaitMax\":{max},\"partySplits\":{m_PartySplits},\"partyApart\":{m_PartyApart},\"partyLeaves\":{m_PartyLeaves}," +
                    $"\"partyLeaveSplit\":{m_PartyLeaveSplit},\"partyReroutes\":{m_PartyReroutes},\"partyHomeWaits\":{m_PartyHomeWaits}," +
                    $"\"partyHomes\":{m_PartyHomes},\"partyHomeTimeouts\":{m_PartyHomeTimeouts}," +
+                   $"\"homeWaitClosedEnds\":{m_HomeWaitClosedEnds},\"homeWaitClosedSkips\":{m_HomeWaitClosedSkips}," +
                    $"\"regroupUnreachable\":{m_RegroupUnreachable},\"regroupReleased\":{m_RegroupReleased},\"regroupRerouteHeld\":{m_RegroupRerouteHeld}," +
                    $"\"regroupRerouteBoards\":{m_RegroupRerouteBoards},\"regroupWaitMoved\":{m_RegroupWaitMoved},";
         }
@@ -835,6 +847,7 @@ namespace SkiResortMod.Systems
             $"families: {m_PartiesTaken} taken ({m_PartyMembersTaken} members), {m_Parties.Count} in custody, {m_Regroups} boardings after " +
             $"{m_RegroupWaits} regroup waits ({m_RegroupTimeouts} timed out, {m_RegroupReleased} released early), " +
             $"{m_RegroupUnreachable} members dropped that could not reach the line, {m_PartyApart} apart, {m_PartyHomes} went home together " +
-            $"({m_PartyHomeTimeouts} timed out), {m_PartiesRebuilt} rebuilt at the load, {m_PartyRejoin} rejoined";
+            $"({m_PartyHomeTimeouts} timed out, {m_HomeWaitClosedEnds} left at once at a closed lift, {m_HomeWaitClosedSkips} sent home " +
+            $"from a closed lift's base), {m_PartiesRebuilt} rebuilt at the load, {m_PartyRejoin} rejoined";
     }
 }

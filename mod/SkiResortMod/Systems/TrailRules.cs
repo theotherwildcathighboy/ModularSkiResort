@@ -139,6 +139,22 @@ namespace SkiResortMod.Systems
         /// <summary>The RequestFeatures bits of the Closed check (the mask is FlagClosed alone, so no other bit moves: spare rule P3).</summary>
         public static int ClosedBits(bool closed) => closed ? FlagClosed : 0;
 
+        /// <summary>The switch to natural clears the snowmaking and lights bits. A natural trail has neither (FeaturesOf masks them, so
+        /// nothing billed or ran), but the stale bits read as "remembered" toggles and kept two natural trails from joining. The refund rule is
+        /// unchanged: the switch is free, m_Paid stays and the paid steps stay paid ("on again costs nothing" after Groomed again).
+        /// Returns the request mask to apply: <paramref name="mask"/> plus FeatureMask when the request makes a non-natural trail natural.
+        /// The bits for the added mask are 0 (the caller's bits never set them on a natural trail: the hub refuses those toggles).</summary>
+        public static int NaturalClearsMask(byte kind, byte newKind, int mask) =>
+            newKind == TrailNatural && kind != TrailNatural ? mask | FeatureMask : mask;
+
+        /// <summary>The feature bits two trails compare for a join: the effective ones (FeaturesOf), so a natural trail's stale
+        /// bits from a save made before the switch cleared them never refuse a join.</summary>
+        public static int JoinFeatureBits(byte kind, int flags)
+        {
+            RunFeatures f = FeaturesOf(kind, flags);
+            return (f.Snowmaking ? FlagSnowmaking : 0) | (f.Lights ? FlagLights : 0);
+        }
+
         /// <summary>A features request's mask without the bits no toggle may write: the band pin (the conversion and the geometry edits own it) and the
         /// park flag (the park actions own it). TrailSystem.SetFeatures applies it before it writes.</summary>
         public static int FeatureRequestMask(int mask) => mask & ~(FlagBandPinned | FlagPark);
@@ -486,6 +502,115 @@ namespace SkiResortMod.Systems
             }
             return LengthM(s) < MinLengthM ? "REFUSE_SHORT" : null;
         }
+
+        // ---- major roads
+
+        /// <summary>A road without highway rules is major from this speed limit up (m/s, the game's RoadData.m_SpeedLimit = the prefab value
+        /// / 3.6, decompile 1.7.0f1 Game.Prefabs/NetInitializeSystem.cs:2018). The test slot 7 capture on Corwen (PanoramaRoads.MajorMps)
+        /// reads Medium Road 27.78, Small Road 22.22, alleys and gravel 16.67, highways 44.44-66.67. So 30 keeps small and medium roads
+        /// allowed and takes the faster large roads. The prefab has no road class field (RoadPrefab: m_SpeedLimit, m_HighwayRules,
+        /// m_ZoneBlock, m_TrafficLights).</summary>
+        public const float MajorRoadMps = 30f;
+
+        /// <summary>A road edge a new trail may not cross: highway rules (RoadFlags.UseHighwayRules, set from RoadPrefab.m_HighwayRules,
+        /// NetInitializeSystem.cs:2029-2031) or a speed limit at MajorRoadMps or more. A non-finite speed reads not major.</summary>
+        public static bool MajorRoad(bool highwayRules, float speedMps) => highwayRules || (math.isfinite(speedMps) && speedMps >= MajorRoadMps);
+
+        /// <summary>The first road line (plan polylines of at-grade major road edges) the trail's spine crosses, or -1. A crossing is an
+        /// intersection of a spine segment and a road segment (touching counts). A road whose bounds miss the spine's is skipped. Null or
+        /// empty lists cross nothing.</summary>
+        public static int FirstCrossedRoad(TrailShape s, IReadOnlyList<float2[]> roads)
+        {
+            if (s == null || s.Count < 2 || roads == null)
+                return -1;
+            Bounds(s.Pos, s.Count, out float2 lo, out float2 hi);
+            for (int r = 0; r < roads.Count; r++)
+                if (Crosses(s, lo, hi, roads[r]))
+                    return r;
+            return -1;
+        }
+
+        /// <summary>How many road lines the spine crosses (0 for null or empty).</summary>
+        public static int CrossedRoadCount(TrailShape s, IReadOnlyList<float2[]> roads)
+        {
+            if (s == null || s.Count < 2 || roads == null)
+                return 0;
+            Bounds(s.Pos, s.Count, out float2 lo, out float2 hi);
+            int n = 0;
+            for (int r = 0; r < roads.Count; r++)
+                if (Crosses(s, lo, hi, roads[r]))
+                    n++;
+            return n;
+        }
+
+        /// <summary>Refusal plus the major road rule: "REFUSE_HIGHWAY" when the spine crosses a road of <paramref name="roads"/>. For an
+        /// edit, <paramref name="old"/> is the trail before it: only an edit that adds a crossing (more road lines crossed than before) is
+        /// refused. So a trail a save holds across a highway stays as it is, stays editable, and its crossing may move along the road.</summary>
+        public static string Refusal(TrailShape s, IReadOnlyList<float2[]> roads, TrailShape old = null)
+        {
+            string shape = Refusal(s);
+            if (shape != null)
+                return shape;
+            if (roads == null || roads.Count == 0)
+                return null;
+            int now = old == null ? (FirstCrossedRoad(s, roads) >= 0 ? 1 : 0) : CrossedRoadCount(s, roads);
+            if (now == 0)
+                return null;
+            return old != null && now <= CrossedRoadCount(old, roads) ? null : "REFUSE_HIGHWAY";
+        }
+
+        private static bool Crosses(TrailShape s, float2 lo, float2 hi, float2[] road)
+        {
+            if (road == null || road.Length < 2)
+                return false;
+            Bounds(road, road.Length, out float2 rLo, out float2 rHi);
+            if (math.any(rHi < lo) || math.any(rLo > hi))
+                return false;
+            return PolylinesCross(s.Pos, s.Count, road);
+        }
+
+        private static void Bounds(float2[] pts, int n, out float2 lo, out float2 hi)
+        {
+            lo = new float2(float.MaxValue);
+            hi = new float2(float.MinValue);
+            for (int i = 0; i < n; i++)
+            {
+                lo = math.min(lo, pts[i]);
+                hi = math.max(hi, pts[i]);
+            }
+        }
+
+        private static bool PolylinesCross(float2[] a, int na, float2[] b)
+        {
+            for (int j = 0; j + 1 < b.Length; j++)
+            {
+                float2 b0 = b[j], b1 = b[j + 1];
+                float2 bLo = math.min(b0, b1), bHi = math.max(b0, b1);
+                for (int i = 0; i + 1 < na; i++)
+                {
+                    float2 a0 = a[i], a1 = a[i + 1];
+                    if (math.any(math.max(a0, a1) < bLo) || math.any(math.min(a0, a1) > bHi))
+                        continue;
+                    if (SegmentsCross(a0, a1, b0, b1))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Two plan segments meet (an end on the other segment counts; collinear overlaps count).</summary>
+        public static bool SegmentsCross(float2 p0, float2 p1, float2 q0, float2 q1)
+        {
+            float d1 = Orient(q0, q1, p0), d2 = Orient(q0, q1, p1), d3 = Orient(p0, p1, q0), d4 = Orient(p0, p1, q1);
+            if (((d1 > 0f && d2 < 0f) || (d1 < 0f && d2 > 0f)) && ((d3 > 0f && d4 < 0f) || (d3 < 0f && d4 > 0f)))
+                return true;
+            return (d1 == 0f && OnSegment(q0, q1, p0)) || (d2 == 0f && OnSegment(q0, q1, p1)) ||
+                   (d3 == 0f && OnSegment(p0, p1, q0)) || (d4 == 0f && OnSegment(p0, p1, q1));
+        }
+
+        private static float Orient(float2 a, float2 b, float2 c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+
+        private static bool OnSegment(float2 a, float2 b, float2 p) => math.all(p >= math.min(a, b)) && math.all(p <= math.max(a, b));
 
         // ---- the profile
 

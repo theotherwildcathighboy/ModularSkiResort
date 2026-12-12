@@ -24,3 +24,18 @@ The trail tool draws a trail with a brush stroke. It then edits the trail sectio
 The hub opens the tool and sets its `Kind` and `Flags` (`SkiResortHubUISystem.DrawRun.cs`). The `ToggleTrailTool` key also opens the tool (Options, no default key). `TrailHotkeySystem` reads the key, because an inactive tool never ticks. The dev trigger is `TrailDevUISystem`.
 
 The tool runs in the ToolUpdate phase (`Mod.cs`: `ToolSystem` runs only the active tool). It runs in game mode only. An exception disables the tool until the next load and writes one "!!!" line.
+
+## Major roads (r117)
+
+- Owner decision on CRITIC #13. These are refused across a highway or a major road: a new trail, a pending piece, and an edit that adds
+  a crossing. The key is `REFUSE_HIGHWAY` (`TrailRules.Refusal(shape, roads, old)`). The cursor tooltip, the dock's Create button and the
+  notice show it.
+- Major: `RoadFlags.UseHighwayRules`, or `RoadData.m_SpeedLimit` from `TrailRules.MajorRoadMps` (30 m/s). Medium roads read 27.78 m/s
+  and small roads 22.22 (the test slot 7 capture). Large roads are not measured. The game check reads them.
+- `TrailSystem.Roads.cs` reads the at-grade edges as polylines. Tunnels and bridges raised at both ends do not count
+  (`PlanGeometry.RailAtGrade`). The cache lives 30 rendered frames. Create and Edit read fresh. One `Trail [roads]` line when the count
+  changes.
+- A crossing is the spine crossing the road's center line. An edit is refused only when it crosses more road edges than before. So a trail
+  that a save holds across a highway stays, and it stays editable. Nothing runs at load.
+- The cat track tool checks the same rule before it grades (`CatTrackGradeToolSystem.TrailOfPlan`). The planner, the legacy run convert
+  and the bowl brush use the shape-only `Refusal`. `TrailSystem.Create` refuses a planned trail across a major road.
