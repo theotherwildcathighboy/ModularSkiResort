@@ -187,6 +187,7 @@ namespace SkiResortMod.Systems
             public Mesh Mesh;
             public int ShapeKey, LookKey, KeepKey;   // of the state last built (or being built)
             public int JoinKey;                      // its joined ends (TrailRibbonSystem.Joins.cs; 0 = none)
+            public int ShowKey;                      // its shown share's step (TrailRibbonSystem.Show.cs)
             public int DebrisKey;                    // the slide look (SlideLook.Key) of the state last built (0 = none)
             public bool Now;                         // a slide's stage changed: due at once (no MinRebuildS wait)
             public float PileShare;                  // the pile's shown share now (motion, cleanup; SkiHazardSystem.TrySlideLook)
@@ -294,7 +295,7 @@ namespace SkiResortMod.Systems
         /// <summary>Ribbons built since the load and the slowest build stage (ms), for the dev trigger and the log.</summary>
         internal string Status => $"{m_Ribbons.Count} ribbon(s), {m_Built} build(s), slowest stage {m_StageMsMax:F1} ms, queue {m_Queue.Count}, " +
                                   $"terrain checks {m_TerrainChecks} ({m_TerrainQueued} trail(s) queued by the terrain), look rebuilds queued " +
-                                  $"{m_LookQueued}, {m_JoinedEnds} joined end(s), visible {m_Visible}, last build raised {m_SagRaised} vertex(es) for terrain bulges (most {m_SagMost:F2} m); " + SlideStatus;
+                                  $"{m_LookQueued}, {m_JoinedEnds} joined end(s), {m_Dissolving} dissolving (closed for snow), visible {m_Visible}, last build raised {m_SagRaised} vertex(es) for terrain bulges (most {m_SagMost:F2} m); " + SlideStatus;
 
         protected override void OnCreate()
         {
@@ -394,6 +395,7 @@ namespace SkiResortMod.Systems
             {
                 m_LastDebrisPoll = now;
                 PollDebris();
+                PollShow();   // a piste closed for lack of snow dissolves (TrailRibbonSystem.Show.cs)
             }
             if (m_SeenTrails == m_Trails.Version && m_SeenLook == m_Snow.LookVersion && m_SeenProps == m_Placer.TrailPropsChanged)
                 return;
@@ -614,6 +616,8 @@ namespace SkiResortMod.Systems
             // the keys of the state being built: a change while it builds queues the trail again (Sync compares with these)
             r.ShapeKey = ShapeKey(new TrailSystem.Entry { Entity = e, Shape = shape, Trail = trail });
             r.JoinKey = JoinKeyOf(e, lenM);
+            float show = ShowOf(e);
+            r.ShowKey = TrailRibbonRules.ShowKey(show);
             r.LookKey = TrailRibbonRules.DrawKey(model);
             r.KeepKey = m_Placer.TrailPropStamp(e);
             r.DebrisKey = SlideKeyOf(e, r, out SlideLook look, out float pileShare, out bool moving, segs, stepM);
@@ -635,7 +639,7 @@ namespace SkiResortMod.Systems
                 Work = Task.Run(() =>
                 {
                     long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                    RibbonPlan plan = TrailRibbonRules.Lay(shape, at => TrailRibbonRules.SegmentAt(segs, stepM, at, groomedDefault), keep, seed, true, look, end0, end1);
+                    RibbonPlan plan = TrailRibbonRules.Lay(shape, at => TrailRibbonRules.SegmentAt(segs, stepM, at, groomedDefault), keep, seed, true, look, end0, end1, show);
                     int[][] tris = null;
                     int[] top = null;
                     if (plan.Rows >= 2)

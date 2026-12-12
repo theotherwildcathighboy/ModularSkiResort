@@ -1,4 +1,4 @@
-// r110 (1.1 playtest P4, P5, P7, P15, P19 and the slab edge): natural trails look natural, the snow matches vanilla, joined trails meet
+// The ribbon's look (playtest P4, P5, P7, P15, P19 and the slab edge): natural trails look natural, the snow matches vanilla, joined trails meet
 // without a gap, wear and ice come as patches, the ribbon's edge runs out under the terrain.
 //   TB-X1a..c  the base: a natural trail lays only Natural, a groomed one only corduroy; SurfaceOf / BaseOf / JoinRank; the model's
 //              base (a groomed trail before its first pass, a natural trail, no model)
@@ -12,6 +12,9 @@
 //   TB-X7a..f  the textures: means at SnowLinear (the vanilla-matched snow) and IceLinear, TintFor, the natural normal does not repeat
 //              inside its tile and has no direction, the chop is not a lattice, smoothness of ice 0.85
 //   TB-X8      the DrawKey moves with the wear step
+//   TB-X9      the baked thin-snow quantiles (Burst-safe PatchNoise) equal the computed ones
+//   TB-X10a..e a piste closed for lack of snow dissolves: the clock and its steps, the drawn share follows the shown share with no
+//              pop, the skier stands on the terrain where it is gone and on the patches while it dissolves
 
 using System;
 using System.IO;
@@ -32,6 +35,8 @@ namespace TrailBatch
             R110Joins();
             R110Textures();
             R110DrawKey();
+            R110Quantiles();
+            R110Dissolve();
         }
 
         /// <summary>The top area of one surface (m2) with triangle centers inside [lo, hi].</summary>
@@ -200,15 +205,21 @@ namespace TrailBatch
             Check(!jf && !js0 && !js1 && !jstart, "TB-X6b", "an end 17 m off, a trail alongside and the far end do not join");
 
             var unjoined = TrailRibbonRules.Lay(b, _ => Seg(1f), null, 23u);
-            RibbonEnd yield = new RibbonEnd
-            {
-                Joined = true, ExtendM = ext, Yield = true,
-                NeighborTopM = TrailRibbonRules.BaseLiftM + TrailRibbonRules.MaxDepthLiftM + TrailRibbonRules.OverlapBias(29u),
-                Neighbor = TrailRibbonRules.Piece(a, nAt, 40f),
-            };
-            RibbonEnd win = yield;
-            win.Yield = false;
-            win.Win = true;
+            float aTop = TrailRibbonRules.BaseLiftM + TrailRibbonRules.MaxDepthLiftM + TrailRibbonRules.OverlapBias(29u);
+            RibbonEnd yield = TrailRibbonRules.JoinEnd(b, 1, a, ext, true, false, aTop);
+            RibbonEnd win = TrailRibbonRules.JoinEnd(b, 1, a, ext, false, true, aTop);
+            // the neighbor as a line in the end's frame: on a straight neighbor the frame's depth into the corridor is the exact one
+            float frameErr = 0f;
+            for (float x = -10f; x <= 12f; x += 1f)
+                for (float o = -10f; o <= 10f; o += 2.5f)
+                {
+                    float2 q = new float2(20f - x, 150f + o);   // b runs -x: past its end is -x in the plan, its right is +z
+                    float exact = 0.5f * 30f - TrailRules.DistanceToSpine(a, q, out _, out _);
+                    float framed = yield.NeighborHalfM - math.abs(yield.NeighborS0 + yield.NeighborPerX * x + yield.NeighborPerOff * o);
+                    frameErr = math.max(frameErr, math.abs(framed - exact));
+                }
+            Check(frameErr < 0.01f && yield.NeighborHalfM == 15f, "TB-X6i",
+                $"the joined end's neighbor line matches the neighbor's corridor ({frameErr:F4} m off; half width {yield.NeighborHalfM})");
             RibbonPlan py = TrailRibbonRules.Lay(b, _ => Seg(1f, groomed: false), null, 23u, true, default(SlideLook), default(RibbonEnd), yield);
             RibbonPlan pw = TrailRibbonRules.Lay(b, _ => Seg(1f), null, 23u, true, default(SlideLook), default(RibbonEnd), win);
             Check(math.abs(py.ExtendEndM - ext) < 1e-4f && py.ExtendStartM == 0f && unjoined.ExtendEndM == 0f, "TB-X6c",
@@ -374,6 +385,106 @@ namespace TrailBatch
             m.GroomFrame[5] = 0;
             int k3 = TrailRibbonRules.DrawKey(m);
             Check(k0 == k1 && k1 != k2 && k2 != k3, "TB-X8", "the draw key moves with a wear step and the base, not with every permille");
+        }
+
+        // TB-X9
+        private static void R110Quantiles()
+        {
+            float[] q = TrailRibbonRules.PatchQuantiles();
+            float worst = 0f;
+            for (int m = 0; m <= TrailRibbonRules.PatchQuantileSteps; m++)
+                worst = math.max(worst, math.abs(q[m] - TrailRibbonRules.PatchQuantile(m)));
+            if (!(worst <= 1e-6f))
+            {
+                var sb = new System.Text.StringBuilder();
+                for (int m = 0; m < q.Length; m++)
+                    sb.Append("                case ").Append(m).Append(": return ").Append(q[m].ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append("f;\n");
+                Console.WriteLine("INFO  TB-X9 computed quantiles:\n" + sb);
+            }
+            Check(worst <= 1e-6f, "TB-X9", $"the baked thin-snow quantiles (PatchQuantile, Burst-safe) equal the computed ones ({worst:G3} off)");
+        }
+
+        // TB-X10
+        private static void R110Dissolve()
+        {
+            // the clock: closed, the share falls to 0 in DissolveGameHours and grows back as long; steps of 1 / ShowSteps
+            float sh = 1f;
+            int steps = 0, lastKey = TrailRibbonRules.ShowKey(sh);
+            for (int i = 0; i < 100; i++)
+            {
+                sh = TrailRibbonRules.NextShow(sh, false, TrailRibbonRules.DissolveGameHours / 50f);
+                int key = TrailRibbonRules.ShowKey(sh);
+                if (key != lastKey) steps++;
+                Check(lastKey - key <= 1, "TB-X10a", $"one step at a time ({lastKey} -> {key})");
+                lastKey = key;
+            }
+            float back = TrailRibbonRules.NextShow(0f, true, 0.5f * TrailRibbonRules.DissolveGameHours);
+            Check(sh == 0f && steps == TrailRibbonRules.ShowSteps && TrailRibbonRules.ShowKey(1e-4f) == 1 && TrailRibbonRules.ShowKey(1f) == TrailRibbonRules.ShowSteps &&
+                  math.abs(back - 0.5f) < 1e-5f && TrailRibbonRules.NextShow(0.5f, false, -3f) == 0.5f, "TB-X10a",
+                $"closed for lack of snow: gone after {TrailRibbonRules.DissolveGameHours} game hours in {steps} steps; reopened, half back after half that; a share above 0 still draws");
+            // the ribbon: the drawn share follows the shown share, through the thin-snow patches; each step changes little
+            TrailShape s = TrailRules.Line(float2.zero, new float2(0f, 300f), 30f);
+            float2 lo = new float2(-20f, 20f), hi = new float2(20f, 280f);
+            double full = DrawnArea(TrailRibbonRules.Lay(s, _ => Seg(1f), null, 37u), lo, hi);
+            string got = "";
+            bool near = true, small = true;
+            double last = full;
+            for (int k = TrailRibbonRules.ShowSteps; k >= 0; k--)
+            {
+                float show = k / (float)TrailRibbonRules.ShowSteps;
+                RibbonPlan p = TrailRibbonRules.Lay(s, _ => Seg(1f), null, 37u, true, default(SlideLook), default(RibbonEnd), default(RibbonEnd), show);
+                double share = DrawnArea(p, lo, hi) / full;
+                got += $" {show:F1}->{share:P0}";
+                near &= math.abs(share - show) <= 0.12;
+                small &= math.abs(last / full - share) <= 0.2;
+                last = share * full;
+            }
+            Console.WriteLine($"INFO  TB-X10 shown share -> drawn area:{got}");
+            Check(near, "TB-X10b", $"the drawn area follows the shown share within 12 points:{got}");
+            Check(small, "TB-X10c", "no pop: one step changes at most a fifth of the trail's area");
+            // the skiers: 0 where the ribbon is gone; on a dissolving ribbon they stand on the patches (the same LiftAt)
+            float2 ends = new float2(15f, 15f);
+            RibbonFrame gone = TrailRibbonRules.FrameOf(300f, ends.x, ends.y, 37u, default, default, 0f);
+            Check(SkierRibbonRules.MeshLift(1f, 15f, 0f, 150f, gone, 13) == 0f && SkierRibbonRules.SurfaceLift(1f, 15f, 3f, 80f, gone) == 0f, "TB-X10d",
+                "a dissolved ribbon: the skier stands on the terrain");
+            const float half = 0.4f;
+            RibbonPlan ph = TrailRibbonRules.Lay(s, _ => Seg(1f), null, 37u, true, default(SlideLook), default(RibbonEnd), default(RibbonEnd), half);
+            RibbonFrame fh = TrailRibbonRules.FrameOf(300f, ends.x, ends.y, 37u, default, default, half);
+            float worstFloat = 0f, worstSink = 0f, sum = 0f;
+            int n = 0;
+            for (float at = 20f; at < 280f; at += 1.5f)
+                for (float off = -12f; off <= 12f; off += 0.5f)
+                {
+                    float plan = PlanLift(ph, at, off, out bool whole, out float hw);
+                    float mine = SkierRibbonRules.MeshLift(1f, hw, off, at, fh, ph.Cols);
+                    float d = mine - (whole ? plan : 0f);
+                    if (!whole && mine > 0f && mine < TrailRibbonRules.EdgeLiftM + 0.02f)
+                        continue;   // a clipped cell: the patch edge, the skier at the edge lift or fading
+                    worstFloat = math.max(worstFloat, d);
+                    worstSink = math.min(worstSink, d);
+                    sum += math.abs(d);
+                    n++;
+                }
+            float mean = sum / math.max(1, n);
+            Console.WriteLine($"INFO  TB-X10 skier on a ribbon at {half:P0} shown: mean |d| {mean:0.000} m, worst float {worstFloat:0.000} m, worst sink {worstSink:0.000} m over {n} points");
+            Check(mean <= 0.03f, "TB-X10e", $"on a dissolving ribbon the skier stands on the drawn patches (mean {mean:0.000} m off)");
+
+            string dir = Environment.GetEnvironmentVariable("TB_PREVIEW_DIR");
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+                // a spring thaw on a partly open trail: the bottom third thin (patchy), a bare stretch; closed, the whole ribbon dissolves
+                TrailShape t = TrailRules.Line(float2.zero, new float2(0f, 240f), 30f);
+                Func<float, RibbonSegment> thaw = at => Seg(at < 60f ? 0.18f : at < 80f ? 0.05f : at < 120f ? 0.3f : 0.9f);
+                var plans = new RibbonPlan[4];
+                float[] shows = { 1f, 0.7f, 0.4f, 0.1f };
+                for (int i = 0; i < 4; i++)
+                    plans[i] = TrailRibbonRules.Lay(t, thaw, null, 41u, true, default(SlideLook), default(RibbonEnd), default(RibbonEnd), shows[i]);
+                for (int i = 0; i < 4; i++)
+                    PlanPng(Path.Combine(dir, $"r110b-dissolve-{(int)(shows[i] * 100):D3}.png"), plans[i], 2f);
+                LitPng(Path.Combine(dir, "r110b-dissolve-040-lit.png"), plans[2], 4f, 1);
+                Console.WriteLine("INFO  TB-X10 dissolve previews written: r110b-dissolve-100/070/040/010.png (a thawing trail closed for lack of snow)");
+            }
         }
     }
 }

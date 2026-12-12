@@ -1,7 +1,7 @@
-// r110 (P5): the ribbon's snow color follows vanilla's. One staged step of the material setup (MaterialsReady) finds vanilla's snow
+// The ribbon's snow color follows vanilla's. One staged step of the material setup (MaterialsReady) finds vanilla's snow
 // albedo texture: first a texture property of the terrain's render material (Colossal AssetDatabase resources.terrainRenderMaterial, no
 // Game.* type) whose texture is a snow albedo by name, else any loaded Texture2D named VanillaSnowName ("snowalbedo2": the area decals'
-// _Snow_BaseColorMap default, docs/research/snow-visuals-roadsnow-2026-11.md). Its mean color is measured once on the GPU (a blit into a
+// _Snow_BaseColorMap default; see the road-snow research note). Its mean color is measured once on the GPU (a blit into a
 // small linear render texture, read back). The Natural and Packed materials then draw that texture under OUR normal maps, tinted so its
 // mean is TrailRibbonRules.SnowLinear (TintFor); the procedural albedos (all surfaces) already have that mean. Not found, or the
 // measurement failed: one log line, and the procedural albedos stay (they are the same color by construction).
