@@ -24,6 +24,7 @@
 // - T338 (Determinism.cs, TB-JS21..TB-JS24): one plan per city (shuffled inputs), the whole footprint clear, stations, unsigned reasons
 // - T355c (Park.cs, TB-PK1..TB-PK8): terrain park features (TerrainParkRules.cs): placement, the halfpipe, Auto line, re-projection, money, season
 // - r29 (Closed.cs, TB-CL1..TB-CL5): the hub's Closed check: FlagClosed set and clear, no other bit, the save round trip, the readers' bit
+// - Pending.cs, TB-PD1..TB-PD8: the trail tool's pending trail: replace, undo, edits, split / cut / join, the Create blocker
 // Run from the repo root: dotnet run --project tests/TrailBatch/TrailBatch.csproj -c Release
 // Prints `FAIL  where: msg` lines and one SUMMARY line. Environment.ExitCode = failures (the LiftBatch convention).
 
@@ -82,6 +83,7 @@ namespace TrailBatch
             DerivedTests();   // T355b
             ParkTests();   // T355c
             ClosedTests();   // r29 objectactions: the Closed check's writer (Closed.cs)
+            PendingTests();   // the trail tool's pending trail (Pending.cs)
             SchemeColorTests();   // r37: the trail tool paints in the shown grading scheme (SchemeColors.cs)
             RatingNameTests();    // r39: the trail tool names ratings in the shown grading scheme (RatingNames.cs)
             TrailTreeTests();   // r17: trails fell trees like the planner

@@ -580,6 +580,9 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 98: `DrawRun` appends `pending` (a drawn trail waits for Create) and `pendingBlock` (why Create is off: a TrailRules refusal
+  key or "REFUSE_MONEY", or "" when it may go). `setDrawRun` gains the keys "create" and "cancel" (the value is ignored), the
+  dock's Create and Cancel cells. Every path writes every field.
 - 97: SkiDayEvent.extra (PatrolSweep: patrol staff called in from home for tonight's sweep). It feeds the sweep line's tooltip.
 - 96: LiftRiderCount.feed (LIFT_FEED, SkiCarrierSystem.FeedOf: why a lift gets no riders). The Lifts row says so.
 - 95 (r30 buildings, DECISIONS 821): the raw value binding `buildings` for the Buildings view (the 4th of seven tiles). A row is

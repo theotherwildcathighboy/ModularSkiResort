@@ -93,6 +93,9 @@
     <Compile Include="Park.cs" />
     <!-- r29 objectactions (Closed.cs, TB-CL1..TB-CL5): the Closed check's FlagClosed writer on the real SkiTrail and its save codec -->
     <Compile Include="Closed.cs" />
+    <!-- Pending.cs, TB-PD1..TB-PD8: the trail tool's pending trail (TrailPendingRules.cs) -->
+    <Compile Include="Pending.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailPendingRules.cs" Link="TrailPendingRules.cs" />
     <Compile Include="SchemeColors.cs" />
     <Compile Include="RatingNames.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrail.cs" Link="SkiTrail.cs" />

@@ -440,6 +440,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>A notice from the tool (a Shift click with nothing to join).</summary>
         internal void ToolNotice(string key) => Notice(key, 0);
+        /// <summary>The pending trail's notices with a sum (a Create refused for money names the fee).</summary>
+        internal void ToolNotice(string key, int money) => Notice(key, money);
 
         private void Refuse(string key, int money, string line, string source)
         {

@@ -1,4 +1,5 @@
-// The trail tool: draw a trail with a brush stroke, then edit it section by section with handles.
+// The trail tool: draw a trail with a brush stroke, then edit it section by section with handles. A stroke stays pending (editable, not
+// built, not charged) until Create (TrailStrokeToolSystem.Pending.cs).
 // Our own prefab-less ToolBaseSystem (the skeleton of CatTrackGradeToolSystem / LiftLineToolSystem): a terrain raycast for the cursor,
 // our samples, our overlay. It never writes the terrain and nothing in its path can: no terrain tool, no terraforming prefab or data, no
 // brush entities, no creation definitions (preflight TRAILTERRAIN). A guard around the vanilla terrain tool would depend on vanilla
@@ -144,8 +145,9 @@ namespace SkiResortMod.Systems
             m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_SnowLine = World.GetOrCreateSystemManaged<SkiSnowLineOverlaySystem>();
+            PendingCreate();
             Mod.Log.Info($"{nameof(TrailStrokeToolSystem)} created (trail tool: own ToolBaseSystem, terrain raycast only; brush stroke with snaps, " +
-                         "node and edge handles, split / join / section cut, right-click delete, Ctrl+Z undo)");
+                         "pending until Create, node and edge handles, split / join / section cut, right-click delete, Ctrl+Z undo)");
         }
 
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
@@ -158,10 +160,11 @@ namespace SkiResortMod.Systems
             m_DrawnVersion = -1;
             m_ShapesVersion = -1;
             m_LiftsFrame = int.MinValue;
-            Strokes = Edits = BowlStrokes = 0;
+            Strokes = Edits = BowlStrokes = PendingCreated = PendingDiscarded = 0;
             AreaMode = false;
             if (m_Game)
-                SkiLog.Armed(Tag, $"{Tag}: ARMED; width {TrailRules.MinWidthM:F0}-{TrailRules.MaxWidthM:F0} m (Ctrl + wheel), trails under " +
+                SkiLog.Armed(Tag, $"{Tag}: ARMED; a stroke stays pending until Create (Build key or the dock), Cancel or a close drops it; " +
+                             $"width {TrailRules.MinWidthM:F0}-{TrailRules.MaxWidthM:F0} m (Ctrl + wheel), trails under " +
                              $"{TrailRules.MinLengthM:F0} m refused, undo {TrailRules.UndoDepth} steps (this session); snaps: lift stations within " +
                              $"{TrailEditRules.SnapLiftM:F0} m, trails within half their width + {TrailEditRules.SnapTrailMarginM:F0} m; handles within " +
                              $"{TrailEditRules.HandlePickM:F0} m; the tool never writes the terrain (own tool, raycast only)");
@@ -201,7 +204,7 @@ namespace SkiResortMod.Systems
 
         protected override void OnStopRunning()
         {
-            Closed();   // a stroke or a drag cut by a tool switch is dropped, never built
+            Closed();   // a stroke, a drag or a pending trail cut by a tool switch is dropped, never built
             base.OnStopRunning();
         }
 
@@ -264,6 +267,7 @@ namespace SkiResortMod.Systems
                 m_Frame++;
                 RefreshTargets();
                 UpdateInput();
+                UpdatePendingReadout();   // TrailStrokeToolSystem.Pending.cs
                 Draw();
             }
             catch (Exception e)
@@ -291,6 +295,7 @@ namespace SkiResortMod.Systems
             StartSnap = EndSnap = SnapPoint.None(float2.zero);
             EndDrag();
             ClearHover();
+            DiscardPendingOnClose();   // a pending trail is never built by a close (TrailStrokeToolSystem.Pending.cs)
             AreaClosed();
             ParkClosed();
         }
@@ -332,7 +337,8 @@ namespace SkiResortMod.Systems
             bool overWorld = InputManager.instance.controlOverWorld;
             if (applyAction != null && applyAction.shouldBeEnabled != overWorld)
                 applyAction.shouldBeEnabled = overWorld;   // the left button belongs to the tool over the world (no vanilla click-through)
-            if (ctrl && keyboard.zKey.wasPressedThisFrame && overWorld && !InputManager.instance.hasInputFieldFocus && m_Mode == Mode.Idle)
+            if (ctrl && keyboard.zKey.wasPressedThisFrame && overWorld && !InputManager.instance.hasInputFieldFocus && m_Mode == Mode.Idle &&
+                !PendingUndo())   // the pending trail's steps first (TrailStrokeToolSystem.Pending.cs), then the built trails'
                 m_Trails.RequestUndo("Ctrl+Z");
 
             float2 last = m_Cursor;
@@ -361,6 +367,8 @@ namespace SkiResortMod.Systems
                 case Mode.Idle:
                     if (!pressed || !m_HasCursor)
                         break;
+                    if (HoverPiece >= 0 && PendingPress(shift, alt))
+                        break;   // a handle of the pending trail (TrailStrokeToolSystem.Pending.cs); its body starts a stroke below
                     if (shift)
                     {
                         if (HoverHandle == HandleKind.Node && Hover != Entity.Null)
@@ -405,9 +413,9 @@ namespace SkiResortMod.Systems
                     break;
                 case Mode.DragNode:
                 case Mode.DragEdge:
-                    if (!m_Trails.IsLiveTrail(m_DragTrail))
+                    if (m_DragPiece >= 0 ? m_DragPiece >= m_Pending.Count : !m_Trails.IsLiveTrail(m_DragTrail))
                     {
-                        EndDrag();   // deleted meanwhile (the hub, a cascade)
+                        EndDrag();   // deleted meanwhile (the hub, a cascade) or the pending trail went (Cancel)
                         break;
                     }
                     if (held)
@@ -436,7 +444,9 @@ namespace SkiResortMod.Systems
                 {
                     m_RightDown = false;
                     bool click = (mouse.position.ReadValue() - m_RightDownAt).magnitude <= ClickPixels;   // a drag turns the camera
-                    if (click && m_Mode == Mode.Idle && Hover != Entity.Null)
+                    if (click && m_Mode == Mode.Idle && HoverPiece >= 0)
+                        PendingRightClick(shift);   // the pending trail: nothing charged, nothing refunded
+                    else if (click && m_Mode == Mode.Idle && Hover != Entity.Null)
                     {
                         if (shift && HoverIsBowl)
                             m_Trails.ToolNotice("REFUSE_BOWL_EDIT");
@@ -477,7 +487,7 @@ namespace SkiResortMod.Systems
             StartSnap = EndSnap = SnapPoint.None(float2.zero);
             Strokes++;
             string src = $"stroke {Strokes}, {samples} samples, start {start.Kind}, end {end.Kind}";
-            m_Trails.RequestCreate(shape, Kind, Flags, src);   // a null shape is refused there (REFUSE_SHORT)
+            BeginPending(shape, src);   // pending until Create (TrailStrokeToolSystem.Pending.cs), never built on release
         }
 
         /// <summary>The dock changed the kind or flags since the live readout.</summary>
@@ -488,11 +498,13 @@ namespace SkiResortMod.Systems
         {
             m_RawAtLive = m_Raw.Count;
             TrailShape shape = TrailRules.Smooth(TrailEditRules.SnapRaw(m_Raw, StartSnap, SnapPoint.None(float2.zero)));
-            if (shape == null)
-            {
-                Current = null;
-                return;
-            }
+            Current = shape == null ? null : Readout(shape);
+        }
+
+        /// <summary>The readout of one shape with the dock's kind and flags: profile, fee, skiers, sign in range, winter snow shares (the
+        /// stroke being drawn, the pending trail).</summary>
+        private Live Readout(TrailShape shape)
+        {
             var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape), Kind = Kind, Flags = Flags };
             Func<float2, float> height = Height();
             live.Profile = TrailRules.Profile(shape, height);
@@ -508,7 +520,7 @@ namespace SkiResortMod.Systems
                 live.NaturalShare = nat;
                 live.GunsShare = g;
             }
-            Current = live;
+            return live;
         }
 
         private Func<float2, float> Height()
@@ -586,10 +598,16 @@ namespace SkiResortMod.Systems
         {
             TrailShape preview = DragPreview;
             Entity trail = m_DragTrail;
+            int piece = m_DragPiece;
             string what = m_Mode == Mode.DragNode ? "node" : m_DragHeld ? "width at a snapped end" : "width";
             EndDrag();
             if (preview == null)
                 return;   // a press without a move: nothing changes
+            if (piece >= 0)
+            {
+                FinishPendingDrag(piece, preview, what);   // the pending trail: no charge, one Ctrl+Z step
+                return;
+            }
             Edits++;
             m_Trails.RequestEdit(trail, preview, what, "handle");
         }
@@ -598,6 +616,7 @@ namespace SkiResortMod.Systems
         {
             m_Mode = m_Mode == Mode.Drawing ? Mode.Drawing : Mode.Idle;
             m_DragTrail = Entity.Null;
+            m_DragPiece = -1;
             m_DragBase = null;
             m_DragSelf = -1;
             DragPreview = null;
@@ -640,6 +659,8 @@ namespace SkiResortMod.Systems
 
         private void UpdateHover()
         {
+            if (UpdatePendingHover())
+                return;   // a handle or the body of the pending trail wins over the built trails under it
             Entity best = Entity.Null, bowl = Entity.Null;
             float bestD = float.MaxValue;
             if (m_HasCursor)
@@ -760,6 +781,7 @@ namespace SkiResortMod.Systems
         private void ClearHover()
         {
             Hover = Entity.Null;
+            HoverPiece = -1;
             m_ProfiledHover = Entity.Null;
             m_ProfiledVersion = -1;
             HoverCustomName = null;
@@ -817,6 +839,7 @@ namespace SkiResortMod.Systems
             }
             if (AreaMode)
                 return;   // the bowl brush draws the bowls only (DrawBowls)
+            DrawPending(buffer, ref hd);   // the pending trail in the vanilla preview tint (TrailStrokeToolSystem.Pending.cs)
             if (Hover != Entity.Null && m_Mode == Mode.Idle && !HoverIsBowl && m_Trails.IsLiveTrail(Hover))
             {
                 TrailShape hs = m_Trails.ShapeOf(Hover);
@@ -827,7 +850,10 @@ namespace SkiResortMod.Systems
             {
                 if (DragPreview != null)
                 {
-                    DrawShape(buffer, ref hd, DragPreview, 0.95f);
+                    if (m_DragPiece >= 0)
+                        DrawPendingPiece(buffer, ref hd, DragPreview);   // a pending piece keeps its pending look while dragged
+                    else
+                        DrawShape(buffer, ref hd, DragPreview, 0.95f);
                     DrawHandles(buffer, ref hd, DragPreview);
                 }
                 DrawSnap(buffer, ref hd, EndSnap);

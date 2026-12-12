@@ -1,0 +1,454 @@
+// The trail tool's pending trail (a stroke is never built on release). The partial of TrailStrokeToolSystem.
+//   * A released stroke becomes the pending trail (TrailPending, pure): nothing is charged, no tree falls, no sign or name, until Create.
+//     A new stroke replaces it (one Ctrl+Z step brings the old one back); a click that draws nothing keeps it.
+//   * The pending trail has the built trail's handles and the same pure edit rules (TrailEditRules): node drag (ends re-snap), wall
+//     width, Alt insert, Shift+click split (or a join of two pending pieces), right click removes the piece, Shift+right click cuts the
+//     section out. Each edit is one Ctrl+Z step; Ctrl+Z with no step left discards the stroke itself, the next one undoes built trails.
+//   * Readout: PendingLive (the hovered or last edited piece; the fee is the total of all pieces), recomputed when the pieces, the dock's
+//     kind / flags or a pending drag change; PendingBlock (TrailPending.Blocker) every frame, so the money gate follows the city.
+//   * Create (the hub dock's cell, setDrawRun "create"; the Build key through TrailHotkeySystem): every piece goes to
+//     TrailSystem.RequestCreate with the dock's kind and flags (fee, trees, sign link, name there, one undo step each). Refused (blocked)
+//     Create says why and keeps the pending trail. Cancel (setDrawRun "cancel") discards it.
+//   * Any close (Esc is the frontend's Back, another tool, the hub tile, a mode change, a load) runs Closed(): the pending trail is
+//     dropped with one log line. It is never saved and leaves nothing behind (the overlay is drawn per frame).
+//   * Look: the vanilla tool preview tint (RenderingSettingsData.m_HoveredColor, the color AreaBorderRenderSystem gives a Temp area;
+//     m_ErrorColor while Create is blocked) as a translucent corridor with dashed walls, the band-colored spine on top. A built trail draws
+//     solid white walls and no fill, so the two never read alike. The in-world ribbon appears only at Create.
+// Logs: "Trail tool [pending]" on every start, edit, undo, create, cancel and discard (player actions, never in a timed region).
+
+using System.Collections.Generic;
+using Colossal.Mathematics;
+using Game.Prefabs;
+using Game.Rendering;
+using Game.Simulation;
+using Unity.Entities;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class TrailStrokeToolSystem
+    {
+        private readonly TrailPending m_Pending = new TrailPending();
+        private int m_DragPiece = -1;          // the dragged pending piece (-1: a built trail or no drag)
+        private int m_FocusPiece;              // the piece the readout shows (hovered, else the last edited)
+        private int m_PendingLiveRev = -1, m_PendingLiveFocus = -1, m_PendingLiveKind = -1, m_PendingLiveFlags;
+        private TrailShape m_PendingLivePreview;
+        private EntityQuery m_RenderingSettingsQuery;
+
+        /// <summary>A trail is pending (drawn, not created).</summary>
+        internal bool HasPending => m_Pending.Count > 0;
+        internal TrailPending Pending => m_Pending;
+        /// <summary>The pending piece under the cursor (-1: none; Hover is Null then).</summary>
+        internal int HoverPiece { get; private set; } = -1;
+        /// <summary>The drag in progress is on a pending piece (its readout is the pending one, no edit fee).</summary>
+        internal bool DraggingPending => m_DragPiece >= 0;
+        /// <summary>The readout of the pending trail (null when none): the focus piece's profile and rating, the total fee of all pieces.</summary>
+        internal Live PendingLive { get; private set; }
+        /// <summary>Why Create is off (a TrailRules refusal key, "REFUSE_MONEY"), null when it may go. Kept every frame.</summary>
+        internal string PendingBlock { get; private set; }
+        internal int PendingFee { get; private set; }
+        /// <summary>Pending trails created and discarded this load (the dev status line).</summary>
+        internal int PendingCreated, PendingDiscarded;
+
+        private void PendingCreate()
+        {
+            m_RenderingSettingsQuery = GetEntityQuery(ComponentType.ReadOnly<RenderingSettingsData>());
+        }
+
+        // ------------------------------------------------------------------------------------------------------------ start, create, cancel
+
+        /// <summary>The released stroke (Finish): the pending trail, or nothing when the stroke made no shape.</summary>
+        private void BeginPending(TrailShape shape, string src)
+        {
+            bool had = HasPending;
+            if (!m_Pending.Begin(shape))
+            {
+                if (!had)
+                    m_Trails.ToolNotice("REFUSE_SHORT");   // as before: a click is not a trail
+                Mod.Log.Info($"{Tag} [pending] {src}: no shape (a click){(had ? ", the pending trail stays" : "")}");
+                return;
+            }
+            m_FocusPiece = 0;
+            Mod.Log.Info($"{Tag} [pending] {src}: {shape.Count} points, {TrailRules.LengthM(shape):F0} m{(had ? ", replaces the pending trail (Ctrl+Z brings it back)" : "")}; " +
+                         $"waits for Create");
+        }
+
+        /// <summary>Create: the dock cell or the Build key. Every piece goes to TrailSystem with the dock's kind and flags. A blocked
+        /// Create says why and keeps the pending trail.</summary>
+        internal string CreatePending(string source)
+        {
+            if (!HasPending)
+                return "nothing pending";
+            if (m_Mode != Mode.Idle)
+            {
+                Mod.Log.Info($"{Tag} [pending] create ignored while {m_Mode} ({source})");
+                return "busy: " + m_Mode;
+            }
+            string block = TrailPending.Blocker(m_Pending.Pieces, Kind, Flags, m_Trails.CityMoney, out int fee);
+            if (block != null)
+            {
+                int cost = block == "REFUSE_MONEY" ? fee : 0;
+                m_Trails.ToolNotice(block, cost);
+                Mod.Log.Info($"{Tag} [pending] create refused: {block} (fee {fee}, city {m_Trails.CityMoney}; {m_Pending.Count} piece(s)) ({source})");
+                return "refused: " + block;
+            }
+            int n = m_Pending.Count;
+            for (int i = 0; i < n; i++)
+                m_Trails.RequestCreate(m_Pending[i], Kind, Flags, $"pending trail {i + 1}/{n}, stroke {Strokes} ({source})");
+            PendingCreated++;
+            Mod.Log.Info($"{Tag} [pending] create: {n} piece(s), kind {Kind} flags 0x{Flags:X}, fee {fee} ({source})");
+            DropPending();
+            return $"created {n} piece(s), fee {fee}";
+        }
+
+        /// <summary>Cancel: the dock cell, a right click on the last piece. Nothing was charged, so nothing is refunded.</summary>
+        internal string CancelPending(string source)
+        {
+            if (!HasPending)
+                return "nothing pending";
+            m_Trails.ToolNotice("DISCARDED");
+            Mod.Log.Info($"{Tag} [pending] canceled: {m_Pending.Count} piece(s) discarded ({source})");
+            PendingDiscarded++;
+            EndDrag();
+            DropPending();
+            return "discarded";
+        }
+
+        /// <summary>Closed(): a close, a tool switch, a mode change or a load drops the pending trail (one line when there was one).</summary>
+        private void DiscardPendingOnClose()
+        {
+            if (HasPending)
+            {
+                PendingDiscarded++;
+                Mod.Log.Info($"{Tag} [pending] discarded: the tool closed or changed mode ({m_Pending.Count} piece(s), never built)");
+            }
+            DropPending();
+        }
+
+        private void DropPending()
+        {
+            m_Pending.Clear();
+            HoverPiece = -1;
+            m_DragPiece = -1;
+            m_FocusPiece = 0;
+            PendingLive = null;
+            PendingBlock = null;
+            PendingFee = 0;
+            m_PendingLiveRev = m_PendingLiveFocus = m_PendingLiveKind = -1;
+            m_PendingLivePreview = null;
+        }
+
+        /// <summary>Ctrl+Z on the pending trail: one edit back; with no edit left the stroke itself goes. False: nothing pending and no
+        /// step (the undo goes on to the built trails).</summary>
+        private bool PendingUndo()
+        {
+            if (m_Pending.Undo())
+            {
+                m_FocusPiece = math.min(m_FocusPiece, math.max(0, m_Pending.Count - 1));
+                m_Trails.ToolNotice("UNDONE_FREE");
+                Mod.Log.Info($"{Tag} [pending] undo: {m_Pending.Count} piece(s), {m_Pending.UndoDepth} step(s) left");
+                return true;
+            }
+            if (!HasPending)
+                return false;
+            CancelPending("Ctrl+Z past the first step");
+            return true;
+        }
+
+        /// <summary>The dev trigger (bridge tests): a scripted shape as if a stroke had been released (the stroke's own path, Finish).</summary>
+        internal string InjectPending(TrailShape shape, string source)
+        {
+            if (!Active)
+                return "tool closed";
+            Strokes++;
+            BeginPending(shape, $"stroke {Strokes}, scripted ({source})");
+            return HasPending ? $"pending {m_Pending.Count} piece(s)" : "no shape";
+        }
+
+        /// <summary>The dev trigger: a node handle drag of a pending piece, released at once (one Ctrl+Z step).</summary>
+        internal string MovePendingNode(int piece, int k, float2 to, string source)
+        {
+            if (piece < 0 || piece >= m_Pending.Count)
+                return "no such pending piece";
+            TrailShape n = TrailEditRules.MoveNode(m_Pending[piece], k, to, out int _);
+            if (n == null)
+                return "refused by TrailEditRules.MoveNode";
+            FinishPendingDrag(piece, n, "node (" + source + ")");
+            return $"moved; {TrailRules.LengthM(n):F0} m, {m_Pending.UndoDepth} step(s)";
+        }
+
+        /// <summary>The dev trigger's Ctrl+Z (the tool's own routing: pending steps, the stroke, then the built trails).</summary>
+        internal string UndoFromDev()
+        {
+            if (PendingUndo())
+                return HasPending ? $"pending undo: {m_Pending.UndoDepth} step(s) left" : "pending trail discarded";
+            m_Trails.RequestUndo("dev (tool undo)");
+            return "built-trail undo queued";
+        }
+
+        internal string PendingStatus() =>
+            HasPending
+                ? $"pending {m_Pending.Count} piece(s), {m_Pending.UndoDepth} step(s), fee {PendingFee}, block {PendingBlock ?? "none"}" +
+                  (PendingLive != null ? $", focus {PendingLive.Profile.LengthM:F0} m {PendingLive.Profile.Band}" : "")
+                : $"nothing pending (created {PendingCreated}, discarded {PendingDiscarded} this load)";
+
+        // ------------------------------------------------------------------------------------------------------------ input
+
+        /// <summary>The hovered pending piece, nearest first, with the handle under the cursor (PickHandle). False: none.</summary>
+        private bool UpdatePendingHover()
+        {
+            HoverPiece = -1;
+            if (!m_HasCursor || !HasPending)
+                return false;
+            int best = -1;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < m_Pending.Count; i++)
+            {
+                if (TrailRules.Hits(m_Pending[i], m_Cursor, math.max(HoverMarginM, TrailEditRules.HandlePickM), out float d) && d < bestD)
+                {
+                    bestD = d;
+                    best = i;
+                }
+            }
+            if (best < 0)
+                return false;
+            PickHandle(m_Pending[best]);
+            if (HoverHandle == HandleKind.None)
+                return false;
+            Hover = Entity.Null;
+            m_ProfiledHover = Entity.Null;
+            HoverIsBowl = false;
+            HoverPiece = best;
+            m_FocusPiece = best;
+            return true;
+        }
+
+        /// <summary>A left press on the hovered pending piece. False: the press starts a stroke (the body without a modifier).</summary>
+        private bool PendingPress(bool shift, bool alt)
+        {
+            int p = HoverPiece;
+            if (shift)
+            {
+                if (HoverHandle == HandleKind.Node)
+                    SplitOrJoinPending(p, HoverNode);
+                return true;   // a Shift click never starts a stroke
+            }
+            if (alt)
+            {
+                TrailShape s = m_Pending[p];
+                TrailRules.DistanceToSpine(s, m_Cursor, out float at, out float _);
+                TrailShape withNode = TrailEditRules.InsertNode(s, at, out int k);
+                BeginPendingDrag(Mode.DragNode, p, k, false);
+                m_DragBase = withNode;
+                DragWidthM = withNode.Width[k];
+                return true;
+            }
+            if (HoverHandle == HandleKind.Node || HoverHandle == HandleKind.Edge)
+            {
+                BeginPendingDrag(HoverHandle == HandleKind.Node ? Mode.DragNode : Mode.DragEdge, p, HoverNode, HoverLeft);
+                return true;
+            }
+            return false;
+        }
+
+        private void BeginPendingDrag(Mode mode, int piece, int node, bool left)
+        {
+            m_DragTrail = Entity.Null;
+            m_DragPiece = piece;
+            m_DragBase = m_Pending[piece];
+            m_DragNode = node;
+            m_DragLeft = left;
+            m_DragSelf = -1;   // the pending pieces are not in m_Shapes
+            m_DragHeld = false;
+            if (mode == Mode.DragEdge && (node == 0 || node == m_DragBase.Count - 1))
+                m_DragHeld = TrailEditRules.Held(m_DragBase.Pos[node], node == 0, m_LiftTops, m_LiftBottoms, m_Shapes, -1).Snapped;
+            m_Mode = mode;
+            DragPreview = null;
+            DragWidthM = m_DragBase.Width[node];
+            DragCharge = 0;
+            m_FocusPiece = piece;
+            ClearHover();
+        }
+
+        /// <summary>The release of a pending drag: the preview replaces the piece (one Ctrl+Z step).</summary>
+        private void FinishPendingDrag(int piece, TrailShape preview, string what)
+        {
+            if (preview == null || piece < 0 || piece >= m_Pending.Count)
+                return;
+            m_Pending.Apply(piece, preview);
+            Mod.Log.Info($"{Tag} [pending] {what} of piece {piece + 1}: {TrailRules.LengthM(preview):F0} m ({m_Pending.UndoDepth} step(s) to undo)");
+        }
+
+        /// <summary>Shift+click on a pending node: an inner node splits the piece; an end that meets another pending piece's start (from
+        /// its end) or end (from its start) joins the two. A built trail is joined only after Create.</summary>
+        private void SplitOrJoinPending(int p, int k)
+        {
+            TrailShape s = m_Pending[p];
+            if (k > 0 && k < s.Count - 1)
+            {
+                if (TrailEditRules.Split(s, k, out TrailShape head, out TrailShape tail))
+                {
+                    m_Pending.Apply(p, head, tail);
+                    m_Trails.ToolNotice("SPLIT");
+                    Mod.Log.Info($"{Tag} [pending] split piece {p + 1} at node {k}: {m_Pending.Count} piece(s)");
+                }
+                else
+                    m_Trails.ToolNotice("REFUSE_SPLIT");
+                return;
+            }
+            SnapPoint other = TrailEditRules.SnapToTrail(s.Pos[k], m_Pending.Pieces, p, false);
+            bool chain = other.Snapped && ((k == 0 && other.Kind == SnapKind.TrailEnd) || (k > 0 && other.Kind == SnapKind.TrailStart));
+            if (chain)
+            {
+                int first = k == 0 ? other.Target : p, second = k == 0 ? p : other.Target;
+                TrailShape joined = TrailEditRules.Join(m_Pending[first], m_Pending[second]);
+                if (joined != null && m_Pending.Join(first, second, joined))
+                {
+                    m_FocusPiece = math.min(first, second);
+                    m_Trails.ToolNotice("JOINED_FREE");
+                    Mod.Log.Info($"{Tag} [pending] joined pieces {first + 1} and {second + 1}: {m_Pending.Count} piece(s)");
+                    return;
+                }
+            }
+            bool built = TrailEditRules.SnapToTrail(s.Pos[k], m_Shapes, -1, false).Snapped;
+            m_Trails.ToolNotice(built ? "REFUSE_JOIN_PENDING" : "REFUSE_JOIN");
+        }
+
+        /// <summary>A right click on a pending piece: it goes (the last one: Cancel); Shift cuts the section under the cursor out.</summary>
+        private void PendingRightClick(bool shift)
+        {
+            int p = HoverPiece;
+            if (p < 0 || p >= m_Pending.Count)
+                return;
+            if (!shift)
+            {
+                if (m_Pending.Count == 1)
+                {
+                    CancelPending("right click");
+                    return;
+                }
+                m_Pending.Apply(p);
+                m_FocusPiece = 0;
+                m_Trails.ToolNotice("DISCARDED");
+                Mod.Log.Info($"{Tag} [pending] piece {p + 1} removed (right click): {m_Pending.Count} piece(s) left");
+                return;
+            }
+            TrailShape s = m_Pending[p];
+            TrailRules.DistanceToSpine(s, m_Cursor, out float at, out float _);
+            TrailEditRules.SectionAt(s, at, out int from, out int to);
+            if (!TrailEditRules.Cut(s, from, to, out TrailShape head, out TrailShape tail))
+                return;
+            m_Pending.Apply(p, head, tail);
+            m_FocusPiece = 0;
+            m_Trails.ToolNotice("PENDING_CUT");
+            Mod.Log.Info($"{Tag} [pending] section {from}-{to} of piece {p + 1} cut (Shift+right click): {m_Pending.Count} piece(s) left" +
+                         (m_Pending.Count == 0 ? "; Ctrl+Z brings it back" : ""));
+        }
+
+        // ------------------------------------------------------------------------------------------------------------ readout
+
+        /// <summary>Every update: the block (money follows the city), and the readout when the pieces, the focus, the dock's kind / flags
+        /// or a pending drag's preview changed.</summary>
+        private void UpdatePendingReadout()
+        {
+            if (!HasPending)
+            {
+                PendingLive = null;
+                PendingBlock = null;
+                PendingFee = 0;
+                return;
+            }
+            PendingBlock = TrailPending.Blocker(m_Pending.Pieces, Kind, Flags, m_Trails.CityMoney, out int fee);
+            PendingFee = fee;
+            int focus = math.clamp(m_FocusPiece, 0, m_Pending.Count - 1);
+            TrailShape preview = m_DragPiece >= 0 ? DragPreview : null;
+            bool changed = m_PendingLiveRev != m_Pending.Revision || m_PendingLiveFocus != focus || m_PendingLiveKind != Kind ||
+                           m_PendingLiveFlags != Flags || (preview != m_PendingLivePreview && m_Frame % LiveEveryFrames == 0);
+            if (changed)
+            {
+                m_PendingLiveRev = m_Pending.Revision;
+                m_PendingLiveFocus = focus;
+                m_PendingLiveKind = Kind;
+                m_PendingLiveFlags = Flags;
+                m_PendingLivePreview = preview;
+                PendingLive = Readout(preview ?? m_Pending[focus]);
+            }
+            if (PendingLive != null)
+            {
+                // the fee of everything Create builds; with a drag in progress, the dragged piece as previewed
+                int total = PendingFee;
+                if (preview != null || PendingBlock != null)
+                {
+                    long sum = 0;
+                    for (int i = 0; i < m_Pending.Count; i++)
+                    {
+                        TrailShape s = i == m_DragPiece && preview != null ? preview : m_Pending[i];
+                        sum += math.max(0, TrailRules.Fee(Kind, Flags, TrailRules.AreaM2(s)));
+                    }
+                    total = sum > int.MaxValue ? int.MaxValue : (int)sum;
+                }
+                PendingLive.Fee = total;
+                PendingLive.CanPay = TrailRules.CanPay(m_Trails.CityMoney, total);
+                PendingLive.Refusal = PendingBlock == "REFUSE_MONEY" ? null : PendingBlock;
+            }
+        }
+
+        // ------------------------------------------------------------------------------------------------------------ overlay
+
+        /// <summary>The pending pieces: the vanilla preview tint as a corridor with dashed walls (error tint while Create is blocked), the
+        /// band-colored spine, the steepest window of the focus piece, and the handles of the hovered piece.</summary>
+        private void DrawPending(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd)
+        {
+            if (!HasPending)
+                return;
+            for (int p = 0; p < m_Pending.Count; p++)
+            {
+                if (p == m_DragPiece && DragPreview != null)
+                    continue;   // the drag preview stands for it (Draw)
+                DrawPendingPiece(buffer, ref hd, m_Pending[p]);
+            }
+            if (m_Mode == Mode.Idle && PendingLive != null && m_DragPiece < 0)
+                DrawSteepest(buffer, ref hd, m_Pending[math.clamp(m_FocusPiece, 0, m_Pending.Count - 1)], PendingLive.Profile);
+            if (m_Mode == Mode.Idle && HoverPiece >= 0 && HoverPiece < m_Pending.Count)
+                DrawHandles(buffer, ref hd, m_Pending[HoverPiece]);
+        }
+
+        /// <summary>One pending piece: a translucent corridor and dashed walls in the vanilla preview tint (error tint while Create is
+        /// blocked), the spine in band colors on top.</summary>
+        private void DrawPendingPiece(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd, TrailShape s)
+        {
+            UnityEngine.Color tint = new UnityEngine.Color(0.5f, 0.5f, 1f, 0.5f), error = new UnityEngine.Color(1f, 0.25f, 0.25f, 0.5f);
+            if (!m_RenderingSettingsQuery.IsEmptyIgnoreFilter)
+            {
+                // AreaBorderRenderSystem's fallbacks above, the singleton's colors here: a Temp area's border and an error's
+                RenderingSettingsData rs = m_RenderingSettingsQuery.GetSingleton<RenderingSettingsData>();
+                tint = rs.m_HoveredColor;
+                error = rs.m_ErrorColor;
+            }
+            UnityEngine.Color c = PendingBlock != null ? error : tint;
+            var fill = new UnityEngine.Color(c.r, c.g, c.b, 0.22f);
+            var wall = new UnityEngine.Color(c.r, c.g, c.b, 0.95f);
+            var projected = OverlayRenderSystem.StyleFlags.Projected;
+            bool eu = SkiRunDrawFeedbackSystem.EuNow;
+            for (int i = 1; i < s.Count; i++)
+            {
+                float3 a = RunAreaEmit.Ground(ref hd, s.Pos[i - 1]);
+                float3 b = RunAreaEmit.Ground(ref hd, s.Pos[i]);
+                float2 tan = SpineMath.Tangent(s.Pos[i - 1], s.Pos[i]);
+                // the corridor: square joints (round caps would stack the tint into beads at every point)
+                buffer.DrawLine(fill, fill, 0f, projected, new Line3.Segment(a, b), 0.5f * (s.Width[i - 1] + s.Width[i]), new float2(0f, 0f));
+                float run = math.distance(a.xz, b.xz);
+                float grade = run > 0.5f ? math.abs(a.y - b.y) / run : 0f;
+                UnityEngine.Color sc = SkiRunDrawFeedbackSystem.SchemeColor((byte)SkiSlopeClassifier.BandOf(grade), grade, eu);
+                sc.a = 0.95f;
+                buffer.DrawLine(sc, sc, 0f, projected, new Line3.Segment(a, b), 2.5f, new float2(1f, 1f));
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float3 wa = RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i - 1], tan, side * s.Width[i - 1] * 0.5f));
+                    float3 wb = RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i], tan, side * s.Width[i] * 0.5f));
+                    buffer.DrawDashedLine(wall, wall, 0f, projected, new Line3.Segment(wa, wb), 1.2f, 3f, 2f);   // 10 m points: two dashes each
+                }
+            }
+        }
+    }
+}

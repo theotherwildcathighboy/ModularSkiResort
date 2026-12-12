@@ -831,6 +831,11 @@ export const HUB_LOC = {
   dockGarbage: ["SkiResort.Hub.DOCK[Garbage]", "Garbage"],
   dockSigns: ["SkiResort.Hub.DOCK[SignsTip]", "A new trail gets its own trail signs at its junctions."],
   dockParkTip: ["SkiResort.Hub.DOCK[ParkTip]", "Terrain park features go on one groomed trail."],
+  // contract 98: the pending trail's Create and Cancel cells, and why Create is off (C# DrawRun.pendingBlock; money reads
+  // mergeCardNoMoney; a stroke too long or not finite has no tip, the cursor tooltip says it)
+  dockCreate: ["SkiResort.Hub.DOCK[Create]", "Create"],
+  dockCancel: ["SkiResort.Hub.DOCK[Cancel]", "Cancel"],
+  dockCreateShort: ["SkiResort.Hub.DOCK[CreateShort]", "Too short"],
   dockFamilyEmpty: ["SkiResort.Hub.DOCK[FamilyEmpty]", "Nothing to build in this group yet."],
   drawShape: ["SkiResort.Hub.DRAW_SHAPE", "Shape"],
   drawShapeTrail: ["SkiResort.Hub.DRAW_SHAPE[Trail]", "Trail"],

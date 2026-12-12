@@ -5,6 +5,8 @@
 //   * while drawing (TrailStrokeToolSystem.Current): the rating band and the steepest window (marked on the trail), length and drop, the
 //     fee (the vanilla money row; red when the city cannot pay), skiers a day, the winter snow shares (the snowmaking share only with
 //     the dock's Snow guns box on, TrailRules.SnowLineKey), no sign in range, too short;
+//   * with a trail pending (TrailStrokeToolSystem.PendingLive): the same lines for what Create builds (the fee is the total of
+//     its pieces), off the built trails or while one of its handles is dragged; its refusal (why Create is off) as the warning;
 //   * on a hovered trail: its name, rating (the ring rater, the hub band; a pinned band says so) and the refund a right click gives;
 //   * the prompt names the handle under the cursor (node, wall, body); the snaps while drawing; while dragging a handle the
 //     new width and the fee of the edit;
@@ -121,14 +123,18 @@ namespace SkiResortMod.Systems
             AddMouseTooltip(m_Width);
             if (drawing || dragging)
                 Snaps(drawing);
-            if (dragging && m_Tool.DragPreview != null)
+            if (dragging && m_Tool.DragPreview != null && !m_Tool.DraggingPending)
             {
                 m_EditFee.value = m_Tool.DragCharge;
                 m_EditFee.color = TrailRules.CanPay(m_Trails.CityMoney, m_Tool.DragCharge) ? TooltipColor.Info : TooltipColor.Error;
                 AddMouseTooltip(m_EditFee);
             }
 
-            if (drawing && live != null)
+            // the pending trail's readout (what Create builds) while idle off the built trails, or while one of its handles is dragged
+            bool pending = !drawing && m_Tool.HasPending && m_Tool.PendingLive != null && (dragging ? m_Tool.DraggingPending : hover == Entity.Null);
+            if (pending)
+                live = m_Tool.PendingLive;
+            if ((drawing || pending) && live != null)
             {
                 TrailProfile p = live.Profile;
                 m_Rating.value = LocalizedString.Id(Prefix + "RATING",
@@ -152,6 +158,11 @@ namespace SkiResortMod.Systems
                 if (live.Refusal == "REFUSE_SHORT")
                 {
                     m_Warn.value = LocalizedString.Id(Prefix + "TOO_SHORT", ("MIN", DisplayText.Length(TrailRules.MinLengthM)));
+                    AddMouseTooltip(m_Warn);
+                }
+                else if (live.Refusal != null)
+                {
+                    m_Warn.value = LocalizedString.Id(Prefix + "NOTICE_" + live.Refusal);   // REFUSE_LONG, REFUSE_SHAPE: no argument
                     AddMouseTooltip(m_Warn);
                 }
                 else if (!live.CanPay)
@@ -211,6 +222,20 @@ namespace SkiResortMod.Systems
                 case TrailStrokeToolSystem.Mode.DragNode:
                 case TrailStrokeToolSystem.Mode.DragEdge:
                     return null;
+            }
+            if (hover == Entity.Null && m_Tool.HoverPiece >= 0)
+            {
+                // the pending trail's handles (its ends join only another pending piece; a built trail after Create)
+                switch (m_Tool.HoverHandle)
+                {
+                    case TrailStrokeToolSystem.HandleKind.Node:
+                        TrailShape s = m_Tool.Pending[m_Tool.HoverPiece];
+                        return m_Tool.HoverNode == 0 || m_Tool.HoverNode >= s.Count - 1 ? "PROMPT_END" : "PROMPT_NODE";
+                    case TrailStrokeToolSystem.HandleKind.Edge:
+                        return null;
+                    default:
+                        return "PROMPT_PENDING";
+                }
             }
             if (hover == Entity.Null)
                 return "PROMPT";

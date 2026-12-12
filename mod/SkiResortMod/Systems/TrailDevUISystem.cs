@@ -9,6 +9,9 @@
 //     name <target> <text>                                           a typed custom name (vanilla NameSystem)
 //     report                                                         every trail, the totals and the city's money, to the log
 //     tool on [<width m>] | off | kind <k> | flags <hex> | status    the trail tool (TrailStrokeToolSystem)
+//     tool pending <x0> <z0> <x1> <z1> [<width m>] | pnode <piece> <k> <x> <z> | create | cancel | undo
+//                                                                    a straight stroke released into the pending trail, a node
+//                                                                    drag on it, Create / Cancel (the dock's), Ctrl+Z (the tool's routing)
 //   Edits (each through TrailSystem, undoable; <k> = a control node index, "controls" lists them):
 //     controls <target>                                              the control node indices of a trail
 //     node <target> <k> <x> <z>                                      move control node k (regenerates the two sections, ends re-snapped)
@@ -322,10 +325,26 @@ namespace SkiResortMod.Systems
                 case "flags":
                     m_Tool.Flags = int.Parse(t[2], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
                     return $"next stroke flags 0x{m_Tool.Flags:X}";
+                case "pending":
+                    if (t.Length < 6)
+                        return "tool pending <x0> <z0> <x1> <z1> [<width m>]";
+                    return m_Tool.InjectPending(TrailRules.Line(new float2(F(t[2]), F(t[3])), new float2(F(t[4]), F(t[5])),
+                        t.Length > 6 ? F(t[6]) : m_Tool.WidthM), "dev") + "; " + m_Tool.PendingStatus();
+                case "pnode":
+                    if (t.Length < 6)
+                        return "tool pnode <piece> <k> <x> <z>";
+                    return m_Tool.MovePendingNode(int.Parse(t[2], CultureInfo.InvariantCulture), int.Parse(t[3], CultureInfo.InvariantCulture),
+                        new float2(F(t[4]), F(t[5])), "dev") + "; " + m_Tool.PendingStatus();
+                case "create":
+                    return m_Tool.CreatePending("dev") + "; " + m_Tool.PendingStatus();
+                case "cancel":
+                    return m_Tool.CancelPending("dev") + "; " + m_Tool.PendingStatus();
+                case "undo":
+                    return m_Tool.UndoFromDev() + "; " + m_Tool.PendingStatus();
                 default:
                     TrailStrokeToolSystem.Live live = m_Tool.Current;
                     return $"active {m_Tool.Active}, drawing {m_Tool.Drawing}, width {m_Tool.WidthM:F1} m, kind {m_Tool.Kind} flags 0x{m_Tool.Flags:X}, " +
-                           $"strokes {m_Tool.Strokes}, hover {SkiLog.Ent(m_Tool.Hover)}" +
+                           $"strokes {m_Tool.Strokes}, hover {SkiLog.Ent(m_Tool.Hover)}, {m_Tool.PendingStatus()}" +
                            (live != null ? $", live {live.Profile.LengthM:F0} m fee {live.Fee} skiers {live.SkiersPerDay} snow {live.NaturalShare:P0}/{live.GunsShare:P0}" : "");
             }
         }
