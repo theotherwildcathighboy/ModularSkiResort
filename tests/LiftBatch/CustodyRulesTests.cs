@@ -205,6 +205,15 @@ namespace LiftBatch
                 c += SkiCustodyRules.SeatOffset(i, 8, false);
             s_Check(math.all(math.abs(c) < 1e-4f), W, "floor centered");
             s_Check(math.abs(SkiCustodyRules.SeatOffset(4, 8, false).z - SkiCustodyRules.SeatOffset(0, 8, false).z - 0.6f) < Eps, W, "row pitch");
+            // the carrier's datum: a bench sits the clip SitDatumM under the cushion top, SitAheadM ahead of its center; the lateral
+            // layout is unchanged; a cabin stands on its floor, its rows centered on the floor center
+            float3 fg = SkiCustodyRules.SeatOffset(2, 3, true, 0.15f, -0.16f), fg0 = SkiCustodyRules.SeatOffset(2, 3, true);
+            s_Check(math.abs(fg.y - (0.15f - SkiCustodyRules.SitDatumM)) < Eps && math.abs(fg.z - (-0.16f + SkiCustodyRules.SitAheadM)) < Eps, W,
+                    $"FG bench seat {fg}");
+            s_Check(math.abs(fg.x - fg0.x) < Eps, W, "the datum keeps the bench layout");
+            float3 cab = SkiCustodyRules.SeatOffset(0, 8, false, 0.3f, 0.5f), cab0 = SkiCustodyRules.SeatOffset(0, 8, false);
+            s_Check(math.abs(cab.y - 0.3f) < Eps && math.abs(cab.z - cab0.z - 0.5f) < Eps && math.abs(cab.x - cab0.x) < Eps, W, $"cabin floor seat {cab}");
+            s_Check(math.abs(cab0.y) < Eps, W, "an unknown cabin type stands on its origin, as before r109");
         }
 
         /// <summary>CR-7: the release spot (PLAN rev 6 W14). Station lanes at any distance, then other lanes within NearLaneRangeM (xz),
