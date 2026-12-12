@@ -404,9 +404,16 @@ namespace TrailBatch
             List<PlacedProp> lit = PropsOf(s, TrailRules.TrailGroomed, TrailRules.FlagSnowmaking | TrailRules.FlagLights);
             var masts = lit.Where(p => p.Class == RunPropDensityRules.ClassMast).ToList();
             var g2 = lit.Where(p => p.Class != RunPropDensityRules.ClassMast).ToList();
-            Check(masts.Count == 11 && masts.All(p => Near(p.X, 16.5f, 0.01f) && p.FwdX < -0.5f), "TB-E2c",
-                $"lights: 11 masts at 89 m on the right wall, aimed into the trail ({masts.Count})");
-            Check(g2.Count == 20, "TB-E2d", "the guns stay where they were when lights are added (the left wall is free of masts)");
+            // Masts every MastSpacingM (40 m) on alternating walls, starting right, each aimed into the trail
+            var byZ = masts.OrderBy(p => p.Z).ToList();
+            bool alternate = byZ.Count > 1 && Enumerable.Range(1, byZ.Count - 1).All(i => Math.Sign(byZ[i].X) != Math.Sign(byZ[i - 1].X));
+            bool aimed = masts.All(p => Near(Math.Abs(p.X), 16.5f, 0.01f) && p.FwdX * p.X < 0f);
+            Check(masts.Count >= 23 && masts.Count <= 25 && alternate && aimed && byZ[0].X > 0f, "TB-E2c",
+                $"lights: {masts.Count} masts every {TrailPropRules.MastSpacingM} m on alternating walls (first right), aimed into the trail " +
+                $"(alternate {alternate}, aimed {aimed})");
+            float gunMast = g2.Min(gp => masts.Where(m => Math.Sign(m.X) == Math.Sign(gp.X)).Select(m => Math.Abs(m.Z - gp.Z)).DefaultIfEmpty(1e6f).Min());
+            Check(g2.Count == guns.Count && gunMast >= TrailPropRules.MastClearM - 0.01f, "TB-E2d",
+                $"the guns keep their count when lights are added ({g2.Count}); a gun on a mast's wall keeps {gunMast:F1} m off it (MastClearM {TrailPropRules.MastClearM})");
             TrailShape wide = TrailRules.Line(float2.zero, new float2(0f, 1000f), 60f);
             List<PlacedProp> w = PropsOf(wide, TrailRules.TrailGroomed, TrailRules.FlagSnowmaking);
             int l = w.Count(p => p.X < 0f), r = w.Count(p => p.X > 0f);

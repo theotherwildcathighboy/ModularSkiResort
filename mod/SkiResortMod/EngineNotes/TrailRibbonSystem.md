@@ -31,6 +31,15 @@ Four shared opaque materials: groomed corduroy, packed, icy, and the slide's bed
 library's "Default" template is the fallback. Base color and normal map use UV0 only. A detail map on UV1 never rendered. A stripped
 `_DETAIL_MAP` variant is the likely cause. So the corduroy is the base map itself. The chosen shader and keywords are logged once.
 
+## A base being built (r124)
+r120 check, October: a closed trail whose guns build its base drew a full sheet. Its made snow was deeper than `PatchyFullM`, so the
+cover was 1. On the grass it read as a lake: one flat color, a stencil outline, and two round islands past the built part. The islands
+are stretches of the same trail that the lowest guns reached, amid bare segments. The material is the plain ribbon material
+(smoothness 0.25 to 0.3, no emissive). The blue is the sky light of that hour on a slightly blue albedo. Vanilla's snow shows the same
+blue in the winter shots. Now such a trail moves to `TrailRibbonRules.BuildShow` (0.6). Its snow fades toward the outline over
+`ThinFringeM` (`ThinFringe`), and a property block grays it (`ThinTint`, with the melt's `WetTint`). An open trail keeps its full sheet.
+TrailBatch TB-L9.
+
 ## Rebuild triggers
 The system queues a trail only when what its ribbon DRAWS changed. There is no blanket timer.
 - Shape (`TrailSystem.Version`) or keep-clear points (the placer's per-trail stamp): due after `MinRebuildS`.
@@ -38,6 +47,8 @@ The system queues a trail only when what its ribbon DRAWS changed. There is no b
 - Look (`TrailRibbonRules.DrawKey`: surface, patchy cover and depth lift per segment): due after `LookRebuildS`.
   This key is coarser than the model's LookKey. LookKey moves at every 5 cm on any segment. It would rebuild a trail under running guns every
   `MinRebuildS`.
+  The snow model's LookVersion does not follow the wear. So every `LookPollS` (5 s) of real time, not while paused, the system compares
+  each ribbon's DrawKey with the model (r124). A night's grooming then shows as corduroy in the morning. Cost: one key per ribbon.
 - The terrain under it: checked every `TerrainCheckS` of real time, NOT while paused (`SimulationSystem.selectedSpeed` 0).
   One Burst job samples each ribbon's signature points (`TrailRibbonRules.SignaturePoints`, 5 per 8 m of spine).
   A trail whose quantized height signature (`TrailRibbonRules.TerrainSignature`) moved is queued, due after `MinRebuildS`.

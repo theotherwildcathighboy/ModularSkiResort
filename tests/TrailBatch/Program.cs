@@ -16,6 +16,7 @@
 // - T3 look (TrailLook.cs, TB-R1..R8, TB-E1..E7, TB-G1..G4, TB-S10): the ribbon, props along the walls, the groomer spine, T154
 // - r19 (TrailEdgeFix.cs, TB-R14, TB-R15, TB-R12h, TB-TF5): the drape on the terrain, round ends, the debris outline, the glade log
 // - TrailR110.cs (TB-X1..X8): natural snow, the vanilla snow color, joins without a gap, patchy wear and ice
+// - TrailR124.cs (TB-L1..L2): the night wash of the trail masts (40 m, alternating walls, fanned spots), the brighter corduroy
 // - T4 (Bowl.cs, TB-B1..TB-B12): the bowl mask rules (CoverageRules.cs): brush, area, pieces, holes, outline, rows, fall lines, money
 // - T6 (TrailMap.cs, TB-M1..TB-M6): the hub's trail map (box, map units, simplify, hillshade) and the snow marks (thin, icy stretches)
 // - T328 (Relief.cs, TB-M8, TB-M9): the map relief texture per pixel (relief, snow tint, forest, water) and the harness picture
@@ -98,6 +99,7 @@ namespace TrailBatch
             NaturalSwitchTests();   // the switch to natural clears guns + lights; billing; the join bits (NaturalRoads.cs)
             MajorRoadTests();   // no new trail across a highway or a major road (NaturalRoads.cs)
             R118Tests();   // TB-Y: chop, shown share, settled depth, sag at the outline, melt edge, light pools (TrailR118.cs)
+            R124Tests();   // TB-L: the night wash and the corduroy (TrailR124.cs)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

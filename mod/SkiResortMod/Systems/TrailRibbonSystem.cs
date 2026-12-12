@@ -289,6 +289,12 @@ namespace SkiResortMod.Systems
         private float m_LastTerrainCheck, m_LastTerrainLog, m_LastDebrisPoll;
         // Real time between slide look checks (one component read per ribbon): 4 a second, so a slide's first stage (the crown) shows right behind the release
         private const float DebrisPollS = 0.25f;
+        /// <summary>Every this many real seconds the drawn look of every ribbon is compared with its snow model's DrawKey, whatever
+        /// the snow's LookVersion says. LookVersion follows depth, ice and melt, not the wear: a night's grooming (wear back to 0) and a ski
+        /// day's chop moved nothing the ribbon watched, so a groomed trail kept last afternoon's chop in the morning. A look-only rebuild
+        /// still waits LookRebuildS after the last build.</summary>
+        private const float LookPollS = 5f;
+        private float m_LastLookPoll;
         private double m_StageMsMax;
         private int m_Generation;   // ++ at every clear: a layout finishing on its worker thread after a clear is dropped
         private int m_Built, m_TerrainChecks, m_TerrainQueued, m_TerrainQueuedLogged, m_LookQueued;
@@ -400,7 +406,10 @@ namespace SkiResortMod.Systems
                 PollDebris();
                 PollShow();   // a piste closed for lack of snow dissolves (TrailRibbonSystem.Show.cs)
             }
-            if (m_SeenTrails == m_Trails.Version && m_SeenLook == m_Snow.LookVersion && m_SeenProps == m_Placer.TrailPropsChanged)
+            bool lookPoll = !paused && now - m_LastLookPoll >= LookPollS;
+            if (lookPoll)
+                m_LastLookPoll = now;
+            if (!lookPoll && m_SeenTrails == m_Trails.Version && m_SeenLook == m_Snow.LookVersion && m_SeenProps == m_Placer.TrailPropsChanged)
                 return;
             m_SeenTrails = m_Trails.Version;
             m_SeenLook = m_Snow.LookVersion;
@@ -807,7 +816,7 @@ namespace SkiResortMod.Systems
             }
             r.Go.GetComponent<MeshFilter>().sharedMesh = mesh;
             r.Go.GetComponent<MeshRenderer>().sharedMaterials = m_Materials;
-            WetTint(r.Go.GetComponent<MeshRenderer>(), r.Melt);
+            WetTint(r.Go.GetComponent<MeshRenderer>(), r.Melt, r.ShowKey / (float)TrailRibbonRules.ShowSteps);
             r.Go.SetActive(m_Visible);
             if (r.Mesh != null && r.Mesh != mesh)
                 UnityEngine.Object.Destroy(r.Mesh);
@@ -1012,13 +1021,14 @@ namespace SkiResortMod.Systems
         private MaterialPropertyBlock m_WetBlock;
         private readonly Color[] m_SurfaceTint = { Color.white, Color.white, Color.white, Color.white, Color.white };
 
-        /// <summary>The wet snow of a melting trail (TrailRibbonRules.WetTint): a per-submesh property block over the shared materials'
-        /// own base color; none (the shared materials as they are) at no melt.</summary>
-        private void WetTint(MeshRenderer mr, float melt)
+        /// <summary>The wet snow of a melting trail (TrailRibbonRules.WetTint) and the gray of thin snow (TrailRibbonRules.ThinTint): a
+        /// per-submesh property block over the shared materials' own base color; none (the shared materials as they are) for a full,
+        /// dry trail.</summary>
+        private void WetTint(MeshRenderer mr, float melt, float show)
         {
             if (mr == null)
                 return;
-            if (!(melt > 0f))
+            if (!(melt > 0f) && TrailRibbonRules.ThinShare(show) <= 0f)
             {
                 if (mr.HasPropertyBlock())
                     for (int s = 0; s < TrailRibbonRules.Surfaces; s++)
@@ -1027,7 +1037,7 @@ namespace SkiResortMod.Systems
             }
             if (m_WetBlock == null)
                 m_WetBlock = new MaterialPropertyBlock();
-            float3 w = TrailRibbonRules.WetTint(melt);
+            float3 w = TrailRibbonRules.WetTint(melt) * TrailRibbonRules.ThinTint(show);
             for (int s = 0; s < TrailRibbonRules.Surfaces; s++)
             {
                 Color own = m_SurfaceTint[s].linear;   // the material's base color (set as sRGB): tint in linear, hand back sRGB

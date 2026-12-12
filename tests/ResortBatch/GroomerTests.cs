@@ -621,6 +621,20 @@ namespace ResortBatch
             C(G.DecideWork(true, false, true, true, G.MaxGroomers - 1) == GroomerWork.Spawn, "GM-10 last slot", "63");
             C(G.MaxGroomers == 64, "GM-10 the cap stays 64", $"{G.MaxGroomers}");
             C(G.SpawnGapS > 0f && 1f / G.SpawnGapS <= 5f, "GM-10 a few per second", $"{1f / G.SpawnGapS:F1} per s");
+            // The work window is dark AND no area in its lift hours (parked an hour before the first chair, out half an hour after the last)
+            C(G.WorkNow(true, false) && !G.WorkNow(true, true) && !G.WorkNow(false, false) && !G.WorkNow(false, true), "GM-10 r124 dark and lifts closed",
+              "work only in the dark with every area's lifts closed");
+            C(G.ParkLeadHours == 1.0 && G.SweepLagHours == 0.5, "GM-10 r124 park window", $"lead {G.ParkLeadHours} h, lag {G.SweepLagHours} h");
+            // 16:10 on a gloomy day (dark from 13:48): lifts run, no work; 08:01: parked; 17:00: out; 06:59: still out
+            C(!G.WorkNow(true, DarkSignalRules.LiftSession(false, false, 16.17, G.ParkLeadHours, G.SweepLagHours)), "GM-10 r124 16:10", "lifts run: no cats");
+            C(!G.WorkNow(true, DarkSignalRules.LiftSession(false, false, 8.02, G.ParkLeadHours, G.SweepLagHours)), "GM-10 r124 08:01", "parked before the first chair");
+            C(G.WorkNow(true, DarkSignalRules.LiftSession(false, false, 17.0, G.ParkLeadHours, G.SweepLagHours)), "GM-10 r124 17:00", "after the sweep: out");
+            C(G.WorkNow(true, DarkSignalRules.LiftSession(false, false, 6.99, G.ParkLeadHours, G.SweepLagHours)), "GM-10 r124 06:59", "before the park lead: out");
+            C(!G.WorkNow(true, DarkSignalRules.LiftSession(true, false, 19.07, G.ParkLeadHours, G.SweepLagHours)), "GM-10 r124 19:04 night session",
+              "a night session runs: no cats");
+            // the lights: strong ahead, small behind
+            C(G.FrontLightIntensity >= 1f && G.RearLightIntensity <= 0.35f * G.FrontLightIntensity && G.IsFrontLight(2.36f) && !G.IsFrontLight(-3.6f),
+              "GM-10 r124 lights", $"front {G.FrontLightIntensity} at +2.36 m, rear {G.RearLightIntensity} at -3.6 m (the prefab's flood rows)");
 
             // Short-track rest. 30 m: drive 30 / 3.33 + 3 = 12.009 s; one way 12.009 + 17 = 29.009; rest 90 - 29.009 = 60.991
             double d30 = 30.0 / 3.33 + 3.0;

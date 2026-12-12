@@ -56,6 +56,16 @@ Citations: decompile 1.6.4f1. The cited files are byte-identical in 1.6.2f1.
 - City-wide, not per trail: the effect is one shared prefab. A closed lit trail lights while another area's session runs. Accepted.
   Groomer lights and gun beacons keep the dark gate (groomers work at night).
 
+## The floods' lift session (r124)
+
+- r120 check: a station's load and unload floods were dark at 19:04 while its lift ran. They share `SkiPisteFloodSource` with the trail
+  masts, and the night session ruled them out on a day without a night run.
+- The floods' session is now the lift hours: `DarkSignalRules.FloodSession` = `LiftSession`. It runs in season, from 08:00 to the
+  area's closing (16:30, or 21:00 with a night run), plus `FloodGraceHours`. It contains the r117 night session. The 22:45 and
+  November cases stay off. `SkiDaySystem.AnyLiftSession` loops the areas.
+- The groomers read the same rule through `LiftHoursNow`, with their own lead and lag (`GroomerRules.ParkLeadHours` 1 h,
+  `SweepLagHours` 0.5 h). They park before the first chair and come out after the sweep.
+
 ## Registration
 
 - `UpdateBefore<SkiDarkSignalSystem, SkiGroomerSystem>(Modification4B)`. It runs every frame, paused too. The groomer reads

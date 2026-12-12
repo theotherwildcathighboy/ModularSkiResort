@@ -2,8 +2,8 @@
 //   * The light hysteresis on the game's sun brightness (LightingSystem.dayLightBrightness, 0..1).
 //   * The clock fallback when the brightness cannot say dark (the day/night visual cycle is off).
 //   * The gate our own Night-gated light effects get from the signal, and the required flags that gate writes.
-//   * The trail floods' night session (NightSession, FloodGateFor).
-// SkiDarkSignalSystem and SkiDaySystem.AnyNightSession call it. Linked into tests/ResortBatch (DarkSignalTests). `System` + `Unity.Mathematics`,
+//   * The lift hours of an area (LiftSession): the floods' session (FloodSession, FloodGateFor) and the groomers' park window.
+// SkiDarkSignalSystem, SkiGroomerSystem and SkiDaySystem.AnyLiftSession call it. Linked into tests/ResortBatch (DarkSignalTests). `System` + `Unity.Mathematics`,
 // plus the pure sibling SkiDayRules.cs.
 // Engine notes: EngineNotes/SkiDarkSignalSystem.md
 
@@ -85,18 +85,24 @@ namespace SkiResortMod.Systems
             return gate == LightGate.On ? withoutNight : withoutNight | OccurringFlag;
         }
 
-        /// <summary>The trail floodlights (SkiPisteFloodSource) run a night session only: they stay on past the night
+        /// <summary>The floodlights (SkiPisteFloodSource: the trail masts and the stations' load and unload floods) stay on past the
         /// close for this long, so the last skiers and the sweep get down in light (game hours).</summary>
         public const double FloodGraceHours = 0.5;
 
-        /// <summary>An area runs a night session at <paramref name="hour"/>: its night run is open (SkiDaySystem.TryNightRunOpen: lifts
-        /// to 21:00), it is not off-season (OffSeasonStaffSystem.IsOffSeason: November before the snow, summer), and the hour is inside the
-        /// lift hours, from the opening to the night close plus FloodGraceHours. NaN reads no session.</summary>
-        public static bool NightSession(bool nightRunOpen, bool offSeason, double hour) =>
-            nightRunOpen && !offSeason && hour >= SkiDayRules.LiftsOpenHour && hour < SkiDayRules.NightCloseHour + FloodGraceHours;
+        /// <summary>An area is in its lift hours at <paramref name="hour"/>: not off-season (OffSeasonStaffSystem.IsOffSeason: November
+        /// before the snow, summer) and from <paramref name="leadHours"/> before the opening (SkiDayRules.LiftsOpenHour) to
+        /// <paramref name="lagHours"/> after its closing (SkiDayRules.CloseHourOf: 21:00 with its night run open, else 16:30). NaN reads
+        /// no session.</summary>
+        public static bool LiftSession(bool nightRunOpen, bool offSeason, double hour, double leadHours, double lagHours) =>
+            !offSeason && hour >= SkiDayRules.LiftsOpenHour - leadHours && hour < SkiDayRules.CloseHourOf(nightRunOpen) + lagHours;
 
-        /// <summary>The floodlights' gate. The dark signal's gate while some area runs a night session, else Off: never lit after the
-        /// night session or out of season, whatever the sun says. The effect is one shared prefab, so the gate is city-wide: a closed lit trail
+        /// <summary>The floods' session: the lift hours, from the opening to the closing plus FloodGraceHours. The whole lift day, not the
+        /// night session alone: a station's load floods must light a 16:00 winter dusk while its lift runs.</summary>
+        public static bool FloodSession(bool nightRunOpen, bool offSeason, double hour) =>
+            LiftSession(nightRunOpen, offSeason, hour, 0.0, FloodGraceHours);
+
+        /// <summary>The floodlights' gate. The dark signal's gate while some area is in its flood session, else Off: never lit after the
+        /// last closing or out of season, whatever the sun says. The effect is one shared prefab, so the gate is city-wide: a closed lit trail
         /// lights while another area's session runs (engine notes: a per-prop condition is not possible on a shared prefab).</summary>
         public static LightGate FloodGateFor(LightGate darkGate, bool anySession) => anySession ? darkGate : LightGate.Off;
 

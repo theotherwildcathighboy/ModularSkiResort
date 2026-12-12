@@ -219,6 +219,8 @@ namespace SkiResortMod.Systems
                 }
                 if (m_Rendering.hideOverlay)
                     return;                                 // photo mode / screenshot, as the district names
+                if (!VanillaNameScale.NamesShown(EntityManager, m_CitySystem.City))
+                    return;                                 // the district panel's names are off (Marker only), as the district names (r124)
 
                 float zoom = ReadZoom();
                 int step = RunLabelRules.AlphaStep(RunLabelRules.FadeAlpha(zoom));
@@ -363,7 +365,9 @@ namespace SkiResortMod.Systems
         {
             DisposeParts(label);
             RunLabelRules.BandRgb(label.Band, m_BuiltScheme, label.GradePct, out byte r, out byte g, out byte b);
-            TextLabelMesh.Build(m_Overlay.GetTextMesh(), label.Text, new Color32(r, g, b, 255), new Vector2(Tuning.SizeW, Tuning.SizeH),
+            // the overlay text material reads vertex colors as linear: hand it the linear form, so the name draws in the band's color (r124)
+            var colour = new Color32(RunLabelRules.VertexByte(r), RunLabelRules.VertexByte(g), RunLabelRules.VertexByte(b), 255);
+            TextLabelMesh.Build(m_Overlay.GetTextMesh(), label.Text, colour, new Vector2(Tuning.SizeW, Tuning.SizeH),
                 Tuning.FontSize, "SkiRunLabel " + label.Text, MaterialFor,
                 (mesh, material, colours) => label.Parts.Add(new Part { Mesh = mesh, Material = material, Colours = colours, Scratch = new Color32[colours.Length] }),
                 out label.TextWidth, out label.TextHeight);

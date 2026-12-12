@@ -48,7 +48,12 @@ game). The fade rule is `RunLabelRules.FadeAlpha`. The vanilla district fade is 
   * If the area tool holds one of our run prefabs, or the tree (glade) tool is active, no labels draw at all.
   * If any other tool has Temp copies of runs (i.e. an edit of an existing run), only that run's label is skipped.
 
-The game has no general "show names" setting for areas. `hideOverlay` is the one switch it honors.
+* The district panel's name toggle (r124): the city district row can be on "Marker only" (`DistrictVisibilitySetting.m_Mode`,
+  `DistrictVisibilityUtils.IsNameVisible` at 1.7.0f1). Then the district names hide, and the run names hide too
+  (`VanillaNameScale.NamesShown`).
+
+Color: the overlay text material reads the vertex colors as LINEAR values. The band's sRGB color goes in through
+`RunLabelRules.VertexByte` (r124). Without it the European red 214,48,40 drew as salmon 236,120,110 (measured on the r120 shots).
 
 ## The cache
 

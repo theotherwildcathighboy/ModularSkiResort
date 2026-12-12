@@ -47,6 +47,7 @@
     <Compile Include="TrailEdgeFix.cs" />
     <Compile Include="TrailR110.cs" />
     <Compile Include="TrailR118.cs" />
+    <Compile Include="TrailR124.cs" />
     <!-- r21: the slide look (AvalancheLookRules) and its preview export (AvaLookPreview.cs; AVALOOK = the new look is in this tree) -->
     <Compile Include="AvaLookPreview.cs" />
     <Compile Include="AvaLook.cs" />

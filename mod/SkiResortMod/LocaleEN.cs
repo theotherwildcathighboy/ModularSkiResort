@@ -45,7 +45,7 @@ namespace SkiResortMod
                 // The cat track groomer (SkiGroomerSystem places it; never selectable, so the name shows in the Editor and in mods that list
                 // prefabs). Vanilla names its vehicles with the plain noun ("Snowplow").
                 { "Assets.NAME[SkiGroomerA]", "Snow Groomer" },
-                { "Assets.DESCRIPTION[SkiGroomerA]", "Grooms a cat track while it is open, with its lights on from dusk to dawn." },
+                { "Assets.DESCRIPTION[SkiGroomerA]", "Grooms a cat track at night, after the lifts close and before they open." },
                 { "Assets.NAME[SkiSchool]", "Ski School" },
                 { "Assets.DESCRIPTION[SkiSchool]", "Teaches on green trails and cat tracks. Adds 12 to the score, and locals ski 20 % more often." },
                 { "Assets.NAME[SkiPatrolHut]", "Ski Patrol Hut" },

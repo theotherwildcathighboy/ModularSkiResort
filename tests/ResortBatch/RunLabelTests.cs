@@ -25,6 +25,7 @@ namespace ResortBatch
             SectionI();
             SectionJ();
             SectionK();
+            SectionL();
             s_Check = null;
         }
 
@@ -347,6 +348,19 @@ namespace ResortBatch
         /// <summary>r55 (field r49 on Corwen, game 1.7): "Gully Washer Run" was drawn over its dashed outline from zoom about 1000 to 1750 and
         /// hidden from 1800; the "Steep Gullies" name sat on its outline. Oracle: geometry. The text bar, its gaps and the outline's inner
         /// half must lie inside the ring at every half meter along the text (Inside), never a second run of FitLabel.</summary>
+        // The vertex color the overlay text material needs (it reads LINEAR), and the district panel's name toggle
+        private static void SectionL()
+        {
+            const string W = "RunLabel L";
+            Check(RunLabelRules.VertexByte(0) == 0 && RunLabelRules.VertexByte(255) == 255, W, "black and white stay");
+            // sRGB 214 -> linear 0.672 -> 171; 48 -> 0.0296 -> 8; 40 -> 0.0212 -> 5 (IEC 61966-2-1, hand values)
+            Check(RunLabelRules.VertexByte(214) == 171 && RunLabelRules.VertexByte(48) == 8 && RunLabelRules.VertexByte(40) == 5, W,
+                  $"the European red 214,48,40 goes in as {RunLabelRules.VertexByte(214)},{RunLabelRules.VertexByte(48)},{RunLabelRules.VertexByte(40)}");
+            Check(RunLabelRules.VertexByte(10) == 1, W, "the linear toe: 10 -> 0.003 -> 1");
+            Check(RunLabelRules.NamesShown(0) && RunLabelRules.NamesShown(1) && !RunLabelRules.NamesShown(2), W,
+                  "Name and marker, Name only: shown; Marker only: hidden (DistrictVisibilityUtils.IsNameVisible)");
+        }
+
         private static void SectionK()
         {
             const string W = "RunLabel K";

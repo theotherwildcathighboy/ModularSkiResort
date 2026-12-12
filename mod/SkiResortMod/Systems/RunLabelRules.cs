@@ -5,6 +5,10 @@
 //   AlphaStep  the fade quantized to AlphaSteps (0 = hidden). Vertex alpha is rewritten only when the step moves.
 //   BandRgb    the piste-map fill colors of SkiPisteMapSystem.s_Fill by catalog RunRow.Band (-2 cannot be rated .. 4 double black), and
 //              in European grading by the class of the band and the crux grade (DisplayUnits.EuClassOf).
+//   VertexByte the band color as the overlay text material reads it: it takes vertex colors as LINEAR values (measured: the
+//              European red 214,48,40 drew as 236,120,110 salmon, exactly the sRGB encoding of those bytes read as linear), so the label
+//              hands it the linear form of the sRGB color and the name draws in the piste map's own color.
+//   NamesShown the vanilla district panel's name toggle (DistrictVisibilityMode of the city district row): Marker only hides the names.
 //   CleanText  removes TextMeshPro mark-up characters ('<', '>') and control characters, so a run named "<b>x" cannot become mark-up.
 //   AcrossAt   the clear width across the run at its label (ChordAt, perpendicular to the text) and the spot halfway between the two
 //              sides, so the name sits in the middle of the trail. A label with no direction faces the camera: twice the distance to the
@@ -90,6 +94,20 @@ namespace SkiResortMod.Systems
 
         public const float PlayerNameScaleMin = 0.5f;   // DistrictVisibilityUtils.kMinimumScale
         public const float PlayerNameScaleMax = 2f;     // kMaximumScale
+
+        /// <summary>DistrictVisibilityMode.MarkerOnly (Game.Areas, 1.7.0f1; the game-surface lock pins the enum).</summary>
+        public const int MarkerOnlyMode = 2;
+
+        /// <summary>The district panel shows names in this mode (DistrictVisibilityUtils.IsNameVisible: every mode but MarkerOnly).</summary>
+        public static bool NamesShown(int mode) => mode != MarkerOnlyMode;
+
+        /// <summary>An sRGB byte as the linear byte the overlay text material must get to draw it (IEC 61966-2-1).</summary>
+        public static byte VertexByte(byte srgb)
+        {
+            double c = srgb / 255.0;
+            double lin = c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+            return (byte)Math.Round(255.0 * lin);
+        }
 
         /// <summary>The player's district name scale as a factor: clamped to PlayerNameScaleMin..Max, 1 for NaN, infinity, 0 or less.</summary>
         public static float PlayerNameScale(float raw)

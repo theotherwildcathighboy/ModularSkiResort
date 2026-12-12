@@ -41,6 +41,8 @@ const VERSION0 = [
   ["Systems/RunPropPlacerRules.cs", /new PlacerProp\("(Ski\w+)"/g],
   ["Systems/TowerNumberTiles.cs", /BeaconPrefab = "(Ski\w+)"/g],
   ["Systems/SkiCoachSystem.cs", /BusPrefabName = "(Ski\w+)"/g],
+  ["Systems/TrailLightLookSystem.cs", /"(Ski\w+)"/g],
+  ["Systems/GroomerRules.cs", /\bPrefabName = "(Ski\w+)"/g],
 ];
 
 const marker = /\/\/\s*PrefabID name-only:\s*(vanilla|code-made|version-0|scan)\b/;

@@ -291,8 +291,8 @@ namespace TrailBatch
             float3 mi = TrailRibbonRules.MeanLinear(TrailRibbonRules.IcyAlbedo(n));
             bool Near3(float3 x, float3 want) => math.all(math.abs(x / want - 1f) <= 0.02f);
             Console.WriteLine($"INFO  TB-X7 mean linear: corduroy {mc}, natural {mn}, chop {mp}, ice {mi} (snow {snow}, ice {TrailRibbonRules.IceLinear})");
-            Check(Near3(mc, snow) && Near3(mn, snow) && Near3(mp, snow * 0.97f), "TB-X7a",
-                "corduroy, natural and chop average the vanilla-matched SnowLinear in linear light (within 2 %; chop 3 % grayer)");
+            Check(Near3(mc, TrailRibbonRules.GroomedLinear) && Near3(mn, snow) && Near3(mp, snow * 0.97f), "TB-X7a",
+                "natural and chop average the vanilla-matched SnowLinear in linear light (within 2 %; chop 3 % grayer), the corduroy the brighter GroomedLinear (r124)");
             float r = snow.x / snow.z, g = snow.y / snow.z;
             Check(Near3(mi, TrailRibbonRules.IceLinear) && r > 0.72f && r < 0.78f && g > 0.84f && g < 0.9f, "TB-X7b",
                 $"the ice averages IceLinear; the snow's linear ratio {r:F3}:{g:F3}:1 (about 0.88:0.94:1 in sRGB, the vanilla snow measured in the 12-11 shots)");

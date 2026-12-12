@@ -82,13 +82,13 @@ namespace TrailBatch
             Check(TrailRibbonRules.NextShow(0f, true, false, 0.01f) == 1f && TrailRibbonRules.NextShow(0.3f, true, true, 0f) == 1f, "TB-Y2a",
                 "an open trail is drawn at once, whatever its shown share was (REPORT D7: open runs over bare ground after a calendar jump)");
             float grown = TrailRibbonRules.NextShow(0f, false, true, hour), grown3 = TrailRibbonRules.NextShow(grown, false, true, 2f * hour);
-            Check(math.abs(grown - 1f / TrailRibbonRules.DissolveGameHours) < 1e-5f && grown3 == 1f, "TB-Y2b",
-                $"a closed trail whose base is being built grows back ({grown:F3} after an hour, 1 after {TrailRibbonRules.DissolveGameHours:0} hours) and shows its thin snow by depth");
+            Check(math.abs(grown - 1f / TrailRibbonRules.DissolveGameHours) < 1e-5f && grown3 == TrailRibbonRules.BuildShow, "TB-Y2b",
+                $"a closed trail whose base is being built grows back ({grown:F3} after an hour, BuildShow {TrailRibbonRules.BuildShow} after {TrailRibbonRules.DissolveGameHours:0} hours) and shows thin patches by depth (TB-L9)");
             float gone = TrailRibbonRules.NextShow(1f, false, false, hour);
             Check(math.abs(gone - (1f - 1f / TrailRibbonRules.DissolveGameHours)) < 1e-5f && TrailRibbonRules.NextShow(gone, false, false, 5f) == 0f, "TB-Y2c",
                 "a closed trail with no snow being made dissolves as before");
-            Check(TrailRibbonRules.FirstShow(true, false) == 1f && TrailRibbonRules.FirstShow(false, true) == 1f && TrailRibbonRules.FirstShow(false, false) == 0f,
-                "TB-Y2d", "first sight takes the target: open or building 1, closed with nothing made 0");
+            Check(TrailRibbonRules.FirstShow(true, false) == 1f && TrailRibbonRules.FirstShow(false, true) == TrailRibbonRules.BuildShow && TrailRibbonRules.FirstShow(false, false) == 0f,
+                "TB-Y2d", "first sight takes the target: open 1, building BuildShow, closed with nothing made 0");
             Check(TrailRibbonRules.LabelAlpha(255, 0) == 0 && TrailRibbonRules.LabelAlpha(255, TrailRibbonRules.ShowSteps) == 255 &&
                   TrailRibbonRules.LabelAlpha(200, TrailRibbonRules.ShowSteps / 2) == 100 && TrailRibbonRules.LabelAlpha(255, 99) == 255, "TB-Y2e",
                 "a trail's name on the hill fades with its drawn snow and is gone with it (the zoom fade times the shown share)");
