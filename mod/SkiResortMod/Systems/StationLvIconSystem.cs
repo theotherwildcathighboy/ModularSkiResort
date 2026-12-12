@@ -2,7 +2,8 @@
 // citations: the StationLvRule.cs header).
 // Every PollFrames sim frames (Game mode), the system checks each of our stations that carries the icon
 // (ElectricityParameterData, ConnectionWarningSystem.cs:2366). For a station with a wire on its LV stub (StationLvRule.Classify),
-// it queues IconCommandBuffer.Remove(station, icon prefab, the icon's own Target) through IconCommandSystem.
+// it queues IconCommandBuffer.Remove(station, icon prefab, the icon's own Target) through IconCommandSystem. An unwired station keeps one
+// icon and loses the others (one per LV target stacked two identical icons over a lift; StationLvRule.IconsKept).
 // ConnectionWarningSystem itself issues the same command (:2390). The remove matches on prefab + target (IconCommandSystem.cs:157).
 // Vanilla re-adds the icon only when it re-evaluates the station (the station or a sub-net Updated, CollectOwnersJob :63-140).
 // The next poll removes it again. Nothing else is written.
@@ -122,7 +123,9 @@ namespace SkiResortMod.Systems
                     }
                     LvStubWire wire = ClassifyStub(station, out int atNode, out int mid);
                     m_LastState[station] = $"{StationLvRule.Describe(wire)} (at node {atNode}, mid-stub {mid}), vanilla LV icon(s) {lvIcons}";
-                    if (!StationLvRule.ClearsVanillaIcon(lvIcons > 0, wire))
+                    // an unwired station keeps one icon (StationLvRule.IconsKept); a wired one none
+                    int kept = StationLvRule.IconsKept(lvIcons, wire);
+                    if (lvIcons <= kept)
                         continue;
                     if (!haveBuffer)
                     {
@@ -135,18 +138,29 @@ namespace SkiResortMod.Systems
                     for (int k = 0; k < icons.Length; k++)
                     {
                         Entity icon = icons[k].m_Icon;
-                        if (EntityManager.TryGetComponent(icon, out PrefabRef ip) && ip.m_Prefab == lvIcon)
+                        if (EntityManager.TryGetComponent(icon, out PrefabRef ip) && ip.m_Prefab == lvIcon && !EntityManager.HasComponent<Deleted>(icon))
                             targets.Add(EntityManager.TryGetComponent(icon, out Target t) ? t.m_Target : Entity.Null);
                     }
-                    for (int k = 0; k < targets.Count; k++)
+                    // the kept icon is the first; an extra with the kept icon's own target is left (a Remove matches prefab + target and
+                    // would take the kept one too)
+                    int dropped = 0;
+                    for (int k = kept; k < targets.Count; k++)
+                    {
+                        if (kept > 0 && targets[k] == targets[0])
+                            continue;
                         icb.Remove(station, lvIcon, targets[k]);
-                    m_Removed += targets.Count;
-                    if (!m_Logged.TryGetValue(station, out LvStubWire logged) || logged != wire)
+                        dropped++;
+                    }
+                    m_Removed += dropped;
+                    if (dropped > 0 && (!m_Logged.TryGetValue(station, out LvStubWire logged) || logged != wire))
                     {
                         m_Logged[station] = wire;
-                        Mod.Log.Info($"StationPower [lv icon] {PrefabName(prefabs[i].m_Prefab)} {SkiLog.Ent(station)}: removed {targets.Count} vanilla " +
-                                     $"'low voltage not connected' icon(s) — {StationLvRule.Describe(wire)} (at node {atNode}, mid-stub {mid}); " +
-                                     "the station is LV-connected (ConnectionWarningSystem counts only edges at the stub node)");
+                        Mod.Log.Info(kept == 0
+                            ? $"StationPower [lv icon] {PrefabName(prefabs[i].m_Prefab)} {SkiLog.Ent(station)}: removed {dropped} vanilla " +
+                              $"'low voltage not connected' icon(s) — {StationLvRule.Describe(wire)} (at node {atNode}, mid-stub {mid}); " +
+                              "the station is LV-connected (ConnectionWarningSystem counts only edges at the stub node)"
+                            : $"StationPower [lv icon] {PrefabName(prefabs[i].m_Prefab)} {SkiLog.Ent(station)}: no wire, kept 1 vanilla " +
+                              $"'low voltage not connected' icon and removed {dropped} more (one per station, not one per LV target)");
                     }
                 }
             }

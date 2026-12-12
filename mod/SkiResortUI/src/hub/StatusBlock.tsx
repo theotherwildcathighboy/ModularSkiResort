@@ -25,11 +25,12 @@ import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import {
   BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
-  problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, statusHint, statusVariant, statusWord, todayAvailable, todaySummer,
+  problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, seasonOpenMonth, statusCondition, statusHint, statusSnowShown, statusVariant,
+  statusWord, todayAvailable, todaySummer,
 } from "./hubRules";
 import type { BandRow, ProblemClick, ProblemVariant, TodayLifts } from "./hubRules";
 import { historyBack$, problemsOpen$, view$ } from "./hubState";
-import { HUB_FMT, HUB_LOC, LODGE_BUILDING, SEASON_HINT_TEXT, SEASON_TIP_TEXT, STATUS_WORD, factorEntry } from "./hubText";
+import { HUB_FMT, HUB_LOC, LODGE_BUILDING, SEASON_HINT_TEXT, SEASON_TIP_TEXT, STATUS_WORD, factorEntry, monthName } from "./hubText";
 import { Glyph, LocText, NotifIcon, Tip, TipLines, cx, depthValue, numArg, useTwelveHour, useUnits } from "./parts";
 import { clockText } from "./trailMapRules";
 import { IconText } from "./iconText";
@@ -45,7 +46,12 @@ function StatusSentence({ row, live, lifts, t }: { row: ResortRow | null; live: 
   if (v === "settling") return <>{t(HUB_LOC.statusSettling)}</>;
   if (v === "unknown" || !row || !live) return <>{"–"}</>;
   // (critic: "Closed" with "Closed for the summer" beside it): the summer says itself here, the hint slot stays empty (statusHint)
-  if (todaySummer(live)) return <>{t(SEASON_HINT_TEXT[SEASON_HINT.ClosedForSummer] ?? STATUS_WORD.closed)}</>;
+  // with the season's first month known it says when skiing returns (hubRules.seasonOpenMonth, the Today card's month)
+  if (todaySummer(live)) {
+    const month = seasonOpenMonth(live);
+    return month >= 0 ? <LocText entry={HUB_FMT.statusLineSummer} args={{ MONTH: monthName(month, t) }} />
+      : <>{t(SEASON_HINT_TEXT[SEASON_HINT.ClosedForSummer] ?? STATUS_WORD.closed)}</>;
+  }
   // The Today card's lift state, one answer for both. No lift runs: never "Open". Closed for the night says when the first chair
   // goes; no lift running for any other reason reads Closed (a stopped lift stays a problem in the band).
   if (lifts.kind === "night") return <LocText entry={HUB_FMT.statusLineNight} args={{ TIME: clockText(LIFTS_OPEN_MIN, twelve) ?? "–" }} />;
@@ -82,8 +88,8 @@ function statusTip(row: ResortRow | null, live: ResortLive | null, city: CitySta
   const seasonTip = SEASON_TIP_TEXT[live.seasonHint] ?? null;
   // The hint word one layer down when the slot shows the snow. The snow pair here when the slot shows a word instead
   const hint = statusHint(row, live);
-  const seasonWord = hint !== "warn" && hint !== "season" && !todaySummer(live) && seasonTip ? SEASON_HINT_TEXT[live.seasonHint] ?? null : null;
-  const snowHere = hint === "powder" || hint === "warn";
+  const seasonWord = statusCondition(row, live) !== "warn" && hint !== "season" && !todaySummer(live) && seasonTip ? SEASON_HINT_TEXT[live.seasonHint] ?? null : null;
+  const snowHere = statusSnowShown(row, live);   // the pair always shows; its two numbers named here
   return (
     <TipLines
       lines={[
@@ -422,13 +428,16 @@ export function StatusBlock({ statusRef, problemsRef }: {
   const factors = factorRowsOf(problems, sign);
   const { slots, more } = bandSlots(band);
   const popOpen = useValue(problemsOpen$) && more > 0;
-  // "Powder day" in the hint slot (normal color), else the SEASON_HINT word. Same slot, same height
-  const hintKind = statusHint(row, l);
-  const powder = hintKind === "powder";
-  const warn = hintKind === "warn";
-  const seasonHint = (hintKind === "season" || warn) && l ? SEASON_HINT_TEXT[l.seasonHint] ?? null : null;
+  // the condition word (Powder day, Thawing, Waiting for snow, Too warm) has its own fixed place before the snow pair; the
+  // pair shows whenever known ("64 cm · 88% covered"), so the slot never changes meaning. With no number known the slot keeps the
+  // season word (statusHint "season").
+  const cond = statusCondition(row, l);
+  const powder = cond === "powder";
+  const warn = cond === "warn";
+  const condWord = !l ? null : powder ? HUB_LOC.powderDay : warn ? SEASON_HINT_TEXT[l.seasonHint] ?? null : null;
+  const seasonHint = statusHint(row, l) === "season" && l ? SEASON_HINT_TEXT[l.seasonHint] ?? null : null;
   // The snow, depth cm · coverage % (always the two numbers), "≈" before it while estimated
-  const snow = hintKind === "snow" && l;
+  const snow = statusSnowShown(row, l) && l;
   // the status line opens the Today card only while there is a day to show; when that ends, an open card closes.
   const todayOk = todayAvailable(row, l);
   const view = useValue(view$);
@@ -438,15 +447,17 @@ export function StatusBlock({ statusRef, problemsRef }: {
       <StatusMark row={row} live={l} liftsOff={liftsOff} />
       <div className={styles.statusText}><StatusSentence row={row} live={l} lifts={liftState} t={t} /></div>
       <div className={styles.statusSpacer} />
-      {/* hubui round 2: the snow pair's mark (the hub's snow icon as a glyph), so "64 cm · 88%" names itself */}
+      {/* the condition word, its own place; on the lit (blue) button a warning reads in the button's text color (contrast) */}
+      {condWord && <div className={cx(styles.statusCond, warn && styles.statusHintWarn)}>{t(condWord)}</div>}
+      {/* hubui round 2: the snow pair's mark (the hub's snow icon as a glyph), so "64 cm · 88% covered" names itself */}
       {snow && <Glyph src="Media/Game/Climate/Snow.svg" className={styles.statusSnowGlyph} />}
       {snow && l.snowEstimated && <div className={styles.statusSnowMark}>{"≈"}</div>}
-      <div className={cx(styles.statusHint, (powder || snow) && styles.statusHintOn, warn && styles.statusHintWarn)}>
+      <div className={cx(styles.statusHint, snow && styles.statusHintOn)}>
         {snow
           ? (inches
             ? <LocText entry={HUB_FMT.statusSnowIn} args={{ DEPTH: numArg(depthValue(l.snowDepthCm, true), Unit.Integer), PCT: numArg(l.snowPct, Unit.Percentage) }} />
             : <LocText entry={HUB_FMT.statusSnow} args={{ DEPTH: numArg(l.snowDepthCm, Unit.Integer), PCT: numArg(l.snowPct, Unit.Percentage) }} />)
-          : powder ? t(HUB_LOC.powderDay) : seasonHint ? t(seasonHint) : ""}
+          : seasonHint ? t(seasonHint) : ""}
       </div>
     </>
   );

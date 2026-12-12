@@ -663,6 +663,15 @@ namespace SkiResortMod.Systems
             return false;
         }
         public bool TryGetResort(Entity sign, out ResortStats row) => TryGetResort(sign, out row, out _);
+        /// <summary>The area is closed for the summer (its live row's Summer). false for an unknown area.</summary>
+        internal bool SummerOf(Entity sign)
+        {
+            for (int i = 0; i < m_ResortLive.Count; i++)
+                if (m_ResortLive[i].Sign == sign)
+                    return m_ResortLive[i].Summer;
+            return false;
+        }
+
         public int ResortLiveCount => m_ResortLive.Count;
         public ResortLiveStats GetResortLive(int i) => m_ResortLive[i];
         public int RunCount => m_Runs.Count;

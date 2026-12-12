@@ -39,7 +39,7 @@
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
 *            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass)
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126 | --list=r133]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -90,6 +90,7 @@ const CUT_DECIDED = {
   switcherName: "the ski area name in the switcher, a name the player chose",
   statusText: "the header's status sentence beside its hint, one line by design",
   statusHint: "one status word beside the status sentence (Thawing, Powder day)",
+  statusCond: "the status chip's condition word (Thawing, Powder day) in its fixed place before the snow pair, one line by design",
   problemText: "a problem band row, one line each; may hold lift or run names; its tooltip has the whole text",
   todayEventText: "a Today card event (1.1 H-C), one line each beside its time; may hold a lift or trail name the player chose",
   infoLabel: "a data row's label beside its value (fixed row height, pager math)",
@@ -1327,6 +1328,35 @@ const R126 = [];
   );
 }
 
+// r133 hub truth: the tiles and status line closed at night and in summer, the labeled snow pair, the warning word on the open (blue)
+// status button, the grooming row, the lift rows (closed, tram, no riders), the trail lengths in one unit. `--list=r133` picks this list.
+const R133 = [];
+{
+  const NOTOOL = "Ash Flat, no tool on (runs, lifts, problems)";
+  const NIGHT = NOTOOL + ", r122 night closed, a lift without power";
+  const NORIDE = NOTOOL + ", r122 no riders problem";
+  const SUMMER = "Ash Flat, closed for the summer";
+  R133.push(
+    ["r133-01-day-status-1080", 1080, { scenario: ASH, view: 0 }],
+    ["r133-02-day-today-1080", 1080, { scenario: ASH, view: 0, today: 1 }],
+    ["r133-03-night-status-1080", 1080, { scenario: NIGHT, view: 0 }],
+    ["r133-04-night-today-1080", 1080, { scenario: NIGHT, view: 0, today: 1 }],
+    ["r133-05-night-lifts-1080", 1080, { scenario: NIGHT, view: 2 }],
+    ["r133-06-thawing-today-1080", 1080, { scenario: "Ash Flat, thawing", view: 0, today: 1 }],
+    ["r133-07-summer-status-1080", 1080, { scenario: SUMMER, view: 0 }],
+    ["r133-08-summer-lifts-1080", 1080, { scenario: SUMMER, view: 2 }],
+    ["r133-09-day-lifts-1080", 1080, { scenario: ASH, view: 2 }],
+    ["r133-10-no-riders-lifts-1080", 1080, { scenario: NORIDE, view: 2 }],
+    ["r133-11-trails-1080", 1080, { scenario: ASH, view: 1 }],
+    ["r133-12-trails-imperial-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), European grading, imperial, °F, percent slopes", view: 1 }],
+    ["r133-13-status-tip-1080", 1080, { scenario: ASH, view: 0, hover: "Open" }],
+    ["r133-14-day-today-fs125-1080", 1080, { scenario: ASH, view: 0, today: 1, fs: 1.25 }],
+    ["r133-15-summer-tram-lifts-1080", 1080, { scenario: SUMMER + ", a tram open", view: 2 }],
+    ["r133-16-hazards-today-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), hazards", view: 0, today: 1 }],
+    ["r133-17-thawing-status-fs125-1080", 1080, { scenario: "Ash Flat, thawing", view: 0, fs: 1.25 }],
+  );
+}
+
 async function shots(b, base, dir, list) {
   fs.mkdirSync(dir, { recursive: true });
   for (const [file, h, p0] of list) {
@@ -1600,7 +1630,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r33")) { await shots(b, base, path.resolve(shotsArg), R33); return 0; }
     if (shotsArg) {
       await shots(b, base, path.resolve(shotsArg),
-        process.argv.includes("--list=r126") ? R126 : process.argv.includes("--list=r122") ? R122 : process.argv.includes("--list=r32") ? R32 : process.argv.includes("--list=r31") ? R31 : process.argv.includes("--list=r30") ? R30 : process.argv.includes("--list=r29") ? R29 : process.argv.includes("--list=r27tips") ? R27TIPS : process.argv.includes("--list=r28families") ? R28FAMILIES : process.argv.includes("--list=r26hubtext") ? R26HUBTEXT : process.argv.includes("--list=r25dock") ? R25DOCK : process.argv.includes("--list=r23hub") ? R23HUB : process.argv.includes("--list=r15hz") ? R15HZ : process.argv.includes("--list=t354c") ? T354C : process.argv.includes("--list=t355c") ? T355C : process.argv.includes("--list=t352f") ? T352F : process.argv.includes("--list=r15b7") ? R15B7 : process.argv.includes("--list=r14") ? R14 : process.argv.includes("--list=r17") ? R17 : process.argv.includes("--list=r12s7") ? R12S7 : process.argv.includes("--list=t355a") ? T355A : process.argv.includes("--list=t353c") ? T353C : process.argv.includes("--list=s3map") ? S3MAP : process.argv.includes("--list=export") ? EXPORT : process.argv.includes("--list=seats") ? SEATS : process.argv.includes("--list=pano") ? PANO : process.argv.includes("--list=hubfix") ? HUBFIX : process.argv.includes("--list=hublife") ? HUBLIFE : process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
+        process.argv.includes("--list=r133") ? R133 : process.argv.includes("--list=r126") ? R126 : process.argv.includes("--list=r122") ? R122 : process.argv.includes("--list=r32") ? R32 : process.argv.includes("--list=r31") ? R31 : process.argv.includes("--list=r30") ? R30 : process.argv.includes("--list=r29") ? R29 : process.argv.includes("--list=r27tips") ? R27TIPS : process.argv.includes("--list=r28families") ? R28FAMILIES : process.argv.includes("--list=r26hubtext") ? R26HUBTEXT : process.argv.includes("--list=r25dock") ? R25DOCK : process.argv.includes("--list=r23hub") ? R23HUB : process.argv.includes("--list=r15hz") ? R15HZ : process.argv.includes("--list=t354c") ? T354C : process.argv.includes("--list=t355c") ? T355C : process.argv.includes("--list=t352f") ? T352F : process.argv.includes("--list=r15b7") ? R15B7 : process.argv.includes("--list=r14") ? R14 : process.argv.includes("--list=r17") ? R17 : process.argv.includes("--list=r12s7") ? R12S7 : process.argv.includes("--list=t355a") ? T355A : process.argv.includes("--list=t353c") ? T353C : process.argv.includes("--list=s3map") ? S3MAP : process.argv.includes("--list=export") ? EXPORT : process.argv.includes("--list=seats") ? SEATS : process.argv.includes("--list=pano") ? PANO : process.argv.includes("--list=hubfix") ? HUBFIX : process.argv.includes("--list=hublife") ? HUBLIFE : process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
       return 0;
     }
     if (process.argv.includes("--map-fixtures")) {

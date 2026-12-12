@@ -143,6 +143,21 @@ namespace ResortBatch
             C(R.GroomedSince(5, 0), W, "a window start at or before 0 counts any stamp");
             C(R.TrailGroomed(1, 2) && R.TrailGroomed(3, 3) && !R.TrailGroomed(1, 3) && !R.TrailGroomed(0, 0), W,
               "a trail is groomed when half or more of its segments are; no segments = not groomable");
+            // last night [yesterday 16:30, today 16:30), tonight from today's close
+            long tonight = R.GroomTonightStart(day);
+            C(tonight == day + H(11.5), W, "tonight's shift opens at today's 16:30 (11.5 h after the 05:00 roll)");
+            C(R.GroomedBetween((int)(tonight - 1), since, tonight) && !R.GroomedBetween((int)tonight, since, tonight), W,
+              "a stamp after today's close is not last night's");
+            C(R.GroomedBetween((int)(tonight + 5), tonight, 0) && !R.GroomedBetween((int)(tonight - 5), tonight, 0), W,
+              "tonight counts from the close, no upper end");
+            C(!R.GroomTonight(10.0, false, 50), W, "15:00 with rides: last night");
+            C(R.GroomTonight(11.5, false, 50), W, "16:30 with rides: tonight");
+            C(!R.GroomTonight(14.0, true, 50) && R.GroomTonight(16.0, true, 50), W, "a night run: tonight from 21:00");
+            C(!R.GroomTonight(16.0, false, 0), W, "a day without rides keeps last night (the first open day after the close)");
+            const string D = "dayledger/danger event";
+            C(R.DangerEvent(1, 2, true) && R.DangerEvent(3, 1, true), D, "a move up or down in lift hours is an event");
+            C(!R.DangerEvent(2, 2, true) && !R.DangerEvent(-1, 2, true) && !R.DangerEvent(2, -1, true), D, "no move, or a level not known: none");
+            C(!R.DangerEvent(1, 3, false), D, "outside lift hours: none (read at the next pass in lift hours)");
         }
 
         // RD-6

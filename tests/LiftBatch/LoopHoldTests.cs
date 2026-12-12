@@ -164,6 +164,10 @@ namespace LiftBatch
             // Tram base (stub inside the mesh, wire at the tip node): vanilla already cleared it. Nothing to do
             Check(!StationLvRule.ClearsVanillaIcon(false, StationLvRule.Classify(1, 0)) && StationLvRule.ClearsVanillaIcon(true, LvStubWire.AtNode),
                   W + "/LV-4", "tram base replay: no icon -> no command; a stale icon at a wired node is removed too");
+            // an unwired station keeps one icon, never one per LV target; a wired one keeps none
+            Check(StationLvRule.IconsKept(2, LvStubWire.None) == 1 && StationLvRule.IconsKept(1, LvStubWire.None) == 1 &&
+                  StationLvRule.IconsKept(0, LvStubWire.None) == 0 && StationLvRule.IconsKept(2, LvStubWire.MidStub) == 0 &&
+                  StationLvRule.IconsKept(2, LvStubWire.AtNode) == 0, W + "/LV-4b", "one icon per unwired station, none per wired one");
         }
 
         /// <summary>LV-5: the LV stub marker's mode and look (StationLvMarkerSystem). Off with the aids off. Placing wins, then the power

@@ -681,6 +681,10 @@
     history, build: buildItems({ built: ["school"] }), city: Object.assign({}, city, { month: 7 }),
     resortLive: [Object.assign({}, live, { status: 1, runsOpen: 0, runsPartly: 0, snowPct: 0, snowDepthCm: 0, seasonHint: 7, summer: true,
       lodgesActive: 0, lodgesOffSeason: 5, schoolOffSeason: true, schoolValue: 0, attraction: 12, attractionFull: 34, topTempC: 14 }), live2], problems: [] });
+  // r133: summer with a tram open for sightseeing (its row reads riders/h · sightseeing), the other lifts closed (state only on line 2)
+  window.SkiScenarios["Ash Flat, closed for the summer, a tram open"] = Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"], {
+    lifts: lifts.map((l, i) => i === 0 ? Object.assign({}, l, { name: "Summit Tram", type: "tram", seats: 100, speedMps: 10, capacityPerHour: 1734, runsServed: 0 })
+      : Object.assign({}, l, { status: 5, capacityPerHour: -1, runsServed: 0 })) });
   window.SkiScenarios["Field 2026-11-02: closed, no lift"] = Object.assign({}, base, { hubOpen: true,
     city: Object.assign({}, city, { month: 10 }),
     resorts: [Object.assign({}, resorts[0], { name: "Ski area 1", customName: false, runs: 1, rated: 1, flat: 0, green: 1, blue: 0, black: 0, lodges: 5, liftRows: 0, liftLengthM: 0, capacityPerHour: 0 }), resorts[1]],
@@ -1100,6 +1104,7 @@
       runLive: hazardRuns({ 201: { hazard: 1, hazardUntilMin: 585, hazardLevel: 2 }, 202: { hazard: 2, hazardLevel: 3 }, 203: { hazard: 3, hazardUntilMin: 1020, hazardLevel: 4 }, 204: { hazardLevel: 2 } }),
       problems: [hazardProblem(33, 1)].concat(problems),
     }, hazardDay([
+      { kind: 21, minute: 610, count: 2, subject: SIGN, name: cn("Ash Flat") },   // r133: the danger word moved up to Considerable (no total: the one shape; reads up)
       { kind: 12, minute: 601, count: 0, subject: E(202), name: cn("Trail 2") },
       { kind: 11, minute: 545, count: 3, subject: SIGN, name: cn("Ash Flat") },
       { kind: 10, minute: 520, count: 214, subject: E(301), name: cn("Meadow Quad") },

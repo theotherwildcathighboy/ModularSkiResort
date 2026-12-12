@@ -6,7 +6,7 @@
  * Click -> focused$ + focusLift (C# flies to the gap while a section is missing).
  * Pen -> rename(row.entity, text). C# renames the base station, else the top.
  * the Resort Planner's plan sheet (LiftSheetAside) sits on top while the planner is closed and lifts are planned.
- * One list, no pager: this view and the Runs view may scroll. Panel file (gate R11): subscribes resorts$, selectedResort$, lifts$, liftRiders$,
+ * One list, no pager: this view and the Runs view may scroll. Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$ (summer), lifts$, liftRiders$,
  * problems$ (each lift's geometry facts, hubRules.liftFactsOf, in its tooltip) and skiDay$ (rides today pick the clock word).
  * "Capacity, all lifts" is the sum of the capacities the rows show (hubRules.liftsCapacitySum).
  * Contract 64: the picked lift's rider rows (LiftRiders.tsx LiftRiderRows) open under its row as one expanded block (.liftOpen: the
@@ -24,10 +24,10 @@ import { useCallback, useEffect, useMemo } from "react";
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
-import { LIFT_FEED, NULL_ENTITY, entityId, hubTriggers, liftLine$, liftRiders$, lifts$, problems$, resorts$, selectedResort$, skiDay$ } from "../bindings";
+import { LIFT_FEED, NULL_ENTITY, entityId, hubTriggers, liftLine$, liftRiders$, lifts$, problems$, resortLive$, resorts$, selectedResort$, skiDay$ } from "../bindings";
 import type { LiftRiderCount, LiftRidersState, LiftRow, ProblemRow } from "../bindings";
 import { useT } from "../l10n";
-import { liftFactsOf, liftKey, liftTypesOf, liftsCapacitySum, loneStations, partnerPlaced, pickFolds, rodeToday, skiDayOf } from "./hubRules";
+import { liftFactsOf, liftKey, liftTypesOf, liftsCapacitySum, liveOf, loneStations, partnerPlaced, pickFolds, rodeToday, skiDayOf, todaySummer } from "./hubRules";
 import { NO_FOCUS, editLift$, focused$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_STATUS_TEXT, LIFT_TYPE } from "./hubText";
 import { LiftLine2, liftId } from "./LiftTable";
@@ -61,6 +61,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
   const editing = useValue(editLift$);
   const problems = useValue(problems$);
   const day = useValue(skiDay$);
+  const live = useValue(resortLive$);   // summer (a tram reads "sightseeing")
   const { renaming, onPen, onRename, onRenameClose } = useRowRename(liftId);
 
   // The status words plus Storm / Debris (hubRules.liftRowShown): the word cell's StableWidth samples, so a row never changes width
@@ -87,6 +88,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
   const lifts = liftsOf(liftRows, selected);
   // A lift closed for the night reads "Last ride" after rides today, else "Opens" (the ledger day rolls at 05:00)
   const rode = rodeToday(skiDayOf(day, selected));
+  const summer = todaySummer(liveOf(live, selected));
   // The lifts' geometry facts by row name (stable between renders while problems$ holds still, so the rows' memo holds)
   const factsByName = useMemo(() => {
     const m = new Map<string, ProblemRow[]>();
@@ -154,6 +156,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
                 why={l.hasBase ? whyOf.get(entityId(l.entity)) ?? 0 : 0}
                 feed={l.hasBase ? feedOf.get(entityId(l.entity)) ?? 0 : 0}
                 typeWords={typeWords}
+                summer={summer}
                 rodeToday={rode}
                 facts={factsByName.get(l.name)}
                 focused={id === focusedId}
