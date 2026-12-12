@@ -1,5 +1,5 @@
-// SkiRiderSystem.Outfits: our skiers and boarders wear winter outfits (DECISIONS 899). The rule is SkiOutfitRules (pure, header there):
-// outfit = seed + Cold; never write MeshGroup (docs/PIPELINE.md idiom). Vanilla's MeshGroupSystem re-picks the character from the two
+// SkiRiderSystem.Outfits: our skiers and boarders wear winter outfits. The rule is SkiOutfitRules (pure, header there):
+// outfit = seed + Cold; never write MeshGroup (a PIPELINE idiom). Vanilla's MeshGroupSystem re-picks the character from the two
 // saved fields on the next Updated / BatchesUpdated.
 // WHERE: when the citizen becomes our skier, before anyone sees it. Every intake path seats through Board (the arrival intercept, the
 // family take, the outing take, the patroller), and Board dresses first: its seat set adds Updated + BatchesUpdated in the same frame and

@@ -1,4 +1,4 @@
-// SkiOutfitRules: the winter outfit of our skiers and boarders (DECISIONS 899). Pure (Unity.Mathematics only), host-tested
+// SkiOutfitRules: the winter outfit of our skiers and boarders. Pure (Unity.Mathematics only), host-tested
 // (tests/LiftBatch OutfitTests, OF135-*). SkiRiderSystem.Outfits.cs applies it.
 //
 // How vanilla dresses a citizen (decompile 1.7.0f1). A human prefab's SubMeshGroup buffer is a list of blocks: one block per
