@@ -111,6 +111,32 @@ namespace SkiResortMod.Systems
         /// <summary>The hanging gear's pitch on the triple, deg, nose down: relaxed legs with no foot rest let the tips drop (15-25 deg in
         /// photos of fixed-grip riders). 16: at 20 a child's tails (boot at MinSitBootZ) reach into the plank (GR115-SEAT, -0.021 m).</summary>
         public const float HangPitchDeg = 16f;
+        /// <summary>the triple's hang varies up to this much either way (HangDeg), so three riders on one chair, and the same
+        /// seat on the next chair, never hang their skis as copies (three identical 16 deg hangs read as clones).</summary>
+        public const float HangVaryDeg = 4f;
+        /// <summary>The seat's share of the variation by its half-step index k = round(2 x seat x / SeatSpacingM) + 3 (the triple's
+        /// seats -0.6, 0, 0.6 m are k 1, 3, 5): 18, 15 and 12 deg at no jitter, so neighbors differ by 3 deg before the rider's own
+        /// jitter of up to HangJitterShare either way. Deeper than HangMaxShare the adult's tails near the plank (GR115-HANG: 20 deg
+        /// left 7 mm), so the range is 12..18.5 deg.</summary>
+        public static float HangSeatShare(int k) => k <= 1 ? 0.5f : k <= 3 ? -0.25f : -1f;   // no managed array: Burst-callable
+        public const float HangJitterShare = 0.25f, HangMaxShare = 0.625f;
+        /// <summary>A body smaller than this (a child, CarryScale 0.7) never hangs deeper than HangPitchDeg: at 20 deg its tails reach
+        /// into the plank (GR115-SEAT).</summary>
+        public const float FullHangScale = 0.9f;
+
+        /// <summary>A rider's jitter in [-1, 1] from a stable seed (the body's index and version).</summary>
+        public static float HangJitter(uint seed) => (seed & 0xFFFFu) * (2f / 65535f) - 1f;
+
+        /// <summary>The fixed-grip triple's hang of one rider's skis, deg nose down: HangPitchDeg plus HangVaryDeg times the seat's
+        /// share and the rider's jitter, within 12..18.5 deg; a child's never deeper than HangPitchDeg. <paramref name="mirror"/> (half
+        /// the chairs, by the chair) swaps the seats' pattern left for right, so the deep hang is not always on the same side.</summary>
+        public static float HangDeg(float seatX, float jitter, float scale, bool mirror)
+        {
+            int k = math.clamp((int)math.round(2f * (mirror ? -seatX : seatX) / SeatSpacingM) + 3, 0, 6);
+            float share = math.clamp(HangSeatShare(k) + HangJitterShare * math.clamp(jitter, -1f, 1f), -1f, HangMaxShare);
+            float deg = HangPitchDeg + HangVaryDeg * share;
+            return scale < FullHangScale ? math.min(deg, HangPitchDeg) : deg;
+        }
         /// <summary>The quad's foot bars (DQ_BAR foot, foot_y, foot_half, footbar r): center z, top y, and the lateral span each side
         /// covers (foot_y -+ foot_half), m. The bar is modeled down: it is always under the riders' skis.</summary>
         public const float FootbarZ = 0.580f, FootbarTopY = 0.044f, FootbarInnerX = 0.375f, FootbarOuterX = 0.825f;
@@ -172,7 +198,12 @@ namespace SkiResortMod.Systems
         /// on the quad they rest level on the foot bar, on the triple they hang HangPitchDeg nose down from the boots. The board: its front
         /// binding under the front foot (FrontFootX), nose forward, the empty rear binding under the seat; on the quad always on the foot
         /// bar (OntoFootbar, tail dipped BoardRestTiltDeg), on the triple hanging BoardHangDeg tail down from that foot.</summary>
-        public static void SeatGear(byte mode, byte board, bool boardFlip, float3 seat, float scale, out float3 pos, out quaternion rot)
+        public static void SeatGear(byte mode, byte board, bool boardFlip, float3 seat, float scale, out float3 pos, out quaternion rot) =>
+            SeatGear(mode, board, boardFlip, seat, scale, HangPitchDeg, out pos, out rot);
+
+        /// <summary>SeatGear with the hanging skis' pitch <paramref name="hangDeg"/> (HangDeg: per seat and rider) in place of
+        /// HangPitchDeg.</summary>
+        public static void SeatGear(byte mode, byte board, bool boardFlip, float3 seat, float scale, float hangDeg, out float3 pos, out quaternion rot)
         {
             float3 boot = seat + new float3(FrontFootX(board, scale), SitSoleY, math.max(SitBootZ * scale, MinSitBootZ));
             if (board == SkiCarrierRules.BoardNone)
@@ -183,7 +214,7 @@ namespace SkiResortMod.Systems
                     rot = quaternion.identity;
                     return;
                 }
-                rot = quaternion.RotateX(math.radians(HangPitchDeg));   // +x angle = nose (+z) down
+                rot = quaternion.RotateX(math.radians(hangDeg));   // +x angle = nose (+z) down
                 pos = boot + math.mul(rot, new float3(0f, -SkiStandM, 0f));
                 return;
             }
@@ -259,6 +290,7 @@ namespace SkiResortMod.Systems
         /// <paramref name="ground"/> the GroundRotation. The board's other binding is ahead of the front foot.</summary>
         public static void LineGear(byte board, bool boardFlip, float3 boot, quaternion ground, out float3 pos, out quaternion rot)
         {
+            boot += math.mul(ground, new float3(0f, GearClearM, 0f));   // off the raw terrain by GearClearM along its normal
             if (board == SkiCarrierRules.BoardNone)
             {
                 pos = boot;
@@ -280,6 +312,11 @@ namespace SkiResortMod.Systems
 
         /// <summary>A planted tip's height over the snow, m.</summary>
         public const float TipLiftM = 0.01f;
+
+        /// <summary>skis and boards stand this far off the surface they rest on (a line rider's on the raw terrain, a skier's on
+        /// the drawn trail or the terrain, SkiCarrierSystem.MoveJob), m: the terrain mesh between its height samples and the ribbon's
+        /// chords bulge up to about this much, and the base sank into them.</summary>
+        public const float GearClearM = 0.01f;
 
         // ================================================================ the skiers' stance on the runs (SkiStance, the compose job)
 

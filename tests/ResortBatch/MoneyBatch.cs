@@ -888,6 +888,15 @@ namespace ResortBatch
             check(SkiMoneyRules.SightseeingFare(Gate.NothingOpen, false, 100) == 0, ws, "away from a tram's lodge: no fare");
             foreach (Gate g in new[] { Gate.Open, Gate.Off, Gate.NoEfficiency, Gate.NotKnownYet })
                 check(SkiMoneyRules.SightseeingFare(g, true, 100) == 0, ws, $"gate {g}: no fare");
+            // a tram sells rides only while it carries sightseers: complete, a Shuttle with a lodge in reach, powered, in its
+            // hours and not closed by the player (every single "no" turns the fare off)
+            check(SkiMoneyRules.TramSellsRides(true, true, true, false, false, false), ws, "running tram in its hours sells rides");
+            check(!SkiMoneyRules.TramSellsRides(true, true, true, false, false, true), ws, "player closed the tram: no fare");
+            check(!SkiMoneyRules.TramSellsRides(true, true, true, false, true, false), ws, "outside its lift hours: no fare");
+            check(!SkiMoneyRules.TramSellsRides(true, true, true, true, false, false), ws, "held for power: no fare");
+            check(!SkiMoneyRules.TramSellsRides(true, true, false, false, false, false), ws, "no lodge in reach: no fare");
+            check(!SkiMoneyRules.TramSellsRides(true, false, true, false, false, false), ws, "a chairlift sells no sightseeing ride");
+            check(!SkiMoneyRules.TramSellsRides(false, true, true, false, false, false), ws, "an incomplete tram sells no ride");
             for (int p = SkiMoneyRules.TicketPriceStep; p <= SkiMoneyRules.TicketPriceMax; p += SkiMoneyRules.TicketPriceStep)
             {
                 int f = SkiMoneyRules.SightseeingFare(Gate.NothingOpen, true, p);

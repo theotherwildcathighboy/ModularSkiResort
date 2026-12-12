@@ -119,6 +119,47 @@ namespace SkiResortMod.Systems
         public const float GlideMaxM = 150f;
         /// <summary>A lift base within this distance of a spine's end (plan, m) takes its skiers into the line.</summary>
         public const float BottomReachM = 150f;
+
+        // the glide in from the unload point and the top transfer are straight lines in plan over whatever ground
+        // lies between (up to GlideMaxM). Only a short one over gentle ground reads as skiing (GlideVisible); a longer one or one over a
+        // steep step or a rise is skied hidden (the body, skis and poles Unspawned until the spine entry or the line), and the top pick
+        // prefers a route whose glide reads (GlideHiddenWeight).
+        /// <summary>The longest glide that is shown, m.</summary>
+        public const float GlideVisibleMaxM = 30f;
+        /// <summary>The steepest drop over one GlideGradeStepM step of a shown glide (m per m, about 24 deg): steeper reads as
+        /// straight-lining a face.</summary>
+        public const float GlideMaxDropGrade = 0.45f;
+        /// <summary>The steepest rise over one step of a shown glide (m per m): more reads as skiing uphill.</summary>
+        public const float GlideMaxRiseGrade = 0.12f;
+        /// <summary>The glide's terrain is sampled this often, m.</summary>
+        public const float GlideGradeStepM = 5f;
+        /// <summary>A top route whose glide is not shown keeps this share of its pick weight.</summary>
+        public const float GlideHiddenWeight = 0.2f;
+
+        /// <summary>The glide samples for a chord of <paramref name="chordM"/>: both ends and every GlideGradeStepM between (2..64).</summary>
+        public static int GlideSamples(float chordM) =>
+            math.clamp((int)math.ceil(math.max(0f, chordM) / GlideGradeStepM) + 1, 2, 64);
+
+        /// <summary>A glide of <paramref name="chordM"/> whose steepest step drops <paramref name="maxDropGrade"/> and rises
+        /// <paramref name="maxRiseGrade"/> (m per m, both 0 or more) reads as skiing: short and over gentle ground. NaN is not shown.</summary>
+        public static bool GlideVisible(float chordM, float maxDropGrade, float maxRiseGrade) =>
+            chordM <= GlideVisibleMaxM && maxDropGrade <= GlideMaxDropGrade && maxRiseGrade <= GlideMaxRiseGrade;
+
+        /// <summary>The steepest drop and rise between consecutive heights <paramref name="h0"/>..<paramref name="h1"/> sampled
+        /// <paramref name="stepM"/> apart, folded in: call once per step.</summary>
+        public static void FoldGrade(float h0, float h1, float stepM, ref float maxDrop, ref float maxRise)
+        {
+            if (!(stepM > 1e-3f))
+                return;
+            float g = (h1 - h0) / stepM;
+            if (!math.isfinite(g))
+            {
+                maxDrop = maxRise = float.PositiveInfinity;
+                return;
+            }
+            maxDrop = math.max(maxDrop, -g);
+            maxRise = math.max(maxRise, g);
+        }
         /// <summary>A run is skied from an entry only if at least this much spine is left below it, m.</summary>
         public const float MinRunM = 60f;
         /// <summary>Per-segment skier counts (the T3 traffic hook): one bucket per this many meters of spine.</summary>

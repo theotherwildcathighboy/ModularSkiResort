@@ -7,6 +7,7 @@
 // - BL6: school lesson hours
 // - BL7: patrol at night
 // - BL8: the lit share the renderer derives (BatchDataHelpers.cs:59-66, 1.7.0f1)
+// - BL9: lift stations: lit while the lift runs, around its hours
 // Oracles are literal values.
 
 using System;
@@ -44,7 +45,7 @@ namespace BuildingBatch
             foreach (string n in new[] { "SkiBusDepot", "SkiResortGate", "SkiResortGateAngled", "CommercialHigh01", "ParkingLot01", "FireStation01",
                                          "EU_ResidentialLowHouse01", "", null })
                 othersNone &= R.KindOf(n) == BuildingLightKind.None;
-            check(othersNone, "BL1e", "stations, the depot, the gate and vanilla buildings: None (never written)");
+            check(othersNone, "BL1e", "stations (lit by their own census pass, BL9), the depot, the gate and vanilla buildings: None by name");
             check(R.TargetPresence(BuildingLightKind.None, 20.0, Open, Lifts, Close, true, 50, 100) == -1, "BL1f", "None returns -1 (no write)");
 
             // BL2: lodge open hours and guests
@@ -94,6 +95,17 @@ namespace BuildingBatch
             check(T(BuildingLightKind.Patrol, 2.0) == 255 && T(BuildingLightKind.Patrol, 22.0) == 255 && T(BuildingLightKind.Patrol, 12.0, inside: -1, seats: -1) == 255,
                   "BL7", "patrol: 255 at every hour (on duty), seats not needed");
             check(T(BuildingLightKind.Patrol, 22.0, open: false) == R.NightFloor, "BL7b", "patrol switched off: the floor");
+
+            // BL9: lift stations, lit while the lift runs, from half an hour before the lifts open to half an hour after the close
+            check(T(BuildingLightKind.Station, 7.49) == 0 && T(BuildingLightKind.Station, 7.5) == R.StationOpen &&
+                  T(BuildingLightKind.Station, 16.99) == R.StationOpen && T(BuildingLightKind.Station, 17.0) == 0, "BL9",
+                  "station: 224 from 07:30 (lifts 08:00) to 17:00 (close 16:30), 0 (y 0.2) outside");
+            check(T(BuildingLightKind.Station, 21.49, NightClose) == R.StationOpen && T(BuildingLightKind.Station, 21.5, NightClose) == 0, "BL9b",
+                  "station of a night run area: lit to 21:30");
+            check(T(BuildingLightKind.Station, 12.0, open: false) == 0 && T(BuildingLightKind.Station, 18.0, open: false) == 0 &&
+                  T(BuildingLightKind.Station, 12.0, inside: -1, seats: -1) == R.StationOpen, "BL9c",
+                  "a station whose lift does not run (closed by the player, the season, no power) stays at 0; seats not needed");
+            check(R.LitShare(R.StationOpen) > 0.85 && R.LitShare(R.StationOpen) < 0.95, "BL9d", "a running station hall: about 9 rooms in 10 lit");
 
             // BL8: lit share
             check(Math.Abs(R.LitShare(0) - 0.2) < 1e-6 && Math.Abs(R.LitShare(255) - 1.0) < 1e-6 && Math.Abs(R.LitShare(R.NightFloor) - 0.250) < 1e-3 &&

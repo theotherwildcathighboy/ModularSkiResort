@@ -5,6 +5,8 @@
 // - GR115-SEAT    every seat of the fixed-grip triple and the detachable quad, every mix of skiers / regular / goofy boarders, an adult or
 //                 a child: the gear clears the chair (plank, cushions, back, armrests; pan, cushions, lap bar and arms, foot stems,
 //                 hoop) by 1 cm, rests on the quad's foot bar (touching, never through), and clears the neighbors' gear and its own.
+// - GR115-HANG    the triple's hang varies per seat and rider (16 +-4 deg, a child never past 16): still clear of the chair and
+//                 the neighbors, and neighbors never hang as copies.
 // - GR115-LINE    the corral beside each shipped base terminal (its manifest's bounds, lanes and bullwheel): 300 slots on flat and
 //                 tilted terrain, every rider facing the lift; riders (gear, poles, body) 5 cm apart, 5 cm outside the station building
 //                 and clear of the carriers' sweep around the bullwheel; both pole tips on the snow.
@@ -39,6 +41,7 @@ namespace LiftBatch
             Nums();
             Modes();
             Seats();
+            Hangs();
             Line();
             Poles();
             Ledger();
@@ -452,6 +455,81 @@ namespace LiftBatch
             s_Check(math.abs(math.degrees(math.asin(-nose.y)) - RiderGearRules.HangPitchDeg) < 0.01f, W, "the triple's skis hang HangPitchDeg nose down");
             s_Check(RiderGearRules.HangPitchDeg >= 15f && RiderGearRules.HangPitchDeg <= 25f, W, "the triple's skis hang 15-25 deg nose down: " + RiderGearRules.HangPitchDeg);
             s_Check(RiderGearRules.HangPoleEvenDeg <= 25f && RiderGearRules.HangPoleOddDeg <= 25f, W, "the triple's poles hang within 25 deg of plumb (no lances)");
+        }
+
+        // ================================================================ GR115-HANG
+
+        /// <summary>The triple's varied hang (RiderGearRules.HangDeg): every seat, a child / teen / adult, the rider jitter
+        /// at -1, 0 and +1, on a chair and its mirror: within HangPitchDeg +-HangVaryDeg, a child never past HangPitchDeg, the skis clear the chair and the
+        /// neighbors' gear (skis and poles) by Margin, and adult neighbors with the same jitter differ by 3 deg or more.</summary>
+        private static void Hangs()
+        {
+            const string W = "gear/GR115-HANG";
+            byte mode = RiderGearRules.ModeFixedGrip;
+            LiftTypeDef def = SkiCatalog.Lifts[0];
+            int n = def.SeatsPerCarrier;
+            List<Shape> chair = ChairShapes(mode);
+            float[] scales = { 0.7f, 0.93f, 1f };
+            float[] jitters = { -1f, 0f, 1f };
+            float worstChair = float.MaxValue, worstNeighbor = float.MaxValue, lo = float.MaxValue, hi = float.MinValue, minStep = float.MaxValue;
+            string chairPair = "", neighborPair = "";
+            var shapes = new Dictionary<(int, int, int, bool), List<Shape>>();
+            foreach (bool mirror in new[] { false, true })
+            for (int seat = 0; seat < n; seat++)
+            {
+                float3 at = SkiCustodyRules.SeatOffset(seat, n, true, def.SeatTopM, def.SeatZM);
+                for (int si = 0; si < scales.Length; si++)
+                    for (int ji = 0; ji < jitters.Length; ji++)
+                    {
+                        float deg = RiderGearRules.HangDeg(at.x, jitters[ji], scales[si], mirror);
+                        lo = math.min(lo, deg);
+                        hi = math.max(hi, deg);
+                        s_Check(scales[si] >= RiderGearRules.FullHangScale || deg <= RiderGearRules.HangPitchDeg + 1e-4f, W,
+                                $"seat {seat} scale {scales[si]}: a child hangs {deg:F1} deg, past HangPitchDeg");
+                        string who = $"seat {seat} scale {scales[si]} jitter {jitters[ji]}{(mirror ? " mirrored" : "")}";
+                        RiderGearRules.SeatGear(mode, SkiCarrierRules.BoardNone, true, at, scales[si], deg, out float3 gp, out quaternion gr);
+                        List<Shape> g = GearShapes(SkiCarrierRules.BoardNone, gp, gr, who);
+                        RiderGearRules.SeatPoles(mode, at, scales[si], out float3 pp, out quaternion pr);
+                        g.AddRange(PoleShapes(pp, pr, who));
+                        shapes[(seat, si, ji, mirror)] = g;
+                        float c = Gap(g, chair, out string cp);
+                        if (c < worstChair)
+                        {
+                            worstChair = c;
+                            chairPair = cp;
+                        }
+                    }
+                if (seat > 0)
+                    minStep = math.min(minStep, math.abs(RiderGearRules.HangDeg(at.x, 0f, 1f, false) -
+                        RiderGearRules.HangDeg(SkiCustodyRules.SeatOffset(seat - 1, n, true, def.SeatTopM, def.SeatZM).x, 0f, 1f, false)));
+            }
+            foreach (bool mirror in new[] { false, true })
+            for (int seat = 0; seat + 1 < n; seat++)
+                for (int sa = 0; sa < scales.Length; sa++)
+                    for (int sb = 0; sb < scales.Length; sb++)
+                        for (int ja = 0; ja < jitters.Length; ja++)
+                            for (int jb = 0; jb < jitters.Length; jb++)
+                            {
+                                float g = Gap(shapes[(seat, sa, ja, mirror)], shapes[(seat + 1, sb, jb, mirror)], out string np);
+                                if (g < worstNeighbor)
+                                {
+                                    worstNeighbor = g;
+                                    neighborPair = np;
+                                }
+                            }
+            s_Check(lo >= RiderGearRules.HangPitchDeg - RiderGearRules.HangVaryDeg - 1e-4f &&
+                    hi <= RiderGearRules.HangPitchDeg + RiderGearRules.HangVaryDeg + 1e-4f, W, $"hang {lo:F1}..{hi:F1} deg outside 16 +-4");
+            s_Check(hi - lo >= 6f, W, $"the hangs vary only {hi - lo:F1} deg");
+            s_Check(math.abs(RiderGearRules.HangDeg(-0.6f, 0f, 1f, false) - RiderGearRules.HangDeg(0.6f, 0f, 1f, true)) < 1e-5f &&
+                    math.abs(RiderGearRules.HangDeg(-0.6f, 0f, 1f, false) - RiderGearRules.HangDeg(0.6f, 0f, 1f, false)) >= 6f - 1e-4f, W,
+                    "a mirrored chair swaps the left and right hangs");
+            s_Check(minStep >= 3f - 1e-4f, W, $"adult neighbors at the same jitter differ by only {minStep:F1} deg");
+            s_Check(worstChair >= Margin, W, $"varied skis {worstChair:F3} m from the chair ({chairPair})");
+            s_Check(worstNeighbor >= Margin, W, $"varied neighbors' gear {worstNeighbor:F3} m apart ({neighborPair})");
+            s_Check(math.abs(RiderGearRules.HangJitter(0u) + 1f) < 1e-5f && math.abs(RiderGearRules.HangJitter(0xFFFFu) - 1f) < 1e-5f, W,
+                    "the jitter spans -1..1");
+            Report.Add($"GR115-HANG triple: hang {lo:F1}..{hi:F1} deg, adult neighbors differ >= {minStep:F1} deg, chair {worstChair:F3} m " +
+                       $"({chairPair}), neighbors {worstNeighbor:F3} m ({neighborPair})");
         }
 
         // ================================================================ GR115-LINE
