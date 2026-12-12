@@ -6,9 +6,10 @@
 // :614-621). Our four light effects are our own prefabs (no vanilla object uses them), so this system rewrites their required flags at
 // dusk and dawn. The consumers (SkiNightLightSystem, SkiGroomerSystem) then stamp EffectsUpdated as before.
 // Readers: SkiGroomerSystem (work window, lights), SkiNightLightSystem (run props). Known stays false until the lighting had frames to run.
-// The trail floodlights (SkiPisteFloodSource) get their own gate, DarkSignalRules.FloodGateFor: the dark gate only while some area runs
-// a night session (DarkSignalRules.NightSession: its night run open, in season, the opening to the night close + 30 min), else Off. The
-// session is polled every SessionPollFrames; one [floods] line per session start and end. Groomer lights and gun beacons keep the dark gate.
+// The floodlights (SkiPisteFloodSource: trail masts and the stations' load floods) get their own gate, DarkSignalRules.FloodGateFor: the
+// dark gate only while some area is in its flood session (DarkSignalRules.FloodSession: in season, the opening to its closing,
+// 16:30 or 21:00 with a night run, + 30 min), else Off. The session is polled every
+// SessionPollFrames; one [floods] line per session start and end. Groomer lights and gun beacons keep the dark gate.
 // Log discipline: one ARMED line per load, one [dark] line per dusk or dawn, one WARN per missing effect prefab, a one-shot "!!!" catch.
 // Game mode only. Any other load restores the prefabs' own conditions.
 // Engine notes: EngineNotes/SkiDarkSignalSystem.md
@@ -175,16 +176,16 @@ namespace SkiResortMod.Systems
             Known = true;
             Dark = dark;
             Source = source;
-            // The night session, polled (its own log line on a flip)
+            // The flood session, polled (its own log line on a flip)
             if (!m_SessionKnown || ++m_SessionFrames >= SessionPollFrames)
             {
                 m_SessionFrames = 0;
-                bool session = AnyNightSession(time);
+                bool session = AnyFloodSession(time);
                 if (!m_SessionKnown || session != m_AnySession)
                 {
                     Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
-                        "DarkSignal [floods]: {0} at {1:00}:{2:00}; trail floodlights {3}", session ? "a night session runs" : "no night session",
-                        (int)(time * 24f) % 24, (int)(time * 1440f) % 60, session ? "follow the dark signal" : "off"));
+                        "DarkSignal [floods]: {0} at {1:00}:{2:00}; floodlights {3}", session ? "lift hours in some area" : "no area in its lift hours",
+                        (int)(time * 24f) % 24, (int)(time * 1440f) % 60, session ? "follow the dark signal" : "off"));   // trail masts and station floods
                     m_SessionKnown = true;
                     m_AnySession = session;
                     Apply(DarkSignalRules.GateFor(source, dark), DarkSignalRules.FloodGateFor(DarkSignalRules.GateFor(source, dark), session));
@@ -201,11 +202,17 @@ namespace SkiResortMod.Systems
                 gate == LightGate.Vanilla ? "on the game's 18:00-06:00 Night flag" : gate == LightGate.On ? "on" : "off"));
         }
 
-        /// <summary>Some armed area runs a night session now (DarkSignalRules.NightSession over SkiDaySystem's areas). Main thread.</summary>
-        private bool AnyNightSession(float normalizedTime)
+        /// <summary>Some armed area is in its lift hours now, from <paramref name="leadHours"/> before its opening to <paramref name="lagHours"/>
+        /// after its closing (DarkSignalRules.LiftSession). The groomers' park window (GroomerRules.WorkNow). Main thread, no allocation.</summary>
+        public bool LiftHoursNow(double leadHours, double lagHours) =>
+            m_SkiDay != null && m_Time != null && m_SkiDay.AnyLiftSession(m_OffSeason, SkiDayRules.HourOf(m_Time.normalizedTime), leadHours, lagHours);
+
+        /// <summary>Some armed area is in its flood session now (DarkSignalRules.FloodSession over SkiDaySystem's areas: its lift hours plus
+        /// FloodGraceHours). Main thread.</summary>
+        private bool AnyFloodSession(float normalizedTime)
         {
             double hour = SkiDayRules.HourOf(normalizedTime);
-            return m_SkiDay != null && m_SkiDay.AnyNightSession(m_OffSeason, hour);
+            return m_SkiDay != null && m_SkiDay.AnyLiftSession(m_OffSeason, hour, 0.0, DarkSignalRules.FloodGraceHours);
         }
 
         private void Resolve()

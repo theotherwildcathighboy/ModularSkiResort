@@ -1,7 +1,7 @@
 // The ribbon of a piste closed for lack of snow (the snow model's state, which TrailSnowSystem writes to SkiTrail's
 // TrailRules.FlagOpen) dissolves: its snow thins out into the thin-snow patches over TrailRibbonRules.DissolveGameHours of game time
 // (TrailRibbonRules.NextShow) and is gone, so a spring thaw leaves no white blobs on the grass. A closed trail whose guns or groomer
-// build its base grows back the same way and shows its thin snow by depth; an open trail is drawn at once (one truth with the
+// build its base moves the same way to TrailRibbonRules.BuildShow and shows thin patches by depth (fringed toward the outline, grayer); an open trail is drawn at once (one truth with the
 // ticket gate, an open run never stands on bare ground).
 // The shown share is stepped (ShowSteps): each step is one look rebuild, not a per-frame mesh. First sight of a trail (a load, a new
 // trail) takes the target at once: a fade there would show a thaw that never happened. The skiers stand on the same share

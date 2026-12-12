@@ -2,7 +2,8 @@
 //   * The path source per run kind.
 //   * The restraint rule.
 //   * The season gate.
-//   * The work window: dusk to dawn, staggered spawns and dawn removals.
+//   * The work window: dark and the lifts closed (WorkNow, LiftHours), staggered spawns and dawn removals.
+//   * The lights: a strong flood ahead, a small work light behind (TrailLightLookSystem writes them onto the prefab).
 //   * The trip along the path as a function of the clock (drive, stop, pivot, stop, drive back).
 //   * The ground plane under the footprint, its smoothing and the pose.
 // SkiGroomerSystem is the only caller. Linked into tests/ResortBatch (GroomerTests, with EntityRef.cs and RunSnowRules.cs). `System` +
@@ -136,6 +137,25 @@ namespace SkiResortMod.Systems
         /// <summary>A short track rests the machine at each end so one way (drive, stop, pivot, stop, rest) lasts at least this many clock
         /// seconds. A 30 m track was a 29 s shuttle; it now works a quarter of its time. From about 240 m nothing changes.</summary>
         public const float MinOneWayS = 90f;
+        /// <summary>The machines are parked this long before the first chair (SkiDayRules.LiftsOpenHour): out of sight when the first
+        /// skiers arrive. A dawn removal waits for the pass to end (FinishPassMaxS, under a game minute), so an hour is plenty.</summary>
+        public const double ParkLeadHours = 1.0;
+        /// <summary>And they come out this long after the last chair (SkiDayRules.CloseHourOf): the patrol sweep comes first.</summary>
+        public const double SweepLagHours = 0.5;
+
+        /// <summary>The work window: dark, and no area in its lift hours (SkiDaySystem.AnyLiftSession with ParkLeadHours and
+        /// SweepLagHours). Dark alone is not enough: on a gloomy winter day the signal says dark from early afternoon, and the cats would drive
+        /// among open lifts.</summary>
+        public static bool WorkNow(bool dark, bool liftHours) => dark && !liftHours;
+
+        // ---- the lights (TrailLightLookSystem writes these onto the prefab's SkiGroomerFloodSource rows) ------------------------
+        /// <summary>The flood ahead of the cab: the work light the driver sees by.</summary>
+        public const float FrontLightIntensity = 1.25f;
+        /// <summary>The flood behind, over the tiller: a small work light (the authored prefab had two equal floods, an hourglass of light).</summary>
+        public const float RearLightIntensity = 0.3f;
+
+        /// <summary>A flood row at local <paramref name="localZ"/> is the front one (the mesh's nose is +Z, LocalForwardYawDeg 0).</summary>
+        public static bool IsFrontLight(float localZ) => localZ >= 0f;
 
         // ---- the path source and the restraint rule -------------------------------------------------------------------------------
 

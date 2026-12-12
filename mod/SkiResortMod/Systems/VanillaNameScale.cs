@@ -2,7 +2,7 @@
 // in the city entity's DistrictVisibilitySetting buffer, one row per DistrictVisibilityType (Game.City/DistrictVisibilitySetting.cs,
 // DistrictVisibilityUtils.GetScales at 1.7.0f1), and multiplies the district names by it (AreaBufferSystem.cs:543, :971). The run names and
 // the plan labels follow the CityDistrict row. No city, no buffer or no row: 1 (vanilla's GetDefaultSetting). Read-only, main thread, a few
-// rows: the label systems read it once per drawn frame.
+// rows: the label systems read it once per drawn frame. NamesShown (r124): the same row's mode, so "Marker only" hides the run names too.
 
 using Colossal.Entities;   // EntityManager.TryGetBuffer
 using Game.Areas;
@@ -25,6 +25,21 @@ namespace SkiResortMod.Systems
                     return RunLabelRules.PlayerNameScale(settings[i].m_NameScale);
             }
             return 1f;
+        }
+
+        /// <summary>The city district row's mode shows names (RunLabelRules.NamesShown; no city, buffer or row: shown, vanilla's
+        /// GetDefaultSetting NameAndMarker).</summary>
+        public static bool NamesShown(EntityManager entityManager, Entity city)
+        {
+            if (city == Entity.Null || !entityManager.Exists(city) ||
+                !entityManager.TryGetBuffer(city, isReadOnly: true, out DynamicBuffer<DistrictVisibilitySetting> settings))
+                return true;
+            for (int i = 0; i < settings.Length; i++)
+            {
+                if (settings[i].m_Type == DistrictVisibilityType.CityDistrict)
+                    return RunLabelRules.NamesShown((int)settings[i].m_Mode);
+            }
+            return true;
         }
     }
 }

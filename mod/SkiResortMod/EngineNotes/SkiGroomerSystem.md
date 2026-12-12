@@ -112,3 +112,14 @@ We saw this in game on 2026-11-01 with `SkiGroomerA`. The non-`Static` `Stopped`
 ## Adding groomed runs later
 
 `GroomerRules.SourceFor(kind)` returns an `IGroomerPathSource`. A later pass adds a source for groomed runs (say, lanes across the polygon) and returns it for that kind. The system, trip, ground and lifecycle do not change.
+
+## Work window and lights (r124)
+
+- r120 check: on a gloomy winter day the dark signal said dark from 13:48. The cats drove among open lifts at 16:10 and during a
+  19:04 night session. They were still out at 08:01. The window is now `GroomerRules.WorkNow`: dark AND no area in its lift hours
+  (`SkiDarkSignalSystem.LiftHoursNow` with `ParkLeadHours` 1 h before the opening and `SweepLagHours` 0.5 h after the closing).
+- The prefab's two `SkiGroomerFloodSource` rows were equal (an hourglass of light). `TrailLightLookSystem` writes
+  `FrontLightIntensity` 1.25 on the row ahead (+z) and `RearLightIntensity` 0.3 on the one behind, at every load.
+- The corduroy behind the cat: the snow model grooms every groomed trail at night (TrailSnowRules), not where the machine drives. The
+  ribbon now re-reads its draw key every 5 s (`TrailRibbonSystem` LookPollS), so the night's grooming shows as corduroy in the morning.
+  A band that follows the machine is an idea, not built.

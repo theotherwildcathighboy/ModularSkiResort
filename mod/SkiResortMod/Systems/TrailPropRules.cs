@@ -4,11 +4,13 @@
 // Rules:
 //   * Guns and hydrants stand when the trail has Snowmaking, masts when it has Lights (TrailRules.FeaturesOf: the flags, never the count,
 //     decide snow and the bill).
-//   * Spacing = the kind's area default (guns 50 m on a piste, 60 m on a cat track; masts 90 m) x 100 / the global density (the density slider,
+//   * Spacing = the kind's default (guns 50 m on a piste, 60 m on a cat track; masts MastSpacingM 40 m) x 100 / the global density (the density slider,
 //     25-200 %), clamped to MinSpacingM..MaxSpacingM. A converted trail carries its old run area's spacing (SkiTrail.PropGunM /
 //     PropLightM): that replaces the kind's default as the base, the density still scales it.
-//   * A trail narrower than BothSidesFromM stands guns on its left wall and masts on its right (left / right of the spine's direction).
-//     A wider trail alternates both walls slot by slot (guns start left, masts start right), so a 60 m bowl-like piste is covered evenly.
+//   * A trail narrower than BothSidesFromM stands guns on its left wall (left / right of the spine's direction); a wider trail alternates
+//     both walls slot by slot (guns start left). Masts alternate both walls on every trail (they start right), as on a real night hill: a
+//     mast every MastSpacingM on alternating sides throws overlapping pools across the run (masts far apart on one wall light round pools,
+//     "polka dots"). TrailLightRules has the light of one mast and the wash it gives.
 //   * Props stand EdgeOutsideM outside the wall (the ribbon feathers to the wall, so a base never sits on the snow band), keep EndClearM
 //     off the spine's ends, skip a slot inside another trail or a keep-out circle (lift stations) and move a gun off a mast by MastClearM.
 //   * Masts aim into the trail and a little downhill (MastAimRules). Guns face along the edge, as on a run area.
@@ -30,6 +32,9 @@ namespace SkiResortMod.Systems
         public const float BothSidesFromM = 40f;
         public const int MinSpacingM = 10;
         public const int MaxSpacingM = 400;
+        /// <summary>A lit trail's mast spacing at 100 % density: masts alternate walls, so
+        /// each wall has one every 80 m and the pools of the two walls interleave (TrailLightRules.Wash, TrailBatch TB-L).</summary>
+        public const int MastSpacingM = 40;
         public const float MastClearM = RunPropPlacerRules.MastClearM;
         /// <summary>A lit trail's wall mast keeps this far from a halfpipe mast: the pipe's pairs light that section. Half the pipe's
         /// pair spacing (TerrainParkRules.MastSpacingM, 27.5 m) plus 1 m, above MinSpacingM. Owned here, not in TerrainParkRules, so a test host
@@ -40,7 +45,7 @@ namespace SkiResortMod.Systems
         public const float StationKeepOutM = 16f;
 
         /// <summary>Bumped when the plan changes for the same input, so standing props re-place once.</summary>
-        public const uint PlanVersion = 1;
+        public const uint PlanVersion = 2;   // 2: masts every MastSpacingM on alternating walls
 
         private const int WalkGuns = 1, WalkMasts = 2;
 
@@ -56,7 +61,7 @@ namespace SkiResortMod.Systems
         public static int GunBaseM(RunFeatures f) =>
             !f.Snowmaking ? 0 : f.IsCatTrack ? RunPropPlacerRules.GunSpacingCatTrackM : RunPropPlacerRules.GunSpacingSnowmakingM;
 
-        public static int MastBaseM(RunFeatures f) => f.Lights ? RunPropPlacerRules.LightSpacingNightM : 0;
+        public static int MastBaseM(RunFeatures f) => f.Lights ? MastSpacingM : 0;
 
         /// <summary>GunBaseM with a carried spacing (SkiTrail.PropGunM): the carried value when above 0 and the trail has guns.</summary>
         public static int GunBaseM(RunFeatures f, int carriedM)
@@ -79,6 +84,12 @@ namespace SkiResortMod.Systems
         {
             return oldSpacingM > 0 && trailBaseM > 0 && oldSpacingM != trailBaseM ? oldSpacingM : 0;
         }
+
+        /// <summary>The mast spacing a converted trail carries: the old run area's light default (RunPropPlacerRules.LightSpacingNightM,
+        /// 90 m, never the player's choice) carries 0, so the trail takes its own MastSpacingM and a converted night run gets the full wash;
+        /// any other value is CarriedSpacing against MastBaseM.</summary>
+        public static int CarriedMastSpacing(int oldSpacingM, RunFeatures f) =>
+            oldSpacingM == RunPropPlacerRules.LightSpacingNightM ? 0 : CarriedSpacing(oldSpacingM, MastBaseM(f));
 
         /// <summary>The plan of one trail, masts first, then guns and hydrants. <paramref name="heights"/> (one per spine point, may be null)
         /// tilts the masts downhill. <paramref name="blocked"/> (may be null) rejects a slot (another trail's surface). <paramref name="keepOut"/>
@@ -115,7 +126,7 @@ namespace SkiResortMod.Systems
                 return;
             uint seed = Seed(shape, kind);
             if (mastM > 0)
-                Walk(left, right, both, -1, mastM, seed, true, blocked, keepOut, null, parkMasts, into);
+                Walk(left, right, true, -1, mastM, seed, true, blocked, keepOut, null, parkMasts, into);   // masts: both walls on every trail
             if (gunM > 0)
             {
                 var masts = new List<float2>(into.Count + (parkMasts?.Count ?? 0));

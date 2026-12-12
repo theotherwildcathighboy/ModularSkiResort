@@ -1,6 +1,7 @@
-// One snow groomer per bound cat track, driving back and forth along the track's centerline while the track is open, dusk to dawn (
-// SkiDarkSignalSystem's dark signal; machines come in at most SpawnGapS apart, nearest to the camera first, and leave at dawn the same
-// way, after the drive they are on when it is short). A prop, not a vehicle:
+// One snow groomer per bound cat track, driving back and forth along the track's centerline while the track is open, in the dark while
+// no area runs its lifts (GroomerRules.WorkNow: SkiDarkSignalSystem's dark signal, parked ParkLeadHours before the first chair and
+// out SweepLagHours after the last; machines come in at most SpawnGapS apart, nearest to the camera first, and leave the same way, after
+// the drive they are on when it is short). A prop, not a vehicle:
 // no pathfinding, no lanes, no traffic, no effect on snow, rating or upkeep. Never more than one per track.
 // The trip is a pure function of the render clock (GroomerRules). The path comes from the run's outline (GroomerCenterline).
 // A groomed trail (a groomed piste on a grooming plan, or a cat track as a trail) drives its spine instead (GroomerCenterline.FromSpine,
@@ -671,11 +672,12 @@ namespace SkiResortMod.Systems
         private void Reconcile(double timeS)
         {
             bool ready = m_Dark.Ready;
-            bool work = ready && m_Dark.DarkNow;
+            // dark AND no area in its lift hours (parked ParkLeadHours before the first chair, out SweepLagHours after the last)
+            bool work = ready && GroomerRules.WorkNow(m_Dark.DarkNow, m_Dark.LiftHoursNow(GroomerRules.ParkLeadHours, GroomerRules.SweepLagHours));
             if (ready && (!m_HaveWork || work != m_LastWork))
             {
                 if (m_HaveWork)
-                    Mod.Log.Info($"Groomers [work]: {(work ? "dusk, machines come out" : "dawn, machines go home")} " +
+                    Mod.Log.Info($"Groomers [work]: {(work ? "dark and the lifts closed, machines come out" : "light or lift hours, machines go home")} " +
                                  $"({m_Groomers} on the tracks; signal {(m_Dark.Known ? m_Dark.Source.ToString() : "failed, clock")})");
                 m_HaveWork = true;
                 m_LastWork = work;

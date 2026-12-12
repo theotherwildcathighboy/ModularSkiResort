@@ -205,7 +205,7 @@
   "Assets.NAME[SkiCoachBus]": "Ski Bus",
   "Assets.DESCRIPTION[SkiCoachBus]": "The coach between a Ski Bus Depot and the nearest hill lodge.",
   "Assets.NAME[SkiGroomerA]": "Snow Groomer",
-  "Assets.DESCRIPTION[SkiGroomerA]": "Grooms a cat track while it is open, with its lights on from dusk to dawn.",
+  "Assets.DESCRIPTION[SkiGroomerA]": "Grooms a cat track at night, after the lifts close and before they open.",
   "Assets.NAME[SkiSchool]": "Ski School",
   "Assets.DESCRIPTION[SkiSchool]": "Teaches on green trails and cat tracks. Adds 12 to the score, and locals ski 20 % more often.",
   "Assets.NAME[SkiPatrolHut]": "Ski Patrol Hut",

@@ -105,7 +105,7 @@ namespace SkiResortMod.Systems
         public const float EdgeLiftM = 0.05f;          // at the drawn outline (the skirt hides the step to the wall)
         public const float BaseLiftM = 0.10f;          // the middle of a trail with no snow depth
         public const float DepthLiftPerM = 0.12f, MaxDepthLiftM = 0.15f;
-        public const float FeatherM = 2.5f;            // the lift rises from EdgeLiftM over this inside the outline
+        public const float FeatherM = 4f;              // the lift rises from EdgeLiftM over this inside the outline (shorter reads as a lip)
         public const float EndTaperM = 6f;             // the lift tapers to EdgeLiftM over this at each end
         public const float KeepClearPadM = 2f;         // the lift falls to EdgeLiftM within the radius plus this; nothing draws inside the radius
         // ---- the outline (smooth, wobbling, never a cell staircase)
@@ -144,7 +144,7 @@ namespace SkiResortMod.Systems
         // ---- unjoined ends (r110): the last EndFrayM dissolve into patches like thin snow (no round blob)
         public const float EndFrayM = 9f, EndFrayCoverMin = 0.3f, EndFrayNoiseScale = 2f;
         // ---- the skirt: an apron out and down, lit like the top
-        public const float SkirtOutM = 0.45f;
+        public const float SkirtOutM = 1.0f;           // a 19 degree shoulder; under half a meter the fold reads as a curb
         public const float TileM = 11.2f;              // two groomer passes of 5.6 m
         public const float NaturalTileScale = 0.25f;   // natural snow and chop tile 4 x TileM (44.8 m): no visible repeat from 50-300 m
         public const float GroovePitchM = 0.35f;
@@ -154,6 +154,14 @@ namespace SkiResortMod.Systems
         /// same brightness. Every snow surface's texture mean is this (the corduroy's grooves and the chop shade around it); a bound
         /// vanilla snow texture is tinted to it (TintFor). The bridge check measures the ribbon against vanilla and tunes this one value.</summary>
         public static readonly float3 SnowLinear = new float3(0.60f, 0.695f, 0.80f);
+        /// <summary>The groomed corduroy's mean (LINEAR), SnowLinear brightened and a touch less blue. Fresh corduroy is the brightest
+        /// snow on the hill; at SnowLinear the groomed trail read as flat gray paint next to vanilla's sparkling snow (overcast and
+        /// sun). Natural snow keeps SnowLinear (it meets vanilla's snow at the wall), chop SnowLinear x 0.97.</summary>
+        public static readonly float3 GroomedLinear = SnowLinear * new float3(1.10f, 1.08f, 1.05f);
+        /// <summary>The groomer passes across the corduroy tile (two of 5.6 m in TileM) alternate +-PassShade in brightness, as two
+        /// lanes of fresh corduroy catch the light differently, with a PassSeamM wide seam PassSeamShade darker where they overlap. At
+        /// +-0.8 % the passes vanished past 100 m; a hard square stripe read as striped fabric, so the steps are soft (PassEdgeM).</summary>
+        public const float PassShade = 0.018f, PassSeamShade = 0.03f, PassSeamM = 0.25f, PassEdgeM = 0.6f;
         public static readonly float3 IceLinear = new float3(0.30f, 0.38f, 0.48f);   // ~0.6 in sRGB, blue-gray: reads as ice, not as snow
         public const float DebrisAlbedoMean = 0.72f;   // dirt
         public const float DebrisLiftMinM = 0.2f, DebrisLiftMaxM = 1.2f;   // over the packed lift, a lumpy field
@@ -602,10 +610,12 @@ namespace SkiResortMod.Systems
                 if (endD < f.FrayM)
                     fFray = FrayField(endD, f.FrayM, atT, offM, f.Seed);   // the end dissolves into patches (no round blob)
             }
+            fShape = math.min(fWall, fCap);   // the cap meets the wall on a tangent: no corner to round
             float shown = cover * f.Show;
+            if (f.Show < 1f)
+                shown *= ThinFringe(f.Show, fShape);   // thin snow breaks up toward its outline: no stencil edge on the grass
             float fSnow = shown >= 1f ? FarM : (shown - math.max(1e-3f, PatchNoise(atT, offM, f.Seed))) * PatchScaleM;
             fCover = math.max(fSnow, coverFloor);
-            fShape = math.min(fWall, fCap);   // the cap meets the wall on a tangent: no corner to round
             if (fFray < FarM)
                 fShape = SmoothMin(fShape, fFray, CornerRoundM);
             float wallT = math.saturate(math.min(fShape, fCover) / FeatherM);
@@ -633,13 +643,41 @@ namespace SkiResortMod.Systems
         /// <summary>The shown share after <paramref name="hours"/> of game time, from the trail's snow state (one truth with the ticket gate, and the early
         /// season): an OPEN trail is drawn at once, whatever the share was (one truth: a trail that takes skiers shows its snow; after a calendar
         /// jump the model opened every run while the ribbons still grew back over 3 game hours, bare ground under open runs). A closed trail
-        /// whose guns or groomer build its base (<paramref name="making"/>) grows back and shows its thin snow by depth (Cover: patches,
-        /// then a full sheet), not nothing. Only a closed trail with no snow being made dissolves.</summary>
+        /// whose guns or groomer build its base (<paramref name="making"/>) moves to BuildShow: thin patches by depth (Cover x BuildShow), not
+        /// nothing and not a full sheet. Only a closed trail with no snow being made dissolves.</summary>
         public static float NextShow(float show, bool open, bool making, float hours) =>
-            open ? 1f : NextShow(show, making, hours);
+            open ? 1f : making ? Toward(show, BuildShow, hours) : NextShow(show, false, hours);
 
         /// <summary>The share a trail takes at first sight (a load, a new trail): no fade to a state it was already in.</summary>
-        public static float FirstShow(bool open, bool making) => open || making ? 1f : 0f;
+        public static float FirstShow(bool open, bool making) => open ? 1f : making ? BuildShow : 0f;
+
+        /// <summary>The shown share of a closed trail whose guns or groomer build its base: thin, patchy snow over the grass (about
+        /// this share of the trail white, in PatchNoise patches) until the trail opens, then the full sheet. A full sheet on a closed
+        /// trail read as a lake or a tarp in October: flat, one color, a hard outline, round islands where the guns had reached.</summary>
+        public const float BuildShow = 0.6f;
+
+        /// <summary>The fringe of thin snow (m inside the outline): the shown share fades from the outline over this, so the patches
+        /// thin out toward the grass instead of ending on a stencil line (ThinFringe).</summary>
+        public const float ThinFringeM = 6f;
+
+        /// <summary>How thin a drawn share is (0..1): 0 for a full trail (Show 1), 1 at BuildShow and under.</summary>
+        public static float ThinShare(float show) => math.saturate((1f - show) / (1f - BuildShow));
+
+        /// <summary>The shown share's factor at <paramref name="insideM"/> inside the outline: 1 deep inside, toward 0 at the outline,
+        /// weighted by ThinShare (a full trail keeps its edge).</summary>
+        public static float ThinFringe(float show, float insideM) =>
+            math.lerp(1f, Smooth(math.saturate(insideM / ThinFringeM)), ThinShare(show));
+
+        /// <summary>The thin-snow tint (linear multiplier on the albedo, with WetTint): thin made snow over dark ground is grayer and
+        /// less blue than a deep base. Full at ThinShare 1, none on a full trail.</summary>
+        public static float3 ThinTint(float show) => math.lerp(new float3(1f, 1f, 1f), ThinTintFull, ThinShare(show));
+        public static readonly float3 ThinTintFull = new float3(1.0f, 0.96f, 0.88f);
+
+        private static float Toward(float show, float target, float hours)
+        {
+            float step = math.max(0f, hours) / DissolveGameHours;
+            return show < target ? math.min(target, show + step) : math.max(target, show - step);
+        }
 
         /// <summary>The step of a shown share (0..ShowSteps; a share just above 0 shows one step, so a dissolving ribbon is gone only
         /// at 0).</summary>
@@ -1496,7 +1534,7 @@ namespace SkiResortMod.Systems
         public const float SagMaxM = 0.75f;
         /// <summary>The raise cap grows from SagEdgeCapM at the drawn outline to SagMaxM this far inside (a ribbon
         /// end on a bulge rose up to 0.75 m at its outline while its skirt stayed down, a raised slab with a hard step).</summary>
-        public const float SagFeatherM = 3f;
+        public const float SagFeatherM = 6f;           // shorter, a bulge raise reads as a slab with a lip at the wall
         /// <summary>The most the outline itself is raised: well under the skirt's SkirtDepthM, so the apron still runs into the ground.</summary>
         public const float SagEdgeCapM = 0.1f;
 
@@ -1819,7 +1857,7 @@ namespace SkiResortMod.Systems
         public static int TextureSizeOf(byte surface, int baseSize) =>
             surface == SurfaceNatural || surface == SurfacePacked ? NaturalTextureSize : baseSize;
 
-        /// <summary>The corduroy albedo, mean SnowLinear: across (x) a soft +-0.8 % swell per groomer pass (two per tile; a
+        /// <summary>The corduroy albedo, mean GroomedLinear: across (x) the groomer passes (PassOf, two per tile; soft steps, a
         /// square stripe reads as striped fabric from far away) and grooves every GroovePitchM a touch darker in the bottoms;
         /// along (y) faint low-frequency noise so the tile does not read.</summary>
         public static byte[] CorduroyAlbedo(int size)
@@ -1830,13 +1868,27 @@ namespace SkiResortMod.Systems
                 for (int x = 0; x < size; x++)
                 {
                     float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
-                    float pass = 1f + 0.008f * math.sin(u * 2f * math.PI * 2f);   // two passes across the tile, a soft swell
+                    float pass = 1f + PassOf(u * TileM);   // two passes across the tile, soft steps and an overlap seam (r124)
                     float groove = 0.5f + 0.5f * math.sin(u * grooves * 2f * math.PI);
                     float g = 1f - 0.03f * (1f - groove);
                     float n = 1f + 0.01f * (math.sin(v * 2f * math.PI * 3f + u * 2f * math.PI) + math.sin(v * 2f * math.PI * 7f));   // whole cycles: tiles
                     m[y * size + x] = pass * g * n;
                 }
-            return AlbedoOf(m, size, SnowLinear);
+            return AlbedoOf(m, size, GroomedLinear);
+        }
+
+        /// <summary>The corduroy pass shade at <paramref name="acrossM"/> m across the tile (0..TileM): +PassShade on the first pass,
+        /// -PassShade on the second, soft steps over PassEdgeM, and -PassSeamShade over PassSeamM at each pass boundary. Wraps at TileM.</summary>
+        public static float PassOf(float acrossM)
+        {
+            float half = 0.5f * TileM;
+            float x = acrossM - math.floor(acrossM / TileM) * TileM;
+            float d0 = math.min(x, TileM - x), d1 = math.abs(x - half);       // distance to the two boundaries (0 / TileM and the middle)
+            float edge = math.min(d0, d1);
+            float side = x < half ? 1f : -1f;
+            float step = side * math.smoothstep(0f, PassEdgeM, edge);
+            float seam = 1f - math.smoothstep(0f, PassSeamM, edge);
+            return PassShade * step - PassSeamShade * seam;
         }
 
         /// <summary>The corduroy normal map (tangent space, x across, y along): grooves every GroovePitchM across, strong.</summary>
