@@ -19,7 +19,7 @@ import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import { GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, PARK_PICKS, clampGladeLevel, hubTriggers } from "../bindings";
 import type { DrawRun, GladeState, KeyHints, LiftLineState, MergeOverlayState, QuickRunsState } from "../bindings";
-import type { Translate } from "../l10n";
+import type { LocEntry, Translate } from "../l10n";
 import { BUILD_ITEMS, buildMeta } from "./buildItems";
 import type { OrderedBuildItem } from "./buildItems";
 import { DOCK_COLUMNS, DOCK_ROWS, GLADE_STOPS, PLANNER_STEPS, RULE_DIST_M, dockLayout, line1Variant, liftTypeChip, liftTypeLocked } from "./hubRules";
@@ -138,10 +138,36 @@ function featureTip(t: Translate, what: "guns" | "lights"): string {
   return [...lines, t(HUB_LOC.trailPropsSpacing)].join(" ");
 }
 
-function trailCells(draw: DrawRun, t: Translate): DockCell[] {
+/* Contract 98: a drawn trail waits for Create. Create and Cancel take the Mode cell's place (a mode change would drop the trail);
+ * each button carries its key as the vanilla key cap: the player's Build key (keys.build, no cap when unbound) and Esc (the frontend's Back
+ * closes the tool, which discards the trail). A blocked Create is off and its tooltip says why (C# pendingBlock: too short, no money; a
+ * stroke too long or not finite, which a brush stroke hardly makes, has no tip: the cursor tooltip names every refusal). */
+const CREATE_BLOCK: Readonly<Record<string, LocEntry>> = { REFUSE_SHORT: HUB_LOC.dockCreateShort, REFUSE_MONEY: HUB_LOC.mergeCardNoMoney };
+function pendingCells(draw: DrawRun, buildKey: string, t: Translate): DockCell[] {
+  const block = draw.pendingBlock;
+  const reason = CREATE_BLOCK[block];
+  const why = reason ? t(reason) : undefined;
+  const button = (key: string, cap: string, word: string, disabled: boolean, tip: string | undefined, onSelect: () => void): DockCell => ({
+    key, label: "",
+    control: (
+      <Tip tip={tip}>
+        <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.dockChip }} disabled={disabled} onSelect={onSelect}>
+          {cap !== "" && <div className={styles.keyCap}>{cap}</div>}
+          {word}
+        </Button>
+      </Tip>
+    ),
+  });
+  return [
+    button("create", buildKey, t(HUB_LOC.dockCreate), block !== "", why, () => hubTriggers.setDrawRun("create", 1)),
+    button("cancel", "Esc", t(HUB_LOC.dockCancel), false, undefined, () => hubTriggers.setDrawRun("cancel", 1)),
+  ];
+}
+
+function trailCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
   const needs = t(HUB_LOC.trailPropsNeedsGroomed);
   return [
-    modeCell(draw, t),
+    ...(draw.pending ? pendingCells(draw, buildKey, t) : [modeCell(draw, t)]),
     { key: "groomed", label: t(HUB_LOC.runPropsGroomed), control: <Check on={draw.groomed} tip={t(HUB_LOC.trailPropsGroomedTip)} onSet={(on) => hubTriggers.setDrawRun("groomed", on ? 1 : 0)} /> },
     { key: "guns", label: t(HUB_LOC.runPropsGuns), control: <Check on={draw.groomed ? draw.guns : null} tip={draw.groomed ? featureTip(t, "guns") : needs} onSet={(on) => hubTriggers.setDrawRun("guns", on ? 1 : 0)} /> },
     { key: "lights", label: t(HUB_LOC.runPropsLights), control: <Check on={draw.groomed ? draw.lights : null} tip={draw.groomed ? featureTip(t, "lights") : needs} onSet={(on) => hubTriggers.setDrawRun("lights", on ? 1 : 0)} /> },
@@ -301,7 +327,7 @@ function vanillaCells(active: OrderedBuildItem, siblings: readonly OrderedBuildI
  *  the shed widths, or a lift item's role in each complete lift type (the lift tool without a lit tile: the line of each type). */
 export function dockCells(tool: DockTool, d: DockInfo | null, active: OrderedBuildItem | null, siblings: readonly OrderedBuildItem[], t: Translate): DockCell[] {
   switch (tool) {
-    case "trail": return d ? trailCells(d.draw, t) : [];
+    case "trail": return d ? trailCells(d.draw, t, d.keys.build) : [];
     case "bowl": return d ? bowlCells(d.draw, t) : [];
     case "park": return d ? parkCells(d.draw, t) : [];
     case "catTrack": return d ? catTrackCells(d.catDelete, d.skiWay, t) : [];

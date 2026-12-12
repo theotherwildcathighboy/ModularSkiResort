@@ -3,6 +3,8 @@
 //   * GetAction is null before RegisterKeyBindings (ModSetting.cs:289-292).
 //   * Mod actions start disabled (ProxyAction.cs:322-349): enabled here in a loaded city.
 // ToggleTrailTool (Options, no default key) cycles the trail tool: open, the bowl brush, closed. UIUpdate (SystemOrder.cs:67), every frame, paused or not.
+// The Build key (BuildLiftLine, Enter by default, shared with the lift, grading and Quick runs tools) creates the trail tool's pending
+// trail. LiftLineHotkeySystem stays the one writer of its shouldBeEnabled (live while a trail is pending); this system only reads the press.
 // Logs: one ARMED line per load (or NOT REGISTERED), one line on the first press of a load.
 
 using System;
@@ -18,7 +20,7 @@ namespace SkiResortMod.Systems
         private const string Tag = "Trail tool";
 
         private TrailStrokeToolSystem m_Tool;
-        private ProxyAction m_Toggle;
+        private ProxyAction m_Toggle, m_Build;
         private bool m_Game, m_Disabled, m_KeyLogged;
 
         protected override void OnCreate()
@@ -34,6 +36,7 @@ namespace SkiResortMod.Systems
             m_Game = mode.IsGame();
             m_Disabled = m_KeyLogged = false;
             m_Toggle = Hotkeys.TryGet(SkiResortSettings.ActToggleTrailTool);
+            m_Build = Hotkeys.TryGet(SkiResortSettings.ActBuildLiftLine);
             if (m_Toggle != null)
                 m_Toggle.shouldBeEnabled = m_Game;
             if (m_Game)
@@ -48,6 +51,11 @@ namespace SkiResortMod.Systems
                 return;
             try
             {
+                if (m_Build != null && m_Tool.Active && m_Tool.HasPending && m_Build.WasPressedThisFrame())
+                {
+                    string r = m_Tool.CreatePending("Build key");
+                    Mod.Log.Info($"{Tag} [keys]: {m_Build.name} -> {r}");
+                }
                 ProxyAction a = m_Toggle;
                 if (a == null || !a.WasPressedThisFrame())
                     return;

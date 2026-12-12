@@ -10,6 +10,9 @@
 // Contract 93: the row moved into the hub's build dock and gained Signs (a new trail's FlagSignsOff, on by default as
 // before) and the Park mode's map pick: setDrawRun "park" 1 opens the tool waiting for a groomed trail (TrailStrokeToolSystem.ParkPick.cs),
 // 0 returns to the stroke. The struct carries the pick state and the picked trail (entity and name) for the dock.
+// Contract 99: a released stroke stays pending until Create (TrailStrokeToolSystem.Pending.cs). The struct carries pending (a trail
+// waits) and pendingBlock (why Create is off: a TrailRules refusal key or "REFUSE_MONEY"; "" = it may go); setDrawRun "create" / "cancel"
+// (value ignored) are the dock's Create and Cancel cells.
 using System;
 using Colossal.UI.Binding;
 using Unity.Entities;
@@ -28,6 +31,8 @@ namespace SkiResortMod.Systems
             public bool ParkPicking;     // contract 93: park mode, waiting for a click on a groomed trail
             public Entity ParkTrail;     // contract 93: the park mode's trail (Entity.Null while picking or off)
             public string ParkTrailName;
+            public bool Pending;          // contract 99: a drawn trail waits for Create
+            public string PendingBlock;   // contract 99: why Create is off ("" = it may go)
 
             public void Write(IJsonWriter writer)
             {
@@ -54,13 +59,17 @@ namespace SkiResortMod.Systems
                 UnityWriters.Write(writer, ParkTrail);
                 writer.PropertyName("parkTrailName");
                 writer.Write(ParkTrailName ?? "");
+                writer.PropertyName("pending");
+                writer.Write(Pending);
+                writer.PropertyName("pendingBlock");
+                writer.Write(PendingBlock ?? "");
                 writer.TypeEnd();
             }
 
             public bool Equals(HubDrawRun o) =>
                 Active == o.Active && Bowl == o.Bowl && Groomed == o.Groomed && Guns == o.Guns && Lights == o.Lights && Park == o.Park &&
                 ParkPick == o.ParkPick && Signs == o.Signs && ParkPicking == o.ParkPicking && ParkTrail == o.ParkTrail &&
-                ParkTrailName == o.ParkTrailName;
+                ParkTrailName == o.ParkTrailName && Pending == o.Pending && PendingBlock == o.PendingBlock;
             public override bool Equals(object obj) => obj is HubDrawRun o && Equals(o);
             public override int GetHashCode() => (Active ? 1 : 0) | (Bowl ? 2 : 0) | (Groomed ? 4 : 0) | (Guns ? 8 : 0) | (Lights ? 16 : 0);
         }
@@ -156,12 +165,14 @@ namespace SkiResortMod.Systems
                 ParkPicking = active && m_TrailTool.ParkPicking,
                 ParkTrail = parkTrail,
                 ParkTrailName = m_ParkName,
+                Pending = active && m_TrailTool.HasPending,
+                PendingBlock = active && m_TrailTool.HasPending ? m_TrailTool.PendingBlock ?? "" : "",
             });
         }
 
         /// <summary>setDrawRun(key, value), 0 / 1: "groomed", "guns", "lights", "signs" (the tool builds with them from its next stroke), "bowl"
         /// (the tool's mode; switches the open tool) and "park" (1 = the park mode's map pick, opening the tool if needed; 0 = back to the
-        /// stroke).</summary>
+        /// stroke), "create" / "cancel" (contract 99: the pending trail; the value is ignored).</summary>
         private void ApplyDrawRun(string key, int value, string source)
         {
             bool on = value != 0;
@@ -210,6 +221,17 @@ namespace SkiResortMod.Systems
                             m_TrailTool.ActivateStroke(why);
                     }
                     break;
+                case "create":   // contract 99: the dock's Create cell (the Build key creates through TrailHotkeySystem)
+                case "cancel":   // contract 99: the dock's Cancel cell
+                {
+                    TrailStrokeToolSystem tool = TrailTool;
+                    string why = "hub dock" + SourceSuffix(source);
+                    string r = tool == null ? "no trail tool" : key == "create" ? tool.CreatePending(why) : tool.CancelPending(why);
+                    Mod.Log.Info($"Hub [draw] {key} -> {r} ({source})");
+                    LastTriggerText = $"setDrawRun {key}: {r}";
+                    PushDrawRun();
+                    return;
+                }
                 case "parkPick":   // contract 90: the palette pick of the park mode
                     TrailTool?.SetParkPick(value, "hub row" + SourceSuffix(source));
                     LastTriggerText = $"setDrawRun {key} {value}";

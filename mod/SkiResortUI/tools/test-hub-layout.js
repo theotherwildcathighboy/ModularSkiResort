@@ -1007,7 +1007,9 @@ const R25DOCK = [];
   const DOCKS = [["trail", "trail"], ["bowl", "bowl"], ["park-pick", "park, picking a trail"], ["park-on", "park on a trail"],
     ["cat-delete", "cat track, delete"], ["cat-skiway", "cat track, ski way"], ["trees", "trees"], ["planner", "planner"],
     ["lift-towers", "lift tool, towers"], ["lift-base", "lift tool, base station"], ["lodge", "vanilla lodge"], ["school", "vanilla school"],
-    ["fence", "fence"], ["trail-unbound", "trail, keys unbound"], ["shed", "snow shed 24 m"]];
+    ["fence", "fence"], ["trail-unbound", "trail, keys unbound"], ["shed", "snow shed 24 m"],
+    // the pending trail's Create / Cancel (ready, too short, no money)
+    ["trail-pending", "trail, pending"], ["trail-pending-short", "trail, pending, too short"], ["trail-pending-money", "trail, pending, no money"]];
   for (const [h, tag] of [[1080, "1080"], [2160, "2160"]]) {
     for (const [i, fam] of ["lifts", "trails", "lodges", "services", "safety"].entries()) {   // r28: the five families
       R25DOCK.push([`r25-0${i + 1}-family-${fam}-${tag}`, h, { scenario: ASH, view: 0, tab: fam }]);
@@ -1049,6 +1051,8 @@ for (const [h, tag, fs] of [[1080, "1080", 1], [2160, "2160", 1], [1080, "1080-f
     [`r28-31-lodges-merge-no-geometry-${tag}`, h, { scenario: "Ash Flat, merge overlay armed no geometry", view: 0, fs }],
     [`r28-32-lodges-merge-tip-${tag}`, h, { scenario: ASH, view: 0, tab: "lodges", hover: "Merge", fs }],
     [`r28-40-trails-bowl-mode-${tag}`, h, { scenario: "r25 dock: bowl", view: 0, fs }],
+    [`r28-41-trails-pending-${tag}`, h, { scenario: "r25 dock: trail, pending", view: 0, fs }],   // Create / Cancel at 1.25 too
+    [`r28-42-trails-pending-create-tip-${tag}`, h, { scenario: "r25 dock: trail, pending, no money", view: 0, hover: "Create", fs }],
     [`r28-50-area-list-new-${tag}`, h, { scenario: ASH, view: 0, areas: 1, fs }],
     [`r28-51-area-list-new-tip-${tag}`, h, { scenario: ASH, view: 0, areas: 1, hover: "New ski area", fs }],
     [`r28-52-area-list-sign-locked-${tag}`, h, { scenario: "r28: sign locked", view: 0, areas: 1, fs }],

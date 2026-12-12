@@ -193,11 +193,13 @@ namespace TrailBatch
                 return p == null ? "" : File.ReadAllText(p).Replace("\r\n", "\n");
             }
             string stroke = Src("mod/SkiResortMod/Systems/TrailStrokeToolSystem.cs"), dev = Src("mod/SkiResortMod/Systems/TrailDevUISystem.cs");
+            string pending = Src("mod/SkiResortMod/Systems/TrailStrokeToolSystem.Pending.cs");   // a stroke is created from the pending trail
             string sys = Src("mod/SkiResortMod/Systems/TrailSystem.cs"), edit = Src("mod/SkiResortMod/Systems/TrailSystem.Edit.cs");
             string trees = Src("mod/SkiResortMod/Systems/TrailSystem.Trees.cs"), planner = Src("mod/SkiResortMod/Systems/QuickRunsToolSystem.Trails.cs");
             string cat = Src("mod/SkiResortMod/Systems/CatTrackGradeToolSystem.Trails.cs");
-            Check(stroke.Contains("m_Trails.RequestCreate(shape, Kind, Flags, src);") && stroke.Contains("m_Trails.RequestEdit(trail, preview, what, \"handle\");") &&
-                  !stroke.Contains("fellTrees: false"), "TB-TF4a", "the stroke tool creates and edits through TrailSystem with the default (felling) create");
+            Check(pending.Contains("m_Trails.RequestCreate(m_Pending[i], Kind, Flags, $\"pending trail") && stroke.Contains("BeginPending(shape, src);") &&
+                  stroke.Contains("m_Trails.RequestEdit(trail, preview, what, \"handle\");") && !stroke.Contains("fellTrees: false") &&
+                  !pending.Contains("fellTrees: false"), "TB-TF4a", "the stroke tool creates and edits through TrailSystem with the default (felling) create");
             Check(dev.Contains("m_Trails.RequestCreate(TrailRules.Line(") && dev.Contains("m_Trails.RequestEdit(e, n, \"width\", \"dev\");") &&
                   !dev.Contains("fellTrees: false"), "TB-TF4b", "skiResortDev.trail creates and edits through TrailSystem with the default (felling) create");
             Check(sys.Contains("bool fellTrees = true)") && sys.Contains("Fell = fellTrees") &&
