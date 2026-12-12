@@ -37,6 +37,7 @@ window.__TRIG_TABLE = {
   "skiResort.mergeBuilding": ["Entity","int"],
   "skiResort.parkAutoLine": ["Entity"],
   "skiResort.parkClear": ["Entity"],
+  "skiResort.placeSign": ["string"],
   "skiResort.quickLiftsAct": ["string","int"],
   "skiResort.quickRunsSet": ["string","int"],
   "skiResort.quickRunsToggle": [],

@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<!-- Modular Ski Resort hub glyph (r114 signs, 2026-12-11). Slow: a banner between two posts, two chevrons cut out of it. Drawn as a mask (the Signs dock), so one color: the stylesheet tints it. Our own drawing. -->
+<path fill-rule="evenodd" d="M2 4h2v17H2z M20 4h2v17h-2z M4 6h16v9H4z M11 7.5L8.5 10.5 11 13.5h1.6l-2.5-3 2.5-3z M15.5 7.5L13 10.5l2.5 3h1.6l-2.5-3 2.5-3z" fill="rgb(240,251,255)"/>
+</svg>

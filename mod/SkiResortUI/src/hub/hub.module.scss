@@ -1621,6 +1621,17 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--normalTextColor);
 }
 
+// r114 (contract 100): the Signs dock's difficulty markers keep their rating colors: the hub's own icons as images (16 x 16, the double
+// black 24 x 16) in the same glyph buttons.
+.dockSignIcon {
+  width: calc(16rem * var(--fontScale));
+  height: calc(16rem * var(--fontScale));
+}
+
+.dockSignIconWide {
+  width: calc(24rem * var(--fontScale));
+}
+
 // The More options fold (hubRules.dockLayout): a text button at the last shown row's end; lit while its page shows. T46: 22 rem.
 .dockMore {
   display: flex;

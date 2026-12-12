@@ -6,7 +6,8 @@
  *   DOCK_ROWS rows of labeled cells (label left, control right; hubRules.dockLayout). Cells past two rows go to a second page behind the
  *   "More options (n)" fold (dockMore$), so the dock never grows and never scrolls. A second page of facts alone drops instead (r111):
  *   the fold always opens an option.
- * - One cell builder per tool (trail, bowl, park, cat track, trees, planner, lift line, a vanilla tool's facts; the merge overlay has none).
+ * - One cell builder per tool (trail, bowl, park, cat track, trees, planner, lift line, the signs, a vanilla tool's facts; the merge overlay
+ *   has none).
  *   A lift station or line adds the Type row (one chip per complete lift type; locked while a line is drawn). Each control is a cs2/ui
  *   Button with focusKey={FOCUS_DISABLED} in its own Tip (one focusable child per vanilla Tooltip).
  * - The key hints: the tool's mouse and keys (hubRules.toolKeyHints) with the player's own chords (C# keyHints, contract 93). An unbound
@@ -18,17 +19,17 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import { GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, PARK_PICKS, clampGladeLevel, hubTriggers } from "../bindings";
-import type { DrawRun, GladeState, KeyHints, LiftLineState, MergeOverlayState, QuickRunsState } from "../bindings";
+import type { DrawRun, GladeState, KeyHints, LiftLineState, MergeOverlayState, QuickRunsState, SignToolState } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
 import { BUILD_ITEMS, buildMeta } from "./buildItems";
 import type { OrderedBuildItem } from "./buildItems";
 import { DOCK_COLUMNS, DOCK_ROWS, GLADE_STOPS, PLANNER_STEPS, RULE_DIST_M, dockLayout, line1Variant, liftTypeChip, liftTypeLocked } from "./hubRules";
 import type { DockTool, KeyHint } from "./hubRules";
 import { dockMore$ } from "./hubState";
-import { BUILD_LABEL, HUB_FMT, HUB_LOC, KEY_WORD, LIFT_TYPE, gladeLevelEntry } from "./hubText";
+import { BUILD_LABEL, HUB_FMT, HUB_LOC, KEY_WORD, LIFT_TYPE, gladeLevelEntry, signKindEntry } from "./hubText";
 import { CheckBox, Glyph, LocText, Tip, TipLines, cx, numArg } from "./parts";
 import { IconText } from "./iconText";
-import { PARK_GLYPH, TOOL_GLYPH } from "./hubIcons";
+import { PARK_GLYPH, SIGN_KIND_ART, TOOL_GLYPH } from "./hubIcons";
 import { STEP_TEXT, STEP_TIP, plannerNow } from "./QuickRunsControls";
 import { PARK_FEATURE_TEXT } from "./RunPropControls";
 import { Slider } from "./Slider";
@@ -63,6 +64,8 @@ export interface DockInfo {
   /** A Welcome Sign exists: the merge overlay can arm (C# refuses without one). The Lodges family's Merge tile. */
   mergeTile: boolean;
   mergeOverlay: MergeOverlayState | null;
+  /** Contract 100: the Signs dock (the Safety family's Signs tile). */
+  signs: SignToolState;
 }
 
 /* ---- controls ------------------------------------------------------------------------------------------------------------------ */
@@ -205,6 +208,37 @@ function parkCells(draw: DrawRun, t: Translate): DockCell[] {
   ];
 }
 
+/** Contract 100: the Signs dock. Two rows: the difficulty markers of the grading in use (their rating icons in color) and the
+ *  hazard signs (mask glyphs). A click arms that kind in the game's object tool; the lit one does nothing (the tile stops the tool). C#
+ *  sends only the kinds it can place (signTool.kinds). */
+function signCells(s: SignToolState, t: Translate): DockCell[] {
+  const marker = (id: string): boolean => SIGN_KIND_ART[id]?.mask === false;
+  const row = (key: string, label: string, ids: readonly string[]): DockCell | null => ids.length === 0 ? null : {
+    key, label, wide: true,
+    control: (
+      <>
+        {ids.map((id, i) => {
+          const on = s.active === id;
+          const art = SIGN_KIND_ART[id];
+          return (
+            <Tip key={id} tip={t(signKindEntry(id))}>
+              <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.dockGlyphButton, on && styles.dockGlyphButtonOn, i > 0 && styles.dockChipNext) }}
+                selected={on} onSelect={() => { if (!on) hubTriggers.placeSign(id); }}>
+                {!art ? t(signKindEntry(id))
+                  : art.mask ? <Glyph src={art.src} className={styles.dockGlyph} />
+                  : <img src={art.src} className={cx(styles.dockSignIcon, art.wide && styles.dockSignIconWide)} />}
+              </Button>
+            </Tip>
+          );
+        })}
+      </>
+    ),
+  };
+  const kinds = s.kinds ?? [];
+  return [row("difficulty", t(HUB_LOC.dockDifficulty), kinds.filter(marker)), row("hazard", t(HUB_LOC.dockHazard), kinds.filter((id) => !marker(id)))]
+    .filter((c): c is DockCell => c !== null);
+}
+
 function catTrackCells(catDelete: boolean, skiWay: boolean, t: Translate): DockCell[] {
   const mode = catDelete ? "delete" : skiWay ? "skiWay" : "draw";
   return [{
@@ -335,6 +369,7 @@ export function dockCells(tool: DockTool, d: DockInfo | null, active: OrderedBui
     case "planner": return d ? plannerCells(d.quick, t) : [];
     case "liftLine": return d ? liftCells(d.liftLine, active, siblings, t) : active ? vanillaCells(active, [], t) : [];
     case "merge": return [];   // The status line carries the overlay's legend, the Merge tile's tooltip its facts
+    case "signs": return d ? signCells(d.signs, t) : [];
     default: return active ? vanillaCells(active, siblings, t) : [];
   }
 }

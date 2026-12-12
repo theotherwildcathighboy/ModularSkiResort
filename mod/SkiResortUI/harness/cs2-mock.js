@@ -123,6 +123,8 @@
       const k = (e) => e && run && e.index === run.index;
       set("runs", (get("runs") || []).map((r) => (k(r.entity) ? Object.assign({}, r, { closed: !!closed }) : r)));
     },
+    // contract 100 (r114): the Signs dock arms the object tool with a kind; the active kind again or "" stops
+    placeSign: (id) => { const g = get("signTool"); if (g) set("signTool", Object.assign({}, g, { active: !id || id === g.active || !(g.kinds || []).includes(id) ? "" : id })); },
     quickRunsToggle: () => { const g = get("quickRuns"); if (g && (g.available || g.active)) set("quickRuns", Object.assign({}, g, { active: !g.active })); },
     setCatTrackDeleteMode: (on) => set("catTrackDeleteMode", !!on),
     setCatTrackSkiWay: (on) => set("catTrackSkiWay", !!on),

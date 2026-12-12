@@ -196,6 +196,11 @@ namespace SkiResortMod
             // It reads TrailSystem (PostTool, earlier in the frame): a trail made this frame is planned at the next check.
             updateSystem.UpdateAt<TrailSignSystem>(SystemUpdatePhase.Modification4B);
 
+            // Hand-placed trail signs (P14): our sign prefabs made placeable by the vanilla object tool at each load, and the count of
+            // their changes that TrailSignSystem hashes (re-plan around them). Before TrailSignSystem so a change counts this frame;
+            // not load-bearing beyond that (the re-plan waits for its settle checks anyway).
+            updateSystem.UpdateBefore<PlacedSignSystem, TrailSignSystem>(SystemUpdatePhase.Modification4B);
+
             // Terrain park features: never-saved props (LivePath) derived from the parks' saved SkiTrailFeature lists. Same phase
             // and reasons as the trail signs above (a Deleted tag at 4B reaches Modification5 before CleanUpSystem; paused edits re-stand).
             updateSystem.UpdateAt<ParkFeatureSystem>(SystemUpdatePhase.Modification4B);

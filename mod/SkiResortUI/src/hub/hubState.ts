@@ -66,6 +66,9 @@ export const buildOpen$ = bindLocalValue<boolean>(false);
 export const dockMore$ = bindLocalValue<boolean>(false);
 /** The snow shed width started last (the Safety family's ONE shed tile stands for it; hubRules.shedTileId). "" = none yet. */
 export const shedLast$ = bindLocalValue<string>("");
+/** the sign kind placed last (the Safety family's Signs tile starts it again; bindings.ts SignToolState.kinds). "" = none yet: the
+ *  first kind offered. Local only; a UI reload resets it. */
+export const signLast$ = bindLocalValue<string>("");
 /** The lift type (LiftTypeDef.Id) started last. The Lifts tiles stand for it (hubRules.liftTileType); "" = none yet: the
  *  first complete type. Local only, nothing saved; a UI reload resets it. */
 export const liftTypeLast$ = bindLocalValue<string>("");
@@ -146,7 +149,6 @@ export const focused$ = bindLocalValue<FocusedRow>(NO_FOCUS);
  *  list is pushed only while the panel is open). */
 export function applyWorldPick(pick: WorldPick): void {
   if (pick.kind !== WORLD_PICK_KIND.Trail || sameEntity(pick.entity, NULL_ENTITY)) return;
-  todayOpen$.update(false);
   syncCardOpen$.update(false);
   areaListOpen$.update(false);
   problemsOpen$.update(false);

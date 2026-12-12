@@ -39,7 +39,7 @@
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
 *            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass)
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -1264,6 +1264,20 @@ R111.push(["r111-08-trail-picked-cat-track-1080", 1080, { scenario: PICK, view: 
 R111.push(["r111-09-history-page2-1080", 1080, { scenario: ASH, view: 6, page: 2 }]);
 R111.push(["r111-10-lodge-dock-1080", 1080, { scenario: "r25 dock: vanilla lodge", view: 0 }]);
 
+// r114 (contract 100): the Safety family with the Signs tile, its tooltip, the Signs dock (North American, European, the rope line), Safety
+// without the tile (no kind offered). 1080, 2160 and 1080 at text scale 1.25. `--list=r114` picks this list.
+const R114 = [];
+for (const [h, tag, fs] of [[1080, "1080", 1], [2160, "2160", 1], [1080, "1080-fs125", 1.25]]) {
+  R114.push(
+    [`r114-01-safety-signs-tile-${tag}`, h, { scenario: ASH, view: 0, tab: "safety", fs }],
+    [`r114-02-signs-tile-tip-${tag}`, h, { scenario: ASH, view: 0, tab: "safety", hover: "Signs", fs }],
+    [`r114-03-dock-north-american-${tag}`, h, { scenario: "r114 dock: signs, North American", view: 0, fs }],
+    [`r114-04-dock-european-${tag}`, h, { scenario: "r114 dock: signs, European", view: 0, fs }],
+    [`r114-05-dock-rope-${tag}`, h, { scenario: "r114 dock: signs, rope line", view: 0, fs }],
+    [`r114-06-safety-no-signs-${tag}`, h, { scenario: "r114: signs not offered", view: 0, tab: "safety", fs }],
+  );
+}
+
 async function shots(b, base, dir, list) {
   fs.mkdirSync(dir, { recursive: true });
   for (const [file, h, p0] of list) {
@@ -1531,6 +1545,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r37")) { await shots(b, base, path.resolve(shotsArg), R37); return 0; }
     if (shotsArg && process.argv.includes("--list=r65")) { await shots(b, base, path.resolve(shotsArg), R65); return 0; }
     if (shotsArg && process.argv.includes("--list=r103")) { await shots(b, base, path.resolve(shotsArg), R103); return 0; }
+    if (shotsArg && process.argv.includes("--list=r114")) { await shots(b, base, path.resolve(shotsArg), R114); return 0; }
     if (shotsArg && process.argv.includes("--list=r111")) { await shots(b, base, path.resolve(shotsArg), R111); return 0; }
     if (shotsArg && process.argv.includes("--list=r47")) { await shots(b, base, path.resolve(shotsArg), R47); return 0; }
     if (shotsArg && process.argv.includes("--list=r33")) { await shots(b, base, path.resolve(shotsArg), R33); return 0; }

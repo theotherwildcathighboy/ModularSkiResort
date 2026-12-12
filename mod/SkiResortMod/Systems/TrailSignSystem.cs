@@ -6,7 +6,7 @@
 //     ClearSystem destroys every PrefabRef entity on a load, so a save holds no sign and a load starts with none: the first pass after the
 //     load stands them again from the trails. No search tree: not clickable, no bulldoze, no overlap.
 //   * Input: TrailSystem.Trails() (shapes, kinds, flags: FlagSignsOff = none of the trail's own signs), the catalog's band and grade per
-//     trail, DisplayState.Scheme and the lift stations. Checked every CheckEveryFrames frames by a cheap input hash; a settled change
+//     trail, DisplayState.Scheme, the lift stations and PlacedSignSystem.Revision (hand-placed signs). Checked every CheckEveryFrames frames by a cheap input hash; a settled change
 //     re-plans every trail on a worker thread and re-stands only the trails whose spots moved (TrailSignRules.Key per trail).
 //     TrailSignSystem.Plan.cs holds the settle rule, the worker and the obstacles (buildings, props, trees).
 //   * Work is spread: at most MaxCreatesPerFrame signs stood and MaxDeletesPerFrame removed per frame.
@@ -343,6 +343,7 @@ namespace SkiResortMod.Systems
             }
             U((uint)m_Trails.Version);   // shapes, kinds, flags (FlagSignsOff), trails made or deleted
             U((uint)DisplayState.Scheme);
+            U((uint)PlacedSignSystem.Revision);   // P14: a hand-placed sign made, moved or removed (the obstacle job keeps clear of it)
             bool names = JunctionSignSeam.NamesAvailable;
             // the looks: each trail's difficulty marker and pole (not the catalog's revision: it moves with facts the signs never read)
             for (int i = 0; i < trails.Count; i++)

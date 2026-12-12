@@ -516,8 +516,8 @@ function run(srcDir) {
       ITEMS.BUILD_GROUPS.filter((g) => g.includes("safetyFence")).map((g) => g.length), ITEMS.BUILD_ITEM_ICON.safetyFence === "assetdb://global/0e897d5b08f9709ec85c012e572319b5"],
     ["fence", "safety", false, "safety", [1], true]);
   eq("T17.4 familyOfItem of an unknown id / null", [R.familyOfItem("nope", META), R.familyOfItem(null, META)], [null, null]);
-  eq("T17.5 the Trails order (r28): Trail, Cat track, Trees, Planner; no Bowl tile (a Mode chip of the trail tool); the tool tiles Trees, Planner, Merge",
-    [ITEMS.TRAILS_ORDER, Object.keys(ITEMS.TOOL_TILE_GLYPH)], [["runGroomed", "runCatTrack", "trees", "planner"], ["trees", "planner", "merge"]]);
+  eq("T17.5 the Trails order (r28): Trail, Cat track, Trees, Planner; no Bowl tile (a Mode chip of the trail tool); the tool tiles Trees, Planner, Merge, Signs (r114, Safety)",
+    [ITEMS.TRAILS_ORDER, Object.keys(ITEMS.TOOL_TILE_GLYPH)], [["runGroomed", "runCatTrack", "trees", "planner"], ["trees", "planner", "merge", "signs"]]);
   eq("T17.6 every family has an icon: a card or a glyph card; Lifts the chairlift line card, Safety the Patrol HQ card (no placeholder glyph)",
     [R.BUILD_FAMILIES.map((f) => !!ITEMS.FAMILY_ICON[f] !== !!ITEMS.FAMILY_GLYPH[f]), ITEMS.FAMILY_ICON.lifts === ITEMS.BUILD_ITEM_ICON.lift,
       ITEMS.FAMILY_ICON.safety === ITEMS.BUILD_ITEM_ICON.patrolHQ, Object.keys(ITEMS.FAMILY_GLYPH)], [R.BUILD_FAMILIES.map(() => true), true, true, []]);
@@ -1134,9 +1134,10 @@ function run(srcDir) {
   // limit is a decision with its reason in this comment. r31: the Buildings view (r30) joins at its merged size, 245, plus 3 % (the
   // r31 sweep cut MERGED_FOLD_TIP, LIFT_EDIT_TIP and RUN_PROPS_UNPAID and shortened the Buildings tooltips first). r33: 253 -> 307 (+54) for
   // BUILDINGS_TIP[TooFar] (53 characters, the reach a Not counted merged row lacked in game), 298 used plus 3 %. HUB_BUDGET_PRINT=1
-  // prints every view's count.
+  // prints every view's count. r114: build 3100 -> 3300 for the Safety family's Signs tile and dock (its name, its one fact, the dock's two row
+  // labels: 120 characters), 3199 used plus 3 %.
   {
-    const HUB_TEXT_BUDGET = { overview: 17300, trails: 10500, lifts: 2450, guests: 5650, buildings: 307, money: 5200, history: 2250, build: 3100, tools: 12500 };
+    const HUB_TEXT_BUDGET = { overview: 17300, trails: 10500, lifts: 2450, guests: 5650, buildings: 307, money: 5200, history: 2250, build: 3300, tools: 12500 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -1851,8 +1852,8 @@ function run(srcDir) {
           if (m[1] !== "none" && m[1] !== "rgb(240,251,255)") gBad.push(`${g}: color ${m[1]} (a mask glyph is one color, rgb(240,251,255))`);
         }
       }
-      const R25_GLYPHS = ["bowl.svg", "groomed.svg", "lifttool.svg", "lights.svg", "merge.svg", "parkBox.svg", "parkBoxWide.svg", "parkKickL.svg", "parkKickM.svg", "parkKickS.svg", "parkPipe.svg",
-        "parkRail.svg", "parkRailKink.svg", "planner.svg", "shed.svg", "skiway.svg", "snowmaking.svg", "tree.svg"];   // r111: the trail row toggles
+      const R25_GLYPHS = ["bowl.svg", "caution.svg", "groomed.svg", "lifttool.svg", "lights.svg", "merge.svg", "parkBox.svg", "parkBoxWide.svg", "parkKickL.svg", "parkKickM.svg", "parkKickS.svg", "parkPipe.svg",
+        "parkRail.svg", "parkRailKink.svg", "planner.svg", "rope.svg", "shed.svg", "signMerge.svg", "signs.svg", "skiway.svg", "slow.svg", "snowmaking.svg", "tree.svg"];   // r111: the trail row toggles; r114: the Signs tile and the hazard signs
       const gImported = [...iconSrc.matchAll(/from "\.\/toolGlyphs\/([\w-]+\.svg)"/g)].map((m) => m[1]).sort();
       const strip = ["BuildStrip.tsx", "BuildDock.tsx", "QuickRunsControls.tsx"].map((n) => fs.readFileSync(path.join(srcDir, "hub", n), "utf8")).join("\n");
       const toolButtons = (strip.match(/button: cx\(styles\.toolButton\b/g) || []).length;
@@ -1879,10 +1880,10 @@ function run(srcDir) {
       }
       eq("T42.22 no opacity on text: no hub rule sets font-size and opacity together", textOpacity, []);
     }
-    eq("T42.12 icon SVGs: 10 files plus the 4 European rating icons (T162 rev. 2: green or blue, red, black, ski route), every one imported by hubIcons.ts, well-formed, colors only from the on-dark tokens", [svgs, imported, svgBad],
-      [["black.svg", "blue.svg", "closed.svg", "dblack.svg", "eublack.svg", "eugreenblue.svg", "eured.svg", "euroute.svg", "green.svg", "lift.svg", "open.svg",
+    eq("T42.12 icon SVGs: 10 files plus the 6 European rating icons (T162 rev. 2: green or blue, red, black, ski route; r114: the green and the blue disc of the Signs dock), every one imported by hubIcons.ts, well-formed, colors only from the on-dark tokens", [svgs, imported, svgBad],
+      [["black.svg", "blue.svg", "closed.svg", "dblack.svg", "eublack.svg", "eublue.svg", "eugreen.svg", "eugreenblue.svg", "eured.svg", "euroute.svg", "green.svg", "lift.svg", "open.svg",
         "openpatchy.svg", "patchy.svg", "school.svg"],
-        ["black.svg", "blue.svg", "closed.svg", "dblack.svg", "eublack.svg", "eugreenblue.svg", "eured.svg", "euroute.svg", "green.svg", "lift.svg", "open.svg",
+        ["black.svg", "blue.svg", "closed.svg", "dblack.svg", "eublack.svg", "eublue.svg", "eugreen.svg", "eugreenblue.svg", "eured.svg", "euroute.svg", "green.svg", "lift.svg", "open.svg",
         "openpatchy.svg", "patchy.svg", "school.svg"], []]);
     // The harness base scenario sends the contract number. A stale one shows the mismatch card in every harness scenario, and the
     // layout test then fails with "reading 'click'" instead of a clear message (round 620 hit this). The harness sits next to src/;
@@ -2139,6 +2140,40 @@ function run(srcDir) {
         R.dockFamily("merge", null, META, HAS), R.dockFamily("vanilla", "sign", META, HAS), R.dockFamily("vanilla", "patrolHQ", META, HAS),
         R.dockFamily("vanilla", "safetyFence", META, HAS), R.dockFamily("vanilla", "baseStationGondola", META, HAS)],
       ["trails", "trails", "services", "lifts", "lifts", null, "lodges", null, "safety", "safety", "lifts"]);
+    // T114 (r114, contract 100): the hand-placed signs. The object tool on one of our sign props is the "signs" tool of the Safety family:
+    // after our own tools (they replace the object tool anyway), before any lit tile and the merge overlay; a close sends placeSign("").
+    eq("T114.1 dockTool: the object tool on a sign is \"signs\"; the planner, trees, lift, trail and cat track tools win; it beats a lit tile and the merge overlay",
+      [R.dockTool(di({ sign: true })), R.dockTool(di({ sign: true, tree: true })), R.dockTool(di({ sign: true, liftTool: true })),
+        R.dockTool(di({ sign: true, activeId: "runGroomed", trail: tr(false, false) })), R.dockTool(di({ sign: true, catDelete: true })),
+        R.dockTool(di({ sign: true, activeId: "lodgeMid", activeKind: "lodge" })), R.dockTool(di({ sign: true, merge: true })), R.dockTool(di({ sign: false }))],
+      ["signs", "trees", "liftLine", "trail", "catTrack", "signs", "signs", null]);
+    eq("T114.2 dockFamily: the signs are Safety's", R.dockFamily("signs", null, ITEMS.BUILD_ITEMS, new Set(["safety"])), "safety");
+    eq("T114.3 closeCancel: a close stops the sign tool, beside any other engaged tool",
+      [R.closeCancel({ activeId: null, tree: false, quickRuns: false, liftTool: false, catDelete: false, sign: true }),
+        R.closeCancel({ activeId: null, tree: true, quickRuns: false, liftTool: false, catDelete: false, sign: true, merge: true })],
+      [["sign"], ["tree", "merge", "sign"]]);
+    {
+      const stripSrc = fs.readFileSync(path.join(srcDir, "hub", "BuildStrip.tsx"), "utf8");
+      const dockSrc = fs.readFileSync(path.join(srcDir, "hub", "BuildDock.tsx"), "utf8");
+      eq("T114.4 the strip: a close sends placeSign(\"\"), the Signs tile toggles, Safety carries the tile while C# offers a kind; the dock has the Signs cells",
+        [stripSrc.includes('else if (act === "sign") hubTriggers.placeSign("");'), stripSrc.includes('if (signOn) { hubTriggers.placeSign(""); return; }'),
+          stripSrc.includes('if (f === "safety") return signTile ? [...mine, "signs"] : mine;'), dockSrc.includes('case "signs": return d ? signCells(d.signs, t) : [];')],
+        [true, true, true, true]);
+      // Every kind C# can offer (PlacedSignRules.Kinds ids) has its dock art and its name; markers draw in color, hazard signs as masks.
+      const csRules = path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "PlacedSignRules.cs");
+      if (fs.existsSync(csRules)) {
+        const csKinds = [...fs.readFileSync(csRules, "utf8").matchAll(/new PlacedSignKind\("(\w+)",[^,]+,[^,]+,[^,]+,[^,]+, (true|false),/g)].map((m) => [m[1], m[2] === "true"]);
+        const iconSrc = fs.readFileSync(path.join(srcDir, "hub", "hubIcons.ts"), "utf8");
+        const textSrc = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
+        const artBad = [], nameBad = [];
+        for (const [id, marker] of csKinds) {
+          const art = new RegExp(`\\n  ${id}: \\{ src: \\w+, mask: (true|false), wide: (true|false) \\}`).exec(iconSrc);
+          if (!art || (art[1] === "true") === marker) artBad.push(id);
+          if (!new RegExp(`[\\s{]${id}: (BAND_NAME\\[[1-4]\\]|EU_CLASS_NAME\\[[1-5]\\]|\\["SkiResort\\.Hub\\.SIGN_KIND\\[\\w+\\]")`).test(textSrc)) nameBad.push(id);
+        }
+        eq("T114.5 every C# sign kind (13) has its dock art (a marker in color, a hazard sign a mask) and its name", [csKinds.length, artBad, nameBad], [13, [], []]);
+      }
+    }
     // dockLayout: rows of DOCK_COLUMNS, a wide cell spans both, rows past DOCK_ROWS go to the fold's page
     eq("T246.10 dock: the trail tool (Mode, Groomed / Snowmaking, Night lights / Signs) -> two rows + a fold of 1",
       R.dockLayout([1, 1, 1, 1, 1], false), { rows: [[0, 1], [2, 3]], fold: true, hidden: 1, dropped: 0 });
@@ -3257,9 +3292,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 99, true]);
+      [true, 100, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

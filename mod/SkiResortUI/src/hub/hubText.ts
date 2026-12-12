@@ -79,6 +79,9 @@ export const HUB_LOC = {
   /* the Merge tile's tooltip (Lodges; was the status-line toggle, contract 37; its first line is MERGE_OVERLAY) and the green / gray legend */
   mergeTileFact: ["SkiResort.Hub.MERGE_TILE[Fact]", "A landmark, signature or recreation building near the trails can serve as a lodge"],
   mergeTileArmed: ["SkiResort.Hub.MERGE_TILE[Armed]", "Outlined buildings can join this ski area as lodges"],
+  // Contract 100: the Safety family's Signs tile
+  signsTool: ["SkiResort.Hub.SIGNS_TILE[Name]", "Hand-placed signs"],
+  signsTileFact: ["SkiResort.Hub.SIGNS_TILE[Fact]", "Signs you place stay when a trail's own signs are off. Trail signs keep clear of them."],
   mergeLegendFits: ["SkiResort.Hub.MERGE_LEGEND[Fits]", "Tier fits"],
   mergeLegendTooSmall: ["SkiResort.Hub.MERGE_LEGEND[TooSmall]", "Too small"],
 
@@ -828,6 +831,8 @@ export const HUB_LOC = {
   dockWater: ["SkiResort.Hub.DOCK[Water]", "Water"],
   dockGarbage: ["SkiResort.Hub.DOCK[Garbage]", "Garbage"],
   dockSigns: ["SkiResort.Hub.DOCK[SignsTip]", "A new trail gets its own trail signs at its junctions."],
+  dockDifficulty: ["SkiResort.Hub.DOCK[Difficulty]", "Difficulty"],   // the Signs dock's rows
+  dockHazard: ["SkiResort.Hub.DOCK[Hazard]", "Hazard"],
   dockParkTip: ["SkiResort.Hub.DOCK[ParkTip]", "Terrain park features go on one groomed trail."],
   // contract 98: the pending trail's Create and Cancel cells, and why Create is off (C# DrawRun.pendingBlock; money reads
   // mergeCardNoMoney; a stroke too long or not finite has no tip, the cursor tooltip says it)
@@ -1799,6 +1804,7 @@ export const BUILD_LABEL: Readonly<Record<string, LocEntry>> = {
   trees: ["SkiResort.Hub.BUILD_LABEL[Trees]", "Trees"],
   planner: ["SkiResort.Hub.BUILD_LABEL[Planner]", "Planner"],
   merge: ["SkiResort.Hub.BUILD_LABEL[Merge]", "Merge"],
+  signs: ["SkiResort.Hub.BUILD_LABEL[Signs]", "Signs"],   // the Safety family's Signs tile
 };
 
 /* Band names (the drawing tooltip's keys), index = band 0..4. */
@@ -1819,6 +1825,20 @@ export const EU_CLASS_NAME: readonly LocEntry[] = [
   ["SkiResort.EuClass[Black]", "Black piste"],
   ["SkiResort.EuClass[Route]", "Ski route"],
 ];
+
+/* Contract 100: the Signs dock's kind names (bindings.ts SignToolState.kinds). A marker reads its rating's name (BAND_NAME, EU_CLASS_NAME). */
+const SIGN_KIND_NAME: Readonly<Record<string, LocEntry>> = {
+  naGreen: BAND_NAME[1], naBlue: BAND_NAME[2], naBlack: BAND_NAME[3], naDouble: BAND_NAME[4],
+  euGreen: EU_CLASS_NAME[1], euBlue: EU_CLASS_NAME[2], euRed: EU_CLASS_NAME[3], euBlack: EU_CLASS_NAME[4], euRoute: EU_CLASS_NAME[5],
+  caution: ["SkiResort.Hub.SIGN_KIND[Caution]", "Caution"],
+  slow: ["SkiResort.Hub.SIGN_KIND[Slow]", "Slow"],
+  merge: ["SkiResort.Hub.SIGN_KIND[Merge]", "Merge"],
+  rope: ["SkiResort.Hub.SIGN_KIND[Rope]", "Rope line"],
+};
+/** A sign kind's name; an unknown id (a newer C#) reads as its id. */
+export function signKindEntry(id: string): LocEntry {
+  return SIGN_KIND_NAME[id] ?? ["", id];
+}
 
 export function euClassEntry(euClass: number): LocEntry {
   return EU_CLASS_NAME[euClass] ?? HUB_LOC.pending;
