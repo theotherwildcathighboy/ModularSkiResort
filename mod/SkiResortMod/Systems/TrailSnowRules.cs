@@ -3,7 +3,8 @@
 //
 // A trail is cut into segments of SkiTrail.m_StepCm (10 m) of arc, in skiing direction. Each segment keeps:
 //   - Made: the made pack (m, a float live; SkiTrailSnow.m_DepthMm saves it in whole mm). It melts at the segment's own air (PackMeltM) and
-//     the guns build it (PackStep) where the trail has them. Natural snow is not ours: the vanilla grid holds it, read per segment.
+//     the guns build it (PackStep) where the trail has them. Natural snow is not ours: the vanilla grid holds it as fallen, read per
+//     segment (RawNatural, runtime); Natural is that snow settled (RunSnowRules.SettleStepM, runtime, never saved: see RunSnowRules).
 //   - the effective depth = max(natural, made): the cat-track precedent (TrackMadeSnow). Made snow on top of natural snow is not added,
 //     so a grid read that already holds injected snow (a legacy run under the trail) is never counted twice.
 //   - the gun state per segment (a segment whose natural pack reaches the stop depth stops its guns at once, its neighbors run on),
@@ -59,6 +60,7 @@ namespace SkiResortMod.Systems
         public float BottomY, TopY;
         // the saved fields, live
         public float[] Made, Natural, Wear;
+        public float[] RawNatural;     // runtime only: the grid's as-fallen depth at the last read (NaN = none this load); Natural is it settled
         public int[] GroomFrame, IceFrame, Flags, Aux;
         public RunSnowRules.PackGun[] Gun;               // per segment: Running = the trail's guns run AND this segment is under the stop depth
         public RunSnowRules.PackGun TrailGun;            // the trail's one gun state (hysteresis on its mean pack), rebuilt at load
@@ -78,16 +80,32 @@ namespace SkiResortMod.Systems
             AtM = new float[n]; AreaM2 = new float[n]; WidthM = new float[n]; Elev = new float[n]; Grade = new float[n]; Sun = new float[n];
             Pos = new float2[n]; Band = new int[n];
             Made = new float[n]; Natural = new float[n]; Wear = new float[n];
+            RawNatural = new float[n];
+            for (int i = 0; i < n; i++)
+                RawNatural[i] = float.NaN;
             GroomFrame = new int[n]; IceFrame = new int[n]; Flags = new int[n]; Aux = new int[n];
             Gun = new RunSnowRules.PackGun[n];
         }
 
-        /// <summary>The effective depth of segment i: the larger of the natural and the made pack.</summary>
+        /// <summary>The effective depth of segment i: the larger of the settled natural snow and the made pack. The rules and the hub
+        /// read it (one depth since r121).</summary>
         public float Depth(int i) => math.max(Natural[i] > 0f ? Natural[i] : 0f, Made[i] > 0f ? Made[i] : 0f);
 
-        /// <summary>The depth of segment i as the player reads it (MeanDepthM, the hub): the made pack, or the natural snow settled
-        /// (RunSnowRules.SettledDepthM: vanilla's map never settles and reads up to 8 m). Every rule reads Depth.</summary>
-        public float ShownDepth(int i) => math.max(RunSnowRules.SettledDepthM(Natural[i] > 0f ? Natural[i] : 0f), Made[i] > 0f ? Made[i] : 0f);
+        /// <summary>The natural snow of segment i as the gun stop reads it: as fallen (the grid's depth, the 1.0.x stop) once the settled
+        /// natural snow alone holds the open bar (SkiableDepthM), else the settled depth. So the guns stop on natural snow where they did
+        /// before (2.0 m as fallen) only when that snow also opens the trail: a trail with a thin made pack never sits closed with its guns
+        /// off on 2.0-2.9 m as fallen (0.72-0.91 m settled); there the guns run on (r121). The settled depth when never read.</summary>
+        public float GunNatural(int i)
+        {
+            float settled = Natural[i] > 0f ? Natural[i] : 0f;
+            if (float.IsNaN(RawNatural[i]) || settled < RunSnowRules.SkiableDepthM)
+                return settled;
+            return math.max(settled, RawNatural[i]);
+        }
+
+        /// <summary>The snow on segment i there is to work with: the made pack or the natural snow as the gun stop reads it (GunNatural).
+        /// The gun stop and the halfpipe's snow test read it (r121).</summary>
+        public float WorkableDepth(int i) => math.max(Made[i] > 0f ? Made[i] : 0f, GunNatural(i));
     }
 
     internal static class TrailSnowRules
@@ -333,6 +351,7 @@ namespace SkiResortMod.Systems
             // the guns running on every segment that dipped under the restart line and billed 19-34 % more per open run-hour; one state per trail
             // bills like 1.0.x.
             double packSum = 0.0, coldW = 0.0, warmSum = 0.0, warmW = 0.0;
+            float settleKeep = RunSnowRules.SettleKeep(dt);   // the natural snow's settle, one exp per pass
             bool stale = !NaturalFresh(m, e.Frame);   // before this pass's read lands
             bool landed = false;
             for (int i = 0; i < m.Count; i++)
@@ -342,22 +361,38 @@ namespace SkiResortMod.Systems
                 warmW += m.AreaM2[i];
                 float made = m.Made[i] >= 0f ? m.Made[i] : 0f;   // NaN from a hand-edited save
                 m.Made[i] = math.max(0f, made - RunSnowRules.PackMeltM(p, made, air, dt));
+                // The natural snow: the grid's as-fallen depth (this pass's read, or the last one), settled (RunSnowRules.SettleStepM:
+                // the first read of a load starts at SettleStartM; fresh snow lands as fallen and settles over SettleTauHours).
+                float rawBefore = m.RawNatural[i], rawNow = rawBefore;
+                bool read = false;
                 if (natural != null && i < natural.Length && !float.IsNaN(natural[i]))
                 {
-                    m.Natural[i] = math.max(0f, natural[i]);
-                    landed = true;
+                    rawNow = math.max(0f, natural[i]);
+                    landed = read = true;
+                }
+                else if (stale && !float.IsNaN(rawBefore))
+                {
+                    // No snow-map read newer than MaxSnapshotAgeFrames (a failing readback, a disabled injection): the last natural
+                    // snow is an estimate now and melts at the segment's air like the made pack (the game's law, on the as-fallen depth).
+                    // Never kept at full depth through a summer. A NaN segment of a fresh trail (off the playable area: trails are built
+                    // inside it) keeps its value.
+                    rawNow = math.max(0f, rawBefore - RunSnowRules.PackMeltM(p, rawBefore, air, dt));
+                }
+                if (!float.IsNaN(rawNow))
+                {
+                    m.Natural[i] = RunSnowRules.SettleStepByM(float.IsNaN(rawBefore) ? float.NaN : m.Natural[i], rawBefore, rawNow, settleKeep);
+                    m.RawNatural[i] = read ? RunSnowRules.SettleRawRef(rawBefore, rawNow) : rawNow;   // the estimate's melt is no read noise
                 }
                 else if (stale)
                 {
-                    // No snow-map read newer than MaxSnapshotAgeFrames (a failing readback, a disabled injection): the last natural
-                    // snow is an estimate now and melts at the segment's air like the made pack. Never kept at full depth through a summer.
-                    // A NaN segment of a fresh trail (off the playable area: trails are built inside it) keeps its value.
+                    // never read this load (an edit carried the settled depth over without its read): melt it as is
                     float nat = m.Natural[i] >= 0f ? m.Natural[i] : 0f;
                     m.Natural[i] = math.max(0f, nat - RunSnowRules.PackMeltM(p, nat, air, dt));
                 }
                 if (builds && air <= threshold)
                 {
-                    packSum += m.AreaM2[i] * math.min(math.max(m.Made[i], m.Natural[i]), p.StopDepthM);
+                    // the gun stop reads the natural snow through GunNatural (as fallen once it holds the open bar settled)
+                    packSum += m.AreaM2[i] * math.min(math.max(m.Made[i], m.GunNatural(i)), p.StopDepthM);
                     coldW += m.AreaM2[i];
                 }
             }
@@ -378,7 +413,7 @@ namespace SkiResortMod.Systems
                 int flags = m.Flags[i] & ~SegMaking;
                 bool cold = air <= threshold;
                 // A segment whose own pack (natural snow included) is at the stop depth stops at once, whatever the trail's state
-                m.Gun[i] = m.TrailGun == RunSnowRules.PackGun.Running && math.max(made, m.Natural[i]) < p.StopDepthM - RunSnowRules.HalfQuantum * RunSnowRules.SnowHeightScaleM
+                m.Gun[i] = m.TrailGun == RunSnowRules.PackGun.Running && math.max(made, m.GunNatural(i)) < p.StopDepthM - RunSnowRules.HalfQuantum * RunSnowRules.SnowHeightScaleM
                     ? RunSnowRules.PackGun.Running : RunSnowRules.PackGun.Stopped;
                 if (available && cold)
                     m.ColdAreaM2 += m.AreaM2[i];
@@ -397,6 +432,9 @@ namespace SkiResortMod.Systems
                 {
                     m.GroomFrame[i] = unchecked((int)(e.Frame == 0u ? 1u : e.Frame));
                     gf = unchecked((uint)m.GroomFrame[i]);
+                    // the groomer packs the fresh snow: the natural snow is at its settled equilibrium after the pass
+                    if (!float.IsNaN(m.RawNatural[i]))
+                        m.Natural[i] = math.min(m.Natural[i], RunSnowRules.SettledEquilibriumM(m.RawNatural[i]));
                     m.Wear[i] = 0f;
                     flags &= ~(SegThawed | SegIcy);
                     m.IceFrame[i] = 0;
@@ -448,7 +486,7 @@ namespace SkiResortMod.Systems
                 double w = m.AreaM2[i] / TexelAreaM2;
                 float d = m.Depth(i);
                 foot += w;
-                depthW += w * m.ShownDepth(i);   // the mean shown (settled); the bars below read the depth
+                depthW += w * d;   // the mean shown: the same depth the bars read
                 if (d >= RunSnowRules.SkiableDepthM)
                     open += w;
                 if (d >= RunSnowRules.KeepDepthM)

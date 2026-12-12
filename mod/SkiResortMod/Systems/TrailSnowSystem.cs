@@ -261,7 +261,11 @@ namespace SkiResortMod.Systems
                 // So the natural snow comes along too (nearest segment by arc share). Seed carries only the made pack, and a trail that
                 // stays Measured must not read 0 natural snow until the next read (none comes during a readback outage).
                 for (int i = 0; i < m.Count && have.Count > 0; i++)
-                    m.Natural[i] = have.Natural[Math.Min(have.Count - 1, (int)((i + 0.5f) * have.Count / m.Count))];
+                {
+                    int k = Math.Min(have.Count - 1, (int)((i + 0.5f) * have.Count / m.Count));
+                    m.Natural[i] = have.Natural[k];
+                    m.RawNatural[i] = have.RawNatural[k];   // and its as-fallen read, so the settling carries on (RunSnowRules.SettleStepM)
+                }
             }
             else
                 m.State = (t.Trail.m_Flags & TrailRules.FlagOpen) != 0 ? RunSnowState.Open : RunSnowState.Closed;
@@ -361,7 +365,7 @@ namespace SkiResortMod.Systems
         private void LogStatus()
         {
             int open = 0, segs = 0;
-            float icy = 0f, bare = 0f;
+            float icy = 0f, bare = 0f, rawMax = 0f, natMax = 0f;
             foreach (TrailSnowModel m in m_Models.Values)
             {
                 if (m.State == RunSnowState.Open)
@@ -369,11 +373,17 @@ namespace SkiResortMod.Systems
                 segs += m.Count;
                 icy += m.IcyShare;
                 bare += m.BareShare;
+                for (int i = 0; i < m.Count; i++)
+                {
+                    if (!float.IsNaN(m.RawNatural[i]))
+                        rawMax = Math.Max(rawMax, m.RawNatural[i]);
+                    natMax = Math.Max(natMax, m.Natural[i]);
+                }
             }
             int n = m_Models.Count;
             Mod.Log.Info($"{Tag} [status] {n} trail(s), {segs} segment(s), {open} open; mean icy {icy / n:P0}, bare {bare / n:P0}; " +
                          $"gun season {GunSeason}; pass mean {m_PassMsSum / Math.Max(1, m_Passes):F3} ms, max {m_PassMsMax:F3} ms; " +
-                         $"{m_Resampled} resample(s) since the load");
+                         $"{m_Resampled} resample(s) since the load; natural snow deepest {natMax:F2} m settled ({rawMax:F2} m as fallen)");
         }
 
         // ------------------------------------------------------------------------------------------------------------ reads (main thread)

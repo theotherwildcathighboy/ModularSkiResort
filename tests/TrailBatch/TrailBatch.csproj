@@ -47,6 +47,7 @@
     <Compile Include="TrailEdgeFix.cs" />
     <Compile Include="TrailR110.cs" />
     <Compile Include="TrailR118.cs" />
+    <Compile Include="TrailR121.cs" />
     <!-- r21: the slide look (AvalancheLookRules) and its preview export (AvaLookPreview.cs; AVALOOK = the new look is in this tree) -->
     <Compile Include="AvaLookPreview.cs" />
     <Compile Include="AvaLook.cs" />
@@ -109,6 +110,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrail.cs" Link="SkiTrail.cs" />
     <Compile Include="TrailTrees.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailTreeRules.cs" Link="TrailTreeRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LiftTreeCorridor.cs" Link="LiftTreeCorridor.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TerrainParkRules.cs" Link="TerrainParkRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailFeature.cs" Link="SkiTrailFeature.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PlannerTrailRules.cs" Link="PlannerTrailRules.cs" />

@@ -98,6 +98,7 @@ namespace TrailBatch
             NaturalSwitchTests();   // the switch to natural clears guns + lights; billing; the join bits (NaturalRoads.cs)
             MajorRoadTests();   // no new trail across a highway or a major road (NaturalRoads.cs)
             R118Tests();   // TB-Y: chop, shown share, settled depth, sag at the outline, melt edge, light pools (TrailR118.cs)
+            R121SettleTests();   // TB-ST: the natural snow settles in the model (TrailR121.cs)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

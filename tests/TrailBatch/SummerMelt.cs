@@ -128,7 +128,7 @@ namespace TrailBatch
                 if (frame - lastRead <= RunSnowRules.MaxSnapshotAgeFrames)
                 {
                     freshInCap &= fresh;
-                    natKeptInCap &= m.Natural.All(x => Math.Abs(x - WinterNaturalM) < 1e-4f);
+                    natKeptInCap &= m.RawNatural.All(x => Math.Abs(x - WinterNaturalM) < 1e-4f);
                 }
                 else
                     sawStale |= !fresh && TrailSnowRules.ToRunSnow(m, fresh).Source == RunSnowSource.Estimated;
@@ -137,7 +137,7 @@ namespace TrailBatch
             float capH = RunSnowRules.MaxSnapshotAgeFrames / RunSnowRules.FramesPerGameHour;
             Console.WriteLine($"INFO  TB-S11 slot 4 case (no snow-map read after the first summer pass): Measured for {capH:F2} game h, " +
                               $"then Estimated; closed after {closeH:F1} h (normal summer {closeNormal:F1} h)");
-            Check(freshInCap && natKeptInCap, "TB-S11e", "within the age cap the last read is kept as Measured (the 1.0.x carry-over)");
+            Check(freshInCap && natKeptInCap, "TB-S11e", "within the age cap the last read (as fallen; r121: it settles on) is kept as Measured (the 1.0.x carry-over)");
             Check(sawStale, "TB-S11f", "after the age cap the row reads Estimated (it read Measured for good before r10)");
             Check(!float.IsNaN(closeH), "TB-S11g", $"without reads the last natural snow melts at the air and the trail closes ({closeH:F1} h)");
             Check(!float.IsNaN(closeH) && closeH <= closeNormal + capH + SnowDt + 1e-3f, "TB-S11h",
