@@ -233,6 +233,7 @@ namespace LiftBatch
             PowerJoinTests.Run(Check);
             LiftIconTests.Run(Check);
             RopePickTests.Run(Check);
+            WorldPickTests.Run(Check);   // the world pick (WP-*)
             BreakoverTests.Run(Check);
             foreach (string line in BreakoverTests.Report)
                 Console.WriteLine("ANGLE " + line);

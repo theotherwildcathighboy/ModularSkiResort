@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 97;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 98;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -769,7 +769,7 @@ namespace SkiResortMod.Systems
         internal Entity ShownSign => m_SelectedResort;
 
         /// <summary>The run the mouse is over in the hub's run list (Null = none). Validated.</summary>
-        internal Entity HoveredRun => m_HoveredRun;
+        internal Entity HoveredRun => m_HoveredRun != Entity.Null ? m_HoveredRun : m_WorldHoverRun;   // a hub row hover first, then the world hover (r112)
 
         /// <summary>Log text only (event time): the area's name, or "Not linked" for Null.</summary>
         internal string AreaLabel(Entity sign) => AreaName(sign);
@@ -904,6 +904,7 @@ namespace SkiResortMod.Systems
             InitLodgeSeats();
             AddBinding(m_Buildings);   // contract 95: every building of every area (the Buildings view and tile), panel binding, no Demand
             InitBuildings();
+            AddBinding(m_WorldPickBinding = new ValueBinding<HubWorldPick>(Group, "worldPick", default));   // contract 98: not a panel binding (HubRoot, .WorldPick.cs)
 
             // Triggers (UI → C#): bindings.ts TRIGGER.
             AddBinding(new TriggerBinding(Group, "toggleHub", OnToggleHub));
@@ -1069,6 +1070,7 @@ namespace SkiResortMod.Systems
                 ResetSkiDay();   // contract 76: no resident scan known, fresh day pushes
                 m_RunReplacedSeq = 0;
                 m_RunReplaced.Update(default);
+                ResetWorldPick();   // contract 98: no pick, no world hover
                 FollowsSuppressedClosed = FollowsSuppressedRule = FollowsSuppressedUser = FollowsSuppressedSoon = 0;
                 m_LastFollowAt = m_LastUserSelectAt = float.NegativeInfinity;
                 m_RuleSwitchedThisPass = false;
@@ -1212,6 +1214,7 @@ namespace SkiResortMod.Systems
                     m_HoverPending = false;
                     ApplyHover(m_HoverRequest);
                 }
+                ApplyWorldPick();   // a trail a world click landed on (SkiWorldPickSystem, .WorldPick.cs)
 
                 ReconcileSelection();
                 PushPanelData();

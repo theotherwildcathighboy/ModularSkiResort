@@ -580,6 +580,10 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 98 (r112 picking): the value binding `worldPick` {seq, kind, entity} (WorldPick, kind 1 = a trail).
+  A plain world click on a trail (SkiWorldPickSystem) switches the shown area, opens the hub and moves seq.
+  HubRoot (always mounted) turns a new seq into the Trails view with that trail picked (hubState.ts applyWorldPick). The camera stays.
+  `HoveredRun` also gives the world hover (the trail under the cursor while the piste map draws) after a hub row hover.
 - 97: SkiDayEvent.extra (PatrolSweep: patrol staff called in from home for tonight's sweep). It feeds the sweep line's tooltip.
 - 96: LiftRiderCount.feed (LIFT_FEED, SkiCarrierSystem.FeedOf: why a lift gets no riders). The Lifts row says so.
 - 95 (r30 buildings, DECISIONS 821): the raw value binding `buildings` for the Buildings view (the 4th of seven tiles). A row is

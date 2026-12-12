@@ -408,6 +408,11 @@ namespace SkiResortMod
             updateSystem.UpdateBefore<SkiStubCleanupSystem, Game.Objects.SubElementDeleteSystem>(
                 SystemUpdatePhase.PostTool);
 
+            // World pick: a click on a cim or a trail (SkiWorldPickSystem). PostTool is load-bearing: after DefaultToolSystem handled the
+            // click in ToolUpdate (ToolSystem.cs:255-257), so ToolSystem.selected holds vanilla's answer, and before UIUpdateSystem
+            // (SystemOrder.cs:58, :67), so a cim selection reaches SelectedInfoUISystem and a trail pick reaches the hub this frame.
+            updateSystem.UpdateAt<SkiWorldPickSystem>(SystemUpdatePhase.PostTool);
+
             // Every prefab of this mod open at each Game-mode load. Modification1 is load-bearing: vanilla's Unlock All phase, its Unlock
             // events flush through ModificationBarrier1 (SystemOrder.cs:86, :106). It runs paused or not.
             updateSystem.UpdateAt<SkiUnlockSystem>(SystemUpdatePhase.Modification1);

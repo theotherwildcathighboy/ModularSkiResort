@@ -175,6 +175,7 @@ namespace SkiTestBridge
                 case "tourism": return TourismCommand(args);
                 case "meltprobe": return MeltProbeCommand(args);
                 case "vfxprobe": return VfxProbeCommand(args);
+                case "worldpick": return WorldPickCommand(args);   // world pick: state, aimCim, aimTrail (TestBridgeSystem.WorldPick.cs)
                 case "shed": return ShedCommand(args);   // 1.1 r24 snow sheds: status, edges, hosts under, traffic under (TestBridgeSystem.Shed.cs)
                 case "windows": return WindowsCommand(args);   // 1.1 r23: _Win lit share (presence read / forced set, texture census; TestBridgeSystem.R23.cs)
                 case "looks": return LooksCommand(args);   // look A/Bs: lodge mesh, tram-station lights (TestBridgeSystem.Looks.cs; r21 removed spray + rock)

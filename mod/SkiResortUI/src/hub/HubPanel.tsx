@@ -122,8 +122,9 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   useEffect(() => {
     const f = focused$.value;
     if (f.kind !== "none") {
+      // A run runs$ does not hold yet stays picked (a world pick opens the hub before its list is pushed)
       const still = f.kind === "run"
-        ? runsOf(runs, shownSign).some((r) => sameEntity(r.entity, f.entity))
+        ? runsOf(runs, shownSign).some((r) => sameEntity(r.entity, f.entity)) || !(runs ?? []).some((r) => sameEntity(r.entity, f.entity))
         : liftsOf(lifts, shownSign).some((l) => sameEntity(l.entity, f.entity) && sameEntity(l.top, f.top));
       if (!still) focused$.update(NO_FOCUS);
     }

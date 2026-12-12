@@ -183,6 +183,9 @@
     <!-- The lift tool's section pick by the rope (DECISIONS 591, F1): ray vs rope polyline within a screen-space tolerance. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftRopePick.cs" Link="LiftRopePick.cs" />
     <Compile Include="RopePickTests.cs" />
+    <!-- r112 world pick (playtest 12-11 P8 / P9): ray vs cim capsule, the terrain march, the outline pick, the priority (WP-1..WP-10). -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\WorldPickRules.cs" Link="WorldPickRules.cs" />
+    <Compile Include="WorldPickTests.cs" />
     <!-- Breakover pairs and train kinds (phase B1): RopeAngles, the caps, the planner's pair repair, kinds with hysteresis (AL-12..14, BO, HD, CO). -->
     <Compile Include="BreakoverTests.cs" />
     <Compile Include="TramSaddleTests.cs" />

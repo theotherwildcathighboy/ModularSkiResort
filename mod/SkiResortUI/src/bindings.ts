@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 97;
+export const HUB_CONTRACT = 98;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -368,6 +368,18 @@ export interface RunReplaced {
   seq: number;
   from: Entity;
   to: Entity;
+}
+
+/** Contract 98: WorldPick.kind. */
+export const WORLD_PICK_KIND = { Trail: 1 } as const;
+
+/** Contract 98: the last world click that landed on a trail (SkiWorldPickSystem). C# already switched the shown ski area to the
+ *  trail and opened the hub. A new seq turns into the Trails view with that trail picked (hubState.ts applyWorldPick, from HubRoot).
+ *  seq 0 = none (reset at every load). kind: WORLD_PICK_KIND. */
+export interface WorldPick {
+  seq: number;
+  kind: number;
+  entity: Entity;
 }
 
 /** Contract 70: the Trail tile's option row. Active while the trail tool is open. `bowl` = the tool's bowl brush (else a stroke
@@ -1964,6 +1976,7 @@ export const BINDING = {
   lodgeParking: "lodgeParking",  // contract 29: car spaces per road lodge
   lodgeSeats: "lodgeSeats",  // contract 80: seats and people inside per lodge
   runReplaced: "runReplaced",  // contract 32: a re-emitted run's old and new entity
+  worldPick: "worldPick",  // contract 98: a world click on a trail (always observed: HubRoot)
   drawRun: "drawRun",  // contract 33: the Run tile's option row
   keyHints: "keyHints",  // contract 93: the player's keys for the build dock's status line
   mergeCard: "mergeCard",  // contract 35: the merge card
@@ -2128,6 +2141,7 @@ export const FALLBACK = {
   lodgeParking: EMPTY_LODGE_PARKING,
   lodgeSeats: EMPTY_LODGE_SEATS,
   runReplaced: { seq: 0, from: NULL_ENTITY, to: NULL_ENTITY } as RunReplaced,
+  worldPick: { seq: 0, kind: 0, entity: NULL_ENTITY } as WorldPick,
   drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL_ENTITY, parkTrailName: "" } as DrawRun,
   keyHints: { trail: "", liftLine: "", build: "", catTrack: "", catDelete: "", skiWay: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "" } as KeyHints,
   mergeCard: { shown: false, building: { index: 0, version: 0 }, name: "", area: "", tier: -1, allowedMask: 0, refusal: 0, state: 6, outcome: 0, charge: [], monthly: [], near: false, geometry: true, reachM: 0, affordMask: 0 } as MergeCardState,
@@ -2204,6 +2218,8 @@ export const lodgeParking$: ValueBinding<readonly LodgeParkingRow[]> = bindValue
 export const lodgeSeats$: ValueBinding<readonly LodgeSeatRow[]> = bindValue<readonly LodgeSeatRow[]>(GROUP, BINDING.lodgeSeats, FALLBACK.lodgeSeats);
 /** Contract 32: the last re-emitted run (HubPanel moves the focus to the new entity). */
 export const runReplaced$: ValueBinding<RunReplaced> = bindValue<RunReplaced>(GROUP, BINDING.runReplaced, FALLBACK.runReplaced);
+/** Contract 98: the last world click on a trail. Not a panel binding: HubRoot reads it with the hub closed. */
+export const worldPick$: ValueBinding<WorldPick> = bindValue<WorldPick>(GROUP, BINDING.worldPick, FALLBACK.worldPick);
 /** Contract 33 (70: the Trail tile): the option row (the Runs view shows it while the trail tool is open). */
 export const drawRun$: ValueBinding<DrawRun> = bindValue<DrawRun>(GROUP, BINDING.drawRun, FALLBACK.drawRun);
 /** Contract 93: the player's keys (the build dock's key hints). Panel only (no Demand). */
