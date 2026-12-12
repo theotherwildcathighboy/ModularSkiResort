@@ -1205,6 +1205,23 @@ namespace ResortBatch
                 P(HubProblemCode.LiftLowSpan, 1, liftIndex: 1, count: 0, more: 1, detail: 0, pct: 1),
                 P(HubProblemCode.LiftLowSpan, 1, liftIndex: 2, count: 5, more: 0, detail: 29, pct: 0));
 
+            // P49b no riders: a running, powered lift (state 0) whose base no trail or lift reaches gets LiftNoRiders sev 2 with
+            // Detail = the feed (3); one reached only from lifts without riders gets sev 1, Detail 4. A lift the skiers reach (feed 1, 2),
+            // an unknown feed (0), an unpowered lift (its No power row says why) and a chairs-stopped lift get no such row.
+            x = In(1, 1, 100, 6, 2);
+            HubProblemLift way = L(0, true, true, true); way.Feed = HubRules.FeedNoWayIn;
+            HubProblemLift unfed = L(0, true, true, true); unfed.Feed = HubRules.FeedOnlyFromUnfed;
+            HubProblemLift fed = L(0, true, true, true); fed.Feed = 1;
+            HubProblemLift unknown = L(0, true, true, true);
+            HubProblemLift dark = L(0, false, true, true); dark.Feed = HubRules.FeedNoWayIn;
+            HubProblemLift stoppedNoWay = L(1, true, true, true); stoppedNoWay.Feed = HubRules.FeedNoWayIn;
+            x.Lifts = Ls(way, unfed, fed, unknown, dark, stoppedNoWay);
+            Expect("P49b no riders rows", x, o,
+                P(HubProblemCode.LiftNoPower, 2, liftIndex: 4),
+                P(HubProblemCode.LiftNoRiders, 2, liftIndex: 0, detail: 3),
+                P(HubProblemCode.LiftChairsStopped, 1, liftIndex: 5),
+                P(HubProblemCode.LiftNoRiders, 1, liftIndex: 1, detail: 4));
+
             // P50 band slots (DECISIONS 588 f): the hub draws the rows of a folded code (HubRules.FoldedCodes) as ONE line. So SortAndCut
             // counts them as one of the MaxBandRows slots and keeps every one of them. Eight slots in eleven rows (lodges off, four
             // "No power", a missing section, an unfinished line, chairs stopped, a bend, a train limit, a low span): all kept, the low span
@@ -1295,7 +1312,8 @@ namespace ResortBatch
             Eq((int)HubProblemCode.LiftBend, 30, w, "HubProblemCode.LiftBend");
             Eq((int)HubProblemCode.LiftTrainLimit, 31, w, "HubProblemCode.LiftTrainLimit");
             Eq((int)HubProblemCode.LiftLowSpan, 32, w, "HubProblemCode.LiftLowSpan");
-            Eq(Enum.GetValues(typeof(HubProblemCode)).Length, 35, w, "HubProblemCode has 35 values (append only)");
+            Eq((int)HubProblemCode.LiftNoRiders, 35, w, "HubProblemCode.LiftNoRiders");
+            Eq(Enum.GetValues(typeof(HubProblemCode)).Length, 36, w, "HubProblemCode has 36 values (append only)");
             Eq((int)HubSkiDayState.Full, 7, w, "HubSkiDayState.Full");
             Eq((int)HubSkiDayState.CutOff, 8, w, "HubSkiDayState.CutOff (r23/hub)");
             Eq(Enum.GetValues(typeof(HubSkiDayState)).Length, 9, w, "HubSkiDayState has 9 values");
@@ -1987,6 +2005,26 @@ namespace ResortBatch
                         Eq(SkiMoneyRules.LiftOperating(complete, LiftServedRule.IsPowered(p)) && !closed, byEnum, w,
                            "HK-3 Carries == LiftOperating(complete, IsPowered(p)) && !closed (" + tag + ")");
                     }
+
+            // HK-4 LiftCarriesNow: the Lifts tile counts a lift as running only when it carries riders now. Literal table: state 0
+            // carrying with no close reason runs; no power (carries false), chairs stopped (state 1), every closedWhy, and the open
+            // states 2-4 do not. The 21:44 shot: five lifts closed for the night + one without power read "6 / 6" open before.
+            Eq(HubRules.LiftCarriesNow(0, true, LiftClosedWhy.None), true, w, "HK-4 running, powered, no close: carries");
+            Eq(HubRules.LiftCarriesNow(0, false, LiftClosedWhy.None), false, w, "HK-4 no power: not running");
+            Eq(HubRules.LiftCarriesNow(1, true, LiftClosedWhy.None), false, w, "HK-4 chairs stopped: not running");
+            Eq(HubRules.LiftCarriesNow(2, true, LiftClosedWhy.None), false, w, "HK-4 section missing: not running");
+            Eq(HubRules.LiftCarriesNow(3, true, LiftClosedWhy.None), false, w, "HK-4 unfinished: not running");
+            LiftClosedWhy[] whys = { LiftClosedWhy.Player, LiftClosedWhy.NoTrail, LiftClosedWhy.Destroyed, LiftClosedWhy.Debris,
+                                     LiftClosedWhy.Opening, LiftClosedWhy.Storm, LiftClosedWhy.Night };
+            foreach (LiftClosedWhy why in whys)
+                Eq(HubRules.LiftCarriesNow(0, true, why), false, w, "HK-4 closed (" + why + "): not running");
+            int off = 0;
+            for (int i = 0; i < 5; i++)
+                if (!HubRules.LiftCarriesNow(0, true, LiftClosedWhy.Night))
+                    off++;
+            if (!HubRules.LiftCarriesNow(0, false, LiftClosedWhy.None))
+                off++;
+            Eq(off, 6, w, "HK-4 the 21:44 shot: 6 of 6 lifts carry nobody (tile 0 / 6)");
         }
 
         private static void Eq<T>(T got, T want, string where, string call)

@@ -2222,6 +2222,15 @@ $tabH: calc(24rem * var(--fontScale));
   coh-font-fit-mode: shrink;
 }
 
+// The Finances tile's net month in the game's gain / loss colors (vanilla's budget panel); the lit tile keeps its white value
+.tileValueGood {
+  color: var(--hubGood);
+}
+
+.tileValueBad {
+  color: var(--hubBad);
+}
+
 .tileCaption {
   height: 1.3em;
   max-width: 100%;

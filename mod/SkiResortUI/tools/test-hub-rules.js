@@ -653,7 +653,7 @@ function run(srcDir) {
       fs.readFileSync(path.join(srcDir, "hub", "MoneyView.tsx"), "utf8").includes('school === "noOpenGreen" ? t(HUB_LOC.schoolNoOpenGreen)'),
       fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8").includes("p.detail === 1 ? HUB_LOC.problemSchoolNoOpenRun : HUB_LOC.problemSchoolNoGreenRun")],
     ["schoolNoOpenGreen", "receiptMissingSchoolGreen", "receiptMissingSchoolGreen", true, true]);
-  // T177: the Mountain fact sheet. Pistes exclude cat tracks; longest by lengthM; snowmaking share of piste plan area; complete lifts by type.
+  // T177: the Mountain fact sheet. Pistes exclude cat tracks; longest by lengthM over every trail (cat tracks too); snowmaking share of piste plan area; complete lifts by type.
   {
     const CT = BIND.RUN_KIND.CatTrack, G = BIND.RUN_KIND.Groomed, N = BIND.RUN_KIND.Natural, LS = BIND.LIFT_STATE;
     const runs = [
@@ -666,7 +666,7 @@ function run(srcDir) {
       { state: LS.Running, type: "gondola" }, { state: LS.StationsOnly, type: "tram" }, { state: LS.Running, type: "" }];
     const m = R.mountainFacts(runs, lifts, BIND.LIFT_TYPE_IDS);
     eq("T177.1 mountainFacts", [m.pistes, m.catTracks, m.longestM, m.longestName, m.snowmakingPct, m.nightRuns, m.lifts, JSON.stringify(m.liftsByType)],
-      [3, 1, 1200, "B", 75, 1, 4, JSON.stringify([{ type: "fixedGrip", count: 1 }, { type: "gondola", count: 2 }])]);
+      [3, 1, 5000, "T", 75, 1, 4, JSON.stringify([{ type: "fixedGrip", count: 1 }, { type: "gondola", count: 2 }])]);
     const e = R.mountainFacts(null, null, BIND.LIFT_TYPE_IDS);
     eq("T177.2 mountainFacts empty", [e.pistes, e.longestM, e.longestName, e.snowmakingPct, e.lifts, e.liftsByType.length], [0, -1, "", -1, 0, 0]);
   }
@@ -1135,9 +1135,11 @@ function run(srcDir) {
   // r31 sweep cut MERGED_FOLD_TIP, LIFT_EDIT_TIP and RUN_PROPS_UNPAID and shortened the Buildings tooltips first). r33: 253 -> 307 (+54) for
   // BUILDINGS_TIP[TooFar] (53 characters, the reach a Not counted merged row lacked in game), 298 used plus 3 %. HUB_BUDGET_PRINT=1
   // prints every view's count. r114: build 3100 -> 3300 for the Safety family's Signs tile and dock (its name, its one fact, the dock's two row
-  // labels: 120 characters), 3199 used plus 3 %.
+  // labels: 120 characters), 3199 used plus 3 %. overview 17300 -> 17650 and lifts 2450 -> 2500 for the
+  // states the hub misread (Closed for the night · opens, the closed / stopped mixes, the Lifts close / open clock rows, the no-riders
+  // problem rows and tip, the Lifts tile's not-running count): about 270 and 6 characters over, plus a small margin.
   {
-    const HUB_TEXT_BUDGET = { overview: 17300, trails: 10500, lifts: 2450, guests: 5650, buildings: 307, money: 5200, history: 2250, build: 3300, tools: 12500 };
+    const HUB_TEXT_BUDGET = { overview: 17650, trails: 10500, lifts: 2500, guests: 5650, buildings: 307, money: 5200, history: 2250, build: 3300, tools: 12500 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -3110,11 +3112,12 @@ function run(srcDir) {
       [true, false, false, false, false, true]);
     const lift = (i, status) => ({ entity: en(i), status, lastRideMin: -1 });
     const ids = (...n) => new Set(n.map((i) => BIND.entityId(en(i))));
-    eq("T-life.6 todayLifts: unfinished lifts do not count; stopped wins; held for no trail or closed by the player is closed, never stopped",
+    // No lift running is closed (or night), with the stopped count; a stopped lift beside running ones is "stopped"
+    eq("T-life.6 todayLifts: unfinished lifts do not count; held for no trail or closed by the player is closed, never stopped; nothing running reads closed with its stopped count",
       [R.todayLifts([], ids()), R.todayLifts([lift(1, 4)], ids()), R.todayLifts([lift(1, 0), lift(2, 1)], ids()), R.todayLifts([lift(1, 2), lift(2, 3), lift(3, 5)], ids()),
         R.todayLifts([lift(1, 5), lift(2, 0)], ids(2)), R.todayLifts([lift(1, 0), lift(2, 5)], ids()), R.todayLifts([lift(1, 0), lift(2, 0)], ids(2)),
         R.todayLifts([lift(1, 0), lift(2, 4)], ids())],
-      [{ kind: "none" }, { kind: "none" }, { kind: "stopped", n: 1 }, { kind: "stopped", n: 2 }, { kind: "closed" }, { kind: "closedSome", n: 1 },
+      [{ kind: "none" }, { kind: "none" }, { kind: "stopped", n: 1 }, { kind: "closed", stopped: 2 }, { kind: "closed", stopped: 0 }, { kind: "closedSome", n: 1 },
         { kind: "closedSome", n: 1 }, { kind: "all" }]);
     eq("T-life.7 todayLastRide: the latest lastRideMin of the area's lifts, -1 none",
       [R.todayLastRide([]), R.todayLastRide([{ lastRideMin: 963 }, { lastRideMin: 1150 }, { lastRideMin: -1 }]), R.todayLastRide([{ lastRideMin: NaN }])],
@@ -3189,6 +3192,24 @@ function run(srcDir) {
         [R.problemVariant({ code: BIND.PROBLEM.HazardClosed }), R.problemVariant({ code: BIND.PROBLEM.HazardDebris }),
           R.problemClick({ code: BIND.PROBLEM.HazardClosed }), R.problemClick({ code: BIND.PROBLEM.HazardDebris })],
         ["hazardClosed", "hazardDebris", "runsView", "runsView"]);
+      {
+        // a running lift without riders is a problem row (the why by its detail), the geometry facts move to the lift row
+        const S = { index: 9, version: 1 };
+        const P = (code, sev, name, detail = 0) => ({ code, severity: sev, name, detail, sign: S });
+        const probs = [P(BIND.PROBLEM.LiftNoRiders, 2, "Lift 2", BIND.LIFT_FEED.NoWayIn), P(BIND.PROBLEM.LiftLowSpan, 1, "Lift 4"),
+          P(BIND.PROBLEM.LiftBend, 1, "Lift 4"), P(BIND.PROBLEM.LiftNoPower, 2, "Lift 6"), P(BIND.PROBLEM.LiftTrainLimit, 1, "Lift 5")];
+        const csH = fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "HubRules.cs"), "utf8");
+        const spread = fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "SkiLiftSpreadRules.cs"), "utf8");
+        eq("T-r122.7 LiftNoRiders: variants by feed, opens the lift; the band leaves out the geometry facts, liftFactsOf hands them to their lift row",
+          [R.problemVariant(probs[0]), R.problemVariant(P(BIND.PROBLEM.LiftNoRiders, 1, "Lift 3", BIND.LIFT_FEED.OnlyFromUnfed)), R.problemClick(probs[0]),
+            R.bandRowsOf(probs, S).map((p) => p.name), R.liftFactsOf(probs, S, "Lift 4").map((p) => p.code), R.liftFactsOf(probs, S, "Lift 2").length,
+            R.liftFactsOf(probs, { index: 8, version: 1 }, "Lift 4").length],
+          ["liftNoRidersWay", "liftNoRidersUnfed", "lift", ["Lift 2", "Lift 6"], [BIND.PROBLEM.LiftLowSpan, BIND.PROBLEM.LiftBend], 0, 0]);
+        eq("T-r122.8 C# parity: HubRules.FeedNoWayIn / FeedOnlyFromUnfed are LiftFeed NoWayIn / OnlyFromUnfed and the TS LIFT_FEED; LiftNoRiders = 35",
+          [/FeedNoWayIn = 3, FeedOnlyFromUnfed = 4;/.test(csH), /NoWayIn = 3, OnlyFromUnfed = 4 \}/.test(spread),
+            BIND.LIFT_FEED.NoWayIn, BIND.LIFT_FEED.OnlyFromUnfed, /LiftNoRiders = 35,/.test(csH), BIND.PROBLEM.LiftNoRiders],
+          [true, true, 3, 4, true, 35]);
+      }
       const hsc = harnessWin.SkiScenarios;
       const A = "Ash Flat (runs, lifts, problems)";
       const shapeOf = (rows) => rows.map((r) => Object.keys(r).sort().join(",")).filter((v, i, a) => a.indexOf(v) === i).length;
@@ -3227,21 +3248,73 @@ function run(srcDir) {
       eq("T-haz.8 closedLiftIds + todayLifts: the player's Close and any closedWhy close a lift; a storm on one of two is closedSome n 1 (1 closed, a count), on both All closed",
         [[...R.closedLiftIds([cnt(1, true, 1), cnt(2, false, 6), cnt(3, false, 0), null])], [...R.closedLiftIds(null)],
           R.todayLifts(twoRunning, R.closedLiftIds([cnt(1, false, 6), cnt(2, false, 0)])), R.todayLifts(twoRunning, R.closedLiftIds([cnt(1, false, 6), cnt(2, false, 4)]))],
-        [[BIND.entityId(E(1)), BIND.entityId(E(2))], [], { kind: "closedSome", n: 1 }, { kind: "closed" }]);
+        [[BIND.entityId(E(1)), BIND.entityId(E(2))], [], { kind: "closedSome", n: 1 }, { kind: "closed", stopped: 0 }]);
       const nightOf = (cs) => R.todayLifts(twoRunning, R.closedLiftIds(cs), R.nightLiftIds(cs));
-      eq("T-r108.1 nightLiftIds + todayLifts: every lift closed only for the night is Closed for the night; one closed by the player, a storm or one open is not; no night set keeps the old answer",
+      // No lift running with one closed for the night is the night (a storm or the player's Close on another stays its own row)
+      eq("T-r108.1 nightLiftIds + todayLifts: no lift running and one closed for the night is Closed for the night; one open is not; no night set keeps Closed",
         [[...R.nightLiftIds([cnt(1, false, 7), cnt(2, true, 7), cnt(3, false, 6), null])], [...R.nightLiftIds(null)],
           nightOf([cnt(1, false, 7), cnt(2, false, 7)]), nightOf([cnt(1, true, 1), cnt(2, false, 7)]), nightOf([cnt(1, false, 6), cnt(2, false, 7)]),
           nightOf([cnt(1, false, 7), cnt(2, false, 0)]), R.todayLifts(twoRunning, R.closedLiftIds([cnt(1, false, 7), cnt(2, false, 7)])),
           BIND.LIFT_CLOSED_WHY.Night, textOf("todayLiftsNight"), fs.readFileSync(path.join(srcDir, "hub", "TodayCard.tsx"), "utf8").includes("todayLifts(lifts, closedIds, nightIds)")],
-        [[BIND.entityId(E(1))], [], { kind: "night" }, { kind: "closed" }, { kind: "closed" }, { kind: "closedSome", n: 1 }, { kind: "closed" },
-          7, "Closed for the night", true]);
+        [[BIND.entityId(E(1))], [], { kind: "night", stopped: 0 }, { kind: "night", stopped: 0 }, { kind: "night", stopped: 0 }, { kind: "closedSome", n: 1 },
+          { kind: "closed", stopped: 0 }, 7, "Closed for the night", true]);
       const statusTsx = fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8");
-      eq("T-r117.1 areaNight: the status line reads the Today card's night (every counted lift closed only for the night); not ready, one open, one closed by the player: not night; StatusBlock uses it and says the Today word",
-        [R.areaNight(twoRunning, [cnt(1, false, 7), cnt(2, false, 7)]), R.areaNight(twoRunning, null), R.areaNight(twoRunning, [cnt(1, false, 7), cnt(2, false, 0)]),
-          R.areaNight(twoRunning, [cnt(1, true, 1), cnt(2, false, 7)]), R.areaNight([], [cnt(1, false, 7)]),
-          statusTsx.includes("areaNight(liftsOf(allLifts, sign), riders.lifts)"), statusTsx.includes("if (night) return <>{t(HUB_LOC.todayLiftsNight)}</>;")],
-        [true, false, false, false, false, true, true]);
+      const kindOf = (s) => s.kind;
+      eq("T-r117.1 areaLifts: the status line reads the Today card's state; not ready (null) reads every Running lift as running; StatusBlock uses it, never Open while no lift runs",
+        [kindOf(R.areaLifts(twoRunning, [cnt(1, false, 7), cnt(2, false, 7)])), kindOf(R.areaLifts(twoRunning, null)), kindOf(R.areaLifts(twoRunning, [cnt(1, false, 7), cnt(2, false, 0)])),
+          kindOf(R.areaLifts(twoRunning, [cnt(1, true, 1), cnt(2, false, 7)])), kindOf(R.areaLifts([], [cnt(1, false, 7)])),
+          statusTsx.includes("areaLifts(liftsOf(allLifts, sign),"), statusTsx.includes("if (lifts.kind === \"night\") return <LocText entry={HUB_FMT.statusLineNight}"),
+          statusTsx.includes("if (lifts.kind === \"closed\") return <>{t(STATUS_WORD.closed)}</>;"), R.noLiftRuns({ kind: "night", stopped: 1 }), R.noLiftRuns({ kind: "stopped", n: 1 })],
+        [ "night", "all", "closedSome", "night", "none", true, true, true, true, false]);
+      // the 21:44 shot (five closed for the night, Lift 6 no power) and every mix the Lifts row and the status line must agree on
+      {
+        const L = (i, status) => ({ entity: E(i), status, lastRideMin: 1260 });
+        const six = [L(1, 0), L(2, 0), L(3, 0), L(4, 0), L(5, 0), L(6, 1)];
+        const night5 = [cnt(1, false, 7), cnt(2, false, 7), cnt(3, false, 7), cnt(4, false, 7), cnt(5, false, 7), cnt(6, false, 0)];
+        const rows = [
+          // [lifts, counts, expected todayLifts, status line says Open?]
+          [six, night5, { kind: "night", stopped: 1 }, false],                                                   // the shot: night + 1 no power
+          [[L(1, 0), L(2, 1)], [cnt(1, false, 0), cnt(2, false, 0)], { kind: "stopped", n: 1 }, true],          // one runs, one no power
+          [[L(1, 1), L(2, 2)], [cnt(1, false, 0), cnt(2, false, 0)], { kind: "closed", stopped: 2 }, false],    // all stopped by problems
+          [[L(1, 0), L(2, 0)], [cnt(1, true, 1), cnt(2, true, 1)], { kind: "closed", stopped: 0 }, false],      // both closed by the player
+          [[L(1, 0), L(2, 0)], [cnt(1, true, 1), cnt(2, false, 7)], { kind: "night", stopped: 0 }, false],      // player + night
+          [[L(1, 0), L(2, 0), L(3, 1)], [cnt(1, true, 1), cnt(2, false, 0), cnt(3, false, 0)], { kind: "closedStopped", closed: 1, stopped: 1 }, true],
+          [[L(1, 0), L(2, 0)], [cnt(1, false, 6), cnt(2, false, 0)], { kind: "closedSome", n: 1 }, true],       // a storm on one
+          [[L(1, 0), L(2, 0)], [cnt(1, false, 0), cnt(2, false, 0)], { kind: "all" }, true],
+          [[L(1, 4)], [], { kind: "none" }, true],                                                               // unfinished only: no lift state
+        ];
+        eq("T-r122.1 todayLifts table: Today's Lifts value and the status line agree in every mix; never Open while no lift runs",
+          rows.map(([l, c]) => R.areaLifts(l, c)).concat(rows.map(([l, c]) => !R.noLiftRuns(R.areaLifts(l, c)))),
+          rows.map((r) => r[2]).concat(rows.map((r) => r[3])));
+        const tc = fs.readFileSync(path.join(srcDir, "hub", "TodayCard.tsx"), "utf8");
+        eq("T-r122.2 TodayCard words every todayLifts kind (closedStopped, night with stopped, closed with stopped)",
+          [tc.includes("case \"closedStopped\":"), tc.includes("HUB_FMT.todayNightStopped"), tc.includes("HUB_FMT.todayAllClosedStopped"),
+            textOf("todayNightStopped"), textOf("todayClosedStopped"), textOf("statusLineNight")],
+          [true, true, true, "Closed for the night · {N} stopped", "{N} closed · {M} stopped", "Closed for the night · opens {TIME}"]);
+        // the clocks (item 4): a running lift says when it closes, a night-closed one its last ride after rides today, else when it opens
+        const row = (status, m) => ({ entity: E(1), status, lastRideMin: m });
+        const W = BIND.LIFT_CLOSED_WHY;
+        eq("T-r122.3 liftClock: Closes while it takes riders, Last ride after closing today, Opens 08:00 before any ride; none when stopped or closed for another reason",
+          [R.liftClock(row(0, 975), W.None, true), R.liftClock(row(0, 1260), W.Night, true), R.liftClock(row(0, 1260), W.Night, false),
+            R.liftClock(row(0, 975), W.Storm, true), R.liftClock(row(1, 975), W.None, true), R.liftClock(row(0, -1), W.None, true),
+            R.liftClock(row(0, -1), W.Night, true), R.LIFTS_OPEN_MIN],
+          [{ kind: "closes", min: 975 }, { kind: "lastRide", min: 1260 }, { kind: "opens", min: 480 }, null, null, null, null, 480]);
+        const two = [{ entity: E(1), status: 0, lastRideMin: 975 }, { entity: E(2), status: 0, lastRideMin: 1260 }];
+        const st = (cs) => R.areaLifts(two, cs);
+        const run = (cs) => R.runningLiftIds(two, R.closedLiftIds(cs));
+        const clk = (cs, rode) => R.todayClock(two, st(cs), run(cs), rode);
+        eq("T-r122.4 todayClock: close = the latest of the lifts running now; last after rides today with none running; open before any ride at night; none otherwise",
+          [clk([cnt(1, false, 0), cnt(2, false, 0)], true), clk([cnt(1, false, 0), cnt(2, true, 1)], true), clk([cnt(1, false, 7), cnt(2, false, 7)], true),
+            clk([cnt(1, false, 7), cnt(2, false, 7)], false), clk([cnt(1, true, 1), cnt(2, true, 1)], false), R.todayClock([], { kind: "none" }, new Set(), true)],
+          [{ kind: "close", min: 1260 }, { kind: "close", min: 975 }, { kind: "last", min: 1260 }, { kind: "open", min: 480 }, null, null]);
+        const dayRules = fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "SkiDayRules.cs"), "utf8");
+        eq("T-r122.5 LIFTS_OPEN_MIN is C# SkiDayRules.LiftsOpenHour x 60; rodeToday reads the ledger's rides",
+          [/LiftsOpenHour = 8\.0[,;]/.test(dayRules), R.LIFTS_OPEN_MIN === 8 * 60, R.rodeToday({ rides: 3 }), R.rodeToday({ rides: 0 }), R.rodeToday(null)],
+          [true, true, true, false, false]);
+        eq("T-r122.6 liftsCapacitySum: the total is the sum of the capacities the rows show; '–' rows (-1) add nothing; none -> -1",
+          [R.liftsCapacitySum([{ capacityPerHour: 1800 }, { capacityPerHour: -1 }, { capacityPerHour: 1200.4 }]), R.liftsCapacitySum([{ capacityPerHour: -1 }]), R.liftsCapacitySum([])],
+          [3000, -1, -1]);
+      }
       const ord = (ns) => R.trailListOrder(ns.map((n, i) => ({ number: n, k: i }))).map((r) => `${r.number}:${r.k}`);
       eq("T-r117.2 trailListOrder: numbered trails by number (7 before 10), unnumbered (cat tracks, 0) after in C#'s order; the view sorts with it",
         [ord([0, 1, 2, 3, 4, 0, 0, 5, 6, 0, 8, 9, 10, 7]), ord([]), ord([0, 0]),
@@ -3393,9 +3466,17 @@ function run(srcDir) {
         { summitM: -1, baseM: -1, verticalM: -1, trails: -1, lifts: -1 }]);
     const ff = TM.frameFacts(ash, 5, 2010, 1400);
     eq("T-slot3.3 summit - base = vertical in the frame, and the facts go through mapFrame unchanged (trails and lifts cells, share bar set = Runs)",
-      [ff.summitM - ff.baseM === ff.verticalM, /frameFacts\(row, live \? live\.liftsComplete : -1, map\.summitM \?\? -1, map\.baseM \?\? -1\)/.test(mapTsx),
+      [ff.summitM - ff.baseM === ff.verticalM, /frameFacts\(row, live \? live\.liftsComplete : -1, map\.summitM \?\? -1, map\.baseM \?\? -1, units\.lengthImperial\)/.test(mapTsx),
         /trails: ff\.trails/.test(mapTsx) && /lifts: ff\.lifts/.test(mapTsx) && /verticalM: ff\.verticalM/.test(mapTsx)],
       [true, true, true]);
+    // The map base is the base area (not the lowest trail point): the r120 poster read 2,976 - 1,761 = 1,215 beside a printed 1,223
+    const ft = (m) => Math.round(m * 3.28084);
+    const s1 = 907.1, b1 = 536.75;   // 2,976 ft and 1,761 ft
+    const v1 = TM.frameVerticalM(s1, b1, true);
+    eq("T-r122.9 frameVerticalM: the frame vertical is its own summit minus base in the shown whole unit (feet: 2,976 - 1,761 = 1,215); bad or inverted heights -1",
+      [ft(s1), ft(b1), ft(v1), TM.frameVerticalM(907.4, 536.6, false), TM.frameVerticalM(-1, 3, true), TM.frameVerticalM(500, 600, false),
+        TM.frameFacts({ runs: 11, liftRows: 3, verticalM: 372.8 }, 5, s1, b1, true).verticalM === v1, TM.FEET_PER_METER],
+      [2976, 1761, 1215, 370, -1, -1, true, 3.28084]);
     eq("T-slot3.4 the picture's Summit and Base labels print the frame's numbers (the spot's own m only when the frame has none)",
       [mapTsx.includes("numArg(ff.summitM >= 0 ? ff.summitM : p.m, Unit.Height)"), mapTsx.includes("numArg(ff.baseM >= 0 ? ff.baseM : p.m, Unit.Height)")], [true, true]);
     // C#: one definition (ResortStats.SummitM / BaseM from RunHi / RunLo, the pair behind ResortRow.verticalM), the binding writes it unrounded,
@@ -3599,7 +3680,7 @@ function run(srcDir) {
         R.todayNewSnowCm({ newSnowCm: 21 }, null), R.todayNewSnowCm({ newSnowCm: 21 }, { known: true, summitNew24Cm: -1 })], [12, -1, -1, -1, -1]);
     eq("T-slot3.9 TodayCard: the events section shows the dash with no ledger row and 'Nothing unusual' only with one; Lifts and Last ride read the lift rows",
       [/\{!a && <div className=\{styles\.todayEvent\}>/.test(todayTsx), /\{!!a && events\.rows\.length === 0/.test(todayTsx), todayTsx.includes("todayNewSnowCm(a, report)"),
-        /todayLifts\(/.test(todayTsx) && /todayLastRide\(/.test(todayTsx)], [true, true, true, true]);
+        /todayLifts\(/.test(todayTsx) && /todayClock\(/.test(todayTsx)], [true, true, true, true]);
   }
 
   // T353c: the place pictograms. PICTO-twin: the glyph table in C# (PosterPictos.cs) and TS (trailMapRules.ts) is the same numbers between

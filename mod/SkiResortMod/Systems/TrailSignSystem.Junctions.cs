@@ -575,7 +575,8 @@ namespace SkiResortMod.Systems
             bool known = NightOf(sign, out bool night);
             double close = SkiDayRules.CloseHourOf(night);
             int lampMin = ride > 0u ? SkiLiftDayRules.LastRideMinute(close, ride) : (int)math.floor(close * 60.0);
-            lastRideMin = known ? lampMin : -1;   // no "Last ride" row while the night run is unknown
+            // no "Last ride" row while the night run is unknown; the sign posts the hub's quarter hour, the lamp keeps the exact minute
+            lastRideMin = known ? SkiLiftDayRules.PostedMinute(lampMin) : -1;
             double hour = m_Time != null ? SkiDayRules.HourOf(m_Time.normalizedTime) : 12.0;
             return JunctionSignRules.IsLampOpen(complete, powered, playerClosed, areaClosed, hour, SkiDayRules.LiftsOpenHour, lampMin);
         }

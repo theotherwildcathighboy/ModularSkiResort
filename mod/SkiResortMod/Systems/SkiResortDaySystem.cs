@@ -6,7 +6,7 @@
 //   Hooks     one call each from the system that sees the event (main thread, O(1), never per frame; each wraps its own try so a ledger fault
 //             never reaches the caller):
 //               SkiCarrierSystem.OnTopHandoff  -> NoteSkier    (first top handoff of the day: level, board, origin, a trail at the level)
-//               SkiCarrierSystem.Finish        -> NoteRunDone  (the drop of the run just finished: "vertical skied")
+//               SkiCarrierSystem.Finish        -> NoteRunDone  (the first finished run note; "vertical skied" counts per lift ride in NoteBoarded)
 //               SkiCarrierSystem.ApplyPractice -> NoteLevelUp  (a practice day moved a resident up a level)
 //               SkiRiderSystem.BoardFrom       -> NoteBoarded  (boardings at a base station and the longest observed wait)
 //               SkiRiderSystem.SeatLunch       -> NoteLunch    (lunches per area and lodge, the lodge's most at once)
@@ -64,6 +64,9 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, SkiDayArea> m_Areas = new Dictionary<Entity, SkiDayArea>();
         private readonly List<Entity> m_Signs = new List<Entity>(8), m_SignScratch = new List<Entity>(8);
         private readonly Dictionary<Entity, Entity> m_StationSign = new Dictionary<Entity, Entity>();
+        // A base station's lift rise in meters (top station height minus base station height, the largest when lifts share a base):
+        // the day's vertical per ride (NoteBoarded)
+        private readonly Dictionary<Entity, float> m_BaseRise = new Dictionary<Entity, float>();
         private readonly HashSet<Entity> m_SeenStations = new HashSet<Entity>(), m_KnownSigns = new HashSet<Entity>();
         private readonly Dictionary<long, Entity> m_SkierArea = new Dictionary<long, Entity>();
         private readonly List<SkiResortAttractivenessSystem.LiftScoreView> m_Views = new List<SkiResortAttractivenessSystem.LiftScoreView>(32);
@@ -135,6 +138,7 @@ namespace SkiResortMod.Systems
             m_Areas.Clear();
             m_Signs.Clear();
             m_StationSign.Clear();
+            m_BaseRise.Clear();
             m_RushMaxAt.Clear();
             m_SeenStations.Clear();
             m_KnownSigns.Clear();
@@ -241,8 +245,8 @@ namespace SkiResortMod.Systems
                     m_Unmapped++;
                     return;
                 }
-                area.NoteVertical(dropM);
-                Revision++;
+                // The day's vertical counts per lift ride (NoteBoarded: riders × the lift's rise); a visible ski-down no longer adds
+                // its drop, or one day would count a visible lap twice and a hidden lap once
                 if (!m_FirstRun)
                 {
                     m_FirstRun = true;
@@ -278,6 +282,8 @@ namespace SkiResortMod.Systems
                 }
                 uint wait = SkiResortDayRules.WaitFrames(m_Simulation.frameIndex, oldestReadyAt, SkiResortDayRules.LiftsOpenFrame(m_DayStart));
                 area.NoteRides(KeyOf(baseStation), count, wait, MinuteNow);
+                if (m_BaseRise.TryGetValue(baseStation, out float riseM))
+                    area.NoteRideVertical(count, riseM);   // Vertical per lift ride (NoteRunDone no longer adds the ski-down drop)
                 Revision++;
                 if (!m_FirstRide)
                 {
@@ -630,6 +636,7 @@ namespace SkiResortMod.Systems
                 Revision++;
             }
             m_StationSign.Clear();
+            m_BaseRise.Clear();
             m_Attractiveness.CopyLiftViews(m_Views);
             foreach (SkiResortAttractivenessSystem.LiftScoreView v in m_Views)
             {
@@ -639,6 +646,14 @@ namespace SkiResortMod.Systems
                     m_StationSign[v.Base] = v.Sign;
                 if (v.Top != Entity.Null)
                     m_StationSign[v.Top] = v.Sign;
+                if (v.Base != Entity.Null && v.Top != Entity.Null && EntityManager.HasComponent<Game.Objects.Transform>(v.Base)
+                    && EntityManager.HasComponent<Game.Objects.Transform>(v.Top))
+                {
+                    float rise = EntityManager.GetComponentData<Game.Objects.Transform>(v.Top).m_Position.y
+                               - EntityManager.GetComponentData<Game.Objects.Transform>(v.Base).m_Position.y;
+                    if (rise > 0f && (!m_BaseRise.TryGetValue(v.Base, out float had) || rise > had))
+                        m_BaseRise[v.Base] = rise;
+                }
             }
             foreach (Entity s in m_Signs)
             {

@@ -442,6 +442,16 @@ namespace SkiResortMod.Systems
         private readonly List<int2> m_StretchScratch = new List<int2>();
         private TrailSnowSystem TrailSnow => m_TrailSnow ?? (m_TrailSnow = World.GetExistingSystemManaged<TrailSnowSystem>());
         private SkiRiderSystem Riders => m_Riders ?? (m_Riders = World.GetExistingSystemManaged<SkiRiderSystem>());
+
+        // The skiers' feed per base station (the LiftNoRiders problem row). Unknown (0) until the carrier system exists.
+        private SkiCarrierSystem m_Carriers;
+
+        private byte FeedOf(Entity baseStation)
+        {
+            if (m_Carriers == null)
+                m_Carriers = World.GetExistingSystemManaged<SkiCarrierSystem>();
+            return m_Carriers != null ? m_Carriers.FeedOf(baseStation) : (byte)0;
+        }
         private SkiLodgeParkingSystem m_LodgeParking; // DUMP only
         // The prefab catalog's views (lodge rows for the building walk, fetched once with no per-building delegate, and station rows for
         // the per-row stub tip).
@@ -2026,9 +2036,10 @@ namespace SkiResortMod.Systems
                 int chairs = c.Chairs;
                 if (shuttleRow)
                 {
-                    // A Held (unpowered) tram carries nobody (the cabins stand at their terminals), so it adds no capacity to the area total while
-                    // its status reads No power. Status (LiftStatusOf) and the cabins count (2/2) are untouched.
-                    capacity = state == 0 && shuttle.State == ShuttleState.Running
+                    // Capacity is a property of the lift, not of the hour: any path with cabins (state 0) has it, Running or Held. A
+                    // Held tram at night kept the area total from 12,540 to 10,806 overnight. An unpowered tram (Held for power) still adds
+                    // nothing: LiftCapacityShown below drops every row that does not carry (power, the no-open-run hold).
+                    capacity = state == 0
                         ? HubRules.ShuttleCapacityPerHour(riding, typeDef.SeatsPerCarrier, (float)shuttle.PathM, typeDef.SpeedMps,
                                                           typeDef.AccelMps2, typeDef.DwellS)
                         : -1f;
@@ -2080,8 +2091,10 @@ namespace SkiResortMod.Systems
                 if (state == 0 || state == 1)
                 {
                     work.CompleteLifts++;
-                    // contract 89: a complete lift that takes no riders now (the area's "no open run" hold, or a boarding close)
-                    if (closed || (Riders != null && Riders.ClosedWhyOf(id) != LiftClosedWhy.None))
+                    // contract 89: a complete lift that takes no riders now (the area's "no open run" hold, or a boarding close); no
+                    // power or stopped chairs too (HubRules.LiftCarriesNow), so the Lifts tile never counts a lift that carries nobody
+                    LiftClosedWhy why = Riders != null ? Riders.ClosedWhyOf(id) : LiftClosedWhy.None;
+                    if (!HubRules.LiftCarriesNow(state, carries, why))
                         work.LiftsClosed++;
                     if (capacity >= 0f)
                     {
@@ -2274,7 +2287,8 @@ namespace SkiResortMod.Systems
                 ride = (uint)math.ceil(l.RideTimeS * SkiLiftDayRules.FramesPerSecond);
             if (ride == 0u)
                 return -1;
-            return SkiLiftDayRules.LastRideMinute(SkiDayRules.CloseHourOf(night), ride);
+            // Posted on the quarter hour (never later than the real last boarding)
+            return SkiLiftDayRules.PostedMinute(SkiLiftDayRules.LastRideMinute(SkiDayRules.CloseHourOf(night), ride));
         }
 
         /// <summary>NameSystem's non-empty custom name (NameSystem.cs:209-212). False for Entity.Null.</summary>
@@ -3234,6 +3248,8 @@ namespace SkiResortMod.Systems
                         IfPowered = !hasResult || !HubRules.ShowsNoPower(l.State, l.Powered) ? -1
                             : noPowerRows >= 2 ? ifAllPowered
                             : m_Attractiveness.TryAttractionIfPowered(sign, l.Entity, l.Top, out int ifPowered) ? ifPowered : -1,
+                        // The LiftNoRiders row (a running lift no skier reaches; the hub row's own LIFT_FEED, Unknown without skiers)
+                        Feed = l.HasBase ? FeedOf(l.Entity) : (byte)0,
                     });
                     m_PLiftRows.Add(k);
                 }

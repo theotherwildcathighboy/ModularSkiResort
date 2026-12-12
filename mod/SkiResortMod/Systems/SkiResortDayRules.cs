@@ -7,7 +7,7 @@
 //             DayStartFrame = the simulation frame of the last 05:00, from the frame and the time of day (TimeSystem.normalizedTime).
 //             RollOf compares two day starts: the same day, the next day, or a jump (a time-skip or a backward step: yesterday unknown).
 //   Counters  per area, ticked at the event (SkiDayArea): a skier at the first top handoff of the day (level, board, origin, "a trail at
-//             their level from that top"), boardings and the observed wait per lift, the vertical of every finished run, lessons, levels
+//             their level from that top"), boardings and the observed wait per lift, the vertical of every lift ride (riders x rise), lessons, levels
 //             gained. The skier set is capped (SkierSetCap): past it the count is a lower bound (Capped).
 //   Events    a ring of the newest EventsMax per area plus the count of the rest (SkiDayEventKind). Detectors debounce state flips
 //             (Debounced: a new state must hold HoldFrames before it counts), so a grid flicker is no event.
@@ -176,6 +176,16 @@ namespace SkiResortMod.Systems
         {
             if (dropM > 0.0 && !double.IsInfinity(dropM))
                 VerticalM += dropM;
+        }
+
+        /// <summary><paramref name="riders"/> boarded a lift that rises <paramref name="riseM"/> (top station minus base station
+        /// height): the day's vertical grows by riders × rise, the way a resort counts its vertical (per lift ride). Before, only the
+        /// visible ski-downs added their drop, so a day of hidden laps read 7 mi over 358 rides beside 33 mi over 252. A falling or
+        /// unknown rise adds nothing.</summary>
+        public void NoteRideVertical(int riders, double riseM)
+        {
+            if (riders > 0 && riseM > 0.0 && !double.IsInfinity(riseM) && !double.IsNaN(riseM))
+                VerticalM += riders * riseM;
         }
 
         public void NoteLessons(int count)

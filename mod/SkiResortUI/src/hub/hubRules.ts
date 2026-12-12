@@ -38,7 +38,23 @@ export function bandRowsOf(problems: readonly ProblemRow[] | null | undefined, s
   const out: ProblemRow[] = [];
   for (const p of problems ?? []) {
     if (!p || !sameEntity(p.sign, sign)) continue;
-    if (p.severity >= 1 && p.code !== PROBLEM.Factor && problemVariant(p) !== null) out.push(p);
+    if (p.severity >= 1 && p.code !== PROBLEM.Factor && LIFT_FACT_CODES.indexOf(p.code) < 0 && problemVariant(p) !== null) out.push(p);
+  }
+  return out;
+}
+
+/** The lift line's geometry facts (a sharp bend, a tower past its sheave train, a low span). C# lists them as dim rows; they cost
+ *  nothing in the game (shown only), so the band leaves them out (a 7 ft span read as a standing problem on every view) and the lift's
+ *  own row in the Lifts view shows them (liftFactsOf). */
+export const LIFT_FACT_CODES: readonly number[] = [PROBLEM.LiftBend, PROBLEM.LiftTrainLimit, PROBLEM.LiftLowSpan];
+
+/** The geometry facts (LIFT_FACT_CODES) of one lift row of an area, matched by the lift's row name (C# names the row `name`), in C#'s
+ *  order. */
+export function liftFactsOf(problems: readonly ProblemRow[] | null | undefined, sign: Entity | null | undefined, liftName: string): ProblemRow[] {
+  const out: ProblemRow[] = [];
+  if (!liftName) return out;
+  for (const p of problems ?? []) {
+    if (p && sameEntity(p.sign, sign) && LIFT_FACT_CODES.indexOf(p.code) >= 0 && p.name === liftName) out.push(p);
   }
   return out;
 }
@@ -71,7 +87,8 @@ export type ProblemVariant =
   | "signNoRoad" | "lodgeNoRoad"
   | "skiDaysCannotReach" | "skiDaysNoGuestsNear" | "noParkingNearLodge" | "lodgeNotSlopeside"
   | "mixedLiftTypes" | "summitLodgeNotLiftServed" | "schoolNoGreenRun" | "schoolsNotLinked"
-  | "depotNoHillLodge" | "depotNoRoad" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "hazardClosed" | "hazardDebris";
+  | "depotNoHillLodge" | "depotNoRoad" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "hazardClosed" | "hazardDebris"
+  | "liftNoRidersWay" | "liftNoRidersUnfed";
 
 export function problemVariant(p: ProblemRow): ProblemVariant | null {
   switch (p.code) {
@@ -111,6 +128,7 @@ export function problemVariant(p: ProblemRow): ProblemVariant | null {
     case PROBLEM.LiftLowSpan: return "liftLowSpan";
     case PROBLEM.HazardClosed: return "hazardClosed";   // contract 88
     case PROBLEM.HazardDebris: return "hazardDebris";
+    case PROBLEM.LiftNoRiders: return p.detail === LIFT_FEED.OnlyFromUnfed ? "liftNoRidersUnfed" : "liftNoRidersWay";
     default: return null;
   }
 }
@@ -174,7 +192,7 @@ export function problemClick(p: ProblemRow): ProblemClick {
       return "sign";
     case PROBLEM.LiftNoPower: case PROBLEM.LiftSectionMissing: case PROBLEM.LiftUnfinished:
     case PROBLEM.StationsOnly: case PROBLEM.LiftChairsStopped: case PROBLEM.MixedLiftTypes: case PROBLEM.LiftBend:
-    case PROBLEM.LiftTrainLimit: case PROBLEM.LiftLowSpan:
+    case PROBLEM.LiftTrainLimit: case PROBLEM.LiftLowSpan: case PROBLEM.LiftNoRiders:
       return "lift";
     case PROBLEM.NoLift: return "liftsView";
     case PROBLEM.NoRuns: case PROBLEM.RunsUnserved: case PROBLEM.RunsUnrateable: case PROBLEM.RunsRating:
@@ -1757,7 +1775,7 @@ export function liftsTile(row: ResortRow, live: ResortLive | null): { built: num
   if (!live || !(live.liftsComplete >= 0)) return null;
   const drawn = Math.max(row.liftRows | 0, live.liftsComplete);
   // Contract 89: a complete lift that takes no riders now (a storm hold, debris, a blocked top, the player's Close, no
-  // open run) is not open. The tile shows open / drawn; the tip names the closed count.
+  // open run; no power, chairs stopped, C# HubRules.LiftCarriesNow) is not open. The tile shows open / drawn; the tip names the count.
   const closed = Math.min(live.liftsComplete, Math.max(0, live.liftsClosed | 0));
   return { built: live.liftsComplete, drawn, open: live.liftsComplete - closed, closed };
 }
@@ -1805,14 +1823,6 @@ export function nightLiftIds(counts: ReadonlyArray<{ entity: Entity; closed: boo
   const s = new Set<string>();
   for (const c of counts ?? []) if (c && !c.closed && c.closedWhy === LIFT_CLOSED_WHY.Night) s.add(entityId(c.entity));
   return s;
-}
-
-/** the area is closed for the night: the Today card's Lifts value is "night" (every counted lift closed only for the night). The
- *  status line reads the same state, so the header never says "Open" next to "Closed for the night". counts = the liftRiders rows of
- *  the same area (null while not ready or of another area: not night). */
-export function areaNight(lifts: readonly LiftRow[], counts: ReadonlyArray<{ entity: Entity; closed: boolean; closedWhy: number } | null | undefined> | null | undefined): boolean {
-  if (!counts) return false;
-  return todayLifts(lifts, closedLiftIds(counts), nightLiftIds(counts)).kind === "night";
 }
 
 /** Unfinished lines and lone stations of an area: lift rows minus complete lifts (never below 0).
@@ -2339,7 +2349,7 @@ export function iconKeyFit(rows: readonly (readonly string[])[], pairEm: (name: 
 }
 
 /** The Mountain fold's fact sheet, the numbers a resort's web page or paper trail map lists. Inputs are one area's rows (runsOf /
- *  liftsOf of the same sign). Pistes = runs that are not cat tracks. Longest = the longest piste by lengthM (horizontal; ties: the first in
+ *  liftsOf of the same sign). Pistes = runs that are not cat tracks. Longest = the longest trail, cat tracks included, by lengthM (horizontal; ties: the first in
  *  C#'s order), "" and -1 without one. Snowmaking / night = the pistes whose feature is on (gunSpacingM / lightSpacingM > 0); the share is of
  *  the piste plan area (-1 without piste area). Lifts = complete rows only (LIFT_STATE Running or Static), counted per type in
  *  LIFT_TYPE_IDS order (an unknown type counts in `lifts` only). Nothing is recomputed that C# sends as a total (vertical, area, capacity). */
@@ -2358,13 +2368,15 @@ export function mountainFacts(runs: readonly RunRow[] | null | undefined, lifts:
   let pistes = 0, catTracks = 0, longestM = -1, longestName = "", nightRuns = 0, area = 0, gunArea = 0;
   for (const r of runs ?? []) {
     if (!r) continue;
+    // The longest of every trail the frame counts (its Trails cell counts cat tracks too), so a long green cat track in the list is
+    // never longer than the "longest trail"
+    if (r.lengthM > longestM) { longestM = r.lengthM; longestName = r.name ?? ""; }
     if (r.kind === RUN_KIND.CatTrack) { catTracks++; continue; }
     pistes++;
     const a = r.areaM2 > 0 ? r.areaM2 : 0;
     area += a;
     if (r.gunSpacingM > 0) gunArea += a;
     if (r.lightSpacingM > 0) nightRuns++;
-    if (r.lengthM > longestM) { longestM = r.lengthM; longestName = r.name ?? ""; }
   }
   const counts = new Map<string, number>();
   let complete = 0;
@@ -2438,12 +2450,20 @@ export function todayAvailable(row: ResortRow | null, live: ResortLive | null): 
   return v !== "unlinked" && v !== "noRuns" && v !== "settling" && v !== "unknown";
 }
 
-export type TodayLifts = { kind: "none" } | { kind: "all" } | { kind: "closed" } | { kind: "night" } | { kind: "stopped"; n: number } | { kind: "closedSome"; n: number };
+/** The lifts' state as ONE answer for the status line, the Today card's Lifts row and the lift rows (they never disagree).
+ *  - "all": every counted lift runs. "stopped" n / "closedSome" n / "closedStopped": some run, the others stopped / closed / both.
+ *  - "night": NO counted lift runs and at least one is closed only for the night; `stopped` = the lifts stopped by a problem (they
+ *    stay problems in the band, they never make the area read Open).
+ *  - "closed": no counted lift runs and none for the night (held for no open trail, closed by the player, a storm, or every one
+ *    stopped); `stopped` as above. "none": no counted lift. */
+export type TodayLifts = { kind: "none" } | { kind: "all" } | { kind: "closed"; stopped: number } | { kind: "night"; stopped: number }
+  | { kind: "stopped"; n: number } | { kind: "closedSome"; n: number } | { kind: "closedStopped"; closed: number; stopped: number };
 
-/** The Today card's Lifts value. Unfinished lifts do not count. A lift without power, with a missing section or with its chairs
- *  stopped is stopped. A lift held for want of an open trail (LIFT_STATUS.Closed) or closed by the player (closedIds: entityId of its
- *  base station, LiftRiderCount.closed) is closed, never stopped. Stopped wins, then all closed, then some closed. All closed and
- *  every one of them only for the night (nightIds: closedWhy Night, outside the lift hours) is "night". */
+/** The Today card's Lifts value and the status line's lift state. Unfinished lifts do not count. A lift without power, with a missing
+ *  section or with its chairs stopped is stopped. A lift held for want of an open trail (LIFT_STATUS.Closed) or closed by the player or
+ *  any closedWhy (closedIds: entityId of its base station) is closed, never stopped; of those, closedWhy Night (nightIds, outside the
+ *  lift hours) is closed for the night. A lift that is neither runs. No lift running: night when any lift is closed for the night,
+ *  else closed (one stopped lift at 21:44 read "1 stopped" under an "Open" header while nothing ran). */
 export function todayLifts(lifts: readonly LiftRow[], closedIds: ReadonlySet<string>, nightIds?: ReadonlySet<string>): TodayLifts {
   let counted = 0, stopped = 0, closed = 0, night = 0;
   for (const l of lifts) {
@@ -2456,17 +2476,95 @@ export function todayLifts(lifts: readonly LiftRow[], closedIds: ReadonlySet<str
     }
   }
   if (counted === 0) return { kind: "none" };
+  if (stopped + closed === counted) return night > 0 ? { kind: "night", stopped } : { kind: "closed", stopped };
+  if (stopped > 0 && closed > 0) return { kind: "closedStopped", closed, stopped };
   if (stopped > 0) return { kind: "stopped", n: stopped };
-  if (closed === counted) return night === counted ? { kind: "night" } : { kind: "closed" };
   if (closed > 0) return { kind: "closedSome", n: closed };
   return { kind: "all" };
 }
 
-/** The area's last ride of the day: the latest LiftRow.lastRideMin of its lifts (minutes after midnight), -1 when no lift has one. */
-export function todayLastRide(lifts: readonly LiftRow[]): number {
+/** No lift of the area runs now (todayLifts night or closed). The status line then never says "Open". */
+export function noLiftRuns(s: TodayLifts): boolean {
+  return s.kind === "night" || s.kind === "closed";
+}
+
+/** The status line's lift state of the shown area: todayLifts over its lifts and the liftRiders rows (counts) of the same area.
+ *  counts null (not ready, another area's snapshot): every complete Running lift reads running. */
+export function areaLifts(lifts: readonly LiftRow[], counts: ReadonlyArray<{ entity: Entity; closed: boolean; closedWhy: number } | null | undefined> | null | undefined): TodayLifts {
+  return todayLifts(lifts, closedLiftIds(counts), nightLiftIds(counts));
+}
+
+/** The lift hours' first chair, minutes after midnight (C# SkiDayRules.LiftsOpenHour = 8.0; test-hub-rules ties the pair). */
+export const LIFTS_OPEN_MIN = 480;
+
+/** The area's last ride of the day: the latest LiftRow.lastRideMin of its lifts (minutes after midnight), -1 when no lift has one.
+ *  `ids` (entityId of the base station) limits it to those lifts. */
+export function todayLastRide(lifts: readonly LiftRow[], ids?: ReadonlySet<string>): number {
   let m = -1;
-  for (const l of lifts) if (l && Number.isFinite(l.lastRideMin) && l.lastRideMin > m) m = l.lastRideMin;
+  for (const l of lifts) {
+    if (!l || !Number.isFinite(l.lastRideMin) || l.lastRideMin <= m) continue;
+    if (ids && !ids.has(entityId(l.entity))) continue;
+    m = l.lastRideMin;
+  }
   return m;
+}
+
+/** The clock a lift row shows beside its status. "closes": the lift takes riders now; the time is its posted last ride
+ *  (LiftRow.lastRideMin, C# SkiLiftDayRules.PostedMinute: a quarter hour). "lastRide": closed for the night after the area had rides
+ *  today (the ski day rolls at 05:00). "opens": closed for the night before any ride today (LIFTS_OPEN_MIN). null: no clock (a lift
+ *  stopped, closed for another reason, unfinished, or no time known). `why` = LiftRiderCount.closedWhy of its base station. */
+export type LiftClock = { kind: "closes" | "lastRide" | "opens"; min: number } | null;
+
+export function liftClock(row: LiftRow, why: number, rodeToday: boolean): LiftClock {
+  if (!row || row.status !== LIFT_STATUS.Running) return null;
+  if (why === LIFT_CLOSED_WHY.Night) {
+    if (!rodeToday) return { kind: "opens", min: LIFTS_OPEN_MIN };
+    return row.lastRideMin >= 0 ? { kind: "lastRide", min: row.lastRideMin } : null;
+  }
+  if (why > LIFT_CLOSED_WHY.None) return null;
+  return row.lastRideMin >= 0 ? { kind: "closes", min: row.lastRideMin } : null;
+}
+
+/** The Today card's clock row, the same rule as the rows: while a lift runs, "close" = the latest posted last ride of the
+ *  running lifts; with none running, "last" = the latest posted last ride once the area had rides today, else "open" (the first chair)
+ *  while it is closed for the night. null = the dash (closed for another reason before any ride, or no time known). */
+export type TodayClock = { kind: "close" | "last" | "open"; min: number } | null;
+
+export function todayClock(lifts: readonly LiftRow[], state: TodayLifts, runningIds: ReadonlySet<string>, rodeToday: boolean): TodayClock {
+  if (state.kind === "none") return null;
+  if (!noLiftRuns(state)) {
+    const m = todayLastRide(lifts, runningIds);
+    return m >= 0 ? { kind: "close", min: m } : null;
+  }
+  if (rodeToday) {
+    const m = todayLastRide(lifts);
+    return m >= 0 ? { kind: "last", min: m } : null;
+  }
+  return state.kind === "night" ? { kind: "open", min: LIFTS_OPEN_MIN } : null;
+}
+
+/** The Lifts view's "Capacity, all lifts": the sum of the capacities its rows show (LiftRow.capacityPerHour >= 0: a lift that
+ *  carries; "–" rows add nothing), so the total is always the rows' own sum. -1 when no row shows one. */
+export function liftsCapacitySum(lifts: readonly LiftRow[]): number {
+  let sum = 0, any = false;
+  for (const l of lifts) {
+    if (!l || !(l.capacityPerHour >= 0) || !Number.isFinite(l.capacityPerHour)) continue;
+    sum += Math.round(l.capacityPerHour);
+    any = true;
+  }
+  return any ? sum : -1;
+}
+
+/** The area had lift rides in today's ski day (the ledger day rolls at 05:00): false without a ledger row. */
+export function rodeToday(a: SkiDayArea | null | undefined): boolean {
+  return !!a && (a.rides | 0) > 0;
+}
+
+/** The base stations (entityId) of the area's lifts that take riders now: complete, Running, no closedWhy and not closed by the player. */
+export function runningLiftIds(lifts: readonly LiftRow[], closedIds: ReadonlySet<string>): Set<string> {
+  const s = new Set<string>();
+  for (const l of lifts) if (l && l.status === LIFT_STATUS.Running && !closedIds.has(entityId(l.entity))) s.add(entityId(l.entity));
+  return s;
 }
 
 /** The Today card's rows by source. LEDGER rows (from skiDay: Skiers today, Lift rides, Vertical

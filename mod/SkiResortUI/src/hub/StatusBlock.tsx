@@ -9,7 +9,9 @@
  * is the Today card (the header's History button opens it too), a chevron at its end and the hub's one selected
  * look (.buttonOn) while History shows; a second click returns to the view before. Same height, same tooltip.
  * Otherwise it stays the plain row, and an open card closes (this leaf reads the live row, so HubPanel subscribes none).
- * after the last ride the line reads "Closed for the night", the Today card's own state (hubRules.areaNight: lifts$ + liftRiders$).
+ * after the last ride the line reads "Closed for the night", the Today card's own state (hubRules.areaLifts: lifts$ + liftRiders$).
+ * The line never says "Open" while no lift runs: no lift running with one closed for the night reads "Closed for the night · opens
+ * 08:00" (hubRules.LIFTS_OPEN_MIN), any other no-lift-running mix reads "Closed"; a lift stopped by a problem stays in the band.
  * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, problems$, city$, view$, lifts$, liftRiders$.
  */
 import type { RefObject } from "react";
@@ -22,26 +24,30 @@ import type { BuildItemId, CityStats, ProblemRow, ResortLive, ResortRow } from "
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import {
-  BAND_SLOTS, areaNight, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, problemClick, problemIcon, problemVariant,
-  RULE_DIST_M, SLOPESIDE_M, statusHint, statusVariant, statusWord, todayAvailable,
+  BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
+  problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, statusHint, statusVariant, statusWord, todayAvailable,
 } from "./hubRules";
-import type { BandRow, ProblemClick, ProblemVariant } from "./hubRules";
+import type { BandRow, ProblemClick, ProblemVariant, TodayLifts } from "./hubRules";
 import { historyBack$, problemsOpen$, view$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, LODGE_BUILDING, SEASON_HINT_TEXT, SEASON_TIP_TEXT, STATUS_WORD, factorEntry } from "./hubText";
-import { Glyph, LocText, NotifIcon, Tip, TipLines, cx, depthValue, numArg, useUnits } from "./parts";
+import { Glyph, LocText, NotifIcon, Tip, TipLines, cx, depthValue, numArg, useTwelveHour, useUnits } from "./parts";
+import { clockText } from "./trailMapRules";
 import { IconText } from "./iconText";
 import { snowReportTipLines } from "./SnowReport";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
 import styles from "./hub.module.scss";
 
-function StatusSentence({ row, live, night, t }: { row: ResortRow | null; live: ResortLive | null; night: boolean; t: Translate }): JSX.Element {
+function StatusSentence({ row, live, lifts, t }: { row: ResortRow | null; live: ResortLive | null; lifts: TodayLifts; t: Translate }): JSX.Element {
+  const twelve = useTwelveHour();   // a hook: called on every render (React #300)
   const v = statusVariant(row, live);
   if (v === "unlinked") return <>{t(HUB_LOC.statusUnlinked)}</>;
   if (v === "noRuns") return <>{t(HUB_LOC.statusNoRuns)}</>;
   if (v === "settling") return <>{t(HUB_LOC.statusSettling)}</>;
   if (v === "unknown" || !row || !live) return <>{"–"}</>;
-  // The Today card's Lifts word, one state for both (never "Open" over "Closed for the night")
-  if (night) return <>{t(HUB_LOC.todayLiftsNight)}</>;
+  // The Today card's lift state, one answer for both. No lift runs: never "Open". Closed for the night says when the first chair
+  // goes; no lift running for any other reason reads Closed (a stopped lift stays a problem in the band).
+  if (lifts.kind === "night") return <LocText entry={HUB_FMT.statusLineNight} args={{ TIME: clockText(LIFTS_OPEN_MIN, twelve) ?? "–" }} />;
+  if (lifts.kind === "closed") return <>{t(STATUS_WORD.closed)}</>;
   const STATE = t(STATUS_WORD[statusWord(live.status)]);
   const OPEN = numArg(live.runsOpen, Unit.Integer);
   const TOTAL = numArg(row.runs, Unit.Integer);
@@ -58,9 +64,9 @@ function StatusSentence({ row, live, night, t }: { row: ResortRow | null; live: 
   }
 }
 
-function StatusMark({ row, live, night }: { row: ResortRow | null; live: ResortLive | null; night: boolean }): JSX.Element {
+function StatusMark({ row, live, liftsOff }: { row: ResortRow | null; live: ResortLive | null; liftsOff: boolean }): JSX.Element {
   if (row && row.kind === 1) return <Glyph src="Media/Glyphs/Warning.svg" className={cx(styles.statusMark, styles.glyphWarnTone)} />;
-  const s = !live ? -1 : night && live.status > 0 ? 1 : live.status;   // Closed for the night: the closed mark
+  const s = !live ? -1 : liftsOff && live.status > 0 ? 1 : live.status;   // No lift runs (night or closed): the closed mark
   const shape = s === 3 ? styles.openFull : s === 2 ? styles.openPartly : s >= 0 ? styles.openClosed : null;
   return (
     <div className={styles.statusMark}>
@@ -105,7 +111,7 @@ function statusTip(row: ResortRow | null, live: ResortLive | null, city: CitySta
 }
 
 /** One band row as ONE text node (one <LocText> per branch: gate R13). */
-function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
+export function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
   const NAME = p.name || "–";
   const N = numArg(p.count, Unit.Integer);
   const PCT = numArg(p.pct, Unit.Percentage);
@@ -136,6 +142,8 @@ function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
     case "stationsBaseOnly": return <LocText entry={HUB_FMT.problemStationsBaseOnly} args={{ NAME }} />;
     case "stationsTopOnly": return <LocText entry={HUB_FMT.problemStationsTopOnly} args={{ NAME }} />;
     case "liftChairsStopped": return <LocText entry={HUB_FMT.problemLiftChairsStopped} args={{ NAME }} />;
+    case "liftNoRidersWay": return <LocText entry={HUB_FMT.problemLiftNoRidersWay} args={{ NAME }} />;
+    case "liftNoRidersUnfed": return <LocText entry={HUB_FMT.problemLiftNoRidersUnfed} args={{ NAME }} />;
     case "runsUnserved": return <LocText entry={HUB_FMT.problemRunsUnserved} args={{ N }} />;
     case "runsUnrateable": return <LocText entry={HUB_FMT.problemRunsUnrateable} args={{ N }} />;
     case "runsRating": return <LocText entry={HUB_FMT.problemRunsRating} args={{ N }} />;
@@ -277,6 +285,7 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
     case "noLift": body = <LocText entry={HUB_FMT.problemTipNoLift} args={{ PCT, DIST: LIFT_SERVE, RISE: LIFT_RISE }} />; break;
     case "stationsPair": case "stationsBaseOnly": case "stationsTopOnly": body = t(HUB_LOC.problemTipStations); break;
     case "liftChairsStopped": body = t(HUB_LOC.problemTipLiftChairsStopped); break;
+    case "liftNoRidersWay": case "liftNoRidersUnfed": body = t(HUB_LOC.problemTipLiftNoRiders); break;
     case "runsUnserved": body = <LocText entry={HUB_FMT.problemTipRunsUnserved} args={{ PCT, DIST: LIFT_SERVE, RISE: LIFT_RISE }} />; break;
     case "runsUnrateable": body = t(HUB_LOC.problemTipRunsUnrateable); break;
     case "runsRating": body = t(HUB_LOC.problemTipRunsRating); break;
@@ -403,8 +412,10 @@ export function StatusBlock({ statusRef, problemsRef }: {
   const row = cur.row;
   const sign = row && row.kind === 1 ? null : row ? row.sign : null;
   const l = row ? liveOf(live, sign) : null;
-  // The riders snapshot is of the shown area; another area's (just switched) or a not-ready one reads not night
-  const night = !!sign && !!riders && riders.ready && sameEntity(riders.sign, sign) && areaNight(liftsOf(allLifts, sign), riders.lifts);
+  // The riders snapshot is of the shown area; another area's (just switched) or a not-ready one reads every Running lift as running
+  const liftState: TodayLifts = !sign ? { kind: "none" }
+    : areaLifts(liftsOf(allLifts, sign), riders && riders.ready && sameEntity(riders.sign, sign) ? riders.lifts : null);
+  const liftsOff = noLiftRuns(liftState);
   const band = foldBandRows(bandRowsOf(problems, sign));   // per-lift rows of one code fold into one
   const factors = factorRowsOf(problems, sign);
   const { slots, more } = bandSlots(band);
@@ -422,8 +433,8 @@ export function StatusBlock({ statusRef, problemsRef }: {
   const todayOpen = todayOk && view === "history";
   const statusInner = (
     <>
-      <StatusMark row={row} live={l} night={night} />
-      <div className={styles.statusText}><StatusSentence row={row} live={l} night={night} t={t} /></div>
+      <StatusMark row={row} live={l} liftsOff={liftsOff} />
+      <div className={styles.statusText}><StatusSentence row={row} live={l} lifts={liftState} t={t} /></div>
       <div className={styles.statusSpacer} />
       {/* hubui round 2: the snow pair's mark (the hub's snow icon as a glyph), so "64 cm · 88%" names itself */}
       {snow && <Glyph src="Media/Game/Climate/Snow.svg" className={styles.statusSnowGlyph} />}

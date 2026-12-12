@@ -1759,18 +1759,31 @@ export function mapFrame(f: MapFrameIn): MapFrame {
 
 /** What the frame's height, count and trail cells read, all from the hub's own values:
  *  - Summit, Base: the area's summit and base (trailMap.summitM / baseM, C# ResortStats.SummitM / BaseM: the hub's one definition).
- *  - Vertical: the hub's Vertical drop itself (ResortRow.verticalM), so the Mountain fold, the frame, the picture and the poster agree.
+ *  - Vertical: the frame's Summit minus its Base (frameVerticalM), shown only while the hub has a Vertical drop (ResortRow.verticalM).
+ *    The Mountain fold's Vertical drop starts at the lowest trail point and can read a few feet more.
  *  - Trails: ResortRow.runs, every trail the hub counts (cat tracks too), the sum the Runs tile and the share bar's counts use.
  *  - Lifts: the Lifts tile's total, the larger of the census rows (ResortRow.liftRows) and the complete lifts (liftsComplete).
  *  Summit, base and vertical are all -1 together unless the hub has a vertical. */
 export interface FrameRowIn { runs: number; liftRows: number; verticalM: number }
 export interface FrameFacts { summitM: number; baseM: number; verticalM: number; trails: number; lifts: number }
-export function frameFacts(row: FrameRowIn | null | undefined, liftsComplete: number, summitM: number, baseM: number): FrameFacts {
+/** The map's base is the base area (where most lifts start, C# TrailMapRules.BaseArea), not the lowest trail point the hub's
+ *  Vertical drop starts from, so the poster printed Summit 2,976 ft, Base 1,761 ft beside Vertical 1,223 ft. The frame's vertical is now
+ *  its own Summit minus its own Base, in the unit it shows (whole feet with `imperial`, else whole meters), so the printed numbers
+ *  subtract exactly; vanilla's Unit.Height rounds the result back to the same whole number. */
+export function frameVerticalM(summitM: number, baseM: number, imperial: boolean): number {
+  if (!Number.isFinite(summitM) || !Number.isFinite(baseM) || summitM < 0 || baseM < 0 || summitM < baseM) return -1;
+  const f = imperial ? FEET_PER_METER : 1;
+  return (Math.round(summitM * f) - Math.round(baseM * f)) / f;
+}
+/** Vanilla's feet per meter (installed index.js; units.ts names the same factor). */
+export const FEET_PER_METER = 3.28084;
+
+export function frameFacts(row: FrameRowIn | null | undefined, liftsComplete: number, summitM: number, baseM: number, imperial = false): FrameFacts {
   if (!row) return { summitM: -1, baseM: -1, verticalM: -1, trails: -1, lifts: -1 };
   const ok = (v: number): boolean => Number.isFinite(v) && v >= 0;
-  const hub = ok(row.verticalM) && ok(summitM) && ok(baseM);
+  const hub = ok(row.verticalM) && ok(summitM) && ok(baseM) && summitM >= baseM;
   return {
-    summitM: hub ? summitM : -1, baseM: hub ? baseM : -1, verticalM: hub ? row.verticalM : -1,
+    summitM: hub ? summitM : -1, baseM: hub ? baseM : -1, verticalM: hub ? frameVerticalM(summitM, baseM, imperial) : -1,
     trails: Math.max(0, row.runs | 0),
     lifts: Math.max(row.liftRows | 0, ok(liftsComplete) ? liftsComplete | 0 : 0),
   };

@@ -703,8 +703,8 @@
   window.SkiScenarios["Ash Flat, resort tourism bonus off"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
     selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
     city: Object.assign({}, city, { tourismBonusPct: 0, tourismBonusCapPct: 0 }) });
-  // Code 30 LiftBend (geometry limits warn, never refuse: DECISIONS 600): Meadow Quad's tower 12 turns the rope 12.4 deg in plan. A dim
-  // row appears in the band's second slot, under a severity-2 lift row. subject = the tower's net node, no top (focusLift flies to the tower).
+  // Code 30 LiftBend (geometry limits warn, never refuse: DECISIONS 600): Meadow Quad's tower 12 turns the rope 12.4 deg in plan. r122: the
+  // band leaves this geometry fact out (hubRules.LIFT_FACT_CODES); the Lifts view lists it in Meadow Quad's row tooltip. subject = the tower's net node, no top (focusLift flies to the tower).
   window.SkiScenarios["Ash Flat (runs, lifts, problems), a lift bend"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
     selectedResort: SIGN, runs, runLive, lifts, history, build: buildItems({ built: ["school"] }),
     problems: [
@@ -712,8 +712,8 @@
       { sign: SIGN, code: 30, severity: 1, subject: E(951), subjectTop: NULL, name: "Meadow Quad", count: 12, pct: -1, factor: "", more: 0, detail: 124, ifFixed: -1, buildItem: "" },
       problems[2],
     ] });
-  // Code 32 LiftLowSpan: Meadow Quad's chairs pass 1.2 m above the ground between towers 12 and 13 (the longest WHERE). A dim row
-  // appears in the band's second slot. subject = the span's net edge, no top (focusLift flies to the low point).
+  // Code 32 LiftLowSpan: Meadow Quad's chairs pass 1.2 m above the ground between towers 12 and 13 (the longest WHERE). r122: no band
+  // row (a geometry fact); Meadow Quad's row tooltip in the Lifts view lists it. subject = the span's net edge, no top (focusLift flies to the low point).
   window.SkiScenarios["Ash Flat (runs, lifts, problems), a low span"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
     selectedResort: SIGN, runs, runLive, lifts, history, build: buildItems({ built: ["school"] }),
     problems: [
@@ -1127,6 +1127,24 @@
     S["Ash Flat, no tool on (runs, lifts, problems), lift closed no trail"] = liftWhy({ service: 2, closedWhy: 2, chair: 0, skiing: 0 }, { service: 1, closedWhy: 4 }, { service: 2, closedWhy: 3 });
     // r65 (contract 96): the lift rows say why a lift gets no riders (feed 3 = no way in, 4 = only from lifts without riders)
     S["Ash Flat, no tool on (runs, lifts, problems), lift no riders"] = liftWhy({ feed: 4 }, { feed: 3 }, {});
+    // a running lift without riders is a band problem (code 35, detail = the feed) with its capacity on line 2 in the caution
+    // tone; Meadow Quad's low span (a geometry fact, code 32) leaves the band for its row's tooltip
+    S["Ash Flat, no tool on (runs, lifts, problems), r122 no riders problem"] = Object.assign(liftWhy({ feed: 3 }, {}, {}), {
+      lifts: [lifts[0], Object.assign({}, lifts[1], { state: 0, powered: true, status: 0, billedReduced: false }), lifts[2]],
+      problems: [
+        { sign: SIGN, code: 35, severity: 2, subject: E(301), subjectTop: E(311), name: "Meadow Quad", count: -1, pct: -1, factor: "", more: 0, detail: 3, ifFixed: -1, buildItem: "" },
+        { sign: SIGN, code: 32, severity: 1, subject: E(990), subjectTop: NULL, name: "Meadow Quad", count: 4, pct: 0, factor: "", more: 5, detail: 21, ifFixed: -1, buildItem: "" },
+      ].concat(problems.filter((p) => p.code !== 5)) });
+    // r122 item 1 (the 21:44 shot): Meadow Quad closed for the night, Lift 2 without power, Lift 3 unfinished, rides today. The status
+    // line reads "Closed for the night · opens 08:00", never Open; Today's Lifts "Closed for the night · 1 stopped"; the tile 0 / 3.
+    S["Ash Flat, no tool on (runs, lifts, problems), r122 night closed, a lift without power"] = Object.assign(
+      liftWhy({ service: 2, closedWhy: 7, chair: 0, skiing: 0, line: 0, held: 0, way: 0 }, { closed: false, service: 0, chair: 0, skiing: 0 }, {}), {
+        lifts: [Object.assign({}, lifts[0], { lastRideMin: 1260 }), lifts[1], lifts[2]],
+        resortLive: [Object.assign({}, live, { liftsClosed: 2 }), live2],
+        skiDay: { ready: true, areas: [Object.assign({}, dayAsh, { verticalM: 2483000 / 3.4 }), dayEmpty(SIGN2)] } });
+    // the same night at 06:30 before any ride: "Opens 08:00" on the row, Today's clock row "Lifts open 08:00"
+    S["Ash Flat, no tool on (runs, lifts, problems), r122 night before the first chair"] = Object.assign({},
+      S["Ash Flat, no tool on (runs, lifts, problems), r122 night closed, a lift without power"], { skiDay: { ready: true, areas: [dayEmpty(SIGN), dayEmpty(SIGN2)] } });
     S["Ash Flat, no tool on (runs, lifts, problems), lift closing control"] = liftWhy({ service: 1, closedWhy: 5 }, { service: 2, closedWhy: 4 }, {});
     // T354e storm hold: the lift reads Closed: storm, and the ledger has the stop and the end of the storm.
     S["Ash Flat, no tool on (runs, lifts, problems), lift closed storm"] = Object.assign(liftWhy({ service: 2, closedWhy: 6, chair: 0, skiing: 0 }, {}, {}),
