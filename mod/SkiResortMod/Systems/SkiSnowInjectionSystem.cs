@@ -969,6 +969,12 @@ namespace SkiResortMod.Systems
 
         /// <summary>The gun season for the trail model: this pass's value once known, else the calendar rule on the climate's season and
         /// date (the injection may be idle or off: a trail city with no polygon run never runs a real pass).</summary>
+        /// <summary>A closed trail may open now (SnowGunPlumeRules.InOpenSeason around this climate's winter, read at the injection's
+        /// first pass). True before the systems are there.</summary>
+        internal bool OpenSeasonForTrails =>
+            m_ClimateSystem == null || m_TimeSystem == null ||
+            SnowGunPlumeRules.InOpenSeason(m_ClimateSystem.currentSeasonName, m_TimeSystem.normalizedDate, m_GunWinterStart, m_GunWinterEnd);
+
         internal bool GunSeasonForTrails
         {
             get

@@ -1,8 +1,8 @@
 // The lift running charge: every lift census row bills SkiMoneyRules.LiftRate per month. The charge accrues like the run upkeep and is
 // debited from PlayerMoney. Each lift's share is booked in the ledger under its ski area.
-// The bill is full when the lift is complete. It is reduced to 25 % (LiftClosedRule.NoOpenRunShare) while the lift is unfinished, or complete,
-// held for the season and its ski area has no counted run.
-// The night hold changes no bill. Power does not change the bill: an unpowered complete lift bills in full.
+// A lift bills in full only while it can run (SkiMoneyRules.LiftChargeBillingOf). It bills 25 % while it is unfinished, while it has had no
+// power past the debounce (LiftClosedRule.NoPowerHeld), or while it is held for the season (no counted run in its ski area; a tram runs
+// off-season only with a lodge within SkiLiftSpreadRules.TramReachM of its base, its sightseers). The night hold changes no bill.
 // Phase: GameSimulation, UpdateAfter<SkiLiftChargeSystem, SkiRunUpkeepSystem> (Mod.cs, keeps the two monthly debits together, not
 // load-bearing). GetUpdateInterval 4 = the upkeep's slot (UpdateSystem.cs:400-431). The real cadence is self-gated. Pause stops it.
 // A snapshot is a Transform sync point (sign index, TryLiveXz): once per snapshot, never per frame.
@@ -63,6 +63,10 @@ namespace SkiResortMod.Systems
             // opening to the closing); ChairPinSystem / TramShuttleSystem hold an empty lift with an empty line then. All false when Not
             // linked or not complete.
             public bool SeasonClosed, OutOfHours, Rests;
+            // Never saved. NoPowerHeld: complete and without power past the debounce (LiftClosedRule.NoPowerHeld): it cannot run, bills
+            // NoPower (25 %), takes no new line and its line leaves (SkiRiderSystem.ClosedForRiders). TramIntake: a tram with a lodge
+            // within SkiLiftSpreadRules.TramReachM of its base (its sightseers' source off-season); true for every other row.
+            public bool NoPowerHeld, TramIntake;
         }
 
         /// <summary>One ski area's lift totals (Entity.Null = Not linked).</summary>
@@ -145,7 +149,14 @@ namespace SkiResortMod.Systems
         /// from it carries no skis or board. Main thread.</summary>
         internal bool IsSeasonClosedStation(Entity station) => station != Entity.Null && m_SeasonStations.Contains(station);
 
-        private const byte PairSeasonClosed = 1, PairOutOfHours = 2, PairRests = 4;
+        private const byte PairSeasonClosed = 1, PairOutOfHours = 2, PairRests = 4, PairNoPower = 8;
+
+        /// <summary>The lift cannot run for want of power (LiftCharge.NoPowerHeld, past the debounce). Main thread.</summary>
+        internal bool IsNoPowerHeld(Entity stationA, Entity stationB) => PairFlag(stationA, stationB, PairNoPower);
+
+        /// <summary><paramref name="lodge"/> stands within SkiLiftSpreadRules.TramReachM of a complete tram's base: off-season it stays
+        /// open for the sightseers (OffSeasonStaffSystem). False before the first snapshot. Main thread.</summary>
+        internal bool ServesTram(Entity lodge) => lodge != Entity.Null && m_TramLodges.Contains(lodge);
 
         private bool PairFlag(Entity a, Entity b, byte flag) =>
             m_PairFlags.Count > 0 && m_PairFlags.TryGetValue(PairKey(a, b), out byte f) && (f & flag) != 0;
@@ -194,6 +205,16 @@ namespace SkiResortMod.Systems
         private Dictionary<(Entity, Entity), byte> m_PairFlagsNext = new Dictionary<(Entity, Entity), byte>();
         private HashSet<Entity> m_SeasonStations = new HashSet<Entity>();      // Both stations of every SeasonClosed lift
         private HashSet<Entity> m_SeasonStationsNext = new HashSet<Entity>();
+        // The first frame each complete lift was seen without power (carried snapshot to snapshot; a powered or gone row drops out)
+        private Dictionary<LiftKey, uint> m_UnpoweredSince = new Dictionary<LiftKey, uint>();
+        private Dictionary<LiftKey, uint> m_UnpoweredSinceNext = new Dictionary<LiftKey, uint>();
+        // The lodges within TramReachM of a complete tram's base (ServesTram), and this snapshot's lodge spots (built once, only with a tram)
+        private HashSet<Entity> m_TramLodges = new HashSet<Entity>();
+        private HashSet<Entity> m_TramLodgesNext = new HashSet<Entity>();
+        private readonly List<(Entity Lodge, float2 Xz)> m_LodgeSpots = new List<(Entity, float2)>();
+        private readonly List<Entity> m_LinkScratch = new List<Entity>(), m_LinkSignScratch = new List<Entity>();
+        private bool m_LodgeSpotsBuilt;
+        private OffSeasonStaffSystem m_OffSeason;   // lazily (IsClosedByResort: a lodge the resort closed still counts for a tram)
         private readonly SkiResortIndex m_Index = new SkiResortIndex();
         private float m_TotalRate, m_TotalFullKm, m_TotalReducedKm;
         private int m_TotalFull, m_TotalReduced;
@@ -328,7 +349,7 @@ namespace SkiResortMod.Systems
             SkiLog.Armed("Lifts [charge]", $"Lifts [charge]: ARMED — per lift per month {SkiMoneyRules.LiftFixedPerMonth:F0} + " +
                          $"{SkiMoneyRules.LiftPerKmPerMonth:F0}/km of line ({TypeRatesText()}); reduced to " +
                          $"{SkiMoneyRules.LiftReducedShare * 100f:F0} % while unfinished or while held for its ski area's season (no counted run; " +
-                         "a lift that runs, the summer tram, in full; the night hold changes no bill); ski area within {SkiRunOwnershipSystem.TetherMeters:F0} m; charge pass every " +
+                         "a summer tram with a lodge in reach runs and bills in full; no power past the debounce 25 %; the night hold changes no bill); ski area within {SkiRunOwnershipSystem.TetherMeters:F0} m; charge pass every " +
                          $"{Tuning.ChargeIntervalFrames} sim frames; LogWindowS={Tuning.LogWindowS:0} (one folded line per window)");
         }
 
@@ -427,6 +448,9 @@ namespace SkiResortMod.Systems
             m_ClosedPairsNext.Clear();
             m_PairFlagsNext.Clear();
             m_SeasonStationsNext.Clear();
+            m_UnpoweredSinceNext.Clear();
+            m_TramLodgesNext.Clear();
+            m_LodgeSpotsBuilt = false;
             double hour = SkiDayRules.HourOf(m_TimeSystem.normalizedTime);   // The lift hours of this snapshot
             float total = 0f, fullKm = 0f, reducedKm = 0f;
             int full = 0, reduced = 0, noOpenRun = 0;
@@ -461,10 +485,13 @@ namespace SkiResortMod.Systems
                 // NoOpenRun at LiftClosedRule.NoOpenRunShare (25 %).
                 LiftTypeDef def = SkiCatalog.LiftByIndex(r.Type) ?? SkiCatalog.Lifts[0];
                 bool seasonClosed = complete && areaClosed;   // Before the tram's exemption (its sightseers walk without skis)
-                areaClosed = LiftClosedRule.ClosedForLift(areaClosed, def);
+                // A tram runs off-season only with a lodge in reach of its base (its sightseers); without one it holds like a chairlift
+                bool tramIntake = !complete || def.Mover != MoverKind.Shuttle || TramLodgeNear(baseStation);
+                areaClosed = LiftClosedRule.ClosedForLift(areaClosed, def, tramIntake);
                 bool areaOpen = !complete || LiftClosedRule.AreaOpenForBilling(areaRunOpen, areaClosed);   // AreaClosed: the lift's own hold
-                // No power input. `powered` still feeds LiftCharge.Powered, the Operating count and the state line.
-                SkiMoneyRules.LiftBilling billing = SkiMoneyRules.LiftUpkeepBillingOf(complete, areaOpen);
+                // A lift that cannot run bills the held share: no power past the debounce (a blip keeps the full rate)
+                bool noPowerHeld = NoPowerHeldNow(new LiftKey(id, top), complete, powered, frame);
+                SkiMoneyRules.LiftBilling billing = SkiMoneyRules.LiftChargeBillingOf(complete, noPowerHeld, areaOpen);
                 // The row type's two rate numbers. An untyped row bills as fixed-grip (Lifts[0]) (def: above).
                 float rate = SkiMoneyRules.LiftRate(billing, r.LengthM, def.FixedPerMonth, def.PerKmPerMonth, LiftClosedRule.NoOpenRunShare(def));
                 float km = math.isfinite(r.LengthM) && r.LengthM > 0f ? r.LengthM / 1000f : 0f;
@@ -481,6 +508,8 @@ namespace SkiResortMod.Systems
                     Type = (byte)def.Index,
                     Closed = areaClosed,
                     SeasonClosed = seasonClosed,
+                    NoPowerHeld = noPowerHeld,
+                    TramIntake = tramIntake,
                 };
                 // The lift hours of a complete linked lift (the area's night run moves the closing to 21:00)
                 if (complete && sign != Entity.Null)
@@ -491,7 +520,8 @@ namespace SkiResortMod.Systems
                 }
                 if (areaClosed && !r.Base.IsNull && !r.Top.IsNull)
                     m_ClosedPairsNext.Add(PairKey(baseStation, top));
-                byte pairFlags = (byte)((lc.SeasonClosed ? PairSeasonClosed : 0) | (lc.OutOfHours ? PairOutOfHours : 0) | (lc.Rests ? PairRests : 0));
+                byte pairFlags = (byte)((lc.SeasonClosed ? PairSeasonClosed : 0) | (lc.OutOfHours ? PairOutOfHours : 0) | (lc.Rests ? PairRests : 0) |
+                                        (lc.NoPowerHeld ? PairNoPower : 0));
                 if (pairFlags != 0 && !r.Base.IsNull && !r.Top.IsNull)
                     m_PairFlagsNext[PairKey(baseStation, top)] = pairFlags;
                 if (lc.SeasonClosed && !r.Base.IsNull && !r.Top.IsNull)
@@ -557,6 +587,8 @@ namespace SkiResortMod.Systems
             Swap(ref m_ClosedPairs, ref m_ClosedPairsNext);
             Swap(ref m_PairFlags, ref m_PairFlagsNext);
             Swap(ref m_SeasonStations, ref m_SeasonStationsNext);
+            Swap(ref m_UnpoweredSince, ref m_UnpoweredSinceNext);
+            Swap(ref m_TramLodges, ref m_TramLodgesNext);
             m_TotalRate = total;
             m_TotalFull = full;
             m_TotalReduced = reduced;
@@ -612,7 +644,7 @@ namespace SkiResortMod.Systems
             switch (c.Billing)
             {
                 case SkiMoneyRules.LiftBilling.Full: billed = "full"; break;
-                case SkiMoneyRules.LiftBilling.NoPower: billed = "at 25 %: no power"; break; // unreachable (LiftUpkeepBillingOf), kept for the enum
+                case SkiMoneyRules.LiftBilling.NoPower: billed = "at 25 %: no power, it cannot run"; break;   // past the power debounce
                 // Without this case the default would print "unfinished". Held for the season.
                 case SkiMoneyRules.LiftBilling.NoOpenRun:
                     billed = $"at {LiftClosedRule.NoOpenRunShare(SkiCatalog.LiftByIndex(c.Type)) * 100f:F0} %: held, no open run in its ski area";
@@ -627,7 +659,8 @@ namespace SkiResortMod.Systems
                    $"→ ski area {(c.Sign == Entity.Null ? "not linked" : SkiLog.Ent(c.Sign))}: {state}, {power}, " +
                    $"{c.LengthM:F0} m — billed {billed} {c.RatePerMonth:F2}/month" +
                    // the chairs / cabins stand while the area has no open run (held one game hour, LiftClosedRule)
-                   (c.Closed ? $" — closed: no open run in {SkiLog.Ent(c.Sign)}" : string.Empty);
+                   (c.Closed ? $" — closed: no open run in {SkiLog.Ent(c.Sign)}" : string.Empty) +
+                   (c.SeasonClosed && !c.TramIntake ? $" (a tram with no lodge within {SkiLiftSpreadRules.TramReachM:F0} m of its base: no sightseers, held)" : string.Empty);
         }
 
         private static bool Same(LiftCharge a, LiftCharge b)
@@ -635,7 +668,7 @@ namespace SkiResortMod.Systems
             return a.Id == b.Id && a.Top == b.Top && a.Sign == b.Sign && a.State == b.State && a.Powered == b.Powered &&
                    a.Billing == b.Billing && a.LengthM.Equals(b.LengthM) && a.RatePerMonth.Equals(b.RatePerMonth) &&
                    a.Type == b.Type && a.Closed == b.Closed && a.SeasonClosed == b.SeasonClosed && a.OutOfHours == b.OutOfHours &&
-                   a.Rests == b.Rests;
+                   a.Rests == b.Rests && a.NoPowerHeld == b.NoPowerHeld && a.TramIntake == b.TramIntake;
         }
 
         private static void Swap<T>(ref T a, ref T b)
@@ -643,6 +676,63 @@ namespace SkiResortMod.Systems
             T t = a;
             a = b;
             b = t;
+        }
+
+        /// <summary>LiftClosedRule.NoPowerHeld for this row: the first unpowered frame carries into the next snapshot's table (a powered
+        /// or incomplete row starts again).</summary>
+        private bool NoPowerHeldNow(LiftKey key, bool complete, bool powered, uint frame)
+        {
+            if (!complete || powered)
+                return false;
+            if (!m_UnpoweredSince.TryGetValue(key, out uint since))
+                since = frame;
+            m_UnpoweredSinceNext[key] = since;
+            return LiftClosedRule.NoPowerHeld(complete, powered, frame - since);
+        }
+
+        /// <summary>Whether a lodge stands within SkiLiftSpreadRules.TramReachM of this tram base; every such lodge joins the snapshot's
+        /// tram lodges (ServesTram). The lodge spots are read once per snapshot (a Transform sync point, only for a snapshot with a tram).
+        /// A lodge the player switched off does not count; one the resort closed off-season does (it opens again for the tram).</summary>
+        private bool TramLodgeNear(Entity baseStation)
+        {
+            if (!m_LodgeSpotsBuilt)
+            {
+                m_LodgeSpotsBuilt = true;
+                BuildLodgeSpots();
+            }
+            if (baseStation == Entity.Null || !EntityManager.Exists(baseStation) || !EntityManager.TryGetComponent(baseStation, out Game.Objects.Transform t))
+                return false;
+            bool any = false;
+            for (int i = 0; i < m_LodgeSpots.Count; i++)
+            {
+                if (math.distance(m_LodgeSpots[i].Xz, t.m_Position.xz) > SkiLiftSpreadRules.TramReachM)
+                    continue;
+                any = true;
+                m_TramLodgesNext.Add(m_LodgeSpots[i].Lodge);
+            }
+            return any;
+        }
+
+        private void BuildLodgeSpots()
+        {
+            m_LodgeSpots.Clear();
+            if (m_OffSeason == null)
+                m_OffSeason = World.GetExistingSystemManaged<OffSeasonStaffSystem>();
+            m_Attractiveness.CopyTopLevelLinks(m_LinkScratch, m_LinkSignScratch);
+            EntityManager em = EntityManager;
+            for (int i = 0; i < m_LinkScratch.Count; i++)
+            {
+                Entity b = m_LinkScratch[i];
+                if (b == Entity.Null || !em.Exists(b) || em.HasComponent<Deleted>(b) || em.HasComponent<Temp>(b) || em.HasComponent<Destroyed>(b))
+                    continue;
+                if (!em.TryGetComponent(b, out PrefabRef pr) || !m_Attractiveness.IsLodgePrefab(pr.m_Prefab))
+                    continue;
+                if (em.TryGetComponent(b, out Building building) && BuildingUtils.CheckOption(building, BuildingOption.Inactive) &&
+                    !(m_OffSeason != null && m_OffSeason.IsClosedByResort(b)))
+                    continue;   // the player switched it off: no sightseers come from it
+                if (em.TryGetComponent(b, out Game.Objects.Transform t))
+                    m_LodgeSpots.Add((b, t.m_Position.xz));
+            }
         }
 
         private void ClearSnapshot()
@@ -663,6 +753,11 @@ namespace SkiResortMod.Systems
             m_PairFlagsNext.Clear();
             m_SeasonStations.Clear();
             m_SeasonStationsNext.Clear();
+            m_UnpoweredSince.Clear();
+            m_UnpoweredSinceNext.Clear();
+            m_TramLodges.Clear();
+            m_TramLodgesNext.Clear();
+            m_LodgeSpots.Clear();
             m_ResortOrder.Clear();
             m_Rows.Clear();
             m_TotalRate = m_TotalFullKm = m_TotalReducedKm = 0f;

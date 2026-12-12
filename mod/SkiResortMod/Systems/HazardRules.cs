@@ -130,6 +130,12 @@ namespace SkiResortMod.Systems
                                            bool stormHold) =>
             !playerClosed && !baseDestroyed && !topDestroyed && !debrisClosed && ((topBlocked && topWaits) || (!topBlocked && stormHold));
 
+        /// <summary>The line at a lift waits out its closure: only a timed Control top wait (<paramref name="waitsForOpening"/>) with no
+        /// storm hold on the lift. A storm stops the lift for as long as the storm lasts, so its line goes to another lift or home like at
+        /// any close, not stand at a stopped chair. The ski day's capacity still counts a storm-held lift
+        /// (CountsForDay with WaitsForOpening).</summary>
+        public static bool LineWaitsOut(bool waitsForOpening, bool stormHold) => waitsForOpening && !stormHold;
+
         /// <summary>The ski day's lift capacity counts this lift (SkiDaySystem's lift term): open for riders, or only waiting for a timed
         /// opening. A real close (the player's, a real top block, a ruin, debris) counts 0.</summary>
         public static bool CountsForDay(bool closedForRiders, bool waitsForOpening) => !closedForRiders || waitsForOpening;

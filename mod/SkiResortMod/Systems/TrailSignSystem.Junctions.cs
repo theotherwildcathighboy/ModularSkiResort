@@ -555,13 +555,14 @@ namespace SkiResortMod.Systems
             JunctionSystems();
             service = LiftServiceState.Open;
             lastRideMin = -1;
-            bool complete = true, powered = true, areaClosed = false;
+            bool complete = true, powered = true, areaClosed = false, seasonClosed = false;
             Entity sign = Entity.Null;
             if (m_Charge != null && m_Charge.TryGetLift(baseStation, top, out SkiLiftChargeSystem.LiftCharge charge))
             {
                 complete = charge.State == LiftCensus.State.Complete;
                 powered = charge.Powered;
                 areaClosed = charge.Closed;
+                seasonClosed = charge.SeasonClosed;
                 sign = charge.Sign;
             }
             bool playerClosed = false;
@@ -575,7 +576,9 @@ namespace SkiResortMod.Systems
             bool known = NightOf(sign, out bool night);
             double close = SkiDayRules.CloseHourOf(night);
             int lampMin = ride > 0u ? SkiLiftDayRules.LastRideMinute(close, ride) : (int)math.floor(close * 60.0);
-            lastRideMin = known ? lampMin : -1;   // no "Last ride" row while the night run is unknown
+            // no "Last ride" row while the night run is unknown, nor off-season, nor on a lift that cannot run (no "Last ride"
+            // under "Closed" in July)
+            lastRideMin = known && !seasonClosed && !areaClosed && complete && powered ? lampMin : -1;
             double hour = m_Time != null ? SkiDayRules.HourOf(m_Time.normalizedTime) : 12.0;
             return JunctionSignRules.IsLampOpen(complete, powered, playerClosed, areaClosed, hour, SkiDayRules.LiftsOpenHour, lampMin);
         }

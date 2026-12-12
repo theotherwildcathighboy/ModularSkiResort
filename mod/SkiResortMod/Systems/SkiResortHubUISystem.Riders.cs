@@ -77,6 +77,7 @@ namespace SkiResortMod.Systems
         private SkiRiderSystem RiderSystem => m_RiderSystem ?? (m_RiderSystem = World.GetExistingSystemManaged<SkiRiderSystem>());
 
         private SkiCarrierSystem m_CarrierSystem;
+        private SkiLiftChargeSystem m_ChargeSystem;   // a season-closed lift reads no feed
 
         /// <summary>LiftRiderCount.topEnd (contract 71, 1.1): SkiCarrierSystem.TopEndOf, Unknown without the skiers.</summary>
         private byte TopEndOf(Entity baseStation)
@@ -86,9 +87,15 @@ namespace SkiResortMod.Systems
             return m_CarrierSystem != null ? m_CarrierSystem.TopEndOf(baseStation) : (byte)LiftTopEnd.Unknown;
         }
 
-        /// <summary>LiftRiderCount.feed (contract 96): SkiCarrierSystem.FeedOf, Unknown without the skiers.</summary>
+        /// <summary>LiftRiderCount.feed (contract 96): SkiCarrierSystem.FeedOf, Unknown without the skiers, and Unknown for a lift whose area
+        /// is closed for the season (not "No riders: no trail or lift leads to its base" on every closed lift in July: a closed lift says
+        /// Closed, and the summer tram takes sightseers, not skiers).</summary>
         private byte FeedOf(Entity baseStation)
         {
+            if (m_ChargeSystem == null)
+                m_ChargeSystem = World.GetExistingSystemManaged<SkiLiftChargeSystem>();
+            if (m_ChargeSystem != null && m_ChargeSystem.IsSeasonClosedStation(baseStation))
+                return (byte)LiftFeed.Unknown;
             if (m_CarrierSystem == null)
                 m_CarrierSystem = World.GetExistingSystemManaged<SkiCarrierSystem>();
             return m_CarrierSystem != null ? m_CarrierSystem.FeedOf(baseStation) : (byte)LiftFeed.Unknown;

@@ -106,6 +106,28 @@ namespace SkiResortMod.Systems
             return d - (float)Math.Floor(d) < span;
         }
 
+        /// <summary>A closed trail may open from this many months before the climate's winter (November on a December winter): the
+        /// guns build the base in the month before (October), so the season does not open on thin October snow and close runs again
+        /// the same morning.</summary>
+        public const float OpenMonthsBeforeWinter = 1f;
+        /// <summary>... and until this many months after its end (May on a December to February winter: a spring storm on a cold map).
+        /// Out of the window an open trail stays open while its snow holds; a closed one does not open.</summary>
+        public const float OpenMonthsAfterWinter = 3f;
+
+        /// <summary>A closed trail may open now (TrailSnowRules.GatedState). A vanilla-named season decides first ("SeasonWinter" in,
+        /// "SeasonSummer" out), as InGunSeason; else the window around the climate's winter.</summary>
+        public static bool InOpenSeason(string seasonName, float normalizedDate, float winterStart, float winterEnd)
+        {
+            if (seasonName == "SeasonWinter")
+                return true;
+            if (seasonName == "SeasonSummer")
+                return false;
+            float start = winterStart - OpenMonthsBeforeWinter / 12f;
+            float span = winterEnd + OpenMonthsAfterWinter / 12f - start;
+            float d = normalizedDate - start + 1e-5f;
+            return d - (float)Math.Floor(d) < span;
+        }
+
         /// <summary>RaisesThisPass inside the season only.</summary>
         public static bool RaisesThisPass(GunState state, bool inSeason)
         {

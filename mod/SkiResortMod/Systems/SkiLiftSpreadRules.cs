@@ -44,6 +44,26 @@ namespace SkiResortMod.Systems
         /// <summary>An entry lift never weighs less than this.</summary>
         public const float EntryFloor = 0.05f;
 
+        /// <summary>A tram draws its riders from farther away (m, lodge to base station): guests walk across the base village to the big
+        /// lift to the summit, so a lodge within this reach feeds a tram whatever its nearest lift is (EntryWeight still falls with the
+        /// extra walk). Off-season the same reach makes a lodge the tram's summer lodge: it stays open for the sightseers
+        /// (OffSeasonRules.CloseActionOf) and the tram runs only while one stands (LiftClosedRule.ClosedForLift with the intake).</summary>
+        public const float TramReachM = 400f;
+
+        /// <summary>The lodge feeds this base as an entry lift: within EntryExtraM of its nearest lift's distance, or a tram within
+        /// TramReachM of the lodge.</summary>
+        public static bool FeedsEntry(float distanceM, float nearestM, bool tram) =>
+            distanceM - nearestM <= EntryExtraM || (tram && distanceM <= TramReachM);
+
+        /// <summary>EntryWeight of a tram: the same knee, no cut-off at EntryExtraM (FeedsEntry decides the reach).</summary>
+        public static float EntryWeight(float extraWalkM, float waitS, bool tram)
+        {
+            if (!tram)
+                return EntryWeight(extraWalkM, waitS);
+            float x = (math.max(0f, extraWalkM) / SkiLiftDayRules.WalkMps + math.max(0f, waitS)) / EntryKneeS;
+            return math.max(EntryFloor, 1f / (1f + x * x));
+        }
+
         /// <summary>A game day in sim frames (TimeSystem: 262,144): the ridden-today memory starts again each day.</summary>
         public const uint DayFrames = 262144u;
 

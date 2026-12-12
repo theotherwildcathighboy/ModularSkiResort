@@ -44,9 +44,12 @@ namespace SkiResortMod.Systems
         private MountainJobsSystem m_MountainJobs;  // what a carrier lodge carries
         private SimulationSystem m_Simulation;
         private IconCommandSystem m_IconCommands;
+        private SkiLiftChargeSystem m_Charge;          // lazily: the tram lodges (ServesTram)
         private EntityQuery m_EfficiencyParamQuery;
         private EntityQuery m_WorkProviderParamQuery;
 
+        private EntityQuery m_BuildingConfigQuery;      // the vanilla turned-off icon (BuildingConfigurationData.m_TurnedOffNotification)
+        private readonly HashSet<Entity> m_IconCleared = new HashSet<Entity>();   // resort-closed buildings whose turned-off icon we removed (runtime)
         private EntityQuery m_PolicyQuery;              // building policies (PoliciesUISystem's m_BuildingPoliciesQuery, options half)
         private EntityArchetype m_PolicyEventArchetype; // Event + Modify, as PoliciesUISystem.OnCreate builds it
 
@@ -113,6 +116,7 @@ namespace SkiResortMod.Systems
                 Options = EntityQueryOptions.IncludeSystems,
             });
             m_PolicyQuery = GetEntityQuery(ComponentType.ReadOnly<PolicyData>(), ComponentType.ReadOnly<BuildingOptionData>());
+            m_BuildingConfigQuery = GetEntityQuery(ComponentType.ReadOnly<BuildingConfigurationData>());
             m_PolicyEventArchetype = EntityManager.CreateArchetype(ComponentType.ReadWrite<Game.Common.Event>(), ComponentType.ReadWrite<Modify>());
             Mod.Log.Info($"{nameof(OffSeasonStaffSystem)} created (lodges and the ski school at half staff off-season, closed off-season)");
         }
@@ -125,6 +129,7 @@ namespace SkiResortMod.Systems
             m_Frame = m_Writes = m_Polls = m_Closes = m_Opens = 0;
             m_Areas.Clear();
             m_CloseDue.Clear();
+            m_IconCleared.Clear();
             m_InactivePolicy = Entity.Null;
             m_PolicyLogged = false;
             m_LastEnabled = EnabledSetting;
@@ -283,10 +288,17 @@ namespace SkiResortMod.Systems
                 bool off = known && m_Areas[sign].Off;
                 bool inactive = EntityManager.TryGetComponent(b, out Building building) && BuildingUtils.CheckOption(building, BuildingOption.Inactive);
                 bool ours = ClosedByResort(b);
+                // a lodge in reach of a tram base stays open for the summer sightseers (SkiLiftChargeSystem.ServesTram)
+                bool tram = name != "school" && TramLodge(b);
                 OffSeasonRules.CloseAction action = OffSeasonRules.CloseActionOf(enabled, linked, known, off, linked && m_CloseDue.Contains(sign),
-                    inactive, ours);
+                    inactive, ours, tram);
                 if (action == OffSeasonRules.CloseAction.None)
+                {
+                    if (ours && inactive)
+                        ClearTurnedOffIcon(b);
                     continue;
+                }
+                m_IconCleared.Remove(b);
                 bool close = action == OffSeasonRules.CloseAction.Close;
                 Entity e;
                 using (var created = new Unity.Collections.NativeArray<Entity>(1, Unity.Collections.Allocator.Temp))
@@ -302,8 +314,31 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"OffSeason [close] {name} {SkiLog.Ent(b)} " +
                              (close
                                  ? $"deactivated: ski area {SkiLog.Ent(sign)} off-season (vanilla Inactive: upkeep x0.1, no wages)"
-                                 : "activated again: " + (!enabled ? "closing turned off" : !linked ? "not linked to a ski area" : $"ski area {SkiLog.Ent(sign)} in season")));
+                                 : "activated again: " + (tram ? $"within {SkiLiftSpreadRules.TramReachM:F0} m of a tram base (its summer sightseers)"
+                                     : !enabled ? "closing turned off" : !linked ? "not linked to a ski area" : $"ski area {SkiLog.Ent(sign)} in season")));
             }
+        }
+
+        /// <summary>A building the resort closed for the season shows no orange turned-off icon over it all summer (lodges and the
+        /// school would wear one). BuildingPoliciesSystem adds the icon once, at the policy's Modify event
+        /// (BuildingPoliciesSystem.cs:85-89), and removes it when the policy goes; this removes it once after our close (the Inactive bit set:
+        /// the event is processed). The player's own switch-off keeps its icon (not ours).</summary>
+        private void ClearTurnedOffIcon(Entity b)
+        {
+            if (m_IconCleared.Contains(b) || m_BuildingConfigQuery.IsEmptyIgnoreFilter)
+                return;
+            Entity icon = m_BuildingConfigQuery.GetSingleton<BuildingConfigurationData>().m_TurnedOffNotification;
+            if (icon != Entity.Null)
+                m_IconCommands.CreateCommandBuffer().Remove(b, icon);
+            m_IconCleared.Add(b);
+        }
+
+        /// <summary>The lodge stands within SkiLiftSpreadRules.TramReachM of a complete tram base (the lift charge snapshot).</summary>
+        private bool TramLodge(Entity b)
+        {
+            if (m_Charge == null)
+                m_Charge = World.GetExistingSystemManaged<SkiLiftChargeSystem>();
+            return m_Charge != null && m_Charge.ServesTram(b);
         }
 
         /// <summary>True when the resort itself closed <paramref name="b"/> (the Inactive policy entry carrying OffSeasonRules.CloseMarker).

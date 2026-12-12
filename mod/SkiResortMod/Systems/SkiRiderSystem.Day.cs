@@ -194,7 +194,7 @@ namespace SkiResortMod.Systems
             }
             player = IsPlayerClosed(baseStation) || IsPlayerClosed(top);
             debris = DebrisClosed(baseStation) || DebrisClosed(top);   // either end, as the player's Close
-            storm = SkiHazardSystem.StormHeld(baseStation);   // a timed wait (H1): it stops boarding and the loop, the line waits
+            storm = SkiHazardSystem.StormHeld(baseStation);   // a timed wait (H1): it stops boarding and the loop; the line leaves (WaitsAt)
         }
 
         /// <summary>A slide's debris closed this lift (SkiLiftService bit 1 + m_Spare0 on the base station) and the close holds
@@ -468,17 +468,24 @@ namespace SkiResortMod.Systems
                                                             SkiDayRules.HourOf(m_Time.normalizedTime) >= SkiDayRules.LiftsOpenHour);
 
         /// <summary>The lift at this base waits for a timed Control opening (its line stays, nobody is rerouted
-        /// or sent home for it; the deadline still sends a rider home), and its area is open.</summary>
+        /// or sent home for it; the deadline still sends a rider home), and its area is open. A storm hold is no line wait: the lift stops
+        /// with nobody knowing for how long, so its line goes to another lift or home like at any close (HazardRules.LineWaitsOut; the
+        /// ski day still counts the lift through WaitsForOpening).</summary>
         private bool WaitsAt(Entity baseStation)
         {
             TopOf(baseStation, out Entity top);
-            return WaitsForOpening(baseStation, top) && !(m_BaseLoop.TryGetValue(baseStation, out int l) && AreaClosed(m_Loops[l]));
+            return HazardRules.LineWaitsOut(WaitsForOpening(baseStation, top), SkiHazardSystem.StormHeld(baseStation)) &&
+                   !(m_BaseLoop.TryGetValue(baseStation, out int l) && AreaClosed(m_Loops[l]));
         }
 
+        /// <summary>No new rider for this lift, and its line goes elsewhere or home: the player, a blocked top, a ruin, debris, a storm, its
+        /// area closed for the season, or no power past the debounce (SkiLiftChargeSystem.IsNoPowerHeld: a lift that cannot run).</summary>
         private bool ClosedForRiders(Entity baseStation)
         {
             TopOf(baseStation, out Entity top);
             if (IsLiftClosedForRiders(baseStation, top))   // player, top blocked, a destroyed station
+                return true;
+            if (m_Charge != null && top != Entity.Null && m_Charge.IsNoPowerHeld(baseStation, top))
                 return true;
             return m_BaseLoop.TryGetValue(baseStation, out int l) && AreaClosed(m_Loops[l]);
         }
@@ -1039,8 +1046,8 @@ namespace SkiResortMod.Systems
                 if (b == nearest || !Live(b) || !AcceptsRiders(b) || ClosedForRiders(b))
                     continue;
                 float d = math.distance(em.GetComponentData<Transform>(b).m_Position.xz, p);
-                if (d > SkiLiftDayRules.LiftReachM || d - dn > SkiLiftSpreadRules.EntryExtraM)
-                    continue;
+                if (d > SkiLiftDayRules.LiftReachM || !SkiLiftSpreadRules.FeedsEntry(d, dn, IsTramBase(b)))
+                    continue;   // a tram feeds from farther (TramReachM): guests walk across the base to it
                 set.Bases.Add(b);
                 set.Extra.Add(math.max(0f, d - dn));
                 if (m_LodgeFedBases.Add(b))
@@ -1048,6 +1055,9 @@ namespace SkiResortMod.Systems
             }
             return set;
         }
+
+        /// <summary>The base station of a tram (a Shuttle loop).</summary>
+        private bool IsTramBase(Entity baseStation) => m_BaseLoop.TryGetValue(baseStation, out int l) && m_Loops[l].Shuttle;
 
         /// <summary>The line wait (s) at a base for the entry pick: its line now (LineCountAt, once per pass) plus this pass's picks.</summary>
         private float EntryWaitS(Entity baseStation)
@@ -1080,7 +1090,7 @@ namespace SkiResortMod.Systems
                 return nearest;
             m_EntryWeights.Clear();
             for (int i = 0; i < set.Bases.Count; i++)
-                m_EntryWeights.Add(SkiLiftSpreadRules.EntryWeight(set.Extra[i], EntryWaitS(set.Bases[i])));
+                m_EntryWeights.Add(SkiLiftSpreadRules.EntryWeight(set.Extra[i], EntryWaitS(set.Bases[i]), IsTramBase(set.Bases[i])));
             int k = SkiLiftSpreadRules.Pick(m_EntryWeights, m_EntryWeights.Count, SkiAbilityRules.PickSeed(skierHash, now, SaltEntry));
             Entity pick = k >= 0 ? set.Bases[k] : nearest;
             m_EntryLine[pick] = (m_EntryLine.TryGetValue(pick, out int n) ? n : 0) + 1;

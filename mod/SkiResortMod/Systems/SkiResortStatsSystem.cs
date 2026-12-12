@@ -232,6 +232,7 @@ namespace SkiResortMod.Systems
         // RunsServed = run tops within the lift's reach, power ignored (LiftServedRule.CountInReach): an unpowered or pending lift still
         // reads its runs. Service and scoring keep the power-gated count (m_ServedCount)
         public float RideTimeS; public int RunsServed, CostMonth; public bool BilledReduced;
+        public bool SeasonClosed;   // never saved, not on the wire: the area is closed for the season (no "Last ride")
         // the last minute of the day a day rider may board (SkiLiftDayRules.LastRideMinute), -1 = none shown (no
         // area, no ski days armed yet, an unfinished lift or no ride known)
         public int LastRideMin;
@@ -2065,12 +2066,13 @@ namespace SkiResortMod.Systems
                 // carriers agree. Read before Carries.
                 int costMonth = -1;
                 bool reduced = false;
-                bool closed = false;
+                bool closed = false, seasonClosed = false;
                 if (m_LiftCharge.TryGetLift(id, topStation, out SkiLiftChargeSystem.LiftCharge lc))
                 {
                     costMonth = RoundToInt(lc.RatePerMonth);
                     reduced = lc.Billing != SkiMoneyRules.LiftBilling.Full;
                     closed = lc.Closed;
+                    seasonClosed = lc.SeasonClosed;   // its area is closed for the season (the summer tram included)
                 }
                 bool carries = LiftServedRule.Carries(complete, powered, closed);
                 capacity = HubRules.LiftCapacityShown(capacity, carries);
@@ -2128,7 +2130,9 @@ namespace SkiResortMod.Systems
                     Status = (int)HubRules.LiftStatusOf(state, powered, closed),
                     // Half the loop at the row type's speed. For a tram, the trip (the local rideTimeS above).
                     RideTimeS = rideTimeS,
-                    RunsServed = serveRow && k < m_InReachCount.Count ? m_InReachCount[k] : 0,
+                    // off-season a lift serves no open trail (no "skiers/h · 3 trails" on the July tram)
+                    RunsServed = seasonClosed ? 0 : serveRow && k < m_InReachCount.Count ? m_InReachCount[k] : 0,
+                    SeasonClosed = seasonClosed,
                     CostMonth = costMonth,
                     BilledReduced = reduced,
                     // The row's type, mixed flag, seats and speed.
@@ -2268,6 +2272,9 @@ namespace SkiResortMod.Systems
         private int LastRideMinOf(in LiftStats l, Entity baseStation)
         {
             if (l.Sign == Entity.Null || !l.HasBase || l.State >= 3 || m_SkiDays == null || !m_SkiDays.TryNightRunOpen(l.Sign, out bool night))
+                return -1;
+            // a lift closed for the season, held, or without power has no last ride today (no "Last ride 16:10" in July)
+            if (l.SeasonClosed || l.Status != (int)HubLiftStatus.Running)
                 return -1;
             uint ride = Riders != null && IsLive(baseStation) ? Riders.RideFramesAtBase(baseStation) : 0u;
             if (ride == 0u && l.RideTimeS > 0f && SkiMath.IsFinite(l.RideTimeS))
@@ -2553,7 +2560,7 @@ namespace SkiResortMod.Systems
                     live.DangerLevel = live.PatrolCoveragePct = -1;
                 live.PriceTolerance = m_SkiDays != null && m_SkiDays.TryPriceToleranceOf(sign, out int ptol) ? ptol : -1;
                 live.RunsValueFull = (float)work.RunsValueFull;
-                live.Status = (int)HubRules.Status(row.Runs, live.RunsOpen, live.RunsPartly);
+                live.Status = (int)HubRules.Status(row.Runs, live.RunsOpen, live.RunsPartly, live.Summer);   // an open cat track in summer is no Open
 
                 live.SnowPct = work.Snow.SnowPct();
                 live.SnowDepthCm = work.Snow.DepthCm();
@@ -2562,7 +2569,7 @@ namespace SkiResortMod.Systems
                 live.TopTempKnown = !float.IsNaN(topTemp);
                 live.TopTempC = live.TopTempKnown ? topTemp : 0f;
                 live.Snow = m_SnowReport.GetReport(sign);
-                live.SeasonHint = (int)HubRules.Season(gating, row.Runs, live.RunsOpen + live.RunsPartly, work.AnyGunRun,
+                live.SeasonHint = (int)HubRules.Season(gating, row.Runs, live.Summer ? 0 : live.RunsOpen + live.RunsPartly, work.AnyGunRun,
                     gunsLive, injectionOn && work.AnyGunOn, live.TopTempKnown, topTemp, freezing, margin, m_OffSeason.IsOffSeason(sign));
 
                 // Share, estimate, jobs (the provider walk, the sign's workplace).
@@ -3842,7 +3849,7 @@ namespace SkiResortMod.Systems
                 h = MixS(h, r.Name);
                 h = Mix(h, (uint)r.State | (r.CustomName ? 1u << 8 : 0u) | (r.AlignKnown ? 1u << 9 : 0u) | (r.HasBase ? 1u << 10 : 0u) |
                            (r.HasTop ? 1u << 11 : 0u) | (r.Powered ? 1u << 12 : 0u) | (r.Counted ? 1u << 13 : 0u) |
-                           (r.BilledReduced ? 1u << 14 : 0u));
+                           (r.BilledReduced ? 1u << 14 : 0u) | (r.SeasonClosed ? 1u << 15 : 0u));
                 h = Mix(h, (uint)r.Sections);
                 h = Mix(h, (uint)r.Towers);
                 h = Mix(h, (uint)r.Chairs);

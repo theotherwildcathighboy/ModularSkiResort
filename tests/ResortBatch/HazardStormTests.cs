@@ -8,11 +8,11 @@
 //          MinPrecip (a weather pinned after the table was sampled holds nothing); the table wraps.
 //   AV-W5  Exposed: the upper third of an area with 30 m of vertical or more, and within 300 m of the nearest trail top (critique M4).
 //   AV-W6  Frequency scales the budget (25 % holds fewer hours than 100 %, 200 % more), never the class order.
-//   AV-W7  Source gates: the readers (SkiRiderSystem.Day.cs) read StormHeld in the boarding, the wait and the loop inputs; the storm file
+//   AV-W7  Source gates: the readers (SkiRiderSystem.Day.cs) read StormHeld in the boarding, the wait, the loop and the line inputs; the storm file
 //          calls no custody API; the setting exists with its locale; the ribbon passes the debris span to Lay; no fog in the storm code.
 //   AV-W8  A pinned weather (the table in storm over a quarter of the year) holds nothing; a table with one long storm is cut to one event.
-//   AV-W9  Critique H1: a storm hold is a timed wait: a one-lift resort in a 3-hour storm keeps its line (WaitsForOpening), counts for the ski day,
-//          stops boarding and the loop; a real close (the player's, a destroyed station, debris, a real top block) is not a wait.
+//   AV-W9  Critique H1: a storm hold is a timed wait: a one-lift resort in a 3-hour storm waits (WaitsForOpening), counts for the ski day,
+//          stops boarding and the loop (its line still leaves: HazardRules.LineWaitsOut, LiftBatch TS125-STORM); a real close (the player's, a destroyed station, debris, a real top block) is not a wait.
 //   AV-W10 r13 batch 5 seams (T354c x T354e x T354d): the hub reason of a storm-held lift is Storm (after a ruin and debris, before the
 //          player's Close: pure, HubRules.LiftClosedWhyOf); ClosedWhyOf passes ReadClose's storm (no seam stub left); the two storm event
 //          lines each raise their ledger kind (NoteStormEvent true at "stopped: storm", false at "open again: storm over"); NoteStormEvent
@@ -193,7 +193,7 @@ namespace ResortBatch
             // a one-lift resort, a 3-hour storm: the line waits, the day counts the lift, boarding and the loop stop
             bool closedRiders = HazardRules.IsClosedForRiders(false, false, false, false, true);
             bool waits = HazardRules.WaitsForOpening(false, false, false, false, false, false, true);
-            Check(closedRiders && waits && HazardRules.CountsForDay(closedRiders, waits), "AV-W9", "a storm hold stops boarding but the line waits and the ski day counts the lift");
+            Check(closedRiders && waits && HazardRules.CountsForDay(closedRiders, waits), "AV-W9", "a storm hold stops boarding, waits and the ski day counts the lift");
             Check(HazardRules.IsClosedForLoop(false, false, true), "AV-W9", "the loop gate holds the carriers once empty in a storm");
             Check(!HazardRules.WaitsForOpening(true, false, false, false, false, false, true) && !HazardRules.WaitsForOpening(false, false, false, true, false, false, true) &&
                   !HazardRules.WaitsForOpening(false, false, false, false, true, false, true) && !HazardRules.WaitsForOpening(false, false, false, false, false, true, true), "AV-W9",
@@ -211,7 +211,7 @@ namespace ResortBatch
             if (!Check(File.Exists(day) && File.Exists(storm) && File.Exists(rib), "AV-W7", "no source files (run from the repo root)"))
                 return;
             string d = File.ReadAllText(day), s = File.ReadAllText(storm);
-            Check(System.Text.RegularExpressions.Regex.Matches(d, @"SkiHazardSystem\.StormHeld\(").Count == 3, "AV-W7", "SkiRiderSystem.Day.cs reads StormHeld three times (the boarding inputs, the wait and the loop gate)");
+            Check(System.Text.RegularExpressions.Regex.Matches(d, @"SkiHazardSystem\.StormHeld\(").Count == 4, "AV-W7", "SkiRiderSystem.Day.cs reads StormHeld four times (the boarding inputs, the wait, the loop gate and the line's wait-out)");
             Check(!s.ToLowerInvariant().Contains("fog") && !File.ReadAllText(Path.Combine(SystemsDir, "StormRules.cs")).Replace("fog term", "").ToLowerInvariant().Contains("fog("), "AV-W7", "no fog read in the storm code");
             Check(!s.Contains("Custody") && !s.Contains("ReleaseRider") && !s.Contains("Teleport"), "AV-W7", "the storm file calls no custody API");
             Check(File.ReadAllText(rib).Contains("TrailRibbonRules.Lay(shape, at => TrailRibbonRules.SegmentAt(segs, stepM, at, groomedDefault), keep, seed, true, look, end0, end1, show, melt)"), "AV-W7", "the ribbon passes the slide look (r21: the debris span and its stage), the joins (r110) and the melt to Lay");

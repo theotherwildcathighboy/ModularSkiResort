@@ -118,9 +118,24 @@ namespace SkiResortMod.Systems
                 case "fixedGrip": return LineSideM(FixedGripHalfXM, FixedGripLaneXM);
                 case "detachable": return LineSideM(DetachableHalfXM, DetachableLaneXM);
                 case "gondola": return LineSideM(GondolaHalfXM, GondolaLaneXM);
+                case "tram": return TramLineSideM;
                 default: return 3f;
             }
         }
+
+        // The tram base: its riders board inside the hall (the cabin docks at prefab z -5.5), so no corral fits beside a load point. The
+        // line stands behind the hall instead, on the side away from the line, centered on the line axis: the shipped SkiTramBaseStation
+        // A-D bounds reach z +12.00 (lot 6 x 3, z +-12) and the axis sits at prefab x +4.00 (SkiCatalog StationTramBase). Before this the
+        // line anchor stood 4 m up the line and 4 m aside of the origin: inside the hall, and the boot walk to it crossed its own building.
+        /// <summary>Tram base: the line axis (prefab x) and the hall's back face (prefab z), m.</summary>
+        public const float TramAxisXM = 4.00f, TramBackZM = 12.00f;
+
+        /// <summary>The tram line's head in the station's prefab frame: on the axis, LineClearM + 1 m behind the back face (the hall's
+        /// steps and plinth).</summary>
+        public static float3 TramCorralLocal => new float3(TramAxisXM, 0f, TramBackZM + LineClearM + 1f);
+
+        /// <summary>The tram corral's side offset: its lanes run across the axis, centered on it (CorralSlot's x = side + pos x step).</summary>
+        public static float TramLineSideM => -(LaneSlots - 1) * SkiCustodyRules.SlotSpacingM * 0.5f;
 
         /// <summary>LineSideM from a building's widest |x| and the loading lane's |x|.</summary>
         public static float LineSideM(float buildingHalfXM, float laneXM) => buildingHalfXM - laneXM + LineClearM;

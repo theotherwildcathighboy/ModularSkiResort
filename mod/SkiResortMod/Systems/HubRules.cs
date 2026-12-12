@@ -325,6 +325,11 @@ namespace SkiResortMod.Systems
             return ResortStatus.Partly;
         }
 
+        /// <summary>Status in the summer mode (SkiResortScore.ScoreFlags.SummerMode: no counted run, only a cat track or a tram may be open):
+        /// Closed, so an open cat track does not read "Open" beside "Only trams are open in summer".</summary>
+        public static ResortStatus Status(int runs, int runsOpen, int runsPartly, bool summer) =>
+            summer && runs > 0 ? ResortStatus.Closed : Status(runs, runsOpen, runsPartly);
+
         /// <summary>The hub's open factor of a member run from the snow read it just made (RunSnow.Multiplier, 1 with gating off). It is
         /// clamped as SkiResortScore clamps its open factor (NaN and below 0 to 0, above 1 to 1). The hub used the score's cached
         /// part.OpenFactor, a value from the last attractiveness pass. So a run's state trailed its share by one pass.
