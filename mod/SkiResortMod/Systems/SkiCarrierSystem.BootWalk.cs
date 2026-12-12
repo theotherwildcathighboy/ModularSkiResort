@@ -147,9 +147,9 @@ namespace SkiResortMod.Systems
                 if (!m_Armed || m_Disabled || !m_WalkOn)
                     return -1f;
                 BootRoute r = RouteOf(lodge, baseStation);
-                if (r == null || !r.Ok || !m_Riders.CorralOf(baseStation, out Transform corral, out float depth))
+                if (r == null || !r.Ok || !m_Riders.CorralOf(baseStation, out Transform corral, out float sideM))
                     return -1f;
-                return r.Length + math.distance(r.Approach, TailPoint(baseStation, corral, depth));
+                return r.Length + math.distance(r.Approach, TailPoint(baseStation, corral, sideM));
             }
             catch (Exception e)
             {
@@ -436,7 +436,7 @@ namespace SkiResortMod.Systems
             r.BlockBy = Entity.Null;
             r.Why = null;
             r.Roads = r.Crosswalks = 0;
-            if (!m_Riders.CorralOf(baseStation, out Transform corral, out float depth))
+            if (!m_Riders.CorralOf(baseStation, out Transform corral, out float sideM))
             {
                 r.Why = "the base station has no corral pose";
                 return false;
@@ -447,7 +447,7 @@ namespace SkiResortMod.Systems
                 return false;
             }
             float2 fwd = math.forward(corral.m_Rotation).xz;
-            float2 approach = BootWalkRules.CorralToWorld(corral.m_Position.xz, fwd, BootWalkRules.ApproachLocal(depth));
+            float2 approach = BootWalkRules.CorralToWorld(corral.m_Position.xz, fwd, BootWalkRules.ApproachLocal(sideM));
             // The corral point stands outside the station's lot (the corral itself may lie inside it: the last leg is exempt)
             if (FootprintOf(baseStation, out WalkBox station))
             {
@@ -912,7 +912,7 @@ namespace SkiResortMod.Systems
                     !Live(lodge) || !Live(baseStation))
                     return false;
                 BootRoute route = RouteOf(lodge, baseStation);
-                if (route == null || !route.Ok || !m_Riders.CorralOf(baseStation, out Transform corral, out float depth))
+                if (route == null || !route.Ok || !m_Riders.CorralOf(baseStation, out Transform corral, out float sideM))
                 {
                     m_WalkNoRoute++;
                     return false;
@@ -939,7 +939,7 @@ namespace SkiResortMod.Systems
                 {
                     for (int i = 0; i < route.Count; i++)
                         m_WalkPts[n++] = route.Pts[i];
-                    m_WalkPts[n++] = TailPoint(baseStation, corral, depth);
+                    m_WalkPts[n++] = TailPoint(baseStation, corral, sideM);
                 }
                 WalkPath path = WalkPath.Of(m_WalkPts, n, lane);
                 // one start per door and lane every StartGapS; a later walker waits at the door (S below 0, Standing) for its turn
@@ -1002,9 +1002,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The line's tail at this base station now (world plan point): the corral slot a walker starting now joins.</summary>
-        private float2 TailPoint(Entity baseStation, Transform corral, float depth) =>
+        private float2 TailPoint(Entity baseStation, Transform corral, float sideM) =>
             BootWalkRules.CorralToWorld(corral.m_Position.xz, math.forward(corral.m_Rotation).xz,
-                SkiLiftDayRules.CorralSlot(m_Riders.TailSlotAt(baseStation), depth, out _));
+                SkiLiftDayRules.CorralSlot(m_Riders.TailSlotAt(baseStation), sideM, out _));
 
         private byte AgeOf(Entity creature)
         {
@@ -1103,7 +1103,7 @@ namespace SkiResortMod.Systems
             }
             m_Riders.NoteAdoptedWalker(body, host);
             BootRoute route = Live(lodge) ? RouteOf(lodge, host, true) : null;   // once per walker at the load, never deferred
-            if (route == null || !route.Ok || !m_Riders.CorralOf(host, out Transform corral, out float depth))
+            if (route == null || !route.Ok || !m_Riders.CorralOf(host, out Transform corral, out float sideM))
             {
                 if (!m_Riders.WalkIntoLine(body, carrier, host))
                     m_Riders.ReleaseFromCarrier(body, carrier, host);
@@ -1127,7 +1127,7 @@ namespace SkiResortMod.Systems
             m_WalkPts[n++] = p;
             for (int i = math.max(1, seg); i < route.Count; i++)
                 m_WalkPts[n++] = route.Pts[i];
-            m_WalkPts[n++] = TailPoint(host, corral, depth);
+            m_WalkPts[n++] = TailPoint(host, corral, sideM);
             int skill = AdoptSkill(carrier, mark, body, out uint hash);
             SkiLine line = SkiAbilityRules.LineOf(skill, hash);
             m_States.Add(new CarrierState

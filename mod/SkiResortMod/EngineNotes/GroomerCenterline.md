@@ -25,3 +25,16 @@ Worst measured: GR-30's 3,476 m winding ribbon, 331 nodes, 5.1 ms in the test ho
 - **Pair the two edges of a generated ribbon.** This fails on hand-drawn tracks. Also, `GradeRibbon.Build` cuts, simplifies and thins the ribbon's edges independently, so index pairing is wrong even there.
 - **Keep the tool's path.** Nothing saves a grading tool path anywhere, and hand-drawn tracks never had one.
 - **Raster and skeleton.** Memory follows the bounding box, not the track. A 2 km diagonal at 2 m is a million cells.
+
+## Lift lines along a trail
+
+A groomer on the spine of a trail drives under the chairs of a lift built up the middle of that trail. The lift floor is 3 m, and
+the groomer is 2.8-3.0 m tall. `AvoidLines` moves the drive aside where a lift piece runs along the path (under `LiftAlongDeg`, 35
+deg). Each point near such a piece moves away from it. The keep distance is the carrier envelope + half the groomer footprint +
+`LiftKeepM`. The shift is at most half the trail width less `LiftEdgeKeepM`, so the groomer stays on the snow of a narrow trail.
+The offsets are spread over the smoothing reach and then smoothed. So the drive eases aside and stays out of the keep. Crossings stay
+straight: a cat crossing under a lift is normal. A lift on the exact spine sends the drive to the path's right.
+
+Inputs: SkiGroomerSystem.OnCensusBuilt takes LiftCensusSystem's line edges after each build (no ECS read), keyed by a hash of the
+pieces. A changed set re-owes every trail path (one build per frame). Cat tracks keep their outline path. TrailBatch TB-G5..G8
+pin it. The cost line names how many trail paths moved.

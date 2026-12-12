@@ -534,30 +534,31 @@ namespace LiftBatch
         private static void Ld7Corral()
         {
             const string W = "lift-day/LD-7";
-            foreach (float depth in new[] { 0f, 14f, 16f })
+            foreach (string lift in new[] { "fixedGrip", "detachable", "gondola", null })
             {
-                float2 head = SkiLiftDayRules.CorralSlot(0, depth, out float2 f0);
-                s_Check(math.abs(head.x) < 1e-5f && math.abs(head.y + SkiLiftDayRules.HeadBackM) < 1e-5f && f0.y == 1f, W, "head at depth " + depth);
+                float side = SkiLiftDayRules.LineSideM(lift);
+                float2 head = SkiLiftDayRules.CorralSlot(0, side, out float2 f0);
+                s_Check(math.abs(head.x - side) < 1e-5f && math.abs(head.y) < 1e-5f && f0.y == 1f, W, "head abreast of the load point, " + side + " m out (" + lift + ")");
                 var seen = new System.Collections.Generic.HashSet<(int, int)>();
                 float2 prev = head;
                 for (int s = 1; s < 200; s++)
                 {
-                    float2 p = SkiLiftDayRules.CorralSlot(s, depth, out float2 face);
-                    s_Check(seen.Add(((int)math.round(p.x * 100f), (int)math.round(p.y * 100f))), W, "slot " + s + " repeats a spot (depth " + depth + ")");
-                    s_Check(p.y < 0f && p.x >= -1e-4f, W, "slot " + s + " behind the load point on the right: " + p);
+                    float2 p = SkiLiftDayRules.CorralSlot(s, side, out float2 face);
+                    s_Check(seen.Add(((int)math.round(p.x * 100f), (int)math.round(p.y * 100f))), W, "slot " + s + " repeats a spot (" + lift + ")");
+                    s_Check(p.y <= 1e-5f && p.x >= side - 1e-4f, W, "slot " + s + " ahead of the load point or inside the clear side: " + p);
                     float gap = math.distance(p, prev);
-                    s_Check(gap >= SkiCustodyRules.SlotSpacingM - 1e-3f && gap <= SkiLiftDayRules.FileStepM + 1e-3f, W, "slot " + s + " gap " + gap.ToString("F3"));
-                    s_Check(face.x == 0f && face.y == 1f, W, "slot " + s + " faces the lift (depth " + depth + ")");
+                    s_Check(gap >= SkiCustodyRules.SlotSpacingM - 1e-3f && gap <= SkiLiftDayRules.LaneGapM + SkiLiftDayRules.LaneStaggerM + 1e-3f, W,
+                            "slot " + s + " gap " + gap.ToString("F3"));
+                    s_Check(face.x == 0f && face.y == 1f, W, "slot " + s + " faces the lift (" + lift + ")");
                     prev = p;
                 }
-                int inTerminal = SkiLiftDayRules.TerminalSlots(depth);
-                s_Check(inTerminal == (depth > 0f ? (int)math.floor(depth / SkiLiftDayRules.FileStepM) : 0), W, "terminal slots at depth " + depth);
-                float2 last = SkiLiftDayRules.CorralSlot(inTerminal, depth, out _);
-                s_Check(math.abs(last.x) < 1e-5f, W, "terminal slots single file at depth " + depth);
             }
-            float2 deep = SkiLiftDayRules.CorralSlot(-3, 0f, out _);
-            s_Check(math.abs(deep.y + SkiLiftDayRules.HeadBackM) < 1e-5f, W, "a negative slot clamps to the head");
-            s_Check(SkiLiftDayRules.TerminalDepthM("detachable") > 0f && SkiLiftDayRules.TerminalDepthM("fixedGrip") == 0f, W, "terminal depths");
+            float2 deep = SkiLiftDayRules.CorralSlot(-3, 2f, out _);
+            s_Check(math.abs(deep.x - 2f) < 1e-5f && math.abs(deep.y) < 1e-5f, W, "a negative slot clamps to the head");
+            // the clear side: the building's widest side minus the loading lane plus LineClearM (GR115-LINE reads the manifests)
+            s_Check(SkiLiftDayRules.LineSideM("fixedGrip") > SkiLiftDayRules.FixedGripHalfXM - SkiLiftDayRules.FixedGripLaneXM &&
+                    SkiLiftDayRules.LineSideM("detachable") > SkiLiftDayRules.DetachableHalfXM - SkiLiftDayRules.DetachableLaneXM &&
+                    SkiLiftDayRules.LineSideM("gondola") > SkiLiftDayRules.GondolaHalfXM - SkiLiftDayRules.GondolaLaneXM, W, "line sides");
         }
 
         private static void Ld8Frames()

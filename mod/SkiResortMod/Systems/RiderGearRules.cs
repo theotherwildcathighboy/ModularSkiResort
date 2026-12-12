@@ -1,8 +1,9 @@
 // RiderGearRules: the gear of riders off the runs, and the poles of a skier on the runs. Pure (Unity.Mathematics only),
 // host-tested (tests/LiftBatch R115Tests, GR115-*), Burst-callable (no managed arrays in the pose calls).
-//   seat   a rider on a chair (the fixed-grip triple, the detachable quad): skis or the board on the feet, hanging 10 deg nose-down;
-//          on the quad they rest level on the foot bar (always down in the exported mesh, lift_chair.py DQ_BAR). The poles in both
-//          hands, pointing forward and down along the skis, at a steeper or flatter angle on alternate seats so neighbors' poles
+//   seat   a rider on a chair (the fixed-grip triple, the detachable quad): skis or the board on the feet; on the triple (no foot rest)
+//          they hang nose-down from relaxed legs, tips low; on the quad they rest level on the foot bar (always down in the exported mesh,
+//          lift_chair.py DQ_BAR). The poles in both hands: on the triple held in the lap and hanging down beside the skis, nearly plumb;
+//          on the quad pointing forward and down over the foot bar. A steeper or flatter angle on alternate seats, so neighbors' poles
 //          never meet. Gondola and tram: no gear drawn (the cabin glass is painted; a hidden pair is the honest choice).
 //   line   a rider standing in a lift line: skis or the board flat on the terrain under the feet, the poles upright beside the boots
 //          with their tips on the snow.
@@ -86,16 +87,20 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the chairs (lift_chair.py)
 
-        /// <summary>The hanging gear's pitch, deg, nose down (a ski hangs from the boot, its tip heavier).</summary>
-        public const float HangPitchDeg = 10f;
+        /// <summary>The hanging gear's pitch on the triple, deg, nose down: relaxed legs with no foot rest let the tips drop (15-25 deg in
+        /// photos of fixed-grip riders). 16: at 20 a child's tails (boot at MinSitBootZ) reach into the plank (GR115-SEAT, -0.021 m).</summary>
+        public const float HangPitchDeg = 16f;
         /// <summary>The quad's foot bars (DQ_BAR foot, foot_y, foot_half, footbar r): center z, top y, and the lateral span each side
         /// covers (foot_y -+ foot_half), m. The bar is modeled down: it is always under the riders' skis.</summary>
         public const float FootbarZ = 0.580f, FootbarTopY = 0.044f, FootbarInnerX = 0.375f, FootbarOuterX = 0.825f;
         /// <summary>The gap between the foot bar's top and the resting gear's base, m.</summary>
         public const float RestGapM = 0.003f;
         /// <summary>The seated poles' angle forward of plumb, deg, on the even and the odd seats (alternate, so the right pole of one rider
-        /// and the left pole of the next, whose tips splay toward each other, run apart).</summary>
+        /// and the left pole of the next, whose tips splay toward each other, run apart). The quad: forward and down over its foot bar.</summary>
         public const float SeatPoleEvenDeg = 40f, SeatPoleOddDeg = 55f;
+        /// <summary>The triple's poles: held in the lap and hanging nearly plumb beside the skis (a rider with no foot rest does not hold
+        /// them out like lances), alternate seats as SeatPoleEvenDeg / SeatPoleOddDeg.</summary>
+        public const float HangPoleEvenDeg = 10f, HangPoleOddDeg = 22f;
         /// <summary>The bench's seat spacing, m (SkiCustodyRules.SeatOffset).</summary>
         public const float SeatSpacingM = 0.6f;
 
@@ -140,11 +145,13 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The poles' pose on a chair, in the chair frame: the hands' middle at the seat's hand point, the shafts forward of plumb
-        /// by the seat parity's angle. A child's hands are lower and farther back (<paramref name=scale/>): its shafts aim at the tips an
-        /// adult's would reach on that seat, so a child beside an adult keeps the adults' spacing of the tips.</summary>
-        public static void SeatPoles(float3 seat, float scale, out float3 pos, out quaternion rot)
+        /// by the seat parity's angle (the triple: HangPole*, the quad: SeatPole*). A child's hands are lower and farther back
+        /// (<paramref name=scale/>): its shafts aim at the tips an adult's would reach on that seat, so a child beside an adult keeps the
+        /// adults' spacing of the tips.</summary>
+        public static void SeatPoles(byte mode, float3 seat, float scale, out float3 pos, out quaternion rot)
         {
-            float a = math.radians(SeatParity(seat.x) == 0 ? SeatPoleEvenDeg : SeatPoleOddDeg);
+            bool even = SeatParity(seat.x) == 0;
+            float a = math.radians(mode == ModeFixedGrip ? (even ? HangPoleEvenDeg : HangPoleOddDeg) : (even ? SeatPoleEvenDeg : SeatPoleOddDeg));
             float2 adult = new float2(SitHandY, SitHandZ), hand = adult * scale;   // (y, z)
             float2 tip = adult + PoleReachM * new float2(-math.cos(a), math.sin(a));
             a = math.atan2(tip.y - hand.y, hand.x - tip.x);

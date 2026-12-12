@@ -2,7 +2,7 @@
 // kinds; picking one arms the VANILLA object tool with that sign prefab (ToolSystem.ActivatePrefabTool), so vanilla placement rules,
 // costs, bulldoze, Move It and the save all apply. The European disc's class color is the object tool's own color pick
 // (ObjectToolSystem.colorVariationNumber), set right after the prefab because its setter resets it (ObjectToolSystem.cs:2505-2520,
-// decompile 1.7.0f1).
+// decompile 1.7.0f1); vanilla hands the pick to the placed object only in the Editor, so PlacedSignSystem stamps it on the preview.
 // Binding `signTool` (bindings.ts SignToolState): {active, kinds, costs}. Kinds = the ids offered now (the grading scheme's markers plus the
 // hazard signs, prefab loaded and made placeable this load: PlacedSignSystem); costs = each kind's PlaceableObjectData cost, the same
 // order. Active = the kind the object tool places now ("" = none). A panel binding: computed only while observed (ValueBinding dedups).

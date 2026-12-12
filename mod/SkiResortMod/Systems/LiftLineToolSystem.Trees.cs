@@ -101,8 +101,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>A tree the corridor may fell: the glade tool's IsThinnable minus its run-member rule (a lift corridor fells planted
         /// glade trees too). Not Deleted (it lingers in the static tree until Modification5, SearchSystem.cs:91-99), no Owner (a building's
-        /// or net's own tree: its delete could block the whole apply, ValidationSystem.cs:920-929), not burning, a TreeData prefab. Crown =
-        /// the prefab bounds' widest xz reach from the pivot.</summary>
+        /// or net's own tree: its delete could block the whole apply, ValidationSystem.cs:920-929), not burning, a TreeData prefab. Crown and
+        /// top from the grown tree's GrowthScaleData sizes (LiftTreeCorridor.CrownFromSizes: the geometry bounds of a plant are its child
+        /// mesh, halved); the geometry bounds only when a prefab has no GrowthScaleData.</summary>
         private bool Fellable(Entity e, out float2 trunk, out float crown, out float top)
         {
             trunk = default;
@@ -116,7 +117,12 @@ namespace SkiResortMod.Systems
             if (!EntityManager.TryGetComponent(e, out Game.Objects.Transform tr))
                 return false;
             trunk = tr.m_Position.xz;
-            if (EntityManager.TryGetComponent(pr.m_Prefab, out ObjectGeometryData geo))
+            if (EntityManager.TryGetComponent(pr.m_Prefab, out GrowthScaleData gs))
+            {
+                crown = LiftTreeCorridor.CrownFromSizes(gs.m_AdultSize, gs.m_ElderlySize);
+                top = tr.m_Position.y + LiftTreeCorridor.TopFromSizes(gs.m_AdultSize, gs.m_ElderlySize);   // the full-grown top
+            }
+            else if (EntityManager.TryGetComponent(pr.m_Prefab, out ObjectGeometryData geo))
             {
                 crown = math.cmax(math.max(math.abs(geo.m_Bounds.min.xz), math.abs(geo.m_Bounds.max.xz)));
                 top = tr.m_Position.y + geo.m_Bounds.max.y;   // the full-grown top: a smaller tree only clears more

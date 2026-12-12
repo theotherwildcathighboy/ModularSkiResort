@@ -29,7 +29,8 @@
 // - BW-13 r22 roads (test slot 14: the Grand Lodge walk ran 22 m diagonally inside Lafayette Street): RoadWidths, RoadPieces; a square
 //        road is crossed straight, a parallel one ignored, a 45 deg one crossed square (Crossing), a highway never; Corwen's slot leg
 //        breaks the rule and the new route crosses square both ways; 1000 random towns keep the road rule and the turn limits.
-// - BW-14 r22 carry: the top sheet (the worn color) faces outward in every carry (slot 14: flat black bars were the base).
+// - BW-14 r22 carry: the top sheet (the worn color) faces outward in every carry (slot 14: flat black bars were the base). BW-14c:
+//        the skis rest on the shoulder (lower edge on the shoulder top), along the walk, tips forward and down, clear of the head.
 // - BW-15 r22 stagger: StartDelayFrames per door and lane (wrap-safe, queued starts), a party of seven on five lanes, StartS poses at
 //        the door, the lane grows over LaneTaperInM.
 
@@ -393,14 +394,20 @@ namespace LiftBatch
             check(BootWalkRules.SkisCarryOffset.y > 1.2f && BootWalkRules.BoardCarryOffset.y < 1.2f && BootWalkRules.CarryScale(0) < BootWalkRules.CarryScale(2),
                   "bootwalk/BW-9", "carry heights: skis on the shoulder, a board under the arm, a child lower");
             // the corral point is behind the first ApproachLanes lanes
-            foreach (float depth in new[] { 0f, 14f, 16f })
+            foreach (string lift in new[] { "fixedGrip", "detachable", "gondola" })
             {
-                float2 ap = BootWalkRules.ApproachLocal(depth);
-                int inTerminal = SkiLiftDayRules.TerminalSlots(depth);
-                float minZ = 0f;
-                for (int s = 0; s <= inTerminal + BootWalkRules.ApproachLanes * SkiLiftDayRules.LaneSlots; s++)
-                    minZ = math.min(minZ, SkiLiftDayRules.CorralSlot(s, depth, out _).y);
-                check(ap.y < minZ - BootWalkRules.ApproachBackM + 1e-3f, "bootwalk/BW-9", $"depth {depth}: corral point z {ap.y} not behind the lanes ({minZ})");
+                float side = SkiLiftDayRules.LineSideM(lift);
+                float2 ap = BootWalkRules.ApproachLocal(side);
+                float minZ = 0f, minX = float.MaxValue, maxX = float.MinValue;
+                for (int s = 0; s < BootWalkRules.ApproachLanes * SkiLiftDayRules.LaneSlots; s++)
+                {
+                    float2 q = SkiLiftDayRules.CorralSlot(s, side, out _);
+                    minZ = math.min(minZ, q.y);
+                    minX = math.min(minX, q.x);
+                    maxX = math.max(maxX, q.x);
+                }
+                check(ap.y < minZ - BootWalkRules.ApproachBackM + 1e-3f && ap.x > minX && ap.x < maxX, "bootwalk/BW-9",
+                      $"{lift}: corral point {ap} not behind the middle of the lanes (z {minZ}, x {minX}..{maxX})");
             }
             float2 w = BootWalkRules.CorralToWorld(new float2(100f, 100f), new float2(1f, 0f), new float2(2f, -10f));
             check(math.distance(w, new float2(90f, 98f)) < 1e-3f, "bootwalk/BW-9", $"corral frame: {w} (90, 98 expected: +x right of +z)");
@@ -495,7 +502,7 @@ namespace LiftBatch
 
             // Home at the 21:00 closing: the same pair backward. The route length as BootRouteLength gives it: the route plus the last leg
             // from the corral point to the line's tail (an empty line: the corral front, the longest last leg).
-            float lastLeg = math.distance(BootWalkRules.ApproachLocal(0f), SkiLiftDayRules.CorralSlot(0, 0f, out _));
+            float lastLeg = math.distance(BootWalkRules.ApproachLocal(SkiLiftDayRules.LineSideM("fixedGrip")), SkiLiftDayRules.CorralSlot(0, SkiLiftDayRules.LineSideM("fixedGrip"), out _));
             float routeM = len + lastLeg;
             uint closing = 7u * (uint)SkiLiftDayRules.FramesPerDay + 21u * (uint)(SkiLiftDayRules.FramesPerDay / 24);
             uint hiddenHome = SkiLiftDayRules.HomeReadyAt(closing, SkiLiftDayRules.WalkFrames(math.distance(stPos, glPos)), closing) - closing;
@@ -805,6 +812,33 @@ namespace LiftBatch
             check(sh.x > 0.95f && inner.x < -0.95f && built >= 0f && built <= BootWalkRules.CarryBundleLimitM &&
                   Math.Abs(built - BootWalkRules.CarryBundleGapM) < 1e-6f && Math.Abs(limit - BootWalkRules.CarryBundleLimitM) < 1e-6f, "bootwalk/BW-14b",
                   $"carry bundle: outer sheet {sh.x:F2}, inner sheet {inner.x:F2}, gap {built * 1000f:F1} mm <= {BootWalkRules.CarryBundleLimitM * 1000f:F0} mm, builder equals the rules ({(src != null ? "read" : "file absent")})");
+
+            // BW-14c: the skis rest ON the shoulder, along the walk, tips forward and down (not a yoke across the shoulders, not upright
+            // beside the body): the lower edge touches the shoulder top where it crosses it, over the shoulder; the long axis points
+            // forward, nose down 15-25 deg; the bundle clears the head; the half height is the ski's.
+            quaternion carry = BootWalkRules.CarryRotation(false, 0f);
+            float3 axis = math.mul(carry, new float3(0f, 0f, 1f));
+            float3 off = BootWalkRules.SkisCarryOffset;
+            float edge = BootWalkRules.SkisCarryEdgeY(BootWalkRules.ShoulderTop.z);
+            float noseDown = math.degrees(math.asin(-axis.y));
+            check(math.abs(edge - BootWalkRules.ShoulderTop.y) < 1e-3f && math.abs(off.x - BootWalkRules.ShoulderTop.x) < 1e-4f, "bootwalk/BW-14c",
+                  $"shoulder contact: lower edge {edge:F3} m at the shoulder (top {BootWalkRules.ShoulderTop.y:F3}), over x {off.x:F3}");
+            check(axis.z > 0.9f && math.abs(axis.x) < 1e-4f && noseDown >= 15f && noseDown <= 25f, "bootwalk/BW-14c",
+                  $"along the walk, tips forward and down: axis {axis}, nose down {noseDown:F1} deg");
+            check(off.z < BootWalkRules.ShoulderTop.z && off.z > BootWalkRules.ShoulderTop.z - 0.3f, "bootwalk/BW-14c", $"bindings just behind the shoulder: z {off.z:F3}");
+            check(math.abs(BootWalkRules.SkisCarryHalfM - RiderGearRules.SkiHalfWidthM) < 1e-5f, "bootwalk/BW-14c", "the bundle's half height is the ski's half width");
+            float headGap = float.MaxValue;
+            float3 bodyward = math.mul(carry, new float3(0f, -1f, 0f));   // ski 2's top sheet faces the body
+            for (float s = -RiderGearRules.SkiTailM; s <= RiderGearRules.SkiTipM; s += 0.01f)
+                for (float w = -1f; w <= 1f; w += 0.25f)
+                {
+                    float3 across = math.mul(carry, new float3(1f, 0f, 0f));
+                    float3 p = off + axis * s + across * (w * BootWalkRules.SkisCarryHalfM) + bodyward * (BootWalkRules.CarryBundleGapM / 2f + RiderGearRules.SkiThickM);
+                    headGap = math.min(headGap, math.distance(p, BootWalkRules.HeadCenter) - BootWalkRules.HeadR);
+                }
+            check(headGap >= 0.02f, "bootwalk/BW-14c", $"the bundle clears the head by {headGap:F3} m");
+            Report.Add($"BW-14c carry: lower edge {edge:F3} m on the shoulder top {BootWalkRules.ShoulderTop.y:F3} at x {off.x:F3}, nose down {noseDown:F1} deg, " +
+                       $"bindings {-off.z:F2} m behind the shoulder, head clear by {headGap:F3} m; no hand holds it (the vanilla walk clip swings both arms)");
         }
 
         private static string FindFile(string rel)

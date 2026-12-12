@@ -22,8 +22,9 @@ namespace SkiResortMod.Systems
         /// next to the corridor stays clear of a carrier swinging 8 deg (FG 0.33 m, gondola 0.63 m at its hang).</summary>
         public const float MarginM = 3f;
 
-        /// <summary>A crown closer than this to the carrier envelope falls whatever its trunk distance (m).</summary>
-        public const float CrownClearM = 0.5f;
+        /// <summary>A crown closer than this to the carrier envelope falls whatever its trunk distance (m): the widest carrier swing
+        /// (the gondola's 0.63 m at 8 deg) plus 0.5 m, so a swinging cabin never brushes a branch.</summary>
+        public const float CrownClearM = 1.15f;
 
         /// <summary>The crown radius the rule believes at most (m): a prefab with wider bounds is read as this.</summary>
         public const float MaxCrownM = 8f;
@@ -71,6 +72,21 @@ namespace SkiResortMod.Systems
                 By = b.y;
             }
         }
+
+        /// <summary>A tree prefab's crown radius (m) from its GrowthScaleData sizes (the full mesh sizes per growth state,
+        /// ObjectInitializeSystem.cs:1580-1584): half the widest xz of the adult and the elderly tree. Not ObjectGeometryData.m_Bounds: for a
+        /// plant that is the CHILD mesh's bounds, shrunk by half again (ObjectInitializeSystem.cs:1530-1543), so a crown read from it was
+        /// about a quarter of the grown tree's, and crowns reaching over the rope would stand. NaN or negative sizes read as 0.</summary>
+        public static float CrownFromSizes(float3 adult, float3 elderly)
+        {
+            float w = math.max(math.max(Finite(adult.x), Finite(adult.z)), math.max(Finite(elderly.x), Finite(elderly.z)));
+            return 0.5f * w;
+        }
+
+        /// <summary>A tree prefab's grown height (m) over its pivot from the GrowthScaleData sizes: the taller of the adult and the elderly.</summary>
+        public static float TopFromSizes(float3 adult, float3 elderly) => math.max(Finite(adult.y), Finite(elderly.y));
+
+        private static float Finite(float v) => math.isfinite(v) && v > 0f ? v : 0f;
 
         /// <summary>The xz distance from p to the nearest segment. It is +inf when there is none (a degenerate segment is its point).</summary>
         public static float DistanceM(float2 p, IReadOnlyList<Segment> line)

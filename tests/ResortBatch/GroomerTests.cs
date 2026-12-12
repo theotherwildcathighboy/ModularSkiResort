@@ -10,6 +10,7 @@
 //   GM-8 hand-drawn shapes: rectangle, bend, neck, branch, bulge
 //   GM-9 degenerate rings: never a wild path
 //   GM-10 work window (T248): dusk to dawn, dawn removal after a short drive, short-track rest
+//   (GM-6 also pins GroomerCenterline.GroomerHalfM to half the footprint; the lift keep-off itself is TrailBatch TB-G5..G8)
 // Oracles are literal hand values (the comments show the arithmetic) and geometric facts of the shape under test.
 
 using System;
@@ -37,6 +38,8 @@ namespace ResortBatch
             HandDrawn();
             Degenerate();
             WorkWindow();
+            C(GroomerCenterline.GroomerHalfM == GroomerRules.FootprintWidthM * 0.5f, "GM-6",
+              "the lift keep-off (GroomerCenterline.AvoidLines) uses half the groomer footprint");
         }
 
         private static void C(bool ok, string where, string msg) => s_Check(ok, where, msg);

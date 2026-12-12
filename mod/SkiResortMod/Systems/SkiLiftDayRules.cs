@@ -1,6 +1,6 @@
 // Pure rules of the lift day: a claimed skier who reaches its
-// lodge is taken into custody, walks hidden to a base station, waits in the lift line (head at the load point, the rest single file
-// through an enclosed terminal and into a serpentine corral on the snow), boards, rides, and at the top laps (hidden run down, back in
+// lodge is taken into custody, walks hidden to a base station, waits in the lift line (a serpentine corral on the snow beside the
+// terminal, on the loading side, clear of the station building), boards, rides, and at the top laps (hidden run down, back in
 // line) or leaves (hidden walk to the lodge, released there, the leisure visit ends). The player's Close lift and the day's closing run
 // the lift until it is empty. The run down is a ski carrier when SkiCarrierSystem takes the rider: the
 // ski-down IS the lap's way down, and the lap bookkeeping runs before the hand-off (DayTop). SkiRiderSystem.Day.cs applies these rules;
@@ -87,31 +87,43 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>Corral geometry: the head stands this far behind the load point; a corral lane holds LaneSlots slots; lanes are this
-        /// far apart; the corral starts this far behind the terminal's end (FileStepM: the gear's length).</summary>
-        public const float HeadBackM = 1.5f, LaneGapM = 1.2f, CorralGapM = 1.9f;
+        /// <summary>Corral geometry: a lane holds LaneSlots riders side by side (SkiCustodyRules.SlotSpacingM apart), each lane LaneGapM
+        /// behind the one ahead.</summary>
+        public const float LaneGapM = 1.2f;
         public const int LaneSlots = 12;
-        /// <summary>With the gear on the feet in the line: the single file step through the terminal, m: a board's nose 1.04 ahead of the
-        /// boot (RiderGearRules BoardStanceHalfM + BoardHalfLenM) plus the skis' tail 0.74 behind the next boot, plus 0.1.</summary>
-        public const float FileStepM = 1.9f;
         /// <summary>The odd lanes' sideways shift, m (half a slot): a lane's ski tips reach past the tails of the lane ahead (1.2 m
         /// apart, the skis 1.65 m long), so they stand between its riders, side by side, not on its skis.</summary>
         public const float LaneStaggerM = 0.4f;
+        /// <summary>The nearest slot's middle this far outside the station building's widest side, m: a rider's widest part (the planted
+        /// pole tips, 0.32 + the basket 0.045 off the middle; the shoulders about 0.25) plus a gap.</summary>
+        public const float LineClearM = 0.6f;
 
-        /// <summary>The slots single file through a terminal <paramref name="terminalDepthM"/> deep (0 = none) after the head's.</summary>
-        public static int TerminalSlots(float terminalDepthM) => terminalDepthM > 0f ? (int)math.floor(terminalDepthM / FileStepM) : 0;
+        // The station buildings' plan, prefab-local (x across, z along the line; the line leaves the base toward -z): the widest |x| of
+        // the shipped base terminal (its manifest bounds) and the haul rope's lane |x| (half the gauge). LiftBatch LD-7 reads the
+        // manifests (assets/import/stations/...) and fails when these drift.
+        /// <summary>Fixed grip: SkiLiftBaseStationS bounds x -6.20 .. 4.05 (the operator hut on the loading side), lanes +-1.80.</summary>
+        public const float FixedGripHalfXM = 6.20f, FixedGripLaneXM = 1.80f;
+        /// <summary>Detachable: SkiDQBaseStationG bounds_prefab x -7.50 .. 7.97 (the operator cab), lanes +-2.60.</summary>
+        public const float DetachableHalfXM = 7.97f, DetachableLaneXM = 2.60f;
+        /// <summary>Gondola: SkiGondolaBaseStationG bounds_prefab x -8.25 .. 8.25, lanes +-3.00.</summary>
+        public const float GondolaHalfXM = 8.25f, GondolaLaneXM = 3.00f;
 
-        /// <summary>The terminal's depth (m) behind the load point that the line walks through single file before the corral (estimate per
-        /// station building). Fixed grip and tram load at an open platform: 0.</summary>
-        public static float TerminalDepthM(string liftTypeId)
+        /// <summary>The corral's offset across the line from the load point, m: the first slot stands LineClearM outside the building's
+        /// widest side, whichever side the loading lane is on (the load point stands on the up lane; the corral is on its outer side).
+        /// An unknown lift type keeps 3 m.</summary>
+        public static float LineSideM(string liftTypeId)
         {
             switch (liftTypeId)
             {
-                case "detachable": return 14f;
-                case "gondola": return 16f;
-                default: return 0f;
+                case "fixedGrip": return LineSideM(FixedGripHalfXM, FixedGripLaneXM);
+                case "detachable": return LineSideM(DetachableHalfXM, DetachableLaneXM);
+                case "gondola": return LineSideM(GondolaHalfXM, GondolaLaneXM);
+                default: return 3f;
             }
         }
+
+        /// <summary>LineSideM from a building's widest |x| and the loading lane's |x|.</summary>
+        public static float LineSideM(float buildingHalfXM, float laneXM) => buildingHalfXM - laneXM + LineClearM;
 
         /// <summary>Frames of a hidden walk over this distance.</summary>
         public static uint WalkFrames(float distanceM) =>
@@ -287,24 +299,21 @@ namespace SkiResortMod.Systems
         // ------------------------------------------------------------ the corral
 
         /// <summary>Slot <paramref name="slot"/> of the line in the load point's frame (+z = the carriers' travel at the load point, uphill;
-        /// +x = right, the up lane's side, away from the down lane): the head HeadBackM behind the load point, single file back through the
-        /// terminal (<paramref name="terminalDepthM"/>, FileStepM apart), then a serpentine corral of lanes LaneSlots long on the right,
-        /// side by side SlotSpacingM apart, each lane LaneGapM farther back, the odd lanes LaneStaggerM to the right. Every rider faces
-        /// the lift (+z, <paramref name="facing"/>): a rider facing along a lane would stand on the skis of the one ahead.</summary>
-        public static float2 CorralSlot(int slot, float terminalDepthM, out float2 facing)
+        /// +x = the loading lane's outer side, away from the down lane): a serpentine corral of lanes LaneSlots long, the first lane abreast
+        /// of the load point and <paramref name="sideM"/> (LineSideM) out, so no rider stands in the terminal, under its bullwheel or in
+        /// a carrier's path; each lane LaneGapM farther back, the odd lanes LaneStaggerM farther out. Slot 0 (the head, next to board) is
+        /// the first lane's nearest spot. Every rider faces the lift (+z, <paramref name="facing"/>): a rider facing along a lane would
+        /// stand on the skis of the one ahead.</summary>
+        public static float2 CorralSlot(int slot, float sideM, out float2 facing)
         {
             float step = SkiCustodyRules.SlotSpacingM;
-            int inTerminal = TerminalSlots(terminalDepthM);
             if (slot < 0)
                 slot = 0;
             facing = new float2(0f, 1f);
-            if (slot <= inTerminal)
-                return new float2(0f, -HeadBackM - slot * FileStepM);
-            int k = slot - inTerminal - 1;
-            int lane = k / LaneSlots, pos = k % LaneSlots;
-            float z = -HeadBackM - inTerminal * FileStepM - CorralGapM - lane * LaneGapM;
-            bool outward = (lane & 1) == 0;   // even lanes run from the terminal's line outward (+x), odd lanes back
-            float x = outward ? pos * step : (LaneSlots - 1 - pos) * step + LaneStaggerM;
+            int lane = slot / LaneSlots, pos = slot % LaneSlots;
+            float z = -lane * LaneGapM;
+            bool outward = (lane & 1) == 0;   // even lanes run from the head outward (+x), odd lanes back
+            float x = sideM + (outward ? pos * step : (LaneSlots - 1 - pos) * step + LaneStaggerM);
             return new float2(x, z);
         }
     }

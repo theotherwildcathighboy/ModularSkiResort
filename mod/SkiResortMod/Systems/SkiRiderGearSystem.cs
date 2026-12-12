@@ -271,7 +271,7 @@ namespace SkiResortMod.Systems
             m_Poles = FindGear(SkiCarrierSystem.PolesPrefabName);
             string Found(GearPrefab g) => g.Prefab != Entity.Null ? "found" : "not loaded";
             m_FrameLines.Add(SkiLog.ArmedLine("Riders [gear]",
-                $"Riders [gear]: ARMED — visible riders on fixed-grip and detachable chairs wear their skis or board (hanging {RiderGearRules.HangPitchDeg:F0} deg, " +
+                $"Riders [gear]: ARMED — visible riders on fixed-grip and detachable chairs wear their skis or board (hanging {RiderGearRules.HangPitchDeg:F0} deg nose down on the triple, " +
                 $"on the quad's foot bar) and hold their poles; riders in a lift line stand on them; cabins, the tram and a season-closed lift none; " +
                 $"{SkiCarrierSystem.SkisPrefabName} {Found(m_Skis)}, {SkiCarrierSystem.BoardPrefabName} {Found(m_Board)}, " +
                 $"{SkiCarrierSystem.PolesPrefabName} {Found(m_Poles)}; never saved"));
@@ -408,7 +408,7 @@ namespace SkiResortMod.Systems
                 Write(it.Gear, v.m_Position + math.mul(v.m_Rotation, gp), math.mul(v.m_Rotation, gr));
                 if (it.Poles != Entity.Null)
                 {
-                    RiderGearRules.SeatPoles(rel.m_Position, it.Scale, out float3 pp, out quaternion pr);
+                    RiderGearRules.SeatPoles(it.Mode, rel.m_Position, it.Scale, out float3 pp, out quaternion pr);
                     Write(it.Poles, v.m_Position + math.mul(v.m_Rotation, pp), math.mul(v.m_Rotation, pr));
                 }
             }

@@ -173,6 +173,9 @@ namespace SkiResortMod.Systems
         private bool m_HaveWork;
         private bool m_LastWork;
         private int m_WaveSpawned, m_WaveRemoved;   // staggered changes since the wave began, logged once when it ends
+        private readonly List<GroomerCenterline.LiftPiece> m_LiftPieces = new List<GroomerCenterline.LiftPiece>();
+        private uint m_LiftKey;
+        private int m_PathsDodged;   // trail paths moved off a lift line this load (the cost line)
         private double m_WaveStartRealS;
 
         // [cost] window and path counters, per load
@@ -274,6 +277,9 @@ namespace SkiResortMod.Systems
             m_PosesWritten = 0L;
             m_PathBuilds = 0;
             m_PathSlowestMs = 0f;
+            m_LiftPieces.Clear();
+            m_LiftKey = 0u;
+            m_PathsDodged = 0;
             m_BurstProbe = 0;
             if (m_Armed)
             {
@@ -560,6 +566,37 @@ namespace SkiResortMod.Systems
             return hadProp;
         }
 
+        /// <summary>LiftCensusSystem built (main thread, no ECS read): the lift line edges as pieces the trail groomers keep off
+        /// (GroomerCenterline.AvoidLines: else the snowcat drives under the chairs). A changed set re-owes every trail path, built one per
+        /// frame as ever. Cat tracks keep their outline path (a cat track under a lift is the player's own layout).</summary>
+        internal void OnCensusBuilt(List<LiftCensus.Edge> edges)
+        {
+            if (edges == null)
+                return;
+            uint key = 2166136261u;
+            m_LiftPieces.Clear();
+            for (int i = 0; i < edges.Count; i++)
+            {
+                LiftCensus.Edge e = edges[i];
+                if (e.Type == LiftCensus.NoType || e.Type >= SkiCatalog.Lifts.Count)
+                    continue;
+                float half = LiftTreeCorridor.EnvelopeHalfM(SkiCatalog.Lifts[e.Type]);
+                m_LiftPieces.Add(new GroomerCenterline.LiftPiece(e.StartPos.xz, e.EndPos.xz, half));
+                key = (key ^ math.hash(new float4(e.StartPos.xz, e.EndPos.xz))) * 16777619u;
+                key = (key ^ e.Type) * 16777619u;
+            }
+            if (key == m_LiftKey)
+                return;
+            m_LiftKey = key;
+            for (int i = 0; i < m_Tracks.Count; i++)
+            {
+                if (!m_Tracks[i].IsTrail)
+                    continue;
+                m_Tracks[i].PathOwed = true;
+                m_AnyPathOwed = true;
+            }
+        }
+
         /// <summary>At most one path per frame: a build is rare but not free (EngineNotes/GroomerCenterline.md, "Cost"), and a load can owe many.</summary>
         private void BuildOnePath()
         {
@@ -575,6 +612,12 @@ namespace SkiResortMod.Systems
                 GroomerPath path = track.IsTrail
                     ? GroomerCenterline.FromSpine(track.Spine, track.Widths, out GroomerPathFail fail)
                     : GroomerRules.SourceFor(track.Kind).Build(track.Outline, out fail);
+                if (track.IsTrail && path != null && m_LiftPieces.Count > 0)
+                {
+                    path = GroomerCenterline.AvoidLines(path, m_LiftPieces, out int dodged);
+                    if (dodged > 0)
+                        m_PathsDodged++;
+                }
                 float ms = (float)SkiFrameCost.Ms(t0);
                 m_PathBuilds++;
                 m_PathSlowestMs = math.max(m_PathSlowestMs, ms);
@@ -877,8 +920,9 @@ namespace SkiResortMod.Systems
             string burst = m_BurstProbe == 2 ? "yes" : m_BurstProbe == 3 ? "NO, managed fallback" : "not probed";
             Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
                 "Groomers [cost]: main thread p50 {0:0.000} ms, p95 {1:0.000} ms, max {2:0.000} ms over {3} passes; {4} groomer(s), {5:0.0} pose(s) per pass, " +
-                "{6} terrain samples per pose; job Burst: {7}; {8} path build(s) this load, slowest {9:0.00} ms",
-                p50, p95, max, m_CostCount, m_Groomers, (double)m_PosesWritten / m_CostCount, GroomerRules.FootprintSamples, burst, m_PathBuilds, m_PathSlowestMs));
+                "{6} terrain samples per pose; job Burst: {7}; {8} path build(s) this load, slowest {9:0.00} ms, {10} trail path(s) eased off a lift line along the trail ({11} lift piece(s))",
+                p50, p95, max, m_CostCount, m_Groomers, (double)m_PosesWritten / m_CostCount, GroomerRules.FootprintSamples, burst, m_PathBuilds, m_PathSlowestMs,
+                m_PathsDodged, m_LiftPieces.Count));
         }
     }
 }

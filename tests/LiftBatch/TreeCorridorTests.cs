@@ -9,6 +9,8 @@
 // - a tree beyond the far end of a long tram span stays.
 // - degenerate inputs fell nothing.
 // - TC-8 (601, T2b): a tree well under the carriers stands; under a low span or a sagging mid-span it falls; no heights = plan rule.
+// - TC-9 the crown and top come from the grown sizes (adult / elderly), half the widest xz; bad sizes read 0. A conifer
+//        12 m wide 8.5 m out falls (a quarter-size crown, 1.5 m, would leave it standing); CrownClearM covers the widest carrier swing.
 
 using System;
 using System.Collections.Generic;
@@ -39,6 +41,7 @@ namespace LiftBatch
             Tc6Degenerate();
             Tc7FillerHole();
             Tc8Height();
+            Tc9CrownFromSizes();
             s_Check = null;
         }
 
@@ -87,14 +90,16 @@ namespace LiftBatch
             Check(LiftTreeCorridor.Fells(new float2(0f, 200f), 2f, line, fg), W, "a tree under the rope falls");
             Check(LiftTreeCorridor.Fells(new float2(-1.8f, 120f), 2f, line, fg), W, "a tree on a rope lane falls");
             Check(LiftTreeCorridor.Fells(new float2(5.7f, 200f), 2f, line, fg), W, "a trunk at the half width (5.7 m) falls (inclusive)");
-            Check(!LiftTreeCorridor.Fells(new float2(5.75f, 200f), 2f, line, fg), W, "a trunk 5.75 m out with a 2 m crown stays");
+            Check(!LiftTreeCorridor.Fells(new float2(5.75f, 200f), 1.5f, line, fg), W, "a trunk 5.75 m out with a 1.5 m crown stays");
             Check(!LiftTreeCorridor.Fells(new float2(-12f, 50f), 3f, line, fg), W, "a tree 12 m out stays");
-            // crown test: a big crown reaching into the carrier envelope (2.7 + 0.5 = 3.2 m) falls. One just short stays
+            // crown test: a big crown reaching into the carrier envelope (2.7 + 1.15 = 3.85 m) falls. One just short stays
             Check(LiftTreeCorridor.Fells(new float2(9f, 200f), 6f, line, fg), W, "a 6 m crown 9 m out reaches 3.0 m: falls");
-            Check(!LiftTreeCorridor.Fells(new float2(9f, 200f), 5.7f, line, fg), W, "a 5.7 m crown 9 m out reaches 3.3 m: stays");
+            Check(LiftTreeCorridor.Fells(new float2(9f, 200f), 5.2f, line, fg), W, "a 5.2 m crown 9 m out reaches 3.8 m: falls");
+            Check(!LiftTreeCorridor.Fells(new float2(9f, 200f), 5.1f, line, fg), W, "a 5.1 m crown 9 m out reaches 3.9 m: stays");
             Check(!LiftTreeCorridor.Fells(new float2(14f, 200f), 50f, line, fg), W,
                   "a crown is believed at most MaxCrownM (8 m): 14 m out reaches 6.0 m, stays");
-            // the count over a grid stand: every 2 m from -20..20 x 0..400 -> the trunks within 5.7 m (x in -4..4, 5 columns) all fall
+            // the count over a grid stand: every 2 m from -20..20 x 0..400 -> the trunks within 5.7 m (x in -4..4) fall, and with a 2.5 m
+            // crown the columns at +-6 too (6 - 2.5 = 3.5 <= 3.85): 7 columns
             int fell = 0, stay = 0;
             for (int x = -20; x <= 20; x += 2)
             {
@@ -106,8 +111,8 @@ namespace LiftBatch
                         stay++;
                 }
             }
-            // columns -4..4 (5) over the 201 rows + the round ends (z -2 / 402 are outside the stand)
-            Check(fell == 5 * 201, W, "grid stand: " + fell + " fell, want " + (5 * 201) + " (5 columns within 5.7 m x 201 rows)");
+            // columns -6..6 (7) over the 201 rows + the round ends (z -2 / 402 are outside the stand)
+            Check(fell == 7 * 201, W, "grid stand: " + fell + " fell, want " + (7 * 201) + " (7 columns x 201 rows)");
             Check(stay == 21 * 201 - fell, W, "grid stand: the rest stay (" + stay + ")");
         }
 
@@ -214,6 +219,21 @@ namespace LiftBatch
             var flat = Line(0f, 0f, 0f, 200f);
             Check(LiftTreeCorridor.Fells(new float2(0f, 100f), 3f, -1000f, flat, fg), "trees/TC-8", "a segment without heights keeps the plan rule");
             Check(!LiftTreeCorridor.ClearsUnder(10f, float.NaN, fg.HangM), "trees/TC-8", "NaN rope never clears");
+        }
+
+        private static void Tc9CrownFromSizes()
+        {
+            const string W = "trees/TC-9";
+            Near(6.0, LiftTreeCorridor.CrownFromSizes(new float3(12f, 20f, 10f), new float3(11f, 22f, 11f)), 1e-5, W, "crown = half the widest xz");
+            Near(7.0, LiftTreeCorridor.CrownFromSizes(new float3(12f, 20f, 10f), new float3(11f, 22f, 14f)), 1e-5, W, "the elderly tree may be wider");
+            Near(22.0, LiftTreeCorridor.TopFromSizes(new float3(12f, 20f, 10f), new float3(11f, 22f, 11f)), 1e-5, W, "top = the taller grown state");
+            Near(0.0, LiftTreeCorridor.CrownFromSizes(new float3(float.NaN, 1f, -3f), new float3(-1f, 1f, float.PositiveInfinity)), 1e-5, W, "bad sizes read 0");
+            LiftTypeDef fg = Type("fixedGrip");
+            var line = Line(0f, 0f, 0f, 400f);
+            float crown = LiftTreeCorridor.CrownFromSizes(new float3(12f, 20f, 12f), new float3(12f, 20f, 12f));
+            Check(LiftTreeCorridor.Fells(new float2(8.5f, 200f), crown, line, fg), W, "a 12 m wide conifer 8.5 m out reaches over the chairs: falls");
+            Check(!LiftTreeCorridor.Fells(new float2(8.5f, 200f), crown / 4f, line, fg), W, "a quarter-size crown read leaves it standing");
+            Check(LiftTreeCorridor.CrownClearM >= 0.63f + 0.5f - 1e-4f, W, "CrownClearM covers the gondola swing (0.63 m) + 0.5 m");
         }
     }
 }
