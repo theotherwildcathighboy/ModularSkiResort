@@ -3294,11 +3294,11 @@ function run(srcDir) {
         // the clocks (item 4): a running lift says when it closes, a night-closed one its last ride after rides today, else when it opens
         const row = (status, m) => ({ entity: E(1), status, lastRideMin: m });
         const W = BIND.LIFT_CLOSED_WHY;
-        eq("T-r122.3 liftClock: Closes while it takes riders, Last ride after closing today, Opens 08:00 before any ride; none when stopped or closed for another reason",
+        eq("T-r122.3 liftClock: Closes while it takes riders, Last ride after closing today, Opens 09:00 before any ride; none when stopped or closed for another reason",
           [R.liftClock(row(0, 975), W.None, true), R.liftClock(row(0, 1260), W.Night, true), R.liftClock(row(0, 1260), W.Night, false),
             R.liftClock(row(0, 975), W.Storm, true), R.liftClock(row(1, 975), W.None, true), R.liftClock(row(0, -1), W.None, true),
             R.liftClock(row(0, -1), W.Night, true), R.LIFTS_OPEN_MIN],
-          [{ kind: "closes", min: 975 }, { kind: "lastRide", min: 1260 }, { kind: "opens", min: 480 }, null, null, null, null, 480]);
+          [{ kind: "closes", min: 975 }, { kind: "lastRide", min: 1260 }, { kind: "opens", min: 540 }, null, null, null, null, 540]);
         const two = [{ entity: E(1), status: 0, lastRideMin: 975 }, { entity: E(2), status: 0, lastRideMin: 1260 }];
         const st = (cs) => R.areaLifts(two, cs);
         const run = (cs) => R.runningLiftIds(two, R.closedLiftIds(cs));
@@ -3306,10 +3306,10 @@ function run(srcDir) {
         eq("T-r122.4 todayClock: close = the latest of the lifts running now; last after rides today with none running; open before any ride at night; none otherwise",
           [clk([cnt(1, false, 0), cnt(2, false, 0)], true), clk([cnt(1, false, 0), cnt(2, true, 1)], true), clk([cnt(1, false, 7), cnt(2, false, 7)], true),
             clk([cnt(1, false, 7), cnt(2, false, 7)], false), clk([cnt(1, true, 1), cnt(2, true, 1)], false), R.todayClock([], { kind: "none" }, new Set(), true)],
-          [{ kind: "close", min: 1260 }, { kind: "close", min: 975 }, { kind: "last", min: 1260 }, { kind: "open", min: 480 }, null, null]);
+          [{ kind: "close", min: 1260 }, { kind: "close", min: 975 }, { kind: "last", min: 1260 }, { kind: "open", min: 540 }, null, null]);
         const dayRules = fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "SkiDayRules.cs"), "utf8");
         eq("T-r122.5 LIFTS_OPEN_MIN is C# SkiDayRules.LiftsOpenHour x 60; rodeToday reads the ledger's rides",
-          [/LiftsOpenHour = 8\.0[,;]/.test(dayRules), R.LIFTS_OPEN_MIN === 8 * 60, R.rodeToday({ rides: 3 }), R.rodeToday({ rides: 0 }), R.rodeToday(null)],
+          [/LiftsOpenHour = 9\.0[,;]/.test(dayRules), R.LIFTS_OPEN_MIN === 9 * 60, R.rodeToday({ rides: 3 }), R.rodeToday({ rides: 0 }), R.rodeToday(null)],
           [true, true, true, false, false]);
         eq("T-r122.6 liftsCapacitySum: the total is the sum of the capacities the rows show; '–' rows (-1) add nothing; none -> -1",
           [R.liftsCapacitySum([{ capacityPerHour: 1800 }, { capacityPerHour: -1 }, { capacityPerHour: 1200.4 }]), R.liftsCapacitySum([{ capacityPerHour: -1 }]), R.liftsCapacitySum([])],

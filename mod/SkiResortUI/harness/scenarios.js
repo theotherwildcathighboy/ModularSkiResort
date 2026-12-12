@@ -1136,13 +1136,13 @@
         { sign: SIGN, code: 32, severity: 1, subject: E(990), subjectTop: NULL, name: "Meadow Quad", count: 4, pct: 0, factor: "", more: 5, detail: 21, ifFixed: -1, buildItem: "" },
       ].concat(problems.filter((p) => p.code !== 5)) });
     // r122 item 1 (the 21:44 shot): Meadow Quad closed for the night, Lift 2 without power, Lift 3 unfinished, rides today. The status
-    // line reads "Closed for the night · opens 08:00", never Open; Today's Lifts "Closed for the night · 1 stopped"; the tile 0 / 3.
+    // line reads "Closed for the night · opens 09:00", never Open; Today's Lifts "Closed for the night · 1 stopped"; the tile 0 / 3.
     S["Ash Flat, no tool on (runs, lifts, problems), r122 night closed, a lift without power"] = Object.assign(
       liftWhy({ service: 2, closedWhy: 7, chair: 0, skiing: 0, line: 0, held: 0, way: 0 }, { closed: false, service: 0, chair: 0, skiing: 0 }, {}), {
         lifts: [Object.assign({}, lifts[0], { lastRideMin: 1260 }), lifts[1], lifts[2]],
         resortLive: [Object.assign({}, live, { liftsClosed: 2 }), live2],
         skiDay: { ready: true, areas: [Object.assign({}, dayAsh, { verticalM: 2483000 / 3.4 }), dayEmpty(SIGN2)] } });
-    // the same night at 06:30 before any ride: "Opens 08:00" on the row, Today's clock row "Lifts open 08:00"
+    // the same night at 06:30 before any ride: "Opens 09:00" on the row, Today's clock row "Lifts open 09:00"
     S["Ash Flat, no tool on (runs, lifts, problems), r122 night before the first chair"] = Object.assign({},
       S["Ash Flat, no tool on (runs, lifts, problems), r122 night closed, a lift without power"], { skiDay: { ready: true, areas: [dayEmpty(SIGN), dayEmpty(SIGN2)] } });
     S["Ash Flat, no tool on (runs, lifts, problems), lift closing control"] = liftWhy({ service: 1, closedWhy: 5 }, { service: 2, closedWhy: 4 }, {});

@@ -1,4 +1,4 @@
-// r125: the season rules of the trail snow (TrailSnowEnv.Seasons; TrailSnowRules.PackThawM / GroomedPackM / GunWeatherOk / GatedState /
+// The season rules of the trail snow (TrailSnowEnv.Seasons; TrailSnowRules.PackThawM / GroomedPackM / GunWeatherOk / GatedState /
 // CrossedMorningCheck, SnowGunPlumeRules.InOpenSeason, HubRules.Status in the summer mode).
 //   TB-R125-1a..f  the pure rules: the pack thaws by degree hours (the sun term), grooming packs the natural snow, the guns' weather,
 //                  the morning check crossing (the midnight roll, no check on a first pass or a jump), the gated state (opens only at a
@@ -7,7 +7,7 @@
 //   TB-R125-2a..g  a Corwen year (fixtures/climate/CorwenMeasuredClimate.csv) on a groomed snowmaking trail, the season rules against the
 //                  1.1.0 rules: no opening before November, every opening and every keep-bar close at a morning check, no close in the dark, no guns by day
 //                  above freezing or in rain, the spring close no earlier, the thaw through a daylight window, the aspects closing apart
-//   TB-R125-3      the header in the summer mode reads Closed (the r120 check: "Open · Thawing" beside "Only trams are open in summer")
+//   TB-R125-3      the header in the summer mode reads Closed (never "Open · Thawing" beside "Only trams are open in summer")
 
 using System;
 using System.Collections.Generic;

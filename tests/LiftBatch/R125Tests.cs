@@ -1,4 +1,4 @@
-// r125: the tram's riders, a lift that cannot run, a storm stop. Where-tags `season/TS125-*`.
+// The tram's riders, a lift that cannot run, a storm stop. Where-tags `season/TS125-*`.
 // - TS125-CORRAL  the tram line stands behind its hall (SkiLiftDayRules.TramCorralLocal + CorralSlot with TramLineSideM): 300 slots
 //                 outside the shipped hall's bounds (x -23.95..20.40, z -12..12), centered on the line axis, every rider facing the hall.
 // - TS125-ENTRY   a lodge feeds a tram within SkiLiftSpreadRules.TramReachM whatever its nearest lift is (the Corwen replay: the tram
@@ -68,7 +68,7 @@ namespace LiftBatch
         private static void Entry(Func<bool, string, string, bool> check)
         {
             const string W = "season/TS125-ENTRY";
-            // the Corwen replay (r120 check, D1): the tram base 267 m from the nearest lodge, the lodge's own chair 100 m away
+            // the Corwen replay: the tram base 267 m from the nearest lodge, the lodge's own chair 100 m away
             check(SkiLiftSpreadRules.FeedsEntry(267f, 100f, true), W, "a tram 267 m from the lodge is not fed (chair at 100 m)");
             check(!SkiLiftSpreadRules.FeedsEntry(267f, 100f, false), W, "a chair 167 m farther than the nearest lift is fed (EntryExtraM 150)");
             check(SkiLiftSpreadRules.FeedsEntry(240f, 100f, false), W, "a chair 140 m farther is not fed any more");
@@ -139,7 +139,7 @@ namespace LiftBatch
                                                    LiftClosedRule.NoOpenRunShare(def));
                 check(Math.Abs(off - 0.25f * full) < 0.01f, W, def.Id + ": no power bills " + off + " of " + full + ", not 25 %");
             }
-            // the r120 check (D8): FG at Ash Flat without power, its area open, billed in full; now 25 % once past the debounce
+            // FG at Ash Flat without power, its area open: 25 % once past the debounce
             bool blip = LiftClosedRule.NoPowerHeld(true, false, 1024);
             check(SkiMoneyRules.LiftChargeBillingOf(true, blip, true) == Full, W, "a power blip of 1,024 frames already cut the bill");
         }

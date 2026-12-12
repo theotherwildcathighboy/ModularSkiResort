@@ -2494,8 +2494,8 @@ export function areaLifts(lifts: readonly LiftRow[], counts: ReadonlyArray<{ ent
   return todayLifts(lifts, closedLiftIds(counts), nightLiftIds(counts));
 }
 
-/** The lift hours' first chair, minutes after midnight (C# SkiDayRules.LiftsOpenHour = 8.0; test-hub-rules ties the pair). */
-export const LIFTS_OPEN_MIN = 480;
+/** The lift hours' first chair, minutes after midnight (C# SkiDayRules.LiftsOpenHour = 9.0; test-hub-rules ties the pair). */
+export const LIFTS_OPEN_MIN = 540;
 
 /** The area's last ride of the day: the latest LiftRow.lastRideMin of its lifts (minutes after midnight), -1 when no lift has one.
  *  `ids` (entityId of the base station) limits it to those lifts. */
