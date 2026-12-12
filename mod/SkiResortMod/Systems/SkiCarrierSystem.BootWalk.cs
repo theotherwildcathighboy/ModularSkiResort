@@ -977,7 +977,7 @@ namespace SkiResortMod.Systems
                 m_States.Add(new CarrierState
                 {
                     Carrier = carrier, Body = creature, Run = Entity.Null, Base = baseStation, From = lodge,
-                    Gear = CreateWalkGear(pose, line), Poles = Entity.Null, Slice = -1, SpineId = 0, Skill = skill,
+                    Gear = CreateWalkGear(pose, line, baseStation), Poles = Entity.Null, Slice = -1, SpineId = 0, Skill = skill,
                     Phase = PhaseWalk, Decided = 1, S = BootWalkRules.StartS(delay, pace), Walk = path, WalkKind = home ? WalkHome : WalkToLine,
                     HomeAt = arriveAt, Pace = pace, CarryScale = BootWalkRules.CarryScale(AgeOf(creature)),
                     Line = line, LastPos = at, LastUp = math.up(), Prev1 = at.xz, Prev2 = at.xz,
@@ -1133,7 +1133,7 @@ namespace SkiResortMod.Systems
             m_States.Add(new CarrierState
             {
                 Carrier = carrier, Body = body, Run = Entity.Null, Base = host, From = lodge,
-                Gear = CreateWalkGear(at, line), Poles = Entity.Null, Slice = -1, SpineId = 0, Skill = skill,
+                Gear = CreateWalkGear(at, line, host), Poles = Entity.Null, Slice = -1, SpineId = 0, Skill = skill,
                 Phase = PhaseWalk, Decided = 1, S = 0f, Walk = WalkPath.Of(m_WalkPts, n, 0f), WalkKind = WalkToLine, Pace = BootWalkRules.WalkMps,
                 CarryScale = BootWalkRules.CarryScale(AgeOf(body)),
                 Line = line, LastPos = at.m_Position, LastUp = math.up(), Prev1 = p, Prev2 = p,

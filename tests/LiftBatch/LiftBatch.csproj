@@ -132,6 +132,7 @@
     <Compile Include="R106Tests.cs" />
     <!-- the open slots: a first try with on-duty staff at the shift roster, the late roster fills a waiting slot (PS107-*) -->
     <Compile Include="R107Tests.cs" />
+    <Compile Include="R108Tests.cs" />
     <Compile Include="R88Tests.cs" />
     <Compile Include="R90Tests.cs" />
     <!-- The day ledger's resident facts (1.1 T342): RF-1..RF-7. The day half (RD-*) is in ResortBatch. -->

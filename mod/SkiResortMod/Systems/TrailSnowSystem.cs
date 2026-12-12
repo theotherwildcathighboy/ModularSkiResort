@@ -40,6 +40,13 @@ namespace SkiResortMod.Systems
         private const int LogPasses = 512;
 
         private TrailSystem m_Trails;
+
+        private static int s_OpenVersion;
+
+        /// <summary>Moves each time a trail's snow-open bit (SkiTrail TrailRules.FlagOpen) flips, any trail, any load. The flip is a
+        /// component write with no edit, so TrailSystem.Version does not move; the skier graph (SkiCarrierSystem.SyncSpines) watches this.
+        /// The bit has the snow model's hysteresis (RunSnowRules.NextState, open at 3 ft, kept on 1 ft), so it moves rarely.</summary>
+        internal static int OpenVersion => s_OpenVersion;
         private SkiSnowInjectionSystem m_Injection;
         private SnowLineSystem m_SnowLine;
         private SimulationSystem m_Simulation;
@@ -345,7 +352,10 @@ namespace SkiResortMod.Systems
             SkiTrail trail = EntityManager.GetComponentData<SkiTrail>(e);
             int open = m.State == RunSnowState.Open ? TrailRules.FlagOpen : 0;
             if ((trail.m_Flags & TrailRules.FlagOpen) != open)
+            {
                 EntityManager.SetComponentData(e, trail.WithFlags(TrailRules.FlagOpen, open));
+                s_OpenVersion++;   // The skier graph re-reads the snow-open bit (SkiCarrierSystem.SyncSpines)
+            }
         }
 
         private void LogStatus()

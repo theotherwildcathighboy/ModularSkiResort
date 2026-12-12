@@ -2745,7 +2745,7 @@ namespace SkiResortMod.Systems
                 }
                 bool cutOff = SkiHazardSystem.CutOffArea(sign);   // contract 92: avalanche debris on the area's road
                 live.SkiDaysState = (int)HubRules.SkiDayStateOf(m_SkiDaysOff, has, hasResult && !v.WriteHeld,
-                    hasResult && r.Efficiency > 0.0, hasResult ? r.RunsCounted : 0, has ? d.TargetLodges : 0, has && d.ClaimHours,
+                    hasResult && r.Efficiency > 0.0, hasResult ? r.SeasonRuns : 0, has ? d.TargetLodges : 0, has && d.ClaimHours,
                     live.SkiDaysNow, live.SkiDaysCap, cutOff);
                 live.CutOffRoad = cutOff ? SkiHazardSystem.CutOffRoad(sign) : Entity.Null;
 
@@ -2765,7 +2765,7 @@ namespace SkiResortMod.Systems
                 live.BusBillMonth = RoundToInt(SkiMath.Fin(m_BusCharge.MonthlyRateOf(sign)));
                 bool gateKnown = hasResult && !v.WriteHeld;
                 live.TicketGate = (int)SkiMoneyRules.TicketGateOf(price, hasResult ? (float)r.Efficiency : 1f, gateKnown,
-                    gateKnown ? r.RunsCounted : 0);
+                    gateKnown ? r.SeasonRuns : 0);   // The area-season state, as the ticket system
 
                 // Run costs and hectares (float sums, rounded once).
                 live.CostGroomingMonth = RoundToInt(work.CostGrooming);

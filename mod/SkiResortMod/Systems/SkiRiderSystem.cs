@@ -1198,7 +1198,9 @@ namespace SkiResortMod.Systems
                     continue;
                 NoteRide(loop.Base, r.BoardedAt);   // the observed ride of this lift
                 r.BoardedAt = 0;
-                Func<Entity, Entity, bool> handoff = TopHandoff;
+                // An area closed for the season hands nobody to a ski carrier (a summer tram's sightseers never ski the grass, a
+                // cat track included): a day rider takes the hidden way down, any other is released at the top
+                Func<Entity, Entity, bool> handoff = SeasonClosedAt(loop) ? null : TopHandoff;
                 if (r.Day)
                 {
                     // the ski-down IS the lap's way down. The lap bookkeeping first: only the deadline or the lodge gone

@@ -156,7 +156,7 @@ namespace SkiResortMod.Systems
                 if (!m_Attract.TryGetAreaScore(sign, out SkiResortAttractivenessSystem.AreaScoreView v))
                     continue;
                 SkiResortScore.Result r = v.Result;
-                if (ColdTourismRules.IsOpenArea(r.Efficiency, r.RunsCounted))
+                if (ColdTourismRules.IsOpenArea(r.Efficiency, r.SeasonRuns))   // The area-season state
                     open++;
                 int points = 0;
                 m_Attract.CopyActiveLodgeInfo(sign, m_Lodges);

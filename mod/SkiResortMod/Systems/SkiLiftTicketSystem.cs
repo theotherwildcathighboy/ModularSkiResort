@@ -584,7 +584,7 @@ namespace SkiResortMod.Systems
             {
                 Sign = sign,
                 RunStateKnown = (byte)(known ? 1 : 0),
-                OpenRuns = known ? view.Result.RunsCounted : 0,
+                OpenRuns = known ? view.Result.SeasonRuns : 0,   // Closed for the season sells no ticket, lesson or pass
                 // The area's ski school is installed and not Inactive (the attraction snapshot's slot.SchoolActive, echoed in
                 // Result.SchoolActive). It is only meaningful once the score is known.
                 SchoolActive = (byte)(known && view.Result.SchoolActive ? 1 : 0),
@@ -617,7 +617,7 @@ namespace SkiResortMod.Systems
             bool has = m_Attractiveness.TryGetAreaScore(sign, out SkiResortAttractivenessSystem.AreaScoreView view);
             known = has && !view.WriteHeld;
             efficiency = has ? (float)view.Result.Efficiency : 1f;
-            runs = known ? view.Result.RunsCounted : 0;
+            runs = known ? view.Result.SeasonRuns : 0;   // The area-season state
             return SkiMoneyRules.TicketGateOf(ticket, efficiency, known, runs);
         }
 

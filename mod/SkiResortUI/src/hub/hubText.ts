@@ -986,6 +986,7 @@ export const HUB_LOC = {
   todayLifts: ["SkiResort.Hub.TODAY[Lifts]", "Lifts"],
   todayAllRunning: ["SkiResort.Hub.TODAY[AllRunning]", "All running"],
   todayLiftsClosed: ["SkiResort.Hub.TODAY[LiftsClosed]", "Closed"],
+  todayLiftsNight: ["SkiResort.Hub.TODAY[LiftsNight]", "Closed for the night"],
   todayTipLifts: ["SkiResort.Hub.TODAY_TIP[Lifts]", "A lift stops without power or with a missing section. A lift you close counts as closed, not stopped."],
   todayLastRide: ["SkiResort.Hub.TODAY[LastRide]", "Last ride"],
   todayTipLastRide: ["SkiResort.Hub.TODAY_TIP[LastRide]", "Latest boarding of a day skier. A long lift stops boarding earlier."],

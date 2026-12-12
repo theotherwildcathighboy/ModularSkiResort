@@ -3591,7 +3591,7 @@ namespace SkiResortMod.Systems
                     StationStart = stationStart,
                     StationCount = m_SiteStations.Length - stationStart,
                     Attraction = known ? r.Attraction : 0,
-                    RunsCounted = known ? r.RunsCounted : 0,
+                    RunsCounted = known ? r.SeasonRuns : 0,   // The area-season state (SkiResortScore.SeasonRunsOf)
                     ScoreKnown = (byte)(known ? 1 : 0),
                     WriteHeld = (byte)(known && v.WriteHeld ? 1 : 0),
                     NightRunOpen = (byte)(known && r.NightRunsCounted > 0 ? 1 : 0),

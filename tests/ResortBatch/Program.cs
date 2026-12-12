@@ -97,6 +97,7 @@ namespace ResortBatch
             PlanSheetAreaTests.Run(Check);   // r37: the plan sheet shows on its own area (PS-1..3)
             SharedHelperTests.Run(Check);    // r99: shared helpers (SH-*)
             HubGainTests.Run(Check);         // r103: B5b problem gains and T147 plan band counts (HG-*)
+            R108Tests.Run(Check);            // The area-season state, the night word, the snow-open churn (SE108-*)
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
                 "SUMMARY  ResortBatch checks={0} failures={1}", s_Checks, s_Failures));
             Environment.ExitCode = s_Failures;

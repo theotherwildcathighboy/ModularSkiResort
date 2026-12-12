@@ -56,6 +56,12 @@ namespace SkiResortMod.Systems
             public float LengthM, RatePerMonth;
             public byte Type; // SkiCatalog.Lifts index billed (logs, DUMP)
             public bool Closed; // its ski area has no open run (LiftClosedRule, with the one-game-hour hysteresis). False when Not linked
+            // Never saved. SeasonClosed: the area's published closed state before the tram's exemption (a summer tram runs for
+            // sightseeing; its riders walk without skis). OutOfHours: outside the lift hours (LiftHoursRules.OutOfHours, the hub's
+            // "closed for the night"). Rests: outside the hours the carriers run (LiftHoursRules.Rests: from the spin-up before the
+            // opening to the closing); ChairPinSystem / TramShuttleSystem hold an empty lift with an empty line then. All false when Not
+            // linked or not complete.
+            public bool SeasonClosed, OutOfHours, Rests;
         }
 
         /// <summary>One ski area's lift totals (Entity.Null = Not linked).</summary>
@@ -123,6 +129,26 @@ namespace SkiResortMod.Systems
             return sign != Entity.Null && m_AreaClosed.TryGetValue(sign, out AreaClosedState st) && LiftClosedRule.ClosedFor(true, st);
         }
 
+        /// <summary>The lift's ski area is closed for the season (its published closed state, the tram included: LiftCharge.SeasonClosed).
+        /// The boot walk to and from such a lift carries no skis (a summer sightseer). False for an unknown pair. Main thread.</summary>
+        internal bool IsSeasonClosedAt(Entity stationA, Entity stationB) => PairFlag(stationA, stationB, PairSeasonClosed);
+
+        /// <summary>The lift is outside its lift hours now (LiftCharge.OutOfHours): the hub's "closed for the night". Main thread.</summary>
+        internal bool IsOutOfHours(Entity stationA, Entity stationB) => PairFlag(stationA, stationB, PairOutOfHours);
+
+        /// <summary>The lift's carriers may rest now (LiftCharge.Rests): ChairPinSystem / TramShuttleSystem hold it once its carriers
+        /// and its line are empty (LiftLoopHold.IdleForGate). Main thread.</summary>
+        internal bool RestsOutOfHours(Entity stationA, Entity stationB) => PairFlag(stationA, stationB, PairRests);
+
+        /// <summary><paramref name="station"/> is a base or top of a lift whose area is closed for the season: a boot walk to or
+        /// from it carries no skis or board. Main thread.</summary>
+        internal bool IsSeasonClosedStation(Entity station) => station != Entity.Null && m_SeasonStations.Contains(station);
+
+        private const byte PairSeasonClosed = 1, PairOutOfHours = 2, PairRests = 4;
+
+        private bool PairFlag(Entity a, Entity b, byte flag) =>
+            m_PairFlags.Count > 0 && m_PairFlags.TryGetValue(PairKey(a, b), out byte f) && (f & flag) != 0;
+
         /// <summary>The station pair, ordered by (Index, Version): one key either way round (ChairPinSystem.HoldKey's order).</summary>
         private static (Entity, Entity) PairKey(Entity a, Entity b)
         {
@@ -162,6 +188,11 @@ namespace SkiResortMod.Systems
         private Dictionary<Entity, AreaClosedState> m_AreaClosedNext = new Dictionary<Entity, AreaClosedState>();
         private HashSet<(Entity, Entity)> m_ClosedPairs = new HashSet<(Entity, Entity)>();
         private HashSet<(Entity, Entity)> m_ClosedPairsNext = new HashSet<(Entity, Entity)>();
+        // The season and lift-hours flags of each complete linked lift by station pair (PairSeasonClosed | PairOutOfHours | PairRests)
+        private Dictionary<(Entity, Entity), byte> m_PairFlags = new Dictionary<(Entity, Entity), byte>();
+        private Dictionary<(Entity, Entity), byte> m_PairFlagsNext = new Dictionary<(Entity, Entity), byte>();
+        private HashSet<Entity> m_SeasonStations = new HashSet<Entity>();      // Both stations of every SeasonClosed lift
+        private HashSet<Entity> m_SeasonStationsNext = new HashSet<Entity>();
         private readonly SkiResortIndex m_Index = new SkiResortIndex();
         private float m_TotalRate, m_TotalFullKm, m_TotalReducedKm;
         private int m_TotalFull, m_TotalReduced;
@@ -393,6 +424,9 @@ namespace SkiResortMod.Systems
             m_ResortsNext.Clear();
             m_AreaClosedNext.Clear();
             m_ClosedPairsNext.Clear();
+            m_PairFlagsNext.Clear();
+            m_SeasonStationsNext.Clear();
+            double hour = SkiDayRules.HourOf(m_TimeSystem.normalizedTime);   // The lift hours of this snapshot
             float total = 0f, fullKm = 0f, reducedKm = 0f;
             int full = 0, reduced = 0, noOpenRun = 0;
 
@@ -425,6 +459,7 @@ namespace SkiResortMod.Systems
                 // A Shuttle type (the tram, sightseeing) runs with no open run: never closed. It bills NoOpenRun at
                 // LiftClosedRule.NoOpenRunShare (50 %, Loop types 25 %).
                 LiftTypeDef def = SkiCatalog.LiftByIndex(r.Type) ?? SkiCatalog.Lifts[0];
+                bool seasonClosed = complete && areaClosed;   // Before the tram's exemption (its sightseers walk without skis)
                 areaClosed = LiftClosedRule.ClosedForLift(areaClosed, def);
                 bool areaOpen = !complete || LiftClosedRule.AreaOpenForBilling(areaRunOpen, def);
                 // No power input. `powered` still feeds LiftCharge.Powered, the Operating count and the state line.
@@ -444,9 +479,25 @@ namespace SkiResortMod.Systems
                     RatePerMonth = rate,
                     Type = (byte)def.Index,
                     Closed = areaClosed,
+                    SeasonClosed = seasonClosed,
                 };
+                // The lift hours of a complete linked lift (the area's night run moves the closing to 21:00)
+                if (complete && sign != Entity.Null)
+                {
+                    double close = SkiDayRules.CloseHourOf(AreaNightRun(sign));
+                    lc.OutOfHours = LiftHoursRules.OutOfHours(hour, close);
+                    lc.Rests = LiftHoursRules.Rests(hour, close);
+                }
                 if (areaClosed && !r.Base.IsNull && !r.Top.IsNull)
                     m_ClosedPairsNext.Add(PairKey(baseStation, top));
+                byte pairFlags = (byte)((lc.SeasonClosed ? PairSeasonClosed : 0) | (lc.OutOfHours ? PairOutOfHours : 0) | (lc.Rests ? PairRests : 0));
+                if (pairFlags != 0 && !r.Base.IsNull && !r.Top.IsNull)
+                    m_PairFlagsNext[PairKey(baseStation, top)] = pairFlags;
+                if (lc.SeasonClosed && !r.Base.IsNull && !r.Top.IsNull)
+                {
+                    m_SeasonStationsNext.Add(baseStation);
+                    m_SeasonStationsNext.Add(top);
+                }
                 m_LiftsNext[new LiftKey(id, top)] = lc;
                 m_LiftListNext.Add(lc);
                 m_LiftBasesNext.Add(baseStation);
@@ -503,6 +554,8 @@ namespace SkiResortMod.Systems
             Swap(ref m_Resorts, ref m_ResortsNext);
             Swap(ref m_AreaClosed, ref m_AreaClosedNext);
             Swap(ref m_ClosedPairs, ref m_ClosedPairsNext);
+            Swap(ref m_PairFlags, ref m_PairFlagsNext);
+            Swap(ref m_SeasonStations, ref m_SeasonStationsNext);
             m_TotalRate = total;
             m_TotalFull = full;
             m_TotalReduced = reduced;
@@ -580,7 +633,8 @@ namespace SkiResortMod.Systems
         {
             return a.Id == b.Id && a.Top == b.Top && a.Sign == b.Sign && a.State == b.State && a.Powered == b.Powered &&
                    a.Billing == b.Billing && a.LengthM.Equals(b.LengthM) && a.RatePerMonth.Equals(b.RatePerMonth) &&
-                   a.Type == b.Type && a.Closed == b.Closed;
+                   a.Type == b.Type && a.Closed == b.Closed && a.SeasonClosed == b.SeasonClosed && a.OutOfHours == b.OutOfHours &&
+                   a.Rests == b.Rests;
         }
 
         private static void Swap<T>(ref T a, ref T b)
@@ -604,6 +658,10 @@ namespace SkiResortMod.Systems
             m_AreaClosedNext.Clear();
             m_ClosedPairs.Clear();
             m_ClosedPairsNext.Clear();
+            m_PairFlags.Clear();
+            m_PairFlagsNext.Clear();
+            m_SeasonStations.Clear();
+            m_SeasonStationsNext.Clear();
             m_ResortOrder.Clear();
             m_Rows.Clear();
             m_TotalRate = m_TotalFullKm = m_TotalReducedKm = 0f;
@@ -655,7 +713,17 @@ namespace SkiResortMod.Systems
             bool linked = sign != Entity.Null;
             bool known = linked && m_Attractiveness.TryGetAreaScore(sign, out v);
             settled = known && !v.WriteHeld; // a released score: the run count is the truth (else LiftAreaRunOpen reads "open")
-            return SkiMoneyRules.LiftAreaRunOpen(linked, known, known && v.WriteHeld, known ? v.Result.RunsCounted : 0);
+            // The area-season count (SkiResortScore.SeasonRunsOf): an open cat track alone does not keep the chairs running
+            return SkiMoneyRules.LiftAreaRunOpen(linked, known, known && v.WriteHeld, known ? v.Result.SeasonRuns : 0);
+        }
+
+        /// <summary>The area runs a night session (a counted lit piste in its released score): its lifts close at 21:00, else at
+        /// 16:30. Unknown or held reads false (the day closing). TrailSignSystem.NightOf adds a latch for the board lamp; the carriers'
+        /// rest needs none, since a lift rests only when its carriers and its line are empty.</summary>
+        private bool AreaNightRun(Entity sign)
+        {
+            return sign != Entity.Null && m_Attractiveness.TryGetAreaScore(sign, out SkiResortAttractivenessSystem.AreaScoreView v) &&
+                   !v.WriteHeld && v.Result.NightRunsCounted > 0;
         }
 
         /// <summary>THE area read of one snapshot. Returns the billing's area state (<see cref="AreaRunOpen"/>, unchanged) and

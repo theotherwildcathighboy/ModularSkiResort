@@ -182,7 +182,7 @@ export const LIFT_WAIT = { None: 0, Short: 1, Medium: 2, Long: 3, Unknown: 4 } a
 export const LIFT_SERVICE = { Open: 0, Closing: 1, Closed: 2 } as const;
 
 /** Contract 88: LiftRiderCount.closedWhy. C# LiftClosedWhy (HubRules.cs). */
-export const LIFT_CLOSED_WHY = { None: 0, Player: 1, NoTrail: 2, Destroyed: 3, Debris: 4, Opening: 5, Storm: 6 } as const;
+export const LIFT_CLOSED_WHY = { None: 0, Player: 1, NoTrail: 2, Destroyed: 3, Debris: 4, Opening: 5, Storm: 6, Night: 7 } as const;
 
 /** Contract 88: RunLive.hazard. C# HazardReason (HazardRules.cs). Control = a timed morning avalanche control, Danger = closed for avalanche danger, Debris = buried by a slide. */
 export const RUN_HAZARD = { None: 0, Control: 1, Danger: 2, Debris: 3 } as const;

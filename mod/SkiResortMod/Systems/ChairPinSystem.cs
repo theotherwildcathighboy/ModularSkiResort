@@ -245,6 +245,7 @@ namespace SkiResortMod.Systems
             public Entity Base, Top;                       // the loop's stations, geometry order (logs, dump)
             public bool Held;
             public bool ForPower;                          // held for no power (else closed): the resume line's reason
+            public bool Idle;                              // Closed only as idle (night, or no open trail at its top): the hold line's reason
             public double FrozenTimeS;                     // the render clock the held chairs stand at (TimeS, seconds)
             public double HeldSinceS;                      // the clock of the hold's entry (the resume line's "after N s held")
             public LiftPower Power = LiftPower.Unknown;    // the last power read for this pair (Unknown = not read)
@@ -2053,7 +2054,7 @@ namespace SkiResortMod.Systems
                     hold.PoseDirty = true;
                     hold.TagBounds = true;
                     changed = true;
-                    string why = !hold.ForPower ? "closed"
+                    string why = !hold.ForPower ? (hold.Idle ? "idle: outside the lift hours or no open trail at its top" : "closed")
                         : power == LiftPower.Pending ? "power pending: the first electricity dispatch has not judged the station yet"
                         : "no power";
                     OfferHoldLine(loop, timeS, (isNew ? "(new loop)" : "Running") + " → Held (" + why + ")" +
@@ -2147,7 +2148,11 @@ namespace SkiResortMod.Systems
             bool area = m_HoldCharge != null && m_HoldCharge.IsLiftClosed(hold.Base, hold.Top);
             bool player = m_HoldRiders != null && m_HoldRiders.IsLiftClosedForLoop(hold.Base, hold.Top);   // The player's Close only
             bool occupied = m_HoldRiders != null && m_HoldRiders.CarrierRiders(hold.Base) > 0;
-            return LiftLoopHold.ClosedForGate(area, player, occupied);
+            // Idle (outside the carriers' hours with an empty line, or no open trail at its top) runs until empty, then holds too
+            bool rests = m_HoldCharge != null && m_HoldCharge.RestsOutOfHours(hold.Base, hold.Top);
+            bool idle = m_HoldRiders != null && m_HoldRiders.IdleForLoop(hold.RowBase, rests);   // the census Base role (a loop's Base is geometry order)
+            hold.Idle = idle && !area && !player;   // the hold line's reason ("idle": night or no open trail at the top)
+            return LiftLoopHold.ClosedForGate(area, player, occupied, idle);
         }
 
         private SkiRiderSystem m_HoldRiders;   // resolved lazily (GetExistingSystemManaged, never created here)
