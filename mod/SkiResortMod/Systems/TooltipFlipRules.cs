@@ -13,7 +13,7 @@ namespace SkiResortMod.Systems
     {
         /// <summary>The pointer distance of vanilla's mouse group (TooltipUISystem.kTooltipPointerDistance.y), screen pixels.</summary>
         public const float PointerPx = 16f;
-        /// <summary>One tooltip line's pitch at 1080 px screen height (a chip plus its gap; measured on the r120 4K shots: 56 px).</summary>
+        /// <summary>One tooltip line's pitch at 1080 px screen height (a chip plus its gap; measured on 4K shots: 56 px).</summary>
         public const float LinePx1080 = 28f;
         /// <summary>Room kept free under the last line at 1080 px (a chip that wraps, the taskbar edge).</summary>
         public const float MarginPx1080 = 24f;

@@ -224,6 +224,9 @@ namespace LiftBatch
             R108Tests.Run(Check);   // The lift hours, the idle loop gate, the intake, snow-closed trails out of the graph (LH108-*)
             R115Tests.Run(Check);   // the riders' gear on chairs and in the line, the skiers' poles (GR115-*)
             R125Tests.Run(Check);   // the tram line behind its hall, its riders and summer lodge; no power and storm stops (TS125-*)
+            OutfitTests.Run(Check);   // the winter outfits of our skiers (OF135-*)
+            foreach (string line in OutfitTests.Report)
+                Console.WriteLine("OUTFIT " + line);
             foreach (string line in R115Tests.Report)
                 Console.WriteLine("R115  " + line);
             R123Tests.Run(Check);   // the people pass: clip labels, bindings, seats, the unload, the load point, the stance (people/*)

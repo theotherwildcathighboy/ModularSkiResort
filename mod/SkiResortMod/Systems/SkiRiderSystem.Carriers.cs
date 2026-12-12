@@ -64,6 +64,7 @@ namespace SkiResortMod.Systems
             };
             m_AdoptedSkiers.Add(creature);   // it joins its household's party when it comes back into a line
             NoteLoadSkier(creature);         // and a later skier of its household finds it (SkiRiderSystem.PartyLine.cs)
+            QueueDress(creature);            // a save from before the winter outfits: on a run or a boot walk (SkiRiderSystem.Outfits.cs)
         }
 
         /// <summary>Whether a noted skier still sits on a vehicle (a ski carrier): released by anyone, it no longer counts.</summary>
@@ -208,6 +209,8 @@ namespace SkiResortMod.Systems
             };
             m_Riders[creature] = r;
             m_Load[vehicle] = LoadOf(vehicle) + 1;
+            if (state == CustodyState.Line)
+                DressAdopted(creature, host);   // into a line: the fallback for a skier the intake did not dress (SkiRiderSystem.Outfits.cs)
             return r;
         }
     }

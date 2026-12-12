@@ -8,6 +8,8 @@
 // Height: a tree whose top stays HeightClearM under the carrier floor stands, whatever its plan distance. The rope
 // height comes from the segment ends (the net nodes: conservative, the rope lanes sit on or above them), less a mid-span sag allowance
 // of SagShare x span; the carrier floor is HangM under the rope. A segment without heights (NaN) keeps the plan-only rule.
+// the station ends' footprints too (FellsInFootprint): a trunk within FootprintMarginM of the station building's geometry bounds,
+// or a crown reaching FootprintCrownClearM over them, falls; no height exemption. Before, trees stood through station walls.
 // Pure file: System.Collections.Generic, Unity.Mathematics, SkiCatalog (LiftTypeDef). Linked into tests/LiftBatch (TreeCorridorTests).
 // The tool side (query, filter, the vanilla delete definition): LiftLineToolSystem.Trees.cs. Engine notes: EngineNotes/LiftTreeCorridor.md
 
@@ -158,6 +160,98 @@ namespace SkiResortMod.Systems
             if (!Fells(DistanceM(p, line), crownRadiusM, EnvelopeHalfM(d)))
                 return false;
             return !ClearsUnder(treeTopY, RopeYAt(p, line), d.HangM);
+        }
+
+        // ---- the station's own footprint (trees stood through the station walls) -------------------------------
+
+        /// <summary>A trunk this close to a station's footprint falls (m): a trunk at the wall reads as growing through it.</summary>
+        public const float FootprintMarginM = 1.5f;
+
+        /// <summary>A crown reaching this far over a station's footprint falls (m), whatever the tree's height: branches through a roof
+        /// or a wall read as broken.</summary>
+        public const float FootprintCrownClearM = 0.5f;
+
+        /// <summary>A station building's footprint in plan: its geometry bounds (x across, z along) around its position, turned with
+        /// it.</summary>
+        public struct Footprint
+        {
+            public float2 Center, Right, Fwd;   // Right / Fwd: the building's local x and z axes in plan (unit)
+            public float2 Min, Max;             // the bounds in the local frame (x along Right, y along Fwd)
+        }
+
+        /// <summary>The footprint of a building at <paramref name="pos"/> turned by <paramref name="rot"/> with local geometry bounds
+        /// <paramref name="min"/>..<paramref name="max"/> (ObjectGeometryData.m_Bounds).</summary>
+        public static Footprint FootprintOf(float3 pos, quaternion rot, float3 min, float3 max)
+        {
+            float3 r = math.mul(rot, new float3(1f, 0f, 0f)), f = math.mul(rot, new float3(0f, 0f, 1f));
+            return new Footprint
+            {
+                Center = pos.xz,
+                Right = math.normalizesafe(r.xz, new float2(1f, 0f)),
+                Fwd = math.normalizesafe(f.xz, new float2(0f, 1f)),
+                Min = math.min(min.xz, max.xz),
+                Max = math.max(min.xz, max.xz),
+            };
+        }
+
+        /// <summary>The plan distance from <paramref name="p"/> to the footprint (m): 0 inside.</summary>
+        public static float FootprintDistanceM(float2 p, in Footprint f)
+        {
+            float2 d = p - f.Center;
+            float2 local = new float2(math.dot(d, f.Right), math.dot(d, f.Fwd));
+            float2 outside = math.max(f.Min - local, local - f.Max);
+            return math.length(math.max(outside, 0f));
+        }
+
+        /// <summary>The footprint rule: the trunk within FootprintMarginM of the footprint, or the crown (capped at MaxCrownM, negative
+        /// read as 0) reaching more than FootprintCrownClearM over it. No height exemption: the walls stand on the ground.</summary>
+        public static bool FellsInFootprint(float distanceM, float crownRadiusM)
+        {
+            if (!(distanceM >= 0f) || float.IsInfinity(distanceM))
+                return false;
+            if (distanceM <= FootprintMarginM)
+                return true;
+            return distanceM - math.clamp(crownRadiusM, 0f, MaxCrownM) < -FootprintCrownClearM;
+        }
+
+        /// <summary>How far past the footprint's bounding box the tree search reaches (m).</summary>
+        public const float FootprintReachM = MaxCrownM;
+
+        /// <summary>The footprint's plan bounding box, grown by <paramref name="growM"/>: (min, max).</summary>
+        public static void FootprintBox(in Footprint f, float growM, out float2 min, out float2 max)
+        {
+            min = new float2(float.MaxValue);
+            max = new float2(float.MinValue);
+            for (int i = 0; i < 4; i++)
+            {
+                float2 c = Corner(f, i, 0f);
+                min = math.min(min, c);
+                max = math.max(max, c);
+            }
+            min -= growM;
+            max += growM;
+        }
+
+        /// <summary>The tree filler's hole for a station footprint (the four corners, grown by <paramref name="growM"/>), y = 0; null for a
+        /// non-finite footprint.</summary>
+        public static float3[] FootprintRing(in Footprint f, float growM)
+        {
+            if (!math.all(math.isfinite(f.Center)) || !math.all(math.isfinite(f.Min)) || !math.all(math.isfinite(f.Max)) || !math.isfinite(growM))
+                return null;
+            var ring = new float3[4];
+            for (int i = 0; i < 4; i++)
+            {
+                float2 c = Corner(f, i, math.max(0f, growM));
+                ring[i] = new float3(c.x, 0f, c.y);
+            }
+            return ring;
+        }
+
+        private static float2 Corner(in Footprint f, int i, float grow)
+        {
+            float x = (i == 0 || i == 3) ? f.Min.x - grow : f.Max.x + grow;
+            float y = i < 2 ? f.Min.y - grow : f.Max.y + grow;
+            return f.Center + f.Right * x + f.Fwd * y;
         }
 
         /// <summary>Fells for a tree at p against a line of lift type d.</summary>

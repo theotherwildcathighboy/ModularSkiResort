@@ -316,6 +316,8 @@ namespace SkiResortMod.Systems
             m_AdoptPending = m_InGame;
             m_WarmPending = m_InGame;
             if (m_InGame)
+                BuildOutfitTables();   // the winter outfits of each human prefab (SkiRiderSystem.Outfits.cs)
+            if (m_InGame)
                 WarmTakeArchetypes();   // on the loading screen, the archetypes the first take of the process made (SkiRiderSystem.TakeWarm.cs)
             if (m_InGame)
                 SkiLog.Armed("Riders", "Riders: ARMED — custody of riders on chairs, cabins and anchors; removal policy hold-at-station / release " +
@@ -324,6 +326,7 @@ namespace SkiResortMod.Systems
 
         private void ForgetAll()
         {
+            ForgetOutfits();
             m_AdoptWait.OnLoad();   // a later load of the session waits for the loops again ("0 lifts known")
             m_Riders.Clear();
             m_Load.Clear();
@@ -426,6 +429,7 @@ namespace SkiResortMod.Systems
         private void UpdateAfterLoops()
         {
             GroupGuard();   // before anything else: no walking group stays in custody (SkiRiderSystem.Group.cs)
+            DressAdoptedSoon();   // the riders of the save, once the season is known (SkiRiderSystem.Outfits.cs)
             m_Sections.Lap(SecGuard);
             if (!m_DeletedCarts.IsEmptyIgnoreFilter)
                 OnCarriersDeleted();
@@ -903,6 +907,7 @@ namespace SkiResortMod.Systems
                         ReadyAt = m_Simulation.frameIndex,
                     };
                     AdoptDay(r);
+                    QueueDress(c);   // a save from before the winter outfits (SkiRiderSystem.Outfits.cs)
                     if (state == CustodyState.DeckSeat)
                         AdoptLunch(r);   // lunch over at a load; the first line pass takes it to a line or home
                     m_Riders[c] = r;
@@ -1485,6 +1490,7 @@ namespace SkiResortMod.Systems
             Game.Creatures.Resident res = em.GetComponentData<Game.Creatures.Resident>(c);
             r.Citizen = res.m_Citizen;
             r.Lodge = em.HasComponent<Target>(c) ? em.GetComponentData<Target>(c).m_Target : Entity.Null;
+            DressRider(r);   // the winter outfit, before the seat set re-picks it (SkiRiderSystem.Outfits.cs)
             res.m_Flags &= ~SkiCustodyRelease.SeatClearFlags;   // Disembarking among them: vanilla would walk the rider out of our vehicle
             res.m_Flags |= ResidentFlags.InVehicle;
             res.m_Timer = 0;
