@@ -603,18 +603,7 @@ namespace SkiResortMod.Systems
             return h1 > h0 ? Reverse(s) : s;
         }
 
-        public static TrailShape Reverse(TrailShape s)
-        {
-            int n = s.Count;
-            var r = new TrailShape(n);
-            for (int i = 0; i < n; i++)
-            {
-                r.Pos[i] = s.Pos[n - 1 - i];
-                r.Width[i] = s.Width[n - 1 - i];
-                r.Flags[i] = s.Flags[n - 1 - i];
-            }
-            return r;
-        }
+        public static TrailShape Reverse(TrailShape s) => TrailRules.Reversed(s);
 
         /// <summary>A bowl mask from a polygon: every cell whose center is inside gets the full value. Cells are world-aligned
         /// (CoverageMask.CellOf), so two bowls from neighboring runs share the grid.</summary>

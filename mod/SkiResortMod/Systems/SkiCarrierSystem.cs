@@ -1015,7 +1015,7 @@ namespace SkiResortMod.Systems
                         {
                             float2[] pts = (float2[])shape.Pos.Clone();
                             float[] w = (float[])shape.Width.Clone();
-                            bool reversed = HeightAt(pts[0]) < HeightAt(pts[pts.Length - 1]);   // ski downhill, whatever way it was drawn
+                            bool reversed = TrailRules.DrawnUphill(HeightAt(pts[0]), HeightAt(pts[pts.Length - 1]));   // ski downhill, whatever way it was drawn
                             if (reversed)
                             {
                                 Array.Reverse(pts);

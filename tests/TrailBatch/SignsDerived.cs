@@ -20,6 +20,8 @@
 //           point signed, the same plan from 8 shuffled input orders
 // - TB-SD12 park gate slots (T355c fills them): a gate on the right wall at the slot; its size letter picks SkiParkGateS / M / L; TB-SD12d (r17)
 //           two parks in both input orders: each gate follows its own trail through the canonical reorder
+// - TB-SD13 a trail drawn uphill plans as the same trail drawn downhill (OrientDownhill: the shape reversed,
+//           a park gate slot at len - at); no height or flat ground keeps the drawn order; TrailRules.DrawnUphill reads NaN as false
 // - TB-JS25 lodge rows: a lodge door within LodgeReachM of an exit's end gets a Lodge blade after the lifts, before the trails, three
 //           color rows, the lodge plate; lodge art off = none and two rows
 // - TB-JS26 sashes: Parts adds a sash over each closed trail blade (not lifts, lodges or stub blades); none without the predicate
@@ -51,6 +53,7 @@ namespace TrailBatch
             SdDigits();
             SdLayout();
             SdParkGate();
+            SdUphill();
             JsLodgeRows();
             JsSashes();
         }
@@ -467,6 +470,39 @@ namespace TrailBatch
                     same++;
             }
             Check(same == 8, "TB-SD11c", $"8 shuffled input orders plan the identical derived result: {same} of 8");
+        }
+
+        private static void SdUphill()
+        {
+            Func<float2, float> fall = p => 2000f - p.y;   // the top at y 0, the fall line +y
+            SignPlanInput Make(bool uphill, Func<float2, float> h)
+            {
+                SignTrail tr = Num(ST(uphill ? SL(new float2(0f, 1200f), new float2(0f, 0f), 30f) : SL(new float2(0f, 0f), new float2(0f, 1200f), 30f)), 7);
+                SignPlanInput pin = DIn(new List<SignTrail> { tr }, DerivedKinds.All);
+                pin.ParkGates.Add(new ParkGateSlot { Trail = 0, AtM = uphill ? 1000f : 200f, Size = 2 });
+                pin.Height = h;
+                return pin;
+            }
+            SignPlanResult down = DPlan(Make(false, fall)), up = DPlan(Make(true, fall));
+            string fd = DFingerprint(down), fu = DFingerprint(up);
+            Check(fd == fu && down.Spots.Count > 0, "TB-SD13a", $"an uphill-drawn trail plans as drawn downhill ({down.Spots.Count} spots{(fd == fu ? "" : ": differs")})");
+            SignSpot[] th = Of(up.Spots, SignKind.Trailhead).ToArray();
+            SignSpot[] gate = Of(up.Spots, SignKind.ParkGate).ToArray();
+            Check(th.Length == 1 && Near(th[0].Pos.y, TrailSignRules.DifficultyInM, 0.01f) && Near(math.abs(th[0].Yaw), math.PI, 1e-3f) &&
+                  gate.Length == 1 && Near(gate[0].Pos.y, 200f, 0.01f), "TB-SD13b",
+                $"the uphill-drawn trail's trailhead at the top facing uphill, its park gate at the drawn slot's spot (y 200): {(th.Length > 0 ? th[0].Pos : float2.zero)} / {(gate.Length > 0 ? gate[0].Pos : float2.zero)}");
+            // the drawn order stays without a height (null: flat) and on flat ground: the old plan (its trailhead at the drawn first point)
+            SignPlanResult noH = DPlan(Make(true, null)), flat = DPlan(Make(true, p => 100f));
+            SignSpot[] th0 = Of(noH.Spots, SignKind.Trailhead).ToArray();
+            Check(DFingerprint(noH) == DFingerprint(flat) && th0.Length == 1 && th0[0].Pos.y > 1100f, "TB-SD13c",
+                "no height and flat ground keep the drawn order (the trailhead at the drawn first point)");
+            // the plan reverses a copy: the input shape (the saved one) keeps the drawn order
+            SignPlanInput keep = Make(true, fall);
+            TrailShape drawn = keep.Trails[0].Shape;
+            DPlan(keep);
+            Check(drawn.Pos[0].y > 1100f && !ReferenceEquals(keep.Trails[0].Shape, drawn), "TB-SD13d", "the plan reverses a copy: the drawn shape keeps its order");
+            Check(TrailRules.DrawnUphill(1f, 2f) && !TrailRules.DrawnUphill(2f, 1f) && !TrailRules.DrawnUphill(1f, 1f) &&
+                  !TrailRules.DrawnUphill(float.NaN, 2f) && !TrailRules.DrawnUphill(1f, float.NaN), "TB-SD13e", "DrawnUphill: first lower than last; NaN keeps the order");
         }
 
         private static void SdParkGate()

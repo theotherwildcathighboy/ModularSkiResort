@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<!-- Modular Ski Resort hub glyph (r111, 2026-12-11). Night lights: a light pole, its lamp head and the light falling down to both sides. The Trails view's row toggle. Drawn as a mask, so one color: the stylesheet tints it. Our own drawing. -->
+<path d="M7 3 H17 L15.5 7 H8.5 Z" fill="rgb(240,251,255)"/>
+<path d="M12 7 V22 M9 22 H15 M8 10 L4.5 14.5 M16 10 L19.5 14.5" fill="none" stroke="rgb(240,251,255)" stroke-width="2" stroke-linecap="round"/>
+</svg>

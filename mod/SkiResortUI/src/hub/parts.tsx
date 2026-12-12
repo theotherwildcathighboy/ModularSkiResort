@@ -549,21 +549,6 @@ export function HalfDot(): JSX.Element {
   );
 }
 
-/** Run-type stripe (natural = two stacked bars, the dashed outline's echo) */
-export function KindStripe({ kind }: { kind: number }): JSX.Element {
-  if (kind === 3) {
-    return (
-      <div className={cx(styles.runMarker, styles.kindNatural)}>
-        <div className={styles.kindNaturalBar} />
-        <div className={cx(styles.kindNaturalBar, styles.kindNaturalBarNext)} />
-      </div>
-    );
-  }
-  const cls = kind === 0 ? styles.kindGroomed : kind === 1 ? styles.kindSnowmaking : kind === 2 ? styles.kindNight
-    : kind === 4 ? styles.kindCatTrack : styles.kindUnknown;
-  return <div className={cx(styles.runMarker, cls)} />;
-}
-
 /** A bar of integer flex-grow parts (the proven difficulty-bar technique). The bar does not draw 0 parts.
  *  `tip` is the bar's tooltip, attached to its own root div (see Tip). */
 export function FlexBar({ parts, className, tip }: {
@@ -598,8 +583,10 @@ export function keepFocus(e: MouseEvent): void {
 
 /** A list row's two click targets (the lift and run rows): the fly part, a Button in its Tip that calls onPick, and the pen beside it,
  *  never nested. While the row renames, the fly part is a plain div (an <input> is never inside a <button>) and `tip` is not read. */
-export function RowShell({ renaming, flyClass, tip, onPick, penLines, onPen, children }: {
+export function RowShell({ renaming, flyClass, tip, onPick, penLines, onPen, children, extra }: {
   renaming: boolean; flyClass: string; tip: ReactNode; onPick: () => void; penLines: ReadonlyArray<TipLine>; onPen: () => void; children: ReactNode;
+  /** The row's own controls between the fly part and the pen (the trail row's toggles), siblings, never nested. */
+  extra?: ReactNode;
 }): JSX.Element {
   return (
     <>
@@ -612,6 +599,7 @@ export function RowShell({ renaming, flyClass, tip, onPick, penLines, onPen, chi
           </Button>
         </Tip>
       )}
+      {extra}
       <Tip tip={<TipLines lines={penLines} />}>
         <Button
           focusKey={FOCUS_DISABLED}

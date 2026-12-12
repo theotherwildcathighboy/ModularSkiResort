@@ -3,7 +3,8 @@
  * Top level shows the chart and the number that matters (headline = last whole month against the same month a year earlier). Tooltips
  * hold the detail. Controls are local values (hubState.ts, nothing sent): scope area / whole city, and range. Both charts and (area scope)
  * the Attraction strip always draw.
- * Under the charts, "This season so far" (historyRules.seasonSoFar): guests, ski days, income, costs and net as running
+ * The first page is "Today on the mountain" (TodayCard) while the area has a day to show; the header's History
+ * button and the status line open it. Under the charts, "This season so far" (historyRules.seasonSoFar): guests, ski days, income, costs and net as running
  * totals with the change against last season over the same whole months, the best month, the average ticket and the income and cost mix.
  * All from the history rows (no C# change). Season snowfall is not repeated here: the Welcome Sign's snow report card holds it.
  * Snow is not drawn as a line. The Attraction strip's hover names each month's snow at the roll as its two numbers, depth and run
@@ -34,6 +35,7 @@ import { HUB_FMT, HUB_LOC, monthName, monthShortName } from "./hubText";
 import { InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, depthValue, numArg, useNumberSamples, useUnits } from "./parts";
 import type { NumberSamples, TipLine } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
+import { TodayCard } from "./TodayCard";
 import styles from "./hub.module.scss";
 
 const RANGE_LABEL: Readonly<Record<HistoryRange, LocEntry>> = {
@@ -458,6 +460,9 @@ export function HistoryView(): JSX.Element {
   // Flat rows (no wrapper), so the view pager (fit.tsx) can put the money chart on a second page at a large text scale.
   return (
     <>
+      {/* Today on the mountain is the first page (nothing while the area has no day to show), then a page break */}
+      <TodayCard />
+      <div className={styles.pageBreak} />
       {/* The view's named parts (PagePart, the pager's forward button) */}
       <PagePart name={t(HUB_LOC.pageHistoryGuests)} />
       {scopeRow}

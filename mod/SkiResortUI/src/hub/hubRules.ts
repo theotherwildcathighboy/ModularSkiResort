@@ -726,8 +726,12 @@ export interface DockLayout {
   fold: boolean;
   /** The cells on the second page (the fold's count). */
   hidden: number;
+  /** Fact cells past the first page that are not drawn (a fold never holds facts alone). */
+  dropped: number;
 }
-export function dockLayout(spans: readonly number[], foldOpen: boolean): DockLayout {
+/** `controls` (optional, parallel to `spans`): which cells hold a control. A second page of facts alone is no page: those cells are
+ *  dropped (the tile's tooltip has every fact), so "More options" always opens at least one option. */
+export function dockLayout(spans: readonly number[], foldOpen: boolean, controls?: readonly boolean[]): DockLayout {
   const all: number[][] = [];
   let row: number[] = [];
   let used = 0;
@@ -741,8 +745,9 @@ export function dockLayout(spans: readonly number[], foldOpen: boolean): DockLay
   const first = all.slice(0, DOCK_ROWS);
   const rest = all.slice(DOCK_ROWS, DOCK_ROWS * 2);
   const hidden = rest.reduce((n, r) => n + r.length, 0);
-  if (hidden === 0) return { rows: first, fold: false, hidden: 0 };
-  return { rows: foldOpen ? rest : first, fold: true, hidden };
+  if (hidden === 0) return { rows: first, fold: false, hidden: 0, dropped: 0 };
+  if (controls && !rest.some((r) => r.some((i) => !!controls[i]))) return { rows: first, fold: false, hidden: 0, dropped: hidden };
+  return { rows: foldOpen ? rest : first, fold: true, hidden, dropped: 0 };
 }
 
 /** One key hint of the status line: a key cap (the player's chord, or a fixed key), a mouse glyph, or both (Shift + left click), then one

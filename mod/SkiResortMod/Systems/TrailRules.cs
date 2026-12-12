@@ -259,6 +259,25 @@ namespace SkiResortMod.Systems
             return (float)a;
         }
 
+        /// <summary>A trail is skied downhill whatever way it was drawn: true when its first point stands lower than its last, so the
+        /// readers that follow the skier reverse it (SkiCarrierSystem's spine, the sign plan's input; the saved shape keeps the drawn order).
+        /// A NaN height reads false (keep the drawn order).</summary>
+        public static bool DrawnUphill(float firstHeight, float lastHeight) => firstHeight < lastHeight;
+
+        /// <summary>A copy of the shape in the opposite order (points, widths, flags).</summary>
+        public static TrailShape Reversed(TrailShape s)
+        {
+            int n = s.Count;
+            var r = new TrailShape(n);
+            for (int i = 0; i < n; i++)
+            {
+                r.Pos[i] = s.Pos[n - 1 - i];
+                r.Width[i] = s.Width[n - 1 - i];
+                r.Flags[i] = s.Flags[n - 1 - i];
+            }
+            return r;
+        }
+
         /// <summary>The arc length (m) at each point.</summary>
         public static float[] Arc(float2[] pos)
         {

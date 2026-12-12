@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<!-- Modular Ski Resort hub glyph (r111, 2026-12-11). Snowmaking: a snow gun on its leg, the barrel up and right, its spray of snow. The Trails view's row toggle. Drawn as a mask, so one color: the stylesheet tints it. Our own drawing. -->
+<path d="M3 14 L9 8 L12.5 11.5 L6.5 17.5 Z" fill="rgb(240,251,255)"/>
+<path d="M7 16 V22 M4 22 H10" fill="none" stroke="rgb(240,251,255)" stroke-width="2" stroke-linecap="round"/>
+<circle cx="15" cy="6" r="1.5" fill="rgb(240,251,255)"/><circle cx="19" cy="3.5" r="1.5" fill="rgb(240,251,255)"/><circle cx="18.5" cy="8.5" r="1.5" fill="rgb(240,251,255)"/><circle cx="21.5" cy="12" r="1.5" fill="rgb(240,251,255)"/><circle cx="16.5" cy="13" r="1.5" fill="rgb(240,251,255)"/>
+</svg>

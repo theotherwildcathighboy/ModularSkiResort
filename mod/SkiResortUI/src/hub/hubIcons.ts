@@ -43,6 +43,9 @@ import glyphRailKink from "./toolGlyphs/parkRailKink.svg";
 import glyphBox from "./toolGlyphs/parkBox.svg";
 import glyphBoxWide from "./toolGlyphs/parkBoxWide.svg";
 import glyphPipe from "./toolGlyphs/parkPipe.svg";
+import glyphGroomed from "./toolGlyphs/groomed.svg";
+import glyphSnowmaking from "./toolGlyphs/snowmaking.svg";
+import glyphLights from "./toolGlyphs/lights.svg";
 
 export interface HubIcon {
   /** The image URL: a webpack asset (coui://ui-mods/SkiResortMod-img/...) or a vanilla Media/ path. */
@@ -109,6 +112,9 @@ export const TOOL_GLYPH: Readonly<Record<ToolGlyphName, string>> = {
 
 /** the park dock's palette glyphs, by PARK_PICKS index (kickers S M L, rail, kinked rail, box, wide box, halfpipe). */
 export const PARK_GLYPH: readonly string[] = [glyphKickS, glyphKickM, glyphKickL, glyphRail, glyphRailKink, glyphBox, glyphBoxWide, glyphPipe];
+
+/** The Trails view's row toggles, at the right of every trail row: groomed, snowmaking, night lights. */
+export const TRAIL_TOGGLE_GLYPH: Readonly<Record<"groomed" | "guns" | "lights", string>> = { groomed: glyphGroomed, guns: glyphSnowmaking, lights: glyphLights };
 
 /** The table entry of a NAME, or null (unknown: the renderer shows the word form and reports it once). A NAME with "/" is a vanilla
  *  path, as in vanilla text: a translator may reuse a vanilla icon. Its word is the file name. */

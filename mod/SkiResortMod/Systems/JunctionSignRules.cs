@@ -761,6 +761,7 @@ namespace SkiResortMod.Systems
         public static void PlanAll(SignPlanInput input, SignPlanResult into)
         {
             into.Spots.Clear();
+            OrientDownhill(input);
             into.TrailOrder = TrailSignRules.CanonicalOrder(input.Trails, input.Names ? input.TrailNames : null);
             TrailSignRules.Permute(input.Trails, into.TrailOrder);
             if (input.TrailNames != null && input.TrailNames.Count == input.Trails.Count)
@@ -813,6 +814,37 @@ namespace SkiResortMod.Systems
             // The derived kinds (trailheads, closure ropes, slow, merge, caution, park gates) and the European disc digits
             TrailSignRules.PlanDerived(input, into.Spots, into.Report, into.Junctions);
             Unsigned(input.Trails, into.Report.Decisions, into.Spots, into.Junctions, into.Report);
+        }
+
+        /// <summary>The plan reads every trail in the skier's direction (a trail drawn uphill would have every sign facing
+        /// away, its trailhead at the bottom and its forks read backward). A trail whose first point stands lower than its last
+        /// (TrailRules.DrawnUphill, the rule SkiCarrierSystem's spine uses) gets a reversed copy of its shape (the saved shape is not
+        /// touched), and the park gate slots on it, arc lengths from its drawn first point, move to the length less the slot. No height
+        /// (input.Height null: flat) and bowls keep the drawn order.</summary>
+        public static void OrientDownhill(SignPlanInput input)
+        {
+            if (input.Height == null)
+                return;
+            for (int i = 0; i < input.Trails.Count; i++)
+            {
+                SignTrail t = input.Trails[i];
+                TrailShape s = t.Shape;
+                if (s == null || s.Count < 2 || t.Kind == TrailRules.TrailBowl ||
+                    !TrailRules.DrawnUphill(input.Height(s.Pos[0]), input.Height(s.Pos[s.Count - 1])))
+                    continue;
+                float[] arc = TrailRules.Arc(s.Pos);
+                float len = arc[arc.Length - 1];
+                t.Shape = TrailRules.Reversed(s);
+                input.Trails[i] = t;
+                for (int g = 0; g < input.ParkGates.Count; g++)
+                {
+                    ParkGateSlot slot = input.ParkGates[g];
+                    if (slot.Trail != i)
+                        continue;
+                    slot.AtM = math.clamp(len - slot.AtM, 0f, len);
+                    input.ParkGates[g] = slot;
+                }
+            }
         }
 
         /// <summary>A park gate slot holds the caller's trail index (the gather order); PlanAll reorders the

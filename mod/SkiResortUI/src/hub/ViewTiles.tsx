@@ -21,7 +21,7 @@ import { buildingsOf, buildingsTile } from "./buildingRules";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { buildingsAndWages, liftsPoweredTip, liftsTile, liveOf, moneyShort, runsTile, unfinishedLifts } from "./hubRules";
-import { HUB_TILES, todayOpen$, view$ } from "./hubState";
+import { HUB_TILES, view$ } from "./hubState";
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { LocText, ShortMoney, Tip, TipLines, cx, numArg } from "./parts";
@@ -160,7 +160,7 @@ export function ViewTiles({ tilesRef }: { tilesRef: RefObject<HTMLDivElement> })
               focusKey={FOCUS_DISABLED}
               theme={{ button: cx(styles.tile, on && styles.tileOn, v === "money" && styles.tileWide) }}
               selected={on}
-              onSelect={() => { todayOpen$.update(false); if (!on) view$.update(v); }}
+              onSelect={() => { if (!on) view$.update(v); }}
             >
               <div className={styles.tileValue}>{row ? tileValue(v, row, l, unlinked, bt) : DASH}</div>
               {v === "money" ? (

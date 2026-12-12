@@ -386,14 +386,19 @@ function run(srcDir) {
     const state = fs.readFileSync(path.join(srcDir, "hub", "hubState.ts"), "utf8");
     const tilesTs = fs.readFileSync(path.join(srcDir, "hub", "ViewTiles.tsx"), "utf8");
     const header = fs.readFileSync(path.join(srcDir, "hub", "HubHeader.tsx"), "utf8");
-    eq("T12.35 six view tiles; the History view opens from a lit header button that goes back on a second click",
+    const histTsx = fs.readFileSync(path.join(srcDir, "hub", "HistoryView.tsx"), "utf8");
+    const statusTsx = fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8");
+    eq("T12.35 six view tiles; the History view opens from a lit header button that goes back on a second click; r111 (P21): its first page is Today on the mountain (then a page break), the status line opens it too",
       [state.includes('export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "buildings", "guests", "money", "history"];'),
         state.includes('export const HUB_TILES: readonly HubView[] = HUB_VIEWS.filter((v) => v !== "history");'),
         tilesTs.includes("{HUB_TILES.map((v) => {"), tilesTs.includes("HUB_VIEWS.map"),
         header.includes('selected={view === "history"}'), header.includes("tip={<TipLines lines={[t(HUB_LOC.tileHistory), t(HUB_LOC.tileTipHistory)]} />}"),
         header.includes('if (view === "history") view$.update(historyBack$.value);'), header.includes('else { historyBack$.update(view); view$.update("history"); }'),
-        header.includes("todayOpen$.update(false);"), header.includes("selected && styles.headerButtonOn")],
-      [true, true, true, false, true, true, true, true, true, true]);
+        histTsx.indexOf("<TodayCard />") >= 0 && histTsx.indexOf("<TodayCard />") < histTsx.indexOf("<div className={styles.pageBreak} />") &&
+          histTsx.indexOf("<div className={styles.pageBreak} />") < histTsx.indexOf("<PagePart name={t(HUB_LOC.pageHistoryGuests)} />"),
+        statusTsx.includes('if (view === "history") view$.update(historyBack$.value);') && statusTsx.includes('const todayOpen = todayOk && view === "history";'),
+        header.includes("selected && styles.headerButtonOn")],
+      [true, true, true, false, true, true, true, true, true, true, true]);
   }
   // T12.36 (r32) the header's map button is lit while the trail map is open: it reads trailMap.open (useTrailMapOpen), the same signal
   // that decides its click (open or close), so a hotkey open or a close from the map itself lights or clears it too. No new binding.
@@ -1077,7 +1082,7 @@ function run(srcDir) {
   eq("T31.2 two clicks: the first arms (setArmed(true); return), the second calls onDelete",
     [/if \(!armed\) \{\s*setArmed\(true\);\s*return;/.test(trashSrc), /setArmed\(false\);\s*onDelete\(\);/.test(trashSrc)], [true, true]);
   eq("T31.3 the arm times out (4 s) and picking another run disarms (RunPropRows keyed by the focused run)",
-    [trashSrc.includes("useResetAfter(armed, () => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={false} draw={draw} parkWhy={parkWhy} />")], [true, true]);
+    [trashSrc.includes("useResetAfter(armed, () => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} />")], [true, true]);
   // T32 (contract 19, field test 2026-10-26b) the Runs tab's Delete cat tracks chip: the catTrackDeleteMode value (off by default, C#
   // owns it and follows the tool) and the setCatTrackDeleteMode(bool) trigger. The chip flips the C# value and is drawn on the ok panel
   // only, beside the Quick runs chip, always (nothing moves under the mouse).
@@ -1178,9 +1183,9 @@ function run(srcDir) {
     }
     const bad = [];
     for (const s of sets) for (const k of s.keys) if (!/[.!?]$/.test(english.get(k) || "")) bad.push(`${s.at} ${k}: "${english.get(k)}"`);
-    eq("T-join every hub string joined with \" \" or listed as lines into one tooltip ends a sentence (found the RunPropControls and BuildDock " +
+    eq("T-join every hub string joined with \" \" or listed as lines into one tooltip ends a sentence (found the RunList and BuildDock " +
       "sets and the spacing tip set; bad list)",
-      [sets.filter((s) => /^(RunPropControls|BuildDock)\.tsx:/.test(s.at) && s.keys.includes("runPropsGunsOff") && s.keys.includes("trailPropsSpacing")).length,
+      [sets.filter((s) => /^(RunList|BuildDock)\.tsx:/.test(s.at) && s.keys.includes("runPropsGunsOff") && s.keys.includes("trailPropsSpacing")).length,
         sets.filter((s) => /^RunPropControls\.tsx:/.test(s.at) && ["runPropsSpacingTip", "runPropsSpacingTipCatTrack", "runPropsFeeFirst", "runPropsFeePaid"]
           .every((k) => s.keys.includes(k))).length, bad],
       [2, 1, []]);
@@ -1372,7 +1377,7 @@ function run(srcDir) {
   eq("T35.2 the rows send the two triggers, read C#'s value and are the context area's last choice (Quick runs, the reshaped trail, then the picked run; r25: the draw and tree rows are in the dock)",
     [propRows.includes("hubTriggers.setRunGunSpacing(row.entity, m)"), propRows.includes("hubTriggers.setRunLightSpacing(row.entity, m)"), propRows.includes("row.gunSpacingM"), propRows.includes("row.lightSpacingM"),
       // contract 33: the Run tile's option row takes their place while a run is drawn. T170: not while the picked run is reshaped.
-      /quick\?\.active \? <QuickRunsRows \/>\s*: reshaping && focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing draw=\{draw\} parkWhy=\{parkWhy\} \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{false\} draw=\{draw\} parkWhy=\{parkWhy\} \/> : null;/.test(runsView)],
+      /quick\?\.active \? <QuickRunsRows \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{reshaping\} draw=\{draw\} parkWhy=\{parkWhy\} live=\{focusedLive\} liftName=\{focusedLift\} gating=\{gating\} \/>/.test(runsView)],
     [true, true, true, true, true]);
   // T170 -> 1.1 T6: a trail's Edit opens the trail tool at it (editTrail) and names it; a pick or the tool closing clears it. A 1.0.x run area
   // has no Reshape any more (no hub path paints an area run), and nothing launches the Run tile from a row.
@@ -1381,7 +1386,7 @@ function run(srcDir) {
     runsView.includes("useFalling(draw.active, () => reshapeRun$.update(NULL_ENTITY));"),
     /const onPick = useCallback\(\(row: RunRow\) => \{\s*reshapeRun\$\.update\(NULL_ENTITY\);/.test(runsView)], [true, true, true, true]);
   eq("T35.3 a cat track row shows its running cost (billed by plan area while its guns can run)",
-    [read(path.join("hub", "RunList.tsx")).includes("row.kind !== RUN_KIND.Natural && row.bound && {\n          label: t(HUB_LOC.runCost)")], [true]);
+    [read(path.join("hub", "RunList.tsx")).includes("row.kind !== RUN_KIND.Natural && row.bound && (\n        <InfoLine label={t(HUB_LOC.runCost)}")], [true]);
 
   // T36 (geometry limits warn, never refuse: DECISIONS 600) code 30 LiftBend: a dim band row naming the lift, the bend (detail = tenths) and the
   // tower (count). Its click flies to the bent tower (focusLift with the tower node as subject and no top, SkiResortHubUISystem).
@@ -1497,6 +1502,8 @@ function run(srcDir) {
       headerButton: "calc(24rem * var(--fontScale))", famButton: "$tabH", rowPen: "calc(22rem * var(--fontScale))",
       pickerChip: "calc(22rem * var(--fontScale))", toggleAct: "calc(22rem * var(--fontScale))", pagerButton: "calc(20rem * var(--fontScale))",
       monthChip: "calc(22rem * var(--fontScale))",
+      // r111 P16: a trail row's three toggle glyphs (smaller than a chip so the row keeps its height)
+      rowToggle: "calc(18rem * var(--fontScale))",
       // hubui (2026-12-04): the build strip's tool icon buttons, a chip's height so chips and tools share one row
       toolButton: "calc(22rem * var(--fontScale))",
       // r25 hubbuild: the dock's option chips, check boxes, park palette buttons and the More options fold (the chip height)
@@ -1517,7 +1524,7 @@ function run(srcDir) {
       "histSegNext", "infoHeader", "lodgeRow", "mergeAction", "monthNow", "monthRise", "monthSale", "monthWinter", "overlayItemOn", "pagerButtonOff", "pagerButtonText", "pickerChipOn", "planRow", "planRowOff",
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tileOn",
       // r25 hubbuild: state and spacing modifiers of the family and dock buttons
-      "famButtonOn", "famButtonEmpty", "dockChipOn", "dockChipNext", "dockGlyphButtonOn", "dockMoreOn",
+      "famButtonOn", "famButtonEmpty", "rowToggleOn", "dockChipOn", "dockChipNext", "dockGlyphButtonOn", "dockMoreOn",
       "mapLabel", "mapLabelDisc", "toolButtonOn", "tileWide",
       // r31: the History header button while its view shows (a headerButton modifier)
       "headerButtonOn",
@@ -1529,8 +1536,6 @@ function run(srcDir) {
       "panoAlong",
       // 1.1 panorama P3a (T348): the view chips are .pickerChip (its height); these place them in their row
       "mapViewChip", "mapViewChipNext", "mapExportChip", "mapExportButton",
-      // 1.1 hub life: the Today card's Close button is an .actionButton (its height), this class only places it
-      "todayClose",
     ]);
     const hubDir = path.join(srcDir, "hub");
     const scssNoComments = fs.readFileSync(path.join(hubDir, "hub.module.scss"), "utf8").replace(/\/\/[^\n]*/g, "");
@@ -1846,8 +1851,8 @@ function run(srcDir) {
           if (m[1] !== "none" && m[1] !== "rgb(240,251,255)") gBad.push(`${g}: color ${m[1]} (a mask glyph is one color, rgb(240,251,255))`);
         }
       }
-      const R25_GLYPHS = ["bowl.svg", "lifttool.svg", "merge.svg", "parkBox.svg", "parkBoxWide.svg", "parkKickL.svg", "parkKickM.svg", "parkKickS.svg", "parkPipe.svg",
-        "parkRail.svg", "parkRailKink.svg", "planner.svg", "shed.svg", "skiway.svg", "tree.svg"];
+      const R25_GLYPHS = ["bowl.svg", "groomed.svg", "lifttool.svg", "lights.svg", "merge.svg", "parkBox.svg", "parkBoxWide.svg", "parkKickL.svg", "parkKickM.svg", "parkKickS.svg", "parkPipe.svg",
+        "parkRail.svg", "parkRailKink.svg", "planner.svg", "shed.svg", "skiway.svg", "snowmaking.svg", "tree.svg"];   // r111: the trail row toggles
       const gImported = [...iconSrc.matchAll(/from "\.\/toolGlyphs\/([\w-]+\.svg)"/g)].map((m) => m[1]).sort();
       const strip = ["BuildStrip.tsx", "BuildDock.tsx", "QuickRunsControls.tsx"].map((n) => fs.readFileSync(path.join(srcDir, "hub", n), "utf8")).join("\n");
       const toolButtons = (strip.match(/button: cx\(styles\.toolButton\b/g) || []).length;
@@ -2136,12 +2141,18 @@ function run(srcDir) {
       ["trails", "trails", "services", "lifts", "lifts", null, "lodges", null, "safety", "safety", "lifts"]);
     // dockLayout: rows of DOCK_COLUMNS, a wide cell spans both, rows past DOCK_ROWS go to the fold's page
     eq("T246.10 dock: the trail tool (Mode, Groomed / Snowmaking, Night lights / Signs) -> two rows + a fold of 1",
-      R.dockLayout([1, 1, 1, 1, 1], false), { rows: [[0, 1], [2, 3]], fold: true, hidden: 1 });
-    eq("T246.11 dock: the fold open shows the second page in place of the first", R.dockLayout([1, 1, 1, 1, 1], true), { rows: [[4]], fold: true, hidden: 1 });
+      R.dockLayout([1, 1, 1, 1, 1], false), { rows: [[0, 1], [2, 3]], fold: true, hidden: 1, dropped: 0 });
+    eq("T246.11 dock: the fold open shows the second page in place of the first", R.dockLayout([1, 1, 1, 1, 1], true), { rows: [[4]], fold: true, hidden: 1, dropped: 0 });
     eq("T246.12 dock: a wide cell starts its own row; the park mode fits without a fold", [R.dockLayout([1, 2], false), R.dockLayout([1, 1, 2], false)],
-      [{ rows: [[0], [1]], fold: false, hidden: 0 }, { rows: [[0, 1], [2]], fold: false, hidden: 0 }]);
+      [{ rows: [[0], [1]], fold: false, hidden: 0, dropped: 0 }, { rows: [[0, 1], [2]], fold: false, hidden: 0, dropped: 0 }]);
     eq("T246.13 dock: a vanilla building's 7 facts (2 cost, 4 draw, terrain wide) -> 2 rows shown, 3 behind the fold", R.dockLayout([1, 1, 1, 1, 1, 1, 2], false),
-      { rows: [[0, 1], [2, 3]], fold: true, hidden: 3 });
+      { rows: [[0, 1], [2, 3]], fold: true, hidden: 3, dropped: 0 });
+    eq("T246.16 dock (r111, playtest P10): a second page of facts alone is no page: its facts drop, no fold; one control there keeps the fold",
+      [R.dockLayout([1, 1, 1, 1, 1, 1, 2], false, [false, false, false, false, false, false, false]),
+        R.dockLayout([1, 1, 1, 1, 1], false, [true, true, true, true, true]), R.dockLayout([1, 1, 1, 1, 2], true, [false, false, false, false, true]),
+        R.dockLayout([2, 2], false, [true, false])],
+      [{ rows: [[0, 1], [2, 3]], fold: false, hidden: 0, dropped: 3 }, { rows: [[0, 1], [2, 3]], fold: true, hidden: 1, dropped: 0 },
+        { rows: [[4]], fold: true, hidden: 1, dropped: 0 }, { rows: [[0], [1]], fold: false, hidden: 0, dropped: 0 }]);
     let worst = 0;
     for (let n = 0; n <= 8; n++) for (let mask = 0; mask < (1 << n); mask++) {
       const spans = Array.from({ length: n }, (_, i) => ((mask >> i) & 1) ? 2 : 1);
@@ -2149,7 +2160,7 @@ function run(srcDir) {
     }
     eq("T246.14 fixed height: no span list of up to 8 cells shows more than DOCK_ROWS rows, folded or not", [worst, R.DOCK_ROWS, R.DOCK_COLUMNS], [2, 2, 2]);
     eq("T246.15 dock: no cells -> no rows, no fold; junk spans read 1", [R.dockLayout([], false), R.dockLayout([0, NaN, 5], false)],
-      [{ rows: [], fold: false, hidden: 0 }, { rows: [[0, 1], [2]], fold: false, hidden: 0 }]);
+      [{ rows: [], fold: false, hidden: 0, dropped: 0 }, { rows: [[0, 1], [2]], fold: false, hidden: 0, dropped: 0 }]);
     // toolKeyHints: the player's own chords; an unbound one is left out, never a default
     const K = { build: "Enter", catDelete: "Ctrl+Shift+D", skiWay: "Ctrl+Shift+J", gladeDensity: "Ctrl+Shift+N", gladeTarget: "Ctrl+Shift+M" };
     const words = (hs) => hs.map((h) => (h.cap ? h.cap + " " : "") + (h.mouse ? h.mouse + " " : "") + h.word);
@@ -3277,7 +3288,7 @@ function run(srcDir) {
     eq("T-r29.2 Closed: a check box (ToggleAct) that sends !row.closed",
       [/<ToggleAct label=\{t\(HUB_LOC\.trailClosed\)\}[^]*?setTrailClosed\(row\.entity, !row\.closed\)/.test(propsTsx)], [true]);
     eq("T-r29.3 a closed trail reads Closed: the row state, the tooltip line, the memo, the map's openState from C#",
-      [listTsx.includes("const state = row.closed ? OPEN_STATE.Closed"), listTsx.includes("!!row.closed && t(HUB_LOC.trailClosed)"), listTsx.includes("sameFields(a, b, [\"row\", \"live\"])"),
+      [listTsx.includes("const state = row.closed ? OPEN_STATE.Closed"), listTsx.includes("!!p.row.closed && p.t(HUB_LOC.trailClosed)"), listTsx.includes("sameFields(a, b, [\"row\", \"live\"])"),
         /mt\.OpenState = r\.Closed \? \(int\)RunOpenState\.Closed/.test(mapCs)],
       [true, true, true, true]);
     const rsc = harnessWin.SkiScenarios;

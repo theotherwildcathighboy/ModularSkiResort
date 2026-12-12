@@ -27,7 +27,7 @@ import { LOC, useT } from "../l10n";
 import type { Translate } from "../l10n";
 import { GLYPH_INFO, resortCountsVariant, resortListCounts } from "./hubRules";
 import { IconLegend } from "./iconText";
-import { areaListOpen$, historyBack$, todayOpen$, view$ } from "./hubState";
+import { areaListOpen$, historyBack$, view$ } from "./hubState";
 import { HUB_FMT, HUB_LOC } from "./hubText";
 import { Glyph, LocText, Tip, TipLines, cx, numArg } from "./parts";
 import { RenameField } from "./RenameField";
@@ -241,7 +241,6 @@ export function HubHeader(): JSX.Element {
         tip={<TipLines lines={[t(HUB_LOC.tileHistory), t(HUB_LOC.tileTipHistory)]} />}
         selected={view === "history"}
         onSelect={() => {
-          todayOpen$.update(false);
           if (view === "history") view$.update(historyBack$.value);
           else { historyBack$.update(view); view$.update("history"); }
         }}
