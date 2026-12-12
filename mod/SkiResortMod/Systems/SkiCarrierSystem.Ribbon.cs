@@ -47,17 +47,18 @@ namespace SkiResortMod.Systems
                 bool drawn = shown && run != null && run.Source == SourceTrail && sp.TrailLengthM > 0f;
                 uint seed = run != null ? (uint)run.Run.Index : 0u;   // TrailRibbonSystem's seed: the trail's entity index
                 RibbonEnd e0 = default, e1 = default;
-                float show = 1f;
+                float show = 1f, melt = 0f;
                 if (drawn && m_RibbonSystem != null)
                 {
                     m_RibbonSystem.JoinedEndsOf(run.Run, sp.TrailLengthM, out e0, out e1);
                     show = m_RibbonSystem.ShowOf(run.Run);
+                    melt = m_RibbonSystem.MeltOf(run.Run);
                     m_RibbonJoined += (e0.Joined ? 1 : 0) + (e1.Joined ? 1 : 0);
                 }
                 float2 ends = EndHalves(sp.U.Half, sp.Reversed);
                 var rs = new RibbonSlice
                 {
-                    Frame = TrailRibbonRules.FrameOf(sp.TrailLengthM, ends.x, ends.y, seed, e0, e1, show),
+                    Frame = TrailRibbonRules.FrameOf(sp.TrailLengthM, ends.x, ends.y, seed, e0, e1, show, melt),
                     TrailLenM = sp.TrailLengthM,
                     Cols = TrailRibbonRules.Columns(2f * MaxHalf(sp.U.Half)),
                     Drawn = drawn && show > 0f,

@@ -2147,7 +2147,7 @@ namespace SkiResortMod.Systems
         /// snapshot (ChooseSnapshot: a real pass's readback or the measure-only one, at most MaxSnapshotAgeFrames old). No readback of its
         /// own. False with no usable snapshot or a point outside the playable area. Main thread only: every job that reads or writes the
         /// snapshots completes inside OnUpdate, and the measure-only buffer is never read while its request is pending (ChooseSnapshot).
-        /// The snow report reads it (SkiSnowReportSystem).</summary>
+        /// The snow report reads it (SkiSnowReportSystem). The raw map depth: a depth shown to the player goes through RunSnowRules.SettledDepthM.</summary>
         public bool TrySampleDepthM(float2 xz, out float depthM)
         {
             depthM = 0f;
@@ -2453,7 +2453,8 @@ namespace SkiResortMod.Systems
                         worstBand = input.WorstBand;
                         worstIsBottom = input.WorstIsBottom;
                         next.Source = RunSnowSource.Measured;
-                        next.MeanDepthM = (float)(input.DepthW / input.FootprintW * RunSnowRules.SnowHeightScaleM);
+                        // settled as the trails read it (RunSnowRules.SettledDepthM): a display mean, the share above reads the texels
+                        next.MeanDepthM = RunSnowRules.SettledDepthM((float)(input.DepthW / input.FootprintW * RunSnowRules.SnowHeightScaleM));
                         next.FootprintTexels = (float)input.FootprintW;
                         next.SnapshotFrame = snap.Frame;
                         if (input.Kind == RunKind.Natural || isTrack)

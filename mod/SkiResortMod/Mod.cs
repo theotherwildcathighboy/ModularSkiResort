@@ -244,6 +244,10 @@ namespace SkiResortMod
             // load. It writes data only, is disabled, and runs in OnGameLoadingComplete only (like SnowLineSystem).
             updateSystem.UpdateAt<CursorAimSystem>(SystemUpdatePhase.GameSimulation);
 
+            // Trail light pools: writes the soft look onto our SkiPisteFloodSource effect prefab once per load (TrailLightRules). Disabled,
+            // load hook only; the phase only hosts it.
+            updateSystem.UpdateAt<TrailLightLookSystem>(SystemUpdatePhase.GameSimulation);
+
             // Snow injection: GameSimulation is SnowSystem's phase (pause-gated, Game mode only). Anchor is load-bearing: the write must
             // land after the ping-pong flip so injected texels are _Previous for the NEXT AddSnow. It inherits SnowSystem's 4-frame offset.
             updateSystem.UpdateAfter<SkiSnowInjectionSystem, Game.Simulation.SnowSystem>(
