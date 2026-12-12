@@ -88,9 +88,18 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Corral geometry: the head stands this far behind the load point; a corral lane holds LaneSlots slots; lanes are this
-        /// far apart; the corral starts this far behind the terminal's end.</summary>
-        public const float HeadBackM = 1.5f, LaneGapM = 1.2f, CorralGapM = 1.0f;
+        /// far apart; the corral starts this far behind the terminal's end (FileStepM: the gear's length).</summary>
+        public const float HeadBackM = 1.5f, LaneGapM = 1.2f, CorralGapM = 1.9f;
         public const int LaneSlots = 12;
+        /// <summary>With the gear on the feet in the line: the single file step through the terminal, m: a board's nose 1.04 ahead of the
+        /// boot (RiderGearRules BoardStanceHalfM + BoardHalfLenM) plus the skis' tail 0.74 behind the next boot, plus 0.1.</summary>
+        public const float FileStepM = 1.9f;
+        /// <summary>The odd lanes' sideways shift, m (half a slot): a lane's ski tips reach past the tails of the lane ahead (1.2 m
+        /// apart, the skis 1.65 m long), so they stand between its riders, side by side, not on its skis.</summary>
+        public const float LaneStaggerM = 0.4f;
+
+        /// <summary>The slots single file through a terminal <paramref name="terminalDepthM"/> deep (0 = none) after the head's.</summary>
+        public static int TerminalSlots(float terminalDepthM) => terminalDepthM > 0f ? (int)math.floor(terminalDepthM / FileStepM) : 0;
 
         /// <summary>The terminal's depth (m) behind the load point that the line walks through single file before the corral (estimate per
         /// station building). Fixed grip and tram load at an open platform: 0.</summary>
@@ -279,28 +288,23 @@ namespace SkiResortMod.Systems
 
         /// <summary>Slot <paramref name="slot"/> of the line in the load point's frame (+z = the carriers' travel at the load point, uphill;
         /// +x = right, the up lane's side, away from the down lane): the head HeadBackM behind the load point, single file back through the
-        /// terminal (<paramref name="terminalDepthM"/>), then a serpentine corral of lanes LaneSlots long on the right, each lane LaneGapM
-        /// farther back. <paramref name="facing"/> is the unit xz direction the rider looks (toward the slot ahead).</summary>
+        /// terminal (<paramref name="terminalDepthM"/>, FileStepM apart), then a serpentine corral of lanes LaneSlots long on the right,
+        /// side by side SlotSpacingM apart, each lane LaneGapM farther back, the odd lanes LaneStaggerM to the right. Every rider faces
+        /// the lift (+z, <paramref name="facing"/>): a rider facing along a lane would stand on the skis of the one ahead.</summary>
         public static float2 CorralSlot(int slot, float terminalDepthM, out float2 facing)
         {
             float step = SkiCustodyRules.SlotSpacingM;
-            int inTerminal = terminalDepthM > 0f ? (int)math.floor(terminalDepthM / step) : 0;
+            int inTerminal = TerminalSlots(terminalDepthM);
             if (slot < 0)
                 slot = 0;
+            facing = new float2(0f, 1f);
             if (slot <= inTerminal)
-            {
-                facing = new float2(0f, 1f);
-                return new float2(0f, -HeadBackM - slot * step);
-            }
+                return new float2(0f, -HeadBackM - slot * FileStepM);
             int k = slot - inTerminal - 1;
             int lane = k / LaneSlots, pos = k % LaneSlots;
-            float z = -HeadBackM - inTerminal * step - CorralGapM - lane * LaneGapM;
+            float z = -HeadBackM - inTerminal * FileStepM - CorralGapM - lane * LaneGapM;
             bool outward = (lane & 1) == 0;   // even lanes run from the terminal's line outward (+x), odd lanes back
-            float x = outward ? pos * step : (LaneSlots - 1 - pos) * step;
-            if (outward)
-                facing = pos == 0 ? new float2(0f, 1f) : new float2(-1f, 0f);
-            else
-                facing = pos == 0 ? new float2(0f, 1f) : new float2(1f, 0f);
+            float x = outward ? pos * step : (LaneSlots - 1 - pos) * step + LaneStaggerM;
             return new float2(x, z);
         }
     }

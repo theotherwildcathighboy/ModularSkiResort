@@ -21,6 +21,9 @@
 //   poseread {limit (8), activity (any)}: drawn ride passengers (RidePassengerAnimation) with their Animated state: Body0 / Body1 / Body0I
 //            clip names, m_Time.x, m_MovementSpeed.x, m_Interpolation; plus the compose pass's pin counts. Call twice a few seconds apart:
 //            a pinned skier shows the same time.
+//   ridergear (r115) SkiRiderGearSystem.DevRead: riders with gear on a chair or in the line (fixedGrip, detachable, line), gear entities
+//            held (skis, boards, poles), missing (a geared rider without its entity), made / deleted this load, leaked (made - deleted -
+//            held: must be 0), the pass's cost p50 / p95 / max ms, armed, disabled (an exception switched it off for the load).
 
 using System;
 using System.Collections.Generic;
@@ -114,7 +117,18 @@ namespace SkiTestBridge
                         r["frame"] = m_Simulation.frameIndex;
                         return r;
                     }
-                default: throw new ArgumentException($"skier: unknown action '{action}' (read, check, graph, endless, timing, counts, pose, poseread, riders, walk)");
+                case "ridergear":
+                    {
+                        Type gearType = AppDomain.CurrentDomain.GetAssemblies().Select(x => x.GetType("SkiResortMod.Systems.SkiRiderGearSystem")).FirstOrDefault(t => t != null)
+                            ?? throw new InvalidOperationException("SkiRiderGearSystem is not loaded (the mod is older than r115)");
+                        object gear = World.GetExistingSystemManaged(gearType) ?? throw new InvalidOperationException("SkiRiderGearSystem is not registered");
+                        MethodInfo gm = gearType.GetMethod("DevRead", BindingFlags.Instance | BindingFlags.Public)
+                            ?? throw new InvalidOperationException("SkiRiderGearSystem has no public DevRead");
+                        JObject r = JObject.Parse((string)gm.Invoke(gear, null));
+                        r["simFrame"] = m_Simulation.frameIndex;
+                        return r;
+                    }
+                default: throw new ArgumentException($"skier: unknown action '{action}' (read, check, graph, endless, timing, counts, pose, poseread, riders, walk, ridergear)");
             }
         }
 

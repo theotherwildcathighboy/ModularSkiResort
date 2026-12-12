@@ -44,6 +44,16 @@ namespace LiftBatch
                 return s_Failures;
             }
 
+            if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "r115")
+            {
+                R115Tests.Run(Check);
+                LiftDayTests.Run(Check);
+                foreach (string line in R115Tests.Report)
+                    Console.WriteLine("R115  " + line);
+                Console.WriteLine("SUMMARY  LiftBatch (GR115 + LD only) checks=" + s_Checks + " failures=" + s_Failures);
+                return s_Failures;
+            }
+
             if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "reload")
             {
                 ReloadTests.Run(Check);
@@ -200,6 +210,9 @@ namespace LiftBatch
             foreach (string line in R106Tests.Report)
                 Console.WriteLine("R106  " + line);
             R108Tests.Run(Check);   // The lift hours, the idle loop gate, the intake, snow-closed trails out of the graph (LH108-*)
+            R115Tests.Run(Check);   // the riders' gear on chairs and in the line, the skiers' poles (GR115-*)
+            foreach (string line in R115Tests.Report)
+                Console.WriteLine("R115  " + line);
             R107Tests.Run(Check);   // the open slots: the first try on duty, the late roster fills a waiting slot (PS107-*)
             foreach (string line in R107Tests.Report)
                 Console.WriteLine("R107  " + line);

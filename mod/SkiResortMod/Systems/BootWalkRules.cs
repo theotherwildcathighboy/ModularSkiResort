@@ -498,7 +498,7 @@ namespace SkiResortMod.Systems
         public static float2 ApproachLocal(float terminalDepthM)
         {
             float step = SkiCustodyRules.SlotSpacingM;
-            int inTerminal = terminalDepthM > 0f ? (int)math.floor(terminalDepthM / step) : 0;
+            int inTerminal = SkiLiftDayRules.TerminalSlots(terminalDepthM);
             float2 lastLane = SkiLiftDayRules.CorralSlot(inTerminal + 1 + (ApproachLanes - 1) * SkiLiftDayRules.LaneSlots, terminalDepthM, out _);
             return new float2((SkiLiftDayRules.LaneSlots - 1) * step * 0.5f, lastLane.y - ApproachBackM);
         }

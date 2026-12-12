@@ -396,7 +396,7 @@ namespace LiftBatch
             foreach (float depth in new[] { 0f, 14f, 16f })
             {
                 float2 ap = BootWalkRules.ApproachLocal(depth);
-                int inTerminal = depth > 0f ? (int)math.floor(depth / SkiCustodyRules.SlotSpacingM) : 0;
+                int inTerminal = SkiLiftDayRules.TerminalSlots(depth);
                 float minZ = 0f;
                 for (int s = 0; s <= inTerminal + BootWalkRules.ApproachLanes * SkiLiftDayRules.LaneSlots; s++)
                     minZ = math.min(minZ, SkiLiftDayRules.CorralSlot(s, depth, out _).y);

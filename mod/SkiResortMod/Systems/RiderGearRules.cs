@@ -1,0 +1,337 @@
+// RiderGearRules: the gear of riders off the runs, and the poles of a skier on the runs. Pure (Unity.Mathematics only),
+// host-tested (tests/LiftBatch R115Tests, GR115-*), Burst-callable (no managed arrays in the pose calls).
+//   seat   a rider on a chair (the fixed-grip triple, the detachable quad): skis or the board on the feet, hanging 10 deg nose-down;
+//          on the quad they rest level on the foot bar (always down in the exported mesh, lift_chair.py DQ_BAR). The poles in both
+//          hands, pointing forward and down along the skis, at a steeper or flatter angle on alternate seats so neighbors' poles
+//          never meet. Gondola and tram: no gear drawn (the cabin glass is painted; a hidden pair is the honest choice).
+//   line   a rider standing in a lift line: skis or the board flat on the terrain under the feet, the poles upright beside the boots
+//          with their tips on the snow.
+//   runs   a skier's poles counter-rotate about the grip by the body's pitch, so the shafts point down and back instead of reading as
+//          a bar at chest height; the counter-rotation stops where a tip would come closer than TipMarginM to the snow.
+// Frames. The rider frame is the body's (+z forward, +y up, +x right; origin = the clip datum: the floor of a standing rider, the seat
+// datum SkiCustodyRules.SitDatumM under the seat top of a sitting one). The chair frame is the carrier's: a seated rider's Relative
+// (SkiCustodyRules.SeatOffset) is its rider frame there, rotation identity. Gear meshes (skier_gear.py): skis and poles have their
+// origin at the boot midpoint on the snow plane, nose +z; the board at the midpoint between its bindings on its base, nose +z
+// (SkiCarrierRules.BoardMeshYawRad turns it for the role).
+// Numbers: the clip points are the vanilla Male_Bench_Sitting / Male_Idle joints (constant over the clip, read from the game's
+// animation data offline); the gear sizes are skier_gear.py's; the chair numbers are lift_chair.py's (R115Tests reads both scripts
+// and fails when a number here drifts from them).
+
+using System.Collections.Generic;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    public static class RiderGearRules
+    {
+        // ================================================================ modes
+
+        public const byte ModeNone = 0, ModeFixedGrip = 1, ModeDetachable = 2, ModeLine = 3;
+
+        /// <summary>The gear mode of a rider in custody. <paramref name="kind"/>: SkiCustodyRules.Kind* of the carrier it sits on (or
+        /// LineAnchor); <paramref name="liftId"/>: SkiCatalog's lift id of that loop (null = unknown). No gear: hidden (Unspawned) riders,
+        /// a lift closed for the season (summer sightseers), cabins and the tram (inside the painted glass), the hold anchor, a lunch
+        /// seat, a rider leaving for its lodge, an unknown lift type.</summary>
+        public static byte ModeFor(byte kind, string liftId, bool hidden, bool seasonClosed, bool leaving)
+        {
+            if (hidden || seasonClosed || leaving)
+                return ModeNone;
+            if (kind == SkiCustodyRules.KindLineAnchor)
+                return ModeLine;
+            if (kind != SkiCustodyRules.KindChair)
+                return ModeNone;
+            return liftId == "fixedGrip" ? ModeFixedGrip : liftId == "detachable" ? ModeDetachable : ModeNone;
+        }
+
+        // ================================================================ the clips (rider frame)
+
+        /// <summary>Sitting: the ski's boot point ahead of the seat datum, m (the clip's ankles at z 0.360 plus 0.04 to the boot's
+        /// middle, where the binding holds it).</summary>
+        public const float SitBootZ = 0.40f;
+        /// <summary>Sitting: the boot point never nearer the seat datum than this, m: a child's scaled feet (0.28) put a board's highback
+        /// (0.20 tall at the boot) under the quad's seat pan front (z 0.333 on the chair, the datum 0.10 behind it).</summary>
+        public const float MinSitBootZ = 0.31f;
+        /// <summary>Sitting: the soles' height, m (the toes at 0.021, the soles at ~0).</summary>
+        public const float SitSoleY = 0f;
+        /// <summary>Sitting: the poles' hand point (the grips' middle), m. The clip's hands rest at (+-0.155, 0.631, 0.373); this is
+        /// 5 cm farther forward and 3 cm higher, so the quad's grips sit in front of and over its lap bar (lap bar DOWN at z 0.48,
+        /// 0.60 above the foot bar: the clip's hands lie on it).</summary>
+        public const float SitHandY = 0.66f, SitHandZ = 0.42f;
+        /// <summary>Standing: the ski's boot point ahead of the datum, m (Male_Idle's ankles at z -0.012 plus 0.04).</summary>
+        public const float StandBootZ = 0.03f;
+
+        // ================================================================ the gear (skier_gear.py)
+
+        /// <summary>The skis: tail and tip from the boot point along the ski, m (SKI_L 1.65, SKI_BOOT_S 0.45).</summary>
+        public const float SkiTailM = 0.7425f, SkiTipM = 0.9075f;
+        /// <summary>A ski's center off the pair's middle (SKI_HALF_GAP) and its widest half width (0.049 x SKI_W 1.3), m.</summary>
+        public const float SkiHalfGapM = 0.10f, SkiHalfWidthM = 0.0637f;
+        /// <summary>The ski's thickness and the binding's height on it (the heel piece, the taller one), m.</summary>
+        public const float SkiThickM = 0.018f, BindingM = 0.065f;
+        /// <summary>The board: half length, the stance's half (a binding's center off the board's middle), the widest half width, the
+        /// thickness and the highbacks' height, m (BOARD_L 1.55, BOARD_STANCE 0.53, BOARD_STATIONS, BOARD_TH, _binding_into).</summary>
+        public const float BoardHalfLenM = 0.775f, BoardStanceHalfM = 0.265f, BoardHalfWidthM = 0.146f, BoardThickM = 0.011f, HighbackM = 0.20f;
+        /// <summary>The poles in their mesh (x across, y up, z forward): the hands' middle (HAND 0.45 forward, 1.07 up), the tips'
+        /// middle (0.40 back, 0.32 up), the hand's and the tip's lateral offset, m.</summary>
+        public static readonly float3 PoleHand = new float3(0f, 1.07f, 0.45f), PoleTip = new float3(0f, 0.32f, -0.40f);
+        public const float PoleHandHalfM = 0.20f, PoleTipHalfM = 0.32f;
+        /// <summary>The pole's shaft radius, the grip's radius and its top above the hand, the basket's radius and its height above
+        /// the tip along the shaft, m (POLE_R, GRIP_R, GRIP_ABOVE: the pole top this far up the axis past the hand, BASKET_R, BASKET_UP).</summary>
+        public const float PoleR = 0.011f, GripR = 0.015f, GripTopM = 0.06f, BasketR = 0.045f, BasketUpM = 0.10f;
+
+        /// <summary>The shaft's angle back from the mesh's plumb, rad (hand to tip: 0.85 back over 0.75 down, 48.6 deg).</summary>
+        public static float PoleBackRad => math.atan2(PoleHand.z - PoleTip.z, PoleHand.y - PoleTip.y);
+        /// <summary>The shaft's length from the hand point to the tip in the mesh's side view, m (1.134).</summary>
+        public static float PoleReachM => math.distance(PoleHand.yz, PoleTip.yz);
+
+        // ================================================================ the chairs (lift_chair.py)
+
+        /// <summary>The hanging gear's pitch, deg, nose down (a ski hangs from the boot, its tip heavier).</summary>
+        public const float HangPitchDeg = 10f;
+        /// <summary>The quad's foot bars (DQ_BAR foot, foot_y, foot_half, footbar r): center z, top y, and the lateral span each side
+        /// covers (foot_y -+ foot_half), m. The bar is modeled down: it is always under the riders' skis.</summary>
+        public const float FootbarZ = 0.580f, FootbarTopY = 0.044f, FootbarInnerX = 0.375f, FootbarOuterX = 0.825f;
+        /// <summary>The gap between the foot bar's top and the resting gear's base, m.</summary>
+        public const float RestGapM = 0.003f;
+        /// <summary>The seated poles' angle forward of plumb, deg, on the even and the odd seats (alternate, so the right pole of one rider
+        /// and the left pole of the next, whose tips splay toward each other, run apart).</summary>
+        public const float SeatPoleEvenDeg = 40f, SeatPoleOddDeg = 55f;
+        /// <summary>The bench's seat spacing, m (SkiCustodyRules.SeatOffset).</summary>
+        public const float SeatSpacingM = 0.6f;
+
+        /// <summary>A seat's parity from its rider's lateral offset (the seats sit at (i - (n - 1) / 2) x 0.6: neighbors always differ, for
+        /// three seats and for four).</summary>
+        public static int SeatParity(float seatX) => (int)math.floor(seatX / SeatSpacingM + 0.25f) & 1;
+
+        /// <summary>Whether gear spanning <paramref name="halfWidthM"/> either side of <paramref name="centerX"/> lies over a quad foot bar.</summary>
+        public static bool OverFootbar(float centerX, float halfWidthM)
+        {
+            float lo = math.abs(centerX) - halfWidthM, hi = math.abs(centerX) + halfWidthM;
+            if (centerX - halfWidthM < 0f && centerX + halfWidthM > 0f)
+                lo = 0f;   // straddles the middle
+            return hi > FootbarInnerX && lo < FootbarOuterX;
+        }
+
+        /// <summary>The skis' or the board's lateral half span about the rider's middle, m.</summary>
+        public static float GearHalfSpan(byte board) => board == SkiCarrierRules.BoardNone ? SkiHalfGapM + SkiHalfWidthM : BoardHalfWidthM;
+
+        // ================================================================ seat poses (chair frame)
+
+        /// <summary>The skis' or the board's pose on a chair, in the chair frame. <paramref name="seat"/>: the rider's Relative position;
+        /// <paramref name="scale"/>: the body size (BootWalkRules.CarryScale). On the quad the gear rests level on the foot bar; on the
+        /// triple it hangs HangPitchDeg nose down from the boots. The board hangs from the front foot straight under the rider, nose
+        /// forward, its other binding ahead.</summary>
+        public static void SeatGear(byte mode, byte board, bool boardFlip, float3 seat, float scale, out float3 pos, out quaternion rot)
+        {
+            float3 boot = seat + new float3(0f, SitSoleY, math.max(SitBootZ * scale, MinSitBootZ));
+            quaternion pitch = quaternion.identity;
+            if (mode == ModeDetachable && OverFootbar(seat.x, GearHalfSpan(board)))
+                boot.y = math.max(boot.y, FootbarTopY + RestGapM);
+            else
+                pitch = quaternion.RotateX(math.radians(HangPitchDeg));   // +x angle = nose (+z) down
+            if (board == SkiCarrierRules.BoardNone)
+            {
+                pos = boot;
+                rot = pitch;
+                return;
+            }
+            pos = boot + math.mul(pitch, new float3(0f, 0f, BoardStanceHalfM));
+            rot = math.mul(pitch, quaternion.RotateY(SkiCarrierRules.BoardMeshYawRad(board, boardFlip)));
+        }
+
+        /// <summary>The poles' pose on a chair, in the chair frame: the hands' middle at the seat's hand point, the shafts forward of plumb
+        /// by the seat parity's angle. A child's hands are lower and farther back (<paramref name=scale/>): its shafts aim at the tips an
+        /// adult's would reach on that seat, so a child beside an adult keeps the adults' spacing of the tips.</summary>
+        public static void SeatPoles(float3 seat, float scale, out float3 pos, out quaternion rot)
+        {
+            float a = math.radians(SeatParity(seat.x) == 0 ? SeatPoleEvenDeg : SeatPoleOddDeg);
+            float2 adult = new float2(SitHandY, SitHandZ), hand = adult * scale;   // (y, z)
+            float2 tip = adult + PoleReachM * new float2(-math.cos(a), math.sin(a));
+            a = math.atan2(tip.y - hand.y, hand.x - tip.x);
+            rot = quaternion.RotateX(-(PoleBackRad + a));
+            pos = seat + new float3(0f, hand.x, hand.y) - math.mul(rot, PoleHand);
+        }
+
+        // ================================================================ line poses (world)
+
+        /// <summary>The ground frame of a standing rider's gear from four terrain points around the boot point (behind / ahead along its
+        /// facing, left / right across it): forward along the slope, up = the terrain normal.</summary>
+        public static quaternion GroundRotation(float3 behind, float3 ahead, float3 left, float3 right)
+        {
+            float3 normal = SkiCarrierRules.TerrainNormal(behind, ahead, left, right);
+            SkiCarrierRules.GearAxes(behind, ahead, normal, 0f, out float3 fwd, out float3 up);
+            return quaternion.LookRotationSafe(fwd, up);
+        }
+
+        /// <summary>The skis' or the board's pose in a line: on the snow under the boots (<paramref name="boot"/> on the terrain),
+        /// <paramref name="ground"/> the GroundRotation. The board's other binding is ahead of the front foot.</summary>
+        public static void LineGear(byte board, bool boardFlip, float3 boot, quaternion ground, out float3 pos, out quaternion rot)
+        {
+            if (board == SkiCarrierRules.BoardNone)
+            {
+                pos = boot;
+                rot = ground;
+                return;
+            }
+            pos = boot + math.mul(ground, new float3(0f, 0f, BoardStanceHalfM));
+            rot = math.mul(ground, quaternion.RotateY(SkiCarrierRules.BoardMeshYawRad(board, boardFlip)));
+        }
+
+        /// <summary>The poles in a line: upright beside the boots, the tips on the snow (<paramref name="boot"/> on the terrain), the pair
+        /// rolled with the cross slope so both tips touch. <paramref name="facing"/>: the rider's yaw (plumb); <paramref name="crossRad"/>:
+        /// SkiCarrierRules.CrossSlope (+ = the terrain falls to the right).</summary>
+        public static void LinePoles(float3 boot, quaternion facing, float crossRad, out float3 pos, out quaternion rot)
+        {
+            rot = math.mul(facing, math.mul(quaternion.RotateZ(-crossRad), quaternion.RotateX(-PoleBackRad)));
+            pos = boot + new float3(0f, TipLiftM, 0f) - math.mul(rot, PoleTip);
+        }
+
+        /// <summary>A planted tip's height over the snow, m.</summary>
+        public const float TipLiftM = 0.01f;
+
+        // ================================================================ the poles on the runs
+
+        /// <summary>The least height of a pole tip over the terrain plane through the boot point, m: the drawn trail ribbon can rise
+        /// toward a tip (SkierRibbonRules / TrailRibbonRules feather: at most 0.086 m per m, a tip reaches 0.6 m from the boot) plus 2 cm.
+        /// R115Tests derives the ribbon share from TrailRibbonRules' numbers.</summary>
+        public const float TipMarginM = 0.07f;
+        /// <summary>The steepest shaft the counter-rotation leaves, deg back of the body's plumb in the pitch plane.</summary>
+        public const float MinShaftBackDeg = 25f;
+        private const int SolveSteps = 8;
+
+        /// <summary>The poles' counter-rotation of a skier, rad: up to <paramref name="bodyPitchRad"/> (the body's slope share plus its
+        /// tilt) plus what brings the shaft from its mesh angle to MinShaftBackDeg, but never so far that a tip (or its basket) comes
+        /// within <paramref name="marginM"/> of the terrain plane (<paramref name="normal"/> through the boot point, the body at
+        /// <paramref name="bodyRot"/>). 0 when even the mesh pose is too low.</summary>
+        public static float PoleCounterRad(quaternion bodyRot, float3 normal, float bodyPitchRad, float marginM)
+        {
+            float max = math.max(0f, bodyPitchRad + PoleBackRad - math.radians(MinShaftBackDeg));
+            float3 nb = math.mul(math.conjugate(bodyRot), normal);   // the snow's normal in the body frame: one rotation per skier
+            if (!(max > 0f) || ClearanceBody(nb, 0f) < marginM)
+                return 0f;
+            if (ClearanceBody(nb, max) >= marginM)
+                return max;
+            float lo = 0f, hi = max;
+            for (int i = 0; i < SolveSteps; i++)
+            {
+                float mid = 0.5f * (lo + hi);
+                if (ClearanceBody(nb, mid) >= marginM)
+                    lo = mid;
+                else
+                    hi = mid;
+            }
+            return lo;
+        }
+
+        /// <summary>The lower of the two tips' (and baskets' rims') heights over the plane through the boot point, m, at counter-rotation
+        /// <paramref name="counterRad"/>.</summary>
+        public static float TipClearance(quaternion bodyRot, float3 normal, float counterRad) =>
+            ClearanceBody(math.mul(math.conjugate(bodyRot), normal), counterRad);
+
+        /// <summary>TipClearance in the body frame (<paramref name=nb/> the snow's normal there): the tips are the hand point plus the
+        /// hand-to-tip vector turned by RotX(-c) in the y-z plane, so no quaternion per step (the solver's inner loop).</summary>
+        private static float ClearanceBody(float3 nb, float c)
+        {
+            math.sincos(c, out float s, out float co);
+            float best = float.MaxValue;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float3 d = PoleTip - PoleHand + new float3(side * (PoleTipHalfM - PoleHandHalfM), 0f, 0f);   // this pole's hand to tip
+                float3 dr = new float3(d.x, d.y * co + d.z * s, -d.y * s + d.z * co);                            // RotX(-c)
+                float3 tip = new float3(side * PoleHandHalfM, PoleHand.y, PoleHand.z) + dr;
+                float h = math.dot(tip, nb);
+                // the basket: a disc BasketUpM up the shaft; its lowest rim point
+                float3 up = -dr / math.length(dr);
+                float un = math.dot(up, nb);
+                float hb = h + BasketUpM * un - BasketR * math.sqrt(math.max(0f, 1f - un * un));
+                best = math.min(best, math.min(h, hb));
+            }
+            return best;
+        }
+
+        /// <summary>The poles' pose counter-rotated about the hands' axis (the mesh's grip line) by <paramref name="counterRad"/>: the
+        /// tips swing forward and down, the grips stay in the hands.</summary>
+        public static void CounterPose(float3 pos, quaternion bodyRot, float counterRad, out float3 at, out quaternion rot)
+        {
+            quaternion c = quaternion.RotateX(-counterRad);
+            rot = math.mul(bodyRot, c);
+            at = pos + math.mul(bodyRot, PoleHand - math.mul(c, PoleHand));
+        }
+
+        /// <summary>The shaft's angle back of world plumb in the pose, deg (diagnostics and the gate).</summary>
+        public static float ShaftBackDeg(quaternion poleRot)
+        {
+            float3 down = math.mul(poleRot, math.normalize(PoleTip - PoleHand));
+            float3 fwd = math.mul(poleRot, new float3(0f, 0f, 1f));
+            float3 fwdH = math.normalizesafe(new float3(fwd.x, 0f, fwd.z), new float3(0f, 0f, 1f));
+            return math.degrees(math.atan2(-math.dot(down, fwdH), -down.y));
+        }
+
+        // ================================================================ the ledger
+
+        /// <summary>Gear entities made and not deleted that no rider holds: 0, or a leak.</summary>
+        public static int Leaked(long created, long deleted, int held) => (int)(created - deleted - held);
+    }
+
+    /// <summary>The geared riders' table (SkiRiderGearSystem): items in a dense list for the pose job, a key -> index map, removal by
+    /// moving the last item into the hole. Pure, so R115Tests drives it through random boardings, unloads and scans and checks that the
+    /// gear made minus the gear deleted is always the gear the table holds.</summary>
+    public sealed class GearRoster<TKey, TItem>
+    {
+        private readonly List<TItem> m_Items = new List<TItem>();
+        private readonly List<TKey> m_Keys = new List<TKey>();
+        private readonly Dictionary<TKey, int> m_Index = new Dictionary<TKey, int>();
+
+        public int Count => m_Items.Count;
+        public TItem this[int i] => m_Items[i];
+        public TKey KeyAt(int i) => m_Keys[i];
+        public bool Contains(TKey key) => m_Index.ContainsKey(key);
+        public bool TryIndex(TKey key, out int i) => m_Index.TryGetValue(key, out i);
+
+        /// <summary>Adds <paramref name=item/> under <paramref name=key/>; false (nothing added) when the key is there.</summary>
+        public bool Add(TKey key, TItem item)
+        {
+            if (m_Index.ContainsKey(key))
+                return false;
+            m_Index[key] = m_Items.Count;
+            m_Items.Add(item);
+            m_Keys.Add(key);
+            return true;
+        }
+
+        /// <summary>Removes item <paramref name=i/> and returns it (the caller deletes its gear); the last item takes its place.</summary>
+        public TItem RemoveAt(int i)
+        {
+            TItem gone = m_Items[i];
+            m_Index.Remove(m_Keys[i]);
+            int last = m_Items.Count - 1;
+            if (i != last)
+            {
+                m_Items[i] = m_Items[last];
+                m_Keys[i] = m_Keys[last];
+                m_Index[m_Keys[i]] = i;
+            }
+            m_Items.RemoveAt(last);
+            m_Keys.RemoveAt(last);
+            return gone;
+        }
+
+        public void Clear()
+        {
+            m_Items.Clear();
+            m_Keys.Clear();
+            m_Index.Clear();
+        }
+
+        /// <summary>Whether the index map agrees with the list (the test's invariant).</summary>
+        public bool Consistent()
+        {
+            if (m_Index.Count != m_Items.Count || m_Keys.Count != m_Items.Count)
+                return false;
+            for (int i = 0; i < m_Keys.Count; i++)
+                if (!m_Index.TryGetValue(m_Keys[i], out int at) || at != i)
+                    return false;
+            return true;
+        }
+    }
+}

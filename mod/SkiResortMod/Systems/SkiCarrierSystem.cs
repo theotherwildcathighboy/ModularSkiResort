@@ -233,8 +233,10 @@ namespace SkiResortMod.Systems
                 float roll = SkiCarrierRules.StackRoll(p.LeanRad, crossRad);
                 byte board = c.Line.Board;
                 pos += normal * SkiCarrierRules.BoardLift(roll - crossRad);   // skis or board off the snow along its normal; the rider moves with them
-                quaternion rot = SkiCarrierRules.BodyRotation(fwd, SkiCarrierRules.RollUp(fwd, roll), SkiCarrierRules.SlopeDown(behind, ahead), SlopeShare,
-                    board == SkiCarrierRules.BoardNone ? TiltRad : math.radians(SkiCarrierRules.BoardTiltDeg), SkiCarrierRules.BoardYawRad(board, BoardYawDeg));
+                float slopeDown = SkiCarrierRules.SlopeDown(behind, ahead);
+                float tilt = board == SkiCarrierRules.BoardNone ? TiltRad : math.radians(SkiCarrierRules.BoardTiltDeg);
+                quaternion rot = SkiCarrierRules.BodyRotation(fwd, SkiCarrierRules.RollUp(fwd, roll), slopeDown, SlopeShare, tilt,
+                    SkiCarrierRules.BoardYawRad(board, BoardYawDeg));
                 Write(c.Carrier, pos, rot);
                 if (c.Gear != Entity.Null && Exists.Exists(c.Gear) && !Deleteds.HasComponent(c.Gear))
                 {
@@ -245,7 +247,13 @@ namespace SkiResortMod.Systems
                     Write(c.Gear, pos, gearRot);
                 }
                 if (c.Poles != Entity.Null && Exists.Exists(c.Poles) && !Deleteds.HasComponent(c.Poles))
-                    Write(c.Poles, pos, rot);   // the body frame: the grips stay in the hands
+                {
+                    // The poles: the body frame, counter-rotated about the grips by the body's pitch (more where the snow allows), so the
+                    // shafts point down and back to the snow instead of reading as a bar at chest height (RiderGearRules.PoleCounterRad)
+                    float counter = RiderGearRules.PoleCounterRad(rot, normal, SlopeShare * slopeDown + tilt, RiderGearRules.TipMarginM);
+                    RiderGearRules.CounterPose(pos, rot, counter, out float3 polePos, out quaternion poleRot);
+                    Write(c.Poles, polePos, poleRot);   // the grips stay in the hands
+                }
                 c.Prev2 = c.Prev1;
                 c.Prev1 = c.LastPos.xz;
                 c.LastPos = pos;

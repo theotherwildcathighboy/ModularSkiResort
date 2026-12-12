@@ -1,0 +1,732 @@
+// The riders' gear off the runs and the skiers' poles (RiderGearRules, SkiRiderGearSystem). Where-tags `gear/GR115-*`.
+// - GR115-NUMS    RiderGearRules' numbers against the generators (assets/blender/skier_gear.py, lift_chair.py, read as text) and
+//                 the corral's (SkiLiftDayRules FileStepM vs the skis).
+// - GR115-MODE    who wears gear: chairs (triple, quad) and the line; never a cabin, the tram, the hold anchor, a lunch seat, hidden,
+//                 leaving, a season-closed lift or an unknown lift type.
+// - GR115-SEAT    every seat of the fixed-grip triple and the detachable quad, every mix of skiers / regular / goofy boarders, an adult or
+//                 a child: the gear clears the chair (plank, cushions, back, armrests; pan, cushions, lap bar and arms, foot stems,
+//                 hoop) by 1 cm, rests on the quad's foot bar (touching, never through), and clears the neighbors' gear and its own.
+// - GR115-LINE    the corral with gear: 300 slots at terminal depths 0 / 14 / 16 on flat and tilted terrain, every rider facing the
+//                 lift; no ski, board or pole overlaps another rider's; both pole tips on the snow.
+// - GR115-POLE    a skier's poles on slopes 0-35 deg, stack rolls -32..32 deg, cross slopes -15..15 deg: the counter-rotation keeps
+//                 both tips and baskets TipMarginM over the snow plane (the ribbon allowance from TrailRibbonRules' numbers), is the
+//                 largest such angle, and turns the "barbell" (shafts 56-77 deg back) into shafts pointing down and back.
+// - GR115-LEDGER  the roster through 20 000 random boardings, unloads, hides and scans: made - deleted = held (no leak), index consistent.
+// - GR115-SRC     the wiring: the phase after ChairPin, gear never saved, deleted on drop, the carrier's poles counter-rotated, the
+//                 walkers' season rule and both walk sites.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+using SkiResortMod.Systems;
+using Unity.Mathematics;
+
+namespace LiftBatch
+{
+    public static class R115Tests
+    {
+        public static readonly List<string> Report = new List<string>();
+        private static Func<bool, string, string, bool> s_Check;
+        private const float Margin = 0.01f;   // gear to chair / gear to gear, m
+
+        public static void Run(Func<bool, string, string, bool> check)
+        {
+            s_Check = check;
+            Report.Clear();
+            Nums();
+            Modes();
+            Seats();
+            Line();
+            Poles();
+            Ledger();
+            Sources();
+        }
+
+        // ================================================================ shapes
+
+        private struct Shape
+        {
+            public bool IsBox;
+            public float3 A, B;    // capsule ends (a sphere: A == B)
+            public float R;
+            public float3 C, H;    // box center, half size
+            public quaternion Q;   // box rotation
+            public string Name;
+        }
+
+        private static Shape Cap(string name, float3 a, float3 b, float r) => new Shape { A = a, B = b, R = r, Name = name };
+        private static Shape Box(string name, float3 c, float3 h, quaternion q) => new Shape { IsBox = true, C = c, H = h, Q = q, Name = name };
+        private static Shape Box(string name, float3 c, float3 h) => Box(name, c, h, quaternion.identity);
+
+        private static float Sdf(in Shape s, float3 p)
+        {
+            if (s.IsBox)
+            {
+                float3 l = math.mul(math.inverse(s.Q), p - s.C);
+                float3 q = math.abs(l) - s.H;
+                return math.length(math.max(q, 0f)) + math.min(math.cmax(q), 0f);
+            }
+            float3 ab = s.B - s.A;
+            float t = math.lengthsq(ab) > 0f ? math.saturate(math.dot(p - s.A, ab) / math.lengthsq(ab)) : 0f;
+            return math.distance(p, s.A + ab * t) - s.R;
+        }
+
+        /// <summary>Surface points of a shape, about every <paramref name="step"/> m.</summary>
+        private static IEnumerable<float3> Points(Shape s, float step = 0.01f)
+        {
+            if (s.IsBox)
+            {
+                int nx = math.max(1, (int)math.ceil(2f * s.H.x / step)), ny = math.max(1, (int)math.ceil(2f * s.H.y / step)),
+                    nz = math.max(1, (int)math.ceil(2f * s.H.z / step));
+                for (int i = 0; i <= nx; i++)
+                    for (int j = 0; j <= ny; j++)
+                        for (int k = 0; k <= nz; k++)
+                        {
+                            if (i != 0 && i != nx && j != 0 && j != ny && k != 0 && k != nz)
+                                continue;   // the surface only
+                            float3 l = new float3(-s.H.x + 2f * s.H.x * i / nx, -s.H.y + 2f * s.H.y * j / ny, -s.H.z + 2f * s.H.z * k / nz);
+                            yield return s.C + math.mul(s.Q, l);
+                        }
+                yield break;
+            }
+            float3 ab = s.B - s.A;
+            float len = math.length(ab);
+            float3 d = len > 0f ? ab / len : new float3(0f, 1f, 0f);
+            float3 u = math.normalize(math.cross(d, math.abs(d.y) < 0.9f ? new float3(0f, 1f, 0f) : new float3(1f, 0f, 0f)));
+            float3 v = math.cross(d, u);
+            int n = math.max(1, (int)math.ceil(len / step));
+            for (int i = 0; i <= n; i++)
+            {
+                float3 c = s.A + ab * ((float)i / n);
+                for (int k = 0; k < 12; k++)
+                {
+                    float a = k * math.PI / 6f;
+                    yield return c + (u * math.cos(a) + v * math.sin(a)) * s.R;
+                }
+            }
+            yield return s.A - d * s.R;
+            yield return s.B + d * s.R;
+        }
+
+        /// <summary>The least gap between two shape sets, m (negative = they overlap): both ways, points of one against the other's SDF.</summary>
+        private static float Gap(List<Shape> a, List<Shape> b, out string pair)
+        {
+            float best = float.MaxValue;
+            pair = "";
+            foreach (Shape sa in a)
+                foreach (Shape sb in b)
+                {
+                    if (Far(sa, sb, best))
+                        continue;
+                    foreach (float3 p in Points(sa))
+                    {
+                        float g = Sdf(sb, p);
+                        if (g < best)
+                        {
+                            best = g;
+                            pair = sa.Name + " / " + sb.Name;
+                        }
+                    }
+                    foreach (float3 p in Points(sb))
+                    {
+                        float g = Sdf(sa, p);
+                        if (g < best)
+                        {
+                            best = g;
+                            pair = sa.Name + " / " + sb.Name;
+                        }
+                    }
+                }
+            return best;
+        }
+
+        /// <summary>Bounding spheres farther apart than <paramref name="best"/>: the pair cannot set a new minimum.</summary>
+        private static bool Far(in Shape a, in Shape b, float best)
+        {
+            Bound(a, out float3 ca, out float ra);
+            Bound(b, out float3 cb, out float rb);
+            return math.distance(ca, cb) - ra - rb > math.min(best, 0.3f);
+        }
+
+        private static void Bound(in Shape s, out float3 c, out float r)
+        {
+            if (s.IsBox)
+            {
+                c = s.C;
+                r = math.length(s.H);
+                return;
+            }
+            c = 0.5f * (s.A + s.B);
+            r = 0.5f * math.distance(s.A, s.B) + s.R;
+        }
+
+        // ================================================================ the gear as shapes
+
+        private static Shape Local(Shape s, float3 pos, quaternion rot)
+        {
+            if (s.IsBox)
+            {
+                s.C = pos + math.mul(rot, s.C);
+                s.Q = math.mul(rot, s.Q);
+            }
+            else
+            {
+                s.A = pos + math.mul(rot, s.A);
+                s.B = pos + math.mul(rot, s.B);
+            }
+            return s;
+        }
+
+        /// <summary>The skis (the pair: bodies, tip curls, bindings) or the board (deck, kicks, bindings, highbacks) at a pose.</summary>
+        private static List<Shape> GearShapes(byte board, float3 pos, quaternion rot, string who)
+        {
+            var list = new List<Shape>();
+            if (board == SkiCarrierRules.BoardNone)
+            {
+                float zc = 0.5f * (RiderGearRules.SkiTipM - RiderGearRules.SkiTailM), hz = 0.5f * (RiderGearRules.SkiTipM + RiderGearRules.SkiTailM);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float x = side * RiderGearRules.SkiHalfGapM;
+                    list.Add(Box(who + " ski", new float3(x, RiderGearRules.SkiThickM / 2f, zc), new float3(RiderGearRules.SkiHalfWidthM, RiderGearRules.SkiThickM / 2f, hz)));
+                    list.Add(Box(who + " ski tip", new float3(x, 0.039f, RiderGearRules.SkiTipM - 0.03f), new float3(RiderGearRules.SkiHalfWidthM * 0.7f, 0.039f, 0.03f)));
+                    list.Add(Box(who + " binding", new float3(x, RiderGearRules.SkiThickM + RiderGearRules.BindingM / 2f, 0.005f), new float3(0.036f, RiderGearRules.BindingM / 2f, 0.225f)));
+                }
+            }
+            else
+            {
+                float th = RiderGearRules.BoardThickM;
+                list.Add(Box(who + " board", new float3(0f, th / 2f, 0f), new float3(RiderGearRules.BoardHalfWidthM, th / 2f, RiderGearRules.BoardHalfLenM - 0.06f)));
+                for (int end = -1; end <= 1; end += 2)
+                    list.Add(Box(who + " board kick", new float3(0f, 0.027f, end * (RiderGearRules.BoardHalfLenM - 0.04f)), new float3(0.104f, 0.027f, 0.04f)));
+                for (int b = -1; b <= 1; b += 2)
+                {
+                    float z = b * RiderGearRules.BoardStanceHalfM;
+                    list.Add(Box(who + " binding", new float3(0f, th + 0.055f, z), new float3(0.135f, 0.055f, 0.065f)));   // plate + straps
+                    list.Add(Box(who + " highback", new float3(0.11f, th + RiderGearRules.HighbackM / 2f, z), new float3(0.07f, RiderGearRules.HighbackM / 2f, 0.065f)));
+                }
+            }
+            for (int i = 0; i < list.Count; i++)
+                list[i] = Local(list[i], pos, rot);
+            return list;
+        }
+
+        /// <summary>The poles at a pose: the shafts from the pole top to the tip, the baskets as spheres.</summary>
+        private static List<Shape> PoleShapes(float3 pos, quaternion rot, string who)
+        {
+            var list = new List<Shape>();
+            float3 up = math.normalize(RiderGearRules.PoleHand - RiderGearRules.PoleTip);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float3 hand = RiderGearRules.PoleHand + new float3(side * RiderGearRules.PoleHandHalfM, 0f, 0f);
+                float3 tip = RiderGearRules.PoleTip + new float3(side * RiderGearRules.PoleTipHalfM, 0f, 0f);
+                float3 axis = math.normalize(hand - tip);
+                list.Add(Local(Cap(who + " pole", tip, hand + axis * RiderGearRules.GripTopM, RiderGearRules.GripR), pos, rot));
+                float3 basket = tip + axis * RiderGearRules.BasketUpM;
+                list.Add(Local(Cap(who + " basket", basket, basket, RiderGearRules.BasketR), pos, rot));
+            }
+            return list;
+        }
+
+        // ================================================================ GR115-NUMS
+
+        private static void Nums()
+        {
+            const string W = "gear/GR115-NUMS";
+            string gear = Read("assets/blender/skier_gear.py", W), chair = Read("assets/blender/lift_chair.py", W);
+            if (gear == null || chair == null)
+                return;
+            double skiL = Py(gear, "SKI_L", W), bootS = Py(gear, "SKI_BOOT_S", W);
+            Near(skiL * bootS, RiderGearRules.SkiTailM, W, "SkiTailM = SKI_L x SKI_BOOT_S");
+            Near(skiL * (1 - bootS), RiderGearRules.SkiTipM, W, "SkiTipM = SKI_L x (1 - SKI_BOOT_S)");
+            Near(Py(gear, "SKI_HALF_GAP", W), RiderGearRules.SkiHalfGapM, W, "SkiHalfGapM");
+            Near(Py(gear, "SKI_W", W) * 0.049, RiderGearRules.SkiHalfWidthM, W, "SkiHalfWidthM = SKI_W x the widest station 0.049", 1e-4);
+            string bldg = Read("assets/blender/cs2_bldg.py", W);
+            s_Check(bldg != null && bldg.Contains("(0.80, 0.049, 0.0),") && bldg.Contains("(1.00, 0.011, 0.060))"), W,
+                    "cs2_bldg.py SKI_STATIONS moved (the widest station 0.049, the tip curl 0.060)");
+            Near(Py(gear, "SKI_TH", W), RiderGearRules.SkiThickM, W, "SkiThickM");
+            Near(Py(gear, "BOARD_L", W) / 2, RiderGearRules.BoardHalfLenM, W, "BoardHalfLenM");
+            Near(Py(gear, "BOARD_STANCE", W) / 2, RiderGearRules.BoardStanceHalfM, W, "BoardStanceHalfM");
+            Near(Py(gear, "BOARD_TH", W), RiderGearRules.BoardThickM, W, "BoardThickM");
+            Near(Py(gear, "POLE_R", W), RiderGearRules.PoleR, W, "PoleR");
+            Near(Py(gear, "GRIP_ABOVE", W), RiderGearRules.GripTopM, W, "GripTopM = GRIP_ABOVE");
+            Near(Py(gear, "POLE_TIP_Z", W), RiderGearRules.PoleTip.y, W, "PoleTip.y = POLE_TIP_Z");
+            Near(Py(gear, "POLE_OUT", W) + RiderGearRules.PoleHandHalfM, RiderGearRules.PoleTipHalfM, W, "PoleTipHalfM = hand + POLE_OUT");
+            s_Check(gear.Contains("HAND = (0.45, 0.20, 1.07)") && gear.Contains("tip at (-0.40, +-0.32, 0.32)"), W, "skier_gear.py HAND or the tip moved");
+            float3 hand = RiderGearRules.PoleHand + new float3(RiderGearRules.PoleHandHalfM, 0f, 0f), tip = RiderGearRules.PoleTip + new float3(RiderGearRules.PoleTipHalfM, 0f, 0f);
+            Near(Py(gear, "POLE_L", W) - Py(gear, "GRIP_ABOVE", W), math.distance(hand, tip), W, "hand to tip = POLE_L - GRIP_ABOVE", 0.01);
+            s_Check(gear.Contains("GRIP_L, GRIP_R = 0.14, 0.015") && gear.Contains("BASKET_UP, BASKET_R = 0.10, 0.045") &&
+                    RiderGearRules.GripR == 0.015f && RiderGearRules.BasketUpM == 0.10f && RiderGearRules.BasketR == 0.045f, W, "grip / basket numbers");
+            s_Check(gear.Contains("for at, h, w in ((-0.02, 0.105, 0.045), (0.10, 0.06, 0.03)):") && gear.Contains("Vector((0, 0, 0.20)) + lean"),
+                    W, "the board bindings' straps or highbacks changed (the shapes here)");
+            // the quad's foot bar
+            s_Check(chair.Contains("\"foot\": (0.580, 0.022),") && chair.Contains("\"foot_y\": 0.600,") && chair.Contains("\"foot_half\": 0.225,") &&
+                    chair.Contains("\"footbar\": 0.022}"), W, "lift_chair.py DQ_BAR foot / foot_y / foot_half / footbar r moved");
+            Near(0.580, RiderGearRules.FootbarZ, W, "FootbarZ");
+            Near(0.022 + 0.022, RiderGearRules.FootbarTopY, W, "FootbarTopY = center + r");
+            Near(0.600 - 0.225, RiderGearRules.FootbarInnerX, W, "FootbarInnerX");
+            Near(0.600 + 0.225, RiderGearRules.FootbarOuterX, W, "FootbarOuterX");
+            s_Check(chair.Contains("\"down\": (0.480, round(DQ_SEAT_TOP + PHOTO_LAP_ABOVE_CUSHION_M, 3)),") && chair.Contains("\"arm_y\": 1.120,") &&
+                    Regex.IsMatch(chair, @"(?m)^PHOTO_LAP_ABOVE_CUSHION_M\s*=\s*0\.20?\b"), W, "the quad's lap bar moved (the shapes here)");
+            s_Check(SkiLiftDayRules.FileStepM >= RiderGearRules.SkiTailM + RiderGearRules.SkiTipM + 0.05f &&
+                    SkiLiftDayRules.FileStepM >= RiderGearRules.BoardStanceHalfM + RiderGearRules.BoardHalfLenM + RiderGearRules.SkiTailM + 0.05f &&
+                    SkiLiftDayRules.CorralGapM >= SkiLiftDayRules.FileStepM - 1e-4f, W, "the corral's single file step is shorter than the gear");
+            Near(SkiCustodyRules.SeatOffset(1, 3, true).x - SkiCustodyRules.SeatOffset(0, 3, true).x, RiderGearRules.SeatSpacingM, W, "SeatSpacingM");
+        }
+
+        // ================================================================ GR115-MODE
+
+        private static void Modes()
+        {
+            const string W = "gear/GR115-MODE";
+            s_Check(RiderGearRules.ModeFor(SkiCustodyRules.KindChair, "fixedGrip", false, false, false) == RiderGearRules.ModeFixedGrip, W, "triple");
+            s_Check(RiderGearRules.ModeFor(SkiCustodyRules.KindChair, "detachable", false, false, false) == RiderGearRules.ModeDetachable, W, "quad");
+            s_Check(RiderGearRules.ModeFor(SkiCustodyRules.KindLineAnchor, null, false, false, false) == RiderGearRules.ModeLine, W, "line");
+            s_Check(RiderGearRules.ModeFor(SkiCustodyRules.KindCabin, "gondola", false, false, false) == RiderGearRules.ModeNone, W, "gondola: hidden gear");
+            s_Check(RiderGearRules.ModeFor(SkiCustodyRules.KindCarriage, "tram", false, false, false) == RiderGearRules.ModeNone, W, "tram: hidden gear");
+            s_Check(RiderGearRules.ModeFor(SkiCustodyRules.KindHoldingAnchor, null, false, false, false) == RiderGearRules.ModeNone, W, "hold anchor");
+            s_Check(RiderGearRules.ModeFor(SkiCustodyRules.KindDeckSeat, null, false, false, false) == RiderGearRules.ModeNone, W, "lunch seat");
+            s_Check(RiderGearRules.ModeFor(SkiCustodyRules.KindChair, null, false, false, false) == RiderGearRules.ModeNone, W, "unknown lift type");
+            foreach (byte k in new[] { SkiCustodyRules.KindChair, SkiCustodyRules.KindLineAnchor })
+            {
+                string id = k == SkiCustodyRules.KindChair ? "detachable" : null;
+                s_Check(RiderGearRules.ModeFor(k, id, true, false, false) == RiderGearRules.ModeNone, W, "hidden rider " + k);
+                s_Check(RiderGearRules.ModeFor(k, id, false, true, false) == RiderGearRules.ModeNone, W, "summer (season closed) " + k);
+                s_Check(RiderGearRules.ModeFor(k, id, false, false, true) == RiderGearRules.ModeNone, W, "leaving " + k);
+            }
+            // the catalog has only these chairs: a new chair type needs its seat numbers here (no 6-pack exists)
+            int chairs = 0;
+            foreach (LiftTypeDef d in SkiCatalog.Lifts)
+                if (d.Id != "gondola" && d.Id != "tram")
+                {
+                    chairs++;
+                    s_Check(d.Id == "fixedGrip" || d.Id == "detachable", W, "a chair type without gear poses: " + d.Id);
+                }
+            s_Check(chairs == 2, W, "chair types " + chairs);
+        }
+
+        // ================================================================ GR115-SEAT
+
+        /// <summary>The chair's obstacles in the chair frame (CS2: x across, y up, z forward; lift_chair.py authoring x -> z, z -> y).</summary>
+        private static List<Shape> ChairShapes(byte mode)
+        {
+            var s = new List<Shape>();
+            if (mode == RiderGearRules.ModeFixedGrip)
+            {
+                // origin = the plank bottom (LOWEST_Z): plank 0.52 deep from back_x -0.45, 0.06 thick, 1.80 wide; cushions on it, front
+                // 0.09 thick; back panel at -0.45; armrests at |x| 0.84, 0.31 up (seat_z + 0.28), posts at z -0.05
+                s.Add(Box("plank", new float3(0f, 0.03f, -0.19f), new float3(0.9f, 0.03f, 0.26f)));
+                s.Add(Box("cushions", new float3(0f, 0.105f, -0.16f), new float3(0.85f, 0.045f, 0.23f)));
+                s.Add(Box("back panel", new float3(0f, 0.35f, -0.45f), new float3(0.81f, 0.27f, 0.02f)));
+                for (int k = -1; k <= 1; k += 2)
+                {
+                    s.Add(Cap("armrest", new float3(k * 0.84f, 0.31f, -0.486f), new float3(k * 0.84f, 0.31f, -0.02f), 0.02f));
+                    s.Add(Cap("armpost", new float3(k * 0.84f, 0.30f, -0.05f), new float3(k * 0.84f, 0.05f, -0.05f), 0.018f));
+                }
+                return s;
+            }
+            // the quad, origin = the foot bar bottom
+            const float sideY = 1.212f, hx = -0.0964f;
+            s.Add(Box("seat pan", new float3(0f, 0.262f, 0.073f), new float3(1.23f, 0.028f, 0.26f)));
+            s.Add(Box("cushions", new float3(0f, 0.345f, 0.073f), new float3(1.2f, 0.055f, 0.25f)));
+            s.Add(Box("backboard", new float3(0f, 0.625f, -0.305f), new float3(1.2f, 0.335f, 0.01f)));
+            s.Add(Cap("lap bar", new float3(-1.12f, 0.60f, 0.48f), new float3(1.12f, 0.60f, 0.48f), 0.024f));
+            for (int k = -1; k <= 1; k += 2)
+            {
+                s.Add(Cap("bar arm", new float3(k * 1.12f, 0.87f, hx), new float3(k * 1.12f, 0.60f, 0.48f), 0.024f));
+                s.Add(Cap("foot stem", new float3(k * 0.6f, 0.60f, 0.48f), new float3(k * 0.6f, 0.022f, 0.58f), 0.016f));
+                s.Add(Cap("hoop rail", new float3(k * sideY, 0.19f, 0.16f), new float3(k * sideY, 0.19f, -0.2f), 0.044f));
+                s.Add(Cap("hoop leg", new float3(k * sideY, 0.19f, -0.2f), new float3(k * sideY, 1.503f, 0f), 0.044f));
+                s.Add(Cap("armpost", new float3(k * 1.192f, 0.29f, 0.24f), new float3(k * 1.192f, 0.51f, 0.24f), 0.018f));
+                s.Add(Cap("armrest", new float3(k * 1.192f, 0.51f, -0.2f), new float3(k * 1.192f, 0.51f, 0.24f), 0.02f));
+            }
+            return s;
+        }
+
+        private static List<Shape> FootBars()
+        {
+            var s = new List<Shape>();
+            for (int k = -1; k <= 1; k += 2)
+                s.Add(Cap("foot bar", new float3(k * 0.6f - 0.225f, 0.022f, 0.58f), new float3(k * 0.6f + 0.225f, 0.022f, 0.58f), 0.022f));
+            return s;
+        }
+
+        private static void Seats()
+        {
+            const string W = "gear/GR115-SEAT";
+            byte[] roles = { SkiCarrierRules.BoardNone, SkiCarrierRules.BoardRegular, SkiCarrierRules.BoardGoofy };
+            foreach (byte mode in new[] { RiderGearRules.ModeFixedGrip, RiderGearRules.ModeDetachable })
+            {
+                LiftTypeDef def = SkiCatalog.Lifts[mode == RiderGearRules.ModeFixedGrip ? 0 : 1];
+                s_Check(def.Id == (mode == RiderGearRules.ModeFixedGrip ? "fixedGrip" : "detachable"), W, "catalog rows moved");
+                int n = def.SeatsPerCarrier;
+                List<Shape> chair = ChairShapes(mode), bars = FootBars();
+                float worstChair = float.MaxValue, worstNeighbor = float.MaxValue, worstOwn = float.MaxValue, restMin = float.MaxValue, restMax = float.MinValue;
+                string chairPair = "", neighborPair = "", ownPair = "";
+                // per seat and role: the shapes (the role mix below combines them)
+                var gearOf = new Dictionary<(int, int, bool), List<Shape>>();
+                for (int seat = 0; seat < n; seat++)
+                {
+                    float3 at = SkiCustodyRules.SeatOffset(seat, n, true, def.SeatTopM, def.SeatZM);
+                    for (int r = 0; r < roles.Length; r++)
+                        foreach (bool kid in new[] { false, true })
+                        {
+                            float scale = kid ? 0.7f : 1f;
+                            string who = $"seat {seat} {(r == 0 ? "skis" : r == 1 ? "regular" : "goofy")}{(kid ? " child" : "")}";
+                            RiderGearRules.SeatGear(mode, roles[r], SkiCarrierRules.BoardMeshFlip, at, scale, out float3 gp, out quaternion gr);
+                            List<Shape> g = GearShapes(roles[r], gp, gr, who);
+                            if (roles[r] == SkiCarrierRules.BoardNone)
+                            {
+                                RiderGearRules.SeatPoles(at, scale, out float3 pp, out quaternion pr);
+                                List<Shape> poles = PoleShapes(pp, pr, who);
+                                float own = Gap(GearShapes(roles[r], gp, gr, who), poles, out string op);
+                                if (own < worstOwn)
+                                {
+                                    worstOwn = own;
+                                    ownPair = op;
+                                }
+                                g.AddRange(poles);
+                            }
+                            gearOf[(seat, r, kid)] = g;
+                            float c = Gap(g, chair, out string cp);
+                            if (c < worstChair)
+                            {
+                                worstChair = c;
+                                chairPair = cp;
+                            }
+                            float rest = Gap(GearShapes(roles[r], gp, gr, who), bars, out _);
+                            restMin = math.min(restMin, rest);
+                            if (mode == RiderGearRules.ModeDetachable)
+                                restMax = math.max(restMax, rest);
+                        }
+                }
+                // neighbors: every pair of adjacent seats, every role and size on each
+                for (int seat = 0; seat + 1 < n; seat++)
+                    for (int ra = 0; ra < roles.Length; ra++)
+                        for (int rb = 0; rb < roles.Length; rb++)
+                            foreach (bool ka in new[] { false, true })
+                                foreach (bool kb in new[] { false, true })
+                                {
+                                    float g = Gap(gearOf[(seat, ra, ka)], gearOf[(seat + 1, rb, kb)], out string np);
+                                    if (g < worstNeighbor)
+                                    {
+                                        worstNeighbor = g;
+                                        neighborPair = np;
+                                    }
+                                }
+                string name = mode == RiderGearRules.ModeFixedGrip ? "fixed-grip triple" : "detachable quad";
+                s_Check(worstChair >= Margin, W, $"{name}: gear {worstChair:F3} m from the chair ({chairPair})");
+                s_Check(worstNeighbor >= Margin, W, $"{name}: neighbors' gear {worstNeighbor:F3} m apart ({neighborPair})");
+                s_Check(worstOwn >= Margin, W, $"{name}: poles {worstOwn:F3} m from their own skis ({ownPair})");
+                if (mode == RiderGearRules.ModeDetachable)
+                    s_Check(restMin >= 0f && restMax <= 0.012f, W, $"quad: gear on the foot bar {restMin:F3}..{restMax:F3} m (touching, never through)");
+                Report.Add($"GR115-SEAT {name}: chair {worstChair:F3} m ({chairPair}), neighbors {worstNeighbor:F3} m ({neighborPair}), poles to own " +
+                           $"skis {worstOwn:F3} m, foot bar {restMin:F3}..{(mode == RiderGearRules.ModeDetachable ? restMax : restMin):F3} m");
+            }
+            // the parity alternates on both benches
+            for (int n = 3; n <= 4; n++)
+                for (int i = 0; i + 1 < n; i++)
+                    s_Check(RiderGearRules.SeatParity(SkiCustodyRules.SeatOffset(i, n, true).x) !=
+                            RiderGearRules.SeatParity(SkiCustodyRules.SeatOffset(i + 1, n, true).x), W, $"parity of seats {i}, {i + 1} of {n}");
+            // the hanging pitch: the triple's skis 10 deg nose down, the quad's level
+            RiderGearRules.SeatGear(RiderGearRules.ModeFixedGrip, SkiCarrierRules.BoardNone, true, float3.zero, 1f, out _, out quaternion hang);
+            float3 nose = math.mul(hang, new float3(0f, 0f, 1f));
+            s_Check(math.abs(math.degrees(math.asin(-nose.y)) - RiderGearRules.HangPitchDeg) < 0.01f, W, "the triple's skis hang 10 deg nose down");
+        }
+
+        // ================================================================ GR115-LINE
+
+        private static float PlaneY(float3 p, float grade, float cross) => p.z * grade + p.x * cross;
+
+        private static void Line()
+        {
+            const string W = "gear/GR115-LINE";
+            float worst = float.MaxValue, tipWorst = 0f;
+            string worstPair = "";
+            foreach (float depth in new[] { 0f, 14f, 16f })
+                foreach ((float grade, float cross) in new[] { (0f, 0f), (0.15f, 0f), (-0.12f, 0.08f), (0.1f, -0.1f) })
+                {
+                    var riders = new List<(float3 at, List<Shape> shapes)>();
+                    for (int slot = 0; slot < 300; slot++)
+                    {
+                        float2 xz = SkiLiftDayRules.CorralSlot(slot, depth, out float2 face);
+                        s_Check(face.x == 0f && face.y == 1f, W, "slot " + slot + " faces the lift");
+                        byte board = (slot % 7) == 3 ? SkiCarrierRules.BoardRegular : (slot % 11) == 5 ? SkiCarrierRules.BoardGoofy : SkiCarrierRules.BoardNone;
+                        float3 body = new float3(xz.x, 0f, xz.y);
+                        float3 fwd = new float3(face.x, 0f, face.y), right = new float3(fwd.z, 0f, -fwd.x);
+                        float3 boot = body + fwd * RiderGearRules.StandBootZ;
+                        boot.y = PlaneY(boot, grade, cross);
+                        float3 behind = boot - fwd * RiderGearRules.SkiTailM, ahead = boot + fwd * RiderGearRules.SkiTipM;
+                        float3 left = boot - right * 0.5f, rgt = boot + right * 0.5f;
+                        behind.y = PlaneY(behind, grade, cross);
+                        ahead.y = PlaneY(ahead, grade, cross);
+                        left.y = PlaneY(left, grade, cross);
+                        rgt.y = PlaneY(rgt, grade, cross);
+                        quaternion ground = RiderGearRules.GroundRotation(behind, ahead, left, rgt);
+                        RiderGearRules.LineGear(board, true, boot, ground, out float3 gp, out quaternion gr);
+                        List<Shape> shapes = GearShapes(board, gp, gr, "slot " + slot);
+                        if (board == SkiCarrierRules.BoardNone)
+                        {
+                            float crossRad = SkiCarrierRules.CrossSlope(SkiCarrierRules.TerrainNormal(behind, ahead, left, rgt), fwd);
+                            RiderGearRules.LinePoles(boot, quaternion.LookRotationSafe(fwd, math.up()), crossRad, out float3 pp, out quaternion pr);
+                            for (int side = -1; side <= 1; side += 2)
+                            {
+                                float3 tip = pp + math.mul(pr, RiderGearRules.PoleTip + new float3(side * RiderGearRules.PoleTipHalfM, 0f, 0f));
+                                float h = tip.y - PlaneY(tip, grade, cross);
+                                tipWorst = math.max(tipWorst, math.abs(h - RiderGearRules.TipLiftM));
+                                s_Check(h > -0.005f && h < 0.04f, W, $"slot {slot} pole tip {h:F3} m over the snow (grade {grade}, cross {cross})");
+                            }
+                            shapes.AddRange(PoleShapes(pp, pr, "slot " + slot));
+                        }
+                        // the skis lie on the snow: every bottom corner within 2 cm of the plane
+                        float3 tail = gp + math.mul(gr, new float3(0f, 0f, -RiderGearRules.SkiTailM));
+                        s_Check(math.abs(tail.y - PlaneY(tail, grade, cross)) < 0.02f, W, $"slot {slot} gear off the snow");
+                        riders.Add((body, shapes));
+                    }
+                    for (int a = 0; a < riders.Count; a++)
+                        for (int b = a + 1; b < riders.Count; b++)
+                        {
+                            if (math.distance(riders[a].at, riders[b].at) > 3.6f)
+                                continue;
+                            float g = Gap(riders[a].shapes, riders[b].shapes, out string p);
+                            if (g < worst)
+                            {
+                                worst = g;
+                                worstPair = p;
+                            }
+                        }
+                }
+            s_Check(worst >= Margin, W, $"line riders' gear {worst:F3} m apart ({worstPair})");
+            Report.Add($"GR115-LINE 300 slots x 3 depths x 4 terrains: nearest gear {worst:F3} m ({worstPair}); pole tips within {tipWorst:F3} m of their lift");
+        }
+
+        // ================================================================ GR115-POLE
+
+        private static void Poles()
+        {
+            const string W = "gear/GR115-POLE";
+            // the ribbon allowance: the drawn trail rises at most (base + depth - edge) / feather per m toward a tip
+            string ribbon = Read("mod/SkiResortMod/Systems/TrailRibbonRules.cs", W);
+            if (ribbon != null)
+            {
+                double edge = CsNum(ribbon, "EdgeLiftM", W), bas = CsNum(ribbon, "BaseLiftM", W), depth = CsNum(ribbon, "MaxDepthLiftM", W),
+                       feather = CsNum(ribbon, "FeatherM", W);
+                double grad = (bas + depth - edge) / feather;
+                double reach = 0.6;   // a tip's farthest plan distance from the boot point (measured below)
+                s_Check(RiderGearRules.TipMarginM >= grad * reach + 0.02 - 1e-6, W,
+                        $"TipMarginM {RiderGearRules.TipMarginM} < ribbon rise {grad * reach:F3} + 0.02");
+                Report.Add($"GR115-POLE ribbon rise toward a tip at most {grad:F3} m/m x {reach} m = {grad * reach:F3} m; TipMarginM {RiderGearRules.TipMarginM}");
+            }
+            float tilt = math.radians(SkiCarrierRules.ForwardTiltDeg), share = SkiCarrierRules.BodySlopeShare;
+            float worstMargin = float.MaxValue, maxReach = 0f;
+            int zeroCases = 0, cases = 0;
+            var rows = new StringBuilder();
+            for (int slope = 0; slope <= 35; slope++)
+                for (int crossDeg = -15; crossDeg <= 15; crossDeg += 5)
+                    for (int lean = -32; lean <= 32; lean += 4)
+                    {
+                        float3 fwd = new float3(0f, 0f, 1f);
+                        float g = math.tan(math.radians(slope)), c = math.tan(math.radians(crossDeg));
+                        // terrain: falls along +z by g, falls to the right (+x) by c
+                        float3 behind = new float3(0f, g * 1.5f, -1.5f), ahead = new float3(0f, -g * 1.5f, 1.5f);
+                        float3 left = new float3(-1.5f, c * 1.5f, 0f), right = new float3(1.5f, -c * 1.5f, 0f);
+                        float3 normal = SkiCarrierRules.TerrainNormal(behind, ahead, left, right);
+                        float roll = SkiCarrierRules.StackRoll(math.radians(lean), SkiCarrierRules.CrossSlope(normal, fwd));
+                        float slopeDown = SkiCarrierRules.SlopeDown(behind, ahead);
+                        quaternion rot = SkiCarrierRules.BodyRotation(fwd, SkiCarrierRules.RollUp(fwd, roll), slopeDown, share, tilt, 0f);
+                        float pitch = share * slopeDown + tilt;
+                        float counter = RiderGearRules.PoleCounterRad(rot, normal, pitch, RiderGearRules.TipMarginM);
+                        float max = math.max(0f, pitch + RiderGearRules.PoleBackRad - math.radians(RiderGearRules.MinShaftBackDeg));
+                        cases++;
+                        s_Check(counter >= 0f && counter <= max + 1e-6f, W, $"counter {math.degrees(counter):F1} out of 0..{math.degrees(max):F1}");
+                        float m = RiderGearRules.TipClearance(rot, normal, counter);
+                        float mRef = RefClearance(rot, normal, counter);
+                        s_Check(math.abs(m - mRef) < 1e-4f, W, $"the body-frame clearance {m:F5} != the world-space pose {mRef:F5}");
+                        if (RiderGearRules.TipClearance(rot, normal, 0f) < RiderGearRules.TipMarginM)
+                        {
+                            zeroCases++;
+                            s_Check(counter == 0f, W, "a pose already too low still counter-rotates");
+                            continue;
+                        }
+                        worstMargin = math.min(worstMargin, m);
+                        s_Check(m >= RiderGearRules.TipMarginM - 1e-4f, W, $"slope {slope} cross {crossDeg} lean {lean}: tip {m:F3} m over the snow");
+                        // the largest safe angle: every smaller angle is safe too (the bisection's premise), and a bit more is not
+                        for (int k = 0; k <= 16; k++)
+                        {
+                            float cc = counter * k / 16f;
+                            s_Check(RiderGearRules.TipClearance(rot, normal, cc) >= RiderGearRules.TipMarginM - 1e-4f, W,
+                                    $"slope {slope} lean {lean}: a smaller counter {math.degrees(cc):F1} deg is lower");
+                        }
+                        if (counter < max - 1e-4f)
+                            s_Check(RiderGearRules.TipClearance(rot, normal, counter + math.radians(1f)) < RiderGearRules.TipMarginM + 0.004f, W,
+                                    $"slope {slope} lean {lean}: the counter-rotation stops {math.degrees(max - counter):F1} deg short with room left");
+                        RiderGearRules.CounterPose(float3.zero, rot, counter, out float3 at, out quaternion pr);
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            float3 tip = at + math.mul(pr, RiderGearRules.PoleTip + new float3(side * RiderGearRules.PoleTipHalfM, 0f, 0f));
+                            maxReach = math.max(maxReach, math.length(tip.xz));
+                            // the grip stays in the hand
+                            float3 hand = math.mul(rot, RiderGearRules.PoleHand);
+                            float3 handNow = at + math.mul(pr, RiderGearRules.PoleHand);
+                            s_Check(math.distance(hand, handNow) < 1e-4f, W, "the grips left the hands");
+                        }
+                        if (crossDeg == 0 && lean == 0 && slope % 5 == 0)
+                        {
+                            float before = RiderGearRules.ShaftBackDeg(rot), after = RiderGearRules.ShaftBackDeg(pr);
+                            rows.Append($" {slope}deg {before:F0}->{after:F0}");
+                            float low = RiderGearRules.TipClearance(rot, normal, counter);
+                            s_Check(low <= 0.15f && after >= RiderGearRules.MinShaftBackDeg - 0.5f, W,
+                                    $"slope {slope}: the tips {low:F3} m over the snow, the shaft {after:F1} deg back of plumb (no barbell: tips near the snow)");
+                            rows.Append($" tip {low:F2}");
+                            s_Check(before - after >= 6.9f, W, $"slope {slope}: the counter-rotation only {before - after:F1} deg");
+                        }
+                    }
+            s_Check(maxReach <= 0.6f, W, $"a tip reaches {maxReach:F3} m from the boot point (the ribbon allowance assumes 0.6)");
+            Report.Add($"GR115-POLE {cases} poses (slope 0-35, cross -15..15, roll -32..32): least tip margin {worstMargin:F3} m, {zeroCases} poses " +
+                       $"already low (no counter-rotation), tips within {maxReach:F2} m of the boots; shaft back of plumb, lean 0:{rows}");
+        }
+
+        /// <summary>TipClearance the long way: the world pose (CounterPose), each pole's tip and basket rim over the plane.</summary>
+        private static float RefClearance(quaternion bodyRot, float3 normal, float counter)
+        {
+            RiderGearRules.CounterPose(float3.zero, bodyRot, counter, out float3 at, out quaternion rot);
+            float best = float.MaxValue;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float3 hand = RiderGearRules.PoleHand + new float3(side * RiderGearRules.PoleHandHalfM, 0f, 0f);
+                float3 tipL = RiderGearRules.PoleTip + new float3(side * RiderGearRules.PoleTipHalfM, 0f, 0f);
+                float3 tip = at + math.mul(rot, tipL), up = math.mul(rot, math.normalize(hand - tipL));
+                float h = math.dot(tip, normal), un = math.dot(up, normal);
+                best = math.min(best, math.min(h, h + RiderGearRules.BasketUpM * un - RiderGearRules.BasketR * math.sqrt(math.max(0f, 1f - un * un))));
+            }
+            return best;
+        }
+
+        // ================================================================ GR115-LEDGER
+
+        private static void Ledger()
+        {
+            const string W = "gear/GR115-LEDGER";
+            var roster = new GearRoster<int, (int gear, int poles)>();
+            var rnd = new Unity.Mathematics.Random(0x115u);
+            var live = new HashSet<int>();   // the "entities" made and not deleted
+            long made = 0, deleted = 0;
+            int next = 1, most = 0;
+            int Make()
+            {
+                made++;
+                live.Add(next);
+                return next++;
+            }
+            void Delete(int e)
+            {
+                if (e == 0)
+                    return;
+                deleted++;
+                s_Check(live.Remove(e), W, "a gear entity deleted twice");
+            }
+            void Drop(int i)
+            {
+                var it = roster.RemoveAt(i);
+                Delete(it.gear);
+                Delete(it.poles);
+            }
+            for (int step = 0; step < 20000; step++)
+            {
+                int body = rnd.NextInt(1, 400);
+                switch (rnd.NextInt(0, 4))
+                {
+                    case 0:   // a rider seen geared (boarding, a line slot shown): skis and poles, or a board alone
+                        if (!roster.Contains(body))
+                            roster.Add(body, (Make(), rnd.NextBool() ? Make() : 0));
+                        break;
+                    case 1:   // unloaded, hidden, left custody
+                        if (roster.TryIndex(body, out int i))
+                            Drop(i);
+                        break;
+                    case 2:   // the per-frame check moves a rider to its next carrier: drop and re-add in one frame
+                        if (roster.TryIndex(body, out int j))
+                        {
+                            Drop(j);
+                            roster.Add(body, (Make(), Make()));
+                        }
+                        break;
+                    default:   // the scan: a random half is no longer wanted (the season closed)
+                        for (int k = roster.Count - 1; k >= 0; k--)
+                            if ((roster.KeyAt(k) + step) % 29 == 0)
+                                Drop(k);
+                        break;
+                }
+                most = Math.Max(most, roster.Count);
+                if (step % 997 == 0)
+                    s_Check(roster.Consistent(), W, "index out of step at " + step);
+            }
+            int held = 0;
+            for (int i = 0; i < roster.Count; i++)
+                held += (roster[i].gear != 0 ? 1 : 0) + (roster[i].poles != 0 ? 1 : 0);
+            s_Check(most >= 20, W, "the walk never held many riders: " + most);
+            s_Check(RiderGearRules.Leaked(made, deleted, held) == 0 && held == live.Count && roster.Consistent(), W,
+                    $"made {made} deleted {deleted} held {held} live {live.Count}");
+            while (roster.Count > 0)
+                Drop(roster.Count - 1);
+            s_Check(live.Count == 0 && RiderGearRules.Leaked(made, deleted, 0) == 0, W, "the drop at a disable left gear");
+            Report.Add($"GR115-LEDGER 20000 steps: made {made}, deleted {deleted}, held {held} before the final drop (at most {most} riders), leaked 0");
+        }
+
+        // ================================================================ GR115-SRC
+
+        private static void Sources()
+        {
+            const string W = "gear/GR115-SRC";
+            string mod = Read("mod/SkiResortMod/Mod.cs", W), sys = Read("mod/SkiResortMod/Systems/SkiRiderGearSystem.cs", W),
+                   carrier = Read("mod/SkiResortMod/Systems/SkiCarrierSystem.cs", W), walk = Read("mod/SkiResortMod/Systems/SkiCarrierSystem.BootWalk.cs", W),
+                   riders = Read("mod/SkiResortMod/Systems/SkiRiderSystem.Gear.cs", W);
+            if (mod == null || sys == null || carrier == null || walk == null || riders == null)
+                return;
+            s_Check(mod.Contains("updateSystem.UpdateAfter<SkiRiderGearSystem, ChairPinSystem>(SystemUpdatePhase.Modification4B);"), W,
+                    "the gear system is not right after ChairPinSystem in Modification4B");
+            int rm = sys.IndexOf("em.RemoveComponent<Static>(gear);", StringComparison.Ordinal), lp = sys.IndexOf("em.AddComponent<LivePath>(gear);", StringComparison.Ordinal);
+            s_Check(rm > 0 && lp > rm && sys.Contains("ComponentType.ReadWrite<LivePath>()"), W, "the gear is not never-saved (LivePath)");
+            s_Check(sys.Contains("em.AddComponent<Deleted>(gear);") && sys.Contains("DropAll();"), W, "dropped gear is not deleted");
+            s_Check(sys.Contains("m_Riders.CopyGearRiders(m_Scan);") && sys.Contains("m_Table.Clear();"), W,
+                    "the scan (old saves: riders saved on chairs get gear at the first scan) or the load reset is missing");
+            s_Check(!sys.Contains("ISerializable") && !sys.Contains("SaveLayouts"), W, "the gear system saves something");
+            s_Check(carrier.Contains("RiderGearRules.PoleCounterRad(rot, normal, SlopeShare * slopeDown + tilt, RiderGearRules.TipMarginM)") &&
+                    carrier.Contains("RiderGearRules.CounterPose(pos, rot, counter, out float3 polePos, out quaternion poleRot);"), W,
+                    "the skiers' poles are not counter-rotated");
+            s_Check(carrier.Contains("m_Riders.SeasonClosedStation(station) ? Entity.Null") && walk.Contains("CreateWalkGear(pose, line, baseStation)") &&
+                    walk.Contains("CreateWalkGear(at, line, host)") && !walk.Contains("CreateGear(pose, line)") && !walk.Contains("CreateGear(at, line)"), W,
+                    "a winter boot walk does not carry its gear (or a summer one does)");
+            s_Check(riders.Contains("em.GetComponentData<CurrentVehicle>(body).m_Vehicle != r.Vehicle") && riders.Contains("HasComponent<Unspawned>(body)"),
+                    W, "a rider on a boot walk or hidden would keep its chair or line gear");
+        }
+
+        // ================================================================ helpers
+
+        private static string Read(string rel, string w)
+        {
+            string p = CatalogTests.RepoFile(rel);
+            s_Check(p != null, w, rel + " not found");
+            return p != null ? File.ReadAllText(p, Encoding.UTF8).Replace("\r\n", "\n") : null;
+        }
+
+        private static double Py(string py, string name, string w)
+        {
+            Match m = Regex.Match(py, "(?m)^" + Regex.Escape(name) + @"\s*=\s*(-?[0-9.]+)");
+            s_Check(m.Success, w, "python constant " + name + " not found");
+            return m.Success ? double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : double.NaN;
+        }
+
+        private static double CsNum(string cs, string name, string w)
+        {
+            Match m = Regex.Match(cs, @"\b" + Regex.Escape(name) + @"\s*=\s*(-?[0-9.]+)f");
+            s_Check(m.Success, w, "C# constant " + name + " not found");
+            return m.Success ? double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : double.NaN;
+        }
+
+        private static void Near(double want, double got, string w, string what, double tol = 1e-5) =>
+            s_Check(Math.Abs(want - got) <= tol, w, $"{what}: {got} (want {want})");
+    }
+}
