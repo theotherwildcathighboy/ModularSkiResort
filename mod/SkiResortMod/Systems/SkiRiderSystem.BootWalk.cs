@@ -45,6 +45,7 @@ namespace SkiResortMod.Systems
         /// <summary>See BootWalkStartFn. Null while skiers are off for the load.</summary>
         internal BootWalkStartFn BootWalkStart { get; set; }
 
+        private int m_WalkRetries;   // walk plans that asked again for a route under way (BootWalkRules.RetryWalkPlan)
         private int m_WalkPlanned, m_WalkNoRoute, m_WalkLate, m_WalkStarted, m_WalkRefused, m_WalkStale, m_WalkArrived, m_WalkHomeStarted,
             m_WalkHomeLate, m_WalkHomeDone, m_HomeStartRefused;
         private readonly int[] m_HomeRefused = new int[8];   // by HomeRefuse (index 0 unused)
@@ -53,6 +54,7 @@ namespace SkiResortMod.Systems
 
         private void ForgetBootWalk()
         {
+            m_WalkRetries = 0;
             m_WalkPlanned = m_WalkNoRoute = m_WalkLate = m_WalkStarted = m_WalkRefused = m_WalkStale = m_WalkArrived = 0;
             m_WalkHomeStarted = m_WalkHomeLate = m_WalkHomeDone = m_HomeStartRefused = 0;
             System.Array.Clear(m_HomeRefused, 0, m_HomeRefused.Length);
@@ -202,15 +204,31 @@ namespace SkiResortMod.Systems
         /// <summary>The walk to the line, decided once when the rider goes on the line anchor hidden for <paramref name="hidden"/> frames
         /// (r.ReadyAt = now + hidden): from the door of <paramref name="lodge"/> to the corral of r.Host. <paramref name="member"/>: its
         /// index in a party (its lane), -1 alone. <paramref name="noLunchAsk"/>: the arrival is no lunch decision point (back from lunch).</summary>
-        private void PlanBootWalk(Rider r, Entity lodge, uint now, uint hidden, int member, bool noLunchAsk)
+        private void PlanBootWalk(Rider r, Entity lodge, uint now, uint hidden, int member, bool noLunchAsk, bool retry = false)
         {
             r.WalkPlanned = false;
+            r.WalkRetry = false;
+            if (!retry)
+                r.WalkTries = 0;
             System.Func<Entity, Entity, float> length = BootRouteLength;
             if (length == null || BootWalkStart == null || !r.Day || !Live(lodge) || !Live(r.Host))
                 return;
             float m = length(lodge, r.Host);
             if (m < 0f)
             {
+                if (BootWalkRules.RetryWalkPlan(r.WalkTries, hidden))
+                {
+                    // the route may be under way (one build per frame): a later line pass asks again (TryWalkRetry)
+                    r.WalkTries++;
+                    r.WalkRetry = true;
+                    r.WalkLodge = lodge;
+                    r.WalkBase = r.Host;
+                    r.WalkRetryMember = member;
+                    r.WalkNoLunchAsk = noLunchAsk;
+                    if (!retry)
+                        m_WalkRetries++;
+                    return;
+                }
                 m_WalkNoRoute++;
                 return;
             }
@@ -228,6 +246,16 @@ namespace SkiResortMod.Systems
             r.WalkLane = BootWalkRules.LaneOf(member, math.hash(new int2(r.Body.Index, r.Body.Version)));
             r.WalkNoLunchAsk = noLunchAsk;
             m_WalkPlanned++;
+        }
+
+        /// <summary>The line pass: a walk plan that found no route asks again (PlanBootWalk, BootWalkRules.RetryWalkPlan) while the rider
+        /// still walks hidden to the same line.</summary>
+        private void TryWalkRetry(Rider r, uint now)
+        {
+            r.WalkRetry = false;
+            if (r.Leaving || r.State != CustodyState.Line || r.Host != r.WalkBase || SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
+                return;
+            PlanBootWalk(r, r.WalkLodge, now, r.ReadyAt - now, r.WalkRetryMember, r.WalkNoLunchAsk, true);
         }
 
         /// <summary>The line pass: a planned walk whose WalkAt came starts now (the rider leaves the table onto a walk carrier: true). A
@@ -421,7 +449,7 @@ namespace SkiResortMod.Systems
         internal string DevBootWalkJson() => "{" + BootWalkJson().TrimEnd(',') + "}";
 
         private string BootWalkJson() =>
-            $"\"walkPlanned\":{m_WalkPlanned},\"walkNoRoute\":{m_WalkNoRoute},\"walkLate\":{m_WalkLate},\"walkStarted\":{m_WalkStarted}," +
+            $"\"walkPlanned\":{m_WalkPlanned},\"walkRetries\":{m_WalkRetries},\"walkNoRoute\":{m_WalkNoRoute},\"walkLate\":{m_WalkLate},\"walkStarted\":{m_WalkStarted}," +
             $"\"walkRefused\":{m_WalkRefused},\"walkStale\":{m_WalkStale},\"walkArrived\":{m_WalkArrived},\"walkHomeStarted\":{m_WalkHomeStarted}," +
             $"\"walkHomeLate\":{m_WalkHomeLate},\"walkHomeDone\":{m_WalkHomeDone},\"walkersNow\":{WalkersNow()}," +
             $"\"walkHomeRefused\":{{\"off\":{m_HomeRefused[(int)HomeRefuse.Off]},\"notDay\":{m_HomeRefused[(int)HomeRefuse.NotDay]}," +

@@ -63,7 +63,7 @@ namespace SkiResortMod.Systems
         private readonly float2[] m_RoadLine = new float2[64];
         private readonly Dictionary<(Entity Door, int Lane), uint> m_LaneStarts = new Dictionary<(Entity, int), uint>();   // last start per door and lane
         private Game.Net.SearchSystem m_NetSearch;
-        private readonly Dictionary<Entity, (bool Ok, float2 Min, float2 Max)> m_MeshPlans = new Dictionary<Entity, (bool, float2, float2)>();
+        private readonly Dictionary<Entity, (bool Ok, float2 Min, float2 Max, float Top)> m_MeshPlans = new Dictionary<Entity, (bool, float2, float2, float)>();
         private readonly HashSet<(Entity, Entity)> m_RouteLogged = new HashSet<(Entity, Entity)>();
         private readonly float2[] m_WalkPts = new float2[8];
         private Game.Objects.SearchSystem m_ObjectSearch;
@@ -536,16 +536,22 @@ namespace SkiResortMod.Systems
         /// <summary>A building in plan as its meshes stand (BootWalkRules.FootprintFromBounds over the prefab's SubMesh bounds, decals left
         /// out: vanilla's ObjectGeometryData of a building is its lot, BuildingInitializeSystem.InitializeLotSize), else its lot
         /// (FootprintOf). Kept per prefab for the load. False with neither.</summary>
-        private bool BuildingOf(Entity e, out WalkBox box)
+        private bool BuildingOf(Entity e, out WalkBox box) => BuildingOf(e, out box, out _, out _);
+
+        /// <summary>BuildingOf, with the meshes' top above the building's origin (m; <paramref name="meshKnown"/> false: the lot was
+        /// used, top unknown).</summary>
+        private bool BuildingOf(Entity e, out WalkBox box, out bool meshKnown, out float top)
         {
             box = default;
+            meshKnown = false;
+            top = 0f;
             EntityManager em = EntityManager;
             if (!Live(e) || !em.HasComponent<Transform>(e) || !em.HasComponent<PrefabRef>(e))
                 return false;
             Entity prefab = em.GetComponentData<PrefabRef>(e).m_Prefab;
-            if (!m_MeshPlans.TryGetValue(prefab, out (bool Ok, float2 Min, float2 Max) plan))
+            if (!m_MeshPlans.TryGetValue(prefab, out (bool Ok, float2 Min, float2 Max, float Top) plan))
             {
-                plan = (false, new float2(float.MaxValue), new float2(float.MinValue));
+                plan = (false, new float2(float.MaxValue), new float2(float.MinValue), float.MinValue);
                 if (em.TryGetBuffer(prefab, true, out DynamicBuffer<SubMesh> meshes))
                     for (int i = 0; i < meshes.Length; i++)
                     {
@@ -561,6 +567,7 @@ namespace SkiResortMod.Systems
                             float2 p = (sm.m_Position + math.mul(sm.m_Rotation, corner)).xz;
                             plan.Min = math.min(plan.Min, p);
                             plan.Max = math.max(plan.Max, p);
+                            plan.Top = math.max(plan.Top, sm.m_Position.y + math.mul(sm.m_Rotation, corner).y);
                         }
                         plan.Ok = true;
                     }
@@ -568,6 +575,8 @@ namespace SkiResortMod.Systems
             }
             if (!plan.Ok)
                 return FootprintOf(e, out box);
+            meshKnown = true;
+            top = plan.Top;
             Transform t = em.GetComponentData<Transform>(e);
             float2 right = math.normalizesafe(math.mul(t.m_Rotation, new float3(1f, 0f, 0f)).xz, new float2(1f, 0f));
             float2 fwd = math.normalizesafe(math.mul(t.m_Rotation, new float3(0f, 0f, 1f)).xz, new float2(0f, 1f));
@@ -604,7 +613,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The obstacles around the straight line door -> corral point (its box grown by the largest detour): buildings (Building,
-        /// Extension; their meshes, BuildingOf, not their lots) and node-owned objects of TowerMinHeightM or taller (lift towers, poles),
+        /// Extension; their meshes, BuildingOf, not their lots; a surface parking lot is walked across, BootWalkRules.WalkableBuilding) and node-owned objects of TowerMinHeightM or taller (lift towers, poles),
         /// each grown by ObstacleMarginM. One that holds the door or the corral point is left out (never avoidable; the station's lot is
         /// handled by the corral point). m_RouteBoxOwners / m_RouteCircleOwners get the entity of each.</summary>
         private void CollectRouteObstacles(float2 door, float2 approach, out int nBoxes, out int nCircles)
@@ -639,8 +648,10 @@ namespace SkiResortMod.Systems
                     Entity e = found[k];
                     if (kinds[k] == RouteCandidateBuilding)
                     {
-                        if (nBoxes >= MaxRouteBoxes || !BuildingOf(e, out WalkBox b))
+                        if (nBoxes >= MaxRouteBoxes || !BuildingOf(e, out WalkBox b, out bool meshKnown, out float top))
                             continue;
+                        if (BootWalkRules.WalkableBuilding(em.HasComponent<Game.Buildings.CarParkingFacility>(e), meshKnown, top))
+                            continue;   // a surface parking lot: walked across
                         b = b.Grown(BootWalkRules.ObstacleMarginM);
                         if (BootWalkRules.InBox(door, b) || BootWalkRules.InBox(approach, b))
                             continue;

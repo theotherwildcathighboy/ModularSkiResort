@@ -17,7 +17,7 @@ If the panel shows a problem line ("No lift yet", "Lodge or school: road require
 ## Where to build
 
 - Snow decides everything. While you place a sign or draw a run, the game shows the average winter snow line and a fainter line below it. The fainter line marks where snow guns start to work (option, on by default). Build on or above both.
-- A run needs snow to open: 3 feet (91 cm) over 60 percent of it. Runs with snow guns make their own snow where it is cold enough, from two months before winter to one month after.
+- A trail needs snow to open: 3 feet (91 cm) over 60 percent of it with snow guns, 20 inches (50 cm) without. Runs with snow guns make their own snow where it is cold enough, from two months before winter to one month after.
 - A mountain with no real winter needs the option **Snow & season gating** turned off. Then every run counts as open all year.
 - Ski-day guests drive from homes and hotels, and few make a trip beyond about 7 km. A hill far from the city needs homes or hotels nearby. The panel gives the distance when it is too far.
 

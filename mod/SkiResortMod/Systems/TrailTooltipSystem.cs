@@ -12,9 +12,16 @@
 //     new width and the fee of the edit;
 //   * a notice for NoticeSeconds after a create, delete, undo or refusal (TrailSystem.NoticeKey).
 //   * in the tool's area mode (the bowl brush) the lines of TrailTooltipSystem.Bowls.cs instead.
+// (the trail tool readout: ten chips, the refusal in the middle, "Draw a trail" over the pending readout): the readout is five lines at most.
+// A warning or refusal leads (TooltipFlipRules.WarningsFirst), the width joins the size line, the skiers the snow line, both snaps one
+// line; no prompt over a readout; the notice and the same refusal as a warning show once. The lines are collected (AddMouseTooltip here
+// hides the base one) and go to the mouse group, or near the screen's bottom to an own group that grows upward from just above the
+// cursor (TooltipFlipRules.Above). The snow line's tooltip (SkiSnowLineTooltipSystem) stays off while the readout shows (ReadoutShown).
 // A "!!!" ERROR disables the system until the next load.
 
 using System;
+using System.Collections.Generic;
+using Game.Input;
 using Game.UI.Localization;
 using Game.UI.Tooltip;
 using Game.UI.Widgets;
@@ -34,6 +41,26 @@ namespace SkiResortMod.Systems
         private StringTooltip m_Prompt, m_Width, m_Rating, m_Size, m_Skiers, m_Snow, m_Warn, m_Notice, m_HoverName, m_HoverRefund, m_SnapStart, m_SnapEnd;
         private IntTooltip m_Fee, m_EditFee;
         private bool m_Disabled;
+        // this frame's lines, and the group above the cursor near the screen's bottom
+        private readonly List<IWidget> m_Lines = new List<IWidget>();
+        private TooltipGroup m_Above;
+        private bool m_WasAbove;
+
+        /// <summary>The trail tool shows its drawing or pending readout now (rating, size, fee, snow): the snow line's own tooltip
+        /// (SkiSnowLineTooltipSystem) then adds nothing, the readout's snow line says it for this trail. The same test as Lines.</summary>
+        internal static bool ReadoutShown(TrailStrokeToolSystem tool)
+        {
+            if (tool == null || !tool.Active || tool.AreaMode || tool.ParkPicking || tool.ParkMode)
+                return false;
+            if (tool.Drawing)
+                return tool.Current != null;
+            TrailStrokeToolSystem.Mode mode = tool.ModeNow;
+            bool dragging = mode == TrailStrokeToolSystem.Mode.DragNode || mode == TrailStrokeToolSystem.Mode.DragEdge;
+            return tool.HasPending && tool.PendingLive != null && (dragging ? tool.DraggingPending : tool.Hover == Entity.Null);
+        }
+
+        /// <summary>Collects a line for this frame (Emit sends them). Hides TooltipSystemBase.AddMouseTooltip for every partial.</summary>
+        private new void AddMouseTooltip(IWidget tooltip) => m_Lines.Add(tooltip);
 
         protected override void OnCreate()
         {
@@ -76,13 +103,58 @@ namespace SkiResortMod.Systems
                 return;
             try
             {
+                m_Lines.Clear();
                 Lines();
+                Emit();
             }
             catch (Exception ex)
             {
                 m_Disabled = true;
                 Mod.Log.Error($"!!! {nameof(TrailTooltipSystem)} EXCEPTION — the trail tooltip is off until the next game load:\n{ex}");
             }
+        }
+
+        /// <summary>This frame's lines, warnings first: to the mouse group, or above the cursor when they would run off the screen's
+        /// bottom (TooltipFlipRules.Above, with hysteresis).</summary>
+        private void Emit()
+        {
+            if (m_Lines.Count == 0)
+            {
+                m_WasAbove = false;
+                return;
+            }
+            TooltipFlipRules.WarningsFirst(m_Lines, w => w is StringTooltip s && (s.color == TooltipColor.Warning || s.color == TooltipColor.Error));
+            InputManager input = InputManager.instance;
+            bool above = false;
+            float2 at = default;
+            if (input != null && input.mouseOnScreen)
+            {
+                UnityEngine.Vector3 mouse = input.mousePosition;
+                float y = UnityEngine.Screen.height - mouse.y;   // from the top, as TooltipUISystem places the mouse group
+                above = TooltipFlipRules.Above(y, UnityEngine.Screen.height, m_Lines.Count, m_WasAbove);
+                at = math.round(new float2(mouse.x, TooltipFlipRules.AboveY(y, UnityEngine.Screen.height)));
+            }
+            m_WasAbove = above;
+            if (!above)
+            {
+                for (int i = 0; i < m_Lines.Count; i++)
+                    base.AddMouseTooltip(m_Lines[i]);
+                return;
+            }
+            if (m_Above == null)
+            {
+                m_Above = new TooltipGroup
+                {
+                    path = "skiTrailAbove",
+                    horizontalAlignment = TooltipGroup.Alignment.Start,
+                    verticalAlignment = TooltipGroup.Alignment.End,   // the lines grow upward from the anchor
+                };
+            }
+            m_Above.position = at;
+            m_Above.children.Clear();
+            for (int i = 0; i < m_Lines.Count; i++)
+                m_Above.children.Add(m_Lines[i]);
+            AddGroup(m_Above);
         }
 
         private void Lines()
@@ -113,14 +185,24 @@ namespace SkiResortMod.Systems
             TrailStrokeToolSystem.Mode mode = m_Tool.ModeNow;
             bool dragging = mode == TrailStrokeToolSystem.Mode.DragNode || mode == TrailStrokeToolSystem.Mode.DragEdge;
             Entity hover = drawing || dragging ? Entity.Null : m_Tool.Hover;
+            // the pending trail's readout (what Create builds) while idle off the built trails, or while one of its handles is dragged
+            bool pending = !drawing && m_Tool.HasPending && m_Tool.PendingLive != null && (dragging ? m_Tool.DraggingPending : hover == Entity.Null);
+            if (pending)
+                live = m_Tool.PendingLive;
+            bool readout = (drawing || pending) && live != null;
             string promptKey = PromptKey(mode, hover);
-            if (promptKey != null)
+            // over a readout, no "Draw a trail" / "New trail, not built yet": the readout is the trail
+            if (promptKey != null && !(readout && (promptKey == "PROMPT" || promptKey == "PROMPT_PENDING")))
             {
                 m_Prompt.value = LocalizedString.Id(Prefix + promptKey);
                 AddMouseTooltip(m_Prompt);
             }
-            m_Width.value = LocalizedString.Id(Prefix + "WIDTH", ("W", DisplayText.Length(dragging ? m_Tool.DragWidthM : m_Tool.WidthM)));
-            AddMouseTooltip(m_Width);
+            ILocElement width = DisplayText.Length(dragging ? m_Tool.DragWidthM : m_Tool.WidthM);
+            if (!readout)   // with a readout the width joins its size line
+            {
+                m_Width.value = LocalizedString.Id(Prefix + "WIDTH", ("W", width));
+                AddMouseTooltip(m_Width);
+            }
             if (drawing || dragging)
                 Snaps(drawing);
             if (dragging && m_Tool.DragPreview != null && !m_Tool.DraggingPending)
@@ -130,31 +212,33 @@ namespace SkiResortMod.Systems
                 AddMouseTooltip(m_EditFee);
             }
 
-            // the pending trail's readout (what Create builds) while idle off the built trails, or while one of its handles is dragged
-            bool pending = !drawing && m_Tool.HasPending && m_Tool.PendingLive != null && (dragging ? m_Tool.DraggingPending : hover == Entity.Null);
-            if (pending)
-                live = m_Tool.PendingLive;
-            if ((drawing || pending) && live != null)
+            if (readout)
             {
                 TrailProfile p = live.Profile;
                 m_Rating.value = LocalizedString.Id(Prefix + "RATING",
                     ("BAND", Band(p.Band, p.MaxGrade)), ("SD", DisplayText.Slope(p.MaxGrade)), ("WIN", DisplayText.Length(math.min(TrailRules.GradeWindowM, p.LengthM))));
                 AddMouseTooltip(m_Rating);
-                // The drop skied (a stroke drawn uphill is skied downhill; it read "drop -232 m")
-                m_Size.value = LocalizedString.Id(Prefix + "SIZE", ("L", DisplayText.Length(p.LengthM)), ("D", DisplayText.Height(p.SkiedDropM)));
+                // The drop skied (a stroke drawn uphill is skied downhill; it read "drop -232 m"), and the width
+                m_Size.value = LocalizedString.Id(Prefix + "SIZE_WIDTH",
+                    ("L", DisplayText.Length(p.LengthM)), ("D", DisplayText.Height(p.SkiedDropM)), ("W", width));
                 AddMouseTooltip(m_Size);
+                // The fee Create charges: TrailRules.Fee over the pending shape, the same call as TrailSystem.Create (the "2,560 vs
+                // 2,540" were two trails, 225 m and 215 m)
                 m_Fee.value = live.Fee;
                 m_Fee.color = live.CanPay ? TooltipColor.Info : TooltipColor.Error;
                 AddMouseTooltip(m_Fee);
-                m_Skiers.value = LocalizedString.Id(Prefix + "SKIERS", ("N", new LocalizedNumber<int>(live.SkiersPerDay, "integer")));
-                AddMouseTooltip(m_Skiers);
+                ILocElement skiers = new LocalizedNumber<int>(live.SkiersPerDay, "integer");
                 if (!float.IsNaN(live.NaturalShare))
                 {
-                    m_Snow.value = LocalizedString.Id(Prefix + TrailRules.SnowLineKey(live.Kind, live.Flags),   // guns only with the box on
-                        ("NAT", new LocalizedNumber<int>((int)math.round(live.NaturalShare * 100f), "percentage")),
-                        ("GUNS", new LocalizedNumber<int>((int)math.round(live.GunsShare * 100f), "percentage")));
-                    AddMouseTooltip(m_Snow);
+                    // the skiers and the winter snow on one line; guns only with the box on
+                    m_Skiers.value = LocalizedString.Id(Prefix + "SKIERS_" + TrailRules.SnowLineKey(live.Kind, live.Flags), ("N", skiers),
+                        ("NAT", DisplayText.Percent((int)math.round(live.NaturalShare * 100f))),
+                        ("GUNS", DisplayText.Percent((int)math.round(live.GunsShare * 100f))));
                 }
+                else
+                    m_Skiers.value = LocalizedString.Id(Prefix + "SKIERS", ("N", skiers));
+                AddMouseTooltip(m_Skiers);
+                string notice = FreshNotice();
                 if (live.Refusal == "REFUSE_SHORT")
                 {
                     m_Warn.value = LocalizedString.Id(Prefix + "TOO_SHORT", ("MIN", DisplayText.Length(TrailRules.MinLengthM)));
@@ -162,8 +246,11 @@ namespace SkiResortMod.Systems
                 }
                 else if (live.Refusal != null)
                 {
-                    m_Warn.value = LocalizedString.Id(Prefix + "NOTICE_" + live.Refusal);   // REFUSE_LONG, REFUSE_SHAPE: no argument
-                    AddMouseTooltip(m_Warn);
+                    if (notice != live.Refusal)   // the notice line says the same refusal: once
+                    {
+                        m_Warn.value = LocalizedString.Id(Prefix + "NOTICE_" + live.Refusal);   // REFUSE_LONG, REFUSE_SHAPE: no argument
+                        AddMouseTooltip(m_Warn);
+                    }
                 }
                 else if (!live.CanPay)
                 {
@@ -194,11 +281,18 @@ namespace SkiResortMod.Systems
             AddMouseTooltip(m_HoverRefund);
         }
 
+        /// <summary>TrailSystem.NoticeKey while it shows (NoticeFrames), else null.</summary>
+        private string FreshNotice()
+        {
+            string notice = m_Trails.NoticeKey;
+            return notice != null && UnityEngine.Time.frameCount - m_Trails.NoticeFrame <= NoticeFrames ? notice : null;
+        }
+
         /// <summary>The last result (TrailSystem.NoticeKey) for NoticeFrames.</summary>
         private void NoticeLine()
         {
-            string notice = m_Trails.NoticeKey;
-            if (notice != null && UnityEngine.Time.frameCount - m_Trails.NoticeFrame <= NoticeFrames)
+            string notice = FreshNotice();
+            if (notice != null)
             {
                 bool bad = notice.StartsWith("REFUSE", StringComparison.Ordinal) || notice == "UNDO_NONE" || notice == "NOTHING";
                 m_Notice.color = bad ? TooltipColor.Warning : TooltipColor.Success;
@@ -251,16 +345,23 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The snaps of the stroke (start and end) or of a dragged end node.</summary>
+        /// <summary>The snaps of the stroke (start and end) or of a dragged end node: one line ("{A} · {B}" when both).</summary>
         private void Snaps(bool drawing)
         {
             SnapPoint start = m_Tool.StartSnap, end = m_Tool.EndSnap;
-            if (drawing && start.Snapped)
+            bool s = drawing && start.Snapped, e = end.Snapped;
+            if (s && e)
+            {
+                m_SnapStart.value = LocalizedString.Id(Prefix + "SNAPS",
+                    ("A", LocalizedString.Id(Prefix + "SNAP_START_" + start.Kind)), ("B", LocalizedString.Id(Prefix + "SNAP_END_" + end.Kind)));
+                AddMouseTooltip(m_SnapStart);
+            }
+            else if (s)
             {
                 m_SnapStart.value = LocalizedString.Id(Prefix + "SNAP_START_" + start.Kind);
                 AddMouseTooltip(m_SnapStart);
             }
-            if (end.Snapped)
+            else if (e)
             {
                 m_SnapEnd.value = LocalizedString.Id(Prefix + "SNAP_END_" + end.Kind);
                 AddMouseTooltip(m_SnapEnd);

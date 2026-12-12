@@ -129,6 +129,10 @@ namespace SkiResortMod.Systems
         /// LiftBatch CT-11 and CT-18): a chair's cushion top (front edge, the sitting clip's datum) and the cushion center along travel;
         /// a cabin's standing floor and its floor center. SkiCustodyRules.SeatOffset turns them into the rider's Relative.</summary>
         public float SeatTopM, SeatZM;
+        /// <summary>The room the riders have at the rider datum, half extents in the body frame (x across the line, z along travel): a
+        /// bench's half length and half seat depth; a cabin's standing floor inside its walls. LiftBatch CT-19 holds every seat of
+        /// SkiCustodyRules.SeatOffset, body included, inside it.</summary>
+        public float RoomHalfXM, RoomHalfZM;
         public MoverKind Mover;
         public int SeatsPerCarrier;
         /// <summary>Half the carrier's width across the line, from its rope point (carriers.json: tr / dq bench_m / 2, gd8 max
@@ -223,6 +227,7 @@ namespace SkiResortMod.Systems
         public readonly CarrierPivots Pivots;                  // the grip / body pivot offsets (CarrierPose, CT-17)
         public readonly float SeatTopM;                        // rider datum height over the body origin (carriers.json seat_top_m, CT-18)
         public readonly float SeatZM;                          // rider datum along travel in the body frame (carriers.json seat_z_m, CT-18)
+        public readonly float RoomHalfXM, RoomHalfZM;          // the riders' room at the datum, half extents (LiftTypeSpec, CT-19)
 
         internal LiftTypeDef(int index, LiftTypeSpec s)
         {
@@ -233,6 +238,8 @@ namespace SkiResortMod.Systems
             Pivots = s.Pivots;
             SeatTopM = s.SeatTopM;
             SeatZM = s.SeatZM;
+            RoomHalfXM = s.RoomHalfXM;
+            RoomHalfZM = s.RoomHalfZM;
             LinePrefab = s.LinePrefab;
             PiecePrefab = s.PiecePrefab;
             BuildItemId = s.LineItemId;
@@ -910,6 +917,8 @@ namespace SkiResortMod.Systems
                         GripPrefab = Names.GripFixedGrip, GripExpected = true,
                         Pivots = new CarrierPivots(new float3(0f, 0.1955f, 0f), new float3(-0.2f, 0.055f, 0f), new float3(-0.2f, 2.1795f, 0f)),
                         SeatTopM = FixedGrip.SeatTopM, SeatZM = FixedGrip.SeatZM,
+                        // The bench: carriers.json tr bench_m 1.8 / 2; the cushion 0.52 deep (lift_chair.py seat_depth).
+                        RoomHalfXM = 0.9f, RoomHalfZM = 0.26f,
                     },
                     new LiftTypeSpec
                     {
@@ -937,6 +946,8 @@ namespace SkiResortMod.Systems
                         // The rider datum: lift_chair.py:340 DQ_SEAT_TOP 0.400 = the seat pan top 0.290 (:1113 pan z 0.262 + 0.056 / 2) + the
                         // cushion's 0.110 front (:1255-1257); the cushion center along travel = the pan center x 0.073 (:1113). CT-18.
                         SeatTopM = 0.4f, SeatZM = 0.073f,
+                        // The bench: carriers.json dq bench_m 2.4 / 2; the cushion 0.50 deep (lift_chair.py:1255 cushion_profile).
+                        RoomHalfXM = 1.2f, RoomHalfZM = 0.25f,
                     },
                     new LiftTypeSpec
                     {
@@ -964,6 +975,9 @@ namespace SkiResortMod.Systems
                         // The standing floor = the lowest point (lift_terminal_detach.py:312-313 gd8 seat_top_m 0.0: "cabin: floor = lowest
                         // point"; its boarding deck sits GONDOLA_STEP_IN under it), centered (symmetric cabin). CT-18.
                         SeatTopM = 0f, SeatZM = 0f,
+                        // The room: carriers.json gd8 bounds (lateral -1.05..1.10, travel half 1.18) less the wall; the hull tapers
+                        // toward the floor, so the floor plan is narrower (RoomHalfXM unmeasured at the floor; CT-19 reads the bounds).
+                        RoomHalfXM = 0.95f, RoomHalfZM = 1.05f,
                     },
                     new LiftTypeSpec
                     {
@@ -995,6 +1009,11 @@ namespace SkiResortMod.Systems
                         // The standing floor: the interior floor 0.30 over the pivot (floor underside) = lift_cabin.py:3053 TRAM_STATION
                         // deck_y 6.30 - (track_y 16.00 - (hang 10.50 - grip 0.50)) (:290), centered (symmetric cabin). CT-18.
                         SeatTopM = 0.3f, SeatZM = 0f,
+                        // The standing floor inside the walls: the body profile at the floor (lift_cabin.py T profile knot (0.30, 3.85,
+                        // 1.85)) has its glass plane at about 1.805 across (single-surface walls, corner radius 0.35, reveal 0.045) and
+                        // the sliding doors at travel 0 on both long sides; the room keeps 0.25 clear of the glass and 0.30 of the ends.
+                        // CT-19.
+                        RoomHalfXM = 1.55f, RoomHalfZM = 3.55f,
                     },
                 };
                 lifts = new LiftTypeDef[specs.Length];

@@ -20,7 +20,7 @@ import type { LocStringRenderer, Localization, LocalizedNumberProps, LocalizedSt
 import { LocalizedNumber, LocalizedString } from "../cs2shim";
 import { displayUnits$, gradeScheme$, hubTriggers } from "../bindings";
 import type { LocEntry } from "../l10n";
-import { GLYPH_INFO, moneyShort, moneySign, unitNbsp } from "./hubRules";
+import { GLYPH_INFO, moneyShort, moneySign, percentTight, unitNbsp } from "./hubRules";
 import { EU_TEXT, HUB_FMT } from "./hubText";
 import { areaHa, bandShape, euClassShape, imperialMiles, imperialYards, isEuropean, labelMeters, schemeEntry, slopeValue, speed, unitSettingsFor, unpackUnits } from "./units";
 import type { DisplayUnits } from "./units";
@@ -109,8 +109,12 @@ function yardText(loc: Localization, yards: number, signed?: boolean): string {
 }
 
 /** THE number render of the hub: vanilla's formatter on unitLoc, except the imperial lengths: whole yards under 500 yd (yardText) and
- *  miles from 500 yd (mileText). */
+ *  miles from 500 yd (mileText), and percentages: "60%", never vanilla's "60 %" (hubRules.percentTight). */
 function renderNumber(loc: Localization, p: LocalizedNumberProps): string {
+  return percentTight(renderNumberRaw(loc, p));
+}
+
+function renderNumberRaw(loc: Localization, p: LocalizedNumberProps): string {
   if (p.unit === Unit.Length && typeof p.value === "number") {
     const imperial = unpackUnits(displayUnits$.value).lengthImperial;
     const miles = imperialMiles(p.value, imperial);

@@ -1,7 +1,7 @@
 // Bowl snow, the partial of SkiSnowInjectionSystem that measures a bowl. A bowl is natural
 // (no guns, no grooming: TrailRules.FeaturesOf), so its snow is the vanilla snow the game lays and melts: the newest snapshot of the snow
 // map (TrySampleDepthM, a 3 x 3 texel mean) at one sample per 14 m texel over the mask (TrailSystem.SnowSamplesOf), each weighted by its
-// coverage; the share at or above the skiable bar (RunSnowRules.SkiableBarNorm) is the bowl's share, with the usual open / close
+// coverage; the share at or above the no-gun trail bar (RunSnowRules.TrailOpenBarM, 20 in) is the bowl's share, with the usual open / close
 // hysteresis (RunSnowRules.NextState) kept per bowl for this load. No snapshot (no readback yet, all stale): the estimate GetRunSnow gives
 // every unmeasured run. The measure is re-read every BowlRefreshFrames sim frames, not per call.
 // The snapshot itself: a bowl counts as a natural run for the measure-only readback (BowlsToMeasure in Topup), so a city whose only runs
@@ -74,9 +74,12 @@ namespace SkiResortMod.Systems
                 m_BowlDepths[i] = float.IsNaN(rawNow) ? float.NaN : settled[i];
             }
             RunFeatures f = TrailRules.FeaturesOf(TrailRules.TrailBowl, 0);
-            float bar = RunSnowRules.SkiableBarNorm(f, 0) * RunSnowRules.SnowHeightScaleM;
+            float bar = RunSnowRules.TrailOpenBarM(f);   // a bowl has no guns: the natural bar (20 in settled)
             share = CoverageRules.SnowShare(samples, m_BowlDepths, bar, out depthM);
-            state = float.IsNaN(share) ? RunSnowState.Unknown : RunSnowRules.NextState(had ? b.State : RunSnowState.Unknown, share);
+            RunSnowState prevBowl = had ? b.State : RunSnowState.Unknown;
+            // out of the open season a bowl does not open (one truth with the trails, RunSnowRules.SeasonGate)
+            state = float.IsNaN(share) ? RunSnowState.Unknown
+                : RunSnowRules.SeasonGate(prevBowl, RunSnowRules.NextState(prevBowl, share), OpenSeasonForTrails);
             m_BowlSnow[run] = new BowlSnow { Frame = frame, Version = m_Trails.Version, Share = share, DepthM = depthM, State = state, Raw = raw, Settled = settled };
             return !float.IsNaN(share);
         }
@@ -90,7 +93,7 @@ namespace SkiResortMod.Systems
             s.Share = share;
             s.OpenShare = share;
             s.State = state;
-            s.Multiplier = RunSnowRules.OpenMultiplier(share);
+            s.Multiplier = RunSnowRules.OpenFactor(s.State, share);   // 0 unless Open
             s.MeanDepthM = depthM;
         }
 

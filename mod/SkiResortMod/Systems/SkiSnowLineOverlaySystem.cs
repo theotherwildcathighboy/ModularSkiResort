@@ -626,6 +626,7 @@ namespace SkiResortMod.Systems
         public const string KeyHere = "SkiResort.Tooltip.HERE";
 
         private SkiSnowLineOverlaySystem m_Overlay;
+        private TrailStrokeToolSystem m_TrailTool;   // quiet while the trail tool's readout shows (TrailTooltipSystem.ReadoutShown)
         public const string KeyHereAbove = "SkiResort.Tooltip.HERE_ABOVE";
         public const string KeyHereBelow = "SkiResort.Tooltip.HERE_BELOW";
         public const string KeySurvey = "SkiResort.Tooltip.AREA_SURVEY";
@@ -645,6 +646,7 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();   // caches TooltipUISystem (TooltipSystemBase.cs:14-18)
             m_Overlay = World.GetOrCreateSystemManaged<SkiSnowLineOverlaySystem>();
+            m_TrailTool = World.GetOrCreateSystemManaged<TrailStrokeToolSystem>();
             m_Line = new StringTooltip
             {
                 path = "skiSnowLine",
@@ -679,6 +681,9 @@ namespace SkiResortMod.Systems
         protected override void OnUpdate()
         {
             if (m_Disabled || !m_Overlay.Showing)
+                return;
+            // a trail being drawn or pending says its own winter snow; the snow line's three lines made its readout ten chips long
+            if (TrailTooltipSystem.ReadoutShown(m_TrailTool))
                 return;
             try
             {
@@ -742,7 +747,7 @@ namespace SkiResortMod.Systems
                                     ("HIGH", DisplayText.Height(r.MaxM)),
                                     ("VERT", DisplayText.Height(r.VerticalM)),
                                     ("SKI", DisplayText.Height(ski)),
-                                    ("PCT", new LocalizedNumber<int>(r.PctAboveSnow, "percentage")))
+                                    ("PCT", DisplayText.Percent(r.PctAboveSnow)))
                                 : LocalizedString.Id(KeySurveyNoSnow, radius,
                                     ("LOW", DisplayText.Height(r.MinM)),
                                     ("HIGH", DisplayText.Height(r.MaxM)),

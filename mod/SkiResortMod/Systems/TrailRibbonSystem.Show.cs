@@ -42,6 +42,19 @@ namespace SkiResortMod.Systems
         /// <summary>The joined ends of a trail as the ribbon lays them (default: none), for the skiers' table.</summary>
         internal void JoinedEndsOf(Entity e, float lenM, out RibbonEnd e0, out RibbonEnd e1) => EndsOf(e, lenM, out e0, out e1);
 
+        /// <summary>A trail's first sight when its ribbon is laid before the next poll (a trail just drawn): its shown share from its
+        /// model at once (FirstShow), so a new trail never shows a full sheet. No model: nothing kept (ShowOf reads 1).</summary>
+        private void SeedShow(Entity e, TrailSnowModel m)
+        {
+            if (m == null || m_ShowState.ContainsKey(e))
+                return;
+            uint frame = m_Simulation != null ? m_Simulation.frameIndex : 0u;
+            m_ShowState[e] = new ShowState
+            {
+                Value = TrailRibbonRules.FirstShow(m.State == RunSnowState.Open, TrailSnowRules.AnyMaking(m)), Frame = frame,
+            };
+        }
+
         /// <summary>Advances every trail's shown share by the game time since its last poll and queues the ribbons whose step moved.
         /// A trail whose model does not exist yet keeps no state (its first sight comes with the model).</summary>
         private void PollShow()
@@ -54,7 +67,7 @@ namespace SkiResortMod.Systems
                 TrailSnowModel m = m_Snow.ModelOf(kv.Key);
                 if (m == null)
                     continue;
-                bool open = m.State != RunSnowState.Closed;
+                bool open = m.State == RunSnowState.Open;   // Unknown (a new trail before its first read) shows no groomed sheet
                 bool making = TrailSnowRules.AnyMaking(m);
                 if (!m_ShowState.TryGetValue(kv.Key, out ShowState s))
                     s = new ShowState { Value = TrailRibbonRules.FirstShow(open, making), Frame = frame };   // first sight: no fade

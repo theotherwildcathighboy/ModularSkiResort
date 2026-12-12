@@ -193,6 +193,22 @@ namespace SkiResortMod.Systems
             return openRuns > 0 ? TicketGate.Open : TicketGate.NothingOpen;
         }
 
+        /// <summary>The sightseeing fare in percent of the area's day ticket: a tram ride is one round trip for the view, not a day of
+        /// laps (without it a summer tram carries sightseers for free and bills its running cost in full).</summary>
+        public const int SightseeingFarePercent = 50;
+
+        /// <summary>What a guest arriving at a lodge a running tram serves (SkiLiftChargeSystem.TakesSightseers) pays while no trail is
+        /// open (gate NothingOpen: the summer, a closed hill): SightseeingFarePercent of the area's ticket, snapped to TicketPriceStep
+        /// (half up), at least one step. 0 at any other gate (Open sells the ski ticket; Off, NoEfficiency and NotKnownYet sell
+        /// nothing), away from a tram's lodge, or with tickets off (price 0). Burst-safe.</summary>
+        public static int SightseeingFare(TicketGate gate, bool tramLodge, int ticketPrice)
+        {
+            if (gate != TicketGate.NothingOpen || !tramLodge || ticketPrice <= 0)
+                return 0;
+            int half = (ticketPrice * SightseeingFarePercent + 50) / 100;
+            return math.max(TicketPriceStep, (half + TicketPriceStep / 2) / TicketPriceStep * TicketPriceStep);
+        }
+
         public static int TicketsPaid(int people, int price, int householdMoney)
         {
             if (people <= 0 || price <= 0 || householdMoney <= 0) return 0;

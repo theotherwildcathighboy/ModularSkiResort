@@ -337,7 +337,7 @@ namespace SkiResortMod.Systems
         public const float LegacySeatTopM = 0.4f, LegacySeatZM = 0.073f;
 
         /// <summary>The Relative position of seat i on a chair of 'seats' seats (bench across x, 0.6 m apart, centered), or a cabin floor
-        /// (rows of 4 across x, 0.45 m apart, rows 0.6 m apart; a tram cabin of more than 8: rows of 10, 0.4 m both ways), centered.
+        /// (rows of 4 across x, 0.45 m apart, rows 0.6 m apart; a standing car of more than 8: CrowdAcross files, spread fill), centered.
         /// Seats past the capacity return the last seat. The pre-r109 datum (LegacySeat*, a cabin on its origin): the overload with the
         /// carrier's datum is the one to use when the lift type is known.</summary>
         public static float3 SeatOffset(int seat, int seats, bool bench) =>
@@ -352,11 +352,48 @@ namespace SkiResortMod.Systems
             int i = math.clamp(seat, 0, n - 1);
             if (bench)
                 return new float3((i - (n - 1) * 0.5f) * 0.6f, seatTopM - SitDatumM, seatZM + SitAheadM);
-            bool crowd = n > 8;
-            int perRow = crowd ? 10 : math.min(4, n);
-            float across = crowd ? 0.4f : 0.45f, along = crowd ? 0.4f : 0.6f;
+            if (n > 8)
+            {
+                // A standing car (the tram): CrowdAcross files across, rows along travel, centered, over the whole floor. Seat i takes
+                // cell (i * stride) % n, so the first few riders spread over the floor instead of filling one corner row first.
+                int crowdRows = (n + CrowdAcross - 1) / CrowdAcross;
+                int cell = (int)((long)i * CrowdStride(n) % n);
+                return new float3((cell % CrowdAcross - (CrowdAcross - 1) * 0.5f) * CrowdPitchXM, seatTopM,
+                                  seatZM + (cell / CrowdAcross - (crowdRows - 1) * 0.5f) * CrowdPitchZM);
+            }
+            int perRow = math.min(4, n);
             int rows = (n + perRow - 1) / perRow;
-            return new float3((i % perRow - (perRow - 1) * 0.5f) * across, seatTopM, seatZM + (i / perRow - (rows - 1) * 0.5f) * along);
+            return new float3((i % perRow - (perRow - 1) * 0.5f) * 0.45f, seatTopM, seatZM + (i / perRow - (rows - 1) * 0.5f) * 0.6f);
+        }
+
+        /// <summary>A standing car's floor (more than 8 riders, the tram's 100): files across the car, their pitch across and the row
+        /// pitch along travel. 5 x 0.6 m keeps shoulders 0.30 m inside the tram's 1.75 m half width; 20 rows of 0.34 m span 6.46 m of
+        /// its 7.5 m floor (a full car is a packed car). Rows of 10 at 0.4 m would put the outer files at x +-1.8, through the
+        /// long walls (riders outside the cabin in mid-air).</summary>
+        public const int CrowdAcross = 5;
+        public const float CrowdPitchXM = 0.6f, CrowdPitchZM = 0.34f;
+
+        /// <summary>The fill stride of a standing car of <paramref name="n"/> places: the first value from n * 0.37 up that shares no
+        /// factor with n, so (i * stride) % n visits every place once and consecutive riders land far apart (37 for 100).</summary>
+        public static int CrowdStride(int n)
+        {
+            if (n <= 2)
+                return 1;
+            for (int s = math.max(1, (int)(n * 0.37f)); s < n; s++)
+                if (Gcd(s, n) == 1)
+                    return s;
+            return 1;
+        }
+
+        private static int Gcd(int a, int b)
+        {
+            while (b != 0)
+            {
+                int t = a % b;
+                a = b;
+                b = t;
+            }
+            return a;
         }
 
         /// <summary>The seat (0 .. seats - 1) whose SeatOffset is nearest <paramref name="at"/> (a rider's Relative position): how the

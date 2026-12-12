@@ -66,6 +66,7 @@ namespace LiftBatch
             Ld14LinePassBudget();
             Ld15CloseDrain();
             Ld16HomeAfterClose();
+            Ld17LoadGate();
             s_Check = null;
         }
 
@@ -583,6 +584,57 @@ namespace LiftBatch
             s_Check(SkiLiftDayRules.LineSideM("fixedGrip") > SkiLiftDayRules.FixedGripHalfXM - SkiLiftDayRules.FixedGripLaneXM &&
                     SkiLiftDayRules.LineSideM("detachable") > SkiLiftDayRules.DetachableHalfXM - SkiLiftDayRules.DetachableLaneXM &&
                     SkiLiftDayRules.LineSideM("gondola") > SkiLiftDayRules.GondolaHalfXM - SkiLiftDayRules.GondolaLaneXM, W, "line sides");
+        }
+
+        /// <summary>LD-17: the load gate. A line rider is seen in its corral slot LineStandFrames before it skates to the gate at the
+        /// load point; only a rider at the gate boards (the fallback after LineFallbackFrames); the gate's two rows stand in the loading
+        /// lane, clear of the corral, and the back row steps up faster than the next carrier comes.</summary>
+        private static void Ld17LoadGate()
+        {
+            const string W = "lift-day/LD-17";
+            const uint now = 100000u;
+            s_Check(!SkiLiftDayRules.ToGate(0u, now, 0, 4), W, "a rider never drawn in a slot does not move up");
+            s_Check(!SkiLiftDayRules.ToGate(now - SkiLiftDayRules.LineStandFrames + 1u, now, 0, 4), W, "the stand is not over");
+            s_Check(SkiLiftDayRules.ToGate(now - SkiLiftDayRules.LineStandFrames, now, 0, 4), W, "the head moves up after its stand");
+            s_Check(SkiLiftDayRules.ToGate(now - 9000u, now, 3, 4) && !SkiLiftDayRules.ToGate(now - 9000u, now, 4, 4), W, "as many as the gate has free places");
+            s_Check(!SkiLiftDayRules.ToGate(now - 9000u, now, 0, 0), W, "a full gate takes nobody");
+            s_Check(SkiLiftDayRules.LineStandFrames >= 180u && SkiLiftDayRules.LineStandFrames <= 600u, W, "a stand of 3-10 s: " + SkiLiftDayRules.LineStandFrames);
+            s_Check(!SkiLiftDayRules.MayBoardFromLine(0u, now - 10u, now), W, "a ready rider not at the gate does not board");
+            s_Check(!SkiLiftDayRules.MayBoardFromLine(now + 5u, now - 10u, now), W, "a rider still skating does not board");
+            s_Check(SkiLiftDayRules.MayBoardFromLine(now, now - 10u, now), W, "a rider at the gate boards");
+            s_Check(SkiLiftDayRules.MayBoardFromLine(0u, now - SkiLiftDayRules.LineFallbackFrames, now), W, "the fallback: a lift never stops on a stuck layout");
+            s_Check(SkiLiftDayRules.MayBoardFromLine(10u, 4294967000u, 20u), W, "the frame counter wraps");
+            s_Check(SkiLiftDayRules.ShuffleFrames(0f) == 1u && SkiLiftDayRules.ShuffleFrames(0.9f) == 60u, W, "skate frames: " + SkiLiftDayRules.ShuffleFrames(0.9f));
+            s_Check(SkiLiftDayRules.GatePlaces(4) == 8 && SkiLiftDayRules.GatePlaces(8) == 16 && SkiLiftDayRules.GatePlaces(0) == 0 &&
+                    SkiLiftDayRules.GatePlaces(12) == SkiLiftDayRules.GateMaxPlaces, W, "gate places: two rows, at most " + SkiLiftDayRules.GateMaxPlaces);
+            s_Check(SkiLiftDayRules.GateStepUp(5, 4) == 1 && SkiLiftDayRules.GateStepUp(3, 4) == -1, W, "the back row steps up to its column");
+            foreach (LiftTypeDef t in SkiCatalog.Lifts)
+            {
+                if (t.Mover == MoverKind.Shuttle)
+                    continue;   // a tram boards in its hall
+                int seats = t.SeatsPerCarrier, places = SkiLiftDayRules.GatePlaces(seats);
+                float side = SkiLiftDayRules.LineSideM(t.Id);
+                var seen = new System.Collections.Generic.HashSet<(int, int)>();
+                for (int p = 0; p < places; p++)
+                {
+                    float2 g = SkiLiftDayRules.GateSpot(p, seats);
+                    s_Check(seen.Add(((int)math.round(g.x * 100f), (int)math.round(g.y * 100f))), W, t.Id + ": gate place " + p + " repeats a spot");
+                    s_Check(math.abs(g.x) <= side - SkiCustodyRules.SlotSpacingM * 0.5f, W, t.Id + ": gate place " + p + " reaches into the corral: " + g);
+                    s_Check(math.abs(g.x) <= SkiLiftDayRules.LoadLateralM && g.y <= SkiLiftDayRules.GateAheadM + 1e-4f && g.y > -5f, W,
+                            t.Id + ": gate place " + p + " outside the loading lane: " + g);
+                    int up = SkiLiftDayRules.GateStepUp(p, seats);
+                    if (up >= 0)
+                        s_Check(SkiLiftDayRules.GateSpot(up, seats).y > g.y && math.abs(SkiLiftDayRules.GateSpot(up, seats).x - g.x) < 1e-4f, W, t.Id + ": step-up " + p + " -> " + up);
+                }
+                // the back row is at the front before the next carrier comes (spacing / speed), or every other carrier leaves half empty
+                float headwayS = t.DesignSpacingM / math.max(0.1f, t.SpeedMps);
+                float stepS = SkiLiftDayRules.ShuffleFrames(SkiLiftDayRules.GateRowM) / (float)SkiLiftDayRules.FramesPerSecond;
+                s_Check(stepS + 16f / SkiLiftDayRules.FramesPerSecond < headwayS, W, t.Id + ": step-up " + stepS.ToString("F2") + " s + a line pass vs headway " + headwayS.ToString("F2") + " s");
+            }
+            // the load point: the up side only (the down side runs a bullwheel apart), from just behind the load line to a few meters on
+            s_Check(SkiLiftDayRules.AtLoadPoint(new float2(0f, 0f)) && SkiLiftDayRules.AtLoadPoint(new float2(0f, 5f)), W, "at the load point");
+            s_Check(!SkiLiftDayRules.AtLoadPoint(new float2(3.5f, 0f)) && !SkiLiftDayRules.AtLoadPoint(new float2(-3.5f, 0f)), W, "the down side is no load point");
+            s_Check(!SkiLiftDayRules.AtLoadPoint(new float2(0f, -3f)) && !SkiLiftDayRules.AtLoadPoint(new float2(0f, 9f)), W, "behind or past the load point");
         }
 
         private static void Ld8Frames()

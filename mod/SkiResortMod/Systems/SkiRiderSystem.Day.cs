@@ -9,7 +9,8 @@
 //              extra walk and the line (EntryLift); a farther lift that fails MayBoard falls back to the nearest.
 //   line       every DayEvery frames each line is laid out again: ready riders in SkiLiftDayRules.LineOrder on the corral slots
 //              (SkiLiftDayRules.CorralSlot, terrain height per slot), visible up to VisibleSlots, the rest hidden. Standing idle (the
-//              spike: WaitingAccess has no clip). Budgeted: at most LinePassReleases releases and
+//              spike: WaitingAccess has no clip). The load gate (SkiRiderSystem.Gate.cs): a drawn rider stands LineStandFrames, then the
+//              head skates up to the gate at the load point and boards from there. Budgeted: at most LinePassReleases releases and
 //              LinePassVisibility hide / show changes per pass; the rest carries over and the pass runs again the next frame.
 //   top        a day rider who reached the top (the ski-down IS the lap's way down): the lap bookkeeping first
 //              (SkiLiftDayRules.DayTop: only the deadline or the lodge gone send it home; a closed lift does not). A lap: TopHandoff puts it on a
@@ -576,6 +577,8 @@ namespace SkiResortMod.Systems
                     StartLeaving(r, now, r.Host);
                     continue;
                 }
+                if (r.WalkRetry)
+                    TryWalkRetry(r, now);   // the route was still being built at the plan (SkiRiderSystem.BootWalk.cs)
                 if (r.WalkPlanned && TryBootWalk(r, now))
                     continue;   // out of the lodge door on a walk carrier (SkiRiderSystem.BootWalk.cs)
                 if (!SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
@@ -622,6 +625,7 @@ namespace SkiResortMod.Systems
                 }
             }
             PartyHomePass(now);   // families going home leave the base together
+            DueRelays(now);       // a line whose next stand ended moves up to its load gate (SkiRiderSystem.Gate.cs)
             foreach (Entity b in m_DirtyLines)
                 LayOutLine(b, now);
             m_DirtyLines.Clear();
@@ -684,9 +688,17 @@ namespace SkiResortMod.Systems
                 sb.Append("; boot walks: ").Append(m_WalkStarted).Append(" to a line of ").Append(m_WalkPlanned).Append(" planned, ")
                   .Append(m_WalkArrived).Append(" arrived");
                 Nonzero(sb, m_WalkNoRoute, "without a route");
+                Nonzero(sb, m_WalkRetries, "asked again for a route under way");
                 Nonzero(sb, m_WalkHomeStarted, "home");
                 Nonzero(sb, m_WalkHomeDone, "home done");
                 Nonzero(sb, m_HomeWalkFallback, "released at the base instead of a walk home");
+            }
+            // the load gate (SkiRiderSystem.Gate.cs): always named once riders boarded, so a gate that never fills is a visible 0
+            if (m_Boarded > 0)
+            {
+                sb.Append("; load gate: ").Append(m_GateMoves).Append(" skated up");
+                Nonzero(sb, m_GateFallbacks, "boarded without reaching the gate");
+                Nonzero(sb, m_LoadPointMisses, "board passes off the load point (no carrier passed it)");
             }
             if (m_LunchFailed || m_LunchStarted > 0 || AtLunchAll() > 0)
             {
@@ -757,6 +769,7 @@ namespace SkiResortMod.Systems
                 if (r.Leaving || !SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
                 {
                     Hide(r);
+                    ClearGate(r);
                     continue;
                 }
                 m_DayScratch.Add(r);
@@ -772,17 +785,73 @@ namespace SkiResortMod.Systems
                     sideM = SkiLiftDayRules.LineSideM(SkiCatalog.Lifts[ti].Id);
             }
             TerrainHeightData heights = m_Terrain.GetHeightData();
+            // the load gate (SkiRiderSystem.Gate.cs): the riders at it keep their places (their skate writes their pose); the head of
+            // the rest moves up once it stood LineStandFrames, as many as the gate has free places; the others take the corral slots
+            int gateSeats = GateSeatsAt(baseStation), gatePlaces = SkiLiftDayRules.GatePlaces(gateSeats);
+            ulong gateTaken = 0UL;
+            for (int i = 0; i < m_DayScratch.Count; i++)
+            {
+                Rider r = m_DayScratch[i];
+                if (r.GateAt != 0u && r.GatePlace >= 0 && r.GatePlace < gatePlaces && (gateTaken & (1UL << r.GatePlace)) == 0UL)
+                    gateTaken = SkiCustodyRules.Take(gateTaken, r.GatePlace);
+                else
+                {
+                    r.GateAt = 0u;
+                    r.GatePlace = -1;
+                }
+            }
+            // the back row steps up to a free front place (the front row boarded)
+            for (int i = 0; i < m_DayScratch.Count; i++)
+            {
+                Rider r = m_DayScratch[i];
+                int up = r.GateAt != 0u && SkiLiftDayRules.AtOrAfter(now, r.GateAt) ? SkiLiftDayRules.GateStepUp(r.GatePlace, gateSeats) : -1;
+                if (up < 0 || (gateTaken & (1UL << up)) != 0UL || !RiderLive(r))
+                    continue;
+                gateTaken = (gateTaken & ~(1UL << r.GatePlace)) | (1UL << up);
+                StartShuffle(r, a, pose, up, gateSeats, now, ref heights);
+            }
+            int gateFree = gatePlaces - math.countbits(gateTaken), rank = 0, slot = 0;
+            uint relayAt = 0u;
             for (int i = 0; i < m_DayScratch.Count; i++)
             {
                 Rider r = m_DayScratch[i];
                 if (!RiderLive(r))
                     continue;
-                if (i >= SkiLiftDayRules.VisibleSlots)
+                if (r.GateAt != 0u)
                 {
-                    Hide(r);
+                    Show(r);   // at the gate or on its way there
                     continue;
                 }
-                float2 xz = SkiLiftDayRules.CorralSlot(i, sideM, out float2 face);
+                if (gateFree > 0 && !r.HomeWait && SkiLiftDayRules.ToGate(r.LaidOutAt, now, rank, gateFree))
+                {
+                    int place = SkiCustodyRules.FreeSeat(gateTaken, gatePlaces);
+                    if (place >= 0)
+                    {
+                        gateTaken = SkiCustodyRules.Take(gateTaken, place);
+                        gateFree--;
+                        StartShuffle(r, a, pose, place, gateSeats, now, ref heights);
+                        if (em.HasComponent<RidePassengerAnimation>(r.Body))
+                            em.SetComponentData(r.Body, new RidePassengerAnimation { m_Activity = (byte)ActivityType.Standing });
+                        Show(r);
+                        continue;
+                    }
+                }
+                rank++;
+                if (slot >= SkiLiftDayRules.VisibleSlots)
+                {
+                    Hide(r);
+                    // not seen: a chair rider's stand starts when a slot draws it; a tram's hidden line stands in its hall (it boards
+                    // after its stand, as the drawn ones)
+                    r.LaidOutAt = gateSeats > 0 ? 0u : (r.LaidOutAt != 0u ? r.LaidOutAt : now);
+                    slot++;
+                    continue;
+                }
+                if (r.LaidOutAt == 0u)
+                    r.LaidOutAt = now;
+                uint standEnd = r.LaidOutAt + SkiLiftDayRules.LineStandFrames;
+                if (gateSeats > 0 && !SkiLiftDayRules.AtOrAfter(now, standEnd) && (relayAt == 0u || SkiLiftDayRules.AtOrAfter(relayAt, standEnd)))
+                    relayAt = standEnd;   // the line pass lays this line out again when its next stand ends
+                float2 xz = SkiLiftDayRules.CorralSlot(slot++, sideM, out float2 face);
                 float3 local = new float3(xz.x, 0f, xz.y);
                 if (heights.isCreated)
                 {
@@ -795,6 +864,7 @@ namespace SkiResortMod.Systems
                     em.SetComponentData(r.Body, new RidePassengerAnimation { m_Activity = (byte)ActivityType.Standing });
                 Show(r);
             }
+            a.RelayAt = relayAt;
         }
 
         // ================================================================ top, leave, reroute

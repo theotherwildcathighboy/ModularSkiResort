@@ -47,7 +47,7 @@ namespace SkiResortMod
                 { "Assets.NAME[SkiGroomerA]", "Snow Groomer" },
                 { "Assets.DESCRIPTION[SkiGroomerA]", "Grooms a cat track at night, after the lifts close and before they open." },
                 { "Assets.NAME[SkiSchool]", "Ski School" },
-                { "Assets.DESCRIPTION[SkiSchool]", "Teaches on green trails and cat tracks. Adds 12 to the score, and locals ski 20 % more often." },
+                { "Assets.DESCRIPTION[SkiSchool]", "Teaches on green trails and cat tracks. Adds 12 to the score, and locals ski 20% more often." },
                 { "Assets.NAME[SkiPatrolHut]", "Ski Patrol Hut" },
                 { "Assets.DESCRIPTION[SkiPatrolHut]", "Patrols the steep trails nearby. No road needed." },
                 { "Assets.NAME[SkiPatrolHQ]", "Ski Patrol HQ" },
@@ -441,11 +441,14 @@ namespace SkiResortMod
                 { "SkiResort.Trail.HOVER_PINNED", "{NAME}: {BAND}, kept from the old run until the trail is edited" },
                 { "SkiResort.Trail.WIDTH", "Width {W}" },
                 { "SkiResort.Trail.RATING", "{BAND}: steepest {SD} over {WIN}, marked on the trail" },
-                { "SkiResort.Trail.SIZE", "Length {L} · drop {D}" },
+                { "SkiResort.Trail.SIZE_WIDTH", "Length {L} · drop {D} · width {W}" },
+                { "SkiResort.Trail.SNAPS", "{A} · {B}" },
                 { "SkiResort.Trail.FEE", "Trail fee (one-time)" },
                 { "SkiResort.Trail.SKIERS", "Room for {N} skiers a day" },
-                { "SkiResort.Trail.SNOW", "Winter snow: natural on {NAT} of its length, snowmaking on {GUNS}" },
-                { "SkiResort.Trail.SNOW_NO_GUNS", "Winter snow: natural on {NAT} of its length, no snowmaking" },
+                // the draw tooltip's skiers and the winter snow on one line (TrailTooltipSystem, "SKIERS_" + TrailRules.SnowLineKey; the
+                // SNOW / SNOW_NO_GUNS and SIZE lines of their own are gone)
+                { "SkiResort.Trail.SKIERS_SNOW", "Room for {N} skiers a day · winter snow: {NAT} natural, {GUNS} snowmaking" },
+                { "SkiResort.Trail.SKIERS_SNOW_NO_GUNS", "Room for {N} skiers a day · winter snow: {NAT} natural, no snowmaking" },
                 { "SkiResort.Trail.TOO_SHORT", "Too short: a trail is at least {MIN} long" },
                 { "SkiResort.Trail.NO_MONEY", "The city cannot pay this fee" },
                 { "SkiResort.Trail.NO_SIGN", "No Welcome Sign within {RADIUS}: this trail will not count" },
@@ -543,6 +546,7 @@ namespace SkiResortMod
 
                 // --- Display units ----------------------------------------------------------------------------
                 // The units the game's formatter does not have. {N} arrives converted for the game's unit setting (DisplayUnits / units.ts).
+                { "SkiResort.Unit.PERCENT", "{N}%" },   // a whole percent in a C# text (DisplayText.Percent), never vanilla's spaced form
                 { "SkiResort.Unit.CUBIC_METERS", "{N} m³" },
                 { "SkiResort.Unit.CUBIC_YARDS", "{N} yd³" },
                 // Lengths, heights and areas where Options > Lengths and elevation differs from the game's unit setting (DisplayText): the
@@ -912,8 +916,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.CAT_TRACK_SKI_WAY_TIP", "Ski way: {DIST} wide, cut into the hillside, nothing filled below. For steep faces." },
                 // The Runs tab's Slope colors chip
                 { "SkiResort.Hub.SLOPE_OVERLAY", "Slope colors" },
-                { "SkiResort.Hub.SLOPE_OVERLAY_TIP", "Slope within {DIST} of the cursor: <icon:green> under 25 %, <icon:blue> to 40 %, <icon:black> to 60 %, <icon:dblack> above." },
-                { "SkiResort.Hub.SLOPE_OVERLAY_TIP[European]", "Slope within {DIST} of the cursor: green under 15 %, blue to 25 %, red to 40 %, black to 60 %, ski route above." },
+                { "SkiResort.Hub.SLOPE_OVERLAY_TIP", "Slope within {DIST} of the cursor: <icon:green> under 25%, <icon:blue> to 40%, <icon:black> to 60%, <icon:dblack> above." },
+                { "SkiResort.Hub.SLOPE_OVERLAY_TIP[European]", "Slope within {DIST} of the cursor: green under 15%, blue to 25%, red to 40%, black to 60%, ski route above." },
                 { "SkiResort.Hub.QUICK_REASON[Off]", "Resort Planner is off. Its switch is in Options > Modular Ski Resort > Trails." },
                 { "SkiResort.Hub.QUICK_REASON[NotArmed]", "Available once a city is loaded." },
                 { "SkiResort.Hub.QUICK_REASON[Disabled]", "The Resort Planner hit an error and is off until the next load. Details are in the mod log." },
@@ -1088,8 +1092,8 @@ namespace SkiResortMod
                 { "SkiResort.Tooltip.QUICK_CLASS[Expert]", "Expert" },
                 { "SkiResort.Tooltip.QUICK_CLASS[Cliff]", "Cliff" },
                 { "SkiResort.Tooltip.QUICK_PLAN_LINE", "Lifts {LIFTS} · trails {KM} · cat tracks {TKM}" },
-                { "SkiResort.Tooltip.QUICK_MIX_HONEST", "Terrain: green {G} % · blue {B} % · black {K} %" },
-                { "SkiResort.Tooltip.QUICK_MIX_HONEST@EU", "Terrain: green or blue {G} % · red {B} % · black {K} %" },
+                { "SkiResort.Tooltip.QUICK_MIX_HONEST", "Terrain: green {G}% · blue {B}% · black {K}%" },
+                { "SkiResort.Tooltip.QUICK_MIX_HONEST@EU", "Terrain: green or blue {G}% · red {B}% · black {K}%" },
                 // {RUNS} = QUICK_TRAIL_COUNT, {TRACKS} = QUICK_TRACK_COUNT (QuickRunsPlanRules.CountKey: the _ONE form for exactly 1)
                 { "SkiResort.Tooltip.QUICK_POD_LINE", "Trails from {ID}: {CLASS}, {RUNS}, {TRACKS}, {VERDICT}" },
                 { "SkiResort.Tooltip.QUICK_TRAIL_COUNT", "{N} trails" },
@@ -1530,7 +1534,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.STATUS_NO_RUNS", "Closed" },
                 { "SkiResort.Hub.STATUS_UNLINKED", "No Welcome Sign in range" },
                 { "SkiResort.Hub.STATUS_SETTLING", "Resort numbers fill in once time runs" },
-                { "SkiResort.Hub.STATUS_TIP_RULE", "<mark:open> Open: snow top to bottom and on 60 % of the trail, then down to 40 %. <mark:patchy> Patchy: in between. <mark:closed> Closed: below 40 %." },
+                { "SkiResort.Hub.STATUS_TIP_RULE", "<mark:open> Open: snow top to bottom and on 60% of the trail, then down to 40%. <mark:patchy> Patchy: in between. <mark:closed> Closed: below 40%." },
                 { "SkiResort.Hub.STATUS_TIP_ESTIMATED", "Some trails are estimated from the day's temperature until their snow can be measured." },
                 { "SkiResort.Hub.STATUS_TIP_GATING", "Snow & season gating is off in Options, so every trail counts as open." },
                 { "SkiResort.Hub.STATUS_TIP_VISUALS", "Snow is hidden in your Gameplay settings. Trails still open and close on the snow the game keeps." },
@@ -1563,7 +1567,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_TIP[LodgesAllOff]", "Deactivated lodges do not count." },
                 { "SkiResort.Hub.PROBLEM_TIP[LodgesSomeOff]", "Deactivated lodges do not count in the lodge base." },
                 // Names garbage and points at the factor rows below it.
-                { "SkiResort.Hub.PROBLEM_TIP[Efficiency]", "Sign and lodges blended. Causes costing 5 % or more are listed below." },
+                { "SkiResort.Hub.PROBLEM_TIP[Efficiency]", "Sign and lodges blended. Causes costing 5% or more are listed below." },
                 // The lift stops, serves no run, and its upkeep is still billed (power never lowers it; no "full": the NoOpenRun quarter
                 // can still apply); power is the base station's only (CG-T8).
                 { "SkiResort.Hub.PROBLEM_TIP[LiftNoPower]", "No power at the base station: the lift stops. Upkeep is still charged." },
@@ -1624,11 +1628,11 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TILE_TIP[Money]", "Income minus lifts, trails, buildings and wages, this month so far. Same as Net in Finances." },
                 { "SkiResort.Hub.TILE_TIP_EST", "≈ Some income or costs are not counted yet. They show as 0." },
                 { "SkiResort.Hub.TILE_TIP_EST_BUILDINGS", "≈ The game's bill for buildings and wages is not known yet." },
-                { "SkiResort.Hub.SCORE_TICK[Park]", "Park 10" },
-                { "SkiResort.Hub.SCORE_TICK[Attraction]", "Tourist attraction 50" },
-                { "SkiResort.Hub.SCORE_TICK[Landmark]", "Landmark 120" },
+                { "SkiResort.Hub.SCORE_TICK[Park]", "Park" },
+                { "SkiResort.Hub.SCORE_TICK[Attraction]", "Tourist attraction" },
+                { "SkiResort.Hub.SCORE_TICK[Landmark]", "Landmark" },
                 { "SkiResort.Hub.RECEIPT[LodgeBase]", "Lodge base" },
-                { "SkiResort.Hub.RECEIPT[LodgeBaseHalf]", "Lodge base, halved" },
+                { "SkiResort.Hub.RECEIPT[LodgeBaseHalf]", "Lodge base in summer" },
                 { "SkiResort.Hub.RECEIPT[LodgeBaseNone]", "Lodge base, no lodge" },
                 { "SkiResort.Hub.RECEIPT[LodgeBaseClosed]", "Lodge base, lodges closed" },
                 // The lodge ladder (CG-T5: "up to <Ladder.ExtraCap>").
@@ -1640,7 +1644,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RECEIPT_TIP[Lifts]", "Points per complete, powered lift: fixed-grip 6, detachable 15, gondola 25, tram 30. While every trail is closed, chairlifts and gondolas add a quarter." },
                 // The school's line of the receipt's parts tooltip (shown while ResortLive.schoolValue > 0).
                 { "SkiResort.Hub.RECEIPT_TIP[School]", "To add 12, build a ski school and have a <icon:green> trail or cat track <icon:openpatchy>." },
-                { "SkiResort.Hub.RECEIPT_TIP[Variety]", "To get +15 %, have a <icon:green>, a <icon:blue> and a <icon:black> or <icon:dblack> trail <icon:openpatchy> at once." },
+                { "SkiResort.Hub.RECEIPT_TIP[Variety]", "To get +15%, have a <icon:green>, a <icon:blue> and a <icon:black> or <icon:dblack> trail <icon:openpatchy> at once." },
                 // One labeled row per term of the "Runs, lifts and school" section; a school row / lessons row whose 0 has a
                 // cause says it with the warning glyph.
                 { "SkiResort.Hub.RECEIPT_ROW[Runs]", "Trails" },
@@ -1650,6 +1654,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RECEIPT_TIP[Parks]", "To raise it, build a large kicker, a halfpipe or another park. The best park adds 8 to 16, each other 4, up to 24." },
                 { "SkiResort.Hub.RECEIPT_ROW[Variety]", "Variety" },
                 { "SkiResort.Hub.RECEIPT_ROW[Vertical]", "Vertical" },
+                { "SkiResort.Hub.RECEIPT_ROW[Sum]", "Sum" },
+                { "SkiResort.Hub.RECEIPT_ROW[Diminishing]", "After diminishing returns" },
                 { "SkiResort.Hub.NO_SCHOOL", "No ski school" },
                 { "SkiResort.Hub.SCHOOL_NO_GREEN", "No green trail or cat track" },
                 { "SkiResort.Hub.SCHOOL_NO_GREEN@EU", "No green or blue trail or cat track" },
@@ -1661,7 +1667,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RECEIPT_OPEN_NONE", "Trails open now: –" },
                 { "SkiResort.Hub.RECEIPT[Efficiency]", "Efficiency" },
                 // One wording across the hub ("garbage").
-                { "SkiResort.Hub.RECEIPT_TIP[Efficiency]", "To raise it, give the Welcome Sign and its lodges staff, power, water, garbage pickup and budget. A one-day average, from 25 % to 100 %." },
+                { "SkiResort.Hub.RECEIPT_TIP[Efficiency]", "To raise it, give the Welcome Sign and its lodges staff, power, water, garbage pickup and budget. A one-day average, from 25% to 100%." },
                 { "SkiResort.Hub.RECEIPT[Result]", "Attraction" },
                 { "SkiResort.Hub.RECEIPT[ResultNoLodge]", "Attraction, no lodge" },
                 { "SkiResort.Hub.RECEIPT_TIP[Result]", "Up to 200. A lodge's own info panel shows 0: it does not show this score." },
@@ -1698,11 +1704,11 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RECEIPT_MISSING[SchoolWaiting]", "No trail is <icon:openpatchy>" },
                 { "SkiResort.Hub.RECEIPT_MISSING[Runs]", "Not in full:" },
                 { "SkiResort.Hub.RECEIPT_MISSING[Lifts]", "Not counted:" },
-                { "SkiResort.Hub.RECEIPT_MISSING[Efficiency]", "Held at the 25 % floor" },
+                { "SkiResort.Hub.RECEIPT_MISSING[Efficiency]", "Held at the 25% floor" },
                 // Lever lines: a receipt row at its maximum says so instead of its lever (hubRules.receiptMaxed).
                 { "SkiResort.Hub.RECEIPT_TIP[VerticalLever]", "To raise it, draw trails lower or higher on the mountain." },
                 { "SkiResort.Hub.RECEIPT_TIP_MAX[LodgeBase]", "The lodge base is at its maximum. About half while every trail is closed." },
-                { "SkiResort.Hub.RECEIPT_TIP_MAX[Variety]", "Variety is at its maximum: +15 %." },
+                { "SkiResort.Hub.RECEIPT_TIP_MAX[Variety]", "Variety is at its maximum: +15%." },
                 { "SkiResort.Hub.RECEIPT_TIP_MAX[Vertical]", "The vertical bonus is at its maximum." },
                 { "SkiResort.Hub.RECEIPT_TIP_MAX[School]", "The ski school adds its full 12." },
                 { "SkiResort.Hub.RECEIPT_TIP_MAX[Parks]", "Terrain parks add their full 24." },
@@ -1904,7 +1910,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SKI_DAYS_TIP[Off]", "Locals who ski and Tourists who ski are both 0 in Options." },
                 { "SkiResort.Hub.SKI_DAYS_TIP[NoLodge]", "Needs an active lodge within {DIST} of trails or stations, with a road or a cat track. The Hut and Summit need neither." },
                 { "SkiResort.Hub.SKI_DAYS_TIP[Runs]", "To raise the skier room, draw more or bigger trails. A green trail holds 3 times a black one, a natural trail half as much." },
-                { "SkiResort.Hub.SKI_DAYS_TIP[Lodges]", "To raise the skier room, build more or bigger lodges. Powder adds up to 25 %." },
+                { "SkiResort.Hub.SKI_DAYS_TIP[Lodges]", "To raise the skier room, build more or bigger lodges. Powder adds up to 25%." },
                 // The Overview tourism group (hubText.ts HUB_LOC / HUB_FMT).
                 { "SkiResort.Hub.SPEND_ROW", "Tourist spending drawn" },
                 { "SkiResort.Hub.SPEND_TIP", "Estimate: this ski area's share of what tourists spend in the city each month." },
@@ -1920,7 +1926,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TOURISTS_ROW", "Tourists in the city" },
                 { "SkiResort.Hub.TOURISTS_TIP", "The average over the last game day. The count rises toward evening and falls at night, by about a fifth." },
                 { "SkiResort.Hub.TOURISTS_TIP[Weather]", "The game's Tourism view shows this hour's weather. It only changes how many new tourists arrive." },
-                { "SkiResort.Hub.TOURISTS_TIP[Snow]", "Snowfall raises it by up to 30 %. A storm or deep cold lowers it by up to 30 %. Winters average near 0." },
+                { "SkiResort.Hub.TOURISTS_TIP[Snow]", "Snowfall raises it by up to 30%. A storm or deep cold lowers it by up to 30%. Winters average near 0." },
                 { "SkiResort.Hub.TOURISTS_TIP[TO]", "Tourism Overhaul handles the arrivals in this city, so the weather effect changes nothing here." },
                 { "SkiResort.Hub.HOTEL_ROW", "Staying at resort hotels" },
                 { "SkiResort.Hub.BONUS_VALUE", "+{PCT} (of {CAP})" },
@@ -1943,7 +1949,7 @@ namespace SkiResortMod
                 // note wraps; hubText.ts holds the same text). The off-season fact: OffSeasonStaffSystem halves lodge
                 // and school staff while the Options setting is on. A deactivated lodge's cost (vanilla upkeep x0.1, no wages,
                 // CityServiceBudgetSystem.cs:398-411) left the note: its info panel shows it.
-                { "SkiResort.Hub.TICKETS_NOTE[NothingOpen]", "No lift tickets: no trail is open" },
+                { "SkiResort.Hub.TICKETS_NOTE[NothingOpen]", "No trail is open, so trams sell rides at half the ticket price" },
                 { "SkiResort.Hub.TICKETS_NOTE[NotKnownYet]", "Lift tickets: checking the trails" },
                 { "SkiResort.Hub.SECTION[Money]", "Finances" },
                 { "SkiResort.Hub.MONEY_TICKETS[Off]", "Lift tickets: off" },
@@ -1993,15 +1999,15 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_TIP[LodgeSpend]", "What paying ski guests spend at the lodges. Per guest: Options." },
                 { "SkiResort.Hub.UNLINKED_MONEY", "Trails and lifts that are not linked earn nothing. Their upkeep is still charged." },
                 // The school and patrol tiles, the luxury tiers, the pickers. CG-T6
-                // derives "+12", "20 %" (School), "1 km", "15 %", "70 %" (Patrol) and "40" (the luxury PriceTolerance) from SkiCatalog.
+                // derives "+12", "20%" (School), "1 km", "15%", "70%" (Patrol) and "40" (the luxury PriceTolerance) from SkiCatalog.
                 { "SkiResort.Hub.BUILD_SHORT[School]", "Teaches on green trails and cat tracks." },
                 { "SkiResort.Hub.BUILD_SHORT[School]@EU", "Teaches on green and blue trails and cat tracks." },
                 { "SkiResort.Hub.BUILD_SHORT[Depot]", "Ski days start here, in town." },
                 { "SkiResort.Hub.BUILD_TIP_DEPOT", "1,500 per month + 300 per km (straight line) to the nearest hill lodge. No skier room, no score." },
                 { "SkiResort.Hub.BUILD_SHORT[Patrol]", "Covers the steep trails nearby." },
-                { "SkiResort.Hub.BUILD_TIP_SCHOOL", "+12 score while a <icon:green> trail or cat track is <icon:openpatchy>. Residents ski 20 % more often." },
+                { "SkiResort.Hub.BUILD_TIP_SCHOOL", "+12 score while a <icon:green> trail or cat track is <icon:openpatchy>. Residents ski 20% more often." },
                 { "SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", "Needs a road, or a cat track within {DIST} linked to a road lodge or bus depot. A cat track brings utilities, not guests." },
-                { "SkiResort.Hub.BUILD_TIP_PATROL", "Within {DIST}, <icon:black> and <icon:dblack> trails score 15 % more. Trails there without a lift still score at least 70 %." },
+                { "SkiResort.Hub.BUILD_TIP_PATROL", "Within {DIST}, <icon:black> and <icon:dblack> trails score 15% more. Trails there without a lift still score at least 70%." },
                 { "SkiResort.Hub.BUILD_TIP_LUXURY", "Luxury lodge. Ski days come in full numbers at any lift ticket price up to {FULL}." },
                 { "SkiResort.Hub.LIFT_TYPE[fixedGrip]", "Fixed-grip" },
                 { "SkiResort.Hub.LIFT_TYPE[detachable]", "Detachable" },
@@ -2075,6 +2081,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.DOCK[CreateShort]", "Too short" },
                 { "SkiResort.Hub.DOCK[CreateHighway]", "Crosses a highway" },
                 { "SkiResort.Hub.DOCK[FamilyEmpty]", "Nothing to build in this group yet." },
+                { "SkiResort.Hub.BUILD_LEAD", "Build" },
                 { "SkiResort.Hub.DOCK_FMT[More]", "More options ({N})" },
                 { "SkiResort.Hub.DOCK_FMT[Key]", "Key: {KEY}" },
                 { "SkiResort.Hub.BUILD_LABEL[Trees]", "Trees" },
@@ -2145,7 +2152,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM[StationsTopOnly]", "{NAME}: no base station yet" },
                 { "SkiResort.Hub.PROBLEM[LiftChairsStopped]", "{NAME}: chairs stopped" },
                 // C# HubProblemCode LiftNoRiders (Detail = LiftFeed): the lift runs but no skier can reach its base.
-                { "SkiResort.Hub.PROBLEM[LiftNoRidersWay]", "{NAME}: no trail or lift reaches its base" },
+                { "SkiResort.Hub.PROBLEM[LiftNoRidersWay]", "{NAME}: no lodge sends skiers to it, and no trail from another lift ends at its base" },
                 { "SkiResort.Hub.PROBLEM[LiftNoRidersUnfed]", "{NAME}: reached only from lifts without riders" },
                 // C# HubProblemCode MixedLiftTypes and SummitLodgeNotLiftServed.
                 { "SkiResort.Hub.PROBLEM[MixedLiftTypes]", "{NAME} mixes lift types" },
@@ -2173,7 +2180,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_MORE_ONE", "1 more problem" },
                 { "SkiResort.Hub.PROBLEM_TIP[NoLift]", "A trail scores {PCT} until a running lift reaches its top: within {DIST} of the line, at most {RISE} above the top station." },
                 { "SkiResort.Hub.PROBLEM_TIP[RunsUnserved]", "Each scores {PCT} until a running lift reaches its top: within {DIST} of the line, at most {RISE} above the top station." },
-                { "SkiResort.Hub.PROBLEM_GAIN[Efficiency]", "To raise the attraction to {FULL}, raise efficiency to 100 %." },
+                { "SkiResort.Hub.PROBLEM_GAIN[Efficiency]", "To raise the attraction to {FULL}, raise efficiency to 100%." },
                 { "SkiResort.Hub.PROBLEM_GAIN[Lodge]", "To raise the attraction to {A}, build a lodge." },
                 { "SkiResort.Hub.PROBLEM_GAIN[LodgesOn]", "To raise the attraction to {A}, activate them." },
                 { "SkiResort.Hub.PROBLEM_GAIN[SummitServed]", "To raise the attraction to {A}, reach them all." },
@@ -2231,6 +2238,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY_TIP[Groomed]", "Trails the groomers passed since the lifts closed yesterday, of the trails they can groom." },
                 { "SkiResort.Hub.TODAY[Rides]", "Lift rides" },
                 { "SkiResort.Hub.TODAY_TIP[Rides]", "Boardings on this ski area's lifts today." },
+                { "SkiResort.Hub.TODAY[Lessons]", "Lessons booked" },   // booked at the gate, while Skiers today counts at the first lift top
+                { "SkiResort.Hub.TODAY_TIP[Lessons]", "Booked at the gate. A guest counts as a skier at the first lift top, so early in the day lessons can outnumber skiers." },
                 { "SkiResort.Hub.TODAY[Vertical]", "Vertical skied" },
                 { "SkiResort.Hub.TODAY_TIP[Vertical]", "The rise of every lift ride today, added up, as resorts count it." },
                 { "SkiResort.Hub.TODAY[Busiest]", "Busiest lift" },
@@ -2276,6 +2285,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY_FMT[DayTip]", "A ski day ends at {TIME}, so at night this card shows the day that just ended." },
                 { "SkiResort.Hub.TODAY_FMT[Summer]", "The lifts are closed for the summer. The ski season can open in {MONTH}." },
                 { "SkiResort.Hub.TODAY_FMT[SummerTram]", "Only trams are open in summer, for sightseeing. The ski season can open in {MONTH}." },
+                { "SkiResort.Hub.TODAY_FMT[Autumn]", "The ski season can open in {MONTH}." },
+                { "SkiResort.Hub.TODAY_FMT[AutumnTram]", "Only trams are open, for sightseeing. The ski season can open in {MONTH}." },
                 { "SkiResort.Hub.TODAY_EVENT[NoPower]", "{NAME} stopped: no power" },
                 { "SkiResort.Hub.TODAY_EVENT[PowerBack]", "{NAME} running again" },
                 { "SkiResort.Hub.TODAY_EVENT[TrailThin]", "{NAME} closed: thin snow" },
@@ -2339,14 +2350,13 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY_EVENT[RoadClearMore]", "Avalanche debris cleared from {N} roads" },
                 { "SkiResort.Hub.TODAY_EVENT[Sweep]", "Evening sweep: {N} of {TOTAL} trails swept" },
                 { "SkiResort.Hub.TODAY_FMT[SweepCalledIn]", "Patrollers called in from home tonight: {N}" },
-                { "SkiResort.Hub.RECEIPT_FMT[Diminishing]", "Diminishing returns: {SUM} counts as {TERRAIN}" },
-                { "SkiResort.Hub.RECEIPT_FMT[DiminishingTip]", "Terrain value = {K} × the square root of {SUM}: four times the points give twice the value." },
+                { "SkiResort.Hub.RECEIPT_FMT[DiminishingTip]", "{K} × the square root of {SUM} = {TERRAIN}. Four times the sum gives twice the points." },
                 { "SkiResort.Hub.TILE_TIP_FULL", "At full efficiency: {N}" },
                 { "SkiResort.Hub.TILE_TIP_STAFFING", "Efficiency now: {PCT}" },
                 { "SkiResort.Hub.TILE_TIP_PARTLY", "Patchy: {N}" },
                 { "SkiResort.Hub.TILE_TIP_UNFINISHED", "Not complete yet: {N}" },
                 { "SkiResort.Hub.TILE_TIP_LAST", "{MONTH}: {N}" },
-                { "SkiResort.Hub.SCORE_BAR_TIP", "{NOW} now, {FULL} at full efficiency, out of 200." },
+                { "SkiResort.Hub.SCORE_BAR_TIP", "{NOW} now, {FULL} at full efficiency, out of 200. A park is about 10, a tourist attraction 50, a landmark 120." },
                 { "SkiResort.Hub.RECEIPT_TIP_LODGES", "Active lodges: {N}" },
                 { "SkiResort.Hub.RECEIPT_PARTS", "(trails {RUNS} + lifts {LIFTS}) × variety {VARIETY} × vertical {VERTICAL}" },
                 // The parts line with the school term and the lodge base's best lodge
@@ -2358,10 +2368,9 @@ namespace SkiResortMod
                 // equation (HubRules.Terrain = K × sqrt(S)); {TERRAIN} = ResortLive.terrain.
                 { "SkiResort.Hub.RECEIPT_ROOT", "{K} × the square root of the line above = {TERRAIN}" },
                 { "SkiResort.Hub.RECEIPT_TIP_LODGE_BEST", "Best tier: {NAME}." },
-                { "SkiResort.Hub.RECEIPT_TIP[Vertical]", "+1 % per {STEP} between the lowest and highest <icon:openpatchy> trail, up to double at {TOP}. Now: {M}." },
+                { "SkiResort.Hub.RECEIPT_TIP[Vertical]", "+1% per {STEP} between the lowest and highest <icon:openpatchy> trail, up to double at {TOP}. Now: {M}." },
                 { "SkiResort.Hub.RECEIPT_OPEN", "Open now: {PCT}" },
                 { "SkiResort.Hub.RECEIPT_TIP[Open]", "Closed trails add nothing and patchy trails add part of their value. With every trail fully open, trails would add {FULL}." },
-                { "SkiResort.Hub.RECEIPT_TIMES", "× {PCT}" },
                 { "SkiResort.Hub.DIFF_TIP_PENDING", "Being rated: {N}" },
                 { "SkiResort.Hub.DIFF_TIP_UNRATEABLE", "Cannot be rated: {N}" },
                 { "SkiResort.Hub.AREA_HA", "{HA} ha" },
@@ -2380,7 +2389,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RUN_OPEN[Open]", "Open · {PCT}" },
                 { "SkiResort.Hub.RUN_OPEN[Snow]", "Snow: {PCT} of it has at least {KEEP} of snow" },   // a trail a hazard keeps shut
                 { "SkiResort.Hub.RUN_OPEN[Partly]", "Patchy: {PCT} of it has enough snow to ski" },
-                { "SkiResort.Hub.RUN_OPEN[Closed]", "Closed: {PCT} of it has {OPEN} of snow. It opens at 60 %" },
+                { "SkiResort.Hub.RUN_OPEN[Closed]", "Closed: {PCT} of it has {OPEN} of snow. It opens at 60%" },
                 { "SkiResort.Hub.RUN_OPEN[ClosedGap]", "Closed: {PCT} of it has {OPEN} of snow" },
                 { "SkiResort.Hub.RUN_GAP[Bottom]", "The snow is too thin at the bottom." },
                 { "SkiResort.Hub.RUN_GAP[Partway]", "The snow is too thin partway down." },
@@ -2584,7 +2593,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RUN_TYPE[CatTrack]", "Cat track" },
                 { "SkiResort.Hub.BUILD_SHORT[Groomed]", "Snow laid whenever it freezes. Scores more on easy trails." },
                 { "SkiResort.Hub.BUILD_SHORT[Snowmaking]", "Snow guns open it earlier and keep it open longer." },
-                { "SkiResort.Hub.BUILD_SHORT[Night]", "Floodlit snowmaking trail: scores 25 % more." },
+                { "SkiResort.Hub.BUILD_SHORT[Night]", "Floodlit snowmaking trail: scores 25% more." },
                 { "SkiResort.Hub.BUILD_SHORT[Natural]", "Natural snow only, no upkeep. Easy trails score less." },
                 { "SkiResort.Hub.BUILD_SHORT[CatTrack]", "Always green. Counts as a quarter trail." },
                 { "SkiResort.Hub.BUILD_SHORT[CatTrack]@EU", "Always green or blue. Counts as a quarter trail." },

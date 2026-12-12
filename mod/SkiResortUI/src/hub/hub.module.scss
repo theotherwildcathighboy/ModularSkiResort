@@ -1290,16 +1290,45 @@ $tabH: calc(24rem * var(--fontScale));
 
 // The family grid: two rows of four labeled families on a hairline (the old tab row's place and look: the chosen one wears the highlight
 // gradient). Each family is a cs2/ui Button with theme={{ button: famButton }}, $tabH tall (T46).
+// The family row is the footer's LAST row (the footer grows upward), under the status row; the hairline moved to the Build lead.
 .famGrid {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   flex-shrink: 0;
-  margin-bottom: 5rem;
-  padding-bottom: 4rem;
-  border-bottom-style: solid;
-  border-bottom-width: 1rem;
-  border-bottom-color: var(--hubEdge);
+  margin-top: 4rem;
+}
+
+// The build half's lead at the footer's top: "BUILD" (dim, XS, uppercase like a view's section lead) and the hairline that was under
+// the family row. One line tall, so the footer is 4 rem taller than before at most.
+.buildLead {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  flex-shrink: 0;
+  height: calc(14rem * var(--fontScale));
+  margin-bottom: 4rem;
+}
+
+.buildLeadText {
+  flex-grow: 0;
+  flex-shrink: 0;
+  font-size: var(--fontSizeXS);
+  line-height: calc(14rem * var(--fontScale));
+  color: var(--hubTextDim);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.buildLeadLine {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  height: 1rem;
+  margin-left: 6rem;
+  background-color: var(--hubEdge);
 }
 
 .famRow {
@@ -1684,7 +1713,7 @@ $tabH: calc(24rem * var(--fontScale));
   flex-wrap: nowrap;
   align-items: center;
   flex-shrink: 0;
-  margin-top: 5rem;
+  margin-top: 2rem;
   height: calc(22rem * var(--fontScale));
 }
 
@@ -3102,6 +3131,14 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--hubTick);
 }
 
+// The marker at the score (hubRules.scoreTickRow), the bar's fill color, a little wider than a tick
+.tickValue {
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: 4rem;
+  background-color: var(--accentColorNormal);
+}
+
 .scoreLabels {
   display: flex;
   flex-direction: row;
@@ -3115,12 +3152,19 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--normalTextColor);
 }
 
+// A label's cell is centered on its tick (hubRules.scoreLabelCells), so a centered text sits under the tick
 .scoreLabel {
   flex-shrink: 1;
   flex-basis: 0rem;
   min-width: 0rem;
   white-space: nowrap;
-  overflow: hidden;
+  text-align: center;
+}
+
+.scoreGap {
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
 }
 
 // -- runs view (design 5.2) ---------------------------------------------------------------------------
@@ -3278,6 +3322,42 @@ $tabH: calc(24rem * var(--fontScale));
   flex-shrink: 0;
   padding-left: 10rem;
   padding-right: 10rem;
+}
+
+// The toggle columns' key, left of the Ground colors toggle: [glyph word] x 3, dim XS, one line (an overflow cuts it, never wraps)
+.toggleLegend {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  overflow: hidden;
+  font-size: var(--fontSizeXS);
+  color: var(--hubTextDim);
+}
+
+.toggleLegendItem {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  flex-shrink: 0;
+  margin-right: 10rem;
+}
+
+.toggleLegendGlyph {
+  flex-shrink: 0;
+  width: calc(12rem * var(--fontScale));
+  height: calc(12rem * var(--fontScale));
+  margin-right: 4rem;
+  background-color: var(--hubTextDim);
+}
+
+.toggleLegendWord {
+  white-space: nowrap;
 }
 
 .pisteRow .pisteToggle {

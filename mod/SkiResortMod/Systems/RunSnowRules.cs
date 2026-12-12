@@ -85,6 +85,23 @@ namespace SkiResortMod.Systems
         // thaw with 0.4-0.6 m of snow left on it.
         public const float KeepDepthM = 0.30f;
         public const float KeepNorm = KeepDepthM / SnowHeightScaleM;
+        // The natural bars of a TRAIL without snow guns (TrailOpenBarM / TrailKeepBarM): a natural trail, a bowl, a groomed trail or a
+        // cat track with its snowmaking off. A trail reads its natural snow settled (see below), and about 1 m of snowfall settles to
+        // 0.33 m: on the 3 ft bar a natural trail on a mild map never opened. Real resorts open natural terrain on 18-24 in of settled
+        // snow, so a no-gun trail opens at 20 in and keeps the gun bar's keep / open proportion (0.30 / 0.91 = 0.33) for its keep bar.
+        // A gun trail keeps 3 ft and 1 ft: its guns build the open bar in a night. A 1.0.x run area keeps 3 ft and 1 ft on the map's
+        // as-fallen depth (already about 0.33 m settled), so it is not touched. Derived only: nothing saved holds a bar.
+        public const float NaturalSkiableDepthM = 0.50f;
+        public const float NaturalKeepDepthM = 0.16f;
+
+        /// <summary>The open bar (m) of a trail with these features: SkiableDepthM (3 ft) with snowmaking on, whether its guns run now or
+        /// not (stopped at the base, too warm, raining, out of the gun season); NaturalSkiableDepthM (20 in) without (a natural trail, a
+        /// bowl, a groomed trail or a cat track with its snowmaking off, an unknown kind).</summary>
+        public static float TrailOpenBarM(RunFeatures f) => f.Snowmaking ? SkiableDepthM : NaturalSkiableDepthM;
+
+        /// <summary>The keep bar (m) of a trail with these features: KeepDepthM (1 ft) with snowmaking on, NaturalKeepDepthM (6 in)
+        /// without. Always under TrailOpenBarM of the same features.</summary>
+        public static float TrailKeepBarM(RunFeatures f) => f.Snowmaking ? KeepDepthM : NaturalKeepDepthM;
 
         // ---- Snow settling. Vanilla's snow map never settles or compacts (SnowSystem only adds and melts) and saturates at
         // kSnowHeightScale (8 m): Mt Corwen's map read 7-8 m in February (278-315 in on the hub). The map is read as snow AS FALLEN:
@@ -105,7 +122,7 @@ namespace SkiResortMod.Systems
         //     (TrailSnowRules.Step); the made pack is laid dense by the guns (400-550 kg/m3) and does not settle further.
         // Every reader of a natural depth reads the settled depth (the open and keep bars, the ice's fresh-snow test, the groomer's minimum,
         // the ribbon's depth and look key, the melt look, the hub, the snow report, the bowls) EXCEPT the gun stop and the halfpipe's snow
-        // test: they read the natural snow as fallen (the 1.0.x 2.0 m stop) once its settled depth alone holds the open bar, else the settled
+        // test: they read the natural snow as fallen (the 1.0.x 2.0 m stop) once its settled depth alone holds the trail's open bar, else the settled
         // depth (TrailSnowModel.GunNatural): the guns stop on natural snow about where they did, but never leave a trail closed with its guns
         // off (2.0 m as fallen is only 0.72 m settled). A 1.0.x run not yet converted keeps its 1.0.x rules on the map (the made snow its
         // guns inject is in the same texels) and shows LegacyShownDepthM. Nothing is saved: the first read of a load starts at
@@ -375,6 +392,26 @@ namespace SkiResortMod.Systems
                 return 1f;
             return (share - CloseBelowShare) / (OpenAtShare - CloseBelowShare);
         }
+
+        /// <summary>The open factor of an Open run whose share fell under CloseBelowShare (a trail waits for the morning check, or for
+        /// TrailSnowRules.HardCloseShare in daylight): it still counts as open, at this factor (the hub's "partly open").</summary>
+        public const float OpenFloorFactor = 0.25f;
+
+        /// <summary>THE open factor every reader takes (the score, the ticket gate, the ski days, OffSeason, the lift bill, the hub rows):
+        /// 0 unless the state is Open, so a run is open in one place only, its state. An Open run reads the ramp (OpenMultiplier), at
+        /// least OpenFloorFactor. The trails, the bowls, the 1.0.x table and the estimate all publish it.</summary>
+        public static float OpenFactor(RunSnowState state, float openShare)
+        {
+            if (state != RunSnowState.Open)
+                return 0f;
+            float m = OpenMultiplier(openShare);
+            return m > OpenFloorFactor ? m : OpenFloorFactor;
+        }
+
+        /// <summary>The open season gate on a state step of any source (a bowl, a 1.0.x run, an estimate): out of the open season
+        /// (SnowGunPlumeRules.InOpenSeason) a run that was not Open does not open; an Open one keeps its snow rule.</summary>
+        public static RunSnowState SeasonGate(RunSnowState previous, RunSnowState next, bool openSeason) =>
+            next == RunSnowState.Open && previous != RunSnowState.Open && !openSeason ? RunSnowState.Closed : next;
 
         /// <summary>A measured run's share. A closed run counts texels at the open bar (it opens at 3 ft). An open run counts them at the
         /// keep bar (it stays open on 1 ft). The first refresh of a load also counts them at the keep bar (Unknown: the label is not saved,

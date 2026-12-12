@@ -336,6 +336,16 @@ namespace SkiResortMod.Systems
         /// <summary>A static object owned by a net node this tall or more is a tower or pole to walk around (m).</summary>
         public const float TowerMinHeightM = 5f;
 
+        /// <summary>A car parking building whose meshes stand no higher than this (m above its origin) is a surface lot: walkers cross it
+        /// (a lodge beyond its lot keeps its visible walk to the line). A garage is taller and stays an obstacle,
+        /// and so does a lodge whose parking extension gives it CarParkingFacility too (its own meshes are tall).</summary>
+        public const float LotWalkTopM = 3f;
+
+        /// <summary>Whether a building is walked across, not around: a car parking facility with known meshes at most LotWalkTopM
+        /// tall.</summary>
+        public static bool WalkableBuilding(bool carParking, bool meshKnown, float meshTopM) =>
+            carParking && meshKnown && meshTopM <= LotWalkTopM;
+
         /// <summary>The door point stands this far outside the lodge's footprint (m).</summary>
         public const float DoorMarginM = 2f;
 
@@ -393,6 +403,14 @@ namespace SkiResortMod.Systems
         /// for the water surface and runs the detour search. Past the budget the ask gets no route this frame (RouteAsk.Later): the rider
         /// takes the hidden walk, as any pair without a route does, and a later ask builds it.</summary>
         public const int RouteBuildsPerFrame = 1;
+
+        /// <summary>A walk plan that found no route (mostly a route still being built: RouteOf answers Later, one build per frame) asks
+        /// again at later line passes, at most WalkPlanRetries times, while the hidden walk still lasts (without it, one deferred
+        /// build keeps the first walks of the day hidden).</summary>
+        public const int WalkPlanRetries = 6;
+
+        /// <summary>Whether a walk plan with no route asks again: tries left and hidden time left (<paramref name="hiddenLeft"/> frames).</summary>
+        public static bool RetryWalkPlan(int triesSoFar, uint hiddenLeft) => triesSoFar < WalkPlanRetries && hiddenLeft > 0u;
 
         /// <summary>Route work per simulation frame (ms):
         /// the collection and the plan steps of the build under way, all asks and the carrier system's own step together. A build that
@@ -454,19 +472,28 @@ namespace SkiResortMod.Systems
         // ------------------------------------------------------------ the carry (the gear entity in the body frame)
 
         /// <summary>An adult's right shoulder top in the body frame (x right, y up, z forward), m: the point the carried skis rest on, and
-        /// the head (a sphere) they pass. Estimates from adult proportions (shoulder height ~0.82 x a 1.77 m stature, half the shoulder
-        /// breadth inside the deltoid); UNVERIFIED against the vanilla walk clip's joints (no clip data in the repo).</summary>
-        public static readonly float3 ShoulderTop = new float3(0.15f, 1.45f, 0f), HeadCenter = new float3(0f, 1.63f, 0.03f);
+        /// the head (a sphere) they pass. Estimates from adult proportions: the acromion, half a 0.38-0.40 m shoulder breadth out, where a
+        /// real carry rests the skis beside the head (shoulder height ~0.81 x a 1.77 m stature, the shoulder line falling from the neck);
+        /// UNVERIFIED against the vanilla walk clip's joints (no clip data in the repo). A rest at x 0.15, 4 cm
+        /// beside the side of the head, reads as passing through the head from the front and the quarter views.</summary>
+        public static readonly float3 ShoulderTop = new float3(0.19f, 1.43f, 0f), HeadCenter = new float3(0f, 1.63f, 0.03f);
         public const float HeadR = 0.09f;   // an adult head breadth ~0.155 m, plus hair
+        /// <summary>The head-and-neck capsule the carried gear clears (people/CARRY-HEAD): from the neck's base on the shoulder line to the
+        /// head's center, HeadR thick, scaled with the body (CarryScale).</summary>
+        public static readonly float3 NeckBase = new float3(0f, 1.45f, 0f);
+        /// <summary>The least gap between the carried gear and the head-and-neck capsule, m at adult scale.</summary>
+        public const float CarryHeadGapM = 0.05f;
 
         /// <summary>Skis on the right shoulder (the real carry): the pair on edge, resting on the shoulder top along the walk, the bindings
         /// (the mesh origin) SkisCarryBackM behind it, the tips forward and down SkisCarryPitchDeg (a ski hangs nose-heavy from the
         /// shoulder). The roll is -90 deg, so the top sheet (the worn color, the bindings) faces outward (+x). The worn pair's base is
         /// fixed black (SKIS-POLES-ASSET-SPEC: `ski_black`); a roll of +90 would turn that base outward, the face every side camera sees.
         /// The vanilla walk clip swings both arms (ActivityType has no carry clip), so no hand holds the front: the bundle rests on the
-        /// shoulder alone. 30 deg nose down: from the game's raised camera a pair 18 deg down projects near level and a walker seen from
-        /// the side or a quarter reads as carrying it across the shoulders (wings); at 30 deg the tips visibly point at the snow ahead.</summary>
-        public const float SkisCarryPitchDeg = 30f, SkisCarryRollDeg = -90f, SkisCarryBackM = 0.14f;
+        /// shoulder alone. Nose down: from the raised camera of the game a pair 18 deg down projects near level and a walker seen from
+        /// the side or a quarter reads as carrying it across the shoulders (wings). 30 deg puts the tips at chest height ahead and
+        /// the tails towering behind the head; 20 deg is a relaxed real carry: tips ahead at about
+        /// elbow height, tails level with the head behind. The wider rest (ShoulderTop x 0.19) keeps the wings reading away.</summary>
+        public const float SkisCarryPitchDeg = 20f, SkisCarryRollDeg = -90f, SkisCarryBackM = 0.14f;
         /// <summary>The bundle's half height on edge, m: a ski's widest half width (RiderGearRules.SkiHalfWidthM).</summary>
         public const float SkisCarryHalfM = 0.0637f;
         /// <summary>The carry offset in the body frame: the bundle's lower edge touches ShoulderTop where it crosses the shoulder (z of
@@ -494,6 +521,28 @@ namespace SkiResortMod.Systems
             float3 edge0 = SkisCarryOffset + down * SkisCarryHalfM;
             float s = (z - edge0.z) / axis.z;
             return edge0.y + s * axis.y;
+        }
+
+        /// <summary>The least gap, m, between the carried skis (the bundle at its rest, a box SkiTailM..SkiTipM long, 2 x SkisCarryHalfM
+        /// tall on edge, two skis and the clamp gap thick) and the head-and-neck capsule (NeckBase to HeadCenter, HeadR) of a body of
+        /// size <paramref name="scale"/> (CarryScale: the carry offset and the body scale, the gear mesh does not). Sampled every 1 cm
+        /// along the bundle, 9 x 3 across its section.</summary>
+        public static float CarryHeadGap(float scale)
+        {
+            quaternion r = CarryRotation(false, 0f);
+            float3 axis = math.mul(r, new float3(0f, 0f, 1f)), across = math.mul(r, new float3(1f, 0f, 0f)), thick = math.mul(r, new float3(0f, 1f, 0f));
+            float3 off = SkisCarryOffset * scale, a = NeckBase * scale, b = HeadCenter * scale;
+            float half = CarryBundleGapM * 0.5f + RiderGearRules.SkiThickM, gap = float.MaxValue;
+            for (float s = -RiderGearRules.SkiTailM; s <= RiderGearRules.SkiTipM + 1e-4f; s += 0.01f)
+                for (int w = -4; w <= 4; w++)
+                    for (int t = -1; t <= 1; t++)
+                    {
+                        float3 p = off + axis * s + across * (w / 4f * SkisCarryHalfM) + thick * (t * half);
+                        float3 ab = b - a;
+                        float u = math.saturate(math.dot(p - a, ab) / math.dot(ab, ab));
+                        gap = math.min(gap, math.distance(p, a + ab * u) - HeadR * scale);
+                    }
+            return gap;
         }
 
         /// <summary>A snowboard under the right arm: on edge, nose forward and a little down, at hip height. Top sheet outward, as the

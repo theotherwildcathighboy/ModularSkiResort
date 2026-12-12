@@ -385,6 +385,67 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------ the corral
 
+        // ================================================================ the load gate: riders are seen in line before they ride
+
+        /// <summary>A line rider stands this long in its corral slot, seen, before it may move up to the load gate (frames: 5 s at sim
+        /// speed 1). Without it a ready rider boards at the next board pass (8 render frames), mostly before any line pass drew
+        /// it: riders appear on the chairs and the bases look empty while 50-80 ride.</summary>
+        public const uint LineStandFrames = 300;
+        /// <summary>The shuffle from the corral to the load gate, m/s (skiers skate forward in a lift line).</summary>
+        public const float ShuffleMps = 0.9f;
+        /// <summary>The load gate in the load point's frame: the riders of the next carrier stand side by side GatePitchM apart, GateAheadM
+        /// past the load line (the carrier comes from behind them).</summary>
+        public const float GateAheadM = 0.3f, GatePitchM = 0.6f;
+        /// <summary>The gate has two rows: the next carrier's riders at the load line, the one after them GateRowM behind; when the front
+        /// row boards, the back row steps up (GateStepUp). With one row the line's skate (about 6 s) would miss every other chair.</summary>
+        public const float GateRowM = 0.9f;
+        public const int GateRows = 2, GateMaxPlaces = 16;
+
+        /// <summary>The gate's places for a carrier of <paramref name="seats"/>: GateRows rows, at most GateMaxPlaces (0 for none).</summary>
+        public static int GatePlaces(int seats) => seats <= 0 ? 0 : math.min(seats * GateRows, GateMaxPlaces);
+
+        /// <summary>The front place a back-row rider at <paramref name="place"/> steps up to, -1 when it is in the front row.</summary>
+        public static int GateStepUp(int place, int seats) => seats > 0 && place >= seats ? place - seats : -1;
+
+        /// <summary>Gate places abreast: a carrier of more than 4 (a gondola cabin) lines up in two rows at its door, never 8 abreast.</summary>
+        public static int GateCols(int seats) => seats > 4 && seats % 2 == 0 ? seats / 2 : math.max(1, seats);
+        /// <summary>A carrier boards at the load point: within LoadLateralM of it across the travel and LoadBackM behind to LoadAheadM past it
+        /// along the travel (7 m: a gondola at sim speed 8 moves under 6 m between board passes, so none passes unseen).</summary>
+        public const float LoadLateralM = 1.5f, LoadBackM = 1.0f, LoadAheadM = 6.0f;
+        /// <summary>A ready line rider that never reached the gate in this long boards anyway (the old rule; a stuck layout must never stop
+        /// a lift). Counted and logged.</summary>
+        public const uint LineFallbackFrames = 7200;
+
+        /// <summary>Whether a line rider laid out (shown in a corral slot) at <paramref name="laidOutAt"/> (0 = not laid out) may move up to the
+        /// load gate now: it stood LineStandFrames and its place in line (<paramref name="rank"/>, 0 = the head, among those not at the gate
+        /// yet) fits the gate's free places (<paramref name="gateFree"/>).</summary>
+        public static bool ToGate(uint laidOutAt, uint now, int rank, int gateFree) =>
+            laidOutAt != 0u && AtOrAfter(now, laidOutAt + LineStandFrames) && rank >= 0 && rank < gateFree;
+
+        /// <summary>Whether a line rider may board a carrier at the load point: it stands at the gate (its shuffle ended at
+        /// <paramref name="gateAt"/>, 0 = not at the gate), or it waited LineFallbackFrames since it was ready.</summary>
+        public static bool MayBoardFromLine(uint gateAt, uint readyAt, uint now) =>
+            (gateAt != 0u && AtOrAfter(now, gateAt)) || AtOrAfter(now, readyAt + LineFallbackFrames);
+
+        /// <summary>The shuffle's frames over <paramref name="distanceM"/> at ShuffleMps (at least one frame).</summary>
+        public static uint ShuffleFrames(float distanceM) => (uint)math.max(1f, math.ceil(math.max(0f, distanceM) / ShuffleMps * FramesPerSecond));
+
+        /// <summary>Gate place <paramref name="place"/> for a carrier of <paramref name="seats"/> in the load point's frame (x across, z along
+        /// the travel): GateCols abreast centered on the lane GatePitchM apart, rows GateRowM apart from GateAheadM past the load line back.
+        /// The next carrier's group takes the first seats places, the group after it the rest (GateStepUp: the same column, one group
+        /// back).</summary>
+        public static float2 GateSpot(int place, int seats)
+        {
+            int n = math.max(1, seats), cols = GateCols(n);
+            int p = math.clamp(place, 0, GatePlaces(n) - 1);
+            int col = p % cols, row = p / cols;
+            return new float2((col - (cols - 1) * 0.5f) * GatePitchM, GateAheadM - row * GateRowM);
+        }
+
+        /// <summary>Whether a carrier at <paramref name="local"/> (its position in the load point's frame, xz) is at the load point.</summary>
+        public static bool AtLoadPoint(float2 local) =>
+            math.abs(local.x) <= LoadLateralM && local.y >= -LoadBackM && local.y <= LoadAheadM;
+
         /// <summary>Slot <paramref name="slot"/> of the line in the load point's frame (+z = the carriers' travel at the load point, uphill;
         /// +x = the loading lane's outer side, away from the down lane): a serpentine corral of lanes LaneSlots long, the first lane abreast
         /// of the load point and <paramref name="sideM"/> (LineSideM) out, so no rider stands in the terminal, under its bullwheel or in

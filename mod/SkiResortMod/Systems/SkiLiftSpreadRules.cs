@@ -180,35 +180,35 @@ namespace SkiResortMod.Systems
             if (g == null || lg == null)
                 return feed;
             SkiRunGraphRules.Reachable(g, lg, lodgeFed ?? new bool[nl], out bool[] fed, nearBases: true);
-            var wayIn = new bool[nl];
-            for (int r = 0; r < g.Exits.Length; r++)
-            {
-                foreach (RunExit e in g.Exits[r])
-                    if ((e.Kind == RunExitKind.LiftBase || e.Kind == RunExitKind.LiftRunOut) && e.Target >= 0 && e.Target < nl)
-                        wayIn[e.Target] = true;
-                if (g.NearBases != null && r < g.NearBases.Length && g.NearBases[r] != null)
-                    foreach (int l in g.NearBases[r])
-                        if (l >= 0 && l < nl)
-                            wayIn[l] = true;
-            }
-            for (int a = 0; a < nl; a++)
-                foreach (LiftLink k in lg.Links[a])
-                    if (k.Target >= 0 && k.Target < nl)
-                        wayIn[k.Target] = true;
+            var others = new bool[nl];
             for (int l = 0; l < nl; l++)
             {
                 bool lodge = lodgeFed != null && l < lodgeFed.Count && lodgeFed[l];
-                feed[l] = lodge ? LiftFeed.Lodge : fed[l] ? LiftFeed.Skiing : wayIn[l] ? LiftFeed.OnlyFromUnfed : LiftFeed.NoWayIn;
+                if (lodge || fed[l])
+                {
+                    feed[l] = lodge ? LiftFeed.Lodge : LiftFeed.Skiing;
+                    continue;
+                }
+                // a way in from ANOTHER lift (its runs, transfers, run-outs): the lift's own runs that lap back to its own base are no way
+                // in (an island lift is NoWayIn, not "reached only from lifts without riders")
+                for (int k = 0; k < nl; k++)
+                    others[k] = k != l;
+                SkiRunGraphRules.Reachable(g, lg, others, out bool[] fromOthers, nearBases: true);
+                feed[l] = WayInFromOthers(l, fromOthers) ? LiftFeed.OnlyFromUnfed : LiftFeed.NoWayIn;
             }
             return feed;
         }
+
+        /// <summary>Whether lift <paramref name="l"/> is reached from the other lifts (SkiRunGraphRules.Reachable seeded with every lift but
+        /// l): seeds stay marked, so l counts only when the spread reached it.</summary>
+        public static bool WayInFromOthers(int l, bool[] fromOthers) => fromOthers != null && l >= 0 && l < fromOthers.Length && fromOthers[l];
 
         /// <summary>The log phrase of an unfed lift's reason (the "Skiers [lifts]" line).</summary>
         public static string WhyText(LiftFeed f)
         {
             switch (f)
             {
-                case LiftFeed.NoWayIn: return "no run ends at its base and no top transfer reaches it";
+                case LiftFeed.NoWayIn: return "no lodge in reach and no run or transfer from another lift reaches its base";
                 case LiftFeed.OnlyFromUnfed: return "only runs or transfers from unfed lifts reach its base";
                 case LiftFeed.Lodge: return "a lodge feeds it";
                 case LiftFeed.Skiing: return "skiers reach it on the runs";

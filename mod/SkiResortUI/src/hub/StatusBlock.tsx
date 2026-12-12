@@ -19,13 +19,13 @@ import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { PROBLEM, REACH_CAUSE, city$, hubTriggers, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
+import { PROBLEM, REACH_CAUSE, SEASON_HINT, city$, hubTriggers, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
 import type { BuildItemId, CityStats, ProblemRow, ResortLive, ResortRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import {
   BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
-  problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, statusHint, statusVariant, statusWord, todayAvailable,
+  problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, statusHint, statusVariant, statusWord, todayAvailable, todaySummer,
 } from "./hubRules";
 import type { BandRow, ProblemClick, ProblemVariant, TodayLifts } from "./hubRules";
 import { historyBack$, problemsOpen$, view$ } from "./hubState";
@@ -44,6 +44,8 @@ function StatusSentence({ row, live, lifts, t }: { row: ResortRow | null; live: 
   if (v === "noRuns") return <>{t(HUB_LOC.statusNoRuns)}</>;
   if (v === "settling") return <>{t(HUB_LOC.statusSettling)}</>;
   if (v === "unknown" || !row || !live) return <>{"–"}</>;
+  // (critic: "Closed" with "Closed for the summer" beside it): the summer says itself here, the hint slot stays empty (statusHint)
+  if (todaySummer(live)) return <>{t(SEASON_HINT_TEXT[SEASON_HINT.ClosedForSummer] ?? STATUS_WORD.closed)}</>;
   // The Today card's lift state, one answer for both. No lift runs: never "Open". Closed for the night says when the first chair
   // goes; no lift running for any other reason reads Closed (a stopped lift stays a problem in the band).
   if (lifts.kind === "night") return <LocText entry={HUB_FMT.statusLineNight} args={{ TIME: clockText(LIFTS_OPEN_MIN, twelve) ?? "–" }} />;
@@ -80,7 +82,7 @@ function statusTip(row: ResortRow | null, live: ResortLive | null, city: CitySta
   const seasonTip = SEASON_TIP_TEXT[live.seasonHint] ?? null;
   // The hint word one layer down when the slot shows the snow. The snow pair here when the slot shows a word instead
   const hint = statusHint(row, live);
-  const seasonWord = hint !== "warn" && hint !== "season" && seasonTip ? SEASON_HINT_TEXT[live.seasonHint] ?? null : null;
+  const seasonWord = hint !== "warn" && hint !== "season" && !todaySummer(live) && seasonTip ? SEASON_HINT_TEXT[live.seasonHint] ?? null : null;
   const snowHere = hint === "powder" || hint === "warn";
   return (
     <TipLines

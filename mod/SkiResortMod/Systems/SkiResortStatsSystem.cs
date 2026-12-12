@@ -449,6 +449,10 @@ namespace SkiResortMod.Systems
 
         private byte FeedOf(Entity baseStation)
         {
+            // a lift closed for the season has no rider problem (the lift row gate, SkiResortHubUISystem.Riders FeedOf): without it
+            // the band reads "reached only from lifts without riders" in July and October
+            if (m_LiftCharge != null && m_LiftCharge.IsSeasonClosedStation(baseStation))
+                return (byte)LiftFeed.Unknown;
             if (m_Carriers == null)
                 m_Carriers = World.GetExistingSystemManaged<SkiCarrierSystem>();
             return m_Carriers != null ? m_Carriers.FeedOf(baseStation) : (byte)0;
@@ -2578,7 +2582,7 @@ namespace SkiResortMod.Systems
 
                 live.SnowPct = work.Snow.SnowPct();
                 live.SnowDepthCm = work.Snow.DepthCm();
-                live.SnowEstimated = work.Snow.AnyEstimated;
+                live.SnowEstimated = work.Snow.Estimated;   // a new trail before its first snow pass marks only its own row
                 float topTemp = SkiMath.IsFinite(work.TopM) ? HubRules.TopTempC(dayMean, work.TopM, baseHeight, lapse) : float.NaN;
                 live.TopTempKnown = !float.IsNaN(topTemp);
                 live.TopTempC = live.TopTempKnown ? topTemp : 0f;
