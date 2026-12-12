@@ -15,6 +15,7 @@ Run it headless only. Generator code never runs in the live Blender (R10):
         [--plate-number 27] [--outboard=+Y|--outboard=-Y] [--lod2 proxy|decimate] (gondola)
         [--hang 10.50|7.00] [--split]                                         (tram)
         [--split --envelope [--remap-from assets/import/cabins/B]]            (gondola, B2 v2)
+        [--split --glass gls]            (gondola, r130: clear _Gls glass + an interior, SkiGondolaCabin8D)
         [--ab DIR] [--no-validate]
 
     Shipping: --kind gondola --finish --lods --verify --export --preview --review
@@ -366,6 +367,9 @@ MATERIALS = {
     # never recolored). Unused keys never reach a bake (build_lod0 takes only the keys its parts carry),
     # so the gondola build is unchanged
     "safety":      {"albedo": (0.78, 0.47, 0.02), "slot": 0, "metal": 0.0, "rough": 0.60},
+    # r130 --glass gls only: the cabin's inside (lower-wall liner, sill ledge, ceiling), a light neutral gray so a
+    # see-through cabin reads lit and the riders stand out. Unused by the painted build (never reaches its bake)
+    "liner":       {"albedo": (0.36, 0.37, 0.38), "slot": 0, "metal": 0.0, "rough": 0.70},
 }
 
 
@@ -2509,7 +2513,7 @@ TEXPASS_MATERIALS = {
 TEXPASS_WEATHER_I = 0.20
 TEXPASS_ROLES = {"paint_body": "paint", "paint_band": "paint", "paint_roof": "paint", "paint_trim": "paint",
                  "paint_frame": "paint_steel", "paint_dark": "paint", "glass": "none", "galv": "galv",
-                 "rubber": "pad", "plate": "none", "safety": "paint"}
+                 "rubber": "pad", "plate": "none", "safety": "paint", "liner": "pad"}
 
 
 def material_specs():
@@ -4326,7 +4330,17 @@ def finish_asset(args, cfg, obj, sources, result):
         raise RuntimeError(f"{name}: after the bake expected one UV layer UVUnique, no materials, "
                            f"no color attributes; got {result['shipped_uv']}, "
                            f"{result['shipped_materials']} materials, {result['shipped_colour_attrs']}")
+    gls = ref = None
+    if cfg.get("gls"):
+        # r130 --glass gls: the baked glass faces leave the body onto <name>_Gls (no material, one UVMap, unique
+        # unwrap: cs2_submesh). `ref` keeps them for the LOD2 proxy, whose glass band samples the baked glass texels
+        import cs2_submesh
+        ref = _dup(obj, name + "GlsRef")
+        gls = cs2_submesh.split_submesh(obj, json.loads(obj.data[PART_TABLE_PROP]), cfg["gls"], "Gls")
+        result["gls_tris"] = {0: cs2_asset.tri_count(gls)}
     cs2_asset.export_fbx(obj, os.path.join(asset_dir, f"{name}.fbx"))
+    if gls is not None:
+        cs2_submesh.export_submeshes(gls, name, "Gls", asset_dir, lods=())
 
     tris = {0: cs2_asset.tri_count(obj)}
     lods = []
@@ -4337,12 +4351,22 @@ def finish_asset(args, cfg, obj, sources, result):
                      cfg["lod1_protect"])
         lod1 = mirrored_lod(lod1_fn, *lod1_args) if cfg.get("mirror_lod1") else lod1_fn(*lod1_args)
         lods.append(lod1)
-        lods.append(cfg["lod2"](obj, name))
+        lods.append(cfg["lod2"](obj if ref is None else ref, name))
+        if gls is not None:                 # the LOD1 glass: the LOD0 panes decimated like the body
+            g1 = _dup(gls, f"{name}_LOD1_Gls")
+            _decimate(g1, G_GLS["lod1_ratio"])
+            if g1.name != f"{name}_LOD1_Gls":
+                raise RuntimeError(f"--glass gls: the LOD1 glass got the name {g1.name!r}")
+            cs2_asset.export_fbx(g1, os.path.join(asset_dir, f"{g1.name}.fbx"))
+            result["gls_tris"][1] = cs2_asset.tri_count(g1)
+            _drop(g1)
         for k, lod in enumerate(lods, start=1):
             pin_height(lod, *cfg["z_range"])
             contracts[k] = cfg["contracts"](lod, k)
             tris[k] = cs2_asset.tri_count(lod)
             cs2_asset.export_fbx(lod, os.path.join(asset_dir, f"{lod.name}.fbx"))
+    if ref is not None:
+        _drop(ref)
     result["tris"] = tris
     budget = cfg["budget"](tris)
     result["budget"] = budget
@@ -4401,12 +4425,16 @@ def finish_asset(args, cfg, obj, sources, result):
         "geometry_hashes": {f"LOD{k}": v for k, v in result["hashes"].items()},
     }
     manifest.update(cfg.get("manifest_extra") or {})
+    if gls is not None:
+        manifest["submeshes"] = {"Gls": {"file": f"{name}_Gls.fbx", "lods": [1], "prefixes": list(cfg["gls"]),
+                                         "tris": {f"LOD{k}": v for k, v in result["gls_tris"].items()},
+                                         "material": "DefaultGlassDoubleSided (importer suffix _Gls)"}}
     result["manifest"] = cs2_validate.write_manifest(asset_dir, name, manifest)
 
     if not args.no_validate:
         spec = {"kind": "hanging", "lod0_cap": cfg["lod0_cap"], "lod1_ratio": 0.48,
                 "lod2_cap": cfg["lod2_cap"], "expected_lods": tuple(range(1, len(lods) + 1)),
-                "expected_submeshes": ()}
+                "expected_submeshes": ("Gls",) if gls is not None else ()}
         if not args.finish:
             spec["min_texture"] = 128       # the draft bake is 256 px by design. Only --finish output ships
         findings = cs2_validate.validate_asset_folder(asset_dir, name, spec)
@@ -4984,6 +5012,118 @@ def gondola_split_proxy(lod0, name, outboard, joint, role):
     return obj
 
 
+#: r130 (the r128 game check: the cabin windows read opaque black, the riders are invisible). --glass gls (gondola
+#: --split only): the glazing leaves the body onto <name>_Gls, the importer's DefaultGlassDoubleSided (clear, no
+#: textures: the tram hall's field-proven glass, DECISIONS 281). An alpha below 255 in BaseColor would flip the whole
+#: body to cutout, so the glass has to be its own sub-mesh. A see-through shell needs an inside: a floor, a lower-wall
+#: liner from the floor up to the sill, a sill ledge out to the shell, a ceiling, and two end benches (a real 8-seat
+#: cabin seats four a side, facing each other along the travel axis). Every inside part is single-sided and faces the
+#: cabin center. Rings come from rays cast at the built shell, so they follow its real section. The default
+#: (painted, R8) is the shipped build byte for byte.
+G_GLS = dict(
+    name="SkiGondolaCabin8D",
+    prefixes=("glass_", "doorglass_", "doorplug_"),
+    floor_z=0.06, sill_z=0.78, ceil_z=2.30,
+    # inset from the shell along each ray: floor / ceiling edge, the liner's top, the sill ledge's outer edge
+    inset_floor=0.010, inset_liner=0.035, inset_ledge=0.004, inset_ceil=0.010,
+    ring_dir=(2.00, 1.80, 0.30, 2),          # rrect_ring (L, W, r, segs): 12 ray directions
+    # bench section in the (x, z) plane at the +x end (mirrored for -x), extruded across y
+    bench=((0.50, 0.06), (0.84, 0.06), (0.98, 0.78), (0.88, 0.78), (0.79, 0.45), (0.50, 0.45)),
+    bench_half_w=0.72,
+    density=0.3,
+    lod1_ratio=0.46,
+)
+
+
+def _gls_shell_bvh(parts):
+    """The cabin shell (authoring frame) as a BVH: body, roof, trim, glass and the door parts."""
+    from mathutils.bvhtree import BVHTree
+    verts, faces = [], []
+    for o, _k in parts:
+        if o.name.startswith(("body_", "roof_", "trim_", "glass_", "door")):
+            base = len(verts)
+            verts += [o.matrix_world @ v.co for v in o.data.vertices]
+            faces += [[base + i for i in p.vertices] for p in o.data.polygons]
+    return BVHTree.FromPolygons(verts, faces)
+
+
+def _gls_ring(bvh, z, inset):
+    """12 points at height z: along each G_GLS ring direction, the shell hit minus `inset`. A ray that slips
+    through a seam retries 1 and 2 cm lower (the point keeps z)."""
+    L, W, r, segs = G_GLS["ring_dir"]
+    pts = []
+    for x, y, _z in rrect_ring(L, W, r, segs, z):
+        d = Vector((x, y, 0.0)).normalized()
+        hit = None
+        for dz in (0.0, -0.01, -0.02):
+            h = bvh.ray_cast(Vector((0.0, 0.0, z + dz)), d, 5.0)
+            if h[0] is not None:
+                hit = h[3]
+                break
+        if hit is None:
+            raise RuntimeError(f"--glass gls: no shell hit at z {z:.3f} toward ({d.x:+.3f}, {d.y:+.3f})")
+        p = d * (hit - inset)
+        pts.append((p.x, p.y, z))
+    return pts
+
+
+def _gls_inside(bvh, pts, label, margin=0.003):
+    """Every point lies inside the shell: the shell hit along the horizontal ray through it is farther out."""
+    for p in pts:
+        v = Vector((p[0], p[1], 0.0))
+        d = v.normalized()
+        h = bvh.ray_cast(Vector((0.0, 0.0, p[2])), d, 5.0)
+        if h[0] is None or h[3] < v.length + margin:
+            raise RuntimeError(f"--glass gls: {label} point {tuple(round(c, 3) for c in p)} is outside the shell "
+                               f"(shell at {None if h[0] is None else round(h[3], 3)})")
+
+
+def gondola_interior(body):
+    """The --glass gls inside (G_GLS), authoring frame, built against the finished body parts. Returns
+    [(obj, key), ...] (prefix inner_, keys liner / rubber / paint_body)."""
+    S = G_GLS
+    bvh = _gls_shell_bvh(body)
+    floor = _gls_ring(bvh, S["floor_z"], S["inset_floor"])
+    liner_top = _gls_ring(bvh, S["sill_z"], S["inset_liner"])
+    ledge_out = _gls_ring(bvh, S["sill_z"], S["inset_ledge"])
+    ceil = _gls_ring(bvh, S["ceil_z"], S["inset_ceil"])
+    # the liner band's mid-edges must stay inside the flaring skirt
+    mids = [tuple(0.5 * (a[i] + b[i]) for i in range(3)) for a, b in zip(floor, liner_top)]
+    _gls_inside(bvh, mids + floor + liner_top, "liner")
+    parts = []
+    parts.append((loft_band("inner_liner", floor, liner_top), "liner"))   # winding set below: faces the center
+    ledge = loft_band("inner_ledge", liner_top, ledge_out)  # flat ring: winding checked below
+    parts.append((ledge, "liner"))
+    parts.append((ring_cap("inner_floor", floor, up=True), "rubber"))
+    parts.append((ring_cap("inner_ceil", ceil, up=False), "liner"))
+    prof = S["bench"]
+    hw = S["bench_half_w"]
+    for sgn, tag in ((1.0, "p"), (-1.0, "n")):
+        pr = [(sgn * x, z) for x, z in prof]
+        b = extrude_profile(f"inner_bench_{tag}", pr, -hw, hw, axis="Y")
+        parts.append((b, "paint_body"))
+        _gls_inside(bvh, [(sgn * x, yy, z) for x, z in prof for yy in (-hw, hw)], f"bench {tag}")
+    for o, _k in parts:
+        apply_transform(o)
+        me = o.data
+        me.update()
+        if o.name == "inner_ledge":                         # the ledge faces up
+            if sum(p.normal.z for p in me.polygons) < 0.0:
+                me.flip_normals()
+        elif o.name == "inner_liner":                       # inward: normal . (center - face) > 0
+            if sum(Vector((-p.center.x, -p.center.y, 0.0)).dot(p.normal) for p in me.polygons) < 0.0:
+                me.flip_normals()
+        elif o.name.startswith("inner_bench_"):             # the bottom sits on the floor: buried, dropped
+            bm = bmesh.new()
+            bm.from_mesh(me)
+            bm.normal_update()
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z < -0.99], context="FACES")
+            bm.to_mesh(me)
+            bm.free()
+        me.update()
+    return parts
+
+
 def _budget_split_mesh(kind, role, tris, caps):
     """One split mesh: LOD0 / LOD2 = the measured tallies (caps), LOD1 <= 0.48 x LOD0."""
     rows = {"role": role, "LOD0": tris[0], "LOD0_cap": caps[0]}
@@ -5000,8 +5140,10 @@ def _budget_split_mesh(kind, role, tris, caps):
     return rows
 
 
-def _budget_gondola_pair(tris):
-    """The pair (body + grip) against the one-piece budget + the pin detail (BRIEF 'Budgets')."""
+def _budget_gondola_pair(tris, interior=0):
+    """The pair (body + grip) against the one-piece budget + the pin detail (BRIEF 'Budgets'). interior (r130
+    --glass gls): the inside's tris, a raise of its own on the shipped cap (<= 5 % of it, the in-round rule). The
+    caller counts the _Gls sub-mesh into `tris` (LOD0: the pair copy still holds the glass)."""
     pd, pd2 = G_SPLIT["pin_detail"], G_SPLIT["pin_detail_lod2"]
     sd, cr = G_SPLIT["segs_detail"], G_SPLIT["cap_raise"]
     if ENVELOPE:                       # the jaw cut: +12 on 2676 (+2.2 % with the 48), rule <= 5 %
@@ -5010,13 +5152,17 @@ def _budget_gondola_pair(tris):
     brief_cap = G["lod0_cap"] + pd
     if cr > 0.05 * brief_cap:
         raise RuntimeError(f"gondola split: cap raise {cr} > 5 % of the brief cap {brief_cap}")
-    cap0 = brief_cap + cr
+    if interior > 0.05 * (brief_cap + cr):
+        raise RuntimeError(f"gondola split: interior raise {interior} > 5 % of the shipped cap {brief_cap + cr}")
+    cap0 = brief_cap + cr + interior
     b0, b1 = G["lod0_band"]
-    proj = G["lod0_projection"] + pd + sd
+    proj = G["lod0_projection"] + pd + sd + interior
     rows = {"LOD0": t0, "LOD0_cap": cap0, "brief_cap": brief_cap, "cap_raise": cr,
-            "LOD0_band": [b0, b1 + pd + cr], "projection": proj,
+            "LOD0_band": [b0, b1 + pd + cr + interior], "projection": proj,
             "pin_detail": pd, "segs_detail": sd, "pin_detail_lod2": pd2}
-    ok = t0 <= cap0 and b0 <= t0 <= b1 + pd + cr and abs(t0 - proj) <= 0.10 * proj
+    if interior:
+        rows["interior_raise_r130"] = interior
+    ok = t0 <= cap0 and b0 <= t0 <= b1 + pd + cr + interior and abs(t0 - proj) <= 0.10 * proj
     if 1 in tris:
         rows["LOD1_ratio"] = round(tris[1] / t0, 3)
         ok = ok and tris[1] <= 0.48 * t0
@@ -5050,6 +5196,9 @@ def run_gondola_split(args):
     names = (shipped[0], shipped[1][:-1] + GD_ENVELOPE["letter"]) if ENVELOPE else shipped
     if EMBLEM == "mark":                        # T316: the logo is on the body; the grip keeps its name
         names = (EMBLEM_CABIN_NAMES["gondola"], names[1])
+    gls = getattr(args, "glass", "painted") == "gls"
+    if gls:                                     # r130: the see-through body is a new mesh; the grip is unchanged
+        names = (G_GLS["name"], names[1])
     nb, ng = (cs2_asset.validate_asset_name(n) for n in names)
     for n in (nb, ng):
         _lint(n)
@@ -5077,6 +5226,14 @@ def run_gondola_split(args):
     if measured["pin_detail"] != J["pin_detail"] or tb != J["body_caps"][0] or tg != J["grip_caps"][0]:
         raise RuntimeError(f"gondola split: tallies {measured} differ from G_SPLIT pin_detail "
                            f"{J['pin_detail']}, body {J['body_caps']}, grip {J['grip_caps']}")
+    interior = 0
+    if gls:                                     # r130: the inside joins the body after the shipped tallies
+        inner = gondola_interior(body)
+        assert_uv_layers(inner, stage="gondola interior")
+        interior = sum(cs2_asset.tri_count(o) for o, _k in inner)
+        body = body + inner
+        measured["interior_r130"] = interior
+        print(f"[gls] gondola interior: {len(inner)} parts, {interior} tris")
     gz0, gz1 = _world_z(grip)
     bz0, bz1 = _world_z(body)
     pz, R = joint["pz"], J["knuckle_r"]
@@ -5091,7 +5248,7 @@ def run_gondola_split(args):
     pivots = CS.pivot_numbers(joint["rope"], joint["pin"], gz0, 0.0, G["hang"], G["hang"] - G["rope"],
                               outboard_note=f"outboard authoring {args.outboard} = prefab "
                                             f"{OUTBOARD_PREFAB_X[args.outboard]}")
-    ob, src_b, table_b = build_lod0(body, nb, G_DENSITY, [])
+    ob, src_b, table_b = build_lod0(body, nb, dict(G_DENSITY, inner_=G_GLS["density"]) if gls else G_DENSITY, [])
     og, src_g, table_g = build_lod0(grip, ng, G_DENSITY, [])
     for o in (ob, og):
         lo = min(v.co.z for v in o.data.vertices)
@@ -5146,6 +5303,14 @@ def run_gondola_split(args):
                                  "note": "split body: the one-piece prefab numbers (UtilityObject, "
                                          "NetSubObjects) stay with the SkiGondolaCabin8A manifest; the "
                                          "code places the body from the pivots"})
+    if gls:
+        # r130: the glass leaves the body after the bake (finish_asset). The body caps grow by the interior only
+        bcaps = (J["body_caps"][0] + interior, J["body_caps"][1])
+        cfg_b.update(gls=G_GLS["prefixes"], lod0_cap=bcaps[0],
+                     lod1_protect=cfg_b["lod1_protect"] + ("inner_",),
+                     budget=lambda tr: _budget_split_mesh("gondola", "body", tr, bcaps),
+                     rulings=[("r130 _Gls glass (DefaultGlassDoubleSided) + interior; replaces R8 painted glass"
+                               if r == "R8 painted glass" else r) for r in cfg_b["rulings"]])
     cfg_g = _gondola_cfg(args, ng, c_grip, lambda o, nm: gondola_split_proxy(o, nm, args.outboard,
                                                                               joint, "grip"))
     cfg_g.update(role="grip", z_range=zg, keep_lods=True, tex=J["grip_tex"], margin=J["grip_margin"],
@@ -5182,8 +5347,16 @@ def run_gondola_split(args):
     finally:
         for o in lb + lg:
             _drop(o)
+    if gls:                                    # LOD0: the pair copy held the glass; LOD1: add the _LOD1_Gls
+        for k, n in (rb.get("gls_tris") or {}).items():
+            if k >= 1 and k in pair_tris:
+                pair_tris[k] += n
+        split_info["gls"] = {"submesh": f"{nb}_Gls", "prefixes": list(G_GLS["prefixes"]),
+                             "tris": {f"LOD{k}": v for k, v in (rb.get("gls_tris") or {}).items()},
+                             "interior_tris": interior,
+                             "interior": {k: v for k, v in G_GLS.items() if k not in ("name", "prefixes")}}
     split_info["pair_tris"] = {f"LOD{k}": v for k, v in pair_tris.items()}
-    split_info["pair_budget"] = _budget_gondola_pair(pair_tris)
+    split_info["pair_budget"] = _budget_gondola_pair(pair_tris, interior)
     split_info["pair_contracts_held"] = {f"LOD{k}": [r["code"] for r in rows]
                                          for k, rows in pair_rows.items()}
     for r in results:
@@ -5581,7 +5754,15 @@ def parse_args(argv):
     ap.add_argument("--emblem", choices=("glyph", "mark"), default="glyph",
                     help="T316: the logo stamped on the cabin. mark = the designer's mark (lexa_mark, logo variant 01 "
                          "without text), the cabin takes EMBLEM_CABIN_NAMES; glyph = the shipped peak + snowflake")
+    ap.add_argument("--glass", choices=("painted", "gls"), default="painted",
+                    help="r130, GONDOLA --split only: gls = the glazing as a clear _Gls sub-mesh + a modeled inside "
+                         "(floor, liner, ceiling, two end benches), the body takes G_GLS name; painted = R8, the "
+                         "shipped build byte for byte")
     args = ap.parse_args(argv)
+    if args.glass != "painted" and (args.kind != "gondola" or not args.split or args.envelope):
+        ap.error("--glass gls is a gondola --split option (not with --envelope)")
+    if args.glass == "painted":        # the shipped manifests' args stay as they were (readers use getattr)
+        del args.glass
     if args.emblem != "glyph" and not args.split:
         ap.error("--emblem mark is a --split option (it renames the split cabin)")
     if args.texpass != "off" and args.kind != "gondola":
