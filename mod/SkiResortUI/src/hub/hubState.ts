@@ -6,6 +6,7 @@
  * Panel view state is module-level bindLocalValue values that outlive the panel. cs2/ui PanelFoldout is uncontrolled
  * (index.js@726855, @730976), so foldouts read these values once, as initialExpanded.
  * sendHoverRun sends only on a change. resetHoverRun (panel mount) forgets the last value without sending, because C# resets its hover at every load.
+ * applyWorldPick: HubRoot calls it for a new worldPick seq. C# has already switched the shown area and opened the hub.
  */
 import { useEffect } from "react";
 import { reportUiError } from "./report";
@@ -13,9 +14,10 @@ import { toggledFolds } from "./hubRules";
 import { bindLocalValue, useValue } from "cs2/api";
 import type { Entity } from "cs2/utils";
 import {
-  BUNDLE_STAMP, CONTRACT_ABSENT, HUB_CONTRACT, NULL_ENTITY, STANDALONE_STAMP_PREFIX,
+  BUNDLE_STAMP, CONTRACT_ABSENT, HUB_CONTRACT, NULL_ENTITY, STANDALONE_STAMP_PREFIX, WORLD_PICK_KIND,
   buildStamp$, contract$, hubOpen$, hubTriggers, sameEntity,
 } from "../bindings";
+import type { WorldPick } from "../bindings";
 
 
 /** The trail whose Edit opened the trail tool (Entity.Null = none). While the tool is on (drawRun$.active) and
@@ -138,6 +140,20 @@ export interface FocusedRow {
 export const NO_FOCUS: FocusedRow = { kind: "none", entity: NULL_ENTITY, top: NULL_ENTITY };
 
 export const focused$ = bindLocalValue<FocusedRow>(NO_FOCUS);
+
+/** Contract 98 (r112): a world click on a trail. The Trails view with that trail picked, as a click on its row picks it, but the camera
+ *  stays (no focusRun). The cards that take the place of the view close. HubPanel keeps a picked run that runs$ does not hold yet (the
+ *  list is pushed only while the panel is open). */
+export function applyWorldPick(pick: WorldPick): void {
+  if (pick.kind !== WORLD_PICK_KIND.Trail || sameEntity(pick.entity, NULL_ENTITY)) return;
+  todayOpen$.update(false);
+  syncCardOpen$.update(false);
+  areaListOpen$.update(false);
+  problemsOpen$.update(false);
+  reshapeRun$.update(NULL_ENTITY);
+  if (view$.value !== "runs") view$.update("runs");
+  focused$.update({ kind: "run", entity: { index: pick.entity.index, version: pick.entity.version }, top: NULL_ENTITY });
+}
 
 /** Open flag used only while C# is absent */
 const localOpen$ = bindLocalValue<boolean>(false);
