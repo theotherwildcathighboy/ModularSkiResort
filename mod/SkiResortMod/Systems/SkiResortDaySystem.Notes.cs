@@ -27,7 +27,7 @@ namespace SkiResortMod.Systems
         private sealed class DayEndNote
         {
             public Entity Sign;
-            public bool SinceLoad, Capped;
+            public bool SinceLoad, Capped, GroomTonight;
             public int Skiers, Boarders, Residents, Tourists, Rides, Lessons, LevelsGained, Lunches, BusiestRides, Groomed, Groomable, NewSnowCm, Events;
             public readonly int[] Levels = new int[SkiResortDayRules.LevelCount];
             public readonly int[] NoLevel = new int[SkiResortDayRules.LevelCount];
@@ -55,6 +55,7 @@ namespace SkiResortMod.Systems
                 a.LongestWait(out WaitLift, out WaitFrames, out _);
                 Groomed = a.Groomed;
                 Groomable = a.Groomable;
+                GroomTonight = a.GroomTonight;
                 NewSnowCm = a.NewSnowCm;
                 Events = a.Events.Count + a.MoreEvents;
             }
@@ -184,7 +185,7 @@ namespace SkiResortMod.Systems
                     FormattableString.Invariant($"skiers {a.Skiers}{(a.Capped ? "+ (capped)" : "")} (levels {a.Levels[0]}/{a.Levels[1]}/{a.Levels[2]}/{a.Levels[3]}, no trail at their level {a.NoLevel[0]}/{a.NoLevel[1]}/{a.NoLevel[2]}/{a.NoLevel[3]}, ") +
                     FormattableString.Invariant($"boarders {a.Boarders}, residents {a.Residents}, tourists {a.Tourists}), rides {a.Rides}, vertical {a.VerticalM:F0} m, lessons {a.Lessons}, ") +
                     FormattableString.Invariant($"levels gained {a.LevelsGained}, lunches {a.Lunches}, busiest {SkiLog.Ent(EntityOf(a.Busiest))} ({a.BusiestRides}), longest wait {SkiResortDayRules.WaitSeconds(a.WaitFrames):F0} s at {SkiLog.Ent(EntityOf(a.WaitLift))}, ") +
-                    FormattableString.Invariant($"groomed {a.Groomed} of {a.Groomable}, new snow {a.NewSnowCm} cm, events {a.Events}"));
+                    FormattableString.Invariant($"groomed {a.Groomed} of {a.Groomable} ({(a.GroomTonight ? "after this day's close" : "the night before")}), new snow {a.NewSnowCm} cm, events {a.Events}"));
             }
             Mod.Log.Info(FormattableString.Invariant(
                 $"Day [cost] pass max {m_EndMax:F3} ms, p99 {m_EndP99:F3} ms over {m_EndPasses} passes (every 512 frames); hooks {m_EndHookCalls} calls, ") +

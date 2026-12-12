@@ -8,7 +8,7 @@
 import type { Entity } from "cs2/utils";
 import {
   BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, SKI_DAY_LIMIT, SKI_DAY_STATE,
-  TICKET_GATE, TRIP_PLANNER_UNKNOWN, entityId, sameEntity,
+  TICKET_GATE, TRAIL_KIND, TRIP_PLANNER_UNKNOWN, entityId, sameEntity,
 } from "../bindings";
 import type {
   BuildItem, BuildItemId, CityStats, LiftRow, LodgeSeatRow, ProblemRow, ResortLive, ResortRow, RunLive, RunRow, SkiDayArea, SkiDayState,
@@ -2700,4 +2700,84 @@ export function trailListOrder<T extends { number: number }>(rows: readonly T[])
     const nb = b.r.number > 0 ? b.r.number : Number.MAX_SAFE_INTEGER;
     return na !== nb ? na - nb : a.i - b.i;
   }).map((x) => x.r);
+}
+
+// ---------------------------------------------------------------- hub truth: closed states, conditions, units
+
+/** The area takes no skier now: closed for the summer, or every complete lift takes no riders (night, storm, the player's Close;
+ *  liftsTile open 0). The Trails tile then reads 0 open, never the trails' own open count under a closed status line; its tip names
+ *  the trails with snow to open. false while the lift count is unknown or the area has no complete lift. */
+export function areaShut(row: ResortRow, live: ResortLive | null): boolean {
+  if (!live) return false;
+  if (todaySummer(live)) return true;
+  const lt = liftsTile(row, live);
+  return !!lt && lt.built > 0 && lt.open === 0;
+}
+
+/** The Today card's grooming row: "Grooming tonight" once every lift closed for the night after a day with rides (the groomers' shift
+ *  after the close; C# SkiResortDayRules.GroomTonight counts from the close then), else "Groomed last night". */
+export function groomTonight(lifts: TodayLifts, rode: boolean): boolean {
+  return rode && lifts.kind === "night";
+}
+
+/** The status line's condition word, in its own fixed place before the snow pair: powder day, or a season warning (thawing, waiting for
+ *  snow, too warm). null = none. The same gates as statusHint (a linked area with trails, counts known); never in summer. */
+export function statusCondition(row: ResortRow | null, live: ResortLive | null): "powder" | "warn" | null {
+  if (!row || row.kind !== 0 || (row.runs | 0) <= 0 || !live || live.runsOpen < 0 || todaySummer(live)) return null;
+  if (live.skiDaysPowderPct >= POWDER_MARK_PCT) return "powder";
+  return SEASON_HINT_WARN.includes(live.seasonHint) ? "warn" : null;
+}
+
+/** The status line's snow pair ("64 cm · 88% covered") shows whenever a number is known, whatever the condition word says (the slot
+ *  no longer swaps between the snow and a word). Never in summer. */
+export function statusSnowShown(row: ResortRow | null, live: ResortLive | null): boolean {
+  if (!row || row.kind !== 0 || (row.runs | 0) <= 0 || !live || live.runsOpen < 0 || todaySummer(live)) return false;
+  return live.snowDepthCm >= 0 || live.snowPct >= 0;
+}
+
+/** Months the open season starts before the climate's winter (C# SnowGunPlumeRules.InOpenSeason; TodayCard's own copy). */
+export const SEASON_OPEN_MONTHS_BEFORE_WINTER = 1;
+
+/** The calendar month (0..11) the ski season opens in: the climate winter's month (the season's first month 1..12 plus the winter's
+ *  start, months into the season) less SEASON_OPEN_MONTHS_BEFORE_WINTER. -1 while unknown. The Today card's summer note reads the same. */
+export function seasonOpenMonth(l: { seasonFirstMonth: number; winterStart: number } | null | undefined): number {
+  if (!l || !(l.seasonFirstMonth >= 1) || !Number.isFinite(l.winterStart) || !(l.winterStart >= 0)) return -1;
+  return (((l.seasonFirstMonth - 1 + Math.floor(l.winterStart) - SEASON_OPEN_MONTHS_BEFORE_WINTER) % 12) + 12) % 12;
+}
+
+/** A lift row's line 2 as shown. The census variant (liftLine2), except: a closed row (the shown status Closed: held, the player's
+ *  Close, the night, a storm) or one that carries nobody (capacity -1: no power) shows its state only ("state": line 1 and the clock
+ *  say it; never "– skiers/h · no trails"); a tram open in summer reads "sightseeing" (riders, not skiers). */
+export type LiftLine2Shown = LiftLine2 | "state" | "sightseeing";
+export function liftLine2Shown(row: LiftRow, partnerPlaced: boolean, feed: number, why: number, summer: boolean): LiftLine2Shown {
+  const v = liftLine2(row, partnerPlaced, feed);
+  if (v !== "detail" && v !== "detailOne" && v !== "detailNone" && v !== "noRidersWay" && v !== "noRidersUnfed") return v;
+  const shown = liftRowShown(row.status, why);
+  if (shown.status !== LIFT_STATUS.Running || !(row.capacityPerHour >= 0)) return "state";
+  if (summer && row.type === "tram") return "sightseeing";
+  return v;
+}
+
+/** A lift row's dot: its worst state. A running lift that gets no riders (LIFT_FEED NoWayIn / OnlyFromUnfed) carries the caution tone
+ *  its line 2 has (a white dot beside a yellow "no riders" read as fine). */
+export function liftRowMark(status: number, feed: number): { ring: boolean; tone: LiftTone } {
+  const m = liftMark(status);
+  return status === LIFT_STATUS.Running && (feed === LIFT_FEED.NoWayIn || feed === LIFT_FEED.OnlyFromUnfed) ? { ring: false, tone: "warn" } : m;
+}
+
+/** The Trails list's length column, one unit for every row: miles (imperial) or kilometers, two decimals ("0.28 mi" beside "1.12 mi",
+ *  never yards beside miles). NaN for a bad length. */
+export function columnLength(m: number, imperial: boolean): number {
+  if (!Number.isFinite(m) || m < 0) return NaN;
+  return Math.round((m / (imperial ? 1609.344 : 1000)) * 100) / 100;
+}
+
+/** A Trails row drawn as a cat track (a way, a promenade): its marker is the cat-track bar, not a difficulty disc. */
+export function isCatTrackRow(r: { kind: number; trailKind: number }): boolean {
+  return r.kind === RUN_KIND.CatTrack || r.trailKind === TRAIL_KIND.CatTrack;
+}
+
+/** The Today card's danger value tone: Considerable and above in the caution color (the word alone read as calm). */
+export function dangerTone(level: number): "warn" | "none" {
+  return level >= 2 ? "warn" : "none";
 }

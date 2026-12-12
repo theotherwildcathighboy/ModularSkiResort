@@ -48,6 +48,7 @@ namespace SkiResortMod.Systems
         RoadDebris = 18,        // a slide left debris on Count streets (Subject = the first street: its Aggregated street, else the edge)
         RoadClear = 19,         // the last debris edge of that slide is clear again (Subject and Count as the RoadDebris event)
         PatrolSweep = 20,       // the evening sweep ended: Count trails swept of Total open trails (Subject = the sign)
+        DangerChange = 21,      // the area's avalanche danger word moved in lift hours: Count = the new level 0..4, Total = the old (Subject = the sign)
     }
 
     /// <summary>The roll between two day starts.</summary>
@@ -127,6 +128,10 @@ namespace SkiResortMod.Systems
         /// <summary>Snapshots, not counters (Clear keeps them): trails groomed since yesterday's close of the groomed-kind trails (-1 unknown),
         /// the summit's snowfall over the last 24 hours (whole cm, -1 unknown), trails open at the last detector pass.</summary>
         public int Groomed = -1, Groomable, NewSnowCm = -1, OpenTrails;
+        /// <summary>Groomed counts tonight's shift (SkiResortDayRules.GroomTonight), not last night's. Memory only.</summary>
+        public bool GroomTonight;
+        /// <summary>The area's avalanche danger level at the last hourly pass (0..4), -1 = not read yet. Memory only.</summary>
+        public int DangerSeen = -1;
 
         /// <summary>A skier at its first top handoff of the day here. False when it was already counted today (or the set is full).</summary>
         public bool NoteSkier(long key, int level, bool board, bool tourist, bool hasLevel)
@@ -413,12 +418,30 @@ namespace SkiResortMod.Systems
         /// <summary>Frames as seconds at 1x (the hub's waitS clock).</summary>
         public static float WaitSeconds(uint frames) => frames / (float)FramesPerSecond;
 
+        /// <summary>The day event when the area's avalanche danger word moves: both levels known (0..4), different, and in lift hours
+        /// (a night move is read at the next pass in lift hours, against the level the last event or the morning saw).</summary>
+        public static bool DangerEvent(int seen, int now, bool inLiftHours) => inLiftHours && seen >= 0 && now >= 0 && seen != now;
+
         /// <summary>The lift hours: LiftsOpenHour to the close (the night run's later close when it is open).</summary>
         public static bool InLiftHours(double hour, bool nightRunOpen) =>
             hour >= LiftsOpenHour && hour < (nightRunOpen ? NightCloseHour : CloseHour);
 
         /// <summary>"Groomed last night" counts grooming since yesterday's close (CloseHour of the previous ledger day).</summary>
         public static long GroomWindowStart(long dayStart) => dayStart - HoldFrames(RollHour + 24.0 - CloseHour);
+
+        /// <summary>"Grooming tonight" counts grooming since today's close (CloseHour of this ledger day): the night shift after the lifts close.</summary>
+        public static long GroomTonightStart(long dayStart) => dayStart + HoldFrames(CloseHour - RollHour);
+
+        /// <summary>The Today card's grooming row reads tonight's shift once the area's lifts closed after a day with rides (the hour past the
+        /// area's close: <paramref name="nightRunOpen"/> picks NightCloseHour), else last night's. The hub's twin: TodayCard groomTonight
+        /// (lifts closed for the night and rides today). A day without rides keeps "last night" (there was no day to groom after).</summary>
+        public static bool GroomTonight(double hoursIntoDay, bool nightRunOpen, int rides) =>
+            rides > 0 && hoursIntoDay >= (nightRunOpen ? NightCloseHour : CloseHour) - RollHour;
+
+        /// <summary>A grooming stamp in [<paramref name="since"/>, <paramref name="until"/>) (until &lt;= 0: no upper end). Last night's window
+        /// ends where tonight's starts, so tonight's passes never read as last night's.</summary>
+        public static bool GroomedBetween(int groomFrame, long since, long until) =>
+            GroomedSince(groomFrame, since) && (until <= 0 || (long)unchecked((uint)groomFrame) < until);
 
         /// <summary>A grooming stamp (SkiTrailSnow.m_GroomFrame, a frame cast to int; 0 = never) at or after <paramref name="since"/>.</summary>
         public static bool GroomedSince(int groomFrame, long since) =>

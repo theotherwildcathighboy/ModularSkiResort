@@ -1,5 +1,7 @@
 // The piste-map overlay draws the shown ski area's run outlines draped on the terrain in their difficulty colors. It draws only while
-// the hub is open with its Piste map toggle on (and the tree tool and the Quick runs tool off). Natural runs are dashed. The hovered run is twice as wide.
+// the hub is open with its Piste map toggle on (and the tree tool and the Quick runs tool off). Every outline is a solid line (dashed natural
+// runs read as floating bits cut by the trees). Off season (the shown area closed for the summer) the outlines draw faint
+// (PisteMapRules.SeasonAlpha): the trails stay findable for building, without a winter map over green slopes. The hovered run is twice as wide.
 // The line widths follow vanilla's zoom-scaled district border, per segment by its distance to the camera (VanillaOutline,
 // PisteMapRules.LineScale), so a trail outline is as wide as a 1.7 district border next to it.
 // It reads hub state (PisteMapVisible, ShownSign, HoveredRun), SkiGladeToolSystem.IsActive, QuickRunsToolSystem.IsActive, SkiRunCatalogSystem rows and each run's
@@ -38,7 +40,6 @@ namespace SkiResortMod.Systems
             public const float CatTrackWidthM = 0.8f;
             public const float CatTrackMaxScale = 2.5f;      // line scale cap of a cat track: 2 m per edge from about 2100 m out
             public const float HoverWidthFactor = 2f;        // the hovered run
-            public const float DashM = 20f, GapM = 12f;      // natural runs (world meters along the outline)
             public const float OutlineBlackM = 0.6f;         // white edge of black runs (× width scale)
             public const float OutlineDoubleBlackM = 1.0f;   // white edge of double-black runs
             public const float BackstopS = 5f;               // rebuild the cache at least this often while drawn (a pure move keeps the catalog hash)
@@ -125,6 +126,8 @@ namespace SkiResortMod.Systems
         internal static float[] PisteOutlineWidth => s_OutlineWidth;
 
         private SkiResortHubUISystem m_Hub;
+        private SkiResortStatsSystem m_Stats;   // the shown area's summer (the faint outlines)
+        private bool m_BuiltSummer;
         private SkiRunCatalogSystem m_Catalog;
         private SkiGladeToolSystem m_GladeTool;
         private QuickRunsToolSystem m_QuickRuns;   // the map steps aside while the Quick runs preview draws in the same colors
@@ -219,6 +222,7 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();
             m_Hub = World.GetOrCreateSystemManaged<SkiResortHubUISystem>();
+            m_Stats = World.GetOrCreateSystemManaged<SkiResortStatsSystem>();
             m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
             m_GladeTool = World.GetOrCreateSystemManaged<SkiGladeToolSystem>();
             m_QuickRuns = World.GetOrCreateSystemManaged<QuickRunsToolSystem>();
@@ -292,8 +296,8 @@ namespace SkiResortMod.Systems
             SkiLog.Armed("PisteMap", "PisteMap: ARMED — while the hub is open with its Piste map toggle on (and the tree tool off), draws " +
                          "the shown ski area's run outlines on the ground before OverlayRenderSystem (Rendering, every frame, " +
                          "paused included): color by difficulty (flat gray, green, blue, black and double black with a white " +
-                         "edge, being rated faint white, cannot be rated amber), natural runs dashed " +
-                         $"DashM={Tuning.DashM:0} m / GapM={Tuning.GapM:0} m, width BaseWidthM={Tuning.BaseWidthM:0} m × the line scale " +
+                         "edge, being rated faint white, cannot be rated amber), every run solid, faint off season (alpha x " +
+                         $"{PisteMapRules.OffSeasonAlpha:0.00}), width BaseWidthM={Tuning.BaseWidthM:0} m × the line scale " +
                          $"(r50: {PisteMapRules.TrailBorderFactor:0.##} vanilla district border wide per segment by its camera distance, cat tracks " +
                          $"{Tuning.CatTrackWidthM:0.0} m × at most {Tuning.CatTrackMaxScale:0.0}), the run " +
                          $"under the mouse in the hub's list HoverWidthFactor={Tuning.HoverWidthFactor:0}× wider; outlines cached " +
@@ -354,6 +358,7 @@ namespace SkiResortMod.Systems
                 int catalogRevision = m_Catalog.Revision;
                 string why = !m_WasVisible ? "shown" : shown != m_BuiltShown ? "ski area changed"
                            : catalogRevision != m_BuiltCatalogRevision ? "runs changed" : m_BuiltScheme != DisplayState.Scheme ? "grading changed"
+                           : m_Stats.SummerOf(shown) != m_BuiltSummer ? "season changed"
                            : now >= m_NextBackstop ? "backstop" : null;
                 m_WasVisible = true;
                 if (why != null)
@@ -380,6 +385,8 @@ namespace SkiResortMod.Systems
             long t0 = Stopwatch.GetTimestamp();
             m_Count = 0;
             m_BuiltScheme = DisplayState.Scheme;
+            m_BuiltSummer = m_Stats.SummerOf(shown);
+            float seasonAlpha = PisteMapRules.SeasonAlpha(m_BuiltSummer);
             UnityEngine.Color[] fills = PisteFill, outlines = PisteOutline;
             m_Runs = 0;
             m_Natural = 0;
@@ -413,21 +420,21 @@ namespace SkiResortMod.Systems
                 m_PieceA.Clear();
                 m_PieceB.Clear();
                 int room = Tuning.MaxSegments - m_Count;
-                bool dashed = PisteMapRules.IsDashed(row.Kind);
-                int n = room <= 0 ? 0
-                    : dashed ? PisteMapRules.DashRing(m_Ring, Tuning.DashM, Tuning.GapM, room, m_PieceA, m_PieceB)
-                    : PisteMapRules.SolidRing(m_Ring, room, m_PieceA, m_PieceB);
+                bool natural = PisteMapRules.IsDashed(row.Kind);   // counted for the log; drawn solid like the others (r133)
+                int n = room <= 0 ? 0 : PisteMapRules.SolidRing(m_Ring, room, m_PieceA, m_PieceB);
                 if (room <= 0 || n == room)
                     dropped++;   // the cap was reached (an exact fit also counts — harmless, the WARN is once per load)
                 if (n == 0)
                     continue;
                 int slot = m_Runs++;
                 m_SlotOfRun[row.Entity] = slot;
-                if (dashed)
+                if (natural)
                     m_Natural++;
                 int style = (int)PisteMapRules.StyleOf(row.Band, m_BuiltScheme, row.GradePct);   // European class by the crux
                 bool track = row.Features.IsCatTrack;
                 UnityEngine.Color fill = track ? CatTrackLine : fills[style], outline = track ? CatTrackLine : outlines[style];
+                fill.a *= seasonAlpha;
+                outline.a *= seasonAlpha;
                 float outlineWidth = track ? 0f : s_OutlineWidth[style];
                 float width = track ? Tuning.CatTrackWidthM : Tuning.BaseWidthM;
                 float maxScale = track ? Tuning.CatTrackMaxScale : PisteMapRules.MaxWidthScale;
@@ -460,7 +467,7 @@ namespace SkiResortMod.Systems
             {
                 m_FirstBuildLogged = true;
                 Mod.Log.Info($"PisteMap [build] first outline build this load: '{m_BuiltArea}' — {m_Runs} run(s) ({m_Natural} " +
-                             $"natural, dashed), {m_Count} segment(s) in {ms:F2} ms ({why})");
+                             $"natural), {m_Count} segment(s) in {ms:F2} ms ({why})");
             }
             if (dropped > 0 && !m_TruncLogged)
             {

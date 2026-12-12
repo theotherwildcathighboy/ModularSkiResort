@@ -868,6 +868,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_GROUP[LiftSectionMissing]", "Section missing: {NAMES}" },
                 { "SkiResort.Hub.TILE_TIP_POWERED", "Running with power: {N}" },
                 { "SkiResort.Hub.TILE_TIP_CLOSED", "Closed now: {N}" },   // the Trails and Lifts tiles' closed count
+                { "SkiResort.Hub.TILE_TIP_READY", "Snow to open: {N}" },  // the Trails tile while no lift takes riders
                 // The Lifts tile's complete lifts that carry nobody now (closed, no power, chairs stopped).
                 { "SkiResort.Hub.TILE_TIP_LIFTS_OFF", "Not running now: {N}" },
                 { "SkiResort.Hub.TILE_TIP_MONEY_EXACT", "Exact amount: {AMOUNT}" },
@@ -1395,10 +1396,10 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RUN_SNOW_FMT[Icy]", "Icy: {M}" },
                 { "SkiResort.Hub.LIFT_FMT[LastRide]", "Last ride {TIME}" },
                 // The lift row's clock while it takes riders (its posted last ride) and while closed for the night before any ride.
-                { "SkiResort.Hub.LIFT_FMT[Closes]", "Closes {TIME}" },
                 { "SkiResort.Hub.LIFT_FMT[Opens]", "Opens {TIME}" },
                 // Line 2 of a lift that runs but gets no riders (the reason is in its tooltip and the band).
                 { "SkiResort.Hub.LIFT_FMT[NoRiders]", "{CAP} skiers/h · no riders" },
+                { "SkiResort.Hub.LIFT_FMT[Sightseeing]", "{CAP} riders/h · sightseeing" },   // a tram open in summer
                 // The snow report.
                 { "SkiResort.Hub.SNOW_REPORT[Title]", "Snow report" },
                 { "SkiResort.Hub.SNOW_REPORT[Depth]", "Snow depth" },
@@ -2126,6 +2127,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.STATUS_LINE_ONE_EST", "{STATE} ≈" },
                 // No lift runs and at least one is closed for the night; {TIME} = the first chair.
                 { "SkiResort.Hub.STATUS_LINE_NIGHT", "Closed for the night · opens {TIME}" },
+                { "SkiResort.Hub.STATUS_LINE_SUMMER", "Closed for the summer · ski season from {MONTH}" },   // {MONTH}: the season's first month
                 { "SkiResort.Hub.STATUS_LINE_PARTLY", "{STATE} · {PARTLY} patchy" },
                 { "SkiResort.Hub.STATUS_LINE_PARTLY_ONE", "{STATE} · {PARTLY} patchy" },
                 { "SkiResort.Hub.STATUS_LINE_PARTLY_EST", "{STATE} · ≈ {PARTLY} patchy" },
@@ -2134,8 +2136,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.STATUS_TIP_TEMP", "Day average at the top of the highest trail: {TEMP}" },
                 // Status tooltip line while powder > 0.
                 { "SkiResort.Hub.STATUS_TIP_POWDER", "Fresh snow at the top: powder {PCT}. More skiers come." },
-                { "SkiResort.Hub.STATUS_SNOW", "{DEPTH} cm · {PCT}" },
-                { "SkiResort.Hub.STATUS_SNOW_IN", "{DEPTH} in · {PCT}" },  // US customary units
+                { "SkiResort.Hub.STATUS_SNOW", "{DEPTH} cm · {PCT} covered" },
+                { "SkiResort.Hub.STATUS_SNOW_IN", "{DEPTH} in · {PCT} covered" },  // US customary units
                 { "SkiResort.Hub.DOCK_STATION_FACTS", "{POWER} · {TERRAIN}" },
                 { "SkiResort.Hub.PROBLEM[LodgesSomeOff]", "Lodges deactivated: {N}" },
                 { "SkiResort.Hub.LODGES_OFF_SEASON", "Lodges closed for the off-season: {N}" },
@@ -2222,19 +2224,21 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RIDER_TIP[Local]", "Grew up here." },
                 { "SkiResort.Hub.TODAY[Title]", "Today on the mountain" },
                 { "SkiResort.Hub.TODAY[Lifts]", "Lifts" },
-                { "SkiResort.Hub.TODAY[AllRunning]", "All running" },
+                { "SkiResort.Hub.TODAY[AllRunning]", "All open" },
                 { "SkiResort.Hub.TODAY[LiftsClosed]", "Closed" },
                 { "SkiResort.Hub.TODAY[LiftsNight]", "Closed for the night" },
                 { "SkiResort.Hub.TODAY_TIP[Lifts]", "A lift stops without power or with a missing section. A lift you close counts as closed, not stopped." },
                 { "SkiResort.Hub.TODAY[LastRide]", "Last ride" },
                 { "SkiResort.Hub.TODAY_TIP[LastRide]", "Latest boarding of a day skier. A long lift stops boarding earlier." },
                 // The clock row while a lift runs (Lifts close) and while closed for the night before any ride (Lifts open).
-                { "SkiResort.Hub.TODAY[LiftsClose]", "Lifts close" },
                 { "SkiResort.Hub.TODAY_TIP[LiftsClose]", "A long lift stops boarding earlier: its row shows its own time." },
                 { "SkiResort.Hub.TODAY[LiftsOpen]", "Lifts open" },
                 { "SkiResort.Hub.TODAY_TIP[LiftsOpen]", "The first chair of the day." },
                 { "SkiResort.Hub.TODAY_TIP[NewSnow]", "Snowfall at the summit in the last 24 hours. A powder day brings more skiers." },
                 { "SkiResort.Hub.TODAY[Groomed]", "Groomed last night" },
+                // After the close on a day with rides: tonight's shift, counted from the close.
+                { "SkiResort.Hub.TODAY[GroomingTonight]", "Grooming tonight" },
+                { "SkiResort.Hub.TODAY_TIP[GroomingTonight]", "Trails the groomers passed since the lifts closed today, of the trails they can groom." },
                 { "SkiResort.Hub.TODAY_TIP[Groomed]", "Trails the groomers passed since the lifts closed yesterday, of the trails they can groom." },
                 { "SkiResort.Hub.TODAY[Rides]", "Lift rides" },
                 { "SkiResort.Hub.TODAY_TIP[Rides]", "Boardings on this ski area's lifts today." },
@@ -2286,7 +2290,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY_FMT[Summer]", "The lifts are closed for the summer. The ski season can open in {MONTH}." },
                 { "SkiResort.Hub.TODAY_FMT[SummerTram]", "Only trams are open in summer, for sightseeing. The ski season can open in {MONTH}." },
                 { "SkiResort.Hub.TODAY_EVENT[NoPower]", "{NAME} stopped: no power" },
-                { "SkiResort.Hub.TODAY_EVENT[PowerBack]", "{NAME} running again" },
+                { "SkiResort.Hub.TODAY_EVENT[PowerBack]", "{NAME} open again" },
                 { "SkiResort.Hub.TODAY_EVENT[TrailThin]", "{NAME} closed: thin snow" },
                 { "SkiResort.Hub.TODAY_EVENT[TrailBack]", "{NAME} open again" },
                 { "SkiResort.Hub.TODAY_EVENT[NewLift]", "New lift: {NAME}" },
@@ -2330,8 +2334,11 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_WHY[Debris]", "avalanche debris" },
                 { "SkiResort.Hub.LIFT_WHY[Opening]", "avalanche control" },
                 { "SkiResort.Hub.LIFT_WHY[Storm]", "storm" },
-                { "SkiResort.Hub.TODAY_EVENT[StormStop]", "{NAME} stopped: storm" },
+                { "SkiResort.Hub.TODAY_EVENT[StormStop]", "{NAME} closed: storm" },
                 { "SkiResort.Hub.TODAY_EVENT[StormOver]", "{NAME} open again: storm over" },
+                // The area's avalanche danger word moved in lift hours; {WORD} = the new word.
+                { "SkiResort.Hub.TODAY_EVENT[DangerUp]", "Avalanche danger up: {WORD}" },
+                { "SkiResort.Hub.TODAY_EVENT[DangerDown]", "Avalanche danger down: {WORD}" },
                 // The cut-off state line, the slide's roads, the injuries, the evening sweep
                 { "SkiResort.Hub.SKI_DAYS[CutOffNoRoad]", "Cut off: avalanche debris on its road" },
                 { "SkiResort.Hub.SKI_DAYS_TIP[CutOff]", "New day skiers cannot arrive until a road crew clears the debris, at most 24 hours. Skiers already here stay." },
@@ -2575,7 +2582,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SEASON_TIP[WaitingForSnow]", "Cold enough for snow or snow guns, but no trail has enough snow yet." },
                 { "SkiResort.Hub.SEASON_TIP[TooWarm]", "Too warm for snow guns. Trails reopen when it cools." },
                 { "SkiResort.Hub.SEASON_TIP[ClosedForSummer]", "No trail is open and it is too warm for snow guns: off-season. Trails reopen when it cools." },
-                { "SkiResort.Hub.LIFT_STATUS[Running]", "Running" },
+                { "SkiResort.Hub.LIFT_STATUS[Running]", "Open" },
                 { "SkiResort.Hub.LIFT_STATUS[NoPower]", "No power" },
                 { "SkiResort.Hub.LIFT_STATUS[ChairsStopped]", "Chairs stopped" },
                 { "SkiResort.Hub.LIFT_STATUS[SectionMissing]", "Section missing" },

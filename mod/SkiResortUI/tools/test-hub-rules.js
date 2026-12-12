@@ -168,12 +168,73 @@ function run(srcDir) {
     ["none", "none", "none"]);
   {
     const sb = fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8");
-    eq("T126.11 the summer sentence comes before the night and closed lift states", sb.indexOf("if (todaySummer(live)) return") > 0 && sb.indexOf("if (todaySummer(live)) return") < sb.indexOf("if (lifts.kind === \"night\")"), true);
+    eq("T126.11 the summer sentence comes before the night and closed lift states", sb.indexOf("if (todaySummer(live))") > 0 && sb.indexOf("if (todaySummer(live))") < sb.indexOf("if (lifts.kind === \"night\")"), true);
   }
   {
     // r126 (r128 D9): the Today card's lessons are booked at the gate, the skiers count at the first lift top; the row says so.
     const tc = fs.readFileSync(path.join(srcDir, "hub", "TodayCard.tsx"), "utf8");
     eq("T126.12 the Today card names its lessons row Lessons booked, with the gate-versus-lift-top tip", [tc.includes("HUB_LOC.todayLessons") && tc.includes("HUB_LOC.todayTipLessons"), !tc.includes("HUB_LOC.guestsRowLessons")], [true, true]);
+  }
+
+  {
+    // r133 hub truth and wording: the Trails tile while the area takes no skier, the grooming row, the status line's fixed condition
+    // place and labeled snow pair, the summer month, the lift rows' state-only line 2, sightseeing and worst-state dot, one length unit
+    // per Trails column, the cat-track marker, the danger tone and event, one vocabulary with the boards.
+    const LS = BIND.LIFT_STATUS, LF = BIND.LIFT_FEED, LW = BIND.LIFT_CLOSED_WHY;
+    const row5 = { kind: 0, runs: 5, liftRows: 3 };
+    const lv = (x) => Object.assign({ runsOpen: 4, runsClosed: 0, liftsComplete: 3, liftsClosed: 0, summer: false, seasonHint: 1,
+      skiDaysPowderPct: 0, snowDepthCm: 80, snowPct: 90 }, x);
+    eq("R133.1 areaShut: summer or no complete lift taking riders; a lift running or no lift known keeps the count",
+      [R.areaShut(row5, lv({})), R.areaShut(row5, lv({ liftsClosed: 3 })), R.areaShut(row5, lv({ summer: true })), R.areaShut(row5, lv({ liftsClosed: 2 })),
+        R.areaShut(row5, lv({ liftsComplete: 0, liftsClosed: 0 })), R.areaShut(row5, null)],
+      [false, true, true, false, false, false]);
+    eq("R133.2 groomTonight: all lifts closed for the night after rides; before the first ride and while open: last night",
+      [R.groomTonight({ kind: "night", stopped: 0 }, true), R.groomTonight({ kind: "night", stopped: 0 }, false), R.groomTonight({ kind: "all" }, true),
+        R.groomTonight({ kind: "closed", stopped: 0 }, true)],
+      [true, false, false, false]);
+    eq("R133.3 statusCondition: powder, then a season warning; none in summer or unknown; the snow pair shows whenever known",
+      [R.statusCondition(row5, lv({ skiDaysPowderPct: 60 })), R.statusCondition(row5, lv({ seasonHint: 3 })), R.statusCondition(row5, lv({ seasonHint: 4 })),
+        R.statusCondition(row5, lv({})), R.statusCondition(row5, lv({ summer: true, seasonHint: 3 })), R.statusCondition(row5, lv({ runsOpen: -1, seasonHint: 3 })),
+        R.statusSnowShown(row5, lv({ seasonHint: 3 })), R.statusSnowShown(row5, lv({ skiDaysPowderPct: 60 })), R.statusSnowShown(row5, lv({ summer: true })),
+        R.statusSnowShown(row5, lv({ snowDepthCm: -1, snowPct: -1 }))],
+      ["powder", "warn", "warn", null, null, null, true, true, false, false]);
+    eq("R133.4 seasonOpenMonth: the winter's month less one (TodayCard's formula), -1 while unknown",
+      [R.seasonOpenMonth({ seasonFirstMonth: 7, winterStart: 5 }), R.seasonOpenMonth({ seasonFirstMonth: 1, winterStart: 0 }),
+        R.seasonOpenMonth({ seasonFirstMonth: 0, winterStart: 5 }), R.seasonOpenMonth({ seasonFirstMonth: 7, winterStart: -1 }), R.seasonOpenMonth(null)],
+      [10, 11, -1, -1, -1]);
+    const lift = (x) => Object.assign({ status: LS.Running, state: 0, runsServed: 2, capacityPerHour: 1800, type: "fixedGrip", hasBase: true, hasTop: true }, x);
+    eq("R133.5 liftLine2Shown: closed (held, night, storm) and unpowered rows show their state only; a summer tram sightseeing",
+      [R.liftLine2Shown(lift({}), false, 0, 0, false), R.liftLine2Shown(lift({ status: LS.Closed, capacityPerHour: -1, runsServed: 0 }), false, 0, 0, false),
+        R.liftLine2Shown(lift({}), false, 0, LW.Night, false), R.liftLine2Shown(lift({}), false, 0, LW.Storm, false),
+        R.liftLine2Shown(lift({ status: LS.NoPower, capacityPerHour: -1 }), false, 0, 0, false),
+        R.liftLine2Shown(lift({ type: "tram", runsServed: 0, capacityPerHour: 1734 }), false, 0, 0, true),
+        R.liftLine2Shown(lift({ type: "tram", runsServed: 0, capacityPerHour: 1734 }), false, 0, 0, false),
+        R.liftLine2Shown(lift({}), false, LF.NoWayIn, 0, false), R.liftLine2Shown(lift({ status: LS.SectionMissing }), false, 0, 0, false)],
+      ["detail", "state", "state", "state", "state", "sightseeing", "detailNone", "noRidersWay", "sectionMissing"]);
+    eq("R133.6 liftRowMark: a running lift without riders carries the caution dot; the others keep liftMark",
+      [R.liftRowMark(LS.Running, LF.NoWayIn), R.liftRowMark(LS.Running, LF.OnlyFromUnfed), R.liftRowMark(LS.Running, 0), R.liftRowMark(LS.Closed, LF.NoWayIn)],
+      [{ ring: false, tone: "warn" }, { ring: false, tone: "warn" }, { ring: false, tone: "normal" }, { ring: false, tone: "dim" }]);
+    eq("R133.7 columnLength: one unit per column, two decimals (miles or km); a bad length NaN",
+      [R.columnLength(457, true), R.columnLength(1800, true), R.columnLength(1420, false), R.columnLength(0, false), Number.isNaN(R.columnLength(-1, true)), Number.isNaN(R.columnLength(NaN, false))],
+      [0.28, 1.12, 1.42, 0, true, true]);
+    eq("R133.8 isCatTrackRow: the cat-track run kind or trail kind",
+      [R.isCatTrackRow({ kind: BIND.RUN_KIND.CatTrack, trailKind: 0 }), R.isCatTrackRow({ kind: 0, trailKind: BIND.TRAIL_KIND.CatTrack }), R.isCatTrackRow({ kind: 3, trailKind: 2 })],
+      [true, true, false]);
+    eq("R133.9 dangerTone: Considerable and above in the caution color", [0, 1, 2, 3, 4, -1].map((d) => R.dangerTone(d)), ["none", "none", "warn", "warn", "warn", "none"]);
+    const ht = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
+    const tx = (k) => (ht.match(new RegExp("\\b" + k + ': \\["[^"]+", "([^"]*)"\\]')) || [, null])[1];
+    eq("R133.10 one vocabulary with the boards: Open, All open, Last ride, open again, closed: storm; no Closes / Lifts close entry",
+      [ht.includes('["SkiResort.Hub.LIFT_STATUS[Running]", "Open"]'), tx("todayAllRunning"), tx("todayEventPowerBack"), tx("todayEventStormStop"),
+        ht.includes("LIFT_FMT[Closes]"), ht.includes("TODAY[LiftsClose]"), tx("statusSnowIn"), tx("statusLineSummer"), tx("todayGroomingTonight")],
+      [true, "All open", "{NAME} open again", "{NAME} closed: storm", false, false, "{DEPTH} in · {PCT} covered",
+        "Closed for the summer · ski season from {MONTH}", "Grooming tonight"]);
+    const tcx = fs.readFileSync(path.join(srcDir, "hub", "TodayCard.tsx"), "utf8"), vtx = fs.readFileSync(path.join(srcDir, "hub", "ViewTiles.tsx"), "utf8");
+    const ltx = fs.readFileSync(path.join(srcDir, "hub", "LiftTable.tsx"), "utf8"), rlx = fs.readFileSync(path.join(srcDir, "hub", "RunList.tsx"), "utf8");
+    eq("R133.11 source facts: the tile reads areaShut, Today reads groomTonight and the danger tone and event, the rows read liftLine2Shown / liftRowMark, the Trails column ColumnLength",
+      [vtx.includes("areaShut(row, l) ? 0 : rt.open"), tcx.includes("groomTonight(liftsNow, rodeToday(a))"), tcx.includes("dangerTone(danger)"),
+        tcx.includes("SKI_DAY_EVENT.DangerChange"), ltx.includes("liftLine2Shown(row, partner, feed, why, summer)"), ltx.includes("liftRowMark(status, feed)"),
+        rlx.includes("<ColumnLength m={row.lengthM} />"), rlx.includes("catTrack={isCatTrackRow(row)}"), BIND.SKI_DAY_EVENT.DangerChange],
+      [true, true, true, true, true, true, true, true, 21]);
   }
 
   // T5 footer
@@ -1162,9 +1223,11 @@ function run(srcDir) {
   // prints every view's count. r114: build 3100 -> 3300 for the Safety family's Signs tile and dock (its name, its one fact, the dock's two row
   // labels: 120 characters), 3199 used plus 3 %. overview 17300 -> 17650 and lifts 2450 -> 2500 for the
   // states the hub misread (Closed for the night · opens, the closed / stopped mixes, the Lifts close / open clock rows, the no-riders
-  // problem rows and tip, the Lifts tile's not-running count): about 270 and 6 characters over, plus a small margin.
+  // problem rows and tip, the Lifts tile's not-running count): about 270 and 6 characters over, plus a small margin. r133: overview
+  // 17650 -> 18000 for the hub truth wave (the summer line with the season's month, Grooming tonight and its tip, the two danger
+  // events, the Trails tile's snow-to-open tip, "covered" on the snow pair): 17862 used plus about 1 %.
   {
-    const HUB_TEXT_BUDGET = { overview: 17650, trails: 10500, lifts: 2500, guests: 5650, buildings: 307, money: 5200, history: 2250, build: 3300, tools: 12500 };
+    const HUB_TEXT_BUDGET = { overview: 18000, trails: 10500, lifts: 2500, guests: 5650, buildings: 307, money: 5200, history: 2250, build: 3300, tools: 12500 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],

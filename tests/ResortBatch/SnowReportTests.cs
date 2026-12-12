@@ -18,12 +18,25 @@ namespace ResortBatch
             SectionHour();
             SectionSums();
             SectionRounding();
+            SectionNewShown();
             s_Check = null;
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, where, msg);
 
         private static bool Near(double a, double b, double eps) => Math.Abs(a - b) <= eps;
+
+        /// <summary>The new snow never exceeds the depth on the ground (rain on a cold night's snow, a green summit).</summary>
+        private static void SectionNewShown()
+        {
+            const string w = "SR-NEW";
+            Check(SnowReportRules.NewShownCm(5, 0) == 0, w, "5 cm fell, bare ground now: 0 (melted in the rain)");
+            Check(SnowReportRules.NewShownCm(5, 3) == 3, w, "5 cm fell, 3 cm on the ground: 3");
+            Check(SnowReportRules.NewShownCm(5, 80) == 5, w, "5 cm fell on an 80 cm base: 5");
+            Check(SnowReportRules.NewShownCm(5, -1) == 5, w, "depth unknown keeps what fell");
+            Check(SnowReportRules.NewShownCm(-1, 40) == -1, w, "unknown snowfall stays unknown");
+            Check(SnowReportRules.NewShownCm(0, 40) == 0, w, "no snowfall: 0");
+        }
 
         private static void SectionSeason()
         {
