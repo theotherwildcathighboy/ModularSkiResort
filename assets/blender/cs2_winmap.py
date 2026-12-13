@@ -1,0 +1,515 @@
+"""
+cs2_winmap.py - which vanilla interior-atlas tile a `_Win` room shows in the game (r165).
+
+Field rule (r165 probe, 2026-12-13, docs/research/field/2026-12-13/r165-warmwin/):
+  The tile is NOT the room's UV cell id. The importer numbers its rooms 0, 1, 2, ... in its own build order
+  (WindowsPostProcessor.BuildRooms, RoomIndex) and bakes that number as the "window index" into the vertex color.
+  The interior shader shows atlas tile n = RoomIndex % 16 of the keyword's 4x4 atlas: column n % 4, row n // 4 counted
+  from the BOTTOM of the atlas image (image row from the top = 3 - n // 4). The UV cell id (0-24) only decides which
+  panes form one room. Measured on one probe with four facades (room offsets 0 / 25 / 50 / 75 gave tile shifts
+  0 / 9 / 2 / 11 = the offsets mod 16), two atlases (CommercialHigh, ResidentialHigh) and three instances.
+
+  Consequence: a pool of "warm ids" cannot pick warm tiles. What decides a tile is the room's position in the
+  importer's list, which follows the `_Win` index-buffer order AFTER the import's GPU optimization
+  (FBXImporter optimizeForGPU = true -> PipelinePlugin, meshoptimizer inside). The deterministic lever that does not
+  depend on that order is the ATLAS: the keyword in the file name. Keywords whose atlas has no cold tile
+  (COLD_TILES empty) give warm panes whatever the order.
+
+The importer's room build (decompile 1.6.2 Colossal.AssetPipeline, PostProcessors.InteriorMapping):
+  1. Islands = triangles connected through shared vertices, in the order of their first triangle.
+  2. One window per island; floors from height slices (ExtractFloors); room = int(v*5)*5 + int(u*5) of the window's
+     first triangle's first vertex; later windows merge into the earliest window with the same floor + room that
+     touches or lies < 0.5 m away (union height <= 4 m); windows whose islands face different ways split and move to
+     the END of the list.
+  3. One room per window; later rooms merge into the earliest room with the same floor + room id within 2 m.
+  4. RoomIndex = position in that list.
+predict_rooms() replays steps 1-4, optionally after gpu_order() (a replay of meshoptimizer's overdraw sort as
+recalled from its source, UNVERIFIED: on lodge N it matched the three ground-floor shop windows and missed the hall
+gable by 3 rooms). Use it for previews only, never as a gate. Each LOD `_Win` mesh is imported on its own.
+
+The module is pure numpy at top level; the bpy helpers import bpy lazily.
+"""
+
+import math
+
+import numpy as np
+
+# ---------------------------------------------------------------------------------------------------------------
+# Atlas keyword and tiles
+# ---------------------------------------------------------------------------------------------------------------
+
+# SettingsImporter.cs:295-301 (1.6.2): the importer tries these substrings of the model file name in this order;
+# anything else gets the Default atlas (plus Office decoration; "Residential" names get Residential decoration).
+KEYWORD_ORDER = ("Industrial", "Office", "ResidentialHigh", "ResidentialLow", "CommercialHigh", "CommercialLow")
+KEYWORDS = KEYWORD_ORDER + ("Default",)
+
+# Cold tiles per atlas, by tile number n = RoomIndex % 16 (column n % 4, row n // 4 from the atlas BOTTOM).
+# From the shipped atlas PNGs (<CS2>/Cities2_Data/Content/Game/.ModdingToolchain/shared_assets_fallback/
+# *_InteriorAtlas.png: per-tile mean color + a look at each tile) and the r165 night shots. Cold = a cyan, blue or
+# teal room, a neon / club room, or a bare white room that glares white at night (Default). Gray shops and offices
+# count as neutral, not cold.
+COLD_TILES = {
+    "CommercialHigh": frozenset({4, 10, 11, 13}),       # 4 club lights, 10 cyan, 11 neon strips, 13 blue floor
+    "Default": frozenset({1, 9, 11, 12, 13}),           # 1 teal, 12 blue floor, 9 / 11 / 13 bare white
+    "Office": frozenset({10}),                          # 10 cyan-gray office; the rest neutral white offices
+    "ResidentialHigh": frozenset({0}),                  # 0 blue sea-view window; the rest warm-white homes
+    "ResidentialLow": frozenset({13}),                  # 13 teal-green wall; the rest lamp-lit bedrooms
+    "CommercialLow": frozenset(),                       # kiosks, cafe, book and clothes shops, wood rooms
+    "Industrial": frozenset(),                          # neutral workshops (not a lodge look)
+}
+
+# Warm / lodge-like tiles (wood, red, lamp light). Neither cold nor warm = neutral.
+WARM_TILES = {
+    "CommercialHigh": frozenset({1, 2, 3, 5, 6, 7, 8, 15}),
+    "Default": frozenset({0, 2, 3, 4, 5, 8, 10, 14, 15}),
+    "CommercialLow": frozenset({1, 2, 4, 7, 8, 9, 13, 15}),
+    "ResidentialHigh": frozenset({4, 7, 9, 10, 11, 12, 14, 15}),
+    "ResidentialLow": frozenset({0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15}),
+}
+
+
+def keyword_of(name):
+    """Interior atlas keyword the importer picks for a model file name."""
+    for k in KEYWORD_ORDER:
+        if k in name:
+            return k
+    return "Default"
+
+
+def atlas_file(keyword):
+    """File name of the vanilla atlas for a keyword (shared_assets_fallback)."""
+    return "Default_InteriorAtlas.png" if keyword == "Default" else f"{keyword}01_InteriorAtlas.png"
+
+
+def tile_of(room_index):
+    """Atlas tile of a room: (n, column, row from the TOP of the atlas image)."""
+    n = int(room_index) % 16
+    return n, n % 4, 3 - n // 4
+
+
+def is_cold(keyword, room_index):
+    return tile_of(room_index)[0] in COLD_TILES[keyword]
+
+
+def order_free_warm(keyword):
+    """True when every room of this atlas avoids the cold tiles, whatever the importer's room order."""
+    return not COLD_TILES[keyword]
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Importer replay (pure)
+# ---------------------------------------------------------------------------------------------------------------
+
+def _bounds_of(points):
+    p = np.asarray(points, dtype=float)
+    return p.min(0), p.max(0)
+
+
+def _intersects(a, b):
+    (amin, amax), (bmin, bmax) = a, b
+    return bool(np.all(amin <= bmax) and np.all(amax >= bmin))
+
+
+def _closest(a, b):
+    (amin, amax), (bmin, bmax) = a, b
+    d = 0.0
+    for i in range(3):
+        if amin[i] > bmax[i]:
+            d += (bmax[i] - amin[i]) ** 2
+        elif bmin[i] > amax[i]:
+            d += (amax[i] - bmin[i]) ** 2
+    return math.sqrt(d) if d > 0 else 0.0
+
+
+def _encap(a, b):
+    return np.minimum(a[0], b[0]), np.maximum(a[1], b[1])
+
+
+def _facing(n):
+    # Window.DetectFacing: forward +z, back -z, right +x, left -x, else 16.
+    if n[2] > 0.7072:
+        return 1
+    if -n[2] > 0.7072:
+        return 2
+    if n[0] > 0.7072:
+        return 4
+    if -n[0] > 0.7072:
+        return 8
+    return 16
+
+
+def _norm(v):
+    L = float(np.linalg.norm(v))
+    return v / L if L > 0 else v
+
+
+class _Slice:
+    def __init__(self, w):
+        self.bounds = (w.bounds[0].copy(), w.bounds[1].copy())
+        self.miny, self.maxy = float(w.bounds[0][1]), float(w.bounds[1][1])
+        self.windows = [w]
+        self._buffer()
+
+    @property
+    def height(self):
+        return self.maxy - self.miny
+
+    def _buffer(self, eps=0.05):
+        h = self.height
+        if h > 1.75:
+            self.bmax = max(eps, (2.5 - h) * 0.5)
+            self.bmin = max(eps, (2.5 - h) * 0.5)
+        elif h > 1.0:
+            self.bmax = max(eps, (2.5 - h) * 0.4)
+            self.bmin = max(eps, (2.5 - h) * 0.6)
+        else:
+            self.bmax = max(eps, (2.5 - h) * 0.2)
+            self.bmin = max(eps, (2.5 - h) * 0.8)
+
+    def _take(self, s, lo, hi):
+        self.maxy, self.miny = hi, lo
+        for w in s.windows:
+            self.bounds = _encap(self.bounds, w.bounds)
+            self.windows.append(w)
+        s.windows = []
+
+    def conservative_merge(self, s, floor_h):
+        if self.maxy < s.miny or self.miny > s.maxy:
+            return False
+        hi, lo = max(self.maxy, s.maxy), min(self.miny, s.miny)
+        if hi - lo > self.height and hi - lo > floor_h:
+            return False
+        if not _intersects(self.bounds, s.bounds) and not _closest(self.bounds, s.bounds) <= 3.0:
+            return False
+        self._take(s, lo, hi)
+        self._buffer()
+        return True
+
+    def merge(self, s, floor_h):
+        if not self.windows or not s.windows:
+            return False
+        # Slice.Merge compares EstimatedFloorMin > EstimatedFloorMax of ITSELF (decompile as written).
+        if self.maxy + self.bmax < s.miny - s.bmin or self.miny - self.bmin > self.maxy + self.bmax:
+            return False
+        hi, lo = max(self.maxy, s.maxy), min(self.miny, s.miny)
+        if hi - lo > self.height and hi - lo > floor_h:
+            return False
+        self._take(s, lo, hi)
+        self._buffer(0.0)
+        return True
+
+
+def _scored(cur, tgt):
+    d = _closest(cur.bounds, tgt.bounds)
+    if d < 5.0:
+        if cur.bounds[1][1] < tgt.bounds[0][1]:
+            return tgt.bounds[0][1] - cur.bounds[1][1]
+        if cur.bounds[0][1] > tgt.bounds[1][1]:
+            return cur.bounds[0][1] - tgt.bounds[1][1]
+        return 0.0
+    return d
+
+
+def _extract_floors(windows, floor_h):
+    sl = sorted((_Slice(w) for w in windows), key=lambda s: s.miny)    # .NET List.Sort is unstable on ties
+    for num in range(len(sl) - 1, -1, -1):
+        for i in range(num):
+            if sl[i].conservative_merge(sl[num], floor_h):
+                del sl[num]
+                break
+    scored = []
+    for num2 in range(len(sl) - 1, -1, -1):
+        for j in range(num2):
+            d = _scored(sl[j], sl[num2])
+            if 20.0 >= d:
+                scored.append((d, sl[j], sl[num2]))
+    scored.sort(key=lambda t: t[0])
+    for _, tgt, src in scored:
+        tgt.merge(src, floor_h)
+    sl = [s for s in sl if s.windows]
+    for num3 in range(len(sl) - 1, -1, -1):
+        for num4 in range(num3):
+            if sl[num4].merge(sl[num3], floor_h):
+                del sl[num3]
+                break
+    for k, s in enumerate(sl):
+        for w in s.windows:
+            w.floor = k
+
+
+class _Window:
+    def __init__(self, islands, tri_bounds):
+        self.islands = list(islands)
+        b = None
+        for isl in self.islands:
+            for t in isl:
+                b = tri_bounds[t] if b is None else _encap(b, tri_bounds[t])
+        self.bounds = b
+        self.floor = -1
+        self.room = -1
+        self.empty = False
+        self.normal = None
+
+    @property
+    def tris(self):
+        for isl in self.islands:
+            yield from isl
+
+    def merge(self, w):
+        if self.empty or w.empty or self.floor != w.floor or self.room != w.room:
+            return False
+        if _intersects(w.bounds, self.bounds) or _closest(w.bounds, self.bounds) < 0.5:
+            lo = min(self.bounds[0][1], w.bounds[0][1])
+            if max(self.bounds[1][1], w.bounds[1][1]) - lo > 4.0:
+                return False
+            self.bounds = _encap(self.bounds, w.bounds)
+            self.islands += w.islands
+            w.empty, w.islands = True, []
+            return True
+        return False
+
+
+def _update_cache(tri, ts, cache_size, stamp):
+    misses = 0
+    for v in tri:
+        if stamp[0] - ts.get(v, 0) > cache_size:
+            ts[v] = stamp[0]
+            stamp[0] += 1
+            misses += 1
+    return misses
+
+
+def gpu_order(positions, tris, threshold=1.05, cache_size=16):
+    """Triangle order after meshoptimizer's overdraw pass (meshopt_optimizeOverdraw, as recalled from its source:
+    hard clusters start at full 3-miss triangles of a 16-entry cache, soft clusters split at the cluster ACMR x
+    threshold, then a stable counting sort of the clusters by an 11-bit key, the most outward-facing first: key =
+    dot(cluster area centroid - mesh index centroid, cluster normal)). The vertex-cache pass is taken as order-
+    preserving (it is for disjoint patches). UNVERIFIED against the game's PipelinePlugin; the r165 field shots
+    matched it only in part (see the module doc). Returns a list of input triangle numbers in output order."""
+    P = np.asarray(positions, dtype=float)
+    T = np.asarray(tris, dtype=int).reshape(-1, 3)
+    n = len(T)
+    if n == 0:
+        return []
+    ts, stamp, hard = {}, [cache_size + 1], []
+    for i in range(n):
+        m = _update_cache(T[i], ts, cache_size, stamp)
+        if i == 0 or m == 3:
+            hard.append(i)
+    ts, stamp, soft = {}, [0], []
+    for it, start in enumerate(hard):
+        end = hard[it + 1] if it + 1 < len(hard) else n
+        stamp[0] += cache_size + 1
+        cm = sum(_update_cache(T[i], ts, cache_size, stamp) for i in range(start, end))
+        thr = threshold * (cm / float(end - start))
+        soft.append(start)
+        stamp[0] += cache_size + 1
+        rm = rf = 0
+        for i in range(start, end):
+            rm += _update_cache(T[i], ts, cache_size, stamp)
+            rf += 1
+            if rm / float(rf) <= thr:
+                soft.append(i + 1)
+                stamp[0] += cache_size + 1
+                rm = rf = 0
+        if soft[-1] != start:
+            soft.pop()
+    mesh_c = P[T.reshape(-1)].mean(0)
+    data = []
+    for k, start in enumerate(soft):
+        end = soft[k + 1] if k + 1 < len(soft) else n
+        area_sum, cen, nrm = 0.0, np.zeros(3), np.zeros(3)
+        for i in range(start, end):
+            p0, p1, p2 = P[T[i]]
+            c = np.cross(p1 - p0, p2 - p0)
+            a = float(np.linalg.norm(c))
+            cen += (p0 + p1 + p2) * (a / 3.0)
+            nrm += c
+            area_sum += a
+        cen = cen / area_sum if area_sum > 0 else cen
+        L = float(np.linalg.norm(nrm))
+        nrm = nrm / L if L > 0 else nrm
+        data.append(float(np.dot(cen - mesh_c, nrm)))
+    dmax = max([1e-3] + [abs(d) for d in data])
+    bits = 11
+    scale = (1 << bits) - 1
+    keys = []
+    for d in data:
+        v = 0.5 - 0.5 * (d / dmax)
+        v = min(max(v, 0.0), 1.0)
+        keys.append(int(v * scale + 0.5) & scale)
+    order = sorted(range(len(soft)), key=lambda k: keys[k])      # stable, like the counting sort
+    out = []
+    for k in order:
+        start = soft[k]
+        end = soft[k + 1] if k + 1 < len(soft) else n
+        out.extend(range(start, end))
+    return out
+
+
+def predict_rooms(positions, normals, uvs, tris, floor_h=3.0, max_window_distance=2.0, optimize=True):
+    """Replay the importer's room build on one `_Win` mesh (optimize=True first replays the GPU reorder, gpu_order).
+
+    positions / normals: (V, 3) in the importer frame (meters, Y up; mirroring does not change the result).
+    uvs: (V, 2). tris: (T, 3) vertex indices in index-buffer order (vertices already split per UV like the game's
+    mesh). Returns a list of rooms in RoomIndex order: dicts {index, cell, floor, tris: [triangle numbers]}."""
+    P = np.asarray(positions, dtype=float)
+    N = np.asarray(normals, dtype=float)
+    UV = np.asarray(uvs, dtype=float)
+    T0 = np.asarray(tris, dtype=int).reshape(-1, 3)
+    perm = gpu_order(P, T0) if optimize else list(range(len(T0)))
+    T = T0[perm] if len(perm) else T0
+    tri_bounds = [_bounds_of(P[t]) for t in T]
+    # 1. islands through shared vertex indices, in first-triangle order (iterative Island.RecursiveAdd)
+    by_vert = {}
+    for ti, t in enumerate(T):
+        for v in t:
+            by_vert.setdefault(int(v), []).append(ti)
+    added = np.zeros(len(T), dtype=bool)
+    islands = []
+    for ti in range(len(T)):
+        if added[ti]:
+            continue
+        isl, stack = [], [ti]
+        added[ti] = True
+        while stack:
+            cur = stack.pop()
+            isl.append(cur)
+            for v in T[cur]:
+                for nb in by_vert[int(v)]:
+                    if not added[nb]:
+                        added[nb] = True
+                        stack.append(nb)
+        isl.sort()
+        islands.append(isl)
+    # 2. windows
+    windows = [_Window([isl], tri_bounds) for isl in islands]
+    _extract_floors(windows, floor_h)
+    for w in windows:
+        first = w.islands[0][0]
+        u, v = UV[T[first][0]] * 5.0
+        w.room = int(v) * 5 + int(u)
+    for num in range(len(windows) - 1, -1, -1):
+        for i in range(num):
+            if windows[i].merge(windows[num]):
+                del windows[num]
+                break
+
+    def calc_normal(w):
+        s = np.zeros(3)
+        for t in w.tris:
+            for v in T[t]:
+                s += _norm(N[v])
+        w.normal = _norm(s)
+
+    for w in windows:
+        calc_normal(w)
+    split_out = []
+    for num2 in range(len(windows) - 1, -1, -1):
+        w = windows[num2]
+        if len(w.islands) == 1:
+            continue
+        own = _facing(w.normal)
+        groups, mixed = {}, False
+        for isl in w.islands:
+            s = np.zeros(3)
+            for t in isl:
+                for v in T[t]:
+                    s += _norm(N[v])
+            s = _norm(s)
+            f = _facing(s)
+            if f != own and float(np.dot(s, w.normal)) > 0.2588:
+                f = own
+            groups.setdefault(f, []).append(isl)
+            mixed = mixed or f != own
+        if not mixed:
+            continue
+        for f, isls in groups.items():
+            parts = [_Window([isl], tri_bounds) for isl in isls]
+            for p in parts:
+                p.floor, p.room = w.floor, w.room
+            for n3 in range(len(parts) - 1, -1, -1):
+                for k in range(n3):
+                    if parts[k].merge(parts[n3]):
+                        del parts[n3]
+                        break
+            split_out.extend(parts)
+        del windows[num2]
+    for p in split_out:
+        calc_normal(p)
+    windows.extend(split_out)
+    # 3. rooms
+    rooms = []
+    for w in windows:
+        lo, hi = w.bounds
+        rooms.append({"floor": w.floor, "cell": w.room, "windows": [w],
+                      "bounds": (lo - np.array([0.05, 0, 0.05]), hi + np.array([0.05, 0, 0.05]))})
+    for num in range(len(rooms) - 1, -1, -1):
+        r = rooms[num]
+        for i in range(num):
+            o = rooms[i]
+            if o["floor"] != r["floor"] or o["cell"] != r["cell"]:
+                continue
+            if _intersects(o["bounds"], r["bounds"]) or _closest(o["bounds"], r["bounds"]) <= max_window_distance:
+                o["windows"] += r["windows"]
+                o["bounds"] = _encap(o["bounds"], r["bounds"])
+                del rooms[num]
+                break
+    out = []
+    for j, r in enumerate(rooms):
+        ts = sorted(int(perm[t]) for w in r["windows"] for t in w.tris)
+        out.append({"index": j, "cell": r["cell"], "floor": r["floor"], "tris": ts,
+                    "tile": tile_of(j)[0]})
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Blender side
+# ---------------------------------------------------------------------------------------------------------------
+
+def mesh_arrays(obj, unit=1.0, y_up=False):
+    """(positions, normals, uvs, tris, tri_face) of `obj` as the game's importer sees it: world space in meters, Y up
+    (Blender (x, y, z) -> (-x, z, -y); y_up=True for a mesh read back from an exported FBX, already Y up), one vertex
+    per (Blender vertex, UV) corner, quads / n-gons fanned from their first corner in face order. tri_face maps each
+    triangle to its Blender polygon index."""
+    me = obj.data
+    lay = me.uv_layers.active
+    M = obj.matrix_world
+    key_to_v, pos, nrm, uvs, tris, tri_face = {}, [], [], [], [], []
+    for p in me.polygons:
+        n_w = (M.to_3x3() @ p.normal).normalized()
+        n_u = (-n_w.x, n_w.y, n_w.z) if y_up else (-n_w.x, n_w.z, -n_w.y)
+        corner = []
+        for li in range(p.loop_start, p.loop_start + p.loop_total):
+            vi = me.loops[li].vertex_index
+            uv = lay.data[li].uv
+            key = (vi, round(uv[0], 6), round(uv[1], 6), round(n_u[0], 4), round(n_u[1], 4), round(n_u[2], 4))
+            idx = key_to_v.get(key)
+            if idx is None:
+                co = M @ me.vertices[vi].co
+                idx = len(pos)
+                key_to_v[key] = idx
+                pos.append((-co.x * unit, co.y * unit, co.z * unit) if y_up else (-co.x * unit, co.z * unit, -co.y * unit))
+                nrm.append(n_u)
+                uvs.append((uv[0], uv[1]))
+            corner.append(idx)
+        for k in range(1, len(corner) - 1):
+            tris.append((corner[0], corner[k], corner[k + 1]))
+            tri_face.append(p.index)
+    return (np.array(pos), np.array(nrm), np.array(uvs), np.array(tris, dtype=int).reshape(-1, 3),
+            np.array(tri_face, dtype=int))
+
+
+def rooms_of(obj, unit=1.0, y_up=False):
+    """predict_rooms on a Blender `_Win` object; each room also lists its Blender polygon indices ("faces")."""
+    P, N, UV, T, TF = mesh_arrays(obj, unit, y_up)
+    rooms = predict_rooms(P, N, UV, T)
+    for r in rooms:
+        r["faces"] = sorted({int(TF[t]) for t in r["tris"]})
+    return rooms
+
+
+def tile_report(obj, keyword=None, unit=1.0):
+    """[(room index, cell, tile n, cold?)] for a `_Win` object (keyword from the object name when None)."""
+    kw = keyword or keyword_of(obj.name)
+    return [(r["index"], r["cell"], r["tile"], r["tile"] in COLD_TILES[kw]) for r in rooms_of(obj, unit)]
