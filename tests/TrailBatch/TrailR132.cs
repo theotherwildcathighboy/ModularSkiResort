@@ -1,10 +1,11 @@
 // One truth for "a trail is open", the gun build rate, the spring thaw and a new trail's first look.
 //   TB-R132-1a..c  the pure rules: RunSnowRules.OpenFactor (0 unless Open, the ramp with a floor when Open), RunSnowRules.SeasonGate
 //                  (no source opens a run out of the open season), the published factor of a trail follows its state
-//   TB-R132-2a..h  a Corwen year (fixtures/climate/CorwenMeasuredClimate.csv) on five trails (low south, south, north, high north, a cat
-//                  track): the factor every reader takes is above 0 exactly when the state is Open, every pass; nothing open in October;
+//   TB-R132-2a..i  a Corwen year (fixtures/climate/CorwenMeasuredClimate.csv) on six trails (low south, south, north, high north, a cat
+//                  track, a summit cat track): the factor every reader takes is above 0 exactly when the state is Open, every pass; nothing open in October;
 //                  an October evening of guns lays well under a meter; the trails open in November; the April afternoons show the thaw
-//                  on the low sunny trail first; the trails close one by one over the spring, the low sunny one first
+//                  on the low sunny trail first; the trails close one by one over the spring, the low sunny one first; the cat tracks
+//                  close no later than the last piste (without TrailSnowRules.CatTrackCloses the summit one stays open until July 07:00)
 //   TB-R132-3a..d  a new trail's first look (TrailSnowRules.FirstLook): July (no snow) reads closed with an empty ribbon, January (deep
 //                  natural snow, open season) opens at once, deep snow out of season stays closed, no read yet stays Unknown for an hour
 
@@ -79,7 +80,7 @@ namespace TrailBatch
             }
             const float addPerPrecipHourM = 0.6f, dt = 0.25f;
             float ws = 11f / 12f, we = 14f / 12f;
-            string[] names = { "low south", "south", "north", "high north", "cat track" };
+            string[] names = { "low south", "south", "north", "high north", "cat track", "summit cat track" };
             TrailSnowModel[] t5 =
             {
                 SnowLine(500f, 30f, TrailRules.TrailGroomed, TrailRules.FlagSnowmaking, 100f, 100f),
@@ -87,6 +88,8 @@ namespace TrailBatch
                 SnowLine(1000f, 30f, TrailRules.TrailGroomed, TrailRules.FlagSnowmaking, 300f, 300f, southward: false),
                 SnowLine(1000f, 30f, TrailRules.TrailGroomed, TrailRules.FlagSnowmaking, 500f, 300f, southward: false),
                 SnowLine(1000f, 8f, TrailRules.TrailCatTrack, TrailRules.FlagSnowmaking, 300f, 150f),
+                // a summit cat track high on a north face: it holds its snow into July
+                SnowLine(1000f, 8f, TrailRules.TrailCatTrack, TrailRules.FlagSnowmaking, 900f, 150f, southward: false),
             };
             var raw = new float[t5.Length][];
             for (int k = 0; k < t5.Length; k++)
@@ -124,9 +127,15 @@ namespace TrailBatch
                         e.MorningCheck = check;
                         e.OpenSeason = SnowGunPlumeRules.InOpenSeason("SeasonAutumn", date, ws, we);
                         e.Raining = precip[h] >= 0.1f;
+                        // the cat track steps after the pistes (TrailSnowSystem.Pass), with NoPisteOpen from their state of this step
+                        for (int phase = 0; phase < 2; phase++)
                         for (int k = 0; k < t5.Length; k++)
                         {
                             TrailSnowModel m = t5[k];
+                            if (m.Features.IsCatTrack != (phase == 1))
+                                continue;
+                            if (phase == 1)
+                                e.NoPisteOpen = Array.TrueForAll(t5, x => !(x.State == RunSnowState.Open && x.Features.IsPiste));
                             for (int i = 0; i < m.Count; i++)
                             {
                                 float air = tBase - 0.01f * m.Elev[i];
@@ -205,6 +214,8 @@ namespace TrailBatch
             Check(firstClose >= 96f && lastClose - firstClose >= 12f, "TB-R132-2g",
                   $"no trail closes in April, and the closes spread over {lastClose - firstClose:F1} game hours (one by one, not one night)");
             Check(!float.IsNaN(springClose[0]) && springClose[0] < 120f, "TB-R132-2h", "the low sunny trail closes in May: " + Mon(springClose[0]));
+            Check(!float.IsNaN(springClose[5]) && springClose[5] <= lastClose && !float.IsNaN(springClose[4]) && springClose[4] <= lastClose, "TB-R132-2i",
+                  $"the cat tracks close no later than the last piste they serve (summit {Mon(springClose[5])}, low {Mon(springClose[4])}, last piste {Mon(lastClose)})");
         }
 
         /// <summary>The spring look of the low sunny trail (plan view, the second year): mid April, late April, May morning, noon, evening.</summary>

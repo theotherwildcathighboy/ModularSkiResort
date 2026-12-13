@@ -101,10 +101,20 @@ namespace TrailBatch
             bool near = true, monotone = true, tight = true;
             double last = -1;
             string why = "";
+            // over four seeds: the chop patches run WearStretch x longer, so one 400 m trail holds few of them and one seed's noise
+            // sits several points off its mean
+            uint[] seeds = { 13u, 29u, 41u, 57u };
             foreach (float w in wears)
             {
-                RibbonPlan p = TrailRibbonRules.Lay(s, _ => Seg(1f, wear: w), null, 13u);
-                double chop = SurfaceArea(p, TrailRibbonRules.SurfacePacked, lo, hi), all = DrawnArea(p, lo, hi);
+                double chop = 0.0, all = 0.0;
+                RibbonPlan p = null;
+                foreach (uint seed in seeds)
+                {
+                    RibbonPlan q = TrailRibbonRules.Lay(s, _ => Seg(1f, wear: w), null, seed);
+                    chop += SurfaceArea(q, TrailRibbonRules.SurfacePacked, lo, hi);
+                    all += DrawnArea(q, lo, hi);
+                    p = p ?? q;
+                }
                 double share = chop / math.max(1.0, all);
                 got += $" {w:P0}->{share:P0}";
                 near &= math.abs(share - w) <= 0.12;
@@ -291,8 +301,8 @@ namespace TrailBatch
             float3 mi = TrailRibbonRules.MeanLinear(TrailRibbonRules.IcyAlbedo(n));
             bool Near3(float3 x, float3 want) => math.all(math.abs(x / want - 1f) <= 0.02f);
             Console.WriteLine($"INFO  TB-X7 mean linear: corduroy {mc}, natural {mn}, chop {mp}, ice {mi} (snow {snow}, ice {TrailRibbonRules.IceLinear})");
-            Check(Near3(mc, TrailRibbonRules.GroomedLinear) && Near3(mn, snow) && Near3(mp, snow * 0.97f), "TB-X7a",
-                "natural and chop average the vanilla-matched SnowLinear in linear light (within 2 %; chop 3 % grayer), the corduroy the brighter GroomedLinear (r124)");
+            Check(Near3(mc, TrailRibbonRules.GroomedLinear) && Near3(mn, snow) && Near3(mp, snow * TrailRibbonRules.ChopShade), "TB-X7a",
+                "natural and chop average the vanilla-matched SnowLinear in linear light (within 2 %; chop x ChopShade), the corduroy the brighter GroomedLinear (r124, r144)");
             float r = snow.x / snow.z, g = snow.y / snow.z;
             Check(Near3(mi, TrailRibbonRules.IceLinear) && r > 0.72f && r < 0.78f && g > 0.84f && g < 0.9f, "TB-X7b",
                 $"the ice averages IceLinear; the snow's linear ratio {r:F3}:{g:F3}:1 (about 0.88:0.94:1 in sRGB, the vanilla snow measured in the 12-11 shots)");

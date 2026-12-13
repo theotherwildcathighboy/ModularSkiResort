@@ -834,10 +834,7 @@ namespace SkiResortMod.Systems
                 UnityEngine.Object.DontDestroyOnLoad(r.Go);
                 r.Go.AddComponent<MeshFilter>();
                 MeshRenderer mr = r.Go.AddComponent<MeshRenderer>();
-                mr.shadowCastingMode = ShadowCastingMode.Off;
-                mr.receiveShadows = true;
-                mr.lightProbeUsage = LightProbeUsage.Off;
-                mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                SetupSnowRenderer(mr, ShadowCastingMode.Off);   // vanilla lighting inputs (TrailRibbonSystem.Render.cs)
             }
             r.Go.GetComponent<MeshFilter>().sharedMesh = mesh;
             r.Go.GetComponent<MeshRenderer>().sharedMaterials = m_Materials;

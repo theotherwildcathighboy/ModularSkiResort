@@ -129,7 +129,13 @@ namespace SkiResortMod.Systems
         public const float WearPatchFullPermille = 800f; // and covers the whole surface here (the 1.0.x switch at 400 now shows ~40 %)
         public const float IcyFullShare = 0.9f;          // an icy segment shows ice on this share (a few snow patches stay: natural, readable)
         public const float StateBlendM = 5f;             // the wear and ice shares blend over +-this along the spine between 10 m segments
-        public const float WearStretch = 1.7f;           // the chop patches run this much longer along the trail (skier lanes)
+        public const float WearStretch = 2.6f;           // the chop patches run this much longer along the trail (skier lanes; shorter patches read as round stickers)
+        /// <summary>The chop and ice noise lattices turn this far (radians) against the trail's own axes, so a patch never follows
+        /// the square lattice (axis-aligned value noise drew near-rectangular blobs, "camouflage stickers" at 1400 on a busy run).</summary>
+        public const float StateNoiseTurnRad = 0.6f;
+        /// <summary>The chop share leans to the middle of the trail, where skiers carve (CenterLean with this gain; the trail's chop
+        /// share is kept, the edges keep their corduroy longest).</summary>
+        public const float WearCenterGain = 0.35f;
         public const float StateWarpM = 6f;              // the shares are read up to +-this along the spine, varying across the trail (a
         public const float StateWarpWaveM = 7f;          // wave of about this across): an icy stretch's ends meander, not one row across
         public const float StateSnap = 0.01f;            // a state value stays this far off a band's threshold (no 0-area split)
@@ -154,10 +160,14 @@ namespace SkiResortMod.Systems
         /// same brightness. Every snow surface's texture mean is this (the corduroy's grooves and the chop shade around it); a bound
         /// vanilla snow texture is tinted to it (TintFor). The bridge check measures the ribbon against vanilla and tunes this one value.</summary>
         public static readonly float3 SnowLinear = new float3(0.60f, 0.695f, 0.80f);
-        /// <summary>The groomed corduroy's mean (LINEAR), SnowLinear brightened and a touch less blue. Fresh corduroy is the brightest
+        /// <summary>The groomed corduroy's mean (LINEAR): SnowLinear x GroomedGain, the same hue. Fresh corduroy is the brightest
         /// snow on the hill; at SnowLinear the groomed trail read as flat gray paint next to vanilla's sparkling snow (overcast and
-        /// sun). Natural snow keeps SnowLinear (it meets vanilla's snow at the wall), chop SnowLinear x 0.97.</summary>
-        public static readonly float3 GroomedLinear = SnowLinear * new float3(1.10f, 1.08f, 1.05f);
+        /// sun). Natural snow keeps SnowLinear (it meets vanilla's snow at the wall), chop SnowLinear x ChopShade. A warmer corduroy
+        /// (1.10:1.08:1.05) read tan at dusk and in storm light, and a 12 % chop step read as a sticker: a 6 % step, one hue.</summary>
+        public static readonly float3 GroomedLinear = SnowLinear * GroomedGain;
+        public const float GroomedGain = 1.06f;
+        /// <summary>The chop's mean against SnowLinear.</summary>
+        public const float ChopShade = 1.0f;
         /// <summary>The groomer passes across the corduroy tile (two of 5.6 m in TileM) alternate +-PassShade in brightness, as two
         /// lanes of fresh corduroy catch the light differently, with a PassSeamM wide seam PassSeamShade darker where they overlap. At
         /// +-0.8 % the passes vanished past 100 m; a hard square stripe read as striped fabric, so the steps are soft (PassEdgeM).</summary>
@@ -347,7 +357,8 @@ namespace SkiResortMod.Systems
                     p.Lift[vi] = EdgeLiftM + (lift - EdgeLiftM) * keep;
                     p.Uv[vi] = new float2(off / TileM, atTV / TileM);
                     float rw = k + StateWarp(atTV, offV, seed) / RowStepM;
-                    state[vi] = StateValue(RowLerp(iceS, rw) * IcyFullShare - IceNoise(atTV, offV, seed), RowLerp(wearS, rw) - WearNoise(atTV, offV, seed));
+                    state[vi] = StateValue(RowLerp(iceS, rw) * IcyFullShare - IceNoise(atTV, offV, seed),
+                                           CenterLean(RowLerp(wearS, rw), 2f * u - 1f, WearCenterGain) - WearNoise(atTV, offV, seed));
                 }
             }
             // cells: a base surface each, then both triangles clipped at the outline field's zero, split at the debris field's zero and
@@ -470,10 +481,30 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The chop noise: the thin-snow noise (uniform 0..1) stretched WearStretch along the trail (skier lanes).</summary>
-        public static float WearNoise(float atM, float offM, uint seed) => PatchNoise(atM / WearStretch, offM, seed ^ 0x3A7Eu);
+        public static float WearNoise(float atM, float offM, uint seed) => TurnedNoise(atM / WearStretch, offM, StateNoiseTurnRad, seed ^ 0x3A7Eu);
 
         /// <summary>The ice noise: the thin-snow noise on its own seed (ice patches 6-15 m across).</summary>
-        public static float IceNoise(float atM, float offM, uint seed) => PatchNoise(atM, offM, seed ^ 0x1CE5u);
+        public static float IceNoise(float atM, float offM, uint seed) => TurnedNoise(atM, offM, -StateNoiseTurnRad, seed ^ 0x1CE5u);
+
+        /// <summary>The thin-snow noise read on a lattice turned <paramref name="turnRad"/> against (along, across): the stretch above is
+        /// applied first, so a patch is long along the fall line but its sides follow no lattice row (r144).</summary>
+        public static float TurnedNoise(float aM, float bM, float turnRad, uint seed)
+        {
+            math.sincos(turnRad, out float sn, out float cs);
+            return PatchNoise(aM * cs - bM * sn, aM * sn + bM * cs, seed);
+        }
+
+        /// <summary>A share (0..1) leaned to the middle of a trail at <paramref name="u"/> across (-1..1, wall to wall): + a (1 - 3 u^2),
+        /// mean 0 over the width, a = <paramref name="gain"/> x 4 s (1 - s) but never so much that the middle passes 1 or a wall drops under
+        /// 0. Against a uniform noise the drawn (or chopped) area is the share's, exactly; a share of 0 or 1 stays as it is.</summary>
+        public static float CenterLean(float share, float u, float gain)
+        {
+            if (!(share > 0f) || share >= 1f || !(gain > 0f))
+                return share;
+            u = math.clamp(u, -1f, 1f);
+            float a = math.min(gain * 4f * share * (1f - share), math.min(0.5f * share, 1f - share));
+            return share + a * (1f - 3f * u * u);
+        }
 
         /// <summary>The fray of an unjoined end (m inside, negative = not drawn): the cover falls from 1.5 at <paramref name="frayM"/> from
         /// the end to EndFrayCoverMin at the end, against a finer thin-snow noise, so the end dissolves into patches like thin snow.</summary>
@@ -625,7 +656,8 @@ namespace SkiResortMod.Systems
             float shown = cover * f.Show;
             if (f.Show < 1f)
                 shown *= ThinFringe(f.Show, fShape);   // thin snow breaks up toward its outline: no stencil edge on the grass
-            float fSnow = shown >= 1f ? FarM : (shown - math.max(1e-3f, PatchNoise(atT, offM, f.Seed))) * PatchScaleM;
+            shown = ThinCenter(shown, offM, halfM);   // and a narrow trail keeps its middle longest: a strip narrows, not a dashed line
+            float fSnow = shown >= 1f ? FarM : (shown - math.max(1e-3f, PatchNoise(atT / ThinStretch(halfM), offM, f.Seed))) * PatchScaleM;
             fCover = math.max(fSnow, coverFloor);
             if (fFray < FarM)
                 fShape = SmoothMin(fShape, fFray, CornerRoundM);
@@ -667,9 +699,49 @@ namespace SkiResortMod.Systems
         /// trail read as a lake or a tarp in October: flat, one color, a hard outline, round islands where the guns had reached.</summary>
         public const float BuildShow = 0.6f;
 
+        /// <summary>A closed trail whose base is built deep draws the full sheet: the built share rises from BuildShow at
+        /// BuildSheetFromM of mean depth to 1 at BuildSheetM. A trail closed only by the calendar on a meter of made snow drew 40 % holes
+        /// (the October night: gray camouflage between the woods' vanilla snow) where the eye expects a white man-made ribbon on darker ground;
+        /// the thin October base (0.5 m) keeps its patches.</summary>
+        public const float BuildSheetFromM = 0.6f, BuildSheetM = 1.0f;
+
+        /// <summary>The share a closed trail being built moves to at mean depth <paramref name="meanDepthM"/> (BuildShow .. 1).</summary>
+        public static float BuildTarget(float meanDepthM) =>
+            float.IsNaN(meanDepthM) ? BuildShow
+                : math.lerp(BuildShow, 1f, Smooth(math.saturate((meanDepthM - BuildSheetFromM) / (BuildSheetM - BuildSheetFromM))));
+
+        /// <summary>NextShow with the built share by depth (BuildTarget).</summary>
+        public static float NextShow(float show, bool open, bool making, float hours, float meanDepthM) =>
+            open ? 1f : making ? Toward(show, BuildTarget(meanDepthM), hours) : NextShow(show, false, hours);
+
+        /// <summary>FirstShow with the built share by depth (BuildTarget).</summary>
+        public static float FirstShow(bool open, bool making, float meanDepthM) => open ? 1f : making ? BuildTarget(meanDepthM) : 0f;
+
         /// <summary>The fringe of thin snow (m inside the outline): the shown share fades from the outline over this, so the patches
         /// thin out toward the grass instead of ending on a stencil line (ThinFringe).</summary>
         public const float ThinFringeM = 6f;
+
+        /// <summary>On a narrow trail thin snow keeps the middle longest (CenterLean with ThinCenterKeep, full at ThinCenterNarrowM
+        /// wide and under, none from ThinCenterWideM). The thin-snow patches (PatchCellM) are about as wide as a connector, so a narrow
+        /// connector drew a dashed white line; now its cover narrows to a broken strip down the middle. A wide trail keeps its patches.</summary>
+        public const float ThinCenterKeep = 0.35f, ThinCenterNarrowM = 12f, ThinCenterWideM = 24f;
+
+        /// <summary>On a narrow trail the thin-snow patches also run up to ThinStretchNarrow x longer along it (by the same narrowness):
+        /// long broken strips, not a row of short dashes.</summary>
+        public const float ThinStretchNarrow = 3f;
+
+        /// <summary>The along-trail stretch of the thin-snow patches for a trail of half width <paramref name="halfM"/> (1 on a wide one).</summary>
+        public static float ThinStretch(float halfM) =>
+            1f + (ThinStretchNarrow - 1f) * math.saturate((ThinCenterWideM - 2f * math.max(0f, halfM)) / (ThinCenterWideM - ThinCenterNarrowM));
+
+        /// <summary>The shown share at <paramref name="offM"/> across a trail of half width <paramref name="halfM"/> (ThinCenterKeep).</summary>
+        public static float ThinCenter(float shown, float offM, float halfM)
+        {
+            if (!(shown > 0f) || shown >= 1f || !(halfM > 1e-3f))
+                return shown;
+            float narrow = math.saturate((ThinCenterWideM - 2f * halfM) / (ThinCenterWideM - ThinCenterNarrowM));
+            return narrow > 0f ? CenterLean(shown, offM / halfM, ThinCenterKeep * narrow) : shown;
+        }
 
         /// <summary>How thin a drawn share is (0..1): 0 for a full trail (Show 1), 1 at BuildShow and under.</summary>
         public static float ThinShare(float show) => math.saturate((1f - show) / (1f - BuildShow));
@@ -679,10 +751,12 @@ namespace SkiResortMod.Systems
         public static float ThinFringe(float show, float insideM) =>
             math.lerp(1f, Smooth(math.saturate(insideM / ThinFringeM)), ThinShare(show));
 
-        /// <summary>The thin-snow tint (linear multiplier on the albedo, with WetTint): thin made snow over dark ground is grayer and
-        /// less blue than a deep base. Full at ThinShare 1, none on a full trail.</summary>
+        /// <summary>The thin-snow tint (linear multiplier on the albedo, with WetTint): thin made snow over dark ground is grayer than a
+        /// deep base. Full at ThinShare 1, none on a full trail.</summary>
         public static float3 ThinTint(float show) => math.lerp(new float3(1f, 1f, 1f), ThinTintFull, ThinShare(show));
-        public static readonly float3 ThinTintFull = new float3(1.0f, 0.96f, 0.88f);
+        /// <summary>A neutral, slightly cool gray. A warm tint (1.0:0.96:0.88) made closed October trails read tan and khaki next to the
+        /// vanilla snow. Grayer, never warmer: the snow's hue is kept, blue / red a touch up.</summary>
+        public static readonly float3 ThinTintFull = new float3(0.84f, 0.85f, 0.87f);
 
         private static float Toward(float show, float target, float hours)
         {
@@ -2008,7 +2082,7 @@ namespace SkiResortMod.Systems
                     float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
                     m[y * size + x] = 1f + 0.6f * ChopRough(u, v) * ChopPiles(u, v) + 0.012f * (2f * TileNoise(u, v, 9, 0xC21u) - 1f);
                 }
-            return AlbedoOf(m, size, SnowLinear * 0.97f);
+            return AlbedoOf(m, size, SnowLinear * ChopShade);
         }
 
         /// <summary>The icy albedo, mean IceLinear (~0.6 in sRGB, blue-gray, so it does not read as snow): scraped streaks down the
@@ -2210,7 +2284,7 @@ namespace SkiResortMod.Systems
         /// <summary>The smoothness per surface (HDRP _Smoothness): groomed 0.25, chop 0.2, natural 0.3 (a little sparkle), icy 0.85
         /// (specular streaks under a low sun), the scoured bed AvalancheLookRules.ScourSmoothness.</summary>
         public static float Smoothness(byte surface) =>
-            surface == SurfaceIcy ? 0.85f : surface == SurfacePacked ? 0.2f : surface == SurfaceNatural ? 0.3f :
+            surface == SurfaceIcy ? 0.85f : surface == SurfacePacked ? 0.23f : surface == SurfaceNatural ? 0.3f :   // chop near the corduroy's sheen: no sheen step at the patch line
             surface == SurfaceDebris ? AvalancheLookRules.ScourSmoothness : 0.25f;
 
         private static void Put(byte[] px, int x, int y, int size, float3 rgb, float a)

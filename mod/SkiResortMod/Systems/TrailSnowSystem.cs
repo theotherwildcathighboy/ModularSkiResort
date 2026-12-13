@@ -83,6 +83,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The gun season of the last pass.</summary>
         internal bool GunSeason { get; private set; }
+        /// <summary>The open season at the last pass (SkiSnowInjectionSystem.OpenSeasonForTrails): the day log's TrailThin reads it.</summary>
+        internal bool OpenSeason { get; private set; }
 
         public override int GetUpdateInterval(SystemUpdatePhase phase) => 16;
 
@@ -153,6 +155,7 @@ namespace SkiResortMod.Systems
             m_SnowLine.GetLocalTemperatureCoefficients(out float ambient, out float baseHeight, out float lapse);
             bool dark = m_Dark.Ready && m_Dark.DarkNow;
             GunSeason = m_Injection.GunSeasonForTrails;
+            OpenSeason = m_Injection.OpenSeasonForTrails;
             bool snapKnown = m_Injection.TryGetSnapshotFrame(out uint snapFrame);
             // the season rules: the patrol's morning check (TrailSnowRules.GatedState), the open season, the rain gate of the guns.
             double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
@@ -181,30 +184,39 @@ namespace SkiResortMod.Systems
                 Continuity = true,   // The top-to-bottom rule is always on
                 Seasons = true,
                 MorningCheck = check,
-                OpenSeason = m_Injection.OpenSeasonForTrails,
+                OpenSeason = OpenSeason,
                 Raining = precip >= SkiDayRules.SnowPrecipMin,   // NaN (no ring yet) reads dry
             };
             bool relayout = m_Passes % RelayoutPasses == RelayoutPasses - 1;
             bool generation = false;
-            foreach (KeyValuePair<Entity, TrailSnowModel> kv in m_Models)
+            // The cat tracks step after every other trail, so one out of season closes at the same morning check as the last
+            // piste it serves (TrailSnowRules.CatTrackCloses reads the pistes' state of this pass)
+            for (int phase = 0; phase < 2; phase++)
             {
-                Entity e = kv.Key;
-                TrailSnowModel m = kv.Value;
-                if (!EntityManager.Exists(e) || !EntityManager.HasComponent<SkiTrail>(e))
-                    continue;
-                if (relayout)
-                    Relayout(e, m);
-                float[] natural = snapKnown ? NaturalOf(m) : null;
-                m_Traffic.TryGetValue(e, out float[] traffic);
-                RunSnowState before = m.State;
-                int look = m.LookVersion;
-                TrailSnowRules.Step(m, env, natural, traffic);
-                bool published = TrailSnowRules.Publish(m);
-                if (published || m.State != before)
-                    generation = true;
-                if (m.LookVersion != look)
-                    m_LookVersion++;
-                WriteThrough(e, m);
+                if (phase == 1)
+                    env.NoPisteOpen = OpenPistes() == 0;
+                foreach (KeyValuePair<Entity, TrailSnowModel> kv in m_Models)
+                {
+                    Entity e = kv.Key;
+                    TrailSnowModel m = kv.Value;
+                    if (m.Features.IsCatTrack != (phase == 1))
+                        continue;
+                    if (!EntityManager.Exists(e) || !EntityManager.HasComponent<SkiTrail>(e))
+                        continue;
+                    if (relayout)
+                        Relayout(e, m);
+                    float[] natural = snapKnown ? NaturalOf(m) : null;
+                    m_Traffic.TryGetValue(e, out float[] traffic);
+                    RunSnowState before = m.State;
+                    int look = m.LookVersion;
+                    TrailSnowRules.Step(m, env, natural, traffic);
+                    bool published = TrailSnowRules.Publish(m);
+                    if (published || m.State != before)
+                        generation = true;
+                    if (m.LookVersion != look)
+                        m_LookVersion++;
+                    WriteThrough(e, m);
+                }
             }
             if (generation)
                 m_Injection.NoteTrailSnowChanged();
@@ -216,6 +228,16 @@ namespace SkiResortMod.Systems
                 if (TrailSnowRules.NaturalFresh(m, frame))
                     measured++;
             m_Measured = measured;
+        }
+
+        /// <summary>The pistes open now (TrailSnowEnv.NoPisteOpen).</summary>
+        private int OpenPistes()
+        {
+            int n = 0;
+            foreach (TrailSnowModel m in m_Models.Values)
+                if (m.State == RunSnowState.Open && m.Features.IsPiste)
+                    n++;
+            return n;
         }
 
         /// <summary>Adds models for new trails, drops removed ones, resamples a trail whose segment count changed.</summary>

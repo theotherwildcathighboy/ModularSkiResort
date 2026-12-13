@@ -175,10 +175,11 @@ namespace TrailBatch
         // TB-Y5
         private static void R118Melt()
         {
-            Check(TrailSnowRules.MeltOf(0f, 0.3f) == 0f && TrailSnowRules.MeltOf(5f, TrailSnowRules.MeltDeepM) == 0f &&
+            float thinShare = (TrailSnowRules.MeltDeepM - 1f) / (TrailSnowRules.MeltDeepM - TrailSnowRules.MeltThinM);
+            Check(TrailSnowRules.MeltOf(0f, 0.3f) == 0f && TrailSnowRules.MeltOf(5f, TrailSnowRules.MeltDeepM) == TrailSnowRules.MeltEdgeFloor &&
                   TrailSnowRules.MeltOf(TrailSnowRules.MeltWarmFullC, TrailSnowRules.MeltThinM) == 1f &&
-                  math.abs(TrailSnowRules.MeltOf(1.5f, 1.0f) - 1.5f / TrailSnowRules.MeltWarmFullC * (TrailSnowRules.MeltDeepM - 1f) / (TrailSnowRules.MeltDeepM - TrailSnowRules.MeltThinM)) < 1e-4f && TrailSnowRules.MeltOf(float.NaN, 0.2f) == 0f, "TB-Y5a",
-                "the melt: none in the cold or on a deep base, full on a thin pack in a thaw, warm share x thin share between");
+                  math.abs(TrailSnowRules.MeltOf(1.5f, 1.0f) - 1.5f / TrailSnowRules.MeltWarmFullC * math.max(thinShare, TrailSnowRules.MeltEdgeFloor)) < 1e-4f && TrailSnowRules.MeltOf(float.NaN, 0.2f) == 0f, "TB-Y5a",
+                "the melt: none in the cold, MeltEdgeFloor on a deep base in a thaw (r144), full on a thin pack, warm share x thin share between");
             float w0 = TrailSnowRules.NextWarmth(float.NaN, 6f, 0f), w1 = TrailSnowRules.NextWarmth(0f, 6f, TrailSnowRules.WarmthTauHours),
                   w2 = TrailSnowRules.NextWarmth(3f, -4f, 0f), w3 = TrailSnowRules.NextWarmth(3f, -4f, 1f);
             Check(w0 == 6f && math.abs(w1 - 6f * (1f - math.exp(-1f))) < 1e-4f && w2 == 3f && w3 < 3f && w3 > 2.5f, "TB-Y5b",
