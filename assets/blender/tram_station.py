@@ -470,25 +470,15 @@ TEXPASS = None
 #     (4 cm / 2 cm slots into the cab and the annex)
 # r147 polish (--polish r147, previews only; off = byte-identical). apply_polish() sets it from the run's args, like TEXPASS.
 # The r140 player check read the base's side glazing as "shelves / a screen door": the 0.35 m deep horizontal fins outside
-# the glass catch the game's snow on their tops (white slats every 1.40 m) and the 8 cm green mullions sit 15 cm proud. The
-# top read as "unfinished scaffolding": an open frame with no roof. Under the flag:
+# the glass catch the game's snow on their tops (white slats every 1.40 m) and the 8 cm green mullions sit 15 cm proud. Under
+# the flag (base only; the top keeps its shipped open-air gantry, the Jackson Hole top's look):
 #   - base: no fins; slim galvanized mullions (R147_MULLION: 5 cm wide, 8 cm proud) at the same 1.25 m rhythm, so the
 #     glass reads as one clean wall with the cabins behind it; four more vanilla RoofLight rows over the back of the hall
 #     (R147_ROOFLIGHTS_Z, each on its own ceiling plate + rod) so the lit hall reads from the village side at night
-#   - top: a roof over the dock (roofdock, galvanized sheet: the top's roof key is the hut's dark sheet) on the head beams, and a
-#     glazed wind screen over each outer deck's rail (glazepanel_t*, galvanized mullions and sill), the base's glass wall
-#     language. Both sides stay open toward the line and the plinth deck (the cabins dock through the open face)
 R147 = None
-# the top's roof + screens tile to 14,010 LOD0 tris on the sheet: 10 over the 14,000 pass cap (+0.07 %). Raised in-round under
-# the flag only (tri-cap rule: <= 5 % over), 14,000 -> 14,100. The shipped build keeps LOD0_CAP_PASS
-R147_CAP = {"base": 16100, "top": 14100}
+R147_CAP = {"base": 16100}
 R147_MULLION = {"half_w": 0.025, "x0": 0.02, "x1": 0.10}       # z half width; x from HALL_X - x0 to HALL_X + x1
 R147_ROOFLIGHTS_Z = (1.50, 6.00)                               # extra rows at x +-9.80 (clear of the drive wheel at x 0)
-# top: a FLAT slab resting on both head beams (a pitch would float over one of them), its front fascia 1 cm inside FACE_Z
-# (C1). The screens stop at the rails' ends (z -1.75: the outer decks open onto the stair / ramp landings behind them)
-R147_TOP = {"roof_x": 10.60, "roof_z": (-10.35, -1.20), "roof_y": HEAD_Y1 + 0.005,
-            "roof_t": 0.30, "rise": 0.0, "screen_x": 10.18, "screen_t": 0.03, "sill_y": 1.128,
-            "bays": (-9.95, -7.90, -5.85, -3.80, -1.75)}
 T273_POST_R = 0.8 * 0.028
 T273_NOSE_INSET = 0.03
 T273_CHEV_INSET = 0.05
@@ -2868,60 +2858,7 @@ def build_top(k, opts):
         build_top_detail(k)
     if PLINTH_TOP:
         build_top_foundation(k)                     # revision 3: below grade only (appended: the parts above keep their order)
-    if R147:
-        build_top_r147(k)                           # r147: roof + wind screens (appended)
     return {"wheels": bool(opts.wheels), "drums": drums}
-
-
-def build_top_r147(k):
-    """r147 (--polish r147): the dock under a roof, the base's language. A flat roof slab (roofdock: the role's roof
-    key is the hut's fixed dark sheet, so the slab is galvanized) rests on the two portal head beams (HEAD_Y1), with a steel
-    fascia band on its four edges. Over each outer deck's rail a glazed wind screen (glazepanel_t*) runs from a
-    galvanized sill on the rail top up to the roof, with slim galvanized mullions at the bay lines (the base's r147 glass
-    wall). The line face and the plinth side stay open: the cabins dock through the face, the walkways lead back."""
-    T = R147_TOP
-    rx = T["roof_x"]
-    z0, z1 = T["roof_z"]
-    y0 = T["roof_y"]
-    yt = T["roof_t"]
-    rise = T["rise"]
-
-    def under(z):                                   # the roof's underside (R147_TOP rise 0: flat on both head beams)
-        return y0 + rise * (z1 - z) / (z1 - z0)
-
-    bot = [(-rx, under(z0), z0), (rx, under(z0), z0), (rx, under(z1), z1), (-rx, under(z1), z1)]
-    top = [(x, y + yt, z) for x, y, z in bot]
-    k.prism("roofdock", bot, top, "galv")             # galvanized sheet: the top's "roof" key is the hut's fixed dark sheet
-    # fascia band: the sides overlap the slab's side faces by 2 mm and stop 2 mm inside the front / back bands (no
-    # coplanar faces, C19)
-    za, zb = z0 + 0.002, z1 - 0.002
-    for sx, tag in ((-1, "L"), (1, "R")):
-        x0, x1 = sorted((sx * (rx - 0.002), sx * (rx + 0.04)))
-        k.prism(f"fascia_t{tag}",
-                [(x0, under(za) - 0.08, za), (x1, under(za) - 0.08, za), (x1, under(zb) - 0.08, zb),
-                 (x0, under(zb) - 0.08, zb)],
-                [(x0, under(za) + yt + 0.03, za), (x1, under(za) + yt + 0.03, za),
-                 (x1, under(zb) + yt + 0.03, zb), (x0, under(zb) + yt + 0.03, zb)], "steel")
-    k.box("fascia_tF", -rx - 0.04, rx + 0.04, under(z0) - 0.08, under(z0) + yt + 0.03, z0 - 0.04, z0 + 0.002,
-          "steel")
-    k.box("fascia_tB", -rx - 0.04, rx + 0.04, under(z1) - 0.08, under(z1) + yt + 0.03, z1 - 0.002, z1 + 0.04, "steel")
-    # wind screens over the outer decks' rails (x +-10.15, the rail top at DECK_Y + 1.10)
-    bays = T["bays"]
-    xs, t = T["screen_x"], T["screen_t"]
-    ys = DECK_Y + T["sill_y"]
-    n = 0
-    for sx, tag in ((-1, "L"), (1, "R")):
-        x0, x1 = sorted((sx * xs, sx * (xs + t)))
-        k.box(f"screensill_{tag}", min(sx * (xs - 0.03), sx * (xs + t + 0.03)),
-              max(sx * (xs - 0.03), sx * (xs + t + 0.03)), ys, ys + 0.06, bays[0], bays[-1], "galv")
-        for za, zb in zip(bays[:-1], bays[1:]):
-            k.box(f"glazepanel_t{n}", x0, x1, ys + 0.05, min(under(za), under(zb)) - 0.02, za + 0.02, zb - 0.02,
-                  "glass")
-            n += 1
-        for j, zm in enumerate(bays):
-            k.box(f"mullion_t{tag}{j}", min(sx * (xs - 0.02), sx * (xs + t + 0.02)),
-                  max(sx * (xs - 0.02), sx * (xs + t + 0.02)), ys + 0.05, under(zm) - 0.005, zm - 0.03, zm + 0.03,
-                  "galv")
 
 
 def build_top_foundation(k):
@@ -4092,10 +4029,7 @@ LOD1_DELETE = ("bolt_", "clamp_", "drip_", "kick_", "post_", "tread_", "lrung_",
                "rail_annex",
                # revision 3 (PLINTH_TOP): the lattice bents' X braces (their columns and girts stay at LOD1: the legs a cliff
                # shows at the LOD1 distance)
-               "latbrace_",
-               # r147 (--polish r147): the top wind screens' sills go with their mullions (a decimated 6 cm sill showed back
-               # faces at LOD2, C18). No shipped part has the prefix
-               "screensill_")
+               "latbrace_")
 LOD2_COMMON = LOD1_DELETE + (
     "rail_", "deck_", "deckbeam_", "edgestrip_", "bw",
     "drivehouse", "cwshaft_", "girderroof_", "stonepier_", "pictowall", "pictodisc",
@@ -5112,10 +5046,6 @@ CONTACTS = {
     "T273 cap soffits and column end plates": "capsof:stonecap capsof:annexcap capsof:stonebase capsof:annexbase "
         "capsof:stonepier capsof:stonebasefront capsof:trenchwall colsole:col colsole:stonecap colsole:annexcap "
         "colsole:stonepier capsof:ctbasepier capsof:rampbeam capsof:mplatbrace capsof:mplatpost colsole:deck",
-    # r147 (--polish r147, top): the dock roof's fascia band laps the slab's edges; the wind screens' glass stands in the
-    # sill and between the mullions (a glazing bead), the mullions stand in the sill. Flag off none of them exist
-    "r147 top dock roof fascia and wind-screen glazing": "fascia:roofdock glazepanel:mullion glazepanel:screensill "
-        "mullion:screensill",
 }
 CONTACT_KINDS = {tuple(sorted(tok.split(":"))): why for why, toks in CONTACTS.items()
                  for tok in toks.split()}
@@ -7921,16 +7851,16 @@ def parse_args(argv=None):
                     help="tiled: the sheet workspace (default <out>/_SkiTramSheet<letter>, beside the asset folders)")
     ap.add_argument("--tiled-step", type=int, default=0, choices=(0, 1, 2),
                     help="tiled: the fallback ladder (plan 3.3) steps 1..N applied (0 = the plan's set)")
-    ap.add_argument("--texpass", default="off", choices=("off", "v1", "roof"),
+    ap.add_argument("--texpass", default="off", choices=("off", "v1", "roof", "stone"),
                     help="tiled: texture pass on the station sheet and the far set (tram_tilesheet.TEXPASS: swatch "
                          "sources at real-world scale, the period of every key kept); roof = the T272 standing-seam roof only "
-                         "(tram_tilesheet.TEXPASS_PROC); off = byte-identical")
+                         "(tram_tilesheet.TEXPASS_PROC); stone = v1 without the timber swap (r147 previews); off = byte-identical")
     ap.add_argument("--emblem", default="glyph", choices=("glyph", "mark"),
                     help="T316: the resort emblem on the station board and the LIFT OPS board (cs2_liftdress.EMBLEM). mark = "
                          "the designer's mark (lexa_mark, logo variant 01 without text); glyph = the shipped peak + snowflake")
     ap.add_argument("--polish", default="off", choices=("off", "r147"),
                     help="r147 (previews): base = no glazing fins, slim galvanized mullions, four more hall RoofLight rows; "
-                         "top = a roof over the dock + glazed wind screens over the outer decks; off = byte-identical")
+                         "the top is unchanged (its shipped open-air gantry); off = byte-identical")
     a = ap.parse_args(argv)
     if a.polish == "off":                   # the shipped manifests' args stay as they were (readers use getattr)
         del a.polish

@@ -3460,6 +3460,10 @@ M_TOP = dict(
 #: run-out fell 1.00 m over 2.00 m (27 deg), so from the unload it read as the knoll's end wall. r147 = the run-out to
 #: RUNOUT_R147 (1.00 m over 4.00 m, 14 deg: a skiable unload ramp); shipped = byte for byte. The knoll stays the same height.
 RUNOUT_R147 = 5.30
+# the toe ends in a 4 cm square edge, not a knife edge (the engine-base rule allows no vertex under grade, so it cannot be
+# buried; the engine skirt carries the 4 cm face down into the terrain). The SLOW board's post (3.60, -3.80) stood 0.30 m past
+# the old toe: it moves with the toe (_dress_top_m). The floodlight (y -4.77) stays 1.57 m outside the ramp's side (y -3.20)
+RUNOUT_TOE_R147 = 0.04
 M_RUNOUT = None
 # at 14 deg the run-out becomes a standable top for M7: declared, it is the skiers' glide-off, not a walking route (the walk
 # from grade is the up-ramp and the crest)
@@ -3486,7 +3490,8 @@ def build_top_m():
                   "concrete"))
     parts.append((cs2_kit.add_box("crest", (c1 - c0, 2.0 * ky, cz), ((c0 + c1) / 2.0, 0.0, cz / 2.0),
                                   open_bottom=True, drop=("+X", "-X")), "concrete"))
-    parts.append((cs2_kit.add_wedge("rampdown", c1, M_RUNOUT or T["runout_x"], 2.0 * ky, cz, 0.0, open_bottom=True),
+    parts.append((cs2_kit.add_wedge("rampdown", c1, M_RUNOUT or T["runout_x"], 2.0 * ky, cz,
+                                    RUNOUT_TOE_R147 if M_RUNOUT else 0.0, open_bottom=True),
                   "concrete"))
     bx0, bx1, by0, by1 = T["bay"]
     parts.append((_mbox("liftiebay", bx0, bx1, by0, by1, 0.0, cz, open_bottom=True), "concrete"))
@@ -3639,7 +3644,9 @@ def _dress_top_m():
     hx0, hx1, hy0, hy1 = T["hut"]
     out += board("ops", ((hx0 + hx1) / 2.0, hy1 + 0.023, cz + T["slab"] + 2.03), "+Y", 1.20, 0.35,
                  mount="wall", fine=fine)
-    out += board("slow", (3.60, -3.80, 1.80), "-X", 1.20, 0.35, mount="post", post_z0=0.0, fine=fine)
+    # r147 (--runout r147): SLOW keeps its place 0.30 m past the run-out's toe (3.30 -> 5.30), off the ramp's side
+    sx_slow = M_RUNOUT + 0.30 if M_RUNOUT else 3.60
+    out += board("slow", (sx_slow, -3.80, 1.80), "-X", 1.20, 0.35, mount="post", post_z0=0.0, fine=fine)
     run = [(-0.95, 3.05), (1.15, 3.05)]
     maze = LD.maze("crest", [run], z0=cz, fine=fine)
     if M_RIG:
