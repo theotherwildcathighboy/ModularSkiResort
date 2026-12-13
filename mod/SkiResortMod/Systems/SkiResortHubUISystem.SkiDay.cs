@@ -245,7 +245,7 @@ namespace SkiResortMod.Systems
         private void WriteSkiDayArea(IJsonWriter writer, Entity sign, SkiDayArea a)
         {
             a.Busiest(out long busiest, out int busiestRides);
-            bool waited = a.LongestWait(out long waitLift, out uint waitFrames, out int waitMinute);
+            bool waited = a.LongestLine(out long lineLift, out int lineN, out int lineMinute);
             writer.TypeBegin("SkiResortMod.SkiDayArea");
             writer.PropertyName("sign");
             UnityWriters.Write(writer, sign);
@@ -290,12 +290,12 @@ namespace SkiResortMod.Systems
             UnityWriters.Write(writer, SkiResortDaySystem.EntityOf(busiest));
             writer.PropertyName("busiestRides");
             writer.Write(busiestRides);
-            writer.PropertyName("waitLift");
-            UnityWriters.Write(writer, waited ? SkiResortDaySystem.EntityOf(waitLift) : Entity.Null);
-            writer.PropertyName("waitS");
-            writer.Write(waited ? Fin(SkiResortDayRules.WaitSeconds(waitFrames)) : -1f);
-            writer.PropertyName("waitMinute");
-            writer.Write(waited ? waitMinute : -1);
+            writer.PropertyName("lineLift");
+            UnityWriters.Write(writer, waited ? SkiResortDaySystem.EntityOf(lineLift) : Entity.Null);
+            writer.PropertyName("lineN");
+            writer.Write(waited ? lineN : -1);
+            writer.PropertyName("lineMinute");
+            writer.Write(waited ? lineMinute : -1);
             writer.PropertyName("lastBoardMinute");
             writer.Write(a.LastBoardMinute);
             writer.PropertyName("groomed");

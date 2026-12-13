@@ -580,6 +580,7 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 101 (people in line): `LiftRiderCount` loses `waitS`. The hub names the people in line (`line`). `SkiDayArea` renames `waitLift`, `waitS` and `waitMinute` to `lineLift`, `lineN` and `lineMinute`: the longest line of the day in people, -1 for none. Problem code 36 `detail` is the people in line.
 - 100 (r114 signs): the value binding `signTool` {active, kinds, costs} (SignToolState) and the trigger `placeSign(id)`. Kinds are the sign
   kinds offered now. Costs are their object tool costs. Active is the kind that the vanilla object tool places now. placeSign arms a kind.
   The active kind again, or "", stops it. See SkiResortHubUISystem.Signs.cs and PlacedSignSystem.md. Every path writes every field.
@@ -615,7 +616,7 @@ Appended fields and bindings by contract:
   every area. `SkiResortDaySystem` keeps it in memory only and never saves it. The day rolls at 05:00. `sinceLoad` marks a day
   that started before the load. `SkiDayArea` counts: sign, sinceLoad, skiers, skiersCapped, levels[4], noLevel[4], missingLevel,
   boarders, residents, tourists, rides, verticalM, lessons, levelsGained. Its lift and snow fields: busiestLift,
-  busiestRides, waitLift, waitS, waitMinute, lastBoardMinute, groomed, groomable, openTrails, newSnowCm,
+  busiestRides, lineLift, lineN, lineMinute, lastBoardMinute, groomed, groomable, openTrails, newSnowCm,
   yesterday (`SkiDayTotals`), events and moreEvents.
   `SkiDayEvent` fields: kind, minute, subject, name. The list is newest first, at most 3. The value -1 means not known yet.
   The hub pushes `skiDay` when the ledger's revision changed, at most once a second.

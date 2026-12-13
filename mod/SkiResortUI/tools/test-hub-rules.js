@@ -3479,9 +3479,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 100, true]);
+      [true, 101, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -3998,24 +3998,46 @@ function run(srcDir) {
       [36, true, "liftLongLine", "lift", "info"]);
     {
       const status = read(path.join("hub", "StatusBlock.tsx")), text = read(path.join("hub", "hubText.ts"));
-      eq("T-r141.2 the long-line row says '{NAME}: {MIN} min wait' (detail = minutes); its tip is the fact, then the one lever",
-        [status.includes("HUB_FMT.problemLiftLongLine} args={{ NAME, MIN: numArg(p.detail, Unit.Integer) }}"),
+      eq("T-r141.2 (r143) the long-line row says '{NAME}: {N} in line' (detail = people); its tip is the fact, then the one lever",
+        [status.includes("HUB_FMT.problemLiftLongLine} args={{ NAME, N: numArg(p.detail, Unit.Integer) }}"),
           status.includes('case "liftLongLine": body = <TipLines lines={[t(HUB_LOC.problemTipLiftLongLine), t(HUB_LOC.problemTipLiftLongLineLever)]} />;'),
-          text.includes('"{NAME}: {MIN} min wait"'), text.includes('"To shorten the wait, add a lift beside it."')],
-        [true, true, true, true]);
+          text.includes('"{NAME}: {N} in line"'), text.includes('"To shorten the line, add a lift beside it."'),
+          text.includes('"The line holds more skiers than a quarter of the lift\'s hourly capacity."')],
+        [true, true, true, true, true]);
     }
-    eq("T-r141.3 the wait thresholds are C#'s: row 5 min on / 4 min off (LiftRiderRules.RowWaitOnS / RowWaitOffS), band 8 min on / 5 min off",
-      [constOf(/RowWaitOnS = (\d+)f/), constOf(/RowWaitOffS = (\d+)f/), R.LIFT_WAIT_ROW_ON_S, R.LIFT_WAIT_ROW_OFF_S,
-        constOf(/LongLineOnS = (\d+)f/), constOf(/LongLineOffS = (\d+)f/)],
-      [300, 240, 300, 240, 480, 300]);
-    eq("T-r141.4 liftWaitRowShown: on at 5 min, held down to 4 min, off below; unknown never; a wobble around 5 min does not flicker",
-      [R.liftWaitRowShown(false, 299), R.liftWaitRowShown(false, 300), R.liftWaitRowShown(true, 241), R.liftWaitRowShown(true, 239), R.liftWaitRowShown(true, -1),
-        R.liftWaitRowShown(false, NaN), R.liftWaitRowShown(false, 0),
-        [305, 295, 302, 290, 310, 260, 255].reduce((st, w) => { const on = R.liftWaitRowShown(st.on, w); return { on, flips: st.flips + (on !== st.on ? 1 : 0) }; }, { on: false, flips: 0 }).flips],
+    // r143: the line levels are C#'s (LiftRiderRules): minutes of loading and floors in people, one pure rule on each side
+    eq("T-r143.1 the line levels are C#'s: row 8 / 6 min, band 15 / 10 min of loading; floors 6 / 4 (row), 12 / 8 (band)",
+      [constOf(/RowOnMin = (\d+)f/), constOf(/RowOffMin = (\d+)f/), constOf(/LongLineOnMin = (\d+)f/), constOf(/LongLineOffMin = (\d+)f/),
+        constOf(/RowOnFloor = (\d+)/), constOf(/RowOffFloor = (\d+)/), constOf(/LongLineOnFloor = (\d+)/), constOf(/LongLineOffFloor = (\d+)/)],
+      [R.LIFT_LINE_ROW_ON_MIN, R.LIFT_LINE_ROW_OFF_MIN, R.LIFT_LINE_BAND_ON_MIN, R.LIFT_LINE_BAND_OFF_MIN,
+        R.LIFT_LINE_ROW_ON_FLOOR, R.LIFT_LINE_ROW_OFF_FLOOR, 12, 8]);
+    eq("T-r143.2 the tip says a quarter of the hourly capacity: the band's on level is 15 minutes of an hour",
+      [R.LIFT_LINE_BAND_ON_MIN / 60], [0.25]);
+    eq("T-r143.3 lineLimit: capacity x minutes / 60 rounded down, at least the floor; unknown capacity -1 (C# LineLimit)",
+      [R.lineLimit(1200, 15, 12), R.lineLimit(1200, 8, 6), R.lineLimit(100, 15, 12), R.lineLimit(30, 15, 12), R.lineLimit(0, 15, 12), R.lineLimit(-1, 15, 12),
+        R.lineLimit(NaN, 15, 12), R.lineLimit(Infinity, 15, 12)],
+      [300, 160, 25, 12, -1, -1, -1, -1]);
+    eq("T-r143.4 liftLineRowShown: on above 8 min of loading, held down to 6, off at or under; unknown capacity never; a wobble does not flicker",
+      [R.liftLineRowShown(false, 160, 1200), R.liftLineRowShown(false, 161, 1200), R.liftLineRowShown(true, 121, 1200), R.liftLineRowShown(true, 120, 1200),
+        R.liftLineRowShown(true, 500, 0), R.liftLineRowShown(false, 500, NaN), R.liftLineRowShown(false, 0, 1200),
+        [165, 155, 162, 150, 170, 130, 125].reduce((st, n) => { const on = R.liftLineRowShown(st.on, n, 1200); return { on, flips: st.flips + (on !== st.on ? 1 : 0) }; }, { on: false, flips: 0 }).flips],
       [false, true, true, false, false, false, false, 1]);
-    eq("T-r141.5 waitMinutes: rounded, at least 1 while positive, 0 for none or bad",
-      [R.waitMinutes(600), R.waitMinutes(450), R.waitMinutes(449), R.waitMinutes(20), R.waitMinutes(0), R.waitMinutes(-1), R.waitMinutes(NaN)],
-      [10, 8, 7, 1, 0, 0, 0]);
+    eq("T-r143.5 lineOver: more than, never equal; a slow lift needs more than the floor",
+      [R.lineOver(300, 1200, 15, 12), R.lineOver(301, 1200, 15, 12), R.lineOver(12, 30, 15, 12), R.lineOver(13, 30, 15, 12), R.lineOver(NaN, 1200, 15, 12)],
+      [false, true, false, true, false]);
+    eq("T-r143.6 lineLongerThanRide: line x 3600 / capacity above the ride seconds; no line, capacity or ride: no",
+      [R.lineLongerThanRide(300, 2400, 420), R.lineLongerThanRide(200, 2400, 420), R.lineLongerThanRide(0, 2400, 420), R.lineLongerThanRide(300, 0, 420),
+        R.lineLongerThanRide(300, 2400, 0), R.lineLongerThanRide(300, 2400, NaN)],
+      [true, false, false, false, false, false]);
+    {
+      // the minute words are gone from every player-facing wait
+      const text = read(path.join("hub", "hubText.ts")), locale = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod", "LocaleEN.cs"), "utf8");
+      eq("T-r143.7 no player text names a wait in minutes for a line; the rows say people in line",
+        [/min wait|Longest wait|Time until the last skier|wait for the last skier/.test(text), /min wait|Longest wait|Time until the last skier|wait for the last skier/.test(locale),
+          text.includes('"{N} in line"'), locale.includes('{ "SkiResort.Sign.LINE", "{N} in line" }'), locale.includes('{ "SkiResort.Sign.LINE[None]", "No line" }'),
+          text.includes('"Longest line"'), text.includes('"{N} in line, at {TIME}."')],
+        [false, false, true, true, true, true, true]);
+    }
     eq("T-r141.6 capacityInRiders: summer and only trams carry; a chairlift carrying, no carrying lift, or winter reads skiers",
       [R.capacityInRiders([{ type: "tram", capacityPerHour: 1734 }, { type: "detachable", capacityPerHour: -1 }], true),
         R.capacityInRiders([{ type: "tram", capacityPerHour: 1734 }, { type: "detachable", capacityPerHour: 2400 }], true),

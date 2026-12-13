@@ -53,22 +53,46 @@ namespace SkiResortMod.Systems
             return w <= ride ? LiftWaitGrade.Medium : LiftWaitGrade.Long;
         }
 
-        // ---------------------------------------------------------------- long lines (r141)
-        // The wait here is WaitSeconds: seconds at 1x, the one figure the rider rows, the Today card and the band show. A lift's row names
-        // it from RowWaitOnS up; the band's "long line" row needs LongLineOnS held for LongLineOnFrames (a short rush is no problem) and
-        // lets go only after LongLineOffS held for LongLineOffFrames. The gap between on and off, and the two holds, keep a figure that
-        // wobbles around a threshold from flickering a row in and out. Frames are simulation frames (60 a second at 1x).
+        // ---------------------------------------------------------------- long lines
+        // The hub names a line by the people standing in it (corral + gate, held riders included: the set the load gate uses), never by a
+        // wait in minutes: that wait ran at 1x real time while the clock runs about 20x, so "10 min" was about three game hours. A line is
+        // long when it holds more than the lift loads in so many real minutes at its live capacity (LineOver). A lift's row names its
+        // line from RowOnMin of loading; the band's long-line row needs LongLineOnMin held for LongLineOnFrames (a short rush is no
+        // problem) and lets go only after the line is back to LongLineOffMin of loading held for LongLineOffFrames. The gap between on and
+        // off, and the two holds, keep a count that wobbles around a threshold from flickering a row in and out. Each level has a floor in
+        // people, so a slow lift does not name a handful. Frames are simulation frames (60 a second at 1x).
 
-        /// <summary>A running lift's row shows its wait from this many seconds (5 min); it hides again below RowWaitOffS (4 min).</summary>
-        public const float RowWaitOnS = 300f, RowWaitOffS = 240f;
+        /// <summary>A line is "over" a level when it holds more than the lift loads in that many minutes (capacity per hour x minutes / 60)
+        /// and more than the floor in people. The row's on / off levels and the band's on / off levels (minutes of loading).</summary>
+        public const float RowOnMin = 8f, RowOffMin = 6f, LongLineOnMin = 15f, LongLineOffMin = 10f;
 
-        /// <summary>The band's long-line row appears at this wait (8 min) held for LongLineOnFrames, and goes below LongLineOffS (5 min) held for LongLineOffFrames.</summary>
-        public const float LongLineOnS = 480f, LongLineOffS = 300f;
+        /// <summary>The floors in people (a line must hold more than these): the row on / off, the band on / off.</summary>
+        public const int RowOnFloor = 6, RowOffFloor = 4, LongLineOnFloor = 12, LongLineOffFloor = 8;
 
         public const uint LongLineOnFrames = 90u * 60u, LongLineOffFrames = 180u * 60u;
 
         /// <summary>A state older than this many frames (the hub was closed meanwhile, or a load reset the clock) starts over.</summary>
         public const uint LongLineStaleFrames = 600u * 60u;
+
+        /// <summary>The line size a level allows: the people the lift loads in <paramref name="loadMin"/> minutes at
+        /// <paramref name="capacityPerHour"/>, at least <paramref name="floor"/>. -1 for an unknown capacity (zero, negative, not finite).</summary>
+        public static int LineLimit(float capacityPerHour, float loadMin, int floor)
+        {
+            if (!(capacityPerHour > 0f) || float.IsInfinity(capacityPerHour))
+                return -1;
+            double load = System.Math.Floor(capacityPerHour * (double)loadMin / 60.0);
+            if (load > int.MaxValue / 2)
+                load = int.MaxValue / 2;
+            return System.Math.Max(floor, (int)load);
+        }
+
+        /// <summary>Whether <paramref name="line"/> people hold more than the lift loads in <paramref name="loadMin"/> minutes (and more than
+        /// the floor). False for an unknown capacity: no figure, no row.</summary>
+        public static bool LineOver(int line, float capacityPerHour, float loadMin, int floor)
+        {
+            int limit = LineLimit(capacityPerHour, loadMin, floor);
+            return limit >= 0 && line > limit;
+        }
 
         /// <summary>One lift's hysteresis state. On = the row shows. Armed = a change is being timed since Since. LastSeen = the frame of the last step.</summary>
         public struct LongLineState
@@ -77,18 +101,18 @@ namespace SkiResortMod.Systems
             public uint Since, LastSeen;
         }
 
-        /// <summary>One step of the long-line hysteresis for a lift whose wait is <paramref name="waitS"/> (-1 unknown, treated as no wait) at
-        /// simulation frame <paramref name="now"/>. The first step, a gap past LongLineStaleFrames and a clock that went back all start from off.</summary>
-        public static LongLineState LongLineStep(LongLineState prev, uint now, float waitS)
+        /// <summary>One step of the long-line hysteresis for a lift with <paramref name="line"/> people in line at
+        /// <paramref name="capacityPerHour"/> (unknown capacity: no line) at simulation frame <paramref name="now"/>. The first step, a gap
+        /// past LongLineStaleFrames and a clock that went back all start from off.</summary>
+        public static LongLineState LongLineStep(LongLineState prev, uint now, int line, float capacityPerHour)
         {
             if (prev.LastSeen != 0u && (now < prev.LastSeen || now - prev.LastSeen > LongLineStaleFrames))
                 prev = default(LongLineState);
-            float w = waitS >= 0f && !float.IsNaN(waitS) ? waitS : 0f;
             LongLineState s = prev;
             s.LastSeen = now == 0u ? 1u : now;
             if (!prev.On)
             {
-                if (w >= LongLineOnS)
+                if (LineOver(line, capacityPerHour, LongLineOnMin, LongLineOnFloor))
                 {
                     if (!prev.Armed)
                     {
@@ -106,7 +130,7 @@ namespace SkiResortMod.Systems
                     s.Armed = false;
                 }
             }
-            else if (w < LongLineOffS)
+            else if (!LineOver(line, capacityPerHour, LongLineOffMin, LongLineOffFloor))
             {
                 if (!prev.Armed)
                 {
@@ -126,23 +150,10 @@ namespace SkiResortMod.Systems
             return s;
         }
 
-        /// <summary>Whether a lift's row shows its wait: a wait of RowWaitOnS or more, held until it falls below RowWaitOffS. Pure on the
-        /// previous answer, so a figure near the threshold does not flicker; no timer (the row follows the figure at the refresh rate).</summary>
-        public static bool RowWaitShown(bool wasShown, float waitS)
-        {
-            if (!(waitS >= 0f) || float.IsNaN(waitS))
-                return false;
-            return wasShown ? waitS >= RowWaitOffS : waitS >= RowWaitOnS;
-        }
-
-        /// <summary>The whole minutes a wait names on a row or in the band: rounded, at least 1 once it is shown.</summary>
-        public static int WaitMinutes(float waitS)
-        {
-            if (!(waitS > 0f) || float.IsInfinity(waitS))
-                return 0;
-            int m = (int)System.Math.Round(waitS / 60f, System.MidpointRounding.AwayFromZero);
-            return m < 1 ? 1 : m;
-        }
+        /// <summary>Whether a lift's row names its line: over RowOnMin of loading, held until the line is back to RowOffMin. Pure on the
+        /// previous answer, so a count near the threshold does not flicker; no timer (the row follows the count at the refresh rate).</summary>
+        public static bool RowLineShown(bool wasShown, int line, float capacityPerHour) =>
+            wasShown ? LineOver(line, capacityPerHour, RowOffMin, RowOffFloor) : LineOver(line, capacityPerHour, RowOnMin, RowOnFloor);
 
         /// <summary>The list order of a lift's riders: on a carrier first (the ones a player can watch move), then the held riders (they board
         /// first), then the line. Lower sorts first.</summary>

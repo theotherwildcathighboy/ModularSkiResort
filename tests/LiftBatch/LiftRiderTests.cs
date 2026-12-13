@@ -92,55 +92,78 @@ namespace LiftBatch
         {
             const string W = "riders/LR-5";
             uint f0 = 1_000_000u;   // an arbitrary frame; a second = 60 frames
-            // the thresholds order: the row's on is above its off, the band's on above its off, the band's off is the row's on (5 min)
-            s_Check(LiftRiderRules.RowWaitOnS > LiftRiderRules.RowWaitOffS && LiftRiderRules.LongLineOnS > LiftRiderRules.LongLineOffS, W, "on above off");
-            s_Check(LiftRiderRules.LongLineOffS == LiftRiderRules.RowWaitOnS && LiftRiderRules.LongLineOnS > LiftRiderRules.RowWaitOnS, W, "band 8 / 5 min, row 5 / 4 min");
-            // a short rush (waits above the on level for less than the hold) never raises the row
+            const float Cap = 1200f;   // a lift that loads 1,200 a hour: 300 in 15 minutes, 160 in 8, 200 in 10, 120 in 6
+            // the levels: the row's on is above its off, the band's on above its off, the band's on is above the row's on
+            s_Check(LiftRiderRules.RowOnMin > LiftRiderRules.RowOffMin && LiftRiderRules.LongLineOnMin > LiftRiderRules.LongLineOffMin
+                    && LiftRiderRules.LongLineOnMin > LiftRiderRules.RowOnMin && LiftRiderRules.LongLineOffMin >= LiftRiderRules.RowOnMin, W, "on above off; band above row");
+            s_Check(LiftRiderRules.RowOnMin == 8f && LiftRiderRules.RowOffMin == 6f && LiftRiderRules.LongLineOnMin == 15f && LiftRiderRules.LongLineOffMin == 10f, W,
+                "row 8 / 6, band 15 / 10 minutes of loading");
+            s_Check(LiftRiderRules.RowOnFloor > LiftRiderRules.RowOffFloor && LiftRiderRules.LongLineOnFloor > LiftRiderRules.LongLineOffFloor, W, "floors: on above off");
+            // the limit: capacity x minutes / 60, rounded down, never under the floor; unknown capacity -1
+            s_Check(LiftRiderRules.LineLimit(Cap, 15f, 12) == 300 && LiftRiderRules.LineLimit(Cap, 8f, 6) == 160 && LiftRiderRules.LineLimit(Cap, 10f, 8) == 200, W, "1,200/h: 300 / 160 / 200");
+            s_Check(LiftRiderRules.LineLimit(100f, 15f, 12) == 25 && LiftRiderRules.LineLimit(30f, 15f, 12) == 12, W, "a slow lift: rounded down, then the floor");
+            s_Check(LiftRiderRules.LineLimit(0f, 15f, 12) == -1 && LiftRiderRules.LineLimit(-5f, 15f, 12) == -1 && LiftRiderRules.LineLimit(float.NaN, 15f, 12) == -1
+                    && LiftRiderRules.LineLimit(float.PositiveInfinity, 15f, 12) == -1, W, "unknown capacity: -1");
+            // "more than": the limit itself is not over
+            s_Check(!LiftRiderRules.LineOver(300, Cap, 15f, 12) && LiftRiderRules.LineOver(301, Cap, 15f, 12), W, "over means more than a quarter of the hourly capacity");
+            s_Check(!LiftRiderRules.LineOver(1000, 0f, 15f, 12) && !LiftRiderRules.LineOver(1000, float.NaN, 15f, 12), W, "an unknown capacity is never over");
+            // a short rush (a line over the on level for less than the hold) never raises the row
             var st = default(LiftRiderRules.LongLineState);
             for (int s = 0; s <= 80; s += 10)
-                st = LiftRiderRules.LongLineStep(st, f0 + (uint)s * 60u, 700f);
-            s_Check(!st.On && st.Armed, W, "80 s above the on level: timing, not on");
-            st = LiftRiderRules.LongLineStep(st, f0 + 85u * 60u, 100f);
-            s_Check(!st.On && !st.Armed, W, "the wait fell back before the hold: timing dropped");
+                st = LiftRiderRules.LongLineStep(st, f0 + (uint)s * 60u, 400, Cap);
+            s_Check(!st.On && st.Armed, W, "80 s over the on level: timing, not on");
+            st = LiftRiderRules.LongLineStep(st, f0 + 85u * 60u, 50, Cap);
+            s_Check(!st.On && !st.Armed, W, "the line fell back before the hold: timing dropped");
             // held for the hold: on
             st = default(LiftRiderRules.LongLineState);
             for (int s = 0; s <= 90; s += 10)
-                st = LiftRiderRules.LongLineStep(st, f0 + (uint)s * 60u, 600f);
-            s_Check(st.On, W, "90 s above the on level: on");
+                st = LiftRiderRules.LongLineStep(st, f0 + (uint)s * 60u, 350, Cap);
+            s_Check(st.On, W, "90 s over the on level: on");
             // a wobble between the off and the on level keeps it on, whatever its length (no flicker)
             for (int s = 100; s <= 1000; s += 10)
-                st = LiftRiderRules.LongLineStep(st, f0 + (uint)s * 60u, s % 20 == 0 ? 320f : 470f);
-            s_Check(st.On, W, "320..470 s keeps it on for 15 min");
-            // below the off level it goes only after its hold, and a return above cancels the timing
+                st = LiftRiderRules.LongLineStep(st, f0 + (uint)s * 60u, s % 20 == 0 ? 210 : 290, Cap);
+            s_Check(st.On, W, "210..290 people keeps it on for 15 min");
+            // at or under the off level it goes only after its hold, and a return above cancels the timing
             uint t = f0 + 1000u * 60u;
-            st = LiftRiderRules.LongLineStep(st, t, 200f);
-            st = LiftRiderRules.LongLineStep(st, t + 120u * 60u, 200f);
-            s_Check(st.On && st.Armed, W, "120 s below the off level: still on, timing");
-            st = LiftRiderRules.LongLineStep(st, t + 150u * 60u, 400f);
+            st = LiftRiderRules.LongLineStep(st, t, 200, Cap);
+            st = LiftRiderRules.LongLineStep(st, t + 120u * 60u, 200, Cap);
+            s_Check(st.On && st.Armed, W, "120 s at the off level: still on, timing");
+            st = LiftRiderRules.LongLineStep(st, t + 150u * 60u, 260, Cap);
             s_Check(st.On && !st.Armed, W, "back above the off level: the timing is canceled");
-            st = LiftRiderRules.LongLineStep(st, t + 160u * 60u, 200f);
-            st = LiftRiderRules.LongLineStep(st, t + 160u * 60u + 180u * 60u, 200f);
-            s_Check(!st.On, W, "180 s below the off level: off");
-            // an unknown wait (-1) counts as no wait; NaN too
+            st = LiftRiderRules.LongLineStep(st, t + 160u * 60u, 100, Cap);
+            st = LiftRiderRules.LongLineStep(st, t + 160u * 60u + 180u * 60u, 100, Cap);
+            s_Check(!st.On, W, "180 s under the off level: off");
+            // an unknown capacity counts as no line
             st = default(LiftRiderRules.LongLineState);
-            st = LiftRiderRules.LongLineStep(st, f0, float.NaN);
-            s_Check(!st.On && !st.Armed, W, "NaN wait: nothing");
+            st = LiftRiderRules.LongLineStep(st, f0, 900, float.NaN);
+            s_Check(!st.On && !st.Armed, W, "unknown capacity: nothing");
             // a gap (the hub was closed) or a clock that went back starts over
             st = default(LiftRiderRules.LongLineState);
             for (int s = 0; s <= 90; s += 10)
-                st = LiftRiderRules.LongLineStep(st, f0 + (uint)s * 60u, 600f);
+                st = LiftRiderRules.LongLineStep(st, f0 + (uint)s * 60u, 400, Cap);
             s_Check(st.On, W, "on before the gap");
-            LiftRiderRules.LongLineState after = LiftRiderRules.LongLineStep(st, f0 + 90u * 60u + LiftRiderRules.LongLineStaleFrames + 1u, 100f);
+            LiftRiderRules.LongLineState after = LiftRiderRules.LongLineStep(st, f0 + 90u * 60u + LiftRiderRules.LongLineStaleFrames + 1u, 10, Cap);
             s_Check(!after.On && !after.Armed, W, "a gap past the stale limit starts from off");
-            after = LiftRiderRules.LongLineStep(st, f0, 600f);
+            after = LiftRiderRules.LongLineStep(st, f0, 400, Cap);
             s_Check(!after.On && after.Armed, W, "a clock that went back starts over (timing a new rise)");
-            // the row's wait: on at 5 min, held down to 4 min
-            s_Check(!LiftRiderRules.RowWaitShown(false, 299f) && LiftRiderRules.RowWaitShown(false, 300f), W, "row on at 300 s");
-            s_Check(LiftRiderRules.RowWaitShown(true, 240f) && !LiftRiderRules.RowWaitShown(true, 239f), W, "row held to 240 s");
-            s_Check(!LiftRiderRules.RowWaitShown(true, -1f) && !LiftRiderRules.RowWaitShown(false, float.NaN), W, "unknown: no row");
-            // the minutes
-            s_Check(LiftRiderRules.WaitMinutes(600f) == 10 && LiftRiderRules.WaitMinutes(450f) == 8 && LiftRiderRules.WaitMinutes(449f) == 7, W, "minutes round half up");
-            s_Check(LiftRiderRules.WaitMinutes(20f) == 1 && LiftRiderRules.WaitMinutes(0f) == 0 && LiftRiderRules.WaitMinutes(-1f) == 0, W, "at least 1 while positive, else 0");
+            // a slow lift: the floor keeps a handful from naming a long line (30/h: limit 12 people, not 7)
+            st = default(LiftRiderRules.LongLineState);
+            for (int s = 0; s <= 90; s += 10)
+                st = LiftRiderRules.LongLineStep(st, f0 + (uint)s * 60u, 12, 30f);
+            s_Check(!st.On && !st.Armed, W, "12 people at a slow lift: not over the floor");
+            // the row: on over 8 minutes of loading (160 at 1,200/h), held down to 6 (120)
+            s_Check(!LiftRiderRules.RowLineShown(false, 160, Cap) && LiftRiderRules.RowLineShown(false, 161, Cap), W, "row on above 160");
+            s_Check(LiftRiderRules.RowLineShown(true, 121, Cap) && !LiftRiderRules.RowLineShown(true, 120, Cap), W, "row held down to 120");
+            s_Check(!LiftRiderRules.RowLineShown(true, 500, 0f) && !LiftRiderRules.RowLineShown(false, 500, float.NaN), W, "unknown capacity: no row");
+            var flips = 0;
+            bool shown = false;
+            foreach (int n in new[] { 165, 155, 162, 150, 170, 130, 125 })
+            {
+                bool now = LiftRiderRules.RowLineShown(shown, n, Cap);
+                if (now != shown) flips++;
+                shown = now;
+            }
+            s_Check(flips == 1 && shown, W, "a wobble around the on level flips the row once");
         }
 
         private static void Lr4Pick()

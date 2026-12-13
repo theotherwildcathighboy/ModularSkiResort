@@ -66,7 +66,7 @@ namespace SkiResortMod.Systems
         // A running lift (state 0, powered) that no skier can reach. Detail = the LiftFeed (NoWayIn: no trail or lift leads to its
         // base, severity 2; OnlyFromUnfed: reached only from lifts without riders, severity 1: the first lift is the cause).
         LiftNoRiders = 35,
-        // A running lift whose line wait held long (LiftRiderRules.LongLineStep). Detail = the wait in whole minutes at 1x (LiftRiderRules.WaitMinutes).
+        // A running lift whose line held long (LiftRiderRules.LongLineStep). Detail = the people in line (LiftRiderRules.LineOver).
         LiftLongLine = 36,
     }
 
@@ -120,7 +120,7 @@ namespace SkiResortMod.Systems
         public bool LowSpan, Cabins; public int LowFrom, LowTo, LowTenths;
         public int IfPowered;
         public byte Feed;   // LiftFeed at its base station (SkiCarrierSystem.FeedOf), Unknown = 0 (the LiftNoRiders row)
-        public bool LongLine; public int WaitMin;   // the lift's line wait held long (LiftRiderRules.LongLineStep) and its minutes at 1x (the LiftLongLine row)
+        public bool LongLine; public int Line;   // the lift's line held long (LiftRiderRules.LongLineStep) and the people in it (the LiftLongLine row)
     }
 
     /// <summary>The inputs of HubProblems.Build for ONE area.</summary>
@@ -1154,7 +1154,7 @@ namespace SkiResortMod.Systems
                             output.Add(Row(HubProblemCode.LiftNoRiders, 1, liftIndex: k, detail: l.Feed));
                         // A running lift whose line held long (the stats system times it): the one lever is capacity beside it
                         else if (l.LongLine)
-                            output.Add(Row(HubProblemCode.LiftLongLine, 1, liftIndex: k, detail: l.WaitMin));
+                            output.Add(Row(HubProblemCode.LiftLongLine, 1, liftIndex: k, detail: l.Line));
                         break;
                     case 2:
                         output.Add(Row(HubProblemCode.LiftSectionMissing, 2, liftIndex: k, buildItem: lineItem));

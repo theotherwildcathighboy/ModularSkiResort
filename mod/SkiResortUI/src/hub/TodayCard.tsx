@@ -7,7 +7,7 @@
  * Rows (InfoLine, values in the value column): Lifts, the clock row (Last ride / Lifts open, hubRules.todayClock),
  * New snow, Groomed last night, Skiers today, Lift rides, Vertical skied (feet or meters, the lifts' rise per ride),
  * Lessons (only while the area sold lessons this month or last), Lunches (contract 82: once a lunch was served today or yesterday;
- * the tip names the busiest lodge by its Lodge seats row), Busiest lift, Longest wait; then the EVENTS lead and at most three events,
+ * the tip names the busiest lodge by its Lodge seats row), Busiest lift, Longest line; then the EVENTS lead and at most three events,
  * newest first, with the count of the rest. Summer: one note in place of the day rows (the events stay; New snow only above 0), and no
  * page break after the card (the summer card is three rows; History's charts follow on its page instead of an empty page).
  * The ledger day rolls at 05:00 (C# SkiResortDayRules), so at night the card shows the ski day that just ended. Data: the day ledger
@@ -22,7 +22,7 @@ import { SKI_DAY_EVENT, entityId, isNullEntity, liftRiders$, lifts$, lodgeSeats$
 import type { LiftRow, LodgeSeatRow, ResortLive, RunRow, SkiDayArea, SkiDayEvent } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { DANGER_WORDS, closedLiftIds, dangerTone, groomTonight, liftsTile, nightLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, rodeToday, runningLiftIds, skiDayOf, sweepLine, todayAvailable, todayClock, todayEvents, todayLifts, todayNewSnowCm, todaySummer, todayAutumn, seasonOpenMonth } from "./hubRules";
+import { DANGER_WORDS, closedLiftIds, dangerTone, groomTonight, liftsTile, lineLongerThanRide, nightLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, rodeToday, runningLiftIds, skiDayOf, sweepLine, todayAvailable, todayClock, todayEvents, todayLifts, todayNewSnowCm, todaySummer, todayAutumn, seasonOpenMonth } from "./hubRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, twelveHour, useUnits } from "./parts";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
@@ -117,11 +117,11 @@ function DayRows({ a, l, lifts, lodges, twelve, t }: {
   const yesterday = (v: number | undefined): JSX.Element | false =>
     !!y && typeof v === "number" && <LocText key="y" entry={HUB_FMT.todayYesterday} args={{ N: numArg(v, Unit.Integer) }} />;
   const busiest = a ? liftName(lifts, a.busiestLift) : null;
-  const waited = a ? liftName(lifts, a.waitLift) : null;
+  const lined = a ? liftName(lifts, a.lineLift) : null;
   // The busiest lodge by its Lodge seats row (name rules of that fold); a lodge gone or not listed reads no tip.
   const lodgeRow = a && a.lunches > 0 ? lodges.find((r) => sameEntity(r.lodge, a.busiestLodge)) : undefined;
   const danger = dangerShown(l);   // -1 = the Mountain hazards switch is off, or nothing here can slide
-  const waitLong = !!a && a.waitS > 0 && lifts.some((r) => sameEntity(r.entity, a.waitLift) && r.rideTimeS > 0 && a.waitS > r.rideTimeS);
+  const lineLong = !!a && a.lineN > 0 && lifts.some((r) => sameEntity(r.entity, a.lineLift) && lineLongerThanRide(a.lineN, r.capacityPerHour, r.rideTimeS));
   return (
     <>
       <InfoLine label={t(HUB_LOC.guestsGroupSkiers)} value={numArg(a ? a.skiers : -1, Unit.Integer)}
@@ -154,11 +154,11 @@ function DayRows({ a, l, lifts, lodges, twelve, t }: {
       <InfoLine label={t(HUB_LOC.todayBusiest)}
         value={<div className={styles.todayName}>{busiest ?? DASH}</div>}
         tip={busiest && a ? <LocText entry={HUB_FMT.todayBusiestTip} args={{ NAME: busiest, N: numArg(a.busiestRides, Unit.Integer) }} /> : undefined} />
-      <InfoLine label={t(HUB_LOC.todayWait)}
-        value={a && a.waitS > 0 ? <LocText entry={HUB_FMT.liftRideMin} args={{ MIN: numArg(a.waitS / 60, Unit.FloatSingleFraction) }} /> : DASH}
-        tip={waited && a ? <TipLines lines={[
-          <LocText key="w" entry={HUB_FMT.todayWaitTip} args={{ NAME: waited, TIME: clockText(a.waitMinute, twelve) ?? DASH }} />,
-          waitLong && t(HUB_LOC.liftWaitLongTip),
+      <InfoLine label={t(HUB_LOC.todayLine)}
+        value={<div className={styles.todayName}>{a && a.lineN > 0 ? lined ?? DASH : DASH}</div>}
+        tip={lined && a && a.lineN > 0 ? <TipLines lines={[
+          <LocText key="l" entry={HUB_FMT.todayLineTip} args={{ N: numArg(a.lineN, Unit.Integer), TIME: clockText(a.lineMinute, twelve) ?? DASH }} />,
+          lineLong && t(HUB_LOC.liftWaitLongTip),
         ]} /> : undefined} />
       {danger >= 0 && (
         <InfoLine label={t(HUB_LOC.todayDanger)} tip={t(HUB_LOC.todayTipDanger)}

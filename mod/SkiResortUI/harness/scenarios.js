@@ -422,14 +422,14 @@
     outcome: 0, charge: [180000, 120000, 410000, 640000, 0], monthly: [1800, 1200, 4200, 6100, 0], near: true, geometry: true, reachM: 800, affordMask: 31 };
   const snowCardHidden = { shown: false, report: Object.assign({}, snowReport, { known: false }) };
   // contract 64 (1.1 L3): the custody riders of Ash Flat's lifts. C# lists names only for the open lift (the mock's ridersOpen sets it).
-  // Meadow Quad: 300 in line at 2,400/h = 450 s, longer than its 420 s ride (the Long flag, the widest wait row); its base loads 2 lifts (LQ6).
+  // Meadow Quad: 300 in line at 2,400/h = 450 s, longer than its 420 s ride (the Long flag on the In line row); its base loads 2 lifts (LQ6).
   // Lift 2: Close lift on, 6 skiers still riding to the top (Closing, the caution word), 9 skiing down after it (contract 65).
   const cn = (name) => ({ __Type: "names.CustomName", name });
   const liftRiders = { ready: true, sign: SIGN, open: NULL, more: 334,
     lifts: [
-      { entity: E(301), chair: 38, line: 300, held: 3, way: 12, skiing: 152, waitS: 450, wait: 3, closed: false, service: 0, shared: 2, topEnd: 1, closedWhy: 0, feed: 0 },
-      { entity: E(302), chair: 6, line: 0, held: 0, way: 0, skiing: 9, waitS: 0, wait: 0, closed: true, service: 1, shared: 1, topEnd: 2, closedWhy: 0, feed: 0 },
-      { entity: E(303), chair: 0, line: 0, held: 0, way: 0, skiing: 0, waitS: 0, wait: 0, closed: false, service: 0, shared: 1, topEnd: 3, closedWhy: 0, feed: 0 },
+      { entity: E(301), chair: 38, line: 300, held: 3, way: 12, skiing: 152, wait: 3, closed: false, service: 0, shared: 2, topEnd: 1, closedWhy: 0, feed: 0 },
+      { entity: E(302), chair: 6, line: 0, held: 0, way: 0, skiing: 9, wait: 0, closed: true, service: 1, shared: 1, topEnd: 2, closedWhy: 0, feed: 0 },
+      { entity: E(303), chair: 0, line: 0, held: 0, way: 0, skiing: 0, wait: 0, closed: false, service: 0, shared: 1, topEnd: 3, closedWhy: 0, feed: 0 },
     ],
     riders: [
       { entity: E(901), name: cn("Maximiliana Oberhollenzer-Featherstonehaugh"), state: 1, level: 1, flags: 0 },
@@ -450,7 +450,7 @@
   const dayAsh = { sign: SIGN, sinceLoad: false, skiers: 1342, skiersCapped: false, levels: [412, 538, 301, 91], noLevel: [0, 96, 12, 0], missingLevel: 1,
     boarders: 287, residents: 498, tourists: 844, rides: 6874, verticalM: 2483000, lessons: 108, levelsGained: 17, lunches: 612, busiestLodge: E(401), busiestLodgeLunches: 248, busiestLodgePeak: 96, busiestLodgeMin: 745,
     busiestLift: E(301), busiestRides: 4210,
-    waitLift: E(301), waitS: 492, waitMinute: 642, lastBoardMinute: 963, groomed: 3, groomable: 4, openTrails: 4, newSnowCm: 21, yesterday: dayYesterday,
+    lineLift: E(301), lineN: 412, lineMinute: 642, lastBoardMinute: 963, groomed: 3, groomable: 4, openTrails: 4, newSnowCm: 21, yesterday: dayYesterday,
     events: [
       { kind: 2, minute: 905, count: 0, subject: E(302), name: cn("Lift 2") },
       { kind: 9, minute: 781, count: 0, subject: E(950), name: cn("Lea Novak") },
@@ -458,8 +458,8 @@
     ], moreEvents: 2 };
   const dayEmpty = (sign) => ({ sign, sinceLoad: true, skiers: 0, skiersCapped: false, levels: [0, 0, 0, 0], noLevel: [0, 0, 0, 0], missingLevel: -1,
     boarders: 0, residents: 0, tourists: 0, rides: 0, verticalM: 0, lessons: 0, levelsGained: 0, lunches: 0, busiestLodge: NULL, busiestLodgeLunches: 0, busiestLodgePeak: 0, busiestLodgeMin: -1,
-    busiestLift: NULL, busiestRides: 0, waitLift: NULL, waitS: -1,
-    waitMinute: -1, lastBoardMinute: -1, groomed: -1, groomable: 0, openTrails: 0, newSnowCm: -1,
+    busiestLift: NULL, busiestRides: 0, lineLift: NULL, lineN: -1,
+    lineMinute: -1, lastBoardMinute: -1, groomed: -1, groomable: 0, openTrails: 0, newSnowCm: -1,
     yesterday: { known: false, sinceLoad: false, skiers: 0, rides: 0, verticalM: 0, lessons: 0, levelsGained: 0, lunches: 0 }, events: [], moreEvents: 0 });
   const skiDay = { ready: true, areas: [dayAsh, dayEmpty(SIGN2)] };
   const residentSkiers = { known: true, seasonKnown: true, rows: 5120, onSkis: 3870, skiedThisSeason: 2140, lessonThisSeason: 310, movedUp: 655, grewUp: 412,
@@ -468,7 +468,7 @@
   const SIGNS_NA = ["naGreen", "naBlue", "naBlack", "naDouble", "caution", "slow", "merge", "rope"];
   const SIGNS_EU = ["euGreen", "euBlue", "euRed", "euBlack", "euRoute", "caution", "slow", "merge", "rope"];
   const signTool = (kinds, active) => ({ active: active || "", kinds, costs: kinds.map((k) => (k === "rope" ? 100 : 50)) });
-  const base = { hubOpen: false, contract: 100, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 101, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking, lodgeSeats, buildings,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -720,16 +720,16 @@
       { sign: SIGN, code: 30, severity: 1, subject: E(951), subjectTop: NULL, name: "Meadow Quad", count: 12, pct: -1, factor: "", more: 0, detail: 124, ifFixed: -1, buildItem: "" },
       problems[2],
     ] });
-  // r141: a long line. Meadow Quad: 400 in line at 2,400/h = 600 s, 10 min at 1x. Its row names the wait beside "Last ride",
-  // and the band holds the LiftLongLine row (code 36, detail = whole minutes) with its lever tip. Lift 2 has a 4 min line (no wait named).
+  // r141 / r143: a long line. Meadow Quad: 650 in line at 2,400/h (more than the 600 it loads in 15 minutes). Its row names the people in line beside
+  // "Last ride", and the band holds the LiftLongLine row (code 36, detail = the people in line) with its lever tip. Lift 2 has 80 in line (no line named).
   const longLineRiders = Object.assign({}, liftRiders, { lifts: [
-    Object.assign({}, liftRiders.lifts[0], { line: 400, waitS: 600, wait: 3 }),
-    Object.assign({}, liftRiders.lifts[1], { closed: false, service: 0, line: 80, waitS: 240, wait: 2 }),
+    Object.assign({}, liftRiders.lifts[0], { line: 650, wait: 3 }),
+    Object.assign({}, liftRiders.lifts[1], { closed: false, service: 0, line: 80, wait: 2 }),
     liftRiders.lifts[2]] });
   window.SkiScenarios["Ash Flat (runs, lifts, problems), a long line"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
     selectedResort: SIGN, runs, runLive, lifts, history, build: buildItems({ built: ["school"] }), liftRiders: longLineRiders,
     problems: [
-      { sign: SIGN, code: 36, severity: 1, subject: E(301), subjectTop: E(311), name: "Meadow Quad", count: -1, pct: -1, factor: "", more: 0, detail: 10, ifFixed: -1, buildItem: "" },
+      { sign: SIGN, code: 36, severity: 1, subject: E(301), subjectTop: E(311), name: "Meadow Quad", count: -1, pct: -1, factor: "", more: 0, detail: 650, ifFixed: -1, buildItem: "" },
       problems[0],
     ] });
   // Code 32 LiftLowSpan: Meadow Quad's chairs pass 1.2 m above the ground between towers 12 and 13 (the longest WHERE). r122: no band

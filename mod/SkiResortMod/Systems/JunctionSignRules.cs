@@ -583,30 +583,27 @@ namespace SkiResortMod.Systems
         /// formula there is one of these, the integration checks each one exists before it binds).</summary>
         public static readonly string[] WeFormulas = { "BladeText", "LiftName", "LiftStatus", "LiftWait", "LastRide", "TrailheadName" };
 
-        /// <summary>Below this wait the board counts minutes one by one; from it on, in WaitStepMin steps.</summary>
-        public const int WaitFineMin = 5;
-        public const int WaitStepMin = 5;
-        /// <summary>A shown step wait holds until the real wait leaves it by more than this (minutes): no flicker at a step's edge.</summary>
-        public const float WaitHoldMin = 3.5f;
+        /// <summary>Below this many people the board counts them one by one; from it on, in LineStepPeople steps.</summary>
+        public const int LineFinePeople = 10;
+        public const int LineStepPeople = 5;
+        /// <summary>A shown step holds until the real line leaves it by more than this many people: no flicker at a step's edge.</summary>
+        public const int LineHoldPeople = 3;
 
-        /// <summary>The wait the board shows, in whole minutes: 0 = no wait (no line), -1 = none shown (unknown capacity, or not open).
-        /// Under WaitFineMin: the minutes rounded up (1..4). From it on: the nearest WaitStepMin step, held while the real wait stays within
-        /// WaitHoldMin of the shown step (<paramref name="shownBefore"/>, -1 = nothing shown yet). <paramref name="waitS"/> = LiftRiderRules.WaitSeconds.</summary>
-        public static int WaitShownMin(bool open, int line, float waitS, int shownBefore)
+        /// <summary>The line the board shows, in people: 0 = no line, -1 = none shown (not open). Under LineFinePeople: the count itself. From
+        /// it on: the nearest LineStepPeople step, held while the real line stays within LineHoldPeople of the shown step
+        /// (<paramref name="shownBefore"/>, -1 = nothing shown yet). <paramref name="line"/> = the hub's count (in line + held).</summary>
+        public static int LineShown(bool open, int line, int shownBefore)
         {
             if (!open)
                 return -1;
             if (line <= 0)
                 return 0;
-            if (!(waitS >= 0f) || float.IsInfinity(waitS))
-                return -1;
-            float min = waitS / 60f;
-            if (min < WaitFineMin - 0.5f)
-                return Math.Max(1, (int)Math.Ceiling(min - 1e-4f));
-            if (shownBefore >= WaitFineMin && Math.Abs(min - shownBefore) <= WaitHoldMin)
+            if (line < LineFinePeople)
+                return line;
+            if (shownBefore >= LineFinePeople && Math.Abs(line - shownBefore) <= LineHoldPeople)
                 return shownBefore;
-            int step = (int)Math.Round(min / WaitStepMin, MidpointRounding.AwayFromZero) * WaitStepMin;
-            return Math.Max(WaitFineMin, step);
+            int step = (int)Math.Round(line / (double)LineStepPeople, MidpointRounding.AwayFromZero) * LineStepPeople;
+            return Math.Max(LineFinePeople, step);
         }
 
         /// <summary>A minute of the day as the game's clock shows it (the hub's clockText, trailMapRules.ts): "16:20" or "4:20 PM". Null

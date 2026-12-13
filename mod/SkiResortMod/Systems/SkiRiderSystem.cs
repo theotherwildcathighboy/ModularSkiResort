@@ -1113,7 +1113,7 @@ namespace SkiResortMod.Systems
                 return true;
             uint now = m_Simulation.frameIndex;
             m_Scratch.Clear();
-            int waitingNotReady = 0;
+            int waitingNotReady = 0, lineSeen = 0;   // lineSeen: the people in line here now, the hub's count (DayCounts line + held)
             // a base arrival is a lunch decision point, asked by the line pass. This pass runs first and twice as often, so a
             // ready taker waits in line until it was asked (HoldForLunchAsk: one line pass, at most AskHoldFrames)
             int lunchDay = 0, lunchMinute = 0;
@@ -1122,6 +1122,8 @@ namespace SkiResortMod.Systems
             {
                 if (!((hold != null && r.Vehicle == hold.Entity) || (line != null && r.Vehicle == line.Entity)))
                     continue;
+                if (!r.Leaving && SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
+                    lineSeen++;
                 // only riders standing in line board: not one still walking or skiing down (ReadyAt ahead), not one leaving, and a
                 // day skier only while the area is open and the lift hours have begun
                 if (r.HomeWait)
@@ -1160,7 +1162,7 @@ namespace SkiResortMod.Systems
             ulong taken = SeatsTaken(loop, v, seats);   // the seats riders still on it hold (0 for an empty chair, no scan)
             m_BoardedScratch.Clear();
             int boarded = 0, fromLine = 0;
-            uint oldestReady = now;   // the day ledger's rides and longest wait (boardings from the line only)
+            // the day ledger's rides (boardings from the line only) and longest line (lineSeen)
             foreach (int i in m_BoardPlan)
             {
                 Rider r = m_Scratch[i];
@@ -1177,11 +1179,7 @@ namespace SkiResortMod.Systems
                 m_BoardedScratch.Add(r);
                 bool fromHold = r.State == CustodyState.Holding;
                 if (!fromHold)
-                {
                     fromLine++;
-                    if (SkiLiftDayRules.AtOrAfter(oldestReady, r.ReadyAt))
-                        oldestReady = r.ReadyAt;
-                }
                 NoteGateBoarding(r, loop.Shuttle, now);
                 Hand(r, v, SeatAt(loop, seat), ActivityOf(loop));
                 used++;
@@ -1202,7 +1200,7 @@ namespace SkiResortMod.Systems
             if (boarded > 0)
                 m_DirtyLines.Add(loop.Base);
             if (fromLine > 0)
-                SkiResortDaySystem.Current?.NoteBoarded(loop.Base, fromLine, oldestReady);
+                SkiResortDaySystem.Current?.NoteBoarded(loop.Base, fromLine, lineSeen);
             return m_Scratch.Count > boarded || waitingNotReady > 0;
         }
 

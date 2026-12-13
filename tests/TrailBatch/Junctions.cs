@@ -65,17 +65,14 @@ namespace TrailBatch
         {
             Check(!JunctionSignRules.GantriesOn(false, true) && !JunctionSignRules.GantriesOn(true, false) && JunctionSignRules.GantriesOn(true, true),
                 "TB-JS15a", "gantries only with names and a gantry prefab: without WE the T7 signposts stay, no stub blades");
-            Check(JunctionSignRules.WaitShownMin(false, 40, 600f, -1) == -1, "TB-JS15b", "not open: no wait shown");
-            Check(JunctionSignRules.WaitShownMin(true, 0, 0f, 10) == 0, "TB-JS15c", "no line: No wait");
-            Check(JunctionSignRules.WaitShownMin(true, 5, float.NaN, -1) == -1 && JunctionSignRules.WaitShownMin(true, 5, float.PositiveInfinity, -1) == -1,
-                "TB-JS15d", "unknown capacity: nothing shown");
-            int w30 = JunctionSignRules.WaitShownMin(true, 2, 30f, -1), w90 = JunctionSignRules.WaitShownMin(true, 6, 90f, -1),
-                w264 = JunctionSignRules.WaitShownMin(true, 20, 264f, -1);
-            Check(w30 == 1 && w90 == 2 && w264 == 5, "TB-JS15e", $"under 4.5 min: minutes rounded up (30 s {w30}, 90 s {w90}, 4.4 min {w264})");
-            int w12 = JunctionSignRules.WaitShownMin(true, 50, 720f, -1), w13 = JunctionSignRules.WaitShownMin(true, 50, 780f, w12),
-                w14 = JunctionSignRules.WaitShownMin(true, 50, 840f, w12), w3 = JunctionSignRules.WaitShownMin(true, 10, 180f, w12);
-            Check(w12 == 10 && w13 == 10 && w14 == 15 && w3 == 3, "TB-JS15f",
-                $"5 min steps held within 3.5 min (12 min {w12}, then 13 min {w13}, 14 min {w14}, 3 min {w3})");
+            Check(JunctionSignRules.LineShown(false, 400, -1) == -1, "TB-JS15b", "not open: no line shown");
+            Check(JunctionSignRules.LineShown(true, 0, 10) == 0 && JunctionSignRules.LineShown(true, -3, 10) == 0, "TB-JS15c", "no line: No line");
+            int w1 = JunctionSignRules.LineShown(true, 1, -1), w4 = JunctionSignRules.LineShown(true, 4, -1), w9 = JunctionSignRules.LineShown(true, 9, -1);
+            Check(w1 == 1 && w4 == 4 && w9 == 9, "TB-JS15e", $"under 10 people: the count itself (1 {w1}, 4 {w4}, 9 {w9})");
+            int w12 = JunctionSignRules.LineShown(true, 12, -1), w13 = JunctionSignRules.LineShown(true, 13, w12),
+                w16 = JunctionSignRules.LineShown(true, 16, w12), w24 = JunctionSignRules.LineShown(true, 24, w12), w3 = JunctionSignRules.LineShown(true, 3, w12);
+            Check(w12 == 10 && w13 == 10 && w16 == 15 && w24 == 25 && w3 == 3, "TB-JS15f",
+                $"5 person steps held within 3 (12 {w12}, then 13 {w13}, 16 {w16}, 24 {w24}, then 3 {w3})");
             Check(JunctionSignRules.ClockText(980, false) == "16:20" && JunctionSignRules.ClockText(980, true) == "4:20 PM" &&
                   JunctionSignRules.ClockText(0, true) == "12:00 AM" && JunctionSignRules.ClockText(720, true) == "12:00 PM" &&
                   JunctionSignRules.ClockText(65, false) == "01:05" && JunctionSignRules.ClockText(1445, false) == "00:05" &&

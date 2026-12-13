@@ -2655,22 +2655,42 @@ export function capacityInRiders(lifts: readonly LiftRow[], summer: boolean): bo
   return any;
 }
 
-/** a running lift's row names its wait from LIFT_WAIT_ROW_ON_S (5 min) and drops it below LIFT_WAIT_ROW_OFF_S (4 min); the pair
- *  is C# LiftRiderRules.RowWaitOnS / RowWaitOffS (test-hub-rules ties them). */
-export const LIFT_WAIT_ROW_ON_S = 300;
-export const LIFT_WAIT_ROW_OFF_S = 240;
+/** The line rules (C# LiftRiderRules): a line is "over" a level when it holds more people than the lift loads in that many minutes
+ *  (capacity per hour x minutes / 60) and more than the floor. A lift's row names its line from LIFT_LINE_ROW_ON_MIN of loading and drops it
+ *  back at LIFT_LINE_ROW_OFF_MIN; the band's long-line row (C# LongLineOnMin / LongLineOffMin, with the holds) is the same rule at
+ *  LIFT_LINE_BAND_ON_MIN / LIFT_LINE_BAND_OFF_MIN. test-hub-rules ties every constant to the C# file. */
+export const LIFT_LINE_ROW_ON_MIN = 8;
+export const LIFT_LINE_ROW_OFF_MIN = 6;
+export const LIFT_LINE_BAND_ON_MIN = 15;
+export const LIFT_LINE_BAND_OFF_MIN = 10;
+export const LIFT_LINE_ROW_ON_FLOOR = 6;
+export const LIFT_LINE_ROW_OFF_FLOOR = 4;
 
-/** whether a row shows its wait now: on at LIFT_WAIT_ROW_ON_S or more, held until it falls below LIFT_WAIT_ROW_OFF_S, so a figure
- *  wobbling around 5 minutes does not flicker the row. waitS < 0 (unknown) or not finite: no. */
-export function liftWaitRowShown(wasShown: boolean, waitS: number): boolean {
-  if (!(waitS >= 0) || !Number.isFinite(waitS)) return false;
-  return wasShown ? waitS >= LIFT_WAIT_ROW_OFF_S : waitS >= LIFT_WAIT_ROW_ON_S;
+/** the people a level allows (C# LiftRiderRules.LineLimit): capacity x minutes / 60 rounded down, at least the floor; -1 for an unknown capacity. */
+export function lineLimit(capacityPerHour: number, loadMin: number, floor: number): number {
+  if (!(capacityPerHour > 0) || !Number.isFinite(capacityPerHour)) return -1;
+  return Math.max(floor, Math.floor((capacityPerHour * loadMin) / 60));
 }
 
-/** the whole minutes a wait names (C# LiftRiderRules.WaitMinutes): rounded, at least 1 for a positive wait, 0 otherwise. */
-export function waitMinutes(waitS: number): number {
-  if (!(waitS > 0) || !Number.isFinite(waitS)) return 0;
-  return Math.max(1, Math.round(waitS / 60));
+/** whether `line` people hold more than the lift loads in `loadMin` minutes (C# LiftRiderRules.LineOver); an unknown capacity: never. */
+export function lineOver(line: number, capacityPerHour: number, loadMin: number, floor: number): boolean {
+  const limit = lineLimit(capacityPerHour, loadMin, floor);
+  return limit >= 0 && Number.isFinite(line) && line > limit;
+}
+
+/** whether a row names its line now (C# LiftRiderRules.RowLineShown): on over LIFT_LINE_ROW_ON_MIN of loading, held until the line is back
+ *  to LIFT_LINE_ROW_OFF_MIN, so a count wobbling around the level does not flicker the row. */
+export function liftLineRowShown(wasShown: boolean, line: number, capacityPerHour: number): boolean {
+  return wasShown
+    ? lineOver(line, capacityPerHour, LIFT_LINE_ROW_OFF_MIN, LIFT_LINE_ROW_OFF_FLOOR)
+    : lineOver(line, capacityPerHour, LIFT_LINE_ROW_ON_MIN, LIFT_LINE_ROW_ON_FLOOR);
+}
+
+/** whether the line takes longer to board than the ride lasts (C# LiftRiderRules.Grade = Long): line x 3600 / capacity above the ride
+ *  seconds; false with no line, an unknown capacity or an unknown ride. Both sides are the same 1x clock. */
+export function lineLongerThanRide(line: number, capacityPerHour: number, rideTimeS: number): boolean {
+  if (!(line > 0) || !(capacityPerHour > 0) || !Number.isFinite(capacityPerHour) || !(rideTimeS > 0) || !Number.isFinite(rideTimeS)) return false;
+  return (line * 3600) / capacityPerHour > rideTimeS;
 }
 
 /** The area had lift rides in today's ski day (the ledger day rolls at 05:00): false without a ledger row. */
@@ -2686,7 +2706,7 @@ export function runningLiftIds(lifts: readonly LiftRow[], closedIds: ReadonlySet
 }
 
 /** The Today card's rows by source. LEDGER rows (from skiDay: Skiers today, Lift rides, Vertical
- *  skied, Lessons, Groomed last night, Busiest lift, Longest wait, the events list and its "Nothing unusual today." line) show the dash while the
+ *  skied, Lessons, Groomed last night, Busiest lift, Longest line, the events list and its "Nothing unusual today." line) show the dash while the
  *  ledger has no row for the area (the ledger is off, not ready, or the area is not listed): `a` is null. The New snow row shows the snow
  *  report's number (SkiSnowReportSystem, the same one the ledger copies hourly as newSnowCm), and the card holds it back with the ledger: a
  *  day card whose ledger is off claims nothing about the day. Lifts and Last ride come from the lift rows (status, lastRideMin), never from

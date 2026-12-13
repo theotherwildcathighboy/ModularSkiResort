@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 100;
+export const HUB_CONTRACT = 101;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -155,7 +155,7 @@ export const PROBLEM = {
   HazardClosed: 33,  // contract 88: trails the avalanche danger closed (sev 1). Uses `count`. `subject` = null; the row opens the run list
   HazardDebris: 34,  // contract 88: trails a slide buried (sev 1). Uses `count`
   LiftNoRiders: 35,  // A running lift no skier can reach (sev 2 no way in, 1 only from lifts without riders). `detail` = LIFT_FEED. `subject` = its base station
-  LiftLongLine: 36,  // a running lift whose line wait held long (sev 1). `detail` = the wait in whole minutes at 1x. `subject` = its base station
+  LiftLongLine: 36,  // a running lift whose line held long (sev 1). `detail` = the people in line. `subject` = its base station
 } as const;
 
 /** ProblemRow.detail of PROBLEM.SkiDaysCannotReach (contract 55): C# SkiDayRules.ReachCause, the cause that holds at least half of
@@ -1604,8 +1604,6 @@ export interface LiftRiderCount {
   way: number;
   /** Contract 65: skiers who left this lift at the top and ski down a run now (on ski carriers, visible; C# SkiRiderSystem DayCounts). */
   skiing: number;
-  /** Seconds at 1x until the last skier in line boards (line x 3600 / capacity, the ride time's clock). 0 no line, -1 unknown. */
-  waitS: number;
   /** LIFT_WAIT. */
   wait: number;
   /** The player's Close lift choice (saved: SkiLiftService on the base station). */
@@ -1676,7 +1674,7 @@ export interface SkiDayTotals {
 }
 
 /** Contract 76: today on one area (C# SkiResortDaySystem, memory only, never saved; the day rolls at 05:00). Counts start
- *  at the load when the load fell mid-day (sinceLoad). -1 = not known yet (groomed, groomable, newSnowCm, waitS, waitMinute,
+ *  at the load when the load fell mid-day (sinceLoad). -1 = not known yet (groomed, groomable, newSnowCm, lineN, lineMinute,
  *  lastBoardMinute). */
 export interface SkiDayArea {
   sign: Entity;
@@ -1711,11 +1709,12 @@ export interface SkiDayArea {
   /** The lift with the most rides today; null none. */
   busiestLift: Entity;
   busiestRides: number;
-  /** The lift with the longest observed wait; null none. */
-  waitLift: Entity;
-  /** That wait, seconds at 1x. */
-  waitS: number;
-  waitMinute: number;
+  /** The lift with the longest line today (the people in its line just before a boarding); null none. */
+  lineLift: Entity;
+  /** That line, in people (-1 none). */
+  lineN: number;
+  /** The minute of the day (0..1439) it stood, -1 none. */
+  lineMinute: number;
   /** The last boarding today, minutes after midnight. */
   lastBoardMinute: number;
   /** Trails groomed last night (the hourly check) of the groomable ones. */

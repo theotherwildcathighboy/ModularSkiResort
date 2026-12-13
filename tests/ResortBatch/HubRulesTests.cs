@@ -1223,20 +1223,20 @@ namespace ResortBatch
                 P(HubProblemCode.LiftNoRiders, 1, liftIndex: 1, detail: 4));
 
             // P49c long line (r141): a running, powered lift whose line held long (LongLine, the stats system's hysteresis) gets LiftLongLine
-            // sev 1 with Detail = its minutes at 1x. A lift that is not running (chairs stopped, no power) keeps its own row only, and a lift no
+            // sev 1 with Detail = the people in line. A lift that is not running (chairs stopped, no power) keeps its own row only, and a lift no
             // skier can reach (the feed rows) keeps that row: the long-line row is the last of the running-lift rows.
             x = In(1, 1, 100, 6, 2);
-            HubProblemLift longRun = L(0, true, true, true); longRun.LongLine = true; longRun.WaitMin = 10;
-            HubProblemLift shortRun = L(0, true, true, true); shortRun.WaitMin = 3;
-            HubProblemLift longStopped = L(1, true, true, true); longStopped.LongLine = true; longStopped.WaitMin = 9;
-            HubProblemLift longDark = L(0, false, true, true); longDark.LongLine = true; longDark.WaitMin = 9;
-            HubProblemLift longNoWay = L(0, true, true, true); longNoWay.LongLine = true; longNoWay.WaitMin = 9; longNoWay.Feed = HubRules.FeedNoWayIn;
+            HubProblemLift longRun = L(0, true, true, true); longRun.LongLine = true; longRun.Line = 410;
+            HubProblemLift shortRun = L(0, true, true, true); shortRun.Line = 30;
+            HubProblemLift longStopped = L(1, true, true, true); longStopped.LongLine = true; longStopped.Line = 400;
+            HubProblemLift longDark = L(0, false, true, true); longDark.LongLine = true; longDark.Line = 400;
+            HubProblemLift longNoWay = L(0, true, true, true); longNoWay.LongLine = true; longNoWay.Line = 400; longNoWay.Feed = HubRules.FeedNoWayIn;
             x.Lifts = Ls(longRun, shortRun, longStopped, longDark, longNoWay);
             Expect("P49c long line rows (HK-r141b)", x, o,
                 P(HubProblemCode.LiftNoPower, 2, liftIndex: 3),
                 P(HubProblemCode.LiftNoRiders, 2, liftIndex: 4, detail: 3),
                 P(HubProblemCode.LiftChairsStopped, 1, liftIndex: 2),
-                P(HubProblemCode.LiftLongLine, 1, liftIndex: 0, detail: 10));
+                P(HubProblemCode.LiftLongLine, 1, liftIndex: 0, detail: 410));
 
             // P50 band slots (DECISIONS 588 f): the hub draws the rows of a folded code (HubRules.FoldedCodes) as ONE line. So SortAndCut
             // counts them as one of the MaxBandRows slots and keeps every one of them. Eight slots in eleven rows (lodges off, four
