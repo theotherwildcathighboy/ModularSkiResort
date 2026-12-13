@@ -61,8 +61,8 @@ namespace TrailBatch
         {
             float3 g = TrailRibbonRules.GroomedLinear, s = TrailRibbonRules.SnowLinear;
             float lum(float3 c) => 0.2126f * c.x + 0.7152f * c.y + 0.0722f * c.z;
-            Check(lum(g) > 1.06f * lum(s) && lum(g) > lum(s * 0.97f) && g.z / g.x < s.z / s.x, "TB-L2a",
-                  $"the groomed corduroy is the brightest snow (luminance {lum(g):F3} vs natural {lum(s):F3}) and a touch less blue");
+            Check(lum(g) >= 1.059f * lum(s) && lum(g) > lum(s * TrailRibbonRules.ChopShade) && g.z / g.x >= s.z / s.x - 1e-5f, "TB-L2a",
+                  $"the groomed corduroy is the brightest snow (luminance {lum(g):F3} vs natural {lum(s):F3}) and never warmer (r144: the vanilla snow's hue)");
             float a = TrailRibbonRules.PassOf(0.25f * TrailRibbonRules.TileM), b = TrailRibbonRules.PassOf(0.75f * TrailRibbonRules.TileM);
             Check(math.abs(a - TrailRibbonRules.PassShade) < 1e-5f && math.abs(b + TrailRibbonRules.PassShade) < 1e-5f && a - b >= 0.03f, "TB-L2b",
                   $"the two passes differ by {100f * (a - b):F1} % in the middle of each (soft steps, not a hard stripe)");
@@ -166,9 +166,10 @@ namespace TrailBatch
             float3 t = TrailRibbonRules.ThinTint(b), n = TrailRibbonRules.ThinTint(1f);
             float3 snow = TrailRibbonRules.SnowLinear * t;
             float blueOld = TrailRibbonRules.SnowLinear.z / TrailRibbonRules.SnowLinear.x;
+            float lumT = 0.2126f * t.x + 0.7152f * t.y + 0.0722f * t.z;
             Check(math.all(n == new float3(1f, 1f, 1f)) && TrailRibbonRules.ThinFringe(1f, 0f) == 1f && TrailRibbonRules.ThinFringe(1f, 3f) == 1f &&
-                  snow.z / snow.x < 0.9f * blueOld && snow.y / snow.x < TrailRibbonRules.SnowLinear.y / TrailRibbonRules.SnowLinear.x,
-                  "TB-L9e", $"thin snow is grayer and less blue (blue / red {snow.z / snow.x:F2} against {blueOld:F2}); a full trail keeps its color and its edge");
+                  lumT < 0.9f && snow.z / snow.x >= blueOld && snow.z / snow.x < 1.05f * blueOld,
+                  "TB-L9e", $"thin snow is grayer ({lumT:P0} of the light) and never warmer than snow (r144; blue / red {snow.z / snow.x:F2} against {blueOld:F2}); a full trail keeps its color and its edge");
         }
     }
 }

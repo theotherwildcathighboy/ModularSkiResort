@@ -383,10 +383,7 @@ namespace SkiResortMod.Systems
             UnityEngine.Object.DontDestroyOnLoad(go);
             go.AddComponent<MeshFilter>();
             MeshRenderer mr = go.AddComponent<MeshRenderer>();
-            mr.shadowCastingMode = ShadowCastingMode.On;   // the lip's shadow on the bed, the blocks' on the pile (header: unverified)
-            mr.receiveShadows = true;
-            mr.lightProbeUsage = LightProbeUsage.Off;
-            mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            SetupSnowRenderer(mr, ShadowCastingMode.On);   // the lip's shadow on the bed, the blocks' on the pile (header: unverified)
             return go;
         }
 

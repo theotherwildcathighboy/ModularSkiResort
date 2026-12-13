@@ -104,6 +104,7 @@ namespace TrailBatch
             R118Tests();   // TB-Y: chop, shown share, settled depth, sag at the outline, melt edge, light pools (TrailR118.cs)
             R121SettleTests();   // TB-ST: the natural snow settles in the model (TrailR121.cs)
             R124Tests();   // TB-L: the night wash and the corduroy (TrailR124.cs)
+            R144Tests();   // TB-S: the snow look in every light and season (TrailR144.cs)
             R125SeasonTests();   // TB-R125: the season rules (the thaw, the morning check, the open season, the guns by day) (TrailR125.cs)
             R127ApronTests();   // TB-BA: the base apron (TrailR127.cs)
             R129NaturalBarTests();   // TB-NB: the natural open bar, 20 in without snow guns (TrailR129.cs)

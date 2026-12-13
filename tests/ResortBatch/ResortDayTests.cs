@@ -246,6 +246,9 @@ namespace ResortBatch
             C(!R.InLiftHours(8.99, false) && R.InLiftHours(9.0, false) && R.InLiftHours(16.49, false) && !R.InLiftHours(16.5, false), W,
               "the lift hours are 09:00 to 16:30");
             C(R.InLiftHours(20.0, true) && !R.InLiftHours(21.0, true), W, "an open night run keeps them until 21:00");
+            C(R.ThinEvent(true, true) && !R.ThinEvent(true, false) && !R.ThinEvent(false, true), W,
+              "r144: \"closed: thin snow\" only in lift hours of the open season (no July line for a summit cat track)");
+            C(!R.InLiftHours(7.0, false), W, "r144: the patrol's morning check (07:00, TrailSnowRules.MorningCheckHour) is before the lift hours: a cat track closed there is no event");
             C(R.LocalUpEvent(true, 1, 2) && R.LocalUpEvent(true, 0, 3) && !R.LocalUpEvent(false, 1, 2) && !R.LocalUpEvent(true, 2, 3)
               && !R.LocalUpEvent(true, 0, 1), W, "LocalUp: a local crossing into Advanced, once");
             C(R.PowderDay(0.5) && !R.PowderDay(0.49) && !R.PowderDay(double.NaN), W, "powder at 0.5 and over; NaN is unknown, no powder");

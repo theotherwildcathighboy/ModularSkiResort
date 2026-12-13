@@ -422,6 +422,10 @@ namespace SkiResortMod.Systems
         /// (a night move is read at the next pass in lift hours, against the level the last event or the morning saw).</summary>
         public static bool DangerEvent(int seen, int now, bool inLiftHours) => inLiftHours && seen >= 0 && now >= 0 && seen != now;
 
+        /// <summary>A trail that closes in lift hours is the day's "closed: thin snow" event only in the open season. Out of it a
+        /// close is the season's end, not news (a July "thin snow" line on a summit cat track read as absurd).</summary>
+        public static bool ThinEvent(bool inLiftHours, bool openSeason) => inLiftHours && openSeason;
+
         /// <summary>The lift hours: LiftsOpenHour to the close (the night run's later close when it is open).</summary>
         public static bool InLiftHours(double hour, bool nightRunOpen) =>
             hour >= LiftsOpenHour && hour < (nightRunOpen ? NightCloseHour : CloseHour);

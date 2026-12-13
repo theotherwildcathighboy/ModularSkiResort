@@ -1,7 +1,7 @@
 // The ribbon of a piste closed for lack of snow (the snow model's state, which TrailSnowSystem writes to SkiTrail's
 // TrailRules.FlagOpen) dissolves: its snow thins out into the thin-snow patches over TrailRibbonRules.DissolveGameHours of game time
 // (TrailRibbonRules.NextShow) and is gone, so a spring thaw leaves no white blobs on the grass. A closed trail whose guns or groomer
-// build its base moves the same way to TrailRibbonRules.BuildShow and shows thin patches by depth (fringed toward the outline, grayer); an open trail is drawn at once (one truth with the
+// build its base moves the same way to TrailRibbonRules.BuildTarget (BuildShow on a thin base, the full sheet on a meter) and shows thin patches by depth (fringed toward the outline, grayer); an open trail is drawn at once (one truth with the
 // ticket gate, an open run never stands on bare ground).
 // The shown share is stepped (ShowSteps): each step is one look rebuild, not a per-frame mesh. First sight of a trail (a load, a new
 // trail) takes the target at once: a fade there would show a thaw that never happened. The skiers stand on the same share
@@ -51,7 +51,7 @@ namespace SkiResortMod.Systems
             uint frame = m_Simulation != null ? m_Simulation.frameIndex : 0u;
             m_ShowState[e] = new ShowState
             {
-                Value = TrailRibbonRules.FirstShow(m.State == RunSnowState.Open, TrailSnowRules.AnyMaking(m)), Frame = frame,
+                Value = TrailRibbonRules.FirstShow(m.State == RunSnowState.Open, TrailSnowRules.AnyMaking(m), m.MeanDepthM), Frame = frame,
             };
         }
 
@@ -70,10 +70,10 @@ namespace SkiResortMod.Systems
                 bool open = m.State == RunSnowState.Open;   // Unknown (a new trail before its first read) shows no groomed sheet
                 bool making = TrailSnowRules.AnyMaking(m);
                 if (!m_ShowState.TryGetValue(kv.Key, out ShowState s))
-                    s = new ShowState { Value = TrailRibbonRules.FirstShow(open, making), Frame = frame };   // first sight: no fade
+                    s = new ShowState { Value = TrailRibbonRules.FirstShow(open, making, m.MeanDepthM), Frame = frame };   // first sight: no fade
                 float hours = frame > s.Frame ? (frame - s.Frame) / RunSnowRules.FramesPerGameHour : 0f;
                 int before = TrailRibbonRules.ShowKey(s.Value);
-                s.Value = TrailRibbonRules.NextShow(s.Value, open, making, hours);
+                s.Value = TrailRibbonRules.NextShow(s.Value, open, making, hours, m.MeanDepthM);   // a deep built base draws the full sheet (BuildTarget)
                 s.Frame = frame;
                 m_ShowState[kv.Key] = s;
                 if (s.Value > 0f && s.Value < 1f)

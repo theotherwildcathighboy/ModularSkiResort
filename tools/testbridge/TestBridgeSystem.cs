@@ -193,6 +193,7 @@ namespace SkiTestBridge
                 case "chirp": return ChirpCommand(args);   // 1.1 T321 (TestBridgeSystem.Chirp.cs)
                 case "patrol": return PatrolCommand(args);   // 1.1 T319 (TestBridgeSystem.Patrol.cs)
                 case "skier": return SkierCommand(args);
+                case "ribbonRender": return RibbonRenderCommand(args);   // the ribbon renderers' lighting inputs, live A/B (TestBridgeSystem.RibbonRender.cs)
                 case "outfits": return OutfitsCommand(args);   // the winter outfits, the warm pools, the drawn pick check (TestBridgeSystem.Outfits.cs)
                 case "spawnprobe": return SpawnProbeCommand(args);
                 case "trailprobe": return TrailProbeCommand(args);

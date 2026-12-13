@@ -49,6 +49,7 @@ namespace SkiResortMod.Systems
         public bool MorningCheck;      // this pass crossed MorningCheckHour (the patrol's daily open / close decision)
         public bool OpenSeason;        // the date lets a closed trail open (SnowGunPlumeRules.InOpenSeason: from a month before winter)
         public bool Raining;           // it rains: the live precipitation at or over SkiDayRules.SnowPrecipMin (no gun where the air is above freezing)
+        public bool NoPisteOpen;       // no piste of the city is open (the cat tracks step after the pistes; CatTrackCloses; false = no effect)
     }
 
     /// <summary>One trail's live snow: the segment arrays and the trail's state. Runtime only; SkiTrailSnow saves the segment fields.</summary>
@@ -499,7 +500,14 @@ namespace SkiResortMod.Systems
                 m.Flags[i] = flags;
             }
             if (e.Seasons)
+            {
                 Measure(m, e.Continuity && f.IsPiste, e.MorningCheck, e.OpenSeason, dt, e.Day);   // the patrol's daily decision (GatedState)
+                if (m.State == RunSnowState.Open && CatTrackCloses(f.IsCatTrack, e.MorningCheck, e.OpenSeason, e.NoPisteOpen))
+                {
+                    m.State = RunSnowState.Closed;   // out of season it melts no later than the pistes it serves
+                    m.OpenHeldHours = 0f;
+                }
+            }
             else
                 Measure(m, e.Continuity && f.IsPiste);   // cat tracks keep the area rule (1.0.x)
             if (LookKey(m) != lookBefore)
@@ -764,8 +772,19 @@ namespace SkiResortMod.Systems
             if (!(warmthC > 0f))
                 return 0f;
             float thin = math.saturate((MeltDeepM - math.max(0f, meanDepthM)) / (MeltDeepM - MeltThinM));
-            return math.saturate(warmthC / MeltWarmFullC) * thin;
+            return math.saturate(warmthC / MeltWarmFullC) * math.max(thin, MeltEdgeFloor);
         }
+
+        /// <summary>The melt look of a deep pack in a thaw: a warm spring day frays the edges and grays the snow of any base,
+        /// not only a thin one (166-259 cm in April drew razor edges until the May closures). The share of the full melt look a pack
+        /// MeltDeepM or deeper takes at full warmth.</summary>
+        public const float MeltEdgeFloor = 0.4f;
+
+        /// <summary>A cat track serves the pistes: out of the open season, with no piste of the city open, it closes at the patrol's
+        /// morning check (before the lifts open: no "closed: thin snow" event). A summit cat track at a cold height kept its snow, so it
+        /// stayed open and white into June and July while the pistes it serves were bare.</summary>
+        public static bool CatTrackCloses(bool catTrack, bool morningCheck, bool openSeason, bool noPisteOpen) =>
+            catTrack && morningCheck && !openSeason && noPisteOpen;
 
         /// <summary>The melt step of a trail (0..MeltSteps; 0 without a model).</summary>
         public static int MeltStep(TrailSnowModel m) =>
