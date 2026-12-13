@@ -207,14 +207,14 @@ BY_CODE = {p["code"]: p for p in PROPS}
 #: canonical bars, so they add no texel owner (to prove on the export: every shipped map byte-identical).
 #: r136 (DECISIONS 902): shipped. export_empties cuts them from the shipped R1 / W1 FBX (gear islands dropped, the frame keeps
 #: the shipped UVs: the current builder does not reproduce the shipped layout), W0's pegs on the rail's texels; no bake, the
-#: atlas untouched. SkiRackSeasonSystem stands them out of season (rows: none, code-placed).
+#: atlas untouched. SkiSeasonDressSystem adds each as a row beside its loaded rack at game load; the game places it out of season.
 EMPTY_PROPS = (
     dict(code="R0", name="SkiDressSkiRackEmptyB", obj="SkiDressSkiRackEmpty", part="SkiDressSkiRack",
          cap=900, kind="ground", colour=None, variant=0,
-         builder="as R1, no gear (the frame alone)", rows="none: SkiRackSeasonSystem stands it for R1 / R2 / R3 out of season"),
+         builder="as R1, no gear (the frame alone)", rows="none shipped: SkiSeasonDressSystem adds one beside each R1 / R2 / R3 row at game load"),
     dict(code="W0", name="SkiDressSkiRackWallEmptyB", obj="SkiDressSkiRackWallEmpty", part="SkiDressSkiRackWall",
          cap=450, kind="ground", colour=None, variant=0,
-         builder="as W1, no gear (legs + rails) + 10 pegs (PEG)", rows="none: SkiRackSeasonSystem stands it for W1 / W2 out of season"),
+         builder="as W1, no gear (legs + rails) + 10 pegs (PEG)", rows="none shipped: SkiSeasonDressSystem adds one beside each W1 / W2 row at game load"),
 )
 EMPTY_CODES = {p["code"] for p in EMPTY_PROPS}
 
@@ -4016,7 +4016,7 @@ def export_empties(out_root, placeholder_root=None, staging=True, subobj=True, a
         st = write_staging(spec, bnd) if staging else None
         data = {
             "generator": GENERATOR, "args": list(args or []), "letter": LETTER,
-            "kind": f"prop (code-placed: SkiRackSeasonSystem stands it out of season where a loaded rack stands; {spec['kind']})",
+            "kind": f"prop (code-added row: SkiSeasonDressSystem adds it beside each loaded rack row, the game places it out of season; {spec['kind']})",
             "object_prefab": spec["obj"], "mesh_prefab": f"{name} Mesh", "kit_part": spec["part"],
             "variant": spec["variant"], "builder": spec["builder"], "design_rows": spec["rows"],
             "tris": {"LOD0": tris}, "lod0_cap": spec["cap"],

@@ -1,7 +1,7 @@
-// RackSeasonRules: the summer ski racks (SkiRackSeasonSystem). Test groups:
+// RackSeasonRules: the season ski racks (SkiSeasonDressSystem's rack patch). Test groups:
 // - RS1: the loaded rack prefabs by frame (A-frame, wall); the empty racks and other names are None
 // - RS2: the empty rack prefab of each frame
-// - RS3: the season of a rack in a ski area, and of one in no area (the whole resort)
+// - RS3: the twin rows: each loaded rack row gets one empty rack row of its frame at its place, a second patch adds none
 // - RS4: LoadedNames covers every stem and color once, and every name has a frame
 // - RS5: the mirror gate: every loaded rack object prefab in gamedata-mirror has a frame and a name in LoadedNames, and both empty racks
 //        ship as object prefabs with a mesh row
@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 using SkiResortMod.Systems;
+using Unity.Mathematics;
 using R = SkiResortMod.Systems.RackSeasonRules;
 
 namespace BuildingBatch
@@ -35,11 +36,28 @@ namespace BuildingBatch
             check(R.EmptyPrefab(RackKind.AFrame) == "SkiDressSkiRackEmpty" && R.EmptyPrefab(RackKind.Wall) == "SkiDressSkiRackWallEmpty" &&
                   R.EmptyPrefab(RackKind.None) == null, "RS2", "A-frame -> SkiDressSkiRackEmpty, wall -> SkiDressSkiRackWallEmpty, None -> null");
 
-            // RS3: the season
-            check(R.ShowEmpty(true, true, 3, 1) && !R.ShowEmpty(true, false, 3, 3), "RS3", "in an area: the area decides, whatever the resort");
-            check(!R.ShowEmpty(false, false, 0, 0), "RS3b", "no area and no known area: loaded (the shipped look)");
-            check(!R.ShowEmpty(false, false, 3, 2) && R.ShowEmpty(false, false, 3, 3), "RS3c",
-                  "no area: empty only when every known area is off-season");
+            // RS3: the twin rows
+            check(R.EmptyKindOf("SkiDressSkiRackEmpty") == RackKind.AFrame && R.EmptyKindOf("SkiDressSkiRackWallEmpty") == RackKind.Wall &&
+                  R.EmptyKindOf("SkiDressSkiRack_Red") == RackKind.None && R.EmptyKindOf(null) == RackKind.None, "RS3", "the empty racks by name");
+            var rows = new List<R.RackRow>
+            {
+                new R.RackRow { Loaded = RackKind.AFrame, Pos = new float3(1f, 0f, 2f) },
+                new R.RackRow { Pos = new float3(1f, 0f, 2f) },                                   // a bench on the same spot
+                new R.RackRow { Loaded = RackKind.Wall, Pos = new float3(-3f, 1.2f, 4f) },
+                new R.RackRow { Loaded = RackKind.AFrame, Pos = new float3(1f, 0f, 2f) },          // two racks on one spot need two twins
+            };
+            var add = new List<int>();
+            int twins = R.TwinsToAdd(rows, add);
+            check(twins == 3 && add.Count == 3 && add[0] == 0 && add[1] == 2 && add[2] == 3, "RS3b",
+                  $"three loaded rack rows, three twins (rows 0, 2, 3), the bench none: got {twins} [{string.Join(",", add)}]");
+            var patched = new List<R.RackRow>(rows);
+            foreach (int i in add)
+                patched.Add(new R.RackRow { Empty = rows[i].Loaded, Pos = rows[i].Pos });
+            check(R.TwinsToAdd(patched) == 0, "RS3c", "a second patch adds nothing (idempotent per load)");
+            var wrongFrame = new List<R.RackRow> { rows[0], new R.RackRow { Empty = RackKind.Wall, Pos = rows[0].Pos } };
+            var moved = new List<R.RackRow> { rows[0], new R.RackRow { Empty = RackKind.AFrame, Pos = rows[0].Pos + new float3(R.TwinToleranceM * 2f, 0f, 0f) } };
+            check(R.TwinsToAdd(wrongFrame) == 1 && R.TwinsToAdd(moved) == 1 && R.TwinsToAdd(null) == 0, "RS3d",
+                  "an empty rack of the other frame or off the spot is no twin; no rows: none");
 
             // RS4: the names the system resolves
             string[] names = R.LoadedNames();

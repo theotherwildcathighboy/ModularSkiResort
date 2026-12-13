@@ -1,24 +1,34 @@
-// SeasonDressRules - the pure rules of two building passes. Linked into tests/BuildingBatch (SeasonDressTests, SD1-SD8).
+// SeasonDressRules - the pure rules of two building passes. Linked into tests/BuildingBatch (SeasonDressTests, SD1-SD12).
 //
-// Summer furniture (SkiSummerFurnitureSystem): the vanilla parasols and deck chairs on our lodges carry WeatherObject m_ForbidSnow
-// (WeatherObject.cs:38-41): the game removes them only while the lodge's own Surface.m_AccumulatedSnow is at least 15
-// (SubObjectSystem.cs:3382-3385, 1.7.0f1). That is the lodge roof's weather, not the resort's season: a warm April afternoon with every
-// trail open brought the pool parasols back on a snowy mountain (an April afternoon). The resort's season decides:
-// while the building's ski area is in season, its summer-only props are put away the way the game itself puts them away (deleted, so a
-// deck chair's seat goes with it), and out of season the game rebuilds them from the prefab rows.
-// - StoreSummerFurniture: the season of one building. Its ski area decides once that area's season is known (OffSeasonStaffSystem); a
-//   building in no area follows the whole resort (put away while any known area is in season). Nothing known: the game's own rule.
-// - IsSummerOnly: a prop the game itself forbids on snow (ObjectRequirementElement m_ForbidFlags has Snow).
+// Season dress (SkiSeasonDressSystem): the game itself dresses a building for snow. SubObjectSystem sets ObjectRequirementFlags.Snow for a
+// building whose own Surface.m_AccumulatedSnow is at least 15 (SubObjectSystem.cs:3382-3385, 1.7.0f1), and a sub-object row whose prefab
+// forbids snow (WeatherObject m_ForbidSnow: the lodges' parasols and deck chairs) or requires it (m_RequireSnow: the gas heaters) is placed
+// by that flag (CheckRequirements, SubObjectSystem.cs:2094-2143). WetnessSystem moves the roof snow toward the weather every 256 frames and
+// asks the rebuild when it crosses 15 (WetnessSystem.cs:66-96). That is the roof's weather, not the resort's season: a warm April
+// afternoon with every trail open brought the parasols back. So while a building's ski area is in season, the mod holds the building's
+// roof snow at HoldSnow or above: the game's own rule then reads "snowy" and dresses the building for winter, with nothing to fight
+// (deleting the props in season instead made the game re-create them on every pass). Out of season the weather decides again.
+// - HoldWinterDress: the season of one building. Its ski area decides once that area's season is known (OffSeasonStaffSystem); a building
+//   in no area follows the whole resort (held while any known area is in season). Nothing known: the weather (the shipped look).
+// - Held: the held roof snow (never lowered), and whether the game's Snow flag turns on with it (a rebuild is asked then).
+// - SnowGate: what a prop does with snow (its ObjectRequirementElement rows): requires it, forbids it, or neither.
+// - Mismatch: a sub-object the flag of now would not place (a forbidden prop with snow, a snow-only prop without); the building is asked
+//   for one rebuild per flag state (AskAgain), so a prop the game keeps placing for another reason never loops.
 //
 // Row retrofit (SubObjectRetrofitSystem): a building keeps the sub-objects it was built with. A later prefab row (the gondola base's back
 // roof light) reaches an old building only when the game rebuilds its sub-objects (an Updated owner or a SubObjectsUpdated
-// event). Once per load each of our buildings is compared with its prefab rows: when an unconditional row has no sub-object of its
+// event). Once per load each of our buildings is compared with its prefab rows: when a row the game always places has no sub-object of its
 // prefab (or a variant of it) at its place, the game rebuilds that building's sub-objects once.
-// - MissingRows: the rows a building lacks, in plan (x, z of the building's frame). A row counts only when it always spawns: probability
-//   100, no random group, on the building's own frame (parent mesh 0 or the lot), and no requirement (weather, wealth: the game may
-//   rightly leave it out). A sub-object matches a row when its key (the row prefab; a variant maps to its placeholder) is the same and it
-//   stands within MatchToleranceM in plan.
+// - IsOwnPrefab: only our buildings (every shipped prefab name starts with "Ski"; a vanilla hotel linked to the resort is not ours).
+// - MissingRows: the rows a building lacks, in plan (x, z of the building's frame). A row counts only when the game always places it:
+//   probability 100, no random group, on the building's own frame (parent mesh 0 or the lot), no requirement (weather, wealth, a row
+//   Require* flag: the game may rightly leave it out), and for a placeholder row a variant the game can place on THIS building
+//   (RowGate: a trash bin shows garbage and stands only on a building with a GarbageProducer, SkiSyncCatalog.VariantPlaceable).
+//   A sub-object matches a row when its prefab, or the placeholder row it is a variant of, is the row's prefab and it stands within
+//   MatchToleranceM in plan (a variant placed by a direct row, the school's WallLight03 beside its WallLight placeholder rows, matches
+//   the direct row).
 
+using System;
 using System.Collections.Generic;
 using Unity.Mathematics;
 
@@ -26,41 +36,88 @@ namespace SkiResortMod.Systems
 {
     public static class SeasonDressRules
     {
-        /// <summary>The game's snow threshold of a placeholder requirement (WetnessSystem.SNOW_REQUIREMENT_LIMIT, 1.7.0f1). Named here for
-        /// the logs only: the summer furniture rule never reads the lodge's snow.</summary>
+        /// <summary>The game's snow threshold of a placeholder requirement (WetnessSystem.SNOW_REQUIREMENT_LIMIT, 1.7.0f1).</summary>
         public const int GameSnowLimit = 15;
 
-        /// <summary>ObjectRequirementFlags.Snow = 4 (1.7.0f1 ObjectRequirementFlags.cs; the system asserts it once per load). The rule takes the bits as an
-        /// int so the test host needs no game types.</summary>
+        /// <summary>ObjectRequirementFlags.Snow = 4 (1.7.0f1 ObjectRequirementFlags.cs; the system asserts it once per load). The rules take
+        /// the bits as an int so the test host needs no game types.</summary>
         public const int SnowFlag = 4;
 
-        /// <summary>Whether a building's summer-only props are put away now. <paramref name="inArea"/>: the building belongs to a ski area;
-        /// then that area decides once its season is known (<paramref name="areaKnown"/>, <paramref name="areaInSeason"/>). A building in
-        /// no area follows the resort: put away while any known area is in season (<paramref name="inSeasonAreas"/> &gt; 0). Nothing
-        /// known: false (the game's own snow rule, the shipped look).</summary>
-        public static bool StoreSummerFurniture(bool inArea, bool areaKnown, bool areaInSeason, int inSeasonAreas)
+        /// <summary>The roof snow held while the area is in season. WetnessSystem lowers m_AccumulatedSnow by at most
+        /// ceil(255 x 0.001 x T) per 256-frame tick on a dry day at T degrees C (WetnessSystem.cs:75, :182): 11 at 40 C, 13 at 50 C. A
+        /// pass every 32 frames at up to 8 simulation steps a frame (SimulationSystem.cs:255) sees at most one tick between passes, so
+        /// 30 never falls under the game's 15. The roof shader reads the value as snow cover (BatchDataHelpers.GetWetness): 30 of 255
+        /// is a light dusting (look unverified).</summary>
+        public const int HoldSnow = 30;
+
+        /// <summary>Whether a building's roof snow is held now. <paramref name="inArea"/>: the building belongs to a ski area; then that
+        /// area decides once its season is known (<paramref name="areaKnown"/>, <paramref name="areaInSeason"/>). A building in no area
+        /// follows the resort: held while any known area is in season (<paramref name="inSeasonAreas"/> &gt; 0). Nothing known: false (the
+        /// weather decides, the shipped look).</summary>
+        public static bool HoldWinterDress(bool inArea, bool areaKnown, bool areaInSeason, int inSeasonAreas)
         {
             if (inArea)
                 return areaKnown && areaInSeason;
             return inSeasonAreas > 0;
         }
 
-        /// <summary>A prop the game itself removes on snow: any of its requirement rows forbids Snow (<paramref name="forbidFlags"/>, the
-        /// ObjectRequirementElement m_ForbidFlags bits of the prefab, ORed).</summary>
-        public static bool IsSummerOnly(int forbidFlags) => (forbidFlags & SnowFlag) != 0;
+        /// <summary>The held roof snow: <paramref name="accumulated"/> raised to HoldSnow, never lowered (a snowy roof keeps its snow).
+        /// <paramref name="flagTurnsOn"/>: the game's Snow flag was off before (under GameSnowLimit) and is on now: the building needs a
+        /// rebuild for its props to follow.</summary>
+        public static int Held(int accumulated, out bool flagTurnsOn)
+        {
+            int a = Math.Max(0, Math.Min(255, accumulated));
+            int held = Math.Max(a, HoldSnow);
+            flagTurnsOn = a < GameSnowLimit && held >= GameSnowLimit;
+            return held;
+        }
 
-        /// <summary>A building that flips from put away to shown asks the game for one rebuild of its sub-objects (the props come back
-        /// from the prefab rows, and the game's snow rule applies again). Also once per load for a building with summer-only rows that is
-        /// shown at its first look: a save made in season holds no parasols. <paramref name="storedThisLoad"/>: props of it were put
-        /// away since the load; <paramref name="checkedThisLoad"/>: its first shown look already asked.</summary>
-        public static bool AskRebuildOnShow(bool storedThisLoad, bool checkedThisLoad, bool hasSummerRows) =>
-            storedThisLoad || (!checkedThisLoad && hasSummerRows);
+        /// <summary>The game's Snow flag for a roof snow value (SubObjectSystem.cs:3382).</summary>
+        public static bool SnowFlagOn(int accumulated) => accumulated >= GameSnowLimit;
+
+        /// <summary>What a prop does with snow, from its requirement flags (ObjectRequirementElement m_RequireFlags / m_ForbidFlags of the
+        /// rows with no requirement entity, ORed): +1 requires snow (the gas heaters, a loaded ski rack), -1 forbids it (parasols, deck
+        /// chairs, an empty ski rack), 0 neither. Both bits: 0 (the game never places it; nothing to follow).</summary>
+        public static int SnowGate(int requireFlags, int forbidFlags)
+        {
+            bool req = (requireFlags & SnowFlag) != 0, forbid = (forbidFlags & SnowFlag) != 0;
+            return req == forbid ? 0 : req ? 1 : -1;
+        }
+
+        /// <summary>A sub-object the game would not place with the flag of now: a snow-forbidding prop while the flag is on, a snow-only
+        /// prop while it is off.</summary>
+        public static bool Mismatch(int snowGate, bool snowFlag) => snowFlag ? snowGate < 0 : snowGate > 0;
+
+        /// <summary>Whether a building with a mismatch is asked for a rebuild: once per flag state. <paramref name="askedBefore"/>: a rebuild
+        /// was asked this load; <paramref name="askedWithFlag"/>: the flag at that ask. A mismatch the rebuild did not fix stays until the
+        /// flag changes (no loop; the pass counts it).</summary>
+        public static bool AskAgain(bool askedBefore, bool askedWithFlag, bool snowFlag) => !askedBefore || askedWithFlag != snowFlag;
 
         // ---- the row retrofit -----------------------------------------------------------------------------------------------------
+
+        /// <summary>Our prefabs: every prefab the mod ships has a name that starts with "Ski" (tools/shipped-prefabs.json). A vanilla
+        /// building linked to the resort (a hotel, a signature building) keeps the game's own sub-objects as the game placed them.</summary>
+        public static bool IsOwnPrefab(string prefabName) =>
+            !string.IsNullOrEmpty(prefabName) && prefabName.StartsWith("Ski", StringComparison.Ordinal);
 
         /// <summary>A sub-object stands at its row when it is this close in plan (m): the game places a row exactly; a vanilla snap or a
         /// placement on the terrain moves only the height.</summary>
         public const float MatchToleranceM = 0.5f;
+
+        /// <summary>A placeholder row's variants as the game can place them (SkiSyncCatalog.VariantPlaceable per variant).</summary>
+        public enum RowGate : byte
+        {
+            /// <summary>A direct row, or a placeholder with a variant the game places on any building.</summary>
+            Any = 0,
+            /// <summary>Every placeable variant shows garbage: placed only on a building with a GarbageProducer (the trash bins).</summary>
+            Garbage = 1,
+            /// <summary>No variant the mod can show placeable (another fill level, a map feature): never counted.</summary>
+            Never = 2,
+        }
+
+        /// <summary>The gate of a placeholder row from its variants: <paramref name="anyFree"/> a variant placeable on any building,
+        /// <paramref name="anyGarbage"/> a variant placeable only with a GarbageProducer.</summary>
+        public static RowGate GateOf(bool anyFree, bool anyGarbage) => anyFree ? RowGate.Any : anyGarbage ? RowGate.Garbage : RowGate.Never;
 
         /// <summary>One prefab row of a building (Game.Prefabs.SubObject), as the rule needs it.</summary>
         public struct Row
@@ -70,26 +127,33 @@ namespace SkiResortMod.Systems
             public int Probability;    // m_Probability (100 = always)
             public int Group;          // m_GroupIndex (0 = no random group)
             public int Parent;         // m_ParentIndex (0 = the building's mesh, -1 = the lot; other meshes are skipped)
-            public bool Conditional;   // the row prefab, or a variant of it, has a requirement (weather, wealth, ...)
+            public bool Conditional;   // the row prefab, or a variant of it, has a requirement (weather, wealth, ...), or a row Require* flag
             public bool Placement;     // an edge or course placement flag (a net's row)
+            public RowGate Gate;       // a placeholder row's variants (Any for a direct row)
         }
 
-        /// <summary>One sub-object the building has: its key (its prefab, or the placeholder row it is a variant of) and its place in the
-        /// building's frame.</summary>
+        /// <summary>No placeholder (Have.Alt).</summary>
+        public const int NoKey = int.MinValue;
+
+        /// <summary>One sub-object the building has: its prefab (Key), the placeholder row prefab it is a variant of (Alt, NoKey when none)
+        /// and its place in the building's frame.</summary>
         public struct Have
         {
             public int Key;
+            public int Alt;
             public float2 Xz;
         }
 
-        /// <summary>The row always spawns, so a building that lacks it is old (or lost it to a tool).</summary>
-        public static bool AlwaysSpawns(in Row r) =>
-            r.Probability >= 100 && r.Group == 0 && (r.Parent == 0 || r.Parent == -1) && !r.Conditional && !r.Placement;
+        /// <summary>The row always spawns on this building, so a building that lacks it is old (or lost it to a tool).
+        /// <paramref name="garbageProducer"/>: the building has a GarbageProducer (a Garbage row's bins stand).</summary>
+        public static bool AlwaysSpawns(in Row r, bool garbageProducer = false) =>
+            r.Probability >= 100 && r.Group == 0 && (r.Parent == 0 || r.Parent == -1) && !r.Conditional && !r.Placement &&
+            (r.Gate == RowGate.Any || (r.Gate == RowGate.Garbage && garbageProducer));
 
-        /// <summary>The rows of <paramref name="rows"/> that always spawn and have no sub-object of <paramref name="have"/> with their key
-        /// within MatchToleranceM. Each sub-object answers one row at most (two lamps on one spot need two). Returns the count and adds
-        /// the row indices to <paramref name="missing"/> when it is not null.</summary>
-        public static int MissingRows(IReadOnlyList<Row> rows, IReadOnlyList<Have> have, List<int> missing = null)
+        /// <summary>The rows of <paramref name="rows"/> that always spawn on this building and have no sub-object of <paramref name="have"/>
+        /// with their key (its prefab or its placeholder) within MatchToleranceM. Each sub-object answers one row at most (two lamps on one
+        /// spot need two). Returns the count and adds the row indices to <paramref name="missing"/> when it is not null.</summary>
+        public static int MissingRows(IReadOnlyList<Row> rows, IReadOnlyList<Have> have, List<int> missing = null, bool garbageProducer = false)
         {
             if (rows == null)
                 return 0;
@@ -100,12 +164,12 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < rows.Count; i++)
             {
                 Row r = rows[i];
-                if (!AlwaysSpawns(r) || !math.all(math.isfinite(r.Xz)))
+                if (!AlwaysSpawns(r, garbageProducer) || !math.all(math.isfinite(r.Xz)))
                     continue;
                 bool found = false;
                 for (int j = 0; j < n && !found; j++)
                 {
-                    if (used[j] || have[j].Key != r.Key)
+                    if (used[j] || (have[j].Key != r.Key && have[j].Alt != r.Key))
                         continue;
                     if (math.lengthsq(have[j].Xz - r.Xz) <= tol2)
                     {

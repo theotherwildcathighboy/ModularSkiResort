@@ -1,16 +1,19 @@
-// SeasonDressRules: the summer furniture of the season (SkiSummerFurnitureSystem) and the prefab rows an old building lacks
+// SeasonDressRules: the season dress (SkiSeasonDressSystem: the held roof snow) and the prefab rows an old building lacks
 // (SubObjectRetrofitSystem). Test groups:
-// - SD1: the season of a building in a ski area, in no area (the whole resort), and while nothing is known (the game's own snow rule)
-// - SD2: summer-only props: the game's Snow bit in the forbid flags, other bits not
-// - SD3: a rebuild out of season: after a put-away, once per load for a building with summer rows, never twice
-// - SD4: the rows that always spawn (probability 100, no group, the building's frame, no requirement, no edge placement)
-// - SD5: missing rows: the back roof light on an old gondola base, a variant matched to its placeholder, two lamps on one spot,
-//        the plan tolerance, a building with every row
+// - SD1: the season of a building in a ski area, in no area (the whole resort), and while nothing is known (the weather)
+// - SD2: the snow gate of a prop: requires, forbids, neither (other bits alone are not snow)
+// - SD3: the held roof snow: raised to HoldSnow, never lowered, the flag turning on; HoldSnow survives one WetnessSystem tick at 50 C
+// - SD9: a mismatch (a prop the flag of now would not place) and the ask once per flag state
+// - SD4: the rows that always spawn (probability 100, no group, the building's frame, no requirement, no edge placement, a placeable
+//        variant: the trash bins only with a GarbageProducer)
+// - SD5: missing rows: the back roof light on an old gondola base, a variant matched to its placeholder, a variant placed by a direct
+//        row (the school's WallLight03), two lamps on one spot, the plan tolerance, a building with every row
+// - SD10: our prefabs only (a vanilla building linked to the resort is not ours)
 // - SD6: the building frame (a turned building: the world place of a row maps back to its row)
 // - SD7: the mirror gate: the gondola base ships the back roof light row (RoofLightRandom01 at (-5, 14.98), probability 100, group 0),
 //        and the Grand lodge's parasol and deck chair rows are the vanilla Parasol / DeckChair placeholders the rule puts away
-// - SD8: the wiring: both systems at Modification1 in Mod.cs, the furniture rule reads the game's forbid flags, and the season comes from
-//        OffSeasonStaffSystem.IsInSeason
+// - SD8: the wiring: both systems at Modification1 in Mod.cs, the dress writes the roof snow (never Deleted, never Hidden), the season
+//        comes from OffSeasonStaffSystem.IsInSeason, the old delete and hide systems are gone, the retrofit filters our prefabs
 // Oracles are literal values.
 
 using System;
@@ -28,24 +31,38 @@ namespace BuildingBatch
         public static void Run(Func<bool, string, string, bool> check)
         {
             // SD1: the season
-            check(D.StoreSummerFurniture(true, true, true, 0) && !D.StoreSummerFurniture(true, true, false, 3), "SD1",
-                  "in an area: the area decides, whatever the resort (in season: put away; off-season: shown)");
-            check(!D.StoreSummerFurniture(true, false, false, 3) && !D.StoreSummerFurniture(true, false, true, 3), "SD1b",
-                  "in an area whose season is not known yet: the game's own rule (nothing put away)");
-            check(D.StoreSummerFurniture(false, false, false, 1) && !D.StoreSummerFurniture(false, false, false, 0), "SD1c",
-                  "no area: put away while any known area is in season; none in season (or nothing known): shown");
+            check(D.HoldWinterDress(true, true, true, 0) && !D.HoldWinterDress(true, true, false, 3), "SD1",
+                  "in an area: the area decides, whatever the resort (in season: held snowy; off-season: the weather)");
+            check(!D.HoldWinterDress(true, false, false, 3) && !D.HoldWinterDress(true, false, true, 3), "SD1b",
+                  "in an area whose season is not known yet: the weather (nothing held)");
+            check(D.HoldWinterDress(false, false, false, 1) && !D.HoldWinterDress(false, false, false, 0), "SD1c",
+                  "no area: held while any known area is in season; none in season (or nothing known): the weather");
 
-            // SD2: summer-only props
+            // SD2: the snow gate
             check(D.SnowFlag == 4, "SD2", "the Snow bit is ObjectRequirementFlags.Snow = 4 (1.7.0f1)");
-            check(D.IsSummerOnly(4) && D.IsSummerOnly(4 | 1 | 0x10) && !D.IsSummerOnly(0) && !D.IsSummerOnly(1 | 2 | 8 | 0x10 | 0x20 | 0x40),
-                  "SD2b", "forbids snow: summer-only; renter, children, teens, wealth, dogs, homeless alone: not");
+            check(D.SnowGate(4, 0) == 1 && D.SnowGate(0, 4) == -1 && D.SnowGate(4 | 1, 0x10) == 1 && D.SnowGate(0x10, 4 | 2) == -1, "SD2b",
+                  "requires snow: +1 (the gas heaters, a loaded rack); forbids it: -1 (parasols, deck chairs, an empty rack)");
+            check(D.SnowGate(0, 0) == 0 && D.SnowGate(1 | 2 | 8 | 0x10 | 0x20 | 0x40, 1 | 2 | 8) == 0 && D.SnowGate(4, 4) == 0, "SD2c",
+                  "no snow bit (renter, children, teens, wealth, dogs, homeless alone): 0; both bits (never placed): 0");
 
-            // SD3: the rebuild out of season
-            check(D.AskRebuildOnShow(true, true, true) && D.AskRebuildOnShow(true, false, false), "SD3",
-                  "props put away this load: one rebuild when the season ends (whatever the first look did)");
-            check(D.AskRebuildOnShow(false, false, true) && !D.AskRebuildOnShow(false, true, true), "SD3b",
-                  "the first look out of season after a load asks once for a building with summer rows (a save made in season holds none)");
-            check(!D.AskRebuildOnShow(false, false, false), "SD3c", "a building without summer rows that was never put away: no rebuild");
+            // SD3: the held roof snow
+            check(D.GameSnowLimit == 15 && D.HoldSnow == 30, "SD3", "the game's limit 15 (WetnessSystem.SNOW_REQUIREMENT_LIMIT), the hold 30");
+            int h = D.Held(0, out bool on0);
+            int hk = D.Held(14, out bool on14);
+            int hs = D.Held(15, out bool on15);
+            int hw = D.Held(200, out bool on200);
+            check(h == 30 && on0 && hk == 30 && on14, "SD3b", $"a bare roof (0, 14) is raised to 30 and the flag turns on (got {h}/{on0}, {hk}/{on14})");
+            check(hs == 30 && !on15 && hw == 200 && !on200, "SD3c", $"a roof already snowy (15, 200) keeps its flag; 200 is never lowered (got {hs}/{on15}, {hw}/{on200})");
+            check(D.Held(-5, out bool _) == 30 && D.Held(400, out bool _) == 255, "SD3d", "out of range values clamp to 0..255 first");
+            // the worst dry tick: ceil(255 x 0.001 x 50) = 13 (WetnessSystem.cs:75, :182), one tick between two passes
+            check(D.HoldSnow - (int)Math.Ceiling(255 * 0.001 * 50) >= D.GameSnowLimit && D.SnowFlagOn(D.GameSnowLimit) && !D.SnowFlagOn(D.GameSnowLimit - 1),
+                  "SD3e", "one tick on a 50 C dry day leaves 17: the flag never drops between two passes");
+
+            // SD9: mismatch and the ask once per flag state
+            check(D.Mismatch(-1, true) && D.Mismatch(1, false) && !D.Mismatch(-1, false) && !D.Mismatch(1, true) && !D.Mismatch(0, true) &&
+                  !D.Mismatch(0, false), "SD9", "a parasol with snow, a loaded rack without: mismatch; a matching or ungated prop: none");
+            check(D.AskAgain(false, false, true) && D.AskAgain(true, false, true) && !D.AskAgain(true, true, true) && !D.AskAgain(true, false, false),
+                  "SD9b", "first mismatch: ask; the flag changed since the ask: ask again; the same flag: never again (no loop)");
 
             // SD4: rows that always spawn
             var lamp = new D.Row { Key = 7, Xz = new float2(-5f, 14.98f), Probability = 100, Group = 0, Parent = 0 };
@@ -65,6 +82,14 @@ namespace BuildingBatch
             net.Placement = true;
             check(!D.AlwaysSpawns(chance) && !D.AlwaysSpawns(grouped) && !D.AlwaysSpawns(mesh2) && !D.AlwaysSpawns(weather) && !D.AlwaysSpawns(net),
                   "SD4c", "a chance row, a random group, another mesh, a requirement (snow, wealth, theme), an edge placement: may rightly be absent");
+            var bins = lamp;
+            bins.Gate = D.RowGate.Garbage;
+            var never = lamp;
+            never.Gate = D.RowGate.Never;
+            check(!D.AlwaysSpawns(bins, false) && D.AlwaysSpawns(bins, true) && !D.AlwaysSpawns(never, true) && D.AlwaysSpawns(lamp, false), "SD4d",
+                  "trash bins (garbage-only variants) count only on a building with a GarbageProducer; a row with no placeable variant never");
+            check(D.GateOf(true, true) == D.RowGate.Any && D.GateOf(false, true) == D.RowGate.Garbage && D.GateOf(false, false) == D.RowGate.Never,
+                  "SD4e", "a free variant: Any; only garbage variants: Garbage; none placeable: Never");
 
             // SD5: missing rows (a gondola base built before its back roof light row)
             var rows = new List<D.Row>
@@ -76,28 +101,50 @@ namespace BuildingBatch
             };
             var old = new List<D.Have>
             {
-                new D.Have { Key = 1, Xz = new float2(4.05f, -11.9f) },
-                new D.Have { Key = 2, Xz = new float2(0f, 3f) },
+                new D.Have { Key = 1, Alt = D.NoKey, Xz = new float2(4.05f, -11.9f) },
+                new D.Have { Key = 2, Alt = D.NoKey, Xz = new float2(0f, 3f) },
             };
             var missing = new List<int>();
             int n = D.MissingRows(rows, old, missing);
             check(n == 1 && missing.Count == 1 && missing[0] == 2, "SD5", $"an old gondola base lacks only the back roof light (row 2): got {n} [{string.Join(",", missing)}]");
-            var rebuilt = new List<D.Have>(old) { new D.Have { Key = 7, Xz = new float2(-5f, 14.98f) } };
+            var rebuilt = new List<D.Have>(old) { new D.Have { Key = 70, Alt = 7, Xz = new float2(-5f, 14.98f) } };   // a variant of the placeholder row 7
             check(D.MissingRows(rows, rebuilt) == 0, "SD5b", "after the rebuild: nothing missing (the next load asks nothing)");
-            var far = new List<D.Have>(old) { new D.Have { Key = 7, Xz = new float2(-5f, 14.98f + D.MatchToleranceM + 0.1f) } };
-            var near = new List<D.Have>(old) { new D.Have { Key = 7, Xz = new float2(-5f + D.MatchToleranceM * 0.9f, 14.98f) } };
+            var far = new List<D.Have>(old) { new D.Have { Key = 7, Alt = D.NoKey, Xz = new float2(-5f, 14.98f + D.MatchToleranceM + 0.1f) } };
+            var near = new List<D.Have>(old) { new D.Have { Key = 7, Alt = D.NoKey, Xz = new float2(-5f + D.MatchToleranceM * 0.9f, 14.98f) } };
             check(D.MissingRows(rows, far) == 1 && D.MissingRows(rows, near) == 0, "SD5c",
                   $"a sub-object of the row's prefab counts within {D.MatchToleranceM} m in plan, not beyond");
             var twoRows = new List<D.Row> { lamp, lamp };
-            var oneLamp = new List<D.Have> { new D.Have { Key = 7, Xz = lamp.Xz } };
+            var oneLamp = new List<D.Have> { new D.Have { Key = 7, Alt = D.NoKey, Xz = lamp.Xz } };
             check(D.MissingRows(twoRows, oneLamp) == 1, "SD5d", "two lamp rows on one spot need two lamps (each sub-object answers one row)");
-            var wrongKey = new List<D.Have> { new D.Have { Key = 8, Xz = lamp.Xz } };
+            var wrongKey = new List<D.Have> { new D.Have { Key = 8, Alt = D.NoKey, Xz = lamp.Xz } };
             check(D.MissingRows(new List<D.Row> { lamp }, wrongKey) == 1, "SD5e", "another prefab on the row's spot does not count");
+            // the school: WallLight03 (key 31) is a direct row and also a variant of its WallLight placeholder rows (key 30)
+            var school = new List<D.Row>
+            {
+                new D.Row { Key = 31, Xz = new float2(0.4f, 16f), Probability = 100 },
+                new D.Row { Key = 30, Xz = new float2(-6.5f, 17f), Probability = 100 },
+            };
+            var schoolHas = new List<D.Have>
+            {
+                new D.Have { Key = 31, Alt = 30, Xz = new float2(0.4f, 16f) },     // placed by the direct row, keyed to its placeholder too
+                new D.Have { Key = 32, Alt = 30, Xz = new float2(-6.5f, 17f) },    // another variant placed by the placeholder row
+            };
+            check(D.MissingRows(school, schoolHas) == 0, "SD5h",
+                  "a variant placed by a direct row answers the direct row (the school's WallLight03 asked every load before)");
+            var trash = new D.Row { Key = 40, Xz = new float2(-2.7f, 5.6f), Probability = 100, Gate = D.RowGate.Garbage };
+            check(D.MissingRows(new List<D.Row> { trash }, null, null, false) == 0 && D.MissingRows(new List<D.Row> { trash }, null, null, true) == 1,
+                  "SD5i", "a station without garbage lacks no trash bin; one with a GarbageProducer does");
             check(D.MissingRows(null, old) == 0 && D.MissingRows(rows, null) == 3, "SD5f",
                   "no rows: nothing missing; no sub-objects: every always row missing (3 of 4, the chance row aside)");
             var nan = lamp;
             nan.Xz = new float2(float.NaN, 0f);
             check(D.MissingRows(new List<D.Row> { nan }, null) == 0, "SD5g", "a row with no finite place is skipped");
+
+            // SD10: our prefabs only
+            check(D.IsOwnPrefab("SkiLodgeHut") && D.IsOwnPrefab("SkiGondolaBaseStationBuilding") && !D.IsOwnPrefab("CCP6_CommercialHighSignature01") &&
+                  !D.IsOwnPrefab("skiLodge") && !D.IsOwnPrefab("") && !D.IsOwnPrefab(null), "SD10",
+                  "Ski* prefabs are ours; a vanilla signature building, a lower-case name, empty and null are not");
+            OwnNames(check);
 
             // SD6: the building frame
             float3 pos = new float3(1200f, 340f, -800f);
@@ -140,7 +187,28 @@ namespace BuildingBatch
             string l = File.ReadAllText(lodge, Encoding.UTF8);
             int parasols = Count(l, "UnityGUID:b7e2343f"), chairs = Count(l, "UnityGUID:63c46490"), heaters = Count(l, "UnityGUID:0bbcb062");
             check(parasols == 9 && chairs == 11 && heaters == 3, "SD7b",
-                  $"the Grand lodge rows: 9 parasols and 11 deck chairs (put away in season), 3 gas heaters (kept); got {parasols}, {chairs}, {heaters}");
+                  $"the Grand lodge rows: 9 parasols and 11 deck chairs (not placed in season), 3 gas heaters (placed with the tables); got {parasols}, {chairs}, {heaters}");
+        }
+
+        /// <summary>SD10b: every shipped prefab name is one IsOwnPrefab accepts (tools/shipped-prefabs.json).</summary>
+        private static void OwnNames(Func<bool, string, string, bool> check)
+        {
+            string path = Path.Combine("tools", "shipped-prefabs.json");
+            if (!File.Exists(path))
+            {
+                check(false, "SD10b", path + " not found");
+                return;
+            }
+            string text = File.ReadAllText(path, Encoding.UTF8);
+            int total = 0;
+            var bad = new List<string>();
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text, "\"name\":\\s*\"([^\"]+)\""))
+            {
+                total++;
+                if (!D.IsOwnPrefab(m.Groups[1].Value))
+                    bad.Add(m.Groups[1].Value);
+            }
+            check(total >= 300 && bad.Count == 0, "SD10b", $"every shipped prefab name is ours by IsOwnPrefab ({total} names; not: {string.Join(", ", bad)})");
         }
 
         private static int Count(string text, string what)
@@ -154,23 +222,29 @@ namespace BuildingBatch
         private static void Wiring(Func<bool, string, string, bool> check)
         {
             string mod = Read("mod/SkiResortMod/Mod.cs");
-            string sys = Read("mod/SkiResortMod/Systems/SkiSummerFurnitureSystem.cs");
+            string sys = Read("mod/SkiResortMod/Systems/SkiSeasonDressSystem.cs");
             string retro = Read("mod/SkiResortMod/Systems/SubObjectRetrofitSystem.cs");
             if (mod == null || sys == null || retro == null)
             {
-                check(false, "SD8", "Mod.cs, SkiSummerFurnitureSystem.cs or SubObjectRetrofitSystem.cs not found");
+                check(false, "SD8", "Mod.cs, SkiSeasonDressSystem.cs or SubObjectRetrofitSystem.cs not found");
                 return;
             }
             check(mod.Contains("updateSystem.UpdateAt<SubObjectRetrofitSystem>(SystemUpdatePhase.Modification1);") &&
-                  mod.Contains("updateSystem.UpdateAt<SkiSummerFurnitureSystem>(SystemUpdatePhase.Modification1);"), "SD8",
-                  "both systems run at Modification1 (before SubObjectSystem at 2B and SubObjectReferencesSystem at 3)");
-            check(sys.Contains("forbid |= (int)req[i].m_ForbidFlags;") && sys.Contains("SeasonDressRules.IsSummerOnly(forbid)") &&
-                  sys.Contains("m_OffSeason.IsInSeason(") && sys.Contains("EntityManager.AddComponent<Deleted>(s);") &&
-                  !sys.Contains("AddComponent<Hidden>"), "SD8b",
-                  "the furniture rule reads the game's forbid flags, takes the season from OffSeasonStaffSystem, and deletes (never hides: " +
-                  "SubObjectHiddenSystem strips Hidden from owned objects)");
-            check(retro.Contains("SeasonDressRules.MissingRows(rows.Rows, m_Have, m_Missing)") && retro.Contains("new SubObjectsUpdated(building)") &&
-                  sys.Contains("new SubObjectsUpdated(building)"), "SD8c", "both systems ask the game for the rebuild with a SubObjectsUpdated event");
+                  mod.Contains("updateSystem.UpdateAt<SkiSeasonDressSystem>(SystemUpdatePhase.Modification1);") &&
+                  !mod.Contains("SkiSummerFurnitureSystem") && !mod.Contains("SkiRackSeasonSystem") &&
+                  !File.Exists("mod/SkiResortMod/Systems/SkiSummerFurnitureSystem.cs") && !File.Exists("mod/SkiResortMod/Systems/SkiRackSeasonSystem.cs"),
+                  "SD8", "both systems run at Modification1 (before SubObjectSystem at 2B); the delete and the Hidden swap systems are gone");
+            check(sys.Contains("SeasonDressRules.Held(surface.m_AccumulatedSnow, out turnsOn)") && sys.Contains("EntityManager.SetComponentData(b, surface);") &&
+                  sys.Contains("m_OffSeason.IsInSeason(") && !sys.Contains("AddComponent<Deleted>") && !sys.Contains("AddComponent<Hidden>"), "SD8b",
+                  "the dress holds the roof snow the game's rule reads, takes the season from OffSeasonStaffSystem, and never deletes or hides " +
+                  "(the game re-creates a deleted prop; SubObjectHiddenSystem strips Hidden from owned objects)");
+            check(retro.Contains("SeasonDressRules.MissingRows(rows.Rows, m_Have, m_Missing, garbage)") && retro.Contains("new SubObjectsUpdated(building)") &&
+                  sys.Contains("new SubObjectsUpdated(building)") && retro.Contains("SeasonDressRules.IsOwnPrefab(pb.name)") &&
+                  retro.Contains("SkiSyncCatalog.VariantPlaceable("), "SD8c",
+                  "both systems ask the game for the rebuild with a SubObjectsUpdated event; the retrofit looks at our prefabs only and models the bins");
+            check(sys.Contains("buf.Add(new ObjectRequirementElement(require, forbid, buf.Length));") && sys.Contains("RackSeasonRules.TwinsToAdd(rackRows, add)") &&
+                  sys.Contains("UnpatchRacks();"), "SD8d",
+                  "the racks get the WeatherObject idiom's requirement row and their empty twins, taken back out of game mode");
         }
 
         private static string Read(string rel)

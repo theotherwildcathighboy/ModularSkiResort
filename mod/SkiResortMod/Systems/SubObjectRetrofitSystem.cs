@@ -2,9 +2,12 @@
 // A building keeps the sub-objects it was built with: the game reconciles them with the prefab rows only when the owner is Updated or a
 // SubObjectsUpdated event names it (SubObjectSystem.cs:406-417, 1.7.0f1). So the gondola base's back roof light (a RoofLightRandom01
 // row at (-5, 2.8, 14.98)) never reached a station built before it: the old stations stood dark at night but for the door light.
-// Once per load, each of our buildings (every lift station of the census, every top-level resort building) is compared with its prefab's
-// rows (SeasonDressRules.MissingRows): a row that always spawns and has no sub-object of its prefab (a variant maps to its placeholder) at its
-// place in plan. A building that lacks one gets ONE SubObjectsUpdated event (the vanilla idiom of WetnessSystem.cs:91-95). The game then
+// Once per load, each of our buildings (every lift station of the census, every top-level resort building whose prefab is ours,
+// SeasonDressRules.IsOwnPrefab: a vanilla hotel linked to the resort is left as the game built it) is compared with its prefab's rows
+// (SeasonDressRules.MissingRows): a row the game always places on that building (no requirement, no row Require* flag, and for a
+// placeholder a variant it can place there: trash bins only with a GarbageProducer, SkiSyncCatalog.VariantPlaceable) that has no
+// sub-object of its prefab, or of a variant of it, at its place in plan. A variant placed by a direct row (the school's WallLight03 next
+// to its WallLight placeholder rows) answers the direct row. A building that lacks one gets ONE SubObjectsUpdated event (the vanilla idiom of WetnessSystem.cs:91-95). The game then
 // rebuilds that building's sub-objects from its rows: the existing ones are reused by prefab (SubObjectSystem.cs:1239-1244, :3463-3473),
 // the missing ones are created. No Transform written, nothing deleted or created by this system but the event entity, which the game's
 // event cleanup removes at the frame end. Idempotent: the next load finds the rows and asks nothing.
@@ -37,6 +40,8 @@ namespace SkiResortMod.Systems
         private const int CheckEveryFrames = 256;
         /// <summary>Rebuild lines written per pass at most (the rest are counted in the pass line).</summary>
         private const int LinesPerPass = 6;
+        // Game.Prefabs.SubObjectFlags Require* bits (SubObjectFlags.cs, 1.7.0f1): a row placed only on a condition (SkiSyncSystem.RequireMask)
+        private const int RequireMask = 0x10 | 0x20 | 0x40 | 0x80;
 
         private LiftCensusSystem m_Census;
         private SkiResortAttractivenessSystem m_Attractiveness;
@@ -59,6 +64,7 @@ namespace SkiResortMod.Systems
             public readonly List<Entity> RowPrefab = new List<Entity>();
             public readonly Dictionary<Entity, Entity> KeyOf = new Dictionary<Entity, Entity>();
             public int Always;
+            public bool Own;
         }
 
         /// <summary>Buildings looked at and rebuilds asked this load (dev / bridge).</summary>
@@ -124,7 +130,7 @@ namespace SkiResortMod.Systems
             m_Attractiveness.CopyTopLevelLinks(tops, m_Signs);
             m_Candidates.AddRange(tops);
 
-            int looked = 0, asked = 0, lines = 0;
+            int looked = 0, asked = 0, lines = 0, others = 0;
             StringBuilder text = null;
             foreach (Entity b in m_Candidates)
             {
@@ -136,8 +142,14 @@ namespace SkiResortMod.Systems
                 if (!EntityManager.TryGetComponent(b, out PrefabRef pr) || !EntityManager.TryGetComponent(b, out Transform at))
                     continue;
                 PrefabRows rows = RowsOf(pr.m_Prefab);
+                if (!rows.Own)
+                {
+                    others++;
+                    continue;
+                }
                 if (rows.Always == 0)
                     continue;
+                bool garbage = EntityManager.HasComponent<Game.Buildings.GarbageProducer>(b);
                 m_Have.Clear();
                 if (EntityManager.TryGetBuffer(b, true, out DynamicBuffer<SubObject> subs))
                 {
@@ -147,12 +159,15 @@ namespace SkiResortMod.Systems
                         if (!EntityManager.TryGetComponent(s, out PrefabRef sp) || EntityManager.HasComponent<Deleted>(s) ||
                             !EntityManager.TryGetComponent(s, out Transform st))
                             continue;
-                        Entity key = rows.KeyOf.TryGetValue(sp.m_Prefab, out Entity k) ? k : sp.m_Prefab;
-                        m_Have.Add(new SeasonDressRules.Have { Key = key.Index, Xz = SeasonDressRules.LocalXz(st.m_Position, at.m_Position, at.m_Rotation) });
+                        int alt = rows.KeyOf.TryGetValue(sp.m_Prefab, out Entity k) ? k.Index : SeasonDressRules.NoKey;
+                        m_Have.Add(new SeasonDressRules.Have
+                        {
+                            Key = sp.m_Prefab.Index, Alt = alt, Xz = SeasonDressRules.LocalXz(st.m_Position, at.m_Position, at.m_Rotation),
+                        });
                     }
                 }
                 m_Missing.Clear();
-                int missing = SeasonDressRules.MissingRows(rows.Rows, m_Have, m_Missing);
+                int missing = SeasonDressRules.MissingRows(rows.Rows, m_Have, m_Missing, garbage);
                 if (missing == 0)
                     continue;
                 AskRebuild(b);
@@ -175,7 +190,8 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"{Tag} [rows]: {asked} of {looked} building(s) lack a prefab row they were built before; the game rebuilds their " +
                              $"sub-objects once: {text}" + (asked > LinesPerPass ? $"; {asked - LinesPerPass} more" : string.Empty));
             else if (looked > 0)
-                Mod.Log.Info($"{Tag} [rows]: {looked} building(s) looked at, every prefab row in place ({m_Looked} this load, {m_Asked} rebuilt)");
+                Mod.Log.Info($"{Tag} [rows]: {looked} building(s) looked at, every prefab row in place ({m_Looked} this load, {m_Asked} rebuilt" +
+                             (others > 0 ? $"; {others} not ours, left as the game built them)" : ")"));
         }
 
         /// <summary>The rows of a building prefab, once per prefab per load.</summary>
@@ -185,24 +201,43 @@ namespace SkiResortMod.Systems
                 return rows;
             rows = new PrefabRows();
             m_RowsOf[prefab] = rows;
-            if (!EntityManager.TryGetBuffer(prefab, true, out DynamicBuffer<Game.Prefabs.SubObject> buf))
+            rows.Own = m_Prefabs.TryGetPrefab(prefab, out PrefabBase pb) && pb != null && SeasonDressRules.IsOwnPrefab(pb.name);
+            if (!rows.Own || !EntityManager.TryGetBuffer(prefab, true, out DynamicBuffer<Game.Prefabs.SubObject> buf))
                 return rows;
             for (int i = 0; i < buf.Length; i++)
             {
                 Game.Prefabs.SubObject so = buf[i];
                 Entity p = so.m_Prefab;
-                bool conditional = false;
+                bool conditional = ((int)so.m_Flags & RequireMask) != 0;   // elevated, outside connection, dead end, orphan: a net's condition
+                SeasonDressRules.RowGate gate = SeasonDressRules.RowGate.Any;
                 if (EntityManager.TryGetComponent(p, out PlaceholderObjectData ph))
                 {
-                    conditional = ph.m_RequirementMask != 0;   // weather, wealth, renters (the flags of every variant, ORed)
+                    conditional |= ph.m_RequirementMask != 0;   // weather, wealth, renters (the flags of every variant, ORed)
+                    bool anyFree = false, anyGarbage = false;
                     if (EntityManager.TryGetBuffer(p, true, out DynamicBuffer<PlaceholderObjectElement> variants))
                         for (int v = 0; v < variants.Length; v++)
                         {
                             Entity variant = variants[v].m_Object;
-                            rows.KeyOf[variant] = p;
+                            if (variant == Entity.Null)
+                                continue;
+                            if (!rows.KeyOf.ContainsKey(variant))
+                                rows.KeyOf[variant] = p;
                             // a theme or DLC requirement (m_Requirement) is not in the mask
-                            conditional |= EntityManager.TryGetBuffer(variant, true, out DynamicBuffer<ObjectRequirementElement> vr) && vr.Length > 0;
+                            if (EntityManager.TryGetBuffer(variant, true, out DynamicBuffer<ObjectRequirementElement> vr) && vr.Length > 0)
+                            {
+                                conditional = true;
+                                continue;
+                            }
+                            // a fill-level prop: placed only when the owner supplies what it shows (SkiSyncCatalog.VariantPlaceable)
+                            bool quantity = EntityManager.TryGetComponent(variant, out QuantityObjectData q);
+                            bool noRes = q.m_Resources == Game.Economy.Resource.NoResource, garbageOnly = q.m_Resources == Game.Economy.Resource.Garbage;
+                            bool noFeature = q.m_MapFeature == Game.Areas.MapFeature.None;
+                            if (SkiSyncCatalog.VariantPlaceable(quantity, noRes, garbageOnly, noFeature, false))
+                                anyFree = true;
+                            else if (SkiSyncCatalog.VariantPlaceable(quantity, noRes, garbageOnly, noFeature, true))
+                                anyGarbage = true;
                         }
+                    gate = SeasonDressRules.GateOf(anyFree, anyGarbage);
                 }
                 else if (EntityManager.TryGetBuffer(p, true, out DynamicBuffer<ObjectRequirementElement> req) && req.Length > 0)
                 {
@@ -217,10 +252,11 @@ namespace SkiResortMod.Systems
                     Parent = so.m_ParentIndex,
                     Conditional = conditional,
                     Placement = (so.m_Flags & (SubObjectFlags.EdgePlacement | SubObjectFlags.CoursePlacement)) != 0,
+                    Gate = gate,
                 };
                 rows.Rows.Add(row);
                 rows.RowPrefab.Add(p);
-                if (SeasonDressRules.AlwaysSpawns(row))
+                if (SeasonDressRules.AlwaysSpawns(row, true))   // the building's garbage decides per building
                     rows.Always++;
             }
             return rows;

@@ -204,9 +204,6 @@ namespace SkiResortMod
             // Terrain park features: never-saved props (LivePath) derived from the parks' saved SkiTrailFeature lists. Same phase
             // and reasons as the trail signs above (a Deleted tag at 4B reaches Modification5 before CleanUpSystem; paused edits re-stand).
             updateSystem.UpdateAt<ParkFeatureSystem>(SystemUpdatePhase.Modification4B);
-            // Summer ski racks: out of season a loaded rack is hidden and its empty frame stands as a never-saved prop (LivePath). Same
-            // phase and reasons as the park features above.
-            updateSystem.UpdateAt<SkiRackSeasonSystem>(SystemUpdatePhase.Modification4B);
             // Load-time tree corridor: once per load the lift corridor rule fells the trees standing in lines built before it (Deleted,
             // vanilla's apply of a bulldoze). Same phase and reasons as the park features above.
             updateSystem.UpdateAt<LiftCorridorRefellSystem>(SystemUpdatePhase.Modification4B);
@@ -244,11 +241,11 @@ namespace SkiResortMod
             // tags them Updated. Load-bearing slot: Modification1, BEFORE SubObjectSystem (2B), GeometrySystem and LaneSystem (4) in the
             // same frame (Updated is cleared at the frame end). No anchor to a vanilla system.
             updateSystem.UpdateAt<LvStubMoveSystem>(SystemUpdatePhase.Modification1);
-            // The prefab rows an old building lacks (the gondola base's back roof light) and the summer furniture of the season. Both
-            // load-bearing at Modification1: their SubObjectsUpdated events must stand before SubObjectSystem (2B), and a Deleted prop must
-            // leave its owner's buffer at SubObjectReferencesSystem (3) before CleanUpSystem. No anchor to a vanilla system.
+            // The prefab rows an old building lacks (the gondola base's back roof light) and the season dress (the held roof snow, the
+            // racks' snow rows). Both load-bearing at Modification1: their SubObjectsUpdated events and the held snow must stand before
+            // SubObjectSystem (2B) of the same frame. No anchor to a vanilla system.
             updateSystem.UpdateAt<SubObjectRetrofitSystem>(SystemUpdatePhase.Modification1);
-            updateSystem.UpdateAt<SkiSummerFurnitureSystem>(SystemUpdatePhase.Modification1);
+            updateSystem.UpdateAt<SkiSeasonDressSystem>(SystemUpdatePhase.Modification1);
 
             // Mast lean. It runs AFTER Game.Objects.AlignSystem in Modification4. AlignSystem re-derives a node tower's
             // Transform yaw-only on every Updated (AlignSystem.cs:153-160). This also puts it before LaneSystem (SystemOrder.cs:153, :155),
