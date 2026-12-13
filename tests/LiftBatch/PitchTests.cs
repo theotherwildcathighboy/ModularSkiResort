@@ -231,6 +231,20 @@ namespace LiftBatch
             // The detachable and the gondola keep their spacing: their sections match today and are left alone.
             Check(!LiftPitchRules.NeedsRespace(4 * SkiCatalog.EvenSpacingCount(88f, 22.5f), 4 * SkiCatalog.EvenSpacingCount(88f, Type("detachable").SpacingM)), W,
                   "a detachable section is untouched");
+
+            // RP-7b: the chair mover's spacing WARN waits for the re-space (a 1.0.5 save: 92 carriers on an 876 m loop that holds 79 at
+            // 11 m, logged twice at the load, then the re-space trimmed 736 -> 508)
+            long holds = (long)Math.Floor(876.0 / fg.SpacingM);
+            Check(holds == 79, W, "an 876 m fixed-grip loop holds 79 at 11 m (got " + holds + ")");
+            Check(!LiftPitchRules.SpacingWarnDue(true, 92, holds), W, "no WARN while the load's re-space settles");
+            Check(LiftPitchRules.SpacingWarnDue(false, 92, holds), W, "still over after the re-space: WARN (the prefab drifted)");
+            Check(!LiftPitchRules.SpacingWarnDue(false, 79, holds) && !LiftPitchRules.SpacingWarnDue(false, 60, holds), W, "at or under: no WARN");
+            string pin = System.IO.File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/ChairPinSystem.cs"));
+            string rsp = System.IO.File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/LiftRespaceSystem.cs"));
+            Check(pin.Contains("LiftPitchRules.SpacingWarnDue(m_Respace.Settling, loop.m_Chairs.Count, holds)"), W, "ChairPinSystem gates its WARN on the re-space");
+            Check(rsp.Contains("internal bool Settling => !m_Disabled && (!m_Checked || m_SinceEmit <= ExplainFrames);") &&
+                  rsp.Contains("m_Checked = false;   // the chair mover") && rsp.Contains("Respace(lines);\n                m_Checked = true;"), W,
+                  "LiftRespaceSystem settles from the preload until its comparison ran and the engine deleted what it re-placed");
         }
     }
 }

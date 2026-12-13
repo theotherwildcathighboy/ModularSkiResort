@@ -1105,6 +1105,11 @@ namespace SkiResortMod.Systems
 
         internal bool ShowOverlay => CardOpen && (m_Phase == Phase.Offer || m_Phase == Phase.Saving);
 
+        /// <summary>The plan of an old run that becomes trails (a corridor or a network with at least one trail). The piste map draws such a
+        /// run as those trails (SkiPisteMapSystem.PlannedPieces); a bowl, a lost run or a run without a plan keeps its old outline.</summary>
+        internal bool TryPlannedTrails(Entity area, out ConvertPlan plan) =>
+            m_Plans.TryGetValue(area, out plan) && (plan.Class == ConvertClass.Corridor || plan.Class == ConvertClass.Network) && plan.Trails.Count > 0;
+
         /// <summary>The old outline of a planned run (the overlay draws bowls and lost runs by it).</summary>
         internal float2[] OldRingOf(Entity area) => m_Old.TryGetValue(area, out OldRun o) ? o.Ring : null;
 

@@ -62,6 +62,9 @@ namespace SkiResortMod.Systems
             /// drawing recomputes it (LiveStale).</summary>
             public byte Kind;
             public int Flags;
+            /// <summary>The band and grade are the spine profile's estimate (the tooltip says "about"): the ring rater runs only once the
+            /// stroke has held still RingSettleFrames, and on the release (TrailRules.RingDue).</summary>
+            public bool Estimate;
         }
 
         private sealed class Drawn
@@ -81,7 +84,7 @@ namespace SkiResortMod.Systems
         private bool m_Game, m_Disabled;
         private Mode m_Mode;
         private readonly List<float3> m_Raw = new List<float3>();   // x, z, size
-        private int m_RawAtLive = -1, m_Frame, m_DrawnVersion = -1, m_DrawnFrame, m_LiftsFrame = int.MinValue;
+        private int m_RawAtLive = -1, m_LiveFrame, m_Frame, m_DrawnVersion = -1, m_DrawnFrame, m_LiftsFrame = int.MinValue;
         private bool m_DrawnEu;   // the grading scheme m_Drawn was colored in
         private float3 m_Hit;
         private bool m_HasCursor;
@@ -407,7 +410,9 @@ namespace SkiResortMod.Systems
                             EndSnap = TrailEditRules.SnapEnd(m_Cursor, m_LiftBottoms, m_Shapes, -1);
                         }
                         if ((m_Raw.Count != m_RawAtLive || LiveStale) && m_Frame % LiveEveryFrames == 0)
-                            Recompute();
+                            Recompute(false);   // the profile's estimate: cheap at the readout cadence
+                        else if (Current != null && TrailRules.RingDue(Current.Estimate, m_Raw.Count == m_RawAtLive && !LiveStale, m_Frame - m_LiveFrame))
+                            Recompute(true);    // the stroke held still: the ring rater, once
                     }
                     else
                     {
@@ -496,24 +501,30 @@ namespace SkiResortMod.Systems
         /// <summary>The dock changed the kind or flags since the live readout.</summary>
         private bool LiveStale => Current != null && (Current.Kind != Kind || Current.Flags != Flags);
 
-        /// <summary>The live readout of the stroke so far (the start snap applied, the end as drawn).</summary>
-        private void Recompute()
+        /// <summary>The live readout of the stroke so far (the start snap applied, the end as drawn). <paramref name="rate"/>: with the
+        /// ring rater, else the profile's estimate.</summary>
+        private void Recompute(bool rate)
         {
             m_RawAtLive = m_Raw.Count;
+            m_LiveFrame = m_Frame;
             TrailShape shape = TrailRules.Smooth(TrailEditRules.SnapRaw(m_Raw, StartSnap, SnapPoint.None(float2.zero)));
-            Current = shape == null ? null : Readout(shape);
+            Current = shape == null ? null : Readout(shape, rate);
         }
 
         /// <summary>The readout of one shape with the dock's kind and flags: profile, fee, skiers, sign in range, winter snow shares (the
-        /// stroke being drawn, the pending trail).</summary>
-        private Live Readout(TrailShape shape)
+        /// stroke being drawn, the pending trail). <paramref name="rate"/> false: the band and grade are the profile's, marked Estimate (the
+        /// ring rater is about a frame on a long trail, too much at every readout of a drag).</summary>
+        private Live Readout(TrailShape shape, bool rate)
         {
             var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape, m_Trails.MajorRoads()), Kind = Kind, Flags = Flags };
             Func<float2, float> height = Height();
             live.Profile = TrailRules.Profile(shape, height);
             // the band and steepest the built trail will show: the same ring rater the catalog and Create use
-            bool ringRated = m_Trails.RateRing(shape, out SlopeBand ringBand, out float ringGrade);
+            SlopeBand ringBand = SlopeBand.Flat;
+            float ringGrade = 0f;
+            bool ringRated = rate && m_Trails.RateRing(shape, out ringBand, out ringGrade);
             TrailRules.RatingShown(live.Profile, ringRated, ringBand, ringGrade, out live.Band, out live.Grade);
+            live.Estimate = !rate;
             live.Fee = TrailRules.Fee(Kind, Flags, live.Profile.AreaM2);
             live.CanPay = TrailRules.CanPay(m_Trails.CityMoney, live.Fee);
             live.SkiersPerDay = TrailRules.Capacity(live.Band, Kind, Flags, live.Profile.AreaM2);

@@ -671,6 +671,16 @@ namespace SkiResortMod.Systems
             return p;
         }
 
+        /// <summary>Frames a stroke (or a pending drag's preview) must stay unchanged before the draw readout runs the ring rater: about
+        /// 0.2 s at 60 fps. The ring rater costs about a frame on a long trail; at every readout (6 frames) a 894 m stroke dragged at
+        /// 50.9 fps against 64 without the tool (p99 44 ms).</summary>
+        public const int RingSettleFrames = 12;
+
+        /// <summary>Whether the draw readout runs the ring rater now: its rating is the profile's estimate (shown as "about"), the stroke is
+        /// unchanged since that readout, and it has held RingSettleFrames. The release (the pending trail) always rates.</summary>
+        public static bool RingDue(bool estimate, bool unchanged, int framesSinceReadout) =>
+            estimate && unchanged && framesSinceReadout >= RingSettleFrames;
+
         /// <summary>The band and grade a trail is shown with, in the draw tooltip, the hover tooltip and the built notice. The area
         /// rater's answer on the outline ring when it rated (the catalog's and the hub's number), else the spine profile's steepest window;
         /// the two differ by a point or so, so every reader must use this one.</summary>

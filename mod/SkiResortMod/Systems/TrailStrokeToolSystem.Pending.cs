@@ -31,7 +31,7 @@ namespace SkiResortMod.Systems
         private readonly TrailPending m_Pending = new TrailPending();
         private int m_DragPiece = -1;          // the dragged pending piece (-1: a built trail or no drag)
         private int m_FocusPiece;              // the piece the readout shows (hovered, else the last edited)
-        private int m_PendingLiveRev = -1, m_PendingLiveFocus = -1, m_PendingLiveKind = -1, m_PendingLiveFlags;
+        private int m_PendingLiveRev = -1, m_PendingLiveFocus = -1, m_PendingLiveKind = -1, m_PendingLiveFlags, m_PendingLiveFrame;
         private TrailShape m_PendingLivePreview;
         private EntityQuery m_RenderingSettingsQuery;
 
@@ -362,8 +362,9 @@ namespace SkiResortMod.Systems
             PendingFee = fee;
             int focus = math.clamp(m_FocusPiece, 0, m_Pending.Count - 1);
             TrailShape preview = m_DragPiece >= 0 ? DragPreview : null;
+            bool previewMoved = preview != m_PendingLivePreview;
             bool changed = m_PendingLiveRev != m_Pending.Revision || m_PendingLiveFocus != focus || m_PendingLiveKind != Kind ||
-                           m_PendingLiveFlags != Flags || (preview != m_PendingLivePreview && m_Frame % LiveEveryFrames == 0);
+                           m_PendingLiveFlags != Flags || (previewMoved && m_Frame % LiveEveryFrames == 0);
             if (changed)
             {
                 m_PendingLiveRev = m_Pending.Revision;
@@ -371,8 +372,12 @@ namespace SkiResortMod.Systems
                 m_PendingLiveKind = Kind;
                 m_PendingLiveFlags = Flags;
                 m_PendingLivePreview = preview;
-                PendingLive = Readout(preview ?? m_Pending[focus]);
+                m_PendingLiveFrame = m_Frame;
+                // a drag's preview moves at the readout cadence: the profile's estimate until it holds still (TrailRules.RingDue)
+                PendingLive = Readout(preview ?? m_Pending[focus], preview == null);
             }
+            else if (PendingLive != null && TrailRules.RingDue(PendingLive.Estimate, !previewMoved, m_Frame - m_PendingLiveFrame))
+                PendingLive = Readout(preview ?? m_Pending[focus], true);
             if (PendingLive != null)
             {
                 // the fee of everything Create builds; with a drag in progress, the dragged piece as previewed

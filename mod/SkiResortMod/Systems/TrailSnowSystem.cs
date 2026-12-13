@@ -117,6 +117,7 @@ namespace SkiResortMod.Systems
             m_RegisteredVersion = -1;
             m_LastHour = double.NaN;
             m_MorningChecks = 0;
+            m_ClearedAtFrame = 0;
             m_LookVersion++;
         }
 
@@ -205,7 +206,7 @@ namespace SkiResortMod.Systems
                         continue;
                     if (relayout)
                         Relayout(e, m);
-                    float[] natural = snapKnown ? NaturalOf(m) : null;
+                    float[] natural = snapKnown && TrailSnowRules.ReadAfterClear(snapFrame, m_ClearedAtFrame) ? NaturalOf(m) : null;
                     m_Traffic.TryGetValue(e, out float[] traffic);
                     RunSnowState before = m.State;
                     int look = m.LookVersion;

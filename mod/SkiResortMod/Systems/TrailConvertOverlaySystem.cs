@@ -4,6 +4,8 @@
 // Read-only: it draws from TrailConvertSystem.Plans and changes nothing. Buffer use is the main-thread pattern of
 // LiftTowerPlanOverlaySystem (GetBuffer(out deps), deps.Complete()). Mod.cs: UpdateBefore<TrailConvertOverlaySystem, OverlayRenderSystem>
 // (Rendering), so the renderer reads the lines this frame.
+// While the piste map shows and draws the planned runs as their trails (SkiPisteMapSystem.DrawsPlanOf: the 1.1 outline in the band color),
+// the corridors and networks are left to it: two overlays on one run read as one wide neon-green outline. Bowls and lost runs still draw here.
 
 using System;
 using System.Collections.Generic;
@@ -27,6 +29,7 @@ namespace SkiResortMod.Systems
         private static readonly UnityEngine.Color Lost = new UnityEngine.Color(0.95f, 0.25f, 0.2f, 0.95f);
 
         private TrailConvertSystem m_Convert;
+        private SkiPisteMapSystem m_PisteMap;
         private OverlayRenderSystem m_Overlay;
         private bool m_Disabled, m_ErrorLogged;
 
@@ -34,6 +37,7 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();
             m_Convert = World.GetOrCreateSystemManaged<TrailConvertSystem>();
+            m_PisteMap = World.GetOrCreateSystemManaged<SkiPisteMapSystem>();
             m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
             Mod.Log.Info($"{nameof(TrailConvertOverlaySystem)} created");
         }
@@ -54,7 +58,11 @@ namespace SkiResortMod.Systems
                 OverlayRenderSystem.Buffer buffer = m_Overlay.GetBuffer(out JobHandle deps);
                 deps.Complete();
                 foreach (KeyValuePair<Entity, ConvertPlan> kv in m_Convert.Plans)
+                {
+                    if (m_PisteMap.DrawsPlanOf(kv.Key))
+                        continue;   // the piste map draws it as its trails
                     Draw(buffer, kv.Value, m_Convert.OldRingOf(kv.Key));
+                }
             }
             catch (Exception e)
             {
