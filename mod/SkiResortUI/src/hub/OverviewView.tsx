@@ -23,7 +23,7 @@ import type { BuildItem, CityStats, LiftRow, ProblemRow, ResortLive, ResortRow, 
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import {
-  bonusCapped, bonusParts, efficiencyAtFloor, factorRowsOf, gainShown, multiplierPct, scoreLabelCells, scoreTickRow, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsMissing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
+  bonusCapped, bonusParts, efficiencyAtFloor, factorRowsOf, gainShown, multiplierPct, scoreLabelCells, scoreTickRow, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsMissing, liftsSightseeing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
   closedWhy, convertWaiting, lodgesClosedKey, schoolFlagOf, schoolMissingOf, schoolState, scoreBarParts, varietyClosed, varietyMissing, verticalShort,
   PATROL_HUT_HA, PATROL_RADIUS_M, patrolShown, capacityInRiders, areaCapacityShown, todaySummer, diminishingPct,
 } from "./hubRules";
@@ -379,6 +379,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, waiting, t }: {
       <InfoLine sub op="+" label={t(HUB_LOC.receiptRowLifts)} value={parts.LIFTS}
         tip={<TipLines lines={[
           t(HUB_LOC.receiptTipLifts),
+          liftsSightseeing(l) && t(HUB_LOC.receiptTipLiftsSightseeing),
           liftsMiss && <MissingLine key="m" head={HUB_LOC.receiptMissingLifts} parts={[
             liftsMiss.noPower > 0 && <IconText key="p" entry={HUB_FMT.liftsMissingNoPower} args={{ N: numArg(liftsMiss.noPower, Unit.Integer) }} line />,
             liftsMiss.unfinished > 0 && <IconText key="u" entry={HUB_FMT.liftsMissingUnfinished} args={{ N: numArg(liftsMiss.unfinished, Unit.Integer) }} line />,

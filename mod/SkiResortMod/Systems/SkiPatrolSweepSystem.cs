@@ -152,6 +152,7 @@ namespace SkiResortMod.Systems
             public bool ClosedAtCall;              // the hill read closed at the call (a tram-only area): no "closed since the call"
             public uint HillClosedAt;              // the frame the hill was first read closed since the call (0: open)
             public int SnowClosedAtCall;           // trail listings at the lift tops left out at the call: their snow closed them
+            public int CatTracksAtCall;            // cat track listings at the lift tops left out at the call (PatrolSweepRules.SweepTrail)
             public string Skip;
             // the waits after a load that delayed the call (the [call] line names them; cleared at the day's reset: ClearWait)
             public readonly List<double> NightWaitHours = new List<double>(4);   // the hour of each pass held without the night-run state
@@ -688,6 +689,7 @@ namespace SkiResortMod.Systems
                 int i = area.Plan[area.NextLift++];
                 var runs = new List<Entity>();
                 m_Carriers.CopyOpenRunsAt(area.Tops[i], runs);
+                area.CatTracksAtCall += runs.RemoveAll(r => !PatrolSweepRules.SweepTrail(IsCatTrack(r), true));   // a cat track is no sweep trail (PatrolSweepRules.SweepTrail)
                 int listed = runs.Count;
                 runs.RemoveAll(r => !SnowOpen(r));   // a trail its snow closed is no open trail (the signs show it closed)
                 area.SnowClosedAtCall += listed - runs.Count;
@@ -706,7 +708,7 @@ namespace SkiResortMod.Systems
             area.OpenTrails = CountTrails(area.Sign);
             if (area.OpenTrails == 0)
             {
-                SkipArea(area, $"no open trail at a lift top ({area.SnowClosedAtCall} listing(s) closed by their snow)");
+                SkipArea(area, $"no open trail at a lift top ({area.SnowClosedAtCall} listing(s) closed by their snow, {area.CatTracksAtCall} cat track(s) left out)");
                 return;
             }
             area.Step = CallStep.Staff;
@@ -2504,6 +2506,18 @@ namespace SkiResortMod.Systems
 
         private TrailSystem m_TrailsForService;
 
+        /// <summary>The run is a cat track: a 1.1 SkiTrail of the cat track kind, or a 1.0.x cat track area (its catalog row's features).
+        /// Never a sweep trail (PatrolSweepRules.SweepTrail).</summary>
+        private bool IsCatTrack(Entity run)
+        {
+            if (EntityManager.TryGetComponent(run, out SkiTrail trail))
+                return trail.m_Kind == TrailRules.TrailCatTrack;
+            m_RunsForSweep ??= World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
+            return m_RunsForSweep.TryGetRow(run, out SkiRunCatalogSystem.RunRow row) && row.Features.IsCatTrack;
+        }
+
+        private SkiRunCatalogSystem m_RunsForSweep;
+
         // ================================================================ the carrier's questions (main thread)
 
         /// <summary>The creature is a patroller in custody (taken, not done).</summary>
@@ -2522,8 +2536,17 @@ namespace SkiResortMod.Systems
                     t.State = PatrolTrailState.Closed;   // re-opened below when still in the open list
             m_StateScratch.Clear();
             m_IdScratch.Clear();
+            int cats = 0;
             for (int i = 0; i < runs.Count; i++)
             {
+                if (!PatrolSweepRules.SweepTrail(IsCatTrack(runs[i]), true))
+                {
+                    // a cat track is no sweep trail (PatrolSweepRules.SweepTrail): never registered, never handed out (a plain descent may use it)
+                    cats++;
+                    m_StateScratch.Add(PatrolTrailState.Swept);
+                    m_IdScratch.Add(runs[i].Index);
+                    continue;
+                }
                 if (!m_Trails.TryGetValue(runs[i], out TrailDay t))
                     m_Trails[runs[i]] = t = new TrailDay { Sign = p.Sign, Top = top, State = PatrolTrailState.Unswept };   // opened since the call
                 else if (t.State == PatrolTrailState.Closed)
@@ -2552,7 +2575,7 @@ namespace SkiResortMod.Systems
                     else
                         free++;
                 }
-                Trace(p, $"top {Name(top)}: no trail given, plain descent ({runs.Count} open: {swept} swept, {claimed} claimed, {free} other)");
+                Trace(p, $"top {Name(top)}: no trail given, plain descent ({runs.Count} open: {swept - cats} swept, {claimed} claimed, {free} other, {cats} cat track(s))");
                 return -1;
             }
             TrailDay chosen = m_Trails[runs[pick]];

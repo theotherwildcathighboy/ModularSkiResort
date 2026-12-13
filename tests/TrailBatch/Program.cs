@@ -115,6 +115,7 @@ namespace TrailBatch
             R155SummerClearTests();   // TB-R155: the bridge summer op clears the trails' snow (TrailR155.cs)
             R155RingCostTests();   // TB-R155e-g: the draw readout rates the ring on a settled stroke (TrailR155.cs)
             R155PlannedOutlineTests();   // TB-R155h: an old run with a plan draws as its trails on the piste map (TrailR155.cs)
+            R163LotTests();   // TB-LOT: the trail tool warns when a stroke crosses a resort building lot (TrailR163.cs)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

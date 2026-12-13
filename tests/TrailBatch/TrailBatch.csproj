@@ -53,6 +53,9 @@
     <Compile Include="TrailR146.cs" />
     <Compile Include="TrailR151.cs" />
     <Compile Include="TrailR155.cs" />
+    <!-- r163 F3: the trail tool's lot warning (TB-LOT*) -->
+    <Compile Include="TrailR163.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailLotRules.cs" Link="TrailLotRules.cs" />
     <Compile Include="TrailR125.cs" />
     <Compile Include="TrailR127.cs" />
     <Compile Include="TrailR129.cs" />

@@ -16,7 +16,10 @@
 // (Modification2B) of the same frame. Game mode only. The building lists fill once the census and the attraction recompute ran, so the
 // pass repeats every CheckEveryFrames and looks at each building once per load.
 // Logs: one ARMED line per load, one [rows] line per pass that asked for a rebuild (building, prefab, missing rows by prefab), a summary
-// line when a pass saw new buildings, a one-shot "!!!" catch that turns the system off until the next load.
+// line when a pass saw new buildings, a one-shot "!!!" catch that turns the system off until the next load. Both [rows] lines carry the
+// load's totals. A load stops the passes at its preload (OnGamePreload) until its OnGameLoadingComplete: the game updates the
+// modification phase while it loads, and a pass there would run on the old load's state and counters (its [rows] line would come
+// before the load's ARMED line and outside its "this load" count).
 
 using System;
 using System.Collections.Generic;
@@ -79,6 +82,13 @@ namespace SkiResortMod.Systems
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_EventArchetype = EntityManager.CreateArchetype(ComponentType.ReadWrite<Game.Common.Event>(), ComponentType.ReadWrite<SubObjectsUpdated>());
+        }
+
+        /// <summary>A load begins: no pass until it completes (the game runs the modification phase while it loads).</summary>
+        protected override void OnGamePreload(Purpose purpose, GameMode mode)
+        {
+            base.OnGamePreload(purpose, mode);
+            m_Game = false;
         }
 
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
@@ -189,7 +199,8 @@ namespace SkiResortMod.Systems
             m_Asked += asked;
             if (asked > 0)
                 Mod.Log.Info($"{Tag} [rows]: {asked} of {looked} building(s) lack a prefab row they were built before; the game rebuilds their " +
-                             $"sub-objects once: {text}" + (asked > LinesPerPass ? $"; {asked - LinesPerPass} more" : string.Empty));
+                             $"sub-objects once: {text}" + (asked > LinesPerPass ? $"; {asked - LinesPerPass} more" : string.Empty) +
+                             $" ({m_Looked} this load, {m_Asked} rebuilt)");
             else if (looked > 0)
                 Mod.Log.Info($"{Tag} [rows]: {looked} building(s) looked at, every prefab row in place ({m_Looked} this load, {m_Asked} rebuilt" +
                              (others > 0 ? $"; {others} not ours, left as the game built them)" : ")"));

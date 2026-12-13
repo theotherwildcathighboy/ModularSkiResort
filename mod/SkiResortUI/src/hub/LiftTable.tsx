@@ -20,7 +20,7 @@ import { LocalizedFraction } from "../cs2shim";
 import { LIFT_FEED, LIFT_STATE, LIFT_STATUS } from "../bindings";
 import type { LiftRow, ProblemRow } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
-import { liftClock, liftCostReason, liftKey, liftLine2Shown, liftRowMark, liftRowShown, sameFields } from "./hubRules";
+import { liftClock, liftCostReason, liftKey, liftLine2Shown, liftRowClosing, liftRowMark, liftRowShown, sameFields } from "./hubRules";
 import type { LiftCostReason } from "./hubRules";
 import { ProblemText as LiftFactText } from "./StatusBlock";
 import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_TYPE, liftStatusEntry } from "./hubText";
@@ -147,6 +147,8 @@ export interface LiftLineProps {
   why: number;
   /** LiftRiderCount.feed of the row's base station (LIFT_FEED, 0 = unknown): a lift that gets no riders says why on line 2 */
   feed: number;
+  /** LiftRiderCount.service of the row's base station (LIFT_SERVICE, 0 = open): a closed lift still carrying riders reads Closing */
+  service: number;
   /** The lift-type words, translated (the type cell's StableWidth blinds), while the shown area's rows span two or more
    *  types. A null value means no type cell (a one-type area keeps the plain row) */
   typeWords: readonly string[] | null;
@@ -166,7 +168,7 @@ export interface LiftLineProps {
   onRenameClose: () => void;
 }
 
-function LiftLine2Impl({ row, partner, t, words, why, feed, typeWords, summer, rodeToday, lineN, facts, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
+function LiftLine2Impl({ row, partner, t, words, why, feed, service, typeWords, summer, rodeToday, lineN, facts, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
   // "Closes HH:MM" while it takes riders, "Last ride" after it closed today, "Opens" before the first chair (hubRules.liftClock)
   const clock = liftClock(row, why, rodeToday);
   const twelve = useTwelveHour();   // a hook: called on every render
@@ -182,7 +184,8 @@ function LiftLine2Impl({ row, partner, t, words, why, feed, typeWords, summer, r
     : cx(styles.liftDot, mark.tone === "dim" ? styles.liftDotDim : styles.liftDotNormal);
   // A filled caution dot (no power) is the half-filled dot (icon scheme): shape and color, never color alone.
   const halfDot = !mark.ring && mark.tone === "warn";
-  const wordTone = status === LIFT_STATUS.NoPower || status === LIFT_STATUS.SectionMissing ? styles.liftWordWarn
+  const closing = liftRowClosing(shown, service);   // the Close row's word while riders still ride
+  const wordTone = closing || status === LIFT_STATUS.NoPower || status === LIFT_STATUS.SectionMissing ? styles.liftWordWarn
     : status === LIFT_STATUS.ChairsStopped || status === LIFT_STATUS.Unfinished || status === LIFT_STATUS.Closed ? styles.liftWordDim : null;
   const inner = (
     <>
@@ -198,7 +201,7 @@ function LiftLine2Impl({ row, partner, t, words, why, feed, typeWords, summer, r
         </StableWidth>
       )}
       <StableWidth samples={words} align="end" className={cx(styles.liftWord, wordTone)}>
-        {t(shown.word === "storm" ? LIFT_ROW_STORM : shown.word === "debris" ? LIFT_ROW_DEBRIS : liftStatusEntry(status))}
+        {t(closing ? HUB_LOC.liftServiceClosing : shown.word === "storm" ? LIFT_ROW_STORM : shown.word === "debris" ? LIFT_ROW_DEBRIS : liftStatusEntry(status))}
       </StableWidth>
     </>
   );

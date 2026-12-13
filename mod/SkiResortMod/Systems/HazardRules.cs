@@ -56,6 +56,13 @@ namespace SkiResortMod.Systems
         public static bool RoutesSkiers(bool takesSkiers, byte trailKind, int trailFlags) =>
             takesSkiers && (!(trailKind == TrailKindGroomed || trailKind == TrailKindNatural) || (trailFlags & FlagSnowOpen) != 0);
 
+        /// <summary>A run with no SkiTrail (a 1.0.x area run) the skier graph routes new skiers onto: it takes skiers (<paramref name="takesSkiers"/>,
+        /// the catalog's Open, always true for such a row) and the old-run conversion does not keep it out of service (<paramref name="outOfService"/>,
+        /// TrailSystem.IsOutOfService: frozen until the player chooses Convert or Keep). The patrol's rule for the same rows
+        /// (SkiPatrolSweepSystem.SnowOpen). Entry only, like every closure: a skier already on it skis it out and goes home at its end
+        /// (Finish: no chain onto a closed run). After the conversion the old run leaves the catalog and its trails route as any trail.</summary>
+        public static bool LegacyRoutesSkiers(bool takesSkiers, bool outOfService) => takesSkiers && !outOfService;
+
         /// <summary>The lift's top offers <paramref name="runsAtTop"/> runs (open or closed), <paramref name="openRunsAtTop"/> of them open,
         /// and <paramref name="transfersAtTop"/> top transfers. Blocks boarding only for a loop lift (not <paramref name="shuttle"/>) when
         /// there are runs and none is open and no transfer leads on. A top with no run at all (a lift before any trail, a 1.0.x area resort

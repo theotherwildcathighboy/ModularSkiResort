@@ -47,11 +47,20 @@ namespace SkiResortMod.Systems
 
         internal void SetFrozen(IEnumerable<Entity> areas)
         {
-            m_Frozen.Clear();
+            var next = new HashSet<Entity>();
             if (areas != null)
                 foreach (Entity a in areas)
-                    m_Frozen.Add(a);
+                    next.Add(a);
+            if (next.SetEquals(m_Frozen))
+                return;
+            m_Frozen.Clear();
+            m_Frozen.UnionWith(next);
+            FrozenVersion++;
         }
+
+        /// <summary>Bumped when the frozen set changes: the skier graph re-reads its old-run rows (SkiCarrierSystem.SyncSpines,
+        /// HazardRules.LegacyRoutesSkiers) without waiting for a catalog rebuild.</summary>
+        internal int FrozenVersion { get; private set; }
 
         internal int FrozenCount => m_Frozen.Count;
 
