@@ -13,7 +13,7 @@
  * The ledger day rolls at 05:00 (C# SkiResortDayRules), so at night the card shows the ski day that just ended. Data: the day ledger
  * `skiDay` (contract 76, memory only), the lift rows (status, lastRideMin), the riders' Close lift flag, the snow report.
  * Not shown on purpose: open trails and the snow pair (the status line stays above the card), guests this month (the Guests view).
- * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, lifts$, runs$, skiDay$, liftRiders$, lodgeSeats$, convert$ (r157: the
+ * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, lifts$, runs$, skiDay$, liftRiders$, lodgeSeats$, convert$ (the
  * closed-season note, hubRules.closedSeasonLine: the old runs waiting for the conversion, a closed winter, the fall, the summer).
  */
 import { useMemo } from "react";

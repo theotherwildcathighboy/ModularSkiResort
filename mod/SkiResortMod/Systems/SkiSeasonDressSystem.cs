@@ -15,7 +15,7 @@
 //   * Which buildings: the resort's top-level buildings (SkiResortAttractivenessSystem.CopyTopLevelLinks) and the lift stations
 //     (CopyLiftViews) of our prefabs (a vanilla hotel linked to the resort keeps the weather) whose prefab has a snow-gated row. Season: the building's ski area (OffSeasonStaffSystem: in season once observed
 //     with an open run); a building in no area follows the whole resort (SeasonDressRules.HoldWinterDress). At a load nothing is decided
-//     (no hold, no rebuild) until the building's area season is known (SeasonDressRules.Decides; r156: three buildings dressed for summer
+//     (no hold, no rebuild) until the building's area season is known (SeasonDressRules.Decides: deciding earlier dressed buildings for summer
 //     and back each load); an area still unknown after SeasonWaitPasses follows the weather.
 //   * Rebuild: a building whose Snow flag turns on with the hold, or that has a sub-object the flag of now would not place (an old save's
 //     loaded rack in summer, a parasol from a warm day), gets one SubObjectsUpdated event (WetnessSystem.cs:91-95's idiom), once per
@@ -167,7 +167,7 @@ namespace SkiResortMod.Systems
                 else if (!m_OffSeason.IsOffSeason(s))
                     unknown++;
             }
-            // a load waits for the areas' seasons (SeasonDressRules.Decides): no hold, no rebuild before them (r156 G3)
+            // a load waits for the areas' seasons (SeasonDressRules.Decides): no hold, no rebuild before them
             bool waitOver = m_Passes >= SeasonDressRules.SeasonWaitPasses;
             if (!waitOver && ++m_Passes == SeasonDressRules.SeasonWaitPasses && unknown > 0)
                 Mod.Log.Info($"{Tag} [season]: {unknown} ski area(s) still have no known season after {SeasonDressRules.SeasonWaitPasses} passes: " +

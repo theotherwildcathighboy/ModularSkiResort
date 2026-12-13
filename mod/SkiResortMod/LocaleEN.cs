@@ -2249,7 +2249,7 @@ namespace SkiResortMod
                 // The clock row while a lift runs (Lifts close) and while closed for the night before any ride (Lifts open).
                 { "SkiResort.Hub.TODAY_TIP[LiftsClose]", "A long lift stops boarding earlier: its row shows its own time." },
                 { "SkiResort.Hub.TODAY[LiftsOpen]", "Lifts open" },
-                // hubRules.closedSeasonLine (r157): the old runs wait for the conversion in a closed winter or spring; a closed winter
+                // hubRules.closedSeasonLine: the old runs wait for the conversion in a closed winter or spring; a closed winter
                 { "SkiResort.Hub.CONVERT_LINE[Status]", "Closed · old runs wait for conversion" },
                 { "SkiResort.Hub.CONVERT_LINE[Today]", "The old runs stay closed until they are converted." },
                 { "SkiResort.Hub.TODAY[WinterClosed]", "No trail is open." },

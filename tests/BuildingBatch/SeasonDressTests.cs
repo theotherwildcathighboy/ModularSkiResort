@@ -39,7 +39,7 @@ namespace BuildingBatch
                   "in an area whose season is not known yet: the weather (nothing held)");
             check(D.HoldWinterDress(false, false, false, 1) && !D.HoldWinterDress(false, false, false, 0), "SD1c",
                   "no area: held while any known area is in season; none in season (or nothing known): the weather");
-            // SD1d (r157 G3): at a load nothing is decided before the season is known (r156: summer dress, then winter 2 s later)
+            // SD1d: at a load nothing is decided before the season is known (no summer dress, then winter seconds later)
             check(!D.Decides(true, false, 1, false) && D.Decides(true, true, 1, false) && D.Decides(true, false, 1, true), "SD1d",
                   "in an area: no decision while its season is unknown; once known it decides; after the wait cap it falls back to the weather");
             check(!D.Decides(false, false, 1, false) && D.Decides(false, false, 0, false) && D.Decides(false, false, 2, true), "SD1e",
@@ -165,7 +165,7 @@ namespace BuildingBatch
                   "a tram base that really lacks a cabin still reports it (two cabin rows need two cabins; none: all 4)");
             var fixedRow = tram[0];
             fixedRow.Mover = false;
-            check(D.MissingRows(new List<D.Row> { fixedRow }, moved) == 1, "SD5l", "a non-mover row still matches by place (the r156 loop)");
+            check(D.MissingRows(new List<D.Row> { fixedRow }, moved) == 1, "SD5l", "a non-mover row still matches by place (a fixed lamp)");
             check(D.IsMoverPrefab("SkiTramCabin") && D.IsMoverPrefab("SkiTramCarriage") && D.IsMoverPrefab("SkiGondolaCabin8") &&
                   D.IsMoverPrefab("SkiLiftChair4Grip") && !D.IsMoverPrefab("RoofLightRandom01") && !D.IsMoverPrefab("SkiTramBaseStationBuilding") &&
                   !D.IsMoverPrefab(null), "SD5m", "carriers and grips of every lift type are mover prefabs; a lamp, a station and null are not");

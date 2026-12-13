@@ -12,7 +12,7 @@
  * after the last ride the line reads "Closed for the night", the Today card's own state (hubRules.areaLifts: lifts$ + liftRiders$).
  * The line never says "Open" while no lift runs: no lift running with one closed for the night reads "Closed for the night · opens
  * 08:00" (hubRules.LIFTS_OPEN_MIN), any other no-lift-running mix reads "Closed"; a lift stopped by a problem stays in the band.
- * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, problems$, city$, view$, lifts$, liftRiders$, convert$ (r157: the
+ * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, problems$, city$, view$, lifts$, liftRiders$, convert$ (the
  * closed-season line names the old runs waiting for the conversion, hubRules.closedSeasonLine).
  */
 import type { RefObject } from "react";
@@ -52,7 +52,7 @@ function StatusSentence({ row, live, lifts, waiting, t }: {
   // with the season's first month known it says when skiing returns (hubRules.seasonOpenMonth, the Today card's month)
   if (todaySummer(live)) {
     const month = seasonOpenMonth(live);
-    // which closed season (hubRules.closedSeasonLine): the old runs waiting for the conversion in a closed winter or spring (r157: February
+    // which closed season (hubRules.closedSeasonLine): the old runs waiting for the conversion in a closed winter or spring (February
     // at -15 C read "Closed for the summer"), a closed winter (never the summer word), one or two months before the open season (October
     // at -8 C read "Closed for the summer"), else the summer
     const kind = closedSeasonLine(live, waiting);

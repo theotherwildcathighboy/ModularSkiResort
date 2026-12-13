@@ -27,7 +27,7 @@
 //   A sub-object matches a row when its prefab, or the placeholder row it is a variant of, is the row's prefab and it stands within
 //   MatchToleranceM in plan (a variant placed by a direct row, the school's WallLight03 beside its WallLight placeholder rows, matches
 //   the direct row). A carrier row (a tram base hosts its two cabins and their carriages as rows; TramShuttleSystem moves them along the
-//   rope) matches by prefab alone: matched by place, a running tram read as 4 rows missing on every load (r156 G1).
+//   rope) matches by prefab alone: matched by place, a running tram read as 4 rows missing on every load.
 
 using System;
 using System.Collections.Generic;
@@ -64,12 +64,12 @@ namespace SkiResortMod.Systems
 
         /// <summary>Passes of the season dress (32 frames each) a load waits for its areas' seasons before an unknown area falls back to the
         /// weather: 120 passes = 3,840 frames, about a minute at 60 fps. OffSeasonStaffSystem observes an area within seconds of its first
-        /// score (r156: 2 s); the cap only covers an area that is never observed (the off-season system off or failed).</summary>
+        /// score (seconds in game); the cap only covers an area that is never observed (the off-season system off or failed).</summary>
         public const int SeasonWaitPasses = 120;
 
         /// <summary>Whether the season dress decides for a building now (holds its roof snow or rebuilds a mismatch). At a load the areas'
         /// seasons are not known yet: deciding then read "no area in season", dressed the buildings for summer and back for winter two
-        /// seconds later (r156 G3). So a building in an area waits until that area's season is known (<paramref name="areaKnown"/>); a
+        /// seconds later. So a building in an area waits until that area's season is known (<paramref name="areaKnown"/>); a
         /// building in no area waits until every linked area is known (<paramref name="unknownAreas"/> 0). After
         /// <paramref name="waitOver"/> (SeasonWaitPasses) an unknown area decides as before (HoldWinterDress: the weather).</summary>
         public static bool Decides(bool inArea, bool areaKnown, int unknownAreas, bool waitOver)

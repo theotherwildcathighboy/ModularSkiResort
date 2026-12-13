@@ -1256,7 +1256,7 @@ namespace SkiResortMod.Systems
             hash = SkiRunRatingRules.Mix(hash, unchecked((uint)m_Census.ComputePowerSignature()));
             hash = SkiRunRatingRules.Mix(hash, unchecked((uint)m_LiftCharge.ClosedSignature));
             m_RiderService ??= World.GetExistingSystemManaged<SkiRiderSystem>();
-            hash = SkiRunRatingRules.Mix(hash, unchecked((uint)(m_RiderService?.ServiceRevision ?? 0)));   // a Close lift / Open lift applied (r157)
+            hash = SkiRunRatingRules.Mix(hash, unchecked((uint)(m_RiderService?.ServiceRevision ?? 0)));   // a Close lift / Open lift applied
             hash = SkiRunRatingRules.Mix(hash, CalendarSignature());   // the calendar season turns: a closed resort's lodge base follows   // a season hold that starts or ends
             m_PollCount++;
             m_PollSumMs += SkiFrameCost.Ms(t0);
@@ -2383,7 +2383,7 @@ namespace SkiResortMod.Systems
                 // are Unfinished and skipped above. A NoType 255 reads the fixed-grip row in the score.
                 // held for the season (its area has no open run; a tram with a lodge in reach never is): no value in summer mode
                 bool seasonHeld = complete && m_LiftCharge.IsLiftClosed(baseStation, topStation);
-                // the player's Close at either station: no sightseer rides it (summer mode: no value, no sightseeing season; r157)
+                // the player's Close at either station: no sightseer rides it (summer mode: no value, no sightseeing season)
                 bool playerClosed = complete && (PlayerClosed(baseStation) || PlayerClosed(topStation));
                 slot.Lifts.Add(new SkiResortScore.LiftInput
                 {

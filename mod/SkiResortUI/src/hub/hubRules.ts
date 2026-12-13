@@ -2585,7 +2585,7 @@ export function convertWaiting(c: ConvertState | null | undefined): boolean {
   return (p === CONVERT_PHASE.Preparing || p === CONVERT_PHASE.Offer || p === CONVERT_PHASE.Saving) && ((c.runs | 0) > 0 || (c.total | 0) > 0);
 }
 
-/** Which closed-season line the status line and the Today card say while todaySummer holds (r157 H2: an old save in February at -15 C
+/** Which closed-season line the status line and the Today card say while todaySummer holds (an old save in February at -15 C
  *  read "Closed for the summer"). The score's summer mode means only "no trail counts"; the lodge season (C# LodgeSeasonOf, the
  *  calendar) says why: "convert" in a closed winter or spring while the old runs wait for the conversion, "winter" in a winter with no
  *  open trail (never the summer word), "autumn" one or two months before the open season (todayAutumn), else "summer". */

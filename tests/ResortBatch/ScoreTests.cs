@@ -167,8 +167,8 @@ namespace ResortBatch
             Check(Score.LiftAdds(new Score.LiftInput { SeasonHeld = true }, false) && !Score.LiftAdds(new Score.LiftInput { SeasonHeld = true }, true) &&
                   Score.LiftAdds(new Score.LiftInput(), true), w + " SH8", "LiftAdds: held adds nothing in summer only");
 
-            // SH9-SH13 (r157 G2): the player's Close. A tram the player closed carries no sightseer: in summer mode it adds nothing and keeps
-            // no sightseeing season (r156: lodgeSeason 1, A 55 with the tram closed)
+            // SH9-SH14: the player's Close. A tram the player closed carries no sightseer: in summer mode it adds nothing and keeps
+            // no sightseeing season (it kept the summer lodge season and the tram value)
             Score.AreaInput july = Area(2);
             july.Calendar = Score.CalendarSeason.Summer;
             Score.Result open = Score.Compute(july, summerRuns, withTram, null);

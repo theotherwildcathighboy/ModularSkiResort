@@ -161,7 +161,7 @@ namespace SkiResortMod.Systems
             // game hour of hysteresis; a summer tram with a lodge in reach is never held). In summer mode such a lift adds nothing
             // (LiftAdds): a closed ski resort draws no skiers through its stopped chairs. Default false = the old behavior.
             public bool SeasonHeld;
-            // Appended (r157): the player's Close lift is on at either station (SkiLiftService). A lift the player closed carries nobody;
+            // Appended: the player's Close lift is on at either station (SkiLiftService). A lift the player closed carries nobody;
             // in summer mode it adds nothing and is no sightseeing lift (LiftAdds). Default false = the old behavior.
             public bool PlayerClosed;
         }
@@ -271,7 +271,7 @@ namespace SkiResortMod.Systems
             public int LiftsHeld;
             // Appended, in Equals: the lodge base's season (LodgeSeasonOf). Full outside summer mode.
             public LodgeSeason LodgeSeason;
-            // Appended (r157), in Equals: of LiftsCounted, the lifts the player closed in summer mode (not held for the season). They
+            // Appended, in Equals: of LiftsCounted, the lifts the player closed in summer mode (not held for the season). They
             // add nothing (LiftAdds) and keep no sightseeing season. LiftsCounted - LiftsHeld - LiftsClosedByPlayer = the lifts that run.
             public int LiftsClosedByPlayer;
 

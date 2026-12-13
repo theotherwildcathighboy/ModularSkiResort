@@ -1027,7 +1027,7 @@ export const HUB_LOC = {
   /* The clock row while a lift runs ("Lifts close") and while closed for the night before any ride ("Lifts open") */
   todayTipLiftsClose: ["SkiResort.Hub.TODAY_TIP[LiftsClose]", "A long lift stops boarding earlier: its row shows its own time."],
   todayLiftsOpen: ["SkiResort.Hub.TODAY[LiftsOpen]", "Lifts open"],
-  /* hubRules.closedSeasonLine (r157): the old runs of a 1.0 save wait for the conversion in a closed winter or spring; a winter with no
+  /* hubRules.closedSeasonLine: the old runs of a 1.0 save wait for the conversion in a closed winter or spring; a winter with no
      open trail never reads summer */
   statusLineConvert: ["SkiResort.Hub.CONVERT_LINE[Status]", "Closed · old runs wait for conversion"],
   todayConvert: ["SkiResort.Hub.CONVERT_LINE[Today]", "The old runs stay closed until they are converted."],
