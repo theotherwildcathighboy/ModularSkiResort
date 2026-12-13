@@ -20,11 +20,11 @@ import type { RunLive, RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { isRunKind } from "./buildItems";
-import { DANGER_WORDS, PATROL_RADIUS_M, hectares, sameFields, snowBarsCm } from "./hubRules";
+import { DANGER_WORDS, PATROL_RADIUS_M, hectares, isCatTrackRow, sameFields, snowBarsCm } from "./hubRules";
 import { clockText } from "./trailMapRules";
 import { sendHoverRun } from "./hubState";
 import { HUB_FMT, HUB_LOC, bandEntry, runFeaturesEntry } from "./hubText";
-import { BandMarker, Glyph, HalfDot, InfoLine, LocText, Num, NumCell, Tip, TipLines, areaArg, cx, depthValue, numArg, RowShell, slopeArg, useTwelveHour, useUnits } from "./parts";
+import { BandMarker, ColumnLength, Glyph, HalfDot, InfoLine, LocText, Num, NumCell, Tip, TipLines, areaArg, cx, depthValue, numArg, RowShell, slopeArg, useTwelveHour, useUnits } from "./parts";
 import { TRAIL_TOGGLE_GLYPH } from "./hubIcons";
 import type { DisplayUnits } from "./units";
 import type { NumberSamples } from "./parts";
@@ -305,7 +305,7 @@ function RunLineImpl(p: RunLineProps): JSX.Element {
   const inner = (
     <>
       <RunDot state={state} hazard={hazard} />
-      <BandMarker band={row.band} gradePct={row.gradePct} />
+      <BandMarker band={row.band} gradePct={row.gradePct} catTrack={isCatTrackRow(row)} />
       <div className={styles.rowName}>
         {renaming ? (
           <RenameField key="rename" initial={row.name} onCommit={(text) => onRename(row, text)} onClose={onRenameClose} />
@@ -313,7 +313,7 @@ function RunLineImpl(p: RunLineProps): JSX.Element {
       </div>
       <div className={styles.liftMarkSlot}>{row.served ? "↑" : ""}</div>
       <NumCell samples={samples} kind="length" fallbackClass={styles.numLength} className={cx(row.approx && styles.numApprox)}>
-        <Num value={row.lengthM} unit={Unit.Length} />
+        <ColumnLength m={row.lengthM} />
       </NumCell>
       <NumCell samples={samples} kind="height" fallbackClass={styles.numDrop} className={cx(row.approx && styles.numApprox)}>
         <Num value={row.dropM} unit={Unit.Height} />

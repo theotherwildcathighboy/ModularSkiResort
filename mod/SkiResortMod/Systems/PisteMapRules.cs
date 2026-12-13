@@ -77,7 +77,13 @@ namespace SkiResortMod.Systems
         /// <summary>The style of a band with no grade (DisplayUnits.EuClassOfBand: the European Green band reads blue).</summary>
         public static PisteStyle StyleOfBand(int band, GradeScheme scheme) => StyleOf(band, scheme, DisplayUnits.EuGreenMaxPct);
 
-        /// <summary>A natural run's outline is dashed.</summary>
+        /// <summary>The outline alpha factor while the shown area is closed for the summer: faint, never gone (the trails stay findable
+        /// for building in summer).</summary>
+        public const float OffSeasonAlpha = 0.35f;
+
+        public static float SeasonAlpha(bool summer) => summer ? OffSeasonAlpha : 1f;
+
+        /// <summary>A natural run (the piste map counts natural runs for its log; every outline draws solid).</summary>
         public static bool IsDashed(RunFeatures f) => f.IsNatural;
 
         public static bool IsDashed(int kind) => IsDashed(RunFeatures.FromKind(kind));

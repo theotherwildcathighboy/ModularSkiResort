@@ -1447,6 +1447,9 @@ namespace ResortBatch
             Eq(PisteMapRules.IsDashed(0), false, w, "IsDashed(0)");
             Eq(PisteMapRules.IsDashed(1), false, w, "IsDashed(1)");
             Eq(PisteMapRules.IsDashed(2), false, w, "IsDashed(2)");
+            // off season the outlines draw faint, never gone
+            Eq(PisteMapRules.SeasonAlpha(false), 1f, w, "SeasonAlpha(winter) = 1");
+            Eq(PisteMapRules.SeasonAlpha(true) > 0f && PisteMapRules.SeasonAlpha(true) < 0.5f, true, w, "SeasonAlpha(summer) faint, not 0");
 
             // WidthScale
             float[] zooms = { 0f, -5f, float.NaN, 500f, 750f, 1500f, 3000f, 4500f, 9000f, float.PositiveInfinity };

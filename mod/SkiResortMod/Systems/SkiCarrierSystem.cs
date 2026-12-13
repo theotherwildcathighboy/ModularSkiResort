@@ -151,6 +151,7 @@ namespace SkiResortMod.Systems
             [NativeDisableParallelForRestriction] public ComponentLookup<CullingInfo> Culling;
             public Bounds3 LocalBounds;
             public float DtS;
+            public float HiddenRate;   // a hidden glide or transfer moves on the game clock (SkiPaceRules.HiddenRate)
             public float NearEnd;
             public float TiltRad, SlopeShare, BoardYawDeg;
             public bool BoardFlip;
@@ -184,11 +185,12 @@ namespace SkiResortMod.Systems
                 }
                 SkiPose p;
                 float ribbon = 0f;
+                float dts = c.Hidden != 0 ? DtS * HiddenRate : DtS;   // nobody sees it: the game clock (SkiPaceRules)
                 if (c.Phase == PhaseTransfer)
                 {
                     // a straight glide or skate from the unload point to the other lift's line gate, no spine
                     SkiPose at = SkiCarrierRules.TransferPose(c.Path, c.S, c.CruiseMps);
-                    float st = SkiCarrierRules.Advance(c.S, DtS, at);
+                    float st = SkiCarrierRules.Advance(c.S, dts, at);
                     if (st >= c.Path.OutLen)
                     {
                         st = c.Path.OutLen;
@@ -204,7 +206,10 @@ namespace SkiResortMod.Systems
                     SpineSlice slice = Slices[c.Slice];
                     var spine = new PackedSpine { Pos = Pos, Tan = Tan, Half = Half, Offset = slice.Offset, Count = slice.Count, Step = slice.Step };
                     SkiPose here = SkiCarrierRules.Pose(ref spine, c.Line, c.Path, c.S);
-                    float s = SkiCarrierRules.Advance(c.S, DtS, here);
+                    // the unload stagger (s before the glide's begin) keeps the shown rate, so a cabin's skiers still leave one after another
+                    float s = SkiCarrierRules.Advance(c.S, c.S >= c.Path.Begin ? dts : DtS, here);
+                    if (c.Hidden != 0)
+                        s = SkiPaceRules.HiddenGlideS(c.S, s, c.Path.SStart);   // shown again at the spine entry, never past it
                     if (s >= c.Path.Finish)
                     {
                         s = c.Path.Finish;
@@ -717,6 +722,7 @@ namespace SkiResortMod.Systems
                 Culling = GetComponentLookup<CullingInfo>(false),
                 LocalBounds = new Bounds3(new float3(-1f, 0f, -1f), new float3(1f, 2f, 1f)),
                 DtS = dt,
+                HiddenRate = SkiPaceRules.HiddenRate,
                 NearEnd = NearEndM,
                 TiltRad = math.radians(SkiStance.TiltDeg),
                 SlopeShare = SkiStance.SlopeShare,
@@ -1742,9 +1748,11 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        private uint LapFramesAt(Entity bottom, float runLengthM, in SkiLine line) =>
+        /// <summary>The budget one more lap through the lift at <paramref name="bottom"/> needs before the deadline (SkiCarrierRules.LapBudgetFrames:
+        /// its line now and the part of its ride past the grace); an unknown lift never fits.</summary>
+        private uint LapBudgetAt(Entity bottom) =>
             LiftNumbersAt(bottom, out float liftLen, out float speed, out float wait)
-                ? SkiCarrierRules.LapFrames(wait, liftLen, speed, runLengthM, line.SpeedMps)
+                ? SkiCarrierRules.LapBudgetFrames(wait, liftLen, speed)
                 : uint.MaxValue / 2;
 
         /// <summary>The lift at this base station: its length (m, base to top), cable speed (m/s) and the wait for its line now (s). False

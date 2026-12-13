@@ -4,7 +4,7 @@
  * History button opens it too). HistoryView mounts it first, then a page break (styles.pageBreak), inside the paged view slot, so
  * the pager keeps "never a scrollbar" at every window size. No Close button: the view tiles and the History button leave it. The card is flat rows of the view slot (no wrapper), with two named parts
  * (Today, Events), so a small window pages it like a view.
- * Rows (InfoLine, values in the value column): Lifts, the clock row (Lifts close / Last ride / Lifts open, hubRules.todayClock),
+ * Rows (InfoLine, values in the value column): Lifts, the clock row (Last ride / Lifts open, hubRules.todayClock),
  * New snow, Groomed last night, Skiers today, Lift rides, Vertical skied (feet or meters, the lifts' rise per ride),
  * Lessons (only while the area sold lessons this month or last), Lunches (contract 82: once a lunch was served today or yesterday;
  * the tip names the busiest lodge by its Lodge seats row), Busiest lift, Longest wait; then the EVENTS lead and at most three events,
@@ -22,7 +22,7 @@ import { SKI_DAY_EVENT, entityId, isNullEntity, liftRiders$, lifts$, lodgeSeats$
 import type { LiftRow, LodgeSeatRow, ResortLive, RunRow, SkiDayArea, SkiDayEvent } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { DANGER_WORDS, closedLiftIds, liftsTile, nightLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, rodeToday, runningLiftIds, skiDayOf, sweepLine, todayAvailable, todayClock, todayEvents, todayLifts, todayNewSnowCm, todaySummer, todayAutumn, OPEN_MONTHS_BEFORE_WINTER } from "./hubRules";
+import { DANGER_WORDS, closedLiftIds, dangerTone, groomTonight, liftsTile, nightLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, rodeToday, runningLiftIds, skiDayOf, sweepLine, todayAvailable, todayClock, todayEvents, todayLifts, todayNewSnowCm, todaySummer, todayAutumn, seasonOpenMonth } from "./hubRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, twelveHour, useUnits } from "./parts";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
@@ -92,6 +92,13 @@ function EventText({ e, lifts, runs, t, translate }: {
       : <LocText entry={HUB_FMT.todayEventRoadDebris} args={{ NAME: road() }} />;
     case SKI_DAY_EVENT.RoadClear: return e.count > 1 ? <LocText entry={HUB_FMT.todayEventRoadClearMore} args={{ N: numArg(e.count, Unit.Integer) }} />
       : <LocText entry={HUB_FMT.todayEventRoadClear} args={{ NAME: road() }} />;
+    // the area's danger word moved (count = the new level, total = the old one)
+    case SKI_DAY_EVENT.DangerChange: {
+      const word = e.count >= 0 && e.count < DANGER_WORDS.length ? t(HUB_LOC[DANGER_WORDS[e.count]]) : DASH;
+      const was = typeof e.total === "number" ? e.total : -1;
+      return e.count > was ? <LocText entry={HUB_FMT.todayEventDangerUp} args={{ WORD: word }} />
+        : <LocText entry={HUB_FMT.todayEventDangerDown} args={{ WORD: word }} />;
+    }
     case SKI_DAY_EVENT.PatrolSweep: {
       const form = sweepLine(e.count, e.total);
       return form === "one" ? <>{t(HUB_LOC.todayEventSweepOne)}</> : form === "none" ? <>{t(HUB_LOC.todayEventSweepNone)}</>
@@ -154,7 +161,8 @@ function DayRows({ a, l, lifts, lodges, twelve, t }: {
           waitLong && t(HUB_LOC.liftWaitLongTip),
         ]} /> : undefined} />
       {danger >= 0 && (
-        <InfoLine label={t(HUB_LOC.todayDanger)} value={t(HUB_LOC[DANGER_WORDS[danger]])} tip={t(HUB_LOC.todayTipDanger)} />
+        <InfoLine label={t(HUB_LOC.todayDanger)} tip={t(HUB_LOC.todayTipDanger)}
+          value={<div className={cx(dangerTone(danger) === "warn" && styles.warnText)}>{t(HUB_LOC[DANGER_WORDS[danger]])}</div>} />
       )}
     </>
   );
@@ -219,20 +227,19 @@ export function TodayCard(): JSX.Element {
       args={{ N: numArg(liftsNow.closed, Unit.Integer), M: numArg(liftsNow.stopped, Unit.Integer) }} />; break;
     default: liftsValue = DASH;
   }
-  // The clock row says what the time is (the rows' own rule, hubRules.todayClock): "Lifts close" while a lift runs, "Last ride"
+  // The clock row says what the time is (the rows' own rule, hubRules.todayClock): the posted last ride while a lift runs, "Last ride"
   // once none runs after rides today, "Lifts open" before any ride; a past "Last ride" beside Running at noon read as yesterday's.
-  const clockLabel = !clock ? HUB_LOC.todayLastRide : clock.kind === "close" ? HUB_LOC.todayLiftsClose
-    : clock.kind === "open" ? HUB_LOC.todayLiftsOpen : HUB_LOC.todayLastRide;
+  // one word for the last chair across the hub and the boards: "Last ride" while the lifts run too
+  const clockLabel = clock && clock.kind === "open" ? HUB_LOC.todayLiftsOpen : HUB_LOC.todayLastRide;
   const clockTip = !clock ? undefined : clock.kind === "close" ? t(HUB_LOC.todayTipLiftsClose)
     : clock.kind === "open" ? t(HUB_LOC.todayTipLiftsOpen) : t(HUB_LOC.todayTipLastRide);
   // "4 of 4" named its noun: of the trails the groomers can groom (natural trails and bowls are not groomed)
   const groomed = a && a.groomable > 0 && a.groomed >= 0
     ? <LocText entry={HUB_FMT.todayGroomedOf} args={{ N: numArg(a.groomed, Unit.Integer), TOTAL: numArg(a.groomable, Unit.Integer) }} /> : DASH;
-  // The calendar month a trail may first open in (C# SnowGunPlumeRules.InOpenSeason): the climate winter's month (the season's
-  // first month 1..12 plus the winter's start position, months into the season) less OPEN_MONTHS_BEFORE_WINTER. Not the season's first
+  // The calendar month a trail may first open in (hubRules.seasonOpenMonth, the status line's month too). Not the season's first
   // month itself: that is the pass sale's July, and the lifts do not open then. "–" while unknown.
-  const openMonth = l && l.seasonFirstMonth >= 1 && Number.isFinite(l.winterStart) && l.winterStart >= 0
-    ? monthName((l.seasonFirstMonth - 1 + Math.floor(l.winterStart) - OPEN_MONTHS_BEFORE_WINTER + 12) % 12, t) : DASH;
+  const openMonthIndex = seasonOpenMonth(l);
+  const openMonth = openMonthIndex >= 0 ? monthName(openMonthIndex, t) : DASH;
   const timeSamples = useMemo(() => [clockText(1439, twelve) ?? "", clockText(599, twelve) ?? ""].map((s) => s.replace(/[0-9]/g, "0")), [twelve]);
   if (!todayAvailable(cur.row, l)) return <></>;
 
@@ -269,7 +276,10 @@ export function TodayCard(): JSX.Element {
         </div>
       ) : (
         <>
-          <InfoLine label={t(HUB_LOC.todayGroomed)} value={groomed} tip={t(HUB_LOC.todayTipGroomed)} />
+          {/* after the close on a day with rides the row reads tonight's shift (C# counts from the close then) */}
+          {groomTonight(liftsNow, rodeToday(a))
+            ? <InfoLine label={t(HUB_LOC.todayGroomingTonight)} value={groomed} tip={t(HUB_LOC.todayTipGroomingTonight)} />
+            : <InfoLine label={t(HUB_LOC.todayGroomed)} value={groomed} tip={t(HUB_LOC.todayTipGroomed)} />}
           <DayRows a={a} l={l} lifts={lifts} lodges={seatRows ?? []} twelve={twelve} t={t} />
         </>
       )}

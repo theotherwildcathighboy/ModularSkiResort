@@ -20,7 +20,7 @@ import type { LocStringRenderer, Localization, LocalizedNumberProps, LocalizedSt
 import { LocalizedNumber, LocalizedString } from "../cs2shim";
 import { displayUnits$, gradeScheme$, hubTriggers } from "../bindings";
 import type { LocEntry } from "../l10n";
-import { GLYPH_INFO, moneyShort, moneySign, percentTight, unitNbsp } from "./hubRules";
+import { GLYPH_INFO, columnLength, moneyShort, moneySign, percentTight, unitNbsp } from "./hubRules";
 import { EU_TEXT, HUB_FMT } from "./hubText";
 import { areaHa, bandShape, euClassShape, imperialMiles, imperialYards, isEuropean, labelMeters, schemeEntry, slopeValue, speed, unitSettingsFor, unpackUnits } from "./units";
 import type { DisplayUnits } from "./units";
@@ -106,6 +106,25 @@ function yardText(loc: Localization, yards: number, signed?: boolean): string {
   const sign = yards < 0 ? "-" : signed && yards > 0 ? "+" : "";
   const value = LocalizedNumber.renderString(loc, { value: Math.abs(yards), unit: Unit.Integer });
   return LocalizedString.renderString(loc, { id: "Common.VALUE_YARD", fallback: "{SIGN}{VALUE} yd", args: { SIGN: sign, VALUE: value } });
+}
+
+/** The Trails list's length column: miles (imperial) or kilometers, two decimals, one unit for every row (hubRules.columnLength).
+ *  Vanilla's mile and kilometer texts and decimal separator; "–" for a bad length. */
+function columnLengthText(loc: Localization, m: number, imperial: boolean): string {
+  const v = columnLength(m, imperial);
+  if (!Number.isFinite(v)) return "–";
+  const sep = LocalizedString.renderString(loc, { id: "Common.DECIMAL_SEPARATOR", fallback: ".", args: {} });
+  const value = v.toFixed(2).replace(".", sep || ".");
+  return LocalizedString.renderString(loc, imperial
+    ? { id: "Common.VALUE_MILE", fallback: "{SIGN}{VALUE} mi", args: { SIGN: "", VALUE: value } }
+    : { id: "Common.VALUE_KILOMETER", fallback: "{SIGN}{VALUE} km", args: { SIGN: "", VALUE: value } });
+}
+
+/** The Trails list's length cell (columnLengthText), with the number-unit space as U+00A0. */
+export function ColumnLength({ m }: { m: number }): JSX.Element {
+  const loc = useLocalization();
+  const imperial = unpackUnits(useValue(displayUnits$)).lengthImperial;   // re-renders when the unit choice changes
+  return <>{unitNbsp(columnLengthText(loc, m, imperial))}</>;
 }
 
 /** THE number render of the hub: vanilla's formatter on unitLoc, except the imperial lengths: whole yards under 500 yd (yardText) and
@@ -308,7 +327,8 @@ export function useNumberSamples(): NumberSamples {
       const uniq = (xs: string[]): string[] => xs.filter((x, i) => xs.indexOf(x) === i);
       return {
         ok: true,
-        length: uniq([r(457, Unit.Length), r(999, Unit.Length), r(1608, Unit.Length), r(99900, Unit.Length)]),
+        // the Trails list's length column (ColumnLength): "00.00 km" / "0.00 mi" up to a 15 km trail
+        length: [zeroDigits(unitNbsp(columnLengthText(loc, 15000, unpackUnits(units).lengthImperial)))],
         height: uniq([r(999, Unit.Height), r(2999, Unit.Height)]),
         area: uniq([r(99999, Unit.Area), r(9900000, Unit.Area)]),
         percent: [r(199, Unit.Percentage)],
@@ -349,14 +369,17 @@ export function NumCell({ samples, kind, fallbackClass, className, children }: {
  * 0.4 opacity, cannot be rated (-2) = a hollow circle in the warning color. European grading: green,
  * blue, red and black discs by the class of the band and the crux, and an orange diamond for the ski route.
  */
-export function BandMarker({ band, gradePct, euClass }: {
+export function BandMarker({ band, gradePct, euClass, catTrack }: {
   band: number;
+  /** a cat track (a way, a promenade): the cat-track bar, never a difficulty disc */
+  catTrack?: boolean;
   /** The run's crux, %: European grading splits the Green band into green and blue by it (units.ts euClassOf). Left out = both discs. */
   gradePct?: number;
   /** A European class to show as is (the legend), in place of the band. */
   euClass?: number;
 }): JSX.Element {
   const scheme = useValue(gradeScheme$);
+  if (catTrack) return <div className={styles.bandMarker}><div className={styles.bandCatTrack} /></div>;
   let inner: JSX.Element;
   switch (euClass !== undefined && isEuropean(scheme) ? euClassShape(euClass) : bandShape(band, scheme, gradePct)) {
     case "flat": inner = <div className={cx(styles.bandShape, styles.bandFlat)} />; break;

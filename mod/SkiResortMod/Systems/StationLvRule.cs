@@ -36,6 +36,11 @@ namespace SkiResortMod.Systems
             return hasLvIcon && wire != LvStubWire.None;
         }
 
+        /// <summary>The vanilla LV icons a station keeps. A wired stub keeps none (ClearsVanillaIcon). An unwired one keeps ONE: vanilla
+        /// puts one icon per unconnected LV target, and a station with two targets showed two identical icons stacked over the lift.</summary>
+        public static int IconsKept(int lvIcons, LvStubWire wire) =>
+            lvIcons <= 0 || ClearsVanillaIcon(true, wire) ? 0 : 1;
+
         /// <summary>The marker's look for one stub. A ghost is never wired. No wire is always loud. A wire is faint in the power view
         /// (nothing to do there) and full when the player selected that station.</summary>
         public static LvMarkStyle MarkStyle(LvMarkMode mode, LvStubWire wire)

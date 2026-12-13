@@ -71,9 +71,15 @@ namespace SkiResortMod.Systems
         /// AttractivenessProvider): an attraction building the party was not preset to.</summary>
         public static bool ChoseAttraction(bool attractionTarget, bool preset) => attractionTarget && !preset;
 
-        /// <summary>An outing skier's stay, game hours from the moment it is taken in (a half day to most of a day: design values, not tuned
-        /// to any city). One draw per citizen and game day (StayFrames), never past the area's closing (Deadline).</summary>
-        public const double StayMinHours = 3.0, StayMaxHours = 6.0;
+        /// <summary>An outing skier's stay, game hours from its start, by level. The band over every
+        /// level; the stay of a level is StayMinByTier..StayMaxByTier. One draw per citizen and game day (StayFrames), never past the
+        /// area's closing (Deadline).</summary>
+        public const double StayMinHours = 4.5, StayMaxHours = 8.0;
+
+        /// <summary>The stay by level (green, blue, black, double black), game hours (est, design values: a beginner tires sooner and spends
+        /// part of its day in a lesson; an expert skis from the first chair to the last). A visible lap costs 2-4 game hours, so 3-6 hours
+        /// gave 1.4-3.7 laps; these give a day skier 3-4 laps on a typical area (tests/LiftBatch PaceSimTests).</summary>
+        public static readonly double[] StayMinByTier = { 4.5, 5.5, 6.0, 6.5 }, StayMaxByTier = { 6.5, 7.5, 8.0, 8.0 };
 
         /// <summary>A released outing still on its way to its lodge this long after the release, plus its walk (OverdueFrames), with no member
         /// of its party in custody, is overdue: the watch counts it and logs it.</summary>
@@ -102,13 +108,18 @@ namespace SkiResortMod.Systems
         public static bool AdoptsAsOuting(bool leisureAtLodge, bool hasMeeting, int status, bool targetIsLodge) =>
             !leisureAtLodge && hasMeeting && HeadsTo(status, targetIsLodge);
 
-        /// <summary>The stay in simulation frames: StayMinHours + (StayMaxHours - StayMinHours) x u, u from the citizen's hash and the day
-        /// stamp (a tourist stays a different time each day; a reload the same day draws the same stay).</summary>
-        public static uint StayFrames(uint citizenHash, uint dayStamp)
+        /// <summary>The stay of a blue skier (the bulk of the crowd): StayFrames by level with level 1.</summary>
+        public static uint StayFrames(uint citizenHash, uint dayStamp) => StayFrames(citizenHash, dayStamp, 1);
+
+        /// <summary>The stay in simulation frames for a skier of level <paramref name="tier"/> (0 green .. 3 double black, clamped):
+        /// StayMinByTier + (StayMaxByTier - StayMinByTier) x u, u from the citizen's hash and the day stamp (a tourist stays a different time
+        /// each day; a reload the same day draws the same stay).</summary>
+        public static uint StayFrames(uint citizenHash, uint dayStamp, byte tier)
         {
+            int t = math.min((int)tier, StayMinByTier.Length - 1);
             uint h = math.hash(new uint2(citizenHash, dayStamp ^ 0x6f75u));
             double u = h / 4294967296.0;
-            double hours = StayMinHours + (StayMaxHours - StayMinHours) * u;
+            double hours = StayMinByTier[t] + (StayMaxByTier[t] - StayMinByTier[t]) * u;
             return (uint)math.floor(hours * SkiDayRules.FramesPerHour);
         }
 

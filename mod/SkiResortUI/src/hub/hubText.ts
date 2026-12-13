@@ -1002,19 +1002,21 @@ export const HUB_LOC = {
   riderTipLocal: ["SkiResort.Hub.RIDER_TIP[Local]", "Grew up here."],
   todayTitle: ["SkiResort.Hub.TODAY[Title]", "Today on the mountain"],
   todayLifts: ["SkiResort.Hub.TODAY[Lifts]", "Lifts"],
-  todayAllRunning: ["SkiResort.Hub.TODAY[AllRunning]", "All running"],
+  todayAllRunning: ["SkiResort.Hub.TODAY[AllRunning]", "All open"],
   todayLiftsClosed: ["SkiResort.Hub.TODAY[LiftsClosed]", "Closed"],
   todayLiftsNight: ["SkiResort.Hub.TODAY[LiftsNight]", "Closed for the night"],
   todayTipLifts: ["SkiResort.Hub.TODAY_TIP[Lifts]", "A lift stops without power or with a missing section. A lift you close counts as closed, not stopped."],
   todayLastRide: ["SkiResort.Hub.TODAY[LastRide]", "Last ride"],
   todayTipLastRide: ["SkiResort.Hub.TODAY_TIP[LastRide]", "Latest boarding of a day skier. A long lift stops boarding earlier."],
   /* The clock row while a lift runs ("Lifts close") and while closed for the night before any ride ("Lifts open") */
-  todayLiftsClose: ["SkiResort.Hub.TODAY[LiftsClose]", "Lifts close"],
   todayTipLiftsClose: ["SkiResort.Hub.TODAY_TIP[LiftsClose]", "A long lift stops boarding earlier: its row shows its own time."],
   todayLiftsOpen: ["SkiResort.Hub.TODAY[LiftsOpen]", "Lifts open"],
   todayTipLiftsOpen: ["SkiResort.Hub.TODAY_TIP[LiftsOpen]", "The first chair of the day."],
   todayTipNewSnow: ["SkiResort.Hub.TODAY_TIP[NewSnow]", "Snowfall at the summit in the last 24 hours. A powder day brings more skiers."],
   todayGroomed: ["SkiResort.Hub.TODAY[Groomed]", "Groomed last night"],
+  /* after the close on a day with rides (hubRules.groomTonight): tonight's shift, counted from the close */
+  todayGroomingTonight: ["SkiResort.Hub.TODAY[GroomingTonight]", "Grooming tonight"],
+  todayTipGroomingTonight: ["SkiResort.Hub.TODAY_TIP[GroomingTonight]", "Trails the groomers passed since the lifts closed today, of the trails they can groom."],
   todayTipGroomed: ["SkiResort.Hub.TODAY_TIP[Groomed]", "Trails the groomers passed since the lifts closed yesterday, of the trails they can groom."],
   todayRides: ["SkiResort.Hub.TODAY[Rides]", "Lift rides"],
   todayTipRides: ["SkiResort.Hub.TODAY_TIP[Rides]", "Boardings on this ski area's lifts today."],
@@ -1088,6 +1090,8 @@ export const HUB_FMT = {
   tileTipPowered: ["SkiResort.Hub.TILE_TIP_POWERED", "Running with power: {N}"],
   // the Trails and Lifts tiles' closed count (a hazard, a storm hold, the player's Close)
   tileTipClosed: ["SkiResort.Hub.TILE_TIP_CLOSED", "Closed now: {N}"],
+  /* the Trails tile while the area takes no skier (hubRules.areaShut): the trails with snow to open */
+  tileTipReady: ["SkiResort.Hub.TILE_TIP_READY", "Snow to open: {N}"],
   /* The Lifts tile's count of complete lifts that carry nobody now (closed, no power, chairs stopped) */
   tileTipLiftsOff: ["SkiResort.Hub.TILE_TIP_LIFTS_OFF", "Not running now: {N}"],
   /* the Finances tile shows the short form (1.2M) from 1,000,000: {AMOUNT} = the exact signed Net */
@@ -1117,8 +1121,8 @@ export const HUB_FMT = {
   statusTipTemp: ["SkiResort.Hub.STATUS_TIP_TEMP", "Day average at the top of the highest trail: {TEMP}"],
   /* the status tooltip line while powder > 0 ({PCT} = skiDaysPowderPct) */
   statusTipPowder: ["SkiResort.Hub.STATUS_TIP_POWDER", "Fresh snow at the top: powder {PCT}. More skiers come."],
-  statusSnow: ["SkiResort.Hub.STATUS_SNOW", "{DEPTH} cm · {PCT}"],
-  statusSnowIn: ["SkiResort.Hub.STATUS_SNOW_IN", "{DEPTH} in · {PCT}"], // US customary units
+  statusSnow: ["SkiResort.Hub.STATUS_SNOW", "{DEPTH} cm · {PCT} covered"],
+  statusSnowIn: ["SkiResort.Hub.STATUS_SNOW_IN", "{DEPTH} in · {PCT} covered"], // US customary units
   /* a lift station's one dock fact line, ONE text node (Gameface stacked the number and two text nodes on 3 lines) */
   dockStationFacts: ["SkiResort.Hub.DOCK_STATION_FACTS", "{POWER} · {TERRAIN}"],
   problemLodgesSomeOff: ["SkiResort.Hub.PROBLEM[LodgesSomeOff]", "Lodges deactivated: {N}"],
@@ -1487,12 +1491,15 @@ export const HUB_FMT = {
   runIcy: ["SkiResort.Hub.RUN_SNOW_FMT[Icy]", "Icy: {M}"],
   liftLastRide: ["SkiResort.Hub.LIFT_FMT[LastRide]", "Last ride {TIME}"],
   /* The lift row's clock while it takes riders (its posted last ride) and while it is closed for the night before any ride */
-  liftCloses: ["SkiResort.Hub.LIFT_FMT[Closes]", "Closes {TIME}"],
   liftOpens: ["SkiResort.Hub.LIFT_FMT[Opens]", "Opens {TIME}"],
   /* Line 2 of a lift that runs but gets no riders (the reason is its tooltip's and the band's) */
   liftDetailNoRiders: ["SkiResort.Hub.LIFT_FMT[NoRiders]", "{CAP} skiers/h · no riders"],
+  /* a tram open in summer (hubRules.liftLine2Shown) */
+  liftDetailSightseeing: ["SkiResort.Hub.LIFT_FMT[Sightseeing]", "{CAP} riders/h · sightseeing"],
   /* The status line while no lift runs and at least one is closed for the night; {TIME} = the first chair */
   statusLineNight: ["SkiResort.Hub.STATUS_LINE_NIGHT", "Closed for the night · opens {TIME}"],
+  /* the summer status line; {MONTH} = the month the ski season opens (hubRules.seasonOpenMonth) */
+  statusLineSummer: ["SkiResort.Hub.STATUS_LINE_SUMMER", "Closed for the summer · ski season from {MONTH}"],
   /* skier levels and the Today card */
   skiersMissingTip: ["SkiResort.Hub.SKIERS_FMT[MissingTip]", "{N} skiers at the {LEVEL} level found no trail of their level from a lift top today. They skied easier trails."],
   skiersAdvancedPlus: ["SkiResort.Hub.SKIERS_FMT[AdvancedPlus]", "Advanced or expert: {N}"],
@@ -1521,7 +1528,7 @@ export const HUB_FMT = {
   todayAutumn: ["SkiResort.Hub.TODAY_FMT[Autumn]", "The ski season can open in {MONTH}."],
   todayAutumnTram: ["SkiResort.Hub.TODAY_FMT[AutumnTram]", "Only trams are open, for sightseeing. The ski season can open in {MONTH}."],
   todayEventNoPower: ["SkiResort.Hub.TODAY_EVENT[NoPower]", "{NAME} stopped: no power"],
-  todayEventPowerBack: ["SkiResort.Hub.TODAY_EVENT[PowerBack]", "{NAME} running again"],
+  todayEventPowerBack: ["SkiResort.Hub.TODAY_EVENT[PowerBack]", "{NAME} open again"],
   todayEventTrailThin: ["SkiResort.Hub.TODAY_EVENT[TrailThin]", "{NAME} closed: thin snow"],
   todayEventTrailBack: ["SkiResort.Hub.TODAY_EVENT[TrailBack]", "{NAME} open again"],
   todayEventNewLift: ["SkiResort.Hub.TODAY_EVENT[NewLift]", "New lift: {NAME}"],
@@ -1571,8 +1578,11 @@ export const HUB_FMT = {
   problemHazardClosed: ["SkiResort.Hub.PROBLEM[HazardClosed]", "Trails closed for avalanche danger: {N}"],
   problemHazardDebris: ["SkiResort.Hub.PROBLEM[HazardDebris]", "Trails buried by an avalanche: {N}"],
   liftServiceWhy: ["SkiResort.Hub.LIFT_SERVICE_FMT[Why]", "{WORD}: {REASON}"],
-  todayEventStormStop: ["SkiResort.Hub.TODAY_EVENT[StormStop]", "{NAME} stopped: storm"],
+  todayEventStormStop: ["SkiResort.Hub.TODAY_EVENT[StormStop]", "{NAME} closed: storm"],
   todayEventStormOver: ["SkiResort.Hub.TODAY_EVENT[StormOver]", "{NAME} open again: storm over"],
+  /* the area's avalanche danger word moved in lift hours (SKI_DAY_EVENT.DangerChange); {WORD} = the new danger word */
+  todayEventDangerUp: ["SkiResort.Hub.TODAY_EVENT[DangerUp]", "Avalanche danger up: {WORD}"],
+  todayEventDangerDown: ["SkiResort.Hub.TODAY_EVENT[DangerDown]", "Avalanche danger down: {WORD}"],
   /* contract 92: the cut-off state line with the street, the slide's roads, the evening sweep */
   skiDaysCutOff: ["SkiResort.Hub.SKI_DAYS[CutOff]", "Cut off: avalanche debris on {ROAD}"],
   todayEventRoadDebris: ["SkiResort.Hub.TODAY_EVENT[RoadDebris]", "Debris on {NAME}: cars slowed until cleared"],
@@ -1641,7 +1651,7 @@ export const SEASON_TIP_TEXT: ReadonlyArray<LocEntry | null> = [
 
 /* LIFT_STATUS words, index = LIFT_STATUS value. */
 export const LIFT_STATUS_TEXT: readonly LocEntry[] = [
-  ["SkiResort.Hub.LIFT_STATUS[Running]", "Running"],
+  ["SkiResort.Hub.LIFT_STATUS[Running]", "Open"],
   ["SkiResort.Hub.LIFT_STATUS[NoPower]", "No power"],
   ["SkiResort.Hub.LIFT_STATUS[ChairsStopped]", "Chairs stopped"],
   ["SkiResort.Hub.LIFT_STATUS[SectionMissing]", "Section missing"],

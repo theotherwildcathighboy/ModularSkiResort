@@ -1,6 +1,6 @@
 // r69 (travel-scope R-b, lever L4): sightseeing tourists ski (SkiOutingRules, SkiOutingDay; the system side SkiRiderSystem.Outings.cs).
 // - OT-1 HeadsTo and the load's adoption (save / reload: an outing rider comes back from its meeting; a claimed ski day wins)
-// - OT-2 StayFrames: inside the stay band, one draw per citizen and day (a reload the same day draws the same stay)
+// - OT-2 StayFrames: inside the stay band (the blue band of the stays by level), one draw per citizen and day (a reload the same day draws the same stay)
 // - OT-3 Deadline: the stay, never past the closing; out of hours = now; wrapping frames
 // - OT-4 the release never ends an outing's Leisure (the outing ends the vanilla way); no lunch for outings
 // - OT-5 SoloSkip: the reasons in order
@@ -317,7 +317,8 @@ namespace ResortBatch
         // OT-2
         private static void Stay()
         {
-            uint lo = (uint)Math.Floor(O.StayMinHours * SkiDayRules.FramesPerHour), hi = (uint)Math.Floor(O.StayMaxHours * SkiDayRules.FramesPerHour);
+            // the stay is by level; the two-argument form is the blue band (StayMinByTier[1]..StayMaxByTier[1])
+            uint lo = (uint)Math.Floor(O.StayMinByTier[1] * SkiDayRules.FramesPerHour), hi = (uint)Math.Floor(O.StayMaxByTier[1] * SkiDayRules.FramesPerHour);
             bool inBand = true, sameDraw = true;
             int differs = 0, low = 0, high = 0;
             double mid = (lo + hi) / 2.0;
@@ -330,7 +331,7 @@ namespace ResortBatch
                     differs++;
                 if (s < mid) low++; else high++;
             }
-            Check(inBand, "OT-2", $"every stay lies in {O.StayMinHours}-{O.StayMaxHours} game hours");
+            Check(inBand, "OT-2", $"every stay lies in {O.StayMinByTier[1]}-{O.StayMaxByTier[1]} game hours");
             Check(sameDraw, "OT-2", "the same citizen and day draws the same stay (a reload the same day)");
             Check(differs > 1900, "OT-2", $"another day draws another stay ({differs} of 2000 differ)");
             Check(low > 800 && high > 800, "OT-2", $"the draws spread over the band ({low} short, {high} long)");

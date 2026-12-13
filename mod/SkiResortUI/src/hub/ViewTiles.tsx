@@ -20,7 +20,7 @@ import type { ResortLive, ResortRow } from "../bindings";
 import { buildingsOf, buildingsTile } from "./buildingRules";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { buildingsAndWages, liftsPoweredTip, liftsTile, liveOf, moneyShort, runsTile, unfinishedLifts } from "./hubRules";
+import { areaShut, buildingsAndWages, liftsPoweredTip, liftsTile, liveOf, moneyShort, runsTile, unfinishedLifts } from "./hubRules";
 import { HUB_TILES, view$ } from "./hubState";
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
@@ -62,9 +62,10 @@ function tileValue(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: b
       return !unlinked && l && l.attraction >= 0 ? numArgEl(l.attraction) : DASH;
     case "runs": {
       if (unlinked) return numArgEl(row.runs);
-      // Contract 89: open now / all; a trail a hazard or the player's Close keeps shut is not open
+      // Contract 89: open now / all; a trail a hazard or the player's Close keeps shut is not open. While the area takes no
+      // skier (summer, no lift running: hubRules.areaShut) none is open; the tip names the trails with snow to open
       const rt = runsTile(row, l);
-      return rt ? <LocalizedFraction value={rt.open} total={rt.total} unit={Unit.Integer} /> : DASH;
+      return rt ? <LocalizedFraction value={areaShut(row, l) ? 0 : rt.open} total={rt.total} unit={Unit.Integer} /> : DASH;
     }
     case "lifts": {
       if (unlinked) return numArgEl(row.liftRows);
@@ -110,7 +111,9 @@ function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boo
     case "runs":
       return <TipLines lines={[unlinked ? t(HUB_LOC.unlinkedNote) : t(HUB_LOC.tileTipRuns),
         !unlinked && l && l.runsPartly > 0 && <LocText key="p" entry={HUB_FMT.tileTipPartly} args={{ N: numArg(l.runsPartly, Unit.Integer) }} />,
-        !unlinked && l && l.runsClosed > 0 && <LocText key="c" entry={HUB_FMT.tileTipClosed} args={{ N: numArg(l.runsClosed, Unit.Integer) }} />]} />;
+        !unlinked && l && l.runsClosed > 0 && <LocText key="c" entry={HUB_FMT.tileTipClosed} args={{ N: numArg(l.runsClosed, Unit.Integer) }} />,
+        !unlinked && areaShut(row, l) && (runsTile(row, l)?.open ?? 0) > 0 &&
+          <LocText key="r" entry={HUB_FMT.tileTipReady} args={{ N: numArg(runsTile(row, l)?.open ?? 0, Unit.Integer) }} />]} />;
     case "lifts": {
       // hubRules.unfinishedLifts is 0 unless the live row knows the complete count.
       const n = unlinked ? 0 : unfinishedLifts(row, l);

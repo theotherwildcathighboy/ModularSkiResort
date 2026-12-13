@@ -110,6 +110,11 @@
     <!-- Ability, lessons, run choice and boarders (1.1 S2): SA-1..SA-12, incl. the multi-season simulation. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiAbilityRules.cs" Link="SkiAbilityRules.cs" />
     <Compile Include="SkiAbilityTests.cs" />
+    <!-- The skier pace: the pace rules, the lap budget, the outing stays by level (PA-*) and the day simulation (PD-*). -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPaceRules.cs" Link="SkiPaceRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiOutingRules.cs" Link="SkiOutingRules.cs" />
+    <Compile Include="PaceTests.cs" />
+    <Compile Include="PaceSimTests.cs" />
     <!-- The ski patrol sweep at closing (1.1 T319): PS-1..PS-8, PS-SPEED, PS-SRC (pure: System + Unity.Mathematics). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\PatrolSweepRules.cs" Link="PatrolSweepRules.cs" />
     <Compile Include="PatrolSweepTests.cs" />

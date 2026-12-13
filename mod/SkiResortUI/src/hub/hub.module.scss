@@ -51,6 +51,7 @@ $tabH: calc(24rem * var(--fontScale));
   --hubPlanSale: rgba(76, 175, 80, 0.45);   // T284: a pass plan month on sale (MonthStrip)
   --hubPlanRise: rgba(255, 196, 70, 0.5);   // T284: a pass plan month that starts a price rise
   --hubKindCatTrack: rgba(110, 200, 120, 1);
+  --hubCatTrackLine: rgba(240, 209, 71, 1);  // r133: the hill's cat-track line (C# SkiPisteMapSystem.CatTrackLine), the Trails list's bar
   --hubCardTop: rgba(96, 170, 232, 1);      // r25: the item cards' blue (SkiResortIcons/*Card.png), for the glyph card of a tile without art
   --hubCardBottom: rgba(38, 104, 178, 1);
   --hubCardGlyph: rgba(255, 255, 255, 1);
@@ -793,6 +794,17 @@ $tabH: calc(24rem * var(--fontScale));
   box-sizing: border-box;
   width: 0.7em;
   height: 0.7em;
+}
+
+// r133: a cat track's marker in the Trails list: a short bar in the hill's cat-track color (C# SkiPisteMapSystem.CatTrackLine), a
+// track and not a difficulty disc
+.bandCatTrack {
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: 0.8em;
+  height: 0.22em;
+  border-radius: 0.11em;
+  background-color: var(--hubCatTrackLine);
 }
 
 .bandFlat {
@@ -2002,6 +2014,22 @@ $tabH: calc(24rem * var(--fontScale));
   font-size: var(--fontSizeXS);
   line-height: 130%;
   color: var(--hubTextDim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// r133: the condition word (Powder day, Thawing, Waiting for snow, Too warm) in its own place before the snow pair. Normal text color;
+// .statusHintWarn (declared later) paints a warning.
+.statusCond {
+  flex-grow: 0;
+  flex-shrink: 1;
+  flex-basis: auto;
+  min-width: 0rem;
+  margin-right: 8rem;
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+  color: var(--normalTextColor);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6309,6 +6337,12 @@ $tabH: calc(24rem * var(--fontScale));
   border-right-color: var(--accentColorNormal);
   border-bottom-color: var(--accentColorNormal);
   border-left-color: var(--accentColorNormal);
+}
+
+// r133: the warning yellow on the lit (blue) button read at about 2:1. On the lit button the warning word takes the button's text
+// color; the warning mark stays in the problems band.
+.statusButton.buttonOn .statusHintWarn {
+  color: var(--normalTextColor);
 }
 
 // The chevron at the status line's end: the fold glyph's size, in the dim text color (a mask, so its color is its background).
