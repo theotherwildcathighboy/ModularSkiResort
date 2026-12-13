@@ -1,4 +1,4 @@
-// r151 D17: the draw tooltip and the built trail show one rating.
+// The draw tooltip and the built trail show one rating.
 //   TB-R151a  TrailRules.RatingShown: the area rater's band and grade when it rated (the 13 % spine window loses to the 14 % ring
 //             crux), the spine profile's steepest window when it did not (no terrain heights)
 //   TB-R151b  every reader goes through it: the draw readout (TrailStrokeToolSystem.Readout), the hover, the BUILT notice
