@@ -2062,6 +2062,13 @@ export function schoolClosedKey(why: ClosedWhy): SchoolClosedKey {
 }
 
 /** The Overview line for the lodges the resort closed, by closedWhy (HUB_FMT key name). */
+/** The Lifts receipt's held-lifts part by closedWhy, with the school's reason words: "liftsMissingSeason" (HUB_FMT, "{N} off-season")
+ *  in the off-season; in a closed winter the reason instead of the count (HUB_LOC): "liftsMissingConvert" (old runs wait) while the old
+ *  runs wait for the conversion, "liftWhyNoTrail" (no open trail) otherwise. An old save in February read "4 off-season". */
+export function liftsSeasonKey(why: ClosedWhy): "liftsMissingSeason" | "liftWhyNoTrail" | "liftsMissingConvert" {
+  return why === "convert" ? "liftsMissingConvert" : why === "noTrail" ? "liftWhyNoTrail" : "liftsMissingSeason";
+}
+
 export function lodgesClosedKey(why: ClosedWhy): "lodgesOffSeason" | "lodgesOffSeasonNoTrail" | "lodgesOffSeasonConvert" {
   return why === "convert" ? "lodgesOffSeasonConvert" : why === "noTrail" ? "lodgesOffSeasonNoTrail" : "lodgesOffSeason";
 }

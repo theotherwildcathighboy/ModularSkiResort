@@ -243,7 +243,7 @@ namespace SkiResortMod.Systems
                 new CustodyCell(CustodyState.Chair, CustodyEvent.LiftRemoved, CustodyOutcome.Release, Hook + " (c) bulldoze the lift, (d) Delete all"),
                 new CustodyCell(CustodyState.Chair, CustodyEvent.TrailEdit, CustodyOutcome.Untouched, "host: Decide; chairs never ride a trail"),
                 new CustodyCell(CustodyState.Chair, CustodyEvent.PowerCut, CustodyOutcome.Release, "host: PowerDebounce (CR-3); bridge: power cut on the lift"),
-                new CustodyCell(CustodyState.Chair, CustodyEvent.CloseLift, CustodyOutcome.Untouched, "host: LiftLoopHold.ClosedForGate (LH-C); bridge: T-L3 the carriers run until empty, then hold"),
+                new CustodyCell(CustodyState.Chair, CustodyEvent.CloseLift, CustodyOutcome.Untouched, "host: LiftLoopHold.ClosedForGate (LH-C); bridge: T-L3 the carriers run until empty, then hold; a tram cabin still docked at its base unloads there (SkiLiftDayRules.OffAtBaseOnClose)"),
                 new CustodyCell(CustodyState.Chair, CustodyEvent.ClosingTime, CustodyOutcome.Untouched, "host: ClosedForGate + SkiLiftDayRules.AtTop (LD-4); bridge: T-L2 run until empty at closing"),
                 new CustodyCell(CustodyState.Chair, CustodyEvent.LodgeRemoved, CustodyOutcome.Untouched, "bridge: T-L6 riders reach the top and leave at the station walk lane"),
                 new CustodyCell(CustodyState.Chair, CustodyEvent.CitizenGone, CustodyOutcome.Drop, "bridge: vanish probe + soak; Exists before each touch"),

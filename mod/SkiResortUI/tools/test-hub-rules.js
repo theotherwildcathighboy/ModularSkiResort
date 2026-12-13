@@ -1240,7 +1240,8 @@ function run(srcDir) {
     // lodges lines by cause (O1: "Closed: no open trail", "Lodges closed until the old runs are converted"; 83 characters over, plus a margin).
     // r163: overview 18660 -> 18720 for the Lifts row's sightseeing tram line (F2: "Trams count in full for sightseeing, ..."; 46 over, plus a margin).
     // r163: tools 12660 -> 12720 for the trail readout's lot warning (F3: "Crosses the lot of {NAME}" and its "and {N} more" form; 48 over, plus a margin).
-    const HUB_TEXT_BUDGET = { overview: 18720, trails: 10500, lifts: 2730, guests: 5650, buildings: 307, money: 5250, history: 2250, build: 3300, tools: 12720 };
+    // r168: tools 12720 -> 12800 for the Welcome Sign lot line (T2: "Crosses the lot of the Welcome Sign" and its "and {N} more" form; 71 over, plus a margin).
+    const HUB_TEXT_BUDGET = { overview: 18720, trails: 10500, lifts: 2730, guests: 5650, buildings: 307, money: 5250, history: 2250, build: 3300, tools: 12800 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -3278,6 +3279,11 @@ function run(srcDir) {
       ["convert", "noTrail", "offSeason", "offSeason", "offSeason",
         "schoolClosed", "schoolClosedNoTrail", "schoolClosedConvert", "schoolOff",
         "lodgesOffSeason", "lodgesOffSeasonNoTrail", "lodgesOffSeasonConvert"]);
+    // r166 L2: an old save in a closed February read "Not counted: 4 off-season" on the Lifts receipt; the lifts wait for the old runs
+    eq("T-life.4f liftsSeasonKey: the held lifts take the school's reason words (old runs wait, no open trail; off-season only off-season)",
+      [R.liftsSeasonKey("convert"), R.liftsSeasonKey("noTrail"), R.liftsSeasonKey("offSeason"),
+        R.liftsSeasonKey(R.closedWhy(ls(BIND.LODGE_SEASON.Winter, 7), true)), R.liftsSeasonKey(R.closedWhy(ls(BIND.LODGE_SEASON.Summer, 0), false))],
+      ["liftsMissingConvert", "liftWhyNoTrail", "liftsMissingSeason", "liftsMissingConvert", "liftsMissingSeason"]);
     eq("T-life.5 todayAvailable: the status line opens the card only with a day to show (not Not linked, no trails, settling or unknown)",
       [R.todayAvailable(row(5), lv(3)), R.todayAvailable(row(2, 1), null), R.todayAvailable(row(0), lv(0)), R.todayAvailable(row(7), null),
         R.todayAvailable(row(7), lv(0, false, { runsOpen: -1 })), R.todayAvailable(row(5), lv(1, false, { summer: true, runsOpen: 0, runsPartly: 0 }))],

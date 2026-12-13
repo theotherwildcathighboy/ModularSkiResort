@@ -24,7 +24,7 @@ import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import {
   bonusCapped, bonusParts, efficiencyAtFloor, factorRowsOf, gainShown, multiplierPct, scoreLabelCells, scoreTickRow, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsMissing, liftsSightseeing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
-  closedWhy, convertWaiting, lodgesClosedKey, schoolFlagOf, schoolMissingOf, schoolState, scoreBarParts, varietyClosed, varietyMissing, verticalShort,
+  closedWhy, convertWaiting, liftsSeasonKey, lodgesClosedKey, schoolFlagOf, schoolMissingOf, schoolState, scoreBarParts, varietyClosed, varietyMissing, verticalShort,
   PATROL_HUT_HA, PATROL_RADIUS_M, patrolShown, capacityInRiders, areaCapacityShown, todaySummer, diminishingPct,
 } from "./hubRules";
 import type { VarietyNeed } from "./hubRules";
@@ -298,6 +298,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, waiting, t }: {
   const needs = varietyMissing(l);
   const vShort = verticalShort(l);
   const liftsMiss = liftsMissing(row, l);
+  const liftsHeldKey = liftsSeasonKey(why);   // the held lifts' part: the count off-season, the reason in a closed winter
   const runsMiss = runsMissing(row, l, areaRuns);
   const lodgeShort = lodgeExtraShort(l);
   const K = numArg(city.scaleK, Unit.Integer);
@@ -383,7 +384,9 @@ function Receipt({ row, l, city, problems, build, areaRuns, waiting, t }: {
           liftsMiss && <MissingLine key="m" head={HUB_LOC.receiptMissingLifts} parts={[
             liftsMiss.noPower > 0 && <IconText key="p" entry={HUB_FMT.liftsMissingNoPower} args={{ N: numArg(liftsMiss.noPower, Unit.Integer) }} line />,
             liftsMiss.unfinished > 0 && <IconText key="u" entry={HUB_FMT.liftsMissingUnfinished} args={{ N: numArg(liftsMiss.unfinished, Unit.Integer) }} line />,
-            liftsMiss.season > 0 && <IconText key="s" entry={HUB_FMT.liftsMissingSeason} args={{ N: numArg(liftsMiss.season, Unit.Integer) }} line />,
+            liftsMiss.season > 0 && (liftsHeldKey === "liftsMissingSeason"
+              ? <IconText key="s" entry={HUB_FMT.liftsMissingSeason} args={{ N: numArg(liftsMiss.season, Unit.Integer) }} line />
+              : <IconText key="s" entry={HUB_LOC[liftsHeldKey]} line />),
           ]} />,
         ]} />} />
       {/* Item 3: no school / no green run is a 0 with the warning glyph and the cause, not a tooltip sentence. */}

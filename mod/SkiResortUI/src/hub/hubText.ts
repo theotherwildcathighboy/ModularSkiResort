@@ -275,6 +275,8 @@ export const HUB_LOC = {
   /* the same in a winter with no open trail (hubRules.closedWhy "noTrail") and while the old runs wait (closedWhy "convert") */
   schoolClosedNoTrail: ["SkiResort.Hub.SCHOOL_CLOSED[NoTrail]", "Closed: no open trail"],
   schoolClosedConvert: ["SkiResort.Hub.CONVERT_LINE[SchoolClosed]", "Closed: old runs wait"],
+  /* the Lifts receipt's Not counted part for the lifts held while the old runs wait (hubRules.liftsSeasonKey "convert") */
+  liftsMissingConvert: ["SkiResort.Hub.CONVERT_LINE[LiftsHeld]", "old runs wait"],
   receiptOpenNone: ["SkiResort.Hub.RECEIPT_OPEN_NONE", "Trails open now: –"],
   receiptEfficiency: ["SkiResort.Hub.RECEIPT[Efficiency]", "Efficiency"],
   receiptTipEfficiency: ["SkiResort.Hub.RECEIPT_TIP[Efficiency]", "To raise it, give the Welcome Sign and its lodges staff, power, water, garbage pickup and budget. A one-day average, from 25% to 100%."],

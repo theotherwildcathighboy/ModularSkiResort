@@ -456,6 +456,23 @@ namespace SkiResortMod.Systems
             return n;
         }
 
+        /// <summary>Riders on a boot walk carrier now (to a line or home) and how many of them are on an outing: the Riders [day] line's
+        /// "walking", never "skiing" (a summer tram's sightseers walk to its line; nobody skis the grass).</summary>
+        private int WalkingOnCarrier(out int outing)
+        {
+            int n = 0;
+            outing = 0;
+            foreach (CarrierDay d in m_OnCarrier.Values)
+            {
+                if (!d.Walk)
+                    continue;
+                n++;
+                if (d.Day && d.Outing)
+                    outing++;
+            }
+            return n;
+        }
+
         /// <summary>The claimed ski days taken in this load (the lunch window tally's input: outing skiers never lunch).</summary>
         private int ClaimedIntercepted => m_Intercepted - m_OutingIntercepted;
 

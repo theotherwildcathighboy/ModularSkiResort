@@ -27,11 +27,13 @@ namespace SkiResortMod.Systems
         {
             public string Name;
             public bool Station;
+            public bool Sign;   // the Welcome Sign (TrailLotKinds.NamedAsSign)
         }
 
         private readonly List<TrailLot> m_Lots = new List<TrailLot>();
         private readonly List<string> m_LotPrefabNames = new List<string>();
         private readonly List<string> m_LotCustomNames = new List<string>();
+        private readonly List<bool> m_LotSigns = new List<bool>();
         private readonly Dictionary<Entity, LotPrefab> m_LotPrefabs = new Dictionary<Entity, LotPrefab>();
         private readonly List<TrailShape> m_LotPieces = new List<TrailShape>();
         private EntityQuery m_LotQuery;
@@ -50,6 +52,7 @@ namespace SkiResortMod.Systems
             m_Lots.Clear();
             m_LotPrefabNames.Clear();
             m_LotCustomNames.Clear();
+            m_LotSigns.Clear();
             m_LotPrefabs.Clear();
             m_LotsLogged = -1;
             LotsMaxMs = 0.0;
@@ -66,7 +69,7 @@ namespace SkiResortMod.Systems
                 if (!TrailLotKinds.Warns(n.Kind))
                     continue;
                 if (m_LotCatalog.TryGetPrefab(n.TypeName, n.Name, out Entity prefab, out PrefabBase _) && prefab != Entity.Null)
-                    m_LotPrefabs[prefab] = new LotPrefab { Name = n.Name, Station = n.Kind == CatalogKind.Station };
+                    m_LotPrefabs[prefab] = new LotPrefab { Name = n.Name, Station = n.Kind == CatalogKind.Station, Sign = TrailLotKinds.NamedAsSign(n.Kind) };
             }
         }
 
@@ -88,6 +91,7 @@ namespace SkiResortMod.Systems
             m_Lots.Clear();
             m_LotPrefabNames.Clear();
             m_LotCustomNames.Clear();
+            m_LotSigns.Clear();
             int scanned = 0, stations = 0;
             if (m_LotPrefabs.Count > 0)
             {
@@ -111,6 +115,7 @@ namespace SkiResortMod.Systems
                         m_Lots.Add(TrailLot.Of(t.m_Position.xz, right.xz, fwd.xz, bd.m_LotSize, lp.Station));
                         m_LotPrefabNames.Add(lp.Name);
                         m_LotCustomNames.Add(m_LotNames.TryGetCustomName(buildings[i], out string custom) && !string.IsNullOrEmpty(custom) ? custom : null);
+                        m_LotSigns.Add(lp.Sign);
                         if (lp.Station)
                             stations++;
                     }
@@ -151,6 +156,7 @@ namespace SkiResortMod.Systems
             live.LotCount = hit ? count : 0;
             live.LotPrefab = hit ? m_LotPrefabNames[k] : null;
             live.LotCustomName = hit ? m_LotCustomNames[k] : null;
+            live.LotSign = hit && m_LotSigns[k];
         }
     }
 }

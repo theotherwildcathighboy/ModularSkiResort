@@ -236,6 +236,7 @@ namespace SkiResortMod.Systems
 
         // Counters this load (bridge read, report).
         private int m_OffAtBase;   // riders off a carrier coming down into the base (OffAtBase)
+        private int m_CloseOffAtBase;   // riders off a closed tram's cabin docked at its base (CloseUnloadAtBase)
         private int m_Downloaded;  // riders taken off the chairs of a top-blocked lift (TopBlockPass)
         private int m_Seated_, m_Handoffs, m_Reboarded, m_ReleasedEvent, m_ReleasedTop, m_ReleasedPower, m_ReleasedHold, m_ReleasedHost,
             m_Vanished, m_Lost, m_Events, m_Adopted, m_Tagged, m_AnchorsMade, m_AnchorsDeleted, m_SpotStation, m_SpotNear, m_SpotComposed, m_SpotBase,
@@ -347,7 +348,7 @@ namespace SkiResortMod.Systems
             m_CarrierPrefab = Entity.Null;
             m_PrefabLogged = false;
             m_Seated_ = m_Handoffs = m_Reboarded = m_ReleasedEvent = m_ReleasedTop = m_ReleasedPower = m_ReleasedHold = m_ReleasedHost = 0;
-            m_OffAtBase = 0;
+            m_OffAtBase = m_CloseOffAtBase = 0;
             m_Vanished = m_Lost = m_Events = m_Adopted = m_Tagged = m_AnchorsMade = m_AnchorsDeleted = 0;
             m_SpotStation = m_SpotNear = m_SpotComposed = m_SpotBase = m_PathResets = m_FrameBase = m_FrameComposed = m_BaseSearches = m_BaseDropped = 0;
             m_ResetPathOnRelease = true;
@@ -1047,6 +1048,8 @@ namespace SkiResortMod.Systems
                                (m_HoldAnchors.TryGetValue(loop.Base, out Anchor hold) && LoadOf(hold.Entity) > 0);
                 bool held = (TryGate(loop, out bool h, out _) && h) || IsLiftClosedForRiders(loop.Base, loop.Top);
                 bool dayOpen = DayBoardingOpen(loop);
+                // a closed tram (the player's Close, a debris or storm close, its area closed) unloads a cabin docked at its base
+                bool closeOff = loop.Shuttle && (IsLiftClosedForLoop(loop.Base, loop.Top) || (m_Charge != null && m_Charge.IsLiftClosed(loop.Base, loop.Top)));
                 if (!synced)
                 {
                     synced = true;
@@ -1079,6 +1082,10 @@ namespace SkiResortMod.Systems
                         UnloadAtBase(loop, v, ride);
                         SkiWaitProbe.ProximityUnloadMs += SkiWaitProbe.Ms(u0);
                         SkiWaitProbe.ProximityUnloads++;
+                    }
+                    else if (closeOff && atBase && SkiLiftDayRules.OffAtBaseOnClose(closeOff, m_Tram.CabinDocksAtBase(v), LoadOf(v)))
+                    {
+                        CloseUnloadAtBase(loop, v, now);
                     }
                     // a chair or a gondola cabin takes riders at the load point only (SkiRiderSystem.Gate.cs), not anywhere in the
                     // station radius: one carrier at a time, so lines form when riders come faster than the lift loads; a tram
@@ -1229,6 +1236,37 @@ namespace SkiResortMod.Systems
                 m_OffAtBase++;
                 OffAtBase(loop, r, line, now);
             }
+        }
+
+        /// <summary>A closed tram's cabin docked at its base (SkiLiftDayRules.OffAtBaseOnClose): every rider of ours gets off there as at
+        /// an arrival (OffAtBase: a day rider takes its line, where the line pass reroutes it from the closed lift or sends it home; any
+        /// other rider is released at the base). The tram re-gates at its next poll and holds at the dock, so the station reads
+        /// Closed once no cabin carries riders. A cabin on its way up finishes the trip (not docked). One line per event.</summary>
+        private void CloseUnloadAtBase(in RideLoop loop, Entity v, uint now)
+        {
+            m_Scratch.Clear();
+            foreach (Rider r in m_Riders.Values)
+                if (r.Vehicle == v && r.State == CustodyState.Chair && !r.RideOn)
+                    m_Scratch.Add(r);
+            if (m_Scratch.Count == 0)
+                return;
+            Anchor line = AnchorAt(loop.Base, SkiCustodyRules.KindLineAnchor);
+            int n = 0, toLine = 0;
+            foreach (Rider r in m_Scratch)
+            {
+                if (!RiderLive(r))
+                    continue;
+                if (r.Day && line != null)
+                    toLine++;
+                OffAtBase(loop, r, line, now);
+                n++;
+            }
+            if (n == 0)
+                return;
+            m_CloseOffAtBase += n;
+            m_Tram.RegateSoon();
+            LogAfterFrame($"Riders [service]: tram at station {loop.Base.Index}:{loop.Base.Version} closed with a cabin at its base: {n} rider(s) " +
+                          $"got off there ({toLine} to its line, {n - toLine} released), at frame {now}");
         }
 
         /// <summary>One chair rider off at the base: a day rider takes its line (ready now: it boards again, or the line pass reroutes it

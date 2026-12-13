@@ -240,6 +240,11 @@ namespace SkiResortMod.Systems
         public static bool OffAtBase(bool comingDown, uint boardedAt, uint now, uint rideFrames) =>
             comingDown && (boardedAt == 0u || (int)(now - boardedAt) > (int)math.max(BaseWindowFrames, rideFrames / 2u));
 
+        /// <summary>A closed tram (the player's Close, a debris or storm close, its ski area closed) unloads a cabin still docked at its
+        /// base: the riders get off there as at an arrival, instead of a full trip up a closed lift. A cabin on its way finishes the
+        /// trip (not docked); a docked cabin of an open tram keeps its riders.</summary>
+        public static bool OffAtBaseOnClose(bool closed, bool dockedAtBase, int riders) => closed && dockedAtBase && riders > 0;
+
         /// <summary>The longest a day skier's hidden way home (the run down and the walk to its lodge) lasts past the later of its
         /// deadline and the moment it starts home. Half a game hour.</summary>
         public const uint AfterCloseHomeFrames = 5461;
