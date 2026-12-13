@@ -1,4 +1,4 @@
-// r144: the snow look as a human sees it, all seasons.
+// The snow look as a human sees it, all seasons.
 //   TB-V1a..c  color: the groomed corduroy keeps the vanilla snow's hue (never warmer), brighter; chop is SnowLinear; the thin-snow
 //              and wet tints are grayer, never warmer than the snow (blue / red at least the snow's)
 //   TB-V2a..d  wear patches: the chop noise is turned against the lattice and long along the fall line; the chop leans to the middle
@@ -7,7 +7,7 @@
 //   TB-V4a..d  spring: a warm day frays the edges of a deep pack too (D10); thin snow keeps the middle of a narrow connector (no
 //              dashed line); a cat track closes at the morning check out of the open season when no piste is open, never in lift hours;
 //              (the "closed: thin snow" event only in the open season: ResortBatch RD-10)
-// With TB_PREVIEW_DIR set, it writes the r144 previews (toned plan views: surface means in sRGB under one flat light, on a brown
+// With TB_PREVIEW_DIR set, it writes the previews (toned plan views: surface means in sRGB under one flat light, on a brown
 // ground or on vanilla snow).
 
 using System;
@@ -183,7 +183,7 @@ namespace TrailBatch
 
         // ---- previews ------------------------------------------------------------------------------------------------------------
 
-        /// <summary>The October base's shown share for a closed trail built to <paramref name="depthM"/> (r144: by depth).</summary>
+        /// <summary>The October base's shown share for a closed trail built to <paramref name="depthM"/> (by depth).</summary>
         private static float R144OctShow(float depthM) => TrailRibbonRules.FirstShow(false, true, depthM);
 
         /// <summary>The melt look of a warm April afternoon on a <paramref name="depthM"/> pack (stepped as the ribbon draws it).</summary>
