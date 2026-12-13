@@ -1,4 +1,4 @@
-// An old save's lift stations get the skeleton that their new mesh needs.
+// An old save's lift stations and clock buildings get the skeleton that their new mesh needs.
 // Why: the game gives an object Skeleton + Bone + BoneHistory only when its prefab archetype is built from a mesh with
 // ProceduralAnimationProperties (Game.Prefabs/ObjectGeometryPrefab.cs:92-95, 157-161, decompile 1.6.4f1). A loaded entity keeps the
 // archetype of its save, and vanilla's RequiredComponentSystem adds only BoneHistory to entities that already have Bone
@@ -6,10 +6,13 @@
 // (the FG O stations, ET62P) and loaded with a mesh that has bones (P, ET62Q) has no skeleton: the bullwheel and nose-train bones
 // are never uploaded and the art stays in its rest pose. Measured on a 1.0.3 save: 4 / 4 FG stations and the hosted
 // SkiLiftTerminalTowerTop had no Skeleton after the load.
+// The same holds for the clock hands (ClockHandRules: TimeRotation bones that vanilla turns with the game clock). A Grand Lodge or a
+// tram base station placed before its mesh had hand bones would keep the hands at 12:00 forever without the retrofit.
 // What: once per load, in the Deserialize phase right after RequiredComponentSystem (before the batch and culling post-deserialize
 // steps, SystemOrder.cs:803, :865, :891), ONE structural call adds the three buffers to every object of RetrofitPrefabs that has no
 // Skeleton, when that prefab's mesh now carries a bone one of our writers drives ("Bullwheel*", BullwheelBoneSystem; "NoseTrain*",
-// "TrainFront*", "TrainBack*", "Head*", TrainBoneSystem). A prefab whose mesh has no driven bone gets nothing: no empty markers go
+// "TrainFront*", "TrainBack*", "Head*", TrainBoneSystem) or a clock hand bone ("ClockHour*", "ClockMinute*", vanilla's TimeRotation in
+// ObjectInterpolateSystem.cs:1022-1040, decompile 1.7.0f1). A prefab whose mesh has no driven bone gets nothing: no empty markers go
 // into saves. The result is the state vanilla loads for a skeleton object from a save (all three are IEmptySerializable: the buffers
 // load empty, InitializeBonesSystem sizes them near the camera, InitializeBonesSystem.cs:59, 129-146).
 // Never in a running city: a run-time add (Skeleton + Bone without BoneHistory, from a bridge op at UIUpdate) exited the game in the
@@ -17,7 +20,10 @@
 // holds without it: BatchDataSystem.cs:734-741 reads Skeleton[meshIndex] with no length check, so a skeleton added after the load and
 // not yet sized is read out of range at the next full property update.
 // Scope: the exact prefabs in RetrofitPrefabs (ours; ARCHSWAP fails a released prefab that gains bones and is not listed). No other
-// object is touched. Safe to repeat: the query excludes entities that already have a Skeleton.
+// object is touched. Safe to repeat: the query excludes entities that already have a Skeleton. The prefabs resolve through
+// PrefabLookup (PrefabID fast path, then a name scan): SkiLodgeGrand is Editor-saved (version 1), the name-only key misses it on the pack.
+// Clocks: one "Clocks [cost]:" line per load says which clock prefabs carry hand bones and whether each bone is authored right
+// (ClockHandRules.CheckBone: m_Type 26, m_Speed 2 / 24), and that the mod spends 0 ms per frame on them.
 // Log discipline: one "Lifts [retrofit]:" line per Deserialize run (count, prefabs, scan ms). In the same update every added entity
 // must show all three buffers, else one "!!!" line. BoneRetrofitVerifySystem checks them again VerifyAfterUpdates main-loop updates
 // later: one OK line, or one WARN. Off switch: an exception (one "!!!" line, nothing added, no check, until the next load); the stations then
@@ -41,23 +47,27 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class BoneRetrofitSystem : GameSystemBase
     {
-        /// <summary>The released prefabs whose station mesh gained driven bones in 1.0.4 (type name, prefab name). tools/check-archetype-
-        /// swap.js reads this list: a released prefab whose meshes gain bones must be here.</summary>
+        /// <summary>The released prefabs whose mesh gained driven bones: the stations in 1.0.4, the clocks later (type name, prefab name).
+        /// tools/check-archetype-swap.js reads this list: a released prefab whose meshes gain bones must be here.</summary>
         internal static readonly (string Type, string Name)[] RetrofitPrefabs =
         {
             (nameof(BuildingPrefab), "SkiBaseStationBuilding"),
             (nameof(BuildingPrefab), "SkiTopStationBuilding"),
             (nameof(StaticObjectPrefab), "SkiLiftTerminalTowerTop"),
+            (nameof(BuildingPrefab), "SkiLodgeGrand"),                  // = ClockHandRules.LodgePrefab (ClockHandTests CH6b)
+            (nameof(BuildingPrefab), "SkiTramBaseStationBuilding"),     // = ClockHandRules.TramBasePrefab (literal: ARCHSWAP reads it)
         };
 
         private PrefabSystem m_PrefabSystem;
         private BoneRetrofitVerifySystem m_Verify;
         private EntityQuery m_Query;
+        private EntityQuery m_PrefabScan;
 
-        /// <summary>A bone name that one of our bone writers drives (BullwheelBoneSystem, TrainBoneSystem).</summary>
+        /// <summary>A bone name that one of our bone writers drives (BullwheelBoneSystem, TrainBoneSystem), or a clock hand that vanilla
+        /// turns (TimeRotation, ClockHandRules).</summary>
         internal static bool IsDrivenBone(string name)
         {
-            return name != null && (BullwheelMath.IsWheelBone(name) ||
+            return name != null && (BullwheelMath.IsWheelBone(name) || ClockHandRules.IsHandBone(name) ||
                                     name.StartsWith(TrainPitchSystem.NosePrefix, StringComparison.Ordinal) ||
                                     name.StartsWith(TrainPitchSystem.FrontPrefix, StringComparison.Ordinal) ||
                                     name.StartsWith(TrainPitchSystem.BackPrefix, StringComparison.Ordinal) ||
@@ -74,6 +84,7 @@ namespace SkiResortMod.Systems
                 All = new[] { ComponentType.ReadOnly<PrefabRef>(), ComponentType.ReadOnly<ObjectGeometry>() },
                 None = new[] { ComponentType.ReadOnly<Skeleton>(), ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Game.Tools.Temp>() },
             });
+            m_PrefabScan = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>());
             Mod.Log.Info($"{nameof(BoneRetrofitSystem)} created");
         }
 
@@ -85,14 +96,17 @@ namespace SkiResortMod.Systems
             try
             {
                 Stopwatch watch = Stopwatch.StartNew();
+                var resolved = new Entity[RetrofitPrefabs.Length];
                 for (int t = 0; t < RetrofitPrefabs.Length; t++)
-                    // PrefabID name-only: version-0 (station and tower prefabs, hand-written; tools/check-prefab-id.js keeps them version-0)
-                    if (m_PrefabSystem.TryGetPrefab(new PrefabID(RetrofitPrefabs[t].Type, RetrofitPrefabs[t].Name), out PrefabBase p) &&
-                        p != null && m_PrefabSystem.TryGetEntity(p, out Entity e) && HasDrivenBones(e))
-                        targets.Add(e);
+                {
+                    resolved[t] = PrefabLookup.Resolve(m_PrefabSystem, m_PrefabScan, RetrofitPrefabs[t].Type, RetrofitPrefabs[t].Name);
+                    if (resolved[t] != Entity.Null && HasDrivenBones(resolved[t]))
+                        targets.Add(resolved[t]);
+                }
+                LogClocks(resolved, watch);
                 if (targets.Length == 0)
                 {
-                    Mod.Log.Info($"Lifts [retrofit]: 0 of {RetrofitPrefabs.Length} station prefabs carry driven bones; nothing scanned");
+                    Mod.Log.Info($"Lifts [retrofit]: 0 of {RetrofitPrefabs.Length} retrofit prefabs (stations, clocks) carry driven bones; nothing scanned");
                     return;
                 }
 
@@ -122,7 +136,7 @@ namespace SkiResortMod.Systems
 
                 if (fix.Length == 0)
                 {
-                    Mod.Log.Info($"Lifts [retrofit]: 0 objects needed a skeleton ({targets.Length} station prefab(s) with driven bones, " +
+                    Mod.Log.Info($"Lifts [retrofit]: 0 objects needed a skeleton ({targets.Length} prefab(s) with driven bones, " +
                                  $"scan {watch.Elapsed.TotalMilliseconds:F1} ms)");
                     return;
                 }
@@ -152,12 +166,69 @@ namespace SkiResortMod.Systems
             {
                 m_Verify.Disarm();
                 Mod.Log.Error($"!!! Lifts [retrofit]: {e.GetType().Name}: {e.Message} — the retrofit is off until the next load " +
-                              $"(old stations keep their rest pose; new ones are not affected)\n{e}");
+                              $"(old stations and clocks keep their rest pose; new ones are not affected)\n{e}");
             }
             finally
             {
                 fix.Dispose();
                 targets.Dispose();
+            }
+        }
+
+        /// <summary>The once-per-load clock line: each clock prefab's hand bones and their authoring (ClockHandRules). Never throws.</summary>
+        private void LogClocks(Entity[] resolved, Stopwatch watch)
+        {
+            try
+            {
+                double t0 = watch.Elapsed.TotalMilliseconds;
+                var clocks = new System.Collections.Generic.List<ClockHandRules.ClockState>();
+                for (int t = 0; t < RetrofitPrefabs.Length; t++)
+                {
+                    if (!ClockHandRules.IsClockPrefab(RetrofitPrefabs[t].Name))
+                        continue;
+                    var state = new ClockHandRules.ClockState { Prefab = RetrofitPrefabs[t].Name, Found = resolved[t] != Entity.Null };
+                    if (state.Found)
+                        ReadHands(resolved[t], ref state);
+                    clocks.Add(state);
+                }
+                string line = ClockHandRules.CostLine(clocks, watch.Elapsed.TotalMilliseconds - t0);
+                if (ClockHandRules.AnyProblem(clocks))
+                    Mod.Log.Warn(line);
+                else
+                    Mod.Log.Info(line);
+            }
+            catch (Exception e)
+            {
+                Mod.Log.Error($"!!! Clocks [cost]: {e.GetType().Name}: {e.Message} — no clock check this load (the hands still follow the " +
+                              $"game clock: vanilla turns them)\n{e}");
+            }
+        }
+
+        /// <summary>The hand bones of a clock prefab's meshes (authored values, ProceduralAnimationProperties).</summary>
+        private void ReadHands(Entity prefab, ref ClockHandRules.ClockState state)
+        {
+            if (!EntityManager.TryGetBuffer(prefab, true, out DynamicBuffer<SubMesh> subMeshes))
+                return;
+            for (int k = 0; k < subMeshes.Length; k++)
+            {
+                if (!m_PrefabSystem.TryGetPrefab(subMeshes[k].m_SubMesh, out RenderPrefab render))
+                    continue;
+                ProceduralAnimationProperties props = render.GetComponent<ProceduralAnimationProperties>();
+                if (props == null || props.m_Bones == null)
+                    continue;
+                for (int b = 0; b < props.m_Bones.Length; b++)
+                {
+                    ProceduralAnimationProperties.BoneInfo bone = props.m_Bones[b];
+                    if (!ClockHandRules.IsHandBone(bone.name))
+                        continue;
+                    state.Hands++;
+                    string problem = ClockHandRules.CheckBone(bone.name, (int)bone.m_Type, bone.m_Speed);
+                    if (problem != null)
+                    {
+                        state.Bad++;
+                        state.FirstProblem ??= problem;
+                    }
+                }
             }
         }
 
@@ -243,7 +314,7 @@ namespace SkiResortMod.Systems
                                  $"BoneHistory ({gone} removed since the load)");
                 else
                     Mod.Log.Warn($"Lifts [retrofit]: WARN {bad} of {m_Targets.Length} retrofitted object(s) lost part of the skeleton " +
-                                 $"after the load (their wheels and trains may stand still); first: {first}");
+                                 $"after the load (their wheels, trains or clock hands may stand still); first: {first}");
             }
             catch (Exception ex)
             {

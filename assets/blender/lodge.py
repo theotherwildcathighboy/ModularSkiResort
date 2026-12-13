@@ -91,6 +91,7 @@ import bldg_recipes as R      # noqa: E402
 import cs2_asset              # noqa: E402
 import cs2_bake               # noqa: E402
 import cs2_bldg as K          # noqa: E402
+import clock_hands            # noqa: E402
 import cs2_compose            # noqa: E402
 import cs2_submesh            # noqa: E402
 import cs2_uv                 # noqa: E402
@@ -153,6 +154,9 @@ def parse_args(argv=None):
     # brackets) in the lodge's truss glulam, also a key already on the family sheet. The clock parts keep their keys.
     ap.add_argument("--tower-trim", dest="tower_trim", default="dark", choices=("dark", "truss"),
                     help="L5: the clock-tower frame trim (truss = the lodge's truss brown; dark = shipped)")
+    # The clock hands follow the game clock (clock_hands.py: 3D hands on TimeRotation bones, skinned FBX)
+    ap.add_argument("--clock-hands", dest="clock_hands", default="paint", choices=clock_hands.MODES,
+                    help="L5: paint = the painted 10:10 hands (shipped); bones = 3D hands that turn with the game clock")
     ap.add_argument("--preview", nargs="?", const="", default=None, metavar="DIR")
     ap.add_argument("--ab", default=None)
     ap.add_argument("--review", nargs="?", const="", default=None, metavar="DIR")
@@ -1353,6 +1357,8 @@ def delete_lists(recipe, table, plates=False):
     plates go at LOD2 (500-tri budget)."""
     d1 = tuple(K.LOD1_DELETE) + tuple(recipe.lod1_extra)
     d2 = list(K.LOD2_DELETE) + list(recipe.lod2_extra) + ([PLATE_PREFIX] if plates else [])
+    if clock_hands.bones_on():          # The 3D clock hands go at LOD2 (sub-pixel at the 1.7 km switch, 480-tri budget)
+        d2.append(clock_hands.PART_PREFIX)
     for keep in recipe.lod2_keep:
         for p in [p for p in d2 if keep.startswith(p)]:
             d2.remove(p)
@@ -1894,6 +1900,9 @@ def run(recipe, args):
         opts["tower_boards"] = args.tower_boards       # r130: absent on a shipped build
     if getattr(args, "tower_trim", "dark") != "dark":
         opts["tower_trim"] = args.tower_trim           # r136: absent on a shipped build
+    clock_hands.set_mode(getattr(args, "clock_hands", "paint"))
+    if clock_hands.bones_on():
+        opts["clock_hands"] = "bones"                  # absent on a shipped build
     wk =window_kit_cfg(recipe, args)
     if wk:
         if not tiled and not args.blockout:
@@ -2207,7 +2216,7 @@ def run(recipe, args):
             elif getattr(args, "weather_sweep", None):
                 raise RuntimeError(f"{recipe.key}: --weather-sweep needs recipe.weather")
             packer = K.calibrated_packer() if args.packer == "calibrated" else _NullCtx()
-            with packer:
+            with packer, clock_hands.parked(obj):    # the 3D clock hands cast no AO ghost on the dials
                 rep = cs2_bake.bake_unique(obj, asset_dir, name, A, sources, reserved=(),
                                            margin_px=margin, ao_samples=args.ao_samples,
                                            post_compose=hook,
@@ -2274,7 +2283,7 @@ def run(recipe, args):
     result["tex"] = A
     result["hashes"]["LOD0"] = mesh_hash(obj)
     # 17 export LOD0 + rooms
-    cs2_asset.export_fbx(obj, os.path.join(asset_dir, f"{name}.fbx"))
+    clock_hands.export_level(obj, os.path.join(asset_dir, f"{name}.fbx"))     # skinned with --clock-hands bones
     win_far = None
     if win is not None and wk and tiled:
         # kit v2: LOD1 / LOD2 have no wall holes, so their `_Win` panes go back to the v1 depth
@@ -2321,7 +2330,7 @@ def run(recipe, args):
                 result.setdefault("panes_off", {})[lvl] = K.panes_on_surface(
                     lod, win_far if win_far is not None else win, 0.30)
             result["hashes"][f"LOD{lvl}"] = mesh_hash(lod)
-            cs2_asset.export_fbx(lod, os.path.join(asset_dir, f"{name}_LOD{lvl}.fbx"))
+            clock_hands.export_level(lod, os.path.join(asset_dir, f"{name}_LOD{lvl}.fbx"))
     T["lods"] = time.perf_counter() - t0
     if signset is not None:
         result["sign_set"].update(_export_sign_set(signset, recipe, args, name, obj, lods, result,
@@ -2331,6 +2340,7 @@ def run(recipe, args):
         _tiled_settings(asset_dir, name, len(lods), args, result)
     else:
         cs2_asset.write_settings(asset_dir, name, supplied_lods=tuple(range(1, len(lods) + 1)))
+    clock_hands.mark_settings(asset_dir)     # "useProceduralAnimation" with --clock-hands bones only
     # 21 previews / review
     tint = {"RGB"[k - 1]: tuple(v) for k, v in recipe.slots.items()}
     if args.preview is not None and finished:
@@ -3078,6 +3088,8 @@ def _write_manifest(asset_dir, name, recipe, args, result, hook, win, T, t0):
         data["door_kit"] = {k: v for k, v in result["door_kit"].items() if k != "flat"}
     if "fittings" in result:
         data["fittings"] = result["fittings"]
+    if clock_hands.manifest_block() is not None:     # --clock-hands bones: the rig the import surgery and the code check need
+        data["clock_rig"] = clock_hands.manifest_block()
     if "structure" in result:              # structure v1 builds only
         data["structure"] = result["structure"]
     if "trim" in result:                   # T70 trim v1 builds only

@@ -35,7 +35,6 @@ const mirrorCandidates = [path.join(repo, "gamedata-mirror", "ImportedData"),
 
 // The version-0 sites and where their names live: [file, regex with one capture group per name].
 const VERSION0 = [
-  ["Systems/BoneRetrofitSystem.cs", /\(nameof\(\w+\), "(Ski\w+)"\)/g],
   ["Systems/SkiDarkSignalSystem.cs", /"(Ski\w+Source)"/g],
   ["Systems/LiftTowerPlanner.cs", /new LiftTowerTwin\([^"]*"(Ski\w+)"/g],
   ["Systems/RunPropPlacerRules.cs", /new PlacerProp\("(Ski\w+)"/g],

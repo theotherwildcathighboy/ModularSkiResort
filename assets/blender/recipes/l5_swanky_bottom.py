@@ -1236,7 +1236,7 @@ def clock_tower_finial(rise=0.0, detail=None):
 def clock_tower(name="ct", cx=0.0, cy=0.0, z0=0.0, *, ground=True, stone="lux_stone_tan",
                 boards="lux_vboard_red", trim="trim", roof="lux_slate", door_faces=("+X", "-Y"),
                 rise=0.0, clock_z=None, clock_d=None, dial=None, louvres=False, fine=False, detail=None,
-                frame_trim=None):
+                frame_trim=None, hands=None):
     """
     The swanky clock tower (contract section 5, Jackson Hole Teton Village proportions):
     - stone base 5.2 x 5.2 from z0 to 7.3 with recessed doors 1.6 x 2.6 on `door_faces`
@@ -1285,6 +1285,11 @@ def clock_tower(name="ct", cx=0.0, cy=0.0, z0=0.0, *, ground=True, stone="lux_st
     "lux_glulam" under lodge.py --tower-trim truss (the lodge's truss brown on the walnut shaft: one architect, one
     palette). The clock parts keep their keys: the dial boards, the dial frames, the clock faces and rings, the louvers,
     the finial and the vane.
+
+    `hands` (None / "paint" = the painted 10:10 hands, vertex for vertex and key for key): "bones" adds two flat hands per
+    dial, `clockhand_<name><k>h` / `...m` (clock_hands.hand_geometry: the painted hands' shapes, 6 / 12 mm proud of the face,
+    pointing at 12 = the rest pose, ski_black), for the TimeRotation bones that turn them with the game clock. The painter then
+    leaves the hands off the face (clock_hands.MODE).
     Returns the parts list. Asserts its own section-5 contract (apex, finial, footprint).
     """
     K = _kit()
@@ -1296,6 +1301,8 @@ def clock_tower(name="ct", cx=0.0, cy=0.0, z0=0.0, *, ground=True, stone="lux_st
         raise ValueError("clock_tower: rise must be >= 0")
     if detail not in CT_DETAILS:
         raise ValueError(f"clock_tower: detail {detail!r} not in {CT_DETAILS}")
+    if hands not in (None, "paint", "bones"):
+        raise ValueError(f"clock_tower: hands {hands!r} not in (None, 'paint', 'bones')")
     add = CT_BELFRY_ADD if detail else 0.0
     shaft_top, stage_top = CT_SHAFT_TOP + rise, CT_STAGE_TOP + rise + add
     clock_z = CT_CLOCK_Z + rise if clock_z is None else float(clock_z)
@@ -1358,6 +1365,9 @@ def clock_tower(name="ct", cx=0.0, cy=0.0, z0=0.0, *, ground=True, stone="lux_st
         renamed(ps, {f"emblem_clk{name}{k}_face": f"clock_{name}{k}_face",
                      f"emblem_clk{name}{k}_rim": f"clockring_{name}{k}"})
         P += ps
+        if hands == "bones":            # the hands as parts of their own (the face fan is at t = 0.08)
+            P += _clock_hand_parts(K, name, k, K.wall_point(WallRef(side, plane), uc, clock_z, 0.08),
+                                   K._SIDES[side][0], cdia)
         if louvres:                     # belfry vent on the stage face the clock left
             sw = WallRef(side, {"+X": cx + hg, "-X": cx - hg, "+Y": cy + hg, "-Y": cy - hg}[side])
             zl0, zl1 = shaft_top + 0.45, stage_top - add - 0.55   # T287: the louvers stay put
@@ -1495,6 +1505,16 @@ def _belfry_detail(K, name, cx, cy, hs, shaft_top, clock_z, cdia, dial, on_shaft
             g.aabb((cx - 0.60, cy - 0.03, zc - 0.03), (cx + 0.60, cy + 0.03, zc + 0.03))         # the compass arms
             g.aabb((cx - 0.03, cy - 0.60, zc - 0.03), (cx + 0.03, cy + 0.60, zc + 0.03))
         P += K._single(f"tower_{name}vane", vane, dk)
+    return P
+
+
+def _clock_hand_parts(K, name, k, center, normal, cdia):
+    """The two flat hands of dial k (clock_hands.hand_geometry, the paint_clock shapes for a cdia m dial), in ski_black."""
+    import clock_hands
+    mat = "ski_black" if "ski_black" in K.BLDG_MATERIALS else "trim"
+    P = []
+    for part, pts, nrm, _bone in clock_hands.hand_geometry(name, k, tuple(center), tuple(normal), clock_hands.style_lodge(cdia)):
+        P += K._single(part, lambda g, pts=pts, nrm=nrm: g.poly(pts, nrm), mat)
     return P
 
 
@@ -3185,7 +3205,8 @@ def check_clock_sightline(parts, name="ct", max_el=CLOCK_CLEAR_DEG, azimuths=CLO
     full growth envelopes). Raises naming the azimuth, elevation, dial and the blocking part. Returns {azimuth: highest
     elevation (deg, <= 80) up to which every facing dial is fully clear}."""
     from mathutils import Vector
-    bvh, owner, _VA, _vo = _parts_bvh(parts, boxes)
+    # The 3D clock hands (clockhand_*) stand on the dials they belong to; they are not occluders of the face
+    bvh, owner, _VA, _vo = _parts_bvh([pm for pm in parts if not pm[0].name.startswith("clockhand_")], boxes)
     dials = clock_samples(parts, name)
     check(len(dials) == 4, f"clock sightline: {len(dials)} dials, want 4")
     clear = {}
@@ -3684,7 +3705,8 @@ def build_l5(recipe, opts):
         ft = "lux_glulam" if opts.get("tower_trim") == "truss" else None
         P += clock_tower("ct", CT_C[0], CT_C[1], 0.0, ground=True, rise=CT_RISE, boards=tb,
                          clock_z=CT_CLOCK_Z_L5, clock_d=CT_CLOCK_D_L5, dial=CT_DIAL_L5,
-                         louvres=True, fine=fine, detail=CT_DETAIL_V1 if bd else None, frame_trim=ft)
+                         louvres=True, fine=fine, detail=CT_DETAIL_V1 if bd else None, frame_trim=ft,
+                         hands=opts.get("clock_hands"))
 
     # ---------------- revision 2: the tower deck (asymmetric front) ----------------------------
     ps, deck = tower_deck(tower, v1=bd)
