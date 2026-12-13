@@ -1,13 +1,15 @@
 // SeasonDressRules: the season dress (SkiSeasonDressSystem: the held roof snow) and the prefab rows an old building lacks
 // (SubObjectRetrofitSystem). Test groups:
-// - SD1: the season of a building in a ski area, in no area (the whole resort), and while nothing is known (the weather)
+// - SD1: the season of a building in a ski area, in no area (the whole resort), and while nothing is known (the weather); the load
+//        waits for the areas' seasons before it decides (SD1d-f)
 // - SD2: the snow gate of a prop: requires, forbids, neither (other bits alone are not snow)
 // - SD3: the held roof snow: raised to HoldSnow, never lowered, the flag turning on; HoldSnow survives one WetnessSystem tick at 50 C
 // - SD9: a mismatch (a prop the flag of now would not place) and the ask once per flag state
 // - SD4: the rows that always spawn (probability 100, no group, the building's frame, no requirement, no edge placement, a placeable
 //        variant: the trash bins only with a GarbageProducer)
 // - SD5: missing rows: the back roof light on an old gondola base, a variant matched to its placeholder, a variant placed by a direct
-//        row (the school's WallLight03), two lamps on one spot, the plan tolerance, a building with every row
+//        row (the school's WallLight03), two lamps on one spot, the plan tolerance, a building with every row, the tram base's moved
+//        cabins and carriages (matched by prefab, SD5j-m)
 // - SD10: our prefabs only (a vanilla building linked to the resort is not ours)
 // - SD6: the building frame (a turned building: the world place of a row maps back to its row)
 // - SD7: the mirror gate: the gondola base ships the back roof light row (RoofLightRandom01 at (-5, 14.98), probability 100, group 0),
@@ -37,6 +39,13 @@ namespace BuildingBatch
                   "in an area whose season is not known yet: the weather (nothing held)");
             check(D.HoldWinterDress(false, false, false, 1) && !D.HoldWinterDress(false, false, false, 0), "SD1c",
                   "no area: held while any known area is in season; none in season (or nothing known): the weather");
+            // SD1d (r157 G3): at a load nothing is decided before the season is known (r156: summer dress, then winter 2 s later)
+            check(!D.Decides(true, false, 1, false) && D.Decides(true, true, 1, false) && D.Decides(true, false, 1, true), "SD1d",
+                  "in an area: no decision while its season is unknown; once known it decides; after the wait cap it falls back to the weather");
+            check(!D.Decides(false, false, 1, false) && D.Decides(false, false, 0, false) && D.Decides(false, false, 2, true), "SD1e",
+                  "no area: waits while any linked area is unknown; none unknown (or no area at all) decides; the cap ends the wait");
+            check(D.SeasonWaitPasses * 32 >= 1800 && D.SeasonWaitPasses * 32 <= 7200, "SD1f",
+                  $"the wait cap is 30 s to 2 min at 60 fps ({D.SeasonWaitPasses} passes of 32 frames)");
 
             // SD2: the snow gate
             check(D.SnowFlag == 4, "SD2", "the Snow bit is ObjectRequirementFlags.Snow = 4 (1.7.0f1)");
@@ -136,6 +145,30 @@ namespace BuildingBatch
                   "SD5i", "a station without garbage lacks no trash bin; one with a GarbageProducer does");
             check(D.MissingRows(null, old) == 0 && D.MissingRows(rows, null) == 3, "SD5f",
                   "no rows: nothing missing; no sub-objects: every always row missing (3 of 4, the chance row aside)");
+            // SD5j: the tram base hosts two cabins and two carriages as rows; the shuttle moves them along the rope
+            var tram = new List<D.Row>
+            {
+                new D.Row { Key = 50, Xz = new float2(9.5f, -5.5f), Probability = 100, Mover = true },    // SkiTramCabin
+                new D.Row { Key = 50, Xz = new float2(-1.5f, -5.5f), Probability = 100, Mover = true },
+                new D.Row { Key = 51, Xz = new float2(9.5f, -5.5f), Probability = 100, Mover = true },    // SkiTramCarriage
+                new D.Row { Key = 51, Xz = new float2(-1.5f, -5.5f), Probability = 100, Mover = true },
+            };
+            var moved = new List<D.Have>
+            {
+                new D.Have { Key = 50, Alt = D.NoKey, Xz = new float2(40f, 310f) },     // cabin A up the rope
+                new D.Have { Key = 50, Alt = D.NoKey, Xz = new float2(-30f, 650f) },    // cabin B at the top
+                new D.Have { Key = 51, Alt = D.NoKey, Xz = new float2(40f, 310f) },
+                new D.Have { Key = 51, Alt = D.NoKey, Xz = new float2(-30f, 650f) },
+            };
+            check(D.MissingRows(tram, moved) == 0, "SD5j", "a tram base whose cabins and carriages the shuttle moved reports nothing missing");
+            check(D.MissingRows(tram, moved.GetRange(1, 3)) == 1 && D.MissingRows(tram, null) == 4, "SD5k",
+                  "a tram base that really lacks a cabin still reports it (two cabin rows need two cabins; none: all 4)");
+            var fixedRow = tram[0];
+            fixedRow.Mover = false;
+            check(D.MissingRows(new List<D.Row> { fixedRow }, moved) == 1, "SD5l", "a non-mover row still matches by place (the r156 loop)");
+            check(D.IsMoverPrefab("SkiTramCabin") && D.IsMoverPrefab("SkiTramCarriage") && D.IsMoverPrefab("SkiGondolaCabin8") &&
+                  D.IsMoverPrefab("SkiLiftChair4Grip") && !D.IsMoverPrefab("RoofLightRandom01") && !D.IsMoverPrefab("SkiTramBaseStationBuilding") &&
+                  !D.IsMoverPrefab(null), "SD5m", "carriers and grips of every lift type are mover prefabs; a lamp, a station and null are not");
             var nan = lamp;
             nan.Xz = new float2(float.NaN, 0f);
             check(D.MissingRows(new List<D.Row> { nan }, null) == 0, "SD5g", "a row with no finite place is skipped");
