@@ -354,7 +354,7 @@ namespace SkiResortMod.Systems
         private uint OutingDeadline(Entity citizen, Entity lodge, uint start)
         {
             bool inHours = OutingClosing(lodge, out uint closing);
-            return SkiOutingRules.Deadline(start, SkiOutingRules.StayFrames(CitizenHash(citizen), EntryDayNow()), inHours, closing);
+            return SkiOutingRules.Deadline(start, SkiOutingRules.StayFrames(CitizenHash(citizen), EntryDayNow(), TierOfCitizen(citizen)), inHours, closing);
         }
 
         /// <summary>Today's closing frame of the lodge's area (16:30, 21:00 with its night run open); false outside the claim hours.</summary>

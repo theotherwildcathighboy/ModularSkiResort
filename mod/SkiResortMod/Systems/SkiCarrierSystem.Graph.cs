@@ -502,10 +502,9 @@ namespace SkiResortMod.Systems
                     if (m_XferBase.Contains(b) || !Live(b) || !m_Riders.TakesTransfer(b))
                         continue;
                     LiftNumbersAt(b, out float liftLen, out float speed, out float waitS);
-                    float runLen = MeanTopRunM(k.Target);
                     if (!m_DevEndless &&
                         !SkiRunGraphRules.TransferInTime(now, deadline, hasDeadline,
-                            SkiCarrierRules.LapFrames(waitS, liftLen, speed, runLen, line.SpeedMps)))
+                            SkiCarrierRules.LapBudgetFrames(waitS, liftLen, speed)))
                     {
                         m_TransferLate++;
                         continue;
@@ -517,18 +516,6 @@ namespace SkiResortMod.Systems
                     m_XferBusy.Add(SkiRunGraphRules.LineBusy(waitS, speed > 0f ? liftLen / speed : 0f));
                 }
             }
-        }
-
-        /// <summary>The mean spine length of the runs a lift's top offers (m), 0 with none: the run part of a transfer's lap estimate.</summary>
-        private float MeanTopRunM(int lift)
-        {
-            List<int> runs = m_LiftGraph.TopRuns[lift];
-            if (runs.Count == 0)
-                return 0f;
-            float sum = 0f;
-            foreach (int r in runs)
-                sum += m_GraphSpines[r].Length;
-            return sum / runs.Count;
         }
 
         /// <summary>Starts a transfer: a carrier at the rider's composed pose (m_Host = the target's base station) facing the target's line
@@ -666,7 +653,7 @@ namespace SkiResortMod.Systems
             bool patrolLap = PatrolAtEnd(c.Body, c.Run, bottom, accepts);   // the trail is swept; a lap only to an unswept trail
             BottomChoice choice = (m_DevEndless || patrolLap) && accepts
                 ? BottomChoice.AnotherLap
-                : SkiCarrierRules.AtBottom(now, deadline, hasDeadline, accepts ? LapFramesAt(bottom, sp.Length, c.Line) : 0u, accepts);
+                : SkiCarrierRules.LapFits(now, deadline, hasDeadline, accepts ? LapBudgetAt(bottom) : 0u, accepts);   // the last chair (LapFits)
             // the lift spread (SkiCarrierSystem.Spread.cs). With a lap possible, the run's own base competes with the other bases of its
             // base area and the runs toward other lifts; a bottom lift that refuses this skier leaves the other bases. False: as before.
             if (gi >= 0 && !patrolLap && (choice == BottomChoice.AnotherLap || (bottom != Entity.Null && !accepts && !runOut)) &&

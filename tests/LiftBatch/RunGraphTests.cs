@@ -217,13 +217,14 @@ namespace LiftBatch
                 "links nearest first");
         }
 
-        // RG-15 the deadline (the 722 / 726 rule at a top): a transfer only when the lap through the other lift plus the home margin fits.
+        // RG-15 the deadline (the 722 / 726 rule at a top): a transfer only when the lap budget through the other lift fits (the budget
+        // is its line and the part of its ride past the grace, SkiCarrierRules.LapBudgetFrames; no home margin).
         private static void Rg15Deadline()
         {
             const string W = "rungraph/RG-15";
             uint lap = 20000, now = 100000;
-            s_Check(SkiRunGraphRules.TransferInTime(now, now + lap + SkiCarrierRules.HomeMarginFrames, true, lap), W, "exactly enough time: transfer");
-            s_Check(!SkiRunGraphRules.TransferInTime(now, now + lap + SkiCarrierRules.HomeMarginFrames - 1, true, lap), W, "one frame short: no transfer");
+            s_Check(SkiRunGraphRules.TransferInTime(now, now + lap, true, lap), W, "exactly enough time: transfer");
+            s_Check(!SkiRunGraphRules.TransferInTime(now, now + lap - 1, true, lap), W, "one frame short: no transfer");
             s_Check(!SkiRunGraphRules.TransferInTime(now, now - 10, true, lap), W, "past the deadline: no transfer");
             s_Check(!SkiRunGraphRules.TransferInTime(now, 0, false, lap), W, "no deadline (no Leisure): no transfer, as no lap at a run's end");
             s_Check(SkiRunGraphRules.TransferInTime(0xFFFFF000u, 0x00100000u, true, 1000), W, "the frame counter wraps");
