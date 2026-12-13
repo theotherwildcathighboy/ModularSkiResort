@@ -83,7 +83,7 @@ namespace TrailBatch
                   slot4.Contains("[\"trailSelfCheck\"]"), "TB-R155d", "the bridge summer op calls DevClearSnow and replies the count and the self-check");
         }
 
-        // TB-R155e..g: the draw readout's ring rater (D17 cost). r153: dragging an 894 m stroke ran at 50.9 fps against 64 without the tool
+        // TB-R155e..g: the draw readout's ring rater (D17 cost). Measured in game: dragging an 894 m stroke ran at 50.9 fps against 64 without the tool
         // (p99 44 ms): the ring rater ran at every readout (6 frames).
         private static void R155RingCostTests()
         {
