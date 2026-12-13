@@ -25,7 +25,7 @@ import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import {
   BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
-  problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, seasonOpenMonth, statusCondition, statusHint, statusSnowShown, statusVariant,
+  problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, seasonOpenMonth, statusCondition, todayAutumn, statusHint, statusSnowShown, statusVariant,
   statusWord, todayAvailable, todaySummer,
 } from "./hubRules";
 import type { BandRow, ProblemClick, ProblemVariant, TodayLifts } from "./hubRules";
@@ -49,6 +49,9 @@ function StatusSentence({ row, live, lifts, t }: { row: ResortRow | null; live: 
   // with the season's first month known it says when skiing returns (hubRules.seasonOpenMonth, the Today card's month)
   if (todaySummer(live)) {
     const month = seasonOpenMonth(live);
+    // one or two months before the open season (hubRules.todayAutumn) the line says the season comes; October at -8 C read
+    // "Closed for the summer"
+    if (month >= 0 && todayAutumn(live)) return <LocText entry={HUB_FMT.statusLineOffSeason} args={{ MONTH: monthName(month, t) }} />;
     return month >= 0 ? <LocText entry={HUB_FMT.statusLineSummer} args={{ MONTH: monthName(month, t) }} />
       : <>{t(SEASON_HINT_TEXT[SEASON_HINT.ClosedForSummer] ?? STATUS_WORD.closed)}</>;
   }
@@ -382,10 +385,14 @@ function ProblemSlot({ b, slot, more, factors, live, t, noneLine, popOpen }: {
     );
   }
   const click = bandClick(b);
+  // a row that shows its subject on the map (a lift, the sign) carries the header's map marker at its end, so the
+  // "Show me" is visible before the hover; the hover tone stays the click's own cue.
+  const shows = click === "lift" || click === "sign";
   const content = (
     <>
       <ProblemIconEl p={p} />
       <div className={styles.problemText}><BandText b={b} t={t} /></div>
+      {shows && <Glyph src="Media/Game/Icons/MapMarker.svg" className={cx(styles.problemShow, styles.glyphDimTone)} />}
     </>
   );
   const onSelect = (): void => runClick(click, p);

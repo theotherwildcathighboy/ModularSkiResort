@@ -60,6 +60,9 @@ namespace SkiResortMod.Systems
         private bool m_Armed, m_Disabled, m_DayKnown, m_DaySinceLoad, m_MapBuilt;
         private uint m_LoadFrame;
         private long m_DayStart;
+        /// <summary>the calendar (TimeSystem year + normalizedDate) when the ledger day began; NaN before Arm. A date jump rolls the day.</summary>
+        private double m_DayYears = double.NaN, m_JumpPending = double.NaN;
+        private SkiCarrierSystem m_Carriers;   // the level of a skier counted at its first boarding (SkiCarrierSystem.LevelOf)
         private long m_LastHourly = long.MinValue;
         private int m_SeenRecomputes = int.MinValue, m_Pass;
         private readonly Dictionary<Entity, SkiDayArea> m_Areas = new Dictionary<Entity, SkiDayArea>();
@@ -133,6 +136,7 @@ namespace SkiResortMod.Systems
         {
             m_Armed = m_Disabled = m_DayKnown = m_DaySinceLoad = m_MapBuilt = false;
             m_DayStart = 0;
+            m_DayYears = double.NaN;
             m_LastHourly = long.MinValue;
             m_SeenRecomputes = int.MinValue;
             m_Pass = 0;
@@ -222,6 +226,60 @@ namespace SkiResortMod.Systems
             {
                 m_InHook = false;
                 Hook(t0, nameof(NoteSkier));
+            }
+        }
+
+        /// <summary>SkiRiderSystem.BoardFrom, a rider from the line boarded at <paramref name="baseStation"/>: a skier of the day
+        /// counts here, at its first boarding (its level and board by the handoff's rule, SkiCarrierSystem.LevelOf), so "Skiers today"
+        /// never reads 0 beside the rides. Its first top handoff (NoteSkier) then adds only the no-level mark. A rider already seen today
+        /// costs one set lookup.</summary>
+        internal void NoteBoardedSkier(Entity creature, Entity baseStation)
+        {
+            if (!m_Armed || m_Disabled || !m_DayKnown || creature == Entity.Null)
+                return;
+            long t0 = Stopwatch.GetTimestamp();
+            m_InHook = true;   // no log line, no chirp offer inside a hook (SkiResortDaySystem.Notes.cs)
+            try
+            {
+                EnsureDay();
+                if (!m_StationSign.TryGetValue(baseStation, out Entity sign) || !m_Areas.TryGetValue(sign, out SkiDayArea area))
+                {
+                    m_Unmapped++;
+                    return;
+                }
+                long key = SkierKey(creature, out bool tourist);
+                if (area.Seen.Contains(key))
+                    return;
+                if (m_Carriers == null)
+                    m_Carriers = World.GetExistingSystemManaged<SkiCarrierSystem>();
+                int flags = 0;
+                int level = m_Carriers != null ? m_Carriers.LevelOf(creature, out flags) : -1;
+                if (level < 0)
+                    return;   // no resident body (or no carrier system): its top handoff counts it
+                if (area.NoteSkier(key, level, (flags & 1) != 0, tourist, true))
+                {
+                    if (!m_SkierArea.ContainsKey(key))
+                    {
+                        if (m_SkierArea.Count >= SkierAreaCap)
+                            m_SkierArea.Clear();
+                        m_SkierArea[key] = sign;
+                    }
+                    Revision++;
+                    if (!m_FirstSkier)
+                    {
+                        m_FirstSkier = true;
+                        m_NoteSkier = new FirstNote { Pending = true, Sign = sign, A = baseStation, I = level, J = 1, X = (flags & 1) != 0, Y = tourist, Z = true };
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Fail(e, nameof(NoteBoardedSkier));
+            }
+            finally
+            {
+                m_InHook = false;
+                Hook(t0, nameof(NoteBoardedSkier));
             }
         }
 
@@ -574,6 +632,7 @@ namespace SkiResortMod.Systems
         {
             float tod = m_Time.normalizedTime;
             m_DayStart = SkiResortDayRules.DayStartFrame(m_Simulation.frameIndex, tod);
+            m_DayYears = YearsNow();
             m_DaySinceLoad = SkiResortDayRules.SinceLoad(SkiResortDayRules.HoursIntoDay(tod));
             m_DayKnown = true;
             foreach (SkiDayArea a in m_Areas.Values)
@@ -588,6 +647,13 @@ namespace SkiResortMod.Systems
         {
             long start = SkiResortDayRules.DayStartFrame(m_Simulation.frameIndex, m_Time.normalizedTime);
             SkiDayRoll roll = SkiResortDayRules.RollOf(m_DayStart, start);
+            double years = YearsNow();
+            // the calendar jumped (a date set by a mod or a test) while the frame day stayed: a new day, yesterday unknown
+            if (roll == SkiDayRoll.Same && SkiResortDayRules.DateJumped(m_DayYears, years, m_Time.daysPerYear))
+            {
+                roll = SkiDayRoll.Jump;
+                m_JumpPending = years - m_DayYears;   // logged by the pass (never a log line inside a hook)
+            }
             if (roll == SkiDayRoll.Same)
                 return;
             CaptureDayEnd(roll);   // copied now, written by the pass (at once when the pass rolls)
@@ -599,6 +665,7 @@ namespace SkiResortMod.Systems
             foreach (SkiDayArea a in m_Areas.Values)
                 a.Roll(roll, false);
             m_DayStart = start;
+            m_DayYears = years;
             m_DaySinceLoad = false;
             m_SkierArea.Clear();
             m_LastHourly = long.MinValue;   // the groom window moved: the next pass re-reads it
@@ -938,6 +1005,9 @@ namespace SkiResortMod.Systems
         }
 
         // ================================================================ helpers, logs, cost
+
+        /// <summary>The calendar now in years (TimeSystem year + normalizedDate), the DateJumped input.</summary>
+        private double YearsNow() => m_Time.year + (double)m_Time.normalizedDate;
 
         /// <summary>The skier's key (its citizen, else the creature) and whether it is a tourist.</summary>
         private long SkierKey(Entity creature, out bool tourist)

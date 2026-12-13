@@ -1494,6 +1494,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_SERVICE[Closing]", "Closing" },
                 { "SkiResort.Hub.LIFT_SERVICE[Closed]", "Closed" },
                 { "SkiResort.Hub.LIFT_RIDERS[Riding]", "Riding" },
+                { "SkiResort.Hub.LIFT_RIDERS[StillRiding]", "Still riding" },   // a closed lift's riders on its carriers
+                { "SkiResort.Hub.LIFT_RIDERS_TIP[StillRiding]", "Nobody boards while it is closed." },
                 { "SkiResort.Hub.LIFT_RIDERS_TIP[Riding]", "Each rider is a citizen of the city." },
                 { "SkiResort.Hub.LIFT_RIDERS[Line]", "In line" },
                 { "SkiResort.Hub.LIFT_RIDERS_TIP[Line]", "Each passing chair or cabin takes as many as it has seats." },
@@ -1656,7 +1658,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RECEIPT_ROW[Variety]", "Variety" },
                 { "SkiResort.Hub.RECEIPT_ROW[Vertical]", "Vertical" },
                 { "SkiResort.Hub.RECEIPT_ROW[Sum]", "Sum" },
-                { "SkiResort.Hub.RECEIPT_ROW[Diminishing]", "After diminishing returns" },
+                { "SkiResort.Hub.RECEIPT_ROW[Diminishing]", "Diminishing returns" },
                 { "SkiResort.Hub.NO_SCHOOL", "No ski school" },
                 { "SkiResort.Hub.SCHOOL_NO_GREEN", "No green trail or cat track" },
                 { "SkiResort.Hub.SCHOOL_NO_GREEN@EU", "No green or blue trail or cat track" },
@@ -1841,9 +1843,9 @@ namespace SkiResortMod
                 // CG-T2: {SEATS} and {SPEED}, no digit; a placeholder text, LiftRow.seats / speedMps per lift type (hubText.ts
                 // HUB_FMT.liftCapacityTip). CG-T7: no "spaced"; a tram row's capacity includes its station stops
                 // (HubRules.ShuttleCapacityPerHour). An unpowered lift shows capacity – (SkiResortStatsSystem, HubRules.LiftCapacityShown).
-                { "SkiResort.Hub.LIFT_CAPACITY_TIP", "{SEATS} seats per chair or cabin at {SPEED}. Tram: time at stops included. None without power or an open trail." },
+                { "SkiResort.Hub.LIFT_CAPACITY_TIP", "{SEATS} seats per chair or cabin at {SPEED}. Tram: time at stops included. None while closed, without power or without an open trail." },
                 // The Lifts view's totals row (it sums several lift types: no {SEATS} / {SPEED}); the area total sums only the lifts that carry.
-                { "SkiResort.Hub.LIFTS_TOTAL_CAPACITY_TIP", "Sum over complete lifts with power and an open trail. Tram: time at station stops included." },
+                { "SkiResort.Hub.LIFTS_TOTAL_CAPACITY_TIP", "Lifts that take riders now (power, an open trail, not closed), and lifts closed only for the night. Tram: time at station stops included." },
                 { "SkiResort.Hub.LIFT_RUNS", "Trails it serves" },
                 { "SkiResort.Hub.LIFT_COST", "Upkeep" },
                 // Power does not lower the bill (SkiMoneyRules.LiftUpkeepBillingOf), so a reduced row whose status is No power is billed
@@ -1986,7 +1988,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_ROW[Lessons]", "Lessons · {N}" },
                 { "SkiResort.Hub.MONEY_TIP[Lessons]", "One lesson per guest. Share and price: Options." },
                 { "SkiResort.Hub.MONEY_TIP[PassesPre]", "One sale before the season opens. Counts in the net of the sale month." },
-                { "SkiResort.Hub.MONEY_ROW[CityIncome]", "Tourist spending" },
+                { "SkiResort.Hub.MONEY_ROW[CityIncome]", "Tourist spending drawn" },
                 { "SkiResort.Hub.GUESTS_ROW[Lessons]", "Lessons" },
                 // Game-sent tourist parties that walked away at the ticket price.
                 { "SkiResort.Hub.GUESTS_ROW[PriceTurned]", "Turned away by price" },
@@ -2128,6 +2130,7 @@ namespace SkiResortMod
                 // No lift runs and at least one is closed for the night; {TIME} = the first chair.
                 { "SkiResort.Hub.STATUS_LINE_NIGHT", "Closed for the night · opens {TIME}" },
                 { "SkiResort.Hub.STATUS_LINE_SUMMER", "Closed for the summer · ski season from {MONTH}" },   // {MONTH}: the season's first month
+                { "SkiResort.Hub.STATUS_LINE_OFF_SEASON", "Closed for the season · opens in {MONTH}" },   // one or two months before the open season (hubRules.todayAutumn): never the summer word in the fall
                 { "SkiResort.Hub.STATUS_LINE_PARTLY", "{STATE} · {PARTLY} patchy" },
                 { "SkiResort.Hub.STATUS_LINE_PARTLY_ONE", "{STATE} · {PARTLY} patchy" },
                 { "SkiResort.Hub.STATUS_LINE_PARTLY_EST", "{STATE} · ≈ {PARTLY} patchy" },
@@ -2154,7 +2157,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM[StationsTopOnly]", "{NAME}: no base station yet" },
                 { "SkiResort.Hub.PROBLEM[LiftChairsStopped]", "{NAME}: chairs stopped" },
                 // C# HubProblemCode LiftNoRiders (Detail = LiftFeed): the lift runs but no skier can reach its base.
-                { "SkiResort.Hub.PROBLEM[LiftNoRidersWay]", "{NAME}: no lodge sends skiers to it, and no trail from another lift ends at its base" },
+                { "SkiResort.Hub.PROBLEM[LiftNoRidersWay]", "{NAME}: no skiers reach it" },
                 { "SkiResort.Hub.PROBLEM[LiftNoRidersUnfed]", "{NAME}: reached only from lifts without riders" },
                 { "SkiResort.Hub.PROBLEM[LiftLongLine]", "{NAME}: {N} in line" },
                 // C# HubProblemCode MixedLiftTypes and SummitLodgeNotLiftServed.
@@ -2197,7 +2200,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PAGE_NAME[Today.Events]", "Events" },
                 { "SkiResort.Hub.GUESTS_GROUP[Skiers]", "Skiers today" },
                 { "SkiResort.Hub.GUESTS_GROUP[ResidentSkiers]", "Residents on skis" },
-                { "SkiResort.Hub.SKIERS_TIP[Header]", "Different guests who skied at least one trail of this ski area today. Each counts once, at the level they ski." },
+                { "SkiResort.Hub.SKIERS_TIP[Header]", "Different guests who rode a lift of this ski area today, counted at their first ride. Each counts once, at the level they ski." },
+                { "SkiResort.Hub.SKIERS_TIP[Guests]", "The Guests tile counts the whole month, and visitors who do not ski." },
                 { "SkiResort.Hub.SKIERS_NOTE_SINCE_LOAD", "Counted since the game was loaded." },
                 { "SkiResort.Hub.SKIER_LEVEL[Beginner]", "Beginner" },
                 { "SkiResort.Hub.SKIER_LEVEL[Intermediate]", "Intermediate" },
@@ -2239,17 +2243,17 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY[Groomed]", "Groomed last night" },
                 // After the close on a day with rides: tonight's shift, counted from the close.
                 { "SkiResort.Hub.TODAY[GroomingTonight]", "Grooming tonight" },
-                { "SkiResort.Hub.TODAY_TIP[GroomingTonight]", "Trails the groomers passed since the lifts closed today, of the trails they can groom." },
-                { "SkiResort.Hub.TODAY_TIP[Groomed]", "Trails the groomers passed since the lifts closed yesterday, of the trails they can groom." },
+                { "SkiResort.Hub.TODAY_TIP[GroomingTonight]", "Trails groomed this evening and tonight, of the trails the groomers can groom." },
+                { "SkiResort.Hub.TODAY_TIP[Groomed]", "Trails groomed last night, of the trails the groomers can groom." },
                 { "SkiResort.Hub.TODAY[Rides]", "Lift rides" },
                 { "SkiResort.Hub.TODAY_TIP[Rides]", "Boardings on this ski area's lifts today." },
                 { "SkiResort.Hub.TODAY[Lessons]", "Lessons booked" },   // booked at the gate, while Skiers today counts at the first lift top
-                { "SkiResort.Hub.TODAY_TIP[Lessons]", "Booked at the gate. A guest counts as a skier at the first lift top, so early in the day lessons can outnumber skiers." },
+                { "SkiResort.Hub.TODAY_TIP[Lessons]", "Booked at the gate on arrival, before the first lift ride, so early in the day lessons can outnumber skiers." },
                 { "SkiResort.Hub.TODAY[Vertical]", "Vertical skied" },
                 { "SkiResort.Hub.TODAY_TIP[Vertical]", "The rise of every lift ride today, added up, as resorts count it." },
                 { "SkiResort.Hub.TODAY[Busiest]", "Busiest lift" },
                 { "SkiResort.Hub.TODAY[Lunches]", "Lunches" },
-                { "SkiResort.Hub.TODAY_TIP[Lunches]", "Skiers who stopped for lunch in a lodge near a lift station today." },
+                { "SkiResort.Hub.TODAY_TIP[Lunches]", "Skiers who stopped for lunch in a lodge near a lift station today. No lunch starts after early afternoon." },
                 { "SkiResort.Hub.TODAY[Line]", "Longest line" },
                 { "SkiResort.Hub.TODAY[Events]", "Events" },
                 { "SkiResort.Hub.TODAY[NoEvents]", "Nothing unusual today." },
@@ -2262,7 +2266,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY[SomeTrail]", "A trail" },
                 { "SkiResort.Hub.TODAY_TIP[LocalUp]", "Grew up here and now skis black trails." },
                 { "SkiResort.Hub.SIGN_FOLD", "Welcome Sign" },
-                { "SkiResort.Hub.SIGN_TIP[Fold]", "The sign building alone, as its info panel shows it. The rows above count the whole ski area." },
+                { "SkiResort.Hub.SIGN_TIP[Fold]", "The sign building alone, as its info panel shows it. Not a term of the sum: Efficiency above counts the whole ski area." },
                 { "SkiResort.Hub.SIGN_ROW[Efficiency]", "Efficiency" },
                 { "SkiResort.Hub.SIGN_TIP[Efficiency]", "The Welcome Sign alone, now. The score above also counts its lodges and averages a day." },
                 { "SkiResort.Hub.SIGN_ROW[Staff]", "Staff" },
@@ -2279,6 +2283,11 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY_FMT[ClosedStopped]", "{N} closed · {M} stopped" },
                 { "SkiResort.Hub.TODAY_FMT[NightStopped]", "Closed for the night · {N} stopped" },
                 { "SkiResort.Hub.TODAY_FMT[AllClosedStopped]", "Closed · {N} stopped" },
+                { "SkiResort.Hub.TODAY_FMT[NoPower]", "No power: {N}" },   // the Lifts row when every stopped lift has no power: the lift list's word (D8)
+                { "SkiResort.Hub.TODAY_FMT[ClosedNoPower]", "{N} closed · no power: {M}" },
+                { "SkiResort.Hub.TODAY_FMT[NightNoPower]", "Closed for the night · no power: {N}" },
+                { "SkiResort.Hub.TODAY_FMT[AllClosedNoPower]", "Closed · no power: {N}" },
+                { "SkiResort.Hub.TODAY_FMT[AllOpenNoRiders]", "All open · {N} without riders" },   // every lift open, some get no skiers (LIFT_FEED NoWayIn / OnlyFromUnfed)
                 { "SkiResort.Hub.TODAY_FMT[OfTotal]", "{N} of {TOTAL}" },
                 // Groomed last night, of the trails the groomers can groom.
                 { "SkiResort.Hub.TODAY_FMT[GroomedOf]", "{N} of {TOTAL} groomable trails" },
@@ -2432,6 +2441,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_TICKETS_PRICE", "Lift ticket price now: {PRICE}" },
                 // The price line (PRICE = the slider price, WORD = a GUESTS_WORD).
                 { "SkiResort.Hub.MONEY_PRICE_LINE", "Ticket {PRICE} · {WORD}" },
+                { "SkiResort.Hub.MONEY_PRICE_LINE[Tram]", "Ticket {PRICE} · tram rides {FARE}" },   // summer with a tram running: the sightseeing fare, half the ticket (hubRules.sightseeingFare)
+                { "SkiResort.Hub.MONEY_PRICE_LINE[OffSeason]", "Ticket {PRICE} · off-season" },   // summer without a tram: nothing sells rides
                 // The season pass line (PRICE = the pass price) and the price / pass tooltip lines (N = 4, the pass limit in tickets).
                 // PRICE = the early price (the slider's). The [Demand] variant is drawn while the sale months are not known.
                 { "SkiResort.Hub.MONEY_PASS_LINE", "Season pass, early price {PRICE}" },
@@ -2539,14 +2550,15 @@ namespace SkiResortMod
                 { "SkiResort.Hub.HISTORY[Current]", "So far this month" },
                 { "SkiResort.Hub.HISTORY[CurrentSeason]", "So far this season" },
                 { "SkiResort.Hub.HISTORY[Gap]", "Nothing recorded" },
+                { "SkiResort.Hub.HISTORY[NoData]", "No data yet" },   // a chart head before its first whole month
                 { "SkiResort.Hub.HISTORY_TIP[Yoy]", "Year over year." },
                 { "SkiResort.Hub.HISTORY_TIP[Staff]", "The game's bill for buildings and wages, at the rate when the month closed." },
                 { "SkiResort.Hub.HISTORY_TIP[Chart]", "Faded bars are partial months. Hatched slots recorded nothing." },
                 { "SkiResort.Hub.HISTORY_MONTH", "{MONTH} {YEAR}" },
                 { "SkiResort.Hub.HISTORY_SEASON", "Ski season {FROM}/{TO}" },
                 { "SkiResort.Hub.HISTORY_SEASON_YEAR", "Ski season {YEAR}" },
-                { "SkiResort.Hub.HISTORY_HEAD[Guests]", "Guests, {MONTH}" },
-                { "SkiResort.Hub.HISTORY_HEAD[Net]", "Net, {MONTH}" },
+                { "SkiResort.Hub.HISTORY_HEAD[Guests]", "Guests, last full month" },
+                { "SkiResort.Hub.HISTORY_HEAD[Net]", "Net, last full month" },
                 { "SkiResort.Hub.HISTORY_TIP[Before]", "{MONTH} {YEAR}: {N}" },
                 // The History view's "This season so far" block (hubText.ts mirrors them)
                 { "SkiResort.Hub.HISTORY_SEASON[Head]", "This season so far" },

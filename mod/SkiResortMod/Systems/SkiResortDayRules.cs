@@ -113,6 +113,8 @@ namespace SkiResortMod.Systems
         public bool Capped, SinceLoad;
         public SkiDayTotals Yesterday;
         public readonly HashSet<long> Seen = new HashSet<long>();
+        /// <summary>the skiers of Seen already counted in NoLevel today (a skier counted at boarding gets its no-level mark at the top).</summary>
+        public readonly HashSet<long> NoLevelSeen = new HashSet<long>();
         public readonly Dictionary<long, SkiDayLift> Lifts = new Dictionary<long, SkiDayLift>();
         public readonly List<SkiDayEvent> Events = new List<SkiDayEvent>(SkiResortDayRules.EventsMax);
         public int MoreEvents;
@@ -133,11 +135,18 @@ namespace SkiResortMod.Systems
         /// <summary>The area's avalanche danger level at the last hourly pass (0..4), -1 = not read yet. Memory only.</summary>
         public int DangerSeen = -1;
 
-        /// <summary>A skier at its first top handoff of the day here. False when it was already counted today (or the set is full).</summary>
+        /// <summary>A skier at its first boarding of the day here, or
+        /// at a top handoff when it was never seen boarding. False when it was already counted today (or the set is full).</summary>
         public bool NoteSkier(long key, int level, bool board, bool tourist, bool hasLevel)
         {
             if (Seen.Contains(key))
+            {
+                // counted at its first boarding (SkiResortDaySystem.NoteBoardedSkier, hasLevel true); its first top handoff then
+                // adds only "no trail of its level from this top", once a day
+                if (!hasLevel && NoLevelSeen.Add(key))
+                    NoLevel[math.clamp(level, 0, SkiResortDayRules.LevelCount - 1)]++;
                 return false;
+            }
             if (Seen.Count >= SkiResortDayRules.SkierSetCap)
             {
                 Capped = true;
@@ -147,7 +156,7 @@ namespace SkiResortMod.Systems
             int l = math.clamp(level, 0, SkiResortDayRules.LevelCount - 1);
             Skiers++;
             Levels[l]++;
-            if (!hasLevel)
+            if (!hasLevel && NoLevelSeen.Add(key))
                 NoLevel[l]++;
             if (board)
                 Boarders++;
@@ -303,6 +312,7 @@ namespace SkiResortMod.Systems
             Capped = false;
             SinceLoad = sinceLoad;
             Seen.Clear();
+            NoLevelSeen.Clear();
             Lifts.Clear();
             Events.Clear();
             MoreEvents = 0;
@@ -413,11 +423,31 @@ namespace SkiResortMod.Systems
         public static bool InLiftHours(double hour, bool nightRunOpen) =>
             hour >= LiftsOpenHour && hour < (nightRunOpen ? NightCloseHour : CloseHour);
 
-        /// <summary>"Groomed last night" counts grooming since yesterday's close (CloseHour of the previous ledger day).</summary>
-        public static long GroomWindowStart(long dayStart) => dayStart - HoldFrames(RollHour + 24.0 - CloseHour);
+        /// <summary>the nights split at midday. The snow model grooms only in the dark (TrailSnowRules, the first dark step
+        /// after its plan gap), and in early winter the dark comes before the 16:30 close: a window from the close read "0 of 4" while
+        /// the groomers drove. Midday lies between any two nights, so a stamp belongs to the night it was made in.</summary>
+        public const double GroomSplitHour = 12.0;
 
-        /// <summary>"Grooming tonight" counts grooming since today's close (CloseHour of this ledger day): the night shift after the lifts close.</summary>
-        public static long GroomTonightStart(long dayStart) => dayStart + HoldFrames(CloseHour - RollHour);
+        /// <summary>"Groomed last night" counts grooming from yesterday's midday to today's (GroomSplitHour): the night before this day.</summary>
+        public static long GroomWindowStart(long dayStart) => dayStart - HoldFrames(RollHour + 24.0 - GroomSplitHour);
+
+        /// <summary>"Grooming tonight" counts grooming since today's midday (GroomSplitHour): this evening's and tonight's passes.</summary>
+        public static long GroomTonightStart(long dayStart) => dayStart + HoldFrames(GroomSplitHour - RollHour);
+
+        /// <summary>a calendar jump of more than this many game days (TimeSystem year + normalizedDate, in days of the year's
+        /// daysPerYear) inside one frame day is a new day. A ledger day moves the calendar by one game day at most (a month under the
+        /// vanilla TimeSettingsPrefab m_DaysPerYear 12); a date set by a mod or a test (July to October) moved the calendar but not the
+        /// frame, and July's events stood in October's card.</summary>
+        public const double DateJumpDays = 1.5;
+
+        /// <summary>The calendar moved more than DateJumpDays game days since the ledger day began (either way). Unknown (not finite) or
+        /// no days per year: false.</summary>
+        public static bool DateJumped(double yearsAtDayStart, double yearsNow, int daysPerYear)
+        {
+            if (daysPerYear <= 0 || double.IsNaN(yearsAtDayStart) || double.IsInfinity(yearsAtDayStart) || double.IsNaN(yearsNow) || double.IsInfinity(yearsNow))
+                return false;
+            return Math.Abs(yearsNow - yearsAtDayStart) * daysPerYear > DateJumpDays;
+        }
 
         /// <summary>The Today card's grooming row reads tonight's shift once the area's lifts closed after a day with rides (the hour past the
         /// area's close: <paramref name="nightRunOpen"/> picks NightCloseHour), else last night's. The hub's twin: TodayCard groomTonight

@@ -6,7 +6,7 @@ a01-start-card-1080 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; 
 a01-start-card-1080 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a01-start-card-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a01-start-card-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a01-start-card-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a01-start-card-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a01-start-card-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a01-start-card-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a01-start-card-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -32,7 +32,7 @@ a01-start-card-2160 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; 
 a01-start-card-2160 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a01-start-card-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a01-start-card-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a01-start-card-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a01-start-card-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a01-start-card-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a01-start-card-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a01-start-card-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -89,7 +89,7 @@ a03-attraction-1080 | control | problemSlot.problemClickable "Lift 2: no power" 
 a03-attraction-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a03-attraction-1080 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a03-attraction-1080 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a03-attraction-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a03-attraction-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -103,7 +103,7 @@ a03-attraction-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" 
 a03-attraction-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a03-attraction-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a03-attraction-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a03-attraction-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -135,7 +135,7 @@ a03-attraction-2160 | control | problemSlot.problemClickable "Lift 2: no power" 
 a03-attraction-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a03-attraction-2160 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a03-attraction-2160 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a03-attraction-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a03-attraction-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -149,7 +149,7 @@ a03-attraction-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" 
 a03-attraction-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a03-attraction-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a03-attraction-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a03-attraction-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -181,7 +181,7 @@ a04-attraction-fold0-1080 | control | problemSlot.problemClickable "Lift 2: no p
 a04-attraction-fold0-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a04-attraction-fold0-1080 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-1080 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a04-attraction-fold0-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a04-attraction-fold0-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -195,7 +195,7 @@ a04-attraction-fold0-1080 | control | dockChip.dockChipOn.h-selected "Trail inte
 a04-attraction-fold0-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a04-attraction-fold0-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a04-attraction-fold0-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a04-attraction-fold0-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -227,7 +227,7 @@ a04-attraction-fold0-2160 | control | problemSlot.problemClickable "Lift 2: no p
 a04-attraction-fold0-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a04-attraction-fold0-2160 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-2160 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a04-attraction-fold0-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a04-attraction-fold0-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -241,7 +241,7 @@ a04-attraction-fold0-2160 | control | dockChip.dockChipOn.h-selected "Trail inte
 a04-attraction-fold0-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a04-attraction-fold0-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a04-attraction-fold0-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a04-attraction-fold0-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -273,7 +273,7 @@ a05-attraction-fold1-1080 | control | problemSlot.problemClickable "Lift 2: no p
 a05-attraction-fold1-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a05-attraction-fold1-1080 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-1080 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a05-attraction-fold1-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a05-attraction-fold1-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -286,7 +286,7 @@ a05-attraction-fold1-1080 | control | dockChip.dockChipOn.h-selected "Trail inte
 a05-attraction-fold1-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a05-attraction-fold1-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a05-attraction-fold1-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a05-attraction-fold1-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -318,7 +318,7 @@ a05-attraction-fold1-2160 | control | problemSlot.problemClickable "Lift 2: no p
 a05-attraction-fold1-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a05-attraction-fold1-2160 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-2160 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a05-attraction-fold1-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a05-attraction-fold1-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -331,7 +331,7 @@ a05-attraction-fold1-2160 | control | dockChip.dockChipOn.h-selected "Trail inte
 a05-attraction-fold1-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a05-attraction-fold1-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a05-attraction-fold1-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a05-attraction-fold1-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -363,7 +363,7 @@ a06-attraction-fold2-1080 | control | problemSlot.problemClickable "Lift 2: no p
 a06-attraction-fold2-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a06-attraction-fold2-1080 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-1080 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a06-attraction-fold2-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a06-attraction-fold2-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -377,7 +377,7 @@ a06-attraction-fold2-1080 | control | dockChip.dockChipOn.h-selected "Trail inte
 a06-attraction-fold2-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a06-attraction-fold2-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a06-attraction-fold2-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a06-attraction-fold2-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -409,7 +409,7 @@ a06-attraction-fold2-2160 | control | problemSlot.problemClickable "Lift 2: no p
 a06-attraction-fold2-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a06-attraction-fold2-2160 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-2160 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a06-attraction-fold2-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a06-attraction-fold2-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -423,7 +423,7 @@ a06-attraction-fold2-2160 | control | dockChip.dockChipOn.h-selected "Trail inte
 a06-attraction-fold2-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a06-attraction-fold2-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a06-attraction-fold2-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a06-attraction-fold2-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -455,7 +455,7 @@ a07-runs-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20
 a07-runs-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-1080 | control | tile.tileOn.h-selected "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
-a07-runs-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a07-runs-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -486,7 +486,7 @@ a07-runs-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22
 a07-runs-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a07-runs-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a07-runs-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a07-runs-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -519,7 +519,7 @@ a07-runs-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20
 a07-runs-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-2160 | control | tile.tileOn.h-selected "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
-a07-runs-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a07-runs-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -550,7 +550,7 @@ a07-runs-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22
 a07-runs-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a07-runs-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a07-runs-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a07-runs-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -583,7 +583,7 @@ a08-lifts-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=2
 a08-lifts-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08-lifts-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08-lifts-1080 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a08-lifts-1080 | control | tile.tileOn.h-selected "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a08-lifts-1080 | control | tile.tileOn.h-selected "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08-lifts-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08-lifts-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08-lifts-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -599,7 +599,7 @@ a08-lifts-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=2
 a08-lifts-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a08-lifts-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a08-lifts-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a08-lifts-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a08-lifts-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -632,7 +632,7 @@ a08-lifts-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=2
 a08-lifts-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08-lifts-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08-lifts-2160 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a08-lifts-2160 | control | tile.tileOn.h-selected "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a08-lifts-2160 | control | tile.tileOn.h-selected "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08-lifts-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08-lifts-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08-lifts-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -648,7 +648,7 @@ a08-lifts-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=2
 a08-lifts-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a08-lifts-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a08-lifts-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a08-lifts-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a08-lifts-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -681,7 +681,7 @@ a08b-buildings-1080 | control | problemSlot.problemClickable "Lift 2: no power" 
 a08b-buildings-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08b-buildings-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | tile.tileOn.h-selected "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -701,7 +701,7 @@ a08b-buildings-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" 
 a08b-buildings-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08b-buildings-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a08b-buildings-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a08b-buildings-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a08b-buildings-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08b-buildings-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08b-buildings-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -733,7 +733,7 @@ a08b-buildings-2160 | control | problemSlot.problemClickable "Lift 2: no power" 
 a08b-buildings-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08b-buildings-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | tile.tileOn.h-selected "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -753,7 +753,7 @@ a08b-buildings-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" 
 a08b-buildings-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08b-buildings-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a08b-buildings-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a08b-buildings-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a08b-buildings-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08b-buildings-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08b-buildings-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -785,7 +785,7 @@ a08c-buildings-folds-1080 | control | problemSlot.problemClickable "Lift 2: no p
 a08c-buildings-folds-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08c-buildings-folds-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | tile.tileOn.h-selected "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -802,7 +802,7 @@ a08c-buildings-folds-1080 | control | dockChip.dockChipOn.h-selected "Trail inte
 a08c-buildings-folds-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08c-buildings-folds-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a08c-buildings-folds-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a08c-buildings-folds-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08c-buildings-folds-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08c-buildings-folds-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -835,7 +835,7 @@ a08c-buildings-folds-2160 | control | problemSlot.problemClickable "Lift 2: no p
 a08c-buildings-folds-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08c-buildings-folds-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | tile.tileOn.h-selected "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -852,7 +852,7 @@ a08c-buildings-folds-2160 | control | dockChip.dockChipOn.h-selected "Trail inte
 a08c-buildings-folds-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08c-buildings-folds-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a08c-buildings-folds-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a08c-buildings-folds-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08c-buildings-folds-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08c-buildings-folds-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -885,7 +885,7 @@ a09-guests-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=
 a09-guests-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a09-guests-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a09-guests-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | tile.tileOn.h-selected "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -900,7 +900,7 @@ a09-guests-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=
 a09-guests-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a09-guests-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a09-guests-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a09-guests-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -933,7 +933,7 @@ a09-guests-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=
 a09-guests-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a09-guests-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a09-guests-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | tile.tileOn.h-selected "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -948,7 +948,7 @@ a09-guests-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=
 a09-guests-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a09-guests-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a09-guests-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a09-guests-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -981,7 +981,7 @@ a10-finances-1080 | control | problemSlot.problemClickable "Lift 2: no power" | 
 a10-finances-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a10-finances-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a10-finances-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | tile.tileOn.tileWide.h-selected "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -994,7 +994,7 @@ a10-finances-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | 
 a10-finances-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a10-finances-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a10-finances-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a10-finances-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -1025,7 +1025,7 @@ a10-finances-2160 | control | problemSlot.problemClickable "Lift 2: no power" | 
 a10-finances-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a10-finances-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a10-finances-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | tile.tileOn.tileWide.h-selected "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -1038,7 +1038,7 @@ a10-finances-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | 
 a10-finances-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a10-finances-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a10-finances-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a10-finances-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -1069,7 +1069,7 @@ a11-history-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h
 a11-history-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a11-history-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a11-history-1080 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a11-history-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a11-history-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a11-history-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a11-history-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a11-history-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1080,7 +1080,7 @@ a11-history-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | h
 a11-history-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a11-history-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a11-history-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a11-history-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a11-history-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -1112,7 +1112,7 @@ a11-history-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h
 a11-history-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a11-history-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a11-history-2160 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a11-history-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a11-history-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a11-history-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a11-history-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a11-history-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1123,7 +1123,7 @@ a11-history-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | h
 a11-history-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a11-history-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a11-history-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a11-history-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a11-history-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -1155,7 +1155,7 @@ a12-tab-lifts-1080 | control | problemSlot.problemClickable "Lift 2: no power" |
 a12-tab-lifts-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a12-tab-lifts-1080 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a12-tab-lifts-1080 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a12-tab-lifts-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a12-tab-lifts-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1167,7 +1167,7 @@ a12-tab-lifts-1080 | control | buildTile "Base1" | h=56; pad=8 0 0 0; font=14; r
 a12-tab-lifts-1080 | control | buildTile "Top2" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a12-tab-lifts-1080 | control | buildTile "Lift line3" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a12-tab-lifts-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a12-tab-lifts-1080 | control | famButton.famButtonOn.h-selected "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a12-tab-lifts-1080 | control | famButton.famButtonOn.h-selected "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-1080 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a12-tab-lifts-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a12-tab-lifts-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -1200,7 +1200,7 @@ a12-tab-lifts-2160 | control | problemSlot.problemClickable "Lift 2: no power" |
 a12-tab-lifts-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a12-tab-lifts-2160 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a12-tab-lifts-2160 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a12-tab-lifts-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a12-tab-lifts-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1212,7 +1212,7 @@ a12-tab-lifts-2160 | control | buildTile "Base1" | h=56; pad=8 0 0 0; font=14; r
 a12-tab-lifts-2160 | control | buildTile "Top2" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a12-tab-lifts-2160 | control | buildTile "Lift line3" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a12-tab-lifts-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a12-tab-lifts-2160 | control | famButton.famButtonOn.h-selected "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a12-tab-lifts-2160 | control | famButton.famButtonOn.h-selected "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-2160 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a12-tab-lifts-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a12-tab-lifts-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -1245,7 +1245,7 @@ a13-tab-runs-1080 | control | problemSlot.problemClickable "Lift 2: no power" | 
 a13-tab-runs-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a13-tab-runs-1080 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a13-tab-runs-1080 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a13-tab-runs-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a13-tab-runs-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1259,7 +1259,7 @@ a13-tab-runs-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | 
 a13-tab-runs-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a13-tab-runs-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a13-tab-runs-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a13-tab-runs-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -1291,7 +1291,7 @@ a13-tab-runs-2160 | control | problemSlot.problemClickable "Lift 2: no power" | 
 a13-tab-runs-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a13-tab-runs-2160 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a13-tab-runs-2160 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a13-tab-runs-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a13-tab-runs-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1305,7 +1305,7 @@ a13-tab-runs-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | 
 a13-tab-runs-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a13-tab-runs-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a13-tab-runs-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a13-tab-runs-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -1337,7 +1337,7 @@ a14-tab-buildings-1080 | control | problemSlot.problemClickable "Lift 2: no powe
 a14-tab-buildings-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a14-tab-buildings-1080 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a14-tab-buildings-1080 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a14-tab-buildings-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a14-tab-buildings-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1354,7 +1354,7 @@ a14-tab-buildings-1080 | control | buildTile "Merge" | h=56; pad=8 0 0 0; font=1
 a14-tab-buildings-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a14-tab-buildings-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-1080 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a14-tab-buildings-1080 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a14-tab-buildings-1080 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -1385,7 +1385,7 @@ a14-tab-buildings-2160 | control | problemSlot.problemClickable "Lift 2: no powe
 a14-tab-buildings-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a14-tab-buildings-2160 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a14-tab-buildings-2160 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a14-tab-buildings-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a14-tab-buildings-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1402,7 +1402,7 @@ a14-tab-buildings-2160 | control | buildTile "Merge" | h=56; pad=8 0 0 0; font=1
 a14-tab-buildings-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a14-tab-buildings-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-2160 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a14-tab-buildings-2160 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a14-tab-buildings-2160 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -1451,7 +1451,7 @@ a15-problems-1080 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; ra
 a15-problems-1080 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a15-problems-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a15-problems-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a15-problems-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a15-problems-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a15-problems-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a15-problems-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -1501,7 +1501,7 @@ a15-problems-2160 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; ra
 a15-problems-2160 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a15-problems-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a15-problems-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a15-problems-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a15-problems-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a15-problems-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a15-problems-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -1533,7 +1533,7 @@ a16-areas-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=2
 a16-areas-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a16-areas-1080 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a16-areas-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a16-areas-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1551,7 +1551,7 @@ a16-areas-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=2
 a16-areas-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a16-areas-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a16-areas-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a16-areas-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -1584,7 +1584,7 @@ a16-areas-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=2
 a16-areas-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a16-areas-2160 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a16-areas-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a16-areas-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1602,7 +1602,7 @@ a16-areas-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=2
 a16-areas-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a16-areas-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a16-areas-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a16-areas-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -1635,7 +1635,7 @@ a17-merge-card-1080 | control | problemSlot.problemClickable "Lift 2: no power" 
 a17-merge-card-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a17-merge-card-1080 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a17-merge-card-1080 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a17-merge-card-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a17-merge-card-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1652,7 +1652,7 @@ a17-merge-card-1080 | control | buildTile "Merge" | h=56; pad=8 0 0 0; font=14; 
 a17-merge-card-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a17-merge-card-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-1080 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a17-merge-card-1080 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a17-merge-card-1080 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -1684,7 +1684,7 @@ a17-merge-card-2160 | control | problemSlot.problemClickable "Lift 2: no power" 
 a17-merge-card-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a17-merge-card-2160 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a17-merge-card-2160 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a17-merge-card-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a17-merge-card-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1701,7 +1701,7 @@ a17-merge-card-2160 | control | buildTile "Merge" | h=56; pad=8 0 0 0; font=14; 
 a17-merge-card-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a17-merge-card-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-2160 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a17-merge-card-2160 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a17-merge-card-2160 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -1733,7 +1733,7 @@ a18-planner-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h
 a18-planner-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-1080 | control | tile.tileOn.h-selected "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
-a18-planner-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a18-planner-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1776,7 +1776,7 @@ a18-planner-1080 | control | h-iconbtn.rowPen #5 | h=22; pad=0 0 0 0; font=14; r
 a18-planner-1080 | control | buildTile.buildTileActive.h-selected "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a18-planner-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a18-planner-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a18-planner-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a18-planner-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a18-planner-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a18-planner-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -1811,7 +1811,7 @@ a18-planner-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h
 a18-planner-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-2160 | control | tile.tileOn.h-selected "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
-a18-planner-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a18-planner-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1854,7 +1854,7 @@ a18-planner-2160 | control | h-iconbtn.rowPen #5 | h=22; pad=0 0 0 0; font=14; r
 a18-planner-2160 | control | buildTile.buildTileActive.h-selected "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a18-planner-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a18-planner-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a18-planner-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a18-planner-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a18-planner-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a18-planner-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -2020,7 +2020,7 @@ a19-runs-big-1080 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; ra
 a19-runs-big-1080 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a19-runs-big-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a19-runs-big-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a19-runs-big-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a19-runs-big-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a19-runs-big-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -2184,7 +2184,7 @@ a19-runs-big-2160 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; ra
 a19-runs-big-2160 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a19-runs-big-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a19-runs-big-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a19-runs-big-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a19-runs-big-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a19-runs-big-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -2217,7 +2217,7 @@ a20-tip-status-1080 | control | problemSlot.problemClickable "Lift 2: no power" 
 a20-tip-status-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a20-tip-status-1080 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a20-tip-status-1080 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a20-tip-status-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a20-tip-status-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -2231,7 +2231,7 @@ a20-tip-status-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" 
 a20-tip-status-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a20-tip-status-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a20-tip-status-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a20-tip-status-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -2263,7 +2263,7 @@ a20-tip-status-2160 | control | problemSlot.problemClickable "Lift 2: no power" 
 a20-tip-status-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a20-tip-status-2160 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a20-tip-status-2160 | control | tile "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a20-tip-status-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a20-tip-status-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -2277,7 +2277,7 @@ a20-tip-status-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" 
 a20-tip-status-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a20-tip-status-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a20-tip-status-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a20-tip-status-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -2309,7 +2309,7 @@ a21-trail-map-1080 | control | problemSlot.problemClickable "Lift 2: no power" |
 a21-trail-map-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a21-trail-map-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-1080 | control | tile.tileOn.h-selected "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
-a21-trail-map-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a21-trail-map-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -2340,7 +2340,7 @@ a21-trail-map-1080 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; r
 a21-trail-map-1080 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a21-trail-map-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a21-trail-map-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a21-trail-map-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a21-trail-map-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a21-trail-map-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a21-trail-map-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -2388,7 +2388,7 @@ a21-trail-map-2160 | control | problemSlot.problemClickable "Lift 2: no power" |
 a21-trail-map-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a21-trail-map-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-2160 | control | tile.tileOn.h-selected "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
-a21-trail-map-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a21-trail-map-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -2419,7 +2419,7 @@ a21-trail-map-2160 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; r
 a21-trail-map-2160 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a21-trail-map-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a21-trail-map-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a21-trail-map-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a21-trail-map-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a21-trail-map-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a21-trail-map-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -2467,7 +2467,7 @@ a22-trail-map-panorama-1080 | control | problemSlot.problemClickable "Lift 2: no
 a22-trail-map-panorama-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-1080 | control | tile.tileOn.h-selected "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
-a22-trail-map-panorama-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a22-trail-map-panorama-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -2498,7 +2498,7 @@ a22-trail-map-panorama-1080 | control | buildTile "Trees" | h=56; pad=8 0 0 0; f
 a22-trail-map-panorama-1080 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a22-trail-map-panorama-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a22-trail-map-panorama-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a22-trail-map-panorama-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a22-trail-map-panorama-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -2554,7 +2554,7 @@ a22-trail-map-panorama-2160 | control | problemSlot.problemClickable "Lift 2: no
 a22-trail-map-panorama-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-2160 | control | tile.tileOn.h-selected "4 / 5Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
-a22-trail-map-panorama-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a22-trail-map-panorama-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -2585,7 +2585,7 @@ a22-trail-map-panorama-2160 | control | buildTile "Trees" | h=56; pad=8 0 0 0; f
 a22-trail-map-panorama-2160 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a22-trail-map-panorama-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a22-trail-map-panorama-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a22-trail-map-panorama-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a22-trail-map-panorama-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-

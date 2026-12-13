@@ -2033,6 +2033,30 @@ namespace ResortBatch
             Eq(BitConverter.SingleToInt32Bits(HubRules.LiftCapacityShown(float.NaN, true)), BitConverter.SingleToInt32Bits(float.NaN), w,
                "HK-1 LiftCapacityShown passes any float through untouched when it carries (NaN bits)");
 
+            // HK-r146 (D1) a lift the player closed, a storm hold, debris, a ruin, a blocked top or a timed opening adds no capacity; the
+            // night keeps it (what opens at the first chair). Every closedWhy against the Lifts tile's open rule: a lift that adds capacity
+            // either takes riders now or is closed only for the night.
+            foreach (LiftClosedWhy why in (LiftClosedWhy[])Enum.GetValues(typeof(LiftClosedWhy)))
+            {
+                bool keeps = why == LiftClosedWhy.None || why == LiftClosedWhy.Night;
+                Eq(HubRules.LiftCapacityNow(1440f, why), keeps ? 1440f : -1f, w, "HK-r146 LiftCapacityNow(1440, " + why + ")");
+                Eq(HubRules.LiftCapacityNow(-1f, why), -1f, w, "HK-r146 a lift that carries nothing stays −1 (" + why + ")");
+                bool open = HubRules.LiftCarriesNow(0, true, why);
+                Check((HubRules.LiftCapacityNow(1440f, why) >= 0f) == (open || why == LiftClosedWhy.Night), w,
+                      "HK-r146 capacity counts exactly the tile's open lifts plus the night (" + why + ")");
+            }
+            // a November field figure: 2,575 + 1,951 + 2,560 + 1,973 open = 9,059; the player-closed tram's 1,734 does not add
+            float novSum = 0f;
+            float[] nov = { 2575f, 1734f, 1951f, 2560f, 1973f };
+            LiftClosedWhy[] novWhy = { LiftClosedWhy.None, LiftClosedWhy.Player, LiftClosedWhy.None, LiftClosedWhy.None, LiftClosedWhy.None };
+            for (int i = 0; i < nov.Length; i++)
+            {
+                float c = HubRules.LiftCapacityNow(nov[i], novWhy[i]);
+                if (c >= 0f)
+                    novSum += c;
+            }
+            Eq(novSum, 9059f, w, "HK-r146 the r140 November total reads the lifts that carry: 9,059 skiers/h");
+
             // HK-2 the status of a held lift (unchanged)
             Eq(HubRules.LiftStatusOf(0, false), HubLiftStatus.NoPower, w, "HK-2 LiftStatusOf(0, false)");
             Eq(HubRules.LiftStatusOf(0, true), HubLiftStatus.Running, w, "HK-2 LiftStatusOf(0, true)");

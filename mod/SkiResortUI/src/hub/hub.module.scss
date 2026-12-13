@@ -1388,11 +1388,22 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--activeColorNormal);
 }
 
+// r146: one highlight style per role. The KPI strip picks the VIEW (.tileOn: the blue fill); the family bar is the build drawer's tab,
+// so the open family reads as a tab (the text color, the hover tone, an accent edge on top toward the drawer) and never as a second
+// selected view (both wore the blue fill, and the strip and the bar seemed to disagree about the page).
 .famButtonOn,
 .famButtonOn:hover {
   color: var(--normalTextColor);
-  background-color: rgba(0, 0, 0, 0);
-  background-image: linear-gradient(var(--gradientHighlightStart), var(--gradientHighlightEnd));
+  background-color: var(--hoverColorNormal);
+}
+
+.famOnBar {
+  position: absolute;
+  left: 0rem;
+  right: 0rem;
+  top: 0rem;
+  height: 3rem;
+  background-color: var(--accentColorNormal);
 }
 
 // A family without tiles (no item imported yet, the snow sheds before r24): drawn, inert, its icon dimmed (a glyph, so the opacity rule
@@ -2179,6 +2190,15 @@ $tabH: calc(24rem * var(--fontScale));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+// r146 (D14): the band row's "show on the map" mark (the header's MapMarker), at the row end, never shrinking the text first
+.problemShow {
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  margin-left: 0.35em;
 }
 
 .problemDim {
