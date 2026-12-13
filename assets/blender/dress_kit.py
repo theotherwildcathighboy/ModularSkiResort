@@ -20,6 +20,8 @@ Build report: docs/research/art/assets-2026-10/build/dress-kit.md.
     blender ... --python dress_kit.py -- --settings-proof     (FS12: write_settings byte identity)
     blender ... --python dress_kit.py -- --variants           (kit color variants: stage / table / kit manifests)
     blender ... --python dress_kit.py -- --variant-surgery <ImportedData>   (S1, game closed)
+    blender ... --python dress_kit.py -- --out ../import/props/B --empties [--placeholders <import dir>]
+        (r136: the empty racks R0 / W0 on the shipped atlas, export_empties)
 
 THE KIT (8 parts, 11 meshes). Prefab-local meters: x lateral, y up, z out / front.
     SkiDressSkiRackB / V2B / V3B   A-frame rack, 3 loadouts     cs2_bldg.ski_rack_frame + ski_gear
@@ -203,13 +205,16 @@ BY_CODE = {p["code"]: p for p in PROPS}
 #: swap racks in summer. NOT in PROPS (the shipped kit, its atlas and its tests stay as they are): built for previews only
 #: (assemble(props=PROPS + EMPTY_PROPS)). Joining the kit is an import decision: the frames are rigid copies of R1 / W1's
 #: canonical bars, so they add no texel owner (to prove on the export: every shipped map byte-identical).
+#: r136 (DECISIONS 902): shipped. export_empties cuts them from the shipped R1 / W1 FBX (gear islands dropped, the frame keeps
+#: the shipped UVs: the current builder does not reproduce the shipped layout), W0's pegs on the rail's texels; no bake, the
+#: atlas untouched. SkiRackSeasonSystem stands them out of season (rows: none, code-placed).
 EMPTY_PROPS = (
     dict(code="R0", name="SkiDressSkiRackEmptyB", obj="SkiDressSkiRackEmpty", part="SkiDressSkiRack",
          cap=900, kind="ground", colour=None, variant=0,
-         builder="as R1, no gear (the frame alone)", rows="summer swap for R1 / R2 / R3 (code round)"),
+         builder="as R1, no gear (the frame alone)", rows="none: SkiRackSeasonSystem stands it for R1 / R2 / R3 out of season"),
     dict(code="W0", name="SkiDressSkiRackWallEmptyB", obj="SkiDressSkiRackWallEmpty", part="SkiDressSkiRackWall",
          cap=450, kind="ground", colour=None, variant=0,
-         builder="as W1, no gear (legs + rails)", rows="summer swap for W1 / W2 (code round)"),
+         builder="as W1, no gear (legs + rails) + 10 pegs (PEG)", rows="none: SkiRackSeasonSystem stands it for W1 / W2 out of season"),
 )
 EMPTY_CODES = {p["code"] for p in EMPTY_PROPS}
 
@@ -250,6 +255,10 @@ WALL_LOADOUTS = {
 AF = dict(slots=8, h=1.20, spread=0.40, bar=0.035, pitch=0.20, zb=0.35)
 # wall rack = cs2_liftdress.ski_rack defaults on a 3.0 m run (x0 -1.5, x1 1.5, y 0, z0 0)
 WR = dict(x0=-1.5, x1=1.5, y=0.0, z0=0.0, h=1.30, stand_off=0.40, side=-1.0)
+#: r136 (DECISIONS 902 "add pegs to the empty wall rack so it reads as a rack, not a bare trestle"): W0's pegs. One square
+#: galvanized peg at every slot boundary of W1's loadout (the slot math of wall_pose), out of the top rail on the gear side,
+#: tilted up so a ski tip rests between two of them. The root sits `root_in` inside the rail (its root face is dropped).
+PEG = dict(w=0.03, length=0.16, tilt_deg=12.0, root_in=0.01, rail_half=0.02)
 
 # hero parts (prop-local Blender meters, wall plane y = 0, prop toward -y = prefab +Z)
 HOSE = dict(r=0.30, w=0.18, plate=0.70, plate_t=0.02, coil_r=0.25, hose_r=0.022, cz=0.35)
@@ -1206,6 +1215,30 @@ def build_aframe(code, lib, gear):
     return parts
 
 
+def wall_pegs(code):
+    """r136: the empty wall rack's pegs (PEG): one box per slot boundary of W1's loadout (wall_pose's slot math), along the
+    gear side's out direction tilted up by PEG tilt_deg, root `root_in` inside the top rail (root face dropped). ONE part
+    `<code>_pegs` (galv, no share key, no hi twin). It owns no texels: export_empties maps its faces into the shipped rail's
+    top face (peg_uvs_on), so the shipped kit atlas stays byte-identical."""
+    n = len(WALL_LOADOUTS["W1"])
+    pitch = (WR["x1"] - WR["x0"] - 0.30) / n
+    zt = WR["z0"] + WR["h"]
+    sg = -1.0 if WR["side"] < 0.0 else 1.0
+    t = math.radians(PEG["tilt_deg"])
+    d = Vector((0.0, sg * math.cos(t), math.sin(t)))
+    lat = Vector((1.0, 0.0, 0.0))
+    up = d.cross(lat).normalized()
+    if up.z < 0.0:
+        up = -up
+    lm = LowMesh()
+    for i in range(n + 1):
+        x = WR["x0"] + 0.15 + i * pitch
+        root = Vector((x, WR["y"] + sg * (PEG["rail_half"] - PEG["root_in"]), zt))
+        lm.box(root + d * (0.5 * PEG["length"]), (d, lat, up),
+               (0.5 * PEG["length"], 0.5 * PEG["w"], 0.5 * PEG["w"]), drop=("-X",))
+    return Part(lm.obj(f"{code}_pegs"), "galv", code, "pegs", key=None, w=FRAME_W)
+
+
 def build_wall_rack(code, lib, gear):
     """Wall rack variant `code`: cs2_liftdress.ski_rack's legs + rails (pairs 0: frame only) and the loadout placed with
     the builder's slot math. Feet on z 0."""
@@ -1240,6 +1273,8 @@ def build_wall_rack(code, lib, gear):
     for i, gk in enumerate(load):
         F, T = wall_pose(i, len(load))
         gear.place(code, f"w{i}", gk, F, T, parts)
+    if code in EMPTY_CODES:
+        parts.append(wall_pegs(code))
     bpy.context.view_layer.update()
     # r130: an empty rack drops by the frame's own lowest point; the preview proves it equals the loaded rack's drop
     zmin = min(float(_world_co(p.obj)[:, 2].min()) for p in parts)
@@ -3732,6 +3767,284 @@ def export(out_root, preview_dir=None, review=False, staging=True, subobj=True, 
     return kit
 
 
+# ======================================================================================
+# r136: the empty racks R0 / W0 on the shipped atlas (DECISIONS 902)
+# ======================================================================================
+
+#: the kit's shipped maps (the owner's PNGs, as imported): the empty racks draw these
+SHIPPED_OWNER_DIR = os.path.join(IMPORT_ROOT, "props", LETTER, OWNER)
+#: the surface slots of a kit mesh -> the owner's map (tools/surface-shares.json rows, tools/surface-retarget.js --set)
+SURFACE_SLOTS = {"_BaseColorMap": "BaseColor", "_NormalMap": "Normal", "_MaskMap": "MaskMap", "_ControlMask": "ControlMask"}
+
+
+#: the shipped prop each empty rack is cut from (its frame islands keep the shipped UVs, so they sample the kit atlas as shipped)
+EMPTY_SOURCE = {"R0": ("R1", "SkiDressSkiRackB"), "W0": ("W1", "SkiDressSkiRackWallB")}
+#: a shipped island is frame when every vertex lies this close to the rebuilt empty frame, and the kept islands must cover it
+EMPTY_FRAME_TOL_M = 0.002
+
+
+def _shipped_prop(name, ref_co):
+    """The shipped LOD0 FBX of kit prop `name` back in the authoring frame (meters, Z up, the prop's pivot at the origin).
+    export_fbx baked (x, y, z) -> (x, z, -y) x 100 into the vertices; the frame is the candidate that puts `ref_co` (the rebuilt
+    frame, authoring frame) closest onto the mesh (the candidates cover the importer reading the axes either way). Its one UV
+    layer (the shipped UVUnique, as the FBX holds it) is renamed UNIQUE_NAME. Returns (object, frame label)."""
+    from mathutils import kdtree
+    fbx = os.path.join(os.path.dirname(SHIPPED_OWNER_DIR), name, f"{name}.fbx")
+    if not os.path.isfile(fbx):
+        raise RuntimeError(f"the shipped {fbx} is missing (git-ignored: copy it from the main checkout)")
+    new = cs2_validate.import_fbx_temp(fbx)
+    meshes = [o for o in new if o.type == "MESH"]
+    cs2_validate.remove_objects([o for o in new if o.type != "MESH"])
+    if len(meshes) != 1 or len(meshes[0].data.uv_layers) != 1:
+        raise RuntimeError(f"{fbx}: expected one mesh with one UV layer")
+    o = meshes[0]
+    o.data.transform(o.matrix_world)
+    o.matrix_world = Matrix.Identity(4)
+    raw = np.array([v.co[:] for v in o.data.vertices], dtype=np.float64)
+    cands = {"cm Y-up": Matrix.Rotation(math.radians(90.0), 4, "X") @ Matrix.Scale(0.01, 4),
+             "cm Z-up": Matrix.Scale(0.01, 4), "m Y-up": Matrix.Rotation(math.radians(90.0), 4, "X"),
+             "m Z-up": Matrix.Identity(4)}
+    best = None
+    for label, M in cands.items():
+        R = np.array(M.to_3x3())
+        co = raw @ R.T
+        kd = kdtree.KDTree(len(co))
+        for i, c in enumerate(co):
+            kd.insert(c, i)
+        kd.balance()
+        dev = max(kd.find(Vector(r))[2] for r in ref_co)
+        if best is None or dev < best[0]:
+            best = (dev, label, M)
+    o.data.transform(best[2])
+    o.data.update()
+    o.data.uv_layers[0].name = UNIQUE_NAME
+    o.name = o.data.name = f"{name}__shipped"
+    return o, best[1]
+
+
+def _face_islands(me):
+    """Face index lists of the connected pieces of `me` (faces sharing a vertex)."""
+    parent = list(range(len(me.vertices)))
+
+    def find(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+    for p in me.polygons:
+        r0 = find(p.vertices[0])
+        for v in p.vertices[1:]:
+            r = find(v)
+            if r != r0:
+                parent[r] = r0
+    out = {}
+    for p in me.polygons:
+        out.setdefault(find(p.vertices[0]), []).append(p.index)
+    return list(out.values())
+
+
+def cut_empty_from_shipped(code, name):
+    """The empty rack `code` (R0 / W0) as the shipped loaded rack minus its gear: rebuild the empty frame with the builder
+    (build_prop, pegs aside), import the shipped FBX of its loaded rack (EMPTY_SOURCE), keep each island whose every vertex lies
+    within EMPTY_FRAME_TOL_M of the rebuilt frame, and require the kept islands to cover the rebuilt frame within the same
+    tolerance. The kept faces keep their shipped UVs, so the empty rack samples the kit atlas exactly as the loaded one.
+    Returns (object named `name`, its pegs Part or None, report). Raises when the frame does not match (the builder drifted
+    from the shipped kit: rebuild the kit instead)."""
+    from mathutils import kdtree
+    lib = Library()
+    gear = GearBuilder(lib)
+    parts = build_prop({s["code"]: s for s in EMPTY_PROPS}[code], lib, gear)
+    bpy.context.view_layer.update()
+    pegs = [p for p in parts if p.role == "pegs"]
+    frame = [p for p in parts if p.role != "pegs"]
+    ref = np.concatenate([_world_co(p.obj) for p in frame])
+    loaded, src = EMPTY_SOURCE[code]
+    obj, frame_label = _shipped_prop(src, ref)
+    me = obj.data
+    co = np.array([v.co[:] for v in me.vertices], dtype=np.float64)
+    kd = kdtree.KDTree(len(ref))
+    for i, c in enumerate(ref):
+        kd.insert(Vector(c), i)
+    kd.balance()
+    near = np.array([kd.find(Vector(c))[2] for c in co])
+    islands = _face_islands(me)
+    keep, drop = [], []
+    for fl in islands:
+        vs = {v for f in fl for v in me.polygons[f].vertices}
+        (keep if max(near[v] for v in vs) <= EMPTY_FRAME_TOL_M else drop).append(fl)
+    kept_v = sorted({v for fl in keep for f in fl for v in me.polygons[f].vertices})
+    kk = kdtree.KDTree(max(len(kept_v), 1))
+    for i, v in enumerate(kept_v):
+        kk.insert(Vector(co[v]), i)
+    kk.balance()
+    cover = max(kk.find(Vector(r))[2] for r in ref) if kept_v else float("inf")
+    rep = {"source": f"{src}.fbx (the shipped {loaded})", "frame": frame_label, "islands": len(islands),
+           "kept_islands": len(keep), "dropped_islands": len(drop), "kept_faces": sum(len(fl) for fl in keep),
+           "dropped_faces": sum(len(fl) for fl in drop), "rebuilt_frame_verts": int(len(ref)),
+           "frame_cover_max_m": round(float(cover), 6), "tol_m": EMPTY_FRAME_TOL_M}
+    for p in parts:
+        if p.role != "pegs":
+            _remove(p.obj)
+        for h in p.hi:
+            _remove(h)
+    if not keep or cover > EMPTY_FRAME_TOL_M:
+        raise RuntimeError(f"{code}: the shipped {src} frame does not match the rebuilt empty frame ({rep})")
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    gone = [bm.faces[f] for fl in drop for f in fl]
+    bmesh.ops.delete(bm, geom=gone, context="FACES")
+    loose = [v for v in bm.verts if not v.link_faces]
+    bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    obj.name = obj.data.name = name
+    return obj, (pegs[0] if pegs else None), rep
+
+
+def peg_uvs_on(peg_obj, frame_obj, layer=UNIQUE_NAME):
+    """UVUnique for W0's pegs inside texels the shipped wall rack already owns: the top face of its top rail (the largest
+    upward face within 5 cm of the frame's top, at least 1 m long), the middle 20 % of its length and 40 % of its width. Each
+    peg face maps by its own plane (e1 x e2 = its normal, so the winding stays positive) onto that box. The pegs own no texel.
+    Returns (u0, v0, u1, v1)."""
+    me = frame_obj.data
+    up = [p for p in me.polygons if p.normal.z > 0.99]
+    if not up:
+        raise RuntimeError("peg_uvs_on: the frame has no upward face")
+    ztop = max(p.center.z for p in up)
+    cand = [p for p in up if p.center.z > ztop - 0.05]
+    f = max(cand, key=lambda p: p.area)
+    xs = [me.vertices[v].co.x for v in f.vertices]
+    if max(xs) - min(xs) < 1.0:
+        raise RuntimeError(f"peg_uvs_on: the top face is {max(xs) - min(xs):.2f} m long, not a rail")
+    uvl = me.uv_layers[layer].data
+    pts = np.array([uvl[li].uv[:] for li in f.loop_indices], dtype=np.float64)
+    lo, hi = pts.min(axis=0), pts.max(axis=0)
+    ext = hi - lo
+    c = 0.5 * (lo + hi)
+    half = np.array([0.10 * ext[0], 0.20 * ext[1]]) if ext[0] >= ext[1] else np.array([0.20 * ext[0], 0.10 * ext[1]])
+    b0, b1 = c - half, c + half
+    pm = peg_obj.data
+    for l_ in [l.name for l in pm.uv_layers]:
+        pm.uv_layers.remove(pm.uv_layers[l_])
+    out = pm.uv_layers.new(name=layer)
+    puv = np.zeros((len(pm.loops), 2), dtype=np.float64)
+    for p in pm.polygons:
+        n = p.normal
+        e1 = (pm.vertices[p.vertices[1]].co - pm.vertices[p.vertices[0]].co).normalized()
+        e2 = n.cross(e1).normalized()
+        q = np.array([[(pm.vertices[v].co - pm.vertices[p.vertices[0]].co).dot(e1),
+                       (pm.vertices[v].co - pm.vertices[p.vertices[0]].co).dot(e2)] for v in p.vertices])
+        q = (q - q.min(axis=0)) / np.maximum(q.max(axis=0) - q.min(axis=0), 1e-9)
+        for k, li in enumerate(p.loop_indices):
+            puv[li] = b0 + q[k] * (b1 - b0)
+    cs2_uv.set_loop_uvs(out, puv)
+    return [float(b0[0]), float(b0[1]), float(b1[0]), float(b1[1])]
+
+
+def write_placeholders(asset_dir, name, px=64):
+    """The four 64 px flat maps of an import alone (PIPELINE section 5, "a building added to a family after its import"):
+    the surface gets its slots, tools/surface-retarget.js then points them at the owner's textures."""
+    flat = {"BaseColor": (0.5, 0.5, 0.5, 1.0), "Normal": (0.5, 0.5, 1.0, 1.0), "MaskMap": (0.0, 1.0, 0.0, 0.5),
+            "ControlMask": (0.0, 0.0, 0.0, 0.0)}
+    paths = []
+    for m in MAPS:
+        img = bpy.data.images.new(f"_ph_{name}_{m}", px, px, alpha=True)
+        img.pixels.foreach_set(np.tile(np.array(flat[m], dtype=np.float32), px * px))
+        p = os.path.join(asset_dir, f"{name}_{m}.png")
+        img.filepath_raw = p
+        img.file_format = "PNG"
+        img.save()
+        bpy.data.images.remove(img)
+        paths.append(p)
+    return paths
+
+
+def export_empties(out_root, placeholder_root=None, staging=True, subobj=True, args=None, margin=MARGIN_PX):
+    """r136: export the empty racks R0 / W0 (EMPTY_PROPS) on the SHIPPED kit atlas, which stays byte-identical:
+    1. each empty rack is cut from the shipped FBX of its loaded rack (cut_empty_from_shipped: the gear islands go, the frame
+       islands keep their shipped UVs). The current builder does not reproduce the shipped kit layout, so a rebuilt layout
+       would sample the wrong texels; the rebuilt empty frame only decides which islands are frame;
+    2. W0's pegs take texels of the shipped wall rail's top face (peg_uvs_on);
+    3. per empty rack: FBX, settings.json {} (an import ALONE: no sharedAssets, the kit atlas is not copied), validation on
+       the owner's maps under its name, manifest (texture route: placeholders + tools/surface-retarget.js), staging prefab
+       (an uncolored object prefab, minted once), subobj_bounds.
+    `placeholder_root`: also write the 64 px placeholders + FBX + settings into <placeholder_root>/<Name> (the import folder).
+    `margin` is unused (no layout). Returns the report."""
+    out_root = os.path.abspath(out_root)
+    owner_dir = SHIPPED_OWNER_DIR
+    for m in MAPS:
+        if not os.path.isfile(os.path.join(owner_dir, f"{OWNER}_{m}.png")):
+            raise RuntimeError(f"export_empties: the shipped {OWNER}_{m}.png is missing in {owner_dir}")
+    kit = {"generator": GENERATOR, "args": list(args or []), "props": {}, "cut": {}}
+    records = []
+    for spec in EMPTY_PROPS:
+        name, code = spec["name"], spec["code"]
+        d = os.path.join(out_root, name)
+        _clean_dir(d, name)
+        obj, peg, cut = cut_empty_from_shipped(code, name)
+        peg_box = None
+        if peg is not None:
+            peg_box = peg_uvs_on(peg.obj, obj)
+            cs2_asset.shade_by_angle(peg.obj, 66.0)
+            obj = _join([obj, peg.obj], name)
+            obj.data.uv_layers.active = obj.data.uv_layers[UNIQUE_NAME]
+        cut["peg_uv_box"] = peg_box
+        kit["cut"][name] = cut
+        tris = cs2_asset.tri_count(obj)
+        mir, zero = uv_faults(obj)
+        piv = pivot_check(obj, spec)
+        cull = cull_estimate(obj, tris)
+        bnd = bounds_prefab(obj)
+        dens = density_stats(obj)
+        cs2_asset.export_fbx(obj, os.path.join(d, f"{name}.fbx"))
+        with open(os.path.join(d, "settings.json"), "w", encoding="utf-8") as fh:
+            json.dump({}, fh, indent=2)
+        mf = cs2_validate.validate_mesh(obj, kind="prop")
+        vf, _vsum = resolved_validation(d, name, owner_dir, spec["cap"])
+        errs = [f for f in vf + mf if f[0] == "ERROR"]
+        warns = [f for f in vf + mf if f[0] == "WARN"]
+        dk = {"DK1_tris_le_cap": tris <= spec["cap"], "DK4_pivot": not piv, "DK5_no_mirrored": mir == 0 and zero == 0}
+        pr = {"code": code, "name": name, "object_prefab": spec["obj"], "tris": tris, "cap": spec["cap"], "bounds_m": bnd,
+              "cull": cull, "px_per_m": dens, "pivot_fails": piv, "uv_mirrored": mir, "uv_zero": zero,
+              "rest_plane_prefab_z": rest_plane(obj, spec),
+              "validation": {"errors": len(errs), "warnings": len(warns),
+                             "warn_list": [f"{c}: {m}" for _l, c, m in warns][:12],
+                             "error_list": [f"{c}: {m}" for _l, c, m in errs][:12]}, "dk": dk}
+        kit["props"][name] = pr
+        st = write_staging(spec, bnd) if staging else None
+        data = {
+            "generator": GENERATOR, "args": list(args or []), "letter": LETTER,
+            "kind": f"prop (code-placed: SkiRackSeasonSystem stands it out of season where a loaded rack stands; {spec['kind']})",
+            "object_prefab": spec["obj"], "mesh_prefab": f"{name} Mesh", "kit_part": spec["part"],
+            "variant": spec["variant"], "builder": spec["builder"], "design_rows": spec["rows"],
+            "tris": {"LOD0": tris}, "lod0_cap": spec["cap"],
+            "lods": "LOD0 only (as the kit); no LodProperties",
+            "texture": {"owner": False, "shared_from": OWNER, "px": A,
+                        "route": "imported ALONE with 64 px placeholders (settings {}), then tools/surface-retarget.js points "
+                                 "the LOD0 surface at the owner's textures (tools/surface-shares.json, preflight SURFSHARE)",
+                        "slots": {s: f"{OWNER}_{m}" for s, m in SURFACE_SLOTS.items()},
+                        "cut_from_shipped": cut},
+            "px_per_m": dens, "bounds_m": bnd, "cull": cull, "colour": None, "staging": st,
+            "validation": pr["validation"], "dk": dk,
+        }
+        cs2_validate.write_manifest(d, name, data)
+        records.append({"prefab": spec["obj"], "mesh": name, "bounds": bnd, "tris": tris})
+        if placeholder_root:
+            pd = os.path.join(os.path.abspath(placeholder_root), name)
+            _clean_dir(pd, name)
+            shutil.copy2(os.path.join(d, f"{name}.fbx"), pd)
+            shutil.copy2(os.path.join(d, "settings.json"), pd)
+            write_placeholders(pd, name)
+        print(f"[dress_kit] {name}: {tris} tris (cap {spec['cap']}), px/m med {dens['median']}, pivot "
+              f"{'OK' if not piv else piv}, mirrored {mir}, zero {zero}, errors {len(errs)}, warnings {len(warns)}")
+    if subobj:
+        kit["subobj_bounds"] = update_subobj_bounds(records)
+    print(f"[dress_kit] empties cut from the shipped racks: {kit['cut']}")
+    return kit
+
+
 def row_spec(spec, pr, staging):
     """How a host writes the ObjectSubObjects row for this prop (host integration is a later step). A colored
     prop (kit color variants, 2026-10-12) is written by color-set VARIANT: its row names the variant."""
@@ -3815,6 +4128,10 @@ def parse_args(argv):
     ap.add_argument("--variant-surgery", default=None, metavar="IMPORTED_DATA",
                     help="S1 (game closed): write every staged variant's object + mesh prefab (+ .cid) under this "
                          "ImportedData, the mesh prefab cloned from the imported base mesh prefab")
+    ap.add_argument("--empties", action="store_true",
+                    help="r136: export the empty racks R0 / W0 on the shipped kit atlas (export_empties; needs --out)")
+    ap.add_argument("--placeholders", default=None, metavar="DIR",
+                    help="with --empties: also write each empty rack's import folder (FBX, settings, 64 px placeholders) here")
     return ap.parse_args(argv)
 
 
@@ -3837,6 +4154,19 @@ def main(argv=None):
         variant_surgery(os.path.abspath(args.variant_surgery))
         return
     clear_scene()
+    if args.empties:
+        if not args.out:
+            raise SystemExit("--empties needs --out")
+        kit = export_empties(args.out, placeholder_root=args.placeholders, staging=not args.no_staging,
+                             subobj=not args.no_subobj, args=argv, margin=args.margin)
+        if args.json:
+            with open(args.json, "w", encoding="utf-8") as fh:
+                json.dump(kit, fh, indent=1, default=str)
+        bad = [n for n, p in kit["props"].items() if p["validation"]["errors"] or not all(p["dk"].values())]
+        if bad:
+            print(f"[dress_kit] EMPTIES CONTRACT FAILURES: {bad}")
+            sys.exit(1)
+        return
     if not args.export:
         groups, offsets, _lib, _gear, stats = assemble()
         for spec, _p in groups:

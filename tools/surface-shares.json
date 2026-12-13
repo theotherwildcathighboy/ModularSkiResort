@@ -13,6 +13,17 @@
       }
     },
     {
+      "surface": "SkiLodgeSwankyBottomCommercialHighL",
+      "why": "r136 (DECISIONS 902): the Grand Lodge L (K plus the truss-brown tower trim) uses K's sheet unchanged (sheet hash 34668ae0a2fe3425, no new material key), so it draws the shipped T family sheet as K does and adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSchoolT_BaseColor",
+        "_NormalMap": "SkiSchoolT_Normal",
+        "_ControlMask": "SkiSchoolT_ControlMask",
+        "_EmissiveColorMap": "SkiSchoolT_Emissive",
+        "_MaskMap": "SkiSchoolT_MaskMap"
+      }
+    },
+    {
       "surface": "SkiLodgeSwankyTopCommercialHighK",
       "why": "r23 windows (1.1 lit night windows): the K LOD0 (_Win interior rooms) draws the shipped T family sheet in full, so K adds about 0 MB for LOD0",
       "set": {
@@ -76,6 +87,26 @@
         "_ControlMask": "SkiSchoolT_ControlMask",
         "_EmissiveColorMap": "SkiSchoolT_Emissive",
         "_MaskMap": "SkiSchoolT_MaskMap"
+      }
+    },
+    {
+      "surface": "SkiDressSkiRackEmptyB",
+      "why": "r136 (DECISIONS 902): the empty A-frame rack R0 is cut from the shipped loaded rack's mesh with its UVs, so it draws the kit atlas of SkiDressSkiRackB and adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiDressSkiRackB_BaseColor",
+        "_NormalMap": "SkiDressSkiRackB_Normal",
+        "_MaskMap": "SkiDressSkiRackB_MaskMap",
+        "_ControlMask": "SkiDressSkiRackB_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiDressSkiRackWallEmptyB",
+      "why": "r136 (DECISIONS 902): the empty wall rack W0 is cut from the shipped loaded rack's mesh with its UVs (its pegs sample the rail's texels), so it draws the kit atlas of SkiDressSkiRackB and adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiDressSkiRackB_BaseColor",
+        "_NormalMap": "SkiDressSkiRackB_Normal",
+        "_MaskMap": "SkiDressSkiRackB_MaskMap",
+        "_ControlMask": "SkiDressSkiRackB_ControlMask"
       }
     }
   ]

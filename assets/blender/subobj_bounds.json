@@ -753,6 +753,33 @@
    "tris": 692,
    "variants": []
   },
+  "SkiDressSkiRackEmpty": {
+   "bounds": [
+    [
+     -0.85,
+     -0.0,
+     -0.5871
+    ],
+    [
+     0.85,
+     1.205,
+     0.5871
+    ]
+   ],
+   "guid": null,
+   "mesh_offset_variants": [],
+   "meshes": [
+    "SkiDressSkiRackEmptyB Mesh"
+   ],
+   "prefab": "SkiDressSkiRackEmpty",
+   "prefabs": [
+    "SkiDressSkiRackEmpty",
+    "SkiDressSkiRackEmptyB"
+   ],
+   "source": "dress_kit (game local, prefab frame)",
+   "tris": 200,
+   "variants": []
+  },
   "SkiDressSkiRackV2": {
    "bounds": [
     [
@@ -832,6 +859,33 @@
    ],
    "source": "dress_kit (game local, prefab frame)",
    "tris": 336,
+   "variants": []
+  },
+  "SkiDressSkiRackWallEmpty": {
+   "bounds": [
+    [
+     -1.47,
+     0.0,
+     -0.3195
+    ],
+    [
+     1.47,
+     1.3374,
+     0.3195
+    ]
+   ],
+   "guid": null,
+   "mesh_offset_variants": [],
+   "meshes": [
+    "SkiDressSkiRackWallEmptyB Mesh"
+   ],
+   "prefab": "SkiDressSkiRackWallEmpty",
+   "prefabs": [
+    "SkiDressSkiRackWallEmpty",
+    "SkiDressSkiRackWallEmptyB"
+   ],
+   "source": "dress_kit (game local, prefab frame)",
+   "tris": 156,
    "variants": []
   },
   "SkiDressSkiRackWallV2": {

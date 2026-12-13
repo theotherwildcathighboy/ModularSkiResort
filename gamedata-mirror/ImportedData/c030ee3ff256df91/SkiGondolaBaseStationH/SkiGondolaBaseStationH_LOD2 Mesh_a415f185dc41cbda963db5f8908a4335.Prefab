@@ -1,0 +1,48 @@
+{
+    "$id": 0,
+    "$type": "0|Game.Prefabs.RenderPrefab, Game",
+    "name": "SkiGondolaBaseStationH_LOD2 Mesh",
+    "active": true,
+    "version": 1,
+    "m_prefabFormat": 0,
+    "components": {
+        "$id": 1,
+        "$type": "1|System.Collections.Generic.List`1[[Game.Prefabs.ComponentBase, Game]], mscorlib",
+        "$rlength": 0,
+        "$rcontent": [
+        ]
+    },
+    "m_GeometryAsset": $fstrref:"CID:c72f07ed5c609cc9ee71bc2bd2384114",
+    "m_SurfaceAssets": {
+        "$id": 2,
+        "$type": "2|Colossal.IO.AssetDatabase.AssetReference`1[[Colossal.IO.AssetDatabase.SurfaceAsset, Colossal.IO.AssetDatabase, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]][], Colossal.IO.AssetDatabase",
+        "$rlength": 3,
+        "$rcontent": [
+            $fstrref:"CID:4c3b80b9075a4a4e059b9e46df953adb",
+            $fstrref:"CID:161c38611389fecdbbff383c1a88f292",
+            $fstrref:"CID:0f1c1e7d676b3556aec090ca89a0c3bc"
+        ]
+    },
+    "m_Bounds": {
+        "$type": "3|Colossal.Mathematics.Bounds3, Colossal.Mathematics",
+        "min": {
+            "$type": "4|Unity.Mathematics.float3, Unity.Mathematics",
+            "x": -8.25,
+            "y": 0,
+            "z": -8.15
+        },
+        "max": {
+            "$type": 4,
+            "x": 8.25,
+            "y": 8.948507,
+            "z": 15.4300022
+        }
+    },
+    "m_SurfaceArea": 1892.67114,
+    "m_IndexCount": 1968,
+    "m_IndexCountLODOverride": 0,
+    "m_VertexCount": 1157,
+    "m_MeshCount": 3,
+    "m_IsImpostor": false,
+    "m_ManualVTRequired": false
+}

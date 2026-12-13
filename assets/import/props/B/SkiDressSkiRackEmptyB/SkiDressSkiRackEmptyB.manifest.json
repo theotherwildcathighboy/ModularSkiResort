@@ -1,0 +1,111 @@
+{
+  "name": "SkiDressSkiRackEmptyB",
+  "written_utc": "2026-12-12T23:08:51Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiDressSkiRackEmptyB.fbx": {
+      "bytes": 23340,
+      "sha1": "6f33b780031c6fde309676f2269db72bf2ff4316"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/dress_kit.py",
+  "args": [
+    "--out",
+    "%USERPROFILE%/Documents/ClaudeProjects/worktrees/r130-assets/assets/blender/../import/props/B",
+    "--empties",
+    "--placeholders",
+    "%TEMP%/claude/s/746355851292/scratchpad/r136/import/racks"
+  ],
+  "letter": "B",
+  "kind": "prop (code-placed: SkiRackSeasonSystem stands it out of season where a loaded rack stands; ground)",
+  "object_prefab": "SkiDressSkiRackEmpty",
+  "mesh_prefab": "SkiDressSkiRackEmptyB Mesh",
+  "kit_part": "SkiDressSkiRack",
+  "variant": 0,
+  "builder": "as R1, no gear (the frame alone)",
+  "design_rows": "none: SkiRackSeasonSystem stands it for R1 / R2 / R3 out of season",
+  "tris": {
+    "LOD0": 200
+  },
+  "lod0_cap": 900,
+  "lods": "LOD0 only (as the kit); no LodProperties",
+  "texture": {
+    "owner": false,
+    "shared_from": "SkiDressSkiRackB",
+    "px": 1024,
+    "route": "imported ALONE with 64 px placeholders (settings {}), then tools/surface-retarget.js points the LOD0 surface at the owner's textures (tools/surface-shares.json, preflight SURFSHARE)",
+    "slots": {
+      "_BaseColorMap": "SkiDressSkiRackB_BaseColor",
+      "_NormalMap": "SkiDressSkiRackB_Normal",
+      "_MaskMap": "SkiDressSkiRackB_MaskMap",
+      "_ControlMask": "SkiDressSkiRackB_ControlMask"
+    },
+    "cut_from_shipped": {
+      "source": "SkiDressSkiRackB.fbx (the shipped R1)",
+      "frame": "cm Y-up",
+      "islands": 107,
+      "kept_islands": 23,
+      "dropped_islands": 84,
+      "kept_faces": 200,
+      "dropped_faces": 492,
+      "rebuilt_frame_verts": 184,
+      "frame_cover_max_m": 0.0,
+      "tol_m": 0.002,
+      "peg_uv_box": null
+    }
+  },
+  "px_per_m": {
+    "median": 255.0,
+    "p10": 255.0,
+    "min": 255.0,
+    "area_m2": 3.647,
+    "median_w1": 255.0,
+    "downweighted_area_share": 0.0
+  },
+  "bounds_m": {
+    "min": [
+      -0.85,
+      -0.0,
+      -0.5871
+    ],
+    "max": [
+      0.85,
+      1.205,
+      0.5871
+    ]
+  },
+  "cull": {
+    "max_dim_m": 1.7,
+    "surface_m2": 3.647,
+    "thin_bias": 0.791,
+    "small_mesh_bias": 0.047,
+    "cull_m_1_6_0": 512.4,
+    "cull_m": 495.9,
+    "status": "[U] formula until SkiProbeLodA"
+  },
+  "colour": null,
+  "staging": {
+    "object_prefab": "SkiDressSkiRackEmpty",
+    "prefab": "assets/staging/prefabs/props/B/SkiDressSkiRackEmpty/SkiDressSkiRackEmpty.Prefab",
+    "cid": "d1c6d5163d994ca395b4e92fcf8867b3",
+    "cid_minted_this_run": true,
+    "mesh_cid_placeholder": "CID:REPLACE_SkiDressSkiRackEmptyB_MESH_CID"
+  },
+  "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+      "normal-b: SkiDressSkiRackEmptyB_Normal.png has 59 covered texel(s) with B <= 0.5 (0.07 %): not a tangent-space normal (DirectX-flipped, black-filled, or bake bleed)"
+    ],
+    "error_list": []
+  },
+  "dk": {
+    "DK1_tris_le_cap": true,
+    "DK4_pivot": true,
+    "DK5_no_mirrored": true
+  }
+}

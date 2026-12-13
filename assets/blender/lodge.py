@@ -149,6 +149,10 @@ def parse_args(argv=None):
     # family sheet: no sheet change, only the lodge mesh); cedar = the shipped build (args stay as shipped).
     ap.add_argument("--tower-boards", dest="tower_boards", default="cedar", choices=("cedar", "walnut"),
                     help="L5: the clock-tower shaft's boards (walnut = the body's siding; cedar = shipped)")
+    # r136 (DECISIONS 902, with --tower-boards walnut): the tower's frame trim (corner boards, cap fascia, belts, jetty
+    # brackets) in the lodge's truss glulam, also a key already on the family sheet. The clock parts keep their keys.
+    ap.add_argument("--tower-trim", dest="tower_trim", default="dark", choices=("dark", "truss"),
+                    help="L5: the clock-tower frame trim (truss = the lodge's truss brown; dark = shipped)")
     ap.add_argument("--preview", nargs="?", const="", default=None, metavar="DIR")
     ap.add_argument("--ab", default=None)
     ap.add_argument("--review", nargs="?", const="", default=None, metavar="DIR")
@@ -293,6 +297,8 @@ def parse_args(argv=None):
     args = ap.parse_args(argv)
     if args.tower_boards == "cedar":    # r130: a shipped build's manifest args stay as they were
         del args.tower_boards
+    if args.tower_trim == "dark":       # r136: the same for the tower trim
+        del args.tower_trim
     return args
 
 
@@ -1886,7 +1892,9 @@ def run(recipe, args):
     opts = {"tower": args.tower, "roof_windows": args.roof_windows}
     if getattr(args, "tower_boards", "cedar") != "cedar":
         opts["tower_boards"] = args.tower_boards       # r130: absent on a shipped build
-    wk = window_kit_cfg(recipe, args)
+    if getattr(args, "tower_trim", "dark") != "dark":
+        opts["tower_trim"] = args.tower_trim           # r136: absent on a shipped build
+    wk =window_kit_cfg(recipe, args)
     if wk:
         if not tiled and not args.blockout:
             raise RuntimeError("--window-kit v2 needs a tiled build (the wall holes are cut on the "

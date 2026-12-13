@@ -9,6 +9,7 @@
 //   WorkProviderSystem.cs:133 needs WorkplaceData or it liquidates the staff)
 // - P: the gamedata-mirror gate over all eight buildings
 // - BL: lit night windows (BuildingLightRules, LightTests.cs)
+// - RS: summer ski racks (RackSeasonRules, RackSeasonTests.cs)
 // Oracles are literal values. The mirror gate reads the shipped prefab JSON, not the code under test.
 // Engine notes: EngineNotes/BuildingBatch.Program.md
 
@@ -53,6 +54,7 @@ namespace BuildingBatch
             MergeTests.Run(Check);
             LightTests.Run(Check);
             TramLampTests.Run(Check);   // r23
+            RackSeasonTests.Run(Check);
             foreach (Gate g in Gates)
                 PrefabGate(g);
             Console.WriteLine($"BuildingBatch: {s_Pass} passed, {s_Fail} failed");
