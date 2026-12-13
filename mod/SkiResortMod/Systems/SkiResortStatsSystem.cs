@@ -1957,7 +1957,7 @@ namespace SkiResortMod.Systems
                                         m_ServedCount, m_ServedRoot, m_ServedVia, anyTrack ? m_TrackRuns : null);
             // The lift row's run count: reach alone, power ignored. A lift with no power or power pending shows the runs it would serve
             // (its status word says No power); the power-gated m_ServedCount stays for service only
-            LiftServedRule.CountInReach(m_ReachTops, m_ServeLifts, m_Chords, m_InReachCount);   // frozen old runs left out (r168 T4)
+            LiftServedRule.CountInReach(m_ReachTops, m_ServeLifts, m_Chords, m_InReachCount);   // frozen old runs left out
             for (int i = 0; i < m_RunsNext.Count && i < m_ServingLift.Count; i++)
             {
                 RunStats r = m_RunsNext[i];
