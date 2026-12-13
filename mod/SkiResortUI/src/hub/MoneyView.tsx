@@ -13,7 +13,7 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import type { Entity } from "cs2/utils";
-import { RUN_KIND, build$, city$, hubTriggers, problems$, resortLive$, resorts$, runs$, selectedResort$ } from "../bindings";
+import { RUN_KIND, build$, city$, convert$, hubTriggers, problems$, resortLive$, resorts$, runs$, selectedResort$ } from "../bindings";
 import type { BuildItem, BuildItemId, CityStats, ProblemRow, ResortLive, ResortRow, RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
@@ -22,9 +22,9 @@ import {
   DEMAND_EXAMPLE_BELOW, PASS_FULL_AT, destFee, destSharePct, PASS_PRICE_STOPS, PASS_SPAN, PRICE_STOPS, RISE_STOPS, areaTicketOf, calendarMonthOf, cityIncomeShown,
   clampPassPrice, clampRisePct, cycleMonth, defaultPlan, demandHeat, demandWord, fewerPct, firstBit, hubPrice, lastBit, liveOf, monthChip, netRowShown, passFactor,
   passFactorPct, passFullPrice, passesShown, planDemand, planMonthsArg, planOf, planWindow, presaleShown, priceFactor, priceFactorPct, priceFullWith, priceInMonth, priceLineMode, sightseeingFare,
-  partyPriceFullWith, sanitizePlan, schoolBuiltOf, schoolState, seasonMonthOf, ticketsRow, winterMonthMask,
+  partyPriceFullWith, sanitizePlan, schoolBuiltOf, schoolClosedKey, schoolState, closedWhy, convertWaiting, seasonMonthOf, ticketsRow, winterMonthMask,
 } from "./hubRules";
-import type { PassPlan, PlanWindow, SchoolState } from "./hubRules";
+import type { ClosedWhy, PassPlan, PlanWindow, SchoolState } from "./hubRules";
 import { HUB_FMT, HUB_LOC, LIFT_TYPE, demandWordEntry, monthName, monthShortName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, SubLine, Tip, TipLines, areaArg, cx, numArg, useNumberSamples, useUnits } from "./parts";
 import type { NumberSamples } from "./parts";
@@ -272,8 +272,8 @@ function PassRows({ l, month, samples, t }: { l: ResortLive | null; month: strin
 
 /** The lessons booked this month, drawn once a lesson was taken, or as a 0 with its cause: no ski school, no counted green run, the school
  *  switched off. No row while no run counts at all (summer): nothing to explain then. */
-function LessonRow({ l, city, school, samples, t }: {
-  l: ResortLive | null; city: CityStats; school: SchoolState; samples: NumberSamples; t: Translate;
+function LessonRow({ l, city, school, why, samples, t }: {
+  l: ResortLive | null; city: CityStats; school: SchoolState; why: ClosedWhy; samples: NumberSamples; t: Translate;
 }): JSX.Element | null {
   // Lessons need an installed, switched-on school and a counted green run or cat track: "none", "noGreen", "noOpenGreen" and "off" are
   // the 0s with a cause.
@@ -284,7 +284,7 @@ function LessonRow({ l, city, school, samples, t }: {
       sub
       flag={school === "none" ? t(HUB_LOC.noSchool) : school === "noGreen" ? t(HUB_LOC.schoolNoGreen)
         : school === "noOpenGreen" ? t(HUB_LOC.schoolNoOpenGreen) : school === "off" ? t(HUB_LOC.schoolOff)
-        : school === "closed" ? t(HUB_LOC.schoolClosed) : undefined}
+        : school === "closed" ? t(HUB_LOC[schoolClosedKey(why)]) : undefined}
       label={<LocText entry={HUB_FMT.moneyRowLessons} args={{ N: numArg(Math.max(0, l.lessonsThisMonth), Unit.Integer) }} />}
       value={<Cell samples={samples}>{incomeValue(l.lessonIncomeMonth)}</Cell>}
       tip={t(HUB_LOC.moneyTipLessons)}
@@ -642,6 +642,7 @@ function SignMoney({ row, l, city, build, feats, problems, samples, t }: {
   problems: readonly ProblemRow[]; samples: NumberSamples; t: Translate;
 }): JSX.Element {
   const month = monthName(city.month, t);
+  const waiting = convertWaiting(useValue(convert$));   // why the resort closed the school (hubRules.closedWhy)
   return (
     <>
       {/* the view's named parts (PagePart, the pager's forward button) */}
@@ -655,7 +656,7 @@ function SignMoney({ row, l, city, build, feats, problems, samples, t }: {
         tolerance={l ? l.priceTolerance : -1} passPrice={l && l.passEarly > 0 ? l.passEarly : city.passPrice} passShare={city.passShare} mode={priceLineMode(row, l)} t={t} />
       <PassLine sign={row.sign} city={city} l={l} t={t} />
       <LodgeSpendRow l={l} city={city} samples={samples} t={t} />
-      <LessonRow l={l} city={city} school={schoolState(l, problems, row.sign, schoolBuiltOf(build))} samples={samples} t={t} />
+      <LessonRow l={l} city={city} school={schoolState(l, problems, row.sign, schoolBuiltOf(build))} why={closedWhy(l, waiting)} samples={samples} t={t} />
       <PassesMonthRow l={l} city={city} samples={samples} t={t} />
       </Fold>
       <PagePart name={t(HUB_LOC.pageMoneyCosts)} />

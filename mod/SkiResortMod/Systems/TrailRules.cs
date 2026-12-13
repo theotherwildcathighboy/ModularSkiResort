@@ -707,6 +707,11 @@ namespace SkiResortMod.Systems
         /// day", never "1 skiers"), else empty.</summary>
         public static string SkiersCountSuffix(int skiers) => skiers == 1 ? "_ONE" : string.Empty;
 
+        /// <summary>The draw readout shows the skiers line and the fee only for a stroke that can be a trail: a stroke under MinLengthM
+        /// (Refusal "REFUSE_SHORT") shows its rating, its size and the too-short line alone ("Room for 1 skier a day" and a fee beside
+        /// "Too short" priced a trail that Create refuses).</summary>
+        public static bool ReadoutPrices(string refusal) => refusal != "REFUSE_SHORT";
+
         /// <summary>Winter snow reliability of a trail by height: the share of its length (0..1) above the winter snow line (natural
         /// snow) and above the snowmaking line (guns can work). Heights every SmoothStepM along the spine. A NaN line (no climate) gives
         /// NaN shares; a shape without length gives 0.</summary>

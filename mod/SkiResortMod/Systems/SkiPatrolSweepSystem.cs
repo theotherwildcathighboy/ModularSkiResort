@@ -2491,9 +2491,18 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The run's snow holds it open: a trail's SkiTrail TrailRules.FlagOpen (TrailSnowSystem writes it every pass; the trail
-        /// signs read the same bit, TrailSignRules.ShowsClosed). A run that is no trail (an area run of 1.0.x): true.</summary>
-        private bool SnowOpen(Entity run) =>
-            !EntityManager.TryGetComponent(run, out SkiTrail trail) || (trail.m_Flags & TrailRules.FlagOpen) != 0;
+        /// signs read the same bit, TrailSignRules.ShowsClosed). A run that is no trail (an area run of 1.0.x): open unless the conversion
+        /// keeps it out of service (TrailSystem.IsOutOfService: frozen until the player chooses, or converted). The hub says those old runs
+        /// stay closed, so the sweep neither counts nor sweeps them ("Evening sweep: the open trail not swept" beside 0 open trails).</summary>
+        private bool SnowOpen(Entity run)
+        {
+            if (EntityManager.TryGetComponent(run, out SkiTrail trail))
+                return (trail.m_Flags & TrailRules.FlagOpen) != 0;
+            m_TrailsForService ??= World.GetOrCreateSystemManaged<TrailSystem>();
+            return !m_TrailsForService.IsOutOfService(run);
+        }
+
+        private TrailSystem m_TrailsForService;
 
         // ================================================================ the carrier's questions (main thread)
 

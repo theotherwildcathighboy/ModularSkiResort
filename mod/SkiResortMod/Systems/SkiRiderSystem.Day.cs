@@ -581,13 +581,28 @@ namespace SkiResortMod.Systems
                 }
                 if (r.WalkRetry)
                     TryWalkRetry(r, now);   // the route was still being built at the plan (SkiRiderSystem.BootWalk.cs)
-                if (r.WalkPlanned && TryBootWalk(r, now))
+                // still inside its lodge with a walk planned to a lift that closed: no walk out to it (BootWalkRules.TurnsBackInLodge);
+                // the close below turns it to another lift or home now
+                bool ready = SkiLiftDayRules.AtOrAfter(now, r.ReadyAt);
+                bool turnsBack = false;
+                if (r.WalkPlanned && !ready)
+                {
+                    if (!closedMemo.TryGetValue(r.Host, out bool shut))
+                        closedMemo[r.Host] = shut = ClosedForRiders(r.Host) && !WaitsAt(r.Host);
+                    turnsBack = BootWalkRules.TurnsBackInLodge(r.WalkPlanned, ready, shut);
+                    if (turnsBack)
+                    {
+                        r.WalkPlanned = false;
+                        m_WalkTurnedBack++;
+                    }
+                }
+                if (!turnsBack && r.WalkPlanned && TryBootWalk(r, now))
                     continue;   // out of the lodge door on a walk carrier (SkiRiderSystem.BootWalk.cs)
-                if (!SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
+                if (!turnsBack && !ready)
                     continue;   // still walking or skiing down
                 // a day rider's arrival in a base's line (a run's end, a hidden lap, a reroute) is a lunch decision point, once per
                 // arrival (ReadyAt). The hide takes one unit of the visibility budget: with none left, the next pass asks.
-                if (r.Day && r.State == CustodyState.Line && m_VisBudget > 0 && (!r.LunchAsked || r.LunchAskedAt != r.ReadyAt))
+                if (!turnsBack && r.Day && r.State == CustodyState.Line && m_VisBudget > 0 && (!r.LunchAsked || r.LunchAskedAt != r.ReadyAt))
                 {
                     r.LunchAsked = true;
                     r.LunchAskedAt = r.ReadyAt;

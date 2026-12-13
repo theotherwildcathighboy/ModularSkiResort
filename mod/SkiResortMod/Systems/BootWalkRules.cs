@@ -311,6 +311,13 @@ namespace SkiResortMod.Systems
 
     public static class BootWalkRules
     {
+        /// <summary>A rider still inside its lodge (its walk to the line planned, <paramref name="walkPlanned"/>, and its hidden walk not
+        /// over, !<paramref name="ready"/>) whose lift closed for riders (<paramref name="liftClosed"/>: the player's Close, a blocked top,
+        /// its area closed; a timed wait is no close) never walks out to it: the line pass turns it to another lift or home now, as it does
+        /// a rider standing in that line. Before, it walked to the closed lift ("On the way 41" after a summer tram closed) and turned back
+        /// only at the corral. A rider already out of the door walks on to the corral and turns there.</summary>
+        public static bool TurnsBackInLodge(bool walkPlanned, bool ready, bool liftClosed) => walkPlanned && !ready && liftClosed;
+
         /// <summary>One row of the bridge op's "facing" report (skier walk) as JSON text. A format spec next to a closing brace
         /// in an interpolated string ({w:F2}}}) is read as the format "F2}" and writes those letters into the JSON, so every number
         /// goes through one invariant formatter here, and a number that is not finite is written as 0.</summary>

@@ -967,6 +967,18 @@ export function liftStillRiding(c: { service: number; closed: boolean; closedWhy
   return !!c && (c.chair | 0) > 0 && (c.service === LIFT_SERVICE.Closed || !!c.closed || c.closedWhy > LIFT_CLOSED_WHY.None);
 }
 
+/** a closed lift's walkers already out of their lodge (C# BootWalkRules.TurnsBackInLodge keeps the others inside): the On the way row
+ *  says "Still on the way" (they turn back at the corral). Same closed reading as liftStillRiding. */
+export function liftStillOnWay(c: { service: number; closed: boolean; closedWhy: number; way: number } | null | undefined): boolean {
+  return !!c && (c.way | 0) > 0 && (c.service === LIFT_SERVICE.Closed || !!c.closed || c.closedWhy > LIFT_CLOSED_WHY.None);
+}
+
+/** The picked lift's riders are sightseers: a tram in an area closed for the summer (the lift row's "sightseeing" line, liftLine2Shown).
+ *  The rider rows then drop Skiing (nobody skis from it) and the foot button follows a rider. */
+export function liftRidersSightseeing(summer: boolean, type: string | null | undefined): boolean {
+  return summer && type === "tram";
+}
+
 /** the short month name rule of hubText.monthShortName. "June" -> "Jun", "Sept" -> "Sep", "Aug" stays; a name that does
  *  not start with the English three letters stays ("juin", "Mai"). A German "Juni" also reads "Jun", a short name either way. */
 export function monthShortCut(name: string, english3: string): string {
@@ -2005,16 +2017,37 @@ export function schoolState(l: ResortLive | null, problems: readonly ProblemRow[
 
 /** The School row's flag (HUB_LOC key name) by state. null = no flag ("on" / "unknown"). "waiting" is a state, not a fault: the
  *  row draws it dim (InfoLine flagDim). */
-export function schoolFlagOf(s: SchoolState): "noSchool" | "schoolNoGreen" | "schoolNoOpenGreen" | "schoolOff" | "schoolWaiting" | "schoolClosed" | null {
+export function schoolFlagOf(s: SchoolState, why: ClosedWhy = "offSeason"): "noSchool" | "schoolNoGreen" | "schoolNoOpenGreen" | "schoolOff" | "schoolWaiting"
+  | SchoolClosedKey | null {
   switch (s) {
     case "none": return "noSchool";
     case "noGreen": return "schoolNoGreen";
     case "noOpenGreen": return "schoolNoOpenGreen";
     case "off": return "schoolOff";
     case "waiting": return "schoolWaiting";
-    case "closed": return "schoolClosed";
+    case "closed": return schoolClosedKey(why);
     default: return null;
   }
+}
+
+/** Why the resort closed the area's lodges and school (OffSeasonStaffSystem: no open trail seen in the season). "convert": a closed
+ *  winter or spring while the old runs wait for the conversion; "noTrail": a winter with no open trail (not the off-season: it is
+ *  winter); "offSeason": summer and autumn. The same reading as closedSeasonLine, so the status line and the receipts agree. */
+export type ClosedWhy = "convert" | "noTrail" | "offSeason";
+export function closedWhy(l: ResortLive | null | undefined, waiting: boolean): ClosedWhy {
+  const s = closedSeasonLine(l, waiting);
+  return s === "convert" ? "convert" : s === "winter" ? "noTrail" : "offSeason";
+}
+
+export type SchoolClosedKey = "schoolClosed" | "schoolClosedNoTrail" | "schoolClosedConvert";
+/** The school's closed word by closedWhy (HUB_LOC key name). */
+export function schoolClosedKey(why: ClosedWhy): SchoolClosedKey {
+  return why === "convert" ? "schoolClosedConvert" : why === "noTrail" ? "schoolClosedNoTrail" : "schoolClosed";
+}
+
+/** The Overview line for the lodges the resort closed, by closedWhy (HUB_FMT key name). */
+export function lodgesClosedKey(why: ClosedWhy): "lodgesOffSeason" | "lodgesOffSeasonNoTrail" | "lodgesOffSeasonConvert" {
+  return why === "convert" ? "lodgesOffSeasonConvert" : why === "noTrail" ? "lodgesOffSeasonNoTrail" : "lodgesOffSeason";
 }
 
 /**

@@ -33,6 +33,7 @@
 //        the skis rest on the shoulder (lower edge on the shoulder top), along the walk, tips forward and down, clear of the head.
 // - BW-15 r22 stagger: StartDelayFrames per door and lane (wrap-safe, queued starts), a party of seven on five lanes, StartS poses at
 //        the door, the lane grows over LaneTaperInM.
+// - BW-160: a rider still inside its lodge turns back when its lift closed (TurnsBackInLodge)
 // - BW-16: a surface parking lot is walked across (a garage, a lodge with a parking extension and a lot with no mesh stay
 //        obstacles); a walk plan with no route (the build still under way) asks again WalkPlanRetries times while the hidden walk lasts.
 
@@ -49,6 +50,10 @@ namespace LiftBatch
 
         public static void Run(Func<bool, string, string, bool> check)
         {
+            // BW-160: a rider still in its lodge with a walk planned to a lift that closed never walks out to it (r160 O2)
+            check(BootWalkRules.TurnsBackInLodge(true, false, true) && !BootWalkRules.TurnsBackInLodge(true, false, false) &&
+                  !BootWalkRules.TurnsBackInLodge(false, false, true) && !BootWalkRules.TurnsBackInLodge(true, true, true), "bootwalk/BW-160",
+                  "planned + not out yet + lift closed: turns back in the lodge; an open lift, no plan (already walking) or a walk over: no");
             Straight(check);
             Building(check);
             Towers(check);

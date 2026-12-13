@@ -1235,7 +1235,10 @@ function run(srcDir) {
     // r157: overview 18450 -> 18560 for the closed-season lines (H2: an old save waiting for the conversion read "Closed for the summer" in
     // February; the status line and the Today note name the conversion, a closed winter reads "No trail is open.": 104 characters), tools
     // 12500 -> 12660 for the trail readout's singular forms (G4: "Room for 1 skiers a day"; three _ONE keys, 158 characters).
-    const HUB_TEXT_BUDGET = { overview: 18560, trails: 10500, lifts: 2550, guests: 5650, buildings: 307, money: 5250, history: 2250, build: 3300, tools: 12660 };
+    // r160: lifts 2550 -> 2730 for a summer tram's sightseers (Follow a rider, the sightseers' way tip) and a closed lift's
+    // walkers (Still on the way and its tip): 168 characters over, plus a small margin. overview 18560 -> 18660 for the closed school and
+    // lodges lines by cause (O1: "Closed: no open trail", "Lodges closed until the old runs are converted"; 83 characters over, plus a margin).
+    const HUB_TEXT_BUDGET = { overview: 18660, trails: 10500, lifts: 2730, guests: 5650, buildings: 307, money: 5250, history: 2250, build: 3300, tools: 12660 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -3229,6 +3232,15 @@ function run(srcDir) {
         R.closedSeasonLine(ls(BIND.LODGE_SEASON.Autumn, 3), false), R.closedSeasonLine(ls(BIND.LODGE_SEASON.SummerQuiet, 0), true),
         R.closedSeasonLine(ls(BIND.LODGE_SEASON.Summer, 0), false), R.closedSeasonLine(ls(-1, 0), false), R.closedSeasonLine(null, true)],
       ["convert", "winter", "convert", "autumn", "autumn", "summer", "summer", "summer", "summer"]);
+    // r160 O1: the old save in a closed February read "Closed: off-season" for the school and "Lodges closed for the off-season"
+    eq("T-life.4e closedWhy / schoolFlagOf / lodgesClosedKey: winter with no open trail is no off-season; the waiting conversion says so",
+      [R.closedWhy(ls(BIND.LODGE_SEASON.Winter, 7), true), R.closedWhy(ls(BIND.LODGE_SEASON.Winter, 7), false),
+        R.closedWhy(ls(BIND.LODGE_SEASON.Autumn, 3), true), R.closedWhy(ls(BIND.LODGE_SEASON.Summer, 0), false), R.closedWhy(null, false),
+        R.schoolFlagOf("closed"), R.schoolFlagOf("closed", "noTrail"), R.schoolFlagOf("closed", "convert"), R.schoolFlagOf("off", "convert"),
+        R.lodgesClosedKey("offSeason"), R.lodgesClosedKey("noTrail"), R.lodgesClosedKey("convert")],
+      ["convert", "noTrail", "offSeason", "offSeason", "offSeason",
+        "schoolClosed", "schoolClosedNoTrail", "schoolClosedConvert", "schoolOff",
+        "lodgesOffSeason", "lodgesOffSeasonNoTrail", "lodgesOffSeasonConvert"]);
     eq("T-life.5 todayAvailable: the status line opens the card only with a day to show (not Not linked, no trails, settling or unknown)",
       [R.todayAvailable(row(5), lv(3)), R.todayAvailable(row(2, 1), null), R.todayAvailable(row(0), lv(0)), R.todayAvailable(row(7), null),
         R.todayAvailable(row(7), lv(0, false, { runsOpen: -1 })), R.todayAvailable(row(5), lv(1, false, { summer: true, runsOpen: 0, runsPartly: 0 }))],
@@ -4161,6 +4173,13 @@ function run(srcDir) {
       [R.liftStillRiding(rc({ service: BIND.LIFT_SERVICE.Closed })), R.liftStillRiding(rc({ closed: true })), R.liftStillRiding(rc({ closedWhy: W.Night })),
         R.liftStillRiding(rc({})), R.liftStillRiding(rc({ service: BIND.LIFT_SERVICE.Closed, chair: 0 })), R.liftStillRiding(null)],
       [true, true, true, false, false, false]);
+    // r160 O2: a closed lift's walkers out of the lodge; a summer tram's riders are sightseers
+    eq("T-r160.1 liftStillOnWay / liftRidersSightseeing: walkers to a closed lift (any close) read still on the way; a tram in summer only is sightseeing",
+      [R.liftStillOnWay({ service: BIND.LIFT_SERVICE.Closed, closed: false, closedWhy: 0, way: 41 }), R.liftStillOnWay({ service: 0, closed: true, closedWhy: 0, way: 3 }),
+        R.liftStillOnWay({ service: 0, closed: false, closedWhy: 0, way: 41 }), R.liftStillOnWay({ service: BIND.LIFT_SERVICE.Closed, closed: true, closedWhy: 0, way: 0 }),
+        R.liftStillOnWay(null), R.liftRidersSightseeing(true, "tram"), R.liftRidersSightseeing(false, "tram"), R.liftRidersSightseeing(true, "gondola"),
+        R.liftRidersSightseeing(true, null)],
+      [true, true, false, false, false, true, false, false, false]);
     eq("T-r146.7 monthShortCut: the vanilla English 'June', 'July', 'Sept' read three letters; 'Aug' and names in other languages stay",
       [R.monthShortCut("June", "Jun"), R.monthShortCut("July", "Jul"), R.monthShortCut("Sept", "Sep"), R.monthShortCut("Aug", "Aug"), R.monthShortCut("juin", "Jun"), R.monthShortCut("Mai", "May")],
       ["Jun", "Jul", "Sep", "Aug", "juin", "Mai"]);

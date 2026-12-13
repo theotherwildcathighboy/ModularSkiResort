@@ -270,6 +270,9 @@ export const HUB_LOC = {
   schoolWaiting: ["SkiResort.Hub.SCHOOL_WAITING", "No trail open yet"],
   /* the resort closed the school for the off-season (hubRules.schoolState "closed") */
   schoolClosed: ["SkiResort.Hub.SCHOOL_CLOSED", "Closed: off-season"],
+  /* the same in a winter with no open trail (hubRules.closedWhy "noTrail") and while the old runs wait (closedWhy "convert") */
+  schoolClosedNoTrail: ["SkiResort.Hub.SCHOOL_CLOSED[NoTrail]", "Closed: no open trail"],
+  schoolClosedConvert: ["SkiResort.Hub.CONVERT_LINE[SchoolClosed]", "Closed: old runs wait for conversion"],
   receiptOpenNone: ["SkiResort.Hub.RECEIPT_OPEN_NONE", "Trails open now: –"],
   receiptEfficiency: ["SkiResort.Hub.RECEIPT[Efficiency]", "Efficiency"],
   receiptTipEfficiency: ["SkiResort.Hub.RECEIPT_TIP[Efficiency]", "To raise it, give the Welcome Sign and its lodges staff, power, water, garbage pickup and budget. A one-day average, from 25% to 100%."],
@@ -509,6 +512,11 @@ export const HUB_LOC = {
   liftRidersLineTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Line]", "Each passing chair or cabin takes as many as it has seats."],
   liftRidersWay: ["SkiResort.Hub.LIFT_RIDERS[Way]", "On the way"],
   liftRidersWayTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Way]", "Skiers walking to the line, or down from a top no trail leaves. Hidden until they reach the line."],
+  /* a summer tram's riders are sightseers (hubRules.liftRidersSightseeing) */
+  liftRidersWayTipSightseeing: ["SkiResort.Hub.LIFT_RIDERS_TIP[WaySightseeing]", "Sightseers walking to the line. Hidden until they reach the line."],
+  /* a closed lift's walkers already out of their lodge (hubRules.liftStillOnWay) */
+  liftRidersStillWay: ["SkiResort.Hub.LIFT_RIDERS[StillWay]", "Still on the way"],
+  liftRidersStillWayTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[StillWay]", "Out of the lodge before the close. They turn back at the line."],
   // Contract 65: skiers on a run after this lift (LiftRiderCount.skiing)
   liftRidersSkiing: ["SkiResort.Hub.LIFT_RIDERS[Skiing]", "Skiing"],
   liftRidersSkiingTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Skiing]", "Skiers from this lift on a trail or gliding to a lift nearby. Then they queue or go home."],
@@ -521,6 +529,9 @@ export const HUB_LOC = {
   liftWaitLong: ["SkiResort.Hub.LIFT_WAIT_FLAG[Long]", "Long line"],
   followSkier: ["SkiResort.Hub.FOLLOW_SKIER", "Follow a skier"],
   followSkierTip: ["SkiResort.Hub.FOLLOW_SKIER_TIP", "Follows a random skier of this lift."],
+  /* a summer tram carries sightseers: the button follows a rider */
+  followRider: ["SkiResort.Hub.FOLLOW_SKIER[Rider]", "Follow a rider"],
+  followRiderTip: ["SkiResort.Hub.FOLLOW_SKIER_TIP[Rider]", "Follows a random rider of this lift."],
   alignOffset: ["SkiResort.LiftTooltip.ALIGN_OFFSET", "Offset from the straight line"],
   alignAngle: ["SkiResort.LiftTooltip.ALIGN_ANGLE", "Angle off straight"],
 
@@ -827,8 +838,9 @@ export const HUB_LOC = {
   convertKeep: ["SkiResort.Hub.CONVERT_CARD[Keep]", "Keep trails"],
   convertUndo: ["SkiResort.Hub.CONVERT_CARD[Undo]", "Undo conversion"],
   convertLater: ["SkiResort.Hub.CONVERT_CARD[Later]", "Decide later"],
-  convertLineOffer: ["SkiResort.Hub.CONVERT_LINE[Offer]", "Old runs wait for conversion"],
-  convertLineReview: ["SkiResort.Hub.CONVERT_LINE[Review]", "Converted runs wait for Keep trails or Undo"],
+  /* the notice button (an action, not a state: it opens the card) */
+  convertLineOffer: ["SkiResort.Hub.CONVERT_LINE[Offer]", "Convert old runs"],
+  convertLineReview: ["SkiResort.Hub.CONVERT_LINE[Review]", "Keep or undo the converted runs"],
   convertRefused: ["SkiResort.Hub.CONVERT_CARD[Refused]", "Old runs stay until you keep the trails or undo the conversion."],
   convertUndone: ["SkiResort.Hub.CONVERT_CARD[Undone]", "Conversion undone."],
   convertLineOpen: ["SkiResort.Hub.CONVERT_LINE[Open]", "Open"],
@@ -1150,6 +1162,9 @@ export const HUB_FMT = {
   problemLodgesSomeOff: ["SkiResort.Hub.PROBLEM[LodgesSomeOff]", "Lodges deactivated: {N}"],
   /* the Overview line for the lodges the resort closed for the off-season (a fact, no problem) */
   lodgesOffSeason: ["SkiResort.Hub.LODGES_OFF_SEASON", "Lodges closed for the off-season: {N}"],
+  /* the same in a winter with no open trail and while the old runs wait (hubRules.closedWhy) */
+  lodgesOffSeasonNoTrail: ["SkiResort.Hub.LODGES_OFF_SEASON[NoTrail]", "Lodges closed while no trail is open: {N}"],
+  lodgesOffSeasonConvert: ["SkiResort.Hub.CONVERT_LINE[LodgesClosed]", "Lodges closed until the old runs are converted: {N}"],
   problemEfficiency: ["SkiResort.Hub.PROBLEM[Efficiency]", "Efficiency {PCT}: {REASON}"],
   problemEfficiencyBare: ["SkiResort.Hub.PROBLEM[EfficiencyBare]", "Efficiency {PCT}"],
   problemNotRunning: ["SkiResort.Hub.PROBLEM[NotRunning]", "Welcome Sign stopped: {REASON}"],
