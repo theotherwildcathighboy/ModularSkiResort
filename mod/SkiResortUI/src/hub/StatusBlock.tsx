@@ -152,7 +152,7 @@ export function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Elem
     case "liftChairsStopped": return <LocText entry={HUB_FMT.problemLiftChairsStopped} args={{ NAME }} />;
     case "liftNoRidersWay": return <LocText entry={HUB_FMT.problemLiftNoRidersWay} args={{ NAME }} />;
     case "liftNoRidersUnfed": return <LocText entry={HUB_FMT.problemLiftNoRidersUnfed} args={{ NAME }} />;
-    case "liftLongLine": return <LocText entry={HUB_FMT.problemLiftLongLine} args={{ NAME, MIN: numArg(p.detail, Unit.Integer) }} />;   // detail = whole minutes at 1x
+    case "liftLongLine": return <LocText entry={HUB_FMT.problemLiftLongLine} args={{ NAME, N: numArg(p.detail, Unit.Integer) }} />;   // detail = the people in line
     case "runsUnserved": return <LocText entry={HUB_FMT.problemRunsUnserved} args={{ N }} />;
     case "runsUnrateable": return <LocText entry={HUB_FMT.problemRunsUnrateable} args={{ N }} />;
     case "runsRating": return <LocText entry={HUB_FMT.problemRunsRating} args={{ N }} />;

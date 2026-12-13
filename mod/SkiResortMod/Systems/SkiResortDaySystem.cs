@@ -8,7 +8,7 @@
 //               SkiCarrierSystem.OnTopHandoff  -> NoteSkier    (first top handoff of the day: level, board, origin, a trail at the level)
 //               SkiCarrierSystem.Finish        -> NoteRunDone  (the first finished run note; "vertical skied" counts per lift ride in NoteBoarded)
 //               SkiCarrierSystem.ApplyPractice -> NoteLevelUp  (a practice day moved a resident up a level)
-//               SkiRiderSystem.BoardFrom       -> NoteBoarded  (boardings at a base station and the longest observed wait)
+//               SkiRiderSystem.BoardFrom       -> NoteBoarded  (boardings at a base station and the longest line)
 //               SkiRiderSystem.SeatLunch       -> NoteLunch    (lunches per area and lodge, the lodge's most at once)
 //               SkiLiftTicketSystem.ApplyResults / ApplyAbility -> NoteLessons / NoteLevelUp
 //   Areas     a station -> sign map from SkiResortAttractivenessSystem's lift views (re-copied when its recompute count moves); a run's
@@ -265,8 +265,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>SkiRiderSystem.BoardFrom: <paramref name="count"/> riders boarded at this base station from the line (not a re-board after
-        /// a hold); <paramref name="oldestReadyAt"/> is when the longest-waiting of them stood in line.</summary>
-        internal void NoteBoarded(Entity baseStation, int count, uint oldestReadyAt)
+        /// a hold); <paramref name="line"/> is the people in line there just before them (the hub's count, held riders included).</summary>
+        internal void NoteBoarded(Entity baseStation, int count, int line)
         {
             if (!m_Armed || m_Disabled || !m_DayKnown || count <= 0)
                 return;
@@ -280,15 +280,14 @@ namespace SkiResortMod.Systems
                     m_Unmapped++;
                     return;
                 }
-                uint wait = SkiResortDayRules.WaitFrames(m_Simulation.frameIndex, oldestReadyAt, SkiResortDayRules.LiftsOpenFrame(m_DayStart));
-                area.NoteRides(KeyOf(baseStation), count, wait, MinuteNow);
+                area.NoteRides(KeyOf(baseStation), count, line, MinuteNow);
                 if (m_BaseRise.TryGetValue(baseStation, out float riseM))
                     area.NoteRideVertical(count, riseM);   // Vertical per lift ride (NoteRunDone no longer adds the ski-down drop)
                 Revision++;
                 if (!m_FirstRide)
                 {
                     m_FirstRide = true;
-                    m_NoteRide = new FirstNote { Pending = true, Sign = sign, A = baseStation, I = count, J = unchecked((int)wait) };
+                    m_NoteRide = new FirstNote { Pending = true, Sign = sign, A = baseStation, I = count, J = line };
                 }
             }
             catch (Exception e)

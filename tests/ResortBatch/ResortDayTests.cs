@@ -116,17 +116,22 @@ namespace ResortBatch
         // RD-4
         private static void Wait()
         {
-            const string W = "dayledger/RD-4 wait";
-            const long day = 2000000;
-            long open = R.LiftsOpenFrame(day);
-            C(open == day + H(SkiDayRules.LiftsOpenHour - R.RollHour) && R.RollHour == 5.0, W, "the lifts open at the first chair, 4 h after the 05:00 roll");
-            uint now = (uint)(open + 6000);
-            C(R.WaitFrames(now, (uint)(open - 50000), open) == 6000u, W, "a rider in line before the opening waits from the opening");
-            C(R.WaitFrames(now, (uint)(open + 2400), open) == 3600u, W, "a rider in line after the opening waits from ReadyAt");
-            C(R.WaitFrames(now, now + 10, open) == 0u, W, "a future stamp is no wait");
-            C(R.WaitFrames(now, now, open) == 0u, W, "boarding at once is no wait");
-            C(R.WaitFrames((uint)(open + R.DayFrames + 5), (uint)(open - 10), open) == 0u, W, "a wait over a day is stale (0)");
-            C(Near(R.WaitSeconds(600), 10.0, 1e-6) && Near(R.WaitSeconds(0), 0.0, 1e-9), W, "600 frames = 10 s at 1x");
+            const string W = "dayledger/RD-4 line";
+            C(R.RollHour == 5.0, W, "the ledger day rolls at 05:00");
+            // the day's longest line is the most people in one lift's line at a boarding
+            var a = new SkiDayArea();
+            a.Clear(false);
+            long l1 = R.Key(7, 1), l2 = R.Key(8, 1);
+            a.NoteRides(l1, 2, 40, 600);
+            a.NoteRides(l2, 2, 75, 610);
+            a.NoteRides(l1, 2, 12, 620);
+            C(a.LongestLine(out long lift, out int line, out int minute) && lift == l2 && line == 75 && minute == 610, W, "the longest line, its lift and its minute");
+            a.NoteRides(l1, 2, 75, 630);
+            C(a.LongestLine(out lift, out line, out minute) && lift == (l1 < l2 ? l1 : l2) && line == 75, W, "a tie goes to the lower key");
+            var empty = new SkiDayArea();
+            empty.Clear(false);
+            empty.NoteRides(l1, 3, 0, 600);
+            C(!empty.LongestLine(out _, out _, out int none) && none == -1, W, "boardings with nobody left in line name no line");
         }
 
         // RD-5
@@ -270,15 +275,19 @@ namespace ResortBatch
             var a = new SkiDayArea();
             a.Clear(false);
             long l1 = R.Key(200, 1), l2 = R.Key(100, 1);
-            C(!a.Busiest(out _, out _) && !a.LongestWait(out _, out _, out int none) && none == -1, W, "nobody rode: no busiest, no wait");
-            a.NoteRides(l1, 4, 1200, 540);
+            C(!a.Busiest(out _, out _) && !a.LongestLine(out _, out _, out int none) && none == -1, W, "nobody rode: no busiest, no line");
+            a.NoteRides(l1, 4, 120, 540);
             a.NoteRides(l2, 4, 0, 545);
             a.NoteRides(l1, 0, 99999, 550);
             C(a.Rides == 8 && a.LastBoardMinute == 545, W, "8 rides, the last boarding at 545; a 0-count call is nothing");
             C(a.Busiest(out long busy, out int busyRides) && busy == l2 && busyRides == 4, W, "a tie on rides goes to the lower key");
-            C(a.LongestWait(out long wl, out uint wf, out int wm) && wl == l1 && wf == 1200u && wm == 540, W, "the longest wait and its minute");
-            a.NoteRides(l2, 1, 1200, 600);
-            C(a.LongestWait(out wl, out wf, out wm) && wl == l2 && wm == 600, W, "a tie on the wait goes to the lower key");
+            C(a.LongestLine(out long wl, out int wf, out int wm) && wl == l1 && wf == 120 && wm == 540, W, "the longest line (people) and its minute");
+            a.NoteRides(l2, 1, 120, 600);
+            C(a.LongestLine(out wl, out wf, out wm) && wl == l2 && wf == 120 && wm == 600, W, "a tie on the line goes to the lower key");
+            a.NoteRides(l1, 1, 90, 610);
+            C(a.LongestLine(out wl, out wf, out wm) && wl == l2 && wf == 120, W, "a shorter line later never lowers the day's longest");
+            a.NoteRides(l1, 1, -5, 615);
+            C(a.LongestLine(out wl, out wf, out wm) && wf == 120, W, "a negative line is ignored");
             a.NoteVertical(350.0);
             a.NoteVertical(-20.0);
             a.NoteVertical(double.NaN);
@@ -352,7 +361,7 @@ namespace ResortBatch
             for (int i = 0; i < 1000; i++)
             {
                 area.NoteSkier(i, i & 3, (i & 4) != 0, (i & 8) != 0, true);
-                area.NoteRides(1000 + (i & 7), 1, (uint)i, 600);
+                area.NoteRides(1000 + (i & 7), 1, i & 1023, 600);
             }
             area.Clear(false);
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -361,7 +370,7 @@ namespace ResortBatch
             {
                 long a = System.Diagnostics.Stopwatch.GetTimestamp();
                 area.NoteSkier(i % 40000, i & 3, (i & 4) != 0, (i & 8) != 0, (i & 16) != 0);
-                area.NoteRides(1000 + (i & 7), 1 + (i & 1), (uint)(i & 1023), 600 + (i & 63));
+                area.NoteRides(1000 + (i & 7), 1 + (i & 1), i & 1023, 600 + (i & 63));
                 area.NoteVertical(120.0);
                 area.NoteLessons(1);
                 double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - a) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;

@@ -151,8 +151,8 @@ export const HUB_LOC = {
   problemTipLiftChairsStopped: ["SkiResort.Hub.PROBLEM_TIP[LiftChairsStopped]", "Complete and still scoring, but its chairs stopped. The mod log says why."],
   problemTipLiftNoRiders: ["SkiResort.Hub.PROBLEM_TIP[LiftNoRiders]", "Skiers come to a lift from a lodge near its base or down a trail that ends there. Without riders it still costs its upkeep."],
   // the long-line row's tip: the fact (the same figure the rider rows show), then the one lever that the pace test confirms (PaceSimTests PD-6)
-  problemTipLiftLongLine: ["SkiResort.Hub.PROBLEM_TIP[LiftLongLine]", "The wait for the last skier in line, at 1× game speed."],
-  problemTipLiftLongLineLever: ["SkiResort.Hub.PROBLEM_TIP[LiftLongLine.Lever]", "To shorten the wait, add a lift beside it."],
+  problemTipLiftLongLine: ["SkiResort.Hub.PROBLEM_TIP[LiftLongLine]", "The line holds more skiers than a quarter of the lift's hourly capacity."],
+  problemTipLiftLongLineLever: ["SkiResort.Hub.PROBLEM_TIP[LiftLongLine.Lever]", "To shorten the line, add a lift beside it."],
   problemTipRunsUnrateable: ["SkiResort.Hub.PROBLEM_TIP[RunsUnrateable]", "The outline is too large or too thin, or has no terrain under it. These trails add only a few points each."],
   problemTipRunsRating: ["SkiResort.Hub.PROBLEM_TIP[RunsRating]", "Trails are rated one at a time. A new trail adds 0 until rated. A reshaped trail keeps its last rating."],
   problemTipFreeLodges: ["SkiResort.Hub.PROBLEM_TIP[FreeLodges]", "They are out of range of every Welcome Sign, so they add nothing to any ski area."],
@@ -508,10 +508,8 @@ export const HUB_LOC = {
   // the lift row says why a lift gets no riders
   liftNoRidersWay: ["SkiResort.Hub.LIFT_NO_RIDERS_WAY", "No riders: no trail or lift leads to its base"],
   liftNoRidersUnfed: ["SkiResort.Hub.LIFT_NO_RIDERS_UNFED", "No riders: only reached from lifts without riders"],
-  liftWait: ["SkiResort.Hub.LIFT_WAIT", "Wait"],
-  liftWaitTip: ["SkiResort.Hub.LIFT_WAIT_TIP", "Time until the last skier in line boards, at 1× game speed: skiers in line divided by the capacity."],
-  liftWaitLongTip: ["SkiResort.Hub.LIFT_WAIT_TIP[Long]", "Longer than the ride: this lift limits the skiers here. To shorten it, build a second or faster lift."],
-  liftWaitLong: ["SkiResort.Hub.LIFT_WAIT_FLAG[Long]", "Longer than the ride"],
+  liftWaitLongTip: ["SkiResort.Hub.LIFT_WAIT_TIP[Long]", "The line takes longer to board than the ride lasts: this lift limits the skiers here. To shorten it, build a second or faster lift."],
+  liftWaitLong: ["SkiResort.Hub.LIFT_WAIT_FLAG[Long]", "Long line"],
   followSkier: ["SkiResort.Hub.FOLLOW_SKIER", "Follow a skier"],
   followSkierTip: ["SkiResort.Hub.FOLLOW_SKIER_TIP", "Follows a random skier of this lift."],
   alignOffset: ["SkiResort.LiftTooltip.ALIGN_OFFSET", "Offset from the straight line"],
@@ -1031,7 +1029,7 @@ export const HUB_LOC = {
   /* the Lunches row, once a lunch was served today or yesterday. Its tip: the busiest lodge. */
   todayLunches: ["SkiResort.Hub.TODAY[Lunches]", "Lunches"],
   todayTipLunches: ["SkiResort.Hub.TODAY_TIP[Lunches]", "Skiers who stopped for lunch in a lodge near a lift station today."],
-  todayWait: ["SkiResort.Hub.TODAY[Wait]", "Longest wait"],
+  todayLine: ["SkiResort.Hub.TODAY[Line]", "Longest line"],
   todayEvents: ["SkiResort.Hub.TODAY[Events]", "Events"],
   todayNoEvents: ["SkiResort.Hub.TODAY[NoEvents]", "Nothing unusual today."],
   todayMoreEventOne: ["SkiResort.Hub.TODAY[MoreEventOne]", "1 more event today"],
@@ -1146,8 +1144,8 @@ export const HUB_FMT = {
   /* C# HubProblemCode LiftNoRiders (detail = LIFT_FEED): the lift runs but no skier can reach its base */
   problemLiftNoRidersWay: ["SkiResort.Hub.PROBLEM[LiftNoRidersWay]", "{NAME}: no lodge sends skiers to it, and no trail from another lift ends at its base"],
   problemLiftNoRidersUnfed: ["SkiResort.Hub.PROBLEM[LiftNoRidersUnfed]", "{NAME}: reached only from lifts without riders"],
-  /* C# HubProblemCode LiftLongLine: {MIN} = detail, the wait in whole minutes at 1x */
-  problemLiftLongLine: ["SkiResort.Hub.PROBLEM[LiftLongLine]", "{NAME}: {MIN} min wait"],
+  /* C# HubProblemCode LiftLongLine: {N} = detail, the people in line */
+  problemLiftLongLine: ["SkiResort.Hub.PROBLEM[LiftLongLine]", "{NAME}: {N} in line"],
   problemMixedLiftTypes: ["SkiResort.Hub.PROBLEM[MixedLiftTypes]", "{NAME} mixes lift types"],
   /* {DEG} = the bend in tenths shown with one decimal (detail / 10), {N} = the tower number (count) */
   problemLiftBend: ["SkiResort.Hub.PROBLEM[LiftBend]", "{NAME}: rope turns {DEG} at tower {N}"],
@@ -1270,7 +1268,7 @@ export const HUB_FMT = {
   /* a summer total of trams only: riders, not skiers (the tram row says riders/h too) */
   capacityValueRiders: ["SkiResort.Hub.CAPACITY_VALUE[Riders]", "{CAP} riders/h"],
   /* a running lift's live wait beside its clock, from 5 min up (LiftRiderRules.RowWaitOnS) */
-  liftWaitRow: ["SkiResort.Hub.LIFT_WAIT_ROW", "{MIN} min wait"],
+  liftLineRow: ["SkiResort.Hub.LIFT_LINE_ROW", "{N} in line"],
   /* Contract 64: {N} = LiftRiderCount.held, shown only when it is above 0. 1 hour = SkiCustodyRules.HoldWindowFrames (a game hour). */
   liftRidersHeldTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Held]", "{N} of them lost their chair when a lift section was rebuilt or removed. They board first and leave after 1 hour without a chair."],
   /* Contract 64: {N} = LiftRiderCount.shared, shown only when 2 or more lifts load at the base station */
@@ -1527,7 +1525,7 @@ export const HUB_FMT = {
   todayBusiestTip: ["SkiResort.Hub.TODAY_FMT[BusiestTip]", "{NAME}: {N} rides today."],
   /* {NAME} = the lodge (its seat row's name), {N} = the most skiers eating there at once, {TIME} = when that was first reached */
   todayLunchesTip: ["SkiResort.Hub.TODAY_FMT[LunchesTip]", "Busiest: {NAME}, {N} eating at once at {TIME}."],
-  todayWaitTip: ["SkiResort.Hub.TODAY_FMT[WaitTip]", "{NAME}, at {TIME}."],
+  todayLineTip: ["SkiResort.Hub.TODAY_FMT[LineTip]", "{N} in line, at {TIME}."],
   todayMoreEvents: ["SkiResort.Hub.TODAY_FMT[MoreEvents]", "{N} more events today"],
   todayDayTip: ["SkiResort.Hub.TODAY_FMT[DayTip]", "A ski day ends at {TIME}, so at night this card shows the day that just ended."],
   todaySummer: ["SkiResort.Hub.TODAY_FMT[Summer]", "The lifts are closed for the summer. The ski season can open in {MONTH}."],

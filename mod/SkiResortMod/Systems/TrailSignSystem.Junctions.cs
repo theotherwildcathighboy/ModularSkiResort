@@ -57,7 +57,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The data for one lift-base board: the lift (its base station), its name when names are on, the lamp state, the
-        /// service (Close lift), the last ride minute (minutes after midnight, -1 unknown) and the wait shown (JunctionSignRules.WaitShownMin).
+        /// service (Close lift), the last ride minute (minutes after midnight, -1 unknown) and the line shown (JunctionSignRules.LineShown).
         /// With names on, the three printed rows are kept here as finished strings (BoardTexts), so a Write Everywhere formula only reads a
         /// field: nothing is formatted or allocated per WE call.</summary>
         public struct BoardRows
@@ -67,7 +67,7 @@ namespace SkiResortMod.Systems
             public bool Open;
             public LiftServiceState Service;
             public int LastRideMin;
-            public int WaitMin;
+            public int LineShown;   // people in line, -1 none shown, 0 no line
             public bool TwelveHour;
             public string StatusText, WaitText, LastRideText;
         }
@@ -212,27 +212,27 @@ namespace SkiResortMod.Systems
         private static bool TwelveHourClock() =>
             Game.Settings.SharedSettings.instance?.userInterface?.timeFormat == Game.Settings.InterfaceSettings.TimeFormat.TwelveHours;
 
-        /// <summary>The board's printed rows from its state (names on only): Open / Closing / Closed, the wait, the last ride.</summary>
+        /// <summary>The board's printed rows from its state (names on only): Open / Closing / Closed, the line, the last ride.</summary>
         private static void BoardTexts(ref BoardRows rows)
         {
             rows.StatusText = rows.Service == LiftServiceState.Closing ? SignText("SkiResort.Sign.STATUS[Closing]", "Closing")
                             : rows.Open ? SignText("SkiResort.Sign.STATUS[Open]", "Open")
                             : SignText("SkiResort.Sign.STATUS[Closed]", "Closed");
-            rows.WaitText = rows.WaitMin < 0 ? ""
-                          : rows.WaitMin == 0 ? SignText("SkiResort.Sign.WAIT[None]", "No wait")
-                          : SignText("SkiResort.Sign.WAIT", "{N} min wait").Replace("{N}", rows.WaitMin.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            rows.WaitText = rows.LineShown < 0 ? ""
+                          : rows.LineShown == 0 ? SignText("SkiResort.Sign.LINE[None]", "No line")
+                          : SignText("SkiResort.Sign.LINE", "{N} in line").Replace("{N}", rows.LineShown.ToString(System.Globalization.CultureInfo.InvariantCulture));
             string clock = JunctionSignRules.ClockText(rows.LastRideMin, rows.TwelveHour);
             rows.LastRideText = clock == null ? "" : SignText("SkiResort.Sign.LAST_RIDE", "Last ride {TIME}").Replace("{TIME}", clock);
         }
 
-        /// <summary>The wait shown on a board (names on only): the hub's line (in line + held) over the hub's capacity.</summary>
+        /// <summary>The line shown on a board (names on only): the hub's count (in line + held), stepped (JunctionSignRules.LineShown).</summary>
         private int BoardWait(Entity baseStation, bool open, int shownBefore)
         {
             if (!open || m_Riders == null || !m_StatsLifts.TryGetValue(baseStation, out (string Name, float Capacity) s))
                 return -1;
             m_Riders.DayCounts(baseStation, out int standing, out int _, out int _, out int _);
             int line = standing + m_Riders.RidersOf(baseStation, CustodyState.Holding);
-            return JunctionSignRules.WaitShownMin(true, line, LiftRiderRules.WaitSeconds(line, s.Capacity), shownBefore);
+            return JunctionSignRules.LineShown(true, line, shownBefore);
         }
 
         // ---------------------------------------------------------------------------------------------------------------- inputs
@@ -482,12 +482,12 @@ namespace SkiResortMod.Systems
             var rows = new BoardRows
             {
                 Lift = baseStation, Name = st.Plan.Names ? m_Lifts[st.Plan.Lift].Name : null, Open = st.LampOpen, Service = service, LastRideMin = lastRide,
-                WaitMin = -1,
+                LineShown = -1,
             };
             if (st.Plan.Names)
             {
                 // The Write Everywhere rows, finished here and on each change (CheckLamps)
-                rows.WaitMin = BoardWait(baseStation, st.LampOpen, -1);
+                rows.LineShown = BoardWait(baseStation, st.LampOpen, -1);
                 rows.TwelveHour = TwelveHourClock();
                 BoardTexts(ref rows);
             }
@@ -634,14 +634,14 @@ namespace SkiResortMod.Systems
                 {
                     // The wait and the clock setting only matter for the printed rows (a board planned with names)
                     bool printed = names && st.Plan.Names;
-                    int wait = printed ? BoardWait(kv.Key, open, rows.WaitMin) : -1;
+                    int wait = printed ? BoardWait(kv.Key, open, rows.LineShown) : -1;
                     bool clock = printed && twelve;
-                    if (rows.Open != open || rows.Service != service || rows.LastRideMin != lastRide || rows.WaitMin != wait || rows.TwelveHour != clock)
+                    if (rows.Open != open || rows.Service != service || rows.LastRideMin != lastRide || rows.LineShown != wait || rows.TwelveHour != clock)
                     {
                         rows.Open = open;
                         rows.Service = service;
                         rows.LastRideMin = lastRide;
-                        rows.WaitMin = wait;
+                        rows.LineShown = wait;
                         rows.TwelveHour = clock;
                         if (printed)
                             BoardTexts(ref rows);

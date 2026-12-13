@@ -245,7 +245,7 @@ namespace SkiResortMod
         /// <summary>Open, Closing (Close lift on, riders still on the chairs) or Closed.</summary>
         public static string LiftStatus(Entity board) => Row(board, 1);
 
-        /// <summary>"5 min wait", "No wait", or empty while the lift is not open or its capacity is unknown.</summary>
+        /// <summary>"12 in line", "No line", or empty while the lift is not open.</summary>
         public static string LiftWait(Entity board) => Row(board, 2);
 
         /// <summary>"Last ride 4:20 PM" (the game's 12 / 24 hour clock), empty when unknown.</summary>

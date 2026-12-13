@@ -155,18 +155,14 @@ export function LiftRiderRows({ row, riders, edit }: { row: LiftRow; riders: Lif
       <InfoLine
         label={t(HUB_LOC.liftRidersLine)}
         value={<Num value={c.line} unit={Unit.Integer} />}
+        flag={long ? t(HUB_LOC.liftWaitLong) : undefined}
         tip={<TipLines lines={[
           t(HUB_LOC.liftRidersLineTip),
+          long && t(HUB_LOC.liftWaitLongTip),
           c.held > 0 && <LocText key="held" entry={HUB_FMT.liftRidersHeldTip} args={{ N: numArg(c.held, Unit.Integer) }} />,
         ]} />}
       />
       <InfoLine label={t(HUB_LOC.liftRidersWay)} value={<Num value={c.way} unit={Unit.Integer} />} tip={t(HUB_LOC.liftRidersWayTip)} />
-      <InfoLine
-        label={t(HUB_LOC.liftWait)}
-        value={c.waitS > 0 ? <LocText entry={HUB_FMT.liftRideMin} args={{ MIN: numArg(c.waitS / 60, Unit.FloatSingleFraction) }} /> : "–"}
-        flag={long ? t(HUB_LOC.liftWaitLong) : undefined}
-        tip={<TipLines lines={[t(HUB_LOC.liftWaitTip), long && t(HUB_LOC.liftWaitLongTip)]} />}
-      />
       {slots.map((r, i) => i === 0 && !r && total === 0
         ? <div key={i} className={styles.riderSlot}><div className={styles.riderNone}>{t(HUB_LOC.liftRidersNone)}</div></div>
         : <RiderSlot key={i} rider={r} words={words} t={t} />)}

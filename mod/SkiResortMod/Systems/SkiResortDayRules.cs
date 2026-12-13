@@ -73,8 +73,8 @@ namespace SkiResortMod.Systems
     public struct SkiDayLift
     {
         public int Rides;
-        public uint MaxWaitFrames;
-        public int MaxWaitMinute;   // when the longest wait ended (its boarding), -1 none
+        public int MaxLine;         // the most people in this lift's line at one boarding today (the line before those riders boarded)
+        public int MaxLineMinute;   // when that line stood (its boarding), -1 none
     }
 
     /// <summary>One lodge's lunch day (per lodge): lunches started, the most skiers eating there at once and the minute that was first reached.</summary>
@@ -158,8 +158,8 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary><paramref name="count"/> boardings at one lift; the longest wait among them (frames, already clipped by WaitFrames).</summary>
-        public void NoteRides(long lift, int count, uint waitFrames, int minute)
+        /// <summary><paramref name="count"/> boardings at one lift; <paramref name="line"/> = the people in its line just before them (the longest line of the day is kept).</summary>
+        public void NoteRides(long lift, int count, int line, int minute)
         {
             if (count <= 0)
                 return;
@@ -167,12 +167,12 @@ namespace SkiResortMod.Systems
             LastBoardMinute = minute;
             Lifts.TryGetValue(lift, out SkiDayLift t);
             if (t.Rides == 0)
-                t.MaxWaitMinute = -1;
+                t.MaxLineMinute = -1;
             t.Rides += count;
-            if (waitFrames > t.MaxWaitFrames)
+            if (line > t.MaxLine)
             {
-                t.MaxWaitFrames = waitFrames;
-                t.MaxWaitMinute = minute;
+                t.MaxLine = line;
+                t.MaxLineMinute = minute;
             }
             Lifts[lift] = t;
         }
@@ -261,20 +261,20 @@ namespace SkiResortMod.Systems
             return rides > 0;
         }
 
-        /// <summary>The lift with the longest observed wait today (ties: the lower key). False when no wait was over 0.</summary>
-        public bool LongestWait(out long lift, out uint frames, out int minute)
+        /// <summary>The lift with the longest line today, in people (ties: the lower key). False when no line held anyone.</summary>
+        public bool LongestLine(out long lift, out int line, out int minute)
         {
             lift = 0;
-            frames = 0;
+            line = 0;
             minute = -1;
             foreach (KeyValuePair<long, SkiDayLift> p in Lifts)
-                if (p.Value.MaxWaitFrames > frames || (p.Value.MaxWaitFrames == frames && frames > 0 && p.Key < lift))
+                if (p.Value.MaxLine > line || (p.Value.MaxLine == line && line > 0 && p.Key < lift))
                 {
                     lift = p.Key;
-                    frames = p.Value.MaxWaitFrames;
-                    minute = p.Value.MaxWaitMinute;
+                    line = p.Value.MaxLine;
+                    minute = p.Value.MaxLineMinute;
                 }
-            return frames > 0;
+            return line > 0;
         }
 
         /// <summary>The totals of today, as Yesterday would keep them.</summary>
@@ -319,8 +319,6 @@ namespace SkiResortMod.Systems
         /// <summary>TimeSystem.kTicksPerDay (TimeSystem.cs:18, 1.7.0f1) = SkiDayRules.TicksPerDay.</summary>
         public const int DayFrames = 262144;
         public const double FramesPerHour = DayFrames / 24.0;
-        /// <summary>Simulation frames per second at 1x (SkiLiftDayRules.FramesPerSecond): the hub's waitS clock.</summary>
-        public const int FramesPerSecond = 60;
         /// <summary>The ledger day rolls here (SkiDayRules.ClaimStartHour, ResortBatch RD-K checks the copy).</summary>
         public const double RollHour = 5.0;
         /// <summary>SkiDayRules.LiftsOpenHour / CloseHour / NightCloseHour (copies, RD-K).</summary>
@@ -402,21 +400,6 @@ namespace SkiResortMod.Systems
 
         /// <summary>A ledger day that began before the load is partial (its counters are "since load").</summary>
         public static bool SinceLoad(double hoursIntoDayAtLoad) => hoursIntoDayAtLoad > SinceLoadGraceHours;
-
-        /// <summary>The frame the lifts open on the ledger day that starts at <paramref name="dayStart"/>.</summary>
-        public static long LiftsOpenFrame(long dayStart) => dayStart + HoldFrames(LiftsOpenHour - RollHour);
-
-        /// <summary>The observed wait of a boarding: from when the rider stood in line (ReadyAt), but never before the lifts opened, to now.
-        /// 0 for a rider that stood less, a stamp in the future, or one older than a day (stale).</summary>
-        public static uint WaitFrames(uint now, uint readyAt, long liftsOpenFrame)
-        {
-            long from = math.max((long)readyAt, liftsOpenFrame);
-            long w = now - from;
-            return w <= 0 || w > DayFrames ? 0u : (uint)w;
-        }
-
-        /// <summary>Frames as seconds at 1x (the hub's waitS clock).</summary>
-        public static float WaitSeconds(uint frames) => frames / (float)FramesPerSecond;
 
         /// <summary>The day event when the area's avalanche danger word moves: both levels known (0..4), different, and in lift hours
         /// (a night move is read at the next pass in lift hours, against the level the last event or the morning saw).</summary>

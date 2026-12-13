@@ -154,8 +154,8 @@ export interface LiftLineProps {
   summer: boolean;
   /** The area had lift rides in today's ski day (hubRules.rodeToday): a lift closed for the night then reads "Last ride", else "Opens" */
   rodeToday: boolean;
-  /** the lift's live wait in whole minutes while it runs and the wait is long (LiftsView: hubRules.liftWaitRowShown), else 0 */
-  waitMin: number;
+  /** the people in the lift's line while it runs and the line is long (LiftsView: hubRules.liftLineRowShown), else 0 */
+  lineN: number;
   /** The lift's geometry facts (hubRules.liftFactsOf), lines of its tooltip; undefined = none */
   facts: readonly ProblemRow[] | undefined;
   focused: boolean;
@@ -166,7 +166,7 @@ export interface LiftLineProps {
   onRenameClose: () => void;
 }
 
-function LiftLine2Impl({ row, partner, t, words, why, feed, typeWords, summer, rodeToday, waitMin, facts, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
+function LiftLine2Impl({ row, partner, t, words, why, feed, typeWords, summer, rodeToday, lineN, facts, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
   // "Closes HH:MM" while it takes riders, "Last ride" after it closed today, "Opens" before the first chair (hubRules.liftClock)
   const clock = liftClock(row, why, rodeToday);
   const twelve = useTwelveHour();   // a hook: called on every render
@@ -212,8 +212,8 @@ function LiftLine2Impl({ row, partner, t, words, why, feed, typeWords, summer, r
       </div>
       <div className={styles.liftLine2}>
         <div className={cx(styles.liftLine2Main, noRiders && styles.liftWordWarn)}><Line2Text row={row} partner={partner} feed={feed} why={why} summer={summer} t={t} /></div>
-        {waitMin > 0 && (
-          <div className={styles.liftLastRide}><LocText entry={HUB_FMT.liftWaitRow} args={{ MIN: numArg(waitMin, Unit.Integer) }} /></div>
+        {lineN > 0 && (
+          <div className={styles.liftLastRide}><LocText entry={HUB_FMT.liftLineRow} args={{ N: numArg(lineN, Unit.Integer) }} /></div>
         )}
         {clock && clockTime && (
           <div className={styles.liftLastRide}>

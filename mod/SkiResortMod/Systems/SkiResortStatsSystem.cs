@@ -250,8 +250,8 @@ namespace SkiResortMod.Systems
         // The same for the LiftLowSpan row: the row's lowest span whose carriers pass under the floor (LowSpan false = none). Its tower
         // numbers (0 = a station). LowTenths = LiftCensus.LowTenths of the carriers' height above the ground. LowEdge = its net edge.
         public bool LowSpan; public int LowFrom, LowTo, LowTenths; public Entity LowEdge;
-        // The same for the LiftLongLine row: the lift's line wait held long (LiftRiderRules.LongLineStep) and its whole minutes at 1x.
-        public bool LongLine; public int WaitMin;
+        // The same for the LiftLongLine row: the lift's line held long (LiftRiderRules.LongLineStep) and the people in it.
+        public bool LongLine; public int Line;
     }
 
     /// <summary>bindings.ts ProblemRow. Grouped by area in resorts order (ch5 §5.6).</summary>
@@ -2109,7 +2109,7 @@ namespace SkiResortMod.Systems
                 capacity = HubRules.LiftCapacityShown(capacity, carries);
 
                 bool longLine = false;
-                int waitMin = 0;
+                int lineN = 0;
                 // Per area (Not linked = the last work row).
                 ref AreaWork work = ref m_Work[resort >= 0 ? resort : resorts];
                 if (state == 0 || state == 1)
@@ -2121,7 +2121,7 @@ namespace SkiResortMod.Systems
                     bool takesRiders = HubRules.LiftCarriesNow(state, carries, why);
                     if (!takesRiders)
                         work.LiftsClosed++;
-                    longLine = LongLineOf(baseStation, typeDef, state, takesRiders, capacity, out waitMin);
+                    longLine = LongLineOf(baseStation, typeDef, state, takesRiders, capacity, out lineN);
                     if (capacity >= 0f)
                     {
                         work.Capacity += capacity;
@@ -2192,7 +2192,7 @@ namespace SkiResortMod.Systems
                     LowTenths = LiftCensus.LowTenths(c.LowClearM),
                     LowEdge = ToEntity(c.LowEdge),
                     LongLine = longLine,
-                    WaitMin = waitMin,
+                    Line = lineN,
                 });
                 m_RowBase.Add(baseStation);
                 m_RowTop.Add(topStation);
@@ -2305,29 +2305,28 @@ namespace SkiResortMod.Systems
             lightM = TrailPropRules.SpacingFor(TrailPropRules.MastBaseM(f, trail.PropLightM), density);
         }
 
-        /// <summary>The LiftLongLine row's input for one complete lift: its line wait (LiftRiderRules.WaitSeconds over the skiers in line,
-        /// held ones included, at the capacity the row shows) stepped through the long-line hysteresis (LiftRiderRules.LongLineStep, in
-        /// simulation frames). A lift that takes no riders now steps with no wait, so its row ends after the hold. A tram (its line is
-        /// sightseers) and a lift with no live base station keep no row and no state.</summary>
-        private bool LongLineOf(Entity baseStation, LiftTypeDef typeDef, int state, bool takesRiders, float capacity, out int waitMin)
+        /// <summary>The LiftLongLine row's input for one complete lift: the people in its line (corral + gate, held ones included: the set
+        /// the load gate uses) at the capacity the row shows, stepped through the long-line hysteresis (LiftRiderRules.LongLineStep, in
+        /// simulation frames). <paramref name="line"/> is the count the row names (0 when it is off). A lift that takes no riders now steps with no line, so
+        /// its row ends after the hold. A tram (its line is sightseers) and a lift with no live base station keep no row and no state.</summary>
+        private bool LongLineOf(Entity baseStation, LiftTypeDef typeDef, int state, bool takesRiders, float capacity, out int line)
         {
-            waitMin = 0;
+            line = 0;
             if (baseStation == Entity.Null || !IsLive(baseStation) || (typeDef != null && typeDef.Mover == MoverKind.Shuttle))
                 return false;
-            float waitS = 0f;
             if (takesRiders && state == 0 && capacity > 0f && Riders != null)
             {
                 Riders.DayCounts(baseStation, out int standing, out _, out _, out _);
-                waitS = LiftRiderRules.WaitSeconds(standing + Riders.RidersOf(baseStation, CustodyState.Holding), capacity);
+                line = standing + Riders.RidersOf(baseStation, CustodyState.Holding);
             }
             m_LongLine.TryGetValue(baseStation, out LiftRiderRules.LongLineState prev);
-            LiftRiderRules.LongLineState next = LiftRiderRules.LongLineStep(prev, m_Simulation.frameIndex, waitS);
+            LiftRiderRules.LongLineState next = LiftRiderRules.LongLineStep(prev, m_Simulation.frameIndex, line, capacity);
             m_LongLineNext[baseStation] = next;
-            waitMin = LiftRiderRules.WaitMinutes(waitS);
-            // the row names the wait now; with a line that drained below a minute while the row still holds, it keeps saying 1
-            if (next.On && waitMin < 1)
-                waitMin = 1;
-            return next.On && takesRiders;
+            // the row names the count now (0 while the row is off, so a changing count alone never rebuilds the problems); with a line
+            // that drained to nothing while the row still holds, it keeps saying 1
+            bool on = next.On && takesRiders;
+            line = on ? System.Math.Max(1, line) : 0;
+            return on;
         }
 
         /// <summary>the lift row's "Last ride" minute, SkiLiftDayRules.LastRideMinute at its area's closing today
@@ -3310,7 +3309,7 @@ namespace SkiResortMod.Systems
                         // The LiftNoRiders row (a running lift no skier reaches; the hub row's own LIFT_FEED, Unknown without skiers)
                         Feed = l.HasBase ? FeedOf(l.Entity) : (byte)0,
                         // The LiftLongLine row (the line held long, LongLineOf)
-                        LongLine = l.LongLine, WaitMin = l.WaitMin,
+                        LongLine = l.LongLine, Line = l.Line,
                     });
                     m_PLiftRows.Add(k);
                 }
@@ -3952,7 +3951,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.LowTenths);
                 h = MixE(h, r.LowEdge);
                 h = Mix(h, r.LongLine ? 1u : 0u);
-                h = Mix(h, (uint)r.WaitMin);
+                h = Mix(h, (uint)r.Line);
             }
             return Mix(h, (uint)rows.Count);
         }
