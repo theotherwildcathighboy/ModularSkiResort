@@ -480,6 +480,9 @@ namespace LiftBatch
             // a check session's crowd (494 skiers) doubled: where the lines start to bind
             Report.Add(Row(Avg("corwen", true, MixAdult, "adult", 1000, 15f)));
             Report.Add(Row(Avg("typical", true, MixAdult, "adult", 1000, 15f)));
+            // The same crowd at the shipped 9.5 m pitch, for the 9.5 m vs 15 m table
+            Report.Add(Row(Avg("corwen", true, MixAdult, "adult", 1000, 9.5f)));
+            Report.Add(Row(Avg("typical", true, MixAdult, "adult", 1000, 9.5f)));
 
             // PD-1
             s_Check(typicalNew.LapsMean >= 3.0 && typicalNew.LapsMean <= 4.6, "pacesim/PD-1",

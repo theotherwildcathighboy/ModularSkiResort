@@ -223,6 +223,7 @@ namespace SkiResortMod.Systems
         // lodge. And the rider system's Close lift revision (a change re-reads the lift term).
         private NativeParallelHashMap<Entity, Entity> m_Custody;
         private SkiRiderSystem m_RiderSys;
+        private ChairPinSystem m_ChairPin;     // The live ride pitch of each lift (TryGetLoop) for the lift term
         private int m_SnapServiceRevision;
         private int m_SnapCutOff = int.MinValue;   // SkiHazardSystem.CutOffRevision at the last snapshot
         private JobHandle m_PassHandle;
@@ -726,6 +727,7 @@ namespace SkiResortMod.Systems
             m_NameSystem = World.GetOrCreateSystemManaged<Game.UI.NameSystem>();
             m_Attraction = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
+            m_ChairPin = World.GetOrCreateSystemManaged<ChairPinSystem>();
             m_Ticket = World.GetOrCreateSystemManaged<SkiLiftTicketSystem>();
             m_SnowLine = World.GetOrCreateSystemManaged<SnowLineSystem>();
             m_LiftCensus = World.GetOrCreateSystemManaged<LiftCensusSystem>();
@@ -3770,7 +3772,14 @@ namespace SkiResortMod.Systems
                 // ruin, debris) still counts 0.
                 if (m_RiderSys != null && !m_RiderSys.CountsForSkiDay(b, row.Top.IsNull ? Entity.Null : top))
                     continue;
-                sum += SkiDayRules.LiftSkiersPerDay(SkiDayRules.LiftPeoplePerHour(SkiCatalog.LiftByIndex(row.Type), row.LengthM));
+                // At the live ride pitch (loop / carriers riding: the hub's number), the design pitch while the loop is unknown
+                LiftTypeDef liftDef = SkiCatalog.LiftByIndex(row.Type);
+                int riding = 0;
+                double loopM = 0.0;
+                if (m_ChairPin != null && !row.Top.IsNull)
+                    m_ChairPin.TryGetLoop(b, top, out riding, out loopM);
+                float pitch = LiftPitchRules.RidePitchM(riding, loopM, liftDef);
+                sum += SkiDayRules.LiftSkiersPerDay(SkiDayRules.LiftPeoplePerHour(liftDef, row.LengthM, pitch));
             }
             return any ? SkiDayRules.CapacityPeople(sum) : -1;
         }

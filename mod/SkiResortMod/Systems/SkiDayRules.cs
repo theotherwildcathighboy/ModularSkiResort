@@ -1118,10 +1118,14 @@ namespace SkiResortMod.Systems
         /// 20 / 60 / 15 / 5 at the band middles) average 12.375 (estimate). Lift hours: LiftsOpenHour to CloseHour.</summary>
         public const double LiftOperatingShare = 0.85, MeanLapsPerSkier = 12.375;
 
-        /// <summary>Uphill capacity of one lift (people per hour). A loop: seats x carriers passing per hour at the design spacing
-        /// (3600 x speed / spacing). A shuttle (two cabins, one up while the other comes down): seats x 3600 / one trip, a trip = length /
+        /// <summary>Uphill capacity of one lift (people per hour). A loop: seats x carriers passing per hour at the design pitch
+        /// (3600 x speed / spacing; the overload below takes the live ride pitch). A shuttle (two cabins, one up while the other comes down): seats x 3600 / one trip, a trip = length /
         /// speed + speed / acceleration (ramp up and down) + the dwell. 0 for an unknown type or a bad number.</summary>
-        public static double LiftPeoplePerHour(LiftTypeDef type, double lengthM)
+        public static double LiftPeoplePerHour(LiftTypeDef type, double lengthM) => LiftPeoplePerHour(type, lengthM, 0.0);
+
+        /// <summary>LiftPeoplePerHour at the lift's live ride pitch <paramref name="ridePitchM"/> (LiftPitchRules.RidePitchM: loop /
+        /// carriers riding, the number the hub shows). 0 or less = the design pitch. A Shuttle ignores it.</summary>
+        public static double LiftPeoplePerHour(LiftTypeDef type, double lengthM, double ridePitchM)
         {
             if (type == null || type.SeatsPerCarrier <= 0 || !(type.SpeedMps > 0f))
                 return 0.0;
@@ -1131,8 +1135,9 @@ namespace SkiResortMod.Systems
                 double trip = math.max(0.0, lengthM) / type.SpeedMps + type.SpeedMps / accel + math.max(0f, type.DwellS);
                 return trip > 0.0 ? type.SeatsPerCarrier * 3600.0 / trip : 0.0;
             }
-            double spacing = type.DesignSpacingM > 0f ? type.DesignSpacingM : type.SpacingM;
-            return spacing > 0f ? 3600.0 * type.SpeedMps / spacing * type.SeatsPerCarrier : 0.0;
+            double spacing = ridePitchM > 0.0 && !double.IsInfinity(ridePitchM) ? ridePitchM
+                           : type.DesignSpacingM > 0f ? type.DesignSpacingM : type.SpacingM;
+            return spacing > 0.0 ? 3600.0 * type.SpeedMps / spacing * type.SeatsPerCarrier : 0.0;
         }
 
         /// <summary>Skiers a day one lift serves (see LiftOperatingShare).</summary>

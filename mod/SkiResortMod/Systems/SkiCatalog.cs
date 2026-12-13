@@ -202,7 +202,10 @@ namespace SkiResortMod.Systems
         public readonly float RopeSeatM;
         public readonly float AimHeightM;                      // CursorAim's line aim plane
         public readonly float SpacingM;                        // the line prefab's NetSubObjects m_Spacing. 0 = Shuttle
-        public readonly float DesignSpacingM;                  // the ride spacing the design wants (carriers.json spacing_m)
+        /// <summary>The ride pitch the design wants (carriers.json spacing_m): what SpacingM realizes on a typical course
+        /// (LiftPitchRules.CoursePitchM, LiftBatch RP-2). Every capacity and wait reads the live pitch (loop / carriers riding,
+        /// LiftPitchRules.RidePitchM) and falls back to this only while the lift's loop is not known.</summary>
+        public readonly float DesignSpacingM;
         public readonly float ServeRadiusM;
         public readonly float TopMarginM;
         public readonly float FixedPerMonth;
@@ -713,8 +716,12 @@ namespace SkiResortMod.Systems
             public const int LinePerKm = 7500;
             public const float ApproachPinCeilingM = 4.0f; // = max(4.0, HangM + 1.5) per row (CT-15)
 
-            public const float SpacingM = 8f;              // the line prefab's NetSubObjects m_Spacing: SkiChairliftHV.Prefab:117, :147
-            public const float DesignSpacingM = 15f;       // ride spacing (carriers.json tr spacing_m)
+            // The line prefab's NetSubObjects m_Spacing (SkiChairliftHV.Prefab:117, :147, :177, :207). EvenSpacing spawns one carrier
+            // fewer per edge than edge / spacing (EvenSpacingCount), so 11 m on the course split's ~55-60 m edges rides at ~15 m
+            // (LiftPitchRules.CoursePitchM, LiftBatch RP-2). It was 8 m until 1.1 (a ~9.5 m ride, 2,834/h: the hub said what the chairs
+            // did, the day model and the waits used 15 m).
+            public const float SpacingM = 11f;
+            public const float DesignSpacingM = 15f;       // the ride pitch it realizes (carriers.json tr spacing_m): 1,800/h at 2.5 m/s
             public const float HangM = 2.4f;               // lift_chair.py:77 HEIGHT_CONTRACT = carriers.json tr hang_m 2.400
             public const float GripTopAboveRopeM = 0.08f;  // lift_chair.py:78 GRIP_TOP_Z = carriers.json tr grip_top_above_rope_m
             public const float GaugeHalfM = 1.8f;          // the haul-rope lanes at x ±1.8 (carriers.json tr lane_x_m)
@@ -930,7 +937,7 @@ namespace SkiResortMod.Systems
                         AxleM = 8.0f,                                                   // SkiLiftTowerDQ10O.manifest.json axle
                         RopeSeatM = 0.2589f,                                            // SkiLiftTowerDQ*Q manifests rope_on_crown.seat
                         AimHeightM = 9.0f,                                              // SkiLiftTowerDQ10O.manifest.json catalog_handoff.AimHeightM
-                        SpacingM = 22.5f, DesignSpacingM = 30f,                         // rides ≈ 31 m. Design 30 m
+                        SpacingM = 22.5f, DesignSpacingM = 30f,                         // rides 28-34 m (course model 31, the 12-11 playtest 28): 2,400/h
                         ServeRule = ServeRuleKind.AlongLine, ServeRadiusM = FixedGrip.ServeRadiusM, TopMarginM = FixedGrip.TopMarginM,
                         FixedPerMonth = 2500f, PerKmPerMonth = 1000f, LineBuildPer8m = 120, ElevationCostPer10m = 10,
                         StationCostBase = 125000, StationCostTop = 65000, ScoreValue = 15.0, SummerShare = 0.25,
@@ -959,7 +966,7 @@ namespace SkiResortMod.Systems
                         AxleM = 10.0f,
                         RopeSeatM = 0.284f,                                             // SkiLiftTowerGD*Q manifests rope_on_crown.seat
                         AimHeightM = 11.0f,                                            // axle 10 / comm 11.2
-                        SpacingM = 40f, DesignSpacingM = 60f,                           // rides ≈ 60 m. Design 60 m. SpacingM mirrors SkiGondolaHV m_Spacing (140 m edges spawn 3 cabins, not 2)
+                        SpacingM = 40f, DesignSpacingM = 60f,                           // rides 46-62 m (the 12-11 playtest 61.5). Design 60 m: 2,640/h. SpacingM mirrors SkiGondolaHV m_Spacing (140 m edges spawn 3 cabins, not 2)
                         ServeRule = ServeRuleKind.AlongLine, ServeRadiusM = FixedGrip.ServeRadiusM, TopMarginM = FixedGrip.TopMarginM,
                         FixedPerMonth = 4000f, PerKmPerMonth = 1500f, LineBuildPer8m = 175, ElevationCostPer10m = 15,
                         StationCostBase = 190000, StationCostTop = 110000, ScoreValue = 25.0, SummerShare = 0.25,

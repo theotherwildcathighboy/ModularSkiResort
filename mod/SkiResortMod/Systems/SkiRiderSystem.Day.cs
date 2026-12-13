@@ -1138,19 +1138,9 @@ namespace SkiResortMod.Systems
         {
             if (!m_EntryLine.TryGetValue(baseStation, out int n))
                 m_EntryLine[baseStation] = n = LineCountAt(baseStation);
-            int seats = 4;
-            float speed = 5f, spacing = 12f;
-            if (m_BaseLoop.TryGetValue(baseStation, out int l))
-            {
-                int ti = m_Loops[l].TypeIndex;
-                if (ti >= 0 && ti < SkiCatalog.Lifts.Count)
-                {
-                    seats = SkiCatalog.Lifts[ti].SeatsPerCarrier;
-                    speed = SkiCatalog.Lifts[ti].SpeedMps;
-                    spacing = SkiCatalog.Lifts[ti].DesignSpacingM;
-                }
-            }
-            return SkiCarrierRules.LineWaitS(n, seats, speed, spacing);
+            // At the lift's live ride pitch (SkiRiderSystem.Pitch.cs); an unknown lift keeps the old defaults
+            return m_BaseLoop.TryGetValue(baseStation, out int l) ? LineWaitAtS(m_Loops[l], n)
+                                                                    : LiftPitchRules.LineWaitS(n, null, 0.0, 0.0);
         }
 
         /// <summary>The lift this arrival walks to: one seeded draw over the lodge's entry set by SkiLiftSpreadRules.EntryWeight (the extra

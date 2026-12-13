@@ -3296,7 +3296,7 @@ def _main_fg6l(args, st, name):
     print(f"[chair] base-pivoted: geometry runs z {lo:.4f} .. {hi:.4f}, grip at the top; "
           f"height contract {grip_h:.4f} m OK")
     print(f"[chair] ---- CS2 NetSubObjects settings ----")
-    print(f"[chair]   m_Placement 2 (EdgeMiddle), m_Spacing 15")
+    print(f"[chair]   m_Placement 2 (EdgeMiddle), m_Spacing 11 (fixed grip: rides ~15 m, SkiCatalog SpacingM)")
     print(f"[chair]   m_Position  (+/-1.80, {rope_y - grip_h:.2f}, 0)")
     print(f"[chair]   = rope {rope_y} minus chair height {grip_h:.2f}, so the grip lands on the rope")
 

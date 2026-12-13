@@ -41,6 +41,7 @@ namespace SkiResortMod.Systems
 
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private ChairPinSystem m_ChairPin;
+        private LiftRespaceSystem m_Respace;   // Carriers its load-time re-place deletes are no removal (Explains)
         private Game.UI.NameSystem m_NameSystem;
         private LiftTowerFitSystem m_TowerFit;     // fits new / changed lines (writes at Modification1 of a later frame)
         private LiftTowerDiagSystem m_TowerDiag;   // read-only tower log, fed after each build and printed on DumpCensus
@@ -750,6 +751,7 @@ namespace SkiResortMod.Systems
             base.OnCreate();
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_ChairPin = World.GetOrCreateSystemManaged<ChairPinSystem>();
+            m_Respace = World.GetOrCreateSystemManaged<LiftRespaceSystem>();
             // Any destroyed building in the city (vanilla disasters, avalanche slides). Empty almost always: ReadLiftPower checks
             // its stations only when it is not (IsEmptyIgnoreFilter, no sync).
             m_DestroyedBuildings = GetEntityQuery(ComponentType.ReadOnly<Game.Buildings.Building>(), ComponentType.ReadOnly<Destroyed>(),
@@ -1142,6 +1144,8 @@ namespace SkiResortMod.Systems
                         }
                         if (EntityManager.HasComponent<Created>(owner) || EntityManager.HasComponent<Updated>(owner))
                             continue;   // vanilla re-seat / regeneration of a section being edited
+                        if (m_Respace != null && m_Respace.Explains(owner))
+                            continue;   // The load-time re-place at the current spacing (LiftRespaceSystem)
                         // Owner alive and untouched this frame: removed by another tool.
                         if (isChair)
                         {
@@ -1248,6 +1252,7 @@ namespace SkiResortMod.Systems
             else
             {
                 AppendRemovedEvents();
+                MarkRespacedRows();
                 LogEvents(why);
                 LogUnexplainedDrops(why);
                 if (m_Census.LastBuildChangedTopology)
@@ -1769,6 +1774,17 @@ namespace SkiResortMod.Systems
                     m_RowSig[r] += h;   // order-independent
                 }
             }
+        }
+
+        /// <summary>Rows with a section the load-time respace re-placed (LiftRespaceSystem) changed their carrier count on purpose:
+        /// LogUnexplainedDrops skips them, as it skips the rows of AppendRemovedEvents.</summary>
+        private void MarkRespacedRows()
+        {
+            if (m_Respace == null)
+                return;
+            foreach (Entity edge in m_Respace.ExplainedEdges)
+                if (m_Census.TryGetRowOfEdge(Ref(edge), out int r))
+                    m_RowsWithRemoved.Add(r);
         }
 
         private void LogUnexplainedDrops(string why)

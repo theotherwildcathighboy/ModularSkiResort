@@ -180,6 +180,7 @@ namespace LiftBatch
             PowerRuleTests();
 
             CatalogTests.Run(Check);
+            PitchTests.Run(Check);   // The ride pitch, capacity per type, hub = day model = wait (RP-1..RP-7)
             LiftTypeTests.Run(Check);
             LoopCacheTests.Run(Check);
             ShuttleTests.Run(Check);

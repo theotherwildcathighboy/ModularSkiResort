@@ -1769,15 +1769,10 @@ namespace SkiResortMod.Systems
                     continue;
                 liftLen = Live(loop.Top) ? math.distance(EntityManager.GetComponentData<Transform>(loop.Base).m_Position,
                                                          EntityManager.GetComponentData<Transform>(loop.Top).m_Position) : 500f;
-                float spacing = 12f;
-                int seats = 4;
                 if (loop.TypeIndex >= 0 && loop.TypeIndex < SkiCatalog.Lifts.Count)
-                {
                     speed = SkiCatalog.Lifts[loop.TypeIndex].SpeedMps;
-                    seats = SkiCatalog.Lifts[loop.TypeIndex].SeatsPerCarrier;
-                    spacing = SkiCatalog.Lifts[loop.TypeIndex].DesignSpacingM;
-                }
-                waitS = SkiCarrierRules.LineWaitS(m_Riders.RidersOf(bottom, CustodyState.Line), seats, speed, spacing);
+                // At the lift's live ride pitch (loop / carriers riding, as the hub shows; SkiRiderSystem.Pitch.cs)
+                waitS = m_Riders.LineWaitAtS(loop, m_Riders.RidersOf(bottom, CustodyState.Line), liftLen);
                 return true;
             }
             return false;
