@@ -14,7 +14,9 @@
 //     until the first rebuild below.
 //   * Which buildings: the resort's top-level buildings (SkiResortAttractivenessSystem.CopyTopLevelLinks) and the lift stations
 //     (CopyLiftViews) of our prefabs (a vanilla hotel linked to the resort keeps the weather) whose prefab has a snow-gated row. Season: the building's ski area (OffSeasonStaffSystem: in season once observed
-//     with an open run); a building in no area follows the whole resort (SeasonDressRules.HoldWinterDress). Unknown: the weather.
+//     with an open run); a building in no area follows the whole resort (SeasonDressRules.HoldWinterDress). At a load nothing is decided
+//     (no hold, no rebuild) until the building's area season is known (SeasonDressRules.Decides: deciding earlier dressed buildings for summer
+//     and back each load); an area still unknown after SeasonWaitPasses follows the weather.
 //   * Rebuild: a building whose Snow flag turns on with the hold, or that has a sub-object the flag of now would not place (an old save's
 //     loaded rack in summer, a parasol from a warm day), gets one SubObjectsUpdated event (WetnessSystem.cs:91-95's idiom), once per
 //     flag state (SeasonDressRules.AskAgain): no loop.
@@ -51,7 +53,7 @@ namespace SkiResortMod.Systems
         private EntityQuery m_ObjectPrefabs, m_BuildingPrefabs;
 
         private bool m_Game, m_Armed, m_Failed, m_Patched;
-        private int m_Frame, m_LastHeld = -1, m_LastLeft = -1;
+        private int m_Frame, m_LastHeld = -1, m_LastLeft = -1, m_LastWaiting = -1, m_Passes;
         private readonly Dictionary<Entity, int> m_Gate = new Dictionary<Entity, int>();              // object prefab -> snow gate
         private readonly Dictionary<Entity, bool> m_SeasonRows = new Dictionary<Entity, bool>();      // building prefab -> a snow-gated row
         private readonly Dictionary<Entity, bool> m_AskedFlag = new Dictionary<Entity, bool>();       // building -> Snow flag at its last ask
@@ -84,8 +86,9 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Game = mode.IsGame();
             m_Armed = m_Failed = false;
-            m_Frame = CheckEveryFrames - 1;   // the first pass runs on the first frame: an old save's racks follow before the player looks
-            m_LastHeld = m_LastLeft = -1;
+            m_Frame = CheckEveryFrames - 1;   // the first pass runs on the first frame; it decides once the areas' seasons are known (Decides)
+            m_LastHeld = m_LastLeft = m_LastWaiting = -1;
+            m_Passes = 0;
             m_AskedFlag.Clear();
             HeldNow = RaisedThisLoad = AskedThisLoad = 0;
             try
@@ -156,11 +159,21 @@ namespace SkiResortMod.Systems
                 Link(v.Base, v.Sign);
                 Link(v.Top, v.Sign);
             }
-            int inSeason = 0;
+            int inSeason = 0, unknown = 0;
             foreach (Entity s in m_Signs)
-                inSeason += m_OffSeason.IsInSeason(s) ? 1 : 0;
+            {
+                if (m_OffSeason.IsInSeason(s))
+                    inSeason++;
+                else if (!m_OffSeason.IsOffSeason(s))
+                    unknown++;
+            }
+            // a load waits for the areas' seasons (SeasonDressRules.Decides): no hold, no rebuild before them
+            bool waitOver = m_Passes >= SeasonDressRules.SeasonWaitPasses;
+            if (!waitOver && ++m_Passes == SeasonDressRules.SeasonWaitPasses && unknown > 0)
+                Mod.Log.Info($"{Tag} [season]: {unknown} ski area(s) still have no known season after {SeasonDressRules.SeasonWaitPasses} passes: " +
+                             "their buildings follow the weather from now on");
 
-            int held = 0, raised = 0, asked = 0, left = 0;
+            int held = 0, raised = 0, asked = 0, left = 0, waiting = 0;
             foreach (KeyValuePair<Entity, Entity> kv in m_SignOf)
             {
                 Entity b = kv.Key, sign = kv.Value;
@@ -170,6 +183,11 @@ namespace SkiResortMod.Systems
                     continue;
                 bool areaIn = sign != Entity.Null && m_OffSeason.IsInSeason(sign);
                 bool areaKnown = areaIn || (sign != Entity.Null && m_OffSeason.IsOffSeason(sign));
+                if (!SeasonDressRules.Decides(sign != Entity.Null, areaKnown, unknown, waitOver))
+                {
+                    waiting++;
+                    continue;
+                }
                 bool turnsOn = false;
                 if (SeasonDressRules.HoldWinterDress(sign != Entity.Null, areaKnown, areaIn, inSeason))
                 {
@@ -203,14 +221,16 @@ namespace SkiResortMod.Systems
             HeldNow = held;
             RaisedThisLoad += raised;
             AskedThisLoad += asked;
-            if (asked > 0 || held != m_LastHeld || left != m_LastLeft)
+            if (asked > 0 || held != m_LastHeld || left != m_LastLeft || waiting != m_LastWaiting)
             {
                 m_LastHeld = held;
                 m_LastLeft = left;
+                m_LastWaiting = waiting;
                 Mod.Log.Info($"{Tag} [season]: {held} building(s) held snowy for the season" +
+                             (waiting > 0 ? $", {waiting} wait for their ski area's season (no change before it is known)" : string.Empty) +
                              (asked > 0 ? $", {asked} rebuilt to follow their Snow flag" : string.Empty) +
                              (left > 0 ? $", {left} still show a prop their flag would not place (asked once, not again)" : string.Empty) +
-                             $" ({inSeason} of {m_Signs.Count} ski area(s) in season; {AskedThisLoad} rebuilt, {RaisedThisLoad} roof raise(s) this load)");
+                             $" ({inSeason} of {m_Signs.Count} ski area(s) in season" + (unknown > 0 ? $", {unknown} not known yet" : string.Empty) + $"; {AskedThisLoad} rebuilt, {RaisedThisLoad} roof raise(s) this load)");
             }
         }
 

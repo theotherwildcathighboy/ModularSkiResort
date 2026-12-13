@@ -8,10 +8,10 @@
 import type { Entity } from "cs2/utils";
 import {
   BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_SERVICE, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, LODGE_SEASON, SKI_DAY_LIMIT, SKI_DAY_STATE,
-  TICKET_GATE, TRAIL_KIND, TRIP_PLANNER_UNKNOWN, entityId, sameEntity,
+  TICKET_GATE, TRAIL_KIND, TRIP_PLANNER_UNKNOWN, CONVERT_PHASE, entityId, sameEntity,
 } from "../bindings";
 import type {
-  BuildItem, BuildItemId, CityStats, LiftRow, LodgeSeatRow, ProblemRow, ResortLive, ResortRow, RunLive, RunRow, SkiDayArea, SkiDayState,
+  BuildItem, BuildItemId, CityStats, ConvertState, LiftRow, LodgeSeatRow, ProblemRow, ResortLive, ResortRow, RunLive, RunRow, SkiDayArea, SkiDayState,
 } from "../bindings";
 
 
@@ -2573,6 +2573,28 @@ export function skierMissingLevel(a: SkiDayArea | null, summer: boolean): number
 /** The ski area is closed for the summer (the score's SummerMode, or the season hint). */
 export function todaySummer(l: ResortLive | null): boolean {
   return !!l && (l.summer || l.seasonHint === SEASON_HINT.ClosedForSummer);
+}
+
+/** The old runs of a 1.0 save wait for the conversion (TrailConvertSystem: Preparing, Offer or Saving with runs, or the last choice was
+ *  Undo conversion): they are frozen, score nothing and open no trail until the player chooses. Review (converted, the trails serve) and
+ *  None are not waiting. */
+export function convertWaiting(c: ConvertState | null | undefined): boolean {
+  if (!c) return false;
+  if (c.undone && (c.runs | 0) > 0) return true;
+  const p = c.phase | 0;
+  return (p === CONVERT_PHASE.Preparing || p === CONVERT_PHASE.Offer || p === CONVERT_PHASE.Saving) && ((c.runs | 0) > 0 || (c.total | 0) > 0);
+}
+
+/** Which closed-season line the status line and the Today card say while todaySummer holds (an old save in February at -15 C
+ *  read "Closed for the summer"). The score's summer mode means only "no trail counts"; the lodge season (C# LodgeSeasonOf, the
+ *  calendar) says why: "convert" in a closed winter or spring while the old runs wait for the conversion, "winter" in a winter with no
+ *  open trail (never the summer word), "autumn" one or two months before the open season (todayAutumn), else "summer". */
+export type ClosedSeasonLine = "convert" | "winter" | "autumn" | "summer";
+export function closedSeasonLine(l: ResortLive | null | undefined, waiting: boolean): ClosedSeasonLine {
+  const season = l ? l.lodgeSeason : -1;
+  if (waiting && (season === LODGE_SEASON.Winter || season === LODGE_SEASON.Spring)) return "convert";
+  if (season === LODGE_SEASON.Winter) return "winter";
+  return l && todayAutumn(l) ? "autumn" : "summer";
 }
 
 /** Months before the climate winter a trail may open (C# SnowGunPlumeRules.OpenMonthsBeforeWinter). */

@@ -1232,7 +1232,10 @@ function run(srcDir) {
   {
     // overview 18250 -> 18450, lifts 2500 -> 2550, money 5200 -> 5250 for hub wave 5 (one word per lift state, the off-season line,
     // the summer price lines, the island lift's note, the skier and spending tips; about 150 / 30 / 5 characters over, plus a small margin).
-    const HUB_TEXT_BUDGET = { overview: 18450, trails: 10500, lifts: 2550, guests: 5650, buildings: 307, money: 5250, history: 2250, build: 3300, tools: 12500 };
+    // r157: overview 18450 -> 18560 for the closed-season lines (H2: an old save waiting for the conversion read "Closed for the summer" in
+    // February; the status line and the Today note name the conversion, a closed winter reads "No trail is open.": 104 characters), tools
+    // 12500 -> 12660 for the trail readout's singular forms (G4: "Room for 1 skiers a day"; three _ONE keys, 158 characters).
+    const HUB_TEXT_BUDGET = { overview: 18560, trails: 10500, lifts: 2550, guests: 5650, buildings: 307, money: 5250, history: 2250, build: 3300, tools: 12660 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -3213,6 +3216,19 @@ function run(srcDir) {
         R.todayAutumn(sm(11, 5)), R.todayAutumn(sm(3, 5.6)), R.todayAutumn(sm(3, -1)), R.todayAutumn(sm(3, NaN)), R.todayAutumn(null),
         R.todayAutumn(sm(11, 1)), R.OPEN_MONTHS_BEFORE_WINTER],
       [true, true, false, false, false, false, true, false, false, false, true, 1]);
+    // r157 H2: an old 1.0 save in February (-15 C, old runs waiting for the conversion) read "Closed for the summer"
+    const cv = (phase, runs, total, undone) => ({ phase, runs, total, undone: !!undone });
+    eq("T-life.4c convertWaiting: Preparing / Offer / Saving with runs, or an undone conversion with runs; never None or Review",
+      [R.convertWaiting(cv(1, 0, 11)), R.convertWaiting(cv(2, 7, 11)), R.convertWaiting(cv(3, 7, 11)), R.convertWaiting(cv(4, 7, 11)),
+        R.convertWaiting(cv(0, 0, 0)), R.convertWaiting(cv(0, 7, 0, true)), R.convertWaiting(cv(2, 0, 0)), R.convertWaiting(null)],
+      [true, true, true, false, false, true, false, false]);
+    const ls = (season, m) => lv(0, false, { summer: true, lodgeSeason: season, seasonMonth: m, seasonFirstMonth: 7, winterStart: 5, winterEnd: 8 });
+    eq("T-life.4d closedSeasonLine: the conversion in a closed winter or spring, a closed winter never summer, the fall, else summer",
+      [R.closedSeasonLine(ls(BIND.LODGE_SEASON.Winter, 7), true), R.closedSeasonLine(ls(BIND.LODGE_SEASON.Winter, 7), false),
+        R.closedSeasonLine(ls(BIND.LODGE_SEASON.Spring, 10), true), R.closedSeasonLine(ls(BIND.LODGE_SEASON.Autumn, 3), true),
+        R.closedSeasonLine(ls(BIND.LODGE_SEASON.Autumn, 3), false), R.closedSeasonLine(ls(BIND.LODGE_SEASON.SummerQuiet, 0), true),
+        R.closedSeasonLine(ls(BIND.LODGE_SEASON.Summer, 0), false), R.closedSeasonLine(ls(-1, 0), false), R.closedSeasonLine(null, true)],
+      ["convert", "winter", "convert", "autumn", "autumn", "summer", "summer", "summer", "summer"]);
     eq("T-life.5 todayAvailable: the status line opens the card only with a day to show (not Not linked, no trails, settling or unknown)",
       [R.todayAvailable(row(5), lv(3)), R.todayAvailable(row(2, 1), null), R.todayAvailable(row(0), lv(0)), R.todayAvailable(row(7), null),
         R.todayAvailable(row(7), lv(0, false, { runsOpen: -1 })), R.todayAvailable(row(5), lv(1, false, { summer: true, runsOpen: 0, runsPartly: 0 }))],

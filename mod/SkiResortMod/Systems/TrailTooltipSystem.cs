@@ -232,12 +232,13 @@ namespace SkiResortMod.Systems
                 if (!float.IsNaN(live.NaturalShare))
                 {
                     // the skiers and the winter snow on one line; guns only with the box on
-                    m_Skiers.value = LocalizedString.Id(Prefix + "SKIERS_" + TrailRules.SnowLineKey(live.Kind, live.Flags), ("N", skiers),
+                    m_Skiers.value = LocalizedString.Id(Prefix + "SKIERS_" + TrailRules.SnowLineKey(live.Kind, live.Flags) +
+                        TrailRules.SkiersCountSuffix(live.SkiersPerDay), ("N", skiers),
                         ("NAT", DisplayText.Percent((int)math.round(live.NaturalShare * 100f))),
                         ("GUNS", DisplayText.Percent((int)math.round(live.GunsShare * 100f))));
                 }
                 else
-                    m_Skiers.value = LocalizedString.Id(Prefix + "SKIERS", ("N", skiers));
+                    m_Skiers.value = LocalizedString.Id(Prefix + "SKIERS" + TrailRules.SkiersCountSuffix(live.SkiersPerDay), ("N", skiers));
                 AddMouseTooltip(m_Skiers);
                 string notice = FreshNotice();
                 if (live.Refusal == "REFUSE_SHORT")

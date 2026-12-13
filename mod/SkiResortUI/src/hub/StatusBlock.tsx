@@ -12,20 +12,21 @@
  * after the last ride the line reads "Closed for the night", the Today card's own state (hubRules.areaLifts: lifts$ + liftRiders$).
  * The line never says "Open" while no lift runs: no lift running with one closed for the night reads "Closed for the night · opens
  * 08:00" (hubRules.LIFTS_OPEN_MIN), any other no-lift-running mix reads "Closed"; a lift stopped by a problem stays in the band.
- * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, problems$, city$, view$, lifts$, liftRiders$.
+ * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, problems$, city$, view$, lifts$, liftRiders$, convert$ (the
+ * closed-season line names the old runs waiting for the conversion, hubRules.closedSeasonLine).
  */
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { PROBLEM, REACH_CAUSE, SEASON_HINT, city$, hubTriggers, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
+import { PROBLEM, REACH_CAUSE, SEASON_HINT, city$, convert$, hubTriggers, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
 import type { BuildItemId, CityStats, ProblemRow, ResortLive, ResortRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import {
-  BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
-  problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, seasonOpenMonth, statusCondition, todayAutumn, statusHint, statusSnowShown, statusVariant,
+  BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, closedSeasonLine, convertWaiting, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
+  problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, seasonOpenMonth, statusCondition, statusHint, statusSnowShown, statusVariant,
   statusWord, todayAvailable, todaySummer,
 } from "./hubRules";
 import type { BandRow, ProblemClick, ProblemVariant, TodayLifts } from "./hubRules";
@@ -38,7 +39,9 @@ import { snowReportTipLines } from "./SnowReport";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
 import styles from "./hub.module.scss";
 
-function StatusSentence({ row, live, lifts, t }: { row: ResortRow | null; live: ResortLive | null; lifts: TodayLifts; t: Translate }): JSX.Element {
+function StatusSentence({ row, live, lifts, waiting, t }: {
+  row: ResortRow | null; live: ResortLive | null; lifts: TodayLifts; waiting: boolean; t: Translate;
+}): JSX.Element {
   const twelve = useTwelveHour();   // a hook: called on every render (React #300)
   const v = statusVariant(row, live);
   if (v === "unlinked") return <>{t(HUB_LOC.statusUnlinked)}</>;
@@ -49,9 +52,13 @@ function StatusSentence({ row, live, lifts, t }: { row: ResortRow | null; live: 
   // with the season's first month known it says when skiing returns (hubRules.seasonOpenMonth, the Today card's month)
   if (todaySummer(live)) {
     const month = seasonOpenMonth(live);
-    // one or two months before the open season (hubRules.todayAutumn) the line says the season comes; October at -8 C read
-    // "Closed for the summer"
-    if (month >= 0 && todayAutumn(live)) return <LocText entry={HUB_FMT.statusLineOffSeason} args={{ MONTH: monthName(month, t) }} />;
+    // which closed season (hubRules.closedSeasonLine): the old runs waiting for the conversion in a closed winter or spring (February
+    // at -15 C read "Closed for the summer"), a closed winter (never the summer word), one or two months before the open season (October
+    // at -8 C read "Closed for the summer"), else the summer
+    const kind = closedSeasonLine(live, waiting);
+    if (kind === "convert") return <>{t(HUB_LOC.statusLineConvert)}</>;
+    if (kind === "winter") return <>{t(STATUS_WORD.closed)}</>;
+    if (month >= 0 && kind === "autumn") return <LocText entry={HUB_FMT.statusLineOffSeason} args={{ MONTH: monthName(month, t) }} />;
     return month >= 0 ? <LocText entry={HUB_FMT.statusLineSummer} args={{ MONTH: monthName(month, t) }} />
       : <>{t(SEASON_HINT_TEXT[SEASON_HINT.ClosedForSummer] ?? STATUS_WORD.closed)}</>;
   }
@@ -423,6 +430,7 @@ export function StatusBlock({ statusRef, problemsRef }: {
   const city = useValue(city$);
   const allLifts = useValue(lifts$);
   const riders = useValue(liftRiders$);
+  const waiting = convertWaiting(useValue(convert$));   // the old runs wait for the conversion (the closed-season line)
   const inches = useUnits().depthImperial;   // snow depth in cm or inches (Options > Weather); the temperature follows unitLoc
 
   const cur = currentResort(resortEntries(resorts), selected);
@@ -454,7 +462,7 @@ export function StatusBlock({ statusRef, problemsRef }: {
   const statusInner = (
     <>
       <StatusMark row={row} live={l} liftsOff={liftsOff} />
-      <div className={styles.statusText}><StatusSentence row={row} live={l} lifts={liftState} t={t} /></div>
+      <div className={styles.statusText}><StatusSentence row={row} live={l} lifts={liftState} waiting={waiting} t={t} /></div>
       <div className={styles.statusSpacer} />
       {/* the condition word, its own place; on the lit (blue) button a warning reads in the button's text color (contrast) */}
       {condWord && <div className={cx(styles.statusCond, warn && styles.statusHintWarn)}>{t(condWord)}</div>}

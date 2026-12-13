@@ -26,7 +26,8 @@
 //   (RowGate: a trash bin shows garbage and stands only on a building with a GarbageProducer, SkiSyncCatalog.VariantPlaceable).
 //   A sub-object matches a row when its prefab, or the placeholder row it is a variant of, is the row's prefab and it stands within
 //   MatchToleranceM in plan (a variant placed by a direct row, the school's WallLight03 beside its WallLight placeholder rows, matches
-//   the direct row).
+//   the direct row). A carrier row (a tram base hosts its two cabins and their carriages as rows; TramShuttleSystem moves them along the
+//   rope) matches by prefab alone: matched by place, a running tram read as 4 rows missing on every load.
 
 using System;
 using System.Collections.Generic;
@@ -59,6 +60,23 @@ namespace SkiResortMod.Systems
             if (inArea)
                 return areaKnown && areaInSeason;
             return inSeasonAreas > 0;
+        }
+
+        /// <summary>Passes of the season dress (32 frames each) a load waits for its areas' seasons before an unknown area falls back to the
+        /// weather: 120 passes = 3,840 frames, about a minute at 60 fps. OffSeasonStaffSystem observes an area within seconds of its first
+        /// score (seconds in game); the cap only covers an area that is never observed (the off-season system off or failed).</summary>
+        public const int SeasonWaitPasses = 120;
+
+        /// <summary>Whether the season dress decides for a building now (holds its roof snow or rebuilds a mismatch). At a load the areas'
+        /// seasons are not known yet: deciding then read "no area in season", dressed the buildings for summer and back for winter two
+        /// seconds later. So a building in an area waits until that area's season is known (<paramref name="areaKnown"/>); a
+        /// building in no area waits until every linked area is known (<paramref name="unknownAreas"/> 0). After
+        /// <paramref name="waitOver"/> (SeasonWaitPasses) an unknown area decides as before (HoldWinterDress: the weather).</summary>
+        public static bool Decides(bool inArea, bool areaKnown, int unknownAreas, bool waitOver)
+        {
+            if (waitOver)
+                return true;
+            return inArea ? areaKnown : unknownAreas <= 0;
         }
 
         /// <summary>The held roof snow: <paramref name="accumulated"/> raised to HoldSnow, never lowered (a snowy roof keeps its snow).
@@ -100,6 +118,11 @@ namespace SkiResortMod.Systems
         public static bool IsOwnPrefab(string prefabName) =>
             !string.IsNullOrEmpty(prefabName) && prefabName.StartsWith("Ski", StringComparison.Ordinal);
 
+        /// <summary>A row prefab a lift mover drives: any lift type's carrier or its grip (SkiCatalog names; the tram base hosts
+        /// SkiTramCabin and SkiTramCarriage as rows).</summary>
+        public static bool IsMoverPrefab(string prefabName) =>
+            SkiCatalog.ByCarrierPrefab(prefabName) != null || SkiCatalog.ByGripPrefab(prefabName) != null;
+
         /// <summary>A sub-object stands at its row when it is this close in plan (m): the game places a row exactly; a vanilla snap or a
         /// placement on the terrain moves only the height.</summary>
         public const float MatchToleranceM = 0.5f;
@@ -130,6 +153,7 @@ namespace SkiResortMod.Systems
             public bool Conditional;   // the row prefab, or a variant of it, has a requirement (weather, wealth, ...), or a row Require* flag
             public bool Placement;     // an edge or course placement flag (a net's row)
             public RowGate Gate;       // a placeholder row's variants (Any for a direct row)
+            public bool Mover;         // a lift carrier or its grip (the tram's cabins and carriages): a mover drives it off its row
         }
 
         /// <summary>No placeholder (Have.Alt).</summary>
@@ -151,8 +175,9 @@ namespace SkiResortMod.Systems
             (r.Gate == RowGate.Any || (r.Gate == RowGate.Garbage && garbageProducer));
 
         /// <summary>The rows of <paramref name="rows"/> that always spawn on this building and have no sub-object of <paramref name="have"/>
-        /// with their key (its prefab or its placeholder) within MatchToleranceM. Each sub-object answers one row at most (two lamps on one
-        /// spot need two). Returns the count and adds the row indices to <paramref name="missing"/> when it is not null.</summary>
+        /// with their key (its prefab or its placeholder) within MatchToleranceM. A Mover row (a carrier the shuttle drives along the rope)
+        /// matches a sub-object of its key anywhere: its place is the clock's, not the row's. Each sub-object answers one row at most (two
+        /// lamps on one spot need two; two cabin rows need two cabins). Returns the count and adds the row indices to <paramref name="missing"/> when it is not null.</summary>
         public static int MissingRows(IReadOnlyList<Row> rows, IReadOnlyList<Have> have, List<int> missing = null, bool garbageProducer = false)
         {
             if (rows == null)
@@ -171,7 +196,7 @@ namespace SkiResortMod.Systems
                 {
                     if (used[j] || (have[j].Key != r.Key && have[j].Alt != r.Key))
                         continue;
-                    if (math.lengthsq(have[j].Xz - r.Xz) <= tol2)
+                    if (r.Mover || math.lengthsq(have[j].Xz - r.Xz) <= tol2)
                     {
                         used[j] = true;
                         found = true;

@@ -114,7 +114,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The lodge base's season. Not summer mode: Full. Summer mode: the calendar decides; in the summer a lift that runs
-        /// (<paramref name="sightseeing"/>: a counted lift not held for the season, the tram) keeps the summer mu, none gives SummerQuiet.
+        /// (<paramref name="sightseeing"/>: a counted lift neither held for the season nor closed by the player, the tram) keeps the summer mu, none gives SummerQuiet.
         /// An Unknown calendar keeps Summer (the rule before the calendar).</summary>
         public static LodgeSeason LodgeSeasonOf(bool summerMode, CalendarSeason calendar, bool sightseeing)
         {
@@ -161,12 +161,16 @@ namespace SkiResortMod.Systems
             // game hour of hysteresis; a summer tram with a lodge in reach is never held). In summer mode such a lift adds nothing
             // (LiftAdds): a closed ski resort draws no skiers through its stopped chairs. Default false = the old behavior.
             public bool SeasonHeld;
+            // Appended: the player's Close lift is on at either station (SkiLiftService). A lift the player closed carries nobody;
+            // in summer mode it adds nothing and is no sightseeing lift (LiftAdds). Default false = the old behavior.
+            public bool PlayerClosed;
         }
 
         /// <summary>Whether a complete, powered lift adds its value to S. In summer mode (no counted run but
         /// cat tracks) only the lifts that run add their summer share (the tram that carries sightseers); a lift held for the season adds
-        /// nothing. In winter mode every counted lift adds, as before (the hold's hysteresis hour after an opening reads open).</summary>
-        public static bool LiftAdds(in LiftInput lift, bool summer) => !(summer && lift.SeasonHeld);
+        /// nothing, and so does a lift the player closed (it carries no sightseer). In winter mode every counted lift adds, as before (the
+        /// hold's hysteresis hour after an opening reads open; a lift closed for a day keeps the area's value).</summary>
+        public static bool LiftAdds(in LiftInput lift, bool summer) => !(summer && (lift.SeasonHeld || lift.PlayerClosed));
 
         /// <summary>One active lodge of the area. LodgeIndex = SkiCatalog.Lodges index (out of range reads the A-frame row 0).
         /// SummitServed = within Ladder.SummitServedRadiusM of a complete, powered lift's top stub tip of the same area
@@ -267,6 +271,9 @@ namespace SkiResortMod.Systems
             public int LiftsHeld;
             // Appended, in Equals: the lodge base's season (LodgeSeasonOf). Full outside summer mode.
             public LodgeSeason LodgeSeason;
+            // Appended, in Equals: of LiftsCounted, the lifts the player closed in summer mode (not held for the season). They
+            // add nothing (LiftAdds) and keep no sightseeing season. LiftsCounted - LiftsHeld - LiftsClosedByPlayer = the lifts that run.
+            public int LiftsClosedByPlayer;
 
             /// <summary>THE area-season state, as a count (derived, not a field: Equals and every layout stay as they were). The
             /// counted runs while the area is open for skiing; 0 while it is closed for the season (SummerMode: no counted run but cat
@@ -300,7 +307,7 @@ namespace SkiResortMod.Systems
                        SchoolActive == o.SchoolActive && GreenCounted == o.GreenCounted && VarietyBands == o.VarietyBands &&
                        SchoolRunCounted == o.SchoolRunCounted && BandsWhenOpen == o.BandsWhenOpen &&
                        Same(ParkValue, o.ParkValue) && ParksCounted == o.ParksCounted && LiftsHeld == o.LiftsHeld &&
-                       LodgeSeason == o.LodgeSeason;
+                       LodgeSeason == o.LodgeSeason && LiftsClosedByPlayer == o.LiftsClosedByPlayer;
             }
         }
 
@@ -511,7 +518,10 @@ namespace SkiResortMod.Systems
                         r.LiftsCounted++;
                         if (!LiftAdds(lift, summer))
                         {
-                            r.LiftsHeld++;   // closed for the season, no value (LiftsValue and the summer share follow the lifts that run)
+                            if (lift.SeasonHeld)
+                                r.LiftsHeld++;   // closed for the season, no value (LiftsValue and the summer share follow the lifts that run)
+                            else
+                                r.LiftsClosedByPlayer++;   // the player's Close in summer mode: no sightseer rides it
                             continue;
                         }
                         LiftTypeDef def = SkiCatalog.LiftByIndex(lift.TypeIndex) ?? SkiCatalog.LiftByIndex(0);
@@ -557,7 +567,7 @@ namespace SkiResortMod.Systems
             r.S = (r.RunsValue + r.LiftsApplied + r.SchoolValue + r.ParkValue) * r.VarietyMultiplier * r.VerticalMultiplier;
             // The lodge season: in summer mode the calendar and the lifts that still run (a sightseeing tram) decide; the off-season
             // takes OffSeasonLodgeShare of the winter ladder (the winter best and extras, scaled).
-            r.LodgeSeason = LodgeSeasonOf(summer, area.Calendar, r.LiftsCounted - r.LiftsHeld > 0);
+            r.LodgeSeason = LodgeSeasonOf(summer, area.Calendar, r.LiftsCounted - r.LiftsHeld - r.LiftsClosedByPlayer > 0);
             bool off = IsOffSeason(r.LodgeSeason);
             int n;
             if (area.Lodges != null)

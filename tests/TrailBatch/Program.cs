@@ -366,6 +366,20 @@ namespace TrailBatch
             // the readout joins the skiers and the snow on one line, "SKIERS_" + the same key
             Check(tip.Contains("Prefix + \"SKIERS_\" + TrailRules.SnowLineKey(live.Kind, live.Flags)") && !tip.Contains("Prefix + \"SNOW\""), "TB-14f",
                   "TrailTooltipSystem does not pick the snow line by TrailRules.SnowLineKey(live.Kind, live.Flags)");
+            // TB-14h (never "Room for 1 skiers a day"): exactly one skier reads the _ONE form, every skiers key has one, singular
+            Check(TrailRules.SkiersCountSuffix(1) == "_ONE" && TrailRules.SkiersCountSuffix(0) == "" && TrailRules.SkiersCountSuffix(2) == "" &&
+                  TrailRules.SkiersCountSuffix(1234) == "", "TB-14h", "SkiersCountSuffix: _ONE for 1 only");
+            string bowls = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "mod", "SkiResortMod", "Systems", "TrailTooltipSystem.Bowls.cs"));
+            bool ones = true;
+            foreach (string key in new[] { "SKIERS", "SKIERS_SNOW", "SKIERS_SNOW_NO_GUNS" })
+            {
+                System.Text.RegularExpressions.Match one = System.Text.RegularExpressions.Regex.Match(loc,
+                    @"""SkiResort\.Trail\." + key + @"_ONE"", ""([^""]*)""");
+                ones &= one.Success && one.Groups[1].Value.Contains("1 skier a day") && !one.Groups[1].Value.Contains("skiers");
+            }
+            int suffixUses = System.Text.RegularExpressions.Regex.Matches(tip + bowls, @"SkiersCountSuffix\(live\.SkiersPerDay\)").Count;
+            Check(ones && suffixUses == 3, "TB-14h",
+                  $"every SkiResort.Trail.SKIERS* key has a singular _ONE form and the three skiers lines pick it ({suffixUses} of 3)");
             // TB-14g r47 (r45 check: an uphill stroke read "Length 475 m · drop -232 m"): the carriers ski a trail downhill whatever way it
             // was drawn, so the tooltip shows the drop skied (SkiedDropM, the absolute value); no player line prints the signed DropM
             TrailShape up = TrailRules.Line(new float2(0f, 0f), new float2(0f, 200f), 30f);
