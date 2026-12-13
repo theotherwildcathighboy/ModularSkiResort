@@ -58,7 +58,8 @@ namespace SkiResortMod.Systems
                 AddMouseTooltip(fee);
                 if (live.Rated)
                 {
-                    m_Skiers.value = LocalizedString.Id(Prefix + "SKIERS", ("N", new LocalizedNumber<int>(live.SkiersPerDay, "integer")));
+                    m_Skiers.value = LocalizedString.Id(Prefix + "SKIERS" + TrailRules.SkiersCountSuffix(live.SkiersPerDay),
+                        ("N", new LocalizedNumber<int>(live.SkiersPerDay, "integer")));
                     AddMouseTooltip(m_Skiers);
                 }
                 string warn = live.Refusal == "REFUSE_BOWL_SMALL" ? "BOWL_SMALL"

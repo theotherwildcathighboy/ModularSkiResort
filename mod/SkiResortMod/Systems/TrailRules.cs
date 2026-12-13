@@ -703,6 +703,10 @@ namespace SkiResortMod.Systems
         /// could make snow; it counts only for a trail built with snowmaking (FeaturesOf: groomed and FlagSnowmaking, the dock's Snow guns box).</summary>
         public static string SnowLineKey(byte kind, int flags) => FeaturesOf(kind, flags).Snowmaking ? "SNOW" : "SNOW_NO_GUNS";
 
+        /// <summary>The skiers line's count form (SkiResort.Trail.SKIERS[_SNOW[_NO_GUNS]] + this): "_ONE" for exactly 1 ("Room for 1 skier a
+        /// day"; r156 read "1 skiers"), else empty.</summary>
+        public static string SkiersCountSuffix(int skiers) => skiers == 1 ? "_ONE" : string.Empty;
+
         /// <summary>Winter snow reliability of a trail by height: the share of its length (0..1) above the winter snow line (natural
         /// snow) and above the snowmaking line (guns can work). Heights every SmoothStepM along the spine. A NaN line (no climate) gives
         /// NaN shares; a shape without length gives 0.</summary>

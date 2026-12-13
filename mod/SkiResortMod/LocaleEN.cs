@@ -446,10 +446,13 @@ namespace SkiResortMod
                 { "SkiResort.Trail.SNAPS", "{A} · {B}" },
                 { "SkiResort.Trail.FEE", "Trail fee (one-time)" },
                 { "SkiResort.Trail.SKIERS", "Room for {N} skiers a day" },
+                { "SkiResort.Trail.SKIERS_ONE", "Room for 1 skier a day" },   // TrailRules.SkiersCountSuffix: N = 1
                 // the draw tooltip's skiers and the winter snow on one line (TrailTooltipSystem, "SKIERS_" + TrailRules.SnowLineKey; the
                 // SNOW / SNOW_NO_GUNS and SIZE lines of their own are gone)
                 { "SkiResort.Trail.SKIERS_SNOW", "Room for {N} skiers a day · winter snow: {NAT} natural, {GUNS} snowmaking" },
                 { "SkiResort.Trail.SKIERS_SNOW_NO_GUNS", "Room for {N} skiers a day · winter snow: {NAT} natural, no snowmaking" },
+                { "SkiResort.Trail.SKIERS_SNOW_ONE", "Room for 1 skier a day · winter snow: {NAT} natural, {GUNS} snowmaking" },
+                { "SkiResort.Trail.SKIERS_SNOW_NO_GUNS_ONE", "Room for 1 skier a day · winter snow: {NAT} natural, no snowmaking" },
                 { "SkiResort.Trail.TOO_SHORT", "Too short: a trail is at least {MIN} long" },
                 { "SkiResort.Trail.NO_MONEY", "The city cannot pay this fee" },
                 { "SkiResort.Trail.NO_SIGN", "No Welcome Sign within {RADIUS}: this trail will not count" },
@@ -2246,6 +2249,10 @@ namespace SkiResortMod
                 // The clock row while a lift runs (Lifts close) and while closed for the night before any ride (Lifts open).
                 { "SkiResort.Hub.TODAY_TIP[LiftsClose]", "A long lift stops boarding earlier: its row shows its own time." },
                 { "SkiResort.Hub.TODAY[LiftsOpen]", "Lifts open" },
+                // hubRules.closedSeasonLine (r157): the old runs wait for the conversion in a closed winter or spring; a closed winter
+                { "SkiResort.Hub.CONVERT_LINE[Status]", "Closed · old runs wait for conversion" },
+                { "SkiResort.Hub.CONVERT_LINE[Today]", "The old runs stay closed until they are converted." },
+                { "SkiResort.Hub.TODAY[WinterClosed]", "No trail is open." },
                 { "SkiResort.Hub.TODAY_TIP[LiftsOpen]", "The first chair of the day." },
                 { "SkiResort.Hub.TODAY_TIP[NewSnow]", "Snowfall at the summit in the last 24 hours. A powder day brings more skiers." },
                 { "SkiResort.Hub.TODAY[Groomed]", "Groomed last night" },

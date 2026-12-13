@@ -13,16 +13,17 @@
  * The ledger day rolls at 05:00 (C# SkiResortDayRules), so at night the card shows the ski day that just ended. Data: the day ledger
  * `skiDay` (contract 76, memory only), the lift rows (status, lastRideMin), the riders' Close lift flag, the snow report.
  * Not shown on purpose: open trails and the snow pair (the status line stays above the card), guests this month (the Guests view).
- * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, lifts$, runs$, skiDay$, liftRiders$, lodgeSeats$.
+ * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, lifts$, runs$, skiDay$, liftRiders$, lodgeSeats$, convert$ (r157: the
+ * closed-season note, hubRules.closedSeasonLine: the old runs waiting for the conversion, a closed winter, the fall, the summer).
  */
 import { useMemo } from "react";
 import { useValue } from "cs2/api";
 import { LocalizedEntityName, Unit, useLocalization } from "cs2/l10n";
-import { SKI_DAY_EVENT, entityId, isNullEntity, liftRiders$, lifts$, lodgeSeats$, resortLive$, resorts$, runs$, sameEntity, selectedResort$, skiDay$ } from "../bindings";
+import { SKI_DAY_EVENT, convert$, entityId, isNullEntity, liftRiders$, lifts$, lodgeSeats$, resortLive$, resorts$, runs$, sameEntity, selectedResort$, skiDay$ } from "../bindings";
 import type { LiftRow, LodgeSeatRow, ResortLive, RunRow, SkiDayArea, SkiDayEvent } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { DANGER_WORDS, closedLiftIds, dangerTone, groomTonight, liftsTile, lineLongerThanRide, liftsWithoutRiders, nightLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, rodeToday, runningLiftIds, skiDayOf, sweepLine, todayAvailable, todayClock, todayEvents, todayLifts, todayStoppedNoPower, todayNewSnowCm, todaySummer, todayAutumn, seasonOpenMonth } from "./hubRules";
+import { DANGER_WORDS, closedLiftIds, closedSeasonLine, convertWaiting, dangerTone, groomTonight, liftsTile, lineLongerThanRide, liftsWithoutRiders, nightLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, rodeToday, runningLiftIds, skiDayOf, sweepLine, todayAvailable, todayClock, todayEvents, todayLifts, todayStoppedNoPower, todayNewSnowCm, todaySummer, seasonOpenMonth } from "./hubRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, twelveHour, useUnits } from "./parts";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
@@ -191,6 +192,7 @@ export function TodayCard(): JSX.Element {
   const day = useValue(skiDay$);
   const seatRows = useValue(lodgeSeats$);
   const riders = useValue(liftRiders$);
+  const waiting = convertWaiting(useValue(convert$));   // the old runs wait for the conversion (the closed-season note)
 
   const cur = currentResort(resortEntries(resorts), selected);
   const sign = cur.row && !cur.isUnlinked ? cur.row.sign : null;
@@ -202,7 +204,10 @@ export function TodayCard(): JSX.Element {
   const closedIds = useMemo(() => closedLiftIds(riders && riders.ready ? riders.lifts : null), [riders]);
   const nightIds = useMemo(() => nightLiftIds(riders && riders.ready ? riders.lifts : null), [riders]);   // Outside the lift hours
   const summer = todaySummer(l);
-  const autumn = summer && todayAutumn(l);   // one or two months before the open season: the note says the season comes
+  // which closed season (hubRules.closedSeasonLine): the old runs waiting for the conversion, a closed winter (never the summer word),
+  // one or two months before the open season (the note says the season comes), else the summer
+  const seasonNote = summer ? closedSeasonLine(l, waiting) : "summer";
+  const autumn = seasonNote === "autumn";
   const liftsNowTile = cur.row && !cur.isUnlinked ? liftsTile(cur.row, l) : null;
   const tramRuns = summer && !!liftsNowTile && liftsNowTile.open > 0;   // Only a Shuttle runs in summer (LiftClosedRule.ClosedForLift)
   const liftsNow = todayLifts(lifts, closedIds, nightIds);
@@ -286,7 +291,9 @@ export function TodayCard(): JSX.Element {
       {summer ? (
         <div className={styles.noteArea}>
           {/* A running tram (the Lifts tile counts it open) is said, never "the lifts are closed" under "1 / 5" */}
-          <div className={styles.note2}>{autumn
+          <div className={styles.note2}>{seasonNote === "convert" ? t(HUB_LOC.todayConvert)
+            : seasonNote === "winter" ? t(HUB_LOC.todayWinterClosed)
+            : autumn
             ? (tramRuns
               ? <LocText entry={HUB_FMT.todayAutumnTram} args={{ MONTH: openMonth }} />
               : <LocText entry={HUB_FMT.todayAutumn} args={{ MONTH: openMonth }} />)
