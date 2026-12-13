@@ -46,6 +46,7 @@ namespace SkiResortMod.Systems
         internal BootWalkStartFn BootWalkStart { get; set; }
 
         private int m_WalkRetries;   // walk plans that asked again for a route under way (BootWalkRules.RetryWalkPlan)
+        private int m_WalkTurnedBack;   // walks planned to a lift that closed before the rider left its lodge (TurnsBackInLodge)
         private int m_WalkPlanned, m_WalkNoRoute, m_WalkLate, m_WalkStarted, m_WalkRefused, m_WalkStale, m_WalkArrived, m_WalkHomeStarted,
             m_WalkHomeLate, m_WalkHomeDone, m_HomeStartRefused;
         private readonly int[] m_HomeRefused = new int[8];   // by HomeRefuse (index 0 unused)
@@ -55,7 +56,7 @@ namespace SkiResortMod.Systems
         private void ForgetBootWalk()
         {
             m_WalkRetries = 0;
-            m_WalkPlanned = m_WalkNoRoute = m_WalkLate = m_WalkStarted = m_WalkRefused = m_WalkStale = m_WalkArrived = 0;
+            m_WalkPlanned = m_WalkNoRoute = m_WalkLate = m_WalkStarted = m_WalkRefused = m_WalkStale = m_WalkArrived = m_WalkTurnedBack = 0;
             m_WalkHomeStarted = m_WalkHomeLate = m_WalkHomeDone = m_HomeStartRefused = 0;
             System.Array.Clear(m_HomeRefused, 0, m_HomeRefused.Length);
             System.Array.Clear(m_ExitCount, 0, m_ExitCount.Length);
@@ -450,7 +451,7 @@ namespace SkiResortMod.Systems
 
         private string BootWalkJson() =>
             $"\"walkPlanned\":{m_WalkPlanned},\"walkRetries\":{m_WalkRetries},\"walkNoRoute\":{m_WalkNoRoute},\"walkLate\":{m_WalkLate},\"walkStarted\":{m_WalkStarted}," +
-            $"\"walkRefused\":{m_WalkRefused},\"walkStale\":{m_WalkStale},\"walkArrived\":{m_WalkArrived},\"walkHomeStarted\":{m_WalkHomeStarted}," +
+            $"\"walkRefused\":{m_WalkRefused},\"walkStale\":{m_WalkStale},\"walkTurnedBack\":{m_WalkTurnedBack},\"walkArrived\":{m_WalkArrived},\"walkHomeStarted\":{m_WalkHomeStarted}," +
             $"\"walkHomeLate\":{m_WalkHomeLate},\"walkHomeDone\":{m_WalkHomeDone},\"walkersNow\":{WalkersNow()}," +
             $"\"walkHomeRefused\":{{\"off\":{m_HomeRefused[(int)HomeRefuse.Off]},\"notDay\":{m_HomeRefused[(int)HomeRefuse.NotDay]}," +
             $"\"noLodge\":{m_HomeRefused[(int)HomeRefuse.NoLodge]},\"notInLine\":{m_HomeRefused[(int)HomeRefuse.NotInLine]}," +
@@ -469,7 +470,7 @@ namespace SkiResortMod.Systems
         }
 
         private string BootWalkText() =>
-            $"boot walks: {m_WalkStarted} to a line of {m_WalkPlanned} planned ({m_WalkRefused} refused at the start, {m_WalkStale} stale, " +
+            $"boot walks: {m_WalkStarted} to a line of {m_WalkPlanned} planned ({m_WalkRefused} refused at the start, {m_WalkStale} stale, {m_WalkTurnedBack} turned back in the lodge (the lift closed), " +
             $"{m_WalkNoRoute} without a route, {m_WalkLate} too long), {m_WalkArrived} arrived; {m_WalkHomeStarted} home (hidden instead: " +
             $"{m_HomeRefused[(int)HomeRefuse.NoRoute]} without a route, {m_HomeRefused[(int)HomeRefuse.Late]} too long, " +
             $"{m_HomeRefused[(int)HomeRefuse.NotInLine]} not standing in the corral, {m_HomeRefused[(int)HomeRefuse.Hidden]} hidden in a long line, " +

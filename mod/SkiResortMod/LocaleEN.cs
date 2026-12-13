@@ -1230,8 +1230,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.CONVERT_CARD[Keep]", "Keep trails" },
                 { "SkiResort.Hub.CONVERT_CARD[Undo]", "Undo conversion" },
                 { "SkiResort.Hub.CONVERT_CARD[Later]", "Decide later" },
-                { "SkiResort.Hub.CONVERT_LINE[Offer]", "Old runs wait for conversion" },
-                { "SkiResort.Hub.CONVERT_LINE[Review]", "Converted runs wait for Keep trails or Undo" },
+                { "SkiResort.Hub.CONVERT_LINE[Offer]", "Convert old runs" },
+                { "SkiResort.Hub.CONVERT_LINE[Review]", "Keep or undo the converted runs" },
                 { "SkiResort.Hub.CONVERT_CARD[Refused]", "Old runs stay until you keep the trails or undo the conversion." },
                 { "SkiResort.Hub.CONVERT_CARD[Undone]", "Conversion undone." },
                 { "SkiResort.Hub.CONVERT_LINE[Open]", "Open" },
@@ -1506,6 +1506,9 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_RIDERS_TIP[Line]", "Each passing chair or cabin takes as many as it has seats." },
                 { "SkiResort.Hub.LIFT_RIDERS[Way]", "On the way" },
                 { "SkiResort.Hub.LIFT_RIDERS_TIP[Way]", "Skiers walking to the line, or down from a top no trail leaves. Hidden until they reach the line." },
+                { "SkiResort.Hub.LIFT_RIDERS_TIP[WaySightseeing]", "Sightseers walking to the line. Hidden until they reach the line." },
+                { "SkiResort.Hub.LIFT_RIDERS[StillWay]", "Still on the way" },
+                { "SkiResort.Hub.LIFT_RIDERS_TIP[StillWay]", "Out of the lodge before the close. They turn back at the line." },
                 // Skiers on a run after this lift.
                 { "SkiResort.Hub.LIFT_RIDERS[Skiing]", "Skiing" },
                 { "SkiResort.Hub.LIFT_RIDERS_TIP[Skiing]", "Skiers from this lift on a trail or gliding to a lift nearby. Then they queue or go home." },
@@ -1522,6 +1525,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RIDER_STATE[Holding]", "Waiting" },
                 { "SkiResort.Hub.FOLLOW_SKIER", "Follow a skier" },
                 { "SkiResort.Hub.FOLLOW_SKIER_TIP", "Follows a random skier of this lift." },
+                { "SkiResort.Hub.FOLLOW_SKIER[Rider]", "Follow a rider" },
+                { "SkiResort.Hub.FOLLOW_SKIER_TIP[Rider]", "Follows a random rider of this lift." },
                 // Build strip.
                 { "SkiResort.Hub.BUILD_HINT_SIGN", "Starts a ski area. Lifts and trails within its radius (straight line) join it." },
                 // An extra TOOLTIP line of the base, top and lift tiles (the footer's two
@@ -1677,6 +1682,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SCHOOL_OFF", "School deactivated" },
                 { "SkiResort.Hub.SCHOOL_WAITING", "No trail open yet" },
                 { "SkiResort.Hub.SCHOOL_CLOSED", "Closed: off-season" },
+                { "SkiResort.Hub.SCHOOL_CLOSED[NoTrail]", "Closed: no open trail" },
+                { "SkiResort.Hub.CONVERT_LINE[SchoolClosed]", "Closed: old runs wait" },
                 { "SkiResort.Hub.RECEIPT_OPEN_NONE", "Trails open now: –" },
                 { "SkiResort.Hub.RECEIPT[Efficiency]", "Efficiency" },
                 // One wording across the hub ("garbage").
@@ -2155,6 +2162,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.DOCK_STATION_FACTS", "{POWER} · {TERRAIN}" },
                 { "SkiResort.Hub.PROBLEM[LodgesSomeOff]", "Lodges deactivated: {N}" },
                 { "SkiResort.Hub.LODGES_OFF_SEASON", "Lodges closed for the off-season: {N}" },
+                { "SkiResort.Hub.LODGES_OFF_SEASON[NoTrail]", "Lodges closed while no trail is open: {N}" },
+                { "SkiResort.Hub.CONVERT_LINE[LodgesClosed]", "Lodges closed until the old runs are converted: {N}" },
                 { "SkiResort.Hub.PROBLEM[Efficiency]", "Efficiency {PCT}: {REASON}" },
                 { "SkiResort.Hub.PROBLEM[EfficiencyBare]", "Efficiency {PCT}" },  // no factor to name (folded lodge staffing)
                 { "SkiResort.Hub.PROBLEM[NotRunning]", "Welcome Sign stopped: {REASON}" },

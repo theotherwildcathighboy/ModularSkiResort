@@ -708,6 +708,20 @@
   window.SkiScenarios["Ash Flat (runs, lifts, problems), a quiet summer, lodges open"] = Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"], {
     resortLive: [Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"].resortLive[0],
       { lodgesActive: 2, lodgesOffSeason: 0, lodgeSeason: 4, lodgePart: 6, attraction: 18, attractionFull: 22 }), live2] });
+  // r160 O1: an old 1.0 save in a closed February, the old runs waiting for the conversion (frozen: the score's summer mode, the lodge
+  // season Winter). The school and the lodges say why they are closed (no off-season in winter); the notice button is an action.
+  window.SkiScenarios["Ash Flat (runs, lifts, problems), a closed winter, old runs wait"] = Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"], {
+    city: Object.assign({}, city, { month: 1 }),
+    resortLive: [Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"].resortLive[0], { lodgeSeason: 5, seasonMonth: 7, topTempC: -15 }), live2],
+    convert: Object.assign({}, convertNone, { phase: 2, open: false, runs: 11, done: 11, total: 11 }) });
+  // r160 O1: the same winter after the conversion with no trail open: "Closed: no open trail", "Lodges closed while no trail is open".
+  window.SkiScenarios["Ash Flat (runs, lifts, problems), a winter with no open trail"] = Object.assign({}, window.SkiScenarios["Ash Flat (runs, lifts, problems), a closed winter, old runs wait"], {
+    convert: convertNone });
+  // r160 O2: the summer tram closed by the player while 41 sightseers are already out of their lodges: "Still on the way".
+  window.SkiScenarios["Ash Flat, closed for the summer, the tram closed with walkers"] = Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer, a tram open"], {
+    liftRiders: Object.assign({}, liftRiders, { lifts: [
+      Object.assign({}, liftRiders.lifts[0], { chair: 0, line: 0, held: 0, way: 41, skiing: 0, wait: 0, closed: true, service: 2 }),
+      liftRiders.lifts[1], liftRiders.lifts[2]] }) });
   window.SkiScenarios["Field 2026-11-02: closed, no lift"] = Object.assign({}, base, { hubOpen: true,
     city: Object.assign({}, city, { month: 10 }),
     resorts: [Object.assign({}, resorts[0], { name: "Ski area 1", customName: false, runs: 1, rated: 1, flat: 0, green: 1, blue: 0, black: 0, lodges: 5, liftRows: 0, liftLengthM: 0, capacityPerHour: 0 }), resorts[1]],

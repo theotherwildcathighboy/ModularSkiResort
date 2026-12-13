@@ -18,8 +18,9 @@ LU-17).
 - Vanilla makes the sub-objects of a building again when its snow flag flips. The trigger is `WetnessSystem.cs:62-95` (1.7.0f1): the
   accumulated snow of the `Surface` crosses 15 of 255. It sends a `SubObjectsUpdated` event when the sub-object mask of the prefab has
   `Snow`. `SubObjectSystem.cs:3384` sets the `Snow` requirement.
-- The deck chairs, outdoor sofas and parasols forbid snow (`WeatherObject`, docs/research/art/prop-weathering.md 4.2). So a midday melt
-  adds deck seats and a snowfall takes them. The placeholders roll their variants again.
+- The deck chairs, outdoor sofas and parasols forbid snow (`WeatherObject`, docs/research/art/prop-weathering.md 4.2). On our buildings
+  the patio patch of `SkiSeasonDressSystem` keeps them out all year (lunch on the deck in winter is intended). A rebuild still makes the
+  props again, and the placeholders roll their variants again.
 - Seen on Corwen in spring: Grand 20 -> 31 seat props at about 11:55, Hut 5 -> 7 and Summit 10 -> 16 at about 13:00. Before this rule
   the cache kept the gone props until its next rebuild.
 - A seated check or a pick compares the direct sub-object list of the lodge (`DeckSubChanged`). It reads the list at most once per

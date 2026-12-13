@@ -153,7 +153,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
     },
   } : null;
   const detail = !focusedRow || !edit ? null
-    : riderCountOf(riders, focusedRow) ? <LiftRiderRows key={openKey} row={focusedRow} riders={riders} edit={edit} />
+    : riderCountOf(riders, focusedRow) ? <LiftRiderRows key={openKey} row={focusedRow} riders={riders} edit={edit} summer={summer} />
     : <LiftEditRow edit={edit} />;
 
   return (

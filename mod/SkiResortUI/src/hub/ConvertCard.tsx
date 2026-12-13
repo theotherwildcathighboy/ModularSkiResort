@@ -158,7 +158,7 @@ export function ConvertLine({ state }: { state: ConvertState }): JSX.Element | n
     <div className={styles.syncLine}>
       <Tip tip={t(HUB_LOC.convertFrozen)}>
         <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.actionButton, styles.fitText)} onSelect={() => hubTriggers.convertCard(true)}>
-          {`${t(text)}: ${t(HUB_LOC.convertLineOpen)}`}
+          {state.refused ? `${t(text)}: ${t(HUB_LOC.convertLineOpen)}` : t(text)}
         </Button>
       </Tip>
     </div>

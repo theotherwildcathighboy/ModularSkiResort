@@ -18,13 +18,13 @@
 import { useEffect } from "react";
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
-import { BAND, GRADE_SCHEME, LIFT_TYPE_IDS, PROBLEM, build$, city$, gradeScheme$, lifts$, problems$, resortLive$, resorts$, runs$, sameEntity, selectedResort$ } from "../bindings";
+import { BAND, GRADE_SCHEME, LIFT_TYPE_IDS, PROBLEM, build$, city$, convert$, gradeScheme$, lifts$, problems$, resortLive$, resorts$, runs$, sameEntity, selectedResort$ } from "../bindings";
 import type { BuildItem, CityStats, LiftRow, ProblemRow, ResortLive, ResortRow, RunRow, SignPanel } from "../bindings";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import {
   bonusCapped, bonusParts, efficiencyAtFloor, factorRowsOf, gainShown, multiplierPct, scoreLabelCells, scoreTickRow, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsMissing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
-  schoolFlagOf, schoolMissingOf, schoolState, scoreBarParts, varietyClosed, varietyMissing, verticalShort,
+  closedWhy, convertWaiting, lodgesClosedKey, schoolFlagOf, schoolMissingOf, schoolState, scoreBarParts, varietyClosed, varietyMissing, verticalShort,
   PATROL_HUT_HA, PATROL_RADIUS_M, patrolShown, capacityInRiders, areaCapacityShown, todaySummer, diminishingPct,
 } from "./hubRules";
 import type { VarietyNeed } from "./hubRules";
@@ -262,9 +262,9 @@ function varietyMissingLine(needs: readonly VarietyNeed[], l: ResortLive | null)
   );
 }
 
-function Receipt({ row, l, city, problems, build, areaRuns, t }: {
+function Receipt({ row, l, city, problems, build, areaRuns, waiting, t }: {
   row: ResortRow; l: ResortLive | null; city: CityStats; problems: readonly ProblemRow[]; build: readonly BuildItem[];
-  areaRuns: readonly RunRow[]; t: Translate;
+  areaRuns: readonly RunRow[]; waiting: boolean; t: Translate;
 }): JSX.Element {
   const held = !!l && l.attractionHeld;
   const attraction = l ? l.attraction : -1;
@@ -290,7 +290,9 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
   const partsAll = { ...parts, SCHOOL: numArg(l ? l.schoolValue : -1, Unit.FloatSingleFraction), PARKS: numArg(l ? l.parkValue : -1, Unit.FloatSingleFraction) };
   // The School row's flag. Built-but-0 has its own cause (the build strip's AlreadyBuilt lock = this shown sign has one).
   const schoolNow = schoolState(l, problems, row.sign, schoolBuiltOf(build));
-  const schoolFlag = schoolFlagOf(schoolNow);
+  const why = closedWhy(l, waiting);   // why the resort closed the school and the lodges (the status line's reading)
+  const schoolFlag = schoolFlagOf(schoolNow, why);
+  const lk = lodgesClosedKey(why);   // the closed lodges line (its HUB_FMT entry below)
   // The missing lines (icon scheme, contract 40): one caution line under a row's rule, only while something is missing. Every number is C#'s.
   const schoolMiss = schoolMissingOf(schoolNow);
   const needs = varietyMissing(l);
@@ -340,7 +342,9 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
       />
       {/* The lodges the resort closed for the off-season are a fact here, not a problem row. */}
       {l && l.lodgesOffSeason > 0 && (
-        <SubLine><LocText entry={HUB_FMT.lodgesOffSeason} args={{ N: numArg(l.lodgesOffSeason, Unit.Integer) }} /></SubLine>
+        <SubLine>{lk === "lodgesOffSeasonConvert" ? <LocText entry={HUB_FMT.lodgesOffSeasonConvert} args={{ N: numArg(l.lodgesOffSeason, Unit.Integer) }} />
+          : lk === "lodgesOffSeasonNoTrail" ? <LocText entry={HUB_FMT.lodgesOffSeasonNoTrail} args={{ N: numArg(l.lodgesOffSeason, Unit.Integer) }} />
+          : <LocText entry={HUB_FMT.lodgesOffSeason} args={{ N: numArg(l.lodgesOffSeason, Unit.Integer) }} />}</SubLine>
       )}
       {/* The section total. Its full equation is one layer down (the header's tooltip: RECEIPT_PARTS[_SCHOOL] +
           RECEIPT_ROOT). Then one labeled row per term. Every number is C#'s (D10). */}
@@ -546,6 +550,7 @@ export function OverviewView(): JSX.Element {
   const problems = useValue(problems$);
   const city = useValue(city$);
   const build = useValue(build$); // the school tile's AlreadyBuilt lock (hubRules.schoolBuiltOf)
+  const waiting = convertWaiting(useValue(convert$));   // the old runs wait for the conversion (why the school and lodges closed)
   const syncOpen = useValue(syncCardOpen$);
   useEffect(() => () => syncCardOpen$.update(false), []);   // a view switch closes the Sync card
 
@@ -578,7 +583,7 @@ export function OverviewView(): JSX.Element {
       {/* The view's named parts (PagePart, the pager's forward button) */}
       <PagePart name={t(HUB_LOC.pageOverviewAttraction)} />
       <SyncLine sign={row.sign} />
-      <Receipt row={row} l={l} city={city} problems={problems} build={build} areaRuns={areaRuns} t={t} />
+      <Receipt row={row} l={l} city={city} problems={problems} build={build} areaRuns={areaRuns} waiting={waiting} t={t} />
       {/* One rule system. A divider stands above the total (Attraction) and above every uppercase lead
           (RESORT TOURISM BONUS, MOUNTAIN), nowhere else. So "Tourist spending drawn" joins the result group above. */}
       <PagePart name={t(HUB_LOC.pageOverviewTourism)} />

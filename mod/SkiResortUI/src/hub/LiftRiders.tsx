@@ -17,6 +17,8 @@
  *     on a rider is not offered (the moving search tree would cost 1.4 ms per tick for 500 riders, SPIKE-RESULTS Problem 4).
  *   - The foot row: "{N} more riders" and "Follow a skier" (this lift's riders only, drawn while it has one). C# picks a rider (on a chair
  *     when any) and starts the game's follow camera. The row keeps its height without the button.
+ *   - A summer tram carries sightseers (hubRules.liftRidersSightseeing): no Skiing row, the foot button reads "Follow a rider". A closed
+ *     lift's walkers already out of their lodge read "Still on the way" (hubRules.liftStillOnWay; C# keeps the others inside).
  * The names are the game's Name shape (RiderRow.name), rendered by LocalizedEntityName as vanilla's citizen lists do.
  * A level mark before each name (RiderRow.level, contract 76) and a slot tooltip with the level and the board.
  * Panel file (gate R11): LiftsView passes liftRiders$ in; nothing here subscribes.
@@ -31,7 +33,7 @@ import type { LiftRiderCount, LiftRidersState, LiftRow, RiderRow } from "../bind
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import { HUB_FMT, HUB_LOC, RIDER_STATE_TEXT, SKIER_LEVEL, riderStateEntry } from "./hubText";
-import { LIFT_WHY_WORDS, liftStillRiding, liftWhyIndex } from "./hubRules";
+import { LIFT_WHY_WORDS, liftRidersSightseeing, liftStillOnWay, liftStillRiding, liftWhyIndex } from "./hubRules";
 import { Act, BandMarker, InfoLine, LocText, Num, StableWidth, Tip, TipLines, ToggleAct, cx, numArg } from "./parts";
 import styles from "./hub.module.scss";
 
@@ -99,7 +101,7 @@ export function LiftEditRow({ edit }: { edit: LiftEdit }): JSX.Element {
 }
 
 /** The picked lift's rider rows. `riders` = liftRiders$; its list is this lift's only while `open` is this lift. */
-export function LiftRiderRows({ row, riders, edit }: { row: LiftRow; riders: LiftRidersState; edit: LiftEdit }): JSX.Element | null {
+export function LiftRiderRows({ row, riders, edit, summer }: { row: LiftRow; riders: LiftRidersState; edit: LiftEdit; summer: boolean }): JSX.Element | null {
   const t = useT();
   const words = useMemo(() => RIDER_STATE_TEXT.map((e) => t(e)), [t]);
   const serviceWords = useMemo(() => [t(HUB_LOC.liftServiceClosing), t(HUB_LOC.liftServiceClosed)], [t]);
@@ -123,6 +125,8 @@ export function LiftRiderRows({ row, riders, edit }: { row: LiftRow; riders: Lif
     ? <LocText entry={HUB_FMT.liftServiceWhy} args={{ WORD: serviceWord, REASON: whyWords[whyIndex] }} /> : serviceWord;
   // A ruin has no Close toggle (it is no complete lift): its row holds the word alone
   const ruin = c.closedWhy === LIFT_CLOSED_WHY.Destroyed && !complete;
+  const sightseeing = liftRidersSightseeing(summer, row.type);   // a summer tram: sightseers, nobody skis from it
+  const stillWay = liftStillOnWay(c);
   const slots: Array<RiderRow | undefined> = [];
   for (let i = 0; i < RIDER_LIST_MAX; i++) slots.push(listed[i]);
   return (
@@ -149,11 +153,13 @@ export function LiftRiderRows({ row, riders, edit }: { row: LiftRow; riders: Lif
       {/* a closed lift's riders ride down or out; nobody boards (hubRules.liftStillRiding) */}
       <InfoLine label={t(liftStillRiding(c) ? HUB_LOC.liftRidersStillRiding : HUB_LOC.liftRidersRiding)} value={<Num value={c.chair} unit={Unit.Integer} />}
         tip={t(liftStillRiding(c) ? HUB_LOC.liftRidersStillRidingTip : HUB_LOC.liftRidersRidingTip)} />
-      <InfoLine
-        label={t(HUB_LOC.liftRidersSkiing)}
-        value={<Num value={c.skiing} unit={Unit.Integer} />}
-        tip={<TipLines lines={[t(HUB_LOC.liftRidersSkiingTip), c.topEnd === LIFT_TOP_END.Nowhere && t(HUB_LOC.liftTopNowhere)]} />}
-      />
+      {!sightseeing && (
+        <InfoLine
+          label={t(HUB_LOC.liftRidersSkiing)}
+          value={<Num value={c.skiing} unit={Unit.Integer} />}
+          tip={<TipLines lines={[t(HUB_LOC.liftRidersSkiingTip), c.topEnd === LIFT_TOP_END.Nowhere && t(HUB_LOC.liftTopNowhere)]} />}
+        />
+      )}
       <InfoLine
         label={t(HUB_LOC.liftRidersLine)}
         value={<Num value={c.line} unit={Unit.Integer} />}
@@ -164,7 +170,8 @@ export function LiftRiderRows({ row, riders, edit }: { row: LiftRow; riders: Lif
           c.held > 0 && <LocText key="held" entry={HUB_FMT.liftRidersHeldTip} args={{ N: numArg(c.held, Unit.Integer) }} />,
         ]} />}
       />
-      <InfoLine label={t(HUB_LOC.liftRidersWay)} value={<Num value={c.way} unit={Unit.Integer} />} tip={t(HUB_LOC.liftRidersWayTip)} />
+      <InfoLine label={t(stillWay ? HUB_LOC.liftRidersStillWay : HUB_LOC.liftRidersWay)} value={<Num value={c.way} unit={Unit.Integer} />}
+        tip={t(stillWay ? HUB_LOC.liftRidersStillWayTip : sightseeing ? HUB_LOC.liftRidersWayTipSightseeing : HUB_LOC.liftRidersWayTip)} />
       {slots.map((r, i) => i === 0 && !r && total === 0
         ? <div key={i} className={styles.riderSlot}><div className={styles.riderNone}>{t(HUB_LOC.liftRidersNone)}</div></div>
         : <RiderSlot key={i} rider={r} words={words} t={t} />)}
@@ -173,9 +180,9 @@ export function LiftRiderRows({ row, riders, edit }: { row: LiftRow; riders: Lif
           {more > 0 ? <LocText entry={HUB_FMT.liftRidersMore} args={{ N: numArg(more, Unit.Integer) }} /> : ""}
         </div>
         {total > 0 && (
-          <Tip tip={t(HUB_LOC.followSkierTip)}>
+          <Tip tip={t(sightseeing ? HUB_LOC.followRiderTip : HUB_LOC.followSkierTip)}>
             <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.actionButton, styles.fitText)} onSelect={() => hubTriggers.followSkier(row.entity)}>
-              {t(HUB_LOC.followSkier)}
+              {t(sightseeing ? HUB_LOC.followRider : HUB_LOC.followSkier)}
             </Button>
           </Tip>
         )}

@@ -225,9 +225,12 @@ namespace SkiResortMod.Systems
                 AddMouseTooltip(m_Size);
                 // The fee Create charges: TrailRules.Fee over the pending shape, the same call as TrailSystem.Create (the "2,560 vs
                 // 2,540" were two trails, 225 m and 215 m)
+                // a stroke too short to be a trail: no fee and no skiers line, the too-short line says it (TrailRules.ReadoutPrices)
+                bool prices = TrailRules.ReadoutPrices(live.Refusal);
                 m_Fee.value = live.Fee;
                 m_Fee.color = live.CanPay ? TooltipColor.Info : TooltipColor.Error;
-                AddMouseTooltip(m_Fee);
+                if (prices)
+                    AddMouseTooltip(m_Fee);
                 ILocElement skiers = new LocalizedNumber<int>(live.SkiersPerDay, "integer");
                 if (!float.IsNaN(live.NaturalShare))
                 {
@@ -239,7 +242,8 @@ namespace SkiResortMod.Systems
                 }
                 else
                     m_Skiers.value = LocalizedString.Id(Prefix + "SKIERS" + TrailRules.SkiersCountSuffix(live.SkiersPerDay), ("N", skiers));
-                AddMouseTooltip(m_Skiers);
+                if (prices)
+                    AddMouseTooltip(m_Skiers);
                 string notice = FreshNotice();
                 if (live.Refusal == "REFUSE_SHORT")
                 {

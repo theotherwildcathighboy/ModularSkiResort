@@ -225,6 +225,9 @@ namespace TrailBatch
             Check(TrailRules.Refusal(null) == "REFUSE_SHORT" && TrailRules.Refusal(new TrailShape(1)) == "REFUSE_SHORT", "TB-5c", "no shape / one point");
             Check(TrailRules.Refusal(TrailRules.Line(float2.zero, new float2(0f, 29f), 20f)) == "REFUSE_SHORT" &&
                   TrailRules.Refusal(TrailRules.Line(float2.zero, new float2(0f, 30f), 20f)) == null, "TB-5d", "MinLengthM is the limit");
+            Check(!TrailRules.ReadoutPrices(TrailRules.Refusal(TrailRules.Line(float2.zero, new float2(0f, 29f), 20f))) &&
+                  TrailRules.ReadoutPrices(null) && TrailRules.ReadoutPrices("REFUSE_LONG") && TrailRules.ReadoutPrices("REFUSE_SHAPE"), "TB-5d2",
+                  "a too-short stroke's readout shows no fee and no skiers line; a trail, or another refusal, keeps both");
             TrailShape nan = TrailRules.Line(float2.zero, new float2(0f, 60f), 20f);
             nan.Pos[2] = new float2(float.NaN, 0f);
             TrailShape narrow = TrailRules.Line(float2.zero, new float2(0f, 60f), 20f);
