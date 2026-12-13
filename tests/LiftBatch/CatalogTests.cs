@@ -443,7 +443,7 @@ namespace LiftBatch
         {
             new LiftOracle { Id = "fixedGrip", Line = "SkiChairliftHV", Piece = "SkiChairliftPiece", Item = "lift", Carrier = "SkiLiftChair4",
                 Mover = MoverKind.Loop, Seats = 3, Speed = 2.5f, Gauge = 1.8f, Hang = 2.4f, Grip = 0.08f, Axle = 7.04f, Aim = 8.0f,
-                Spacing = 8f, Design = 15f, Rule = ServeRuleKind.AlongLine, Radius = 150f, Margin = 15f, Fixed = 1250f, PerKm = 500f,
+                Spacing = 11f /* r139: was 8f */, Design = 15f, Rule = ServeRuleKind.AlongLine, Radius = 150f, Margin = 15f, Fixed = 1250f, PerKm = 500f,
                 Build8 = 60, Elev10 = 5, StBase = 60000, StTop = 30000, LinePerKm = 7500, Ceiling = 4.0, Value = 6, Summer = 0.25,
                 MaxPylon = 60f, Slope = 0.8f, NetH = 0.02f, LaneH = 0.02f, HMin = 4f, ElevMax = 16f, Expected = true },
                 // ElevMax 16: SkiCatalog FixedGrip Envelope and SkiChairliftHV.Prefab:19 m_ElevationRange.max 16 landed together (the only
@@ -1648,7 +1648,7 @@ namespace LiftBatch
             Eq(3, SkiCatalog.EvenSpacingCount(250f, 60f), W, "EvenSpacingCount(250, 60)");
             Eq(0, SkiCatalog.EvenSpacingCount(29.9f, 30f), W, "EvenSpacingCount(29.9, 30)");
             Eq(0, SkiCatalog.EvenSpacingCount(10f, 30f), W, "EvenSpacingCount(10, 30) (int truncates −0.17 to 0)");
-            Eq(7, SkiCatalog.EvenSpacingCount(60f, 8f), W, "EvenSpacingCount(60, 8) (the FG full edge today)");
+            Eq(7, SkiCatalog.EvenSpacingCount(60f, 8f), W, "EvenSpacingCount(60, 8) (the FG full edge before r139)");
             Eq(9, SkiCatalog.EvenSpacingCount(10f, 0.5f), W, "EvenSpacingCount(10, 0.5) (max(1, s): spacing below 1 m reads as 1)");
             foreach (float bad in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfinity, 0f, -5f })
             {

@@ -627,9 +627,13 @@ namespace LiftBatch
                         s_Check(SkiLiftDayRules.GateSpot(up, seats).y > g.y && math.abs(SkiLiftDayRules.GateSpot(up, seats).x - g.x) < 1e-4f, W, t.Id + ": step-up " + p + " -> " + up);
                 }
                 // the back row is at the front before the next carrier comes (spacing / speed), or every other carrier leaves half empty
-                float headwayS = t.DesignSpacingM / math.max(0.1f, t.SpeedMps);
+                // r139: at the closest pitch a loop can ride (SpacingM: CT-15's bound, carriers <= loop / SpacingM - 1), not the design
+                float headwayS = t.SpacingM / math.max(0.1f, t.SpeedMps);
                 float stepS = SkiLiftDayRules.ShuffleFrames(SkiLiftDayRules.GateRowM) / (float)SkiLiftDayRules.FramesPerSecond;
                 s_Check(stepS + 16f / SkiLiftDayRules.FramesPerSecond < headwayS, W, t.Id + ": step-up " + stepS.ToString("F2") + " s + a line pass vs headway " + headwayS.ToString("F2") + " s");
+                // r139: one carrier at a time in the load window (-LoadBackM .. +LoadAheadM along the travel)
+                s_Check(t.SpacingM > SkiLiftDayRules.LoadBackM + SkiLiftDayRules.LoadAheadM, W, t.Id + ": SpacingM " + t.SpacingM +
+                        " m vs the load window " + (SkiLiftDayRules.LoadBackM + SkiLiftDayRules.LoadAheadM) + " m");
             }
             // the load point: the up side only (the down side runs a bullwheel apart), from just behind the load line to a few meters on
             s_Check(SkiLiftDayRules.AtLoadPoint(new float2(0f, 0f)) && SkiLiftDayRules.AtLoadPoint(new float2(0f, 5f)), W, "at the load point");

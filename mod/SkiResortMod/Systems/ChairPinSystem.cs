@@ -1396,8 +1396,9 @@ namespace SkiResortMod.Systems
                 Mod.Log.Warn($"{nameof(ChairPinSystem)}: a {def.Id} loop (base {loop.m_BaseStation.Index}:{loop.m_BaseStation.Version} " +
                              $"→ top {loop.m_TopStation.Index}:{loop.m_TopStation.Version}) carries {loop.m_Chairs.Count} carriers, " +
                              $"more than its {loop.m_Length:F0} m loop holds at SkiCatalog SpacingM {def.SpacingM:0.##} m ({holds}) — " +
-                             $"the line prefab '{def.LinePrefab}' m_Spacing is below the catalog's; riding them all, denser than " +
-                             "designed (logged once per lift type per load)");
+                             $"the line prefab '{def.LinePrefab}' m_Spacing is below the catalog's, or the save predates a spacing change " +
+                             "(LiftRespaceSystem re-places such sections at the load); riding them all, denser than designed (logged once " +
+                             "per lift type per load)");
             }
 
             // 4. Slot assignment: even spacing. An identity rebuild carries every offset, keyed by entity. With the same chairs and an

@@ -686,6 +686,11 @@ namespace SkiResortMod
             // the {Event, SubObjectsUpdated} entities are created at UIUpdate (after SystemOrder.cs:62). Without this line nothing is parked.
             updateSystem.UpdateAt<LiftParkSystem>(SystemUpdatePhase.UIUpdate);
 
+            // r139 load-time respace: a saved lift section keeps the carriers of its day (a load re-places no net sub-object). Once per
+            // load it re-places the sections whose carrier count differs from their line prefab's, with the LiftPark {Event,
+            // SubObjectsUpdated} path; UIUpdate for the same reason (EndFrameBarrier buffers are allowed only after SystemOrder.cs:62).
+            updateSystem.UpdateAt<LiftRespaceSystem>(SystemUpdatePhase.UIUpdate);
+
             // Station alignment guide lines. Before OverlayRenderSystem (same reason as SkiRunDrawFeedbackSystem above).
             // Gated by the LiftBuildAids setting inside the system.
             updateSystem.UpdateBefore<SkiStationAlignSystem, Game.Rendering.OverlayRenderSystem>(
