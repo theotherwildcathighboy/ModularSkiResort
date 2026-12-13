@@ -110,15 +110,16 @@ namespace SkiResortMod.Systems
             return math.max(EntryFloor, 1f / (1f + x * x));
         }
 
-        /// <summary>A move to another lift fits the skier's day: the lap through it (<paramref name="lapFrames"/>: its line, its ride, a run)
-        /// plus the longer hidden walk home from it (<paramref name="extraHomeM"/>: how much farther its base lies from the skier's lodge than
-        /// the run's own base, at the walk speed) plus HomeMarginFrames before the deadline (SkiCarrierRules.AtBottom). Early in the day any
-        /// reachable lift fits; late in the day a skier drifts back toward its lodge instead of ending far away.</summary>
-        public static bool MoveInTime(uint now, uint deadline, bool hasDeadline, uint lapFrames, float extraHomeM)
+        /// <summary>A move to another lift fits the skier's day: the budget of a lap through it (<paramref name="budgetFrames"/>,
+        /// SkiCarrierRules.LapBudgetFrames: its line and the part of its ride past the grace) plus the longer hidden walk home from it
+        /// (<paramref name="extraHomeM"/>: how much farther its base lies from the skier's lodge than the run's own base, at the walk speed)
+        /// before the deadline (SkiCarrierRules.LapFits). Early in the day any reachable lift fits; late in the day a skier drifts back toward
+        /// its lodge instead of ending far away.</summary>
+        public static bool MoveInTime(uint now, uint deadline, bool hasDeadline, uint budgetFrames, float extraHomeM)
         {
             uint walk = SkiLiftDayRules.WalkFrames(math.max(0f, extraHomeM));
-            uint total = (uint)math.min((double)lapFrames + walk, 1e9);
-            return SkiCarrierRules.AtBottom(now, deadline, hasDeadline, total, true) == BottomChoice.AnotherLap;
+            uint total = (uint)math.min((double)budgetFrames + walk, 1e9);
+            return SkiCarrierRules.LapFits(now, deadline, hasDeadline, total, true) == BottomChoice.AnotherLap;
         }
 
         /// <summary>A weighted draw: index i with probability w[i] / sum over the seed; -1 when no weight is above 0. Deterministic.</summary>

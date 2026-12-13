@@ -138,10 +138,10 @@ namespace LiftBatch
             // r65: the spread day is the calendar day (SkiDayRules.DayKey), so it rolls at midnight, not mid-morning of the next frame day
             s_Check(SkiLiftSpreadRules.DayStamp(2, 0.0f, 12) == 24u && SkiLiftSpreadRules.DayStamp(2, 0.08f, 12) == 24u, W, "one day stamp from midnight to the next midnight");
             s_Check(SkiLiftSpreadRules.DayStamp(2, 1f / 12f + 0.001f, 12) == 25u && SkiLiftSpreadRules.DayStamp(3, 0f, 12) == 36u, W, "the next date and the next year roll it");
-            // MoveInTime: the lap plus the longer walk home plus the margin must fit before the deadline
+            // MoveInTime: the lap budget plus the longer walk home must fit before the deadline (no home margin, SkiCarrierRules.LapFits)
             const uint lapF = 20000u, now = 1000000u;
             uint walk300 = SkiLiftDayRules.WalkFrames(300f);
-            uint need = lapF + walk300 + SkiCarrierRules.HomeMarginFrames;
+            uint need = lapF + walk300;
             s_Check(SkiLiftSpreadRules.MoveInTime(now, now + need, true, lapF, 300f), W, "a move that just fits its walk home");
             s_Check(!SkiLiftSpreadRules.MoveInTime(now, now + need - 1, true, lapF, 300f), W, "one frame short: no move");
             s_Check(SkiLiftSpreadRules.MoveInTime(now, now + need - 1, true, lapF, 0f), W, "the same lap with no longer walk home fits");
