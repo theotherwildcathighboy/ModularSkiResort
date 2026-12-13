@@ -1238,7 +1238,9 @@ function run(srcDir) {
     // r160: lifts 2550 -> 2730 for a summer tram's sightseers (Follow a rider, the sightseers' way tip) and a closed lift's
     // walkers (Still on the way and its tip): 168 characters over, plus a small margin. overview 18560 -> 18660 for the closed school and
     // lodges lines by cause (O1: "Closed: no open trail", "Lodges closed until the old runs are converted"; 83 characters over, plus a margin).
-    const HUB_TEXT_BUDGET = { overview: 18660, trails: 10500, lifts: 2730, guests: 5650, buildings: 307, money: 5250, history: 2250, build: 3300, tools: 12660 };
+    // r163: overview 18660 -> 18720 for the Lifts row's sightseeing tram line (F2: "Trams count in full for sightseeing, ..."; 46 over, plus a margin).
+    // r163: tools 12660 -> 12720 for the trail readout's lot warning (F3: "Crosses the lot of {NAME}" and its "and {N} more" form; 48 over, plus a margin).
+    const HUB_TEXT_BUDGET = { overview: 18720, trails: 10500, lifts: 2730, guests: 5650, buildings: 307, money: 5250, history: 2250, build: 3300, tools: 12720 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -1775,6 +1777,41 @@ function run(srcDir) {
         R.liftsMissing({ runs: 6, liftRows: 3 }, L({ liftsComplete: 3, liftsCounted: 3, liftsHeld: -1 })),
         R.liftsMissing({ runs: 6, liftRows: 3 }, L({ liftsComplete: 3, liftsCounted: 2, liftsHeld: 5 }))],
       [{ noPower: 0, unfinished: 0, season: 2 }, null, null, { noPower: 1, unfinished: 0, season: 2 }]);
+    // r163 F2: a closed winter (old runs waiting) read 'Lifts 30' on the receipt beside a Lifts tile at 0 open; the row's tip names the tram
+    eq("T-r163.1 liftsSightseeing: the summer mode with lift points (a sightseeing tram) shows the line; winter, no points or unknown do not",
+      [R.liftsSightseeing(L({ summer: true, liftsValue: 30 })), R.liftsSightseeing(L({ summer: true, liftsValue: 0 })),
+        R.liftsSightseeing(L({ summer: false, liftsValue: 30 })), R.liftsSightseeing(L({ summer: true, liftsValue: -1 })), R.liftsSightseeing(null)],
+      [true, false, false, false, false]);
+    {
+      const ov = fs.readFileSync(path.join(srcDir, "hub", "OverviewView.tsx"), "utf8");
+      const ht = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
+      const m = ht.match(/receiptTipLiftsSightseeing: \["[^"]+", "([^"]*)"\]/);
+      eq("T-r163.2 the Lifts row's tip carries the sightseeing line under liftsSightseeing; the text names the tram, no em dash, no how-to",
+        [ov.includes("liftsSightseeing(l) && t(HUB_LOC.receiptTipLiftsSightseeing)"), !!m && /tram/i.test(m[1]) && !/—/.test(m[1]) && !/^To /.test(m[1])],
+        [true, true]);
+    }
+    {
+      // r163 W1: one state word on a closing lift; no In line on a lift closed for good today
+      const SV = BIND.LIFT_SERVICE, CW = BIND.LIFT_CLOSED_WHY, ST = BIND.LIFT_STATUS;
+      const C = (o) => Object.assign({ service: SV.Open, closed: false, closedWhy: CW.None }, o);
+      eq("T-r163.3 liftLineRowOn: an open lift and a held line (storm, debris, a timed opening) keep In line; Close, Closing, Closed, no trail, a ruin, the night drop it",
+        [C({}), C({ closedWhy: CW.Storm }), C({ closedWhy: CW.Debris }), C({ closedWhy: CW.Opening }), C({ closed: true }), C({ service: SV.Closing }),
+          C({ service: SV.Closed }), C({ closedWhy: CW.Player }), C({ closedWhy: CW.NoTrail }), C({ closedWhy: CW.Destroyed }), C({ closedWhy: CW.Night }), null].map((c) => R.liftLineRowOn(c)),
+        [true, true, true, true, false, false, false, false, false, false, false, false]);
+      eq("T-r163.4 liftRowClosing: a row read Closed with riders still aboard says Closing (its Close row's word); Storm / Debris, an open service or a running row do not",
+        [R.liftRowClosing({ status: ST.Closed, word: null }, SV.Closing), R.liftRowClosing({ status: ST.Closed, word: "storm" }, SV.Closing),
+          R.liftRowClosing({ status: ST.Closed, word: null }, SV.Closed), R.liftRowClosing({ status: ST.Closed, word: null }, SV.Open),
+          R.liftRowClosing({ status: ST.Running, word: null }, SV.Closing)],
+        [true, false, false, false, false]);
+      const lt = fs.readFileSync(path.join(srcDir, "hub", "LiftTable.tsx"), "utf8");
+      const lv = fs.readFileSync(path.join(srcDir, "hub", "LiftsView.tsx"), "utf8");
+      const lr = fs.readFileSync(path.join(srcDir, "hub", "LiftRiders.tsx"), "utf8");
+      eq("T-r163.5 the wiring: the row reads liftRowClosing with its service and samples the Closing word; the rider rows gate In line on liftLineRowOn",
+        [lt.includes("const closing = liftRowClosing(shown, service);") && lt.includes("t(closing ? HUB_LOC.liftServiceClosing"),
+          lv.includes("service={l.hasBase ? serviceOf.get(entityId(l.entity)) ?? 0 : 0}") && lv.includes("LIFT_ROW_DEBRIS, HUB_LOC.liftServiceClosing]"),
+          lr.includes("{liftLineRowOn(c) && <InfoLine")],
+        [true, true, true]);
+    }
     eq("T42.9 schoolMissingOf: none / off -> the active-school line, noGreen -> the green line, waiting -> no run counts, else none",
       ["none", "off", "noGreen", "waiting", "on", "unknown"].map((s) => R.schoolMissingOf(s)),
       ["receiptMissingSchoolNone", "receiptMissingSchoolNone", "receiptMissingSchoolGreen", "receiptMissingSchoolWaiting", null, null]);
@@ -3477,7 +3514,7 @@ function run(srcDir) {
       const hubUiCs = fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8");
       eq("T-haz.9 source facts: the tiles read runsTile / lt.open, the row reads liftRowShown with the Storm / Debris samples, Today reads closedLiftIds, a shut trail says Snow, C# writes both counts",
         [tilesTsx.includes("runsTile(row, l)") && tilesTsx.includes("value={lt.open}") && tilesTsx.includes("HUB_FMT.tileTipClosed"),
-          tableTsx.includes("liftRowShown(row.status, why)") && liftsViewTsx.includes("[...LIFT_STATUS_TEXT, LIFT_ROW_STORM, LIFT_ROW_DEBRIS]") && liftsViewTsx.includes("c.closedWhy > 0"),
+          tableTsx.includes("liftRowShown(row.status, why)") && liftsViewTsx.includes("[...LIFT_STATUS_TEXT, LIFT_ROW_STORM, LIFT_ROW_DEBRIS, HUB_LOC.liftServiceClosing]") && liftsViewTsx.includes("c.closedWhy > 0"),
           todayCardTsx.includes("closedLiftIds("), runListTsx.includes("(shut ? <LocText key=\"o\" entry={HUB_FMT.runOpenSnow}"),
           /writer\.PropertyName\("runsClosed"\);\s*writer\.Write\(r\.RunsClosed\);\s*writer\.PropertyName\("liftsClosed"\);\s*writer\.Write\(r\.LiftsClosed\);/.test(hubUiCs),
           textOf("tileTipClosed"), textOf("runOpenSnow")],

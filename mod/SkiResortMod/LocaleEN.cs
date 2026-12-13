@@ -456,6 +456,10 @@ namespace SkiResortMod
                 { "SkiResort.Trail.TOO_SHORT", "Too short: a trail is at least {MIN} long" },
                 { "SkiResort.Trail.NO_MONEY", "The city cannot pay this fee" },
                 { "SkiResort.Trail.NO_SIGN", "No Welcome Sign within {RADIUS}: this trail will not count" },
+                // The stroke's corridor crosses the lot of one of our resort buildings (TrailLotRules); a warning, Create still builds.
+                // NAME = the building's custom name or its asset name; LOT_MORE: N = the other lots it crosses
+                { "SkiResort.Trail.LOT", "Crosses the lot of {NAME}" },
+                { "SkiResort.Trail.LOT_MORE", "Crosses the lot of {NAME} and {N} more" },
                 { "SkiResort.Trail.HOVER", "{NAME}: {BAND}, steepest {SD}" },
                 { "SkiResort.Trail.HOVER_REFUND", "Deleting it refunds {MONEY}" },
                 { "SkiResort.Trail.UNNAMED", "Trail" },
@@ -1660,6 +1664,9 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RECEIPT_TIP[Runs]", "To raise it, draw bigger or harder trails. A trail scores in full only with snow and a lift." },
                 // CG-T4: every Loop type's "<name> <ScoreValue>" in index order and the summer-share words.
                 { "SkiResort.Hub.RECEIPT_TIP[Lifts]", "Points per complete, powered lift: fixed-grip 6, detachable 15, gondola 25, tram 30. With every trail closed, a running chairlift or gondola adds a quarter." },
+                // The Lifts row's second line in the summer mode (hubRules.liftsSightseeing): the area is closed for skiing (a summer, a closed
+                // winter, old runs waiting) and only a sightseeing tram adds lift points, so the row keeps a number while the Lifts tile reads 0 open.
+                { "SkiResort.Hub.RECEIPT_TIP[LiftsSightseeing]", "Trams count in full for sightseeing, also outside their hours." },
                 // The school's line of the receipt's parts tooltip (shown while ResortLive.schoolValue > 0).
                 { "SkiResort.Hub.RECEIPT_TIP[School]", "To add 12, build a ski school and have a <icon:green> trail or cat track <icon:openpatchy>." },
                 { "SkiResort.Hub.RECEIPT_TIP[Variety]", "To get +15%, have a <icon:green>, a <icon:blue> and a <icon:black> or <icon:dblack> trail <icon:openpatchy> at once." },

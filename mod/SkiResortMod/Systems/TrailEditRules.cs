@@ -436,6 +436,12 @@ namespace SkiResortMod.Systems
             return SnapToTrail(p, trails, self, hold);
         }
 
+        /// <summary>Shift+click on end node <paramref name="k"/> joins the trail <paramref name="other"/> found there (SnapToTrail from that
+        /// end): the start node meets another trail's end, a last node meets another trail's start. The click and the prompt that offers it
+        /// ("Shift+click joins the trail it meets": never on an end with nothing to join) read this one test.</summary>
+        public static bool EndJoins(SnapPoint other, int k) =>
+            other.Snapped && ((k == 0 && other.Kind == SnapKind.TrailEnd) || (k > 0 && other.Kind == SnapKind.TrailStart));
+
         /// <summary>The nearest other trail: its start or end point within SnapEndM (HoldM when holding) wins, else its spine within half
         /// its width plus SnapTrailMarginM (HoldM when holding). None when nothing is in reach.</summary>
         public static SnapPoint SnapToTrail(float2 p, IReadOnlyList<TrailShape> trails, int self, bool hold)

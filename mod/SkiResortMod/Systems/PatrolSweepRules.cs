@@ -826,6 +826,11 @@ namespace SkiResortMod.Systems
         /// name="hillOpen"/>: LiftClosedRule's published state, no counted run for one game hour).</summary>
         public static bool TrailOpenNow(bool listedAtTop, bool snowOpen, bool hillOpen) => listedAtTop && snowOpen && hillOpen;
 
+        /// <summary>A run at a lift top the evening sweep counts and hands out: never a cat track (a 1.1 SkiTrail of the cat
+        /// track kind or a 1.0.x cat track area: a connector, not a trail the patrol closes), else when its snow holds it open
+        /// (<paramref name="snowOpen"/>, SkiPatrolSweepSystem.SnowOpen). Skiers and a patroller's plain descent may still use a cat track.</summary>
+        public static bool SweepTrail(bool catTrack, bool snowOpen) => !catTrack && snowOpen;
+
         /// <summary>A trail's state at the summary: an unswept or claimed trail that is not open now (TrailOpenNow) closed since the call.
         /// A swept or closed one stays.</summary>
         public static PatrolTrailState SummaryState(PatrolTrailState state, bool openNow) =>

@@ -973,6 +973,22 @@ export function liftStillOnWay(c: { service: number; closed: boolean; closedWhy:
   return !!c && (c.way | 0) > 0 && (c.service === LIFT_SERVICE.Closed || !!c.closed || c.closedWhy > LIFT_CLOSED_WHY.None);
 }
 
+/** The picked lift's In line row shows. Not on a lift closed for good today (the player's Close, its service Closing or Closed, no
+ *  open trail at its top, a ruin, the night): nobody boards there and its line turns back, so a walker counted there for a moment read as
+ *  a line. A lift that holds its line (a storm, debris, a timed morning opening) keeps the row: that line waits to board. */
+export function liftLineRowOn(c: { service: number; closed: boolean; closedWhy: number } | null | undefined): boolean {
+  if (!c) return false;
+  if (c.closed || c.service === LIFT_SERVICE.Closing || c.service === LIFT_SERVICE.Closed) return false;
+  return !(c.closedWhy === LIFT_CLOSED_WHY.Player || c.closedWhy === LIFT_CLOSED_WHY.NoTrail || c.closedWhy === LIFT_CLOSED_WHY.Destroyed ||
+    c.closedWhy === LIFT_CLOSED_WHY.Night);
+}
+
+/** The lift row reads "Closing" (the word of its Close row) while it reads Closed and still carries riders (LiftRiderCount.service
+ *  Closing), so the row and the picked lift's Close row never name two states. Storm and Debris keep their own words. */
+export function liftRowClosing(shown: { status: number; word: "storm" | "debris" | null }, service: number): boolean {
+  return shown.status === LIFT_STATUS.Closed && shown.word === null && service === LIFT_SERVICE.Closing;
+}
+
 /** The picked lift's riders are sightseers: a tram in an area closed for the summer (the lift row's "sightseeing" line, liftLine2Shown).
  *  The rider rows then drop Skiing (nobody skis from it) and the foot button follows a rider. */
 export function liftRidersSightseeing(summer: boolean, type: string | null | undefined): boolean {
@@ -2339,6 +2355,14 @@ export function liftsMissing(row: ResortRow, l: ResortLive | null | undefined): 
   const unfinished = unfinishedLifts(row, l);
   const season = l.liftsHeld > 0 ? Math.min(l.liftsHeld | 0, l.liftsCounted | 0) : 0;
   return noPower + unfinished + season > 0 ? { noPower, unfinished, season } : null;
+}
+
+/** The Lifts row's sightseeing line (RECEIPT_TIP[LiftsSightseeing]): the area scores in the summer mode (no counted trail: a summer, a
+ *  closed winter, old runs waiting for the conversion) and its lift term is above 0. In that mode a chairlift or gondola is held for the
+ *  season and adds nothing (C# SkiResortScore.LiftAdds), so the points are a sightseeing tram's, and they stand outside its hours too:
+ *  the row shows a number while the Lifts tile reads 0 open at night. False while unknown. */
+export function liftsSightseeing(l: ResortLive | null | undefined): boolean {
+  return !!l && l.summer === true && l.liftsValue > 0;
 }
 
 /** The Runs row's missing counts: closed, patchy, and member runs no lift serves. null = every run open and served, or unknown. */

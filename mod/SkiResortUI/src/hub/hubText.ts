@@ -239,6 +239,8 @@ export const HUB_LOC = {
   receiptTerrainParks: ["SkiResort.Hub.RECEIPT[TerrainParks]", "Trails, lifts, school and parks"],
   receiptTipRuns: ["SkiResort.Hub.RECEIPT_TIP[Runs]", "To raise it, draw bigger or harder trails. A trail scores in full only with snow and a lift."],
   receiptTipLifts: ["SkiResort.Hub.RECEIPT_TIP[Lifts]", "Points per complete, powered lift: fixed-grip 6, detachable 15, gondola 25, tram 30. With every trail closed, a running chairlift or gondola adds a quarter."],
+  /* the Lifts row's line while only a sightseeing tram scores (hubRules.liftsSightseeing): the row's number next to a Lifts tile at 0 open */
+  receiptTipLiftsSightseeing: ["SkiResort.Hub.RECEIPT_TIP[LiftsSightseeing]", "Trams count in full for sightseeing, also outside their hours."],
   /* the school's line of the RECEIPT_PARTS tooltip (shown while ResortLive.schoolValue > 0) */
   receiptTipSchool: ["SkiResort.Hub.RECEIPT_TIP[School]", "To add 12, build a ski school and have a <icon:green> trail or cat track <icon:openpatchy>."],
   receiptTipVariety: ["SkiResort.Hub.RECEIPT_TIP[Variety]", "To get +15%, have a <icon:green>, a <icon:blue> and a <icon:black> or <icon:dblack> trail <icon:openpatchy> at once."],

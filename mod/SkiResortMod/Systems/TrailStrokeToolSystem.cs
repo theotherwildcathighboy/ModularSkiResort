@@ -65,6 +65,10 @@ namespace SkiResortMod.Systems
             /// <summary>The band and grade are the spine profile's estimate (the tooltip says "about"): the ring rater runs only once the
             /// stroke has held still RingSettleFrames, and on the release (TrailRules.RingDue).</summary>
             public bool Estimate;
+            /// <summary>The resort building lots the corridor crosses (TrailLotRules, TrailStrokeToolSystem.Lots.cs; 0 = none) and the first
+            /// one's prefab name and custom name (null = none): the readout's warning line.</summary>
+            public int LotCount;
+            public string LotPrefab, LotCustomName;
         }
 
         private sealed class Drawn
@@ -168,6 +172,7 @@ namespace SkiResortMod.Systems
             m_LiftsFrame = int.MinValue;
             Strokes = Edits = BowlStrokes = PendingCreated = PendingDiscarded = 0;
             AreaMode = false;
+            ForgetLots();   // the lot warning's prefab table and lots belong to the city (TrailStrokeToolSystem.Lots.cs)
             if (m_Game)
                 SkiLog.Armed(Tag, $"{Tag}: ARMED; a stroke stays pending until Create (Build key or the dock), Cancel or a close drops it; " +
                              $"width {TrailRules.MinWidthM:F0}-{TrailRules.MaxWidthM:F0} m (Ctrl + wheel), trails under " +
@@ -398,6 +403,7 @@ namespace SkiResortMod.Systems
                     }
                     m_Mode = Mode.Drawing;
                     ClearHover();
+                    RefreshLots("stroke start");   // the lots of our buildings the readout warns about (TrailStrokeToolSystem.Lots.cs)
                     StartSnap = TrailEditRules.SnapStart(m_Cursor, m_LiftTops, m_Shapes, -1);
                     TrailRules.AddSegment(m_Raw, m_Cursor, m_Cursor, m_WidthM);
                     break;
@@ -537,6 +543,7 @@ namespace SkiResortMod.Systems
                 live.NaturalShare = nat;
                 live.GunsShare = g;
             }
+            LotsOf(live, shape);   // a crossed resort building lot: the readout's warning (TrailLotRules)
             return live;
         }
 
@@ -655,7 +662,7 @@ namespace SkiResortMod.Systems
             }
             int self = m_Trails.IndexOf(trail);
             SnapPoint other = TrailEditRules.SnapToTrail(s.Pos[k], m_Shapes, self, false);
-            bool chain = other.Snapped && ((k == 0 && other.Kind == SnapKind.TrailEnd) || (k > 0 && other.Kind == SnapKind.TrailStart));
+            bool chain = TrailEditRules.EndJoins(other, k);
             if (!chain)
             {
                 m_Trails.ToolNotice("REFUSE_JOIN");
@@ -663,6 +670,23 @@ namespace SkiResortMod.Systems
             }
             Entity o = m_Trails.Trails()[other.Target].Entity;
             m_Trails.RequestJoin(k == 0 ? o : trail, k == 0 ? trail : o, "Shift+click");
+        }
+
+        /// <summary>The hovered end node joins a trail on Shift+click (TrailEditRules.EndJoins, the click's own test): a pending piece's end
+        /// another pending piece, a built trail's end another built trail. The prompt offers the join only then (a lone stroke's end
+        /// has nothing to join).</summary>
+        internal bool HoverEndJoins()
+        {
+            int k = HoverNode;
+            if (Hover == Entity.Null && HoverPiece >= 0 && HoverPiece < m_Pending.Count)
+            {
+                TrailShape p = m_Pending[HoverPiece];
+                return p != null && k >= 0 && k < p.Count && TrailEditRules.EndJoins(TrailEditRules.SnapToTrail(p.Pos[k], m_Pending.Pieces, HoverPiece, false), k);
+            }
+            if (Hover == Entity.Null || !m_Trails.IsLiveTrail(Hover))
+                return false;
+            TrailShape s = m_Trails.ShapeOf(Hover);
+            return s != null && k >= 0 && k < s.Count && TrailEditRules.EndJoins(TrailEditRules.SnapToTrail(s.Pos[k], m_Shapes, m_Trails.IndexOf(Hover), false), k);
         }
 
         /// <summary>Shift + right click on a trail: cut the section under the cursor out (between its two control nodes).</summary>

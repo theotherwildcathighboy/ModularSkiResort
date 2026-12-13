@@ -68,11 +68,13 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
   const { renaming, onPen, onRename, onRenameClose } = useRowRename(liftId);
 
   // The status words plus Storm / Debris (hubRules.liftRowShown): the word cell's StableWidth samples, so a row never changes width
-  const words = useMemo(() => [...LIFT_STATUS_TEXT, LIFT_ROW_STORM, LIFT_ROW_DEBRIS].map((e) => t(e)), [t]);
+  const words = useMemo(() => [...LIFT_STATUS_TEXT, LIFT_ROW_STORM, LIFT_ROW_DEBRIS, HUB_LOC.liftServiceClosing].map((e) => t(e)), [t]);
   // why each lift takes no riders now (LiftRiderCount.closedWhy), by base station: a Running row reads closed
   const whyOf = useMemo(() => byBase(riders, (c) => (c.closedWhy > 0 ? c.closedWhy : 0)), [riders]);
   // why a lift gets no riders (LiftRiderCount.feed), by base station; only the two "no riders" reasons are kept
   const feedOf = useMemo(() => byBase(riders, (c) => (c.feed === LIFT_FEED.NoWayIn || c.feed === LIFT_FEED.OnlyFromUnfed ? c.feed : 0)), [riders]);
+  // the service of each base station's lift (LiftRiderCount.service): a closed lift with riders aboard reads Closing (hubRules.liftRowClosing)
+  const serviceOf = useMemo(() => byBase(riders, (c) => c.service | 0), [riders]);
   // the people in line at each base station (LiftRiderCount.line: in line, held ones included)
   const lineOf = useMemo(() => byBase(riders, (c) => (c.line > 0 ? c.line : 0)), [riders]);
   // the rows that name their line now (hubRules.liftLineRowShown: on over 8 minutes of loading, off at 6): the last answer is kept per base station
@@ -178,6 +180,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
                 words={words}
                 why={l.hasBase ? whyOf.get(entityId(l.entity)) ?? 0 : 0}
                 feed={l.hasBase ? feedOf.get(entityId(l.entity)) ?? 0 : 0}
+                service={l.hasBase ? serviceOf.get(entityId(l.entity)) ?? 0 : 0}
                 typeWords={typeWords}
                 summer={summer}
                 rodeToday={rode}

@@ -714,6 +714,15 @@
     city: Object.assign({}, city, { month: 1 }),
     resortLive: [Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"].resortLive[0], { lodgeSeason: 5, seasonMonth: 7, topTempC: -15 }), live2],
     convert: Object.assign({}, convertNone, { phase: 2, open: false, runs: 11, done: 11, total: 11 }) });
+  // r163 F2: the same closed winter with the Summit Tram scoring for sightseeing (30 points, the only lift term in the summer mode) at
+  // night: the Lifts tile reads 0 / 3 (the tram out of its hours, the chairlifts held) while the receipt's Lifts row reads 30; its
+  // tip names the sightseeing tram (hubRules.liftsSightseeing).
+  window.SkiScenarios["Ash Flat (runs, lifts, problems), a closed winter, old runs wait, the tram scores"] = Object.assign({},
+    window.SkiScenarios["Ash Flat (runs, lifts, problems), a closed winter, old runs wait"], {
+      lifts: window.SkiScenarios["Ash Flat, closed for the summer, a tram open"].lifts,
+      resorts: window.SkiScenarios["Ash Flat, closed for the summer, a tram open"].resorts,
+      resortLive: [Object.assign({}, window.SkiScenarios["Ash Flat (runs, lifts, problems), a closed winter, old runs wait"].resortLive[0],
+        { liftsValue: 30, liftsComplete: 3, liftsCounted: 3, liftsClosed: 3, liftsHeld: 2 }), live2] });
   // r160 O1: the same winter after the conversion with no trail open: "Closed: no open trail", "Lodges closed while no trail is open".
   window.SkiScenarios["Ash Flat (runs, lifts, problems), a winter with no open trail"] = Object.assign({}, window.SkiScenarios["Ash Flat (runs, lifts, problems), a closed winter, old runs wait"], {
     convert: convertNone });
@@ -721,6 +730,12 @@
   window.SkiScenarios["Ash Flat, closed for the summer, the tram closed with walkers"] = Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer, a tram open"], {
     liftRiders: Object.assign({}, liftRiders, { lifts: [
       Object.assign({}, liftRiders.lifts[0], { chair: 0, line: 0, held: 0, way: 41, skiing: 0, wait: 0, closed: true, service: 2 }),
+      liftRiders.lifts[1], liftRiders.lifts[2]] }) });
+  // r163 W1 (the r162 check): the summer tram closed by the player with 35 sightseers still aboard and 2 counted in its line for a moment:
+  // the row and the Close row both read Closing, no In line row.
+  window.SkiScenarios["Ash Flat, closed for the summer, the tram closing with riders"] = Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer, a tram open"], {
+    liftRiders: Object.assign({}, liftRiders, { lifts: [
+      Object.assign({}, liftRiders.lifts[0], { chair: 35, line: 2, held: 0, way: 65, skiing: 0, wait: 0, closed: true, service: 1, closedWhy: 1 }),
       liftRiders.lifts[1], liftRiders.lifts[2]] }) });
   window.SkiScenarios["Field 2026-11-02: closed, no lift"] = Object.assign({}, base, { hubOpen: true,
     city: Object.assign({}, city, { month: 10 }),

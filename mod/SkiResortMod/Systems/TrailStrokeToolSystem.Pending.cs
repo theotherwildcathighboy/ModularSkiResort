@@ -297,7 +297,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             SnapPoint other = TrailEditRules.SnapToTrail(s.Pos[k], m_Pending.Pieces, p, false);
-            bool chain = other.Snapped && ((k == 0 && other.Kind == SnapKind.TrailEnd) || (k > 0 && other.Kind == SnapKind.TrailStart));
+            bool chain = TrailEditRules.EndJoins(other, k);
             if (chain)
             {
                 int first = k == 0 ? other.Target : p, second = k == 0 ? p : other.Target;
@@ -375,9 +375,15 @@ namespace SkiResortMod.Systems
                 m_PendingLiveFrame = m_Frame;
                 // a drag's preview moves at the readout cadence: the profile's estimate until it holds still (TrailRules.RingDue)
                 PendingLive = Readout(preview ?? m_Pending[focus], preview == null);
+                if (m_Pending.Count > 1)
+                    PendingLots(PendingLive, preview);   // the lot warning covers every piece Create builds, not the focus alone
             }
             else if (PendingLive != null && TrailRules.RingDue(PendingLive.Estimate, !previewMoved, m_Frame - m_PendingLiveFrame))
+            {
                 PendingLive = Readout(preview ?? m_Pending[focus], true);
+                if (m_Pending.Count > 1)
+                    PendingLots(PendingLive, preview);
+            }
             if (PendingLive != null)
             {
                 // the fee of everything Create builds; with a drag in progress, the dragged piece as previewed

@@ -602,6 +602,8 @@ namespace SkiResortMod.Systems
             m_Skis = m_Board = m_PolesPrefab = default;
             m_StanceDone = m_GearResolved = m_AnyOwed = m_RepackOwed = false;
             m_SyncedRebuilds = -1;
+            m_FrozenRowsLogged = 0;
+            m_FrozenLine = null;
             m_LiftsRev = int.MinValue;
             m_Frame = m_AdoptFrames = 0;
             m_LastTimeS = -1.0;
@@ -920,12 +922,17 @@ namespace SkiResortMod.Systems
         /// blocks (PublishTopBlocked at the open pass).</summary>
         private int m_SyncedSnow = int.MinValue;
 
+        /// <summary>TrailSystem.FrozenVersion at the last sync: the conversion froze or released old runs, so every old-run row's Open
+        /// is read again (HazardRules.LegacyRoutesSkiers) without waiting for a catalog rebuild.</summary>
+        private int m_SyncedFrozen = int.MinValue;
+
         private void SyncSpines()
         {
-            if (m_Catalog.Rebuilds != m_SyncedRebuilds || TrailSnowSystem.OpenVersion != m_SyncedSnow)
+            if (m_Catalog.Rebuilds != m_SyncedRebuilds || TrailSnowSystem.OpenVersion != m_SyncedSnow || m_Trails.FrozenVersion != m_SyncedFrozen)
             {
                 m_SyncedRebuilds = m_Catalog.Rebuilds;
                 m_SyncedSnow = TrailSnowSystem.OpenVersion;
+                m_SyncedFrozen = m_Trails.FrozenVersion;
                 if (SkiHazardSystem.Version != m_SyncedHazards)
                 {
                     // a hazard reason moved (Control -> Danger keeps Open false): the top's timed wait is rebuilt now
@@ -936,6 +943,7 @@ namespace SkiResortMod.Systems
                 foreach (RunEntry run in m_RunList)
                     run.Seen = false;
                 int rows = m_Catalog.RowCount;
+                int frozenRows = 0;
                 for (int r = 0; r < rows; r++)
                 {
                     SkiRunCatalogSystem.RunRow row = m_Catalog.GetRow(r);
@@ -950,7 +958,9 @@ namespace SkiResortMod.Systems
                     run.Seen = true;
                     run.Name = row.Name;
                     run.Features = row.Features;
-                    bool open = RoutesSkiers(row);
+                    bool open = RoutesSkiers(row, out bool frozenRow);
+                    if (frozenRow)
+                        frozenRows++;
                     if (run.Band != row.Band || run.Open != open)
                     {
                         OweOpenPass(run.Open != open
@@ -974,6 +984,15 @@ namespace SkiResortMod.Systems
                         continue;
                     DropRun(i);
                 }
+                if (frozenRows != m_FrozenRowsLogged)
+                {
+                    // written after the frame's timer (FlushLoadLine): never a log line in the timed region
+                    m_FrozenLine = frozenRows > 0
+                        ? $"Skiers [frozen]: {frozenRows} old run(s) wait for the conversion and take no new skier (skiers on them ski them out); " +
+                          $"frozen set version {m_Trails.FrozenVersion}"
+                        : $"Skiers [frozen]: no old run waits for the conversion now (was {m_FrozenRowsLogged}); every open run takes skiers again";
+                    m_FrozenRowsLogged = frozenRows;
+                }
             }
             for (int i = m_RunList.Count - 1; i >= 0; i--)
                 if (!Live(m_RunList[i].Run))
@@ -984,11 +1003,22 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The row's Open for the skier graph: the catalog's (the player's Close and a hazard) and, for a piste, its snow
-        /// (HazardRules.RoutesSkiers, LiftBatch LH108-ROUTE). One component read per row, at a sync only.</summary>
-        private bool RoutesSkiers(SkiRunCatalogSystem.RunRow row) =>
-            row.Entity != Entity.Null && EntityManager.HasComponent<SkiTrail>(row.Entity)
-                ? RoutesSkiers(row.Open, EntityManager.GetComponentData<SkiTrail>(row.Entity))
-                : row.Open;
+        /// (HazardRules.RoutesSkiers, LiftBatch LH108-ROUTE). An old 1.0.x run (no SkiTrail) that the conversion keeps out of service
+        /// (frozen until the player chooses) takes no new skier, the patrol's rule (HazardRules.LegacyRoutesSkiers, LiftBatch LH163-*).
+        /// One component read per row, at a sync only.</summary>
+        private bool RoutesSkiers(SkiRunCatalogSystem.RunRow row, out bool frozen)
+        {
+            frozen = false;
+            if (row.Entity != Entity.Null && EntityManager.HasComponent<SkiTrail>(row.Entity))
+                return RoutesSkiers(row.Open, EntityManager.GetComponentData<SkiTrail>(row.Entity));
+            frozen = row.Entity != Entity.Null && m_Trails.IsOutOfService(row.Entity);
+            return HazardRules.LegacyRoutesSkiers(row.Open, frozen);
+        }
+
+        /// <summary>The old-run rows the last sync kept out of the graph (frozen), and the "Skiers [frozen]" line owed when that count
+        /// changed (FlushLoadLine writes it after the timer).</summary>
+        private int m_FrozenRowsLogged;
+        private string m_FrozenLine;
 
         private static bool RoutesSkiers(bool open, SkiTrail trail) => HazardRules.RoutesSkiers(open, trail.m_Kind, trail.m_Flags);
 
@@ -2085,6 +2115,11 @@ namespace SkiResortMod.Systems
 
         private void FlushLoadLine()
         {
+            if (m_FrozenLine != null)
+            {
+                Mod.Log.Info(m_FrozenLine);
+                m_FrozenLine = null;
+            }
             if (m_LoadLine == null)
                 return;
             Mod.Log.Info(m_LoadLine);

@@ -7,6 +7,8 @@
 //     the dock's Snow guns box on, TrailRules.SnowLineKey), no sign in range, too short;
 //   * with a trail pending (TrailStrokeToolSystem.PendingLive): the same lines for what Create builds (the fee is the total of
 //     its pieces), off the built trails or while one of its handles is dragged; its refusal (why Create is off) as the warning;
+//   * a resort building lot the corridor crosses (TrailLotRules: "Crosses the lot of <building>"), a warning of its own while
+//     Create may go (never over a refusal);
 //   * on a hovered trail: its name, rating (the ring rater, the hub band; a pinned band says so) and the refund a right click gives;
 //   * the prompt names the handle under the cursor (node, wall, body); the snaps while drawing; while dragging a handle the
 //     new width and the fee of the edit;
@@ -38,7 +40,7 @@ namespace SkiResortMod.Systems
 
         private TrailStrokeToolSystem m_Tool;
         private TrailSystem m_Trails;
-        private StringTooltip m_Prompt, m_Width, m_Rating, m_Size, m_Skiers, m_Snow, m_Warn, m_Notice, m_HoverName, m_HoverRefund, m_SnapStart, m_SnapEnd;
+        private StringTooltip m_Prompt, m_Width, m_Rating, m_Size, m_Skiers, m_Snow, m_Warn, m_Lot, m_Notice, m_HoverName, m_HoverRefund, m_SnapStart, m_SnapEnd;
         private IntTooltip m_Fee, m_EditFee;
         private bool m_Disabled;
         // this frame's lines, and the group above the cursor near the screen's bottom
@@ -74,6 +76,7 @@ namespace SkiResortMod.Systems
             m_Skiers = new StringTooltip { path = "skiTrailSkiers", color = TooltipColor.Info };
             m_Snow = new StringTooltip { path = "skiTrailSnow", color = TooltipColor.Info };
             m_Warn = new StringTooltip { path = "skiTrailWarn", color = TooltipColor.Warning };
+            m_Lot = new StringTooltip { path = "skiTrailLot", color = TooltipColor.Warning };
             m_Notice = new StringTooltip { path = "skiTrailNotice", color = TooltipColor.Info };
             m_HoverName = new StringTooltip { path = "skiTrailHoverName", color = TooltipColor.Info };
             m_HoverRefund = new StringTooltip { path = "skiTrailHoverRefund", color = TooltipColor.Info };
@@ -268,6 +271,17 @@ namespace SkiResortMod.Systems
                     m_Warn.value = LocalizedString.Id(Prefix + "NO_SIGN", ("RADIUS", DisplayText.Length(SkiRunOwnershipSystem.TetherMeters)));
                     AddMouseTooltip(m_Warn);
                 }
+                // a resort building lot the corridor crosses (TrailLotRules): a warning, Create still builds; not over a refusal
+                if (live.LotCount > 0 && live.Refusal == null)
+                {
+                    ILocElement name = !string.IsNullOrEmpty(live.LotCustomName)
+                        ? (ILocElement)LocalizedString.Value(live.LotCustomName)
+                        : LocalizedString.Id("Assets.NAME[" + live.LotPrefab + "]");
+                    m_Lot.value = live.LotCount > 1
+                        ? LocalizedString.Id(Prefix + "LOT_MORE", ("NAME", name), ("N", new LocalizedNumber<int>(live.LotCount - 1, "integer")))
+                        : LocalizedString.Id(Prefix + "LOT", ("NAME", name));
+                    AddMouseTooltip(m_Lot);
+                }
             }
             else if (hover != Entity.Null)
             {
@@ -330,7 +344,8 @@ namespace SkiResortMod.Systems
                 {
                     case TrailStrokeToolSystem.HandleKind.Node:
                         TrailShape s = m_Tool.Pending[m_Tool.HoverPiece];
-                        return m_Tool.HoverNode == 0 || m_Tool.HoverNode >= s.Count - 1 ? "PROMPT_END" : "PROMPT_NODE";
+                        // an end offers the join only when it meets a piece to join, else no prompt
+                        return m_Tool.HoverNode == 0 || m_Tool.HoverNode >= s.Count - 1 ? (m_Tool.HoverEndJoins() ? "PROMPT_END" : null) : "PROMPT_NODE";
                     case TrailStrokeToolSystem.HandleKind.Edge:
                         return null;
                     default:
@@ -343,7 +358,7 @@ namespace SkiResortMod.Systems
             {
                 case TrailStrokeToolSystem.HandleKind.Node:
                     return m_Tool.HoverNode == 0 || (m_Trails.IsLiveTrail(hover) && m_Tool.HoverNode >= m_Trails.ShapeOf(hover).Count - 1)
-                        ? "PROMPT_END" : "PROMPT_NODE";
+                        ? (m_Tool.HoverEndJoins() ? "PROMPT_END" : null) : "PROMPT_NODE";
                 case TrailStrokeToolSystem.HandleKind.Edge:
                     return null;
                 default:
