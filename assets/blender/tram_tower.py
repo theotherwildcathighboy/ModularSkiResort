@@ -278,6 +278,10 @@ CARRIER_GD = (     # cabins.md 8.3 gondola, underside = A - 4.50 exactly (skepti
     ("stalk",    (-0.15, 0.15), (0.48, 0.81), (-1.74, -0.26), ()),
     ("arm_yoke", (-0.60, 0.60), (-0.70, 0.80), (-2.10, -1.58), ()),
     ("body",     (-1.18, 1.18), (-1.05, 1.10), (-4.50, -1.92), ()),
+    # r137: the 8D's door holders and the carry pairs in them (lift_cabin.HOLDER_ENV; tests/test_cabin_holders.py H2),
+    # dz over both pin frames (h - 4.50 .. h - 4.42). Below the hanger, inside the body column (lift_tower.GD_HANGER_COL).
+    ("holders",  (-0.392, 0.392), (1.000, 1.205), (-4.375, -3.691), ()),
+    ("gear",     (-0.506, 0.506), (1.019, 1.280), (-4.212, -2.349), ()),
 )
 GD_HEAD_RULE = (   # cabins.md 8.3: below the rope only the sheaves may sit at dy > -0.06
     ("GD_head_rule", (-0.06, 6.0), (-1.62, 0.20), ("sheave_",)),

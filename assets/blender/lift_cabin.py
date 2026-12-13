@@ -234,15 +234,15 @@ PART_TABLE_PROP = cs2_asset.PART_TABLE_PROP
 #: gondola stalk / door side sits in the raw FBX frame (prefab x = authoring y). It is -X since nitpick A3
 #: (GD_OUTBOARD -Y, the carrier's right on the stations' spin). It was +X = authoring +Y, the lens's
 #: "forward -X" reading. catalog_drift writes the built side into the manifest's generator row.
-#: `bounds_lat_m` is read OUTBOARD-positive (outboard +1.10 at the door handles, inboard -1.05), as the
-#: towers' C18 / C20 and the stations' GD_ENV read it. The tram carriage pitch pivot K is a height above
-#: the cabin underside.
+#: `bounds_lat_m` is read OUTBOARD-positive (inboard -1.05; outboard +1.28 since r137: the skis in the 8D's door
+#: holders, HOLDER_ENV "gear"; the cabin's own side stays 1.10, G6), as the towers' C18 / C20 and the stations' GD_ENV
+#: read it. The tram carriage pitch pivot K is a height above the cabin underside.
 CARRIERS = {
     "gd8": {
         "object_prefab": "SkiGondolaCabin8", "mesh_base": "SkiGondolaCabin8",
         "line_prefab": "SkiGondolaHV", "lift_type": "gondola", "seats": 8, "hang_m": 4.500,
         "grip_top_above_rope_m": 0.080, "lane_x_m": 3.0, "axle_m": 10.0, "spacing_m": 60.0,
-        "speed_mps": 5.5, "bounds_lat_m": [-1.05, 1.10], "bounds_travel_half_m": 1.18,
+        "speed_mps": 5.5, "bounds_lat_m": [-1.05, 1.28], "bounds_travel_half_m": 1.18,
         "outboard": "-X", "facing": "travel", "lane_hanging_max": 0.004},
     "tram": {
         "object_prefab": "SkiTramCabin", "mesh_base": "SkiTramCabin",
@@ -5169,6 +5169,8 @@ G_HOLD = dict(
     embed=0.002,                 # every back edge this far inside the leaf face
     foot=(0.020, 0.010, 0.008),  # the foot plate: thickness, lip past the bottom front, side overhang
     pitch=0.100,                 # ski pockets along travel (bindings reach 0.084 off a pair's axis, a pair is 0.034)
+    pocket_shift=0.003,          # each holder's pockets this far off its center, away from the cabin middle: the two
+                                 # inner pockets (one per holder) are 10.03 cm apart, not 9.43 (test_cabin_holders H5)
     ski_u=1.115,                 # a pair's axis where it crosses the plate top (its inner edge 8 mm off the panel)
     pocket=(0.045, 0.105),       # a ski pocket quad (travel, outboard): the 3.4 cm pair, the 10.7 cm tail
     board_u=1.172,               # the board's base where it crosses the plate top (7 mm off the pairs' outer edges)
@@ -5194,6 +5196,20 @@ G_HOLD = dict(
 HOLD_SKI_TAIL_M = 0.7425
 HOLD_BOARD_HALF_M = 0.775
 HOLDERS = False                      # run() sets it from --holders
+#: The code's cabin floor (SkiCustodyRules.SeatOffset: rows of 4 across, CabinPitchXM; two rows CabinRowPitchM
+#: apart along travel; LiftBatch GR137-NUMS compares the two). Seat i stands at x (i % 4 - 1.5) x col, z (i // 4 - 0.5)
+#: x row; its pair takes pocket i % 4 of holder i // 4, its board stands in the aisle at z 0 (boards ride inside).
+HOLD_SEATS = dict(col=0.45, row=0.75, seats=8)
+#: r137: the carrier envelope of the holders and their gear, outboard-positive u about the cabin center, heights h
+#: over the cabin underside, travel half t. "holders" = the boxes (G_HOLD, G6's band: u <= u_front + rim; inboard
+#: 1.000 is inside the cabin's own body row), "gear" = skier_gear's carry pairs at holder_gear's poses: every side
+#: is the measured extent of all eight pockets + 5 mm (tests/test_cabin_holders.py H1 measures them, and fails on a
+#: stale row). The aisle boards stay inside the cabin's own rows. Readers: catalog/carriers.json gd8 bounds_lat_m
+#: outboard (= SkiCatalog CarrierHalfWidthM = RiderGearRules.HolderReachM), tram_tower.CARRIER_GD /
+#: lift_tower.GD_CARRIER rows "holders" / "gear" (towers C18 / C20), lift_terminal_detach.GD_ENV rows "holders" /
+#: "gear" (stations G1 / G2 / C8 at GD_CLEAR_GEAR).
+HOLDER_ENV = {"holders": dict(u=(1.000, 1.205), h=(0.125, 0.729), t=0.392),
+              "gear": dict(u=(1.019, 1.280), h=(0.288, 2.071), t=0.506)}
 
 
 def _rx(a):
@@ -5213,7 +5229,8 @@ def holder_plate_top():
 def holder_pocket_z(holder, pocket):
     """Travel z of ski pocket `pocket` (0..3) of holder `holder` (0 rear, 1 front) at the plate top."""
     H = G_HOLD
-    return H["z_center"][holder] + (pocket - 1.5) * H["pitch"]
+    zc = H["z_center"][holder]
+    return zc + (pocket - 1.5) * H["pitch"] + math.copysign(H["pocket_shift"], zc)
 
 
 def holder_gear(kind, holder=0, pocket=0, seat=(0.0, 0.0, 0.0), row=0, outboard=-1.0):

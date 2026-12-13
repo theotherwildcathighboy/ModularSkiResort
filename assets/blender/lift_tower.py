@@ -1557,7 +1557,8 @@ GD_PAD_R = 0.61                        # crash pad shell r (inner 0.55 = mast + 
 # bottom (rope - 2.10). The body reaches |dy| 1.10 (carriers.json gd8 bounds_lat_m [-1.05, 1.10]) from rope - 1.92 down to
 # the underside rope - 4.50 (hang 4.50, grip top on the lane = ChairPin today). Decks / rails / posts / kicks therefore stop
 # at |Y| <= lane - 0.81 = 2.19 (DQ: lane - 0.45).
-GD_HANGER_COL = (dict(half=0.81, z0=-2.10, z1=0.08), dict(half=1.10, z0=-4.50, z1=-1.92))
+# r137: the body column reaches 1.28, the 8D's holders and skis (carriers.json gd8 bounds_lat_m, lift_cabin.HOLDER_ENV "gear").
+GD_HANGER_COL = (dict(half=0.81, z0=-2.10, z1=0.08), dict(half=1.28, z0=-4.50, z1=-1.92))
 # C20: the gondola carrier boxes in the lane frame (x travel about the carrier, dy = |y| - lane outboard +, dz = z - rope) =
 # tram_tower.CARRIER_GD verbatim (tests/test_tower_contracts.py compares them). They are swept along the whole travel extent
 # on both lanes with the hanger OUTBOARD. This faces travel on the stations' spin: the cabin's right since nitpick A3,
@@ -1569,6 +1570,10 @@ GD_CARRIER = (
     ("stalk",    (-0.15, 0.15), (0.48, 0.81), (-1.74, -0.26), ()),
     ("arm_yoke", (-0.60, 0.60), (-0.70, 0.80), (-2.10, -1.58), ()),
     ("body",     (-1.18, 1.18), (-1.05, 1.10), (-4.50, -1.92), ()),
+    # r137: the 8D's door holders and the carry pairs in them (lift_cabin.HOLDER_ENV; tests/test_cabin_holders.py H2),
+    # dz over both pin frames (h - 4.50 .. h - 4.42). Below the hanger, inside the body column (lift_tower.GD_HANGER_COL).
+    ("holders",  (-0.392, 0.392), (1.000, 1.205), (-4.375, -3.691), ()),
+    ("gear",     (-0.506, 0.506), (1.019, 1.280), (-4.212, -2.349), ()),
 )
 GD_HEAD_RULE = (("GD_head_rule", (-0.06, 6.0), (-1.62, 0.20), ("sheave_",)),)   # = tram_tower
 GD_SWEEP_TOL = 0.005                   # boxes shrunk 5 mm (tram_tower SWEEP_TOL)

@@ -204,7 +204,7 @@ namespace LiftBatch
             for (int i = 0; i < 8; i++)
                 c += SkiCustodyRules.SeatOffset(i, 8, false);
             s_Check(math.all(math.abs(c) < 1e-4f), W, "floor centered");
-            s_Check(math.abs(SkiCustodyRules.SeatOffset(4, 8, false).z - SkiCustodyRules.SeatOffset(0, 8, false).z - 0.6f) < Eps, W, "row pitch");
+            s_Check(math.abs(SkiCustodyRules.SeatOffset(4, 8, false).z - SkiCustodyRules.SeatOffset(0, 8, false).z - SkiCustodyRules.CabinRowPitchM) < Eps, W, "row pitch");
             // the carrier's datum: a bench sits the clip SitDatumM under the cushion top, SitAheadM ahead of its center; the lateral
             // layout is unchanged; a cabin stands on its floor, its rows centered on the floor center
             float3 fg = SkiCustodyRules.SeatOffset(2, 3, true, 0.15f, -0.16f), fg0 = SkiCustodyRules.SeatOffset(2, 3, true);

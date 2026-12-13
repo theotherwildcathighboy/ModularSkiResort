@@ -537,6 +537,13 @@ GD_W_HALF = 6.25               # outer wall faces (interior +-6.00, platforms 1.
 GD_Z_TOP = {"base": 8.00, "top": 7.60}     # eave: machinery deck 5.60 + >= 2.0 m headroom
 GD_WHEEL_BACK = 4.95           # wheel -> back wall outer face. Inner face 4.70 (turn r 4.19 + 0.51)
 GD_CLEAR = 0.30                # cabin -> every non-machine part (C8 boxes, the real-cabin sweep G8)
+# r137 (the 8D holders, portal option a): the holder boxes and the skis standing in them (GD_ENV rows GD_GEAR_ROWS =
+# lift_cabin.HOLDER_ENV) keep GD_CLEAR_GEAR to the portals and every non-machine part, the cabin keeps GD_CLEAR. No station part
+# moves for them. G2 is height-aware: a row clears the platform edge by its clearance across, or rides GD_DECK_CLEAR_M or more
+# over the deck. Gate: tests/test_cabin_holders.py H3 (and its negative: GD_CLEAR on every row fails the portals).
+GD_CLEAR_GEAR = 0.20
+GD_GEAR_ROWS = ("holders", "gear")
+GD_DECK_CLEAR_M = 0.20
 GD_FLOOR_Z = 0.03              # hall floor / cabin trough (grade + 3 cm): 0.32 under the cabin
 GD_PLAT_IN = 4.42              # boarding platform inner edge |y| (cabin outboard 4.094 + 0.30 + slack)
 GD_WALK_IN = 4.90              # walkway inner edge |y| past the turn start (turn boxes reach 4.64)
@@ -607,7 +614,16 @@ GD_ENV = (("body", 2.370, 2.154, -0.005, 2.005, 0.0220),       # u -1.050..1.094
           ("hat", 1.530, 1.326, 2.445, 2.755, -0.0221),        # u -0.680..0.636, |t| 0.760
           ("hanger", 0.210, 0.258, 2.745, 3.905, 0.6251),      # u  0.501..0.749, |t| 0.100
           ("carriage", 1.110, 0.800, 3.895, 4.405, 0.3550),    # u -0.040..0.750, |t| 0.550
-          ("grip", 0.310, 0.350, 4.395, 4.505, 0.1300))        # u -0.040..0.300, |t| 0.150
+          ("grip", 0.310, 0.350, 4.395, 4.505, 0.1300),        # u -0.040..0.300, |t| 0.150
+          # r137: lift_cabin.HOLDER_ENV (the 8D's holders and the carry pairs in them; tests/test_cabin_holders.py H3)
+          ("holders", 0.784, 0.205, 0.125, 0.729, 1.1025),     # u  1.000..1.205, |t| 0.392
+          ("gear", 1.012, 0.261, 0.288, 2.071, 1.1495))        # u  1.019..1.280, |t| 0.506
+
+
+def gd_env_clear(label, clear=GD_CLEAR):
+    """The clearance a GD_ENV row keeps (G1 portals, G2 platforms, C8 parts): GD_CLEAR_GEAR on the holder / gear rows (never more
+    than the caller's), the caller's clear on the cabin's rows."""
+    return min(clear, GD_CLEAR_GEAR) if label in GD_GEAR_ROWS else clear
 
 # -- Gondola stations, revision 1 (2026-10-11, eighth look, verdicts-2026-10-11.md: "go with the LONG GLAZED HALL and 3x4 lot
 # ... maybe slightly bigger openings for the skiers to enter into"). References: Peak 2 Peak (ref-liftblog/peak2peak 12 / 20
@@ -5329,8 +5345,9 @@ def envelope_boxes(p, inflate=0.0):
             dzr = rope_z_at(p, c[0]) - p.z_rope if ROPE_ON_CROWN else 0.0          # T27: the sloped chord
             for label, tr, la, z0, z1, dy in p.env:
                 cc = (c[0] + so * dy * ey[0], c[1] + so * dy * ey[1])
-                boxes.append((label, dz, cc, ex, ey, tr / 2.0 + inflate, la / 2.0 + inflate,
-                              z_under + dz + z0 - inflate + dzr, z_under + dz + z1 + inflate + dzr))
+                inf = gd_env_clear(label, inflate)               # r137: the holder / gear rows at GD_CLEAR_GEAR
+                boxes.append((label, dz, cc, ex, ey, tr / 2.0 + inf, la / 2.0 + inf,
+                              z_under + dz + z0 - inf + dzr, z_under + dz + z1 + inf + dzr))
     return boxes
 
 
@@ -6800,9 +6817,9 @@ def _in_poly(pt, poly):
 
 
 def gd_portal_margin(p):
-    """G1: every carrier box (GD_ENV) grown by GD_CLEAR, at both pin heights, lies inside the portal outline (closed below
-    grade). Returns (smallest outline-to-box margin m, box, pin). Raises when a corner leaves the opening or an outline
-    vertex enters a box."""
+    """G1: every carrier box (GD_ENV) grown by its clearance (gd_env_clear: GD_CLEAR, the holder / gear rows GD_CLEAR_GEAR), at
+    both pin heights, lies inside the portal outline (closed below grade). Returns (smallest outline-to-box margin m, box, pin).
+    Raises when a corner leaves the opening or an outline vertex enters a box."""
     outline = gd_portal_outline()
     poly = outline + [(outline[-1][0], -1.0), (outline[0][0], -1.0)]
     segs = list(zip(outline, outline[1:]))
@@ -6811,11 +6828,12 @@ def gd_portal_margin(p):
     for dz in dzs:
         zu = p.z_rope - p.hang + dz
         for label, _tr, la, h0, h1, dy in p.env:
-            u0, u1 = dy - la / 2.0 - GD_CLEAR, dy + la / 2.0 + GD_CLEAR
-            z0, z1 = zu + h0 - GD_CLEAR, zu + h1 + GD_CLEAR
+            cl = gd_env_clear(label)
+            u0, u1 = dy - la / 2.0 - cl, dy + la / 2.0 + cl
+            z0, z1 = zu + h0 - cl, zu + h1 + cl
             for c in ((u0, z0), (u1, z0), (u1, z1), (u0, z1)):
                 if not _in_poly(c, poly):
-                    raise ContractError(f"G1 portal: carrier box {label} (+{GD_CLEAR}) corner "
+                    raise ContractError(f"G1 portal: carrier box {label} (+{cl}) corner "
                                         f"({c[0]:.3f}, {c[1]:.3f}) at pin +{dz} leaves the opening")
                 m = min(_seg_dist(c, a, b) for a, b in segs)
                 if m < best[0]:
@@ -6823,7 +6841,7 @@ def gd_portal_margin(p):
             for u, z in outline:
                 if u0 < u < u1 and z0 < z < z1:
                     raise ContractError(f"G1 portal: outline point ({u:.3f}, {z:.3f}) inside "
-                                        f"carrier box {label} (+{GD_CLEAR}) at pin +{dz}")
+                                        f"carrier box {label} (+{cl}) at pin +{dz}")
                 if z > 0.0:
                     m = math.hypot(max(u0 - u, 0.0, u - u1), max(z0 - z, 0.0, z - z1))
                     if m < best[0]:
@@ -7499,7 +7517,7 @@ def assert_gondola(t, me, table, fparts, co, p):
     P = GD_PORTAL
     res["G1"] = (f"portals: cabin silhouette opening u {P['u_lo']}..{P['u_hi']} (slot "
                  f"{P['s_lo']}..{P['s_hi']} to z {P['z_slot']}) holds every carrier box + {GD_CLEAR} "
-                 f"at both pins; smallest margin beyond that {m:.3f} m ({lab}, pin +{dz})")
+                 f"(the holder / gear rows + {GD_CLEAR_GEAR}) at both pins; smallest margin beyond that {m:.3f} m ({lab}, pin +{dz})")
     nums["portal"] = {"outline_lane_uz": [list(q) for q in gd_portal_outline()],
                       "clear_m": GD_CLEAR, "margin_beyond_clear_m": round(m, 4),
                       "tightest_box": lab, "tightest_pin_dz": dz,
@@ -7521,6 +7539,14 @@ def assert_gondola(t, me, table, fparts, co, p):
                      "board_length_m": round(L["x_board_end"] - L["x0"], 3),
                      "walk_x": [round(L["x_board_end"], 3), round(L["x_walk_end"], 3)],
                      "walk_abs_y": [GD_WALK_IN, wi]}
+    # r137: every carrier row (GD_ENV) clears the platform edge by its clearance across, or rides GD_DECK_CLEAR_M over the deck
+    for label, _tr, la, h0, _h1, dy in p.env:
+        gap = GD_PLAT_IN - (p.lane_y + dy + la / 2.0)
+        above = under + h0 - DECK_H
+        if gap < gd_env_clear(label) - 1e-6 and above < GD_DECK_CLEAR_M - 1e-6:
+            raise ContractError(f"G2 carrier row {label}: {gap:.3f} m inside the platform edge (clearance "
+                                f"{gd_env_clear(label)}) and only {above:.3f} m over the deck "
+                                f"(GD_DECK_CLEAR_M {GD_DECK_CLEAR_M})")
     step_today = round(under - DECK_H, 3)
     res["G2"] = (f"boarding platforms at {DECK_H} = cabin floor (underside {under:.2f}) - "
                  f"{step_today} step (+{gtar} with the rope pin), edge |y| {GD_PLAT_IN} "

@@ -337,7 +337,8 @@ namespace SkiResortMod.Systems
         public const float LegacySeatTopM = 0.4f, LegacySeatZM = 0.073f;
 
         /// <summary>The Relative position of seat i on a chair of 'seats' seats (bench across x, 0.6 m apart, centered), or a cabin floor
-        /// (rows of 4 across x, 0.45 m apart, rows 0.6 m apart; a standing car of more than 8: CrowdAcross files, spread fill), centered.
+        /// (rows of 4 across x, CabinPitchXM apart, rows CabinRowPitchM apart; a standing car of more than 8: CrowdAcross files, spread
+        /// fill), centered.
         /// Seats past the capacity return the last seat. The pre-r109 datum (LegacySeat*, a cabin on its origin): the overload with the
         /// carrier's datum is the one to use when the lift type is known.</summary>
         public static float3 SeatOffset(int seat, int seats, bool bench) =>
@@ -363,8 +364,14 @@ namespace SkiResortMod.Systems
             }
             int perRow = math.min(4, n);
             int rows = (n + perRow - 1) / perRow;
-            return new float3((i % perRow - (perRow - 1) * 0.5f) * 0.45f, seatTopM, seatZM + (i / perRow - (rows - 1) * 0.5f) * 0.6f);
+            return new float3((i % perRow - (perRow - 1) * 0.5f) * CabinPitchXM, seatTopM,
+                              seatZM + (i / perRow - (rows - 1) * 0.5f) * CabinRowPitchM);
         }
+
+        /// <summary>A cabin floor (8 riders or fewer, the gondola): the pitch across a row and the pitch between the two rows along
+        /// travel. 0.75 m (it was 0.60) leaves the aisle between the rows to the boarders' boards (RiderGearRules.AisleBoard): a 0.26 m
+        /// deep rider stands 7 cm off a board's widest point (tests/test_cabin_holders.py H4, LiftBatch GR137-AISLE).</summary>
+        public const float CabinPitchXM = 0.45f, CabinRowPitchM = 0.75f;
 
         /// <summary>A standing car's floor (more than 8 riders, the tram's 100): files across the car, their pitch across and the row
         /// pitch along travel. 5 x 0.6 m keeps shoulders 0.30 m inside the tram's 1.75 m half width; 20 rows of 0.34 m span 6.46 m of

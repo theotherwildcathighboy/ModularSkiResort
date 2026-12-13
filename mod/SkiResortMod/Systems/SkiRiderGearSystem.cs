@@ -1,7 +1,8 @@
 // SkiRiderGearSystem: the riders' gear off the runs. A visible rider on a fixed-grip or detachable chair wears its skis or board on
-// the feet and holds its poles; a visible rider standing in a lift line stands on them (RiderGearRules: the poses, the modes;
-// SkiRiderSystem.Gear.cs: who wears gear). Cabins and the tram draw none (the cabin glass is painted), nor does a lift closed for the
-// season, a hidden rider, the hold anchor or a lunch seat.
+// the feet and holds its poles; a visible rider standing in a lift line stands on them; a visible rider in a gondola cabin has its
+// skis (the carry pair, SkiSkierSkisCarry) in the door holders outside or its board upright in the aisle, and no poles (RiderGearRules:
+// the poses, the modes; SkiRiderSystem.Gear.cs: who wears gear). The tram draws none (its glass is painted), nor does a lift closed for
+// the season, a hidden rider, the hold anchor or a lunch seat.
 // Ownership: one skis-or-board entity and one poles entity per geared rider, made when the rider is first seen geared (boarding, a line
 // slot shown, a load) and deleted the frame it is not (unload, boarding the next carrier, hidden). The ski carrier keeps its own set: the
 // top hand-off deletes this set and the carrier makes its set in the same frame (no shared custody of gear, nothing to leak between the
@@ -55,6 +56,8 @@ namespace SkiResortMod.Systems
             public Entity Body, Vehicle, Gear, Poles;
             public byte Mode, Board;
             public float Scale;
+            public int Seats;              // a cabin's floor (ModeCabin): its seats and rider datum (SkiCatalog gondola)
+            public float SeatTopM, SeatZM;
         }
 
         private struct GearPrefab
@@ -73,7 +76,7 @@ namespace SkiResortMod.Systems
         private readonly HashSet<Entity> m_Wanted = new HashSet<Entity>();
         private readonly List<string> m_FrameLines = new List<string>();
         private readonly SkiCostRing m_CostRing = new SkiCostRing(CostSamples);
-        private GearPrefab m_Skis, m_Board, m_Poles;
+        private GearPrefab m_Skis, m_SkisCarry, m_Board, m_Poles;
         private JobHandle m_Job;
         private bool m_Allocated, m_Armed, m_Disabled, m_Resolved;
         private int m_Frame;
@@ -109,7 +112,7 @@ namespace SkiResortMod.Systems
             m_Job.Complete();
             m_Table.Clear();   // the gear died with the last world (never saved); entity indices are reused across loads
             m_JobItems.Clear();
-            m_Skis = m_Board = m_Poles = default;
+            m_Skis = m_SkisCarry = m_Board = m_Poles = default;
             m_Resolved = m_Disabled = false;
             m_Armed = mode == GameMode.Game;
             m_Frame = 0;
@@ -128,7 +131,7 @@ namespace SkiResortMod.Systems
             {
                 if (!m_Resolved)
                     Resolve();
-                if (m_Skis.Prefab == Entity.Null && m_Board.Prefab == Entity.Null && m_Poles.Prefab == Entity.Null)
+                if (m_Skis.Prefab == Entity.Null && m_SkisCarry.Prefab == Entity.Null && m_Board.Prefab == Entity.Null && m_Poles.Prefab == Entity.Null)
                     return;   // no gear prefab loaded: the ARMED line said so
                 m_Frame++;
                 Check();
@@ -202,9 +205,13 @@ namespace SkiResortMod.Systems
             Transform pose = em.HasComponent<Transform>(r.Vehicle) ? em.GetComponentData<Transform>(r.Vehicle) : default;
             if (pose.m_Rotation.value.Equals(default(float4)))
                 pose.m_Rotation = quaternion.identity;
-            Entity gear = CreateGearOf(board == SkiCarrierRules.BoardNone ? m_Skis : m_Board, pose,
+            bool cabin = r.Mode == RiderGearRules.ModeCabin;   // the carry pair in a door holder or the board in the aisle; no poles
+            LiftTypeDef gondola = cabin ? SkiCatalog.LiftById("gondola") : null;
+            if (cabin && gondola == null)
+                return;
+            Entity gear = CreateGearOf(board != SkiCarrierRules.BoardNone ? m_Board : cabin ? m_SkisCarry : m_Skis, pose,
                 SkiCarrierRules.GearSeedOf(hash, SkiCarrierRules.GearSaltSkisOrBoard));
-            Entity poles = board == SkiCarrierRules.BoardNone
+            Entity poles = board == SkiCarrierRules.BoardNone && !cabin
                 ? CreateGearOf(m_Poles, pose, SkiCarrierRules.GearSeedOf(hash, SkiCarrierRules.GearSaltPoles))
                 : Entity.Null;
             if (gear == Entity.Null && poles == Entity.Null)
@@ -213,6 +220,7 @@ namespace SkiResortMod.Systems
             {
                 Body = r.Body, Vehicle = r.Vehicle, Gear = gear, Poles = poles, Mode = r.Mode, Board = board,
                 Scale = BootWalkRules.CarryScale(AgeOf(r.Citizen)),
+                Seats = cabin ? gondola.SeatsPerCarrier : 0, SeatTopM = cabin ? gondola.SeatTopM : 0f, SeatZM = cabin ? gondola.SeatZM : 0f,
             });
         }
 
@@ -267,13 +275,16 @@ namespace SkiResortMod.Systems
         {
             m_Resolved = true;
             m_Skis = FindGear(SkiCarrierSystem.SkisPrefabName);
+            m_SkisCarry = FindGear(SkiCarrierSystem.SkisCarryPrefabName);
             m_Board = FindGear(SkiCarrierSystem.BoardPrefabName);
             m_Poles = FindGear(SkiCarrierSystem.PolesPrefabName);
             string Found(GearPrefab g) => g.Prefab != Entity.Null ? "found" : "not loaded";
             m_FrameLines.Add(SkiLog.ArmedLine("Riders [gear]",
                 $"Riders [gear]: ARMED — visible riders on fixed-grip and detachable chairs wear their skis or board (hanging {RiderGearRules.HangPitchDeg:F0} deg nose down on the triple, " +
-                $"on the quad's foot bar) and hold their poles; riders in a lift line stand on them; cabins, the tram and a season-closed lift none; " +
-                $"{SkiCarrierSystem.SkisPrefabName} {Found(m_Skis)}, {SkiCarrierSystem.BoardPrefabName} {Found(m_Board)}, " +
+                $"on the quad's foot bar) and hold their poles; riders in a lift line stand on them; gondola riders' skis stand in the door holders " +
+                $"(boards in the aisle, no poles); the tram and a season-closed lift none; " +
+                $"{SkiCarrierSystem.SkisPrefabName} {Found(m_Skis)}, {SkiCarrierSystem.SkisCarryPrefabName} {Found(m_SkisCarry)}, " +
+                $"{SkiCarrierSystem.BoardPrefabName} {Found(m_Board)}, " +
                 $"{SkiCarrierSystem.PolesPrefabName} {Found(m_Poles)}; never saved"));
         }
 
@@ -403,6 +414,13 @@ namespace SkiResortMod.Systems
                     Line(it, ObjectUtils.LocalToWorld(v, rel.ToTransform()));
                     return;
                 }
+                if (it.Mode == RiderGearRules.ModeCabin)
+                {
+                    // the cabin body's frame (the rider's Relative is its seat there): the pair in its row's holder, or the board in the aisle
+                    RiderGearRules.CabinGear(it.Board, rel.m_Position, it.Seats, it.SeatTopM, it.SeatZM, out float3 cp, out quaternion cr);
+                    Write(it.Gear, v.m_Position + math.mul(v.m_Rotation, cp), math.mul(v.m_Rotation, cr));
+                    return;
+                }
                 // a seat: the chair frame (the seat's Relative rotation is identity, SkiRiderSystem.Board)
                 // the fixed-grip triple's hang varies per seat, rider and chair (three identical hangs read as clones); the quad's
                 // skis rest on its foot bar and keep HangPitchDeg off it
@@ -462,9 +480,9 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the ledger
 
-        private void Count(out int fg, out int dq, out int line, out int skis, out int boards, out int poles, out int held, out int missing)
+        private void Count(out int fg, out int dq, out int line, out int cabin, out int skis, out int boards, out int poles, out int held, out int missing)
         {
-            fg = dq = line = skis = boards = poles = held = missing = 0;
+            fg = dq = line = cabin = skis = boards = poles = held = missing = 0;
             EntityManager em = EntityManager;
             for (int i = 0; i < m_Table.Count; i++)
             {
@@ -473,6 +491,8 @@ namespace SkiResortMod.Systems
                     fg++;
                 else if (it.Mode == RiderGearRules.ModeDetachable)
                     dq++;
+                else if (it.Mode == RiderGearRules.ModeCabin)
+                    cabin++;
                 else
                     line++;
                 foreach (Entity g in new[] { it.Gear, it.Poles })
@@ -497,9 +517,9 @@ namespace SkiResortMod.Systems
 
         private void Ledger()
         {
-            Count(out int fg, out int dq, out int line, out int skis, out int boards, out int poles, out int held, out int missing);
+            Count(out int fg, out int dq, out int line, out int cabin, out int skis, out int boards, out int poles, out int held, out int missing);
             int leaked = RiderGearRules.Leaked(m_Created, m_Deleted, held);
-            string counts = $"{m_Table.Count} riders geared (triple {fg}, quad {dq}, line {line}); gear entities {held} held " +
+            string counts = $"{m_Table.Count} riders geared (triple {fg}, quad {dq}, gondola {cabin}, line {line}); gear entities {held} held " +
                             $"({skis} skis, {boards} boards, {poles} poles), {missing} missing, made {m_Created} / deleted {m_Deleted} this load, leaked {leaked}";
             if (counts == m_LastLedger && m_Table.Count == 0)
                 return;
@@ -512,12 +532,12 @@ namespace SkiResortMod.Systems
         public string DevRead()
         {
             m_Job.Complete();
-            Count(out int fg, out int dq, out int line, out int skis, out int boards, out int poles, out int held, out int missing);
+            Count(out int fg, out int dq, out int line, out int cabin, out int skis, out int boards, out int poles, out int held, out int missing);
             m_CostRing.Percentiles(out double p50, out double p95, out double max);
             var sb = new StringBuilder();
             sb.Append('{');
             sb.Append($"\"armed\":{(m_Armed ? "true" : "false")},\"disabled\":{(m_Disabled ? "true" : "false")},");
-            sb.Append($"\"riders\":{m_Table.Count},\"fixedGrip\":{fg},\"detachable\":{dq},\"line\":{line},");
+            sb.Append($"\"riders\":{m_Table.Count},\"fixedGrip\":{fg},\"detachable\":{dq},\"gondola\":{cabin},\"line\":{line},");
             sb.Append($"\"skis\":{skis},\"boards\":{boards},\"poles\":{poles},\"held\":{held},\"missing\":{missing},");
             sb.Append($"\"created\":{m_Created},\"deleted\":{m_Deleted},\"leaked\":{RiderGearRules.Leaked(m_Created, m_Deleted, held)},");
             sb.Append(string.Format(CultureInfo.InvariantCulture, "\"costP50\":{0:F4},\"costP95\":{1:F4},\"costMax\":{2:F4},", p50, p95, max));
