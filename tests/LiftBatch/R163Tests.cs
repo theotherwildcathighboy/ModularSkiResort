@@ -1,5 +1,5 @@
-// r163 F1: on a save whose 1.0.x runs wait for the conversion, the frozen old runs take no new skier (the patrol's rule since r160).
-// Where-tags `r163/LH163-*`.
+// On a save whose 1.0.x runs wait for the conversion, the frozen old runs take no new skier (the patrol's rule too).
+// Where-tags `LH163-*`.
 // - LH163-RULE   HazardRules.LegacyRoutesSkiers: an old run takes skiers unless it is out of service (frozen); the catalog's Open still
 //                closes it; the trail rule (RoutesSkiers) is unchanged for every kind.
 // - LH163-GRAPH  the chain in the pure graph: a trail A that ends onto an old run B chains onto B while B is in service, and has no Run
@@ -9,9 +9,9 @@
 //                tram never does; a top with a frozen old run and an open trail keeps boarding.
 // - LH163-SRC    the wiring: the carrier reads LegacyRoutesSkiers with TrailSystem.IsOutOfService, re-syncs on TrailSystem.FrozenVersion,
 //                logs "Skiers [frozen]" after the timer; SetFrozen bumps the version only when the set changes.
-// - LH163-SWEEP  r163 L1: PatrolSweepRules.SweepTrail: a cat track (1.1 or 1.0.x) never counts as a sweep trail; the sweep drops cat
+// - LH163-SWEEP  PatrolSweepRules.SweepTrail: a cat track (1.1 or 1.0.x) never counts as a sweep trail; the sweep drops cat
 //                tracks at the call and never registers or hands one out at a top (a plain descent may still use one).
-// - LH163-RETROFIT  r163 L2: SubObjectRetrofitSystem runs no pass between a load's preload and its completion; its [rows] lines name
+// - LH163-RETROFIT  SubObjectRetrofitSystem runs no pass between a load's preload and its completion; its [rows] lines name
 //                the load's totals.
 
 using System;
@@ -50,7 +50,7 @@ namespace LiftBatch
             int cont = at < 0 ? -1 : sweep.IndexOf("continue;", at, StringComparison.Ordinal);
             check(at >= 0 && cont > at && !sweep.Substring(at, cont - at).Contains("m_Trails["), W, "PickTrail registers a cat track");
 
-            // r163 L2: the retrofit passes stop at a load's preload until its completion, and both [rows] lines carry the load's totals
+            // The retrofit passes stop at a load's preload until its completion, and both [rows] lines carry the load's totals
             const string WR = "r163/LH163-RETROFIT";
             string retro = File.ReadAllText(Path.Combine(Dir, "SubObjectRetrofitSystem.cs"));
             int pre = retro.IndexOf("protected override void OnGamePreload(", StringComparison.Ordinal);

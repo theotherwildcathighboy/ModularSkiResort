@@ -1604,7 +1604,7 @@
   "SkiResort.Hub.RECEIPT[Terrain]": "Trails, lifts and school",
   "SkiResort.Hub.RECEIPT[TerrainParks]": "Trails, lifts, school and parks",
   "SkiResort.Hub.RECEIPT_TIP[Runs]": "To raise it, draw bigger or harder trails. A trail scores in full only with snow and a lift.",
-  "SkiResort.Hub.RECEIPT_TIP[Lifts]": "Points per complete, powered lift: fixed-grip 6, detachable 15, gondola 25, tram 30. With every trail closed, a running chairlift or gondola adds a quarter.",
+  "SkiResort.Hub.RECEIPT_TIP[Lifts]": "Points per complete, powered lift: fixed-grip 6, detachable 15, gondola 25, tram 30.",
   "SkiResort.Hub.RECEIPT_TIP[LiftsSightseeing]": "Trams count in full for sightseeing, also outside their hours.",
   "SkiResort.Hub.RECEIPT_TIP[School]": "To add 12, build a ski school and have a <icon:green> trail or cat track <icon:openpatchy>.",
   "SkiResort.Hub.RECEIPT_TIP[Variety]": "To get +15%, have a <icon:green>, a <icon:blue> and a <icon:black> or <icon:dblack> trail <icon:openpatchy> at once.",

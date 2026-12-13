@@ -1,4 +1,4 @@
-// r163 F3 (the r155 T1 idea): the trail tool warns when a stroke or a pending trail crosses the lot of one of our resort buildings
+// The trail tool warns when a stroke or a pending trail crosses the lot of one of our resort buildings
 // (TrailLotRules; TrailTooltipSystem "Crosses the lot of <building>"). A warning, never a refusal.
 //   TB-LOT1  a trail through a lodge lot crosses it (first 0, count 1); one that passes clear of it does not
 //   TB-LOT2  the edge grace: a corridor reaching under LotGraceM into the lot is no crossing; more is; a spine inside always is
@@ -9,10 +9,10 @@
 //   TB-LOT6  the pieces of a pending trail: a lot two pieces cross counts once, the first piece decides the name; StationEndM equals
 //            TrailEditRules.SnapLiftM; null and empty inputs cross nothing
 //   TB-LOT7  TrailLotKinds.Warns: every top-level building kind of ours, no net, carrier or run kind
-//   TB-LOT8  the cost of a readout: a 970 m trail against 200 lots, timed in the host (the r155 draw budget is about 0.5 ms a frame)
+//   TB-LOT8  the cost of a readout: a 970 m trail against 200 lots, timed in the host (the draw budget is about 0.5 ms a frame)
 //   TB-LOT9  the wiring: the readout marks its lots, a stroke start reads them, the tooltip shows LOT / LOT_MORE only while Create may go,
 //            the texts carry their placeholders
-//   TB-JN1   r163 W2: the Shift+click join prompt shows only on an end that meets a trail to join (TrailEditRules.EndJoins, the click's test)
+//   TB-JN1   the Shift+click join prompt shows only on an end that meets a trail to join (TrailEditRules.EndJoins, the click's test)
 
 using System;
 using System.Collections.Generic;
@@ -155,7 +155,7 @@ namespace TrailBatch
             Check(lot.Success && lot.Groups[1].Value.Contains("{NAME}") && more.Success && more.Groups[1].Value.Contains("{NAME}") &&
                   more.Groups[1].Value.Contains("{N}") && !lot.Groups[1].Value.Contains("—"), "TB-LOT9", "LOT / LOT_MORE lack their placeholders");
 
-            // TB-JN1 (r163 W2): "Shift+click joins the trail it meets" only on an end that meets a trail to join (TrailEditRules.EndJoins)
+            // TB-JN1: "Shift+click joins the trail it meets" only on an end that meets a trail to join (TrailEditRules.EndJoins)
             SnapPoint none = SnapPoint.None(float2.zero);
             SnapPoint atEnd = new SnapPoint { Kind = SnapKind.TrailEnd, Target = 1 }, atStart = new SnapPoint { Kind = SnapKind.TrailStart, Target = 1 };
             SnapPoint onSpine = new SnapPoint { Kind = SnapKind.TrailSpine, Target = 1 }, onLift = new SnapPoint { Kind = SnapKind.LiftTop, Target = 0 };

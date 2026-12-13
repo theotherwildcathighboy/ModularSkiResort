@@ -267,12 +267,11 @@ namespace ResortBatch
             // T8: the unpowered-lift texts
             UnpoweredTexts(loc, W + "-t8", capKey, totalKey);
 
-            // T4: the receipt names every Loop type's value in index order and the summer words.
+            // T4: the receipt names every Loop type's value in index order. No summer words: a Loop lift is held with every trail closed.
             const string receiptKey = "SkiResort.Hub.RECEIPT_TIP[Lifts]";
             if (Check(loc.TryGetValue(receiptKey, out string receipt), W + "-t4", receiptKey + " not found as a single-line entry"))
             {
                 int last = -1;
-                var words = new List<string>();
                 for (int i = 0; i < SkiCatalog.Lifts.Count; i++)
                 {
                     LiftTypeDef d = SkiCatalog.Lifts[i];
@@ -284,12 +283,7 @@ namespace ResortBatch
                     Check(at < 0 || at > last, W + "-t4", receiptKey + ": \"" + want + "\" is out of index order");
                     if (at >= 0)
                         last = at;
-                    string word = ShareWord(d.SummerShare);
-                    if (d.SummerShare < 1.0 && !words.Contains(word))
-                        words.Add(word);
                 }
-                foreach (string word in words)
-                    Check(word != null && receipt.Contains(word), W + "-t4", receiptKey + " = \"" + receipt + "\" lacks the summer share \"" + word + "\"");
             }
 
             // T5: the lodge base tip states the ladder's extras cap.
@@ -460,17 +454,6 @@ namespace ResortBatch
         private static string TypeWord(string id)
         {
             return id == "fixedGrip" ? "fixed-grip" : id;
-        }
-
-        private static string ShareWord(double share)
-        {
-            if (share == 0.25)
-                return "a quarter";
-            if (share == 0.5)
-                return "half";
-            if (share == 0.75)
-                return "three quarters";
-            return null;   // a new λ needs its word here (and in the text)
         }
 
         private static bool HasDigit(string s)
