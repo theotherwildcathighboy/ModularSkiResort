@@ -1,7 +1,7 @@
 // LiftRespaceSystem - a saved lift keeps the carriers its sections got when they were placed. A load does not re-place net
 // sub-objects: Game.Serialization.SubObjectSystem.cs:36-60 (1.7.0f1) only refills each owner's SubObject buffer from the saved Owner
 // components, and Game.Objects.SubObjectSystem re-places an owner's sub-objects only for Updated / Deleted owners or a
-// {Event, SubObjectsUpdated} entity (query :4116-4131). So after the fixed-grip spacing went from 8 m to 11 m (r139), every section of an
+// {Event, SubObjectsUpdated} entity (query :4116-4131). So after the fixed-grip spacing went from 8 m to 11 m (1.1), every section of an
 // older save would keep its 7-per-60 m chairs until the player redid that section, and a half-redone line would ride dense and sparse
 // stretches around its loop.
 // Once per load (Game mode) this system compares each lift section's carriers with what its line prefab places now: the sum over

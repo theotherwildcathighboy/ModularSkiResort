@@ -41,7 +41,7 @@ namespace SkiResortMod.Systems
 
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private ChairPinSystem m_ChairPin;
-        private LiftRespaceSystem m_Respace;   // r139: carriers its load-time re-place deletes are no removal (Explains)
+        private LiftRespaceSystem m_Respace;   // Carriers its load-time re-place deletes are no removal (Explains)
         private Game.UI.NameSystem m_NameSystem;
         private LiftTowerFitSystem m_TowerFit;     // fits new / changed lines (writes at Modification1 of a later frame)
         private LiftTowerDiagSystem m_TowerDiag;   // read-only tower log, fed after each build and printed on DumpCensus
@@ -1145,7 +1145,7 @@ namespace SkiResortMod.Systems
                         if (EntityManager.HasComponent<Created>(owner) || EntityManager.HasComponent<Updated>(owner))
                             continue;   // vanilla re-seat / regeneration of a section being edited
                         if (m_Respace != null && m_Respace.Explains(owner))
-                            continue;   // r139: the load-time re-place at the current spacing (LiftRespaceSystem)
+                            continue;   // The load-time re-place at the current spacing (LiftRespaceSystem)
                         // Owner alive and untouched this frame: removed by another tool.
                         if (isChair)
                         {
@@ -1776,7 +1776,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>r139: rows with a section the load-time respace re-placed (LiftRespaceSystem) changed their carrier count on purpose:
+        /// <summary>Rows with a section the load-time respace re-placed (LiftRespaceSystem) changed their carrier count on purpose:
         /// LogUnexplainedDrops skips them, as it skips the rows of AppendRemovedEvents.</summary>
         private void MarkRespacedRows()
         {

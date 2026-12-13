@@ -1,15 +1,15 @@
-// PitchTests - r139, the ride pitch and the capacity truth (LiftPitchRules.cs, SkiDayRules.LiftPeoplePerHour, SkiCatalog SpacingM).
+// PitchTests - the ride pitch and the capacity truth (LiftPitchRules.cs, SkiDayRules.LiftPeoplePerHour, SkiCatalog SpacingM).
 // Where-tags `pitch/RP-n`.
 // - RP-1 RidePitchM: loop / carriers riding when the loop is known; the design pitch otherwise; 0 for no type and for the tram.
 // - RP-2 the design pitch is what SpacingM realizes: the mean straight-course pitch (CoursePitchM over every course length of the
 //        CT-15 ranges, 1 m steps) within 3 % of DesignSpacingM for the fixed grip and 5 % for the detachable. The gondola's straight
-//        course over-counts cabins (the planner sets its towers closer than MaxPylon 250): pinned to the 2026-12-11 playtest instead
+//        course over-counts cabins (the planner sets its towers closer than MaxPylon 250): pinned to a playtest field datum instead
 //        (56 cabins on a 3,445 m loop = 61.5 m, within 5 % of 60), its course range only bounded.
 // - RP-3 the fixed grip: SpacingM 11 (was 8: a ~9.5 m ride, 2,834/h on the hub against 1,800/h in the day model and the waits).
 //        Its mean course capacity is 1,800/h within 3 %; every course of 120-1,500 m rides 1,400-2,100/h.
-// - RP-4 capacity per type inside its real band over the course range (sources in the r139 report): fixed-grip triple 1,200-2,000
-//        (+5 % for the shortest courses), detachable quad 1,500-2,700, 8-seat gondola 2,000-3,600; the tram's model equals the
-//        mover's own profile (ShuttleProfile, the hub's number) and falls with length, 600-1,300 at 2.5-4 km.
+// - RP-4 capacity per type inside its real band over the course range (Leitner-Poma, Doppelmayr, SAM, skiresort.info):
+//        fixed-grip triple 1,200-2,000 (+5 % for the shortest courses), detachable quad 1,500-2,700, 8-seat gondola 2,000-3,600;
+//        the tram's model equals the mover's own profile (ShuttleProfile, the hub's number) and falls with length, 600-1,300 at 2.5-4 km.
 // - RP-5 hub = day model = wait: the hub's riding x seats x speed x 3600 / loop (SkiResortStatsSystem.cs, the Loop capacity) equals
 //        SkiDayRules.LiftPeoplePerHour at RidePitchM, and LineWaitS(n) = n x 3600 / that capacity.
 // - RP-6 the tram's line waits on its people per hour (it read a pitch of 0, clamped to 1 m: 1,000 riders a second); an unknown lift
@@ -114,7 +114,7 @@ namespace LiftBatch
                         Near(t.DesignSpacingM, mean, 0.05 * t.DesignSpacingM, W, "detachable mean course pitch");
                         break;
                     case "gondola":
-                        // The field datum (docs/research/field/2026-12-11/playtest/logs, ChairPinSystem OD-7 line): 56 cabins, 3,445 m.
+                        // The field datum (a playtest log, ChairPinSystem OD-7 line): 56 cabins, 3,445 m.
                         Near(t.DesignSpacingM, 3445.0 / 56.0, 0.05 * t.DesignSpacingM, W, "gondola field pitch (12-11 playtest)");
                         Check(min >= 0.7 * t.DesignSpacingM && max <= 1.15 * t.DesignSpacingM, W,
                               "gondola course pitch " + min.ToString("F1") + "-" + max.ToString("F1") + " m outside 0.7-1.15 x design");

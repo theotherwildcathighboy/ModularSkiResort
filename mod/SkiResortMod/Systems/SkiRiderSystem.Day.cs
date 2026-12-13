@@ -1138,7 +1138,7 @@ namespace SkiResortMod.Systems
         {
             if (!m_EntryLine.TryGetValue(baseStation, out int n))
                 m_EntryLine[baseStation] = n = LineCountAt(baseStation);
-            // r139: at the lift's live ride pitch (SkiRiderSystem.Pitch.cs); an unknown lift keeps the old defaults
+            // At the lift's live ride pitch (SkiRiderSystem.Pitch.cs); an unknown lift keeps the old defaults
             return m_BaseLoop.TryGetValue(baseStation, out int l) ? LineWaitAtS(m_Loops[l], n)
                                                                     : LiftPitchRules.LineWaitS(n, null, 0.0, 0.0);
         }

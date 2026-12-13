@@ -223,7 +223,7 @@ namespace SkiResortMod.Systems
         // lodge. And the rider system's Close lift revision (a change re-reads the lift term).
         private NativeParallelHashMap<Entity, Entity> m_Custody;
         private SkiRiderSystem m_RiderSys;
-        private ChairPinSystem m_ChairPin;     // r139: the live ride pitch of each lift (TryGetLoop) for the lift term
+        private ChairPinSystem m_ChairPin;     // The live ride pitch of each lift (TryGetLoop) for the lift term
         private int m_SnapServiceRevision;
         private int m_SnapCutOff = int.MinValue;   // SkiHazardSystem.CutOffRevision at the last snapshot
         private JobHandle m_PassHandle;
@@ -3772,7 +3772,7 @@ namespace SkiResortMod.Systems
                 // ruin, debris) still counts 0.
                 if (m_RiderSys != null && !m_RiderSys.CountsForSkiDay(b, row.Top.IsNull ? Entity.Null : top))
                     continue;
-                // r139: at the live ride pitch (loop / carriers riding: the hub's number), the design pitch while the loop is unknown
+                // At the live ride pitch (loop / carriers riding: the hub's number), the design pitch while the loop is unknown
                 LiftTypeDef liftDef = SkiCatalog.LiftByIndex(row.Type);
                 int riding = 0;
                 double loopM = 0.0;

@@ -1,4 +1,4 @@
-// SkiRiderSystem.Pitch: the line wait of a lift at its live ride pitch (r139). A RideLoop copy (ChairPinSystem.CopyRideLoops) carries
+// SkiRiderSystem.Pitch: the line wait of a lift at its live ride pitch. A RideLoop copy (ChairPinSystem.CopyRideLoops) carries
 // the carriers riding and half the loop (LengthM), so loop / carriers = the pitch the hub shows (SkiResortStatsSystem, ChairPin's
 // TryGetLoop: the same loop and count). LiftPitchRules.LineWaitS turns it into seconds; a tram (Shuttle) waits on its people per hour.
 // Readers: SkiRiderSystem.EntryWaitS (the entry pick) and SkiCarrierSystem.LiftNumbersAt (the lap budget). Main thread.

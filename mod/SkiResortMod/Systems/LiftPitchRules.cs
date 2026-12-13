@@ -34,8 +34,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The line wait in seconds for <paramref name="ridersAhead"/>. A Loop lift: riders over its seats per second at the ride
         /// pitch (<paramref name="pitchM"/>, 0 = the design pitch; SkiCarrierRules.LineWaitS). A Shuttle (the tram): riders over its people
-        /// per hour at <paramref name="lengthM"/> (one way; SkiDayRules.LiftPeoplePerHour). Before r139 the tram read a pitch of 0, clamped to
-        /// 1 m: 1,000 riders a second, so its line never waited.</summary>
+        /// per hour at <paramref name="lengthM"/> (one way; SkiDayRules.LiftPeoplePerHour). A pitch of 0 would clamp to 1 m:
+        /// 1,000 riders a second, a line that never waits.</summary>
         public static float LineWaitS(int ridersAhead, LiftTypeDef type, double lengthM, double pitchM)
         {
             int riders = math.max(0, ridersAhead);

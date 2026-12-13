@@ -1771,7 +1771,7 @@ namespace SkiResortMod.Systems
                                                          EntityManager.GetComponentData<Transform>(loop.Top).m_Position) : 500f;
                 if (loop.TypeIndex >= 0 && loop.TypeIndex < SkiCatalog.Lifts.Count)
                     speed = SkiCatalog.Lifts[loop.TypeIndex].SpeedMps;
-                // r139: at the lift's live ride pitch (loop / carriers riding, as the hub shows; SkiRiderSystem.Pitch.cs)
+                // At the lift's live ride pitch (loop / carriers riding, as the hub shows; SkiRiderSystem.Pitch.cs)
                 waitS = m_Riders.LineWaitAtS(loop, m_Riders.RidersOf(bottom, CustodyState.Line), liftLen);
                 return true;
             }

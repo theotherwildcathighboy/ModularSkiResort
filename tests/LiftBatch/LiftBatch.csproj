@@ -222,7 +222,7 @@
     <!-- The lift tree corridor (DECISIONS 601 e) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftTreeCorridor.cs" Link="LiftTreeCorridor.cs" />
     <Compile Include="TreeCorridorTests.cs" />
-    <!-- r139: the ride pitch and the capacity truth (RP-1..RP-7) -->
+    <!-- the ride pitch and the capacity truth (RP-1..RP-7) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftPitchRules.cs" Link="LiftPitchRules.cs" />
     <Compile Include="PitchTests.cs" />
   </ItemGroup>
