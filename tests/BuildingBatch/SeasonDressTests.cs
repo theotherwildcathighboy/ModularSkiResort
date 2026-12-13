@@ -11,9 +11,12 @@
 //        row (the school's WallLight03), two lamps on one spot, the plan tolerance, a building with every row, the tram base's moved
 //        cabins and carriages (matched by prefab, SD5j-m), the gondola base's nine roof lamps (SD5n)
 // - SD10: our prefabs only (a vanilla building linked to the resort is not ours)
+// - SD11: patio furniture all year (CRITIC RULE: parasols and deck chairs on our buildings in winter are intended, never a defect): the
+//        props that stay out, the row's place in the forbid-snow group, the game's check on our building and on a vanilla building with
+//        and without snow (the heaters still follow the snow), the one rebuild per load for a bare deck, the wiring
 // - SD6: the building frame (a turned building: the world place of a row maps back to its row)
 // - SD7: the mirror gate: the gondola base ships the back roof light row (RoofLightRandom01 at (-5, 14.98), probability 100, group 0),
-//        and the Grand lodge's parasol and deck chair rows are the vanilla Parasol / DeckChair placeholders the rule puts away
+//        and the Grand lodge's parasol and deck chair rows are the vanilla Parasol / DeckChair placeholders the patio patch keeps out
 // - SD8: the wiring: both systems at Modification1 in Mod.cs, the dress writes the roof snow (never Deleted, never Hidden), the season
 //        comes from OffSeasonStaffSystem.IsInSeason, the old delete and hide systems are gone, the retrofit filters our prefabs
 // Oracles are literal values.
@@ -219,8 +222,57 @@ namespace BuildingBatch
             float2 back = D.LocalXz(world, pos, rot);
             check(math.distance(back, new float2(-5f, 14.98f)) < 1e-3f, "SD6", $"a building turned 130 degrees: the lamp maps back to (-5, 14.98), got ({back.x:F3}, {back.y:F3})");
 
+            Patio(check);
             Mirror(check);
             Wiring(check);
+        }
+
+        /// <summary>SD11: patio furniture all year on our buildings. Critic rule: winter patio furniture is intended (the lunch decks).</summary>
+        private static void Patio(Func<bool, string, string, bool> check)
+        {
+            check(D.AllYear(-1, false) && !D.AllYear(-1, true) && !D.AllYear(1, false) && !D.AllYear(0, false), "SD11",
+                  "a snow-forbidding prop stays out all year (a parasol, a deck chair); an empty rack twin keeps its forbid (the rack swap), a heater " +
+                  "and a table are not touched");
+            check(D.GroupEnd(new List<int> { 0, 1, 1, 2 }, 1) == 3 && D.GroupEnd(new List<int> { 0, 1, 1, 2 }, 0) == 1 &&
+                  D.GroupEnd(new List<int> { 0, 1, 1, 2 }, 3) == 4 && D.GroupEnd(new List<int> { 5 }, 0) == 1, "SD11b",
+                  "the new row goes after the last consecutive row of the forbid-snow row's group");
+
+            const int Snow = D.SnowFlag, Ours = 7, Theme = 99;
+            var flagRow = new D.ReqRow { Forbid = Snow, Group = 0 };
+            var parasol = new List<D.ReqRow> { flagRow };
+            var patched = new List<D.ReqRow> { flagRow, new D.ReqRow { Requirement = Ours, Group = 0 } };
+            var ours = new HashSet<int> { Ours, Theme };
+            var vanilla = new HashSet<int> { Theme };
+            check(!D.RowsPass(parasol, Snow, ours) && D.RowsPass(parasol, 0, ours), "SD11c",
+                  "unpatched (the shipped 1.0 look): the game takes the parasol away from a snowy roof, places it on a dry one");
+            check(D.RowsPass(patched, Snow, ours) && D.RowsPass(patched, 0, ours), "SD11d",
+                  "patched, on our building (it names itself with its SelectOnly row): the parasol stands with snow and without");
+            check(!D.RowsPass(patched, Snow, vanilla) && D.RowsPass(patched, 0, vanilla), "SD11e",
+                  "patched, on a vanilla building (it never names our prefab): the parasol still goes away in snow, vanilla keeps its look");
+
+            var twoGroups = new List<D.ReqRow> { flagRow, new D.ReqRow { Requirement = Ours, Group = 0 }, new D.ReqRow { Requirement = Theme, Group = 1 } };
+            var appended = new List<D.ReqRow> { flagRow, new D.ReqRow { Requirement = Theme, Group = 1 }, new D.ReqRow { Requirement = Ours, Group = 0 } };
+            check(D.RowsPass(twoGroups, Snow, ours) && !D.RowsPass(appended, Snow, ours), "SD11f",
+                  "with a second group the row must sit inside the forbid-snow group (GroupEnd); appended after the other group it would " +
+                  "start a group of its own and the snowy parasol would still fail");
+
+            var heater = new List<D.ReqRow> { new D.ReqRow { Require = Snow, Group = 0 } };
+            var selectOnly = new List<D.ReqRow> { new D.ReqRow { Requirement = Ours, Group = 3, SelectOnly = true }, new D.ReqRow { Require = Snow, Group = 0 } };
+            check(D.RowsPass(heater, Snow, ours) && !D.RowsPass(heater, 0, ours) && !D.RowsPass(selectOnly, 0, ours), "SD11g",
+                  "the gas heaters still follow the snow (out in winter, in in summer); a SelectOnly row never passes a check by itself");
+
+            check(D.PatioRestore(true, 0, false) && !D.PatioRestore(true, 0, true) && !D.PatioRestore(true, 4, false) && !D.PatioRestore(false, 0, false),
+                  "SD11h", "a deck the snow left bare (an old save) gets one rebuild per load; a deck with furniture, a second ask, a building " +
+                  "without patio rows get none");
+
+            string sys = Read("mod/SkiResortMod/Systems/SkiSeasonDressSystem.cs");
+            string rules = Read("mod/SkiResortMod/Systems/SeasonDressRules.cs");
+            check(sys != null && rules != null && sys.Contains("PatchPatio();") && sys.Contains("UnpatchPatio();") &&
+                  sys.Contains("new ObjectRequirementElement(buildingPrefab, maxGroup + 1, ObjectRequirementType.SelectOnly)") &&
+                  sys.Contains("SeasonDressRules.GroupEnd(groups, at)") && sys.Contains("SeasonDressRules.IsOwnPrefab(pb.name)") &&
+                  sys.Contains("CRITIC RULE") && rules.Contains("CRITIC RULE"), "SD11i",
+                  "the wiring: the patio patch at each game load on our building prefabs only, taken back out of game mode, and the critic rule " +
+                  "(winter patio furniture is intended) in both file headers");
         }
 
         private static void Mirror(Func<bool, string, string, bool> check)
@@ -253,7 +305,7 @@ namespace BuildingBatch
             string l = File.ReadAllText(lodge, Encoding.UTF8);
             int parasols = Count(l, "UnityGUID:b7e2343f"), chairs = Count(l, "UnityGUID:63c46490"), heaters = Count(l, "UnityGUID:0bbcb062");
             check(parasols == 9 && chairs == 11 && heaters == 3, "SD7b",
-                  $"the Grand lodge rows: 9 parasols and 11 deck chairs (not placed in season), 3 gas heaters (placed with the tables); got {parasols}, {chairs}, {heaters}");
+                  $"the Grand lodge rows: 9 parasols and 11 deck chairs (out all year), 3 gas heaters (placed with the snow); got {parasols}, {chairs}, {heaters}");
         }
 
         /// <summary>SD10b: every shipped prefab name is one IsOwnPrefab accepts (tools/shipped-prefabs.json).</summary>

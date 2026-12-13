@@ -196,7 +196,8 @@ namespace SkiResortMod.Systems
         /// makes a building's sub-objects again when its snow flag flips (WetnessSystem.cs:62-95 1.7.0f1: the Surface's accumulated snow
         /// crosses 15 of 255, a SubObjectsUpdated event for an owner whose prefab's sub-object mask has Snow; SubObjectSystem.cs:3384 the
         /// Snow requirement), and the deck chairs, outdoor sofas and parasols forbid snow (WeatherObject
-        /// ForbidSnow): a spring midday melt adds deck seats, a snowfall takes them, the placeholders roll their variants again.
+        /// ForbidSnow) on a vanilla building. On our buildings the patio patch keeps them out all year (SkiSeasonDressSystem), but a
+        /// rebuild still makes the props again and the placeholders roll their variants again.
         /// Read at most once per DeckSigFrames unless <paramref name="force"/> (the bridge read). Main thread.</summary>
         private bool DeckSubChanged(DeckLodge d, bool force)
         {

@@ -14,6 +14,15 @@
 // - SnowGate: what a prop does with snow (its ObjectRequirementElement rows): requires it, forbids it, or neither.
 // - Mismatch: a sub-object the flag of now would not place (a forbidden prop with snow, a snow-only prop without); the building is asked
 //   for one rebuild per flag state (AskAgain), so a prop the game keeps placing for another reason never loops.
+// - Patio furniture all year (CRITIC RULE: winter patio furniture on our buildings is intended, never a defect: the guests eat lunch on
+//   the decks in winter, and a deck without chairs and parasols looks dead). The vanilla snow-forbidding props on our buildings (parasols,
+//   deck chairs, outdoor sofas; not the empty rack twins) stay out in every season. The game's own requirement groups do it: each of our
+//   building prefabs that hosts such a prop gets a SelectOnly requirement row naming itself (SubObjectSystem.cs:3386-3416 puts the picked
+//   requirement entity into the building's placeholder requirements), and the prop prefab gets a row naming that building in the group of
+//   its forbid-snow row (CheckRequirements, SubObjectSystem.cs:2094-2143: the rows of one group are ORed, a requirement entity in the set
+//   passes). A vanilla building never names our prefab, so the prop's group still fails there with snow: vanilla keeps its look.
+//   AllYear picks the props, GroupEnd places the row, RowsPass models the game's check (the tests prove both sides), PatioRestore asks
+//   one rebuild per load of a building whose patio furniture the snow took (an old save).
 //
 // Row retrofit (SubObjectRetrofitSystem): a building keeps the sub-objects it was built with. A later prefab row (the gondola base's back
 // roof light) reaches an old building only when the game rebuilds its sub-objects (an Updated owner or a SubObjectsUpdated
@@ -118,6 +127,63 @@ namespace SkiResortMod.Systems
         /// was asked this load; <paramref name="askedWithFlag"/>: the flag at that ask. A mismatch the rebuild did not fix stays until the
         /// flag changes (no loop; the pass counts it).</summary>
         public static bool AskAgain(bool askedBefore, bool askedWithFlag, bool snowFlag) => !askedBefore || askedWithFlag != snowFlag;
+
+        // ---- patio furniture all year (critic rule: intended in winter) -----------------------------------------------------------
+
+        /// <summary>Whether a prop row of one of our buildings stays out all year: it forbids snow (<paramref name="snowGate"/> -1: a parasol,
+        /// a deck chair, an outdoor sofa) and is not an empty rack twin (<paramref name="rackTwin"/>: the rack swap needs its forbid).</summary>
+        public static bool AllYear(int snowGate, bool rackTwin) => snowGate < 0 && !rackTwin;
+
+        /// <summary>The index after the last row of the group the row at <paramref name="at"/> starts or belongs to: a row inserted there
+        /// joins that group (the game reads a group as consecutive rows; a row of the same group further on starts a new, failing group).</summary>
+        public static int GroupEnd(IReadOnlyList<int> groups, int at)
+        {
+            int g = groups[at], i = at + 1;
+            while (i < groups.Count && groups[i] == g)
+                i++;
+            return i;
+        }
+
+        /// <summary>One requirement row as the game reads it (ObjectRequirementElement): <see cref="Requirement"/> 0 is Entity.Null (the
+        /// flags decide), else an id the owner's placeholder requirements may hold.</summary>
+        public struct ReqRow
+        {
+            public int Requirement, Require, Forbid, Group;
+            public bool SelectOnly;
+        }
+
+        /// <summary>The game's requirement check of a sub-object prop (CheckRequirements, SubObjectSystem.cs:2094-2143, 1.7.0f1, without
+        /// the explicit-row exception): SelectOnly rows skipped, consecutive rows of one group ORed, every group must pass. A row with a
+        /// requirement passes when the owner's set holds it (a SelectOnly pick adds it with y 0: "passes"); a flag row passes when
+        /// (flags AND (require OR forbid)) == require.</summary>
+        public static bool RowsPass(IReadOnlyList<ReqRow> rows, int ownerFlags, ICollection<int> ownerRequirements)
+        {
+            int group = -1;
+            bool pass = true;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                ReqRow r = rows[i];
+                if (r.SelectOnly)
+                    continue;
+                if (r.Group != group)
+                {
+                    if (!pass)
+                        break;
+                    group = r.Group;
+                    pass = false;
+                }
+                if (r.Requirement != 0)
+                    pass |= ownerRequirements.Contains(r.Requirement);
+                else
+                    pass |= (ownerFlags & (r.Require | r.Forbid)) == r.Require;
+            }
+            return pass;
+        }
+
+        /// <summary>Whether a building gets one rebuild for its patio furniture: its prefab has all-year rows
+        /// (<paramref name="patioRows"/>), none of its sub-objects is such a prop (<paramref name="patioProps"/> 0: an old save, dressed
+        /// for winter before the rule), and it was not asked this load (a building whose rows are all random may stay bare: no loop).</summary>
+        public static bool PatioRestore(bool patioRows, int patioProps, bool askedThisLoad) => patioRows && patioProps == 0 && !askedThisLoad;
 
         // ---- the row retrofit -----------------------------------------------------------------------------------------------------
 

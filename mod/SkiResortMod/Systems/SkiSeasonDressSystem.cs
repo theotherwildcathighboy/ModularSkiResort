@@ -2,8 +2,7 @@
 //   * The input: SubObjectSystem places a building's snow-gated props (WeatherObject: the parasols and deck chairs forbid snow, the gas
 //     heaters require it) by the building's Snow flag, Surface.m_AccumulatedSnow >= 15 (SubObjectSystem.cs:3382-3385, :2094-2143,
 //     1.7.0f1). While the building's ski area is in season this system holds that roof snow at SeasonDressRules.HoldSnow or above: the game
-//     then dresses the building for winter by itself (tables and heaters, no parasols, loaded racks) and never re-creates what it would
-//     not place. Out of season the weather decides again: WetnessSystem moves the roof snow and asks the rebuild when it crosses 15
+//     then dresses the building for winter by itself (tables, heaters, loaded racks) and never re-creates what it would not place. Out of season the weather decides again: WetnessSystem moves the roof snow and asks the rebuild when it crosses 15
 //     (WetnessSystem.cs:66-96; the building prefab's m_SubObjectMask names Snow, and the rack patch below adds it).
 //     Deleting the props in season made the game re-create them on every pass, and hiding a rack failed: SubObjectHiddenSystem strips
 //     Hidden from every owned object whose owner is not hidden (SubObjectHiddenSystem.cs:133-166), so both racks drew.
@@ -12,6 +11,14 @@
 //     place (RackSeasonRules.TwinsToAdd). The game places exactly one of the two. A load in the Editor or the menu takes the patch back
 //     (the Editor places every row). Nothing of it is saved: a save holds the sub-objects the game placed, old saves keep their racks
 //     until the first rebuild below.
+//   * Patio furniture all year (CRITIC RULE: parasols and deck chairs on our buildings in winter are intended, never a defect: the
+//     guests eat lunch on the decks in winter; an empty deck looks dead). At each game load every snow-forbidding prop on one of our
+//     building prefabs (SeasonDressRules.AllYear: parasols, deck chairs, outdoor sofas; not the empty rack twins) gets a requirement row
+//     naming that building prefab in the group of its forbid-snow row, and the building prefab a SelectOnly row naming itself: the game's
+//     own check then passes the prop on our buildings with snow (SubObjectSystem.cs:3386-3416 and :2094-2143; SeasonDressRules.RowsPass)
+//     and still fails it on every vanilla building. A building whose patio props the snow took (an old save) gets one rebuild per load
+//     (SeasonDressRules.PatioRestore). The Editor / menu load takes the rows back with the rack patch. The SelectOnly pick draws one number
+//     from the building's sub-object random: a rebuild may roll other variants once.
 //   * Which buildings: the resort's top-level buildings (SkiResortAttractivenessSystem.CopyTopLevelLinks) and the lift stations
 //     (CopyLiftViews) of our prefabs (a vanilla hotel linked to the resort keeps the weather) whose prefab has a snow-gated row. Season: the building's ski area (OffSeasonStaffSystem: in season once observed
 //     with an open run); a building in no area follows the whole resort (SeasonDressRules.HoldWinterDress). At a load nothing is decided
@@ -23,7 +30,7 @@
 //     flag state (SeasonDressRules.AskAgain): no loop.
 // Phase (load-bearing): Modification1, before SubObjectSystem (Modification2B) of the same frame, so the held snow and the event reach the
 // rebuild together. Game mode only.
-// Logs: one [prefab] line per load (the rack patch), one ARMED line, one [season] line when a pass asked a rebuild or the held count or the
+// Logs: two [prefab] lines per load (the rack patch, the patio patch), one ARMED line, one [season] line when a pass asked a rebuild or the held count or the
 // leftover count changed, a one-shot "!!!" catch that takes the rack patch back and turns the system off until the next load.
 
 using System;
@@ -65,12 +72,17 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_Buildings = new List<Entity>(), m_LinkSigns = new List<Entity>();
         private readonly List<SkiResortAttractivenessSystem.LiftScoreView> m_Lifts = new List<SkiResortAttractivenessSystem.LiftScoreView>();
         private readonly List<Entity> m_RackPrefabs = new List<Entity>(), m_EmptyPrefabs = new List<Entity>();
+        private readonly HashSet<Entity> m_AllYear = new HashSet<Entity>();          // prop prefabs that stay out all year on our buildings
+        private readonly HashSet<Entity> m_PatioBuildings = new HashSet<Entity>();   // our building prefabs that name themselves for them
+        private readonly HashSet<Entity> m_PatioAsked = new HashSet<Entity>();       // buildings given their patio rebuild this load
+        private bool m_PatioPatched;
 
         /// <summary>Roofs held snowy in the last pass, raises and rebuilds this load, twin rows the rack patch added (dev / bridge).</summary>
         public int HeldNow { get; private set; }
         public int RaisedThisLoad { get; private set; }
         public int AskedThisLoad { get; private set; }
         public int TwinRows { get; private set; }
+        public int PatioRestored { get; private set; }
 
         protected override void OnCreate()
         {
@@ -95,13 +107,22 @@ namespace SkiResortMod.Systems
             m_Passes = 0;
             m_HaveSimFrame = false;
             m_AskedFlag.Clear();
-            HeldNow = RaisedThisLoad = AskedThisLoad = 0;
+            HeldNow = RaisedThisLoad = AskedThisLoad = PatioRestored = 0;
+            m_PatioAsked.Clear();
             try
             {
                 if (m_Game)
+                {
                     PatchRacks();
-                else if (m_Patched)
-                    UnpatchRacks();
+                    PatchPatio();
+                }
+                else
+                {
+                    if (m_Patched)
+                        UnpatchRacks();
+                    if (m_PatioPatched)
+                        UnpatchPatio();
+                }
             }
             catch (Exception e)
             {
@@ -144,6 +165,8 @@ namespace SkiResortMod.Systems
             {
                 if (m_Patched)
                     UnpatchRacks();
+                if (m_PatioPatched)
+                    UnpatchPatio();
             }
             catch (Exception)
             {
@@ -183,7 +206,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"{Tag} [season]: {unknown} ski area(s) still have no known season after {SeasonDressRules.SeasonWaitPasses} passes: " +
                              "their buildings follow the weather from now on");
 
-            int held = 0, raised = 0, asked = 0, left = 0, waiting = 0;
+            int held = 0, raised = 0, asked = 0, left = 0, waiting = 0, restored = 0;
             foreach (KeyValuePair<Entity, Entity> kv in m_SignOf)
             {
                 Entity b = kv.Key, sign = kv.Value;
@@ -211,6 +234,15 @@ namespace SkiResortMod.Systems
                     }
                 }
                 bool flag = SeasonDressRules.SnowFlagOn(surface.m_AccumulatedSnow);
+                if (SeasonDressRules.PatioRestore(m_PatioBuildings.Contains(pr.m_Prefab), PatioProps(b), m_PatioAsked.Contains(b)))
+                {
+                    m_PatioAsked.Add(b);   // an old save's deck, bare since a snowy rebuild: the rows place the furniture again
+                    AskRebuild(b);
+                    m_AskedFlag[b] = flag;
+                    asked++;
+                    restored++;
+                    continue;
+                }
                 if (!turnsOn && !AnyMismatch(b, flag))
                 {
                     m_AskedFlag.Remove(b);   // dressed as the flag says: a later mismatch asks again
@@ -231,6 +263,7 @@ namespace SkiResortMod.Systems
             HeldNow = held;
             RaisedThisLoad += raised;
             AskedThisLoad += asked;
+            PatioRestored += restored;
             if (asked > 0 || held != m_LastHeld || left != m_LastLeft || waiting != m_LastWaiting)
             {
                 m_LastHeld = held;
@@ -239,6 +272,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"{Tag} [season]: {held} building(s) held snowy for the season" +
                              (waiting > 0 ? $", {waiting} wait for their ski area's season (no change before it is known)" : string.Empty) +
                              (asked > 0 ? $", {asked} rebuilt to follow their Snow flag" : string.Empty) +
+                             (restored > 0 ? $" ({restored} of them for their patio furniture)" : string.Empty) +
                              (left > 0 ? $", {left} still show a prop their flag would not place (asked once, not again)" : string.Empty) +
                              $" ({inSeason} of {m_Signs.Count} ski area(s) in season" + (unknown > 0 ? $", {unknown} not known yet" : string.Empty) + $"; {AskedThisLoad} rebuilt, {RaisedThisLoad} roof raise(s) this load)");
             }
@@ -270,12 +304,32 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>The object prefab's snow gate (SeasonDressRules.SnowGate over its requirement rows without a requirement entity), once
-        /// per prefab per load.</summary>
+        /// <summary>The sub-objects of <paramref name="building"/> that are all-year patio props.</summary>
+        private int PatioProps(Entity building)
+        {
+            int n = 0;
+            if (m_AllYear.Count > 0 && EntityManager.TryGetBuffer(building, true, out DynamicBuffer<SubObject> subs))
+                for (int i = 0; i < subs.Length; i++)
+                    if (EntityManager.TryGetComponent(subs[i].m_SubObject, out PrefabRef sp) && m_AllYear.Contains(sp.m_Prefab))
+                        n++;
+            return n;
+        }
+
+        /// <summary>The object prefab's snow gate on our buildings, once per prefab per load: an all-year patio prop has none (the patio
+        /// patch passes it with snow), else RawGate.</summary>
         private int Gate(Entity prefab)
         {
             if (m_Gate.TryGetValue(prefab, out int gate))
                 return gate;
+            gate = m_AllYear.Contains(prefab) ? 0 : RawGate(prefab);
+            m_Gate[prefab] = gate;
+            return gate;
+        }
+
+        /// <summary>The object prefab's snow gate (SeasonDressRules.SnowGate over its requirement rows without a requirement entity).</summary>
+        private int RawGate(Entity prefab)
+        {
+            int gate;
             int require = 0, forbid = 0;
             if (EntityManager.TryGetBuffer(prefab, true, out DynamicBuffer<ObjectRequirementElement> req))
                 for (int i = 0; i < req.Length; i++)
@@ -285,7 +339,6 @@ namespace SkiResortMod.Systems
                         forbid |= (int)req[i].m_ForbidFlags;
                     }
             gate = SeasonDressRules.SnowGate(require, forbid);
-            m_Gate[prefab] = gate;
             return gate;
         }
 
@@ -295,7 +348,7 @@ namespace SkiResortMod.Systems
         {
             if (m_SeasonRows.TryGetValue(buildingPrefab, out bool yes))
                 return yes;
-            yes = false;
+            yes = m_PatioBuildings.Contains(buildingPrefab);
             bool own = m_Prefabs.TryGetPrefab(buildingPrefab, out PrefabBase pb) && pb != null && SeasonDressRules.IsOwnPrefab(pb.name);
             if (own && EntityManager.TryGetBuffer(buildingPrefab, true, out DynamicBuffer<Game.Prefabs.SubObject> rows))
                 for (int i = 0; i < rows.Length && !yes; i++)
@@ -439,6 +492,137 @@ namespace SkiResortMod.Systems
             m_RackPrefabs.Clear();
             m_EmptyPrefabs.Clear();
             TwinRows = 0;
+        }
+
+        // ---- the patio patch (critic rule: patio furniture in winter is intended) -----------------------------------------------------
+
+        /// <summary>Every snow-forbidding prop on our building prefabs (SeasonDressRules.AllYear) passes the game's check on those buildings
+        /// in snow: a row naming the building in the prop's forbid-snow group, a SelectOnly row on the building naming itself. Idempotent.</summary>
+        private void PatchPatio()
+        {
+            m_AllYear.Clear();
+            m_PatioBuildings.Clear();
+            var twins = new HashSet<Entity>(m_EmptyPrefabs);
+            var props = new List<Entity>();
+            var names = new SortedSet<string>(StringComparer.Ordinal);
+            int buildings = 0, added = 0, already = 0;
+            using (NativeArray<Entity> prefabs = m_BuildingPrefabs.ToEntityArray(Allocator.Temp))
+            {
+                foreach (Entity bp in prefabs)
+                {
+                    if (!m_Prefabs.TryGetPrefab(bp, out PrefabBase pb) || pb == null || !SeasonDressRules.IsOwnPrefab(pb.name))
+                        continue;
+                    props.Clear();
+                    DynamicBuffer<Game.Prefabs.SubObject> rows = EntityManager.GetBuffer<Game.Prefabs.SubObject>(bp, true);
+                    for (int i = 0; i < rows.Length; i++)
+                    {
+                        Entity p = rows[i].m_Prefab;
+                        AllYearProp(p, twins, props);
+                        if (EntityManager.TryGetBuffer(p, true, out DynamicBuffer<PlaceholderObjectElement> variants))
+                            for (int v = 0; v < variants.Length; v++)
+                                AllYearProp(variants[v].m_Object, twins, props);
+                    }
+                    if (props.Count == 0)
+                        continue;
+                    buildings++;
+                    AddSelfRequirement(bp);   // structural change: the rows buffer above is not read again
+                    foreach (Entity p in props)
+                    {
+                        if (AddPropRow(p, bp))
+                            added++;
+                        else
+                            already++;
+                        m_AllYear.Add(p);
+                        if (m_Prefabs.TryGetPrefab(p, out PrefabBase prop) && prop != null)
+                            names.Add(prop.name);
+                    }
+                    m_PatioBuildings.Add(bp);
+                }
+            }
+            m_PatioPatched = true;
+            m_Gate.Clear();
+            var shown = new List<string>(names);
+            Mod.Log.Info($"{Tag} [prefab]: patio furniture stays out all year on {buildings} of our building prefab(s): {m_AllYear.Count} " +
+                         $"snow-forbidding prop prefab(s) pass with snow there ({added} row(s) new, {already} already in place; vanilla " +
+                         $"buildings keep the weather): " + (shown.Count == 0 ? "none" : string.Join(", ", shown.GetRange(0, Math.Min(8, shown.Count))) +
+                         (shown.Count > 8 ? $" and {shown.Count - 8} more" : string.Empty)));
+        }
+
+        private void AllYearProp(Entity prop, HashSet<Entity> twins, List<Entity> props)
+        {
+            if (prop != Entity.Null && !props.Contains(prop) && SeasonDressRules.AllYear(RawGate(prop), twins.Contains(prop)))
+                props.Add(prop);
+        }
+
+        /// <summary>The building prefab's SelectOnly row naming itself (its own group after the prefab's rows): SubObjectSystem puts the
+        /// building prefab into the placeholder requirements of the building's sub-object pass.</summary>
+        private void AddSelfRequirement(Entity buildingPrefab)
+        {
+            if (!EntityManager.HasBuffer<ObjectRequirementElement>(buildingPrefab))
+                EntityManager.AddBuffer<ObjectRequirementElement>(buildingPrefab);
+            DynamicBuffer<ObjectRequirementElement> buf = EntityManager.GetBuffer<ObjectRequirementElement>(buildingPrefab);
+            int maxGroup = -1;
+            for (int i = 0; i < buf.Length; i++)
+            {
+                if (buf[i].m_Requirement == buildingPrefab && (buf[i].m_Type & ObjectRequirementType.SelectOnly) != 0)
+                    return;
+                maxGroup = Math.Max(maxGroup, buf[i].m_Group);
+            }
+            buf.Add(new ObjectRequirementElement(buildingPrefab, maxGroup + 1, ObjectRequirementType.SelectOnly));
+        }
+
+        /// <summary>A row naming <paramref name="buildingPrefab"/> at the end of the prop's forbid-snow group (SeasonDressRules.GroupEnd).
+        /// False when it is there already or the prop has no forbid-snow row.</summary>
+        private bool AddPropRow(Entity prop, Entity buildingPrefab)
+        {
+            DynamicBuffer<ObjectRequirementElement> buf = EntityManager.GetBuffer<ObjectRequirementElement>(prop);
+            int at = -1;
+            for (int i = 0; i < buf.Length; i++)
+            {
+                if (buf[i].m_Requirement == buildingPrefab)
+                    return false;
+                if (at < 0 && buf[i].m_Requirement == Entity.Null && (buf[i].m_ForbidFlags & ObjectRequirementFlags.Snow) != 0)
+                    at = i;
+            }
+            if (at < 0)
+                return false;
+            var groups = new List<int>(buf.Length);
+            for (int i = 0; i < buf.Length; i++)
+                groups.Add(buf[i].m_Group);
+            buf.Insert(SeasonDressRules.GroupEnd(groups, at), new ObjectRequirementElement(buildingPrefab, buf[at].m_Group));
+            return true;
+        }
+
+        /// <summary>Takes the patio patch back (a load into the Editor or the menu, or the catch).</summary>
+        private void UnpatchPatio()
+        {
+            m_PatioPatched = false;
+            int removed = 0;
+            foreach (Entity p in m_AllYear)
+            {
+                if (!EntityManager.Exists(p) || !EntityManager.HasBuffer<ObjectRequirementElement>(p))
+                    continue;
+                DynamicBuffer<ObjectRequirementElement> buf = EntityManager.GetBuffer<ObjectRequirementElement>(p);
+                for (int i = buf.Length - 1; i >= 0; i--)
+                    if (buf[i].m_Requirement != Entity.Null && m_PatioBuildings.Contains(buf[i].m_Requirement))
+                    {
+                        buf.RemoveAt(i);
+                        removed++;
+                    }
+            }
+            foreach (Entity bp in m_PatioBuildings)
+            {
+                if (!EntityManager.Exists(bp) || !EntityManager.HasBuffer<ObjectRequirementElement>(bp))
+                    continue;
+                DynamicBuffer<ObjectRequirementElement> buf = EntityManager.GetBuffer<ObjectRequirementElement>(bp);
+                for (int i = buf.Length - 1; i >= 0; i--)
+                    if (buf[i].m_Requirement == bp)
+                        buf.RemoveAt(i);
+            }
+            Mod.Log.Info($"{Tag} [prefab]: patio patch taken back ({removed} prop row(s) removed from {m_AllYear.Count} prop prefab(s))");
+            m_AllYear.Clear();
+            m_PatioBuildings.Clear();
+            m_Gate.Clear();
         }
 
         /// <summary>Adds one requirement row (the WeatherObject idiom: its own group, after the prefab's rows) unless the prefab has it.</summary>

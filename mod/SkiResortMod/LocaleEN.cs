@@ -1683,7 +1683,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SCHOOL_WAITING", "No trail open yet" },
                 { "SkiResort.Hub.SCHOOL_CLOSED", "Closed: off-season" },
                 { "SkiResort.Hub.SCHOOL_CLOSED[NoTrail]", "Closed: no open trail" },
-                { "SkiResort.Hub.CONVERT_LINE[SchoolClosed]", "Closed: old runs wait for conversion" },
+                { "SkiResort.Hub.CONVERT_LINE[SchoolClosed]", "Closed: old runs wait" },
                 { "SkiResort.Hub.RECEIPT_OPEN_NONE", "Trails open now: –" },
                 { "SkiResort.Hub.RECEIPT[Efficiency]", "Efficiency" },
                 // One wording across the hub ("garbage").

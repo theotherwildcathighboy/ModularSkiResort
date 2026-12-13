@@ -50,7 +50,7 @@ namespace LiftBatch
 
         public static void Run(Func<bool, string, string, bool> check)
         {
-            // BW-160: a rider still in its lodge with a walk planned to a lift that closed never walks out to it (r160 O2)
+            // BW-160: a rider still in its lodge with a walk planned to a lift that closed never walks out to it
             check(BootWalkRules.TurnsBackInLodge(true, false, true) && !BootWalkRules.TurnsBackInLodge(true, false, false) &&
                   !BootWalkRules.TurnsBackInLodge(false, false, true) && !BootWalkRules.TurnsBackInLodge(true, true, true), "bootwalk/BW-160",
                   "planned + not out yet + lift closed: turns back in the lodge; an open lift, no plan (already walking) or a walk over: no");
