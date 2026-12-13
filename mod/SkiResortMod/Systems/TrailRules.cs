@@ -671,6 +671,15 @@ namespace SkiResortMod.Systems
             return p;
         }
 
+        /// <summary>The band and grade a trail is shown with, in the draw tooltip, the hover tooltip and the built notice. The area
+        /// rater's answer on the outline ring when it rated (the catalog's and the hub's number), else the spine profile's steepest window;
+        /// the two differ by a point or so, so every reader must use this one.</summary>
+        public static void RatingShown(in TrailProfile profile, bool ringRated, SlopeBand ringBand, float ringGrade, out SlopeBand band, out float grade)
+        {
+            band = ringRated ? ringBand : profile.Band;
+            grade = ringRated ? ringGrade : profile.MaxGrade;
+        }
+
         /// <summary>The plan point at arc length <paramref name="d"/> (clamped to the ends).</summary>
         public static float2 PointAt(float2[] pos, float[] arc, float d)
         {

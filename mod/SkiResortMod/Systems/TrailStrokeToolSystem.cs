@@ -51,6 +51,9 @@ namespace SkiResortMod.Systems
         {
             public TrailShape Shape;
             public TrailProfile Profile;
+            /// <summary>The rating shown: the area rater's on the outline ring when it rated, else the profile's (TrailRules.RatingShown).</summary>
+            public SlopeBand Band;
+            public float Grade;
             public int Fee, SkiersPerDay;
             public bool CanPay, HasGate;
             public float NaturalShare = float.NaN, GunsShare = float.NaN;
@@ -508,9 +511,12 @@ namespace SkiResortMod.Systems
             var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape, m_Trails.MajorRoads()), Kind = Kind, Flags = Flags };
             Func<float2, float> height = Height();
             live.Profile = TrailRules.Profile(shape, height);
+            // the band and steepest the built trail will show: the same ring rater the catalog and Create use
+            bool ringRated = m_Trails.RateRing(shape, out SlopeBand ringBand, out float ringGrade);
+            TrailRules.RatingShown(live.Profile, ringRated, ringBand, ringGrade, out live.Band, out live.Grade);
             live.Fee = TrailRules.Fee(Kind, Flags, live.Profile.AreaM2);
             live.CanPay = TrailRules.CanPay(m_Trails.CityMoney, live.Fee);
-            live.SkiersPerDay = TrailRules.Capacity(live.Profile.Band, Kind, Flags, live.Profile.AreaM2);
+            live.SkiersPerDay = TrailRules.Capacity(live.Band, Kind, Flags, live.Profile.AreaM2);
             float[] arc = TrailRules.Arc(shape.Pos);
             float2 mid = TrailRules.PointAt(shape.Pos, arc, arc[arc.Length - 1] * 0.5f);
             live.HasGate = m_Ownership.TryNearestGateEntity(mid, out _, out float d) && d <= SkiRunOwnershipSystem.TetherMeters;
@@ -725,16 +731,9 @@ namespace SkiResortMod.Systems
                 SlopeBand band;
                 float grade;
                 bool rated = HoverIsBowl ? m_Trails.RateBowl(best, out band, out grade) : m_Trails.RateRing(shape, out band, out grade);
-                if (rated)
-                {
-                    HoverBand = band;
-                    HoverGrade = grade;
-                }
-                else
-                {
-                    HoverBand = HoverProfile.Band;
-                    HoverGrade = HoverProfile.MaxGrade;
-                }
+                TrailRules.RatingShown(HoverProfile, rated, band, grade, out SlopeBand shownBand, out float shownGrade);
+                HoverBand = shownBand;
+                HoverGrade = shownGrade;
             }
             HoverHasName = EntityManager.HasComponent<SkiRunName>(best);
             HoverName = HoverHasName ? EntityManager.GetComponentData<SkiRunName>(best) : default;

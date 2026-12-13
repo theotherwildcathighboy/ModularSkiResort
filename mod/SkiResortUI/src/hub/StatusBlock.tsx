@@ -500,6 +500,7 @@ export function StatusBlock({ statusRef, problemsRef }: {
                 <>
                   <ProblemIconEl p={b.row} />
                   <div className={styles.problemText}><BandText b={b} t={t} /></div>
+                  {(click === "lift" || click === "sign") && <Glyph src="Media/Game/Icons/MapMarker.svg" className={cx(styles.problemShow, styles.glyphDimTone)} />}
                 </>
               );
               return (

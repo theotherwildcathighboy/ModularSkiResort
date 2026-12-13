@@ -28,7 +28,7 @@ import { LIFT_FEED, LIFT_STATUS, NULL_ENTITY, entityId, hubTriggers, liftLine$, 
 import type { LiftRiderCount, LiftRidersState, LiftRow, ProblemRow } from "../bindings";
 import { useT } from "../l10n";
 import {
-  capacityInRiders, liftFactsOf, liftKey, liftRowShown, liftTypesOf, liftLineRowShown, liftsCapacitySum, liveOf, loneStations, partnerPlaced, pickFolds, rodeToday,
+  capacityInRiders, liftFactsOf, liftKey, liftRowShown, liftTypesOf, liftLineRowShown, areaCapacityShown, liveOf, loneStations, partnerPlaced, pickFolds, rodeToday,
   skiDayOf, todaySummer,
 } from "./hubRules";
 import { NO_FOCUS, editLift$, focused$ } from "./hubState";
@@ -105,7 +105,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
     }
     return m;
   }, [problems, liftRows, selected]);
-  const capacity = liftsCapacitySum(lifts);
+  const capacity = areaCapacityShown(row ? row.capacityPerHour : null, lifts);
   const capacityRiders = capacityInRiders(lifts, summer);   // a summer total of trams only reads riders/h
   // each running lift's people in line while the line is long (0 = not shown). A lift that takes no riders shows none.
   const lineNOf = new Map<string, number>();

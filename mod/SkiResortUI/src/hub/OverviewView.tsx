@@ -25,7 +25,7 @@ import type { Translate } from "../l10n";
 import {
   bonusCapped, bonusParts, efficiencyAtFloor, factorRowsOf, gainShown, multiplierPct, scoreLabelCells, scoreTickRow, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsMissing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
   schoolFlagOf, schoolMissingOf, schoolState, scoreBarParts, varietyClosed, varietyMissing, verticalShort,
-  PATROL_HUT_HA, PATROL_RADIUS_M, patrolShown, capacityInRiders, todaySummer, diminishingPct,
+  PATROL_HUT_HA, PATROL_RADIUS_M, patrolShown, capacityInRiders, areaCapacityShown, todaySummer, diminishingPct,
 } from "./hubRules";
 import type { VarietyNeed } from "./hubRules";
 import { IconText, MissingLine } from "./iconText";
@@ -150,6 +150,7 @@ function MountainSection({ row, live, city, unrateable, areaRuns, areaLifts, t, 
   const vertical = row.verticalM >= 0
     ? <><span className={styles.valueLead}>{t(HUB_LOC.mountainVerticalLabel)}</span><Num value={row.verticalM} unit={Unit.Height} /></> : DASH;
   const f = mountainFacts(areaRuns, areaLifts, LIFT_TYPE_IDS);
+  const cap = areaCapacityShown(row.capacityPerHour, areaLifts);   // the one number the Lifts view shows too (E1)
   const patrolPct = patrolShown(live);   // -1 = the Mountain hazards switch is off
   const rows = (
     <>
@@ -179,7 +180,7 @@ function MountainSection({ row, live, city, unrateable, areaRuns, areaLifts, t, 
       />
       <InfoLine
         label={t(HUB_LOC.mountainCapacity)}
-        value={row.capacityPerHour >= 0 ? (capacityInRiders(areaLifts, todaySummer(live)) ? <LocText entry={HUB_FMT.capacityValueRiders} args={{ CAP: numArg(row.capacityPerHour, Unit.Integer) }} /> : <LocText entry={HUB_FMT.capacityValue} args={{ CAP: numArg(row.capacityPerHour, Unit.Integer) }} />) : DASH}
+        value={cap >= 0 ? (capacityInRiders(areaLifts, todaySummer(live)) ? <LocText entry={HUB_FMT.capacityValueRiders} args={{ CAP: numArg(cap, Unit.Integer) }} /> : <LocText entry={HUB_FMT.capacityValue} args={{ CAP: numArg(cap, Unit.Integer) }} />) : DASH}
         tip={t(HUB_LOC.liftsTotalCapacityTip)}
       />
       <InfoLine

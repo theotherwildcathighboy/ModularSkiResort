@@ -80,13 +80,34 @@ namespace SkiTestBridge
                     reset = true;
                 }
             }
+            // The mod keeps its own run snow (m_RunSnow, up to 4,096 frames per snapshot, and a cat track's made snow) beside the game's
+            // texture; DebugReset leaves it at the winter value, so July rows stayed open at 150+ cm. With the snow removed, set it to the summer
+            // state too (runSnow {cm: 0}; "runSnow": false in the args skips it). Bridge only: no player path reads this op.
+            int runEntries = -1, trackPacks = -1;
+            bool setRunSnow = reset && (args["runSnow"] == null || (bool)args["runSnow"]);
+            if (setRunSnow)
+            {
+                try
+                {
+                    JObject rs = RunSnowSetCommand(new JObject { ["cm"] = 0f });
+                    runEntries = (int)rs["runEntries"];
+                    trackPacks = (int)rs["trackPacks"];
+                }
+                catch (Exception e)
+                {
+                    Mod.Log.Warn($"summer: the run snow could not be set to the summer state: {e.Message}");
+                }
+            }
             Mod.Log.Info($"summer: advanced {days} game day(s) (months) from month {fromMonth + 1} to {toMonth + 1}, climate overrides off, " +
-                         $"snow removed {reset}. Never save after this op.");
+                         $"snow removed {reset}, mod run snow set to 0 cm ({runEntries} run entr(ies), {trackPacks} cat track pack(s); -1 = not set). Never save after this op.");
             return new JObject
             {
                 ["before"] = before,
                 ["daysAdvanced"] = days,
                 ["snowRemoved"] = reset,
+                ["runSnowSet"] = runEntries >= 0,
+                ["runEntries"] = runEntries,
+                ["trackPacks"] = trackPacks,
                 ["after"] = CalendarState(),
                 ["note"] = "the season shows in the climate after the next sim frames; never save after this op",
             };
