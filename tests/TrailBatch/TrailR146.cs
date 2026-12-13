@@ -1,6 +1,6 @@
-// the PIPELINE idiom "Runtime snow renderers get ambient light. Use SetupSnowRenderer" as a source gate.
+// The PIPELINE idiom "Runtime snow renderers get ambient light. Use SetupSnowRenderer" as a source gate.
 //   TB-R146a  mod code writes `lightProbeUsage =` in TrailRibbonSystem.Render.cs only (SetupSnowRenderer); any other runtime renderer
-//             that set its own probe usage (Off) would light its snow by the sun alone again (tan at dusk, dark at night, r144)
+//             that set its own probe usage (Off) would light its snow by the sun alone again (tan at dusk, dark at night)
 //   TB-R146b  that one write exists (the gate is not vacuous)
 
 using System;

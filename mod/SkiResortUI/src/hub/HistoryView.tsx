@@ -364,7 +364,7 @@ export function HistoryView(): JSX.Element {
     <>
       <InfoLine
         header
-        // "last full month", never a past month's name on this month's page ("GUESTS, JUNE" on a July page)
+        // "last month" (the last full month), never a past month's name on this month's page ("GUESTS, JUNE" on a July page)
         label={yoy.now ? t(HUB_LOC.historyHeadGuests) : t(HUB_LOC.historyGuests)}
         value={yoy.now ? (
           <div className={styles.histHeadValue}>

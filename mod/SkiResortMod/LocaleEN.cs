@@ -2557,8 +2557,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.HISTORY_MONTH", "{MONTH} {YEAR}" },
                 { "SkiResort.Hub.HISTORY_SEASON", "Ski season {FROM}/{TO}" },
                 { "SkiResort.Hub.HISTORY_SEASON_YEAR", "Ski season {YEAR}" },
-                { "SkiResort.Hub.HISTORY_HEAD[Guests]", "Guests, last full month" },
-                { "SkiResort.Hub.HISTORY_HEAD[Net]", "Net, last full month" },
+                { "SkiResort.Hub.HISTORY_HEAD[Guests]", "Guests, last month" },
+                { "SkiResort.Hub.HISTORY_HEAD[Net]", "Net, last month" },
                 { "SkiResort.Hub.HISTORY_TIP[Before]", "{MONTH} {YEAR}: {N}" },
                 // The History view's "This season so far" block (hubText.ts mirrors them)
                 { "SkiResort.Hub.HISTORY_SEASON[Head]", "This season so far" },

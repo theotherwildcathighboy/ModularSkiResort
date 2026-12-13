@@ -1394,7 +1394,7 @@ const R143 = [];
 
 // r146 hub wave 5 (truth and polish from the r140 check): the capacity totals (base Lift 2 without power, the long line with it running),
 // "No power" in Today, the island lift's short warning with its map marker, October's off-season line, the summer price line (tram / off),
-// the receipt's diminishing factor, the Finances spending row, History's "last full month" heads and 3-letter months, a closed lift's
+// the receipt's diminishing factor, the Finances spending row, History's "last month" heads and 3-letter months, a closed lift's
 // riders, the footer without an empty BUILD lead, the family tab's own highlight. `--list=r146` picks this list (the "before" set is the
 // same list against the parent build).
 const R146 = [];

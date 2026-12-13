@@ -720,8 +720,8 @@ export const HUB_LOC = {
   historyCurrentSeason: ["SkiResort.Hub.HISTORY[CurrentSeason]", "So far this season"],
   historyGap: ["SkiResort.Hub.HISTORY[Gap]", "Nothing recorded"],
   /* the History heads name the last full month, never a past month on this month's page */
-  historyHeadGuests: ["SkiResort.Hub.HISTORY_HEAD[Guests]", "Guests, last full month"],
-  historyHeadNet: ["SkiResort.Hub.HISTORY_HEAD[Net]", "Net, last full month"],
+  historyHeadGuests: ["SkiResort.Hub.HISTORY_HEAD[Guests]", "Guests, last month"],
+  historyHeadNet: ["SkiResort.Hub.HISTORY_HEAD[Net]", "Net, last month"],
   /* a chart head before its first whole month */
   historyNoData: ["SkiResort.Hub.HISTORY[NoData]", "No data yet"],
   historyTipYoy: ["SkiResort.Hub.HISTORY_TIP[Yoy]", "Year over year."],
