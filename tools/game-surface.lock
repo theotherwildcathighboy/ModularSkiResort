@@ -485,6 +485,7 @@ type Game.Prefabs.NetData struct b001b7922d m_NodeArchetype:EntityArchetype m_Ed
 type Game.Prefabs.NetFencePrefab class 18c9284188
 type Game.Prefabs.NetGeometryData struct 25b15b1737 burst:r:PanoramaSystem,TrailSignSystem m_NodeCompositionArchetype:EntityArchetype m_EdgeCompositionArchetype:EntityArchetype m_AggregateType:Entity m_StyleType:Entity m_SurfaceType:Entity m_DefaultHeightRange:Bounds1 m_ElevatedHeightRange:Bounds1 m_DefaultSurfaceHeight:Bounds1 m_EdgeLengthRange:Bounds1 m_MergeLayers:Layer m_IntersectLayers:Layer m_Flags:GeometryFlags m_DefaultWidth:float m_ElevatedWidth:float m_ElevatedLength:float m_MinNodeOffset:float m_ElevationLimit:float m_MaxSlopeSteepness:float m_Hanging:float
 type Game.Prefabs.NetInitializeSystem class 158eae60da
+type Game.Prefabs.NetInvertMode enum de06608a35 Never=0 LefthandTraffic=1 RighthandTraffic=2 Always=3
 type Game.Prefabs.NetPrefab class e7f1a743c4
 type Game.Prefabs.NetStatusInfomodePrefab class 9f6728e95e
 type Game.Prefabs.NetStatusType enum e74c432e2b Wear=0 TrafficFlow=1 NoisePollutionSource=2 AirPollutionSource=3 TrafficVolume=4 LowVoltageFlow=5 HighVoltageFlow=6 PipeWaterFlow=7 PipeSewageFlow=8 OilFlow=9 LeisureProvider=10 BicycleLanes=11 BicycleTrafficVolume=12
@@ -559,6 +560,7 @@ type Game.Prefabs.SubLane struct afefe17a64 m_Prefab:Entity m_Curve:Bezier4x3 m_
 type Game.Prefabs.SubMesh struct 8191983f2e m_SubMesh:Entity m_Position:float3 m_Rotation:quaternion m_Flags:SubMeshFlags m_LocaleFlags:LocaleMeshFlags m_RandomSeed:ushort
 type Game.Prefabs.SubMeshFlags enum 1f87bd2df5 RequireSafe=1 RequireLevelCrossing=2 RequireChild=4 RequireTeen=8 RequireAdult=16 RequireElderly=32 RequireDead=64 RequireStump=128 RequireEmpty=256 RequireFull=512 RequireEditor=1024 RequireClear=2048 RequireTrack=4096 IsStackStart=8192 IsStackMiddle=16384 IsStackEnd=32768 RequireLeftHandTraffic=65536 RequireRightHandTraffic=131072 DefaultMissingMesh=262144 RequirePartial1=524288 RequirePartial2=1048576 HasTransform=2097152 RequireForward=4194304 RequireBackward=8388608 OutlineOnly=16777216
 type Game.Prefabs.SubMeshGroup struct 329750dbf1 m_SubGroupCount:int m_SubMeshRange:int2 m_Flags:MeshGroupFlags
+type Game.Prefabs.SubNet struct 480077f1bf m_Prefab:Entity m_Curve:Bezier4x3 m_NodeIndex:int2 m_ParentMesh:int2 m_InvertMode:NetInvertMode m_Upgrades:CompositionFlags m_Snapping:bool2
 type Game.Prefabs.SubObject struct 0d46ec6307 m_Prefab:Entity m_Flags:SubObjectFlags m_Position:float3 m_Rotation:quaternion m_ParentIndex:int m_GroupIndex:int m_Probability:int m_Age:float m_ColorVariationNumber:byte
 type Game.Prefabs.SubObjectFlags enum 1d76811889 AnchorTop=1 AnchorCenter=2 RequireElevated=16 RequireOutsideConnection=32 RequireDeadEnd=64 RequireOrphan=128 OnGround=256 WaterwayCrossing=512 NotWaterwayCrossing=1024 EdgePlacement=4096 MiddlePlacement=8192 AllowCombine=16384 CoursePlacement=32768 FlipInverted=65536 StartPlacement=131072 EndPlacement=262144 MakeOwner=1048576 OnMedian=2097152 FixedPlacement=4194304 PreserveShape=8388608 EvenSpacing=16777216 SpacingOverride=33554432 OnAttachedParent=67108864 PreserveAge=134217728
 type Game.Prefabs.SurfaceData struct ecdda11976

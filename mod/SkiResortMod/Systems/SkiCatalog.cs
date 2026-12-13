@@ -335,7 +335,8 @@ namespace SkiResortMod.Systems
         public readonly float PadBackLocalZ;
 
         /// <summary>The LV stub (the station's own SkiLiftMarkerLV edge, the only way it takes power, PIPELINE §6), prefab-local, curve
-        /// a and d. Base stations only: FG (6, 0, -7.5) -> (6, 0, -10.5), DQ / gondola (-6, 0, -11.5) -> (-6, 0, -14.5), tram (-12, 0, -9)
+        /// a and d. Base stations only: FG (5.7, 0, 4.5) -> (5.7, 0, 1.5) (1.1; 1.0.x shipped (6, 0, -7.5) -> (6, 0, -10.5), and
+        /// LvStubMoveSystem moves old saves), DQ / gondola (-6, 0, -11.5) -> (-6, 0, -14.5), tram (-12, 0, -9)
         /// -> (-12, 0, -12). NaN on the tops (no LV stub, no Transformer). StationLvMarkerSystem marks it on a ghost. LiftBatch LV-6 compares
         /// it with the mirror: move the stub in the prefab and this row in the same commit.</summary>
         public float3 LvStubLocalA { get; private set; } = new float3(float.NaN);
@@ -1036,7 +1037,7 @@ namespace SkiResortMod.Systems
                     // Per-row stub tip. The DQ / gondola / tram rows are Expected (the prefabs are game-side and mirrored. CT-12 costs
                     // 125,000 / 65,000 / 190,000 / 110,000 / 300,000 / 190,000 equal the mirror).
                     // The last number: StationDef.PadBackLocalZ (the pad's back edge; NaN = keeps the slope).
-                    Station(lifts, Names.StationFixedGripBase, StationRole.Base, FixedGrip.Id, new float3(0f, 3.55f, 0.2f), StubTipLocalZ, 60000, "baseStation", true, 5.84f, 12f, -24f).WithLvStub(new float3(6f, 0f, -7.5f), new float3(6f, 0f, -10.5f)).WithRopeAnchorZ(-7.025f),
+                    Station(lifts, Names.StationFixedGripBase, StationRole.Base, FixedGrip.Id, new float3(0f, 3.55f, 0.2f), StubTipLocalZ, 60000, "baseStation", true, 5.84f, 12f, -24f).WithLvStub(new float3(5.7f, 0f, 4.5f), new float3(5.7f, 0f, 1.5f)).WithRopeAnchorZ(-7.025f),
                     Station(lifts, Names.StationFixedGripTop, StationRole.Top, FixedGrip.Id, new float3(0f, 3.75f, 0f), StubTipLocalZ, 30000, "topStation", true, 5.24f, 12f, nan).WithRopeAnchorZ(-5.025f),
                     Station(lifts, Names.StationDetachableBase, StationRole.Base, "detachable", new float3(0f, 3.70f, 9.60f), -16f, 125000, "baseStationDetachable", true, 3.70f, 16f, -28f).WithLvStub(new float3(-6f, 0f, -11.5f), new float3(-6f, 0f, -14.5f)).WithRopeAnchorZ(-11.125f),
                     Station(lifts, Names.StationDetachableTop, StationRole.Top, "detachable", new float3(0f, 3.70f, 5.60f), -16f, 65000, "topStationDetachable", true, 3.70f, 16f, -16f).WithRopeAnchorZ(-12.125f),
