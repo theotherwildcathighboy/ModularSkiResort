@@ -772,14 +772,14 @@ namespace SkiResortMod.Systems
 
         /// <summary>The model's A with <paramref name="lodges"/> active A-frame lodges, everything else as in <paramref name="r"/> (the
         /// problems' "if fixed" numbers: IfOneLodge). Clamp before rounding. Formula: r.AOpen − r.LodgeApplied + LodgeBaseOf(n) × the
-        /// A-frame's season share (SummerLodgeShare in summer mode, else 1). It uses no base × share reconstruction, so a summer area with
-        /// no lodge keeps its value whatever LodgeShare the Result reports.</summary>
+        /// A-frame's season share (SkiResortScore.SeasonLodgeShare: OffSeasonLodgeShare off-season, SummerLodgeShare in summer mode, else 1).
+        /// It uses no base × share reconstruction, so a summer area with no lodge keeps its value whatever LodgeShare the Result reports.</summary>
         public static int AttractionWithLodges(in SkiResortScore.Result r, int lodges)
         {
             if (lodges <= 0)
                 return 0;
             bool summer = (r.Flags & SkiResortScore.ScoreFlags.SummerMode) != 0;
-            double share = summer ? SkiResortScore.SummerLodgeShare : 1.0;
+            double share = SkiResortScore.SeasonLodgeShare(summer, (r.Flags & SkiResortScore.ScoreFlags.OffSeason) != 0);
             return AttractionWithLodgeApplied(in r, SkiResortScore.LodgeBaseOf(lodges) * share);
         }
 
@@ -804,12 +804,14 @@ namespace SkiResortMod.Systems
         /// <summary>The model's A with the area's lodge ladder replaced by the ladder over <paramref name="lodges"/>
         /// (SkiResortScore.LodgeBase in the Result's season), everything else as in <paramref name="r"/>. The SummitLodgeNotLiftServed row's
         /// "if fixed": the caller passes the area's active lodges with every row that counts more summit-served marked served. Winter mu is 1
-        /// for every lodge, so a winter Result gives r's own A back (no gain). Main thread (the ladder's static scratch).</summary>
+        /// for every lodge, so a winter Result gives r's own A back (no gain); so does an off-season one (OffSeasonLodgeShare of the winter
+        /// base, which no summit service changes). Main thread (the ladder's static scratch).</summary>
         public static int AttractionWithLadder(in SkiResortScore.Result r, List<SkiResortScore.LodgeInput> lodges)
         {
             bool summer = (r.Flags & SkiResortScore.ScoreFlags.SummerMode) != 0;
-            SkiResortScore.LodgeBase(lodges, summer, out double applied, out int _, out double _);
-            return AttractionWithLodgeApplied(in r, applied);
+            bool off = (r.Flags & SkiResortScore.ScoreFlags.OffSeason) != 0;
+            double winter = SkiResortScore.LodgeBase(lodges, summer && !off, out double applied, out int _, out double _);
+            return AttractionWithLodgeApplied(in r, off ? winter * SkiResortScore.OffSeasonLodgeShare : applied);
         }
 
         /// <summary>The band a planned trail counts under in the planner's band counts (QuickRunsShown: the totals line, each lift row

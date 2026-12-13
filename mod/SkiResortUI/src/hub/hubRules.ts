@@ -7,7 +7,7 @@
  */
 import type { Entity } from "cs2/utils";
 import {
-  BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_SERVICE, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, SKI_DAY_LIMIT, SKI_DAY_STATE,
+  BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_SERVICE, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, LODGE_SEASON, SKI_DAY_LIMIT, SKI_DAY_STATE,
   TICKET_GATE, TRAIL_KIND, TRIP_PLANNER_UNKNOWN, entityId, sameEntity,
 } from "../bindings";
 import type {
@@ -319,11 +319,24 @@ export function resultVariant(live: ResortLive | null): ResultVariant {
   return live && live.lodgesActive === 0 && !(live.lodgesOffSeason > 0) ? "noLodge" : "result";
 }
 
+export type LodgeBaseLabelKey = "receiptLodgeBaseNone" | "receiptLodgeBaseClosed" | "receiptLodgeBaseHalf" | "receiptLodgeBase" |
+  "receiptLodgeBaseSpring" | "receiptLodgeBaseFall" | "receiptLodgeBaseQuiet" | "receiptLodgeBaseTrailsClosed";
+
 /** The lodge base row's label key (HUB_LOC): none active -> "no lodge", or "lodges closed" while the resort closed them for the
- *  off-season; the summer share otherwise. */
-export function lodgeBaseLabelKey(live: ResortLive | null): "receiptLodgeBaseNone" | "receiptLodgeBaseClosed" | "receiptLodgeBaseHalf" | "receiptLodgeBase" {
+ *  off-season; otherwise the lodge season C# names (contract 103 lodgeSeason: the summer share, or the off-season one by its season,
+ *  never "summer" in the fall). An unknown season (-1) reads the summer flag, as before contract 103. */
+export function lodgeBaseLabelKey(live: ResortLive | null): LodgeBaseLabelKey {
   if (live && live.lodgesActive === 0) return live.lodgesOffSeason > 0 ? "receiptLodgeBaseClosed" : "receiptLodgeBaseNone";
-  return live && live.summer ? "receiptLodgeBaseHalf" : "receiptLodgeBase";
+  if (!live) return "receiptLodgeBase";
+  switch (live.lodgeSeason) {
+    case LODGE_SEASON.Full: return "receiptLodgeBase";
+    case LODGE_SEASON.Summer: return "receiptLodgeBaseHalf";
+    case LODGE_SEASON.Spring: return "receiptLodgeBaseSpring";
+    case LODGE_SEASON.Autumn: return "receiptLodgeBaseFall";
+    case LODGE_SEASON.SummerQuiet: return "receiptLodgeBaseQuiet";
+    case LODGE_SEASON.Winter: return "receiptLodgeBaseTrailsClosed";
+    default: return live.summer ? "receiptLodgeBaseHalf" : "receiptLodgeBase";
+  }
 }
 
 export type StatusWord = "open" | "partly" | "closed";

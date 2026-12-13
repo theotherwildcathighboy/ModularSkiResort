@@ -219,6 +219,7 @@ const ENUM_PAIRS = [
   ["RESORT_STATUS", "Systems/HubRules.cs", "ResortStatus"],
   ["OPEN_STATE", "Systems/HubRules.cs", "RunOpenState"],
   ["SEASON_HINT", "Systems/HubRules.cs", "SeasonHint"],
+  ["LODGE_SEASON", "Systems/SkiResortScore.cs", "LodgeSeason"],  // contract 103
   ["NEXT_STEP", "Systems/HubRules.cs", "NextStepKind"],
   ["LIFT_STATUS", "Systems/HubRules.cs", "HubLiftStatus"],
   ["RUN_GUN_WHY", "Systems/HubRules.cs", "RunGunWhy"],

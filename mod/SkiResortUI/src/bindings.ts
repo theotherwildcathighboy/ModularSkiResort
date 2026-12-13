@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 102;
+export const HUB_CONTRACT = 103;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -103,6 +103,9 @@ export const OPEN_STATE = { None: -1, Closed: 0, Partly: 1, Open: 2 } as const;
 
 /** ResortLive.seasonHint. C# HubRules SeasonHint. */
 export const SEASON_HINT = { None: 0, SnowSeason: 1, SnowGunsOnly: 2, Thawing: 3, WaitingForSnow: 4, TooWarm: 5, GatingOff: 6, ClosedForSummer: 7 } as const;
+
+/** ResortLive.lodgeSeason (contract 103). C# SkiResortScore.LodgeSeason: Spring, Autumn, SummerQuiet and Winter are the off-season. */
+export const LODGE_SEASON = { Full: 0, Summer: 1, Spring: 2, Autumn: 3, SummerQuiet: 4, Winter: 5 } as const;
 
 /** ResortLive.nextStep. C# HubRules NextStepKind. */
 export const NEXT_STEP = { Done: 0, Lodge: 1, Lift: 2, Run: 3 } as const;
@@ -1353,6 +1356,9 @@ export interface ResortLive {
   /** Contract 102: of liftsCounted, the lifts held for the season while every trail is closed (C# Result.LiftsHeld): they add nothing
    *  to the score. The receipt's "Not counted" line names them. -1 unknown. */
   liftsHeld: number;
+  /** Contract 103: the lodge base's season (C# SkiResortScore.LodgeSeason, LODGE_SEASON): the receipt's label names it; spring,
+   *  autumn, a quiet summer and a closed winter draw the off-season share of the winter base. -1 unknown. */
+  lodgeSeason: number;
 }
 
 /** Contract 77: one factor row of the Welcome Sign's own efficiency, as the game's Efficiency section lists it. `factor` is the

@@ -580,6 +580,10 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 103 (season lodge base): `ResortLive` appends `lodgeSeason`: the season of the lodge base (SkiResortScore.LodgeSeason).
+  0 is full and 1 is summer with a lift running. 2 is spring, 3 is the fall, 4 is summer with no lift running, 5 is a winter
+  with no counted run. Seasons 2-5 draw OffSeasonLodgeShare of the winter base. The receipt label names the season. -1 is
+  unknown. Every path writes it.
 - 102 (r152 season hold): `ResortLive` appends `liftsHeld`: of `liftsCounted`, the lifts held for the season while every trail is
   closed (SkiResortScore Result.LiftsHeld, SkiResortScore.LiftAdds). They add nothing to the score. The receipt's Lifts row names them
   ("Not counted: N off-season"). -1 unknown. Every path writes it.

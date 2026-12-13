@@ -36,6 +36,85 @@ namespace ResortBatch
             Properties();
             NoThrow();
             SeasonHold();
+            OffSeason();
+        }
+
+        /// <summary>OS: the off-season lodge base (October and August read 76 from a lodge base 54 with every chairlift held, the receipt
+        /// said "in summer" in October). In summer mode the calendar decides: the summer with a lift running for sightseers keeps the summer
+        /// mu; spring, the fall, a summer with no lift running and a closed winter draw OffSeasonLodgeShare (0.25) of the winter base.
+        /// An Unknown calendar keeps the rule before it. Literal oracles (Area(2): two A-frames, winter base 24).</summary>
+        private static void OffSeason()
+        {
+            const string w = "score-off-season";
+            int tram = -1;
+            for (int i = 0; i < SkiCatalog.Lifts.Count; i++)
+                if (SkiCatalog.Lifts[i].Id == "tram")
+                    tram = i;
+            var summerRuns = WithOpen(Medium(), 0);
+            var held = new List<Score.LiftInput>();
+            for (int i = 0; i < 3; i++)
+                held.Add(new Score.LiftInput { Complete = true, Powered = true, SeasonHeld = true });
+            var withTram = new List<Score.LiftInput>(held) { new Score.LiftInput { Complete = true, Powered = true, TypeIndex = tram } };
+            Score.AreaInput At(Score.CalendarSeason c) { Score.AreaInput a = Area(2); a.Calendar = c; return a; }
+
+            Check(Score.OffSeasonLodgeShare == 0.25, w + " OS0", "the off-season share is a quarter of the winter base");
+            Score.Result fall = Score.Compute(At(Score.CalendarSeason.Autumn), summerRuns, held, null);
+            Check(fall.Attraction == 6 && fall.LodgeApplied == 6.0 && fall.LodgeBase == 24.0 && fall.LodgeShare == 0.25 &&
+                  fall.LodgeSeason == Score.LodgeSeason.Autumn && (fall.Flags & Score.ScoreFlags.OffSeason) != 0 &&
+                  (fall.Flags & Score.ScoreFlags.SummerMode) != 0, w + " OS1",
+                  $"the fall, every lift held: lodges 24 x 0.25 = 6, Attraction 6 (got {fall.Attraction}, applied {fall.LodgeApplied}, {fall.LodgeSeason})");
+            Score.Result sight = Score.Compute(At(Score.CalendarSeason.Summer), summerRuns, withTram, null);
+            Check(sight.Attraction == 34 && sight.LodgeApplied == 12.0 && sight.LodgeSeason == Score.LodgeSeason.Summer &&
+                  (sight.Flags & Score.ScoreFlags.OffSeason) == 0, w + " OS2",
+                  $"summer with the tram running: the summer mu (12) and the SH3 value 34 (got {sight.Attraction}, {sight.LodgeApplied}, {sight.LodgeSeason})");
+            Score.Result quiet = Score.Compute(At(Score.CalendarSeason.Summer), summerRuns, held, null);
+            Check(quiet.Attraction == 6 && quiet.LodgeSeason == Score.LodgeSeason.SummerQuiet && (quiet.Flags & Score.ScoreFlags.OffSeason) != 0, w + " OS3",
+                  $"summer with no lift running: off-season, 6 (got {quiet.Attraction}, {quiet.LodgeSeason})");
+            Score.Result spring = Score.Compute(At(Score.CalendarSeason.Spring), summerRuns, withTram, null);
+            // 6 + 4 x sqrt(30) = 27.9089 -> 28: the tram still counts, the lodges draw the off-season share
+            Check(spring.Attraction == 28 && spring.LodgeSeason == Score.LodgeSeason.Spring && spring.LiftsApplied == 30.0, w + " OS4",
+                  $"spring with the tram running: lodges 6 + 4 x sqrt 30 = 28 (got {spring.Attraction}, {spring.LodgeSeason})");
+            Score.Result closedWinter = Score.Compute(At(Score.CalendarSeason.Winter), summerRuns, held, null);
+            Check(closedWinter.Attraction == 6 && closedWinter.LodgeSeason == Score.LodgeSeason.Winter, w + " OS5",
+                  $"a winter with no counted run: off-season, 6 (got {closedWinter.Attraction}, {closedWinter.LodgeSeason})");
+            Score.Result unknown = Score.Compute(Area(2), summerRuns, held, null);
+            Check(unknown.Attraction == 12 && unknown.LodgeSeason == Score.LodgeSeason.Summer && (unknown.Flags & Score.ScoreFlags.OffSeason) == 0, w + " OS6",
+                  $"an unknown calendar keeps the summer share (the SH2 value 12; got {unknown.Attraction}, {unknown.LodgeSeason})");
+            Score.Result open = Score.Compute(Area(2), Medium(), Lifts(3), null);
+            Score.Result openFall = Score.Compute(At(Score.CalendarSeason.Autumn), Medium(), Lifts(3), null);
+            Check(open.Equals(openFall) && openFall.LodgeSeason == Score.LodgeSeason.Full, w + " OS7",
+                  "an area open for skiing: the calendar changes nothing, bit for bit (Full)");
+            // the explicit ladder equals the closed form off-season
+            Score.AreaInput listed = At(Score.CalendarSeason.Autumn);
+            listed.Lodges = new List<Score.LodgeInput> { new Score.LodgeInput { LodgeIndex = 0 }, new Score.LodgeInput { LodgeIndex = 0 } };
+            Score.Result fallList = Score.Compute(listed, summerRuns, held, null);
+            Check(fallList.LodgeApplied == 6.0 && fallList.LodgeExtraApplied == 1.0 && fallList.Attraction == 6 && fallList.LodgeBestIndex == 0, w + " OS8",
+                  $"the ladder off-season: 24 x 0.25 = 6, the extra 4 x 0.25 = 1 (got {fallList.LodgeApplied}, {fallList.LodgeExtraApplied})");
+            Score.Result bump = fall;
+            bump.LodgeSeason = Score.LodgeSeason.Spring;
+            Check(!fall.Equals(bump), w + " OS9", "Equals compares LodgeSeason");
+            Check(HubRules.AttractionWithLodges(in fall, 1) == 5 && HubRules.AttractionWithLodges(in unknown, 1) == 10, w + " OS10",
+                  "the 'if one lodge' number off-season: 20 x 0.25 = 5; summer 20 x 0.5 = 10");
+
+            // the calendar
+            float ws = 11f / 12f, we = 14f / 12f;   // the calendar winter, December to February
+            Check(Score.CalendarSeasonOf("SeasonSummer", 0.04f, ws, we) == Score.CalendarSeason.Summer &&
+                  Score.CalendarSeasonOf("SeasonWinter", 0.54f, ws, we) == Score.CalendarSeason.Winter, w + " OS11",
+                  "a vanilla season name decides (summer in January on a southern map, winter in July)");
+            Check(Score.CalendarSeasonOf(null, 0.04f, ws, we) == Score.CalendarSeason.Winter && Score.CalendarSeasonOf("", 0.29f, ws, we) == Score.CalendarSeason.Spring &&
+                  Score.CalendarSeasonOf("SeasonSpring", 0.54f, ws, we) == Score.CalendarSeason.Summer &&
+                  Score.CalendarSeasonOf("SeasonAutumn", 0.79f, ws, we) == Score.CalendarSeason.Autumn &&
+                  Score.CalendarSeasonOf(null, 0.95f, ws, we) == Score.CalendarSeason.Winter, w + " OS12",
+                  "any other name reads the winter window: January winter, April spring, July summer, October fall, mid-December winter");
+            Check(Score.CalendarSeasonOf(null, 0.96f, 5f / 12f, 8f / 12f) == Score.CalendarSeason.Summer &&
+                  Score.CalendarSeasonOf(null, 0.54f, 5f / 12f, 8f / 12f) == Score.CalendarSeason.Winter, w + " OS13",
+                  "a June winter: December is summer, July winter");
+            Check(Score.CalendarSeasonOf(null, float.NaN, ws, we) == Score.CalendarSeason.Unknown &&
+                  Score.CalendarSeasonOf(null, 0.5f, float.PositiveInfinity, we) == Score.CalendarSeason.Unknown, w + " OS14", "non-finite input: Unknown");
+            Check(Score.LodgeSeasonOf(false, Score.CalendarSeason.Autumn, false) == Score.LodgeSeason.Full &&
+                  Score.LodgeSeasonOf(true, Score.CalendarSeason.Unknown, false) == Score.LodgeSeason.Summer &&
+                  !Score.IsOffSeason(Score.LodgeSeason.Full) && !Score.IsOffSeason(Score.LodgeSeason.Summer) && Score.IsOffSeason(Score.LodgeSeason.SummerQuiet),
+                  w + " OS15", "LodgeSeasonOf: open for skiing Full; unknown Summer; only the off-season ones are IsOffSeason");
         }
 
         /// <summary>SH: the season hold (Attraction 59-80 in October and August with every chairlift held). In summer mode a
