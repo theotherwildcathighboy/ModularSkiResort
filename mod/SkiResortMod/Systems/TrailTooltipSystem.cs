@@ -216,7 +216,7 @@ namespace SkiResortMod.Systems
             {
                 TrailProfile p = live.Profile;
                 m_Rating.value = LocalizedString.Id(Prefix + "RATING",
-                    ("BAND", Band(p.Band, p.MaxGrade)), ("SD", DisplayText.Slope(p.MaxGrade)), ("WIN", DisplayText.Length(math.min(TrailRules.GradeWindowM, p.LengthM))));
+                    ("BAND", Band(live.Band, live.Grade)), ("SD", DisplayText.Slope(live.Grade)), ("WIN", DisplayText.Length(math.min(TrailRules.GradeWindowM, p.LengthM))));
                 AddMouseTooltip(m_Rating);
                 // The drop skied (a stroke drawn uphill is skied downhill; it read "drop -232 m"), and the width
                 m_Size.value = LocalizedString.Id(Prefix + "SIZE_WIDTH",

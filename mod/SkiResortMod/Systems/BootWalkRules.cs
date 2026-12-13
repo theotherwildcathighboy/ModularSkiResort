@@ -311,6 +311,20 @@ namespace SkiResortMod.Systems
 
     public static class BootWalkRules
     {
+        /// <summary>One row of the bridge op's "facing" report (skier walk) as JSON text. A format spec next to a closing brace
+        /// in an interpolated string ({w:F2}}}) is read as the format "F2}" and writes those letters into the JSON, so every number
+        /// goes through one invariant formatter here, and a number that is not finite is written as 0.</summary>
+        public static string FacingRowJson(string body, bool home, int board, float carrierYaw, float bodyOff, float gearOff, int activity,
+            int body0, int body0I, int body1, float w)
+        {
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            string N(float v, string f) => (float.IsNaN(v) || float.IsInfinity(v) ? 0f : v).ToString(f, ci);
+            return "{\"body\":\"" + body + "\",\"home\":" + (home ? "true" : "false") + ",\"board\":" + board.ToString(ci) +
+                ",\"carrierYaw\":" + N(carrierYaw, "F0") + ",\"bodyOff\":" + N(bodyOff, "F0") + ",\"gearOff\":" + N(gearOff, "F0") +
+                ",\"activity\":" + activity.ToString(ci) + ",\"body0\":" + body0.ToString(ci) + ",\"body0I\":" + body0I.ToString(ci) +
+                ",\"body1\":" + body1.ToString(ci) + ",\"w\":" + N(w, "F2") + "}";
+        }
+
         /// <summary>Walking pace: the hidden walk's own (SkiLiftDayRules.WalkMps), so a walk of the same length takes the same frames.</summary>
         public const float WalkMps = SkiLiftDayRules.WalkMps;
 

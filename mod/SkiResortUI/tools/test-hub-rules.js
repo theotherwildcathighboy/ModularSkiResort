@@ -3415,6 +3415,15 @@ function run(srcDir) {
         eq("T-r122.6 liftsCapacitySum: the total is the sum of the capacities the rows show; '–' rows (-1) add nothing; none -> -1",
           [R.liftsCapacitySum([{ capacityPerHour: 1800 }, { capacityPerHour: -1 }, { capacityPerHour: 1200.4 }]), R.liftsCapacitySum([{ capacityPerHour: -1 }]), R.liftsCapacitySum([])],
           [3000, -1, -1]);
+        {   // E1 (r150): fractional rows. Per-row rounding read 3,003 while the C# area sum 3,001.8 reads 3,002 in the Overview
+          const frac = [{ capacityPerHour: 1000.6 }, { capacityPerHour: 1000.6 }, { capacityPerHour: 1000.6 }, { capacityPerHour: -1 }];
+          eq("T-r151.1 capacity: the Lifts view and the Overview show one number for fractional rows (the area sum, rounded once); no area row falls back to the rows' sum; none -> -1",
+            [R.liftsCapacitySum(frac), R.areaCapacityShown(3001.8, frac), R.areaCapacityShown(3001.8, frac) === R.liftsCapacitySum(frac), R.areaCapacityShown(null, frac), R.areaCapacityShown(-1, frac), R.areaCapacityShown(undefined, [])],
+            [3002, 3002, true, 3002, -1, -1]);
+          const lv = fs.readFileSync(path.join(srcDir, "hub", "LiftsView.tsx"), "utf8"), ov = fs.readFileSync(path.join(srcDir, "hub", "OverviewView.tsx"), "utf8");
+          eq("T-r151.2 both views read the capacity through areaCapacityShown",
+            [lv.includes("areaCapacityShown(row ? row.capacityPerHour : null, lifts)"), ov.includes("areaCapacityShown(row.capacityPerHour, areaLifts)")], [true, true]);
+        }
       }
       const ord = (ns) => R.trailListOrder(ns.map((n, i) => ({ number: n, k: i }))).map((r) => `${r.number}:${r.k}`);
       eq("T-r117.2 trailListOrder: numbered trails by number (7 before 10), unnumbered (cat tracks, 0) after in C#'s order; the view sorts with it",

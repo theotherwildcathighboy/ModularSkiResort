@@ -65,6 +65,7 @@ namespace LiftBatch
             CarryTop(check);   // r22
             Stagger(check);    // r22
             LotsAndRetry(check);
+            FacingJson(check);
         }
 
         private static WalkBox Box(float x, float z, float hx, float hz, float yawDeg = 0f)
@@ -925,6 +926,34 @@ namespace LiftBatch
                 tries++;
             check(tries == BootWalkRules.WalkPlanRetries && tries >= 2, W, $"a plan with no route asks again {tries} times");
             check(!BootWalkRules.RetryWalkPlan(0, 0u), W, "no hidden walk left: no retry");
+        }
+
+        // The bridge op's "facing" rows must parse as JSON (an interpolated {w:F2}}} wrote the letters F2 into the w value and the op threw)
+        private static void FacingJson(Func<bool, string, string, bool> check)
+        {
+            const string W = "bootwalk/BW151-facing";
+            var cases = new[]
+            {
+                BootWalkRules.FacingRowJson("12:3", false, 0, 90f, 4.2f, 31.7f, 0, 4, 5, -9, 0.999f),
+                BootWalkRules.FacingRowJson("7:1", true, 2, -179.6f, 0f, 180f, 255, -9, -9, -9, -1f),
+                BootWalkRules.FacingRowJson("1:1", false, 0, float.NaN, float.PositiveInfinity, float.NegativeInfinity, 1, 0, 0, 0, float.NaN),
+            };
+            string all = "{\"drawn\":3,\"rows\":[" + string.Join(",", cases) + "]}";
+            bool parsed = true; string why = "";
+            double w0 = -99, w1 = -99, w2 = -99; bool home1 = false;
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(all);
+                var rows = doc.RootElement.GetProperty("rows");
+                w0 = rows[0].GetProperty("w").GetDouble(); w1 = rows[1].GetProperty("w").GetDouble(); w2 = rows[2].GetProperty("w").GetDouble();
+                home1 = rows[1].GetProperty("home").GetBoolean();
+                for (int i = 0; i < 3; i++)
+                    foreach (var prop in rows[i].EnumerateObject())
+                        if (prop.Name != "body" && prop.Name != "home" && prop.Value.ValueKind != System.Text.Json.JsonValueKind.Number) { parsed = false; why = prop.Name; }
+            }
+            catch (Exception e) { parsed = false; why = e.Message; }
+            check(parsed && !all.Contains("F2") && !all.Contains("F0"), W, "facing rows parse as JSON, every value a number, no format letters left: " + why);
+            check(Math.Abs(w0 - 1.0) < 1e-9 && w1 == -1.0 && w2 == 0.0 && home1, W, $"values survive: w {w0} {w1} {w2} (NaN written as 0), home {home1}");
         }
     }
 }

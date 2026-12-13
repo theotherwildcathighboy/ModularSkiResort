@@ -2703,10 +2703,17 @@ export function liftsCapacitySum(lifts: readonly LiftRow[]): number {
   let sum = 0, any = false;
   for (const l of lifts) {
     if (!l || !(l.capacityPerHour >= 0) || !Number.isFinite(l.capacityPerHour)) continue;
-    sum += Math.round(l.capacityPerHour);
+    sum += l.capacityPerHour;
     any = true;
   }
-  return any ? sum : -1;
+  return any ? Math.round(sum) : -1;   // rounded once, like the Overview's C# area sum (E1: per-row rounding read 10,793 vs 10,794)
+}
+
+/** The capacity the Lifts view and the Overview both show for one area: the C# area sum (ResortRow.capacityPerHour, -1 = none) when the
+ *  row is there, else the rows' own sum. Both views call this, so the two numbers are one number. */
+export function areaCapacityShown(areaSum: number | null | undefined, lifts: readonly LiftRow[]): number {
+  if (typeof areaSum === "number" && Number.isFinite(areaSum)) return areaSum >= 0 ? Math.round(areaSum) : -1;
+  return liftsCapacitySum(lifts);
 }
 
 /** the total reads "riders/h" instead of "skiers/h" when the lifts that carry are trams only in summer (only a sightseeing tram

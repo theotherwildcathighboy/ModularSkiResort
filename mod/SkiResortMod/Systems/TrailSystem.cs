@@ -395,8 +395,7 @@ namespace SkiResortMod.Systems
             // The band of a new trail is the area rater's on its outline ring (the catalog's and the hub's), rated once per stroke
             // end; the steepest window stays the live readout while drawing. Without terrain heights the window band stands in.
             bool ringRated = RateRing(shape, out SlopeBand ringBand, out float ringGrade);
-            SlopeBand band = ringRated ? ringBand : profile.Band;
-            float bandGrade = ringRated ? ringGrade : profile.MaxGrade;   // the grade behind the band, for the European class name
+            TrailRules.RatingShown(profile, ringRated, ringBand, ringGrade, out SlopeBand band, out float bandGrade);   // the grade behind the band: the European class name
             int day = SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear);
             Entity e = EntityManager.CreateEntity();
             EntityManager.AddComponentData(e, SkiTrail.New(kind, flags, TrailRules.DefaultStepCm, fee, day));

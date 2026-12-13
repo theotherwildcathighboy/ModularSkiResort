@@ -1268,8 +1268,8 @@ namespace SkiResortMod.Systems
                 }
                 if (shown < 12 && (db > 30f || dg > 30f || shown < 4))
                 {
-                    rows.Append(shown > 0 ? "," : "").Append(FormattableString.Invariant(
-                        $"{{\"body\":\"{c.Body.Index}:{c.Body.Version}\",\"home\":{(c.WalkKind == WalkHome ? "true" : "false")},\"board\":{c.Line.Board},\"carrierYaw\":{yc:F0},\"bodyOff\":{db:F0},\"gearOff\":{dg:F0},\"activity\":{act},\"body0\":{body0},\"body0I\":{body0i},\"body1\":{body1},\"w\":{w:F2}}}"));
+                    rows.Append(shown > 0 ? "," : "").Append(BootWalkRules.FacingRowJson(c.Body.Index + ":" + c.Body.Version, c.WalkKind == WalkHome, c.Line.Board,
+                        yc, db, dg, act, body0, body0i, body1, w));
                     shown++;
                 }
             }
