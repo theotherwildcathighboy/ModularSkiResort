@@ -173,6 +173,26 @@ namespace SkiResortMod.Systems
             return previousCount == n ? SlotPlan.Carry : SlotPlan.EvenInOrder;
         }
 
+        /// <summary>A seeded loop's offsets (from where its chairs stand) closed up in their order to the even pitch, in place: EvenInOrder
+        /// over <paramref name="offsets"/>. Why (r152): the line spawns its carriers per edge (EvenSpacing, n = (int)(L / s - 0.5) per edge,
+        /// SubObjectSystem.cs:1743), never on the bullwheel arcs or the terminal runs, so a new lift seeded as it stood kept a hole of about
+        /// two pitches per side for good (the r150 check: a new fixed-grip at 11.4 m with one 22.7 m gap per side). An even set stays put
+        /// (a restart of a loop that already ran). <paramref name="scratch"/> is reused. Returns the largest move along the loop (m); an empty
+        /// list or a length that is not positive changes nothing and returns 0.</summary>
+        public static double EvenSeeded(List<double> offsets, double length, List<double> scratch)
+        {
+            int n = offsets?.Count ?? 0;
+            if (n == 0 || scratch == null || !(length > 0.0) || double.IsInfinity(length))
+                return 0.0;
+            var into = new double[n];
+            double moved = EvenInOrder(offsets, length, into);
+            scratch.Clear();
+            scratch.AddRange(into);
+            for (int i = 0; i < n; i++)
+                offsets[i] = scratch[i];
+            return moved;
+        }
+
         /// <summary>Even offsets that keep the chairs' order around a loop of <paramref name="length"/> m: the chair at rank k (by its old
         /// offset) goes to anchor + k x length / n, the anchor the circular mean of (old offset - k x length / n), so the set moves as
         /// little as it can and an already even set stays where it is. <paramref name="into"/> is parallel to <paramref name="offsets"/>.

@@ -149,6 +149,62 @@ namespace LiftBatch
                         "ChairPinSystem no longer plans the slots with PlanSlots / EvenInOrder");
             Report.Add($"SPACE 1,254 m line ({length:F0} m loop), {oldN} chairs at 9.5 m cut to {kept.Count}: carried gaps {cMin:F1}..{cMax:F1} m " +
                        $"(median {cMed:F1}, mean {cMean:F1}); re-spaced in order {eMin:F2}..{eMax:F2} m, the largest move {moved:F1} m");
+            Seeded();
+        }
+
+        /// <summary>r152 (D-gap of the r150 check): a new lift's chairs start from where the line spawned them (the Seed plan). The line
+        /// spawns per edge (EvenSpacing, n = (int)(L / s - 0.5) per edge, SubObjectSystem.cs:1743) and nothing on the bullwheel arcs or
+        /// the terminal runs, so the seeded loop kept one hole of about two pitches per side (11.4 m pitch, one 22.7 m gap per side).
+        /// EvenSeeded closes the loop up to the even pitch in the chairs' order.</summary>
+        private static void Seeded()
+        {
+            const string W = "lr/LR-SPACE-SEED";
+            // a new fixed-grip: two 640 m sides of 2 edges each, the bullwheel half turns (2.8 m radius) and two 3 m terminal runs
+            const double edge = 320.0, s = 11.4, arc = Math.PI * 2.8, run = 3.0;
+            double side = 2 * edge;
+            double length = 2 * side + 2 * arc + 2 * run;
+            var spawn = new List<double>();
+            double at = 0.0;
+            for (int sd = 0; sd < 2; sd++)
+            {
+                for (int e = 0; e < 2; e++)
+                {
+                    int n = (int)(edge / s - 0.5);
+                    double pitch = edge / (n + 1);
+                    for (int k = 1; k <= n; k++)
+                        spawn.Add(at + e * edge + k * pitch);
+                }
+                at += side + arc + run;   // the turn: no chair on the arc or the run
+            }
+            Gaps(spawn, length, out double sMin, out double sMax, out double sMed, out _);
+            s_Check(sMax > 1.6 * sMed, W, $"the spawn shape no longer has the turn hole (median {sMed:F1}, max {sMax:F1})");
+            var seeded = new List<double>(spawn);
+            var scratch = new List<double>();
+            double moved = LiftMoverMath.EvenSeeded(seeded, length, scratch);
+            Gaps(seeded, length, out double eMin, out double eMax, out _, out _);
+            double even = length / seeded.Count;
+            s_Check(Math.Abs(eMin - even) < 1e-6 && Math.Abs(eMax - even) < 1e-6, W, $"seeded gaps {eMin:F3}..{eMax:F3} m, not all {even:F3}");
+            List<int> before = Order(spawn, length), after = Order(seeded, length);
+            bool same = before.Count == after.Count;
+            for (int i = 0; same && i < before.Count; i++)
+                same = before[i] == after[i];
+            s_Check(same, W, "the seeded chairs changed their order around the loop");
+            s_Check(moved < sMax, W, $"a seeded chair moved {moved:F1} m (more than the largest hole {sMax:F1} m)");
+            double again = LiftMoverMath.EvenSeeded(seeded, length, scratch);
+            s_Check(again < 1e-6, W, $"a loop that already ran (even) moved {again:E2} m on a restart seed");
+            var none = new List<double>();
+            s_Check(LiftMoverMath.EvenSeeded(none, length, scratch) == 0.0 && none.Count == 0, W, "no chairs: nothing written");
+            var one = new List<double> { 12.5 };
+            s_Check(LiftMoverMath.EvenSeeded(one, 0.0, scratch) == 0.0 && one[0] == 12.5, W, "a zero loop: nothing written");
+            string pin = Read("mod/SkiResortMod/Systems/ChairPinSystem.cs", W);
+            if (pin != null)
+            {
+                int seed = pin.IndexOf("if (TrySeedFromPositions(loop, PhaseOf(loop, seedTimeS), out SeedRefusal refusal))", StringComparison.Ordinal);
+                int even2 = pin.IndexOf("LiftMoverMath.EvenSeeded(loop.m_Offsets, loop.m_Length, m_SeedEven)", StringComparison.Ordinal);
+                s_Check(seed >= 0 && even2 > seed && even2 - seed < 600, W, "ChairPinSystem no longer closes a seeded loop up with EvenSeeded");
+            }
+            Report.Add($"SEED new 1,280 m fixed-grip ({length:F0} m loop), {spawn.Count} spawned chairs: gaps {sMin:F1}..{sMax:F1} m (median {sMed:F1}); " +
+                       $"closed up to {eMin:F2}..{eMax:F2} m, the largest move {moved:F1} m");
         }
 
         // ================================================================ LR-TREES
