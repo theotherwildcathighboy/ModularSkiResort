@@ -2,7 +2,7 @@
 //
 // The lodges and the stations carry dressing-kit ski racks loaded with skis and boards (SkiDressSkiRack*_<Color>, kit B). Out of season a
 // rack full of skis reads wrong. SkiRackSeasonSystem then hides each loaded rack (Game.Tools.Hidden, not saved) and stands the empty rack of
-// the same frame in its place (a never-saved prop). The empty racks are rigid copies of the loaded frames (dress_kit.py EMPTY_PROPS, R0 / W0),
+// the same frame in its place (a never-saved prop). The empty racks are rigid copies of the loaded frames (dress_kit.py EMPTY_PROPS),
 // so the frame does not move by a millimeter. The saved objects never change: an old save keeps its racks, and a load shows them loaded
 // until the first pass.
 // - KindOf: the frame of a loaded rack prefab by its name (A-frame or wall rack). The empty racks themselves and every other name: None.
@@ -22,7 +22,7 @@ namespace SkiResortMod.Systems
 
     public static class RackSeasonRules
     {
-        /// <summary>The empty A-frame rack (dress_kit R0, mesh SkiDressSkiRackEmptyB).</summary>
+        /// <summary>The empty A-frame rack (mesh SkiDressSkiRackEmptyB).</summary>
         public const string EmptyAFrame = "SkiDressSkiRackEmpty";
         /// <summary>The empty wall rack with pegs (dress_kit W0, mesh SkiDressSkiRackWallEmptyB).</summary>
         public const string EmptyWall = "SkiDressSkiRackWallEmpty";
