@@ -58,7 +58,7 @@ namespace SkiResortMod
                 // "<lift type>: <end>" for all eight stations; the tram's are terminals. The deployed .loc of the base / top station
                 // carries different texts; this source loads after it and wins.
                 { "Assets.NAME[SkiBaseStationBuilding]", "Fixed-Grip Chairlift: Base Station" },
-                { "Assets.DESCRIPTION[SkiBaseStationBuilding]", "Drive terminal. Its low-voltage hookup is the wire end at its front corner." },
+                { "Assets.DESCRIPTION[SkiBaseStationBuilding]", "Drive terminal. Its low-voltage hookup is the wire end near its power pole." },
                 { "Assets.NAME[SkiTopStationBuilding]", "Fixed-Grip Chairlift: Top Station" },
                 {
                     "Assets.DESCRIPTION[SkiTopStationBuilding]",
@@ -79,16 +79,16 @@ namespace SkiResortMod
                 { "Assets.NAME[SkiTramHV]", "Aerial Tram" },
                 { "Assets.DESCRIPTION[SkiTramHV]", "Two large cabins shuttle between the base and top terminals. Keeps running in summer for sightseers." },
                 { "Assets.NAME[SkiDQBaseStationBuilding]", "Detachable Quad Chairlift: Base Station" },
-                { "Assets.DESCRIPTION[SkiDQBaseStationBuilding]", "Drive terminal. Its low-voltage hookup is the wire end at its front corner." },
+                { "Assets.DESCRIPTION[SkiDQBaseStationBuilding]", "Drive terminal. Its low-voltage hookup is the wire end near its power pole." },
                 { "Assets.NAME[SkiDQTopStationBuilding]", "Detachable Quad Chairlift: Top Station" },
                 { "Assets.DESCRIPTION[SkiDQTopStationBuilding]", "Return terminal. Power flows up the line from the base: no hookup needed here." },
                 { "Assets.NAME[SkiGondolaBaseStationBuilding]", "Gondola: Base Station" },
-                { "Assets.DESCRIPTION[SkiGondolaBaseStationBuilding]", "Drive terminal. Its low-voltage hookup is the wire end at its front corner." },
+                { "Assets.DESCRIPTION[SkiGondolaBaseStationBuilding]", "Drive terminal. Its low-voltage hookup is the wire end near its power pole." },
                 { "Assets.NAME[SkiGondolaTopStationBuilding]", "Gondola: Top Station" },
                 { "Assets.DESCRIPTION[SkiGondolaTopStationBuilding]", "Return terminal. Power flows up the line from the base: no hookup needed here." },
                 { "Assets.NAME[SkiTramBaseStationBuilding]", "Aerial Tram: Base Terminal" },
                 // The base hosts the two cabins. Not in hubText.ts (check-bundle R4 has no pair for it).
-                { "Assets.DESCRIPTION[SkiTramBaseStationBuilding]", "Drive terminal. Its two cabins park here. Its low-voltage hookup is the wire end at its front corner." },
+                { "Assets.DESCRIPTION[SkiTramBaseStationBuilding]", "Drive terminal. Its two cabins park here. Its low-voltage hookup is the wire end near its power pole." },
                 { "Assets.NAME[SkiTramTopStationBuilding]", "Aerial Tram: Top Terminal" },
                 { "Assets.DESCRIPTION[SkiTramTopStationBuilding]", "Return terminal. Power flows up the line from the base: no hookup needed here." },
 
@@ -222,7 +222,7 @@ namespace SkiResortMod
                 { "Assets.NAME[SkiLiftMarker]", "Lift Line Stub (part of a station)" },
                 { "Assets.DESCRIPTION[SkiLiftMarker]", "A short rope end on a lift station, where the lift line connects." },
                 { "Assets.NAME[SkiLiftMarkerLV]", "Power Feed Wire Stub (part of a station)" },
-                { "Assets.DESCRIPTION[SkiLiftMarkerLV]", "A short wire end at a base station's front corner, where its low-voltage power connects." },
+                { "Assets.DESCRIPTION[SkiLiftMarkerLV]", "A short wire end near a base station's power pole, where its low-voltage power connects." },
                 // The "needs a lift line" notification icon (LiftLineIconAsset, made in code): shown on a station or a loose lift end
                 // with no line attached. Keys by prefab name: TempNotificationTooltipSystem.cs:175 (TITLE); DESCRIPTION by the same
                 // scheme in the info panel's notification tooltip.

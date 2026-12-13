@@ -142,6 +142,9 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\RiderGearRules.cs" Link="RiderGearRules.cs" />
     <Compile Include="R115Tests.cs" />
     <Compile Include="R137Tests.cs" />
+    <!-- r142: the FG LV service off the loading deck, the old-save stub move (LS142-*). -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LvStubMoveRules.cs" Link="LvStubMoveRules.cs" />
+    <Compile Include="R142Tests.cs" />
     <!-- the people pass: clip labels, seat bindings, free seats, the unload, the load point, the stance (people/*). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\ClipLabelRules.cs" Link="ClipLabelRules.cs" />
     <Compile Include="R123Tests.cs" />

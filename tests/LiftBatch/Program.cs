@@ -246,6 +246,9 @@ namespace LiftBatch
             R115Tests.Run(Check);   // the riders' gear on chairs and in the line, the skiers' poles (GR115-*)
             R137Tests.Run(Check);   // the gondola's door holders: the riders' skis outside, boards in the aisle (GR137-*)
             R125Tests.Run(Check);   // the tram line behind its hall, its riders and summer lodge; no power and storm stops (TS125-*)
+            R142Tests.Run(Check);   // the FG LV service off the loading deck, the old-save stub move (LS142-*)
+            foreach (string line in R142Tests.Report)
+                Console.WriteLine("R142  " + line);
             OutfitTests.Run(Check);   // the winter outfits of our skiers (OF135-*)
             foreach (string line in OutfitTests.Report)
                 Console.WriteLine("OUTFIT " + line);

@@ -237,6 +237,11 @@ namespace SkiResortMod
             // frame end). No anchor to a vanilla system.
             updateSystem.UpdateAt<TramLampBackfillSystem>(SystemUpdatePhase.Modification1);
 
+            // FG LV stub move (r142): once per load, moves an old FG base's LV stub, riser and wire ends to the prefab's new corner and
+            // tags them Updated. Load-bearing slot: Modification1, BEFORE SubObjectSystem (2B), GeometrySystem and LaneSystem (4) in the
+            // same frame (Updated is cleared at the frame end). No anchor to a vanilla system.
+            updateSystem.UpdateAt<LvStubMoveSystem>(SystemUpdatePhase.Modification1);
+
             // Mast lean. It runs AFTER Game.Objects.AlignSystem in Modification4. AlignSystem re-derives a node tower's
             // Transform yaw-only on every Updated (AlignSystem.cs:153-160). This also puts it before LaneSystem (SystemOrder.cs:153, :155),
             // which hangs the ropes from the leaned anchors in the same frame. Any other slot shows a plumb frame or ropes on the old

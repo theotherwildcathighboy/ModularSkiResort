@@ -38,7 +38,7 @@ If the panel shows a problem line ("No lift yet", "Lodge or school: road require
 Lifts are power-line networks, so they follow power-line rules.
 
 - Lift lines show in the electricity overlay as high-voltage lines.
-- The base station acts as a transformer. Wire a **low-voltage line** into the stub at the front corner of the base station. The line carries the power up the mountain. The top station needs no hookup.
+- The base station acts as a transformer. Wire a **low-voltage line** into the stub near the base station's power pole. The line carries the power up the mountain. The top station needs no hookup.
 - No power, no lift. The panel lists it as a problem.
 - City high-voltage lines cannot join a lift tower, stub or lift line: the game refuses them. Low-voltage lines still power a lift.
 - **Before uninstalling the mod, bulldoze your lifts and runs** (or use Options > Modular Ski Resort > Reset > **Delete all ski resort content**). Then save the city. Otherwise the city still loads, but buildings and stations turn into placeholder blocks and runs stay as flat patches.
