@@ -460,6 +460,9 @@ namespace SkiResortMod
                 // NAME = the building's custom name or its asset name; LOT_MORE: N = the other lots it crosses
                 { "SkiResort.Trail.LOT", "Crosses the lot of {NAME}" },
                 { "SkiResort.Trail.LOT_MORE", "Crosses the lot of {NAME} and {N} more" },
+                // the Welcome Sign first: its custom name is the resort's, which reads as the mountain (TrailLotKinds.NamedAsSign)
+                { "SkiResort.Trail.LOT_SIGN", "Crosses the lot of the Welcome Sign" },
+                { "SkiResort.Trail.LOT_SIGN_MORE", "Crosses the lot of the Welcome Sign and {N} more" },
                 { "SkiResort.Trail.HOVER", "{NAME}: {BAND}, steepest {SD}" },
                 { "SkiResort.Trail.HOVER_REFUND", "Deleting it refunds {MONEY}" },
                 { "SkiResort.Trail.UNNAMED", "Trail" },
@@ -1692,6 +1695,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SCHOOL_CLOSED", "Closed: off-season" },
                 { "SkiResort.Hub.SCHOOL_CLOSED[NoTrail]", "Closed: no open trail" },
                 { "SkiResort.Hub.CONVERT_LINE[SchoolClosed]", "Closed: old runs wait" },
+                { "SkiResort.Hub.CONVERT_LINE[LiftsHeld]", "old runs wait" },
                 { "SkiResort.Hub.RECEIPT_OPEN_NONE", "Trails open now: –" },
                 { "SkiResort.Hub.RECEIPT[Efficiency]", "Efficiency" },
                 // One wording across the hub ("garbage").

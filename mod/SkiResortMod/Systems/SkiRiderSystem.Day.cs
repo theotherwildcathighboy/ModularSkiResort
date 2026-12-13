@@ -652,15 +652,16 @@ namespace SkiResortMod.Systems
                 m_LastDayLog = now;
                 PruneOnCarrier();
                 int outingNow = CountOuting();
+                int walking = WalkingOnCarrier(out int outingWalking);   // boot walkers ride a carrier too: they walk, never ski
                 // The head stays verbatim (field-check scripts parse it). Without Measurement diagnostics the other clauses only when nonzero.
                 string head = $"Riders [day]: {CountDay()} day skiers in custody ({CountDay() - outingNow} on a ski day, {outingNow} on a sightseeing outing), " +
-                              $"{m_OnCarrier.Count} skiing ({OutingSkiing()} on an outing); this load {m_Intercepted} taken in " +
+                              $"{m_OnCarrier.Count - walking} skiing ({OutingSkiing() - outingWalking} on an outing), {walking} walking; this load {m_Intercepted} taken in " +
                               $"({m_Intercepted - m_OutingIntercepted} on a ski day, {m_OutingIntercepted} on a sightseeing outing; {m_OutingReleased} outing skiers released), " +
                               $"{m_Boarded} boardings, {m_Laps} laps ({m_SkiLaps} skied down), {m_Leaving} leaving, {m_LeftDay} released at the end of their day " +
                               $"({m_SkiHome} at a run's end, {m_VisitsEnded} visits ended at the deadline)";
                 if (SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
                     LogAfterFrame(head + $", {m_Rerouted} rerouted, " +
-                                 $"{m_LateRideRefused} sent home from a line whose ride would end past closing + grace, {m_OffAtBase} off at the base (coming down); latest deadline " +
+                                 $"{m_LateRideRefused} sent home from a line whose ride would end past closing + grace, {m_OffAtBase} off at the base (coming down), {m_CloseOffAtBase} off a closed tram at its base; latest deadline " +
                                  $"{LatestDeadlineText(now)}; walking groups: {m_GroupSkipped} passed over at the intercept (per pass; census: {CensusText()}), {m_GroupReleased} released " +
                                  $"from custody; {m_DisembarkHealed} riders healed of Disembarking, {m_AssertBreaches} custody breaches; " +
                                  $"{m_BacklogPasses} line passes over budget (carried to the next frame); {PartyText()}; {BootWalkText()}{LunchText()}; " +
@@ -681,6 +682,8 @@ namespace SkiResortMod.Systems
                 sb.Append(", ").Append(m_LateRideRefused).Append(" sent home from a line whose ride would end past closing + grace");
             if (m_OffAtBase > 0)
                 sb.Append(", ").Append(m_OffAtBase).Append(" off at the base (coming down)");
+            if (m_CloseOffAtBase > 0)
+                sb.Append(", ").Append(m_CloseOffAtBase).Append(" off a closed tram at its base");
             sb.Append("; latest deadline ").Append(LatestDeadlineText(now));
             if (m_GroupSkipped > 0 || m_GroupReleased > 0)
                 sb.Append("; walking groups: ").Append(m_GroupSkipped).Append(" passed over at the intercept, ").Append(m_GroupReleased).Append(" released from custody");

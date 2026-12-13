@@ -204,5 +204,14 @@ namespace SkiResortMod.Systems
         public static bool Warns(CatalogKind kind) =>
             kind == CatalogKind.Station || kind == CatalogKind.Lodge || kind == CatalogKind.School || kind == CatalogKind.Patrol ||
             kind == CatalogKind.Depot || kind == CatalogKind.Sign;
+
+        /// <summary>The Welcome Sign's lot is named as the sign: its custom name is the resort's ("Mt Corwen"), which reads as the
+        /// mountain. Every other building keeps its custom or asset name (TrailBatch TB-LOT10).</summary>
+        public static bool NamedAsSign(CatalogKind kind) => kind == CatalogKind.Sign;
+
+        /// <summary>The readout's lot line key (SkiResort.Trail.*): LOT / LOT_MORE with the building's name, LOT_SIGN / LOT_SIGN_MORE for
+        /// the Welcome Sign first; the _MORE forms when the corridor crosses more than one lot.</summary>
+        public static string LotKey(bool sign, int count) =>
+            sign ? (count > 1 ? "LOT_SIGN_MORE" : "LOT_SIGN") : (count > 1 ? "LOT_MORE" : "LOT");
     }
 }

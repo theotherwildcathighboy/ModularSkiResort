@@ -277,9 +277,15 @@ namespace SkiResortMod.Systems
                     ILocElement name = !string.IsNullOrEmpty(live.LotCustomName)
                         ? (ILocElement)LocalizedString.Value(live.LotCustomName)
                         : LocalizedString.Id("Assets.NAME[" + live.LotPrefab + "]");
-                    m_Lot.value = live.LotCount > 1
-                        ? LocalizedString.Id(Prefix + "LOT_MORE", ("NAME", name), ("N", new LocalizedNumber<int>(live.LotCount - 1, "integer")))
-                        : LocalizedString.Id(Prefix + "LOT", ("NAME", name));
+                    // the Welcome Sign's custom name is the resort's: its line names the sign (TrailLotKinds.LotKey)
+                    if (live.LotSign)
+                        m_Lot.value = live.LotCount > 1
+                            ? LocalizedString.Id(Prefix + TrailLotKinds.LotKey(true, live.LotCount), ("N", new LocalizedNumber<int>(live.LotCount - 1, "integer")))
+                            : LocalizedString.Id(Prefix + TrailLotKinds.LotKey(true, live.LotCount));
+                    else
+                        m_Lot.value = live.LotCount > 1
+                            ? LocalizedString.Id(Prefix + "LOT_MORE", ("NAME", name), ("N", new LocalizedNumber<int>(live.LotCount - 1, "integer")))
+                            : LocalizedString.Id(Prefix + "LOT", ("NAME", name));
                     AddMouseTooltip(m_Lot);
                 }
             }

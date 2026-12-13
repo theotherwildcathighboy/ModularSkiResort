@@ -12,6 +12,7 @@
 //   TB-LOT8  the cost of a readout: a 970 m trail against 200 lots, timed in the host (the draw budget is about 0.5 ms a frame)
 //   TB-LOT9  the wiring: the readout marks its lots, a stroke start reads them, the tooltip shows LOT / LOT_MORE only while Create may go,
 //            the texts carry their placeholders
+//   TB-LOT10 the Welcome Sign's lot names the sign ("Crosses the lot of the Welcome Sign"), never its custom name (the resort's)
 //   TB-JN1   the Shift+click join prompt shows only on an end that meets a trail to join (TrailEditRules.EndJoins, the click's test)
 
 using System;
@@ -154,6 +155,20 @@ namespace TrailBatch
             Match lot = Regex.Match(loc, "\"SkiResort\\.Trail\\.LOT\", \"([^\"]*)\""), more = Regex.Match(loc, "\"SkiResort\\.Trail\\.LOT_MORE\", \"([^\"]*)\"");
             Check(lot.Success && lot.Groups[1].Value.Contains("{NAME}") && more.Success && more.Groups[1].Value.Contains("{NAME}") &&
                   more.Groups[1].Value.Contains("{N}") && !lot.Groups[1].Value.Contains("—"), "TB-LOT9", "LOT / LOT_MORE lack their placeholders");
+
+            // TB-LOT10: the Welcome Sign's lot names the sign, never its custom name (the resort's, which reads as the mountain)
+            Check(TrailLotKinds.NamedAsSign(CatalogKind.Sign) && !TrailLotKinds.NamedAsSign(CatalogKind.Lodge) &&
+                  !TrailLotKinds.NamedAsSign(CatalogKind.Station) && !TrailLotKinds.NamedAsSign(CatalogKind.School), "TB-LOT10",
+                  "NamedAsSign: only the Welcome Sign is named as the sign");
+            Check(TrailLotKinds.LotKey(true, 1) == "LOT_SIGN" && TrailLotKinds.LotKey(true, 3) == "LOT_SIGN_MORE" &&
+                  TrailLotKinds.LotKey(false, 1) == "LOT" && TrailLotKinds.LotKey(false, 2) == "LOT_MORE", "TB-LOT10", "LotKey picks the wrong line");
+            Match sign = Regex.Match(loc, "\"SkiResort\\.Trail\\.LOT_SIGN\", \"([^\"]*)\""), signMore = Regex.Match(loc, "\"SkiResort\\.Trail\\.LOT_SIGN_MORE\", \"([^\"]*)\"");
+            Check(sign.Success && sign.Groups[1].Value == "Crosses the lot of the Welcome Sign" && signMore.Success &&
+                  signMore.Groups[1].Value == "Crosses the lot of the Welcome Sign and {N} more", "TB-LOT10", "LOT_SIGN / LOT_SIGN_MORE texts are off");
+            Check(lotsCs.Contains("Sign = TrailLotKinds.NamedAsSign(n.Kind)") && lotsCs.Contains("live.LotSign = hit && m_LotSigns[k];") &&
+                  lotsCs.Contains("m_LotSigns.Add(lp.Sign);") && tip.Contains("if (live.LotSign)") &&
+                  tip.Contains("Prefix + TrailLotKinds.LotKey(true, live.LotCount)"), "TB-LOT10",
+                  "the Welcome Sign's lot line is not wired (the scan marks it, the tooltip names the sign)");
 
             // TB-JN1: "Shift+click joins the trail it meets" only on an end that meets a trail to join (TrailEditRules.EndJoins)
             SnapPoint none = SnapPoint.None(float2.zero);

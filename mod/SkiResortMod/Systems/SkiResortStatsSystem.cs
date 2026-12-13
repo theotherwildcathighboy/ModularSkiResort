@@ -536,6 +536,9 @@ namespace SkiResortMod.Systems
         private readonly List<Efficiency> m_EfficiencyScratch = new List<Efficiency>(8); // the DUMP's factor list
         private float[] m_EfficiencyValues = new float[8];                                       // DUMP: SignEfficiency input
         private readonly List<float3> m_RunTops = new List<float3>(32);
+        // the lift row's trail count (RunsServed): run tops that take skiers, without an old run frozen while the conversion waits
+        private readonly List<float3> m_ReachTops = new List<float3>(32);
+        private TrailSystem m_FrozenTrails;   // TrailSystem.IsFrozenArea (resolved in OnCreate)
         // The run-link inputs and results of AssignServedLifts (LiftServedRule.AssignLinked, the same call as the attraction path).
         private readonly List<float2[]> m_RunOutlines = new List<float2[]>(32);
         private readonly List<float[]> m_RunHeights = new List<float[]>(32);
@@ -766,6 +769,7 @@ namespace SkiResortMod.Systems
             m_CityServiceBudget = World.GetOrCreateSystemManaged<CityServiceBudgetSystem>();
             m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
+            m_FrozenTrails = World.GetOrCreateSystemManaged<TrailSystem>();
 
             m_BuildingQuery = GetEntityQuery(new EntityQueryDesc
             {
@@ -1042,6 +1046,7 @@ namespace SkiResortMod.Systems
             m_LiftIn.Clear();
             m_LodgeIn.Clear();
             m_RunTops.Clear();
+            m_ReachTops.Clear();
             m_RunOutlines.Clear();
             m_RunHeights.Clear();
             m_RunAreas.Clear();
@@ -1896,6 +1901,8 @@ namespace SkiResortMod.Systems
                         : (int)GunWhyOf(row.Entity, bound && row.Features.Snowmaking),
                 });
                 m_RunTops.Add(row.NodeTopPos);
+                if (!m_FrozenTrails.IsFrozenArea(row.Entity))
+                    m_ReachTops.Add(row.NodeTopPos);   // an old run waiting for the conversion takes no skier: not one of the lift's trails
                 m_RunOutlines.Add(row.OutlineXZ); // the catalog row's arrays, by reference (the link graph keeps while they are unchanged)
                 m_RunHeights.Add(row.OutlineY);
                 m_RunAreas.Add(bound ? resort : -1);
@@ -1950,7 +1957,7 @@ namespace SkiResortMod.Systems
                                         m_ServedCount, m_ServedRoot, m_ServedVia, anyTrack ? m_TrackRuns : null);
             // The lift row's run count: reach alone, power ignored. A lift with no power or power pending shows the runs it would serve
             // (its status word says No power); the power-gated m_ServedCount stays for service only
-            LiftServedRule.CountInReach(m_RunTops, m_ServeLifts, m_Chords, m_InReachCount);
+            LiftServedRule.CountInReach(m_ReachTops, m_ServeLifts, m_Chords, m_InReachCount);   // frozen old runs left out (r168 T4)
             for (int i = 0; i < m_RunsNext.Count && i < m_ServingLift.Count; i++)
             {
                 RunStats r = m_RunsNext[i];

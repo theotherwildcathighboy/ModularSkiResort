@@ -674,7 +674,7 @@ namespace SkiResortMod.Systems
                 PushTraffic();
                 MaybeLogSpread();   // "Skiers [spread]" once a game hour while skiers ride
                 if (m_Frame % SummaryEveryFrames == 0 && m_States.Length > 0)
-                    Mod.Log.Info($"Skiers: {m_States.Length} on the runs; started {m_Started}, laps {m_Laps}, home {m_Home} ({m_DeadEnd} at a run that " +
+                    Mod.Log.Info($"Skiers: {m_States.Length - WalkersNow()} on the runs, {WalkersNow()} walking; started {m_Started}, laps {m_Laps}, home {m_Home} ({m_DeadEnd} at a run that " +
                                  $"leads nowhere, {m_RunOutHome} after a run-out), chained {m_Chained}, run-outs to a line {m_RunOutLap}, rehosted {m_Rehosted}, " +
                                  $"top transfers {m_Transfers} ({m_TransferLine} into a line, {m_TransferRefused} refused, {m_TransferReplanned} re-planned, " +
                                  $"{m_TransferReleased} released, {m_TransferLate} skipped for time), " +

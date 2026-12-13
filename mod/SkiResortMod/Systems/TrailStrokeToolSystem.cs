@@ -69,6 +69,8 @@ namespace SkiResortMod.Systems
             /// one's prefab name and custom name (null = none): the readout's warning line.</summary>
             public int LotCount;
             public string LotPrefab, LotCustomName;
+            /// <summary>The first lot is the Welcome Sign's (TrailLotKinds.NamedAsSign): the line names the sign, not the resort.</summary>
+            public bool LotSign;
         }
 
         private sealed class Drawn

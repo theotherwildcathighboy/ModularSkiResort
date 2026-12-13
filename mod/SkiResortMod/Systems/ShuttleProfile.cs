@@ -41,6 +41,11 @@ namespace SkiResortMod.Systems
         /// <summary>ChairPin's clock, bit for bit: ((double)frameIndex + frameTime) / 60.</summary>
         public static double TimeSOf(uint frameIndex, float frameTime) => ((double)frameIndex + frameTime) / FramesPerSecond;
 
+        /// <summary>The cabin (0 = A, 1 = B) that stands at the base dock in cabin A's <paramref name="leg"/>: A while it dwells at the
+        /// base, B while A dwells at the top (u_B = 1 - u_A). -1 while both travel.</summary>
+        public static int CabinAtBaseDock(ShuttleLeg leg) =>
+            leg == ShuttleLeg.DwellBase ? 0 : leg == ShuttleLeg.DwellTop ? 1 : -1;
+
         /// <summary>Finite, L, v, a &gt; 0, dwell ≥ 0.</summary>
         public static bool Valid(double lengthM, double speedMps, double accelMps2, double dwellS)
         {

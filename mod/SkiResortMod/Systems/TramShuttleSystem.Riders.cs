@@ -59,6 +59,24 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The cabin stands at its shuttle's base dock now (ShuttleProfile.CabinAtBaseDock of the leg the last move pass
+        /// wrote, Running or Held). False for a Parked shuttle, an unknown state or a cabin of no shuttle.</summary>
+        internal bool CabinDocksAtBase(Entity cabin)
+        {
+            for (int r = 0; r < m_Runs.Count; r++)
+            {
+                Run run = m_Runs[r];
+                for (int c = 0; c < run.Cabin.Length; c++)
+                    if (run.Cabin[c] == cabin)
+                        return run.StateKnown && run.State != ShuttleState.Parked && ShuttleProfile.CabinAtBaseDock(run.Leg) == c;
+            }
+            return false;
+        }
+
+        /// <summary>The custody core emptied a cabin at a Close: the next power poll re-gates at once, so the tram holds at the dock
+        /// before the dwell ends (no empty trip up, no snap back from the line).</summary>
+        internal void RegateSoon() => m_PowerPollFrame = uint.MaxValue;
+
         /// <summary>The gate of the shuttle between these stations: held (no power or closed) and whether its census row was found.</summary>
         internal bool TryGetRideGate(Entity baseStation, Entity topStation, out bool held, out bool rowKnown)
         {
