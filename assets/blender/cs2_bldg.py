@@ -6591,7 +6591,9 @@ def paint_skis(rect, base, ctl, seed=0, stripe_frac=None):
 
 
 def paint_clock(rect, base, ctl):
-    """White face, 12 ticks, hands at 10:10 [K convention], dark rim."""
+    """White face, 12 ticks, hands at 10:10 [K convention], dark rim. With clock_hands.MODE "bones": no hands, the 3D hands
+    that follow the game clock stand on the face instead."""
+    import clock_hands
     X, Y, h, w = _grid(rect)
     px = 1.0 / (max(h, w) * SS)
     wl = srgb_to_linear(0.92)
@@ -6604,7 +6606,7 @@ def paint_clock(rect, base, ctl):
         ca, sa = math.cos(a), math.sin(a)
         sd = np.minimum(sd, _sd_capsule(X, Y, 0.5 + 0.36 * sa, 0.5 + 0.36 * ca,
                                         0.5 + 0.44 * sa, 0.5 + 0.44 * ca, 0.015))
-    for frac, L, r in ((10 / 12 + 10 / 720, 0.24, 0.025), (10 / 60, 0.36, 0.018)):
+    for frac, L, r in (() if clock_hands.bones_on() else ((10 / 12 + 10 / 720, 0.24, 0.025), (10 / 60, 0.36, 0.018))):
         a = 2 * math.pi * frac
         sd = np.minimum(sd, _sd_capsule(X, Y, 0.5, 0.5, 0.5 + L * math.sin(a),
                                         0.5 + L * math.cos(a), r))

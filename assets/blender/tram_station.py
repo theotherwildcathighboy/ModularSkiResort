@@ -240,6 +240,7 @@ from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import clock_hands   # noqa: E402
 import cs2_asset     # noqa: E402
 import cs2_kit       # noqa: E402
 import cs2_uv        # noqa: E402
@@ -1759,6 +1760,19 @@ def landmark_tower(k, prefix="ct", *, h=25.0, w=4.0, base_h=7.0, stage=(19.0, 22
                 fv = (0, 0, -1)
             k.quad(nm, pts, m["face"] if face == "clock" else m["trim"], fv)
             face_parts.append(nm)
+            if face == "clock" and clock_hands.bones_on():
+                # The dial's two hands as parts of their own (clock_hands.hand_geometry, the paint_clock_dial shapes, 6 / 12
+                # mm proud of the plate, pointing at 12 = the rest pose) for the TimeRotation bones; the painter leaves them off
+                cx_, cz_ = {"+X": (X0 + off, Z0), "-X": (X0 - off, Z0), "+Z": (X0, Z0 + off), "-Z": (X0, Z0 - off)}[d]
+                for part, hp, hn, _bone in clock_hands.hand_geometry(
+                        f"{prefix}dial", len(face_parts) - 1, tuple(P(cx_, yc, cz_)), tuple(P(*fv)),
+                        clock_hands.style_tram()):
+                    bm = bmesh.new()
+                    f_ = bm.faces.new([bm.verts.new(q) for q in hp])
+                    bm.normal_update()
+                    if f_.normal.dot(Vector(hn)) < 0.0:
+                        bmesh.ops.reverse_faces(bm, faces=[f_])
+                    k.add(_mk(part, bm), m.get("hands", "safety_black"))
     elif face == "lantern":
         for i, (sx, sz) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))):
             cx, cz = X0 + sx * (hw - 0.15), Z0 + sz * (hw - 0.15)
@@ -6969,7 +6983,8 @@ CLOCK_GLYPH = (0.0, -0.42, 0.56)    # resort glyph center (x, y) and square size
 def paint_clock_dial(rect, base, ctl):
     """Detail pass 1 (design TB2): white field, slot-3 ring (red in game), 12 hour bars 0.14 x 0.28 m, a minute track of 48 dots
     (0.06 m) just outside them, the resort glyph (ski_launcher_glyph.cand_c, the cabins' and sign bands' peak-and-snowflake)
-    in slate blue in the lower half, hands at 10:10 (contract 5.6), all in meters on the 3.0 m plate. Every mark is >= 0.13 m
+    in slate blue in the lower half, hands at 10:10 (contract 5.6; with clock_hands.MODE "bones": no hands, the 3D hands
+    stand on the plate), all in meters on the 3.0 m plate. Every mark is >= 0.13 m
     wide (8 texels at the dials' ~61 px/m, design L2) except the minute dots. The 1c dial's 0.06 m ticks and 0.04 m minute
     hand were 2.5-3.7 texels. The glyph moves from the dial center (design) to the lower half so the 10:10 hands never cross
     it."""
@@ -6999,7 +7014,7 @@ def paint_clock_dial(rect, base, ctl):
         if m % 5:
             a = 2.0 * math.pi * m / 60.0
             base[np.hypot(X - 1.005 * math.sin(a), Y - 1.005 * math.cos(a)) <= 0.03, 0:3] = dark
-    for a_deg, length, half_w in ((305.0, 0.55, 0.08), (60.0, 0.82, 0.065)):
+    for a_deg, length, half_w in (() if clock_hands.bones_on() else ((305.0, 0.55, 0.08), (60.0, 0.82, 0.065))):
         a = math.radians(a_deg)
         dx, dy = math.sin(a), math.cos(a)
         along = X * dx + Y * dy
@@ -7746,6 +7761,11 @@ def apply_texpass(args):
         _LD().EMBLEM = em
     LOD0_CAP.clear()
     LOD0_CAP.update(LOD0_CAP_PASS if TEXPASS else LOD0_CAP_OFF)
+    # The clock hands mode follows the run's own args too; the 3D hands go at LOD2 (sub-pixel there, 480-tri budget)
+    clock_hands.set_mode(getattr(args, "clock_hands", "paint"))
+    for r_ in LOD2_DELETE:
+        LOD2_DELETE[r_] = tuple(x for x in LOD2_DELETE[r_] if x != clock_hands.PART_PREFIX) + \
+            ((clock_hands.PART_PREFIX,) if clock_hands.bones_on() else ())
     if TEXPASS or "tram_tilesheet" in sys.modules:
         import tram_tilesheet as TT
         TT.register_texpass(TEXPASS, int(getattr(args, "tiled_step", 0) or 0))
@@ -7784,6 +7804,9 @@ def parse_args(argv=None):
     ap.add_argument("--ao-samples", type=int, default=48)
     ap.add_argument("--clock-tower", dest="clock_tower", action="store_true", default=True)
     ap.add_argument("--no-clock-tower", dest="clock_tower", action="store_false")
+    # The clock hands follow the game clock (clock_hands.py: 3D hands on TimeRotation bones, skinned FBX)
+    ap.add_argument("--clock-hands", dest="clock_hands", default="paint", choices=clock_hands.MODES,
+                    help="paint = the painted 10:10 hands (shipped); bones = 3D hands that turn with the game clock")
     ap.add_argument("--wheels", dest="wheels", action="store_true", default=True)
     ap.add_argument("--no-wheels", dest="wheels", action="store_false")
     ap.add_argument("--skirt", type=float, default=0.0)
@@ -7945,10 +7968,11 @@ def main(argv=None):
                                  mat_roles=roles, detail_specs=detail_specs(role), stamped=stamped,
                                  compose_contact=False)
     t.data.uv_layers.active = t.data.uv_layers["UVMap"]
-    bake = cs2_bake.bake_unique(t, asset_dir, name, A, sources, margin_px=margin,
-                                ao_samples=args.ao_samples if finish else 0,
-                                post_compose=compose, emissive=True, src_uv="UVMap",
-                                **({} if share is None else {"share": share}))
+    with clock_hands.parked(t):             # the 3D clock hands cast no AO ghost on the dials
+        bake = cs2_bake.bake_unique(t, asset_dir, name, A, sources, margin_px=margin,
+                                    ao_samples=args.ao_samples if finish else 0,
+                                    post_compose=compose, emissive=True, src_uv="UVMap",
+                                    **({} if share is None else {"share": share}))
     masked = dict(compose.stamps)
     masked.update({nm: tuple(v["rect"]) for nm, v in compose.labels.items() if v.get("rect")})
     n_dials = mask_dial_emissive(asset_dir, name, masked)
@@ -8025,7 +8049,7 @@ def main(argv=None):
     if errs:
         _fail("C12", f"validate_mesh errors {errs}")
 
-    cs2_asset.export_fbx(t, os.path.join(asset_dir, f"{name}.fbx"))
+    clock_hands.export_level(t, os.path.join(asset_dir, f"{name}.fbx"))     # skinned with --clock-hands bones
     cs2_submesh.export_submeshes(win, name, "Win", asset_dir, lods=(1, 2) if args.lods else ())
     if gls is not None:
         cs2_submesh.export_submeshes(gls, name, "Gls", asset_dir, lods=(1, 2) if args.lods else ())
@@ -8056,7 +8080,7 @@ def main(argv=None):
             else:
                 check_engine_base(lod, ENGINE_BASE_PARTS_LOD[role], f"LOD{i}")
             tris[i] = cs2_asset.tri_count(lod)
-            cs2_asset.export_fbx(lod, os.path.join(asset_dir, f"{name}_LOD{i}.fbx"))
+            clock_hands.export_level(lod, os.path.join(asset_dir, f"{name}_LOD{i}.fbx"))
         if tris[1] > 0.5 * n0:
             _fail("C9", f"LOD1 {tris[1]} > 50 % of LOD0 {n0}")
         if tris[2] > min(LOD2_CAP[role], LOD2_CLI_CAP):
@@ -8077,6 +8101,7 @@ def main(argv=None):
         TT.write_settings(asset_dir, name, len(lods), report["tiled"])
     else:
         cs2_asset.write_settings(asset_dir, name, supplied_lods=tuple(range(1, len(lods) + 1)))
+    clock_hands.mark_settings(asset_dir)     # "useProceduralAnimation" with --clock-hands bones only
     batches = sum(1 + (1 if (lvl == 0 or args.lods) else 0) + 1 for lvl in range(len(lods) + 1))
     if gls is not None:
         batches += len(lods) + 1                         # T76: the _Gls sub-mesh on every level
@@ -8153,6 +8178,7 @@ def main(argv=None):
                 + (("ramps", "C15b", "goal") if RAMPS else ())
                 + (("route",) if (ANNEX_STAIR and role == "base") else ())},
         "C17": report["C17"],
+        **({"clock_rig": clock_hands.manifest_block()} if clock_hands.manifest_block() else {}),
         # revision 2: see-through per LOD (C18, C18b), visible coplanar steel (C19: failing, kit-exempt, every
         # pair >= 1 cm2), the wheels to scale + the haul loop (C20 / C20b), the LOD tops (the Q3 height pop)
         "rev2": {"C18": report["C18"], "C19": report["C19"], "C20": report["C20"],
