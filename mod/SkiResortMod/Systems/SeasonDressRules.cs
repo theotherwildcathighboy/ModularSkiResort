@@ -67,6 +67,14 @@ namespace SkiResortMod.Systems
         /// score (seconds in game); the cap only covers an area that is never observed (the off-season system off or failed).</summary>
         public const int SeasonWaitPasses = 120;
 
+        /// <summary>Whether a pass counts toward SeasonWaitPasses: only when the simulation ran since the last counted pass
+        /// (<paramref name="simFrameNow"/> differs from <paramref name="simFrameAtLast"/>). The areas' seasons come from the simulation
+        /// (OffSeasonStaffSystem scores open runs), so a pause after the load (the game's "paused after loading" option, or a player
+        /// reading the map) never ends the wait: counted while paused, the cap ran out after about a minute and the buildings dressed
+        /// for summer, then for winter seconds after the unpause. <paramref name="baseline"/>: false for the first pass of a load (it
+        /// only records the frame).</summary>
+        public static bool WaitPassCounts(bool baseline, uint simFrameAtLast, uint simFrameNow) => baseline && simFrameNow != simFrameAtLast;
+
         /// <summary>Whether the season dress decides for a building now (holds its roof snow or rebuilds a mismatch). At a load the areas'
         /// seasons are not known yet: deciding then read "no area in season", dressed the buildings for summer and back for winter two
         /// seconds later. So a building in an area waits until that area's season is known (<paramref name="areaKnown"/>); a

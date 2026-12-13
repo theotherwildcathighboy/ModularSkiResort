@@ -1,7 +1,7 @@
 // SeasonDressRules: the season dress (SkiSeasonDressSystem: the held roof snow) and the prefab rows an old building lacks
 // (SubObjectRetrofitSystem). Test groups:
 // - SD1: the season of a building in a ski area, in no area (the whole resort), and while nothing is known (the weather); the load
-//        waits for the areas' seasons before it decides (SD1d-f)
+//        waits for the areas' seasons before it decides (SD1d-f), and only simulated passes count toward the cap (SD1g)
 // - SD2: the snow gate of a prop: requires, forbids, neither (other bits alone are not snow)
 // - SD3: the held roof snow: raised to HoldSnow, never lowered, the flag turning on; HoldSnow survives one WetnessSystem tick at 50 C
 // - SD9: a mismatch (a prop the flag of now would not place) and the ask once per flag state
@@ -9,7 +9,7 @@
 //        variant: the trash bins only with a GarbageProducer)
 // - SD5: missing rows: the back roof light on an old gondola base, a variant matched to its placeholder, a variant placed by a direct
 //        row (the school's WallLight03), two lamps on one spot, the plan tolerance, a building with every row, the tram base's moved
-//        cabins and carriages (matched by prefab, SD5j-m)
+//        cabins and carriages (matched by prefab, SD5j-m), the gondola base's nine roof lamps (SD5n)
 // - SD10: our prefabs only (a vanilla building linked to the resort is not ours)
 // - SD6: the building frame (a turned building: the world place of a row maps back to its row)
 // - SD7: the mirror gate: the gondola base ships the back roof light row (RoofLightRandom01 at (-5, 14.98), probability 100, group 0),
@@ -46,6 +46,27 @@ namespace BuildingBatch
                   "no area: waits while any linked area is unknown; none unknown (or no area at all) decides; the cap ends the wait");
             check(D.SeasonWaitPasses * 32 >= 1800 && D.SeasonWaitPasses * 32 <= 7200, "SD1f",
                   $"the wait cap is 30 s to 2 min at 60 fps ({D.SeasonWaitPasses} passes of 32 frames)");
+            // SD1g: the wait counts only passes the simulation ran through: a pause after the load never ends it
+            int passes = 0;
+            bool have = false;
+            uint last = 0, sim = 5000;
+            for (int i = 0; i < 10 * D.SeasonWaitPasses; i++)   // a long pause: the frame stands still
+            {
+                if (D.WaitPassCounts(have, last, sim))
+                    passes++;
+                last = sim;
+                have = true;
+            }
+            int paused = passes;
+            for (int i = 0; i < D.SeasonWaitPasses + 1; i++)   // unpaused: the frame moves every pass
+            {
+                sim += 32;
+                if (D.WaitPassCounts(have, last, sim))
+                    passes++;
+                last = sim;
+            }
+            check(paused == 0 && passes == D.SeasonWaitPasses + 1 && !D.WaitPassCounts(false, 0, 99), "SD1g",
+                  $"a pause of {10 * D.SeasonWaitPasses} passes counts nothing ({paused}); running passes count ({passes}); the first pass of a load only records the frame");
 
             // SD2: the snow gate
             check(D.SnowFlag == 4, "SD2", "the Snow bit is ObjectRequirementFlags.Snow = 4 (1.7.0f1)");
@@ -160,6 +181,18 @@ namespace BuildingBatch
                 new D.Have { Key = 51, Alt = D.NoKey, Xz = new float2(40f, 310f) },
                 new D.Have { Key = 51, Alt = D.NoKey, Xz = new float2(-30f, 650f) },
             };
+            // SD5n: the gondola base's nine RoofLightRandom01 rows (key 9; the real places), each lamp a variant keyed to the placeholder
+            var gondola = new List<D.Row>();
+            foreach (float2 p in new[] { new float2(-7.2f, 6.4f), new float2(-5.15f, -5.5f), new float2(-5.15f, 0.7f), new float2(-5.15f, 6.4f),
+                                         new float2(7.2f, 6.4f), new float2(5.15f, -5.5f), new float2(5.15f, 0.7f), new float2(5.15f, 6.4f),
+                                         new float2(-5f, 14.98f) })
+                gondola.Add(new D.Row { Key = 9, Xz = p, Probability = 100 });
+            var lamps = new List<D.Have>();
+            foreach (D.Row r in gondola)
+                lamps.Add(new D.Have { Key = 94, Alt = 9, Xz = r.Xz + new float2(0.01f, 0.02f) });   // RoofLight04 where the game put it
+            var gondolaMissing = new List<int>();
+            check(D.MissingRows(gondola, lamps) == 0 && D.MissingRows(gondola, lamps.GetRange(0, 8), gondolaMissing) == 1 && gondolaMissing[0] == 8,
+                  "SD5n", "a rebuilt gondola base (RoofLight04 on all nine rows) lacks nothing; an old one (eight lamps) lacks only the back light at (-5, 14.98)");
             check(D.MissingRows(tram, moved) == 0, "SD5j", "a tram base whose cabins and carriages the shuttle moved reports nothing missing");
             check(D.MissingRows(tram, moved.GetRange(1, 3)) == 1 && D.MissingRows(tram, null) == 4, "SD5k",
                   "a tram base that really lacks a cabin still reports it (two cabin rows need two cabins; none: all 4)");

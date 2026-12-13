@@ -16,7 +16,8 @@
 //     (CopyLiftViews) of our prefabs (a vanilla hotel linked to the resort keeps the weather) whose prefab has a snow-gated row. Season: the building's ski area (OffSeasonStaffSystem: in season once observed
 //     with an open run); a building in no area follows the whole resort (SeasonDressRules.HoldWinterDress). At a load nothing is decided
 //     (no hold, no rebuild) until the building's area season is known (SeasonDressRules.Decides: deciding earlier dressed buildings for summer
-//     and back each load); an area still unknown after SeasonWaitPasses follows the weather.
+//     and back each load); an area still unknown after SeasonWaitPasses simulated passes follows the weather (a pause does not count:
+//     SeasonDressRules.WaitPassCounts).
 //   * Rebuild: a building whose Snow flag turns on with the hold, or that has a sub-object the flag of now would not place (an old save's
 //     loaded rack in summer, a parasol from a warm day), gets one SubObjectsUpdated event (WetnessSystem.cs:91-95's idiom), once per
 //     flag state (SeasonDressRules.AskAgain): no loop.
@@ -49,10 +50,12 @@ namespace SkiResortMod.Systems
         private SkiResortAttractivenessSystem m_Attractiveness;
         private OffSeasonStaffSystem m_OffSeason;
         private PrefabSystem m_Prefabs;
+        private Game.Simulation.SimulationSystem m_Simulation;   // frameIndex (SimulationSystem.cs:68): the wait counts only simulated passes
         private EntityArchetype m_EventArchetype;
         private EntityQuery m_ObjectPrefabs, m_BuildingPrefabs;
 
-        private bool m_Game, m_Armed, m_Failed, m_Patched;
+        private bool m_Game, m_Armed, m_Failed, m_Patched, m_HaveSimFrame;
+        private uint m_SimFrame;
         private int m_Frame, m_LastHeld = -1, m_LastLeft = -1, m_LastWaiting = -1, m_Passes;
         private readonly Dictionary<Entity, int> m_Gate = new Dictionary<Entity, int>();              // object prefab -> snow gate
         private readonly Dictionary<Entity, bool> m_SeasonRows = new Dictionary<Entity, bool>();      // building prefab -> a snow-gated row
@@ -75,6 +78,7 @@ namespace SkiResortMod.Systems
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_OffSeason = World.GetOrCreateSystemManaged<OffSeasonStaffSystem>();
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
+            m_Simulation = World.GetOrCreateSystemManaged<Game.Simulation.SimulationSystem>();
             m_EventArchetype = EntityManager.CreateArchetype(ComponentType.ReadWrite<Game.Common.Event>(), ComponentType.ReadWrite<SubObjectsUpdated>());
             m_ObjectPrefabs = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>());
             m_BuildingPrefabs = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<BuildingData>(),
@@ -89,6 +93,7 @@ namespace SkiResortMod.Systems
             m_Frame = CheckEveryFrames - 1;   // the first pass runs on the first frame; it decides once the areas' seasons are known (Decides)
             m_LastHeld = m_LastLeft = m_LastWaiting = -1;
             m_Passes = 0;
+            m_HaveSimFrame = false;
             m_AskedFlag.Clear();
             HeldNow = RaisedThisLoad = AskedThisLoad = 0;
             try
@@ -168,8 +173,13 @@ namespace SkiResortMod.Systems
                     unknown++;
             }
             // a load waits for the areas' seasons (SeasonDressRules.Decides): no hold, no rebuild before them
+            // the wait counts only passes the simulation ran through (SeasonDressRules.WaitPassCounts): a pause never ends it
             bool waitOver = m_Passes >= SeasonDressRules.SeasonWaitPasses;
-            if (!waitOver && ++m_Passes == SeasonDressRules.SeasonWaitPasses && unknown > 0)
+            uint simFrame = m_Simulation.frameIndex;
+            bool counts = SeasonDressRules.WaitPassCounts(m_HaveSimFrame, m_SimFrame, simFrame);
+            m_SimFrame = simFrame;
+            m_HaveSimFrame = true;
+            if (!waitOver && counts && ++m_Passes == SeasonDressRules.SeasonWaitPasses && unknown > 0)
                 Mod.Log.Info($"{Tag} [season]: {unknown} ski area(s) still have no known season after {SeasonDressRules.SeasonWaitPasses} passes: " +
                              "their buildings follow the weather from now on");
 
