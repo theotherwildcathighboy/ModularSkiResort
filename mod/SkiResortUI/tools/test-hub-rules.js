@@ -1227,8 +1227,9 @@ function run(srcDir) {
   // for the autumn note and its tram variant (TODAY_FMT[Autumn] / [AutumnTram], 108 characters: October no longer reads "in summer").
   // r133: overview 17700 -> 18100 for the hub truth wave (the summer line with the season's month, Grooming tonight and its tip, the two
   // danger events, the Trails tile's snow-to-open tip, "covered" on the snow pair): about 212 characters over the r132 count, plus about 1 %.
+  // r141: overview 18100 -> 18250 for the long-line band row and its two-line tip, the riders/h total (about 102 characters over, plus a small margin).
   {
-    const HUB_TEXT_BUDGET = { overview: 18100, trails: 10500, lifts: 2500, guests: 5650, buildings: 307, money: 5200, history: 2250, build: 3300, tools: 12500 };
+    const HUB_TEXT_BUDGET = { overview: 18250, trails: 10500, lifts: 2500, guests: 5650, buildings: 307, money: 5200, history: 2250, build: 3300, tools: 12500 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -3984,6 +3985,59 @@ function run(srcDir) {
     const locale126 = fs.readFileSync(path.join(csDir, "LocaleEN.cs"), "utf8");
     eq("T126.5 C# text arguments take DisplayText.Percent (SkiResort.Unit.PERCENT = \"{N}%\"), never vanilla's spaced \"percentage\"",
       [pctArgs, locale126.includes('{ "SkiResort.Unit.PERCENT", "{N}%" }')], [[], true]);
+  }
+
+  {
+    // r141 hub wave 4: small truths and a long-line hint
+    const cs = (f) => fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod", "Systems", f), "utf8");
+    const hubRulesCs = cs("HubRules.cs"), riderRulesCs = cs("LiftRiderRules.cs");
+    const constOf = (re) => { const m = re.exec(riderRulesCs); return m ? Number(m[1]) : NaN; };
+    eq("T-r141.1 code 36 LiftLongLine: the C# enum value, variant liftLongLine, click lift, info glyph",
+      [BIND.PROBLEM.LiftLongLine, /LiftLongLine = (\d+),/.exec(hubRulesCs)?.[1] === "36", R.problemVariant(P(A, 36, 1, { detail: 10 })),
+        R.problemClick(P(A, 36, 1)), R.problemIcon(P(A, 36, 1)).tone],
+      [36, true, "liftLongLine", "lift", "info"]);
+    {
+      const status = read(path.join("hub", "StatusBlock.tsx")), text = read(path.join("hub", "hubText.ts"));
+      eq("T-r141.2 the long-line row says '{NAME}: {MIN} min wait' (detail = minutes); its tip is the fact, then the one lever",
+        [status.includes("HUB_FMT.problemLiftLongLine} args={{ NAME, MIN: numArg(p.detail, Unit.Integer) }}"),
+          status.includes('case "liftLongLine": body = <TipLines lines={[t(HUB_LOC.problemTipLiftLongLine), t(HUB_LOC.problemTipLiftLongLineLever)]} />;'),
+          text.includes('"{NAME}: {MIN} min wait"'), text.includes('"To shorten the wait, add a lift beside it."')],
+        [true, true, true, true]);
+    }
+    eq("T-r141.3 the wait thresholds are C#'s: row 5 min on / 4 min off (LiftRiderRules.RowWaitOnS / RowWaitOffS), band 8 min on / 5 min off",
+      [constOf(/RowWaitOnS = (\d+)f/), constOf(/RowWaitOffS = (\d+)f/), R.LIFT_WAIT_ROW_ON_S, R.LIFT_WAIT_ROW_OFF_S,
+        constOf(/LongLineOnS = (\d+)f/), constOf(/LongLineOffS = (\d+)f/)],
+      [300, 240, 300, 240, 480, 300]);
+    eq("T-r141.4 liftWaitRowShown: on at 5 min, held down to 4 min, off below; unknown never; a wobble around 5 min does not flicker",
+      [R.liftWaitRowShown(false, 299), R.liftWaitRowShown(false, 300), R.liftWaitRowShown(true, 241), R.liftWaitRowShown(true, 239), R.liftWaitRowShown(true, -1),
+        R.liftWaitRowShown(false, NaN), R.liftWaitRowShown(false, 0),
+        [305, 295, 302, 290, 310, 260, 255].reduce((st, w) => { const on = R.liftWaitRowShown(st.on, w); return { on, flips: st.flips + (on !== st.on ? 1 : 0) }; }, { on: false, flips: 0 }).flips],
+      [false, true, true, false, false, false, false, 1]);
+    eq("T-r141.5 waitMinutes: rounded, at least 1 while positive, 0 for none or bad",
+      [R.waitMinutes(600), R.waitMinutes(450), R.waitMinutes(449), R.waitMinutes(20), R.waitMinutes(0), R.waitMinutes(-1), R.waitMinutes(NaN)],
+      [10, 8, 7, 1, 0, 0, 0]);
+    eq("T-r141.6 capacityInRiders: summer and only trams carry; a chairlift carrying, no carrying lift, or winter reads skiers",
+      [R.capacityInRiders([{ type: "tram", capacityPerHour: 1734 }, { type: "detachable", capacityPerHour: -1 }], true),
+        R.capacityInRiders([{ type: "tram", capacityPerHour: 1734 }, { type: "detachable", capacityPerHour: 2400 }], true),
+        R.capacityInRiders([{ type: "tram", capacityPerHour: 1734 }], false), R.capacityInRiders([{ type: "tram", capacityPerHour: -1 }], true), R.capacityInRiders([], true)],
+      [true, false, false, false, false]);
+    {
+      // the tile counts what the list calls Open (the summer tram scenario): open = complete - closed, the list's Open = rows Running with no closedWhy
+      const win = {};
+      vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, "..", "harness", "scenarios.js"), "utf8"), { window: win, Math, Object, JSON });
+      const sc = win.SkiScenarios["Ash Flat, closed for the summer, a tram open"];
+      const tile = R.liftsTile(sc.resorts[0], sc.resortLive[0]);
+      const listOpen = sc.lifts.filter((l) => R.liftRowShown(l.status, 0).status === 0).length;
+      eq("T-r141.7 summer, a tram open: the Lifts tile reads 1 / 3 and the list has one Open; the total reads riders/h",
+        [tile.open, tile.drawn, listOpen, R.capacityInRiders(sc.lifts, true), R.liftsCapacitySum(sc.lifts), sc.resorts[0].capacityPerHour],
+        [1, 3, 1, true, 1734, 1734]);
+    }
+    {
+      // C# side: the tile's "open" and the list's "Open" are one rule (HubRules.LiftCarriesNow vs LiftStatusOf + closedWhy None), pinned in ResortBatch
+      const t = fs.readFileSync(path.join(__dirname, "..", "..", "..", "tests", "ResortBatch", "HubRulesTests.cs"), "utf8");
+      eq("T-r141.8 ResortBatch pins the tile / list rule (HubRules.LiftCarriesNow == status Running and no closedWhy) and the long-line row",
+        [t.includes("HK-r141a"), t.includes("HK-r141b")], [true, true]);
+    }
   }
 
   const hr = require("./test-history-rules").run(srcDir);

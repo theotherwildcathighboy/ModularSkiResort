@@ -1577,6 +1577,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_TIP[Stations]", "A station is placed, but no line joins it to its partner yet." },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftChairsStopped]", "Complete and still scoring, but its chairs stopped. The mod log says why." },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftNoRiders]", "Skiers come to a lift from a lodge near its base or down a trail that ends there. Without riders it still costs its upkeep." },
+                { "SkiResort.Hub.PROBLEM_TIP[LiftLongLine]", "The wait for the last skier in line, at 1× game speed." },
+                { "SkiResort.Hub.PROBLEM_TIP[LiftLongLine.Lever]", "To shorten the wait, add a lift beside it." },
                 { "SkiResort.Hub.PROBLEM_TIP[RunsUnrateable]", "The outline is too large or too thin, or has no terrain under it. These trails add only a few points each." },
                 { "SkiResort.Hub.PROBLEM_TIP[RunsRating]", "Trails are rated one at a time. A new trail adds 0 until rated. A reshaped trail keeps its last rating." },
                 { "SkiResort.Hub.PROBLEM_TIP[FreeLodges]", "They are out of range of every Welcome Sign, so they add nothing to any ski area." },
@@ -2156,6 +2158,7 @@ namespace SkiResortMod
                 // C# HubProblemCode LiftNoRiders (Detail = LiftFeed): the lift runs but no skier can reach its base.
                 { "SkiResort.Hub.PROBLEM[LiftNoRidersWay]", "{NAME}: no lodge sends skiers to it, and no trail from another lift ends at its base" },
                 { "SkiResort.Hub.PROBLEM[LiftNoRidersUnfed]", "{NAME}: reached only from lifts without riders" },
+                { "SkiResort.Hub.PROBLEM[LiftLongLine]", "{NAME}: {MIN} min wait" },
                 // C# HubProblemCode MixedLiftTypes and SummitLodgeNotLiftServed.
                 { "SkiResort.Hub.PROBLEM[MixedLiftTypes]", "{NAME} mixes lift types" },
                 // C# HubProblemCode LiftBend: {DEG} = the bend, one decimal, rounded up; {N} = the tower number its plates show.
@@ -2407,6 +2410,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_DETAIL_NONE", "{CAP} skiers/h · no trails" },
                 { "SkiResort.Hub.LIFT_RIDE_MIN", "{MIN} min" },
                 { "SkiResort.Hub.CAPACITY_VALUE", "{CAP} skiers/h" },
+                { "SkiResort.Hub.CAPACITY_VALUE[Riders]", "{CAP} riders/h" },
+                { "SkiResort.Hub.LIFT_WAIT_ROW", "{MIN} min wait" },
                 { "SkiResort.Hub.GUESTS_TIP[Paid]", "{MONTH}: {GUESTS} guests, {PAID} paid, {HOLDERS} on a pass, {UNPAID} could not pay, {FREE} free while tickets were off or closed." },
                 { "SkiResort.Hub.TICKETS_NOTE[Open]", "Each guest without a pass pays {PRICE} on arrival. To change it, use the ticket slider in the Finances view." },
                 // The Guests view's trip-planner note when a known mod is loaded; NAME = CityStats.tripPlanner.

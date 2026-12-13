@@ -152,6 +152,7 @@ export function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Elem
     case "liftChairsStopped": return <LocText entry={HUB_FMT.problemLiftChairsStopped} args={{ NAME }} />;
     case "liftNoRidersWay": return <LocText entry={HUB_FMT.problemLiftNoRidersWay} args={{ NAME }} />;
     case "liftNoRidersUnfed": return <LocText entry={HUB_FMT.problemLiftNoRidersUnfed} args={{ NAME }} />;
+    case "liftLongLine": return <LocText entry={HUB_FMT.problemLiftLongLine} args={{ NAME, MIN: numArg(p.detail, Unit.Integer) }} />;   // detail = whole minutes at 1x
     case "runsUnserved": return <LocText entry={HUB_FMT.problemRunsUnserved} args={{ N }} />;
     case "runsUnrateable": return <LocText entry={HUB_FMT.problemRunsUnrateable} args={{ N }} />;
     case "runsRating": return <LocText entry={HUB_FMT.problemRunsRating} args={{ N }} />;
@@ -294,6 +295,7 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
     case "stationsPair": case "stationsBaseOnly": case "stationsTopOnly": body = t(HUB_LOC.problemTipStations); break;
     case "liftChairsStopped": body = t(HUB_LOC.problemTipLiftChairsStopped); break;
     case "liftNoRidersWay": case "liftNoRidersUnfed": body = t(HUB_LOC.problemTipLiftNoRiders); break;
+    case "liftLongLine": body = <TipLines lines={[t(HUB_LOC.problemTipLiftLongLine), t(HUB_LOC.problemTipLiftLongLineLever)]} />; break;
     case "runsUnserved": body = <LocText entry={HUB_FMT.problemTipRunsUnserved} args={{ PCT, DIST: LIFT_SERVE, RISE: LIFT_RISE }} />; break;
     case "runsUnrateable": body = t(HUB_LOC.problemTipRunsUnrateable); break;
     case "runsRating": body = t(HUB_LOC.problemTipRunsRating); break;

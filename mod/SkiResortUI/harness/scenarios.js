@@ -681,10 +681,14 @@
     history, build: buildItems({ built: ["school"] }), city: Object.assign({}, city, { month: 7 }),
     resortLive: [Object.assign({}, live, { status: 1, runsOpen: 0, runsPartly: 0, snowPct: 0, snowDepthCm: 0, seasonHint: 7, summer: true,
       lodgesActive: 0, lodgesOffSeason: 5, schoolOffSeason: true, schoolValue: 0, attraction: 12, attractionFull: 34, topTempC: 14 }), live2], problems: [] });
-  // r133: summer with a tram open for sightseeing (its row reads riders/h · sightseeing), the other lifts closed (state only on line 2)
+  // r133: summer with a tram open for sightseeing (its row reads riders/h · sightseeing), the other lifts closed (state only on line 2).
+  // r141: the three lifts are complete (liftsComplete 3), the two chairlifts closed by the area (liftsClosed 2), so the Lifts tile reads 1 / 3 as the
+  // list does (one Open); the total says riders/h (only the tram carries).
   window.SkiScenarios["Ash Flat, closed for the summer, a tram open"] = Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"], {
     lifts: lifts.map((l, i) => i === 0 ? Object.assign({}, l, { name: "Summit Tram", type: "tram", seats: 100, speedMps: 10, capacityPerHour: 1734, runsServed: 0 })
-      : Object.assign({}, l, { status: 5, capacityPerHour: -1, runsServed: 0 })) });
+      : Object.assign({}, l, { state: 0, status: 5, capacityPerHour: -1, runsServed: 0, hasTop: true, towers: 7 })),
+    resorts: resorts.map((r, i) => i === 0 ? Object.assign({}, r, { capacityPerHour: 1734 }) : r),
+    resortLive: [Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"].resortLive[0], { liftsComplete: 3, liftsCounted: 3, liftsClosed: 2 }), live2] });
   window.SkiScenarios["Field 2026-11-02: closed, no lift"] = Object.assign({}, base, { hubOpen: true,
     city: Object.assign({}, city, { month: 10 }),
     resorts: [Object.assign({}, resorts[0], { name: "Ski area 1", customName: false, runs: 1, rated: 1, flat: 0, green: 1, blue: 0, black: 0, lodges: 5, liftRows: 0, liftLengthM: 0, capacityPerHour: 0 }), resorts[1]],
@@ -715,6 +719,18 @@
       problems[0],
       { sign: SIGN, code: 30, severity: 1, subject: E(951), subjectTop: NULL, name: "Meadow Quad", count: 12, pct: -1, factor: "", more: 0, detail: 124, ifFixed: -1, buildItem: "" },
       problems[2],
+    ] });
+  // r141: a long line. Meadow Quad: 400 in line at 2,400/h = 600 s, 10 min at 1x. Its row names the wait beside "Last ride",
+  // and the band holds the LiftLongLine row (code 36, detail = whole minutes) with its lever tip. Lift 2 has a 4 min line (no wait named).
+  const longLineRiders = Object.assign({}, liftRiders, { lifts: [
+    Object.assign({}, liftRiders.lifts[0], { line: 400, waitS: 600, wait: 3 }),
+    Object.assign({}, liftRiders.lifts[1], { closed: false, service: 0, line: 80, waitS: 240, wait: 2 }),
+    liftRiders.lifts[2]] });
+  window.SkiScenarios["Ash Flat (runs, lifts, problems), a long line"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
+    selectedResort: SIGN, runs, runLive, lifts, history, build: buildItems({ built: ["school"] }), liftRiders: longLineRiders,
+    problems: [
+      { sign: SIGN, code: 36, severity: 1, subject: E(301), subjectTop: E(311), name: "Meadow Quad", count: -1, pct: -1, factor: "", more: 0, detail: 10, ifFixed: -1, buildItem: "" },
+      problems[0],
     ] });
   // Code 32 LiftLowSpan: Meadow Quad's chairs pass 1.2 m above the ground between towers 12 and 13 (the longest WHERE). r122: no band
   // row (a geometry fact); Meadow Quad's row tooltip in the Lifts view lists it. subject = the span's net edge, no top (focusLift flies to the low point).

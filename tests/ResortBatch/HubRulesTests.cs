@@ -1222,6 +1222,22 @@ namespace ResortBatch
                 P(HubProblemCode.LiftChairsStopped, 1, liftIndex: 5),
                 P(HubProblemCode.LiftNoRiders, 1, liftIndex: 1, detail: 4));
 
+            // P49c long line (r141): a running, powered lift whose line held long (LongLine, the stats system's hysteresis) gets LiftLongLine
+            // sev 1 with Detail = its minutes at 1x. A lift that is not running (chairs stopped, no power) keeps its own row only, and a lift no
+            // skier can reach (the feed rows) keeps that row: the long-line row is the last of the running-lift rows.
+            x = In(1, 1, 100, 6, 2);
+            HubProblemLift longRun = L(0, true, true, true); longRun.LongLine = true; longRun.WaitMin = 10;
+            HubProblemLift shortRun = L(0, true, true, true); shortRun.WaitMin = 3;
+            HubProblemLift longStopped = L(1, true, true, true); longStopped.LongLine = true; longStopped.WaitMin = 9;
+            HubProblemLift longDark = L(0, false, true, true); longDark.LongLine = true; longDark.WaitMin = 9;
+            HubProblemLift longNoWay = L(0, true, true, true); longNoWay.LongLine = true; longNoWay.WaitMin = 9; longNoWay.Feed = HubRules.FeedNoWayIn;
+            x.Lifts = Ls(longRun, shortRun, longStopped, longDark, longNoWay);
+            Expect("P49c long line rows (HK-r141b)", x, o,
+                P(HubProblemCode.LiftNoPower, 2, liftIndex: 3),
+                P(HubProblemCode.LiftNoRiders, 2, liftIndex: 4, detail: 3),
+                P(HubProblemCode.LiftChairsStopped, 1, liftIndex: 2),
+                P(HubProblemCode.LiftLongLine, 1, liftIndex: 0, detail: 10));
+
             // P50 band slots (DECISIONS 588 f): the hub draws the rows of a folded code (HubRules.FoldedCodes) as ONE line. So SortAndCut
             // counts them as one of the MaxBandRows slots and keeps every one of them. Eight slots in eleven rows (lodges off, four
             // "No power", a missing section, an unfinished line, chairs stopped, a bend, a train limit, a low span): all kept, the low span
@@ -1313,7 +1329,8 @@ namespace ResortBatch
             Eq((int)HubProblemCode.LiftTrainLimit, 31, w, "HubProblemCode.LiftTrainLimit");
             Eq((int)HubProblemCode.LiftLowSpan, 32, w, "HubProblemCode.LiftLowSpan");
             Eq((int)HubProblemCode.LiftNoRiders, 35, w, "HubProblemCode.LiftNoRiders");
-            Eq(Enum.GetValues(typeof(HubProblemCode)).Length, 36, w, "HubProblemCode has 36 values (append only)");
+            Eq((int)HubProblemCode.LiftLongLine, 36, w, "HubProblemCode.LiftLongLine");
+            Eq(Enum.GetValues(typeof(HubProblemCode)).Length, 37, w, "HubProblemCode has 37 values (append only)");
             Eq((int)HubSkiDayState.Full, 7, w, "HubSkiDayState.Full");
             Eq((int)HubSkiDayState.CutOff, 8, w, "HubSkiDayState.CutOff (r23/hub)");
             Eq(Enum.GetValues(typeof(HubSkiDayState)).Length, 9, w, "HubSkiDayState has 9 values");
@@ -2021,6 +2038,23 @@ namespace ResortBatch
             Eq(HubRules.LiftStatusOf(0, true), HubLiftStatus.Running, w, "HK-2 LiftStatusOf(0, true)");
             Eq(HubRules.LiftStatusOf(1, false), HubLiftStatus.NoPower, w, "HK-2 LiftStatusOf(1, false)");
             Eq(HubRules.LiftStatusOf(1, true), HubLiftStatus.ChairsStopped, w, "HK-2 LiftStatusOf(1, true)");
+
+
+            // HK-r141a the Lifts tile's "open" and the list's "Open" are one rule. The tile counts a complete lift that takes
+            // riders (HubRules.LiftCarriesNow(state, carries, closedWhy)); the list reads a row Open when its status is Running and its base
+            // station says closedWhy None (hubRules.liftRowShown). Over every state, power, held flag and closedWhy the two agree, so a held,
+            // parked, unpowered, storm-held or night-closed lift is never counted open while the list calls it Closed.
+            foreach (LiftClosedWhy why in (LiftClosedWhy[])Enum.GetValues(typeof(LiftClosedWhy)))
+                for (int state = 0; state < 5; state++)
+                    for (int p = 0; p < 2; p++)
+                        for (int h = 0; h < 2; h++)
+                        {
+                            bool complete = state == 0 || state == 1, powered = p == 1, held = h == 1;
+                            bool carries = LiftServedRule.Carries(complete, powered, held);
+                            bool tileOpen = complete && HubRules.LiftCarriesNow(state, carries, why);
+                            bool listOpen = HubRules.LiftStatusOf(state, powered, held) == HubLiftStatus.Running && why == LiftClosedWhy.None;
+                            Eq(tileOpen, listOpen, w, "HK-r141a state " + state + " powered " + powered + " held " + held + " why " + why + ": tile open == list Open");
+                        }
 
             // HK-3 the bool overload, and the equivalences
             for (int c = 0; c < 2; c++)

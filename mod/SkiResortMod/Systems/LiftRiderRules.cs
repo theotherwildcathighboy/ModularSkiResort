@@ -53,6 +53,97 @@ namespace SkiResortMod.Systems
             return w <= ride ? LiftWaitGrade.Medium : LiftWaitGrade.Long;
         }
 
+        // ---------------------------------------------------------------- long lines (r141)
+        // The wait here is WaitSeconds: seconds at 1x, the one figure the rider rows, the Today card and the band show. A lift's row names
+        // it from RowWaitOnS up; the band's "long line" row needs LongLineOnS held for LongLineOnFrames (a short rush is no problem) and
+        // lets go only after LongLineOffS held for LongLineOffFrames. The gap between on and off, and the two holds, keep a figure that
+        // wobbles around a threshold from flickering a row in and out. Frames are simulation frames (60 a second at 1x).
+
+        /// <summary>A running lift's row shows its wait from this many seconds (5 min); it hides again below RowWaitOffS (4 min).</summary>
+        public const float RowWaitOnS = 300f, RowWaitOffS = 240f;
+
+        /// <summary>The band's long-line row appears at this wait (8 min) held for LongLineOnFrames, and goes below LongLineOffS (5 min) held for LongLineOffFrames.</summary>
+        public const float LongLineOnS = 480f, LongLineOffS = 300f;
+
+        public const uint LongLineOnFrames = 90u * 60u, LongLineOffFrames = 180u * 60u;
+
+        /// <summary>A state older than this many frames (the hub was closed meanwhile, or a load reset the clock) starts over.</summary>
+        public const uint LongLineStaleFrames = 600u * 60u;
+
+        /// <summary>One lift's hysteresis state. On = the row shows. Armed = a change is being timed since Since. LastSeen = the frame of the last step.</summary>
+        public struct LongLineState
+        {
+            public bool On, Armed;
+            public uint Since, LastSeen;
+        }
+
+        /// <summary>One step of the long-line hysteresis for a lift whose wait is <paramref name="waitS"/> (-1 unknown, treated as no wait) at
+        /// simulation frame <paramref name="now"/>. The first step, a gap past LongLineStaleFrames and a clock that went back all start from off.</summary>
+        public static LongLineState LongLineStep(LongLineState prev, uint now, float waitS)
+        {
+            if (prev.LastSeen != 0u && (now < prev.LastSeen || now - prev.LastSeen > LongLineStaleFrames))
+                prev = default(LongLineState);
+            float w = waitS >= 0f && !float.IsNaN(waitS) ? waitS : 0f;
+            LongLineState s = prev;
+            s.LastSeen = now == 0u ? 1u : now;
+            if (!prev.On)
+            {
+                if (w >= LongLineOnS)
+                {
+                    if (!prev.Armed)
+                    {
+                        s.Armed = true;
+                        s.Since = now;
+                    }
+                    else if (now - prev.Since >= LongLineOnFrames)
+                    {
+                        s.On = true;
+                        s.Armed = false;
+                    }
+                }
+                else
+                {
+                    s.Armed = false;
+                }
+            }
+            else if (w < LongLineOffS)
+            {
+                if (!prev.Armed)
+                {
+                    s.Armed = true;
+                    s.Since = now;
+                }
+                else if (now - prev.Since >= LongLineOffFrames)
+                {
+                    s.On = false;
+                    s.Armed = false;
+                }
+            }
+            else
+            {
+                s.Armed = false;
+            }
+            return s;
+        }
+
+        /// <summary>Whether a lift's row shows its wait: a wait of RowWaitOnS or more, held until it falls below RowWaitOffS. Pure on the
+        /// previous answer, so a figure near the threshold does not flicker; no timer (the row follows the figure at the refresh rate).</summary>
+        public static bool RowWaitShown(bool wasShown, float waitS)
+        {
+            if (!(waitS >= 0f) || float.IsNaN(waitS))
+                return false;
+            return wasShown ? waitS >= RowWaitOffS : waitS >= RowWaitOnS;
+        }
+
+        /// <summary>The whole minutes a wait names on a row or in the band: rounded, at least 1 once it is shown.</summary>
+        public static int WaitMinutes(float waitS)
+        {
+            if (!(waitS > 0f) || float.IsInfinity(waitS))
+                return 0;
+            int m = (int)System.Math.Round(waitS / 60f, System.MidpointRounding.AwayFromZero);
+            return m < 1 ? 1 : m;
+        }
+
         /// <summary>The list order of a lift's riders: on a carrier first (the ones a player can watch move), then the held riders (they board
         /// first), then the line. Lower sorts first.</summary>
         public static int ListRank(CustodyState state)

@@ -1,9 +1,11 @@
-// LiftRiderTests - the pure rules of the hub's lift riders (1.1 L3, LiftRiderRules.cs). Where-tags `riders/...`, LR-1..LR-4.
+// LiftRiderTests - the pure rules of the hub's lift riders (1.1 L3, LiftRiderRules.cs). Where-tags `riders/...`, LR-1..LR-5.
 // - LR-1 the wait: line x 3600 / capacity in seconds at 1x; 0 with no line; -1 with no, zero, negative or non-finite capacity.
 // - LR-2 the grade: None without a line, Unknown without a capacity, Short up to half the ride, Medium up to the ride, Long beyond it
 //        (boundaries inclusive); an unknown ride time falls back to FallbackRideS; the grade holds at any sim speed (one clock).
 // - LR-3 the list: chair riders first, then held, then the line; More never negative, ListMax names at most.
 // - LR-4 the follow pick: chair riders when any, else the line; -1 with no rider; every roll (negative and int.MaxValue included) in range.
+// - LR-5 the long-line hysteresis (r141): the band row needs the on level held, keeps through a wobble, goes only after the off level held;
+//        a gap or a clock that went back starts over; the lift row's wait on at 5 min and held to 4; the minutes rounded, at least 1.
 
 using System;
 using SkiResortMod.Systems;
@@ -21,6 +23,7 @@ namespace LiftBatch
             Lr2Grade();
             Lr3List();
             Lr4Pick();
+            Lr5LongLine();
             s_Check = null;
         }
 
@@ -82,6 +85,62 @@ namespace LiftBatch
             s_Check(LiftRiderRules.More(LiftRiderRules.ListMax + 3) == 3, W, "More counts the rest");
             s_Check(LiftRiderRules.More(-5) == 0, W, "More never negative");
             s_Check(LiftRiderRules.ListMax >= 1 && LiftRiderRules.ListMax <= 6, W, "ListMax fits the view's fixed slots (1..6)");
+        }
+
+
+        private static void Lr5LongLine()
+        {
+            const string W = "riders/LR-5";
+            uint f0 = 1_000_000u;   // an arbitrary frame; a second = 60 frames
+            // the thresholds order: the row's on is above its off, the band's on above its off, the band's off is the row's on (5 min)
+            s_Check(LiftRiderRules.RowWaitOnS > LiftRiderRules.RowWaitOffS && LiftRiderRules.LongLineOnS > LiftRiderRules.LongLineOffS, W, "on above off");
+            s_Check(LiftRiderRules.LongLineOffS == LiftRiderRules.RowWaitOnS && LiftRiderRules.LongLineOnS > LiftRiderRules.RowWaitOnS, W, "band 8 / 5 min, row 5 / 4 min");
+            // a short rush (waits above the on level for less than the hold) never raises the row
+            var st = default(LiftRiderRules.LongLineState);
+            for (int s = 0; s <= 80; s += 10)
+                st = LiftRiderRules.LongLineStep(st, f0 + (uint)s * 60u, 700f);
+            s_Check(!st.On && st.Armed, W, "80 s above the on level: timing, not on");
+            st = LiftRiderRules.LongLineStep(st, f0 + 85u * 60u, 100f);
+            s_Check(!st.On && !st.Armed, W, "the wait fell back before the hold: timing dropped");
+            // held for the hold: on
+            st = default(LiftRiderRules.LongLineState);
+            for (int s = 0; s <= 90; s += 10)
+                st = LiftRiderRules.LongLineStep(st, f0 + (uint)s * 60u, 600f);
+            s_Check(st.On, W, "90 s above the on level: on");
+            // a wobble between the off and the on level keeps it on, whatever its length (no flicker)
+            for (int s = 100; s <= 1000; s += 10)
+                st = LiftRiderRules.LongLineStep(st, f0 + (uint)s * 60u, s % 20 == 0 ? 320f : 470f);
+            s_Check(st.On, W, "320..470 s keeps it on for 15 min");
+            // below the off level it goes only after its hold, and a return above cancels the timing
+            uint t = f0 + 1000u * 60u;
+            st = LiftRiderRules.LongLineStep(st, t, 200f);
+            st = LiftRiderRules.LongLineStep(st, t + 120u * 60u, 200f);
+            s_Check(st.On && st.Armed, W, "120 s below the off level: still on, timing");
+            st = LiftRiderRules.LongLineStep(st, t + 150u * 60u, 400f);
+            s_Check(st.On && !st.Armed, W, "back above the off level: the timing is canceled");
+            st = LiftRiderRules.LongLineStep(st, t + 160u * 60u, 200f);
+            st = LiftRiderRules.LongLineStep(st, t + 160u * 60u + 180u * 60u, 200f);
+            s_Check(!st.On, W, "180 s below the off level: off");
+            // an unknown wait (-1) counts as no wait; NaN too
+            st = default(LiftRiderRules.LongLineState);
+            st = LiftRiderRules.LongLineStep(st, f0, float.NaN);
+            s_Check(!st.On && !st.Armed, W, "NaN wait: nothing");
+            // a gap (the hub was closed) or a clock that went back starts over
+            st = default(LiftRiderRules.LongLineState);
+            for (int s = 0; s <= 90; s += 10)
+                st = LiftRiderRules.LongLineStep(st, f0 + (uint)s * 60u, 600f);
+            s_Check(st.On, W, "on before the gap");
+            LiftRiderRules.LongLineState after = LiftRiderRules.LongLineStep(st, f0 + 90u * 60u + LiftRiderRules.LongLineStaleFrames + 1u, 100f);
+            s_Check(!after.On && !after.Armed, W, "a gap past the stale limit starts from off");
+            after = LiftRiderRules.LongLineStep(st, f0, 600f);
+            s_Check(!after.On && after.Armed, W, "a clock that went back starts over (timing a new rise)");
+            // the row's wait: on at 5 min, held down to 4 min
+            s_Check(!LiftRiderRules.RowWaitShown(false, 299f) && LiftRiderRules.RowWaitShown(false, 300f), W, "row on at 300 s");
+            s_Check(LiftRiderRules.RowWaitShown(true, 240f) && !LiftRiderRules.RowWaitShown(true, 239f), W, "row held to 240 s");
+            s_Check(!LiftRiderRules.RowWaitShown(true, -1f) && !LiftRiderRules.RowWaitShown(false, float.NaN), W, "unknown: no row");
+            // the minutes
+            s_Check(LiftRiderRules.WaitMinutes(600f) == 10 && LiftRiderRules.WaitMinutes(450f) == 8 && LiftRiderRules.WaitMinutes(449f) == 7, W, "minutes round half up");
+            s_Check(LiftRiderRules.WaitMinutes(20f) == 1 && LiftRiderRules.WaitMinutes(0f) == 0 && LiftRiderRules.WaitMinutes(-1f) == 0, W, "at least 1 while positive, else 0");
         }
 
         private static void Lr4Pick()

@@ -88,7 +88,7 @@ export type ProblemVariant =
   | "skiDaysCannotReach" | "skiDaysNoGuestsNear" | "noParkingNearLodge" | "lodgeNotSlopeside"
   | "mixedLiftTypes" | "summitLodgeNotLiftServed" | "schoolNoGreenRun" | "schoolsNotLinked"
   | "depotNoHillLodge" | "depotNoRoad" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "hazardClosed" | "hazardDebris"
-  | "liftNoRidersWay" | "liftNoRidersUnfed";
+  | "liftNoRidersWay" | "liftNoRidersUnfed" | "liftLongLine";
 
 export function problemVariant(p: ProblemRow): ProblemVariant | null {
   switch (p.code) {
@@ -129,6 +129,7 @@ export function problemVariant(p: ProblemRow): ProblemVariant | null {
     case PROBLEM.HazardClosed: return "hazardClosed";   // contract 88
     case PROBLEM.HazardDebris: return "hazardDebris";
     case PROBLEM.LiftNoRiders: return p.detail === LIFT_FEED.OnlyFromUnfed ? "liftNoRidersUnfed" : "liftNoRidersWay";
+    case PROBLEM.LiftLongLine: return "liftLongLine";   
     default: return null;
   }
 }
@@ -192,7 +193,7 @@ export function problemClick(p: ProblemRow): ProblemClick {
       return "sign";
     case PROBLEM.LiftNoPower: case PROBLEM.LiftSectionMissing: case PROBLEM.LiftUnfinished:
     case PROBLEM.StationsOnly: case PROBLEM.LiftChairsStopped: case PROBLEM.MixedLiftTypes: case PROBLEM.LiftBend:
-    case PROBLEM.LiftTrainLimit: case PROBLEM.LiftLowSpan: case PROBLEM.LiftNoRiders:
+    case PROBLEM.LiftTrainLimit: case PROBLEM.LiftLowSpan: case PROBLEM.LiftNoRiders: case PROBLEM.LiftLongLine:
       return "lift";
     case PROBLEM.NoLift: return "liftsView";
     case PROBLEM.NoRuns: case PROBLEM.RunsUnserved: case PROBLEM.RunsUnrateable: case PROBLEM.RunsRating:
@@ -2639,6 +2640,37 @@ export function liftsCapacitySum(lifts: readonly LiftRow[]): number {
     any = true;
   }
   return any ? sum : -1;
+}
+
+/** the total reads "riders/h" instead of "skiers/h" when the lifts that carry are trams only in summer (only a sightseeing tram
+ *  runs then: its row says riders/h too). False with no lift that carries. Used by the Lifts view's total and the Overview's capacity. */
+export function capacityInRiders(lifts: readonly LiftRow[], summer: boolean): boolean {
+  if (!summer) return false;
+  let any = false;
+  for (const l of lifts) {
+    if (!l || !(l.capacityPerHour >= 0) || !Number.isFinite(l.capacityPerHour)) continue;
+    if (l.type !== "tram") return false;
+    any = true;
+  }
+  return any;
+}
+
+/** a running lift's row names its wait from LIFT_WAIT_ROW_ON_S (5 min) and drops it below LIFT_WAIT_ROW_OFF_S (4 min); the pair
+ *  is C# LiftRiderRules.RowWaitOnS / RowWaitOffS (test-hub-rules ties them). */
+export const LIFT_WAIT_ROW_ON_S = 300;
+export const LIFT_WAIT_ROW_OFF_S = 240;
+
+/** whether a row shows its wait now: on at LIFT_WAIT_ROW_ON_S or more, held until it falls below LIFT_WAIT_ROW_OFF_S, so a figure
+ *  wobbling around 5 minutes does not flicker the row. waitS < 0 (unknown) or not finite: no. */
+export function liftWaitRowShown(wasShown: boolean, waitS: number): boolean {
+  if (!(waitS >= 0) || !Number.isFinite(waitS)) return false;
+  return wasShown ? waitS >= LIFT_WAIT_ROW_OFF_S : waitS >= LIFT_WAIT_ROW_ON_S;
+}
+
+/** the whole minutes a wait names (C# LiftRiderRules.WaitMinutes): rounded, at least 1 for a positive wait, 0 otherwise. */
+export function waitMinutes(waitS: number): number {
+  if (!(waitS > 0) || !Number.isFinite(waitS)) return 0;
+  return Math.max(1, Math.round(waitS / 60));
 }
 
 /** The area had lift rides in today's ski day (the ledger day rolls at 05:00): false without a ledger row. */
