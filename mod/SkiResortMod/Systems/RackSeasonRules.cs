@@ -24,7 +24,7 @@ namespace SkiResortMod.Systems
     {
         /// <summary>The empty A-frame rack (mesh SkiDressSkiRackEmptyB).</summary>
         public const string EmptyAFrame = "SkiDressSkiRackEmpty";
-        /// <summary>The empty wall rack with pegs (dress_kit W0, mesh SkiDressSkiRackWallEmptyB).</summary>
+        /// <summary>The empty wall rack with pegs (mesh SkiDressSkiRackWallEmptyB).</summary>
         public const string EmptyWall = "SkiDressSkiRackWallEmpty";
 
         /// <summary>The loaded rack prefabs by frame: the object prefab name before "_<Color>" (kit color variants, kit-variants.json).</summary>
