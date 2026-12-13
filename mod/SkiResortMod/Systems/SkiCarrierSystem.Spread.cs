@@ -325,7 +325,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Graph lift <paramref name="lift"/> is an option at a run's end: live, it takes riders now (not closed, not held), it
         /// takes this skier's lap (LapAtBottom: a day rider's lodge stands), and the move fits the day (SkiLiftSpreadRules.MoveInTime: the
-        /// lap through it with a run of <paramref name="runM"/>, plus the longer walk home from it for a day skier, plus HomeMarginFrames).</summary>
+        /// lap budget through it, plus the longer walk home from it for a day skier; <paramref name="runM"/> is not in the budget: the run after the last ride may end past the deadline).</summary>
         private bool OtherLiftOk(in CarrierState c, int lift, float runM, bool hasDeadline, uint deadline, uint now)
         {
             Entity b = m_GraphLiftBase[lift];
@@ -336,7 +336,7 @@ namespace SkiResortMod.Systems
                 return false;
             float extraHome = m_SpreadHasLodge ? math.max(0f, math.distance(m_SpreadLodge, m_GraphLifts[lift].Base) - m_SpreadHomeM) : 0f;
             return m_DevEndless ||
-                   SkiLiftSpreadRules.MoveInTime(now, deadline, hasDeadline, SkiCarrierRules.LapFrames(v.WaitS, v.LenM, v.SpeedMps, runM, c.Line.SpeedMps),
+                   SkiLiftSpreadRules.MoveInTime(now, deadline, hasDeadline, SkiCarrierRules.LapBudgetFrames(v.WaitS, v.LenM, v.SpeedMps),
                                                  extraHome);
         }
 

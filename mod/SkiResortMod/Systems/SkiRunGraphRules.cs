@@ -660,10 +660,11 @@ namespace SkiResortMod.Systems
             return TopPick.TransferAt(0);   // step 4: nx > 0, and no route home from here or after a transfer
         }
 
-        /// <summary>The time budget of a transfer (the same deadline rule as at a run's end): only when the time left before the claim deadline
-        /// covers the lap through the other lift (its line, its ride, a run from its top) plus HomeMarginFrames.</summary>
-        public static bool TransferInTime(uint now, uint deadline, bool hasDeadline, uint lapFramesViaTarget) =>
-            SkiCarrierRules.AtBottom(now, deadline, hasDeadline, lapFramesViaTarget, true) == BottomChoice.AnotherLap;
+        /// <summary>The time budget of a transfer (the same deadline rule as at a run's end, SkiCarrierRules.LapFits): only when the time left
+        /// before the claim deadline covers the budget of a lap through the other lift (SkiCarrierRules.LapBudgetFrames: its line and the part
+        /// of its ride past the grace).</summary>
+        public static bool TransferInTime(uint now, uint deadline, bool hasDeadline, uint budgetFramesViaTarget) =>
+            SkiCarrierRules.LapFits(now, deadline, hasDeadline, budgetFramesViaTarget, true) == BottomChoice.AnotherLap;
 
         /// <summary>A long line at the target: the wait for the last skier in it is longer than the ride (LiftRiderRules' Long grade).</summary>
         public static bool LineBusy(float waitS, float rideS) => rideS > 0f && waitS > rideS;

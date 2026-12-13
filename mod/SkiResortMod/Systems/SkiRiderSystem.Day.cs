@@ -13,10 +13,12 @@
 //              head skates up to the gate at the load point and boards from there. Budgeted: at most LinePassReleases releases and
 //              LinePassVisibility hide / show changes per pass; the rest carries over and the pass runs again the next frame.
 //   top        a day rider who reached the top (the ski-down IS the lap's way down): the lap bookkeeping first
-//              (SkiLiftDayRules.DayTop: only the deadline or the lodge gone send it home; a closed lift does not). A lap: TopHandoff puts it on a
-//              ski carrier (its day kept in m_OnCarrier, SkiRiderSystem.Carriers.cs, until TakeIntoLine brings it back), else it runs down
-//              hidden on the line anchor; both count as a lap. Otherwise the way home, never a carrier (hidden for the run down and the
-//              walk to the lodge, then released at the lodge's walk lanes and its Leisure ends).
+//              (SkiPaceRules.AtTop: only the deadline or the lodge gone send it home, a closed lift does not; the run is estimated at the
+//              skier's own level, SkiPaceRules.VisibleRunFrames, and a last run may end half an hour past the deadline). A lap: TopHandoff
+//              puts it on a ski carrier (its day kept in m_OnCarrier, SkiRiderSystem.Carriers.cs, until TakeIntoLine brings it back), else
+//              it runs down hidden on the line anchor on the game clock (SkiPaceRules.HiddenRunFrames by its level); both count as a lap.
+//              Otherwise the way home, never a carrier (hidden for the run down and the walk to the lodge, then released at the lodge's walk
+//              lanes and its Leisure ends).
 //   closing    a day rider in line past its deadline + the grace leaves; the carriers run until empty (LiftLoopHold.ClosedForGate in
 //              ChairPinSystem / TramShuttleSystem reads CarrierRiders).
 //   Close lift RequestClose / RequestOpen queue -> SkiLiftService bit 0 on the lift's base station (the only saved bit); boarding stops,
@@ -877,9 +879,11 @@ namespace SkiResortMod.Systems
         /// SkiCarrierSystem.CreateWalkGear gives its walkers no skis. Main thread.</summary>
         internal bool SeasonClosedStation(Entity station) => m_Charge != null && m_Charge.IsSeasonClosedStation(station);
 
-        /// <summary>The lap bookkeeping at the top, before any ski carrier.</summary>
+        /// <summary>The lap bookkeeping at the top, before any ski carrier (SkiPaceRules.AtTop): the run estimated at the skier's own
+        /// level, as it would be seen (SkiPaceRules.VisibleRunFrames); a last run that starts before the deadline may end half an hour past it.</summary>
         private TopExit DayExitAtTop(in RideLoop loop, Rider r) =>
-            SkiLiftDayRules.DayTop(m_Simulation.frameIndex, r.Deadline, SkiLiftDayRules.RunDownFrames(LengthOf(loop)), LodgeStands(r.Lodge));
+            SkiPaceRules.AtTop(m_Simulation.frameIndex, r.Deadline, SkiPaceRules.VisibleRunFrames(LengthOf(loop), TierOfCitizen(r.Citizen)),
+                               LodgeStands(r.Lodge));   // the last run after the last chair is skied where it can be seen
 
         /// <summary>A day rider at the top that no ski carrier took: <paramref name="exit"/> (DayExitAtTop) is a lap (hidden on its lift's
         /// line anchor for the run down) or the way home. False when the line anchor cannot be made (the caller releases at the top as the rider system).</summary>
@@ -889,7 +893,7 @@ namespace SkiResortMod.Systems
             Anchor line = AnchorAt(loop.Base, SkiCustodyRules.KindLineAnchor);
             if (line == null)
                 return false;
-            uint run = SkiLiftDayRules.RunDownFrames(LengthOf(loop));
+            uint run = SkiPaceRules.HiddenRunFrames(LengthOf(loop), TierOfCitizen(r.Citizen));   // nobody sees it: the game clock
             Hand(r, line.Entity, float3.zero, ActivityType.Standing);
             r.State = CustodyState.Line;
             r.Host = loop.Base;
@@ -1183,6 +1187,26 @@ namespace SkiResortMod.Systems
             if (citizen != Entity.Null && em.Exists(citizen) && em.TryGetComponent(citizen, out Citizen c))
                 return SkiCarrierRules.SkierHash(c.m_PseudoRandom, c.m_BirthDay);
             return math.hash(new int2(citizen.Index, citizen.Version));
+        }
+
+        /// <summary>The skier's level (SkiCarrierRules.Tier*) by the ability rules, as the ski carrier reads it at a top handoff: the start
+        /// from the hash, the age group and the origin, plus a resident's lesson progress (SkiAbility). Blue for no citizen. A few component
+        /// reads, main thread.</summary>
+        internal byte TierOfCitizen(Entity citizen)
+        {
+            EntityManager em = EntityManager;
+            if (citizen == Entity.Null || !em.Exists(citizen) || !em.TryGetComponent(citizen, out Citizen c))
+                return SkiCarrierRules.TierBlue;
+            bool tourist = (c.m_State & CitizenFlags.Tourist) != 0;
+            int progress = 0;
+            bool local = false;
+            if (em.TryGetComponent(citizen, out SkiAbility a))
+            {
+                progress = a.m_Skill;
+                local = a.Local;
+            }
+            uint hash = SkiCarrierRules.SkierHash(c.m_PseudoRandom, c.m_BirthDay);
+            return SkiAbilityRules.TierOf(SkiAbilityRules.SkillOf(hash, (byte)c.GetAge(), SkiAbilityRules.OriginOf(tourist, local), progress));
         }
 
         private Entity NearestLift(Entity near, Entity except, bool waiting)

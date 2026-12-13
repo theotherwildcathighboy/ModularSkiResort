@@ -35,6 +35,16 @@ namespace LiftBatch
                 return s_Failures;
             }
 
+            if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "pacesim")
+            {
+                PaceTests.Run(Check);
+                PaceSimTests.Run(Check);
+                foreach (string line in PaceSimTests.Report)
+                    Console.WriteLine("PACESIM " + line);
+                Console.WriteLine("SUMMARY  LiftBatch (PA + PD only) checks=" + s_Checks + " failures=" + s_Failures);
+                return s_Failures;
+            }
+
             if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "lunchsim")
             {
                 LunchSimTests.Run(Check);
@@ -206,6 +216,10 @@ namespace LiftBatch
             SkiAbilityTests.Run(Check);
             foreach (string line in SkiAbilityTests.Report)
                 Console.WriteLine("ABIL  " + line);
+            PaceTests.Run(Check);   // the skier pace rules (PA-*)
+            PaceSimTests.Run(Check);   // the skier pace day simulation, old rules against new (PD-*)
+            foreach (string line in PaceSimTests.Report)
+                Console.WriteLine("PACESIM " + line);
             PatrolSweepTests.Run(Check);   // 1.1 T319: the ski patrol sweep (PS-*)
             foreach (string line in PatrolSweepTests.Report)
                 Console.WriteLine("PATROL " + line);

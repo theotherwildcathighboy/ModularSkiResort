@@ -12,8 +12,9 @@
 //   The path      glide-in from the lift top (the unload point) to the entry arc, the spine, then a lead-out to the lift gate. Speed ramps
 //                 from GlideSpeedMps to the skier's speed and back near the end. The spine parameter advances at v / |dP/ds|, so the
 //                 skier's real speed along its winding line is v.
-//   Time budget   at the run's end: another lap only if the time left before the claim deadline covers one more lap (line + ride + run)
-//                 plus HomeMarginFrames (RUNS 3.4 rule 1: 30 game minutes); else home (release at a walk lane).
+//   Time budget   at the run's end: another lap while the skier can board before its deadline and the ride ends within an hour of it
+//                 (LapFits / LapBudgetFrames: the last chair; AtBottom, the whole lap plus HomeMarginFrames, is the stricter rule the tests compare);
+//                 else home (release at a walk lane).
 // Frames: plan coordinates are (x, z) of Unity's left-handed world, y up. "Right" of a direction t is (t.y, -t.x) (SpineMath.Offset).
 // Pure file: System, Unity.Mathematics and ISpineSource.cs (Burst-safe: the generic members take a struct spine).
 
@@ -613,6 +614,36 @@ namespace SkiResortMod.Systems
                 return BottomChoice.GoHome;
             long left = unchecked((int)(deadline - now));
             return left >= (long)lapFrames + HomeMarginFrames ? BottomChoice.AnotherLap : BottomChoice.GoHome;
+        }
+
+        // The skier pace: AtBottom wants the whole next lap plus HomeMarginFrames before the deadline. A visible lap costs 2-4 game hours
+        // (the day clock runs about 19.8x the movement, SkiPaceRules), so with it a skier went home with a lap and a half of its day left.
+        // LapFits gives one more ride while the skier can board before its deadline and that ride ends within the line's own grace (the
+        // lift line's rule, SkiLiftDayRules.MayBoard): the last chair, as at a real resort. At the top the lap rule (DayTop) sends a
+        // skier whose run would end past its deadline home on the hidden way (capped half an hour past it, HomeReadyAt).
+
+        /// <summary>The grace a ride may end past the deadline, frames (= SkiLiftDayRules.LastRideGraceFrames, one game hour; LiftBatch pins
+        /// the pair: this file stays free of the lift day rules).</summary>
+        public const uint LapGraceFrames = 10923;
+
+        /// <summary>The frames one more lap needs before the deadline: the way into the line and the wait there (<paramref name="lineWaitS"/>
+        /// plus LapOverheadS), and the part of the ride up that would end past LapGraceFrames. The run down after it is not in it: it ends after
+        /// the deadline only on the hidden way home (the top's lap rule).</summary>
+        public static uint LapBudgetFrames(float lineWaitS, float liftLengthM, float liftSpeedMps)
+        {
+            double toBoard = (math.max(0f, lineWaitS) + LapOverheadS) * FramesPerSecond;
+            double ride = math.max(0f, liftLengthM) / math.max(0.5f, liftSpeedMps) * FramesPerSecond;
+            return (uint)math.min(toBoard + math.max(0.0, ride - LapGraceFrames), 1e9);
+        }
+
+        /// <summary>The decision at a run's end (r138): no deadline or a closed lift: home; else another lap when the time left before the
+        /// deadline covers <paramref name="budgetFrames"/> (LapBudgetFrames). Wrap-safe.</summary>
+        public static BottomChoice LapFits(uint now, uint deadline, bool hasDeadline, uint budgetFrames, bool liftAccepts)
+        {
+            if (!hasDeadline || !liftAccepts)
+                return BottomChoice.GoHome;
+            long left = unchecked((int)(deadline - now));
+            return left >= (long)budgetFrames ? BottomChoice.AnotherLap : BottomChoice.GoHome;
         }
 
         // ================================================================ snowboarders and the body frame
