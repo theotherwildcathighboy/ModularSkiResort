@@ -54,8 +54,8 @@
         <MaxWidthMeters>0.8</MaxWidthMeters>
       </textMesh>
       <defaultStyle>
-        <color>F2F1EBFF</color>
-        <emissiveColor>F2F1EBFF</emissiveColor>
+        <color>26282AFF</color>
+        <emissiveColor>26282AFF</emissiveColor>
         <metallic>0</metallic>
         <smoothness>0.2</smoothness>
         <emissiveIntensity>0</emissiveIntensity>
@@ -85,8 +85,8 @@
         <MaxWidthMeters>0.8</MaxWidthMeters>
       </textMesh>
       <defaultStyle>
-        <color>F2F1EBFF</color>
-        <emissiveColor>F2F1EBFF</emissiveColor>
+        <color>26282AFF</color>
+        <emissiveColor>26282AFF</emissiveColor>
         <metallic>0</metallic>
         <smoothness>0.2</smoothness>
         <emissiveIntensity>0</emissiveIntensity>
@@ -116,8 +116,8 @@
         <MaxWidthMeters>0.8</MaxWidthMeters>
       </textMesh>
       <defaultStyle>
-        <color>F2F1EBFF</color>
-        <emissiveColor>F2F1EBFF</emissiveColor>
+        <color>26282AFF</color>
+        <emissiveColor>26282AFF</emissiveColor>
         <metallic>0</metallic>
         <smoothness>0.2</smoothness>
         <emissiveIntensity>0</emissiveIntensity>

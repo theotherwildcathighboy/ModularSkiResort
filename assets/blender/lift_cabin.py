@@ -5214,6 +5214,9 @@ COMPACT_GRIP_TRIS = 4 * 48            # the grip LOD0 tally drops 768 -> 576 (fo
 #: --envelope --grip compact: the import build. The shipped grip is C (the B2 v2 jaw cut, GD_ENVELOPE); the compact carriage
 #: keeps that cut and takes the next grip letter. Its atlas is baked (gondola_shipped_uvs needs the B geometry vertex for vertex)
 COMPACT_GRIP_LETTER = "D"
+#: r161 (import, DECISIONS 941): --holders v2 paints the holder boxes into the body, so the 8D body takes the next letter
+#: (SkiGondolaCabin8E). The shipped D body (--holders v1) keeps its name
+HOLDERS_V2_BODY_LETTER = "E"
 #: The code's cabin floor (SkiCustodyRules.SeatOffset: rows of 4 across, CabinPitchXM; two rows CabinRowPitchM
 #: apart along travel; LiftBatch GR137-NUMS compares the two). Seat i stands at x (i % 4 - 1.5) x col, z (i // 4 - 0.5)
 #: x row; its pair takes pocket i % 4 of holder i // 4, its board stands in the aisle at z 0 (boards ride inside).
@@ -5478,6 +5481,8 @@ def run_gondola_split(args):
     gls = getattr(args, "glass", "painted") == "gls"
     if gls:                                     # r130: the see-through body is a new mesh; the grip is unchanged
         names = (G_GLS["name"], names[1])
+    if gls and HOLDERS_BODY:                    # r161: the v2 holder boxes change the body: the next body letter
+        names = (G_GLS["name"][:-1] + HOLDERS_V2_BODY_LETTER, names[1])
     nb, ng = (cs2_asset.validate_asset_name(n) for n in names)
     for n in (nb, ng):
         _lint(n)
