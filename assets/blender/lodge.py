@@ -157,6 +157,10 @@ def parse_args(argv=None):
     # The clock hands follow the game clock (clock_hands.py: 3D hands on TimeRotation bones, skinned FBX)
     ap.add_argument("--clock-hands", dest="clock_hands", default="paint", choices=clock_hands.MODES,
                     help="L5: paint = the painted 10:10 hands (shipped); bones = 3D hands that turn with the game clock")
+    # The window interiors are dealt by crc32(asset name) (cs2_bldg.assign_rooms). A re-import under a new letter passes the
+    # shipped name here, so the rooms behind every pane stay as shipped (default: the asset's own name)
+    ap.add_argument("--room-seed", dest="room_seed", default=None,
+                    help="the asset name that seeds the window interiors (default: this build's own name)")
     # The great hall's night read. bays = its panes tagged in four vertical bays (side wall + low glass +
     # upper glass + gable steps by y) instead of three by height, so the gable is dark only when all four are
     ap.add_argument("--hall-rooms", dest="hall_rooms", default="height", choices=("height", "bays"),
@@ -309,6 +313,8 @@ def parse_args(argv=None):
         del args.tower_trim
     if args.hall_rooms == "height":     # r147: the same for the hall rooms
         del args.hall_rooms
+    if args.room_seed is None:          # r149: the same for the room seed
+        del args.room_seed
     return args
 
 
@@ -2074,7 +2080,8 @@ def run(recipe, args):
         win, cells = cs2_submesh.split_submesh(obj, table, ("win_",) + tuple(getattr(recipe, "gls_extra", ())),
                                                "Gls"), {}
     else:
-        win, cells = K.split_rooms(obj, table, recipe.rooms, name=name)
+        # --room-seed: the interiors follow another asset name (a re-import under a new letter keeps the shipped rooms)
+        win, cells = K.split_rooms(obj, table, recipe.rooms, name=getattr(args, "room_seed", None) or name)
     subsfx = "Gls" if glass == "gls" else "Win"
     # 12 cull (after the rooms so panes are not occluders). T85: the backing plates sit out of the mesh during the cull (a
     # surface plate 1-3 cm in front of a wall would hide that wall, and LOD2 drops the plates)

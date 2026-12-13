@@ -4769,7 +4769,8 @@ def gondola_envelope_jaw(obj, outboard, rope_z):
     bm.from_mesh(me)
     src = bm.faces.layers.int.new("env_src")          # first: a new layer drops element references
     play = bm.faces.layers.int["part"]
-    uvl = bm.loops.layers.uv[cs2_uv.UNIQUE_LAYER]
+    # the remapped shipped atlas (UVUnique); a baked grip (--grip compact) carries its parts' own source UVs until the bake
+    uvl = bm.loops.layers.uv.get(cs2_uv.UNIQUE_LAYER) or bm.loops.layers.uv.active
     jaw = [f for f in bm.faces if f[play] == pid]
     bm.normal_update()
 
@@ -5210,6 +5211,9 @@ COMPACT_GRIP_FRAME = 0.62
 COMPACT_GRIP_ROLLER_X = (-0.18, 0.18)
 COMPACT_GRIP_ROLLER_R = 0.065
 COMPACT_GRIP_TRIS = 4 * 48            # the grip LOD0 tally drops 768 -> 576 (four 16-segment rollers fewer)
+#: --envelope --grip compact: the import build. The shipped grip is C (the B2 v2 jaw cut, GD_ENVELOPE); the compact carriage
+#: keeps that cut and takes the next grip letter. Its atlas is baked (gondola_shipped_uvs needs the B geometry vertex for vertex)
+COMPACT_GRIP_LETTER = "D"
 #: The code's cabin floor (SkiCustodyRules.SeatOffset: rows of 4 across, CabinPitchXM; two rows CabinRowPitchM
 #: apart along travel; LiftBatch GR137-NUMS compares the two). Seat i stands at x (i % 4 - 1.5) x col, z (i // 4 - 0.5)
 #: x row; its pair takes pocket i % 4 of holder i // 4, its board stands in the aisle at z 0 (boards ride inside).
@@ -5467,6 +5471,8 @@ def run_gondola_split(args):
     J = G_SPLIT
     shipped = SPLIT_NAMES["gondola"]
     names = (shipped[0], shipped[1][:-1] + GD_ENVELOPE["letter"]) if ENVELOPE else shipped
+    if ENVELOPE and COMPACT_GRIP:               # the shipped C grip (jaw cut) with the compact carriage: a new letter
+        names = (names[0], shipped[1][:-1] + COMPACT_GRIP_LETTER)
     if EMBLEM == "mark":                        # T316: the logo is on the body; the grip keeps its name
         names = (EMBLEM_CABIN_NAMES["gondola"], names[1])
     gls = getattr(args, "glass", "painted") == "gls"
@@ -5550,6 +5556,8 @@ def run_gondola_split(args):
         src_dir = os.path.abspath(args.remap_from)
         # T316: under the mark the body is baked (the shipped body atlas holds the old glyph); only the grip remaps
         for o, sn in ((ob, shipped[0]), (og, shipped[1])) if EMBLEM != "mark" else ((og, shipped[1]),):
+            if o is og and COMPACT_GRIP:        # the compact carriage cannot read the B atlas: the grip is baked
+                continue
             remap[o.name] = dict(gondola_shipped_uvs(o, os.path.join(src_dir, sn, sn + ".fbx")),
                                  dir=os.path.join(src_dir, sn))
         added = gondola_envelope_jaw(og, args.outboard, G["rope"] - gz0)
@@ -5618,8 +5626,11 @@ def run_gondola_split(args):
     if ENVELOPE:                       # no bake. The unchanged body goes to _unchanged/ (pair LODs only)
         if EMBLEM != "mark":           # T316: the mark body is a new bake (SkiGondolaCabin8C), not the unchanged B
             cfg_b.update(remap=remap[nb], out_root=os.path.join(os.path.abspath(args.out), "_unchanged"))
-        cfg_g.update(remap=remap[ng], manifest_extra={"envelope": dict(
-            GD_ENVELOPE, remap={k: v for k, v in remap[ng].items() if k != "dir"})})
+        if ng in remap:
+            cfg_g.update(remap=remap[ng], manifest_extra={"envelope": dict(
+                GD_ENVELOPE, remap={k: v for k, v in remap[ng].items() if k != "dir"})})
+        else:                          # --grip compact: the jaw cut on a baked grip
+            cfg_g.update(manifest_extra={"envelope": dict(GD_ENVELOPE, letter=COMPACT_GRIP_LETTER, remap=None)})
     for nm, obj, src, cfg, table in ((nb, ob, src_b, cfg_b, table_b), (ng, og, src_g, cfg_g, table_g)):
         res = {"name": nm, "kind": "gondola", "role": cfg["role"], "catalog": catalog,
                "clearance": clearance, "parts": len(table)}

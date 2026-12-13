@@ -20,6 +20,9 @@
 //   BONEROOT  every owned skinned mesh's root bone is identity (rotation 0,0,0,1, scale 1).
 //             The import gives it the FBX scene conversion, and the game composes it into every skin matrix.
 //             Bug class: the rig probe drew turned and 100x.
+//   CLOCKBONES (r149) every ClockHour<k> / ClockMinute<k> bone is TimeRotation (m_Type 26) at 2 / 24 turns a day, a child of the
+//             root, and its bindPose is the inverse of its rest pose.
+//             Bug class: the Editor import wrote a mirrored bindPose for the hands on the dials that face +-x (off by 2|x| m).
 //   OURBONES  (T256) every bone our code writes (TrainFront* / TrainBack* / Head* / NoseTrain* / Bullwheel*) is type 0 (None) with an
 //             identity rest rotation, and every LOD mesh of the asset carries the same bones of ours.
 //             Bug classes: a bone left on a vanilla rotating type spins on its own against our pose; a LOD without the bones draws
@@ -143,6 +146,69 @@ function manifestShaSelfTest() {
     if (manifestShaCheck(imp, rt).problems.length !== 0) { console.log('self-test FAIL: archive/ must be skipped'); bad++; }
     fs.rmSync(tmp, { recursive: true, force: true });
     console.log(`${bad ? 'FAIL' : 'PASS'}  MANIFESTSHA self-test: ${cases.length + 1} cases (a planted stale sha, a missing prefab, a snapshot, archive/)`);
+    return bad;
+}
+
+// ---- CLOCKBONES (declared first: --self-test runs it on fixtures) -----------------------------------------------------------------
+// The clock hands (assets/blender/clock_hands.py, ClockHandRules.cs): every ClockHour<k> / ClockMinute<k> bone is TimeRotation
+// (m_Type 26) at m_Speed 2 / 24 turns a day, a child of the root, and its bindPose is the inverse of its rest (T(position) R(rotation)),
+// so the skin matrix is the identity at rest (the root is identity, BONEROOT; the vertices are stored in the game frame).
+// Bug class (r149 import): the Editor keeps a hand bone's rest rotation (+Y along the dial normal) but writes a bindPose built in the
+// unmirrored FBX frame for the dials that face +-x (its x row negated): those hands would draw about 2|x| m off their dials.
+function clockBoneProblems(text) {
+    const out = [];
+    const N = '(-?[0-9.]+(?:[eE][-+]?[0-9]+)?)';
+    const T = '"\\$type":\\s*(?:"[^"]*"|\\d+),\\s*';
+    const re = new RegExp('"name":\\s*"(Clock(?:Hour|Minute)\\d+)",([\\s\\S]*?)"m_SourceID"', 'g');
+    for (const m of text.matchAll(re)) {
+        const [name, b] = [m[1], m[2]];
+        const num = (r) => { const x = b.match(r); return x ? x.slice(1).map(Number) : null; };
+        const p = num(new RegExp(`"position":\\s*\\{\\s*${T}${N},\\s*${N},\\s*${N}`));
+        const q = num(new RegExp(`"rotation":\\s*\\{\\s*${T}${N},\\s*${N},\\s*${N},\\s*${N}`));
+        const type = num(/"m_Type":\s*(\d+)/), speed = num(new RegExp(`"m_Speed":\\s*${N}`)), par = num(/"parentId":\s*(-?\d+)/);
+        if (!p || !q || !type || !speed || !par) { out.push(`${name}: a field is missing`); continue; }
+        const want = name.startsWith('ClockHour') ? 2 : 24;
+        if (type[0] !== 26) out.push(`${name}: m_Type ${type[0]}, want 26 (TimeRotation)`);
+        if (Math.abs(speed[0] - want) > 1e-6) out.push(`${name}: m_Speed ${speed[0]}, want ${want} turns a day`);
+        if (par[0] !== 0) out.push(`${name}: parentId ${par[0]}, want 0 (the root)`);
+        const [x, y, z, w] = q;
+        const R = [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                   [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                   [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]];
+        let worst = 0;
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+            const want3 = r < 3 ? (c < 3 ? R[c][r] : -(R[0][r] * p[0] + R[1][r] * p[1] + R[2][r] * p[2])) : (c < 3 ? 0 : 1);
+            const got = num(new RegExp(`"m${r}${c}":\\s*${N}`));
+            if (!got) { worst = Infinity; break; }
+            worst = Math.max(worst, Math.abs(got[0] - want3));
+        }
+        if (!(worst <= 1e-3)) out.push(`${name}: bindPose is not the inverse of its rest (worst entry off by ${worst.toFixed(3)})`);
+    }
+    return out;
+}
+function clockSelfTest() {
+    const bone = (name, q, bind, type = 26, speed = name.startsWith('ClockHour') ? 2 : 24) => {
+        const keys = Object.entries(bind).map(([k, v]) => `"${k}": ${v}`).join(', ');
+        return `{"name": "${name}", "position": {"$type": 9, -14.026, 20.5, 9.4}, "rotation": {"$type": 10, ${q.join(', ')}}, ` +
+               `"scale": {"$type": 9, 1, 1, 1}, "bindPose": {"$type": 11, ${keys}}, "parentId": 0, "m_Type": ${type}, "m_Speed": ${speed}, ` +
+               `"m_Acceleration": 0, "m_ConnectionID": 0, "m_SourceID": 0}`;
+    };
+    // rest +Y -> -x (q (0.5, -0.5, -0.5, -0.5)); the good bind = [R^T | -R^T p]
+    const q = [0.5, -0.5, -0.5, -0.5];
+    const good = { m00: 0, m01: 0, m02: -1, m03: 9.4, m10: -1, m11: 0, m12: 0, m13: -14.026, m20: 0, m21: 1, m22: 0, m23: -20.5,
+                   m30: 0, m31: 0, m32: 0, m33: 1 };
+    const cases = [
+        ['consistent', bone('ClockHour0', q, good), 0],
+        ['the import\'s mirrored x row', bone('ClockHour0', q, { ...good, m10: 1 }), 1],
+        ['type left at None', bone('ClockMinute0', q, good, 0), 1],
+        ['minute hand at the hour speed', bone('ClockMinute0', q, good, 26, 2), 1],
+    ];
+    let bad = 0;
+    for (const [label, text, want] of cases) {
+        const n = clockBoneProblems(text).length;
+        if (n !== want) { console.log(`self-test FAIL: CLOCKBONES ${label}: ${n} problem(s), want ${want}`); bad++; }
+    }
+    console.log(`${bad ? 'FAIL' : 'PASS'}  CLOCKBONES self-test: ${cases.length} cases (a consistent bone, a mirrored bindPose row, a None type, a wrong speed)`);
     return bad;
 }
 
@@ -281,11 +347,14 @@ function* ownedPrefabs(dir, top) {
         else if (e.name.endsWith('.Prefab')) yield p;
     }
 }
-let skinned = 0;
+let skinned = 0, clockMeshes = 0;
 for (const f of ownedPrefabs(root, true)) {
     const text = fs.readFileSync(f, 'utf8');
     if (!text.includes('Game.Prefabs.ProceduralAnimationProperties')) continue;
     skinned++;
+    const clock = clockBoneProblems(text);
+    if (/"name":\s*"Clock(?:Hour|Minute)\d+"/.test(text)) clockMeshes++;
+    for (const p of clock) fail('CLOCKBONES', `${path.relative(root, f)}: ${p}`);
     const ours = new Set();
     for (const m of text.matchAll(boneRe)) {
         const [qx, qy, qz, qw, sx, sy, sz] = m.slice(2, 9).map(Number);
@@ -563,6 +632,7 @@ function ladderSelfTest() {
         if (!ok) bad++;
     }
     bad += manifestShaSelfTest();
+    bad += clockSelfTest();
     console.log(bad ? `check-lift-align --self-test: ${bad} case(s) FAILED` : `check-lift-align --self-test: OK (${cases.length} LADDER cases + the MANIFESTSHA fixtures, every planted fault caught)`);
     process.exit(bad);
 }
@@ -583,6 +653,6 @@ if (failures.length) {
     process.exit(failures.length);
 }
 console.log(`check-lift-align: OK (PINDROP ${pinScanned} systems, ROPELANE ${ropeFiles} prefabs in ${groups.length} lift types, ` +
-            `BONEROOT ${skinned} skinned meshes under ${path.relative(repo, root) || root}, OURBONES ${ourBoneMeshes} assets with bones of ` +
+            `BONEROOT ${skinned} skinned meshes under ${path.relative(repo, root) || root}, CLOCKBONES ${clockMeshes} clock meshes, OURBONES ${ourBoneMeshes} assets with bones of ` +
             `ours (${wheelMeshes} with a bullwheel, ${noseMeshes} with a nose train), CARRIERPASS ${passHooks} tool hooks, ` +
             `${ladder.summary}, MANIFESTSHA ${shaRes.checked} re-frozen manifests pinned, ${shaRes.snapshots} import-time snapshots skipped)`);

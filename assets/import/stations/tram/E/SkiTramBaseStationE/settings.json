@@ -1,0 +1,19 @@
+{
+  "sharedAssets": {
+    "SkiTramBaseStationE_LOD1_BaseColor.png": "SkiTramBaseStationE_LOD1_BaseColor.png",
+    "SkiTramBaseStationE_LOD1_Normal.png": "SkiTramBaseStationE_LOD1_Normal.png",
+    "SkiTramBaseStationE_LOD1_MaskMap.png": "SkiTramBaseStationE_LOD1_MaskMap.png",
+    "SkiTramBaseStationE_LOD1_ControlMask.png": "SkiTramBaseStationE_LOD1_ControlMask.png",
+    "SkiTramBaseStationE_LOD2_BaseColor.png": "SkiTramBaseStationE_LOD1_BaseColor.png",
+    "SkiTramBaseStationE_LOD2_Normal.png": "SkiTramBaseStationE_LOD1_Normal.png",
+    "SkiTramBaseStationE_LOD2_MaskMap.png": "SkiTramBaseStationE_LOD1_MaskMap.png",
+    "SkiTramBaseStationE_LOD2_ControlMask.png": "SkiTramBaseStationE_LOD1_ControlMask.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  },
+  "useProceduralAnimation": true
+}
