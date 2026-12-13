@@ -204,6 +204,9 @@ namespace SkiResortMod
             // Terrain park features: never-saved props (LivePath) derived from the parks' saved SkiTrailFeature lists. Same phase
             // and reasons as the trail signs above (a Deleted tag at 4B reaches Modification5 before CleanUpSystem; paused edits re-stand).
             updateSystem.UpdateAt<ParkFeatureSystem>(SystemUpdatePhase.Modification4B);
+            // Summer ski racks: out of season a loaded rack is hidden and its empty frame stands as a never-saved prop (LivePath). Same
+            // phase and reasons as the park features above.
+            updateSystem.UpdateAt<SkiRackSeasonSystem>(SystemUpdatePhase.Modification4B);
 
             // Snow sheds: the forge of our shed nets' layers runs in its OnGameLoadingComplete (every load, every mode; not
             // phase-bound). Its portals are never-saved props (LivePath) and its roof snow strips GameObjects: same phase and reasons as the

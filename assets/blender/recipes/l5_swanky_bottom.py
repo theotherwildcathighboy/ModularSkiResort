@@ -1235,7 +1235,8 @@ def clock_tower_finial(rise=0.0, detail=None):
 
 def clock_tower(name="ct", cx=0.0, cy=0.0, z0=0.0, *, ground=True, stone="lux_stone_tan",
                 boards="lux_vboard_red", trim="trim", roof="lux_slate", door_faces=("+X", "-Y"),
-                rise=0.0, clock_z=None, clock_d=None, dial=None, louvres=False, fine=False, detail=None):
+                rise=0.0, clock_z=None, clock_d=None, dial=None, louvres=False, fine=False, detail=None,
+                frame_trim=None):
     """
     The swanky clock tower (contract section 5, Jackson Hole Teton Village proportions):
     - stone base 5.2 x 5.2 from z0 to 7.3 with recessed doors 1.6 x 2.6 on `door_faces`
@@ -1278,6 +1279,12 @@ def clock_tower(name="ct", cx=0.0, cy=0.0, z0=0.0, *, ground=True, stone="lux_st
       clock read as a clock from far).
     - "vane": "belfry" plus `tower_<name>vane`, a weather vane on the finial (arrow and the four arms): on a ski mountain
       the wind is news, and the vane is the tower's own crown.
+
+    r136 `frame_trim` (None = `trim`, vertex for vertex and key for key): the tower's frame trim (the corner boards, the
+    cap fascia, and under `detail` the belt courses and the jetty brackets) takes this key instead of `trim`. L5 passes
+    "lux_glulam" under lodge.py --tower-trim truss (the lodge's truss brown on the walnut shaft: one architect, one
+    palette). The clock parts keep their keys: the dial boards, the dial frames, the clock faces and rings, the louvers,
+    the finial and the vane.
     Returns the parts list. Asserts its own section-5 contract (apex, finial, footprint).
     """
     K = _kit()
@@ -1310,7 +1317,8 @@ def clock_tower(name="ct", cx=0.0, cy=0.0, z0=0.0, *, ground=True, stone="lux_st
         for sy in (-1, 1):
             x, y = cx + sx * (hs - 0.04), cy + sy * (hs - 0.04)
             corners.append(((x - 0.12, y - 0.12, CT_BASE_TOP + 0.18), (x + 0.12, y + 0.12, shaft_top)))
-    P += K.boxes_part(f"trim_{name}corners", corners, trim)
+    ft = trim if frame_trim is None else frame_trim
+    P += K.boxes_part(f"trim_{name}corners", corners, ft)
     P += K.box_part(f"tower_{name}stage", (cx - hg, cy - hg, shaft_top),
                     (cx + hg, cy + hg, stage_top), boards, drop=("+Z", "-Z") if detail else ("+Z",))
     if detail:
@@ -1396,7 +1404,7 @@ def clock_tower(name="ct", cx=0.0, cy=0.0, z0=0.0, *, ground=True, stone="lux_st
         t = (cap_apex - stage_top - hz) / (hw - ov)
         pitch = math.degrees(math.atan(t))
     spec = RoofSpec("hip", cx - hg, cx + hg, cy - hg, cy + hg, stage_top, pitch, axis="Y",
-                    overhang=ov, thick=thick, mat=roof)
+                    overhang=ov, thick=thick, mat=roof, trim=ft)
     P += K.hip_roof(f"{name}cap", spec, fascia=0.30, ridge_cap=(0.20, 0.08))
     apex = K.roof_z(spec, cx, cy)
     if detail and louvres:              # T287 gate: the cap's soffit ring (hip_roof: the eave band's bottom) clears the louver
@@ -1406,7 +1414,8 @@ def clock_tower(name="ct", cx=0.0, cy=0.0, z0=0.0, *, ground=True, stone="lux_st
     P += K._single(f"tower_{name}fin", lambda g: g.cyl((cx, cy, apex - 0.15), (cx, cy, fin_top),
                                                        0.10, 12 if fine else 6, r1=0.03), trim)
     if detail:
-        P += _belfry_detail(K, name, cx, cy, hs, shaft_top, clock_z, cdia, dial, on_shaft, fin_top, detail, trim)
+        P += _belfry_detail(K, name, cx, cy, hs, shaft_top, clock_z, cdia, dial, on_shaft, fin_top, detail, trim,
+                            frame=ft)
     for side in door_faces:
         plane = {"+X": cx + hb, "-X": cx - hb, "+Y": cy + hb, "-Y": cy - hb}[side]
         uc = {"+X": cy, "-X": -cy, "+Y": -cx, "-Y": cx}[side]
@@ -1425,12 +1434,15 @@ def clock_tower(name="ct", cx=0.0, cy=0.0, z0=0.0, *, ground=True, stone="lux_st
     return P
 
 
-def _belfry_detail(K, name, cx, cy, hs, shaft_top, clock_z, cdia, dial, on_shaft, fin_top, detail, trim):
+def _belfry_detail(K, name, cx, cy, hs, shaft_top, clock_z, cdia, dial, on_shaft, fin_top, detail, trim, frame=None):
     """T287 clock_tower(detail=...) parts (the docstring there says why each is there): belt courses, jetty brackets, dial
     frames, and for "vane" the weather vane. All in the corner boards' key (`trim`, dark): one trim color on the tower, and
-    the dark lines read on the cedar shaft, where the glulam (the dial boards, the louver frames) is close to its value."""
+    the dark lines read on the cedar shaft, where the glulam (the dial boards, the louver frames) is close to its value.
+    r136 `frame` (None = `trim`): the belts and the brackets take the corner boards' key; the dial frames keep `trim` (a
+    clock part)."""
     from cs2_bldg import WallRef
     tb = trim
+    fb = trim if frame is None else frame
     P = []
     d_lo = clock_z - 0.5 * max(cdia, dial or 0.0) if on_shaft else shaft_top
     zb2 = d_lo - 0.45                                   # the clock-room floor, under the dial board
@@ -1441,7 +1453,7 @@ def _belfry_detail(K, name, cx, cy, hs, shaft_top, clock_z, cdia, dial, on_shaft
         z0b, z1b = zb - 0.11, zb + 0.11
         belts += [((cx + hs, cy - e, z0b), (cx + e, cy + e, z1b)), ((cx - e, cy - e, z0b), (cx - hs, cy + e, z1b)),
                   ((cx - hs, cy + hs, z0b), (cx + hs, cy + e, z1b)), ((cx - hs, cy - e, z0b), (cx + hs, cy - hs, z1b))]
-    P += K.boxes_part(f"trim_{name}belt", belts, tb)
+    P += K.boxes_part(f"trim_{name}belt", belts, fb)
 
     def brackets(g):                                    # knee brackets under the 0.3 m stage jetty, 3 per face
         for side in ("+X", "+Y", "-X", "-Y"):
@@ -1460,7 +1472,7 @@ def _belfry_detail(K, name, cx, cy, hs, shaft_top, clock_z, cdia, dial, on_shaft
                 g.face([b0, b1, c1, c0], nrm - K.Vector((0, 0, 1)))
                 g.face([a0, c0, c1, a1], K.Vector((0, 0, 1)))
                 g.face([a0, a1, b1, b0], -nrm)
-    P += K._single(f"trim_{name}brk", brackets, tb)
+    P += K._single(f"trim_{name}brk", brackets, fb)
     if dial and on_shaft:                              # a frame round each dial board (0.06 proud): 0.14 wide, 0.12 proud
         dh = 0.5 * dial
         for k, side in enumerate(("+X", "+Y", "-X", "-Y")):
@@ -3668,9 +3680,11 @@ def build_l5(recipe, opts):
     if tower:                           # revision 2: the dial moves down onto the shaft
         # r130 (lodge.py --tower-boards walnut): the shaft wears the body's walnut siding (one palette); default cedar
         tb = "lux_siding_walnut" if opts.get("tower_boards") == "walnut" else "lux_vboard_red"
+        # r136 (lodge.py --tower-trim truss): the frame trim in the truss glulam; default (None) = the kit trim
+        ft = "lux_glulam" if opts.get("tower_trim") == "truss" else None
         P += clock_tower("ct", CT_C[0], CT_C[1], 0.0, ground=True, rise=CT_RISE, boards=tb,
                          clock_z=CT_CLOCK_Z_L5, clock_d=CT_CLOCK_D_L5, dial=CT_DIAL_L5,
-                         louvres=True, fine=fine, detail=CT_DETAIL_V1 if bd else None)
+                         louvres=True, fine=fine, detail=CT_DETAIL_V1 if bd else None, frame_trim=ft)
 
     # ---------------- revision 2: the tower deck (asymmetric front) ----------------------------
     ps, deck = tower_deck(tower, v1=bd)

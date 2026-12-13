@@ -542,45 +542,66 @@ namespace LiftBatch
         private const float BodyR = 0.25f, BodyLowM = 0.25f, BodyHighM = 1.55f;
 
         /// <summary>A shipped base terminal's plan: the building's bounds (game prefab frame), the bullwheel and the lanes, read from its
-        /// manifest; the building prefab's mesh row, checked against the manifest's mesh in the mirror.</summary>
+        /// manifest. The terminal is the one the building draws: its first m_Meshes row names a mesh CID, the mirror's mesh folder
+        /// MeshPrefix + letter holds that CID, and the manifest sits in assets/import/stations/Family/letter. A new letter needs no edit.</summary>
         private sealed class Terminal
         {
-            public string Lift, Building, Mesh, Manifest;
+            public string Lift, Building, MeshPrefix, Family, Mesh, Manifest;
             public float3 Min, Max, Wheel;
             public float LaneX, HalfXConst, LaneXConst;
+        }
+
+        /// <summary>The mesh folder (MeshPrefix + capital letters) in the mirror's Editor library whose LOD0 mesh prefab carries
+        /// <paramref name="cid"/>; null when none does.</summary>
+        private static string DeployedMesh(string library, string prefix, string cid)
+        {
+            if (library == null || !Directory.Exists(library))
+                return null;
+            foreach (string dir in Directory.GetDirectories(library, prefix + "*"))
+            {
+                string name = Path.GetFileName(dir);
+                if (!Regex.IsMatch(name.Substring(prefix.Length), "^[A-Z]+$"))
+                    continue;
+                foreach (string c in Directory.GetFiles(dir, name + " Mesh_*.Prefab.cid"))
+                    if (File.ReadAllText(c).Contains(cid))
+                        return name;
+            }
+            return null;
         }
 
         private static List<Terminal> Terminals(string w)
         {
             var list = new List<Terminal>
             {
-                new Terminal { Lift = "fixedGrip", Building = "SkiBaseStationBuilding", Mesh = "SkiLiftBaseStationS",
-                               Manifest = "assets/import/stations/fixedgrip/S/SkiLiftBaseStationS/SkiLiftBaseStationS.manifest.json",
+                new Terminal { Lift = "fixedGrip", Building = "SkiBaseStationBuilding", MeshPrefix = "SkiLiftBaseStation", Family = "fixedgrip",
                                HalfXConst = SkiLiftDayRules.FixedGripHalfXM, LaneXConst = SkiLiftDayRules.FixedGripLaneXM },
-                new Terminal { Lift = "detachable", Building = "SkiDQBaseStationBuilding", Mesh = "SkiDQBaseStationG",
-                               Manifest = "assets/import/stations/detachable/G/SkiDQBaseStationG/SkiDQBaseStationG.manifest.json",
+                new Terminal { Lift = "detachable", Building = "SkiDQBaseStationBuilding", MeshPrefix = "SkiDQBaseStation", Family = "detachable",
                                HalfXConst = SkiLiftDayRules.DetachableHalfXM, LaneXConst = SkiLiftDayRules.DetachableLaneXM },
-                new Terminal { Lift = "gondola", Building = "SkiGondolaBaseStationBuilding", Mesh = "SkiGondolaBaseStationG",
-                               Manifest = "assets/import/stations/gondola/G/SkiGondolaBaseStationG/SkiGondolaBaseStationG.manifest.json",
+                new Terminal { Lift = "gondola", Building = "SkiGondolaBaseStationBuilding", MeshPrefix = "SkiGondolaBaseStation", Family = "gondola",
                                HalfXConst = SkiLiftDayRules.GondolaHalfXM, LaneXConst = SkiLiftDayRules.GondolaLaneXM },
             };
             var ok = new List<Terminal>();
             foreach (Terminal t in list)
             {
-                string text = Read(t.Manifest, w), prefab = Read("gamedata-mirror/ImportedData/" + t.Building + "/" + t.Building + ".Prefab", w);
-                if (text == null || prefab == null)
+                string prefab = Read("gamedata-mirror/ImportedData/" + t.Building + "/" + t.Building + ".Prefab", w);
+                if (prefab == null)
                     continue;
-                // the building ships this terminal's mesh (its first m_Meshes row is the mesh CID the manifest's import wrote)
+                // the terminal the building draws: its first m_Meshes row
                 Match cid = Regex.Match(prefab, "\"m_Mesh\": \\$fstrref:\"CID:([0-9a-f]+)\"");
-                // RepoFile finds files only: the mesh folder sits beside the building's folder in the mirror
+                // RepoFile finds files only: the mesh folders sit beside the building's folder in the mirror
                 string prefabPath = CatalogTests.RepoFile("gamedata-mirror/ImportedData/" + t.Building + "/" + t.Building + ".Prefab");
-                string meshDir = prefabPath == null ? null
-                    : Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(prefabPath)), "c030ee3ff256df91", t.Mesh);
-                bool shipped = false;
-                if (cid.Success && meshDir != null && Directory.Exists(meshDir))
-                    foreach (string c in Directory.GetFiles(meshDir, "*.Prefab.cid"))
-                        shipped |= File.ReadAllText(c).Contains(cid.Groups[1].Value);
-                s_Check(shipped, w, t.Building + ": its mesh row is not " + t.Mesh + " (the line clearance reads that terminal's manifest)");
+                string library = prefabPath == null ? null
+                    : Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(prefabPath)), "c030ee3ff256df91");
+                t.Mesh = cid.Success ? DeployedMesh(library, t.MeshPrefix, cid.Groups[1].Value) : null;
+                if (!s_Check(t.Mesh != null, w, t.Building + ": its mesh row (CID " + (cid.Success ? cid.Groups[1].Value : "none") + ") is no " +
+                             t.MeshPrefix + "<letter> mesh in the mirror (the line clearance reads that terminal's manifest)"))
+                    continue;
+                string letter = t.Mesh.Substring(t.MeshPrefix.Length);
+                t.Manifest = "assets/import/stations/" + t.Family + "/" + letter + "/" + t.Mesh + "/" + t.Mesh + ".manifest.json";
+                string text = Read(t.Manifest, w);
+                if (text == null)
+                    continue;
+                Report.Add("GR115-LINE " + t.Building + " draws " + t.Mesh + " (" + t.Manifest + ")");
                 using (var doc = System.Text.Json.JsonDocument.Parse(text))
                 {
                     System.Text.Json.JsonElement root = doc.RootElement, box;
