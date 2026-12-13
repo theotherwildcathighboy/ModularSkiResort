@@ -1819,11 +1819,13 @@ def gondola_parts(args, report):
         sp = kit_cyl(f"spring_{k}", 0.045, 0.14, (x, yb, 4.11), (0.0, 0.0, 0.0), 12, "none")
         sp["relief"] = "map:seams"
         proc.append((sp, "paint_dark"))
-    frame = rounded_box("carframe_main", (1.10, 0.42, 0.12), (0.0, 0.50, 4.22), 0.025, segs=2)
+    fl, rxs, rr = (COMPACT_GRIP_FRAME, COMPACT_GRIP_ROLLER_X, COMPACT_GRIP_ROLLER_R) if COMPACT_GRIP else \
+        (1.10, (-0.45, -0.15, 0.15, 0.45), 0.09)
+    frame = rounded_box("carframe_main", (fl, 0.42, 0.12), (0.0, 0.50, 4.22), 0.025, segs=2)
     frame["relief"] = "map:bolts"
     proc.append((frame, "galv"))
     n = 0
-    for x in (-0.45, -0.15, 0.15, 0.45):
+    for x in rxs:
         for y, cap in ((0.275, "bottom"), (0.725, "top")):
             # axis Y: the cylinder's local +Z maps to +Y, so the OUTER cap is "bottom" on the inboard row
             # and "top" on the outboard row. The inner cap is buried in the frame (rollers overlap the
@@ -1832,7 +1834,7 @@ def gondola_parts(args, report):
             # --split: 16 segments (critique 2026-11-03: the 10-gon read as a polygon). The one-piece A
             # keeps its 10
             segs = G_SPLIT["roller_segs"] if getattr(args, "split", False) else G["roller_segs"]
-            proc.append((kit_cyl(f"roller_{n}", 0.09, 0.05, (x, y, 4.21),
+            proc.append((kit_cyl(f"roller_{n}", rr, 0.05, (x, y, 4.21 + 0.09 - rr),
                                  cs2_kit._axis_rot("Y"), segs, cap), "galv"))
             n += 1
     # grip: the jaw bar (top = 4.50 = bounds max, G2 footprint x +-0.15 / y -0.04..0.30) and
@@ -3419,7 +3421,8 @@ def gondola_proxy(lod0, name, outboard):
     top = (0.0, G["hanger_b"][1], 4.16)                 # up to the frame (the head is LOD0 only)
     parts.append((box_along("hanger_proxy", [a, b, top], w, d, side=(1, 0, 0),
                             chamfer=0.0, bend_rings=2, fillet=G["hanger_fillet"]), None))
-    parts.append((cs2_kit.add_box("carframe_proxy", (1.10, 0.42, 0.12), (0.0, 0.50, 4.22)), None))
+    parts.append((cs2_kit.add_box("carframe_proxy", (COMPACT_GRIP_FRAME if COMPACT_GRIP else 1.10, 0.42, 0.12),
+                                  (0.0, 0.50, 4.22)), None))
     parts.append((cs2_kit.add_box("grip_proxy", (0.30, 0.34, 0.20), (0.0, 0.13, 4.40)), None))
     for o, _ in parts:
         apply_transform(o)
@@ -5009,7 +5012,8 @@ def gondola_split_proxy(lod0, name, outboard, joint, role):
                                      (0.0, 0.5 * (ui + 0.01 - 0.04), 0.5 * (zj + 4.44)), drop=("+Y",)), None)]
         else:
             grip = [(cs2_kit.add_box("grip_proxy", (0.30, 0.34, 0.20), (0.0, 0.13, 4.40)), None)]
-        parts = [(cs2_kit.add_box("carframe_proxy", (1.10, 0.42, 0.12), (0.0, 0.50, 4.22)), None)] + grip + \
+        parts = [(cs2_kit.add_box("carframe_proxy", (COMPACT_GRIP_FRAME if COMPACT_GRIP else 1.10, 0.42, 0.12),
+                                  (0.0, 0.50, 4.22)), None)] + grip + \
                 [(cs2_kit.add_box("hanger_yokeproxy", (0.18, 0.19, z1 - z0),
                                   (0.0, yb, 0.5 * (z0 + z1))), None)]
         mapping = {"carframe_proxy": "carframe_", "grip_proxy": "grip_",
@@ -5196,6 +5200,16 @@ G_HOLD = dict(
 HOLD_SKI_TAIL_M = 0.7425
 HOLD_BOARD_HALF_M = 0.775
 HOLDERS = False                      # run() sets it from --holders
+# r147 (previews): --holders v2 = v1 with the holder boxes in the cabin's body paint (the r140 check read the galvanized
+# box under the door as a "silver gradient plate"); the rubber plate, pockets and foot stay. --grip compact = the carriage
+# frame 1.10 -> COMPACT_GRIP_FRAME with two smaller rollers per side (the eight 0.18 m discs read as a tram carriage's
+# bogie): a detachable grip's head. Both off = the shipped 8D byte for byte
+HOLDERS_BODY = False
+COMPACT_GRIP = False
+COMPACT_GRIP_FRAME = 0.62
+COMPACT_GRIP_ROLLER_X = (-0.18, 0.18)
+COMPACT_GRIP_ROLLER_R = 0.065
+COMPACT_GRIP_TRIS = 4 * 48            # the grip LOD0 tally drops 768 -> 576 (four 16-segment rollers fewer)
 #: The code's cabin floor (SkiCustodyRules.SeatOffset: rows of 4 across, CabinPitchXM; two rows CabinRowPitchM
 #: apart along travel; LiftBatch GR137-NUMS compares the two). Seat i stands at x (i % 4 - 1.5) x col, z (i // 4 - 0.5)
 #: x row; its pair takes pocket i % 4 of holder i // 4, its board stands in the aisle at z 0 (boards ride inside).
@@ -5332,7 +5346,7 @@ def gondola_holders(body, outboard):
         bm.free()
         box.data.update()
         box["relief"] = "map:corrugation"
-        out.append((box, "galv"))
+        out.append((box, "paint_body" if HOLDERS_BODY else "galv"))      # r147 v2: the cabin's own paint
         # the rubber top plate (its back buried in the leaf)
         r = H["rim"]
         ya, yr = s * (ut - e), s * (H["u_front"] + r)
@@ -5479,10 +5493,11 @@ def run_gondola_split(args):
     measured = {"one_piece_lod0": tri_old, "body_lod0": tb, "grip_lod0": tg,
                 "pin_detail": tb + tg - tri_old}
     print(f"[split] gondola tallies {measured}")
+    gcap0 = J["grip_caps"][0] - (COMPACT_GRIP_TRIS if COMPACT_GRIP else 0)     # r147: 4 of the 8 rollers go
     if J["pin_detail"] is None or J["body_caps"] is None or J["grip_caps"] is None:
         raise RuntimeError(f"gondola split: set G_SPLIT pin_detail / caps from the measured tallies "
                            f"{measured}")
-    if measured["pin_detail"] != J["pin_detail"] or tb != J["body_caps"][0] or tg != J["grip_caps"][0]:
+    if measured["pin_detail"] != J["pin_detail"] or tb != J["body_caps"][0] or tg != gcap0:
         raise RuntimeError(f"gondola split: tallies {measured} differ from G_SPLIT pin_detail "
                            f"{J['pin_detail']}, body {J['body_caps']}, grip {J['grip_caps']}")
     interior = 0
@@ -5553,7 +5568,7 @@ def run_gondola_split(args):
                   "pivots": pivots, "S1_rejoin": s1, "S2_S3_sweep": s23,
                   "tallies": measured, "joint": {k: joint[k] for k in ("pin", "z_cut", "r_arm", "grip_z0")},
                   "joint_design": {k: v for k, v in J.items() if not k.endswith(("caps", "prefixes"))}}
-    gcaps = J["grip_caps"]
+    gcaps = (gcap0, J["grip_caps"][1])
     if ENVELOPE:
         gcaps = (gcaps[0] + GD_ENVELOPE["tris"], gcaps[1] + GD_ENVELOPE["lod2_tris"])
         split_info["envelope"] = dict(GD_ENVELOPE, replaces=shipped[1])
@@ -6038,9 +6053,13 @@ def parse_args(argv):
                     help="r130, GONDOLA --split only: gls = the glazing as a clear _Gls sub-mesh + a modeled inside "
                          "(floor, liner, ceiling, two end benches), the body takes G_GLS name; painted = R8, the "
                          "shipped build byte for byte")
-    ap.add_argument("--holders", choices=("off", "v1"), default="off",
+    ap.add_argument("--holders", choices=("off", "v1", "v2"), default="off",
                     help="r137, with --glass gls only: v1 = the two exterior ski / board holders on the door leaves "
-                         "(G_HOLD), the door grab handles dropped; off = the r130 8D byte for byte")
+                         "(G_HOLD), the door grab handles dropped; v2 (r147) = v1 with the boxes in the body paint; "
+                         "off = the r130 8D byte for byte")
+    ap.add_argument("--grip", choices=("v1", "compact"), default="v1",
+                    help="r147, gondola only: compact = a shorter carriage frame with two smaller rollers per side; "
+                         "v1 = the shipped carriage byte for byte")
     args = ap.parse_args(argv)
     if args.glass != "painted" and (args.kind != "gondola" or not args.split or args.envelope):
         ap.error("--glass gls is a gondola --split option (not with --envelope)")
@@ -6048,6 +6067,10 @@ def parse_args(argv):
         ap.error("--holders v1 is a --glass gls option (the 8D cabin)")
     if args.holders == "off":          # the shipped manifests' args stay as they were (readers use getattr)
         del args.holders
+    if args.grip != "v1" and args.kind != "gondola":
+        ap.error("--grip compact is a gondola option")
+    if args.grip == "v1":              # the shipped manifests' args stay as they were (readers use getattr)
+        del args.grip
     if args.glass == "painted":        # the shipped manifests' args stay as they were (readers use getattr)
         del args.glass
     if args.emblem != "glyph" and not args.split:
@@ -6073,10 +6096,12 @@ def parse_args(argv):
 
 def run(argv):
     """Build one kind. Returns a list of per-asset result dicts. Clears the scene first."""
-    global ENVELOPE, TEXPASS, EMBLEM, HOLDERS
+    global ENVELOPE, TEXPASS, EMBLEM, HOLDERS, HOLDERS_BODY, COMPACT_GRIP
     args = parse_args(argv)
     ENVELOPE = bool(args.envelope)
-    HOLDERS = getattr(args, "holders", "off") == "v1"   # r137: every run follows its own args
+    HOLDERS = getattr(args, "holders", "off") in ("v1", "v2")   # r137: every run follows its own args
+    HOLDERS_BODY = getattr(args, "holders", "off") == "v2"      # r147
+    COMPACT_GRIP = getattr(args, "grip", "v1") == "compact"     # r147
     EMBLEM = args.emblem                        # T316: every run follows its own args
     TEXPASS = args.texpass if args.texpass != "off" else None      # r4: every run follows its own args
     if not bpy.app.background:

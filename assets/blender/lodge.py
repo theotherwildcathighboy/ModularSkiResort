@@ -153,6 +153,10 @@ def parse_args(argv=None):
     # brackets) in the lodge's truss glulam, also a key already on the family sheet. The clock parts keep their keys.
     ap.add_argument("--tower-trim", dest="tower_trim", default="dark", choices=("dark", "truss"),
                     help="L5: the clock-tower frame trim (truss = the lodge's truss brown; dark = shipped)")
+    # r147 (previews): the great hall's night read. bays = its panes tagged in four vertical bays (side wall + low glass +
+    # upper glass + gable steps by y) instead of three by height, so the gable is dark only when all four are
+    ap.add_argument("--hall-rooms", dest="hall_rooms", default="height", choices=("height", "bays"),
+                    help="L5: the great hall's _Win room tags (bays = four vertical bays; height = shipped)")
     ap.add_argument("--preview", nargs="?", const="", default=None, metavar="DIR")
     ap.add_argument("--ab", default=None)
     ap.add_argument("--review", nargs="?", const="", default=None, metavar="DIR")
@@ -299,6 +303,8 @@ def parse_args(argv=None):
         del args.tower_boards
     if args.tower_trim == "dark":       # r136: the same for the tower trim
         del args.tower_trim
+    if args.hall_rooms == "height":     # r147: the same for the hall rooms
+        del args.hall_rooms
     return args
 
 
@@ -1894,6 +1900,8 @@ def run(recipe, args):
         opts["tower_boards"] = args.tower_boards       # r130: absent on a shipped build
     if getattr(args, "tower_trim", "dark") != "dark":
         opts["tower_trim"] = args.tower_trim           # r136: absent on a shipped build
+    if getattr(args, "hall_rooms", "height") != "height":
+        opts["hall_rooms"] = args.hall_rooms           # r147: absent on a shipped build
     wk =window_kit_cfg(recipe, args)
     if wk:
         if not tiled and not args.blockout:

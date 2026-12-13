@@ -892,7 +892,27 @@ def lamp_mount(d):
     return (r0["icon_x"], r0["z"])
 
 
+#: r147 (--board-face light, previews): the r140 check read the roofed lift board as a black silhouette (a charcoal face under
+#: a timber roof, in the roof's shadow). light = white sheeting face, charcoal pictograms and rules, pale-gray WE fields, and
+#: the WE layouts' board ink charcoal (BOARD_LIGHT_INK) so the names stay readable. dark = the shipped board byte for byte.
+BOARD_LIGHT = False
+BOARD_LIGHT_FIELD = ((0.70, 0.71, 0.72), 0.0, 0.50)
+BOARD_LIGHT_INK = "26282AFF"
+
+
 def paint_board_face(P, S, Q, k, d):
+    global CHARCOAL, SHEETING, SLATE
+    if BOARD_LIGHT and d.get("face") != "blank":
+        saved = CHARCOAL, SHEETING, SLATE
+        CHARCOAL, SHEETING, SLATE = saved[1], saved[0], BOARD_LIGHT_FIELD
+        try:
+            return _paint_board_face(P, S, Q, k, d)
+        finally:
+            CHARCOAL, SHEETING, SLATE = saved
+    return _paint_board_face(P, S, Q, k, d)
+
+
+def _paint_board_face(P, S, Q, k, d):
     P.solid(CHARCOAL)
     if d.get("face") == "blank":     # blank board anchor: a finished charcoal face with a thin keyline; WE users write their own text
         inner_x, inner_z = d["W"] / 2 - d["FRAME"] - 0.035, d["H"] / 2 - d["FRAME"] - 0.035
@@ -1384,10 +1404,11 @@ def we_text_fields():
     L = board_layout(d)
     _yb, yf, _yfr = _panel_y(d)
     hx0, hx1, hz = L["head"]["name"]
-    fields = [("Lift name", (hx0, yf, hz), hx1 - hx0, WE_BOARD_CAP["name"], "Left", "F2F1EBFF", WE_FN + "LiftName")]
+    bink = BOARD_LIGHT_INK if BOARD_LIGHT else "F2F1EBFF"
+    fields = [("Lift name", (hx0, yf, hz), hx1 - hx0, WE_BOARD_CAP["name"], "Left", bink, WE_FN + "LiftName")]
     for r, (label, fn) in zip(L["rows"], (("Status", "LiftStatus"), ("Wait", "LiftWait"), ("Last ride", "LastRide"))):
         f0, f1 = r["field"]
-        fields.append((label, (f0 + 0.03, yf, r["z"]), f1 - f0 - 0.06, WE_BOARD_CAP["row"], "Left", "F2F1EBFF", WE_FN + fn))
+        fields.append((label, (f0 + 0.03, yf, r["z"]), f1 - f0 - 0.06, WE_BOARD_CAP["row"], "Left", bink, WE_FN + fn))
     out["SkiLiftBoard"] = fields
     # T355 A2 fix round: the trailhead name lives on its own prefab, SkiTrailheadNameStrip (trail_signs.py TH: 1.20 x 0.24 charcoal
     # strip at STRIP_ZC, face z_game FACE_Z, same origin as the header), stood only with WE names (critique H1).
@@ -2347,13 +2368,18 @@ def parse_args(argv):
                                                      "and A2_SHOT_NEEDS in --only; builds the trail meshes and digit tiles itself)")
     ap.add_argument("--a2-before", default=None, help="with --a2-shots: a v1 folder (index.json + v1.blend + maps) for the before / after "
                                                        "pairs at 15 / 30 / 60 m (scratch only)")
+    ap.add_argument("--board-face", dest="board_face", default="dark", choices=("dark", "light"),
+                    help="r147 (previews): light = the lift boards' face white with charcoal print (and the WE board ink "
+                         "charcoal); dark = the shipped boards byte for byte")
     return ap.parse_args(argv)
 
 
 def main(argv=None):
+    global BOARD_LIGHT
     if argv is None:
         argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     args = parse_args(argv)
+    BOARD_LIGHT = args.board_face == "light"
     TS.clear_scene()
     names = args.only or list(ASSETS)
     if args.variants:

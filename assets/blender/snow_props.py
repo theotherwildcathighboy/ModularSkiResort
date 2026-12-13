@@ -1010,6 +1010,13 @@ def build_tower(p: TowerParams):
     return parts
 
 
+#: r147 (--lance-look r147, previews): the r140 check read the lance's base as a "salmon cone + chrome sphere" stray. It is
+#: this asset: the jacket on safety-plastic slot 2 (orange, tinted per VariationSet) and the drum compressor on the livery
+#: slot. r147 = the jacket galvanized gray like the column, no drum compressor (the lance takes its air from the hydrant
+#: line); shipped = byte for byte. A modeled snow collar is NOT added: it would stay white in summer.
+LANCE_R147 = False
+
+
 def build_lance(p: LanceParams):
     """
     T20: a lance is a light aluminum tube HINGED on a short galvanized column (the "lance snow gun"
@@ -1051,7 +1058,7 @@ def build_lance(p: LanceParams):
     parts.append((add_vlathe("BaseJacket", (0, 0, pad_top + 0.05),
                              [(0.0, jr0), (jh, jr1), (jh + 0.018, jr1 * 0.93),
                               (jh + 0.022, p.column_r + 0.004)],
-                             ["out", "out", "+x"], 10), Z_PLASTIC))
+                             ["out", "out", "+x"], 10), Z_GALV if LANCE_R147 else Z_PLASTIC))
 
     piv = mathutils.Vector((0.0, 0.0, col_top + 0.27))
     for k, sy in enumerate((-0.07, 0.07)):
@@ -1128,7 +1135,7 @@ def build_lance(p: LanceParams):
         hc.rotation_euler = along
         parts.append((hc, Z_GALV))
 
-    if p.with_compressor:
+    if p.with_compressor and not LANCE_R147:
         # Drum compressor beside the pad (white dome with a dark intake in the "lance snow
         # gun" photograph): rounded drum ends, dark intake disc, chamfered skid.
         cr, cl = p.compressor_r, p.compressor_l
@@ -2881,11 +2888,16 @@ def parse_args():
                          "--repack, B without)")
     ap.add_argument("--review", action="store_true",
                     help="with --detail: also write assets/preview/review/<Name>.blend packs")
+    ap.add_argument("--lance-look", dest="lance_look", default="shipped", choices=("shipped", "r147"),
+                    help="r147 (previews): the lance's base jacket galvanized gray and no drum compressor; "
+                         "shipped = byte for byte")
     return ap.parse_args(argv)
 
 
 def main():
+    global LANCE_R147
     args = parse_args()
+    LANCE_R147 = args.lance_look == "r147"
     keys = [k.strip() for k in args.assets.split(",") if k.strip()]
     for k in keys:
         if k not in ASSETS:
