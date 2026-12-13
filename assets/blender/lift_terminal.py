@@ -3456,6 +3456,21 @@ M_TOP = dict(
 )
 
 
+#: r147 (--runout r147, previews): the r140 check read the M top as "a bare 1-2 m concrete plinth with no unload ramp": the
+#: run-out fell 1.00 m over 2.00 m (27 deg), so from the unload it read as the knoll's end wall. r147 = the run-out to
+#: RUNOUT_R147 (1.00 m over 4.00 m, 14 deg: a skiable unload ramp); shipped = byte for byte. The knoll stays the same height.
+RUNOUT_R147 = 5.30
+# the toe ends in a 4 cm square edge, not a knife edge (the engine-base rule allows no vertex under grade, so it cannot be
+# buried; the engine skirt carries the 4 cm face down into the terrain). The SLOW board's post (3.60, -3.80) stood 0.30 m past
+# the old toe: it moves with the toe (_dress_top_m). The floodlight (y -4.77) stays 1.57 m outside the ramp's side (y -3.20)
+RUNOUT_TOE_R147 = 0.04
+M_RUNOUT = None
+# at 14 deg the run-out becomes a standable top for M7: declared, it is the skiers' glide-off, not a walking route (the walk
+# from grade is the up-ramp and the crest)
+M_RUNOUT_NOT_WALKABLE = ("rampdown", "r147: the unload run-out, a 14 deg ski ramp off the crest (skiers glide down it); the "
+                                     "walking route from grade is the up-ramp")
+
+
 def build_top_m():
     """Generation M top (return) station: the Pali summit (PAL-09 / PAL-10). Its parts:
     - the knoll with the crest at 1.00 (A3: cushion 0.50 over it at the unload tangent) and a 20 deg up-ramp whose toe clears
@@ -3475,7 +3490,8 @@ def build_top_m():
                   "concrete"))
     parts.append((cs2_kit.add_box("crest", (c1 - c0, 2.0 * ky, cz), ((c0 + c1) / 2.0, 0.0, cz / 2.0),
                                   open_bottom=True, drop=("+X", "-X")), "concrete"))
-    parts.append((cs2_kit.add_wedge("rampdown", c1, T["runout_x"], 2.0 * ky, cz, 0.0, open_bottom=True),
+    parts.append((cs2_kit.add_wedge("rampdown", c1, M_RUNOUT or T["runout_x"], 2.0 * ky, cz,
+                                    RUNOUT_TOE_R147 if M_RUNOUT else 0.0, open_bottom=True),
                   "concrete"))
     bx0, bx1, by0, by1 = T["bay"]
     parts.append((_mbox("liftiebay", bx0, bx1, by0, by1, 0.0, cz, open_bottom=True), "concrete"))
@@ -3628,7 +3644,9 @@ def _dress_top_m():
     hx0, hx1, hy0, hy1 = T["hut"]
     out += board("ops", ((hx0 + hx1) / 2.0, hy1 + 0.023, cz + T["slab"] + 2.03), "+Y", 1.20, 0.35,
                  mount="wall", fine=fine)
-    out += board("slow", (3.60, -3.80, 1.80), "-X", 1.20, 0.35, mount="post", post_z0=0.0, fine=fine)
+    # r147 (--runout r147): SLOW keeps its place 0.30 m past the run-out's toe (3.30 -> 5.30), off the ramp's side
+    sx_slow = M_RUNOUT + 0.30 if M_RUNOUT else 3.60
+    out += board("slow", (sx_slow, -3.80, 1.80), "-X", 1.20, 0.35, mount="post", post_z0=0.0, fine=fine)
     run = [(-0.95, 3.05), (1.15, 3.05)]
     maze = LD.maze("crest", [run], z0=cz, fine=fine)
     if M_RIG:
@@ -4915,7 +4933,8 @@ def reach_m(t, kind):
 
     Every standable top (tram C15_STAND) must be walkable or declared in M_NOT_WALKABLE. Every railing post stands on a
     walkable surface. Returns the report, raises MContractError("M7 ...")."""
-    with _ts_override(WALK_PREFIXES=M_WALK, NOT_WALKABLE=M_NOT_WALKABLE) as TS:
+    nw = M_NOT_WALKABLE + ((M_RUNOUT_NOT_WALKABLE,) if M_RUNOUT else ())   # r147: the 14 deg run-out stands
+    with _ts_override(WALK_PREFIXES=M_WALK, NOT_WALKABLE=nw) as TS:
         C = TS.C15
         pf, parts = TS._part_tris(t)
         names = sorted(parts)
@@ -6549,6 +6568,8 @@ def main_m(args):
     S.set_wheels(getattr(args, "wheels", "v2"))   # T62: before any part is built
     LTD.EMBLEM = LD.EMBLEM = getattr(args, "emblem", "glyph")   # T316: the M11 badge + LIFT OPS; every run follows its args
     LTD.SIGN_PLATE = getattr(args, "sign_plate", "digits")      # r130: every run follows its args
+    global M_RUNOUT
+    M_RUNOUT = RUNOUT_R147 if getattr(args, "runout", "shipped") == "r147" else None   # r147: every run follows its args
     if getattr(args, "rope_on_crown", False):
         set_m_rope_on_crown(True)          # T27 preview flag: the anchors on the ET crown (surgery in M1)
     FINE_DETAIL_M = not bool(getattr(args, "no_fine", False))     # fine-detail step 3c: every run follows its args
@@ -6861,6 +6882,8 @@ def parse_args():
     args = build_parser().parse_args(argv)
     if args.sign_plate == "digits":    # r130: the shipped manifests' args stay as they were (readers use getattr)
         del args.sign_plate
+    if args.runout == "shipped":       # r147: the shipped manifests' args stay as they were (readers use getattr)
+        del args.runout
     return args
 
 
@@ -6913,6 +6936,9 @@ def build_parser():
     ap.add_argument("--sign-plate", dest="sign_plate", choices=["digits", "pictogram"], default="digits",
                     help="M, r130: the M11 plate's content. pictogram = the lift type (a chair on its hanger) instead of the "
                          "seat-count digit that reads as a lift number; digits = the shipped plate.")
+    ap.add_argument("--runout", choices=["shipped", "r147"], default="shipped",
+                    help="M return, r147 (previews): r147 = the unload run-out 1.00 m over 4.00 m (14 deg) instead of over "
+                         "2.00 m; shipped = byte for byte.")
     ap.add_argument("--kind", choices=["drive", "return"], default="drive")
     ap.add_argument("--name", default=None)
     ap.add_argument("--preview", default=None)

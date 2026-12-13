@@ -168,10 +168,13 @@ TEXPASS = {
     # accepted), so its roof fix travels without v1's stone / concrete / timber swaps (TEXPASS_PROC below)
     "roof": {},
 }
+# r147 (previews): v1's gray stone and formwork concrete WITHOUT its timber swap. The v1 timber turns the clock-tower shaft
+# (and the canopies / struts) from the shipped shingle courses to plank siding; "stone" keeps every timber part as shipped
+TEXPASS["stone"] = {k: TEXPASS["v1"][k] for k in ("tram_stone", "tram_concrete")}
 # per-pass procedural swaps on FLAT keys {version: {key: proc}} (register_texpass needs a scan for every TEXPASS key).
 # T272 "standing": the roof's 1.0.3 sine ("seam", 10 mm, 7 deg at most) has no edge and read as soft banding, the
 # "blurry roof" of the 1.0.4 review. Same key, cell, T and pitch: 0 tris, 0 MB
-TEXPASS_PROC = {"v1": {"tram_roof": "standing"}, "roof": {"tram_roof": "standing"}}
+TEXPASS_PROC = {"v1": {"tram_roof": "standing"}, "roof": {"tram_roof": "standing"}, "stone": {"tram_roof": "standing"}}
 # the "standing" seam: ribs per 8.0 m swatch (0.50 m pitch), the trapezoid (half top, half base, height) m, the contact
 # shade depth and its Gaussian sigma (m). The trapezoid is the lodge pass's seam (cs2_tilesheet TEXPASS_FLAT
 # metal_roof_lt). The shade is stronger than the lodges' 0.12 / 17.5 mm: this roof is 4-5 x a lodge roof and is seen at

@@ -157,6 +157,10 @@ def parse_args(argv=None):
     # The clock hands follow the game clock (clock_hands.py: 3D hands on TimeRotation bones, skinned FBX)
     ap.add_argument("--clock-hands", dest="clock_hands", default="paint", choices=clock_hands.MODES,
                     help="L5: paint = the painted 10:10 hands (shipped); bones = 3D hands that turn with the game clock")
+    # The great hall's night read. bays = its panes tagged in four vertical bays (side wall + low glass +
+    # upper glass + gable steps by y) instead of three by height, so the gable is dark only when all four are
+    ap.add_argument("--hall-rooms", dest="hall_rooms", default="height", choices=("height", "bays"),
+                    help="L5: the great hall's _Win room tags (bays = four vertical bays; height = shipped)")
     ap.add_argument("--preview", nargs="?", const="", default=None, metavar="DIR")
     ap.add_argument("--ab", default=None)
     ap.add_argument("--review", nargs="?", const="", default=None, metavar="DIR")
@@ -303,6 +307,8 @@ def parse_args(argv=None):
         del args.tower_boards
     if args.tower_trim == "dark":       # r136: the same for the tower trim
         del args.tower_trim
+    if args.hall_rooms == "height":     # r147: the same for the hall rooms
+        del args.hall_rooms
     return args
 
 
@@ -1903,6 +1909,8 @@ def run(recipe, args):
     clock_hands.set_mode(getattr(args, "clock_hands", "paint"))
     if clock_hands.bones_on():
         opts["clock_hands"] = "bones"                  # absent on a shipped build
+    if getattr(args, "hall_rooms", "height") != "height":
+        opts["hall_rooms"] = args.hall_rooms           # absent on a shipped build
     wk =window_kit_cfg(recipe, args)
     if wk:
         if not tiled and not args.blockout:

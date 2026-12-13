@@ -469,6 +469,17 @@ TEXPASS = None
 #     plate's open edges the 3 mm slot showed their undersides)
 #   - the operator cab's line-face glazing starts at the door jamb, and the side-area door leaves close against the head
 #     (4 cm / 2 cm slots into the cab and the annex)
+# r147 polish (--polish r147, previews only; off = byte-identical). apply_polish() sets it from the run's args, like TEXPASS.
+# The r140 player check read the base's side glazing as "shelves / a screen door": the 0.35 m deep horizontal fins outside
+# the glass catch the game's snow on their tops (white slats every 1.40 m) and the 8 cm green mullions sit 15 cm proud. Under
+# the flag (base only; the top keeps its shipped open-air gantry, the Jackson Hole top's look):
+#   - base: no fins; slim galvanized mullions (R147_MULLION: 5 cm wide, 8 cm proud) at the same 1.25 m rhythm, so the
+#     glass reads as one clean wall with the cabins behind it; four more vanilla RoofLight rows over the back of the hall
+#     (R147_ROOFLIGHTS_Z, each on its own ceiling plate + rod) so the lit hall reads from the village side at night
+R147 = None
+R147_CAP = {"base": 16100}
+R147_MULLION = {"half_w": 0.025, "x0": 0.02, "x1": 0.10}       # z half width; x from HALL_X - x0 to HALL_X + x1
+R147_ROOFLIGHTS_Z = (1.50, 6.00)                               # extra rows at x +-9.80 (clear of the drive wheel at x 0)
 T273_POST_R = 0.8 * 0.028
 T273_NOSE_INSET = 0.03
 T273_CHEV_INSET = 0.05
@@ -1938,6 +1949,11 @@ def build_base(k, opts):
     mi = fi = 0
     for sx in (-1, 1):
         xm0, xm1 = sorted((sx * (HALL_X - 0.05), sx * (HALL_X + 0.10)))
+        mhw, mmat = 0.04, "steel"
+        if R147:
+            # r147: slim galvanized mullions (5 cm, 8 cm proud), same 1.25 m rhythm
+            xm0, xm1 = sorted((sx * (HALL_X - R147_MULLION["x0"]), sx * (HALL_X + R147_MULLION["x1"])))
+            mhw, mmat = R147_MULLION["half_w"], "galv"
         xf0, xf1 = sorted((sx * (HALL_X + 0.10), sx * (HALL_X + 0.45)))
         door = STAIR_DOOR_Z if sx < 0 else ANNEX_DOOR_Z
         for zb0 in (-10.0, -5.0, 0.0, 5.0):
@@ -1945,9 +1961,11 @@ def build_base(k, opts):
                 zm = zb0 + 1.25 * j
                 if door[0] - 0.10 < zm < door[1] + 0.10:
                     continue
-                k.box(f"mullion_{mi}", xm0, xm1, CAP_TOP, roof_under(zm) - 0.05, zm - 0.04,
-                      zm + 0.04, "steel")
+                k.box(f"mullion_{mi}", xm0, xm1, CAP_TOP, roof_under(zm) - 0.05, zm - mhw,
+                      zm + mhw, mmat)
                 mi += 1
+            if R147:
+                continue                                                    # r147: no fins (they carried the snow slats)
             za, zb = zb0 + 0.30, zb0 + 4.70
             ytop = min(roof_under(za), roof_under(zb)) - 0.45
             yy = 7.40
@@ -2063,13 +2081,12 @@ def build_base(k, opts):
     # lamps, each hung from a ceiling plate on its rod (skeptic MC3: C16's ceiling ray needs a face over the row, the 4-seg
     # rods are open tubes). The entrance's two vanilla WallLightShortRange rows stay (ruling Q4: small wall lights only).
     n = 0
-    for xc in (-9.80, 0.0, 9.80):
-        for zc in (-7.50, -3.00):
-            k.box(f"lamp_plate_{n}", xc - 0.18, xc + 0.18, ROOFLIGHT_Y, ROOFLIGHT_Y + 0.03, zc - 0.18, zc + 0.18,
-                  "galv")
-            k.cyl(f"lamp_rod_{n}", 0.02, (xc, ROOFLIGHT_Y + 0.01, zc), (xc, roof_under(zc) + 0.05, zc), "galv",
-                  segs=4, caps="none")
-            n += 1
+    for xc, zc in rooflight_spots():
+        k.box(f"lamp_plate_{n}", xc - 0.18, xc + 0.18, ROOFLIGHT_Y, ROOFLIGHT_Y + 0.03, zc - 0.18, zc + 0.18,
+              "galv")
+        k.cyl(f"lamp_rod_{n}", 0.02, (xc, ROOFLIGHT_Y + 0.01, zc), (xc, roof_under(zc) + 0.05, zc), "galv",
+              segs=4, caps="none")
+        n += 1
 
     # -- village front: entrance, canopy on timber V-struts and stone piers (JH-05), ticket
     # windows, pictogram wall ----------------------------------------------------------------
@@ -3468,6 +3485,14 @@ SUBOBJ_ROWS = {
 }
 
 
+def rooflight_spots():
+    """The hall's RoofLight spots (x, z): the shipped six over the berths, + (r147) four over the back of the hall."""
+    spots = [(xc, zc) for xc in (-9.80, 0.0, 9.80) for zc in (-7.50, -3.00)]
+    if R147:
+        spots += [(xc, zc) for xc in (-9.80, 9.80) for zc in R147_ROOFLIGHTS_Z]
+    return spots
+
+
 def subobj_rows(role):
     """The vanilla rows of this build: SUBOBJ_ROWS (rows 1..14 / 1..13 keep their order), + the annex door's short-range wall
     light on the base with FINE_DETAIL on (fine-detail step 3c, FD_ANNEX_LIGHT), + (nitpick B2, RAMPS) the new cell's park
@@ -3478,6 +3503,10 @@ def subobj_rows(role):
         rows += (FD_ANNEX_LIGHT,)
     if RAMPS and DETAIL1 and role == "base":
         rows += tuple(NB2_ROWS)
+    if R147 and role == "base":
+        # r147: the extra hall rows (appended: the shipped rows keep their order)
+        rows += tuple(("RoofLightRandom01", (xc, ROOFLIGHT_Y, zc), "+Z", 0, "ceiling")
+                      for xc, zc in rooflight_spots()[6:])
     return tuple((p_, pf(role, pos), f_, par, m_) for p_, pos, f_, par, m_ in rows)
 
 
@@ -7772,6 +7801,15 @@ def apply_texpass(args):
     return TEXPASS
 
 
+def apply_polish(args):
+    """r147: R147 follows the run's own args (--polish), every run (main / build_checked)."""
+    global R147
+    R147 = getattr(args, "polish", "off") == "r147" or None
+    if R147 and TEXPASS:
+        LOD0_CAP.update(R147_CAP)               # after apply_texpass (it resets LOD0_CAP)
+    return R147
+
+
 def build_checked(argv, inject=None):
     """Tests: parse `argv`, clear, assemble (with an optional violation injected) and run the
     contract stage. Returns (t, win, table, report)."""
@@ -7779,6 +7817,7 @@ def build_checked(argv, inject=None):
     apply_fine(args)
     apply_tiled(args)
     apply_texpass(args)
+    apply_polish(args)
     clear_scene()
     t, table, _src, _meta = assemble(args.role, args, bool(args.finish), inject=inject)
     report = {"role": args.role, "wheels": bool(args.wheels) if args.role == "top" else None}
@@ -7835,14 +7874,19 @@ def parse_args(argv=None):
                     help="tiled: the sheet workspace (default <out>/_SkiTramSheet<letter>, beside the asset folders)")
     ap.add_argument("--tiled-step", type=int, default=0, choices=(0, 1, 2),
                     help="tiled: the fallback ladder (plan 3.3) steps 1..N applied (0 = the plan's set)")
-    ap.add_argument("--texpass", default="off", choices=("off", "v1", "roof"),
+    ap.add_argument("--texpass", default="off", choices=("off", "v1", "roof", "stone"),
                     help="tiled: texture pass on the station sheet and the far set (tram_tilesheet.TEXPASS: swatch "
                          "sources at real-world scale, the period of every key kept); roof = the T272 standing-seam roof only "
-                         "(tram_tilesheet.TEXPASS_PROC); off = byte-identical")
+                         "(tram_tilesheet.TEXPASS_PROC); stone = v1 without the timber swap (r147 previews); off = byte-identical")
     ap.add_argument("--emblem", default="glyph", choices=("glyph", "mark"),
                     help="T316: the resort emblem on the station board and the LIFT OPS board (cs2_liftdress.EMBLEM). mark = "
                          "the designer's mark (lexa_mark, logo variant 01 without text); glyph = the shipped peak + snowflake")
+    ap.add_argument("--polish", default="off", choices=("off", "r147"),
+                    help="r147 (previews): base = no glazing fins, slim galvanized mullions, four more hall RoofLight rows; "
+                         "the top is unchanged (its shipped open-air gantry); off = byte-identical")
     a = ap.parse_args(argv)
+    if a.polish == "off":                   # the shipped manifests' args stay as they were (readers use getattr)
+        del a.polish
     if a.tiled and not a.finish:
         ap.error("--tiled needs --finish (the sheet LOD0 is a finished build)")
     if a.texpass != "off" and not a.tiled:
@@ -7886,6 +7930,7 @@ def main(argv=None):
     apply_fine(args)                        # fine-detail step 3c: every run follows its own args (--no-fine)
     apply_tiled(args)                       # T76: every run follows its own args (--tiled)
     apply_texpass(args)                     # texture pass: every run follows its own args (--texpass)
+    apply_polish(args)                      # r147: every run follows its own args (--polish)
     clear_scene()
     role = args.role
     name = cs2_asset.validate_asset_name(args.name or NAMES[role])

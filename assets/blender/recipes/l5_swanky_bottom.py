@@ -2672,6 +2672,15 @@ def pool_terrace(stone):
     return P, info
 
 
+#: r147 (lodge.py --hall-rooms bays, previews): the r140 check saw the hall's glass gable black at 19:30 beside a lit vanilla
+#: hotel. The engine lights a _Win room when hash(room, instance) < the lit share, so a 3-tag hall by height (hlo / hup / hgab)
+#: leaves the gable dark on about half the evenings. HALL_BAYS tags the hall in four vertical bays by y (HALL_BAY_Y cuts):
+#: each bay spans the side wall, low glass, upper glass and its gable steps, like a double-height room lit floor to ridge.
+#: The gable is dark only when all four bays are (about 0.55^4 = 9 % at a 45 % lit share). 21 - 3 + 4 = 22 tags <= 23.
+HALL_BAYS = False
+HALL_BAY_Y = (-3.5, 0.0, 3.5)
+
+
 def l5_zone(x, y, z, axis):
     """Room tag of a pane group at center (x, y, z) on a wall whose normal is along `axis`. Hall: hlo / hup / hgab by height.
     Elsewhere the floor (GF f0 .. roof story f4, by the story lines) and a column class from the 8 m bay grid along the wall
@@ -2679,6 +2688,8 @@ def l5_zone(x, y, z, axis):
     24 m apart (or across the building), so every floor carries several independently lit rooms at night. 3 + 4 x 4 + 2 = 21
     tags <= the 23-id pool."""
     if x > H_X0 + 0.3 and abs(y) < H_Y + 0.6:
+        if HALL_BAYS:
+            return "hb" + "abcd"[sum(1 for c in HALL_BAY_Y if y >= c)]
         return "hgab" if z >= H_EAVE else ("hup" if z >= Z_F[1] else "hlo")
     fl = sum(1 for zl in STOREY_LINES if z >= zl)
     s = y if axis == "X" else x
@@ -2691,6 +2702,15 @@ def retag_rooms_by_zone(parts):
     group by its pane centroid and wall axis with l5_zone, rename through retag_rooms (C13
     <= 23 tags, one id each). Returns ({tag: pane count}, sorted tags)."""
     import numpy as np
+    if HALL_BAYS:
+        # r147: a hall builder room (one curtain wall or gable row) spans several bays: each hall pane takes its own bay
+        K = _kit()
+        for o, _m in parts:
+            if o.name.startswith("win_"):
+                c = world_coords(o).mean(0)
+                if c[0] > H_X0 + 0.3 and abs(c[1]) < H_Y + 0.6:
+                    room, rest = o.name[4:].split("_", 1)
+                    K._rename(o, f"win_{l5_zone(float(c[0]), float(c[1]), float(c[2]), 'X')}_{room}{rest}")
     groups = {}
     for o, _m in parts:
         if o.name.startswith("win_"):
@@ -3319,6 +3339,8 @@ def build_l5(recipe, opts):
     """Parts of L5 revision 1 (custom massing). The order is fixed (determinism). Every name is unique. No set is ever iterated
     unsorted. Fine-detail step 3e: `recipe.fine_detail` (module docstring) swaps the racks / road-face lanterns for rows,
     adds the name board, and adds fine finial / flues / rods. False = revision 4 vertex for vertex."""
+    global HALL_BAYS
+    HALL_BAYS = opts.get("hall_rooms") == "bays"      # r147: every run follows its own opts
     K = _kit()
     from cs2_bldg import RoofSpec, WallRef, WinSpec
     register_materials()
@@ -3826,7 +3848,7 @@ def build_l5(recipe, opts):
     # night read: every story (GF, F2, F3, F4, roof) has panes in >= 2 room tags
     per_floor = {}
     for t in rooms:
-        fl = int(t[1]) if t[0] == "f" else (0 if t == "hlo" else 1 if t == "hup" else 2)
+        fl = int(t[1]) if t[0] == "f" else (0 if t == "hlo" else 1 if t == "hup" else 2)   # hb*: the hall bays count as 2
         per_floor.setdefault(fl, []).append(t)
     check(all(len(per_floor.get(fl, [])) >= 2 for fl in range(5)),
           f"night read: room tags per story {per_floor}")

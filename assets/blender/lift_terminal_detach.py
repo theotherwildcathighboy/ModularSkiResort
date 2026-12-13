@@ -3303,14 +3303,24 @@ def build_comm(p):
     return out
 
 
+#: r147 (--wx-mast flange, previews): the r140 check read the 5 cm mast and its arm as a cross floating over the dark roof
+#: (no visible foot). flange = a square base plate on the crown and a 30 cm sleeve round the mast foot (what fixes a roof
+#: mast in practice); shipped = byte for byte. The height and the bounds do not change.
+WX_FLANGE = False
+
+
 def build_wx(p):
     """Wind mast on the crown at x_back - 1.0: total 1.20 above the crown (claim 10)."""
     x, zc = p.x_back - 1.0, p.z_crown
-    return [(cs2_kit.add_cyl("wxmast", 0.025, 1.06, (x, 0.0, zc + 0.53), segments=6, caps="none"),
-             "galv"),
-            (cs2_kit.add_cyl("wxarm", 0.018, 0.36, (x, 0.0, zc + 1.00),
-                             rot=(math.pi / 2.0, 0.0, 0.0), segments=6), "galv"),
-            (_box("wxbox", x - 0.045, x + 0.045, -0.045, 0.045, zc + 1.06, zc + 1.20), "galv")]
+    out = [(cs2_kit.add_cyl("wxmast", 0.025, 1.06, (x, 0.0, zc + 0.53), segments=6, caps="none"),
+            "galv"),
+           (cs2_kit.add_cyl("wxarm", 0.018, 0.36, (x, 0.0, zc + 1.00),
+                            rot=(math.pi / 2.0, 0.0, 0.0), segments=6), "galv"),
+           (_box("wxbox", x - 0.045, x + 0.045, -0.045, 0.045, zc + 1.06, zc + 1.20), "galv")]
+    if WX_FLANGE:
+        out += [(_box("wxflange", x - 0.14, x + 0.14, -0.14, 0.14, zc - 0.04, zc + 0.03), "galv"),
+                (cs2_kit.add_cyl("wxsleeve", 0.045, 0.30, (x, 0.0, zc + 0.15), segments=6, caps="top"), "galv")]
+    return out
 
 
 # --------------------------------------------------------------------------------------
@@ -10225,6 +10235,9 @@ def parse_args(argv=None):
                     help="r130, gondola base only: the back (bull-wheel end) wall. r130 = clear _Gls glazing on the hall "
                          "bays (the turning cabins and the deck read through it), an operator-room door with two steps, "
                          "an awning with a vanilla roof light, and an emblem sign; shipped = the dark _Win curtain")
+    ap.add_argument("--wx-mast", dest="wx_mast", default="shipped", choices=("shipped", "flange"),
+                    help="r147 (previews): flange = a base plate and a sleeve at the crown wind mast's foot; "
+                         "shipped = byte for byte")
     args = ap.parse_args(argv)
     args.argv = list(argv)                  # T316: the manifest records the run's own arguments (MANIFESTARGS)
     args.kind = {"drive": "base", "return": "top"}.get(args.kind, args.kind)
@@ -10356,7 +10369,8 @@ def main(argv=None):
     ROPE_KNUCKLE = bool(args.rope_knuckle)       # T307: every run follows its own args
     global EMBLEM
     EMBLEM = args.emblem                         # T316: every run follows its own args (the LIFT OPS board too)
-    global SIGN_PLATE, GD_BACK, GD_SIDE_GLS
+    global SIGN_PLATE, GD_BACK, GD_SIDE_GLS, WX_FLANGE
+    WX_FLANGE = args.wx_mast == "flange"         # r147: every run follows its own args
     SIGN_PLATE = args.sign_plate                 # r130: every run follows its own args
     GD_BACK = args.back
     GD_SIDE_GLS = args.side_glass == "gls"
