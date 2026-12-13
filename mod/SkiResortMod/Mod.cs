@@ -207,6 +207,9 @@ namespace SkiResortMod
             // Summer ski racks: out of season a loaded rack is hidden and its empty frame stands as a never-saved prop (LivePath). Same
             // phase and reasons as the park features above.
             updateSystem.UpdateAt<SkiRackSeasonSystem>(SystemUpdatePhase.Modification4B);
+            // Load-time tree corridor: once per load the lift corridor rule fells the trees standing in lines built before it (Deleted,
+            // vanilla's apply of a bulldoze). Same phase and reasons as the park features above.
+            updateSystem.UpdateAt<LiftCorridorRefellSystem>(SystemUpdatePhase.Modification4B);
 
             // Snow sheds: the forge of our shed nets' layers runs in its OnGameLoadingComplete (every load, every mode; not
             // phase-bound). Its portals are never-saved props (LivePath) and its roof snow strips GameObjects: same phase and reasons as the
@@ -698,6 +701,7 @@ namespace SkiResortMod
             // load it re-places the sections whose carrier count differs from their line prefab's, with the LiftPark {Event,
             // SubObjectsUpdated} path; UIUpdate for the same reason (EndFrameBarrier buffers are allowed only after SystemOrder.cs:62).
             updateSystem.UpdateAt<LiftRespaceSystem>(SystemUpdatePhase.UIUpdate);
+
 
             // Station alignment guide lines. Before OverlayRenderSystem (same reason as SkiRunDrawFeedbackSystem above).
             // Gated by the LiftBuildAids setting inside the system.

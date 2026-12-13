@@ -82,6 +82,8 @@ namespace LiftBatch
             public int LapCount;
             public uint LastBoard;
             public float LastRunM;
+            public bool Lunched;    // one lunch stop at most (Simulate lunch)
+            public double ReadyHour, DeadlineHour;
         }
 
         private struct Ev
@@ -102,6 +104,9 @@ namespace LiftBatch
             public string Busiest;
             public double BusiestPeakPerHour, BusiestCapacity;
             public int PeakLine;
+            // by crowd (outing / claimed ski day), and the day each crowd had (ready to deadline, game hours)
+            public int NOuting, NDay, RidersOuting, RidersDay;
+            public double LapsOuting, LapsDay, HoursOuting, HoursDay;
         }
 
         private static readonly float[] MixAdult = SkiCarrierRules.MixCumulative;
@@ -169,7 +174,11 @@ namespace LiftBatch
             return fit[rnd.Next(fit.Count)];
         }
 
-        public static Result Simulate(string area, bool newRules, float[] mix, string mixName, int skiers, float fgSpacing, int seed)
+        /// <summary>One simulated day. <paramref name="outingShare"/> = the outing skiers' share (a check session took in
+        /// 468 outing and 73 ski-day skiers: 0.865); <paramref name="lunch"/> = one lunch stop at the bottom between the hungry minutes
+        /// (SkiLunchRules: TakerPermille, StayMin..MaxMinutes plus a 10 min walk each way), not modeled before.</summary>
+        public static Result Simulate(string area, bool newRules, float[] mix, string mixName, int skiers, float fgSpacing, int seed,
+                                      double outingShare = 0.9, bool lunch = false)
         {
             var lifts = Area(area, fgSpacing);
             var rnd = new Random(seed);
@@ -188,7 +197,7 @@ namespace LiftBatch
                 uint hash = (uint)(i + 1) * 2246822519u + (uint)seed * 97u;
                 byte tier = SkiAbilityRules.TierOf(SkiAbilityRules.BaseSkill(hash, mix));
                 SkiLine line = SkiCarrierRules.LineFor(tier, hash);
-                var s = new Skier { Id = i, Tier = tier, SkiMps = line.SpeedMps, Outing = rnd.NextDouble() < 0.9, State = State.Before };
+                var s = new Skier { Id = i, Tier = tier, SkiMps = line.SpeedMps, Outing = rnd.NextDouble() < outingShare, State = State.Before };
                 if (s.Outing)
                 {
                     int k = rnd.Next(byHourSum), h = 0;
@@ -208,6 +217,8 @@ namespace LiftBatch
                     s.Deadline = closing;
                 }
                 s.Lift = PickLift(lifts, tier, rnd);
+                s.ReadyHour = HourAt(s.Ready);
+                s.DeadlineHour = HourAt(s.Deadline);
                 people.Add(s);
                 Push(s.Ready, new Ev { IsLift = false, Index = i });
             }
@@ -322,6 +333,17 @@ namespace LiftBatch
                     {
                         if (HourAt(t) > 22.0)
                             r.OnHillLate++;
+                        double minute = HourAt(t) * 60.0;
+                        if (lunch && !s.Lunched && minute >= SkiLunchRules.HungryFromMinute && minute <= SkiLunchRules.HungryToMinute)
+                        {
+                            s.Lunched = true;
+                            if (rnd.Next(1000) < SkiLunchRules.TakerPermille)
+                            {
+                                double stayMin = SkiLunchRules.StayMinMinutes + rnd.NextDouble() * (SkiLunchRules.StayMaxMinutes - SkiLunchRules.StayMinMinutes) + 20.0;
+                                Push(t + (uint)Math.Ceiling(stayMin * SkiDayRules.FramesPerHour / 60.0), ev);   // back at the bottom after lunch
+                                break;
+                            }
+                        }
                         int next = PickLift(lifts, s.Tier, rnd);
                         Lift nl = lifts[next];
                         float waitS = SkiCarrierRules.LineWaitS(nl.Line.Count, nl.Seats, nl.Speed, nl.SpacingM);
@@ -359,6 +381,21 @@ namespace LiftBatch
                     lapMinN[s.Tier]++;
                 }
                 r.Rides += s.Rides;
+                double hours = Math.Max(0.0, s.DeadlineHour - s.ReadyHour);
+                if (s.Outing)
+                {
+                    r.NOuting++;
+                    r.LapsOuting += s.Rides;
+                    r.HoursOuting += hours;
+                    if (s.Rides > 0) r.RidersOuting++;
+                }
+                else
+                {
+                    r.NDay++;
+                    r.LapsDay += s.Rides;
+                    r.HoursDay += hours;
+                    if (s.Rides > 0) r.RidersDay++;
+                }
             }
             for (int t = 0; t < 4; t++)
             {

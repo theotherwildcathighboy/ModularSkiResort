@@ -109,6 +109,8 @@ namespace SkiResortMod.Systems
         private int m_DiagSeededLoops;             // loops seeded from where the chairs stood (restart seeding)
         private int m_DiagSeededChairs;
         private int m_DiagGridLoops;               // non-identity loops given the entity-index grid
+        private int m_DiagEvenLoops;               // loops whose count changed with every chair carried, re-spaced in order
+        private readonly List<double> m_EvenScratch = new List<double>();
 
         // Rebuild cooldown: the system debounces cache rebuild requests (lift edits, reconnect poke storms) to at most one rebuild per
         // window. (The bounds refresh distance is LiftMoverMath.BoundsRefreshMeters.)
@@ -436,7 +438,7 @@ namespace SkiResortMod.Systems
             m_ImmediateRebuild = false;
             m_ImmediateWhy = "-";
             m_DiagImmediateRequests = m_DiagImmediateRebuilds = 0;
-            m_DiagSeededLoops = m_DiagSeededChairs = m_DiagGridLoops = 0;
+            m_DiagSeededLoops = m_DiagSeededChairs = m_DiagGridLoops = m_DiagEvenLoops = 0;
             m_SeedLoadPass = true;   // the refusal line of the first rebuild says "expected"
 
             // The hold is transient: every pair re-derives at this load's first rebuild (its poll reads the saved ElectricityConsumer through the
@@ -1137,10 +1139,12 @@ namespace SkiResortMod.Systems
             // loop length is unchanged. Zero jump by construction. Keyed by entity.
             var previousSlots = new Dictionary<Entity, PrevSlot>();
             var previousBounds = new Dictionary<(Entity, Entity), double>();   // a carried loop keeps its bounds clock (no tag at rebuild)
+            var previousCounts = new Dictionary<(Entity, Entity), int>();      // the chairs each station pair's loop had (LiftMoverMath.PlanSlots)
             for (int l = 0; l < m_LoopCache.m_Loops.Count; l++)
             {
                 LiftLoopCache.Loop old = m_LoopCache.m_Loops[l];
                 previousBounds[(old.m_BaseStation, old.m_TopStation)] = old.m_Pace.LastBoundsTimeS;
+                previousCounts[(old.m_BaseStation, old.m_TopStation)] = old.m_Chairs.Count;
                 for (int i = 0; i < old.m_Chairs.Count; i++)
                 {
                     previousSlots[old.m_Chairs[i]] = new PrevSlot
@@ -1402,14 +1406,18 @@ namespace SkiResortMod.Systems
             }
 
             // 4. Slot assignment: even spacing. An identity rebuild carries every offset, keyed by entity. With the same chairs and an
-            //    unchanged loop length, the slots stay the same and there is zero jump. A chair deleted mid-session even leaves an honest
-            //    gap. Anything else redistributes on a deterministic entity-index grid. This is a one-time visual redistribution, accepted
+            //    unchanged loop length, the slots stay the same and there is zero jump. The same chairs minus some (the load's re-space,
+            //    LiftRespaceSystem, deletes each section's extra carriers; a foreign delete) close up in order to the even pitch
+            //    (LiftMoverMath.PlanSlots / EvenInOrder): carried, they kept the old pitch with a hole per section. Anything else redistributes on a deterministic entity-index grid. This is a one-time visual redistribution, accepted
             //    (a rank-by-projection scheme keyed off spawn-edge geometry stops meaning anything once a chair has traveled). A loop where
             //    no chair rode before (the lift has just closed, first time or again after a redrawn section) starts every chair from where
             //    it stands. Parked chairs keep their place (EngineNotes/ChairPinSystem.md, restart seeding). Mixed and length-changed loops
             //    keep the grid.
             double seedTimeS = TimeS();   // each loop seeds with its own phase
             int seededChairs = 0;
+            int evenLoops = 0;                          // loops re-spaced in order (LiftMoverMath.SlotPlan.EvenInOrder)
+            double evenMovedM = 0.0;                    // their largest chair move along the loop
+            var evenText = new System.Text.StringBuilder();   // "old -> new" chair counts of those loops (log only)
             int seedRefusals = 0;                       // loops refused this rebuild (log only)
             bool seedLoadPass = m_SeedLoadPass;         // the first rebuild of this load (a new city's has no loop)
             m_SeedLoadPass = false;
@@ -1423,24 +1431,41 @@ namespace SkiResortMod.Systems
                 if (n == 0)
                     continue;
 
-                bool carried = true;
-                bool anyPrevious = false;
+                int carriedChairs = 0;
+                bool lengthSame = true;
                 for (int i = 0; i < n; i++)
                 {
                     if (!previousSlots.TryGetValue(loop.m_Chairs[i], out PrevSlot prev))
-                    {
-                        carried = false;
                         continue;
-                    }
-                    anyPrevious = true;
+                    carriedChairs++;
                     if (math.abs(prev.m_LoopLength - loop.m_Length) > 1e-3)
-                        carried = false;
+                        lengthSame = false;
                 }
-                if (carried)
+                bool anyPrevious = carriedChairs > 0;
+                int previousCount = previousCounts.TryGetValue((loop.m_BaseStation, loop.m_TopStation), out int pc) ? pc : -1;
+                LiftMoverMath.SlotPlan plan = LiftMoverMath.PlanSlots(n, carriedChairs, lengthSame, previousCount);
+                if (plan == LiftMoverMath.SlotPlan.Carry)
                 {
                     for (int i = 0; i < n; i++)
                         loop.m_Offsets.Add(previousSlots[loop.m_Chairs[i]].m_Offset);
                     carriedLoops.Add(l);
+                    continue;
+                }
+                if (plan == LiftMoverMath.SlotPlan.EvenInOrder)
+                {
+                    // the same chairs minus some (the load's re-space, a foreign delete): they keep their order and close up evenly
+                    m_EvenScratch.Clear();
+                    for (int i = 0; i < n; i++)
+                        m_EvenScratch.Add(previousSlots[loop.m_Chairs[i]].m_Offset);
+                    var even = new double[n];
+                    double moved = LiftMoverMath.EvenInOrder(m_EvenScratch, loop.m_Length, even);
+                    loop.m_Offsets.AddRange(even);
+                    m_DiagEvenLoops++;
+                    evenLoops++;
+                    evenMovedM = math.max(evenMovedM, moved);
+                    evenText.Append(evenText.Length > 0 ? ", " : string.Empty).Append(previousCount).Append(" -> ").Append(n);
+                    // Record only: re-spaced at seedTimeS (the grid's record). A held pair re-freezes here.
+                    m_RebuildUncarried[HoldKey(loop.m_BaseStation, loop.m_TopStation)] = false;
                     continue;
                 }
 
@@ -1546,7 +1571,13 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"{nameof(ChairPinSystem)} [moving] cache rebuilt: {signature}" +
                              (enrolled > 0 ? $" ({enrolled} newly enrolled)" : string.Empty) +
                              $"; {rebuildMs:F1} ms, {boundsTagged} bounds tag(s), {carriedLoops.Count} loop(s) carried" +
-                             (seededChairs > 0 ? $"; {seededChairs} chair(s) start from where they stood (OD-7)" : string.Empty));
+                             (seededChairs > 0 ? $"; {seededChairs} chair(s) start from where they stood (OD-7)" : string.Empty) +
+                             (evenLoops > 0 ? $"; {evenLoops} loop(s) re-spaced in order ({evenText} carriers; the largest move {evenMovedM:F1} m)" : string.Empty));
+            }
+            else if (evenLoops > 0)
+            {
+                // a re-space with an unchanged signature (never expected: the count moved) still says so
+                Mod.Log.Info($"{nameof(ChairPinSystem)} [moving] {evenLoops} loop(s) re-spaced in order ({evenText} carriers; the largest move {evenMovedM:F1} m)");
             }
 
             // One line per rebuild that refused a loop's restart seeding. A refusal happens only for a loop none of whose chairs rode before (a

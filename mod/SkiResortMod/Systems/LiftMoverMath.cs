@@ -149,6 +149,68 @@ namespace SkiResortMod.Systems
             int r = (int)Math.Ceiling(p * n) - 1;
             return r < 0 ? 0 : r >= n ? n - 1 : r;
         }
+
+        // ---- the slot plan of a loop at a cache rebuild (ChairPinSystem.BuildLoopCache step 4) ----
+
+        /// <summary>How a rebuilt loop's chairs get their offsets. Carry: every chair rode this loop before, the length is unchanged and so
+        /// is the count: each keeps its offset (zero jump). EvenInOrder: every chair rode before at an unchanged length, but the count
+        /// changed (the load's re-space deleted the extra carriers of each section, LiftRespaceSystem, or another tool deleted some):
+        /// the chairs keep their order around the loop and close up to the even pitch (EvenInOrder). Before, such a loop was carried and
+        /// kept the old pitch with a hole per section: the old save of the 12-12 check rode a 1,254 m line at a 9.5 m median gap with gaps
+        /// of 17-47 m. Seed: no chair rode before (a load, a fresh closure): from where they stand, else the grid. Grid: a mix of old and new
+        /// chairs: the entity-index grid.</summary>
+        internal enum SlotPlan : byte { Carry = 0, EvenInOrder = 1, Seed = 2, Grid = 3 }
+
+        /// <summary>The slot plan of a loop of <paramref name="n"/> chairs of which <paramref name="carried"/> rode the previous cache
+        /// (any loop), <paramref name="lengthSame"/>: every carried chair's previous loop had this length; <paramref name="previousCount"/>:
+        /// the chairs of the previous loop between the same two stations (-1 = none).</summary>
+        public static SlotPlan PlanSlots(int n, int carried, bool lengthSame, int previousCount)
+        {
+            if (n <= 0 || carried <= 0)
+                return SlotPlan.Seed;
+            if (carried < n || !lengthSame)
+                return SlotPlan.Grid;
+            return previousCount == n ? SlotPlan.Carry : SlotPlan.EvenInOrder;
+        }
+
+        /// <summary>Even offsets that keep the chairs' order around a loop of <paramref name="length"/> m: the chair at rank k (by its old
+        /// offset) goes to anchor + k x length / n, the anchor the circular mean of (old offset - k x length / n), so the set moves as
+        /// little as it can and an already even set stays where it is. <paramref name="into"/> is parallel to <paramref name="offsets"/>.
+        /// Returns the largest move of a chair along the loop (m). n = 0 or a length that is not positive writes nothing and returns 0.</summary>
+        public static double EvenInOrder(IReadOnlyList<double> offsets, double length, double[] into)
+        {
+            int n = offsets?.Count ?? 0;
+            if (n == 0 || into == null || into.Length < n || !(length > 0.0) || double.IsInfinity(length))
+                return 0.0;
+            var order = new int[n];
+            var wrapped = new double[n];
+            for (int i = 0; i < n; i++)
+            {
+                order[i] = i;
+                double o = offsets[i] % length;
+                wrapped[i] = o < 0.0 ? o + length : o;
+            }
+            Array.Sort(order, (a, b) => wrapped[a] != wrapped[b] ? wrapped[a].CompareTo(wrapped[b]) : a.CompareTo(b));
+            double spacing = length / n, sx = 0.0, cx = 0.0;
+            for (int k = 0; k < n; k++)
+            {
+                double ang = 2.0 * Math.PI * (wrapped[order[k]] - k * spacing) / length;
+                sx += Math.Sin(ang);
+                cx += Math.Cos(ang);
+            }
+            double anchor = Math.Atan2(sx, cx) / (2.0 * Math.PI) * length;
+            if (anchor < 0.0)
+                anchor += length;
+            double worst = 0.0;
+            for (int k = 0; k < n; k++)
+            {
+                double o = (anchor + k * spacing) % length;
+                into[order[k]] = o;
+                double d = Math.Abs(o - wrapped[order[k]]);
+                worst = Math.Max(worst, Math.Min(d, length - d));
+            }
+            return worst;
+        }
     }
 
     /// <summary>Engine notes item 4: which entities the scoped cable-lane harvest visits, and a compare of two harvests (LiftBatch). Generic over

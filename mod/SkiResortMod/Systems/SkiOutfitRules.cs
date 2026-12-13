@@ -19,9 +19,14 @@
 //              covers the legs; every vanilla character wears an underwear overlay UNDER its clothes, so an overlay alone never rejects)
 //   warm       a torso mesh that is a winter piece (Winter*), a jacket (not a suit jacket), a coat, parka or anorak, AND a legs mesh that
 //              is long (trousers, pants, jeans, leggings, overalls)
-//   weight     among the warm ones: winter or rubber boots x2, a hat, beanie or scarf x2 (preferred, never required)
-// Dress: a creature whose current pick is warm keeps its seed (only Cold is set); else a warm character is chosen by weight from the
-// citizen's hash and the first seed from the hash on that lands on it is written. Deterministic: a citizen skis in the same outfit every day.
+//   weight     among the warm ones: winter or rubber boots x2, a hat, beanie or scarf x2
+//   ski-ready  a warm one with a head cover (a winter hat, an aviator hat, a beanie, earmuffs; a hair cap overlay is no hat) and no
+//              suit trousers or suit shoes. Warm alone left most riders bare-headed, a third of the men in suit trousers and suit shoes
+//              under a winter vest: the vanilla Cold sets of 1.6.0 hold 5-12 ski-ready characters per age and gender (tests: OutfitTests). A
+//              table with at least MinReadyPool of them dresses only those; a smaller pool (a modded set) keeps the warm rule.
+// Dress: a creature whose current pick is dressed (ski-ready, or warm when the table uses the warm rule) keeps its seed (only Cold is set);
+// else a character of that set is chosen by weight from the citizen's hash and the first seed from the hash on that lands on it is
+// written. Deterministic: a citizen skis in the same outfit every day.
 
 using System;
 using System.Collections.Generic;
@@ -73,6 +78,25 @@ namespace SkiResortMod.Systems
         private static readonly string[] s_LongLegOverlays = { "leggings", "jeans", "pants", "trousers" };
         private static readonly string[] s_Boots = { "winterboots", "rubberboots", "snowboots" };
         private static readonly string[] s_HeadWarm = { "hat", "beanie", "scarf", "earmuff" };
+        private static readonly string[] s_HeadCover = { "hat", "beanie", "earmuff", "helmet" };
+        private static readonly string[] s_StreetWear = { "suitpants", "suitshoes", "suittrousers" };
+
+        /// <summary>The fewest ski-ready characters a table needs to dress only those (5: the smallest vanilla pool, adult women).</summary>
+        public const int MinReadyPool = 5;
+
+        /// <summary>A warm character a skier would wear on the slope: a head cover and no suit trousers or suit shoes (see the header).
+        /// Meshes only: an overlay is skin, hair or underwear.</summary>
+        public static bool SkiReady(IReadOnlyList<Part> meshes)
+        {
+            bool head = false, street = false;
+            for (int i = 0; i < meshes.Count; i++)
+            {
+                string n = Lower(meshes[i].Name);
+                head |= AnyOf(n, s_HeadCover) && n.IndexOf("haircap", StringComparison.Ordinal) < 0;
+                street |= AnyOf(n, s_StreetWear);
+            }
+            return head && !street;
+        }
 
         /// <summary>The verdict of one character. <paramref name="why"/> names the deciding mesh or overlay ("" for a warm one).</summary>
         public static Verdict Classify(IReadOnlyList<Part> meshes, IReadOnlyList<string> overlays, out string why)
@@ -222,8 +246,19 @@ namespace SkiResortMod.Systems
             public int[] Weights;       // 0 for a character that is not warm
             public int WarmCount;
             public long TotalWeight;
+            public bool[] Ready;        // per character: warm and ski-ready (SkiReady)
+            public int ReadyCount;
+            public long ReadyWeight;
 
             public bool IsWarm(int character) => character >= 0 && character < Size && Verdicts[character] == Verdict.Warm;
+
+            /// <summary>The table dresses only its ski-ready characters (at least MinReadyPool of them).</summary>
+            public bool UsesReady => ReadyCount >= MinReadyPool;
+
+            public bool IsReady(int character) => character >= 0 && character < Size && Ready != null && Ready[character];
+
+            /// <summary>What a dressed rider of this table wears: ski-ready when the table uses it, else warm.</summary>
+            public bool IsDressed(int character) => UsesReady ? IsReady(character) : IsWarm(character);
         }
 
         /// <summary>A table from a prefab's block list and the target block's characters (parts and overlays per character). Null
@@ -238,7 +273,7 @@ namespace SkiResortMod.Systems
             var t = new Table
             {
                 Sizes = sizes, Flags = flags, Target = target, Size = n,
-                Verdicts = new Verdict[n], Why = new string[n], Weights = new int[n],
+                Verdicts = new Verdict[n], Why = new string[n], Weights = new int[n], Ready = new bool[n],
             };
             for (int i = 0; i < n; i++)
             {
@@ -248,6 +283,11 @@ namespace SkiResortMod.Systems
                 t.Weights[i] = Weight(characters[i]);
                 t.WarmCount++;
                 t.TotalWeight += t.Weights[i];
+                if (!SkiReady(characters[i]))
+                    continue;
+                t.Ready[i] = true;
+                t.ReadyCount++;
+                t.ReadyWeight += t.Weights[i];
             }
             return t;
         }
@@ -259,14 +299,19 @@ namespace SkiResortMod.Systems
             return pick < 0 ? -1 : pick - t.Target;
         }
 
-        /// <summary>A warm character by weight from <paramref name="hash"/>; -1 when the table has none.</summary>
+        /// <summary>A dressed character (IsDressed: ski-ready, or warm when the table uses the warm rule) by weight from
+        /// <paramref name="hash"/>; -1 when the table has none.</summary>
         public static int ChooseWarm(Table t, uint hash)
         {
-            if (t.TotalWeight <= 0)
+            bool ready = t.UsesReady;
+            long total = ready ? t.ReadyWeight : t.TotalWeight;
+            if (total <= 0)
                 return -1;
-            long x = (long)(hash % (ulong)t.TotalWeight);
+            long x = (long)(hash % (ulong)total);
             for (int i = 0; i < t.Size; i++)
             {
+                if (ready && !t.Ready[i])
+                    continue;
                 x -= t.Weights[i];
                 if (x < 0)
                     return i;
@@ -293,8 +338,8 @@ namespace SkiResortMod.Systems
 
         public enum Dress : byte
         {
-            Kept = 0,        // Cold already and the seed gives a warm character: nothing written
-            ColdOnly = 1,    // the seed gives a warm character once Cold is set: Human written
+            Kept = 0,        // Cold already and the seed gives a dressed character (IsDressed): nothing written
+            ColdOnly = 1,    // the seed gives a dressed character once Cold is set: Human written
             Reseeded = 2,    // a new seed (and Cold): Human and PseudoRandomSeed written
             NoWarm = 3,      // the prefab has no warm character: nothing written
             NoSeed = 4,      // no seed reaches the chosen character (never in vanilla data): nothing written
@@ -306,7 +351,7 @@ namespace SkiResortMod.Systems
             uint query = RiderQuery(homeless);
             newSeed = seed;
             character = CharacterOf(t, seed, query);
-            if (t.IsWarm(character))
+            if (t.IsDressed(character))
                 return cold ? Dress.Kept : Dress.ColdOnly;
             if (t.WarmCount == 0)
                 return Dress.NoWarm;

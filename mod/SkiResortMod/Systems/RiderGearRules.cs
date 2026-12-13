@@ -67,6 +67,10 @@ namespace SkiResortMod.Systems
         /// 5 cm farther forward and 3 cm higher, so the quad's grips sit in front of and over its lap bar (lap bar DOWN at z 0.48,
         /// 0.60 above the foot bar: the clip's hands lie on it).</summary>
         public const float SitHandY = 0.66f, SitHandZ = 0.42f;
+        /// <summary>The triple's poles' hand point, m: the clip's hands themselves (y 0.631, z 0.373). The triple has no lap bar to
+        /// clear, and the quad's point (SitHandY / SitHandZ) left the grips 5 cm ahead of and 3 cm over the hands: the poles stood
+        /// beside the knees, unheld (the 12-12 check). The grips' lateral +-0.20 (the pole pair mesh) stays 4.5 cm outside the hands.</summary>
+        public const float HangHandY = 0.631f, HangHandZ = 0.373f;
         /// <summary>Standing: the ski's boot point ahead of the datum, m (Male_Idle's ankles at z -0.012 plus 0.04).</summary>
         public const float StandBootZ = 0.03f;
         /// <summary>Sitting: the clip's boots, m: the middle of the boot (heel to toe end, Male_Bench_Sitting's ankles at z 0.360, toe
@@ -273,7 +277,7 @@ namespace SkiResortMod.Systems
         {
             bool even = SeatParity(seat.x) == 0;
             float a = math.radians(mode == ModeFixedGrip ? (even ? HangPoleEvenDeg : HangPoleOddDeg) : (even ? SeatPoleEvenDeg : SeatPoleOddDeg));
-            float2 adult = new float2(SitHandY, SitHandZ), hand = adult * scale;   // (y, z)
+            float2 adult = mode == ModeFixedGrip ? new float2(HangHandY, HangHandZ) : new float2(SitHandY, SitHandZ), hand = adult * scale;   // (y, z)
             float2 tip = adult + PoleReachM * new float2(-math.cos(a), math.sin(a));
             a = math.atan2(tip.y - hand.y, hand.x - tip.x);
             rot = quaternion.RotateX(-(PoleBackRad + a));

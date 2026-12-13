@@ -138,25 +138,28 @@ namespace SkiResortMod.Systems
         /// or net's own tree: its delete could block the whole apply, ValidationSystem.cs:920-929), not burning, a TreeData prefab. Crown and
         /// top from the grown tree's GrowthScaleData sizes (LiftTreeCorridor.CrownFromSizes: the geometry bounds of a plant are its child
         /// mesh, halved); the geometry bounds only when a prefab has no GrowthScaleData.</summary>
-        private bool Fellable(Entity e, out float2 trunk, out float crown, out float top)
+        private bool Fellable(Entity e, out float2 trunk, out float crown, out float top) =>
+            FellableTree(EntityManager, e, out trunk, out crown, out top);
+
+        /// <summary>Fellable for any system (the load pass, LiftCorridorRefellSystem, uses the same filter).</summary>
+        internal static bool FellableTree(EntityManager em, Entity e, out float2 trunk, out float crown, out float top)
         {
             trunk = default;
             crown = 0f;
             top = float.NaN;
-            if (EntityManager.HasComponent<Deleted>(e) || EntityManager.HasComponent<Owner>(e) ||
-                EntityManager.HasComponent<Game.Events.OnFire>(e))
+            if (em.HasComponent<Deleted>(e) || em.HasComponent<Owner>(e) || em.HasComponent<Game.Events.OnFire>(e))
                 return false;
-            if (!EntityManager.TryGetComponent(e, out PrefabRef pr) || !EntityManager.HasComponent<TreeData>(pr.m_Prefab))
+            if (!em.TryGetComponent(e, out PrefabRef pr) || !em.HasComponent<TreeData>(pr.m_Prefab))
                 return false;
-            if (!EntityManager.TryGetComponent(e, out Game.Objects.Transform tr))
+            if (!em.TryGetComponent(e, out Game.Objects.Transform tr))
                 return false;
             trunk = tr.m_Position.xz;
-            if (EntityManager.TryGetComponent(pr.m_Prefab, out GrowthScaleData gs))
+            if (em.TryGetComponent(pr.m_Prefab, out GrowthScaleData gs))
             {
                 crown = LiftTreeCorridor.CrownFromSizes(gs.m_AdultSize, gs.m_ElderlySize);
                 top = tr.m_Position.y + LiftTreeCorridor.TopFromSizes(gs.m_AdultSize, gs.m_ElderlySize);   // the full-grown top
             }
-            else if (EntityManager.TryGetComponent(pr.m_Prefab, out ObjectGeometryData geo))
+            else if (em.TryGetComponent(pr.m_Prefab, out ObjectGeometryData geo))
             {
                 crown = math.cmax(math.max(math.abs(geo.m_Bounds.min.xz), math.abs(geo.m_Bounds.max.xz)));
                 top = tr.m_Position.y + geo.m_Bounds.max.y;   // the full-grown top: a smaller tree only clears more
