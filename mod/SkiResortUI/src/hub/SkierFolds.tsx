@@ -56,7 +56,7 @@ function SkiersToday({ a, l, t }: { a: SkiDayArea | null; l: ResortLive | null; 
     <Fold view="guests" id="skiers" header label={t(HUB_LOC.guestsGroupSkiers)}
       mark={a && a.skiersCapped ? "≈" : undefined}
       value={count(a ? a.skiers : -1)}
-      tip={<TipLines lines={[t(HUB_LOC.skiersTipHeader), sinceLoad]} />}>
+      tip={<TipLines lines={[t(HUB_LOC.skiersTipHeader), t(HUB_LOC.skiersTipGuests), sinceLoad]} />}>
       <FlexBar
         className={cx(styles.diffBar, styles.levelBar)}
         tip={<TipLines lines={[...names.map((n, i) => ({ label: n, value: count(a ? parts[i] : -1) })), sinceLoad]} />}

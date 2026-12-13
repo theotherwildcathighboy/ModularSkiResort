@@ -25,7 +25,7 @@ import type { Translate } from "../l10n";
 import {
   bonusCapped, bonusParts, efficiencyAtFloor, factorRowsOf, gainShown, multiplierPct, scoreLabelCells, scoreTickRow, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsMissing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
   schoolFlagOf, schoolMissingOf, schoolState, scoreBarParts, varietyClosed, varietyMissing, verticalShort,
-  PATROL_HUT_HA, PATROL_RADIUS_M, patrolShown, capacityInRiders, todaySummer,
+  PATROL_HUT_HA, PATROL_RADIUS_M, patrolShown, capacityInRiders, todaySummer, diminishingPct,
 } from "./hubRules";
 import type { VarietyNeed } from "./hubRules";
 import { IconText, MissingLine } from "./iconText";
@@ -405,11 +405,12 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
           vShort >= 0 && <IconText key="m" entry={HUB_FMT.receiptMissingVertical} args={{ M: numArg(vShort, Unit.Height) }} line missing />,
         ]} />} />
       {/* (critics: "546 counts as +93.5" read as jargon, the group total smaller than its rows): the terms' raw sum as its own row,
-          then what it adds after diminishing returns (K x sqrt, the fold's own total). Both numbers are C#'s (terrainSum, contract 77). */}
+          then what it adds after diminishing returns (K x sqrt, the fold's own total). Both numbers are C#'s (terrainSum, contract 77).
+          The step is a factor in the operator column ("× 17%"), so Sum 550 -> +93.8 reads as the equation it is */}
       {l && l.terrainSum > 0 && l.terrain >= 0 && (
         <>
           <InfoLine sub op="=" label={t(HUB_LOC.receiptRowSum)} value={numArg(l.terrainSum, Unit.FloatSingleFraction)} />
-          <InfoLine sub op="" label={t(HUB_LOC.receiptRowDiminishing)} value={numArg(l.terrain, Unit.FloatSingleFraction, true)}
+          <InfoLine sub op="×" label={t(HUB_LOC.receiptRowDiminishing)} value={numArg(diminishingPct(l.terrain, l.terrainSum), Unit.Percentage)}
             tip={<LocText entry={HUB_FMT.receiptDiminishingTip} args={{
               K, SUM: numArg(l.terrainSum, Unit.FloatSingleFraction), TERRAIN: numArg(l.terrain, Unit.FloatSingleFraction),
             }} />} />

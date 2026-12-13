@@ -22,7 +22,7 @@ import { SKI_DAY_EVENT, entityId, isNullEntity, liftRiders$, lifts$, lodgeSeats$
 import type { LiftRow, LodgeSeatRow, ResortLive, RunRow, SkiDayArea, SkiDayEvent } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { DANGER_WORDS, closedLiftIds, dangerTone, groomTonight, liftsTile, lineLongerThanRide, nightLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, rodeToday, runningLiftIds, skiDayOf, sweepLine, todayAvailable, todayClock, todayEvents, todayLifts, todayNewSnowCm, todaySummer, todayAutumn, seasonOpenMonth } from "./hubRules";
+import { DANGER_WORDS, closedLiftIds, dangerTone, groomTonight, liftsTile, lineLongerThanRide, liftsWithoutRiders, nightLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, rodeToday, runningLiftIds, skiDayOf, sweepLine, todayAvailable, todayClock, todayEvents, todayLifts, todayStoppedNoPower, todayNewSnowCm, todaySummer, todayAutumn, seasonOpenMonth } from "./hubRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, twelveHour, useUnits } from "./parts";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
@@ -125,7 +125,7 @@ function DayRows({ a, l, lifts, lodges, twelve, t }: {
   return (
     <>
       <InfoLine label={t(HUB_LOC.guestsGroupSkiers)} value={numArg(a ? a.skiers : -1, Unit.Integer)}
-        tip={<TipLines lines={[t(HUB_LOC.skiersTipHeader), yesterday(y?.skiers), since]} />} />
+        tip={<TipLines lines={[t(HUB_LOC.skiersTipHeader), t(HUB_LOC.skiersTipGuests), yesterday(y?.skiers), since]} />} />
       <InfoLine label={t(HUB_LOC.todayRides)} value={numArg(a ? a.rides : -1, Unit.Integer)}
         tip={<TipLines lines={[t(HUB_LOC.todayTipRides), yesterday(y?.rides), since]} />} />
       {/* Vertical in feet (or meters) like a resort's own count ("37,500 ft"), never miles (Unit.Height) */}
@@ -213,18 +213,38 @@ export function TodayCard(): JSX.Element {
   const newSnow = todayNewSnowCm(a, report);   // held back with the ledger
   const translate = (id: string): string | null => (loc ? loc.translate(id) : null);
 
-  // One value per hubRules.todayLifts kind, the status line's own state (never "1 stopped" under nothing running)
+  // One value per hubRules.todayLifts kind, the status line's own state (never "1 stopped" under nothing running). When every
+  // stopped lift has no power, the Lifts list's own word ("No power: 2", hubRules.todayStoppedNoPower), never a second word for it.
+  const noPower = todayStoppedNoPower(lifts);
+  // "All open" beside a lift that gets no skiers carries the count (hubRules.liftsWithoutRiders, the band's LiftNoRiders)
+  const noRiders = liftsNow.kind === "all" ? liftsWithoutRiders(riders && riders.ready ? riders.lifts : null, runningLiftIds(lifts, closedIds)) : 0;
   let liftsValue: JSX.Element | string;
   switch (liftsNow.kind) {
-    case "all": liftsValue = t(HUB_LOC.todayAllRunning); break;
-    case "closed": liftsValue = liftsNow.stopped > 0
-      ? <LocText entry={HUB_FMT.todayAllClosedStopped} args={{ N: numArg(liftsNow.stopped, Unit.Integer) }} /> : t(HUB_LOC.todayLiftsClosed); break;
-    case "night": liftsValue = liftsNow.stopped > 0
-      ? <LocText entry={HUB_FMT.todayNightStopped} args={{ N: numArg(liftsNow.stopped, Unit.Integer) }} /> : t(HUB_LOC.todayLiftsNight); break;
-    case "stopped": liftsValue = <LocText entry={HUB_FMT.todayStopped} args={{ N: numArg(liftsNow.n, Unit.Integer) }} />; break;
+    case "all": liftsValue = noRiders > 0
+      ? <LocText entry={HUB_FMT.todayAllOpenNoRiders} args={{ N: numArg(noRiders, Unit.Integer) }} /> : t(HUB_LOC.todayAllRunning); break;
+    case "closed": {
+      const n = { N: numArg(liftsNow.stopped, Unit.Integer) };
+      liftsValue = liftsNow.stopped <= 0 ? t(HUB_LOC.todayLiftsClosed)
+        : noPower ? <LocText entry={HUB_FMT.todayAllClosedNoPower} args={n} /> : <LocText entry={HUB_FMT.todayAllClosedStopped} args={n} />;
+      break;
+    }
+    case "night": {
+      const n = { N: numArg(liftsNow.stopped, Unit.Integer) };
+      liftsValue = liftsNow.stopped <= 0 ? t(HUB_LOC.todayLiftsNight)
+        : noPower ? <LocText entry={HUB_FMT.todayNightNoPower} args={n} /> : <LocText entry={HUB_FMT.todayNightStopped} args={n} />;
+      break;
+    }
+    case "stopped": {
+      const n = { N: numArg(liftsNow.n, Unit.Integer) };
+      liftsValue = noPower ? <LocText entry={HUB_FMT.todayNoPower} args={n} /> : <LocText entry={HUB_FMT.todayStopped} args={n} />;
+      break;
+    }
     case "closedSome": liftsValue = <LocText entry={HUB_FMT.todayClosedSome} args={{ N: numArg(liftsNow.n, Unit.Integer) }} />; break;
-    case "closedStopped": liftsValue = <LocText entry={HUB_FMT.todayClosedStopped}
-      args={{ N: numArg(liftsNow.closed, Unit.Integer), M: numArg(liftsNow.stopped, Unit.Integer) }} />; break;
+    case "closedStopped": {
+      const nm = { N: numArg(liftsNow.closed, Unit.Integer), M: numArg(liftsNow.stopped, Unit.Integer) };
+      liftsValue = noPower ? <LocText entry={HUB_FMT.todayClosedNoPower} args={nm} /> : <LocText entry={HUB_FMT.todayClosedStopped} args={nm} />;
+      break;
+    }
     default: liftsValue = DASH;
   }
   // The clock row says what the time is (the rows' own rule, hubRules.todayClock): the posted last ride while a lift runs, "Last ride"

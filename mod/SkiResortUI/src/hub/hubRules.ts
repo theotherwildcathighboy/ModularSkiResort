@@ -7,7 +7,7 @@
  */
 import type { Entity } from "cs2/utils";
 import {
-  BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, SKI_DAY_LIMIT, SKI_DAY_STATE,
+  BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_SERVICE, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, SKI_DAY_LIMIT, SKI_DAY_STATE,
   TICKET_GATE, TRAIL_KIND, TRIP_PLANNER_UNKNOWN, entityId, sameEntity,
 } from "../bindings";
 import type {
@@ -941,6 +941,46 @@ export function snapTicketPrice(price: number): number {
   return Math.min(PRICE_MAX, Math.floor((p + PRICE_STEP / 2) / PRICE_STEP) * PRICE_STEP);
 }
 
+/** the Attraction receipt's diminishing-returns step as the factor it is (the terms' sum times this gives the group's points):
+ *  terrain / terrainSum in percent, 0..100 (C#: K x sqrt(sum) / sum). -1 unless both are known and the sum is positive. */
+export function diminishingPct(terrain: number, terrainSum: number): number {
+  if (!(terrainSum > 0) || !(terrain >= 0) || !Number.isFinite(terrain) || !Number.isFinite(terrainSum)) return -1;
+  return Math.min(100, terrain * 100 / terrainSum);
+}
+
+/** a lift that takes nobody now (Closed service, the player's Close, any closedWhy) with people still on its carriers: the
+ *  Riding row says "Still riding" (they ride down or out; nobody boards). A closed gondola read "Riding 9" an hour after the close. */
+export function liftStillRiding(c: { service: number; closed: boolean; closedWhy: number; chair: number } | null | undefined): boolean {
+  return !!c && (c.chair | 0) > 0 && (c.service === LIFT_SERVICE.Closed || !!c.closed || c.closedWhy > LIFT_CLOSED_WHY.None);
+}
+
+/** the short month name rule of hubText.monthShortName. "June" -> "Jun", "Sept" -> "Sep", "Aug" stays; a name that does
+ *  not start with the English three letters stays ("juin", "Mai"). A German "Juni" also reads "Jun", a short name either way. */
+export function monthShortCut(name: string, english3: string): string {
+  return typeof name === "string" && name.length > english3.length && name.startsWith(english3) ? english3 : name;
+}
+
+/** C# SkiMoneyRules.SightseeingFarePercent: a summer tram ride costs this share of the day ticket (test-hub-rules ties the copy). */
+export const SIGHTSEEING_FARE_PERCENT = 50;
+
+/** C# SkiMoneyRules.SightseeingFare at gate NothingOpen and a tram's lodge: half the ticket, snapped to PRICE_STEP (half up), at least
+ *  one step; 0 with tickets off or unknown. */
+export function sightseeingFare(ticketPrice: number): number {
+  if (!(ticketPrice > 0) || !Number.isFinite(ticketPrice)) return 0;
+  const p = Math.round(ticketPrice);
+  const half = Math.floor((p * SIGHTSEEING_FARE_PERCENT + 50) / 100);
+  return Math.max(PRICE_STEP, Math.floor((half + Math.floor(PRICE_STEP / 2)) / PRICE_STEP) * PRICE_STEP);
+}
+
+/** what the Finances price line says. "ski": the season, the demand word. "tram": summer with a tram open (only a Shuttle
+ *  runs then): the ticket and the sightseeing fare. "off": summer with nothing running, nothing sells; no demand word ("some guests
+ *  turned away" beside a closed hill was not true). */
+export function priceLineMode(row: ResortRow | null, live: ResortLive | null): "ski" | "tram" | "off" {
+  if (!row || !todaySummer(live)) return "ski";
+  const lt = liftsTile(row, live);
+  return lt && lt.open > 0 ? "tram" : "off";
+}
+
 /** The price slider's stops, 0 to PRICE_MAX in PRICE_STEP (41 stops, as the Options slider). */
 export const PRICE_STOPS: readonly number[] = Array.from({ length: PRICE_MAX / PRICE_STEP + 1 }, (_, i) => i * PRICE_STEP);
 
@@ -1305,9 +1345,11 @@ export function partyPriceFullWith(tolerance: number): number {
   return PARTY_PRICE_FULL_AT - PRICE_SPAN + Math.max(0, tolerance);
 }
 
-/** The "sold before the season" pass row is drawn under the season's pass row once the pre-season sale sold a pass. */
+/** The "sold before the season" pass row is drawn under the season's pass row once the pre-season sale sold a pass, and only while
+ *  it is a part of the season's figure: before the lifts open every pass is a pre-season pass, and the Income head, the Passes
+ *  row and this row read one figure three times. */
 export function presaleShown(l: ResortLive | null): boolean {
-  return !!l && l.passesPreSeason > 0;
+  return !!l && l.passesPreSeason > 0 && (l.passesPreSeason !== l.passesSoldSeason || l.passIncomePreSeason !== l.passIncomeSeason);
 }
 
 /** The city-income estimate row is drawn when C# sent a figure (>= 0). Also under Tourism Overhaul: the game's TouristIncome
@@ -2573,6 +2615,31 @@ export function todayLifts(lifts: readonly LiftRow[], closedIds: ReadonlySet<str
 /** No lift of the area runs now (todayLifts night or closed). The status line then never says "Open". */
 export function noLiftRuns(s: TodayLifts): boolean {
   return s.kind === "night" || s.kind === "closed";
+}
+
+/** the stopped lifts of todayLifts all have no power (LIFT_STATUS.NoPower), so the Today card says the Lifts list's own
+ *  word ("No power: 2") instead of "2 stopped". false with no stopped lift or any other stop (a missing section, chairs stopped). */
+export function todayStoppedNoPower(lifts: readonly LiftRow[]): boolean {
+  let stopped = 0, noPower = 0;
+  for (const l of lifts) {
+    if (!l || l.status === LIFT_STATUS.Unfinished) continue;
+    if (l.status === LIFT_STATUS.NoPower) { stopped++; noPower++; }
+    else if (l.status === LIFT_STATUS.SectionMissing || l.status === LIFT_STATUS.ChairsStopped) stopped++;
+  }
+  return stopped > 0 && stopped === noPower;
+}
+
+/** the lifts of the area that run but get no skiers (LiftRiderCount.feed NoWayIn / OnlyFromUnfed, the band's LiftNoRiders
+ *  problem), so "All open" carries the note "· N without riders". `runningIds`: entityId of the running lifts' base stations
+ *  (runningLiftIds). 0 while the counts are not ready. */
+export function liftsWithoutRiders(counts: ReadonlyArray<{ entity: Entity; feed: number } | null | undefined> | null | undefined,
+  runningIds: ReadonlySet<string>): number {
+  let n = 0;
+  for (const c of counts ?? []) {
+    if (!c || !(c.feed === LIFT_FEED.NoWayIn || c.feed === LIFT_FEED.OnlyFromUnfed)) continue;
+    if (runningIds.has(entityId(c.entity))) n++;
+  }
+  return n;
 }
 
 /** The status line's lift state of the shown area: todayLifts over its lifts and the liftRiders rows (counts) of the same area.

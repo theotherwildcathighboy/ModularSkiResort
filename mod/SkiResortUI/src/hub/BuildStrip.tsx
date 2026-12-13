@@ -102,6 +102,7 @@ function FamilyGrid({ has, shown, dotFam, liveFam, t, onFamily }: {
                     <div className={styles.famLabel}>{t(BUILD_FAMILY_NAME[f])}</div>
                     {dotFam === f && !on && <div className={styles.buildHintDot} />}
                     {liveFam === f && <div className={styles.famLiveBar} />}
+                    {on && <div className={styles.famOnBar} />}
                   </Button>
                 </Tip>
               </div>
@@ -412,10 +413,13 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
 
   return (
     <div className={styles.buildFooter}>
-      <div className={styles.buildLead}>
-        <div className={styles.buildLeadText}>{t(HUB_LOC.buildLead)}</div>
-        <div className={styles.buildLeadLine} />
-      </div>
+      {/* the BUILD lead heads the tiles or the dock; with the drawer closed (no row) a lead over nothing read as broken */}
+      {row && (
+        <div className={styles.buildLead}>
+          <div className={styles.buildLeadText}>{t(HUB_LOC.buildLead)}</div>
+          <div className={styles.buildLeadLine} />
+        </div>
+      )}
       {row}
       <div className={styles.buildStatusRow}>
         {line === null ? <KeyHintsView hints={hints} t={t} /> : <div className={cx(styles.buildStatusLine, lineCls)}>{line}</div>}

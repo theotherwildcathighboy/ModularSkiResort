@@ -899,8 +899,8 @@ function run(srcDir) {
   const csTuples = new Map();
   for (const m of locale.matchAll(/\{\s*"([^"]+)",\s*"((?:[^"\\]|\\.)*)"\s*\}/g)) csTuples.set(m[1], m[2]);
   const histKeys = [...tuples.keys()].filter((k) => /^SkiResort\.Hub\.(HISTORY|TILE\[History\]|TILE_TIP\[History\])/.test(k));
-  eq("T20.2 every HISTORY key of hubText.ts is in LocaleEN.cs with the same text (67 keys; Finances / Both went with the charts segment; T245 added 15; R3-A added 4; T266 added 1; r27 cut the revenue chart's tip)",
-    [histKeys.length, histKeys.filter((k) => csTuples.get(k) !== tuples.get(k))], [67, []]);
+  eq("T20.2 every HISTORY key of hubText.ts is in LocaleEN.cs with the same text (68 keys; Finances / Both went with the charts segment; T245 added 15; R3-A added 4; T266 added 1; r27 cut the revenue chart's tip; r146 added No data yet)",
+    [histKeys.length, histKeys.filter((k) => csTuples.get(k) !== tuples.get(k))], [68, []]);
   const viewSrc = read(path.join("hub", "HistoryView.tsx"));
   const H = HR;
   eq("T20.3 three range options (12 months, this season vs last, by season), each with a label and a tooltip in HistoryView",
@@ -943,10 +943,11 @@ function run(srcDir) {
   eq("T21.3 B5a: the status line renders STATUS_SNOW (or its inch form, T130) from snowDepthCm and snowPct (snow is two numbers, T18)",
     ["HUB_FMT.statusSnow", "HUB_FMT.statusSnowIn", "l.snowDepthCm", "l.snowPct", "useUnits().depthImperial"].map((x) => statusSrc.includes(x)), [true, true, true, true, true]);
   // r126: the top rows read as the column sum they are: Lodge base, + Trails, lifts and school (its rows, = Sum, After diminishing
-  // returns), × Efficiency, (Welcome Sign), = Attraction. An empty op keeps a row's label in the column.
-  eq("T21.4 B6: operator cells on the receipt: lodge base, + fold (+ + + + terrain parks x x = sum, after diminishing returns), x efficiency, = result, sign fold; no SCORE_OF key left",
+  // returns), × Efficiency, (Welcome Sign), = Attraction. An empty op keeps a row's label in the column. diminishing returns is a
+  // factor (× 17 %), so its row carries ×.
+  eq("T21.4 B6: operator cells on the receipt: lodge base, + fold (+ + + + terrain parks x x = sum, x diminishing returns), x efficiency, = result, sign fold; no SCORE_OF key left",
     [(overview.match(/op="([^"]*)"/g) || []).map((m) => m.slice(4, -1)), tuples.has("SkiResort.Hub.SCORE_OF"), overview.includes("scoreTickPark")],
-    [["", "+", "+", "+", "+", "+", "×", "×", "=", "", "×", "=", ""], false, true]);
+    [["", "+", "+", "+", "+", "+", "×", "×", "=", "×", "×", "=", ""], false, true]);
   eq("T21.5 B7a: the Attraction strip only in area scope, always on there (no check box since the 2026-11-07 redesign)",
     [viewSrc.includes('const attraction = scope === "area";'), viewSrc.includes("attractionToggle"), viewSrc.includes("<CheckBox")], [true, false, false]);
   const glyphSvg = fs.readFileSync(path.join(srcDir, "hub", "HistoryGlyph.svg"), "utf8");
@@ -1229,7 +1230,9 @@ function run(srcDir) {
   // danger events, the Trails tile's snow-to-open tip, "covered" on the snow pair): about 212 characters over the r132 count, plus about 1 %.
   // r141: overview 18100 -> 18250 for the long-line band row and its two-line tip, the riders/h total (about 102 characters over, plus a small margin).
   {
-    const HUB_TEXT_BUDGET = { overview: 18250, trails: 10500, lifts: 2500, guests: 5650, buildings: 307, money: 5200, history: 2250, build: 3300, tools: 12500 };
+    // overview 18250 -> 18450, lifts 2500 -> 2550, money 5200 -> 5250 for hub wave 5 (one word per lift state, the off-season line,
+    // the summer price lines, the island lift's note, the skier and spending tips; about 150 / 30 / 5 characters over, plus a small margin).
+    const HUB_TEXT_BUDGET = { overview: 18450, trails: 10500, lifts: 2550, guests: 5650, buildings: 307, money: 5250, history: 2250, build: 3300, tools: 12500 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -4060,6 +4063,72 @@ function run(srcDir) {
       eq("T-r141.8 ResortBatch pins the tile / list rule (HubRules.LiftCarriesNow == status Running and no closedWhy) and the long-line row",
         [t.includes("HK-r141a"), t.includes("HK-r141b")], [true, true]);
     }
+  }
+
+  // T-r146 hub wave 5 (truth and polish from the r140 check): one word per state, the summer's own price line, the receipt's factor,
+  // the closed lift's riders, short month names, the capacity fixture and the pre-season pass row.
+  {
+    const S = BIND.LIFT_STATUS, W = BIND.LIFT_CLOSED_WHY, F = BIND.LIFT_FEED;
+    const L = (i, status) => ({ entity: E(i), status, lastRideMin: -1 });
+    eq("T-r146.1 todayStoppedNoPower: every stopped lift without power reads the list's word; a missing section or stopped chairs keep 'stopped'; none stopped: no",
+      [R.todayStoppedNoPower([L(1, S.NoPower), L(2, S.NoPower), L(3, S.Running)]), R.todayStoppedNoPower([L(1, S.NoPower), L(2, S.SectionMissing)]),
+        R.todayStoppedNoPower([L(1, S.ChairsStopped)]), R.todayStoppedNoPower([L(1, S.Running), L(2, S.Closed)]), R.todayStoppedNoPower([L(1, S.Unfinished), L(2, S.NoPower)]),
+        R.todayStoppedNoPower([])],
+      [true, false, false, false, true, false]);
+    const run = new Set([BIND.entityId(E(1)), BIND.entityId(E(2))]);
+    const cnt = (i, feed) => ({ entity: E(i), feed });
+    eq("T-r146.2 liftsWithoutRiders: running lifts that get no skiers (NoWayIn, OnlyFromUnfed); a closed one or a fed one does not count; not ready: 0",
+      [R.liftsWithoutRiders([cnt(1, F.NoWayIn), cnt(2, F.Lodge), cnt(3, F.NoWayIn)], run), R.liftsWithoutRiders([cnt(1, F.OnlyFromUnfed), cnt(2, F.NoWayIn)], run),
+        R.liftsWithoutRiders(null, run), R.liftsWithoutRiders([cnt(1, F.Unknown)], run)],
+      [1, 2, 0, 0]);
+    const money = fs.readFileSync(path.join(csDir, "Systems", "SkiMoneyRules.cs"), "utf8");
+    eq("T-r146.3 sightseeingFare mirrors C# SkiMoneyRules.SightseeingFare (50 %, step 5 half up, at least 5): 135 -> 70, 100 -> 50, 5 -> 5, 0 / unknown -> 0",
+      [/SightseeingFarePercent = 50;/.test(money) && R.SIGHTSEEING_FARE_PERCENT === 50, R.sightseeingFare(135), R.sightseeingFare(100), R.sightseeingFare(5), R.sightseeingFare(0), R.sightseeingFare(-1),
+        R.sightseeingFare(145), R.sightseeingFare(200)],
+      [true, 70, 50, 5, 0, 0, 75, 100]);
+    const row3 = { liftRows: 3 };
+    const lv = (x) => Object.assign({ summer: false, seasonHint: 1, liftsComplete: 3, liftsClosed: 0 }, x);
+    eq("T-r146.4 priceLineMode: winter the demand word; summer with a tram open the fare; summer with nothing open the off-season (never 'guests turned away')",
+      [R.priceLineMode(row3, lv({})), R.priceLineMode(row3, lv({ summer: true, liftsClosed: 2 })), R.priceLineMode(row3, lv({ summer: true, liftsClosed: 3 })),
+        R.priceLineMode(null, lv({ summer: true })), R.priceLineMode(row3, lv({ seasonHint: BIND.SEASON_HINT.ClosedForSummer, liftsClosed: 3 }))],
+      ["ski", "tram", "off", "ski", "off"]);
+    eq("T-r146.5 diminishingPct: the step as a factor (terrain / sum in percent); unknown or no sum -1",
+      [Math.round(R.diminishingPct(70.7, 313) * 10) / 10, Math.round(R.diminishingPct(93.8, 550) * 10) / 10, R.diminishingPct(10, 0), R.diminishingPct(-1, 50), R.diminishingPct(60, 50)],
+      [22.6, 17.1, -1, -1, 100]);
+    const rc = (x) => Object.assign({ service: 0, closed: false, closedWhy: 0, chair: 9 }, x);
+    eq("T-r146.6 liftStillRiding: a closed lift (service Closed, the player's Close, any closedWhy) with riders aboard; open or empty: no",
+      [R.liftStillRiding(rc({ service: BIND.LIFT_SERVICE.Closed })), R.liftStillRiding(rc({ closed: true })), R.liftStillRiding(rc({ closedWhy: W.Night })),
+        R.liftStillRiding(rc({})), R.liftStillRiding(rc({ service: BIND.LIFT_SERVICE.Closed, chair: 0 })), R.liftStillRiding(null)],
+      [true, true, true, false, false, false]);
+    eq("T-r146.7 monthShortCut: the vanilla English 'June', 'July', 'Sept' read three letters; 'Aug' and names in other languages stay",
+      [R.monthShortCut("June", "Jun"), R.monthShortCut("July", "Jul"), R.monthShortCut("Sept", "Sep"), R.monthShortCut("Aug", "Aug"), R.monthShortCut("juin", "Jun"), R.monthShortCut("Mai", "May")],
+      ["Jun", "Jul", "Sep", "Aug", "juin", "Mai"]);
+    eq("T-r146.8 presaleShown: the pre-season row only while it is a part of the season's figure (not the Income head's figure a third time)",
+      [R.presaleShown({ passesPreSeason: 12, passesSoldSeason: 12, passIncomePreSeason: 9600, passIncomeSeason: 9600 }),
+        R.presaleShown({ passesPreSeason: 12, passesSoldSeason: 20, passIncomePreSeason: 9600, passIncomeSeason: 17600 }),
+        R.presaleShown({ passesPreSeason: 0, passesSoldSeason: 20, passIncomePreSeason: 0, passIncomeSeason: 17600 })],
+      [false, true, false]);
+    // the harness fixtures tell the truth (r140 D1: "2 / 3" and 3,600/h beside one open 2,400/h lift)
+    const win = {};
+    vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, "..", "harness", "scenarios.js"), "utf8"), { window: win, Math, Object, JSON });
+    const shotOf = (name) => {
+      const sc = win.SkiScenarios[name];
+      const ash = sc.lifts.filter((l) => BIND.sameEntity(l.sign, sc.resorts[0].sign));
+      const tile = R.liftsTile(sc.resorts[0], sc.resortLive[0]);
+      return [tile.open, tile.drawn, R.liftsCapacitySum(ash), sc.resorts[0].capacityPerHour];
+    };
+    eq("T-r146.9 the base fixture: Lift 2 has no power, so 1 / 3 and 2,400/h (row sum = area total); the long line: Lift 2 runs, 2 / 3 and 3,600/h",
+      [shotOf("Ash Flat (runs, lifts, problems)"), shotOf("Ash Flat (runs, lifts, problems), a long line")],
+      [[1, 3, 2400, 2400], [2, 3, 3600, 3600]]);
+    // the texts: one word per state, the off-season line, the short band warning, the C# rule and the gate
+    const ht = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
+    const txt = (k) => (ht.match(new RegExp("\\b" + k + ': \\["[^"]+", "([^"]*)"\\]')) || [, null])[1];
+    const hubRulesCs = fs.readFileSync(path.join(csDir, "Systems", "HubRules.cs"), "utf8");
+    const stats = fs.readFileSync(path.join(csDir, "Systems", "SkiResortStatsSystem.cs"), "utf8");
+    eq("T-r146.10 texts: 'No power: {N}' like the list; October's 'Closed for the season'; the island warning fits; C# LiftCapacityNow feeds the area sum",
+      [txt("todayNoPower"), txt("statusLineOffSeason"), txt("problemLiftNoRidersWay"), txt("todayAllOpenNoRiders"),
+        /LiftCapacityNow\(float capacity, LiftClosedWhy closedWhy\)/.test(hubRulesCs), /capacity = HubRules\.LiftCapacityNow\(capacity, why\);/.test(stats)],
+      ["No power: {N}", "Closed for the season · opens in {MONTH}", "{NAME}: no skiers reach it", "All open · {N} without riders", true, true]);
   }
 
   const hr = require("./test-history-rules").run(srcDir);

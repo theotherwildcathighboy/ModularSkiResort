@@ -287,7 +287,6 @@ export function HistoryView(): JSX.Element {
   const hovered = hover >= 0 && hover < buckets.length ? buckets[hover] : null;
   const prev = compare && hover >= 0 && hover < compare.length ? compare[hover] : null;
   const head = (lines: TipLine[]): JSX.Element => <TipLines lines={lines} />;
-  const nowName = yoy.now ? monthName(monthOfKey(yoy.now.key), t) : "–";
   const beforeLine = (v: number | null, unit: Unit): TipLine => yoy.before
     ? <LocText key="b" entry={HUB_FMT.historyTipBefore} args={{
       MONTH: monthName(monthOfKey(yoy.before.key), t), YEAR: String(yearOfKey(yoy.before.key)), N: v === null ? "–" : numArg(v, unit, unit === Unit.Money),
@@ -304,7 +303,8 @@ export function HistoryView(): JSX.Element {
     }} />;
   };
   // The headline names the month it compares with, "vs Jan 2026" (a year before the last whole month).
-  const vsCell = yoy.now ? (
+  // no comparison without last season's month (the pair of dashes read as a broken figure); no whole month yet: "No data yet"
+  const vsCell = yoy.now && yoy.before ? (
     <div className={styles.histVs}>
       <LocText entry={HUB_FMT.historyVs} args={{ MONTH: monthShortName(monthOfKey(yoy.now.key - 12), t), YEAR: String(yearOfKey(yoy.now.key - 12)) }} />
     </div>
@@ -364,14 +364,15 @@ export function HistoryView(): JSX.Element {
     <>
       <InfoLine
         header
-        label={yoy.now ? <LocText entry={HUB_FMT.historyHeadGuests} args={{ MONTH: nowName }} /> : t(HUB_LOC.historyGuests)}
-        value={
+        // "last month" (the last full month), never a past month's name on this month's page ("GUESTS, JUNE" on a July page)
+        label={yoy.now ? t(HUB_LOC.historyHeadGuests) : t(HUB_LOC.historyGuests)}
+        value={yoy.now ? (
           <div className={styles.histHeadValue}>
-            <StableWidth samples={samples.count} align="end">{yoy.now ? <Num value={yoy.now.guests} unit={Unit.Integer} /> : "–"}</StableWidth>
-            {pctCell(yoy.now && yoy.before ? pctChange(yoy.now.guests, yoy.before.guests) : null)}
+            <StableWidth samples={samples.count} align="end"><Num value={yoy.now.guests} unit={Unit.Integer} /></StableWidth>
+            {yoy.before && pctCell(pctChange(yoy.now.guests, yoy.before.guests))}
             {vsCell}
           </div>
-        }
+        ) : <div className={styles.histHeadValue}>{t(HUB_LOC.historyNoData)}</div>}
         tip={head([t(HUB_LOC.historyTipYoy), beforeLine(yoy.before ? yoy.before.guests : null, Unit.Integer)])}
       />
       <BarChart slots={slots} up={guestUp} down={[]} line={skiLine} behind={guestBehind} scale={{ top: gTop, bottom: 0 }} height={plotH}
@@ -417,14 +418,14 @@ export function HistoryView(): JSX.Element {
     <>
       <InfoLine
         header
-        label={yoy.now ? <LocText entry={HUB_FMT.historyHeadNet} args={{ MONTH: nowName }} /> : t(HUB_LOC.historyNet)}
-        value={
+        label={yoy.now ? t(HUB_LOC.historyHeadNet) : t(HUB_LOC.historyNet)}
+        value={yoy.now ? (
           <div className={styles.histHeadValue}>
-            {moneyCell(yoy.now ? yoy.now.net : NaN, samples)}
-            {changeCell(netChange(yoy))}
+            {moneyCell(yoy.now.net, samples)}
+            {yoy.before && changeCell(netChange(yoy))}
             {vsCell}
           </div>
-        }
+        ) : <div className={styles.histHeadValue}>{t(HUB_LOC.historyNoData)}</div>}
         tip={head([t(HUB_LOC.historyTipYoy), beforeLine(yoy.before ? yoy.before.net : null, Unit.Money)])}
       />
       <BarChart slots={slots} up={incomeUp} down={costsDown} line={netLine} behind={moneyBehind} scale={{ top: mTop, bottom: mBottom }}

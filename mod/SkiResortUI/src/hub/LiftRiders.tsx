@@ -31,7 +31,7 @@ import type { LiftRiderCount, LiftRidersState, LiftRow, RiderRow } from "../bind
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import { HUB_FMT, HUB_LOC, RIDER_STATE_TEXT, SKIER_LEVEL, riderStateEntry } from "./hubText";
-import { LIFT_WHY_WORDS, liftWhyIndex } from "./hubRules";
+import { LIFT_WHY_WORDS, liftStillRiding, liftWhyIndex } from "./hubRules";
 import { Act, BandMarker, InfoLine, LocText, Num, StableWidth, Tip, TipLines, ToggleAct, cx, numArg } from "./parts";
 import styles from "./hub.module.scss";
 
@@ -146,7 +146,9 @@ export function LiftRiderRows({ row, riders, edit }: { row: LiftRow; riders: Lif
           <EditAct edit={edit} next={complete || ruin} />
         </div>
       </div>
-      <InfoLine label={t(HUB_LOC.liftRidersRiding)} value={<Num value={c.chair} unit={Unit.Integer} />} tip={t(HUB_LOC.liftRidersRidingTip)} />
+      {/* a closed lift's riders ride down or out; nobody boards (hubRules.liftStillRiding) */}
+      <InfoLine label={t(liftStillRiding(c) ? HUB_LOC.liftRidersStillRiding : HUB_LOC.liftRidersRiding)} value={<Num value={c.chair} unit={Unit.Integer} />}
+        tip={t(liftStillRiding(c) ? HUB_LOC.liftRidersStillRidingTip : HUB_LOC.liftRidersRidingTip)} />
       <InfoLine
         label={t(HUB_LOC.liftRidersSkiing)}
         value={<Num value={c.skiing} unit={Unit.Integer} />}

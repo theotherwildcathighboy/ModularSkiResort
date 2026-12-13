@@ -1187,6 +1187,10 @@ namespace SkiResortMod.Systems
                 r.State = CustodyState.Chair;
                 r.Host = loop.Base;
                 r.BoardedAt = now;
+                // a skier of the day counts at its first boarding from the line (the ledger skips one it saw today); a
+                // patroller and a sightseeing outing (the summer tram's tourists) are no skiers
+                if (!fromHold && !r.Patrol && !r.Outing)
+                    SkiResortDaySystem.Current?.NoteBoardedSkier(r.Body, loop.Base);
                 boarded++;
                 m_Boarded++;
                 if (fromHold)

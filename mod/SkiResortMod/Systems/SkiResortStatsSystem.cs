@@ -2122,6 +2122,9 @@ namespace SkiResortMod.Systems
                     if (!takesRiders)
                         work.LiftsClosed++;
                     longLine = LongLineOf(baseStation, typeDef, state, takesRiders, capacity, out lineN);
+                    // a lift the player closed, a storm hold, debris or a blocked top adds no capacity and shows none, so the
+                    // area total is the rows' own sum of the lifts that carry (the night keeps it: HubRules.LiftCapacityNow)
+                    capacity = HubRules.LiftCapacityNow(capacity, why);
                     if (capacity >= 0f)
                     {
                         work.Capacity += capacity;

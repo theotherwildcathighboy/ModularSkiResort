@@ -127,12 +127,22 @@ namespace SkiResortMod.Systems
                 m_EndPending = false;
                 WriteDayEnd();
             }
+            if (!double.IsNaN(m_JumpPending))
+            {
+                Mod.Log.Info(FormattableString.Invariant(
+                    $"Day [ledger] the calendar jumped {m_JumpPending:+0.000;-0.000} years inside one frame day: a new ledger day (yesterday unknown, the day's events cleared)"));
+                m_JumpPending = double.NaN;
+            }
             if (m_NoteSkier.Pending)
             {
                 FirstNote n = m_NoteSkier;
                 m_NoteSkier.Pending = false;
-                Mod.Log.Info($"Day [ledger] first skier: ski area {SkiLog.Ent(n.Sign)}, level {n.I}{(n.X ? ", snowboard" : "")}, " +
-                             $"{(n.Y ? "tourist" : "resident")}, {(n.Z ? "a trail at its level" : "no trail at its level")} from top {SkiLog.Ent(n.A)}");
+                // J = 1 counted at its first boarding (base station), else at its first top handoff
+                Mod.Log.Info(n.J == 1
+                    ? $"Day [ledger] first skier: ski area {SkiLog.Ent(n.Sign)}, level {n.I}{(n.X ? ", snowboard" : "")}, " +
+                      $"{(n.Y ? "tourist" : "resident")}, counted at its first boarding at base {SkiLog.Ent(n.A)}"
+                    : $"Day [ledger] first skier: ski area {SkiLog.Ent(n.Sign)}, level {n.I}{(n.X ? ", snowboard" : "")}, " +
+                      $"{(n.Y ? "tourist" : "resident")}, {(n.Z ? "a trail at its level" : "no trail at its level")} from top {SkiLog.Ent(n.A)}");
             }
             if (m_NoteRun.Pending)
             {

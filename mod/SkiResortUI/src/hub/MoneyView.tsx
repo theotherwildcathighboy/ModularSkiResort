@@ -21,7 +21,7 @@ import { BUILD_ITEMS, LUXURY_PRICE_TOLERANCE, findBuildItem } from "./buildItems
 import {
   DEMAND_EXAMPLE_BELOW, PASS_FULL_AT, destFee, destSharePct, PASS_PRICE_STOPS, PASS_SPAN, PRICE_STOPS, RISE_STOPS, areaTicketOf, calendarMonthOf, cityIncomeShown,
   clampPassPrice, clampRisePct, cycleMonth, defaultPlan, demandHeat, demandWord, fewerPct, firstBit, hubPrice, lastBit, liveOf, monthChip, netRowShown, passFactor,
-  passFactorPct, passFullPrice, passesShown, planDemand, planMonthsArg, planOf, planWindow, presaleShown, priceFactor, priceFactorPct, priceFullWith, priceInMonth,
+  passFactorPct, passFullPrice, passesShown, planDemand, planMonthsArg, planOf, planWindow, presaleShown, priceFactor, priceFactorPct, priceFullWith, priceInMonth, priceLineMode, sightseeingFare,
   partyPriceFullWith, sanitizePlan, schoolBuiltOf, schoolState, seasonMonthOf, ticketsRow, winterMonthMask,
 } from "./hubRules";
 import type { PassPlan, PlanWindow, SchoolState } from "./hubRules";
@@ -302,8 +302,9 @@ function CityIncomeRow({ l, city, samples, t }: { l: ResortLive | null; city: Ci
     <InfoLine
       label={t(HUB_LOC.moneyRowCityIncome)}
       mark="≈"
-      value={<Cell samples={samples}><Num value={l.cityIncomeEst} unit={Unit.Money} /></Cell>}
-      tip={<TipLines lines={[t(HUB_LOC.spendTipBusiness), city.tourismOverhaul && t(HUB_LOC.spendTipTo)]} />}
+      // the Overview's own label and period ("¢35,133 a month"): the rows above are this month so far, this one a monthly estimate
+      value={<LocText entry={HUB_FMT.spendMonth} args={{ MONEY: numArg(l.cityIncomeEst, Unit.Money) }} />}
+      tip={<TipLines lines={[t(HUB_LOC.spendTip), t(HUB_LOC.spendTipBusiness), city.tourismOverhaul && t(HUB_LOC.spendTipTo)]} />}
     />
   );
 }
@@ -349,8 +350,8 @@ function demandText(pct: number, who: "guests" | "buyers", t: Translate): string
  *  Tooltip: the fact line with this area's limit, "about N % fewer than at the limit" at the shown price (hubRules.fewerPct,
  *  above the limit and under DEMAND_EXAMPLE_BELOW), the lever line (676: maxed with a luxury-tier lodge counted), and the pass holders.
  *  `price` = hubRules.hubPrice(city): -1 ("–", no thumb) until C# sends the city. The label is one text node (check-bundle rule R13). */
-function PriceLine({ sign, own, price, tolerance, passPrice, passShare, t }: {
-  sign: Entity; own: boolean; price: number; tolerance: number; passPrice: number; passShare: number; t: Translate;
+function PriceLine({ sign, own, price, tolerance, passPrice, passShare, mode, t }: {
+  sign: Entity; own: boolean; price: number; tolerance: number; passPrice: number; passShare: number; mode: "ski" | "tram" | "off"; t: Translate;
 }): JSX.Element {
   // The slider's shown value, tied to the price it was shown against: after a load the price is another one, and a value kept from
   // before must not be read for a frame. The slider reports its value in an effect, one render late.
@@ -383,7 +384,10 @@ function PriceLine({ sign, own, price, tolerance, passPrice, passShare, t }: {
     <div className={styles.priceBlock}>
       <Tip tip={tip}>
         <div className={styles.priceRowText}>
+          {/* in summer only the truth of summer: a tram's sightseeing fare, or the off-season (no demand word) */}
           {pct < 0 ? DASH : now === 0 ? t(HUB_LOC.moneyPriceLineOff)
+            : mode === "tram" ? <LocText entry={HUB_FMT.moneyPriceLineTram} args={{ PRICE: numArg(now, Unit.Money), FARE: numArg(sightseeingFare(now), Unit.Money) }} />
+            : mode === "off" ? <LocText entry={HUB_FMT.moneyPriceLineOffSeason} args={{ PRICE: numArg(now, Unit.Money) }} />
             : <LocText entry={HUB_FMT.moneyPriceLine} args={{ PRICE: numArg(now, Unit.Money), WORD: tolKnown ? demandText(pct, "guests", t) : DASH }} />}
         </div>
       </Tip>
@@ -648,7 +652,7 @@ function SignMoney({ row, l, city, build, feats, problems, samples, t }: {
       <TicketsRow l={l} price={areaTicketOf(l, city)} samples={samples} t={t} />
       {city.parkDistrictBuildings > 0 && <SubLine>{t(HUB_LOC.moneyNoteDistrict)}</SubLine>}
       <PriceLine sign={row.sign} own={!!l && l.ticketOwn} price={hubPrice(city) < 0 ? -1 : areaTicketOf(l, city)}
-        tolerance={l ? l.priceTolerance : -1} passPrice={l && l.passEarly > 0 ? l.passEarly : city.passPrice} passShare={city.passShare} t={t} />
+        tolerance={l ? l.priceTolerance : -1} passPrice={l && l.passEarly > 0 ? l.passEarly : city.passPrice} passShare={city.passShare} mode={priceLineMode(row, l)} t={t} />
       <PassLine sign={row.sign} city={city} l={l} t={t} />
       <LodgeSpendRow l={l} city={city} samples={samples} t={t} />
       <LessonRow l={l} city={city} school={schoolState(l, problems, row.sign, schoolBuiltOf(build))} samples={samples} t={t} />

@@ -3,7 +3,7 @@
 //   RD-2  jumps: a time skip of two days or more, or a step backward, is a Jump (yesterday unknown); a day and a bit is Next
 //   RD-3  mid-day load: a load later than the grace is "since load"; the first roll keeps that mark in Yesterday, the next day is whole
 //   RD-4  the observed wait: from the later of ReadyAt and the lifts' opening; 0 for a future or stale stamp; seconds at 1x
-//   RD-5  the groom window: since yesterday's 16:30; the stamp test (0 never, the uint wrap); a trail is groomed at half its segments
+//   RD-5  the groom window: since yesterday's midday (nights split at 12:00); the stamp test (0 never, the uint wrap); a trail is groomed at half its segments
 //   RD-6  counting: a skier counts once a day per area, by level, board, origin and "a trail at its level"; the next day counts it again
 //   RD-7  the skier cap: past SkierSetCap the count stops and Capped says so; a roll clears it
 //   RD-8  the event ring: newest first, EventsMax kept, the rest counted; a roll clears it
@@ -13,6 +13,7 @@
 //   RD-12 rides: per lift, the busiest (ties: lower key), the longest wait and its minute, the last boarding; the vertical ignores junk
 //   RD-13 time helpers: HourOf, MinuteOf, MinuteAt across midnight, HoursIntoDay of NaN; the entity key round trip; HasLevelTrail
 //   RD-14 lunches (T351b): the area's tally, the lodge's most at once and its first minute, the busiest lodge (ties: lower key), a roll keeps the total in Yesterday
+//   RD-15 a skier counted at boarding gets its no-level mark at the top once; a calendar jump inside one frame day is a new day
 //   RD-H  T349: the hooks' own work (the area tally: NoteSkier, NoteRides, NoteVertical, NoteLessons) per call, far under the 0.05 ms hook
 //         target. Slot 2's 0.53 ms hook max was a log line inside the hook (SkiResortDaySystem.Notes.cs); this times what is left.
 //   RD-K  the copied constants equal SkiDayRules' (TicksPerDay, ClaimStartHour, LiftsOpenHour, CloseHour, NightCloseHour, PowderMarkAt)
@@ -45,6 +46,7 @@ namespace ResortBatch
             Missing();
             Rides();
             Lunches();
+            R146();
             Helpers();
             HookCost();
             Constants();
@@ -140,7 +142,7 @@ namespace ResortBatch
             const string W = "dayledger/RD-5 groom";
             const long day = 3000000;
             long since = R.GroomWindowStart(day);
-            C(since == day - H(12.5), W, "the window opens at yesterday's 16:30 (12.5 h before the 05:00 roll)");
+            C(since == day - H(17.0), W, "the window opens at yesterday's midday (17 h before the 05:00 roll)");
             C(!R.GroomedSince(0, since), W, "stamp 0 = never groomed");
             C(R.GroomedSince((int)(since + 1), since) && R.GroomedSince((int)since, since), W, "groomed at or after the window start");
             C(!R.GroomedSince((int)(since - 1), since), W, "groomed before the window = not last night");
@@ -148,13 +150,17 @@ namespace ResortBatch
             C(R.GroomedSince(5, 0), W, "a window start at or before 0 counts any stamp");
             C(R.TrailGroomed(1, 2) && R.TrailGroomed(3, 3) && !R.TrailGroomed(1, 3) && !R.TrailGroomed(0, 0), W,
               "a trail is groomed when half or more of its segments are; no segments = not groomable");
-            // last night [yesterday 16:30, today 16:30), tonight from today's close
+            // last night [yesterday 12:00, today 12:00), tonight from today's midday (a dusk stamp before the close is tonight's)
             long tonight = R.GroomTonightStart(day);
-            C(tonight == day + H(11.5), W, "tonight's shift opens at today's 16:30 (11.5 h after the 05:00 roll)");
+            C(tonight == day + H(7.0), W, "tonight's shift opens at today's midday (7 h after the 05:00 roll)");
             C(R.GroomedBetween((int)(tonight - 1), since, tonight) && !R.GroomedBetween((int)tonight, since, tonight), W,
-              "a stamp after today's close is not last night's");
+              "a stamp after today's midday is not last night's");
             C(R.GroomedBetween((int)(tonight + 5), tonight, 0) && !R.GroomedBetween((int)(tonight - 5), tonight, 0), W,
-              "tonight counts from the close, no upper end");
+              "tonight counts from midday, no upper end");
+            long dusk = day + H(16.0 - 5.0), dawn = day + H(6.0 - 5.0);
+            C(R.GroomedBetween((int)dusk, tonight, 0), W, "D13: a dusk stamp at 16:00 (dark before the 16:30 close) counts tonight");
+            C(R.GroomedBetween((int)dawn, since, tonight) && !R.GroomedBetween((int)dawn, tonight, 0), W,
+              "a pre-dawn stamp at 06:00 counts last night, never tonight");
             C(!R.GroomTonight(10.0, false, 50), W, "15:00 with rides: last night");
             C(R.GroomTonight(11.5, false, 50), W, "16:30 with rides: tonight");
             C(!R.GroomTonight(14.0, true, 50) && R.GroomTonight(16.0, true, 50), W, "a night run: tonight from 21:00");
@@ -163,6 +169,33 @@ namespace ResortBatch
             C(R.DangerEvent(1, 2, true) && R.DangerEvent(3, 1, true), D, "a move up or down in lift hours is an event");
             C(!R.DangerEvent(2, 2, true) && !R.DangerEvent(-1, 2, true) && !R.DangerEvent(2, -1, true), D, "no move, or a level not known: none");
             C(!R.DangerEvent(1, 3, false), D, "outside lift hours: none (read at the next pass in lift hours)");
+        }
+
+        // RD-15
+        private static void R146()
+        {
+            const string W = "dayledger/RD-15 r146";
+            var a = new SkiDayArea();
+            a.Clear(false);
+            long k = R.Key(40, 1);
+            C(a.NoteSkier(k, 1, false, true, true) && a.Skiers == 1 && a.Levels[1] == 1 && a.NoLevel[1] == 0, W,
+              "D5: a skier counts at its first boarding (level known, a trail at its level assumed)");
+            C(!a.NoteSkier(k, 1, false, true, false) && a.Skiers == 1 && a.NoLevel[1] == 1, W,
+              "its first top without a trail of its level adds the no-level mark, never a second skier");
+            C(!a.NoteSkier(k, 1, false, true, false) && a.NoLevel[1] == 1, W, "the mark counts once a day");
+            long k2 = R.Key(41, 1);
+            C(a.NoteSkier(k2, 2, false, false, false) && a.NoLevel[2] == 1 && !a.NoteSkier(k2, 2, false, false, false) && a.NoLevel[2] == 1, W,
+              "a skier first seen at a top without its level counts once, marked once");
+            a.Roll(SkiDayRoll.Next, false);
+            C(a.NoLevel[1] == 0 && a.NoteSkier(k, 1, false, true, false) && a.NoLevel[1] == 1, W, "a roll clears the marks with the skiers");
+            const string J = "dayledger/RD-15 date jump";
+            C(!R.DateJumped(2027.50, 2027.50 + 1.0 / 12.0, 12) && !R.DateJumped(2027.50, 2027.55, 12), J, "one game day (a month at 12 days a year) is no jump");
+            C(R.DateJumped(2027.50, 2027.75, 12) && R.DateJumped(2027.75, 2027.50, 12), J, "D6: July to October inside one frame day is a jump (either way)");
+            C(R.DateJumped(2027.95, 2028.20, 12) && !R.DateJumped(2027.98, 2028.02, 12), J, "across a year: the years add up");
+            C(!R.DateJumped(2027.50, 2027.75, 4) && R.DateJumped(2027.50, 2027.90, 4), J, "4 days a year (a time mod): one day is a quarter year, no jump; 1.6 days is");
+            C(!R.DateJumped(2027.50, 2027.50 + 1.0 / 365.0, 365) && R.DateJumped(2027.50, 2027.51, 365), J, "365 days a year: a day is no jump, 3.65 days is");
+            C(!R.DateJumped(double.NaN, 2027.5, 12) && !R.DateJumped(2027.5, double.PositiveInfinity, 12) && !R.DateJumped(2027.5, 2028.5, 0), J,
+              "unknown or no days per year: never a jump");
         }
 
         // RD-6
