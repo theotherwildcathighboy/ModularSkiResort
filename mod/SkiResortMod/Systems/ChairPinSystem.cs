@@ -1417,6 +1417,7 @@ namespace SkiResortMod.Systems
             int seededChairs = 0;
             int evenLoops = 0;                          // loops re-spaced in order (LiftMoverMath.SlotPlan.EvenInOrder)
             double evenMovedM = 0.0;                    // their largest chair move along the loop
+            double seedMovedM = 0.0;                    // the seeded loops' largest close-up move (LiftMoverMath.EvenSeeded)
             var evenText = new System.Text.StringBuilder();   // "old -> new" chair counts of those loops (log only)
             int seedRefusals = 0;                       // loops refused this rebuild (log only)
             bool seedLoadPass = m_SeedLoadPass;         // the first rebuild of this load (a new city's has no loop)
@@ -1473,6 +1474,10 @@ namespace SkiResortMod.Systems
                 {
                     if (TrySeedFromPositions(loop, PhaseOf(loop, seedTimeS), out SeedRefusal refusal))
                     {
+                        // The chairs close up in their order to the even pitch (LiftMoverMath.EvenSeeded). Seeded as they stood, a
+                        // new lift kept the line's per-edge spawn layout for good, with one hole of about two pitches per side at the turns.
+                        double seedMoved = LiftMoverMath.EvenSeeded(loop.m_Offsets, loop.m_Length, m_SeedEven);
+                        seedMovedM = math.max(seedMovedM, seedMoved);
                         m_DiagSeededLoops++;
                         m_DiagSeededChairs += n;
                         seededChairs += n;
@@ -1571,7 +1576,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"{nameof(ChairPinSystem)} [moving] cache rebuilt: {signature}" +
                              (enrolled > 0 ? $" ({enrolled} newly enrolled)" : string.Empty) +
                              $"; {rebuildMs:F1} ms, {boundsTagged} bounds tag(s), {carriedLoops.Count} loop(s) carried" +
-                             (seededChairs > 0 ? $"; {seededChairs} chair(s) start from where they stood (OD-7)" : string.Empty) +
+                             (seededChairs > 0 ? $"; {seededChairs} chair(s) start from where they stood (OD-7), closed up to the even pitch (the largest move {seedMovedM:F1} m)" : string.Empty) +
                              (evenLoops > 0 ? $"; {evenLoops} loop(s) re-spaced in order ({evenText} carriers; the largest move {evenMovedM:F1} m)" : string.Empty));
             }
             else if (evenLoops > 0)
@@ -1731,6 +1736,7 @@ namespace SkiResortMod.Systems
         }
 
         private readonly List<double> m_SeedScratch = new List<double>();
+        private readonly List<double> m_SeedEven = new List<double>();   // EvenSeeded's scratch (r152)
 
         private enum SeedRefusalCause : byte { None, LoopTooShort, NoTransformOrOwner, NoLaneSegment, TooFar }
 

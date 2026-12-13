@@ -580,6 +580,9 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 102 (r152 season hold): `ResortLive` appends `liftsHeld`: of `liftsCounted`, the lifts held for the season while every trail is
+  closed (SkiResortScore Result.LiftsHeld, SkiResortScore.LiftAdds). They add nothing to the score. The receipt's Lifts row names them
+  ("Not counted: N off-season"). -1 unknown. Every path writes it.
 - 101 (people in line): `LiftRiderCount` loses `waitS`. The hub names the people in line (`line`). `SkiDayArea` renames `waitLift`, `waitS` and `waitMinute` to `lineLift`, `lineN` and `lineMinute`: the longest line of the day in people, -1 for none. Problem code 36 `detail` is the people in line.
 - 100 (r114 signs): the value binding `signTool` {active, kinds, costs} (SignToolState) and the trigger `placeSign(id)`. Kinds are the sign
   kinds offered now. Costs are their object tool costs. Active is the kind that the vanilla object tool places now. placeSign arms a kind.

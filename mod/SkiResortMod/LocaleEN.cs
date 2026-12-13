@@ -871,6 +871,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TILE_TIP_READY", "Snow to open: {N}" },  // the Trails tile while no lift takes riders
                 // The Lifts tile's complete lifts that carry nobody now (closed, no power, chairs stopped).
                 { "SkiResort.Hub.TILE_TIP_LIFTS_OFF", "Not running now: {N}" },
+                { "SkiResort.Hub.TILE_TIP_LIFTS_NO_RIDERS", "Open without riders: {N}" },
                 { "SkiResort.Hub.TILE_TIP_MONEY_EXACT", "Exact amount: {AMOUNT}" },
                 { "SkiResort.Hub.PAGE_POSITION", "{N} / {COUNT}" },
                 { "SkiResort.Hub.PAGE_PREV", "Previous page" },
@@ -1644,7 +1645,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RECEIPT[TerrainParks]", "Trails, lifts, school and parks" },
                 { "SkiResort.Hub.RECEIPT_TIP[Runs]", "To raise it, draw bigger or harder trails. A trail scores in full only with snow and a lift." },
                 // CG-T4: every Loop type's "<name> <ScoreValue>" in index order and the summer-share words.
-                { "SkiResort.Hub.RECEIPT_TIP[Lifts]", "Points per complete, powered lift: fixed-grip 6, detachable 15, gondola 25, tram 30. While every trail is closed, chairlifts and gondolas add a quarter." },
+                { "SkiResort.Hub.RECEIPT_TIP[Lifts]", "Points per complete, powered lift: fixed-grip 6, detachable 15, gondola 25, tram 30. With every trail closed, a running chairlift or gondola adds a quarter." },
                 // The school's line of the receipt's parts tooltip (shown while ResortLive.schoolValue > 0).
                 { "SkiResort.Hub.RECEIPT_TIP[School]", "To add 12, build a ski school and have a <icon:green> trail or cat track <icon:openpatchy>." },
                 { "SkiResort.Hub.RECEIPT_TIP[Variety]", "To get +15%, have a <icon:green>, a <icon:blue> and a <icon:black> or <icon:dblack> trail <icon:openpatchy> at once." },
@@ -1721,6 +1722,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RECEIPT_MISSING[Runs.NoLift]", "{N} no <icon:lift>" },
                 { "SkiResort.Hub.RECEIPT_MISSING[Lifts.NoPower]", "{N} without <icon:power>" },
                 { "SkiResort.Hub.RECEIPT_MISSING[Lifts.Unfinished]", "{N} unfinished" },
+                { "SkiResort.Hub.RECEIPT_MISSING[Lifts.Season]", "{N} off-season" },
                 { "SkiResort.Hub.RECEIPT_MISSING[Vertical]", "To the full bonus: {M}" },
                 { "SkiResort.Hub.RECEIPT_MISSING[LodgeBase]", "Other lodges: {E} of 24" },
                 { "SkiResort.Hub.SHARE_TIP", "The game squares each score: 100 draws four times as much as 50." },

@@ -54,6 +54,8 @@
     <!-- summer ski racks, RS1-RS5. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\RackSeasonRules.cs" Link="RackSeasonRules.cs" />
     <Compile Include="RackSeasonTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SeasonDressRules.cs" Link="SeasonDressRules.cs" />
+    <Compile Include="SeasonDressTests.cs" />
     <!-- The clock hands that follow the game clock, CH1-CH8. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\ClockHandRules.cs" Link="ClockHandRules.cs" />
     <Compile Include="ClockHandTests.cs" />

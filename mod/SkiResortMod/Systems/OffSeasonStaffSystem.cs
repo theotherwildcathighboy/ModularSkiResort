@@ -86,6 +86,13 @@ namespace SkiResortMod.Systems
             return m_Armed && !m_Disabled && sign != Entity.Null && m_Areas.TryGetValue(sign, out OffSeasonState s) && s.Known && s.Off;
         }
 
+        /// <summary>True while <paramref name="sign"/>'s area is known to be in season (observed, not off-season). False for Entity.Null, an
+        /// unknown area, or before the first poll (the summer furniture waits for a known season).</summary>
+        internal bool IsInSeason(Entity sign)
+        {
+            return m_Armed && !m_Disabled && sign != Entity.Null && m_Areas.TryGetValue(sign, out OffSeasonState s) && s.Known && !s.Off;
+        }
+
         /// <summary>A write to a building of <paramref name="sign"/>'s area waits for this load's first observation of the area
         /// (OffSeasonRules.AwaitsFirstObservation). False while not armed or once disabled, so a failed system never freezes staff.</summary>
         internal bool AwaitsFirstObservation(Entity sign)
