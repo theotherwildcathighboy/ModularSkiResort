@@ -94,7 +94,16 @@ namespace SkiResortMod.Systems
             public bool Complete; // census State.Complete
             public bool Powered; // LiftServedRule.IsPowered(lift.Power) from CopyServeLifts
             public int TypeIndex; // SkiCatalog.Lifts index of the census row. 0 = fixedGrip (default)
+            // r152: the lift is held closed because its area has no open run (SkiLiftChargeSystem LiftCharge.Closed: the season hold, one
+            // game hour of hysteresis; a summer tram with a lodge in reach is never held). In summer mode such a lift adds nothing
+            // (LiftAdds): a closed ski resort draws no skiers through its stopped chairs. Default false = the old behavior.
+            public bool SeasonHeld;
         }
+
+        /// <summary>r152 (D9 of the r140 check): whether a complete, powered lift adds its value to S. In summer mode (no counted run but
+        /// cat tracks) only the lifts that run add their summer share (the tram that carries sightseers); a lift held for the season adds
+        /// nothing. In winter mode every counted lift adds, as before (the hold's hysteresis hour after an opening reads open).</summary>
+        public static bool LiftAdds(in LiftInput lift, bool summer) => !(summer && lift.SeasonHeld);
 
         /// <summary>One active lodge of the area. LodgeIndex = SkiCatalog.Lodges index (out of range reads the A-frame row 0).
         /// SummitServed = within Ladder.SummitServedRadiusM of a complete, powered lift's top stub tip of the same area
@@ -188,6 +197,9 @@ namespace SkiResortMod.Systems
             // ParksCounted: how many parks count.
             public double ParkValue;
             public int ParksCounted;
+            // Appended (r152), in Equals: of LiftsCounted, the lifts held for the season in summer mode (LiftAdds false). They add nothing
+            // to LiftsValue or LiftsApplied. The hub's "Not counted" line names them.
+            public int LiftsHeld;
 
             /// <summary>THE area-season state, as a count (derived, not a field: Equals and every layout stay as they were). The
             /// counted runs while the area is open for skiing; 0 while it is closed for the season (SummerMode: no counted run but cat
@@ -220,7 +232,7 @@ namespace SkiResortMod.Systems
                        PriceTolerance == o.PriceTolerance && RunsPatrolled == o.RunsPatrolled &&
                        SchoolActive == o.SchoolActive && GreenCounted == o.GreenCounted && VarietyBands == o.VarietyBands &&
                        SchoolRunCounted == o.SchoolRunCounted && BandsWhenOpen == o.BandsWhenOpen &&
-                       Same(ParkValue, o.ParkValue) && ParksCounted == o.ParksCounted;
+                       Same(ParkValue, o.ParkValue) && ParksCounted == o.ParksCounted && LiftsHeld == o.LiftsHeld;
             }
         }
 
@@ -429,6 +441,11 @@ namespace SkiResortMod.Systems
                     if (lift.Powered)
                     {
                         r.LiftsCounted++;
+                        if (!LiftAdds(lift, summer))
+                        {
+                            r.LiftsHeld++;   // r152: closed for the season, no value (LiftsValue and the summer share follow the lifts that run)
+                            continue;
+                        }
                         LiftTypeDef def = SkiCatalog.LiftByIndex(lift.TypeIndex) ?? SkiCatalog.LiftByIndex(0);
                         double value = def != null ? def.ScoreValue : LiftValue;
                         double share = def != null ? def.SummerShare : SummerLiftShare;

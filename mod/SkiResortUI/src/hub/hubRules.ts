@@ -2285,12 +2285,14 @@ export function verticalShort(l: ResortLive | null | undefined): number {
   return l.verticalShortM;
 }
 
-/** The Lifts row's missing counts: complete lifts without power and unfinished lines. null = nothing missing or unknown. */
-export function liftsMissing(row: ResortRow, l: ResortLive | null | undefined): { noPower: number; unfinished: number } | null {
+/** The Lifts row's missing counts: complete lifts without power, unfinished lines and (contract 102) lifts held for the season
+ *  while every trail is closed (C# Result.LiftsHeld, of liftsCounted). null = nothing missing or unknown. */
+export function liftsMissing(row: ResortRow, l: ResortLive | null | undefined): { noPower: number; unfinished: number; season: number } | null {
   if (!l || !(l.liftsComplete >= 0) || !(l.liftsCounted >= 0)) return null;
   const noPower = Math.max(0, (l.liftsComplete | 0) - (l.liftsCounted | 0));
   const unfinished = unfinishedLifts(row, l);
-  return noPower + unfinished > 0 ? { noPower, unfinished } : null;
+  const season = l.liftsHeld > 0 ? Math.min(l.liftsHeld | 0, l.liftsCounted | 0) : 0;
+  return noPower + unfinished + season > 0 ? { noPower, unfinished, season } : null;
 }
 
 /** The Runs row's missing counts: closed, patchy, and member runs no lift serves. null = every run open and served, or unknown. */
@@ -2640,6 +2642,20 @@ export function liftsWithoutRiders(counts: ReadonlyArray<{ entity: Entity; feed:
     if (runningIds.has(entityId(c.entity))) n++;
   }
   return n;
+}
+
+/** r152 (D14 of the r140 check): the Lifts tile's "Open without riders: N". An open lift that no skier reaches stays open (it runs; a
+ *  skier who got there could ride), so the tile keeps counting it and its tip names it, the count the Today card's "All open · N without
+ *  riders" and the band's "no skiers reach it" row use (liftsWithoutRiders). `lifts` are every lift row; the area's are those of `sign`.
+ *  `riders` is the liftRiders snapshot: 0 unless it is ready and of the same area. Never more than `open` (the tile's open count). */
+export function liftsOpenNoRiders(lifts: readonly LiftRow[] | null | undefined,
+  riders: { ready: boolean; sign: Entity; lifts: ReadonlyArray<{ entity: Entity; closed: boolean; closedWhy: number; feed: number } | null | undefined> } | null | undefined,
+  sign: Entity | null | undefined, open: number): number {
+  if (!riders || !riders.ready || !sign || !sameEntity(riders.sign, sign) || !(open > 0)) return 0;
+  const area: LiftRow[] = [];
+  for (const r of lifts ?? []) if (r && sameEntity(r.sign, sign)) area.push(r);
+  const n = liftsWithoutRiders(riders.lifts, runningLiftIds(area, closedLiftIds(riders.lifts)));
+  return Math.min(n, open);
 }
 
 /** The status line's lift state of the shown area: todayLifts over its lifts and the liftRiders rows (counts) of the same area.

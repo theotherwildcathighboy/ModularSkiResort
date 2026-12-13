@@ -377,6 +377,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
           liftsMiss && <MissingLine key="m" head={HUB_LOC.receiptMissingLifts} parts={[
             liftsMiss.noPower > 0 && <IconText key="p" entry={HUB_FMT.liftsMissingNoPower} args={{ N: numArg(liftsMiss.noPower, Unit.Integer) }} line />,
             liftsMiss.unfinished > 0 && <IconText key="u" entry={HUB_FMT.liftsMissingUnfinished} args={{ N: numArg(liftsMiss.unfinished, Unit.Integer) }} line />,
+            liftsMiss.season > 0 && <IconText key="s" entry={HUB_FMT.liftsMissingSeason} args={{ N: numArg(liftsMiss.season, Unit.Integer) }} line />,
           ]} />,
         ]} />} />
       {/* Item 3: no school / no green run is a 0 with the warning glyph and the cause, not a tooltip sentence. */}

@@ -35,6 +35,58 @@ namespace ResortBatch
             SanityTable();
             Properties();
             NoThrow();
+            SeasonHold();
+        }
+
+        /// <summary>SH152 (r152, D9 of the r140 check: Attraction 59-80 in October and August with every chairlift held). In summer mode a
+        /// lift held for the season (LiftInput.SeasonHeld: its area has no open run) adds nothing; the tram that carries sightseers keeps its
+        /// summer value; winter mode ignores the flag (the hold's hysteresis hour after an opening). Literal oracles.</summary>
+        private static void SeasonHold()
+        {
+            const string w = "score-season-hold";
+            int tram = -1;
+            for (int i = 0; i < SkiCatalog.Lifts.Count; i++)
+                if (SkiCatalog.Lifts[i].Id == "tram")
+                    tram = i;
+            Check(tram >= 0 && SkiCatalog.Lifts[tram].ScoreValue == 30.0 && SkiCatalog.Lifts[tram].SummerShare == 1.0, w + " SH0",
+                  "the tram row: value 30, summer share 1.0");
+            var summerRuns = WithOpen(Medium(), 0);
+            var held = new List<Score.LiftInput>();
+            for (int i = 0; i < 3; i++)
+                held.Add(new Score.LiftInput { Complete = true, Powered = true, SeasonHeld = true });
+            Score.Result free = Score.Compute(Area(2), summerRuns, Lifts(3), null);
+            Score.Result hold = Score.Compute(Area(2), summerRuns, held, null);
+            Check(free.Attraction == 20 && Near(free.LiftsApplied, 4.5, 1e-12) && free.LiftsHeld == 0, w + " SH1",
+                  $"summer, three fixed-grips running: Attraction 20 (the W2 row), LiftsApplied 4.5, held 0 (got {free.Attraction}, {free.LiftsApplied}, {free.LiftsHeld})");
+            Check(hold.Attraction == 12 && hold.LiftsApplied == 0.0 && hold.LiftsValue == 0.0 && hold.LiftsCounted == 3 && hold.LiftsHeld == 3 &&
+                  hold.LiftShare == 0.25 && hold.LodgeApplied == 12.0, w + " SH2",
+                  $"summer, the three held: the lodges alone (12), lifts add 0, counted 3 of which held 3, share shows a quarter (got A {hold.Attraction}, " +
+                  $"applied {hold.LiftsApplied}, value {hold.LiftsValue}, held {hold.LiftsHeld}, share {hold.LiftShare})");
+            var withTram = new List<Score.LiftInput>(held) { new Score.LiftInput { Complete = true, Powered = true, TypeIndex = tram } };
+            Score.Result sight = Score.Compute(Area(2), summerRuns, withTram, null);
+            // 12 + 4 x sqrt(30) = 33.9089 -> 34: the sightseers' tram, below the same lifts all running (12 + 4 x sqrt(34.5) = 35.5 -> 35/36)
+            Check(sight.Attraction == 34 && sight.LiftsApplied == 30.0 && sight.LiftsHeld == 3 && sight.LiftsCounted == 4, w + " SH3",
+                  $"summer, three held + a running tram: Attraction 34 (12 + 4 x sqrt 30), the tram's 30 in full, held 3 (got {sight.Attraction}, " +
+                  $"{sight.LiftsApplied}, {sight.LiftsHeld})");
+            var heldTram = new List<Score.LiftInput>(held) { new Score.LiftInput { Complete = true, Powered = true, TypeIndex = tram, SeasonHeld = true } };
+            Score.Result shut = Score.Compute(Area(2), summerRuns, heldTram, null);
+            Check(shut.Attraction == 12 && shut.LiftsHeld == 4, w + " SH4", $"summer, the tram held too (no lodge in reach): the lodges alone (got {shut.Attraction}, held {shut.LiftsHeld})");
+            var unpowered = new List<Score.LiftInput> { new Score.LiftInput { Complete = true, Powered = false, SeasonHeld = true },
+                                                        new Score.LiftInput { Complete = false, Powered = true, SeasonHeld = true } };
+            Score.Result dark = Score.Compute(Area(2), summerRuns, unpowered, null);
+            Check(dark.LiftsHeld == 0 && dark.LiftsUnpowered == 1 && dark.LiftsOpenSection == 1, w + " SH5",
+                  "a held lift without power counts as unpowered, an unfinished one as open section: held only of the counted");
+            // winter: the flag changes nothing (Medium runs open: the T2 row)
+            var winterHeld = new List<Score.LiftInput>(held);
+            Score.Result winter = Score.Compute(Area(2), Medium(), Lifts(3), null);
+            Score.Result winterFlag = Score.Compute(Area(2), Medium(), winterHeld, null);
+            Check(winter.Equals(winterFlag) && winterFlag.LiftsHeld == 0 && (winter.Flags & Score.ScoreFlags.SummerMode) == 0, w + " SH6",
+                  "winter mode: a held flag (the hysteresis hour) leaves the Result bit for bit");
+            Score.Result bump = free;
+            bump.LiftsHeld = 1;
+            Check(!free.Equals(bump), w + " SH7", "Equals compares LiftsHeld");
+            Check(Score.LiftAdds(new Score.LiftInput { SeasonHeld = true }, false) && !Score.LiftAdds(new Score.LiftInput { SeasonHeld = true }, true) &&
+                  Score.LiftAdds(new Score.LiftInput(), true), w + " SH8", "LiftAdds: held adds nothing in summer only");
         }
 
         private static bool Check(bool cond, string where, string msg)

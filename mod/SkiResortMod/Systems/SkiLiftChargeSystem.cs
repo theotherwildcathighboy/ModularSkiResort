@@ -126,6 +126,22 @@ namespace SkiResortMod.Systems
             return m_ClosedPairs.Count > 0 && m_ClosedPairs.Contains(PairKey(stationA, stationB));
         }
 
+        /// <summary>An order-free signature of the closed pairs (IsLiftClosed): it moves when a season hold starts or ends. The attraction
+        /// system mixes it into its state poll, so a lift's summer value follows its hold (r152). Main thread.</summary>
+        internal int ClosedSignature
+        {
+            get
+            {
+                unchecked
+                {
+                    int h = m_ClosedPairs.Count;
+                    foreach ((Entity a, Entity b) in m_ClosedPairs)
+                        h += (a.Index * 397 ^ a.Version) * 31 + (b.Index * 397 ^ b.Version);
+                    return h;
+                }
+            }
+        }
+
         /// <summary>The ski area of <paramref name="sign"/> is closed: LiftClosedRule's published state of the last snapshot (no counted
         /// run, held one game hour), the state its loop lifts hold for. False for Entity.Null, an area not observed yet and before any
         /// snapshot. Read by SkiPatrolSweepSystem (a hill that closed since the patrol's call). Main thread.</summary>

@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 101;
+export const HUB_CONTRACT = 102;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1350,6 +1350,9 @@ export interface ResortLive {
   /** Contract 92: the street whose avalanche debris cuts the area off (SKI_DAY_STATE.CutOff), as its label shows it. "" when
    *  the area is not cut off or the street is gone. */
   cutOffRoad: string;
+  /** Contract 102: of liftsCounted, the lifts held for the season while every trail is closed (C# Result.LiftsHeld): they add nothing
+   *  to the score. The receipt's "Not counted" line names them. -1 unknown. */
+  liftsHeld: number;
 }
 
 /** Contract 77: one factor row of the Welcome Sign's own efficiency, as the game's Efficiency section lists it. `factor` is the

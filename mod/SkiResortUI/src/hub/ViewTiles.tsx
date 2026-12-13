@@ -5,7 +5,8 @@
  * the last digit at 130-150 % text). Not linked: Runs and Lifts show totals.
  * six tiles. History left the row for the header's History button (HubHeader.tsx): seven tiles cut "Attraction",
  * "History" and the Finances value at text scale 1.25. test-hub-layout.js checks that every caption and value shows whole in the harness.
- * Panel file (hub gate). It subscribes resorts$, selectedResort$, resortLive$ and city$ (the month's name in the Guests tooltip), and the local view$.
+ * Panel file (hub gate). It subscribes resorts$, selectedResort$, resortLive$ and city$ (the month's name in the Guests tooltip), and the local view$;
+ * lifts$ and liftRiders$ for the Lifts tip's "Open without riders" (hubRules.liftsOpenNoRiders, r152).
  * the Buildings tile shows the area's buildings open now, of all (buildingRules.buildingsTile over buildings$, which it
  * subscribes: C# builds those rows while the hub is open); on Not linked, the count of buildings in no area.
  */
@@ -15,12 +16,12 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import { LocalizedFraction } from "../cs2shim";
-import { NULL_ENTITY, buildings$, city$, resortLive$, resorts$, selectedResort$ } from "../bindings";
+import { NULL_ENTITY, buildings$, city$, liftRiders$, lifts$, resortLive$, resorts$, selectedResort$ } from "../bindings";
 import type { ResortLive, ResortRow } from "../bindings";
 import { buildingsOf, buildingsTile } from "./buildingRules";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { areaShut, buildingsAndWages, liftsPoweredTip, liftsTile, liveOf, moneyShort, runsTile, unfinishedLifts } from "./hubRules";
+import { areaShut, buildingsAndWages, liftsOpenNoRiders, liftsPoweredTip, liftsTile, liveOf, moneyShort, runsTile, unfinishedLifts } from "./hubRules";
 import { HUB_TILES, view$ } from "./hubState";
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
@@ -99,7 +100,7 @@ function tileMark(v: HubView, l: ResortLive | null, unlinked: boolean): "≈" | 
   return "";
 }
 
-function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boolean, month: number, t: Translate): JSX.Element {
+function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boolean, month: number, t: Translate, noRiders: number): JSX.Element {
   switch (v) {
     case "overview":
       return <TipLines lines={[t(HUB_LOC.tileTipAttraction),
@@ -125,6 +126,8 @@ function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boo
         // C# counts every complete lift that carries nobody now (closed, no power, chairs stopped): "6 / 6" never stands beside
         // "Lift 6: no power"
         !!lt && lt.closed > 0 && <LocText key="c" entry={HUB_FMT.tileTipLiftsOff} args={{ N: numArg(lt.closed, Unit.Integer) }} />,
+        // r152: an open lift no skier reaches stays open (it runs) and is named here, as the Today card and the band name it
+        noRiders > 0 && <LocText key="r" entry={HUB_FMT.tileTipLiftsNoRiders} args={{ N: numArg(noRiders, Unit.Integer) }} />,
         powered !== null && <LocText key="p" entry={HUB_FMT.tileTipPowered} args={{ N: numArg(powered, Unit.Integer) }} />]} />;
     }
     case "buildings":
@@ -155,18 +158,22 @@ export function ViewTiles({ tilesRef }: { tilesRef: RefObject<HTMLDivElement> })
   const view = useValue(view$);
   const city = useValue(city$);
   const buildingRows = useValue(buildings$);
+  const allLifts = useValue(lifts$);
+  const riders = useValue(liftRiders$);
   const cur = currentResort(resortEntries(resorts), selected);
   const row = cur.row;
   const unlinked = cur.isUnlinked;
   const l = row ? liveOf(live, unlinked ? null : row.sign) : null;
   const bt = buildingsTile(buildingsOf(buildingRows, row && !unlinked ? row.sign : NULL_ENTITY));
+  const ltNow = row && !unlinked ? liftsTile(row, l) : null;
+  const noRiders = row && !unlinked && ltNow ? liftsOpenNoRiders(allLifts, riders, row.sign, ltNow.open) : 0;
   return (
     <div ref={tilesRef} className={styles.tileRow}>
       {HUB_TILES.map((v) => {
         const on = v === view;
         const mark = tileMark(v, l, unlinked);
         return (
-          <Tip key={v} tip={row ? tileTip(v, row, l, unlinked, city.month, t) : undefined}>
+          <Tip key={v} tip={row ? tileTip(v, row, l, unlinked, city.month, t, noRiders) : undefined}>
             <Button
               focusKey={FOCUS_DISABLED}
               theme={{ button: cx(styles.tile, on && styles.tileOn, v === "money" && styles.tileWide) }}

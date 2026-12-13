@@ -1762,7 +1762,13 @@ function run(srcDir) {
         R.lodgeExtraShort(L({ lodgeExtra: 8 })), R.lodgeExtraShort(L({ lodgeExtra: 24 })), R.lodgeExtraShort(L({ lodgeExtra: 8, summer: true })),
         R.lodgeExtraShort(L({ lodgeExtra: 8, lodgesActive: 0 })), R.efficiencyAtFloor(L({ efficiencyPct: 25 })), R.efficiencyAtFloor(L({ efficiencyPct: 26 })),
         R.efficiencyAtFloor(L({ efficiencyPct: -1 }))],
-      [140, -1, -1, { noPower: 2, unfinished: 1 }, null, null, { closed: 3, patchy: 1, noLift: 1 }, null, null, 8, -1, -1, -1, true, false, false]);
+      [140, -1, -1, { noPower: 2, unfinished: 1, season: 0 }, null, null, { closed: 3, patchy: 1, noLift: 1 }, null, null, 8, -1, -1, -1, true, false, false]);
+    eq("T42.8b liftsMissing (r152, contract 102): the lifts held for the season (liftsHeld, of liftsCounted) join the line; none held or unknown adds nothing",
+      [R.liftsMissing({ runs: 6, liftRows: 3 }, L({ liftsComplete: 3, liftsCounted: 3, liftsHeld: 2 })),
+        R.liftsMissing({ runs: 6, liftRows: 3 }, L({ liftsComplete: 3, liftsCounted: 3, liftsHeld: 0 })),
+        R.liftsMissing({ runs: 6, liftRows: 3 }, L({ liftsComplete: 3, liftsCounted: 3, liftsHeld: -1 })),
+        R.liftsMissing({ runs: 6, liftRows: 3 }, L({ liftsComplete: 3, liftsCounted: 2, liftsHeld: 5 }))],
+      [{ noPower: 0, unfinished: 0, season: 2 }, null, null, { noPower: 1, unfinished: 0, season: 2 }]);
     eq("T42.9 schoolMissingOf: none / off -> the active-school line, noGreen -> the green line, waiting -> no run counts, else none",
       ["none", "off", "noGreen", "waiting", "on", "unknown"].map((s) => R.schoolMissingOf(s)),
       ["receiptMissingSchoolNone", "receiptMissingSchoolNone", "receiptMissingSchoolGreen", "receiptMissingSchoolWaiting", null, null]);
@@ -3482,9 +3488,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 101, true]);
+      [true, 102, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4081,6 +4087,22 @@ function run(srcDir) {
       [R.liftsWithoutRiders([cnt(1, F.NoWayIn), cnt(2, F.Lodge), cnt(3, F.NoWayIn)], run), R.liftsWithoutRiders([cnt(1, F.OnlyFromUnfed), cnt(2, F.NoWayIn)], run),
         R.liftsWithoutRiders(null, run), R.liftsWithoutRiders([cnt(1, F.Unknown)], run)],
       [1, 2, 0, 0]);
+    // r152 (D14): the Lifts tile's tip names the open lifts no skier reaches; the island lift stays counted open (5 / 7 stays 5 / 7)
+    const SG152 = { index: 900, version: 1 }, OTHER152 = { index: 901, version: 1 };
+    const lr152 = (i, status, sign = SG152) => ({ entity: E(i), sign, status });
+    const nr152 = (i, feed, closed = false, closedWhy = 0) => ({ entity: E(i), feed, closed, closedWhy });
+    const lifts152 = [lr152(1, BIND.LIFT_STATUS.Running), lr152(2, BIND.LIFT_STATUS.Running), lr152(3, BIND.LIFT_STATUS.Running), lr152(4, BIND.LIFT_STATUS.Running, OTHER152)];
+    const rid152 = (rows, sign = SG152, ready = true) => ({ ready, sign, lifts: rows });
+    eq("T-r152.1 liftsOpenNoRiders: a running lift of the area that no skier reaches counts; a closed one, a fed one, another area's snapshot, not ready, none open: 0; at most the open count",
+      [R.liftsOpenNoRiders(lifts152, rid152([nr152(1, F.NoWayIn), nr152(2, F.Lodge), nr152(3, F.Skiing)]), SG152, 3),
+        R.liftsOpenNoRiders(lifts152, rid152([nr152(1, F.NoWayIn, true), nr152(2, F.OnlyFromUnfed)]), SG152, 2),
+        R.liftsOpenNoRiders(lifts152, rid152([nr152(1, F.NoWayIn)], OTHER152), SG152, 3),
+        R.liftsOpenNoRiders(lifts152, rid152([nr152(1, F.NoWayIn)], SG152, false), SG152, 3),
+        R.liftsOpenNoRiders(lifts152, rid152([nr152(1, F.NoWayIn), nr152(2, F.NoWayIn)]), SG152, 1),
+        R.liftsOpenNoRiders(lifts152, rid152([nr152(1, F.NoWayIn)]), SG152, 0),
+        R.liftsOpenNoRiders(lifts152, rid152([nr152(4, F.NoWayIn)]), SG152, 3),
+        R.liftsOpenNoRiders(lifts152, null, SG152, 3)],
+      [1, 1, 0, 0, 1, 0, 0, 0]);
     const money = fs.readFileSync(path.join(csDir, "Systems", "SkiMoneyRules.cs"), "utf8");
     eq("T-r146.3 sightseeingFare mirrors C# SkiMoneyRules.SightseeingFare (50 %, step 5 half up, at least 5): 135 -> 70, 100 -> 50, 5 -> 5, 0 / unknown -> 0",
       [/SightseeingFarePercent = 50;/.test(money) && R.SIGHTSEEING_FARE_PERCENT === 50, R.sightseeingFare(135), R.sightseeingFare(100), R.sightseeingFare(5), R.sightseeingFare(0), R.sightseeingFare(-1),

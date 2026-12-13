@@ -176,6 +176,9 @@ namespace SkiResortMod.Systems
         // Contract 92: the street whose avalanche debris cuts the area off (SkiHazardSystem.CutOffRoad), Entity.Null when it is not
         // cut off (the Not linked row too). The hub writes its rendered name.
         public Entity CutOffRoad;
+        // Contract 102 (r152): of LiftsCounted, the lifts held for the season while every trail is closed (Result.LiftsHeld): they add
+        // nothing to the score. -1 unknown.
+        public int LiftsHeld;
 
         /// <summary>The terms NetMonth was computed from (-1 unknown).</summary>
         public HubMonthMoney NetTerms => new HubMonthMoney
@@ -2586,6 +2589,7 @@ namespace SkiResortMod.Systems
                     live.LiftsValue = (float)r.LiftsApplied;
                     live.LiftsComplete = r.LiftsComplete;
                     live.LiftsCounted = r.LiftsCounted;
+                    live.LiftsHeld = r.LiftsHeld;   // contract 102
                     live.VarietyMultiplier = (float)r.VarietyMultiplier;
                     live.VerticalMultiplier = (float)r.VerticalMultiplier;
                     live.ScoreVerticalM = (float)r.VerticalM;
@@ -2615,6 +2619,7 @@ namespace SkiResortMod.Systems
                     live.TerrainSum = -1f;
                     live.DangerLevel = live.PatrolCoveragePct = -1;
                     live.RunsClosed = live.LiftsClosed = -1;   // contract 89
+                    live.LiftsHeld = -1;   // contract 102
                     live.LodgeBest = ""; // no result: no best lodge, the counts 0
                 }
                 // the price tolerance the ski days and the destination pass use (SkiDaySystem.PriceToleranceOf), not the score's: the
@@ -2917,6 +2922,7 @@ namespace SkiResortMod.Systems
                 SnowPct = -1f, SnowDepthCm = -1f, SharePct = -1f, Snow = SnowReport.Unknown,
                 SignPanel = HubSignPanel.Unknown, TerrainSum = -1f, DangerLevel = -1, PatrolCoveragePct = -1,
                 RunsClosed = -1, LiftsClosed = -1,   // contract 89
+                LiftsHeld = -1,   // contract 102
                 GuestsThisMonth = -1, TouristsThisMonth = -1, TouristGroupsThisMonth = -1, ResidentsThisMonth = -1,
                 PaidThisMonth = -1, UnpaidThisMonth = -1, FreeThisMonth = -1, TicketsThisMonth = -1,
                 GuestsLastMonth = -1, TouristsLastMonth = -1, TouristGroupsLastMonth = -1, ResidentsLastMonth = -1,
@@ -3828,6 +3834,7 @@ namespace SkiResortMod.Systems
                 h = MixF(h, r.ParkValue);
                 h = Mix(h, (uint)r.ParksCounted);
                 h = Mix(h, (uint)r.CutOffRoad.Index ^ ((uint)r.CutOffRoad.Version << 24));   // contract 92
+                h = Mix(h, (uint)(r.LiftsHeld + 1));   // contract 102
             }
             return Mix(h, (uint)rows.Count);
         }
