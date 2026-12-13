@@ -1,7 +1,8 @@
 // The lift tree corridor (DECISIONS 601 e, owner hand-test note 8): the pure LiftTreeCorridor rule the lift-line tool applies to every
 // tree near a built section. Where-tags `trees/TC-n`.
 // Pinned:
-// - the corridor widths per lift type from the catalog (FG 11.4, DQ 13.6, gondola 14.2, tram 20.8 m).
+// - the corridor widths per lift type from the catalog (FG 11.4, DQ 13.6, gondola 14.56, tram 20.8 m). The gondola's carrier half
+//   width 1.28 holds the skis in the 8D cabin's door holders.
 // - which trees fall and which stay beside a straight FG line. The trunk edge is exact at the half width. A big crown reaching into
 //   the carrier envelope falls. A small crown just outside stays.
 // - round ends at a ground end.
@@ -70,7 +71,7 @@ namespace LiftBatch
             const string W = "trees/TC-1";
             Near(11.4, LiftTreeCorridor.WidthM(Type("fixedGrip")), 1e-4, W, "fixed grip corridor (2 x (1.8 + 0.9 + 3))");
             Near(13.6, LiftTreeCorridor.WidthM(Type("detachable")), 1e-4, W, "detachable corridor (2 x (2.6 + 1.2 + 3))");
-            Near(14.2, LiftTreeCorridor.WidthM(Type("gondola")), 1e-4, W, "gondola corridor (2 x (3.0 + 1.1 + 3))");
+            Near(14.56, LiftTreeCorridor.WidthM(Type("gondola")), 1e-4, W, "gondola corridor (2 x (3.0 + 1.28 + 3))");
             Near(20.8, LiftTreeCorridor.WidthM(Type("tram")), 1e-4, W, "tram corridor (2 x (5.5 + 1.9 + 3))");
             for (int i = 0; i < SkiCatalog.Lifts.Count; i++)
             {
