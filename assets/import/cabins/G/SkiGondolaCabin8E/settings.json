@@ -1,0 +1,18 @@
+{
+  "sharedAssets": {
+    "SkiGondolaCabin8E_LOD1_BaseColor.png": "SkiGondolaCabin8E_BaseColor.png",
+    "SkiGondolaCabin8E_LOD1_ControlMask.png": "SkiGondolaCabin8E_ControlMask.png",
+    "SkiGondolaCabin8E_LOD1_MaskMap.png": "SkiGondolaCabin8E_MaskMap.png",
+    "SkiGondolaCabin8E_LOD1_Normal.png": "SkiGondolaCabin8E_Normal.png",
+    "SkiGondolaCabin8E_LOD2_BaseColor.png": "SkiGondolaCabin8E_BaseColor.png",
+    "SkiGondolaCabin8E_LOD2_ControlMask.png": "SkiGondolaCabin8E_ControlMask.png",
+    "SkiGondolaCabin8E_LOD2_MaskMap.png": "SkiGondolaCabin8E_MaskMap.png",
+    "SkiGondolaCabin8E_LOD2_Normal.png": "SkiGondolaCabin8E_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  }
+}

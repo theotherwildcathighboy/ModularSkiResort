@@ -3,11 +3,11 @@
  "ticket": "T324 art B (final export: assets/import/junction/B; owner verdict DECISIONS 763)",
  "note": "Mesh facts and the code contract per asset, game frame (x negated vs Blender, y up, +Z = readable side). WE layouts: assets/we/junction/.",
  "assets": {
-  "SkiLiftBoardB": {
+  "SkiLiftBoardD": {
    "object_prefabs": [
     "SkiLiftBoard"
    ],
-   "mesh_prefab": "SkiLiftBoardB Mesh",
+   "mesh_prefab": "SkiLiftBoardD Mesh",
    "tris": 166,
    "lod0_cap": 200,
    "texture_px": 1024,
@@ -55,7 +55,7 @@
     "errors": 0,
     "warnings": 1,
     "warn_list": [
-     "fbx-extent: SkiLiftBoardB.fbx: geometry 75.0 cm below y = 0"
+     "fbx-extent: SkiLiftBoardD.fbx: geometry 75.0 cm below y = 0"
     ]
    }
   },
@@ -185,11 +185,11 @@
     ]
    }
   },
-  "SkiLiftBoardPlainB": {
+  "SkiLiftBoardPlainD": {
    "object_prefabs": [
     "SkiLiftBoardPlain"
    ],
-   "mesh_prefab": "SkiLiftBoardPlainB Mesh",
+   "mesh_prefab": "SkiLiftBoardPlainD Mesh",
    "tris": 166,
    "lod0_cap": 200,
    "texture_px": 1024,
@@ -237,7 +237,7 @@
     "errors": 0,
     "warnings": 1,
     "warn_list": [
-     "fbx-extent: SkiLiftBoardPlainB.fbx: geometry 75.0 cm below y = 0"
+     "fbx-extent: SkiLiftBoardPlainD.fbx: geometry 75.0 cm below y = 0"
     ]
    }
   },

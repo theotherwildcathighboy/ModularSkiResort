@@ -23,8 +23,8 @@ H4 aisle: every seat's board (holder_gear "aisle" at HOLD_SEATS) stands over the
    row less a 5 cm wall, and 5 cm or more off every rider of the two rows (a 0.40 x 0.26 x 0.62 m torso on 0.30 x 0.22 x 0.85 m
    legs at each seat, the preview stand-ins).
 H5 no two gear pieces intersect (BVH): the eight pairs in their pockets, and the eight boards in the aisle.
-H6 the exported 8D body (assets/import/cabins/E/SkiGondolaCabin8D, LOD0/1/2; a NOTE when it is not exported in this
-   checkout): every vertex inside tram_tower.CARRIER_GD in both pin frames and inside GD_ENV, its outboard reach (the
+H6 the exported 8D body (H6_BODY: assets/import/cabins/G/SkiGondolaCabin8E, LOD0/1/2; a NOTE when it is not exported
+   in this checkout): every vertex inside tram_tower.CARRIER_GD in both pin frames and inside GD_ENV, its outboard reach (the
    holders) inside HOLDER_ENV "holders".
 """
 
@@ -43,6 +43,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BLENDER_DIR = os.path.dirname(HERE)
 REPO = os.path.dirname(os.path.dirname(BLENDER_DIR))
 sys.path.insert(0, BLENDER_DIR)
+#: H6: the 8D body the game draws (letter folder, mesh name): E (--holders v2, the boxes in the body paint; same geometry as D)
+H6_BODY = ("G", "SkiGondolaCabin8E")
 
 import lift_cabin as LC  # noqa: E402
 import lift_tower as LT  # noqa: E402
@@ -265,11 +267,12 @@ def main():
 
     # H6 the exported body
     h6 = "not exported here (NOTE)"
-    d8 = os.path.join(REPO, "assets", "import", "cabins", "E", "SkiGondolaCabin8D")
-    if os.path.isfile(os.path.join(d8, "SkiGondolaCabin8D.fbx")):
+    letter, body = H6_BODY
+    d8 = os.path.join(REPO, "assets", "import", "cabins", letter, body)
+    if os.path.isfile(os.path.join(d8, f"{body}.fbx")):
         reach = []
         for lod in ("", "_LOD1", "_LOD2"):
-            objs = cs2_validate.import_fbx_temp(os.path.join(d8, f"SkiGondolaCabin8D{lod}.fbx"))
+            objs = cs2_validate.import_fbx_temp(os.path.join(d8, f"{body}{lod}.fbx"))
             try:
                 V = np.vstack([np.array([v.co[:] for v in o.data.vertices]) for o in objs if o.type == "MESH"]) / 100.0
             finally:
@@ -282,7 +285,7 @@ def main():
             ub = float((OUT * V[:, 0]).max())
             reach.append(round(ub, 4))
             check(max(out.values()) <= 1e-4 and de <= 1e-4 and ub <= hb["u"][1] + 1e-6,
-                  f"H6 SkiGondolaCabin8D{lod or '_LOD0'} ({len(V)} verts) inside CARRIER_GD (both pin frames), GD_ENV, "
+                  f"H6 {body}{lod or '_LOD0'} ({len(V)} verts) inside CARRIER_GD (both pin frames), GD_ENV, "
                   "the holders' reach", f"(outside {out}, GD_ENV {de:.5f}, outboard {ub:.4f} <= {hb['u'][1]})")
         h6 = f"exported 8D LOD0/1/2 inside (outboard {reach})"
     print(f"PASS test_cabin_holders: H1 pairs u {u0:.3f}..{u1:.3f} h {h0:.3f}..{h1:.3f} |t| {t:.3f} inside HOLDER_ENV, "

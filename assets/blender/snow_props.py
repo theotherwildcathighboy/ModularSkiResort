@@ -1016,6 +1016,7 @@ def build_tower(p: TowerParams):
 #: line); shipped = byte for byte. A modeled snow collar is NOT added: it would stay white in summer. The hose ends in a
 #: hydrant stand pipe on a pit cover at LANCE_HYDRANT (x, y) beside the pad, with a small orange valve handle.
 LANCE_R147 = False
+LANCE_R147_LETTER = "C"            # r161 (import, DECISIONS 941): the r147 lance exports as SkiSnowGunLanceC
 LANCE_HYDRANT = (-0.80, 0.44)
 
 
@@ -2977,6 +2978,8 @@ def main():
     for k in keys:
         jobs = VARIANTS[k] if args.variants else [(ASSETS[k][0], {}, ASSETS[k][2])]
         for name, kwargs, quad_size in jobs:
+            if LANCE_R147 and k == "lance":     # r161: the r147 look is a new mesh, so the next letter (B -> C)
+                name = name[:-1] + LANCE_R147_LETTER
             clear_scene()
             tex = texture_size(k, quad_size, repack=args.repack, override=args.tex)
             parts = BUILDER[k](PARAM_CLASS[k](**kwargs))

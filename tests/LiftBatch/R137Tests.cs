@@ -13,8 +13,9 @@
 //                rows (a 0.40 x 0.26 m torso on 0.30 x 0.22 m legs at each seat); no two boards meet.
 // - GR137-SRC    the wiring: the cabin wears the carry pair (SkiSkierSkisCarry) and no poles, the pose job's cabin branch in the
 //                body's frame, KindOf no longer stops the cabin, the ledger and the bridge read count the gondola.
-// - GR137-MESH   the import: SkiGondolaCabin8 (gamedata-mirror) points at the SkiGondolaCabin8D Mesh, which carries the 8C mesh's
-//                ColorProperties, its own LOD1 / LOD2 and bounds that hold the holders inside HolderReachM.
+// - GR137-MESH   the import: SkiGondolaCabin8 (gamedata-mirror) points at the 8-seat body Mesh it draws (MeshBody: the E
+//                body, holder boxes in the body paint), which carries the 8C mesh's ColorProperties, its own LOD1 / LOD2 and bounds
+//                that hold the holders inside HolderReachM.
 
 using System;
 using System.Collections.Generic;
@@ -285,37 +286,41 @@ namespace LiftBatch
 
         // ================================================================ GR137-MESH
 
+        /// <summary>The 8-seat body mesh SkiGondolaCabin8 draws (E: the holder boxes in the body paint, the same geometry as the shipped D).</summary>
+        internal const string MeshBody = "SkiGondolaCabin8E";
+
         private static void Mesh()
         {
             const string W = "gear/GR137-MESH";
+            const string B = MeshBody;
             string obj = Read("gamedata-mirror/ImportedData/SkiGondolaCabin8/SkiGondolaCabin8.Prefab", W);
             if (obj == null)
                 return;
             string root = Path.GetDirectoryName(Path.GetDirectoryName(CatalogTests.RepoFile("gamedata-mirror/ImportedData/SkiGondolaCabin8/SkiGondolaCabin8.Prefab")));
-            string dir = Path.Combine(root, "c030ee3ff256df91", "SkiGondolaCabin8D");
-            string[] meshes = Directory.Exists(dir) ? Directory.GetFiles(dir, "SkiGondolaCabin8D Mesh_*.Prefab") : new string[0];
-            if (!s_Check(meshes.Length == 1, W, "gamedata-mirror holds " + meshes.Length + " SkiGondolaCabin8D Mesh prefab(s), want 1"))
+            string dir = Path.Combine(root, "c030ee3ff256df91", B);
+            string[] meshes = Directory.Exists(dir) ? Directory.GetFiles(dir, B + " Mesh_*.Prefab") : new string[0];
+            if (!s_Check(meshes.Length == 1, W, "gamedata-mirror holds " + meshes.Length + " " + B + " Mesh prefab(s), want 1"))
                 return;
             string cid = File.ReadAllText(meshes[0] + ".cid").Trim().ToLowerInvariant();
             s_Check(obj.Contains("\"m_Mesh\": $fstrref:\"CID:" + cid + "\""), W,
-                    "SkiGondolaCabin8 does not point at the SkiGondolaCabin8D Mesh (CID " + cid + "): the holders would not show");
+                    "SkiGondolaCabin8 does not point at the " + B + " Mesh (CID " + cid + "): the holders would not show");
             string mesh = File.ReadAllText(meshes[0], Encoding.UTF8).Replace("\r\n", "\n");
             s_Check(mesh.Contains("\"name\": \"ColorProperties\"") && mesh.Contains("0.85, 0.25, 0.1, 1") && mesh.Contains("\"name\": \"LodProperties\""),
-                    W, "the 8D mesh lacks the 8C mesh's ColorProperties (0.85, 0.25, 0.1 ...) or its LodProperties");
-            foreach (string lod in new[] { "SkiGondolaCabin8D_LOD1 Mesh_*.Prefab", "SkiGondolaCabin8D_LOD2 Mesh_*.Prefab" })
+                    W, B + " lacks the 8C mesh's ColorProperties (0.85, 0.25, 0.1 ...) or its LodProperties");
+            foreach (string lod in new[] { B + "_LOD1 Mesh_*.Prefab", B + "_LOD2 Mesh_*.Prefab" })
             {
                 string[] f = Directory.GetFiles(dir, lod);
                 s_Check(f.Length == 1 && mesh.Contains("CID:" + File.ReadAllText(f[0] + ".cid").Trim().ToLowerInvariant()), W,
-                        "the 8D mesh's LodProperties do not list " + lod);
+                        B + "'s LodProperties do not list " + lod);
             }
             // m_Bounds max.x: the holders (outboard 1.20 game +x) reach past the 8C's door handles (1.094) and stay inside the 1.28
             // envelope; the carried skis add the rest up to HolderReachM.
             Match m = Regex.Match(mesh, "\"max\": \\{[^}]*?\"x\": (-?[0-9.]+)");
-            if (s_Check(m.Success, W, "the 8D mesh's m_Bounds max.x not found"))
+            if (s_Check(m.Success, W, B + "'s m_Bounds max.x not found"))
             {
                 double x = Num(m.Groups[1].Value);
-                s_Check(x > 1.15 && x < RiderGearRules.HolderReachM, W, $"the 8D mesh's m_Bounds max.x {x} (want the holders: over 1.15, under {RiderGearRules.HolderReachM})");
-                Report.Add($"GR137-MESH SkiGondolaCabin8 -> SkiGondolaCabin8D Mesh {cid}, ColorProperties + LOD1 / LOD2, bounds max.x {x:F4} " +
+                s_Check(x > 1.15 && x < RiderGearRules.HolderReachM, W, $"{B}'s m_Bounds max.x {x} (want the holders: over 1.15, under {RiderGearRules.HolderReachM})");
+                Report.Add($"GR137-MESH SkiGondolaCabin8 -> {B} Mesh {cid}, ColorProperties + LOD1 / LOD2, bounds max.x {x:F4} " +
                            $"(reach {RiderGearRules.HolderReachM})");
             }
         }

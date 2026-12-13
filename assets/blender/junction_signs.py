@@ -237,6 +237,8 @@ def spec_of(prefab):
 
 
 def mesh_name(prefab):
+    if BOARD_LIGHT and prefab in BOARD_LIGHT_PREFABS:   # r161: the light face is a new mesh, so its own letter
+        return prefab + BOARD_LIGHT_LETTER
     return prefab + spec_of(prefab).get("letter", LETTER)
 
 
@@ -902,6 +904,10 @@ BOARD_LIGHT_FIELD = ((0.70, 0.71, 0.72), 0.0, 0.50)
 BOARD_LIGHT_FACE = ((0.74, 0.75, 0.76), 0.0, 0.50)
 BOARD_LIGHT_HEAD = ((0.055, 0.10, 0.20), 0.0, 0.42)          # navy powder coat
 BOARD_LIGHT_INK = "26282AFF"
+#: r161 (import, DECISIONS 941): the two light boards are new meshes under their own letter (SkiLiftBoardD,
+#: SkiLiftBoardPlainD); every other junction asset keeps its letter. C is the A2 set's letter, so D
+BOARD_LIGHT_PREFABS = ("SkiLiftBoard", "SkiLiftBoardPlain")
+BOARD_LIGHT_LETTER = "D"
 
 
 def _paint_board_face_light(P, S, Q, k, d):

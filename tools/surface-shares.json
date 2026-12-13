@@ -34,6 +34,17 @@
       }
     },
     {
+      "surface": "SkiLodgeSwankyBottomCommercialHighN",
+      "why": "r161 (DECISIONS 941): the Grand Lodge N (M with the great hall's window rooms in four vertical bays) changes only its _Win room tags; its sheet layout is M's (hash 34668ae0a2fe3425), so it draws M's BaseColor (the hand-free T sheet) and the shipped T sheet for the other four maps and adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLodgeSwankyBottomCommercialHighM_BaseColor",
+        "_NormalMap": "SkiSchoolT_Normal",
+        "_ControlMask": "SkiSchoolT_ControlMask",
+        "_EmissiveColorMap": "SkiSchoolT_Emissive",
+        "_MaskMap": "SkiSchoolT_MaskMap"
+      }
+    },
+    {
       "surface": "SkiLodgeSwankyTopCommercialHighK",
       "why": "r23 windows (1.1 lit night windows): the K LOD0 (_Win interior rooms) draws the shipped T family sheet in full, so K adds about 0 MB for LOD0",
       "set": {
