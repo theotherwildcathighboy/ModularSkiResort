@@ -210,10 +210,12 @@ def _tile_rects(cell, n):
 # Split
 # --------------------------------------------------------------------------------------
 
-def split_submesh(parent, table, prefixes, suffix, win_cell=None):
+def split_submesh(parent, table, prefixes, suffix, win_cell=None, keep_flat=False):
     """
     Move the faces of the parts named by `prefixes` off `parent` onto a new sub-mesh
     object named submesh_name(parent.name, suffix). See the module docstring.
+    keep_flat (Win family): keep the |n.z| > 0.9 faces. For parts that ARE flat panes (a ceiling luminaire under a
+    sloped roof, tram_station --hall-glow ceiling), not window boxes with buried tops and bottoms.
     """
     prefixes = (prefixes,) if isinstance(prefixes, str) else tuple(prefixes)
     if not prefixes:
@@ -242,7 +244,7 @@ def split_submesh(parent, table, prefixes, suffix, win_cell=None):
         bpy.data.objects.remove(sub, do_unlink=True)
         raise SubmeshError(f"{parent.name}: no faces tagged with {prefixes}")
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index not in keep], context="FACES")
-    if suffix in WIN_FAMILY:
+    if suffix in WIN_FAMILY and not keep_flat:
         bm.normal_update()
         buried = [f for f in bm.faces if abs(f.normal.z) > 0.9]
         bmesh.ops.delete(bm, geom=buried, context="FACES")
