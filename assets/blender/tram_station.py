@@ -480,6 +480,37 @@ R147 = None
 R147_CAP = {"base": 16100}
 R147_MULLION = {"half_w": 0.025, "x0": 0.02, "x1": 0.10}       # z half width; x from HALL_X - x0 to HALL_X + x1
 R147_ROOFLIGHTS_Z = (1.50, 6.00)                               # extra rows at x +-9.80 (clear of the drive wheel at x 0)
+# r159 hall glow (--hall-glow ceiling | clerestory, previews only; off = byte-identical). apply_hall_glow() sets it from the
+# run's args. The r156 game check: at 20:30 the tram base hall stands dark while the gondola base hall is lit. Both are Station
+# light kind (SkiBuildingLightsSystem, presence 224 = y 0.9 while the lift runs); the difference is the mesh: the gondola hall's
+# facade panes are `_Win`, the tram hall's glazing is clear glass (_Gls) and only the operator cab / annex / ticket panes are
+# `_Win`. Under the flag (base only; the open-air top is untouched) the hall gets `_Win` panes, one room cell per roof-girder bay
+# (like the gondola hall's one room per bay: at y 0.9 each bay lights on its own hash, so a bay can stay dark on some
+# instances). The panes leave the main mesh at the `_Win` split: the LOD0 / LOD1 / LOD2 main meshes keep the shipped geometry
+# and tri counts (no cap change), and the glazing stays clear glass (_Gls).
+#   ceiling:    linear ceiling luminaires, HALL_GLOW_DROP under the roof underside, parallel to the roof plane, facing down,
+#               running along z in each bay (6 per bay). By day a dark lens strip on the ceiling: the day look holds. But the
+#               game draws `_Win` single-sided and the deep eaves (2 m) hide the ceiling from any camera above the roof plane:
+#               it reads only from street-level / low cameras and through the open line face.
+#   clerestory: a `_Win` pane HALL_GLOW_INSET behind each upper glazing panel (above the transom) of the two side walls and
+#               the village wall, facing out: the lit band reads from the game camera (45-60 deg) like the gondola hall's
+#               panes. By day the upper band reads as dark glass (the `_Win` look) behind the clear glass; the lower band (the
+#               deck, the cabins) stays see-through.
+HALL_GLOW = None
+HALL_GLOW_MODES = ("off", "ceiling", "clerestory")
+HALL_GLOW_BAYS = ((-9.45, -5.45), (-4.55, -0.45), (0.45, 4.55), (5.45, 9.45))   # ceiling z: 0.25 clear of girderroof_ (+-0.20)
+HALL_GLOW_X = ((1.00, 1.60), (7.90, 8.50), (10.60, 11.20))  # ceiling x, mirrored: clear of the x 0 / +-9.80 lamp rods and the
+#                                                             rope lanes (x +-5.00 / +-5.50) and 0.70 inside the side glazing
+HALL_GLOW_DROP = 0.04                                       # ceiling: under the roof underside (no z-fight between the meshes)
+HALL_GLOW_INSET = 0.20                                      # clerestory: behind the glass pane's center plane
+HALL_GLOW_EDGE = 0.40                                       # clerestory: in from the bay line (a column / girder 0.15 beside)
+HALL_GLOW_FRONT_Z0 = -9.40                                  # clerestory: the front bay starts 0.20 behind girderface (z -9.60)
+HALL_GLOW_TOP = 0.15                                        # clerestory: under the roof underside (the glass stops at 0.05)
+HALL_GLOW_CELLS = {"hallglowa": (0, 2), "hallglowb": (1, 2), "hallglowc": (2, 2), "hallglowd": (3, 2),   # bays: ids 10 .. 13
+                   "hallglowe": (0, 4), "hallglowf": (1, 4), "hallglowg": (2, 4), "hallglowh": (3, 4)}   # village: 20 .. 23
+HALL_GLOW_CLEAR = 0.30                                      # C11g: no main-mesh geometry within this on the room side
+HALL_GLOW_SIDE = 0.12                                       # C11g: ... nor within this beside a pane
+C11G_BACK = {"ceiling": (0.05, "roof"), "clerestory": (0.18, "glazepanel_")}   # C11g: the backing part within (m)
 T273_POST_R = 0.8 * 0.028
 T273_NOSE_INSET = 0.03
 T273_CHEV_INSET = 0.05
@@ -709,6 +740,15 @@ ENGINE_BASE_PARTS_LOD = {"base": ("stonebase", "annexbase"), "top": ("plinth",)}
 WIN_CELLS = {"base": {"opcabwin": (1, 1), "annexwinlo": (2, 3), "annexwinhi": (3, 3),
                       "tickwin": (3, 1)},
              "top": {"hutwin": (2, 1)}}
+
+
+def win_cells(role):
+    """The run's `_Win` pane groups: WIN_CELLS, plus (r159, --hall-glow) the base hall's glow panes, one cell per bay."""
+    cells = dict(WIN_CELLS[role])
+    if role == "base":
+        cells.update(hall_glow_cells())
+    return cells
+
 
 SHADE_ANGLE = 66.0
 PACK_MARGIN = {2048: 6, 4096: 12}
@@ -4161,11 +4201,157 @@ def clear_scene():
                 coll.remove(item)
 
 
+def hall_glow_cells():
+    """r159: the `_Win` pane groups of the run's --hall-glow mode ({} when off): ceiling = one cell per roof bay (a..d),
+    clerestory = the side walls' bays (a..d, both walls share a bay's cell) + the village wall's bays (e..h)."""
+    if not HALL_GLOW:
+        return {}
+    keys = "abcd" if HALL_GLOW == "ceiling" else "abcdefgh"
+    return {f"hallglow{c}": HALL_GLOW_CELLS[f"hallglow{c}"] for c in keys}
+
+
+def hall_glow_panes():
+    """r159: the run's hall-glow panes [(prefix, name, pts, facing)], design frame (y up). Each prefix is a `_Win` room cell
+    (hall_glow_cells). ceiling: quads HALL_GLOW_DROP under the roof underside, parallel to the mono-pitch roof plane, facing
+    down. clerestory: vertical quads HALL_GLOW_INSET behind the upper glazing panels (over the transom at y 12.00, up to
+    HALL_GLOW_TOP under the roof), facing out."""
+    out = []
+    if HALL_GLOW == "ceiling":
+        down = (0.0, -1.0, (ROOF_HIGH - ROOF_LOW) / (2.0 * ROOF_Z))      # the roof plane's downward normal (falls to +z)
+        for b, (z0, z1) in enumerate(HALL_GLOW_BAYS):
+            pfx, n = f"hallglow{'abcd'[b]}", 0
+            for sx in (-1, 1):
+                for xa, xb in HALL_GLOW_X:
+                    x0, x1 = sorted((sx * xa, sx * xb))
+                    y0, y1 = roof_under(z0) - HALL_GLOW_DROP, roof_under(z1) - HALL_GLOW_DROP
+                    out.append((pfx, f"{pfx}_{n}", [(x0, y0, z0), (x1, y0, z0), (x1, y1, z1), (x0, y1, z1)], down))
+                    n += 1
+    elif HALL_GLOW == "clerestory":
+        yb = 12.0 + 0.10 + 0.05                                          # 5 cm over the transom's top (yt + 0.10)
+        for b, (zb0, zb1) in enumerate(((-10.0, -5.0), (-5.0, 0.0), (0.0, 5.0), (5.0, 10.0))):
+            pfx = f"hallglow{'abcd'[b]}"
+            z0, z1 = max(zb0 + HALL_GLOW_EDGE, HALL_GLOW_FRONT_Z0), zb1 - HALL_GLOW_EDGE
+            for sx in (-1, 1):
+                x = sx * (HALL_X - 0.10 - HALL_GLOW_INSET)
+                y0, y1 = roof_under(z0) - HALL_GLOW_TOP, roof_under(z1) - HALL_GLOW_TOP
+                out.append((pfx, f"{pfx}_{'L' if sx < 0 else 'R'}", [(x, yb, z0), (x, yb, z1), (x, y1, z1), (x, y0, z0)],
+                            (float(sx), 0.0, 0.0)))
+        z = HALL_Z - 0.10 - HALL_GLOW_INSET
+        yt_v = roof_under(HALL_Z) - HALL_GLOW_TOP                        # under the village glass's top (roof_under(10) - 0.05)
+        for b, (xb0, xb1) in enumerate(((-12.0, -6.0), (-6.0, 0.0), (0.0, 6.0), (6.0, 12.0))):
+            pfx = f"hallglow{'efgh'[b]}"
+            x0, x1 = xb0 + HALL_GLOW_EDGE, xb1 - HALL_GLOW_EDGE
+            out.append((pfx, f"{pfx}_V", [(x0, yb, z), (x1, yb, z), (x1, yt_v, z), (x0, yt_v, z)], (0.0, 0.0, 1.0)))
+    return out
+
+
+def build_hall_glow(k):
+    """r159 (--hall-glow): the glow panes, added LAST so every shipped part keeps its id and order (the main mesh after the
+    `_Win` split is the flag-off mesh; test_tram_hall_glow G2)."""
+    for _pfx, name, pts, facing in hall_glow_panes():
+        k.quad(name, pts, "glass", facing)
+
+
+def check_hall_glow(t, win, table):
+    """C11g (r159): every hall-glow pane sits on its backing and in free air. Runs after the `_Win` split, on the oriented
+    prefab-frame meshes (Blender z up). A ceiling pane (facing down) backs on the roof underside above it; a clerestory pane
+    (facing out) backs on the glazing panel in front of it.
+    - backing: from 9 points on each pane a ray toward the backing meets the main mesh within C11G_BACK (fixed: a moved
+      constant cannot widen it), on the expected part (roof / glazepanel_), nothing between;
+    - slab: no main-mesh triangle crosses, and no main-mesh vertex lies in, the pane's slab: its rectangle grown by
+      HALL_GLOW_SIDE in its own plane, from HALL_GLOW_CLEAR on the room side to 2 cm short of the backing;
+    - count and cells: the panes of hall_glow_panes(), carrying hall_glow_cells()' room ids."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    bpy.context.view_layer.update()
+    main = t.data
+    bvh = BVHTree.FromObject(t, bpy.context.evaluated_depsgraph_get())
+    co = np.empty(len(main.vertices) * 3, np.float64)
+    main.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    part = np.empty(len(main.polygons), np.int32)
+    main.attributes["part"].data.foreach_get("value", part)
+    me = win.data
+    ids = {row * 5 + col for col, row in hall_glow_cells().values()}
+    layer = me.uv_layers.active
+
+    def room(p):                                                 # the importer's read (cs2_validate._win_cells)
+        u_, v_ = layer.data[p.loop_start].uv
+        return int(min(max(v_, 0.0), 0.999) * 5) * 5 + int(min(max(u_, 0.0), 0.999) * 5)
+    panes = [p for p in me.polygons if room(p) in ids]
+    want = len(hall_glow_panes())
+    if len(panes) != want:
+        _fail("C11g", f"{len(panes)} hall-glow `_Win` faces, want {want}")
+    gaps = []
+    for p in panes:
+        vs = [me.vertices[i].co.copy() for i in p.vertices]
+        if len(vs) != 4:
+            _fail("C11g", f"pane {p.index} has {len(vs)} corners")
+        c = sum(vs, Vector()) / 4.0
+        tag = tuple(round(v, 2) for v in c)
+        n = p.normal.copy()
+        ceiling = abs(n.z) > 0.9
+        back = -n if ceiling else n                              # toward the roof / the glass
+        gap, want_part = C11G_BACK["ceiling" if ceiling else "clerestory"]
+        near = gap
+        for q in [c] + [c.lerp(v, 0.9) for v in vs] + [vs[i].lerp(vs[(i + 1) % 4], 0.5).lerp(c, 0.1) for i in range(4)]:
+            hit = bvh.ray_cast(q + back * 0.001, back, 1.0)
+            name = None if hit[0] is None else part_names_of_polys([int(part[hit[2]])], table)[0]
+            if hit[0] is None or hit[3] > gap or not name.startswith(want_part):
+                _fail("C11g", f"pane at {tag}: no {want_part} within {gap:.2f} m behind it "
+                              f"({name}, {None if hit[0] is None else round(hit[3], 3)})")
+            gaps.append(hit[3])
+            near = min(near, hit[3])
+        u = (vs[1] - vs[0]).normalized()
+        w = back.cross(u).normalized()
+        # the pane's outline grown by HALL_GLOW_SIDE in its own plane (a convex quad: offset edge lines, corner = the two
+        # neighbors' intersection), as 2D (u, w) coordinates around c
+        q2 = [((v - c).dot(u), (v - c).dot(w)) for v in vs]
+        if sum(q2[i][0] * q2[(i + 1) % 4][1] - q2[(i + 1) % 4][0] * q2[i][1] for i in range(4)) < 0:
+            q2.reverse()                                         # counter-clockwise
+        lines = []
+        for i in range(4):
+            (ax, ay), (bx, by) = q2[i], q2[(i + 1) % 4]
+            ex, ey = bx - ax, by - ay
+            el = math.hypot(ex, ey)
+            nx, ny = ey / el, -ex / el                          # outward for a CCW outline
+            lines.append((nx, ny, nx * ax + ny * ay + HALL_GLOW_SIDE))
+        grown = []
+        for i in range(4):
+            n1, n2 = lines[i - 1], lines[i]
+            det = n1[0] * n2[1] - n1[1] * n2[0]
+            grown.append(((n1[2] * n2[1] - n1[1] * n2[2]) / det, (n1[0] * n2[2] - n1[2] * n2[0]) / det))
+        d0, d1 = -HALL_GLOW_CLEAR, near - 0.02                   # along `back`: the room side .. 2 cm short of the backing
+        box = [c + u * a + w * b + back * d for d in (d0, d1) for a, b in grown]
+        faces = [(0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
+        pairs = bvh.overlap(BVHTree.FromPolygons(box, faces))
+        rel = co - np.array(c)
+        along = rel @ np.array(back)
+        pu, pw = rel @ np.array(u), rel @ np.array(w)
+        inside = (along > d0) & (along < d1)
+        for nx, ny, off in lines:
+            inside &= nx * pu + ny * pw < off
+        if pairs or inside.any():
+            polys = sorted({i for i, _j in pairs})
+            if inside.any():
+                vset = set(np.nonzero(inside)[0].tolist())
+                polys += [q.index for q in main.polygons if vset.intersection(q.vertices)][:8]
+            names = sorted(set(part_names_of_polys(part[polys], table)))
+            _fail("C11g", f"pane at {tag}: main-mesh parts {names} within its slab ({HALL_GLOW_SIDE} m beside, "
+                          f"{HALL_GLOW_CLEAR} m on the room side)")
+    got = sorted({room(p) for p in panes})
+    if got != sorted(ids):
+        _fail("C11g", f"hall glow room ids {got} != {sorted(ids)}")
+    return {"mode": HALL_GLOW, "panes": len(panes), "cells": got, "backing_gap_max_m": round(max(gaps), 4)}
+
+
 def build_parts(role, opts):
     check_constants(role)
     check_wheels(role, bool(getattr(opts, "wheels", True)))     # C20 (revision 2) before any geometry
     k = Builder(role)
     meta = build_base(k, opts) if role == "base" else build_top(k, opts)
+    if HALL_GLOW and role == "base":
+        build_hall_glow(k)
     if role == "top" and getattr(opts, "skirt", 0.0):
         build_skirt(k, float(opts.skirt))
     return k, meta
@@ -4784,7 +4970,8 @@ def split_windows(t, name, table, cells):
         return None
     subs = []
     for pfx, cell in groups:
-        sub = cs2_submesh.split_submesh(t, table, (pfx,), "Win", win_cell=cell)
+        sub = cs2_submesh.split_submesh(t, table, (pfx,), "Win", win_cell=cell,
+                                        keep_flat=HALL_GLOW == "ceiling" and pfx.startswith("hallglow"))   # r159
         sub.name = f"{name}Win{len(subs)}"
         sub.data.name = sub.name
         subs.append(sub)
@@ -4803,7 +4990,7 @@ def split_windows(t, name, table, cells):
 
 def check_win_cells(win, role):
     got = set(cs2_validate._win_cells(win.data).keys())
-    want = {row * 5 + col for col, row in WIN_CELLS[role].values()}
+    want = {row * 5 + col for col, row in win_cells(role).values()}
     if got != want:
         _fail("C11", f"_Win room ids {sorted(got)} != {sorted(want)}")
     return sorted(got)
@@ -7670,10 +7857,13 @@ def check_stage(t, table, name, role, args, report):
     Raises ContractError on any violation."""
     t.name = t.data.name = name                    # export_fbx writes obj.name (texture pairing)
     check_contracts(t, role, args, report)
-    win = split_windows(t, name, table, WIN_CELLS[role])
+    win = split_windows(t, name, table, win_cells(role))
     if win is None:
         _fail("C11", "no `_Win` panes")
     report["C11"] = check_win_cells(win, role)
+    if HALL_GLOW and role == "base":
+        report["C11g"] = check_hall_glow(t, win, table)     # r159: the ceiling luminaires hang under the roof, in free air
+        print(f"[tram] C11g hall glow {report['C11g']}")
     report["C13"] = check_label_uvs(t, table, "UVMap")
     if base_mode(role) == "plinth":
         base_report = check_plinth(t, "LOD0")             # revision 3: C6p replaces C6 (no engine base)
@@ -7810,6 +8000,14 @@ def apply_polish(args):
     return R147
 
 
+def apply_hall_glow(args):
+    """r159: HALL_GLOW follows the run's own args (--hall-glow), every run (main / build_checked)."""
+    global HALL_GLOW
+    v = getattr(args, "hall_glow", "off")
+    HALL_GLOW = None if v in (None, "off") else v
+    return HALL_GLOW
+
+
 def build_checked(argv, inject=None):
     """Tests: parse `argv`, clear, assemble (with an optional violation injected) and run the
     contract stage. Returns (t, win, table, report)."""
@@ -7818,6 +8016,7 @@ def build_checked(argv, inject=None):
     apply_tiled(args)
     apply_texpass(args)
     apply_polish(args)
+    apply_hall_glow(args)
     clear_scene()
     t, table, _src, _meta = assemble(args.role, args, bool(args.finish), inject=inject)
     report = {"role": args.role, "wheels": bool(args.wheels) if args.role == "top" else None}
@@ -7884,9 +8083,18 @@ def parse_args(argv=None):
     ap.add_argument("--polish", default="off", choices=("off", "r147"),
                     help="r147 (previews): base = no glazing fins, slim galvanized mullions, four more hall RoofLight rows; "
                          "the top is unchanged (its shipped open-air gantry); off = byte-identical")
+    ap.add_argument("--hall-glow", dest="hall_glow", default="off", choices=HALL_GLOW_MODES,
+                    help="r159 (previews): the base hall reads lit at night through `_Win` panes, one room cell per bay; "
+                         "ceiling = luminaires under the roof (day look kept, low cameras only); clerestory = panes behind "
+                         "the upper glazing (reads from the game camera, the upper band dark by day); base only; "
+                         "off = byte-identical")
     a = ap.parse_args(argv)
     if a.polish == "off":                   # the shipped manifests' args stay as they were (readers use getattr)
         del a.polish
+    if a.hall_glow == "off":                # r159: the same (shipped manifests keep their args)
+        del a.hall_glow
+    elif a.role != "base":
+        ap.error("--hall-glow is a base-station option (the top stays open air, DECISIONS 928)")
     if a.tiled and not a.finish:
         ap.error("--tiled needs --finish (the sheet LOD0 is a finished build)")
     if a.texpass != "off" and not a.tiled:
@@ -7931,6 +8139,7 @@ def main(argv=None):
     apply_tiled(args)                       # T76: every run follows its own args (--tiled)
     apply_texpass(args)                     # texture pass: every run follows its own args (--texpass)
     apply_polish(args)                      # r147: every run follows its own args (--polish)
+    apply_hall_glow(args)                   # r159: every run follows its own args (--hall-glow)
     clear_scene()
     role = args.role
     name = cs2_asset.validate_asset_name(args.name or NAMES[role])
