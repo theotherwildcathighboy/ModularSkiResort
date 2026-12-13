@@ -497,6 +497,12 @@ R147_ROOFLIGHTS_Z = (1.50, 6.00)                               # extra rows at x
 #               panes. By day the upper band reads as dark glass (the `_Win` look) behind the clear glass; the lower band (the
 #               deck, the cabins) stays see-through.
 HALL_GLOW = None
+# --rooms off (previews): no interior rooms. The operator cab, annex, ticket and hut panes stay in the main mesh on the
+# station's own "glass" material (dark glazing, the material table below) instead of leaving it as `_Win` rooms; with
+# --hall-glow clerestory the glow panes become an even warm-white band on the "clockface" material (its emissive is baked
+# into `_Emissive`; the base sheet palette has no "lamp" key), no interior atlas. on = byte-identical. apply_rooms() sets
+# it from the run's args.
+ROOMS = True
 HALL_GLOW_MODES = ("off", "ceiling", "clerestory")
 HALL_GLOW_BAYS = ((-9.45, -5.45), (-4.55, -0.45), (0.45, 4.55), (5.45, 9.45))   # ceiling z: 0.25 clear of girderroof_ (+-0.20)
 HALL_GLOW_X = ((1.00, 1.60), (7.90, 8.50), (10.60, 11.20))  # ceiling x, mirrored: clear of the x 0 / +-9.80 lamp rods and the
@@ -744,6 +750,8 @@ WIN_CELLS = {"base": {"opcabwin": (1, 1), "annexwinlo": (2, 3), "annexwinhi": (3
 
 def win_cells(role):
     """The run's `_Win` pane groups: WIN_CELLS, plus (r159, --hall-glow) the base hall's glow panes, one cell per bay."""
+    if not ROOMS:
+        return {}
     cells = dict(WIN_CELLS[role])
     if role == "base":
         cells.update(hall_glow_cells())
@@ -4249,7 +4257,7 @@ def build_hall_glow(k):
     """r159 (--hall-glow): the glow panes, added LAST so every shipped part keeps its id and order (the main mesh after the
     `_Win` split is the flag-off mesh; test_tram_hall_glow G2)."""
     for _pfx, name, pts, facing in hall_glow_panes():
-        k.quad(name, pts, "glass", facing)
+        k.quad(name, pts, "glass" if ROOMS else "clockface", facing)
 
 
 def check_hall_glow(t, win, table):
@@ -5325,6 +5333,9 @@ def check_part_clashes(obj, role):
     Returns the report. Raises ContractError("C14 ...") on any violation."""
     from mathutils.bvhtree import BVHTree
     pf, parts = _part_tris(obj)
+    if not ROOMS:      # --rooms off: the pane quads stay in the main mesh, set into their frames like the `_Win` panes
+        panes = tuple(WIN_CELLS[role]) + ("hallglow",)
+        parts = {n: v for n, v in parts.items() if not n.startswith(panes)}
     names = sorted(parts)
     LO = np.array([pf[parts[n]].reshape(-1, 3).min(axis=0) for n in names])
     HI = np.array([pf[parts[n]].reshape(-1, 3).max(axis=0) for n in names])
@@ -6685,6 +6696,8 @@ def check_see_through(obj, role, level=0):
     mx = C18_LEVELS[level]["max"]
     known = [dict(r, why=why) for r in w["parts"] for pat, why in C18_KNOWN.items() if re.match(pat, r["part"])]
     bad = [r for r in w["parts"] if r["back"] > mx and not any(re.match(p_, r["part"]) for p_ in C18_KNOWN)]
+    if not ROOMS:      # --rooms off: single-sided pane quads, seen from behind exactly as the `_Win` panes they replace
+        bad = [r for r in bad if not r["part"].startswith(tuple(WIN_CELLS[role]) + ("hallglow",))]
     if bad:
         msgs.append(f"LOD{level} back-face first hits (> {mx} per part, of {w['hits']} hits / {w['rays']} rays, "
                     f"{w['views']} views): " + ", ".join(
@@ -7857,11 +7870,15 @@ def check_stage(t, table, name, role, args, report):
     Raises ContractError on any violation."""
     t.name = t.data.name = name                    # export_fbx writes obj.name (texture pairing)
     check_contracts(t, role, args, report)
-    win = split_windows(t, name, table, win_cells(role))
-    if win is None:
-        _fail("C11", "no `_Win` panes")
-    report["C11"] = check_win_cells(win, role)
-    if HALL_GLOW and role == "base":
+    if not ROOMS:                                       # --rooms off: no `_Win` at all
+        win = None
+        report["C11"] = []
+    else:
+        win = split_windows(t, name, table, win_cells(role))
+        if win is None:
+            _fail("C11", "no `_Win` panes")
+        report["C11"] = check_win_cells(win, role)
+    if HALL_GLOW and role == "base" and win is not None:
         report["C11g"] = check_hall_glow(t, win, table)     # r159: the ceiling luminaires hang under the roof, in free air
         print(f"[tram] C11g hall glow {report['C11g']}")
     report["C13"] = check_label_uvs(t, table, "UVMap")
@@ -8000,6 +8017,13 @@ def apply_polish(args):
     return R147
 
 
+def apply_rooms(args):
+    """--rooms: ROOMS follows the run's own args, every run (main / build_checked)."""
+    global ROOMS
+    ROOMS = getattr(args, "rooms", "on") != "off"
+    return ROOMS
+
+
 def apply_hall_glow(args):
     """r159: HALL_GLOW follows the run's own args (--hall-glow), every run (main / build_checked)."""
     global HALL_GLOW
@@ -8017,6 +8041,7 @@ def build_checked(argv, inject=None):
     apply_texpass(args)
     apply_polish(args)
     apply_hall_glow(args)
+    apply_rooms(args)
     clear_scene()
     t, table, _src, _meta = assemble(args.role, args, bool(args.finish), inject=inject)
     report = {"role": args.role, "wheels": bool(args.wheels) if args.role == "top" else None}
@@ -8083,12 +8108,18 @@ def parse_args(argv=None):
     ap.add_argument("--polish", default="off", choices=("off", "r147"),
                     help="r147 (previews): base = no glazing fins, slim galvanized mullions, four more hall RoofLight rows; "
                          "the top is unchanged (its shipped open-air gantry); off = byte-identical")
+    ap.add_argument("--rooms", default="on", choices=("on", "off"),
+                    help="off: no interior rooms (no `_Win`): the cab / annex / ticket / hut panes stay dark glazing on the "
+                         "station's glass material; with --hall-glow clerestory the glow panes are an even warm band on the "
+                         "clockface material (emissive, `_Emissive`, no atlas). on = byte-identical")
     ap.add_argument("--hall-glow", dest="hall_glow", default="off", choices=HALL_GLOW_MODES,
                     help="r159 (previews): the base hall reads lit at night through `_Win` panes, one room cell per bay; "
                          "ceiling = luminaires under the roof (day look kept, low cameras only); clerestory = panes behind "
                          "the upper glazing (reads from the game camera, the upper band dark by day); base only; "
                          "off = byte-identical")
     a = ap.parse_args(argv)
+    if a.rooms == "on":                     # the shipped manifests keep their args
+        del a.rooms
     if a.polish == "off":                   # the shipped manifests' args stay as they were (readers use getattr)
         del a.polish
     if a.hall_glow == "off":                # r159: the same (shipped manifests keep their args)
@@ -8140,6 +8171,7 @@ def main(argv=None):
     apply_texpass(args)                     # texture pass: every run follows its own args (--texpass)
     apply_polish(args)                      # r147: every run follows its own args (--polish)
     apply_hall_glow(args)                   # r159: every run follows its own args (--hall-glow)
+    apply_rooms(args)
     clear_scene()
     role = args.role
     name = cs2_asset.validate_asset_name(args.name or NAMES[role])
@@ -8304,7 +8336,8 @@ def main(argv=None):
         _fail("C12", f"validate_mesh errors {errs}")
 
     clock_hands.export_level(t, os.path.join(asset_dir, f"{name}.fbx"))     # skinned with --clock-hands bones
-    cs2_submesh.export_submeshes(win, name, "Win", asset_dir, lods=(1, 2) if args.lods else ())
+    if win is not None:
+        cs2_submesh.export_submeshes(win, name, "Win", asset_dir, lods=(1, 2) if args.lods else ())
     if gls is not None:
         cs2_submesh.export_submeshes(gls, name, "Gls", asset_dir, lods=(1, 2) if args.lods else ())
 
@@ -8418,7 +8451,7 @@ def main(argv=None):
         "density_worst": [{"part": table[p - 1] if 0 < p <= len(table) else p,
                            "source_px_per_m": round(s, 1), "shipped_px_per_m": round(d, 1)}
                           for p, s, d in density[:8]],
-        "submeshes": ["Win"] + (["Gls"] if gls is not None else []), "win_cells": report["C11"],
+        "submeshes": (["Win"] if win is not None else []) + (["Gls"] if gls is not None else []), "win_cells": report["C11"],
         "batches": report["batches"],
         "contracts": {k_: report[k_] for k_ in ("C1", "C3", "C4", "C5", "C7", "C8", "C13",
                                                  "C13_unique")},
@@ -8453,7 +8486,8 @@ def main(argv=None):
     dress_kit.stage_from_manifest(asset_dir, name)
     if not args.no_validate:
         t.name, t.data.name = name + "Src", name + "Src"
-        win.name, win.data.name = name + "WinSrc", name + "WinSrc"
+        if win is not None:
+            win.name, win.data.name = name + "WinSrc", name + "WinSrc"
         if gls is not None:
             gls.name, gls.data.name = name + "GlsSrc", name + "GlsSrc"
         for i, lod in enumerate(lods, start=1):
@@ -8461,7 +8495,7 @@ def main(argv=None):
         findings = cs2_validate.validate_asset_folder(asset_dir, name, {
             "kind": kind, "lod0_cap": LOD0_CAP[role], "lod2_cap": min(LOD2_CAP[role], LOD2_CLI_CAP),
             "hero": True, "expected_lods": tuple(range(1, len(lods) + 1)),
-            "expected_submeshes": ("Win",) + (("Gls",) if gls is not None else ()), "max_texture": 4096})
+            "expected_submeshes": (("Win",) if win is not None else ()) + (("Gls",) if gls is not None else ()), "max_texture": 4096})
         report["validate"] = (sum(1 for f in findings if f[0] == "ERROR"),
                               sum(1 for f in findings if f[0] == "WARN"))
         print(f"[tram] validate_asset_folder: {report['validate'][0]} errors, "
@@ -8470,7 +8504,7 @@ def main(argv=None):
     # -- review pack (R10), after export / manifest / validation ------------------------------
     if args.review is not None:
         import cs2_review
-        cs2_review.write_pack(name, asset_dir, dict(enumerate([t] + lods)), {"Win": win},
+        cs2_review.write_pack(name, asset_dir, dict(enumerate([t] + lods)), {"Win": win} if win is not None else {},
                               meta={"generator": "tram_station.py", "args": vars(args),
                                     "kind": kind, "letter": "A", "tint": TINT[role],
                                     "caps": {0: LOD0_CAP[role],
