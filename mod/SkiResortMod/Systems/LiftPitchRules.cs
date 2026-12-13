@@ -99,5 +99,12 @@ namespace SkiResortMod.Systems
         /// the prefab wants <paramref name="expected"/> (the sum of EvenSpacingCount over those rows at the edge's plan length). A saved edge
         /// keeps the carriers placed at the spacing of its day until something re-places them; any difference re-places.</summary>
         public static bool NeedsRespace(int carriersOnEdge, int expected) => carriersOnEdge >= 0 && expected >= 0 && carriersOnEdge != expected;
+
+        /// <summary>Whether the chair mover warns that a loop carries more than it holds at the catalog spacing. Not while the load's
+        /// re-space is still settling (<paramref name="respaceSettling"/>: LiftRespaceSystem has not compared the sections yet, or the engine
+        /// is still deleting what it re-placed): an old save's sections carry their old, denser count until then, and the re-space trims
+        /// them once (a 1.0.5 save: "92 carriers, more than its 876 m loop holds (79)", then 736 -> 508 re-placed, no warning on the next
+        /// load). After it, more than <paramref name="holds"/> means the line prefab drifted below the catalog.</summary>
+        public static bool SpacingWarnDue(bool respaceSettling, int carriers, long holds) => !respaceSettling && carriers > holds;
     }
 }

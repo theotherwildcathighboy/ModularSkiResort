@@ -441,6 +441,7 @@ namespace SkiResortMod
                 { "SkiResort.Trail.HOVER_PINNED", "{NAME}: {BAND}, kept from the old run until the trail is edited" },
                 { "SkiResort.Trail.WIDTH", "Width {W}" },
                 { "SkiResort.Trail.RATING", "{BAND}: steepest {SD} over {WIN}, marked on the trail" },
+                { "SkiResort.Trail.RATING_ABOUT", "About {BAND}: steepest {SD} over {WIN}" },
                 { "SkiResort.Trail.SIZE_WIDTH", "Length {L} · drop {D} · width {W}" },
                 { "SkiResort.Trail.SNAPS", "{A} · {B}" },
                 { "SkiResort.Trail.FEE", "Trail fee (one-time)" },

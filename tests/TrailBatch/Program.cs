@@ -112,6 +112,9 @@ namespace TrailBatch
             R132SeasonTruthTests();   // TB-R132: one open truth, the gun rate, the spring thaw, a new trail's first look (TrailR132.cs)
             R146ProbeGateTests();   // TB-R146: one lightProbeUsage write, in SetupSnowRenderer (TrailR146.cs)
             R151RatingShownTests();   // TB-R151: the draw tooltip and the built trail show one rating (TrailR151.cs)
+            R155SummerClearTests();   // TB-R155: the bridge summer op clears the trails' snow (TrailR155.cs)
+            R155RingCostTests();   // TB-R155e-g: the draw readout rates the ring on a settled stroke (TrailR155.cs)
+            R155PlannedOutlineTests();   // TB-R155h: an old run with a plan draws as its trails on the piste map (TrailR155.cs)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

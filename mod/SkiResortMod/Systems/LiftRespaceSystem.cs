@@ -46,6 +46,7 @@ namespace SkiResortMod.Systems
         private EntityArchetype m_EventArchetype;
         private EntityQuery m_EdgeQuery;
         private bool m_Pending, m_Disabled, m_ErrorLogged;
+        private bool m_Checked;   // this load's comparison ran (or gave up); false from the preload on
         private int m_WaitFrames, m_SinceEmit = int.MaxValue;
         private readonly HashSet<Entity> m_Respaced = new HashSet<Entity>();
         private readonly Dictionary<Entity, EvenRows> m_RowsOf = new Dictionary<Entity, EvenRows>();
@@ -86,16 +87,27 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"{nameof(LiftRespaceSystem)} created");
         }
 
+        protected override void OnGamePreload(Purpose purpose, GameMode mode)
+        {
+            base.OnGamePreload(purpose, mode);
+            m_Checked = false;   // the chair mover's spacing check waits for this load's comparison (Settling)
+        }
+
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Pending = mode == GameMode.Game;
+            m_Checked = !m_Pending;
             m_Disabled = false;
             m_WaitFrames = 0;
             m_SinceEmit = int.MaxValue;
             m_Respaced.Clear();
             m_RowsOf.Clear();
         }
+
+        /// <summary>True until this load's comparison ran and the engine had ExplainFrames to delete what it re-placed: a loop's carrier count
+        /// read now may still be the save's (LiftPitchRules.SpacingWarnDue). A disabled system has settled (nothing more comes).</summary>
+        internal bool Settling => !m_Disabled && (!m_Checked || m_SinceEmit <= ExplainFrames);
 
         /// <summary>True while a carrier of <paramref name="edge"/> deleted now is this system's re-place (ExplainFrames after it).</summary>
         internal bool Explains(Entity edge) => m_SinceEmit <= ExplainFrames && m_Respaced.Contains(edge);
@@ -118,11 +130,13 @@ namespace SkiResortMod.Systems
                     if (++m_WaitFrames < ExplainFrames)
                         return;
                     m_Pending = false;
+                    m_Checked = true;
                     Mod.Log.Info("Lift [respace]: no lift line prefab with spaced carriers found this load; nothing to check");
                     return;
                 }
                 m_Pending = false;
                 Respace(lines);
+                m_Checked = true;
             }
             catch (Exception e)
             {

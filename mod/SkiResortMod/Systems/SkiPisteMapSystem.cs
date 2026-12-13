@@ -9,6 +9,10 @@
 // Phase: Rendering, UpdateBefore<SkiPisteMapSystem, Game.Rendering.OverlayRenderSystem> (Mod.cs). The order is load-bearing: the job must be
 // registered before OverlayRenderSystem completes and clears the lists in the same frame. It reads the hub state written at UIUpdate
 // earlier in the same MainLoop frame (SystemOrder.cs:67-68).
+// An old 1.0 run that waits for the conversion and has a plan (TrailConvertSystem, a corridor or a network) draws as the trails it becomes:
+// their outline rings (RunSourceRules.TrailRing) in its band color, the 1.1 look. Its polygon drew under the preview's corridor lines as a
+// band-colored ring with the preview's green on top (the wide neon-green outlines of an old save at night), and the preview then leaves those
+// runs to the map (TrailConvertOverlaySystem, DrawsPlanOf). Bowls, lost runs and unplanned old runs keep their polygon.
 // Engine notes: EngineNotes/SkiPisteMapSystem.md
 
 using System;
@@ -134,6 +138,10 @@ namespace SkiResortMod.Systems
         private CatTrackGradeToolSystem m_CatGrade;   // ... and while the cat track tool is in Delete mode (its red ring)
         private OverlayRenderSystem m_Overlay;
         private CameraUpdateSystem m_Camera;
+        private TrailConvertSystem m_Convert;   // the old runs' plans (drawn as the trails they become)
+        private Game.Simulation.TerrainSystem m_Terrain;   // the planned rings' heights
+        private int m_BuiltConvertRevision = int.MinValue;
+        private readonly HashSet<Entity> m_PlannedDrawn = new HashSet<Entity>();   // the old runs the last build drew as their planned trails
         private EntityQuery m_OutlineQuery;   // AreaOutlineSettingsData (VanillaOutline)
         private string m_OutlineSource = "-";
 
@@ -229,6 +237,8 @@ namespace SkiResortMod.Systems
             m_CatGrade = World.GetOrCreateSystemManaged<CatTrackGradeToolSystem>();
             m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
             m_Camera = World.GetOrCreateSystemManaged<CameraUpdateSystem>();
+            m_Convert = World.GetOrCreateSystemManaged<TrailConvertSystem>();
+            m_Terrain = World.GetOrCreateSystemManaged<Game.Simulation.TerrainSystem>();
             m_OutlineQuery = GetEntityQuery(ComponentType.ReadOnly<Game.Prefabs.AreaOutlineSettingsData>());
             m_Segments = new NativeArray<PisteSegment>(Tuning.MaxSegments, Allocator.Persistent);
             try
@@ -276,6 +286,8 @@ namespace SkiResortMod.Systems
             m_BuiltShown = Entity.Null;
             m_BuiltArea = "-";
             m_BuiltCatalogRevision = int.MinValue;
+            m_BuiltConvertRevision = int.MinValue;
+            m_PlannedDrawn.Clear();
             m_NextBackstop = 0f;
             m_LastHover = Entity.Null;
             m_HoverSlot = -1;
@@ -359,6 +371,7 @@ namespace SkiResortMod.Systems
                 string why = !m_WasVisible ? "shown" : shown != m_BuiltShown ? "ski area changed"
                            : catalogRevision != m_BuiltCatalogRevision ? "runs changed" : m_BuiltScheme != DisplayState.Scheme ? "grading changed"
                            : m_Stats.SummerOf(shown) != m_BuiltSummer ? "season changed"
+                           : m_Convert.Revision != m_BuiltConvertRevision ? "conversion changed"
                            : now >= m_NextBackstop ? "backstop" : null;
                 m_WasVisible = true;
                 if (why != null)
@@ -379,6 +392,36 @@ namespace SkiResortMod.Systems
         }
 
 
+        /// <summary>True while the map is shown and its last build drew this old run as its planned trails: the conversion preview then
+        /// leaves the run to the map (one outline per run, never the preview's lines on top of the map's).</summary>
+        internal bool DrawsPlanOf(Entity run) => m_WasVisible && m_PlannedDrawn.Contains(run);
+
+        /// <summary>An old run with a conversion plan of trails (a corridor or a network): their outline rings (RunSourceRules.TrailRing,
+        /// heights from the terrain) cut into m_PieceA / m_PieceB, at most <paramref name="room"/> pieces. False (nothing added) without
+        /// such a plan or without terrain heights: the caller draws the old polygon.</summary>
+        private bool PlannedPieces(Entity run, int room, out int pieces)
+        {
+            pieces = 0;
+            if (!m_Convert.TryPlannedTrails(run, out ConvertPlan plan))
+                return false;
+            Game.Simulation.TerrainHeightData hd = m_Terrain.GetHeightData(true);
+            if (!hd.isCreated)
+                return false;
+            foreach (ConvertTrail t in plan.Trails)
+            {
+                if (t.Shape == null || t.Shape.Count < 2 || pieces >= room)
+                    continue;
+                float2[] ring = RunSourceRules.TrailRing(t.Shape);
+                if (ring == null || ring.Length < 3)
+                    continue;
+                m_Ring.Clear();
+                for (int k = 0; k < ring.Length; k++)
+                    m_Ring.Add(new float3(ring[k].x, Game.Simulation.TerrainUtils.SampleHeight(ref hd, new float3(ring[k].x, 0f, ring[k].y)), ring[k].y));
+                pieces += PisteMapRules.SolidRing(m_Ring, room - pieces, m_PieceA, m_PieceB);
+            }
+            return true;
+        }
+
         private void Build(Entity shown, int catalogRevision, float now, string why)
         {
             CompleteDraw();   // the job must not read m_Segments while we write it
@@ -392,6 +435,7 @@ namespace SkiResortMod.Systems
             m_Natural = 0;
             m_SlotOfRun.Clear();
             int dropped = 0;
+            m_PlannedDrawn.Clear();
             int rows = m_Catalog.RowCount;
             for (int i = 0; i < rows; i++)
             {
@@ -401,6 +445,10 @@ namespace SkiResortMod.Systems
                 if (!EntityManager.Exists(row.Entity))
                     continue;
                 m_Ring.Clear();
+                m_PieceA.Clear();
+                m_PieceB.Clear();
+                int room = Tuning.MaxSegments - m_Count;
+                int n;
                 if (row.IsTrail)
                 {
                     // A trail row (T2c): its outline ring and heights from the catalog row (no Node buffer)
@@ -409,19 +457,19 @@ namespace SkiResortMod.Systems
                     for (int k = 0; k < row.OutlineXZ.Length; k++)
                         m_Ring.Add(new float3(row.OutlineXZ[k].x, row.OutlineY != null && k < row.OutlineY.Length ? row.OutlineY[k] : 0f,
                             row.OutlineXZ[k].y));
+                    n = room <= 0 ? 0 : PisteMapRules.SolidRing(m_Ring, room, m_PieceA, m_PieceB);
                 }
+                else if (PlannedPieces(row.Entity, room, out n))
+                    m_PlannedDrawn.Add(row.Entity);   // an old run with a plan: the trails it becomes
                 else
                 {
                     if (!EntityManager.TryGetBuffer(row.Entity, isReadOnly: true, out DynamicBuffer<Game.Areas.Node> nodes) || nodes.Length < 2)
                         continue;
                     for (int k = 0; k < nodes.Length; k++)
                         m_Ring.Add(nodes[k].m_Position);
+                    n = room <= 0 ? 0 : PisteMapRules.SolidRing(m_Ring, room, m_PieceA, m_PieceB);
                 }
-                m_PieceA.Clear();
-                m_PieceB.Clear();
-                int room = Tuning.MaxSegments - m_Count;
                 bool natural = PisteMapRules.IsDashed(row.Kind);   // counted for the log; drawn solid like the others (r133)
-                int n = room <= 0 ? 0 : PisteMapRules.SolidRing(m_Ring, room, m_PieceA, m_PieceB);
                 if (room <= 0 || n == room)
                     dropped++;   // the cap was reached (an exact fit also counts — harmless, the WARN is once per load)
                 if (n == 0)
@@ -451,6 +499,7 @@ namespace SkiResortMod.Systems
                 NativeArray<PisteSegment>.Copy(m_Stage, m_Segments, m_Count);
             m_BuiltShown = shown;
             m_BuiltCatalogRevision = catalogRevision;
+            m_BuiltConvertRevision = m_Convert.Revision;
             m_NextBackstop = now + Tuning.BackstopS;
             m_HoverSlot = m_LastHover != Entity.Null && m_SlotOfRun.TryGetValue(m_LastHover, out int s) ? s : -1;
             m_Truncated = dropped > 0;

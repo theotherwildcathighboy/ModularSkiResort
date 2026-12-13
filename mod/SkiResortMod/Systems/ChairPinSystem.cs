@@ -144,6 +144,7 @@ namespace SkiResortMod.Systems
 
         // The prefab catalog resolves carriers (CarrierGripTops, carrier -> bounds.max.y) and the lift lines.
         private SkiPrefabCatalogSystem m_PrefabCatalog;
+        private LiftRespaceSystem m_Respace;   // the spacing WARN waits for the load's re-space (LiftRespaceSystem.Settling)
 
         private EntityQuery m_UpdatedChairQuery; // chairs changed this frame (creation + reposition)
         private EntityQuery m_AllChairQuery;     // every live chair (load pass, watchdog, moving mode)
@@ -297,6 +298,7 @@ namespace SkiResortMod.Systems
             // The prefab catalog (disabled system, load hooks only). Creating it here is safe whatever Mod.cs's order.
             // UpdateSystem.cs:158-160 uses GetOrCreateSystemManaged too.
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
+            m_Respace = World.GetOrCreateSystemManaged<LiftRespaceSystem>();
 
             // Any{Created, Updated} (the vanilla EBGS idiom) instead of All{Updated}: chairs spawned from the prefab archetype carry both
             // tags. Any{} also catches any hypothetical Created-without-Updated path at no cost. No Secondary term (chairs never carry it,
@@ -1394,14 +1396,16 @@ namespace SkiResortMod.Systems
                 if (def == null || !(def.SpacingM > 0f) || !(loop.m_Length > 0.0) || m_SpacingWarned.Contains(def.Index))
                     continue;
                 long holds = (long)Math.Floor(loop.m_Length / def.SpacingM);
-                if (loop.m_Chairs.Count <= holds)
+                // An old save carries its old, denser count until the load's re-space has trimmed it: no warning before that (the latch
+                // stays open, so a loop still over after the re-space warns at its next rebuild)
+                if (!LiftPitchRules.SpacingWarnDue(m_Respace.Settling, loop.m_Chairs.Count, holds))
                     continue;
                 m_SpacingWarned.Add(def.Index);
                 Mod.Log.Warn($"{nameof(ChairPinSystem)}: a {def.Id} loop (base {loop.m_BaseStation.Index}:{loop.m_BaseStation.Version} " +
                              $"→ top {loop.m_TopStation.Index}:{loop.m_TopStation.Version}) carries {loop.m_Chairs.Count} carriers, " +
                              $"more than its {loop.m_Length:F0} m loop holds at SkiCatalog SpacingM {def.SpacingM:0.##} m ({holds}) — " +
-                             $"the line prefab '{def.LinePrefab}' m_Spacing is below the catalog's, or the save predates a spacing change " +
-                             "(LiftRespaceSystem re-places such sections at the load); riding them all, denser than designed (logged once " +
+                             $"after the load's re-space (LiftRespaceSystem, {m_Respace.SectionsRespaced} section(s) re-placed): the line prefab " +
+                             $"'{def.LinePrefab}' m_Spacing is below the catalog's; riding them all, denser than designed (logged once " +
                              "per lift type per load)");
             }
 

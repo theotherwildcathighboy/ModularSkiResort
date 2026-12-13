@@ -215,7 +215,8 @@ namespace SkiResortMod.Systems
             if (readout)
             {
                 TrailProfile p = live.Profile;
-                m_Rating.value = LocalizedString.Id(Prefix + "RATING",
+                // "About": the spine profile's estimate while the stroke moves; the ring rater's rating once it holds still or is released
+                m_Rating.value = LocalizedString.Id(Prefix + (live.Estimate ? "RATING_ABOUT" : "RATING"),
                     ("BAND", Band(live.Band, live.Grade)), ("SD", DisplayText.Slope(live.Grade)), ("WIN", DisplayText.Length(math.min(TrailRules.GradeWindowM, p.LengthM))));
                 AddMouseTooltip(m_Rating);
                 // The drop skied (a stroke drawn uphill is skied downhill; it read "drop -232 m"), and the width

@@ -562,6 +562,48 @@ namespace SkiResortMod.Systems
             m.LookVersion++;
         }
 
+        /// <summary>Dev only (the test bridge's summer op, never a player path): the trail's snow gone at once, as the game's "Remove snow"
+        /// leaves the snow map. Made pack, natural snow (settled and as fallen), wear and ice zeroed, the guns stopped, every segment bare,
+        /// the state Closed and the open factor published (0). Without it the made pack (150-190 cm) kept a trail open in July after the op.
+        /// The clear counts as a natural read of 0 at <paramref name="frame"/> (NaturalKnown, NaturalFrame), and the system ignores every
+        /// snapshot from that frame or before (ReadAfterClear): the snow map's last readback still holds the winter snow until the next one.
+        /// Returns the deepest segment before the clear (m). The patrol keeps it closed: out of the open season a closed trail never opens
+        /// (GatedState).</summary>
+        public static float ClearSnow(TrailSnowModel m, uint frame)
+        {
+            if (m == null)
+                return 0f;
+            m.NaturalKnown = true;
+            m.NaturalFrame = frame;
+            float deepest = 0f;
+            for (int i = 0; i < m.Count; i++)
+            {
+                deepest = math.max(deepest, m.Depth(i));
+                m.Made[i] = 0f;
+                m.Natural[i] = 0f;
+                m.RawNatural[i] = 0f;
+                m.Wear[i] = 0f;
+                m.IceFrame[i] = 0;
+                m.Aux[i] = 0;
+                m.Gun[i] = RunSnowRules.PackGun.Stopped;
+                m.Flags[i] = (m.Flags[i] & ~(SegMaking | SegThawed | SegIcy)) | SegBare;
+            }
+            m.TrailGun = RunSnowRules.PackGun.Stopped;
+            m.OpenHeldHours = 0f;
+            m.MakingAreaM2 = 0f;
+            m.State = RunSnowState.Closed;
+            Measure(m, true);
+            m.State = RunSnowState.Closed;
+            Publish(m);
+            m.LookVersion++;
+            return deepest;
+        }
+
+        /// <summary>Whether a snapshot of <paramref name="snapFrame"/> may feed the trails after a ClearSnow at <paramref name="clearedAt"/>
+        /// (0 = never cleared this load): only one taken after the clear (wrap-safe), so a readback of the snow before "Remove snow" does
+        /// not lay it back.</summary>
+        public static bool ReadAfterClear(uint snapFrame, uint clearedAt) => clearedAt == 0 || (int)(snapFrame - clearedAt) > 0;
+
         /// <summary>The trail's open share and state from the segments (see the header). Sets Share (the area share the label reads),
         /// OpenShare (with the continuity walk), WorstBand, State, MeanDepthM, IcyShare and BareShare.</summary>
         public static void Measure(TrailSnowModel m, bool continuity)

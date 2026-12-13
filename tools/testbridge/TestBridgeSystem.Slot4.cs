@@ -8,7 +8,9 @@
 //   2. the climate overrides of the `climate` op (date, temperature, precipitation, cloudiness) are handed back to the simulation, so
 //      the season (ClimatePrefab.FindSeasonByTime, ClimateSystem.cs:656-661) and the temperature are the climate's own for that date.
 //   3. removeSnow: SnowSystem.DebugReset, the debug menu's "Remove snow" button (DebugSystem.cs:2291-2294, SnowSystem.cs:280-286): the
-//      reset kernel on both snow height textures. A month of summer melt in one frame.
+//      reset kernel on both snow height textures. A month of summer melt in one frame. Then the mod's own snow goes too (args
+//      runSnow:false skips it): the legacy run entries and cat track packs (`runSnow` {cm:0}) and the 1.1 trails' per-segment model
+//      (TrailSnowSystem.DevClearSnow, with its self-check: trailsCleared, trailSelfCheck in the reply).
 //   It replies the date, month, season name and temperature before and after. Citizens age across the jump (see the `time` op).
 //   The jump, the season and the snow are saved values of the city: never save after this op.
 // `ledgerAdd` {lessonIncome (credits, > 0), sign (an entity index of a Welcome Sign, default the first live sign)}: the short money form
@@ -98,8 +100,38 @@ namespace SkiTestBridge
                     Mod.Log.Warn($"summer: the run snow could not be set to the summer state: {e.Message}");
                 }
             }
+            // The 1.1 trails keep their snow in their own per-segment model (TrailSnowSystem), not in m_RunSnow: clear it too, so they read
+            // closed in July (TrailSnowSystem.DevClearSnow: made pack and natural snow to 0, Closed, written through, then its self-check
+            // reads every trail back through GetRunSnow, the saved buffer and the open bit). -1 = not run.
+            int trailsCleared = -1, trailDeepestCm = -1, trailFaults = -1;
+            string trailDetail = "";
+            if (setRunSnow)
+            {
+                try
+                {
+                    Type tsType = FindTypeByName("SkiResortMod.Systems.TrailSnowSystem")
+                        ?? throw new InvalidOperationException("TrailSnowSystem not found (the mod is older than 1.1)");
+                    object ts = World.GetExistingSystemManaged(tsType)
+                        ?? throw new InvalidOperationException("TrailSnowSystem is not registered");
+                    MethodInfo clear = tsType.GetMethod("DevClearSnow", Slot4Flags)
+                        ?? throw new InvalidOperationException("TrailSnowSystem has no DevClearSnow (the mod's seam changed: update this op)");
+                    object[] a = { 0, 0, null };
+                    trailsCleared = (int)clear.Invoke(ts, a);
+                    trailDeepestCm = (int)a[0];
+                    trailFaults = (int)a[1];
+                    trailDetail = (string)a[2] ?? "";
+                }
+                catch (Exception e)
+                {
+                    trailDetail = e.InnerException?.Message ?? e.Message;
+                    Mod.Log.Warn($"summer: the trails' snow could not be cleared: {trailDetail}");
+                }
+            }
             Mod.Log.Info($"summer: advanced {days} game day(s) (months) from month {fromMonth + 1} to {toMonth + 1}, climate overrides off, " +
-                         $"snow removed {reset}, mod run snow set to 0 cm ({runEntries} run entr(ies), {trackPacks} cat track pack(s); -1 = not set). Never save after this op.");
+                         $"snow removed {reset}, mod run snow set to 0 cm ({runEntries} run entr(ies), {trackPacks} cat track pack(s); -1 = not set), " +
+                         $"{trailsCleared} trail(s) cleared (deepest {trailDeepestCm} cm before), trail self-check " +
+                         (trailFaults == 0 ? "pass" : trailFaults < 0 ? "not run" : $"FAIL on {trailFaults}") +
+                         (trailDetail.Length > 0 ? $" ({trailDetail})" : "") + ". Never save after this op.");
             return new JObject
             {
                 ["before"] = before,
@@ -108,6 +140,14 @@ namespace SkiTestBridge
                 ["runSnowSet"] = runEntries >= 0,
                 ["runEntries"] = runEntries,
                 ["trackPacks"] = trackPacks,
+                ["trailsCleared"] = trailsCleared,
+                ["trailDeepestCmBefore"] = trailDeepestCm,
+                ["trailSelfCheck"] = new JObject
+                {
+                    ["pass"] = trailFaults == 0,
+                    ["failures"] = trailFaults,
+                    ["detail"] = trailDetail,
+                },
                 ["after"] = CalendarState(),
                 ["note"] = "the season shows in the climate after the next sim frames; never save after this op",
             };

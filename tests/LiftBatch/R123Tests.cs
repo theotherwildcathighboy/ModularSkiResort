@@ -564,8 +564,41 @@ namespace LiftBatch
                         "Hand / Board no longer seat a rider with an identity Relative (the walker's body = the carrier's heading)");
             if (mesh != null)
                 s_Check(mesh.Contains("long axis on CS2 +Z"), W, "skier_gear.py no longer states the meshes' +z long axis");
+            CarryMeshAxis(W);
             Report.Add($"CARRY 16 headings: the pair along the walk within {worstPlan:F4} deg, nose down {BootWalkRules.SkisCarryPitchDeg:F0} deg, " +
                        $"top sheet to the right ({worstSide:F3}), a board along the walk within {worstBoard:F4} deg");
+        }
+
+        /// <summary>CARRY-MESH (the sideways carry): the IMPORTED carry bundle's long axis, from its mesh prefab's bounds in
+        /// gamedata-mirror (not the authoring script's word), is mesh +z with the nose at +z (the boot point sits 0.45 L from the tail, so
+        /// the tip side is the longer one), and CarryRotation puts that axis along the walk, nose ahead and down: the intended pose is
+        /// along the walk on the right shoulder, not across it.</summary>
+        private static void CarryMeshAxis(string w)
+        {
+            string mesh = Read("gamedata-mirror/ImportedData/c030ee3ff256df91/SkiSkierSkisCarryA/SkiSkierSkisCarryA Mesh_59d02518dc363e81f1ebfdbbc347d6e5.Prefab", w);
+            string prefab = Read("gamedata-mirror/ImportedData/SkiSkierSkisCarry/SkiSkierSkisCarry.Prefab", w);
+            string cid = Read("gamedata-mirror/ImportedData/c030ee3ff256df91/SkiSkierSkisCarryA/SkiSkierSkisCarryA Mesh_59d02518dc363e81f1ebfdbbc347d6e5.Prefab.cid", w);
+            if (mesh == null || prefab == null || cid == null)
+                return;
+            s_Check(prefab.Contains("CID:" + cid.Trim()), w, "SkiSkierSkisCarry no longer uses the SkiSkierSkisCarryA LOD0 mesh this gate reads");
+            Match b = Regex.Match(mesh, "\"m_Bounds\"[^{]*\\{[^{]*\"min\"[^{]*\\{[^}]*\"x\":\\s*([-0-9.eE]+),\\s*\"y\":\\s*([-0-9.eE]+),\\s*\"z\":\\s*([-0-9.eE]+)[^}]*\\}" +
+                                         "[^{]*\"max\"[^{]*\\{[^}]*\"x\":\\s*([-0-9.eE]+),\\s*\"y\":\\s*([-0-9.eE]+),\\s*\"z\":\\s*([-0-9.eE]+)");
+            if (!s_Check(b.Success, w, "the carry mesh prefab has no readable m_Bounds"))
+                return;
+            float V(int g) => float.Parse(b.Groups[g].Value, System.Globalization.CultureInfo.InvariantCulture);
+            float3 min = new float3(V(1), V(2), V(3)), max = new float3(V(4), V(5), V(6)), size = max - min;
+            s_Check(size.z > 1.5f && size.z > 8f * size.x && size.z > 8f * size.y, w,
+                    $"the imported carry bundle's long axis is not mesh z (size {size.x:F3} x {size.y:F3} x {size.z:F3} m)");
+            s_Check(max.z > -min.z, w, $"the nose is not at mesh +z (z {min.z:F3}..{max.z:F3}: the tip side must be the longer)");
+            // the nose end through the carry: ahead of the walker and below the tail, along the walk in plan
+            quaternion r = BootWalkRules.CarryRotation(false, 0f);
+            float3 nose = math.mul(r, new float3(0f, 0f, max.z)), tail = math.mul(r, new float3(0f, 0f, min.z));
+            float3 along = math.normalize(nose - tail);
+            float plan = math.degrees(math.atan2(math.abs(along.x), along.z));
+            s_Check(nose.z > 0.5f && tail.z < -0.4f && nose.y < tail.y && plan < 0.1f, w,
+                    $"the carried nose is not ahead and down along the walk (nose {nose}, tail {tail}, {plan:F2} deg off in plan)");
+            Report.Add($"CARRY-MESH imported bundle {size.z:F2} m along mesh z (nose +{max.z:F2}, tail {min.z:F2}); carried nose {nose.z:F2} m ahead, " +
+                       $"{tail.y - nose.y:F2} m below the tail, {plan:F2} deg off the walk in plan");
         }
 
         private static string Read(string rel, string w)

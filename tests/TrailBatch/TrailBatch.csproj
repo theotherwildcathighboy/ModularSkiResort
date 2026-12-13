@@ -52,6 +52,7 @@
     <Compile Include="TrailR144.cs" />
     <Compile Include="TrailR146.cs" />
     <Compile Include="TrailR151.cs" />
+    <Compile Include="TrailR155.cs" />
     <Compile Include="TrailR125.cs" />
     <Compile Include="TrailR127.cs" />
     <Compile Include="TrailR129.cs" />
