@@ -337,7 +337,7 @@ namespace LiftBatch
                         if (t.IsWarm(i) && (Has(chars[i], "Hat") || Has(chars[i], "Scarf"))) hats++;
                     }
                     Report.Add($"POOL {who,-22} warm {t.WarmCount,2} / {t.Size} (rejected {rej}, no winter top {top}, no long legs {legs}; " +
-                               $"with winter boots {boots}, with a hat or scarf {hats})");
+                               $"with winter boots {boots}, with a hat or scarf {hats}; ski-ready {t.ReadyCount}: a hat, no suit trousers or shoes)");
                     check(t.WarmCount >= MinPool, W, $"{who}: only {t.WarmCount} warm characters (at least {MinPool})");
                     int noSeed = 0;
                     for (int i = 0; i < t.Size; i++)
@@ -353,6 +353,31 @@ namespace LiftBatch
                             summer++;
                     }
                     check(summer == 0, W, $"{who}: {summer} of 2,000 dressed citizens still wear a summer look");
+                    // The ski-ready rule: the riders wear the ski-ready pool (a hat, no suit trousers or shoes); every vanilla pool has at least
+                    // MinReadyPool of them, a dressed rider is ski-ready, a warm-only seed is re-dressed, a ready one is kept
+                    const string R = "outfits/R145-OUTFIT";
+                    check(t.UsesReady, R, $"{who}: {t.ReadyCount} ski-ready characters, under MinReadyPool {SkiOutfitRules.MinReadyPool}");
+                    int bare = 0, warmOnly = -1;
+                    for (int i = 0; i < t.Size; i++)
+                    {
+                        if (t.IsReady(i) != (t.IsWarm(i) && Has(chars[i], "Hat") && !Has(chars[i], "SuitPants") && !Has(chars[i], "SuitShoes")))
+                            check(false, R, $"{who}: character {i} ski-ready {t.IsReady(i)} disagrees with its meshes");
+                        if (warmOnly < 0 && t.IsWarm(i) && !t.IsReady(i))
+                            warmOnly = i;
+                    }
+                    for (int k = 0; k < 2000; k++)
+                    {
+                        uint hash = math.hash(new int2(k, n + 7));
+                        SkiOutfitRules.Decide(t, false, (ushort)(hash & 0xFFFF), false, hash, out ushort ns, out _);
+                        if (!t.IsReady(SkiOutfitRules.CharacterOf(t, ns, q)))
+                            bare++;
+                        else if (SkiOutfitRules.Decide(t, true, ns, false, hash, out _, out _) != SkiOutfitRules.Dress.Kept)
+                            check(false, R, $"{who}: a dressed rider is dressed again (not idempotent)");
+                    }
+                    check(bare == 0, R, $"{who}: {bare} of 2,000 dressed riders without a hat or in suit trousers / shoes");
+                    if (warmOnly >= 0 && SkiOutfitRules.SeedFor(t, warmOnly, q, 0, out ushort wseed))
+                        check(SkiOutfitRules.Decide(t, true, wseed, false, 12345u, out _, out int now) == SkiOutfitRules.Dress.Reseeded && t.IsReady(now), R,
+                              $"{who}: a warm rider without a hat is not re-dressed into a ski-ready one");
                 }
             }
             check(groups == 4, W, groups + " Cold groups in the fixture, not 4 (adult, child, teen, senior)");

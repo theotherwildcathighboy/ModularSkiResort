@@ -10,7 +10,11 @@
 // of SagShare x span; the carrier floor is HangM under the rope. A segment without heights (NaN) keeps the plan-only rule.
 // the station ends' footprints too (FellsInFootprint): a trunk within FootprintMarginM of the station building's geometry bounds,
 // or a crown reaching FootprintCrownClearM over them, falls; no height exemption. Before, trees stood through station walls.
-// Pure file: System.Collections.Generic, Unity.Mathematics, SkiCatalog (LiftTypeDef). Linked into tests/LiftBatch (TreeCorridorTests).
+// The load pass (Refell, LiftCorridorRefellSystem): lines built before this rule (or before the grown-crown and footprint rules) kept
+// their trees, and chairs rode through the crowns on old saves; once per load every built line gets the same rule, with the build's
+// height exemption.
+// Pure file: System.Collections.Generic, Unity.Mathematics, SkiCatalog (LiftTypeDef). Linked into tests/LiftBatch (TreeCorridorTests,
+// R145Tests).
 // The tool side (query, filter, the vanilla delete definition): LiftLineToolSystem.Trees.cs. Engine notes: EngineNotes/LiftTreeCorridor.md
 
 using System.Collections.Generic;
@@ -259,5 +263,52 @@ namespace SkiResortMod.Systems
         {
             return Fells(DistanceM(p, line), crownRadiusM, EnvelopeHalfM(d));
         }
+
+        // ---- the load pass over every built line (LiftCorridorRefellSystem) ----------------------------------------
+
+        /// <summary>The load pass's verdict for one tree. Stands: outside every corridor and footprint. Footprint / Corridor: it falls.
+        /// UnderCarriers: inside a corridor in plan, but its top stays HeightClearM under the carrier floor there (it stands, as at a
+        /// build).</summary>
+        public enum RefellVerdict : byte { Stands = 0, Footprint = 1, Corridor = 2, UnderCarriers = 3 }
+
+        /// <summary>The segments of one lift type's built lines near a tree (the line edges with their rope heights, the station stub
+        /// pieces in plan only), as the build's corridor holds them for one section.</summary>
+        public sealed class TypedLine
+        {
+            public LiftTypeDef Def;
+            public readonly List<Segment> Segments = new List<Segment>();
+        }
+
+        /// <summary>The build's rule (LiftLineToolSystem.EmitCorridorFells) for a tree against every built line at once: the station
+        /// footprints first (no height exemption), then each lift type's line: the trunk / crown rule, and the height rule against the
+        /// nearest segment of that type. A tree any line fells falls. Idempotent: a felled tree is gone, so the next load finds the
+        /// corridors clear.</summary>
+        public static RefellVerdict Refell(float2 trunk, float crownRadiusM, float topY, IReadOnlyList<Footprint> feet,
+                                           IReadOnlyList<TypedLine> lines)
+        {
+            if (feet != null)
+                for (int i = 0; i < feet.Count; i++)
+                    if (FellsInFootprint(FootprintDistanceM(trunk, feet[i]), crownRadiusM))
+                        return RefellVerdict.Footprint;
+            bool under = false;
+            if (lines != null)
+                for (int i = 0; i < lines.Count; i++)
+                {
+                    TypedLine l = lines[i];
+                    if (l?.Def == null || l.Segments.Count == 0 || !Fells(DistanceM(trunk, l.Segments), crownRadiusM, EnvelopeHalfM(l.Def)))
+                        continue;
+                    if (ClearsUnder(topY, RopeYAt(trunk, l.Segments), l.Def.HangM))
+                    {
+                        under = true;
+                        continue;
+                    }
+                    return RefellVerdict.Corridor;
+                }
+            return under ? RefellVerdict.UnderCarriers : RefellVerdict.Stands;
+        }
+
+        /// <summary>The trees one load pass fells at most (a guard: a forested map with many old lines fells a few thousand). The rest
+        /// stands until the next load, which continues.</summary>
+        public const int MaxFellPerLoad = 20000;
     }
 }

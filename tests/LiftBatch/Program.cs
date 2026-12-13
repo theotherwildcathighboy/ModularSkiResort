@@ -35,6 +35,18 @@ namespace LiftBatch
                 return s_Failures;
             }
 
+            if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "r145")
+            {
+                R145Tests.Run(Check);
+                OutfitTests.Run(Check);
+                foreach (string line in R145Tests.Report)
+                    Console.WriteLine("R145  " + line);
+                foreach (string line in OutfitTests.Report)
+                    Console.WriteLine("OUTFIT " + line);
+                Console.WriteLine("SUMMARY  LiftBatch (R145 + OF135 only) checks=" + s_Checks + " failures=" + s_Failures);
+                return s_Failures;
+            }
+
             if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "pacesim")
             {
                 PaceTests.Run(Check);
@@ -247,6 +259,9 @@ namespace LiftBatch
             R137Tests.Run(Check);   // the gondola's door holders: the riders' skis outside, boards in the aisle (GR137-*)
             R125Tests.Run(Check);   // the tram line behind its hall, its riders and summer lodge; no power and storm stops (TS125-*)
             OutfitTests.Run(Check);   // the winter outfits of our skiers (OF135-*)
+            R145Tests.Run(Check);   // chair re-space in order, the load-time tree corridor, triple poles, pace by crowd (R145Tests)
+            foreach (string line in R145Tests.Report)
+                Console.WriteLine("R145  " + line);
             foreach (string line in OutfitTests.Report)
                 Console.WriteLine("OUTFIT " + line);
             foreach (string line in R115Tests.Report)

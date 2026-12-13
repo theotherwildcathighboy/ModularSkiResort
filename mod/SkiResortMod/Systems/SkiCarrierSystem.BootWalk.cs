@@ -1207,9 +1207,87 @@ namespace SkiResortMod.Systems
               .Append(FormattableString.Invariant($",\"maxS\":{maxS:F1},\"maxLen\":{maxLen:F1},\"routeMs\":{m_WalkRouteMs:F3}"))
               .Append(",\"routes\":").Append(m_BootRoutes.Count).Append(",\"routesOk\":").Append(ok).Append(",\"routesBlocked\":").Append(blocked)
               .Append(",\"carry\":\"shoulder\"")
+              .Append(",\"facing\":").Append(WalkFacingJson())
               .Append(",\"rows\":[").Append(rows).Append("],\"riders\":").Append(m_Riders.DevBootWalkJson()).Append(',').Append(BootWalkCounters().TrimStart(','))
               .Append('}');
             return sb.ToString();
+        }
+
+        /// <summary>The 12-12 check saw walkers whose carried skis lay across the shoulders. The walk writes the gear at the carrier's
+        /// heading x CarryRotation (the CARRY gate); this measures, per drawn walker, what the screen shows: the yaw of the body's drawn
+        /// transform, the carried pair's long axis and the carrier's heading, the body's ride activity and its walk clip slot. A body
+        /// off the carrier or a pair off the body names the faulty half. Dev only (bridge op skier walk, "facing").</summary>
+        private string WalkFacingJson()
+        {
+            EntityManager em = EntityManager;
+            int drawn = 0, bodyOff = 0, gearOff = 0, notStanding = 0, noWalkClip = 0;
+            float maxBody = 0f, maxGear = 0f;
+            var rows = new StringBuilder();
+            int shown = 0;
+            for (int i = 0; i < m_States.Length; i++)
+            {
+                CarrierState c = m_States[i];
+                if (c.Phase != PhaseWalk || (c.Flags & FlagWalkHidden) != 0 || c.Body == Entity.Null || !em.Exists(c.Body) ||
+                    !em.TryGetComponent(c.Body, out InterpolatedTransform body) || !em.TryGetComponent(c.Carrier, out InterpolatedTransform carrier) ||
+                    !em.TryGetComponent(c.Body, out CullingInfo ci) || ci.m_CullingIndex == 0)
+                    continue;
+                drawn++;
+                float yc = YawDeg(math.mul(carrier.m_Rotation, new float3(0f, 0f, 1f)));
+                float yb = YawDeg(math.mul(body.m_Rotation, new float3(0f, 0f, 1f)));
+                float db = math.abs(DeltaDeg(yb, yc));
+                float dg = -1f;
+                if (c.Gear != Entity.Null && em.Exists(c.Gear) && em.TryGetComponent(c.Gear, out InterpolatedTransform gear))
+                {
+                    // the pair's long axis in the gear's own frame: CarryRotation maps +z (the mesh's nose) to the walk; a board is
+                    // symmetric, so its axis counts either way
+                    float3 axis = math.mul(gear.m_Rotation, math.mul(math.conjugate(c.Line.Board == SkiCarrierRules.BoardNone ? CarryRot(false) :
+                        CarryRot(true, c.Line.Board)), new float3(0f, 0f, 1f)));
+                    dg = math.abs(DeltaDeg(YawDeg(axis), yc));
+                    if (c.Line.Board != SkiCarrierRules.BoardNone)
+                        dg = math.min(dg, 180f - dg);
+                    maxGear = math.max(maxGear, dg);
+                    if (dg > 30f)
+                        gearOff++;
+                }
+                maxBody = math.max(maxBody, db);
+                if (db > 30f)
+                    bodyOff++;
+                byte act = em.TryGetComponent(c.Body, out RidePassengerAnimation ride) ? ride.m_Activity : (byte)255;
+                if (act != (byte)ActivityType.Standing)
+                    notStanding++;
+                int body0 = -9, body0i = -9, body1 = -9;
+                float w = -1f;
+                if (em.TryGetBuffer(c.Body, true, out DynamicBuffer<Animated> anims) && anims.Length > 0)
+                {
+                    body0 = anims[0].m_ClipIndexBody0;
+                    body0i = anims[0].m_ClipIndexBody0I;
+                    body1 = anims[0].m_ClipIndexBody1;
+                    w = anims[0].m_Interpolation;
+                    if (body0i < 0 || w < 0.99f)
+                        noWalkClip++;
+                }
+                if (shown < 12 && (db > 30f || dg > 30f || shown < 4))
+                {
+                    rows.Append(shown > 0 ? "," : "").Append(FormattableString.Invariant(
+                        $"{{\"body\":\"{c.Body.Index}:{c.Body.Version}\",\"home\":{(c.WalkKind == WalkHome ? "true" : "false")},\"board\":{c.Line.Board},\"carrierYaw\":{yc:F0},\"bodyOff\":{db:F0},\"gearOff\":{dg:F0},\"activity\":{act},\"body0\":{body0},\"body0I\":{body0i},\"body1\":{body1},\"w\":{w:F2}}}"));
+                    shown++;
+                }
+            }
+            return FormattableString.Invariant(
+                $"{{\"drawn\":{drawn},\"bodyOff30\":{bodyOff},\"maxBodyOff\":{maxBody:F0},\"gearOff30\":{gearOff},\"maxGearOff\":{maxGear:F0},\"notStanding\":{notStanding},\"noWalkClip\":{noWalkClip},\"rows\":[{rows}]}}");
+        }
+
+        private static quaternion CarryRot(bool board, byte role = 0) =>
+            BootWalkRules.CarryRotation(board, board ? SkiCarrierRules.BoardMeshYawRad(role, SkiStance.BoardFlip) : 0f);
+
+        private static float YawDeg(float3 v) => math.degrees(math.atan2(v.x, v.z));
+
+        private static float DeltaDeg(float a, float b)
+        {
+            float d = (a - b) % 360f;
+            if (d > 180f) d -= 360f;
+            if (d < -180f) d += 360f;
+            return d;
         }
 
         private string BootWalkCounters() =>

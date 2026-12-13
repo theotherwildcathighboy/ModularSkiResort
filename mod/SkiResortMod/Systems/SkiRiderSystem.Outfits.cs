@@ -89,11 +89,12 @@ namespace SkiResortMod.Systems
                             continue;
                         }
                         tables++;
-                        sb.Append(tables == 1 ? "" : ", ").Append(e.Name).Append(' ').Append(e.Table.WarmCount).Append('/').Append(e.Table.Size);
+                        sb.Append(tables == 1 ? "" : ", ").Append(e.Name).Append(' ').Append(e.Table.WarmCount).Append('/').Append(e.Table.Size)
+                          .Append(e.Table.UsesReady ? $" ({e.Table.ReadyCount} ski-ready)" : $" ({e.Table.ReadyCount} ski-ready, too few: warm rule)");
                     }
                 }
                 Mod.Log.Info($"Riders [outfits]: {tables} human prefab(s) with a winter set, {none} without one; warm pool per prefab " +
-                             $"(warm / Cold set): {(tables > 0 ? sb.ToString() : "none")}; " +
+                             $"(warm / Cold set, the ski-ready characters a rider wears: a hat, no suit trousers or shoes): {(tables > 0 ? sb.ToString() : "none")}; " +
                              FormattableString.Invariant($"{SkiWaitProbe.Ms(t0):F2} ms on the loading screen"));
             }
             catch (Exception e)
@@ -373,14 +374,15 @@ namespace SkiResortMod.Systems
                 }
                 sb.Append(",\"winterSet\":true,\"blockStart\":").Append(t.Target).Append(",\"size\":").Append(t.Size).Append(",\"warm\":").Append(t.WarmCount)
                   .Append(",\"rejected\":").Append(rej).Append(",\"noWarmTop\":").Append(torso).Append(",\"noLongLegs\":").Append(legs)
-                  .Append(",\"totalWeight\":").Append(t.TotalWeight);
+                  .Append(",\"totalWeight\":").Append(t.TotalWeight).Append(",\"ready\":").Append(t.ReadyCount)
+                  .Append(",\"usesReady\":").Append(t.UsesReady ? "true" : "false");
                 if (detail)
                 {
                     sb.Append(",\"characters\":[");
                     for (int i = 0; i < t.Size; i++)
                     {
                         sb.Append(i == 0 ? "" : ",").Append("{\"i\":").Append(i).Append(",\"verdict\":\"").Append(t.Verdicts[i]).Append("\",\"why\":\"")
-                          .Append(Esc(t.Why[i])).Append("\",\"weight\":").Append(t.Weights[i]).Append(",\"meshes\":\"").Append(Esc(e.Meshes[i]))
+                          .Append(Esc(t.Why[i])).Append("\",\"weight\":").Append(t.Weights[i]).Append(",\"ready\":").Append(t.IsReady(i) ? "true" : "false").Append(",\"meshes\":\"").Append(Esc(e.Meshes[i]))
                           .Append("\",\"overlays\":\"").Append(Esc(e.Overlays[i])).Append("\"}");
                     }
                     sb.Append(']');
@@ -393,7 +395,7 @@ namespace SkiResortMod.Systems
               .Append(",\"atBoard\":").Append(m_DressBoard).Append(",\"atAdoption\":").Append(m_DressAdopt).Append('}');
 
             // the riders now: the table's riders and the skiers on ski carriers (runs, boot walks)
-            int total = 0, human = 0, cold = 0, warm = 0, inSeason = 0, drawn = 0, match = 0, mismatch = 0;
+            int total = 0, human = 0, cold = 0, warm = 0, ready = 0, inSeason = 0, drawn = 0, match = 0, mismatch = 0;
             var misses = new StringBuilder();
             var bodies = new List<(Entity body, Entity station)>();
             foreach (Rider r in m_Riders.Values)
@@ -420,6 +422,8 @@ namespace SkiResortMod.Systems
                 int predicted = SkiOutfitRules.CharacterOf(e.Table, s.m_Seed, query);
                 if (e.Table.IsWarm(predicted))
                     warm++;
+                if (e.Table.IsDressed(predicted))
+                    ready++;   // the pick the dress rule wants (ski-ready, or warm on a warm-rule table)
                 if (em.HasComponent<Unspawned>(body) || !em.HasBuffer<MeshGroup>(body))
                     continue;
                 DynamicBuffer<MeshGroup> groups = em.GetBuffer<MeshGroup>(body, true);
@@ -446,6 +450,8 @@ namespace SkiResortMod.Systems
               .Append(",\"cold\":").Append(cold).Append(",\"warmPick\":").Append(warm)
               .Append(",\"coldShare\":").Append((human > 0 ? (double)cold / human : 0.0).ToString("F3", inv))
               .Append(",\"warmShare\":").Append((human > 0 ? (double)warm / human : 0.0).ToString("F3", inv))
+              .Append(",\"dressedPick\":").Append(ready)
+              .Append(",\"dressedShare\":").Append((human > 0 ? (double)ready / human : 0.0).ToString("F3", inv))
               .Append(",\"drawn\":").Append(drawn).Append(",\"drawnMatch\":").Append(match).Append(",\"drawnMismatch\":").Append(mismatch)
               .Append("},\"mismatches\":[").Append(misses).Append("]}");
             return sb.ToString();

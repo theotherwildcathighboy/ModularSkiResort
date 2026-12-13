@@ -648,7 +648,8 @@ namespace SkiResortMod.Systems
                                  $"{m_LateRideRefused} sent home from a line whose ride would end past closing + grace, {m_OffAtBase} off at the base (coming down); latest deadline " +
                                  $"{LatestDeadlineText(now)}; walking groups: {m_GroupSkipped} passed over at the intercept (per pass; census: {CensusText()}), {m_GroupReleased} released " +
                                  $"from custody; {m_DisembarkHealed} riders healed of Disembarking, {m_AssertBreaches} custody breaches; " +
-                                 $"{m_BacklogPasses} line passes over budget (carried to the next frame); {PartyText()}; {BootWalkText()}{LunchText()} at frame {now}");
+                                 $"{m_BacklogPasses} line passes over budget (carried to the next frame); {PartyText()}; {BootWalkText()}{LunchText()}; " +
+                                 $"load gate: {m_GateMoves} skated up, {m_GateFallbacks} boarded without reaching the gate; {LinesNowText(now)} at frame {now}");
                 else
                     LogAfterFrame(DayLineShort(head, now));
             }
@@ -713,6 +714,33 @@ namespace SkiResortMod.Systems
                 Nonzero(sb, m_LunchStuck, "left to the heal");
             }
             return sb.Append(" at frame ").Append(now).ToString();
+        }
+
+        /// <summary>Where the riders of every line are now (diagnostics on, hourly): ready in a corral (drawn, or hidden past the drawn
+        /// slots or at the gate budget), not ready yet (a hidden run down or walk, the line's "on the way"), on the carriers. The 12-12 check
+        /// saw empty corrals at peak while chairs carried 13-23 riders: a lift loaded to a few percent of its capacity queues nobody
+        /// (the chairs take each rider within seconds), so this line separates "nobody waits" from "riders wait unseen".</summary>
+        private string LinesNowText(uint now)
+        {
+            int ready = 0, drawn = 0, waiting = 0, chairs = 0;
+            EntityManager em = EntityManager;
+            foreach (Rider r in m_Riders.Values)
+            {
+                if (r.State == CustodyState.Chair)
+                    chairs++;
+                else if (r.State == CustodyState.Line && !r.Leaving)
+                {
+                    if (!SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
+                    {
+                        waiting++;
+                        continue;
+                    }
+                    ready++;
+                    if (RiderLive(r) && !em.HasComponent<Unspawned>(r.Body))
+                        drawn++;
+                }
+            }
+            return $"lines now: {ready} ready in line ({drawn} drawn, {ready - drawn} hidden), {waiting} not ready yet (on the way), {chairs} on the carriers";
         }
 
         private static void Nonzero(System.Text.StringBuilder sb, int value, string what)
