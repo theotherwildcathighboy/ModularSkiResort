@@ -20,14 +20,17 @@
  * a click on the open row's header folds it (hubRules.pickFolds; no camera
  * fly), and a view switch (this view unmounts) folds a picked lift, as the Overview closes its Sync card.
  */
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
-import { LIFT_FEED, NULL_ENTITY, entityId, hubTriggers, liftLine$, liftRiders$, lifts$, problems$, resortLive$, resorts$, selectedResort$, skiDay$ } from "../bindings";
+import { LIFT_FEED, LIFT_STATUS, NULL_ENTITY, entityId, hubTriggers, liftLine$, liftRiders$, lifts$, problems$, resortLive$, resorts$, selectedResort$, skiDay$ } from "../bindings";
 import type { LiftRiderCount, LiftRidersState, LiftRow, ProblemRow } from "../bindings";
 import { useT } from "../l10n";
-import { liftFactsOf, liftKey, liftTypesOf, liftsCapacitySum, liveOf, loneStations, partnerPlaced, pickFolds, rodeToday, skiDayOf, todaySummer } from "./hubRules";
+import {
+  capacityInRiders, liftFactsOf, liftKey, liftRowShown, liftTypesOf, liftWaitRowShown, liftsCapacitySum, liveOf, loneStations, partnerPlaced, pickFolds, rodeToday,
+  skiDayOf, todaySummer, waitMinutes,
+} from "./hubRules";
 import { NO_FOCUS, editLift$, focused$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_STATUS_TEXT, LIFT_TYPE } from "./hubText";
 import { LiftLine2, liftId } from "./LiftTable";
@@ -70,6 +73,10 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
   const whyOf = useMemo(() => byBase(riders, (c) => (c.closedWhy > 0 ? c.closedWhy : 0)), [riders]);
   // why a lift gets no riders (LiftRiderCount.feed), by base station; only the two "no riders" reasons are kept
   const feedOf = useMemo(() => byBase(riders, (c) => (c.feed === LIFT_FEED.NoWayIn || c.feed === LIFT_FEED.OnlyFromUnfed ? c.feed : 0)), [riders]);
+  // the live wait at each base station (LiftRiderCount.waitS: skiers in line x 3600 / capacity, seconds at 1x), 0 = none or unknown
+  const waitOf = useMemo(() => byBase(riders, (c) => (c.waitS > 0 ? c.waitS : 0)), [riders]);
+  // the rows that name their wait now (hubRules.liftWaitRowShown: on at 5 min, off below 4): the last answer is kept per base station
+  const waitShown = useRef<Set<string>>(new Set());
   // StableWidth samples for the type words: every known type, so a row's cell never changes width
   const allTypeWords = useMemo(() => Object.keys(LIFT_TYPE).map((k) => t(LIFT_TYPE[k])), [t]);
   const onPick = useCallback((row: LiftRow) => {
@@ -99,6 +106,22 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
     return m;
   }, [problems, liftRows, selected]);
   const capacity = liftsCapacitySum(lifts);
+  const capacityRiders = capacityInRiders(lifts, summer);   // a summer total of trams only reads riders/h
+  // each running lift's wait in whole minutes while it is long (0 = not shown). A lift that takes no riders shows none.
+  const waitMinOf = new Map<string, number>();
+  const shownBefore = waitShown.current;
+  const shownNow = new Set<string>();
+  for (const l of lifts) {
+    if (!l || !l.hasBase) continue;
+    const id = entityId(l.entity);
+    const running = liftRowShown(l.status, whyOf.get(id) ?? 0).status === LIFT_STATUS.Running && l.capacityPerHour >= 0;
+    const w = running ? waitOf.get(id) ?? 0 : 0;
+    if (liftWaitRowShown(shownBefore.has(id), w)) {
+      shownNow.add(id);
+      waitMinOf.set(id, waitMinutes(w));
+    }
+  }
+  waitShown.current = shownNow;
   // Lone stations pair across rows (the census never puts both on one row)
   const lone = loneStations(lifts);
   const typeWords = liftTypesOf(lifts).length >= 2 ? allTypeWords : null;
@@ -158,6 +181,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
                 typeWords={typeWords}
                 summer={summer}
                 rodeToday={rode}
+                waitMin={l.hasBase ? waitMinOf.get(entityId(l.entity)) ?? 0 : 0}
                 facts={factsByName.get(l.name)}
                 focused={id === focusedId}
                 renaming={seen === 0 && id === renaming}
@@ -181,7 +205,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
       {/* One total on the surface. The total length is a row of its tooltip (Finances' Lifts row names it too). */}
       <InfoLine
         label={t(HUB_LOC.liftsTotalCapacity)}
-        value={capacity >= 0 ? <LocText entry={HUB_FMT.capacityValue} args={{ CAP: numArg(capacity, Unit.Integer) }} /> : "–"}
+        value={capacity >= 0 ? (capacityRiders ? <LocText entry={HUB_FMT.capacityValueRiders} args={{ CAP: numArg(capacity, Unit.Integer) }} /> : <LocText entry={HUB_FMT.capacityValue} args={{ CAP: numArg(capacity, Unit.Integer) }} />) : "–"}
         tip={<TipLines lines={[
           t(HUB_LOC.liftsTotalCapacityTip),
           { label: t(HUB_LOC.liftsTotalLength), value: row ? <Num value={row.liftLengthM} unit={Unit.Length} /> : "–" },

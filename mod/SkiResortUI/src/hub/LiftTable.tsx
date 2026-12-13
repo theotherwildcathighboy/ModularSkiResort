@@ -81,7 +81,7 @@ export function liftTypeWord(row: LiftRow, t: Translate): string | null {
   return e ? t(e) : null;
 }
 
-function liftTip(row: LiftRow, partner: boolean, feed: number, t: Translate, imperial: boolean, facts: readonly ProblemRow[] | undefined): JSX.Element {
+function liftTip(row: LiftRow, partner: boolean, feed: number, t: Translate, imperial: boolean, facts: readonly ProblemRow[] | undefined, summer: boolean): JSX.Element {
   const straight = row.alignKnown &&
     Math.abs(row.alignOffsetM) <= ALIGN_TOLERANCE_M && Math.abs(row.alignYawDeg) <= ALIGN_TOLERANCE_DEG;
   const complete = row.state === LIFT_STATE.Running || row.state === LIFT_STATE.Static;
@@ -111,7 +111,7 @@ function liftTip(row: LiftRow, partner: boolean, feed: number, t: Translate, imp
         {
           label: t(HUB_LOC.liftCapacity),
           value: row.capacityPerHour >= 0
-            ? <LocText entry={HUB_FMT.capacityValue} args={{ CAP: numArg(row.capacityPerHour, Unit.Integer) }} /> : "–",
+            ? (summer && row.type === "tram" ? <LocText entry={HUB_FMT.capacityValueRiders} args={{ CAP: numArg(row.capacityPerHour, Unit.Integer) }} /> : <LocText entry={HUB_FMT.capacityValue} args={{ CAP: numArg(row.capacityPerHour, Unit.Integer) }} />) : "–",   // riders in summer, as the row says
         },
         <LocText key="ct" entry={HUB_FMT.liftCapacityTip} args={{ SEATS, SPEED }} />,
         { label: t(HUB_LOC.liftRuns), value: <Num value={row.runsServed} unit={Unit.Integer} /> },
@@ -154,6 +154,8 @@ export interface LiftLineProps {
   summer: boolean;
   /** The area had lift rides in today's ski day (hubRules.rodeToday): a lift closed for the night then reads "Last ride", else "Opens" */
   rodeToday: boolean;
+  /** the lift's live wait in whole minutes while it runs and the wait is long (LiftsView: hubRules.liftWaitRowShown), else 0 */
+  waitMin: number;
   /** The lift's geometry facts (hubRules.liftFactsOf), lines of its tooltip; undefined = none */
   facts: readonly ProblemRow[] | undefined;
   focused: boolean;
@@ -164,7 +166,7 @@ export interface LiftLineProps {
   onRenameClose: () => void;
 }
 
-function LiftLine2Impl({ row, partner, t, words, why, feed, typeWords, summer, rodeToday, facts, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
+function LiftLine2Impl({ row, partner, t, words, why, feed, typeWords, summer, rodeToday, waitMin, facts, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
   // "Closes HH:MM" while it takes riders, "Last ride" after it closed today, "Opens" before the first chair (hubRules.liftClock)
   const clock = liftClock(row, why, rodeToday);
   const twelve = useTwelveHour();   // a hook: called on every render
@@ -203,13 +205,16 @@ function LiftLine2Impl({ row, partner, t, words, why, feed, typeWords, summer, r
   return (
     <div className={cx(styles.liftRow2, focused && styles.runRowFocused)}>
       <div className={styles.liftLine1}>
-        <RowShell renaming={renaming} flyClass={styles.liftFly} tip={renaming ? null : liftTip(row, partner, feed, t, imperial, facts)} onPick={() => onPick(row)}
+        <RowShell renaming={renaming} flyClass={styles.liftFly} tip={renaming ? null : liftTip(row, partner, feed, t, imperial, facts, summer)} onPick={() => onPick(row)}
           penLines={[t(HUB_LOC.rename), t(HUB_LOC.liftNameTip), t(HUB_LOC.renameTip)]} onPen={() => onPen(row)}>
           {inner}
         </RowShell>
       </div>
       <div className={styles.liftLine2}>
         <div className={cx(styles.liftLine2Main, noRiders && styles.liftWordWarn)}><Line2Text row={row} partner={partner} feed={feed} why={why} summer={summer} t={t} /></div>
+        {waitMin > 0 && (
+          <div className={styles.liftLastRide}><LocText entry={HUB_FMT.liftWaitRow} args={{ MIN: numArg(waitMin, Unit.Integer) }} /></div>
+        )}
         {clock && clockTime && (
           <div className={styles.liftLastRide}>
             {/* "Last ride" while it runs too: the boards' word for the last chair */}

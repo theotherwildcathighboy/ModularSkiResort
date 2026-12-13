@@ -155,6 +155,7 @@ export const PROBLEM = {
   HazardClosed: 33,  // contract 88: trails the avalanche danger closed (sev 1). Uses `count`. `subject` = null; the row opens the run list
   HazardDebris: 34,  // contract 88: trails a slide buried (sev 1). Uses `count`
   LiftNoRiders: 35,  // A running lift no skier can reach (sev 2 no way in, 1 only from lifts without riders). `detail` = LIFT_FEED. `subject` = its base station
+  LiftLongLine: 36,  // a running lift whose line wait held long (sev 1). `detail` = the wait in whole minutes at 1x. `subject` = its base station
 } as const;
 
 /** ProblemRow.detail of PROBLEM.SkiDaysCannotReach (contract 55): C# SkiDayRules.ReachCause, the cause that holds at least half of

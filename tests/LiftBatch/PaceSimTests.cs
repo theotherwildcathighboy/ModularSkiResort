@@ -128,6 +128,13 @@ namespace LiftBatch
                     Add("DQ 1100", 1100f, 5.0f, dq, 4, 2);
                     Add("DQ 1000", 1000f, 5.0f, dq, 4, 3);
                     break;
+                case "typical2":   // the typical area with a second green fixed grip beside the first
+                    Add("FG 500", 500f, 2.5f, fgSpacing, 3, 1);
+                    Add("FG 500 b", 500f, 2.5f, fgSpacing, 3, 1);
+                    Add("DQ 900", 900f, 5.0f, dq, 4, 2);
+                    Add("DQ 1100", 1100f, 5.0f, dq, 4, 2);
+                    Add("DQ 1000", 1000f, 5.0f, dq, 4, 3);
+                    break;
                 default:
                     Add("FG 300", 300f, 2.5f, fgSpacing, 3, 1);
                     Add("FG 450", 450f, 2.5f, fgSpacing, 3, 2);
@@ -483,6 +490,10 @@ namespace LiftBatch
             // The same crowd at the shipped 9.5 m pitch, for the 9.5 m vs 15 m table
             Report.Add(Row(Avg("corwen", true, MixAdult, "adult", 1000, 9.5f)));
             Report.Add(Row(Avg("typical", true, MixAdult, "adult", 1000, 9.5f)));
+            // the long-line lever. The typical area's crowd of 1,000 at the 15 m fixed grip, with and without a second green fixed grip.
+            Result lineOne = Avg("typical", true, MixAdult, "adult", 1000, 15f);
+            Result lineTwo = Avg("typical2", true, MixAdult, "adult", 1000, 15f);
+            Report.Add(Row(lineTwo));
 
             // PD-1
             s_Check(typicalNew.LapsMean >= 3.0 && typicalNew.LapsMean <= 4.6, "pacesim/PD-1",
@@ -506,6 +517,12 @@ namespace LiftBatch
                                         $"past closing, {p.New.RidesPastEnd} rides past the end, {p.New.OnHillLate} on the hill after 22:00");
             // PD-5
             s_Check(typicalNew.MeanWaitMin < 20.0, "pacesim/PD-5", $"typical area: mean wait {typicalNew.MeanWaitMin:F1} game minutes");
+            // PD-6 (r141): a second lift of the same band shortens the lines (the hub's long-line lever line "add a lift beside it")
+            // (the mean moves less: the blue lift beside them is full too. Measured: mean 41.5 -> 34.4, p95 185 -> 98, peak line 310 -> 175)
+            s_Check(lineTwo.MeanWaitMin < 0.9 * lineOne.MeanWaitMin && lineTwo.P95WaitMin < 0.7 * lineOne.P95WaitMin &&
+                    lineTwo.PeakLine < 0.7 * lineOne.PeakLine, "pacesim/PD-6",
+                    $"1,000 skiers, 15 m: wait mean {lineOne.MeanWaitMin:F1} p95 {lineOne.P95WaitMin:F1} peak line {lineOne.PeakLine} with one green lift, " +
+                    $"{lineTwo.MeanWaitMin:F1} / {lineTwo.P95WaitMin:F1} / {lineTwo.PeakLine} with two: the long lines are not shorter");
         }
     }
 }
