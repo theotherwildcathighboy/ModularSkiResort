@@ -550,8 +550,9 @@ def gd_seam_case():
           and abs(LT.GD_HANGER_COL[1]["z0"] + gd8["hang_m"]) < 1e-9,
           f"GD hanger column: grip top +{gd8['grip_top_above_rope_m']}, body half "
           f"{max(abs(v) for v in gd8['bounds_lat_m'])}, underside -{gd8['hang_m']} == carriers gd8")
-    stalk = max(max(abs(dy[0]), abs(dy[1])) for n, _x, dy, _dz, _a in TT.CARRIER_GD if n != "body")
-    low = min(dz[0] for n, _x, _dy, dz, _a in TT.CARRIER_GD if n != "body")
+    below = ("body", "holders", "gear")     # r137: the holders and their skis sit in the body column, under the hanger
+    stalk = max(max(abs(dy[0]), abs(dy[1])) for n, _x, dy, _dz, _a in TT.CARRIER_GD if n not in below)
+    low = min(dz[0] for n, _x, _dy, dz, _a in TT.CARRIER_GD if n not in below)
     check(abs(LT.GD_HANGER_COL[0]["half"] - stalk) < 1e-9 and abs(LT.GD_HANGER_COL[0]["z0"] - low) < 1e-9,
           f"GD hanger column half {LT.GD_HANGER_COL[0]['half']} / bottom {LT.GD_HANGER_COL[0]['z0']} == "
           f"tram_tower.CARRIER_GD hanger boxes |dy| {stalk} / dz {low}")

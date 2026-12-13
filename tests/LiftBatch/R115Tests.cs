@@ -1,6 +1,6 @@
 // The riders' gear off the runs and the skiers' poles (RiderGearRules, SkiRiderGearSystem). Where-tags `gear/GR115-*`.
 // - GR115-NUMS    RiderGearRules' numbers against the generators (assets/blender/skier_gear.py, lift_chair.py, read as text).
-// - GR115-MODE    who wears gear: chairs (triple, quad) and the line; never a cabin, the tram, the hold anchor, a lunch seat, hidden,
+// - GR115-MODE    who wears gear: chairs (triple, quad), the line and the gondola cabin (r137); never the tram, the hold anchor, a lunch seat, hidden,
 //                 leaving, a season-closed lift or an unknown lift type.
 // - GR115-SEAT    every seat of the fixed-grip triple and the detachable quad, every mix of skiers / regular / goofy boarders, an adult or
 //                 a child: the gear clears the chair (plank, cushions, back, armrests; pan, cushions, lap bar and arms, foot stems,
@@ -303,7 +303,7 @@ namespace LiftBatch
             s_Check(RiderGearRules.ModeFor(SkiCustodyRules.KindChair, "fixedGrip", false, false, false) == RiderGearRules.ModeFixedGrip, W, "triple");
             s_Check(RiderGearRules.ModeFor(SkiCustodyRules.KindChair, "detachable", false, false, false) == RiderGearRules.ModeDetachable, W, "quad");
             s_Check(RiderGearRules.ModeFor(SkiCustodyRules.KindLineAnchor, null, false, false, false) == RiderGearRules.ModeLine, W, "line");
-            s_Check(RiderGearRules.ModeFor(SkiCustodyRules.KindCabin, "gondola", false, false, false) == RiderGearRules.ModeNone, W, "gondola: hidden gear");
+            s_Check(RiderGearRules.ModeFor(SkiCustodyRules.KindCabin, "gondola", false, false, false) == RiderGearRules.ModeCabin, W, "gondola: the holders (r137, GR137-MODE)");
             s_Check(RiderGearRules.ModeFor(SkiCustodyRules.KindCarriage, "tram", false, false, false) == RiderGearRules.ModeNone, W, "tram: hidden gear");
             s_Check(RiderGearRules.ModeFor(SkiCustodyRules.KindHoldingAnchor, null, false, false, false) == RiderGearRules.ModeNone, W, "hold anchor");
             s_Check(RiderGearRules.ModeFor(SkiCustodyRules.KindDeckSeat, null, false, false, false) == RiderGearRules.ModeNone, W, "lunch seat");

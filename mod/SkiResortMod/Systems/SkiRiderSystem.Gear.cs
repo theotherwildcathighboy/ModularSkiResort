@@ -1,6 +1,6 @@
 // SkiRiderSystem.Gear.cs: which riders in custody wear their gear off the runs, for SkiRiderGearSystem (RiderGearRules.ModeFor):
-// a visible rider on a fixed-grip or detachable chair, a visible rider standing in a lift line; never in a cabin or the tram, on the hold
-// anchor, on a lunch seat, hidden, leaving, or at a lift closed for the season. Main thread.
+// a visible rider on a fixed-grip or detachable chair or in a gondola cabin, a visible rider standing in a lift line; never in the tram, on
+// the hold anchor, on a lunch seat, hidden, leaving, or at a lift closed for the season. Main thread.
 
 using System.Collections.Generic;
 using Game.Common;
@@ -68,9 +68,7 @@ namespace SkiResortMod.Systems
                 if (!m_VehicleLoop.TryGetValue(r.Vehicle, out int l) || l < 0 || l >= m_Loops.Count)
                     return RiderGearRules.ModeNone;
                 RideLoop loop = m_Loops[l];
-                byte kind = KindOf(loop);
-                if (kind != SkiCustodyRules.KindChair)
-                    return RiderGearRules.ModeNone;
+                byte kind = KindOf(loop);   // a chair or a gondola cabin (ModeFor: the tram's carriage wears none)
                 string id = loop.TypeIndex >= 0 && loop.TypeIndex < SkiCatalog.Lifts.Count ? SkiCatalog.Lifts[loop.TypeIndex].Id : null;
                 return RiderGearRules.ModeFor(kind, id, hidden, full && SeasonClosedAt(loop), false);
             }

@@ -4,7 +4,10 @@
 //          they hang nose-down from relaxed legs, tips low; on the quad they rest level on the foot bar (always down in the exported mesh,
 //          lift_chair.py DQ_BAR). The poles in both hands: on the triple held in the lap and hanging down beside the skis, nearly plumb;
 //          on the quad pointing forward and down over the foot bar. A steeper or flatter angle on alternate seats, so neighbors' poles
-//          never meet. Gondola and tram: no gear drawn (the cabin glass is painted; a hidden pair is the honest choice).
+//          never meet. The tram: no gear drawn (inside the painted glass; a hidden pair is the honest choice).
+//   cabin  a rider in a gondola cabin (the 8D body, lift_cabin.py --holders v1): a skier's pair stands in its row's holder on the door
+//          leaves outside, tail in the pocket of its column, tips up and leaned out; a boarder's board stands upright in the aisle
+//          between the two rows at its column (the owner's verdict on the previews: boards ride inside). No poles in a cabin.
 //   line   a rider standing in a lift line: skis or the board flat on the terrain under the feet, the poles upright beside the boots
 //          with their tips on the snow.
 //   runs   a skier's poles sit in the hands of its stance variant (StanceHand: the squat frame's hands at the hips), then
@@ -31,18 +34,20 @@ namespace SkiResortMod.Systems
     {
         // ================================================================ modes
 
-        public const byte ModeNone = 0, ModeFixedGrip = 1, ModeDetachable = 2, ModeLine = 3;
+        public const byte ModeNone = 0, ModeFixedGrip = 1, ModeDetachable = 2, ModeLine = 3, ModeCabin = 4;
 
         /// <summary>The gear mode of a rider in custody. <paramref name="kind"/>: SkiCustodyRules.Kind* of the carrier it sits on (or
-        /// LineAnchor); <paramref name="liftId"/>: SkiCatalog's lift id of that loop (null = unknown). No gear: hidden (Unspawned) riders,
-        /// a lift closed for the season (summer sightseers), cabins and the tram (inside the painted glass), the hold anchor, a lunch
-        /// seat, a rider leaving for its lodge, an unknown lift type.</summary>
+        /// LineAnchor); <paramref name="liftId"/>: SkiCatalog's lift id of that loop (null = unknown). A gondola cabin: ModeCabin. No gear:
+        /// hidden (Unspawned) riders, a lift closed for the season (summer sightseers), the tram (inside the painted glass), the hold
+        /// anchor, a lunch seat, a rider leaving for its lodge, an unknown lift type.</summary>
         public static byte ModeFor(byte kind, string liftId, bool hidden, bool seasonClosed, bool leaving)
         {
             if (hidden || seasonClosed || leaving)
                 return ModeNone;
             if (kind == SkiCustodyRules.KindLineAnchor)
                 return ModeLine;
+            if (kind == SkiCustodyRules.KindCabin)
+                return liftId == "gondola" ? ModeCabin : ModeNone;
             if (kind != SkiCustodyRules.KindChair)
                 return ModeNone;
             return liftId == "fixedGrip" ? ModeFixedGrip : liftId == "detachable" ? ModeDetachable : ModeNone;
@@ -427,6 +432,92 @@ namespace SkiResortMod.Systems
             float3 fwd = math.mul(poleRot, new float3(0f, 0f, 1f));
             float3 fwdH = math.normalizesafe(new float3(fwd.x, 0f, fwd.z), new float3(0f, 0f, 1f));
             return math.degrees(math.atan2(-math.dot(down, fwdH), -down.y));
+        }
+
+        // ================================================================ the gondola cabin (lift_cabin.py G_HOLD, the 8D body)
+
+        // The cabin frame is the body's: origin = its lowest point, +y up, +z travel, +x lateral with the doors, the hanger and the
+        // holders on +x (outboard: the carrier's right facing its travel, StationAlign.UpLaneIsSecond). lift_cabin.py works in the raw
+        // FBX frame (doors on -x); the game negates FBX x on import, so these poses are lift_cabin.holder_gear's mirrored in x
+        // (R -> M R M, M = diag(-1, 1, 1): the same formulas with the outboard sign +1). GR137-POSE pins them to holder_gear's numbers.
+
+        /// <summary>The travel center of holder 0 (row 0, travel z below the datum) and holder 1 (row 1), m: each on its door leaf's
+        /// panel (G_HOLD z_center).</summary>
+        public const float HolderZ0 = -0.1954f, HolderZ1 = 0.1989f;
+        /// <summary>The ski pockets along travel, m (G_HOLD pitch): pocket p of 0..3 at the holder's center + (p - 1.5) x pitch.</summary>
+        public const float PocketPitchM = 0.100f;
+        /// <summary>Each holder's pockets sit this far off its center, away from the cabin middle (G_HOLD pocket_shift).</summary>
+        public const float PocketShiftM = 0.003f;
+        /// <summary>The top of the holders' rubber plate over the body origin, m (G_HOLD y_top 0.70 + plate_t 0.022).</summary>
+        public const float HolderPlateTopY = 0.722f;
+        /// <summary>A pair's axis where it crosses the plate top, outboard of the cabin center, m (G_HOLD ski_u).</summary>
+        public const float HolderSkiU = 1.115f;
+        /// <summary>A pair's tail height over the body origin, m: even pockets low, odd pockets high, so neighbors' bindings sit at
+        /// different heights (G_HOLD tail_low / tail_high).</summary>
+        public const float HolderTailLowY = 0.30f, HolderTailHighY = 0.42f;
+        /// <summary>The pairs' outward lean about the plate crossing and their fan along travel, deg and deg per m of travel offset
+        /// (G_HOLD lean_deg / fan_deg_per_m): tips lean out of the door and spread away from the cabin's middle.</summary>
+        public const float HolderLeanDeg = 5f, HolderFanDegPerM = 16f;
+        /// <summary>An aisle board's tail over the body origin (5 mm over the 8D floor, G_GLS floor_z 0.06) and its base off its
+        /// column, m (G_HOLD floor_y / aisle_gap): the boards of one column's two riders stand back to back.</summary>
+        public const float AisleFloorY = 0.065f, AisleGapM = 0.006f;
+        /// <summary>The gear's reach outboard of the cabin center, m: the pairs' tips measured at 1.275 on skier_gear.py's carry pair
+        /// (assets/blender/tests/test_cabin_holders.py H1), + 5 mm = catalog/carriers.json gd8 bounds_lat_m outboard = SkiCatalog
+        /// CarrierHalfWidthM (LiftBatch GR137-NUMS).</summary>
+        public const float HolderReachM = 1.28f;
+
+        /// <summary>Travel z of pocket <paramref name="pocket"/> (0..3) of holder <paramref name="holder"/> (0, 1).</summary>
+        public static float HolderPocketZ(int holder, int pocket) =>
+            holder == 0 ? HolderZ0 + (pocket - 1.5f) * PocketPitchM - PocketShiftM : HolderZ1 + (pocket - 1.5f) * PocketPitchM + PocketShiftM;
+
+        /// <summary>A cabin rider's slot: its seat (SkiCustodyRules.SeatIndexOf of its Relative on a cabin floor of
+        /// <paramref name="seats"/>, datum <paramref name="seatTopM"/> / <paramref name="seatZM"/>), the holder = its row (seat / 4),
+        /// the pocket = its column (seat % 4).</summary>
+        public static int CabinSeat(float3 relative, int seats, float seatTopM, float seatZM, out int holder, out int pocket)
+        {
+            int seat = SkiCustodyRules.SeatIndexOf(relative, seats, false, seatTopM, seatZM);
+            holder = math.clamp(seat / 4, 0, 1);
+            pocket = seat % 4;
+            return seat;
+        }
+
+        /// <summary>A skier's carry pair (SkiSkierSkisCarry: origin at the boot point, nose +z, the tail SkiTailM behind) in pocket
+        /// <paramref name="pocket"/> of holder <paramref name="holder"/>, cabin frame: nose up, the axis through (HolderSkiU,
+        /// HolderPlateTopY, the pocket's z), leaned HolderLeanDeg outboard and fanned HolderFanDegPerM x z, the tail at its pocket's
+        /// height. The pair's faces look along travel.</summary>
+        public static void HolderSkis(int holder, int pocket, out float3 pos, out quaternion rot)
+        {
+            float z = HolderPocketZ(holder, pocket);
+            float tail = (pocket & 1) != 0 ? HolderTailHighY : HolderTailLowY;
+            rot = math.mul(quaternion.RotateZ(math.radians(-HolderLeanDeg)),
+                           math.mul(quaternion.RotateX(math.radians(HolderFanDegPerM * z)), quaternion.RotateX(math.radians(-90f))));
+            float3 d = math.mul(rot, new float3(0f, 0f, 1f));
+            float3 cross = new float3(HolderSkiU, HolderPlateTopY, z);
+            float3 tailEnd = cross - d * ((HolderPlateTopY - tail) / d.y);
+            pos = tailEnd + d * SkiTailM;
+        }
+
+        /// <summary>A boarder's board (SkiSkierBoard: origin at the middle of its base, nose +z, bindings +y) upright in the aisle
+        /// between the rows (z = <paramref name="seatZM"/>) at its seat's column x <paramref name="seatX"/>, cabin frame: the tail
+        /// AisleFloorY over the body origin, the width along travel, the bindings toward -x for row 0 and +x for row 1 (holder_gear's
+        /// +x / -x in the raw frame), the base AisleGapM off the column, so a column's two boards stand back to back.</summary>
+        public static void AisleBoard(float seatX, float seatZM, int row, out float3 pos, out quaternion rot)
+        {
+            float side = row == 0 ? 1f : -1f;
+            rot = math.mul(quaternion.RotateX(math.radians(-90f)), quaternion.RotateZ(math.radians(90f * side)));
+            pos = new float3(seatX - side * AisleGapM, AisleFloorY + BoardHalfLenM, seatZM);
+        }
+
+        /// <summary>The gear pose of a cabin rider (ModeCabin), cabin frame: a pair in its holder, or a board in the aisle.</summary>
+        public static void CabinGear(byte board, float3 relative, int seats, float seatTopM, float seatZM, out float3 pos, out quaternion rot)
+        {
+            int seat = CabinSeat(relative, seats, seatTopM, seatZM, out int holder, out int pocket);
+            if (board == SkiCarrierRules.BoardNone)
+            {
+                HolderSkis(holder, pocket, out pos, out rot);
+                return;
+            }
+            AisleBoard(SkiCustodyRules.SeatOffset(seat, seats, false, seatTopM, seatZM).x, seatZM, holder, out pos, out rot);
         }
 
         // ================================================================ the ledger

@@ -537,6 +537,13 @@ GD_W_HALF = 6.25               # outer wall faces (interior +-6.00, platforms 1.
 GD_Z_TOP = {"base": 8.00, "top": 7.60}     # eave: machinery deck 5.60 + >= 2.0 m headroom
 GD_WHEEL_BACK = 4.95           # wheel -> back wall outer face. Inner face 4.70 (turn r 4.19 + 0.51)
 GD_CLEAR = 0.30                # cabin -> every non-machine part (C8 boxes, the real-cabin sweep G8)
+# r137 (the 8D holders, portal option a): the holder boxes and the skis standing in them (GD_ENV rows GD_GEAR_ROWS =
+# lift_cabin.HOLDER_ENV) keep GD_CLEAR_GEAR to the portals and every non-machine part, the cabin keeps GD_CLEAR. No station part
+# moves for them. G2 is height-aware: a row clears the platform edge by its clearance across, or rides GD_DECK_CLEAR_M or more
+# over the deck. Gate: tests/test_cabin_holders.py H3 (and its negative: GD_CLEAR on every row fails the portals).
+GD_CLEAR_GEAR = 0.20
+GD_GEAR_ROWS = ("holders", "gear")
+GD_DECK_CLEAR_M = 0.20
 GD_FLOOR_Z = 0.03              # hall floor / cabin trough (grade + 3 cm): 0.32 under the cabin
 GD_PLAT_IN = 4.42              # boarding platform inner edge |y| (cabin outboard 4.094 + 0.30 + slack)
 GD_WALK_IN = 4.90              # walkway inner edge |y| past the turn start (turn boxes reach 4.64)
@@ -607,7 +614,16 @@ GD_ENV = (("body", 2.370, 2.154, -0.005, 2.005, 0.0220),       # u -1.050..1.094
           ("hat", 1.530, 1.326, 2.445, 2.755, -0.0221),        # u -0.680..0.636, |t| 0.760
           ("hanger", 0.210, 0.258, 2.745, 3.905, 0.6251),      # u  0.501..0.749, |t| 0.100
           ("carriage", 1.110, 0.800, 3.895, 4.405, 0.3550),    # u -0.040..0.750, |t| 0.550
-          ("grip", 0.310, 0.350, 4.395, 4.505, 0.1300))        # u -0.040..0.300, |t| 0.150
+          ("grip", 0.310, 0.350, 4.395, 4.505, 0.1300),        # u -0.040..0.300, |t| 0.150
+          # r137: lift_cabin.HOLDER_ENV (the 8D's holders and the carry pairs in them; tests/test_cabin_holders.py H3)
+          ("holders", 0.784, 0.205, 0.125, 0.729, 1.1025),     # u  1.000..1.205, |t| 0.392
+          ("gear", 1.012, 0.261, 0.288, 2.071, 1.1495))        # u  1.019..1.280, |t| 0.506
+
+
+def gd_env_clear(label, clear=GD_CLEAR):
+    """The clearance a GD_ENV row keeps (G1 portals, G2 platforms, C8 parts): GD_CLEAR_GEAR on the holder / gear rows (never more
+    than the caller's), the caller's clear on the cabin's rows."""
+    return min(clear, GD_CLEAR_GEAR) if label in GD_GEAR_ROWS else clear
 
 # -- Gondola stations, revision 1 (2026-10-11, eighth look, verdicts-2026-10-11.md: "go with the LONG GLAZED HALL and 3x4 lot
 # ... maybe slightly bigger openings for the skiers to enter into"). References: Peak 2 Peak (ref-liftblog/peak2peak 12 / 20
@@ -650,6 +666,22 @@ GD_RAMP_L = 2.00               # entry ramp 0 -> 0.30 (15 %), 2.00 wide
 GD_NOSE_BAYS = (-6.0, -4.5, -3.0, -1.15, 1.15, 3.0, 4.5, 6.0)   # nose glazing bays (|y| <= wi). The
 # center bay is the sign spandrel. +-1.15 carries the comm cable
 GD_BACK_BAYS = (-6.0, -4.0, -2.0, 0.0, 2.0, 4.0, 6.0)
+# r130 (owner playtest 2026-12-11 + the r128 game check: the back wall read as a black featureless slab, 6 x 3 dark `_Win`
+# shutters with no door and no sign). --back r130 (gondola base): the hall bays turn clear (_Gls, the tram hall's glass,
+# DECISIONS 281: the turning cabins, the stair and the deck read through it, no paneback behind), the operator room gets
+# a back door in its bay (frame posts, `_Win` sidelights, a two-step stoop, an awning with a vanilla RoofLight row under
+# it), and an emblem sign sits on the mullion fronts over the center bays. shipped = the dark curtain byte for byte.
+GD_BACK = "shipped"
+# r130 critic (photo pass): a clear back beside the dark mirror side walls read as one finished wall next to unfinished
+# ones. --side-glass gls (with --back r130): the side hall bays turn _Gls too (the whole hall glazed like the tram base
+# hall); the operator room's side window stays its `_Win` room. win = the sides as shipped.
+GD_SIDE_GLS = False
+GD_BACK_DOOR = dict(w=0.90, h=2.10,                  # cs2_kit.door clear opening, sill at DECK_H
+                    post=(0.45, 0.53),               # frame posts |y - yc| (the sidelights start at 0.53)
+                    steps=((0.32, 0.30), (0.32, 0.15)),   # two concrete steps out from the stone face: (depth, top z)
+                    step_half=0.65,
+                    awning=(1.00, 0.85, 2.80, 0.12))      # depth from the mullion fronts, half width, underside z, thick
+GD_BACK_SIGN_Z = 6.62          # back sign center: the top tier (deck line 5.60 .. head 7.65)
 GD_SIDE_SIGN_Z = 4.10          # side signs: center z on a plate across one bay (tier 2.60 .. 5.60)
 GD_SNOW_IN = 0.55              # snow-guard rail this far in from the eave edge
 GD_EAVE_LAMP = (0.18, 0.30)    # linear soffit lights (no vanilla equivalent): |y| - W2 range
@@ -1918,6 +1950,8 @@ def sign_shared(p):
     if p.gondola:
         # revision 1: all three gondola signs (portal face, +Y and -Y walls) carry the same emblem + "8",
         # so p and q share n's rect - the freed strip (LABEL_REGION_PX) holds the gondola's labels
+        if GD_REV1 and GD_BACK == "r130":     # r130: the back sign paints n's rect too
+            return dict(GD_SIGN_SHARED_R1, b="n")
         return dict(GD_SIGN_SHARED_R1) if GD_REV1 else dict(SIGN_SHARED)
     return dict(DQ_SIGN_SHARED) if DETAIL1 else {}
 
@@ -4259,6 +4293,7 @@ def gd_hall_layout(p):
     sign_bay = min((abs((a + b) / 2.0 - xm), k) for k, (a, b, _kd) in enumerate(bays[:len(front) - 2]))[1]
     so = gd_opr_side(p)                       # nitpick A2: the operator room's side
     panes = []
+    gls, bdoor = [], None
     for s, tag in ((-1.0, "n"), (1.0, "p")):
         y = round(s * (W2 - GD_GLASS_IN), 6)
         for k, (x0, x1, kind) in enumerate(bays):
@@ -4266,6 +4301,9 @@ def gd_hall_layout(p):
                 if kind == "door" and t == 0:
                     continue                  # the double door
                 room = "opr" if (kind == "opr" and s == so and t == 0) else f"{tag}{k:02d}"
+                if GD_SIDE_GLS and room != "opr":     # r130 --side-glass gls: the side hall bays clear too
+                    gls.append((f"gls_{tag}{k:02d}t{t}", ("y", y, s), (x0, x1, z0, z1)))
+                    continue
                 panes.append((f"win_{room}_{tag}{k:02d}t{t}", room, ("y", y, s), (x0, x1, z0, z1)))
     xg = round(xn + 0.10, 6)
     for k, (y0, y1) in enumerate(zip(GD_NOSE_BAYS, GD_NOSE_BAYS[1:])):
@@ -4277,12 +4315,23 @@ def gd_hall_layout(p):
         for t, (z0, z1) in enumerate(tiers):
             yo = y0 if so > 0 else -y1            # the bay's inner edge measured toward the room's side
             room = "opr" if (yo >= GD_OPR_Y0 - 0.05 - 1e-9 and t == 0) else f"b{k}"
-            panes.append((f"win_{room}_b{k}t{t}", room, ("x", xk, 1.0), (y0, y1, z0, z1)))
+            if GD_BACK == "r130" and room != "opr":
+                # r130: the hall bays are clear glass (_Gls): the turning cabins, the stair and the deck read through them
+                gls.append((f"gls_b{k}t{t}", ("x", xk, 1.0), (y0, y1, z0, z1)))
+            elif GD_BACK == "r130":
+                # r130: the operator room's back door in this bay, a `_Win` sidelight either side of its frame posts
+                yc = round(0.5 * (y0 + y1), 6)
+                hw = GD_BACK_DOOR["post"][1]
+                bdoor = {"y": yc, "bay": (y0, y1), "tier": (z0, z1), "k": k}
+                for tag, (a, b) in (("a", (y0, yc - hw)), ("c", (yc + hw, y1))):
+                    panes.append((f"win_{room}_b{k}t{t}{tag}", room, ("x", xk, 1.0), (round(a, 6), round(b, 6), z0, z1)))
+            else:
+                panes.append((f"win_{room}_b{k}t{t}", room, ("x", xk, 1.0), (y0, y1, z0, z1)))
     mull = [b[0] for b in bays[1:]]
     return {"wi": wi, "xd": xd, "ox0": ox0, "bays": bays, "tiers": tiers, "z_head": z_head,
             "z_nose_head": z_nose_head, "mullions_x": mull,
             "outriggers_x": [round(xn + 0.075, 6)] + mull + [round(xb - 0.085, 6)],
-            "sign_bay": sign_bay, "panes": panes,
+            "sign_bay": sign_bay, "panes": panes, "gls_panes": gls, "back_door": bdoor,
             "notch": (round(xd - GD_NOTCH_HALF, 6), round(xd + GD_NOTCH_HALF, 6)),
             "door_clear": (round(xd - GD_SIDE_DOOR[0] / 2.0, 6), round(xd + GD_SIDE_DOOR[0] / 2.0, 6))}
 
@@ -4557,8 +4606,17 @@ def build_gd_hall(p):
         segs = [(xn + wt, notch[0]), (notch[1], xb + 0.10)] if notch else [(xn + wt, xb + 0.10)]
         out.append((_multi_box(f"coping_{tag}", [(a, b, y0, y1, STONE_H, GD_SILL, "keep_bottom")
                                                  for a, b in segs]), "concrete"))
-    out.append((_box("coping_back", xb - wt - 0.02, xb + 0.10, -(wi - 0.02), wi - 0.02, STONE_H, GD_SILL,
-                     drop=("+Y", "-Y")), "concrete"))
+    bd = L.get("back_door")
+    if bd is None:
+        out.append((_box("coping_back", xb - wt - 0.02, xb + 0.10, -(wi - 0.02), wi - 0.02, STONE_H, GD_SILL,
+                         drop=("+Y", "-Y")), "concrete"))
+    else:                              # r130: the coping stops at the back door's frame posts
+        ya, yb_ = bd["y"] - GD_BACK_DOOR["post"][1], bd["y"] + GD_BACK_DOOR["post"][1]
+        segs = [(-(wi - 0.02), ya, ("-Y",)), (yb_, wi - 0.02, ("+Y",))]
+        mb = _MB()
+        for a, b, dr in segs:
+            _mb_box(mb, xb - wt - 0.02, xb + 0.10, a, b, STONE_H, GD_SILL, drop=dr + ("-Z",))
+        out.append((mb.obj("coping_back"), "concrete"))
     # the steel frame: corner columns, side mullions, transoms, ring beams
     for s, tag in ((-1.0, "n"), (1.0, "p")):
         ya, yb = sorted((s * (W2 - wt), s * (W2 + GD_MULL_Y[1])))
@@ -4601,11 +4659,61 @@ def build_gd_hall(p):
     out += build_gd_gables(p)
     for nm, _room, plane, rect in L["panes"]:
         out.append((_pane(nm, plane, rect), "glass"))
+    for nm, plane, rect in L["gls_panes"]:            # r130: the clear back bays (split to _Gls before the bake)
+        out.append((_pane(nm, plane, rect), "glass"))
     if roof_slices_on(p):
         out += pane_backs(L["panes"])
     for s, tag in ((-1.0, "n"), (1.0, "p")):
         out += build_gd_entry(p, s, tag, L)
     out += build_gd_signs_r1(p, L)
+    if L.get("back_door") is not None:
+        out += build_gd_back_r130(p, L)
+    return out
+
+
+def build_gd_back_r130(p, L):
+    """r130 (GD_BACK): the operator room's back door (cs2_kit.door on the stone face, sill DECK_H, its leaf closed), two
+    frame posts and a head panel in the glazing plane, two concrete steps, an awning on two tie rods (the RoofLight row
+    under it is a sub-object, gd_subobjects), and the emblem sign over the center bays (signplate_b on the mullion fronts,
+    signband_b on n's reserved rect)."""
+    D = GD_BACK_DOOR
+    bd = L["back_door"]
+    xb, yc = p.x_back, bd["y"]
+    z_t0 = GD_TRANSOMS[0] - 0.04                       # the first transom's underside
+    out = []
+    dp = cs2_kit.door("oprb", w=D["w"], h=D["h"], reveal=0.04, loc=(xb + STONE_T, yc, DECK_H), facing="+X")
+    _close_door_leaf(dp, "door_oprb_leaf")
+    out += _m(dp, "galv")                    # r130 critic: a galvanized leaf (a paint1 leaf vanished on the glass)
+    p0, p1 = D["post"]
+    out.append((_multi_box("doorpost_b", [(xb - 0.12, xb + GD_MULL_Y[1], yc - p1, yc - p0, GD_SILL, z_t0),
+                                          (xb - 0.12, xb + GD_MULL_Y[1], yc + p0, yc + p1, GD_SILL, z_t0)]),
+                "paint1"))
+    zh = DECK_H + D["h"] + 0.06
+    out.append((_box("doorhead_b", xb - 0.10, xb + GD_MULL_Y[1], yc - p0, yc + p0, zh, z_t0, drop=("+Z",)),
+                "paint1"))
+    x = xb + STONE_T
+    for k, (dpt, ztop) in enumerate(D["steps"]):
+        out.append((_box(f"stepback_{k}", x, x + dpt, yc - D["step_half"], yc + D["step_half"], 0.0, ztop,
+                         open_bottom=True, drop=("-X",) if k == 0 else ()), "concrete"))
+        x += dpt
+    ad, ahw, az, at = D["awning"]
+    xa0 = xb + GD_MULL_Y[1]
+    out.append((_box("awning_b", xa0, xa0 + ad, yc - ahw, yc + ahw, az, az + at, drop=("-X",)), "paint1"))
+    y_m = [y for y in GD_BACK_BAYS if bd["bay"][0] - 1e-9 <= y <= bd["bay"][1] + 1e-9]
+    for k, sy in enumerate((-1.0, 1.0)):
+        ya = yc + sy * (ahw - 0.10)
+        yw = min(y_m, key=lambda y: abs(y - ya))       # the bay's mullion / corner column on that side
+        yw = max(-(p.w_half - WALL_T), min(p.w_half - WALL_T, yw))
+        out.append((_cyl_pts(f"awningrod_b{k}", (xa0 + ad - 0.15, ya, az + at), (xa0, yw, 4.00), 0.02, 4), "galv"))
+    lay = sign_layout(plate_digits(p))
+    W, H = lay["W"], lay["H"]
+    z0, z1 = GD_BACK_SIGN_Z - H / 2.0, GD_BACK_SIGN_Z + H / 2.0
+    xp = xb + GD_MULL_Y[1]
+    out.append((_box("signplate_b", xp, xp + 0.04, -(W / 2.0 + 0.10), W / 2.0 + 0.10, z0 - 0.06, z1 + 0.06),
+                "accent3"))
+    xs = xp + 0.04 + 0.012
+    out.append((_quad("signband_b", [(xs, -W / 2, z0), (xs, W / 2, z0), (xs, W / 2, z1), (xs, -W / 2, z1)],
+                      (1.0, 0.0, 0.0)), "signband"))
     return out
 
 
@@ -4786,6 +4894,10 @@ def gd_subobjects(p):
         rows.append(("GardenBenchRandom01", (xd - 4.4, s * (W2 + 0.75), 0.0), "+Y" if s > 0 else "-Y",
                      "ground"))
     rows.append(("WallLightShortRangeRandom01", (ox0 - 0.02, gd_opr_side(p) * 4.55, 2.10), "-X", "wall"))
+    bd = L.get("back_door")
+    if bd is not None:                  # r130: the back door's light, under its awning (lit at night, vanilla)
+        ad, _ahw, az, _at = GD_BACK_DOOR["awning"]
+        rows.append(("RoofLightRandom01", (round(p.x_back + GD_MULL_Y[1] + 0.55 * ad, 4), bd["y"], az), None, "ceiling"))
     if p.kind == "base":
         rows.append(("ParkInfosignRandom01", (xd - 7.2, W2 + 2.6, 0.0), "+Y", "ground"))
     return rows
@@ -5233,8 +5345,9 @@ def envelope_boxes(p, inflate=0.0):
             dzr = rope_z_at(p, c[0]) - p.z_rope if ROPE_ON_CROWN else 0.0          # T27: the sloped chord
             for label, tr, la, z0, z1, dy in p.env:
                 cc = (c[0] + so * dy * ey[0], c[1] + so * dy * ey[1])
-                boxes.append((label, dz, cc, ex, ey, tr / 2.0 + inflate, la / 2.0 + inflate,
-                              z_under + dz + z0 - inflate + dzr, z_under + dz + z1 + inflate + dzr))
+                inf = gd_env_clear(label, inflate)               # r137: the holder / gear rows at GD_CLEAR_GEAR
+                boxes.append((label, dz, cc, ex, ey, tr / 2.0 + inf, la / 2.0 + inf,
+                              z_under + dz + z0 - inf + dzr, z_under + dz + z1 + inf + dzr))
     return boxes
 
 
@@ -6704,9 +6817,9 @@ def _in_poly(pt, poly):
 
 
 def gd_portal_margin(p):
-    """G1: every carrier box (GD_ENV) grown by GD_CLEAR, at both pin heights, lies inside the portal outline (closed below
-    grade). Returns (smallest outline-to-box margin m, box, pin). Raises when a corner leaves the opening or an outline
-    vertex enters a box."""
+    """G1: every carrier box (GD_ENV) grown by its clearance (gd_env_clear: GD_CLEAR, the holder / gear rows GD_CLEAR_GEAR), at
+    both pin heights, lies inside the portal outline (closed below grade). Returns (smallest outline-to-box margin m, box, pin).
+    Raises when a corner leaves the opening or an outline vertex enters a box."""
     outline = gd_portal_outline()
     poly = outline + [(outline[-1][0], -1.0), (outline[0][0], -1.0)]
     segs = list(zip(outline, outline[1:]))
@@ -6715,11 +6828,12 @@ def gd_portal_margin(p):
     for dz in dzs:
         zu = p.z_rope - p.hang + dz
         for label, _tr, la, h0, h1, dy in p.env:
-            u0, u1 = dy - la / 2.0 - GD_CLEAR, dy + la / 2.0 + GD_CLEAR
-            z0, z1 = zu + h0 - GD_CLEAR, zu + h1 + GD_CLEAR
+            cl = gd_env_clear(label)
+            u0, u1 = dy - la / 2.0 - cl, dy + la / 2.0 + cl
+            z0, z1 = zu + h0 - cl, zu + h1 + cl
             for c in ((u0, z0), (u1, z0), (u1, z1), (u0, z1)):
                 if not _in_poly(c, poly):
-                    raise ContractError(f"G1 portal: carrier box {label} (+{GD_CLEAR}) corner "
+                    raise ContractError(f"G1 portal: carrier box {label} (+{cl}) corner "
                                         f"({c[0]:.3f}, {c[1]:.3f}) at pin +{dz} leaves the opening")
                 m = min(_seg_dist(c, a, b) for a, b in segs)
                 if m < best[0]:
@@ -6727,7 +6841,7 @@ def gd_portal_margin(p):
             for u, z in outline:
                 if u0 < u < u1 and z0 < z < z1:
                     raise ContractError(f"G1 portal: outline point ({u:.3f}, {z:.3f}) inside "
-                                        f"carrier box {label} (+{GD_CLEAR}) at pin +{dz}")
+                                        f"carrier box {label} (+{cl}) at pin +{dz}")
                 if z > 0.0:
                     m = math.hypot(max(u0 - u, 0.0, u - u1), max(z0 - z, 0.0, z - z1))
                     if m < best[0]:
@@ -6978,7 +7092,7 @@ def gd_sign_occlusion(me, table, fparts, co, p):
     overhang the top margin of the side signs by 0.08 m, not their content)."""
     bvh, _n = _part_bvh(me, table, fparts, co, lambda n: True)
     out = []
-    for tag in ("n", "p", "q"):
+    for tag in ("n", "p", "q", "b"):             # b: the r130 back sign (GD_BACK)
         nm = f"signband_{tag}"
         if nm not in table:
             continue
@@ -7012,8 +7126,11 @@ def gd_sign_occlusion(me, table, fparts, co, p):
 # are design, not oversight:
 GD_STAND_AREA = 0.50
 GD_STAND_MIN = 0.40
-GD_WALKABLE = ("floor", "platf_", "pstripe_", "opr_floor", "grate_stl", "grate_dk", "roof_shell", "stepside_")
+GD_WALKABLE = ("floor", "platf_", "pstripe_", "opr_floor", "grate_stl", "grate_dk", "roof_shell", "stepside_",
+               "stepback_")             # r130: the back door's two steps (grade -> the door sill)
 GD_NOT_WALKABLE = {
+    "awning_b": "r130: the back door's awning is a roof over the door (1.0 x 1.7 m sheet steel on two tie rods), as the "
+                "entry canopies",
     "opr_roof": "the operator room's ceiling slab INSIDE the hall, 2.3 m under the machinery deck: a room's "
                 "roof, not a platform (no railing, nothing to service up there, hidden behind the glass)",
     "canopy_": "the entry canopies are roofs over the doors (3.0 x 1.8 m sheet steel on two tie rods), not "
@@ -7171,6 +7288,9 @@ def gd_glazing(t, me, table, fparts, co, p):
             side = "n" if c < 0.0 else "p"
         else:
             side = "f" if abs(c - (p.x_nose + 0.10)) < 1e-6 else "b"
+        area[side] += (a1 - a0) * (z1 - z0)
+    for nm, (ax, c, _s), (a0, a1, z0, z1) in L["gls_panes"]:    # r130: clear glass glazes the wall too
+        side = ("n" if c < 0.0 else "p") if ax == "y" else "b"
         area[side] += (a1 - a0) * (z1 - z0)
     W2, wt = p.w_half, WALL_T
     wall_len = (p.x_back - wt) - (p.x_nose + wt)
@@ -7397,7 +7517,7 @@ def assert_gondola(t, me, table, fparts, co, p):
     P = GD_PORTAL
     res["G1"] = (f"portals: cabin silhouette opening u {P['u_lo']}..{P['u_hi']} (slot "
                  f"{P['s_lo']}..{P['s_hi']} to z {P['z_slot']}) holds every carrier box + {GD_CLEAR} "
-                 f"at both pins; smallest margin beyond that {m:.3f} m ({lab}, pin +{dz})")
+                 f"(the holder / gear rows + {GD_CLEAR_GEAR}) at both pins; smallest margin beyond that {m:.3f} m ({lab}, pin +{dz})")
     nums["portal"] = {"outline_lane_uz": [list(q) for q in gd_portal_outline()],
                       "clear_m": GD_CLEAR, "margin_beyond_clear_m": round(m, 4),
                       "tightest_box": lab, "tightest_pin_dz": dz,
@@ -7419,6 +7539,14 @@ def assert_gondola(t, me, table, fparts, co, p):
                      "board_length_m": round(L["x_board_end"] - L["x0"], 3),
                      "walk_x": [round(L["x_board_end"], 3), round(L["x_walk_end"], 3)],
                      "walk_abs_y": [GD_WALK_IN, wi]}
+    # r137: every carrier row (GD_ENV) clears the platform edge by its clearance across, or rides GD_DECK_CLEAR_M over the deck
+    for label, _tr, la, h0, _h1, dy in p.env:
+        gap = GD_PLAT_IN - (p.lane_y + dy + la / 2.0)
+        above = under + h0 - DECK_H
+        if gap < gd_env_clear(label) - 1e-6 and above < GD_DECK_CLEAR_M - 1e-6:
+            raise ContractError(f"G2 carrier row {label}: {gap:.3f} m inside the platform edge (clearance "
+                                f"{gd_env_clear(label)}) and only {above:.3f} m over the deck "
+                                f"(GD_DECK_CLEAR_M {GD_DECK_CLEAR_M})")
     step_today = round(under - DECK_H, 3)
     res["G2"] = (f"boarding platforms at {DECK_H} = cabin floor (underside {under:.2f}) - "
                  f"{step_today} step (+{gtar} with the rope pin), edge |y| {GD_PLAT_IN} "
@@ -8338,6 +8466,80 @@ def digit_coverage(lay, w, h, pu, pv, ss=DIGIT_SS):
     return _DIGIT_COV[key].copy()
 
 
+#: r130 (owner playtest 2026-12-11: the station plates "3" / "4" / "8" read as lift numbers; they are the carriers' seat counts).
+#: "digits" = the shipped plate. "pictogram" = the plate's text box holds the lift type as a wayfinding pictogram instead: a
+#: cabin on its hanger for the gondola ("8"), a chair on its hanger for the chairs ("3" / "4"). Pixels only: geometry, UVs,
+#: the reserved rect and the layout (R1e) are unchanged. A per-lift number on the plate is the T124 number-tile route later.
+SIGN_PLATE = "digits"
+
+
+def _pict_shapes(kind):
+    """The pictogram as dark shapes in the text box's unit frame (u right, v up, 0..1): ("rect", u0, u1, v0, v1, r) rounded
+    rectangles (r in box-height units) and ("seg", u0, v0, u1, v1, half-width) strokes; ("cut", ...) rects painted light
+    over them (the cabin windows)."""
+    rope = [("seg", -0.05, 0.90, 1.05, 0.98, 0.035)]
+    if kind == "gondola":
+        return rope + [("seg", 0.50, 0.94, 0.50, 0.66, 0.045),           # hanger
+                       ("rect", 0.36, 0.64, 0.90, 0.97, 0.01),           # grip on the rope
+                       ("rect", 0.08, 0.92, 0.06, 0.68, 0.10),           # cabin
+                       ("cut", 0.17, 0.46, 0.36, 0.58, 0.03),            # windows
+                       ("cut", 0.54, 0.83, 0.36, 0.58, 0.03)]
+    # r130 critic: the first chair (single strokes) read as a blocky "2". Now the ski-map icon with solid masses: a rider
+    # seated on the chair in profile (head, torso, thigh, shin; a light gap keeps him off the chair), a solid backrest and
+    # seat block, the hanger kinked back into the backrest, the footrest on its strut. Facing left (the travel direction)
+    return rope + [("rect", 0.56, 0.80, 0.89, 0.97, 0.01),               # grip on the rope
+                   ("seg", 0.68, 0.93, 0.68, 0.72, 0.040),               # hanger
+                   ("seg", 0.68, 0.72, 0.845, 0.60, 0.040),              # kink back to the backrest
+                   ("rect", 0.79, 0.90, 0.20, 0.64, 0.02),               # backrest
+                   ("rect", 0.42, 0.90, 0.18, 0.28, 0.02),               # seat
+                   ("seg", 0.46, 0.19, 0.36, 0.08, 0.030),               # footrest strut
+                   ("seg", 0.12, 0.08, 0.38, 0.08, 0.032),               # footrest
+                   ("rect", 0.41, 0.61, 0.665, 0.815, 0.075),            # head
+                   ("seg", 0.54, 0.58, 0.63, 0.41, 0.078),               # torso
+                   ("seg", 0.64, 0.405, 0.34, 0.405, 0.066),             # thigh
+                   ("seg", 0.32, 0.40, 0.26, 0.135, 0.056)]              # shin, the boot on the footrest
+
+
+def pictogram_coverage(lay, w, h, pu, pv, ss=DIGIT_SS):
+    """(h, w) float32 dark coverage of the SIGN_PLATE pictogram over one sign rect (the digit_coverage frame), anti-aliased by
+    ss x ss point samples per texel, confined to the text box. Kind: gondola for the "8" plate, chair otherwise."""
+    tx0, tx1, ty0, ty1 = lay["text"]
+    bw, bh = tx1 - tx0, ty1 - ty0
+    kind = "gondola" if lay["digits"] == "8" else "chair"
+    j0, j1 = max(0, int(math.floor(tx0 * pu)) - 1), min(w, int(math.ceil(tx1 * pu)) + 1)
+    i0, i1 = max(0, int(math.floor(ty0 * pv)) - 1), min(h, int(math.ceil(ty1 * pv)) + 1)
+    off = (np.arange(ss) + 0.5) / ss
+    S = ((np.arange(j0, j1)[:, None] + off[None, :]).reshape(-1)) / pu
+    T = ((np.arange(i0, i1)[:, None] + off[None, :]).reshape(-1)) / pv
+    SS_, TT = np.meshgrid(S, T)
+    u, v = (SS_ - tx0) / bw, (TT - ty0) / bh
+    ar = bw / bh                                       # u units -> v units
+    dark = np.zeros(u.shape, bool)
+    light = np.zeros(u.shape, bool)
+    for sh in _pict_shapes(kind):
+        if sh[0] in ("rect", "cut"):
+            _k, u0, u1, v0, v1, r = sh
+            cu = np.clip(u, u0 + r / ar, u1 - r / ar)
+            cv = np.clip(v, v0 + r, v1 - r)
+            m = ((u - cu) * ar) ** 2 + (v - cv) ** 2 <= r * r
+            m &= (u >= u0) & (u <= u1) & (v >= v0) & (v <= v1)
+            if sh[0] == "rect":
+                dark |= m
+            else:
+                light |= m
+        else:
+            _k, u0, v0, u1, v1, hw_ = sh
+            ax, ay = (u1 - u0) * ar, v1 - v0
+            px, py = (u - u0) * ar, v - v0
+            t = np.clip((px * ax + py * ay) / max(ax * ax + ay * ay, 1e-12), 0.0, 1.0)
+            dark |= (px - t * ax) ** 2 + (py - t * ay) ** 2 <= hw_ * hw_
+    m = (dark & ~light) & (u >= 0.0) & (u <= 1.0) & (v >= 0.0) & (v <= 1.0)
+    blk = m.reshape(i1 - i0, ss, j1 - j0, ss).mean(axis=(1, 3)).astype(np.float32)
+    cov = np.zeros((h, w), dtype=np.float32)
+    cov[i0:i1, j0:j1] = blk
+    return cov
+
+
 def sign_relief(lay, h, w, pu, pv):
     """Revision 1b plate edge over one sign rect (rows bottom-up = +t, cols = +s): (height (h, w) meters, occ (h, w)). Height: a
     rounded bevel SIGN_BEVEL_M wide and SIGN_BEVEL_H_M high around the whole panel (profile 1 - (1 - d / bevel)^2, steepest
@@ -8403,7 +8605,8 @@ def paint_sign(base_sl, ctl_sl, lay):
     hu, hv = 0.5 / pu, 0.5 / pv                         # texels that OVERLAP the text box
     box = (S + hu >= tx0) & (S - hu <= tx1) & (T + hv >= ty0) & (T - hv <= ty1)
     g = digit_triangles(lay)
-    dcov = digit_coverage(lay, w, h, pu, pv)
+    pict = SIGN_PLATE == "pictogram"
+    dcov = pictogram_coverage(lay, w, h, pu, pv) if pict else digit_coverage(lay, w, h, pu, pv)
     light = np.array(_lin(PLATE_LIGHT_SRGB), np.float32)
     dark = np.array(_lin(PLATE_DARK_SRGB), np.float32)
     field = plate & ~border
@@ -8435,7 +8638,7 @@ def paint_sign(base_sl, ctl_sl, lay):
                        "bead_h_m": SIGN_BEAD_H_M,
                        "edge_ao": SIGN_EDGE_AO, "edge_ao_m": SIGN_EDGE_AO_M,
                        "occ_min": round(float(occ.min()), 4)},
-            "digits": lay["digits"]}
+            "digits": lay["digits"], **({"plate": "pictogram"} if pict else {})}
 
 
 def check_sign_uv(me, table, prefix):
@@ -8495,10 +8698,16 @@ def stamp_signbands(base, ctl, me, table, p):
                 bad.append(f"rect {info['rect']} != reserved {list(want)} (not pinned)")
             if info["px_per_m"] < floor_ppm:
                 bad.append(f"{info['px_per_m']} px/m < {floor_ppm}")
-            if info["digit_texels"] < 0.8 * info["digit_texels_expected"]:
+            if info.get("plate") == "pictogram":
+                # r130: no digits on the plate. Their coverage checks do not apply; the pictogram stays inside the box
+                if info["digit_outside_box"] > 0.0 or info["digit_texels"] <= 0.0:
+                    bad.append(f"pictogram coverage {info['digit_texels']} / {info['digit_outside_box']} outside")
+            elif info["digit_texels"] < 0.8 * info["digit_texels_expected"]:
                 bad.append(f"digit texels {info['digit_texels']} < 80 % of "
                            f"{info['digit_texels_expected']}")
-            if info["digit_texels"] > 1.2 * info["digit_texels_expected"]:
+            if info.get("plate") == "pictogram":
+                pass
+            elif info["digit_texels"] > 1.2 * info["digit_texels_expected"]:
                 bad.append(f"digit texels {info['digit_texels']} > 120 % of "
                            f"{info['digit_texels_expected']}")
             if info["digit_aa_levels"] < DIGIT_AA_LEVELS_MIN:
@@ -10007,6 +10216,15 @@ def parse_args(argv=None):
     ap.add_argument("--emblem", default="glyph", choices=("glyph", "mark"),
                     help="T316: the resort emblem on the sign bands and the LIFT OPS board. mark = the designer's mark "
                          "(lexa_mark, logo variant 01 without text), a new letter; glyph = the shipped peak + snowflake")
+    ap.add_argument("--sign-plate", dest="sign_plate", default="digits", choices=("digits", "pictogram"),
+                    help="r130: the sign plate's content. pictogram = the lift type (cabin / chair) instead of the "
+                         "seat-count digits that read as a lift number; digits = the shipped plate")
+    ap.add_argument("--side-glass", dest="side_glass", default="win", choices=("win", "gls"),
+                    help="r130, with --back r130: gls = the side hall bays clear (_Gls) too; win = the sides as shipped")
+    ap.add_argument("--back", default="shipped", choices=("shipped", "r130"),
+                    help="r130, gondola base only: the back (bull-wheel end) wall. r130 = clear _Gls glazing on the hall "
+                         "bays (the turning cabins and the deck read through it), an operator-room door with two steps, "
+                         "an awning with a vanilla roof light, and an emblem sign; shipped = the dark _Win curtain")
     args = ap.parse_args(argv)
     args.argv = list(argv)                  # T316: the manifest records the run's own arguments (MANIFESTARGS)
     args.kind = {"drive": "base", "return": "top"}.get(args.kind, args.kind)
@@ -10138,6 +10356,14 @@ def main(argv=None):
     ROPE_KNUCKLE = bool(args.rope_knuckle)       # T307: every run follows its own args
     global EMBLEM
     EMBLEM = args.emblem                         # T316: every run follows its own args (the LIFT OPS board too)
+    global SIGN_PLATE, GD_BACK, GD_SIDE_GLS
+    SIGN_PLATE = args.sign_plate                 # r130: every run follows its own args
+    GD_BACK = args.back
+    GD_SIDE_GLS = args.side_glass == "gls"
+    if GD_SIDE_GLS and GD_BACK != "r130":
+        raise SystemExit("--side-glass gls needs --back r130")
+    if GD_BACK != "shipped" and not (args.gondola and args.kind == "base"):
+        raise SystemExit("--back r130 is a gondola base option")
     _LD().EMBLEM = EMBLEM
     if BASE_NOSE_TRAIN and args.kind != "base":
         raise SystemExit("--no-hosted-tower is base only (DQ or gondola)")
@@ -10192,11 +10418,15 @@ def main(argv=None):
 
     # -- `_Win` split, engine base, budget (C4, C5, C11, C12) --------------------------------
     g1 = p.gondola and GD_REV1
+    gls = None
     if g1:
         # revision 1: every curtain-wall bay is a `_Win` room (cs2_bldg.split_rooms, the lodges'
         # allocator), its id fixed by G5 in the authoring frame (rooms -> ids reused by distance)
         rooms = gondola_nums["glazing"]["rooms"]
         win = gd_split_rooms(t, table, rooms, name)
+        if any(n.startswith("gls_") for n in table):
+            # r130 (GD_BACK): the clear back bays leave the main mesh before the bake (no texels), DefaultGlassDoubleSided
+            gls = cs2_submesh.split_submesh(t, table, ("gls_",), "Gls")
         wc = {"win_": None}
         want_cells = sorted(set(rooms.values()))
     else:
@@ -10206,6 +10436,8 @@ def main(argv=None):
         want_cells = expected_room_ids(p)
     if win is None:
         raise ContractError("C12: no _Win sub-mesh")
+    if gls is not None and any(table[fp - 1].startswith("gls_") for fp in _face_parts(t.data)):
+        raise ContractError("C12: _Gls pane faces left in main")
     cells = cs2_validate._win_cells(win.data)
     fparts = _face_parts(t.data)
     still = sum(1 for fp in fparts if table[fp - 1].startswith(tuple(wc)))
@@ -10308,6 +10540,8 @@ def main(argv=None):
     print(f"[contract] C5 ok: {contracts['C5']}")
     cs2_asset.export_fbx(t, os.path.join(asset_dir, f"{name}.fbx"))
     cs2_submesh.export_submeshes(win, name, "Win", asset_dir, lods=(1, 2) if args.lods else ())
+    if gls is not None:
+        cs2_submesh.export_submeshes(gls, name, "Gls", asset_dir, lods=(1, 2) if args.lods else ())
 
     lods = []
     if args.lods:
@@ -10342,6 +10576,8 @@ def main(argv=None):
     tris = {0: cs2_asset.tri_count(t)}
     tris.update({i: cs2_asset.tri_count(l) for i, l in enumerate(lods, start=1)})
     tris_win = cs2_asset.tri_count(win)
+    if gls is not None:
+        print(f"[detach] _Gls {cs2_asset.tri_count(gls)} tris (r130 clear back bays)")
     print(f"[detach] tris LOD0 {tris[0]}, chain {[tris[i] for i in sorted(tris) if i]}, "
           f"_Win {tris_win}")
     # detail pass 1: what the shipped layout delivers (density classes on UVUnique, the lit
@@ -10425,11 +10661,14 @@ def main(argv=None):
         # review pack below, as lift_terminal.py:1327-1328
         t.name, t.data.name = name + "Src", name + "Src"
         win.name, win.data.name = name + "WinSrc", name + "WinSrc"
+        if gls is not None:
+            gls.name, gls.data.name = name + "GlsSrc", name + "GlsSrc"
         for i, lod in enumerate(lods, start=1):
             lod.name, lod.data.name = f"{name}LOD{i}Src", f"{name}LOD{i}Src"
         findings = cs2_validate.validate_asset_folder(asset_dir, name, {
             "kind": "building", "lod0_cap": p.lod0_cap, "lod2_cap": p.lod2, "hero": True,
-            "expected_lods": tuple(range(1, len(lods) + 1)), "expected_submeshes": ("Win",)})
+            "expected_lods": tuple(range(1, len(lods) + 1)),
+            "expected_submeshes": ("Win",) + (("Gls",) if gls is not None else ())})
         n_err = sum(1 for f in findings if f[0] == "ERROR")
         n_warn = sum(1 for f in findings if f[0] == "WARN")
         validation = {"errors": n_err, "warnings": n_warn,
@@ -10510,7 +10749,7 @@ def main(argv=None):
         "density_worst": [{"part": table[q - 1] if 0 < q <= len(table) else q,
                            "source_px_per_m": round(s, 1), "shipped_px_per_m": round(d, 1)}
                           for q, s, d in (density or [])[:8]],
-        "submeshes": ["Win"],
+        "submeshes": ["Win"] + (["Gls"] if gls is not None else []),
         "engine_base": {k: base_report[k] for k in ("verdict", "ok_edges", "blocked_edges")},
         "engine_base_lods": lod_base,
         "lod_switch_m": switch,

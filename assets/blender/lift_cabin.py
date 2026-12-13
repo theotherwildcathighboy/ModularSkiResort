@@ -15,6 +15,7 @@ Run it headless only. Generator code never runs in the live Blender (R10):
         [--plate-number 27] [--outboard=+Y|--outboard=-Y] [--lod2 proxy|decimate] (gondola)
         [--hang 10.50|7.00] [--split]                                         (tram)
         [--split --envelope [--remap-from assets/import/cabins/B]]            (gondola, B2 v2)
+        [--split --glass gls]            (gondola, r130: clear _Gls glass + an interior, SkiGondolaCabin8D)
         [--ab DIR] [--no-validate]
 
     Shipping: --kind gondola --finish --lods --verify --export --preview --review
@@ -233,15 +234,15 @@ PART_TABLE_PROP = cs2_asset.PART_TABLE_PROP
 #: gondola stalk / door side sits in the raw FBX frame (prefab x = authoring y). It is -X since nitpick A3
 #: (GD_OUTBOARD -Y, the carrier's right on the stations' spin). It was +X = authoring +Y, the lens's
 #: "forward -X" reading. catalog_drift writes the built side into the manifest's generator row.
-#: `bounds_lat_m` is read OUTBOARD-positive (outboard +1.10 at the door handles, inboard -1.05), as the
-#: towers' C18 / C20 and the stations' GD_ENV read it. The tram carriage pitch pivot K is a height above
-#: the cabin underside.
+#: `bounds_lat_m` is read OUTBOARD-positive (inboard -1.05; outboard +1.28 since r137: the skis in the 8D's door
+#: holders, HOLDER_ENV "gear"; the cabin's own side stays 1.10, G6), as the towers' C18 / C20 and the stations' GD_ENV
+#: read it. The tram carriage pitch pivot K is a height above the cabin underside.
 CARRIERS = {
     "gd8": {
         "object_prefab": "SkiGondolaCabin8", "mesh_base": "SkiGondolaCabin8",
         "line_prefab": "SkiGondolaHV", "lift_type": "gondola", "seats": 8, "hang_m": 4.500,
         "grip_top_above_rope_m": 0.080, "lane_x_m": 3.0, "axle_m": 10.0, "spacing_m": 60.0,
-        "speed_mps": 5.5, "bounds_lat_m": [-1.05, 1.10], "bounds_travel_half_m": 1.18,
+        "speed_mps": 5.5, "bounds_lat_m": [-1.05, 1.28], "bounds_travel_half_m": 1.18,
         "outboard": "-X", "facing": "travel", "lane_hanging_max": 0.004},
     "tram": {
         "object_prefab": "SkiTramCabin", "mesh_base": "SkiTramCabin",
@@ -366,6 +367,11 @@ MATERIALS = {
     # never recolored). Unused keys never reach a bake (build_lod0 takes only the keys its parts carry),
     # so the gondola build is unchanged
     "safety":      {"albedo": (0.78, 0.47, 0.02), "slot": 0, "metal": 0.0, "rough": 0.60},
+    # r130 --glass gls only: the cabin's inside (lower-wall liner, sill ledge, ceiling), a light neutral gray so a
+    # see-through cabin reads lit and the riders stand out. Unused by the painted build (never reaches its bake)
+    "liner":       {"albedo": (0.36, 0.37, 0.38), "slot": 0, "metal": 0.0, "rough": 0.70},
+    # r137 --holders only: the pocket openings in the holders' rubber plates (near-black, a hole from 30 m)
+    "void":        {"albedo": (0.004, 0.004, 0.004), "slot": 0, "metal": 0.0, "rough": 0.95},
 }
 
 
@@ -2509,7 +2515,8 @@ TEXPASS_MATERIALS = {
 TEXPASS_WEATHER_I = 0.20
 TEXPASS_ROLES = {"paint_body": "paint", "paint_band": "paint", "paint_roof": "paint", "paint_trim": "paint",
                  "paint_frame": "paint_steel", "paint_dark": "paint", "glass": "none", "galv": "galv",
-                 "rubber": "pad", "plate": "none", "safety": "paint"}
+                 "rubber": "pad", "plate": "none", "safety": "paint", "liner": "pad",
+                 "void": "none"}
 
 
 def material_specs():
@@ -2864,10 +2871,26 @@ def gondola_contracts(obj, level, outboard=None, single_quads=True, role="whole"
         ylo, yhi = ex["y_lo"], ex["y_hi"]
     else:
         ylo, yhi = -ex["y_hi"], -ex["y_lo"]
-    c.check("G6", np.abs(m.co[:, 0]).max() <= ex["x"] and m.co[:, 1].min() >= ylo
-            and m.co[:, 1].max() <= yhi,
-            f"|x| {np.abs(m.co[:, 0]).max():.3f} <= {ex['x']}, y {m.co[:, 1].min():+.3f}.."
-            f"{m.co[:, 1].max():+.3f} in [{ylo}, {yhi}]")
+    ly = m.co[:, 1]
+    g6x = ""
+    if HOLDERS:
+        # r137: G6 is height-aware. In the holder band (the foot bottom up to the pocket quads) the outboard side may
+        # reach the plate rim; above and below it the cabin keeps the shipped extents (station check G2: the same band)
+        H = G_HOLD
+        y0, y1 = H["y_bottom"] - H["foot"][0], holder_plate_top() + H["void"]      # the foot bottom .. the pocket quads
+        band = (m.co[:, 2] >= y0 - 1e-4) & (m.co[:, 2] <= y1 + 1e-4)
+        rim = H["u_front"] + H["rim"]
+        u = sgn * ly
+        ok_band = bool(np.all(u[band] <= rim + 1e-5)) if band.any() else True
+        ly = np.where(band, sgn * np.minimum(u, ex["y_hi"]), ly)     # the band's outboard side: checked against rim
+        g6x = (f"; holder band y {y0:.3f}..{y1:.4f} outboard "
+               f"{float(u[band].max()) if band.any() else 0.0:.3f} <= {rim}")
+    else:
+        ok_band = True
+    c.check("G6", np.abs(m.co[:, 0]).max() <= ex["x"] and ly.min() >= ylo
+            and ly.max() <= yhi and ok_band,
+            f"|x| {np.abs(m.co[:, 0]).max():.3f} <= {ex['x']}, y {ly.min():+.3f}.."
+            f"{ly.max():+.3f} in [{ylo}, {yhi}]" + g6x)
     c.check("G8", z.min() >= z_lo - 1e-4, f"min z {z.min():.5f}")
     if ENVELOPE:
         # G13 (B2 v2, GD_ENVELOPE): no face within the wheels' reach (down to rope - z_bot) passes rope +-
@@ -3855,7 +3878,9 @@ def gondola_detail():
             "hangerclamp_": D(bolt_pitch_m=0.10, bolt_r_m=0.010, bolt_h_m=0.005),
             "spring_": D(seams_m=0.025, seam_axes="rings", seam_width_m=0.008,
                          seam_depth_m=0.004),
-            "carframe_": D(bolt_pitch_m=0.14, bolt_r_m=0.009, bolt_h_m=0.004)}
+            "carframe_": D(bolt_pitch_m=0.14, bolt_r_m=0.009, bolt_h_m=0.004),
+            # r137 --holders: the boxes' vertical ribs (an unused prefix in every other build)
+            **({"holderbox_": D(corrugation_m=G_HOLD["rib_m"], corr_depth_m=0.003)} if HOLDERS else {})}
 
 
 def tram_detail():
@@ -4326,7 +4351,17 @@ def finish_asset(args, cfg, obj, sources, result):
         raise RuntimeError(f"{name}: after the bake expected one UV layer UVUnique, no materials, "
                            f"no color attributes; got {result['shipped_uv']}, "
                            f"{result['shipped_materials']} materials, {result['shipped_colour_attrs']}")
+    gls = ref = None
+    if cfg.get("gls"):
+        # r130 --glass gls: the baked glass faces leave the body onto <name>_Gls (no material, one UVMap, unique
+        # unwrap: cs2_submesh). `ref` keeps them for the LOD2 proxy, whose glass band samples the baked glass texels
+        import cs2_submesh
+        ref = _dup(obj, name + "GlsRef")
+        gls = cs2_submesh.split_submesh(obj, json.loads(obj.data[PART_TABLE_PROP]), cfg["gls"], "Gls")
+        result["gls_tris"] = {0: cs2_asset.tri_count(gls)}
     cs2_asset.export_fbx(obj, os.path.join(asset_dir, f"{name}.fbx"))
+    if gls is not None:
+        cs2_submesh.export_submeshes(gls, name, "Gls", asset_dir, lods=())
 
     tris = {0: cs2_asset.tri_count(obj)}
     lods = []
@@ -4337,12 +4372,22 @@ def finish_asset(args, cfg, obj, sources, result):
                      cfg["lod1_protect"])
         lod1 = mirrored_lod(lod1_fn, *lod1_args) if cfg.get("mirror_lod1") else lod1_fn(*lod1_args)
         lods.append(lod1)
-        lods.append(cfg["lod2"](obj, name))
+        lods.append(cfg["lod2"](obj if ref is None else ref, name))
+        if gls is not None:                 # the LOD1 glass: the LOD0 panes decimated like the body
+            g1 = _dup(gls, f"{name}_LOD1_Gls")
+            _decimate(g1, G_GLS["lod1_ratio"])
+            if g1.name != f"{name}_LOD1_Gls":
+                raise RuntimeError(f"--glass gls: the LOD1 glass got the name {g1.name!r}")
+            cs2_asset.export_fbx(g1, os.path.join(asset_dir, f"{g1.name}.fbx"))
+            result["gls_tris"][1] = cs2_asset.tri_count(g1)
+            _drop(g1)
         for k, lod in enumerate(lods, start=1):
             pin_height(lod, *cfg["z_range"])
             contracts[k] = cfg["contracts"](lod, k)
             tris[k] = cs2_asset.tri_count(lod)
             cs2_asset.export_fbx(lod, os.path.join(asset_dir, f"{lod.name}.fbx"))
+    if ref is not None:
+        _drop(ref)
     result["tris"] = tris
     budget = cfg["budget"](tris)
     result["budget"] = budget
@@ -4401,12 +4446,16 @@ def finish_asset(args, cfg, obj, sources, result):
         "geometry_hashes": {f"LOD{k}": v for k, v in result["hashes"].items()},
     }
     manifest.update(cfg.get("manifest_extra") or {})
+    if gls is not None:
+        manifest["submeshes"] = {"Gls": {"file": f"{name}_Gls.fbx", "lods": [1], "prefixes": list(cfg["gls"]),
+                                         "tris": {f"LOD{k}": v for k, v in result["gls_tris"].items()},
+                                         "material": "DefaultGlassDoubleSided (importer suffix _Gls)"}}
     result["manifest"] = cs2_validate.write_manifest(asset_dir, name, manifest)
 
     if not args.no_validate:
         spec = {"kind": "hanging", "lod0_cap": cfg["lod0_cap"], "lod1_ratio": 0.48,
                 "lod2_cap": cfg["lod2_cap"], "expected_lods": tuple(range(1, len(lods) + 1)),
-                "expected_submeshes": ()}
+                "expected_submeshes": ("Gls",) if gls is not None else ()}
         if not args.finish:
             spec["min_texture"] = 128       # the draft bake is 256 px by design. Only --finish output ships
         findings = cs2_validate.validate_asset_folder(asset_dir, name, spec)
@@ -4984,6 +5033,351 @@ def gondola_split_proxy(lod0, name, outboard, joint, role):
     return obj
 
 
+#: r130 (the r128 game check: the cabin windows read opaque black, the riders are invisible). --glass gls (gondola
+#: --split only): the glazing leaves the body onto <name>_Gls, the importer's DefaultGlassDoubleSided (clear, no
+#: textures: the tram hall's field-proven glass, DECISIONS 281). An alpha below 255 in BaseColor would flip the whole
+#: body to cutout, so the glass has to be its own sub-mesh. A see-through shell needs an inside: a floor, a lower-wall
+#: liner from the floor up to the sill, a sill ledge out to the shell, a ceiling, and two end benches (a real 8-seat
+#: cabin seats four a side, facing each other along the travel axis). Every inside part is single-sided and faces the
+#: cabin center. Rings come from rays cast at the built shell, so they follow its real section. The default
+#: (painted, R8) is the shipped build byte for byte.
+G_GLS = dict(
+    name="SkiGondolaCabin8D",
+    prefixes=("glass_", "doorglass_", "doorplug_"),
+    floor_z=0.06, sill_z=0.78, ceil_z=2.30,
+    # inset from the shell along each ray: floor / ceiling edge, the liner's top, the sill ledge's outer edge
+    inset_floor=0.010, inset_liner=0.035, inset_ledge=0.004, inset_ceil=0.010,
+    ring_dir=(2.00, 1.80, 0.30, 2),          # rrect_ring (L, W, r, segs): 12 ray directions
+    # bench section in the (x, z) plane at the +x end (mirrored for -x), extruded across y
+    bench=((0.50, 0.06), (0.84, 0.06), (0.98, 0.78), (0.88, 0.78), (0.79, 0.45), (0.50, 0.45)),
+    bench_half_w=0.72,
+    density=0.3,
+    lod1_ratio=0.46,
+)
+
+
+def _gls_shell_bvh(parts):
+    """The cabin shell (authoring frame) as a BVH: body, roof, trim, glass and the door parts."""
+    from mathutils.bvhtree import BVHTree
+    verts, faces = [], []
+    for o, _k in parts:
+        if o.name.startswith(("body_", "roof_", "trim_", "glass_", "door")):
+            base = len(verts)
+            verts += [o.matrix_world @ v.co for v in o.data.vertices]
+            faces += [[base + i for i in p.vertices] for p in o.data.polygons]
+    return BVHTree.FromPolygons(verts, faces)
+
+
+def _gls_ring(bvh, z, inset):
+    """12 points at height z: along each G_GLS ring direction, the shell hit minus `inset`. A ray that slips
+    through a seam retries 1 and 2 cm lower (the point keeps z)."""
+    L, W, r, segs = G_GLS["ring_dir"]
+    pts = []
+    for x, y, _z in rrect_ring(L, W, r, segs, z):
+        d = Vector((x, y, 0.0)).normalized()
+        hit = None
+        for dz in (0.0, -0.01, -0.02):
+            h = bvh.ray_cast(Vector((0.0, 0.0, z + dz)), d, 5.0)
+            if h[0] is not None:
+                hit = h[3]
+                break
+        if hit is None:
+            raise RuntimeError(f"--glass gls: no shell hit at z {z:.3f} toward ({d.x:+.3f}, {d.y:+.3f})")
+        p = d * (hit - inset)
+        pts.append((p.x, p.y, z))
+    return pts
+
+
+def _gls_inside(bvh, pts, label, margin=0.003):
+    """Every point lies inside the shell: the shell hit along the horizontal ray through it is farther out."""
+    for p in pts:
+        v = Vector((p[0], p[1], 0.0))
+        d = v.normalized()
+        h = bvh.ray_cast(Vector((0.0, 0.0, p[2])), d, 5.0)
+        if h[0] is None or h[3] < v.length + margin:
+            raise RuntimeError(f"--glass gls: {label} point {tuple(round(c, 3) for c in p)} is outside the shell "
+                               f"(shell at {None if h[0] is None else round(h[3], 3)})")
+
+
+def gondola_interior(body):
+    """The --glass gls inside (G_GLS), authoring frame, built against the finished body parts. Returns
+    [(obj, key), ...] (prefix inner_, keys liner / rubber / paint_body)."""
+    S = G_GLS
+    bvh = _gls_shell_bvh(body)
+    floor = _gls_ring(bvh, S["floor_z"], S["inset_floor"])
+    liner_top = _gls_ring(bvh, S["sill_z"], S["inset_liner"])
+    ledge_out = _gls_ring(bvh, S["sill_z"], S["inset_ledge"])
+    ceil = _gls_ring(bvh, S["ceil_z"], S["inset_ceil"])
+    # the liner band's mid-edges must stay inside the flaring skirt
+    mids = [tuple(0.5 * (a[i] + b[i]) for i in range(3)) for a, b in zip(floor, liner_top)]
+    _gls_inside(bvh, mids + floor + liner_top, "liner")
+    parts = []
+    parts.append((loft_band("inner_liner", floor, liner_top), "liner"))   # winding set below: faces the center
+    ledge = loft_band("inner_ledge", liner_top, ledge_out)  # flat ring: winding checked below
+    parts.append((ledge, "liner"))
+    parts.append((ring_cap("inner_floor", floor, up=True), "rubber"))
+    parts.append((ring_cap("inner_ceil", ceil, up=False), "liner"))
+    prof = S["bench"]
+    hw = S["bench_half_w"]
+    for sgn, tag in ((1.0, "p"), (-1.0, "n")):
+        pr = [(sgn * x, z) for x, z in prof]
+        b = extrude_profile(f"inner_bench_{tag}", pr, -hw, hw, axis="Y")
+        parts.append((b, "paint_body"))
+        _gls_inside(bvh, [(sgn * x, yy, z) for x, z in prof for yy in (-hw, hw)], f"bench {tag}")
+    for o, _k in parts:
+        apply_transform(o)
+        me = o.data
+        me.update()
+        if o.name == "inner_ledge":                         # the ledge faces up
+            if sum(p.normal.z for p in me.polygons) < 0.0:
+                me.flip_normals()
+        elif o.name == "inner_liner":                       # inward: normal . (center - face) > 0
+            if sum(Vector((-p.center.x, -p.center.y, 0.0)).dot(p.normal) for p in me.polygons) < 0.0:
+                me.flip_normals()
+        elif o.name.startswith("inner_bench_"):             # the bottom sits on the floor: buried, dropped
+            bm = bmesh.new()
+            bm.from_mesh(me)
+            bm.normal_update()
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z < -0.99], context="FACES")
+            bm.to_mesh(me)
+            bm.free()
+        me.update()
+    return parts
+
+
+#: r137 (DECISIONS 903): exterior ski / board holders on the 8D cabin (--holders v1, with --glass gls). Real
+#: monocable cabins (docs/research/art/gondola-ski-holder-refs: Sigma Diamond 8 / 10, CWA Omega V, Poma) carry ONE
+#: quiver box per door leaf, on the door face only, its top under the door glass: a metal box, a black rubber top plate
+#: with the pockets, a steel foot. The door grab handles go (no photo shows one under a holder; the box takes their
+#: place). Measured on the 8D leaves (r137 probe): the lower panel (doorbody_) is flat across x, its face u 0.918 at
+#: y 0.15, 0.998 at 0.40, 1.053 at 0.70 (the skirt leans in; 1.091 on the door glass at 1.2). Its lower outer corner
+#: is rounded (the face starts at y 0.06 only 6 cm in from the outer edge, at 0.40 2.7 cm in), so the box is closed:
+#: its back face is a chord buried in the panel, never a hole at that corner.
+#: G_HOLD is PREFAB-local: u = the outboard distance (prefab -x on the shipped -Y cabin), y up from the underside, z
+#: along travel (= authoring x). The box is 0.142 deep at the top (Snow King's one-row racks: 0.12-0.15), so its plate
+#: rim stops at u 1.200 and the station portals keep GD_CLEAR (u_hi 1.50). holder_gear is the gear rule the code
+#: mirrors (RiderGearRules, LiftBatch reads these numbers): ski pairs base to base, tails in the pocket, the faces
+#: along travel (as the loaded photos show), the even pockets' tails low and the odd ones' high so neighbors' bindings
+#: never face each other; boards in the outer slot, base inward, bindings outward; a board beyond the two slots stands
+#: upright in the aisle between the two rows.
+G_HOLD = dict(
+    width=0.36,                  # along travel, centered on its leaf panel (the panels are 0.365 wide)
+    z_center=(-0.1954, 0.1989),  # holder 0 = the panel at travel z < 0 (doorbody_l), holder 1 = z > 0 (doorbody_r)
+    y_bottom=0.15, y_knee=0.30, y_top=0.70, plate_t=0.022, rim=0.005,
+    u_front=1.195,               # the box's front face (the plate rim reaches u_front + rim)
+    u_bottom=1.060,              # the bottom's front edge; a chamfer runs up to the knee
+    embed=0.002,                 # every back edge this far inside the leaf face
+    foot=(0.020, 0.010, 0.008),  # the foot plate: thickness, lip past the bottom front, side overhang
+    pitch=0.100,                 # ski pockets along travel (bindings reach 0.084 off a pair's axis, a pair is 0.034)
+    pocket_shift=0.003,          # each holder's pockets this far off its center, away from the cabin middle: the two
+                                 # inner pockets (one per holder) are 10.03 cm apart, not 9.43 (test_cabin_holders H5)
+    ski_u=1.115,                 # a pair's axis where it crosses the plate top (its inner edge 8 mm off the panel)
+    pocket=(0.045, 0.105),       # a ski pocket quad (travel, outboard): the 3.4 cm pair, the 10.7 cm tail
+    board_u=1.172,               # the board's base where it crosses the plate top (7 mm off the pairs' outer edges)
+    slot=(0.310, 0.020),         # the board slot quad (travel, outboard), its center slot_off outboard of board_u
+    slot_off=0.007,
+    tail_low=0.30, tail_high=0.42,   # a pair's tail: even pockets low, odd pockets high (bindings 2 cm apart in height)
+    board_tail=0.33,             # the board's tail: its rear binding 1.8 cm over the plate, its kicked tail (5 cm kick
+                                 # + 1.1 cm board) 7 mm inside the box front
+    lean_deg=5.0,                # a pair's outward lean about the plate crossing
+    board_lean_deg=6.5,          # a board's, 1.5 deg more (it clears the pairs' shovels)
+    fan_deg_per_m=16.0,          # tips fan along travel away from the cabin middle (deg per m of travel offset): the
+                                 # outer pairs 5.6 deg, neighbors 1.6 deg apart (a binding clears the next top sheet)
+    floor_y=0.065,               # an aisle board stands 5 mm over the floor (G_GLS floor_z 0.06)
+    aisle_gap=0.006,             # an aisle board's base off its column (two boards of one column stand back to back)
+    void=0.0015,                 # the pocket quads above the plate top
+    density={"holderbox_": 1.6, "holderplate_": 1.0, "holderfoot_": 0.6, "holderpocket_": 0.3, "holderslot_": 0.3},
+    lod1_delete=("holderpocket_", "holderslot_"),
+    lod1_protect=("holderbox_", "holderplate_", "holderfoot_"),    # the plate and the foot close the box
+    rib_m=0.045,                 # the box's vertical ribs (normal map, Snow King's ribbed aluminum)
+)
+#: the gear meshes (skier_gear.py, CS2 mesh frame: x across, y up / bindings, z nose): the carry pair's tail behind
+#: its origin (SKI_L 1.65 x SKI_BOOT_S 0.45) and the board's half length (its origin is the middle of its base)
+HOLD_SKI_TAIL_M = 0.7425
+HOLD_BOARD_HALF_M = 0.775
+HOLDERS = False                      # run() sets it from --holders
+#: The code's cabin floor (SkiCustodyRules.SeatOffset: rows of 4 across, CabinPitchXM; two rows CabinRowPitchM
+#: apart along travel; LiftBatch GR137-NUMS compares the two). Seat i stands at x (i % 4 - 1.5) x col, z (i // 4 - 0.5)
+#: x row; its pair takes pocket i % 4 of holder i // 4, its board stands in the aisle at z 0 (boards ride inside).
+HOLD_SEATS = dict(col=0.45, row=0.75, seats=8)
+#: r137: the carrier envelope of the holders and their gear, outboard-positive u about the cabin center, heights h
+#: over the cabin underside, travel half t. "holders" = the boxes (G_HOLD, G6's band: u <= u_front + rim; inboard
+#: 1.000 is inside the cabin's own body row), "gear" = skier_gear's carry pairs at holder_gear's poses: every side
+#: is the measured extent of all eight pockets + 5 mm (tests/test_cabin_holders.py H1 measures them, and fails on a
+#: stale row). The aisle boards stay inside the cabin's own rows. Readers: catalog/carriers.json gd8 bounds_lat_m
+#: outboard (= SkiCatalog CarrierHalfWidthM = RiderGearRules.HolderReachM), tram_tower.CARRIER_GD /
+#: lift_tower.GD_CARRIER rows "holders" / "gear" (towers C18 / C20), lift_terminal_detach.GD_ENV rows "holders" /
+#: "gear" (stations G1 / G2 / C8 at GD_CLEAR_GEAR).
+HOLDER_ENV = {"holders": dict(u=(1.000, 1.205), h=(0.125, 0.729), t=0.392),
+              "gear": dict(u=(1.019, 1.280), h=(0.288, 2.071), t=0.506)}
+
+
+def _rx(a):
+    c, s = math.cos(a), math.sin(a)
+    return np.array([[1.0, 0.0, 0.0], [0.0, c, -s], [0.0, s, c]])
+
+
+def _rz(a):
+    c, s = math.cos(a), math.sin(a)
+    return np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+
+
+def holder_plate_top():
+    return G_HOLD["y_top"] + G_HOLD["plate_t"]
+
+
+def holder_pocket_z(holder, pocket):
+    """Travel z of ski pocket `pocket` (0..3) of holder `holder` (0 rear, 1 front) at the plate top."""
+    H = G_HOLD
+    zc = H["z_center"][holder]
+    return zc + (pocket - 1.5) * H["pitch"] + math.copysign(H["pocket_shift"], zc)
+
+
+def holder_gear(kind, holder=0, pocket=0, seat=(0.0, 0.0, 0.0), row=0, outboard=-1.0):
+    """r137: a gear piece's pose in the cabin body frame (prefab: x lateral, outboard = sign `outboard`, -1 on the
+    shipped cabin; y up from the underside; z travel). Returns (pos, R): the mesh origin and the 3 x 3 rotation from
+    the gear mesh frame (x across, y up / bindings, z nose).
+      skis    the carry pair in pocket `pocket` of holder `holder`: nose up, its axis through (outboard ski_u, plate
+              top, holder_pocket_z), leaned lean_deg outward and fanned fan_deg_per_m x z along travel, its tail at
+              tail_low (even pocket) or tail_high (odd pocket). The pair's faces look along travel.
+      board   the board in holder `holder`'s slot: nose up, base inward through (outboard board_u, plate top,
+              z_center), bindings outward, leaned board_lean_deg, its tail at board_tail.
+      aisle   a board inside the cabin: upright on the floor in the aisle between the two rows (z 0) at its rider's
+              column (seat x); row 0's bindings face +x, row 1's -x, so two boards of one column stand back to back."""
+    H = G_HOLD
+    o = float(outboard)
+    r0 = _rx(math.radians(-90.0))                       # mesh nose (+z) -> up (+y), mesh +y -> -z
+    yp = holder_plate_top()
+    if kind == "aisle":
+        side = 1.0 if row == 0 else -1.0
+        R = r0 @ _rz(math.radians(-90.0 * side))        # bindings (mesh +y) -> side x, width -> travel
+        pos = np.array([seat[0] + side * H["aisle_gap"], H["floor_y"] + HOLD_BOARD_HALF_M, 0.0])
+        return pos, R
+    if kind == "skis":
+        z = holder_pocket_z(holder, pocket)
+        tail = H["tail_high"] if pocket % 2 else H["tail_low"]
+        lean, u, half = H["lean_deg"], H["ski_u"], HOLD_SKI_TAIL_M
+        base = r0
+    elif kind == "board":
+        z = H["z_center"][holder]
+        lean, u, tail, half = H["board_lean_deg"], H["board_u"], H["board_tail"], HOLD_BOARD_HALF_M
+        base = r0 @ _rz(math.radians(-90.0 * o))        # bindings (mesh +y) -> outboard
+    else:
+        raise ValueError(f"holder_gear: kind {kind!r}")
+    R = _rz(math.radians(-o * lean)) @ _rx(math.radians(H["fan_deg_per_m"] * z)) @ base
+    d = R @ np.array([0.0, 0.0, 1.0])                   # the nose axis
+    cross = np.array([o * u, yp, z])
+    t = cross - d * ((yp - tail) / d[1])                # the tail end on the axis
+    return t + d * half, R
+
+
+def gondola_holders(body, outboard):
+    """r137 --holders v1: the two holders (G_HOLD) on the finished 8D body parts, authoring frame (x travel, y
+    lateral with the doors on `outboard`, z up). Returns ([(obj, key)], [the door handles to drop], report)."""
+    from mathutils.bvhtree import BVHTree
+    H = G_HOLD
+    s = 1.0 if outboard == "+Y" else -1.0
+    e = H["embed"]
+    out, rep = [], {}
+    for h, side in enumerate(("l", "r")):
+        leaf = [o for o, _k in body if o.name == f"doorbody_{side}"]
+        if len(leaf) != 1:
+            raise RuntimeError(f"--holders: no door panel doorbody_{side}")
+        co = np.concatenate([np.array([(o.matrix_world @ v.co)[:] for v in o.data.vertices]) for o in leaf])
+        x0, x1 = float(co[:, 0].min()), float(co[:, 0].max())
+        xc = 0.5 * (x0 + x1)
+        if abs(xc - H["z_center"][h]) > 0.001 or H["width"] > (x1 - x0) - 0.002:
+            raise RuntimeError(f"--holders: panel {side} x {x0:.4f}..{x1:.4f} (center {xc:.4f}) vs G_HOLD z_center "
+                               f"{H['z_center'][h]} / width {H['width']}")
+        bm = bmesh.new()
+        for o in leaf:
+            me = o.data.copy()
+            me.transform(o.matrix_world)
+            bm.from_mesh(me)
+            bpy.data.meshes.remove(me)
+        tree = BVHTree.FromBMesh(bm)
+        bm.free()
+
+        def face_u(z):
+            u = None
+            for dx in (-0.10, 0.0, 0.10):           # the panel's outermost point across its flat middle
+                hit = tree.ray_cast(Vector((xc + dx, s * 3.0, z)), Vector((0.0, -s, 0.0)))
+                if hit[0] is None:
+                    raise RuntimeError(f"--holders: no leaf {side} at x {xc + dx:+.3f} z {z}")
+                u = max(u or -9.0, s * hit[0].y)
+            return u
+        zb, zk, zt, zf = H["y_bottom"], H["y_knee"], H["y_top"], H["y_bottom"] - H["foot"][0]
+        ub, ut, uf = face_u(zb), face_u(zt), face_u(zf)
+        hw = 0.5 * H["width"]
+        tag = side
+        # the box: a pentagon section (y, z) swept along travel; its back a chord buried in the panel (the panel bulges
+        # outboard of the chord: checked below)
+        prof = [(s * (ub - e), zb), (s * H["u_bottom"], zb), (s * H["u_front"], zk), (s * H["u_front"], zt),
+                (s * (ut - e), zt)]
+        for zq in (0.25, 0.40, 0.55):
+            uc = ub - e + (ut - ub) * (zq - zb) / (zt - zb)
+            if uc > face_u(zq) - 0.5 * e:
+                raise RuntimeError(f"--holders: box {tag} back chord u {uc:.4f} at y {zq} outside the panel "
+                                   f"{face_u(zq):.4f}")
+        box = extrude_profile(f"holderbox_{tag}", prof, xc - hw, xc + hw, axis="X")
+        # its top lies under the plate, its bottom on the foot (both cover them): dropped, no coplanar pair (G12)
+        bm = bmesh.new()
+        bm.from_mesh(box.data)
+        bm.normal_update()
+        flat = [f for f in bm.faces if abs(f.normal.z) > 0.99]
+        if len(flat) != 2:
+            raise RuntimeError(f"--holders: box {tag} has {len(flat)} flat faces (want top + bottom)")
+        bmesh.ops.delete(bm, geom=flat, context="FACES")
+        bm.to_mesh(box.data)
+        bm.free()
+        box.data.update()
+        box["relief"] = "map:corrugation"
+        out.append((box, "galv"))
+        # the rubber top plate (its back buried in the leaf)
+        r = H["rim"]
+        ya, yr = s * (ut - e), s * (H["u_front"] + r)
+        ring = [(xc - hw - r, ya), (xc + hw + r, ya), (xc + hw + r, yr), (xc - hw - r, yr)]
+        out.append((prism(f"holderplate_{tag}", [(x, y, zt) for x, y in ring],
+                          [(x, y, zt + H["plate_t"]) for x, y in ring]), "rubber"))
+        # the pockets and the board slot: near-black quads just over the plate top, where holder_gear's axes cross it
+        zv = holder_plate_top() + H["void"]
+        pw, pd = H["pocket"]
+        for c in range(4):
+            xz = holder_pocket_z(h, c)
+            q = [(xz - pw / 2, s * (H["ski_u"] - pd / 2), zv), (xz + pw / 2, s * (H["ski_u"] - pd / 2), zv),
+                 (xz + pw / 2, s * (H["ski_u"] + pd / 2), zv), (xz - pw / 2, s * (H["ski_u"] + pd / 2), zv)]
+            out.append((quad_face(f"holderpocket_{tag}{c}", q, (0.0, 0.0, 1.0)), "void"))
+        sw, sd = H["slot"]
+        us = H["board_u"] + H["slot_off"]
+        q = [(xc - sw / 2, s * (us - sd / 2), zv), (xc + sw / 2, s * (us - sd / 2), zv),
+             (xc + sw / 2, s * (us + sd / 2), zv), (xc - sw / 2, s * (us + sd / 2), zv)]
+        out.append((quad_face(f"holderslot_{tag}", q, (0.0, 0.0, 1.0)), "void"))
+        # the steel foot under the box bottom, a lip past its front edge (its back follows the leaf)
+        ft, lip, so = H["foot"]
+        fb = [(xc - hw - so, s * (uf - e)), (xc + hw + so, s * (uf - e)), (xc + hw + so, s * (H["u_bottom"] + lip)),
+              (xc - hw - so, s * (H["u_bottom"] + lip))]
+        ftop = [(xc - hw - so, s * (ub - e)), (xc + hw + so, s * (ub - e)), (xc + hw + so, s * (H["u_bottom"] + lip)),
+                (xc - hw - so, s * (H["u_bottom"] + lip))]
+        out.append((prism(f"holderfoot_{tag}", [(x, y, zf) for x, y in fb], [(x, y, zb) for x, y in ftop],
+                          ), "paint_dark"))
+        rep[tag] = {"leaf_x": [round(x0, 4), round(x1, 4)], "leaf_u": {"foot": round(uf, 4), "bottom": round(ub, 4),
+                                                                       "top": round(ut, 4)}}
+    for o, _k in out:
+        apply_transform(o)
+        for f in o.data.polygons:
+            f.use_smooth = False
+    gone = [o for o, _k in body if o.name.startswith("doorhandle_")]
+    if len(gone) != 6:
+        raise RuntimeError(f"--holders: expected 6 door handle parts, found {[o.name for o in gone]}")
+    u_max = H["u_front"] + H["rim"]
+    for o, _k in out:
+        u = max(s * (o.matrix_world @ v.co).y for v in o.data.vertices)
+        if u > u_max + 1e-5:
+            raise RuntimeError(f"--holders: {o.name} reaches u {u:.4f} past {u_max}")
+    rep["u_max"] = u_max
+    return out, gone, rep
+
+
 def _budget_split_mesh(kind, role, tris, caps):
     """One split mesh: LOD0 / LOD2 = the measured tallies (caps), LOD1 <= 0.48 x LOD0."""
     rows = {"role": role, "LOD0": tris[0], "LOD0_cap": caps[0]}
@@ -5000,8 +5394,10 @@ def _budget_split_mesh(kind, role, tris, caps):
     return rows
 
 
-def _budget_gondola_pair(tris):
-    """The pair (body + grip) against the one-piece budget + the pin detail (BRIEF 'Budgets')."""
+def _budget_gondola_pair(tris, interior=0, holders=0):
+    """The pair (body + grip) against the one-piece budget + the pin detail (BRIEF 'Budgets'). interior (r130
+    --glass gls): the inside's tris, a raise of its own on the shipped cap (<= 5 % of it, the in-round rule). The
+    caller counts the _Gls sub-mesh into `tris` (LOD0: the pair copy still holds the glass)."""
     pd, pd2 = G_SPLIT["pin_detail"], G_SPLIT["pin_detail_lod2"]
     sd, cr = G_SPLIT["segs_detail"], G_SPLIT["cap_raise"]
     if ENVELOPE:                       # the jaw cut: +12 on 2676 (+2.2 % with the 48), rule <= 5 %
@@ -5010,13 +5406,22 @@ def _budget_gondola_pair(tris):
     brief_cap = G["lod0_cap"] + pd
     if cr > 0.05 * brief_cap:
         raise RuntimeError(f"gondola split: cap raise {cr} > 5 % of the brief cap {brief_cap}")
-    cap0 = brief_cap + cr
+    if interior > 0.05 * (brief_cap + cr):
+        raise RuntimeError(f"gondola split: interior raise {interior} > 5 % of the shipped cap {brief_cap + cr}")
+    if holders > 0.05 * (brief_cap + cr + interior):
+        raise RuntimeError(f"gondola split: holder raise {holders} > 5 % of the r130 cap {brief_cap + cr + interior}")
+    interior += holders                # r137: the holders (net of the dropped door handles) raise the cap the same way
+    cap0 = brief_cap + cr + interior
     b0, b1 = G["lod0_band"]
-    proj = G["lod0_projection"] + pd + sd
+    proj = G["lod0_projection"] + pd + sd + interior
     rows = {"LOD0": t0, "LOD0_cap": cap0, "brief_cap": brief_cap, "cap_raise": cr,
-            "LOD0_band": [b0, b1 + pd + cr], "projection": proj,
+            "LOD0_band": [b0, b1 + pd + cr + interior], "projection": proj,
             "pin_detail": pd, "segs_detail": sd, "pin_detail_lod2": pd2}
-    ok = t0 <= cap0 and b0 <= t0 <= b1 + pd + cr and abs(t0 - proj) <= 0.10 * proj
+    if interior:
+        rows["interior_raise_r130"] = interior - holders
+    if holders:
+        rows["holder_raise_r137"] = holders
+    ok = t0 <= cap0 and b0 <= t0 <= b1 + pd + cr + interior and abs(t0 - proj) <= 0.10 * proj
     if 1 in tris:
         rows["LOD1_ratio"] = round(tris[1] / t0, 3)
         ok = ok and tris[1] <= 0.48 * t0
@@ -5050,6 +5455,9 @@ def run_gondola_split(args):
     names = (shipped[0], shipped[1][:-1] + GD_ENVELOPE["letter"]) if ENVELOPE else shipped
     if EMBLEM == "mark":                        # T316: the logo is on the body; the grip keeps its name
         names = (EMBLEM_CABIN_NAMES["gondola"], names[1])
+    gls = getattr(args, "glass", "painted") == "gls"
+    if gls:                                     # r130: the see-through body is a new mesh; the grip is unchanged
+        names = (G_GLS["name"], names[1])
     nb, ng = (cs2_asset.validate_asset_name(n) for n in names)
     for n in (nb, ng):
         _lint(n)
@@ -5077,6 +5485,28 @@ def run_gondola_split(args):
     if measured["pin_detail"] != J["pin_detail"] or tb != J["body_caps"][0] or tg != J["grip_caps"][0]:
         raise RuntimeError(f"gondola split: tallies {measured} differ from G_SPLIT pin_detail "
                            f"{J['pin_detail']}, body {J['body_caps']}, grip {J['grip_caps']}")
+    interior = 0
+    if gls:                                     # r130: the inside joins the body after the shipped tallies
+        inner = gondola_interior(body)
+        assert_uv_layers(inner, stage="gondola interior")
+        interior = sum(cs2_asset.tri_count(o) for o, _k in inner)
+        body = body + inner
+        measured["interior_r130"] = interior
+        print(f"[gls] gondola interior: {len(inner)} parts, {interior} tris")
+    holders, hold_rep = 0, None
+    if HOLDERS:                                 # r137: the ski / board holders replace the door handles
+        hold, gone, hold_rep = gondola_holders(body, args.outboard)
+        assert_uv_layers(hold, stage="gondola holders")
+        t_hold = sum(cs2_asset.tri_count(o) for o, _k in hold)
+        t_gone = sum(cs2_asset.tri_count(o) for o in gone)
+        body = [(o, k) for o, k in body if o not in gone] + hold
+        for o in gone:
+            _drop(o)
+        holders = t_hold - t_gone
+        hold_rep.update(tris=t_hold, handles_dropped=t_gone, net=holders)
+        measured["holders_r137"] = holders
+        print(f"[holders] gondola: {len(hold)} parts, +{t_hold} tris, door handles -{t_gone}, net {holders:+d}; "
+              f"leaves {hold_rep['l']} / {hold_rep['r']}")
     gz0, gz1 = _world_z(grip)
     bz0, bz1 = _world_z(body)
     pz, R = joint["pz"], J["knuckle_r"]
@@ -5091,7 +5521,10 @@ def run_gondola_split(args):
     pivots = CS.pivot_numbers(joint["rope"], joint["pin"], gz0, 0.0, G["hang"], G["hang"] - G["rope"],
                               outboard_note=f"outboard authoring {args.outboard} = prefab "
                                             f"{OUTBOARD_PREFAB_X[args.outboard]}")
-    ob, src_b, table_b = build_lod0(body, nb, G_DENSITY, [])
+    dens_b = dict(G_DENSITY, inner_=G_GLS["density"]) if gls else G_DENSITY
+    if HOLDERS:
+        dens_b = dict(dens_b, **G_HOLD["density"])
+    ob, src_b, table_b = build_lod0(body, nb, dens_b, [])
     og, src_g, table_g = build_lod0(grip, ng, G_DENSITY, [])
     for o in (ob, og):
         lo = min(v.co.z for v in o.data.vertices)
@@ -5146,6 +5579,15 @@ def run_gondola_split(args):
                                  "note": "split body: the one-piece prefab numbers (UtilityObject, "
                                          "NetSubObjects) stay with the SkiGondolaCabin8A manifest; the "
                                          "code places the body from the pivots"})
+    if gls:
+        # r130: the glass leaves the body after the bake (finish_asset). The body caps grow by the interior only
+        bcaps = (J["body_caps"][0] + interior + holders, J["body_caps"][1])
+        cfg_b.update(gls=G_GLS["prefixes"], lod0_cap=bcaps[0],
+                     lod1_protect=cfg_b["lod1_protect"] + ("inner_",) + (G_HOLD["lod1_protect"] if HOLDERS else ()),
+                     lod1_delete=cfg_b["lod1_delete"] + (G_HOLD["lod1_delete"] if HOLDERS else ()),
+                     budget=lambda tr: _budget_split_mesh("gondola", "body", tr, bcaps),
+                     rulings=[("r130 _Gls glass (DefaultGlassDoubleSided) + interior; replaces R8 painted glass"
+                               if r == "R8 painted glass" else r) for r in cfg_b["rulings"]])
     cfg_g = _gondola_cfg(args, ng, c_grip, lambda o, nm: gondola_split_proxy(o, nm, args.outboard,
                                                                               joint, "grip"))
     cfg_g.update(role="grip", z_range=zg, keep_lods=True, tex=J["grip_tex"], margin=J["grip_margin"],
@@ -5182,8 +5624,19 @@ def run_gondola_split(args):
     finally:
         for o in lb + lg:
             _drop(o)
+    if gls:                                    # LOD0: the pair copy held the glass; LOD1: add the _LOD1_Gls
+        for k, n in (rb.get("gls_tris") or {}).items():
+            if k >= 1 and k in pair_tris:
+                pair_tris[k] += n
+        split_info["gls"] = {"submesh": f"{nb}_Gls", "prefixes": list(G_GLS["prefixes"]),
+                             "tris": {f"LOD{k}": v for k, v in (rb.get("gls_tris") or {}).items()},
+                             "interior_tris": interior,
+                             "interior": {k: v for k, v in G_GLS.items() if k not in ("name", "prefixes")}}
     split_info["pair_tris"] = {f"LOD{k}": v for k, v in pair_tris.items()}
-    split_info["pair_budget"] = _budget_gondola_pair(pair_tris)
+    if HOLDERS:
+        split_info["holders"] = dict(hold_rep, design={k: v for k, v in G_HOLD.items() if k != "density"},
+                                     gear_tail_m={"skis": HOLD_SKI_TAIL_M, "board_half": HOLD_BOARD_HALF_M})
+    split_info["pair_budget"] = _budget_gondola_pair(pair_tris, interior, holders)
     split_info["pair_contracts_held"] = {f"LOD{k}": [r["code"] for r in rows]
                                          for k, rows in pair_rows.items()}
     for r in results:
@@ -5581,7 +6034,22 @@ def parse_args(argv):
     ap.add_argument("--emblem", choices=("glyph", "mark"), default="glyph",
                     help="T316: the logo stamped on the cabin. mark = the designer's mark (lexa_mark, logo variant 01 "
                          "without text), the cabin takes EMBLEM_CABIN_NAMES; glyph = the shipped peak + snowflake")
+    ap.add_argument("--glass", choices=("painted", "gls"), default="painted",
+                    help="r130, GONDOLA --split only: gls = the glazing as a clear _Gls sub-mesh + a modeled inside "
+                         "(floor, liner, ceiling, two end benches), the body takes G_GLS name; painted = R8, the "
+                         "shipped build byte for byte")
+    ap.add_argument("--holders", choices=("off", "v1"), default="off",
+                    help="r137, with --glass gls only: v1 = the two exterior ski / board holders on the door leaves "
+                         "(G_HOLD), the door grab handles dropped; off = the r130 8D byte for byte")
     args = ap.parse_args(argv)
+    if args.glass != "painted" and (args.kind != "gondola" or not args.split or args.envelope):
+        ap.error("--glass gls is a gondola --split option (not with --envelope)")
+    if args.holders != "off" and getattr(args, "glass", "painted") != "gls":
+        ap.error("--holders v1 is a --glass gls option (the 8D cabin)")
+    if args.holders == "off":          # the shipped manifests' args stay as they were (readers use getattr)
+        del args.holders
+    if args.glass == "painted":        # the shipped manifests' args stay as they were (readers use getattr)
+        del args.glass
     if args.emblem != "glyph" and not args.split:
         ap.error("--emblem mark is a --split option (it renames the split cabin)")
     if args.texpass != "off" and args.kind != "gondola":
@@ -5605,9 +6073,10 @@ def parse_args(argv):
 
 def run(argv):
     """Build one kind. Returns a list of per-asset result dicts. Clears the scene first."""
-    global ENVELOPE, TEXPASS, EMBLEM
+    global ENVELOPE, TEXPASS, EMBLEM, HOLDERS
     args = parse_args(argv)
     ENVELOPE = bool(args.envelope)
+    HOLDERS = getattr(args, "holders", "off") == "v1"   # r137: every run follows its own args
     EMBLEM = args.emblem                        # T316: every run follows its own args
     TEXPASS = args.texpass if args.texpass != "off" else None      # r4: every run follows its own args
     if not bpy.app.background:

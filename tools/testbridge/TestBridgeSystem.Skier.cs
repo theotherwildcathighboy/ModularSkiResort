@@ -21,9 +21,10 @@
 //   poseread {limit (8), activity (any)}: drawn ride passengers (RidePassengerAnimation) with their Animated state: Body0 / Body1 / Body0I
 //            clip names, m_Time.x, m_MovementSpeed.x, m_Interpolation; plus the compose pass's pin counts. Call twice a few seconds apart:
 //            a pinned skier shows the same time.
-//   ridergear (r115) SkiRiderGearSystem.DevRead: riders with gear on a chair or in the line (fixedGrip, detachable, line), gear entities
-//            held (skis, boards, poles), missing (a geared rider without its entity), made / deleted this load, leaked (made - deleted -
-//            held: must be 0), the pass's cost p50 / p95 / max ms, armed, disabled (an exception switched it off for the load).
+//   ridergear (r115) SkiRiderGearSystem.DevRead: riders with gear on a chair, in a gondola cabin (r137) or in the line (fixedGrip,
+//            detachable, gondola, line), gear entities held (skis, boards, poles), missing (a geared rider without its entity),
+//            made / deleted this load, leaked (made - deleted - held: must be 0), the pass's cost p50 / p95 / max ms, armed, disabled
+//            (an exception switched it off for the load).
 
 using System;
 using System.Collections.Generic;

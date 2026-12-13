@@ -5418,7 +5418,10 @@ def stamp_sign_m(base, ctl, nrm, me, table, kind):
     floor = LTD.SIGN_PX_PER_M * A / float(M_ATLAS) - 1.0
     if info.get("px_per_m", 0.0) < floor:
         bad.append(f"{info.get('px_per_m')} px/m < {floor:.0f}")
-    if info.get("digit_texels", 0.0) < 0.8 * info.get("digit_texels_expected", 1.0) or \
+    if info.get("plate") == "pictogram":   # r130: no digits; the pictogram stays inside the text box
+        if info.get("digit_outside_box", 1.0) > 0.0 or info.get("digit_texels", 0.0) <= 0.0:
+            bad.append(f"pictogram coverage {info.get('digit_texels')} / {info.get('digit_outside_box')} outside")
+    elif info.get("digit_texels", 0.0) < 0.8 * info.get("digit_texels_expected", 1.0) or \
             info.get("digit_texels", 0.0) > 1.2 * info.get("digit_texels_expected", 1.0):
         bad.append(f"digit coverage {info.get('digit_coverage_ratio')} outside 0.8..1.2")
     if info.get("digit_aa_levels", 0) < LTD.DIGIT_AA_LEVELS_MIN:
@@ -6545,6 +6548,7 @@ def main_m(args):
     import cs2_sheaves as S
     S.set_wheels(getattr(args, "wheels", "v2"))   # T62: before any part is built
     LTD.EMBLEM = LD.EMBLEM = getattr(args, "emblem", "glyph")   # T316: the M11 badge + LIFT OPS; every run follows its args
+    LTD.SIGN_PLATE = getattr(args, "sign_plate", "digits")      # r130: every run follows its args
     if getattr(args, "rope_on_crown", False):
         set_m_rope_on_crown(True)          # T27 preview flag: the anchors on the ET crown (surgery in M1)
     FINE_DETAIL_M = not bool(getattr(args, "no_fine", False))     # fine-detail step 3c: every run follows its args
@@ -6854,7 +6858,10 @@ def check_shipped_flags(args, ap=None):
 def parse_args():
     argv = sys.argv
     argv = argv[argv.index("--") + 1:] if "--" in argv else []
-    return build_parser().parse_args(argv)
+    args = build_parser().parse_args(argv)
+    if args.sign_plate == "digits":    # r130: the shipped manifests' args stay as they were (readers use getattr)
+        del args.sign_plate
+    return args
 
 
 def build_parser():
@@ -6903,6 +6910,9 @@ def build_parser():
     ap.add_argument("--emblem", choices=["glyph", "mark"], default="glyph",
                     help="M, T316: the resort emblem on the M11 badge and the LIFT OPS board. mark = the designer's mark "
                          "(lexa_mark, logo variant 01 without text), a new letter; glyph = the shipped peak + snowflake.")
+    ap.add_argument("--sign-plate", dest="sign_plate", choices=["digits", "pictogram"], default="digits",
+                    help="M, r130: the M11 plate's content. pictogram = the lift type (a chair on its hanger) instead of the "
+                         "seat-count digit that reads as a lift number; digits = the shipped plate.")
     ap.add_argument("--kind", choices=["drive", "return"], default="drive")
     ap.add_argument("--name", default=None)
     ap.add_argument("--preview", default=None)

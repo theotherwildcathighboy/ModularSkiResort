@@ -199,6 +199,19 @@ PROPS = (
          rows="pending P1 1, P2 1"),
 )
 BY_CODE = {p["code"]: p for p in PROPS}
+#: r130 (owner queue 2026-12-11): EMPTY rack variants, same frame and footprint as R1 / W1, no gear, so a code round can
+#: swap racks in summer. NOT in PROPS (the shipped kit, its atlas and its tests stay as they are): built for previews only
+#: (assemble(props=PROPS + EMPTY_PROPS)). Joining the kit is an import decision: the frames are rigid copies of R1 / W1's
+#: canonical bars, so they add no texel owner (to prove on the export: every shipped map byte-identical).
+EMPTY_PROPS = (
+    dict(code="R0", name="SkiDressSkiRackEmptyB", obj="SkiDressSkiRackEmpty", part="SkiDressSkiRack",
+         cap=900, kind="ground", colour=None, variant=0,
+         builder="as R1, no gear (the frame alone)", rows="summer swap for R1 / R2 / R3 (code round)"),
+    dict(code="W0", name="SkiDressSkiRackWallEmptyB", obj="SkiDressSkiRackWallEmpty", part="SkiDressSkiRackWall",
+         cap=450, kind="ground", colour=None, variant=0,
+         builder="as W1, no gear (legs + rails)", rows="summer swap for W1 / W2 (code round)"),
+)
+EMPTY_CODES = {p["code"] for p in EMPTY_PROPS}
 
 # --------------------------------------------------------------------------------------
 # Gear library + loadouts (FS6). Color pairs are cs2_liftdress.GEAR_SKI_COLOURS / GEAR_BOARD_COLOURS entries. Each
@@ -1178,7 +1191,7 @@ def build_aframe(code, lib, gear):
         p.hi.append(hi)
         parts.append(p)
     _remove(frame)
-    load = AFRAME_LOADOUTS[code]
+    load = {+1: (), -1: ()} if code in EMPTY_CODES else AFRAME_LOADOUTS[code]
     for sg in (+1, -1):
         for j, gk in enumerate(load[sg]):
             if gk is None:
@@ -1223,11 +1236,12 @@ def build_wall_rack(code, lib, gear):
         hi.matrix_world = M
         p.hi.append(hi)
         parts.append(p)
-    load = WALL_LOADOUTS[code]
+    load = () if code in EMPTY_CODES else WALL_LOADOUTS[code]
     for i, gk in enumerate(load):
         F, T = wall_pose(i, len(load))
         gear.place(code, f"w{i}", gk, F, T, parts)
     bpy.context.view_layer.update()
+    # r130: an empty rack drops by the frame's own lowest point; the preview proves it equals the loaded rack's drop
     zmin = min(float(_world_co(p.obj)[:, 2].min()) for p in parts)
     for p in parts:
         _move(p.obj, (0.0, 0.0, -zmin))

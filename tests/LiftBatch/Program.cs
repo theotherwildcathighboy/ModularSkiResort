@@ -57,9 +57,12 @@ namespace LiftBatch
             if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "r115")
             {
                 R115Tests.Run(Check);
+                R137Tests.Run(Check);
                 LiftDayTests.Run(Check);
                 foreach (string line in R115Tests.Report)
                     Console.WriteLine("R115  " + line);
+                foreach (string line in R137Tests.Report)
+                    Console.WriteLine("R137  " + line);
                 Console.WriteLine("SUMMARY  LiftBatch (GR115 + LD only) checks=" + s_Checks + " failures=" + s_Failures);
                 return s_Failures;
             }
@@ -68,10 +71,13 @@ namespace LiftBatch
             {
                 R123Tests.Run(Check);
                 R115Tests.Run(Check);
+                R137Tests.Run(Check);
                 foreach (string line in R123Tests.Report)
                     Console.WriteLine("R123  " + line);
                 foreach (string line in R115Tests.Report)
                     Console.WriteLine("R115  " + line);
+                foreach (string line in R137Tests.Report)
+                    Console.WriteLine("R137  " + line);
                 Console.WriteLine("SUMMARY  LiftBatch (people + GR115 only) checks=" + s_Checks + " failures=" + s_Failures);
                 return s_Failures;
             }
@@ -237,12 +243,15 @@ namespace LiftBatch
                 Console.WriteLine("R106  " + line);
             R108Tests.Run(Check);   // The lift hours, the idle loop gate, the intake, snow-closed trails out of the graph (LH108-*)
             R115Tests.Run(Check);   // the riders' gear on chairs and in the line, the skiers' poles (GR115-*)
+            R137Tests.Run(Check);   // the gondola's door holders: the riders' skis outside, boards in the aisle (GR137-*)
             R125Tests.Run(Check);   // the tram line behind its hall, its riders and summer lodge; no power and storm stops (TS125-*)
             OutfitTests.Run(Check);   // the winter outfits of our skiers (OF135-*)
             foreach (string line in OutfitTests.Report)
                 Console.WriteLine("OUTFIT " + line);
             foreach (string line in R115Tests.Report)
                 Console.WriteLine("R115  " + line);
+            foreach (string line in R137Tests.Report)
+                Console.WriteLine("R137  " + line);
             R123Tests.Run(Check);   // the people pass: clip labels, bindings, seats, the unload, the load point, the stance (people/*)
             foreach (string line in R123Tests.Report)
                 Console.WriteLine("R123  " + line);

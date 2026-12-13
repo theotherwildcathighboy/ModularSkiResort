@@ -144,6 +144,11 @@ def parse_args(argv=None):
     ap.add_argument("--tower", dest="tower", action="store_true", default=True)
     ap.add_argument("--no-tower", dest="tower", action="store_false")
     ap.add_argument("--roof-windows", default="win", choices=("win", "paint"))
+    # r130 (owner queue 2026-12-11, one architect one palette): the L5 clock tower's cedar boards read as saturated orange
+    # boards beside the walnut body. walnut = the shaft wears the body's own lux_siding_walnut (a key already on the
+    # family sheet: no sheet change, only the lodge mesh); cedar = the shipped build (args stay as shipped).
+    ap.add_argument("--tower-boards", dest="tower_boards", default="cedar", choices=("cedar", "walnut"),
+                    help="L5: the clock-tower shaft's boards (walnut = the body's siding; cedar = shipped)")
     ap.add_argument("--preview", nargs="?", const="", default=None, metavar="DIR")
     ap.add_argument("--ab", default=None)
     ap.add_argument("--review", nargs="?", const="", default=None, metavar="DIR")
@@ -285,7 +290,10 @@ def parse_args(argv=None):
     ap.add_argument("--ppm-report", action="store_true",
                     help="manifest ppm_by_material + smooth_by_material (the T16 measure; "
                          "no effect on the maps)")
-    return ap.parse_args(argv)
+    args = ap.parse_args(argv)
+    if args.tower_boards == "cedar":    # r130: a shipped build's manifest args stay as they were
+        del args.tower_boards
+    return args
 
 
 def select_recipe(args):
@@ -1876,6 +1884,8 @@ def run(recipe, args):
     out = _out_dir(recipe, args, letter)
     asset_dir = os.path.join(out, name)
     opts = {"tower": args.tower, "roof_windows": args.roof_windows}
+    if getattr(args, "tower_boards", "cedar") != "cedar":
+        opts["tower_boards"] = args.tower_boards       # r130: absent on a shipped build
     wk = window_kit_cfg(recipe, args)
     if wk:
         if not tiled and not args.blockout:

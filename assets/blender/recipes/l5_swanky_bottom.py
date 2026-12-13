@@ -3666,7 +3666,9 @@ def build_l5(recipe, opts):
     # ---------------- clock tower (in-mesh, lodge.py --tower / --no-tower) -----------------
     tower = opts.get("tower", True)
     if tower:                           # revision 2: the dial moves down onto the shaft
-        P += clock_tower("ct", CT_C[0], CT_C[1], 0.0, ground=True, rise=CT_RISE,
+        # r130 (lodge.py --tower-boards walnut): the shaft wears the body's walnut siding (one palette); default cedar
+        tb = "lux_siding_walnut" if opts.get("tower_boards") == "walnut" else "lux_vboard_red"
+        P += clock_tower("ct", CT_C[0], CT_C[1], 0.0, ground=True, rise=CT_RISE, boards=tb,
                          clock_z=CT_CLOCK_Z_L5, clock_d=CT_CLOCK_D_L5, dial=CT_DIAL_L5,
                          louvres=True, fine=fine, detail=CT_DETAIL_V1 if bd else None)
 
