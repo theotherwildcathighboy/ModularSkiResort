@@ -166,6 +166,35 @@ namespace ResortBatch
             Check(!free.Equals(bump), w + " SH7", "Equals compares LiftsHeld");
             Check(Score.LiftAdds(new Score.LiftInput { SeasonHeld = true }, false) && !Score.LiftAdds(new Score.LiftInput { SeasonHeld = true }, true) &&
                   Score.LiftAdds(new Score.LiftInput(), true), w + " SH8", "LiftAdds: held adds nothing in summer only");
+
+            // SH9-SH13 (r157 G2): the player's Close. A tram the player closed carries no sightseer: in summer mode it adds nothing and keeps
+            // no sightseeing season (r156: lodgeSeason 1, A 55 with the tram closed)
+            Score.AreaInput july = Area(2);
+            july.Calendar = Score.CalendarSeason.Summer;
+            Score.Result open = Score.Compute(july, summerRuns, withTram, null);
+            var closedTram = new List<Score.LiftInput>(held) { new Score.LiftInput { Complete = true, Powered = true, TypeIndex = tram, PlayerClosed = true } };
+            Score.Result closed = Score.Compute(july, summerRuns, closedTram, null);
+            Check(open.LodgeSeason == Score.LodgeSeason.Summer && open.LiftsApplied == 30.0 && open.LiftsClosedByPlayer == 0, w + " SH9",
+                  $"July, three held + a running tram: the sightseeing season, the tram's 30 (got {open.LodgeSeason}, {open.LiftsApplied})");
+            Check(closed.LodgeSeason == Score.LodgeSeason.SummerQuiet && closed.LiftsApplied == 0.0 && closed.LiftsValue == 0.0 &&
+                  closed.LiftsHeld == 3 && closed.LiftsClosedByPlayer == 1 && closed.LiftsCounted == 4 && closed.Attraction < open.Attraction, w + " SH10",
+                  $"July, the tram closed by the player: no sightseeing (SummerQuiet), lifts add 0, held 3 + closed 1 of 4 counted (got {closed.LodgeSeason}, " +
+                  $"applied {closed.LiftsApplied}, held {closed.LiftsHeld}, closed {closed.LiftsClosedByPlayer}, A {closed.Attraction} vs {open.Attraction})");
+            Score.Result shutJuly = Score.Compute(july, summerRuns, heldTram, null);
+            Check(closed.Attraction == shutJuly.Attraction && closed.LodgeApplied == shutJuly.LodgeApplied, w + " SH11",
+                  $"a tram the player closed reads like a tram held for the season (A {closed.Attraction} vs {shutJuly.Attraction})");
+            var bothTram = new List<Score.LiftInput> { new Score.LiftInput { Complete = true, Powered = true, TypeIndex = tram, SeasonHeld = true, PlayerClosed = true } };
+            Score.Result both = Score.Compute(july, summerRuns, bothTram, null);
+            Check(both.LiftsHeld == 1 && both.LiftsClosedByPlayer == 0, w + " SH12", "held and closed by the player: counted once, as held");
+            var winterClosed = new List<Score.LiftInput>(Lifts(3));
+            winterClosed[0] = new Score.LiftInput { Complete = true, Powered = true, PlayerClosed = true };
+            Score.Result winterPlayer = Score.Compute(Area(2), Medium(), winterClosed, null);
+            Check(winter.Equals(winterPlayer) && !Score.LiftAdds(new Score.LiftInput { PlayerClosed = true }, true) &&
+                  Score.LiftAdds(new Score.LiftInput { PlayerClosed = true }, false), w + " SH13",
+                  "winter mode: the player's Close leaves the Result bit for bit (a lift closed for a day keeps the area's value); summer: adds nothing");
+            Score.Result bump2 = free;
+            bump2.LiftsClosedByPlayer = 1;
+            Check(!free.Equals(bump2), w + " SH14", "Equals compares LiftsClosedByPlayer");
         }
 
         private static bool Check(bool cond, string where, string msg)
