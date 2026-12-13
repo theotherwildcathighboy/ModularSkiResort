@@ -179,6 +179,9 @@ namespace SkiResortMod.Systems
         // Contract 102 (r152): of LiftsCounted, the lifts held for the season while every trail is closed (Result.LiftsHeld): they add
         // nothing to the score. -1 unknown.
         public int LiftsHeld;
+        // Contract 103: the lodge base's season (SkiResortScore.LodgeSeason: 0 full, 1 summer, 2 spring, 3 autumn, 4 summer without a
+        // running lift, 5 a closed winter; 2-5 draw the off-season share). The receipt's label names it. -1 unknown.
+        public int LodgeSeason;
 
         /// <summary>The terms NetMonth was computed from (-1 unknown).</summary>
         public HubMonthMoney NetTerms => new HubMonthMoney
@@ -2590,6 +2593,7 @@ namespace SkiResortMod.Systems
                     live.LiftsComplete = r.LiftsComplete;
                     live.LiftsCounted = r.LiftsCounted;
                     live.LiftsHeld = r.LiftsHeld;   // contract 102
+                    live.LodgeSeason = (int)r.LodgeSeason;   // contract 103
                     live.VarietyMultiplier = (float)r.VarietyMultiplier;
                     live.VerticalMultiplier = (float)r.VerticalMultiplier;
                     live.ScoreVerticalM = (float)r.VerticalM;
@@ -2620,6 +2624,7 @@ namespace SkiResortMod.Systems
                     live.DangerLevel = live.PatrolCoveragePct = -1;
                     live.RunsClosed = live.LiftsClosed = -1;   // contract 89
                     live.LiftsHeld = -1;   // contract 102
+                    live.LodgeSeason = -1;   // contract 103
                     live.LodgeBest = ""; // no result: no best lodge, the counts 0
                 }
                 // the price tolerance the ski days and the destination pass use (SkiDaySystem.PriceToleranceOf), not the score's: the
@@ -2923,6 +2928,7 @@ namespace SkiResortMod.Systems
                 SignPanel = HubSignPanel.Unknown, TerrainSum = -1f, DangerLevel = -1, PatrolCoveragePct = -1,
                 RunsClosed = -1, LiftsClosed = -1,   // contract 89
                 LiftsHeld = -1,   // contract 102
+                LodgeSeason = -1,   // contract 103
                 GuestsThisMonth = -1, TouristsThisMonth = -1, TouristGroupsThisMonth = -1, ResidentsThisMonth = -1,
                 PaidThisMonth = -1, UnpaidThisMonth = -1, FreeThisMonth = -1, TicketsThisMonth = -1,
                 GuestsLastMonth = -1, TouristsLastMonth = -1, TouristGroupsLastMonth = -1, ResidentsLastMonth = -1,
@@ -3542,10 +3548,11 @@ namespace SkiResortMod.Systems
                 m_LadderLodges.Add(new SkiResortScore.LodgeInput { LodgeIndex = def.Index, SummitServed = served });
             }
             bool summer = (r.Flags & SkiResortScore.ScoreFlags.SummerMode) != 0;
-            SkiResortScore.LodgeBase(m_LadderLodges, summer, out double applied, out int _, out double _);
+            bool off = (r.Flags & SkiResortScore.ScoreFlags.OffSeason) != 0;   // off-season: a quarter of the winter ladder
+            double winter = SkiResortScore.LodgeBase(m_LadderLodges, summer && !off, out double applied, out int _, out double _);
             m_LadderLodges.Clear();
             m_AreaServeLifts.Clear();
-            return HubRules.AttractionWithLodgeApplied(in r, applied);
+            return HubRules.AttractionWithLodgeApplied(in r, off ? winter * SkiResortScore.OffSeasonLodgeShare : applied);
         }
 
         private static string[] BuildFactorNames()
@@ -3835,6 +3842,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.ParksCounted);
                 h = Mix(h, (uint)r.CutOffRoad.Index ^ ((uint)r.CutOffRoad.Version << 24));   // contract 92
                 h = Mix(h, (uint)(r.LiftsHeld + 1));   // contract 102
+                h = Mix(h, (uint)(r.LodgeSeason + 1));   // contract 103
             }
             return Mix(h, (uint)rows.Count);
         }

@@ -37,6 +37,10 @@ namespace SkiResortMod.Systems
         public const double LodgeExtraCap = SkiCatalog.Ladder.ExtraCap;
         public const double SummerLodgeShare = 0.5; // mu of the A-frame (= SkiCatalog.Lodges[0].Mu). The no-lodge summer share
         public const double SummerLiftShare = 0.25; // lambda of the fixed-grip (= SkiCatalog.FixedGrip.SummerShare). The no-lift summer share
+        // The lodge share of a closed resort outside its summer business (LodgeSeasonOf: spring, autumn, a closed winter, a summer with no
+        // sightseeing lift running): every lodge at a quarter of its winter value, half the A-frame's summer mu. Guests come for the
+        // mountain in winter and for the lifts in summer; in the months between, little draws them.
+        public const double OffSeasonLodgeShare = 0.25;
         public const int MaxAttraction = 200;
         public const int MinK = 1, MaxK = 10;
 
@@ -73,7 +77,66 @@ namespace SkiResortMod.Systems
             EfficiencyZero = 32, // Efficiency <= 0 (or NaN): A = 0
             Clamped = 64, // A_open x Efficiency > 200 (N >= 1)
             NoRuns = 128, // the area has no member run
+            OffSeason = 256, // SummerMode outside the summer business (LodgeSeasonOf): the lodges draw OffSeasonLodgeShare of their winter value
         }
+
+        /// <summary>The climate's season now (CalendarSeasonOf). Unknown keeps the summer share in summer mode (the old rule).</summary>
+        public enum CalendarSeason : byte { Unknown = 0, Summer = 1, Spring = 2, Autumn = 3, Winter = 4 }
+
+        /// <summary>The lodge base's season (Result.LodgeSeason, hub contract 103 ResortLive.lodgeSeason; the receipt's label names it).
+        /// Full: the area is open for skiing. Summer: summer mode in the summer with a lift running for sightseers (the lodges' summer
+        /// mu). The rest are the off-season (OffSeasonLodgeShare): Spring and Autumn (summer mode between the seasons), SummerQuiet (a
+        /// summer with no lift running), Winter (a winter with no counted run).</summary>
+        public enum LodgeSeason : byte { Full = 0, Summer = 1, Spring = 2, Autumn = 3, SummerQuiet = 4, Winter = 5 }
+
+        /// <summary>The climate season now. A vanilla-named "SeasonSummer" / "SeasonWinter" decides (SnowGunPlumeRules' idiom); any other
+        /// name reads the year from the climate's winter (SkiClimateCalendar.WinterWindow, normalized year, the end may pass 1): the
+        /// winter, the summer a half year after it (as long as the winter, at most to the next winter), spring between them, autumn after
+        /// the summer. Non-finite input: Unknown.</summary>
+        public static CalendarSeason CalendarSeasonOf(string seasonName, float normalizedDate, float winterStart, float winterEnd)
+        {
+            if (seasonName == "SeasonSummer")
+                return CalendarSeason.Summer;
+            if (seasonName == "SeasonWinter")
+                return CalendarSeason.Winter;
+            if (float.IsNaN(normalizedDate) || float.IsInfinity(normalizedDate) || float.IsNaN(winterStart) || float.IsInfinity(winterStart) ||
+                float.IsNaN(winterEnd) || float.IsInfinity(winterEnd))
+                return CalendarSeason.Unknown;
+            double len = Math.Max(0.0, Math.Min(1.0, winterEnd - winterStart));
+            double d = normalizedDate - winterStart;
+            d -= Math.Floor(d);   // 0..1 from the winter's start
+            if (d < len)
+                return CalendarSeason.Winter;
+            double summerStart = Math.Max(len, 0.5), summerEnd = Math.Min(1.0, 0.5 + len);
+            if (d >= summerStart && d < summerEnd)
+                return CalendarSeason.Summer;
+            return d < summerStart ? CalendarSeason.Spring : CalendarSeason.Autumn;
+        }
+
+        /// <summary>The lodge base's season. Not summer mode: Full. Summer mode: the calendar decides; in the summer a lift that runs
+        /// (<paramref name="sightseeing"/>: a counted lift not held for the season, the tram) keeps the summer mu, none gives SummerQuiet.
+        /// An Unknown calendar keeps Summer (the rule before the calendar).</summary>
+        public static LodgeSeason LodgeSeasonOf(bool summerMode, CalendarSeason calendar, bool sightseeing)
+        {
+            if (!summerMode)
+                return LodgeSeason.Full;
+            switch (calendar)
+            {
+                case CalendarSeason.Summer:
+                    return sightseeing ? LodgeSeason.Summer : LodgeSeason.SummerQuiet;
+                case CalendarSeason.Spring:
+                    return LodgeSeason.Spring;
+                case CalendarSeason.Autumn:
+                    return LodgeSeason.Autumn;
+                case CalendarSeason.Winter:
+                    return LodgeSeason.Winter;
+                default:
+                    return LodgeSeason.Summer;
+            }
+        }
+
+        /// <summary>The lodges draw OffSeasonLodgeShare of their winter value in this season.</summary>
+        public static bool IsOffSeason(LodgeSeason s) => s == LodgeSeason.Spring || s == LodgeSeason.Autumn || s == LodgeSeason.SummerQuiet || s == LodgeSeason.Winter;
 
         public struct RunInput
         {
@@ -130,6 +193,8 @@ namespace SkiResortMod.Systems
             // The active lodges by tier. null = ActiveLodges A-frame rows. Non-null = N is Lodges.Count (the system passes both, equal).
             public List<LodgeInput> Lodges;
             public bool SchoolActive; // the area's ski school is installed and not Inactive
+            // The climate's season now (CalendarSeasonOf). Unknown (the default) keeps the summer share in summer mode.
+            public CalendarSeason Calendar;
         }
 
         public struct RunPart : IEquatable<RunPart>
@@ -200,6 +265,8 @@ namespace SkiResortMod.Systems
             // Appended, in Equals: of LiftsCounted, the lifts held for the season in summer mode (LiftAdds false). They add nothing
             // to LiftsValue or LiftsApplied. The hub's "Not counted" line names them.
             public int LiftsHeld;
+            // Appended, in Equals: the lodge base's season (LodgeSeasonOf). Full outside summer mode.
+            public LodgeSeason LodgeSeason;
 
             /// <summary>THE area-season state, as a count (derived, not a field: Equals and every layout stay as they were). The
             /// counted runs while the area is open for skiing; 0 while it is closed for the season (SummerMode: no counted run but cat
@@ -232,7 +299,8 @@ namespace SkiResortMod.Systems
                        PriceTolerance == o.PriceTolerance && RunsPatrolled == o.RunsPatrolled &&
                        SchoolActive == o.SchoolActive && GreenCounted == o.GreenCounted && VarietyBands == o.VarietyBands &&
                        SchoolRunCounted == o.SchoolRunCounted && BandsWhenOpen == o.BandsWhenOpen &&
-                       Same(ParkValue, o.ParkValue) && ParksCounted == o.ParksCounted && LiftsHeld == o.LiftsHeld;
+                       Same(ParkValue, o.ParkValue) && ParksCounted == o.ParksCounted && LiftsHeld == o.LiftsHeld &&
+                       LodgeSeason == o.LodgeSeason;
             }
         }
 
@@ -487,14 +555,18 @@ namespace SkiResortMod.Systems
             // the terrain park term beside the school's, before variety and vertical (+0.0 without a park: S stays bit-exact)
             r.ParkValue = ParkValueOf(parkBest, r.ParksCounted);
             r.S = (r.RunsValue + r.LiftsApplied + r.SchoolValue + r.ParkValue) * r.VarietyMultiplier * r.VerticalMultiplier;
+            // The lodge season: in summer mode the calendar and the lifts that still run (a sightseeing tram) decide; the off-season
+            // takes OffSeasonLodgeShare of the winter ladder (the winter best and extras, scaled).
+            r.LodgeSeason = LodgeSeasonOf(summer, area.Calendar, r.LiftsCounted - r.LiftsHeld > 0);
+            bool off = IsOffSeason(r.LodgeSeason);
             int n;
             if (area.Lodges != null)
             {
                 n = area.Lodges.Count;
-                LadderOut ladder = LodgeLadder(area.Lodges, summer);
+                LadderOut ladder = LodgeLadder(area.Lodges, summer && !off);
                 r.LodgeBase = ladder.Base;
-                r.LodgeApplied = ladder.Applied;
-                r.LodgeExtraApplied = ladder.ExtraApplied;
+                r.LodgeApplied = off ? ladder.Base * OffSeasonLodgeShare : ladder.Applied;
+                r.LodgeExtraApplied = off ? ladder.ExtraApplied * OffSeasonLodgeShare : ladder.ExtraApplied;
                 r.LodgeBestIndex = ladder.BestIndex;
                 r.PriceTolerance = ladder.PriceTolerance;
             }
@@ -504,15 +576,16 @@ namespace SkiResortMod.Systems
                 // on the best and on every extra). The cap scales the half sum to exactly 12.
                 n = area.ActiveLodges > 0 ? area.ActiveLodges : 0;
                 r.LodgeBase = LodgeBaseOf(n);
-                r.LodgeApplied = summer ? r.LodgeBase * SummerLodgeShare : r.LodgeBase;
+                double season = off ? OffSeasonLodgeShare : summer ? SummerLodgeShare : 1.0;
+                r.LodgeApplied = r.LodgeBase * season;
                 double extra = n >= 1 ? Math.Min(LodgeExtra * (n - 1.0), LodgeExtraCap) : 0.0;
-                r.LodgeExtraApplied = summer ? extra * SummerLodgeShare : extra;
+                r.LodgeExtraApplied = extra * season;
                 r.LodgeBestIndex = n >= 1 ? 0 : -1;
                 r.PriceTolerance = n >= 1 && SkiCatalog.Lodges.Count > 0 ? SkiCatalog.Lodges[0].PriceTolerance : 0;
             }
             r.ActiveLodges = n;
             r.InactiveLodges = area.InactiveLodges > 0 ? area.InactiveLodges : 0;
-            r.LodgeShare = r.LodgeBase > 0.0 ? r.LodgeApplied / r.LodgeBase : (summer ? SummerLodgeShare : 1.0); // the season share holds when there is no lodge
+            r.LodgeShare = r.LodgeBase > 0.0 ? r.LodgeApplied / r.LodgeBase : SeasonLodgeShare(summer, off); // the season share holds when there is no lodge
             r.AOpen = r.LodgeApplied + r.K * Math.Sqrt(r.S);
             double eff = area.Efficiency > 0.0 ? area.Efficiency : 0.0;
             r.Efficiency = eff;
@@ -547,6 +620,8 @@ namespace SkiResortMod.Systems
             // Step 8: flags.
             if (summer)
                 flags |= ScoreFlags.SummerMode;
+            if (off)
+                flags |= ScoreFlags.OffSeason;
             if (r.RunsPending > 0)
                 flags |= ScoreFlags.PendingRatings;
             if (!gating)
@@ -696,6 +771,11 @@ namespace SkiResortMod.Systems
                 return 0.0;
             return FirstLodgeBase + Math.Min(LodgeExtra * (activeLodges - 1.0), LodgeExtraCap);
         }
+
+        /// <summary>The A-frame's lodge share in a season (the no-lodge display share, HubRules' "if fixed" numbers): off-season
+        /// OffSeasonLodgeShare, summer SummerLodgeShare, else 1.</summary>
+        public static double SeasonLodgeShare(bool summerMode, bool offSeason) =>
+            offSeason ? OffSeasonLodgeShare : summerMode ? SummerLodgeShare : 1.0;
 
         /// <summary>The ladder's outputs.</summary>
         private struct LadderOut

@@ -3497,9 +3497,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 102, true]);
+      [true, 103, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4112,6 +4112,20 @@ function run(srcDir) {
         R.liftsOpenNoRiders(lifts152, rid152([nr152(4, F.NoWayIn)]), SG152, 3),
         R.liftsOpenNoRiders(lifts152, null, SG152, 3)],
       [1, 1, 0, 0, 1, 0, 0, 0]);
+    // r154 (W4): the lodge base's label names C#'s lodge season (contract 103); never "summer" in the fall; -1 reads the summer flag
+    {
+      const LS = BIND.LODGE_SEASON;
+      const ll = (x) => Object.assign({ lodgesActive: 2, lodgesOffSeason: 0, summer: true, lodgeSeason: -1 }, x);
+      const score = fs.readFileSync(path.join(csDir, "Systems", "SkiResortScore.cs"), "utf8");
+      eq("T-r154.1 lodgeBaseLabelKey: full / summer / spring / fall / quiet summer / closed winter by lodgeSeason; unknown reads summer; no lodge and closed lodges first; C# share 0.25",
+        [R.lodgeBaseLabelKey(ll({ lodgeSeason: LS.Full, summer: false })), R.lodgeBaseLabelKey(ll({ lodgeSeason: LS.Summer })), R.lodgeBaseLabelKey(ll({ lodgeSeason: LS.Spring })),
+          R.lodgeBaseLabelKey(ll({ lodgeSeason: LS.Autumn })), R.lodgeBaseLabelKey(ll({ lodgeSeason: LS.SummerQuiet })), R.lodgeBaseLabelKey(ll({ lodgeSeason: LS.Winter })),
+          R.lodgeBaseLabelKey(ll({})), R.lodgeBaseLabelKey(ll({ summer: false })), R.lodgeBaseLabelKey(ll({ lodgesActive: 0, lodgesOffSeason: 2, lodgeSeason: LS.Autumn })),
+          R.lodgeBaseLabelKey(ll({ lodgesActive: 0, lodgeSeason: LS.Spring })), R.lodgeBaseLabelKey(null),
+          /OffSeasonLodgeShare = 0\.25;/.test(score), /receiptLodgeBaseFall: \["[^"]+", "[^"]*summer/.test(fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8"))],
+        ["receiptLodgeBase", "receiptLodgeBaseHalf", "receiptLodgeBaseSpring", "receiptLodgeBaseFall", "receiptLodgeBaseQuiet", "receiptLodgeBaseTrailsClosed",
+          "receiptLodgeBaseHalf", "receiptLodgeBase", "receiptLodgeBaseClosed", "receiptLodgeBaseNone", "receiptLodgeBase", true, false]);
+    }
     const money = fs.readFileSync(path.join(csDir, "Systems", "SkiMoneyRules.cs"), "utf8");
     eq("T-r146.3 sightseeingFare mirrors C# SkiMoneyRules.SightseeingFare (50 %, step 5 half up, at least 5): 135 -> 70, 100 -> 50, 5 -> 5, 0 / unknown -> 0",
       [/SightseeingFarePercent = 50;/.test(money) && R.SIGHTSEEING_FARE_PERCENT === 50, R.sightseeingFare(135), R.sightseeingFare(100), R.sightseeingFare(5), R.sightseeingFare(0), R.sightseeingFare(-1),

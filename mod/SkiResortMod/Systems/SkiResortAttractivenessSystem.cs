@@ -84,6 +84,8 @@ namespace SkiResortMod.Systems
         private SkiSnowInjectionSystem m_Injection;      // run open state, SnowSettled
         private SnowLineSystem m_SnowLine;               // the one snow gating read
         private Game.Simulation.TimeSystem m_Time;  // the [cost] WARN's midday re-arm and clocks
+        private Game.Simulation.ClimateSystem m_Climate;   // the calendar season of a closed resort's lodge base (SkiResortScore.CalendarSeasonOf)
+        private Game.Prefabs.PrefabSystem m_ClimatePrefabs;
         private Game.Simulation.SimulationSystem m_Simulation;  // the supply hold's clock (frames stop while paused)
 
         private EntityQuery m_ParkQuery;       // signs, lodges (and other parks)
@@ -891,6 +893,8 @@ namespace SkiResortMod.Systems
             m_Injection = World.GetOrCreateSystemManaged<SkiSnowInjectionSystem>();
             m_SnowLine = World.GetOrCreateSystemManaged<SnowLineSystem>();
             m_Time = World.GetOrCreateSystemManaged<Game.Simulation.TimeSystem>();
+            m_Climate = World.GetOrCreateSystemManaged<Game.Simulation.ClimateSystem>();
+            m_ClimatePrefabs = World.GetOrCreateSystemManaged<Game.Prefabs.PrefabSystem>();
             m_Simulation = World.GetOrCreateSystemManaged<Game.Simulation.SimulationSystem>();
 
             // The park-building query (signs and lodges carry Game.Buildings.Park, Park.cs:26-41). No
@@ -1245,7 +1249,8 @@ namespace SkiResortMod.Systems
             StepSupply();  // a hold that ran out between recomputes shows in the hash below
             LinkTopLevel(null, ref hash);  // the top-level buildings' on/off bits and lodge efficiency (the last walk's list)
             hash = SkiRunRatingRules.Mix(hash, unchecked((uint)m_Census.ComputePowerSignature()));
-            hash = SkiRunRatingRules.Mix(hash, unchecked((uint)m_LiftCharge.ClosedSignature));   // a season hold that starts or ends
+            hash = SkiRunRatingRules.Mix(hash, unchecked((uint)m_LiftCharge.ClosedSignature));
+            hash = SkiRunRatingRules.Mix(hash, CalendarSignature());   // the calendar season turns: a closed resort's lodge base follows   // a season hold that starts or ends
             m_PollCount++;
             m_PollSumMs += SkiFrameCost.Ms(t0);
             if (hash != m_StateHash)
@@ -2397,6 +2402,7 @@ namespace SkiResortMod.Systems
         private void ScoreAreas(Snapshot next, int k, int backcountry, bool gating, string reason)
         {
             var settings = new SkiResortScore.ScoreSettings { K = k, BackcountryPercent = backcountry, SnowGating = gating };
+            SkiResortScore.CalendarSeason calendar = CalendarNow();
             m_WhatIfSettings = settings;   // the what-if re-runs Compute with the same settings
             bool ratingFailed = m_Catalog.ServiceState == SkiRunCatalogSystem.RatingServiceState.Failed;
             bool snowSettled = m_Injection.SnowSettled;
@@ -2421,6 +2427,7 @@ namespace SkiResortMod.Systems
                     Settings = settings,
                     Lodges = slot.Lodges,  // the ladder (Count == ActiveLodges)
                     SchoolActive = slot.SchoolActive,
+                    Calendar = calendar,   // a closed resort's lodge base by the season (spring, summer, autumn)
                 };
                 slot.Result = SkiResortScore.Compute(input, slot.Runs, slot.Lifts, slot.Parts);
                 slot.PresaleResult = ComputePresale(slot, settings);
@@ -2501,6 +2508,19 @@ namespace SkiResortMod.Systems
         /// <summary>The area's score as if fully open, for the pre-season pass sale (a household buys a pass for the coming season, not for
         /// today's snow): snow gating off (every run fully open), every installed lodge active (the inactive ones by tier, not summit-served),
         /// the school active when one is listed, efficiency 1. Runs and lifts as counted now. Pure on the slot's lists.</summary>
+        /// <summary>The climate's season now for the lodge base of a closed resort (SkiResortScore.CalendarSeasonOf over the climate's own
+        /// winter, SkiClimateCalendar.WinterWindow). Unknown without a clock or a climate.</summary>
+        private SkiResortScore.CalendarSeason CalendarNow()
+        {
+            if (m_Time == null || m_Climate == null || m_ClimatePrefabs == null)
+                return SkiResortScore.CalendarSeason.Unknown;
+            SkiClimateCalendar.WinterWindow(m_Climate, m_ClimatePrefabs, out float ws, out float we);
+            return SkiResortScore.CalendarSeasonOf(m_Climate.currentSeasonName, m_Time.normalizedDate, ws, we);
+        }
+
+        /// <summary>The calendar season as the poll's hash mixes it: a season that turns recomputes (a closed resort's lodge base).</summary>
+        private uint CalendarSignature() => (uint)CalendarNow();
+
         private SkiResortScore.Result ComputePresale(AreaSlot slot, SkiResortScore.ScoreSettings settings)
         {
             m_PresaleLodges.Clear();
@@ -2684,6 +2704,7 @@ namespace SkiResortMod.Systems
                 liftsText + Invariant($" ({r.LiftsOpenSection} with a section open, {r.LiftsUnpowered} unpowered); ") +
                 Invariant($"variety ×{r.VarietyMultiplier:0.##}; vertical {r.VerticalM:F0} m ×{r.VerticalMultiplier:F2}") + extras +
                 ((r.Flags & SkiResortScore.ScoreFlags.SummerMode) != 0 ? "; SUMMER" : "") +
+                ((r.Flags & SkiResortScore.ScoreFlags.OffSeason) != 0 ? "; OFF-SEASON (" + r.LodgeSeason + ")" : "") +
                 ((r.Flags & SkiResortScore.ScoreFlags.NoLodge) != 0 ? "; NO LODGE" : "") +
                 (!slot.Held ? "" : heldForRatings ? "; HELD (ratings pending)" : "; HELD (snow settling)") +
                 ((r.Flags & SkiResortScore.ScoreFlags.Clamped) != 0 ? "; CLAMPED" : "") + " — " + reason;

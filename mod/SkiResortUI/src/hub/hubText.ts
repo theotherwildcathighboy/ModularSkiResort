@@ -226,10 +226,15 @@ export const HUB_LOC = {
   scoreTickLandmark: ["SkiResort.Hub.SCORE_TICK[Landmark]", "Landmark"],
   receiptLodgeBase: ["SkiResort.Hub.RECEIPT[LodgeBase]", "Lodge base"],
   receiptLodgeBaseHalf: ["SkiResort.Hub.RECEIPT[LodgeBaseHalf]", "Lodge base in summer"],
+  /* contract 103: the off-season lodge base (a quarter of the winter value), named by its season */
+  receiptLodgeBaseSpring: ["SkiResort.Hub.RECEIPT[LodgeBaseSpring]", "Lodge base in spring"],
+  receiptLodgeBaseFall: ["SkiResort.Hub.RECEIPT[LodgeBaseFall]", "Lodge base in the fall"],
+  receiptLodgeBaseQuiet: ["SkiResort.Hub.RECEIPT[LodgeBaseQuiet]", "Lodge base in summer, no sightseeing"],
+  receiptLodgeBaseTrailsClosed: ["SkiResort.Hub.RECEIPT[LodgeBaseTrailsClosed]", "Lodge base, trails closed"],
   receiptLodgeBaseNone: ["SkiResort.Hub.RECEIPT[LodgeBaseNone]", "Lodge base, no lodge"],
   /* every lodge is closed for the off-season (live.lodgesOffSeason > 0 and none active) */
   receiptLodgeBaseClosed: ["SkiResort.Hub.RECEIPT[LodgeBaseClosed]", "Lodge base, lodges closed"],
-  receiptTipLodgeBase: ["SkiResort.Hub.RECEIPT_TIP[LodgeBase]", "To raise it, build a better lodge. Each other lodge adds a little, up to 24. About half while every trail is closed."],
+  receiptTipLodgeBase: ["SkiResort.Hub.RECEIPT_TIP[LodgeBase]", "To raise it, build a better lodge. Other lodges add up to 24. Trails closed: half with a summer lift running, else a quarter."],
   receiptTerrain: ["SkiResort.Hub.RECEIPT[Terrain]", "Trails, lifts and school"],
   receiptTerrainParks: ["SkiResort.Hub.RECEIPT[TerrainParks]", "Trails, lifts, school and parks"],
   receiptTipRuns: ["SkiResort.Hub.RECEIPT_TIP[Runs]", "To raise it, draw bigger or harder trails. A trail scores in full only with snow and a lift."],

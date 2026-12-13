@@ -21,13 +21,13 @@
     "%TEMP%/claude/s/746355851292/scratchpad/r136/import/racks"
   ],
   "letter": "B",
-  "kind": "prop (code-placed: SkiRackSeasonSystem stands it out of season where a loaded rack stands; ground)",
+  "kind": "prop (code-added row: SkiSeasonDressSystem adds it beside each loaded rack row, the game places it out of season; ground)",
   "object_prefab": "SkiDressSkiRackWallEmpty",
   "mesh_prefab": "SkiDressSkiRackWallEmptyB Mesh",
   "kit_part": "SkiDressSkiRackWall",
   "variant": 0,
   "builder": "as W1, no gear (legs + rails) + 10 pegs (PEG)",
-  "design_rows": "none: SkiRackSeasonSystem stands it for W1 / W2 out of season",
+  "design_rows": "none shipped: SkiSeasonDressSystem adds one beside each W1 / W2 row at game load",
   "tris": {
     "LOD0": 156
   },

@@ -1,14 +1,19 @@
-// RackSeasonRules - the pure rules of the summer ski racks. Linked into tests/BuildingBatch (RackSeasonTests, RS1-RS5).
+// RackSeasonRules - the pure rules of the season ski racks. Linked into tests/BuildingBatch (RackSeasonTests, RS1-RS6).
 //
 // The lodges and the stations carry dressing-kit ski racks loaded with skis and boards (SkiDressSkiRack*_<Color>, kit B). Out of season a
-// rack full of skis reads wrong. SkiRackSeasonSystem then hides each loaded rack (Game.Tools.Hidden, not saved) and stands the empty rack of
-// the same frame in its place (a never-saved prop). The empty racks are rigid copies of the loaded frames (dress_kit.py EMPTY_PROPS),
-// so the frame does not move by a millimeter. The saved objects never change: an old save keeps its racks, and a load shows them loaded
-// until the first pass.
+// rack full of skis reads wrong. The racks follow the game's own snow rule, the one that puts the parasols away (SeasonDressRules): at
+// each game load SkiSeasonDressSystem gives every loaded rack prefab a "requires snow" requirement row and each empty rack prefab a
+// "forbids snow" row, and adds to each building prefab an empty rack row of the same frame at the place of each loaded rack row (the
+// twin). The game then places exactly one of the two by the building's Snow flag (CheckRequirements, SubObjectSystem.cs:2094-2143,
+// 1.7.0f1), and the flag follows the resort's season (the held roof snow). The empty racks are rigid copies of the loaded frames
+// (dress_kit.py EMPTY_PROPS), so the frame does not move by a millimeter. Hidden could not do it: SubObjectHiddenSystem strips Hidden
+// from every owned object whose owner is not hidden (SubObjectHiddenSystem.cs:133-166).
 // - KindOf: the frame of a loaded rack prefab by its name (A-frame or wall rack). The empty racks themselves and every other name: None.
 // - EmptyPrefab: the empty rack prefab of a kind.
-// - ShowEmpty: the season of one rack. The owner building's ski area decides (OffSeasonStaffSystem.IsOffSeason: no open run for 12 game
-//   hours). A rack whose building is in no ski area follows the whole resort: empty only when every known area is off-season.
+// - TwinsToAdd: the loaded rack rows of a building prefab without an empty twin of their frame at their place (none on a second pass).
+
+using System.Collections.Generic;
+using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
@@ -70,14 +75,50 @@ namespace SkiResortMod.Systems
         public static string EmptyPrefab(RackKind kind) =>
             kind == RackKind.AFrame ? EmptyAFrame : kind == RackKind.Wall ? EmptyWall : null;
 
-        /// <summary>Whether a rack shows its empty frame. <paramref name="inArea"/>: the owner building belongs to a ski area whose season is
-        /// known; then <paramref name="areaOff"/> decides. Otherwise the resort decides: empty only when <paramref name="knownAreas"/> &gt; 0
-        /// and all of them are off-season (<paramref name="offAreas"/> == knownAreas). Nothing known: loaded (the shipped look).</summary>
-        public static bool ShowEmpty(bool inArea, bool areaOff, int knownAreas, int offAreas)
+        /// <summary>A twin stands at its loaded rack's place when it is this close (m): the twin is a copy of the row's position.</summary>
+        public const float TwinToleranceM = 0.01f;
+
+        /// <summary>One sub-object row of a building prefab as the twin rule reads it: a loaded rack (Loaded = its frame), an empty rack
+        /// (Empty = its frame) or another prop (both None), and the row's position in the building's frame.</summary>
+        public struct RackRow
         {
-            if (inArea)
-                return areaOff;
-            return knownAreas > 0 && offAreas >= knownAreas;
+            public RackKind Loaded;
+            public RackKind Empty;
+            public float3 Pos;
         }
+
+        /// <summary>The indices of the loaded rack rows of <paramref name="rows"/> that have no empty rack row of their frame within
+        /// TwinToleranceM (each empty row answers one loaded row). Added to <paramref name="add"/>; returns the count. The patch is
+        /// idempotent: rows that already carry their twins give 0.</summary>
+        public static int TwinsToAdd(IReadOnlyList<RackRow> rows, List<int> add = null)
+        {
+            if (rows == null)
+                return 0;
+            var used = new bool[rows.Count];
+            float tol2 = TwinToleranceM * TwinToleranceM;
+            int n = 0;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (rows[i].Loaded == RackKind.None || !math.all(math.isfinite(rows[i].Pos)))
+                    continue;
+                bool twin = false;
+                for (int j = 0; j < rows.Count && !twin; j++)
+                {
+                    if (used[j] || rows[j].Empty != rows[i].Loaded || math.distancesq(rows[j].Pos, rows[i].Pos) > tol2)
+                        continue;
+                    used[j] = true;
+                    twin = true;
+                }
+                if (twin)
+                    continue;
+                n++;
+                add?.Add(i);
+            }
+            return n;
+        }
+
+        /// <summary>The frame of an empty rack prefab name (None for any other name).</summary>
+        public static RackKind EmptyKindOf(string prefabName) =>
+            prefabName == EmptyAFrame ? RackKind.AFrame : prefabName == EmptyWall ? RackKind.Wall : RackKind.None;
     }
 }

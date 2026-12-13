@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 102;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 103;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -4239,6 +4239,9 @@ namespace SkiResortMod.Systems
                 // Contract 102 (r152): of liftsCounted, the lifts held for the season in summer (the receipt's "off-season").
                 writer.PropertyName("liftsHeld");
                 writer.Write(r.LiftsHeld);
+                // Contract 103: the lodge base's season (the receipt's label; 2-5 the off-season share). Every path writes it.
+                writer.PropertyName("lodgeSeason");
+                writer.Write(r.LodgeSeason);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();
