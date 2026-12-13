@@ -38,7 +38,7 @@ namespace ResortBatch
             SeasonHold();
         }
 
-        /// <summary>SH152 (r152, D9 of the r140 check: Attraction 59-80 in October and August with every chairlift held). In summer mode a
+        /// <summary>SH: the season hold (Attraction 59-80 in October and August with every chairlift held). In summer mode a
         /// lift held for the season (LiftInput.SeasonHeld: its area has no open run) adds nothing; the tram that carries sightseers keeps its
         /// summer value; winter mode ignores the flag (the hold's hysteresis hour after an opening). Literal oracles.</summary>
         private static void SeasonHold()

@@ -80,7 +80,7 @@ namespace SkiResortMod.Systems
         private SkiRunCatalogSystem m_Catalog;           // ratings, run tops, rating service; the run union (IRunSource)
         private TrailSystem m_Trails;                    // the shadowed-area test
         private LiftCensusSystem m_Census;               // rows, serve lifts, power
-        private SkiLiftChargeSystem m_LiftCharge;        // r152: the season hold of each lift (SeasonHeld)
+        private SkiLiftChargeSystem m_LiftCharge;        // the season hold of each lift (SeasonHeld)
         private SkiSnowInjectionSystem m_Injection;      // run open state, SnowSettled
         private SnowLineSystem m_SnowLine;               // the one snow gating read
         private Game.Simulation.TimeSystem m_Time;  // the [cost] WARN's midday re-arm and clocks
@@ -1245,7 +1245,7 @@ namespace SkiResortMod.Systems
             StepSupply();  // a hold that ran out between recomputes shows in the hash below
             LinkTopLevel(null, ref hash);  // the top-level buildings' on/off bits and lodge efficiency (the last walk's list)
             hash = SkiRunRatingRules.Mix(hash, unchecked((uint)m_Census.ComputePowerSignature()));
-            hash = SkiRunRatingRules.Mix(hash, unchecked((uint)m_LiftCharge.ClosedSignature));   // r152: a season hold that starts or ends
+            hash = SkiRunRatingRules.Mix(hash, unchecked((uint)m_LiftCharge.ClosedSignature));   // a season hold that starts or ends
             m_PollCount++;
             m_PollSumMs += SkiFrameCost.Ms(t0);
             if (hash != m_StateHash)
@@ -2369,7 +2369,7 @@ namespace SkiResortMod.Systems
                 bool powered = LiftServedRule.IsPowered(power);
                 // The row's lift type (SkiCatalog.Lifts index). Mixed rows
                 // are Unfinished and skipped above. A NoType 255 reads the fixed-grip row in the score.
-                // r152: held for the season (its area has no open run; a tram with a lodge in reach never is): no value in summer mode
+                // held for the season (its area has no open run; a tram with a lodge in reach never is): no value in summer mode
                 bool seasonHeld = complete && m_LiftCharge.IsLiftClosed(baseStation, topStation);
                 slot.Lifts.Add(new SkiResortScore.LiftInput { Complete = complete, Powered = powered, TypeIndex = row.Type, SeasonHeld = seasonHeld });
                 slot.LiftServe.Add(aligned && m_ServeLifts[k].Id == row.Id && m_ServeLifts[k].Top == row.Top ? k : -1);

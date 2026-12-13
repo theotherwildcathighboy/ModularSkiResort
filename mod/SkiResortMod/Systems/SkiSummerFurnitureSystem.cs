@@ -2,7 +2,7 @@
 // lodges' pool and plaza terraces) are put away; out of season the game rebuilds them from the prefab rows. Rules: SeasonDressRules.cs.
 //   * Why: those props carry WeatherObject m_ForbidSnow (WeatherObject.cs:38-41). The game removes them only while the owner's
 //     Surface.m_AccumulatedSnow is at least 15 (SubObjectSystem.cs:3382-3385), the lodge roof's weather: a warm spring day brought them
-//     back with every trail open (r140 check, April 15:30), and a new season opened with them out until the first snowfall.
+//     back on an April afternoon with every trail open, and a new season opened with them out until the first snowfall.
 //   * Which buildings: the resort's top-level buildings (SkiResortAttractivenessSystem.CopyTopLevelLinks) and the lift stations
 //     (CopyLiftViews), the set SkiRackSeasonSystem dresses. Which props: a sub-object whose prefab forbids snow (SeasonDressRules.IsSummerOnly
 //     over its ObjectRequirementElement rows). Table sets, benches, heaters and lamps never do.

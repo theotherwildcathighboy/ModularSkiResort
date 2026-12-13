@@ -2644,7 +2644,7 @@ export function liftsWithoutRiders(counts: ReadonlyArray<{ entity: Entity; feed:
   return n;
 }
 
-/** r152 (D14 of the r140 check): the Lifts tile's "Open without riders: N". An open lift that no skier reaches stays open (it runs; a
+/** The Lifts tile's "Open without riders: N". An open lift that no skier reaches stays open (it runs; a
  *  skier who got there could ride), so the tile keeps counting it and its tip names it, the count the Today card's "All open · N without
  *  riders" and the band's "no skiers reach it" row use (liftsWithoutRiders). `lifts` are every lift row; the area's are those of `sign`.
  *  `riders` is the liftRiders snapshot: 0 unless it is ready and of the same area. Never more than `open` (the tile's open count). */

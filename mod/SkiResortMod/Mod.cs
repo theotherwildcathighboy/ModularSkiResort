@@ -244,7 +244,7 @@ namespace SkiResortMod
             // tags them Updated. Load-bearing slot: Modification1, BEFORE SubObjectSystem (2B), GeometrySystem and LaneSystem (4) in the
             // same frame (Updated is cleared at the frame end). No anchor to a vanilla system.
             updateSystem.UpdateAt<LvStubMoveSystem>(SystemUpdatePhase.Modification1);
-            // r152: the prefab rows an old building lacks (the gondola base's back roof light) and the summer furniture of the season. Both
+            // The prefab rows an old building lacks (the gondola base's back roof light) and the summer furniture of the season. Both
             // load-bearing at Modification1: their SubObjectsUpdated events must stand before SubObjectSystem (2B), and a Deleted prop must
             // leave its owner's buffer at SubObjectReferencesSystem (3) before CleanUpSystem. No anchor to a vanilla system.
             updateSystem.UpdateAt<SubObjectRetrofitSystem>(SystemUpdatePhase.Modification1);

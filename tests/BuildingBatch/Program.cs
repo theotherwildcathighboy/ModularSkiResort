@@ -57,7 +57,7 @@ namespace BuildingBatch
             LightTests.Run(Check);
             TramLampTests.Run(Check);   // r23
             RackSeasonTests.Run(Check);
-            SeasonDressTests.Run(Check);   // r152
+            SeasonDressTests.Run(Check);
             ClockHandTests.Run(Check);
             foreach (Gate g in Gates)
                 PrefabGate(g);

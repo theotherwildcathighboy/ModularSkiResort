@@ -1,9 +1,9 @@
-// SeasonDressRules - the pure rules of two building passes (r152). Linked into tests/BuildingBatch (SeasonDressTests, SD1-SD8).
+// SeasonDressRules - the pure rules of two building passes. Linked into tests/BuildingBatch (SeasonDressTests, SD1-SD8).
 //
 // Summer furniture (SkiSummerFurnitureSystem): the vanilla parasols and deck chairs on our lodges carry WeatherObject m_ForbidSnow
 // (WeatherObject.cs:38-41): the game removes them only while the lodge's own Surface.m_AccumulatedSnow is at least 15
 // (SubObjectSystem.cs:3382-3385, 1.7.0f1). That is the lodge roof's weather, not the resort's season: a warm April afternoon with every
-// trail open brought the pool parasols back on a snowy mountain (the r140 check, C-base-cb-apr-1530). The resort's season decides now:
+// trail open brought the pool parasols back on a snowy mountain (an April afternoon). The resort's season decides:
 // while the building's ski area is in season, its summer-only props are put away the way the game itself puts them away (deleted, so a
 // deck chair's seat goes with it), and out of season the game rebuilds them from the prefab rows.
 // - StoreSummerFurniture: the season of one building. Its ski area decides once that area's season is known (OffSeasonStaffSystem); a
@@ -11,7 +11,7 @@
 // - IsSummerOnly: a prop the game itself forbids on snow (ObjectRequirementElement m_ForbidFlags has Snow).
 //
 // Row retrofit (SubObjectRetrofitSystem): a building keeps the sub-objects it was built with. A later prefab row (the gondola base's back
-// roof light of r136) reaches an old building only when the game rebuilds its sub-objects (an Updated owner or a SubObjectsUpdated
+// roof light) reaches an old building only when the game rebuilds its sub-objects (an Updated owner or a SubObjectsUpdated
 // event). Once per load each of our buildings is compared with its prefab rows: when an unconditional row has no sub-object of its
 // prefab (or a variant of it) at its place, the game rebuilds that building's sub-objects once.
 // - MissingRows: the rows a building lacks, in plan (x, z of the building's frame). A row counts only when it always spawns: probability

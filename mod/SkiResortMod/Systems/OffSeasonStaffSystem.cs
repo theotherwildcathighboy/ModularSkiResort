@@ -87,7 +87,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>True while <paramref name="sign"/>'s area is known to be in season (observed, not off-season). False for Entity.Null, an
-        /// unknown area, or before the first poll (r152: the summer furniture waits for a known season).</summary>
+        /// unknown area, or before the first poll (the summer furniture waits for a known season).</summary>
         internal bool IsInSeason(Entity sign)
         {
             return m_Armed && !m_Disabled && sign != Entity.Null && m_Areas.TryGetValue(sign, out OffSeasonState s) && s.Known && !s.Off;

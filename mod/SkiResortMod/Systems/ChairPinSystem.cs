@@ -1417,7 +1417,7 @@ namespace SkiResortMod.Systems
             int seededChairs = 0;
             int evenLoops = 0;                          // loops re-spaced in order (LiftMoverMath.SlotPlan.EvenInOrder)
             double evenMovedM = 0.0;                    // their largest chair move along the loop
-            double seedMovedM = 0.0;                    // the seeded loops' largest close-up move (LiftMoverMath.EvenSeeded, r152)
+            double seedMovedM = 0.0;                    // the seeded loops' largest close-up move (LiftMoverMath.EvenSeeded)
             var evenText = new System.Text.StringBuilder();   // "old -> new" chair counts of those loops (log only)
             int seedRefusals = 0;                       // loops refused this rebuild (log only)
             bool seedLoadPass = m_SeedLoadPass;         // the first rebuild of this load (a new city's has no loop)
@@ -1474,7 +1474,7 @@ namespace SkiResortMod.Systems
                 {
                     if (TrySeedFromPositions(loop, PhaseOf(loop, seedTimeS), out SeedRefusal refusal))
                     {
-                        // r152: the chairs close up in their order to the even pitch (LiftMoverMath.EvenSeeded). Seeded as they stood, a
+                        // The chairs close up in their order to the even pitch (LiftMoverMath.EvenSeeded). Seeded as they stood, a
                         // new lift kept the line's per-edge spawn layout for good, with one hole of about two pitches per side at the turns.
                         double seedMoved = LiftMoverMath.EvenSeeded(loop.m_Offsets, loop.m_Length, m_SeedEven);
                         seedMovedM = math.max(seedMovedM, seedMoved);

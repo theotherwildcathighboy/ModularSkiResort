@@ -1,10 +1,10 @@
-// SeasonDressRules (r152): the summer furniture of the season (SkiSummerFurnitureSystem) and the prefab rows an old building lacks
+// SeasonDressRules: the summer furniture of the season (SkiSummerFurnitureSystem) and the prefab rows an old building lacks
 // (SubObjectRetrofitSystem). Test groups:
 // - SD1: the season of a building in a ski area, in no area (the whole resort), and while nothing is known (the game's own snow rule)
 // - SD2: summer-only props: the game's Snow bit in the forbid flags, other bits not
 // - SD3: a rebuild out of season: after a put-away, once per load for a building with summer rows, never twice
 // - SD4: the rows that always spawn (probability 100, no group, the building's frame, no requirement, no edge placement)
-// - SD5: missing rows: the r136 back roof light on an old gondola base, a variant matched to its placeholder, two lamps on one spot,
+// - SD5: missing rows: the back roof light on an old gondola base, a variant matched to its placeholder, two lamps on one spot,
 //        the plan tolerance, a building with every row
 // - SD6: the building frame (a turned building: the world place of a row maps back to its row)
 // - SD7: the mirror gate: the gondola base ships the back roof light row (RoofLightRandom01 at (-5, 14.98), probability 100, group 0),
@@ -66,7 +66,7 @@ namespace BuildingBatch
             check(!D.AlwaysSpawns(chance) && !D.AlwaysSpawns(grouped) && !D.AlwaysSpawns(mesh2) && !D.AlwaysSpawns(weather) && !D.AlwaysSpawns(net),
                   "SD4c", "a chance row, a random group, another mesh, a requirement (snow, wealth, theme), an edge placement: may rightly be absent");
 
-            // SD5: missing rows (the gondola base of the r150 check: built before r136, the back roof light row added since)
+            // SD5: missing rows (a gondola base built before its back roof light row)
             var rows = new List<D.Row>
             {
                 new D.Row { Key = 1, Xz = new float2(4f, -12f), Probability = 100 },      // the door light

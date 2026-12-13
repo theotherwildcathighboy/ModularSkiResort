@@ -1,6 +1,6 @@
-// SubObjectRetrofitSystem - our buildings get the prefab rows added after they were built (r152, D12 of the r140 check).
+// SubObjectRetrofitSystem - our buildings get the prefab rows added after they were built.
 // A building keeps the sub-objects it was built with: the game reconciles them with the prefab rows only when the owner is Updated or a
-// SubObjectsUpdated event names it (SubObjectSystem.cs:406-417, 1.7.0f1). So the gondola base's back roof light (r136, a RoofLightRandom01
+// SubObjectsUpdated event names it (SubObjectSystem.cs:406-417, 1.7.0f1). So the gondola base's back roof light (a RoofLightRandom01
 // row at (-5, 2.8, 14.98)) never reached a station built before it: the old stations stood dark at night but for the door light.
 // Once per load, each of our buildings (every lift station of the census, every top-level resort building) is compared with its prefab's
 // rows (SeasonDressRules.MissingRows): a row that always spawns and has no sub-object of its prefab (a variant maps to its placeholder) at its

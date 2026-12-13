@@ -6,7 +6,7 @@
  * six tiles. History left the row for the header's History button (HubHeader.tsx): seven tiles cut "Attraction",
  * "History" and the Finances value at text scale 1.25. test-hub-layout.js checks that every caption and value shows whole in the harness.
  * Panel file (hub gate). It subscribes resorts$, selectedResort$, resortLive$ and city$ (the month's name in the Guests tooltip), and the local view$;
- * lifts$ and liftRiders$ for the Lifts tip's "Open without riders" (hubRules.liftsOpenNoRiders, r152).
+ * lifts$ and liftRiders$ for the Lifts tip's "Open without riders" (hubRules.liftsOpenNoRiders).
  * the Buildings tile shows the area's buildings open now, of all (buildingRules.buildingsTile over buildings$, which it
  * subscribes: C# builds those rows while the hub is open); on Not linked, the count of buildings in no area.
  */
@@ -126,7 +126,7 @@ function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boo
         // C# counts every complete lift that carries nobody now (closed, no power, chairs stopped): "6 / 6" never stands beside
         // "Lift 6: no power"
         !!lt && lt.closed > 0 && <LocText key="c" entry={HUB_FMT.tileTipLiftsOff} args={{ N: numArg(lt.closed, Unit.Integer) }} />,
-        // r152: an open lift no skier reaches stays open (it runs) and is named here, as the Today card and the band name it
+        // an open lift no skier reaches stays open (it runs) and is named here, as the Today card and the band name it
         noRiders > 0 && <LocText key="r" entry={HUB_FMT.tileTipLiftsNoRiders} args={{ N: numArg(noRiders, Unit.Integer) }} />,
         powered !== null && <LocText key="p" entry={HUB_FMT.tileTipPowered} args={{ N: numArg(powered, Unit.Integer) }} />]} />;
     }

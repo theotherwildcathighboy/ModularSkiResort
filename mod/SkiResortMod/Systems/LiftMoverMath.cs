@@ -174,9 +174,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A seeded loop's offsets (from where its chairs stand) closed up in their order to the even pitch, in place: EvenInOrder
-        /// over <paramref name="offsets"/>. Why (r152): the line spawns its carriers per edge (EvenSpacing, n = (int)(L / s - 0.5) per edge,
+        /// over <paramref name="offsets"/>. Why: the line spawns its carriers per edge (EvenSpacing, n = (int)(L / s - 0.5) per edge,
         /// SubObjectSystem.cs:1743), never on the bullwheel arcs or the terminal runs, so a new lift seeded as it stood kept a hole of about
-        /// two pitches per side for good (the r150 check: a new fixed-grip at 11.4 m with one 22.7 m gap per side). An even set stays put
+        /// two pitches per side for good (a new fixed-grip at an 11.4 m pitch kept one 22.7 m gap per side). An even set stays put
         /// (a restart of a loop that already ran). <paramref name="scratch"/> is reused. Returns the largest move along the loop (m); an empty
         /// list or a length that is not positive changes nothing and returns 0.</summary>
         public static double EvenSeeded(List<double> offsets, double length, List<double> scratch)

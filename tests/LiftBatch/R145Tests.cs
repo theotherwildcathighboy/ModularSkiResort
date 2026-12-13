@@ -152,9 +152,9 @@ namespace LiftBatch
             Seeded();
         }
 
-        /// <summary>r152 (D-gap of the r150 check): a new lift's chairs start from where the line spawned them (the Seed plan). The line
+        /// <summary>A new lift's chairs start from where the line spawned them (the Seed plan). The line
         /// spawns per edge (EvenSpacing, n = (int)(L / s - 0.5) per edge, SubObjectSystem.cs:1743) and nothing on the bullwheel arcs or
-        /// the terminal runs, so the seeded loop kept one hole of about two pitches per side (11.4 m pitch, one 22.7 m gap per side).
+        /// the terminal runs, so the seeded loop kept one hole of about two pitches per side (an 11.4 m pitch, one 22.7 m gap per side).
         /// EvenSeeded closes the loop up to the even pitch in the chairs' order.</summary>
         private static void Seeded()
         {
