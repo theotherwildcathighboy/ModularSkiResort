@@ -37,6 +37,10 @@ Audience: a senior C# / TypeScript programmer who does not know this project's h
 ## Gate
 - A comment pass changes comments only. Run `dotnet run --project tools/comment-diff` (C#) and, from mod/SkiResortUI,
   `node tools/comment-diff-ts.js` (TS / JS). Both must PASS against the commit before the pass.
-- History comments only ratchet down. `node tools/check-comment-history.js` counts the comment lines per file that carry a round
-  tag, a decision number, a date, "was X, now Y" or a measured-ms anecdote. It fails above `tools/comment-history-baseline.json`.
-  Remove the tag, do not raise the baseline. `--write` refuses a raise unless `--allow-raise` is given.
+- History comments and long headers only ratchet down. `node tools/check-comment-history.js` reads the comments of every tracked
+  .cs / .ts / .tsx / .js / .cjs / .mjs / .ps1 / .py file. Per file it counts the lines that carry a round or ticket tag, a decision or hub
+  contract number, a date, "was X, now Y" / "no longer" / "is gone" narration, critic / playtest / "the 12-12 check" narration or a
+  measured-ms anecdote, plus every stacked /** */ pair in TS / JS. It also measures the file header (the comment lines before the first
+  code line). It fails when a count or a header over 8 lines is above `tools/comment-history-baseline.json`, or a new file has history
+  or a header over 8 lines. It also fails on a {Name} in a non-interpolated piece of a C# log call (it prints literally).
+  Remove the tag or cut the header, do not raise the baseline. `--write` refuses a raise unless `--allow-raise` is given.

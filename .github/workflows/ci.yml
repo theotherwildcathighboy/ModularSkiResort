@@ -54,7 +54,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: US English
         run: node tools/check-us-english.js
-      - name: History comments only ratchet down (round tags, decision numbers, dates, was-now narration)
+      - name: History comments and long headers only ratchet down (round tags, decision and contract numbers, dates, narration)
         run: node tools/check-comment-history.js --self-test && node tools/check-comment-history.js
       - name: Stats hash covers every field
         run: node tools/check-stats-hash.js

@@ -834,8 +834,8 @@ $shOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-stats-hash.js"))
 if ($LASTEXITCODE -ne 0) { $rows.Add("FAIL  STATSHASH $($shOut -join ' ')"); $failures++ } else { $rows.Add("OK    STATSHASH $(($shOut | Select-Object -Last 1))") }
 
 # ---- 12a2. COMMENTHIST: history comments only ratchet down (comment pass C5) --------------------------------------------------
-# tools/check-comment-history.js counts the comment lines per tracked .cs / .ts / .tsx file that carry a round tag, a decision number,
-# a date, "was X, now Y" narration or a measured-ms anecdote, and fails when a file is above tools/comment-history-baseline.json.
+# tools/check-comment-history.js counts the history comment lines and the header length per tracked .cs / .ts / .js / .ps1 / .py file
+# and fails when a file is above tools/comment-history-baseline.json, or on a {Name} in a plain piece of a C# log call.
 $chJs = Join-Path $PSScriptRoot "check-comment-history.js"
 $chOut = @(Invoke-Node $chJs)
 $chExit = $LASTEXITCODE
