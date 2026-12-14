@@ -1217,7 +1217,7 @@
     S["Ash Flat, no tool on (runs, lifts, problems), lift closed no trail"] = liftWhy({ service: 2, closedWhy: 2, chair: 0, skiing: 0 }, { service: 1, closedWhy: 4 }, { service: 2, closedWhy: 3 });
     // r65 (contract 96): the lift rows say why a lift gets no riders (feed 3 = no way in, 4 = only from lifts without riders)
     S["Ash Flat, no tool on (runs, lifts, problems), lift no riders"] = liftWhy({ feed: 4 }, { feed: 3 }, {});
-    // Trail 2's bottom stops short of the Cat Track. The picked trail's title row has Join loose end (its tip names the
+    // Trail 2's bottom stops short of the Cat Track. The picked trail's title row has Connect (its tip names the
     // cat track); the band has the row (code 37, detail 1 = the bottom, subject the trail, subjectTop the cat track) and its lever tip.
     S["Ash Flat, no tool on (runs, lifts, problems), loose trail end"] = Object.assign({}, pick, {
       runs: pick.runs.map((r) => (r.entity.index === 202 ? Object.assign({}, r, { joinBottom: E(205) }) : r)),

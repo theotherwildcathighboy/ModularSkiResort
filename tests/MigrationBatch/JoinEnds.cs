@@ -1,6 +1,6 @@
 // The conversion joins a planned trail's loose end onto a trail its corridor touches (TrailConvertRules.JoinLooseEnds,
 // TrailEditRules.JoinLooseEnd). Cases MB-JE1..MB-JE4: the rule on synthetic plans, then the Corwen 1.0.5 save; MB-JE4: after the
-// conversion the hub's Join loose end (TrailJoinRules.LooseEnds, one rule with it) finds nothing left to join.
+// conversion the hub's Connect button (TrailJoinRules.LooseEnds, one rule with it) finds nothing left to join.
 
 using System;
 using System.Collections.Generic;
@@ -135,7 +135,7 @@ namespace MigrationBatch
             Console.WriteLine($"  MB-JE3 corwen-1.0.5: {joined} loose end(s) joined; Lower Whistle Stop's top moved {moved:F1} m");
 
             // MB-JE4: the converted trails, one group per old run (the game's m_Source): no loose end another trail could take is left,
-            // so the band shows no 'stops short' row and no trail row shows Join loose end right after the conversion
+            // so the band shows no 'stops short' row and no trail row shows Connect right after the conversion
             var shapes = new List<TrailShape>();
             var kinds = new List<byte>();
             var groups = new List<long>();

@@ -118,7 +118,7 @@ namespace TrailBatch
             PlannedOutlineTests();   // TB-R155h: an old run with a plan draws as its trails on the piste map (SummerClear.cs)
             TrailLotTests();   // TB-LOT: the trail tool warns when a stroke crosses a resort building lot (TrailLot.cs)
             NaturalSnowTests();   // TB-NS, TB-NL8: natural trails show the game's snow, the first build after a load (NaturalSnow.cs)
-            LooseJoinTests();   // TB-JL: loose trail ends join a new trail and the hub's Join loose end (LooseJoin.cs)
+            LooseJoinTests();   // TB-JL: loose trail ends join a new trail and the hub's Connect button (LooseJoin.cs)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

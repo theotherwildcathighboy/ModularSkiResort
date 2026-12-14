@@ -1,4 +1,4 @@
-// Loose trail ends join a new trail at build time and through the hub's Join loose end (TrailJoinRules: JoinsOnto, LooseEnds, Same).
+// Loose trail ends join a new trail at build time and through the hub's Connect button (TrailJoinRules: JoinsOnto, LooseEnds, Same).
 // Cases TB-JL1..TB-JL9: the owner's cat track case both ways, the reach, held ends, kinds, the preview with no side effect, apply and
 // undo, the button rule, pending pieces, both ends.
 
@@ -163,7 +163,7 @@ namespace TrailBatch
             Check(moved != null && !TrailJoinRules.Same(moved, above), "TB-JL7", "a handle edit after the preview makes the trail differ: its join is skipped");
         }
 
-        // TB-JL8: the button rule. The row's Join loose end shows for a loose end another trail could take; it hides when the end is held,
+        // TB-JL8: the button rule. The row's Connect shows for a loose end another trail could take; it hides when the end is held,
         // after the join, and for a trail of the same group (one old run's network). Both ends join in one step (chained).
         private static void JlButtonRule()
         {
