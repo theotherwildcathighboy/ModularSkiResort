@@ -1441,6 +1441,29 @@ const R201 = [];
   );
 }
 
+// The snow stake on the Welcome Sign card (0, 30 in, 150 in, 315 in, metric, text scale 1.5), the snow report on the Today page, and a
+// loose trail end: the picked trail's Join loose end and its tip, the band row and its tip. `--list=joins` picks this list.
+const JOINS = [];
+{
+  const LOOSE = "Ash Flat, no tool on (runs, lifts, problems), loose trail end";
+  const card = (n) => "Ash Flat, snow report card, " + n;
+  JOINS.push(
+    ["stake-01-0-1080", 1080, { scenario: card("stake 0"), whole: 1 }],
+    ["stake-02-30in-1080", 1080, { scenario: card("stake 30 in"), whole: 1 }],
+    ["stake-03-150in-1080", 1080, { scenario: card("stake 150 in"), whole: 1 }],
+    ["stake-04-315in-1080", 1080, { scenario: card("stake 315 in"), whole: 1 }],
+    ["stake-05-metric-1080", 1080, { scenario: card("stake metric"), whole: 1 }],
+    ["stake-06-150in-fs150-2160", 2160, { scenario: card("stake 150 in"), whole: 1, fs: 1.5 }],
+    ["stake-07-today-1080", 1080, { scenario: ASH, view: 0, tab: "trails", today: 1 }],
+    ["stake-08-today-fs125-1440", 1440, { scenario: ASH, view: 0, tab: "trails", today: 1, fs: 1.25 }],
+    ["join-01-picked-trail-1080", 1080, { scenario: LOOSE, view: 1, clickRun: "Trail 2" }],
+    ["join-02-button-tip-1080", 1080, { scenario: LOOSE, view: 1, clickRun: "Trail 2", hover: "Join loose end" }],
+    ["join-03-band-1080", 1080, { scenario: LOOSE, view: 0 }],
+    ["join-04-band-tip-1080", 1080, { scenario: LOOSE, view: 0, hover: "Trail 2: its bottom" }],
+    ["join-05-picked-trail-fs125-1080", 1080, { scenario: LOOSE, view: 1, clickRun: "Trail 2", fs: 1.25 }],
+  );
+}
+
 // r160: the closed winter's receipts and notice button (O1), a summer tram's rider rows and a closed tram's walkers (O2).
 // `--list=r160` picks this list.
 const R160 = [];
@@ -1735,6 +1758,7 @@ async function main() {
     browsers.push(await startBrowser());
     const b = browsers[0];
     // r33: its own line, so the long list chain below stays as it was (a sibling round adds its list there)
+    if (shotsArg && process.argv.includes("--list=joins")) { await shots(b, base, path.resolve(shotsArg), JOINS); return 0; }
     if (shotsArg && process.argv.includes("--list=r201")) { await shots(b, arg("base") || base, path.resolve(shotsArg), R201); return 0; }
     if (shotsArg && process.argv.includes("--list=r34")) { await shots(b, base, path.resolve(shotsArg), R34); return 0; }
     if (shotsArg && process.argv.includes("--list=r36")) { await shots(b, base, path.resolve(shotsArg), R36); return 0; }

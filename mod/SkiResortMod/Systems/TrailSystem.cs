@@ -94,9 +94,11 @@ namespace SkiResortMod.Systems
             public readonly List<KeyValuePair<Entity, Snapshot>> Changed = new List<KeyValuePair<Entity, Snapshot>>();
             public readonly List<Snapshot> Deleted = new List<Snapshot>();
             public int Charged;
+            /// <summary>Changed holds trails whose ends joined the created trail (TrailSystem.Joins.cs), not the trail a piece was cut from.</summary>
+            public bool Joins;
         }
 
-        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask, Planned, Park }
+        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask, Planned, Park, JoinEnds }
 
         private sealed class Request
         {
@@ -114,6 +116,7 @@ namespace SkiResortMod.Systems
             public bool Fell;               // Op.Create: fell the trees inside the new trail (TrailSystem.Trees.cs)
             public ParkAction Park;         // Op.Park (TrailSystem.Park.cs): the action, At / Lateral the place (m)
             public float At, Lateral;
+            public List<EndJoin> Joins;     // Op.Create: the loose ends its preview joined (TrailSystem.Joins.cs)
         }
 
         private CitySystem m_City;
@@ -324,6 +327,7 @@ namespace SkiResortMod.Systems
                     Entity made = Create(r.Shape, r.Kind, r.Flags, r.Source, true);
                     if (made != Entity.Null && r.Fell)
                         FellTreesIn(made, r.Shape, null, "create " + r.Source);   // as the planner's build (TrailSystem.Trees.cs)
+                    ApplyCreateJoins(made, r.Joins, r.Source);
                     break;
                 }
                 case Op.Delete:
@@ -362,6 +366,9 @@ namespace SkiResortMod.Systems
                     break;
                 case Op.Park:
                     ApplyPark(r);   // TrailSystem.Park.cs
+                    break;
+                case Op.JoinEnds:
+                    JoinLooseEnds(r.Target, r.Source);   // TrailSystem.Joins.cs
                     break;
             }
         }
@@ -545,7 +552,7 @@ namespace SkiResortMod.Systems
             }
             if (back > 0)
                 AddMoney(back);
-            Entity keeper = step.Changed.Count > 0 ? step.Changed[0].Key : Entity.Null;
+            Entity keeper = step.Changed.Count > 0 && !step.Joins ? step.Changed[0].Key : Entity.Null;
             SlideCarry carry = TakeSlideCarry(step, keeper);   // read before the pieces go and the kept trail changes shape
             // 1. What the step created goes (its glade trees back to the trail it was cut from first: the cleanup deletes a deleted trail's trees)
             int removed = 0;

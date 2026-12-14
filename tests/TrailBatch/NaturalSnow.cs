@@ -4,6 +4,7 @@
 //   slide: only the slide's bed (Debris), the same area as in the Sheet look, skirted. TB-NS5 Marks: only chop and ice, at the edge
 //   lift, thinning out toward the walls, nothing with no wear and no ice. TB-NS6 the skiers on a natural trail (BareLift): 0, but on
 //   a groomed neighbor's ribbon where the trail ends inside it. TB-NL8 an open trail's first build after a load (ProvisionalDepthM).
+//   TB-NS7 a groomed trail before its first grooming pass draws nothing (None); after it, the groomed plan of TB-NS1.
 // With TB_PREVIEW_DIR set: plan views of one natural trail on vanilla snow, Sheet (before), None and Marks.
 
 using System;
@@ -26,6 +27,7 @@ namespace TrailBatch
             NsNoneSlide();
             NsMarks();
             NsSkier();
+            NsGroomedFirstPass();
             NlFirstBuild();
             NsPreviews();
         }
@@ -94,6 +96,34 @@ namespace TrailBatch
         {
             ulong h = NsGroomedHash();
             Check(h == NsGroomedHashBefore, "TB-NS1", $"groomed and cat-track plans unchanged: hash {h:X16} (before {NsGroomedHashBefore:X16})");
+        }
+
+        // TB-NS7
+        private static void NsGroomedFirstPass()
+        {
+            // a groomed trail 300 m x 30 m with snow on every segment: the model before any pass, then after the first night's pass on one segment
+            var m = new TrailSnowModel(30) { StepM = 10f, NaturalKnown = true, State = RunSnowState.Open, Features = RunFeatures.Of(RunBase.Piste, true, false, false) };
+            for (int i = 0; i < m.Count; i++)
+            {
+                m.Natural[i] = 1f;
+                m.AtM[i] = i * 10f;
+            }
+            byte before = TrailRibbonRules.NaturalLookOf(TrailRules.TrailGroomed, false, TrailRibbonRules.GroomedOnce(m));
+            TrailShape s = TrailRules.Line(float2.zero, new float2(0f, 300f), 30f);
+            RibbonPlan none = TrailRibbonRules.Lay(s, at => TrailRibbonRules.SegmentAt(m, at), null, 7u, true, default(SlideLook), default(RibbonEnd),
+                                                   default(RibbonEnd), natural: before);
+            int tris = 0;
+            for (int k = 0; k < TrailRibbonRules.Surfaces; k++)
+                tris += NsTriangles(none, k);
+            m.GroomFrame[4] = 12345;
+            byte after = TrailRibbonRules.NaturalLookOf(TrailRules.TrailGroomed, false, TrailRibbonRules.GroomedOnce(m));
+            bool unchanged = NsGroomedHash() == NsGroomedHashBefore;   // the groomed plans the Sheet look lays (TB-NS1)
+            Check(before == TrailRibbonRules.NaturalNone && TrailRibbonRules.DrawsNothing(before, false) && tris == 0 && none.OutlineSegments == 0 &&
+                  after == TrailRibbonRules.NaturalSheet && unchanged &&
+                  !TrailRibbonRules.GroomedOnce(null) && TrailRibbonRules.NaturalLookOf(TrailRules.TrailCatTrack, false, false) == TrailRibbonRules.NaturalSheet &&
+                  TrailRibbonRules.NaturalLookOf(TrailRules.TrailNatural, false, true) == TrailRibbonRules.NaturalNone, "TB-NS7",
+                  $"a groomed trail before its first pass draws nothing ({tris} triangle(s), look {before}); after one pass the Sheet look " +
+                  $"(look {after}) and the groomed plans are unchanged (hash {(unchanged ? "same" : "CHANGED")}); a cat track keeps its sheet");
         }
 
         // TB-NS2

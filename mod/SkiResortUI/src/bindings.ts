@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 103;
+export const HUB_CONTRACT = 104;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -159,6 +159,7 @@ export const PROBLEM = {
   HazardDebris: 34,  // trails a slide buried (sev 1). Uses `count`
   LiftNoRiders: 35,  // A running lift no skier can reach (sev 2 no way in, 1 only from lifts without riders). `detail` = LIFT_FEED. `subject` = its base station
   LiftLongLine: 36,  // a running lift whose line held long (sev 1). `detail` = the people in line. `subject` = its base station
+  TrailLooseEnd: 37,  // a trail end that stops short of another trail its corridor touches (sev 1). `detail` 0 = its top, 1 = its bottom. `subject` = the trail, `subjectTop` = the other trail
 } as const;
 
 /** ProblemRow.detail of PROBLEM.SkiDaysCannotReach: C# SkiDayRules.ReachCause, the cause that holds at least half of
@@ -1447,6 +1448,10 @@ export interface RunRow {
   parkFeatures: number;
   parkStanding: number;
   parkUpkeep: number;
+  /** The trails its loose top / bottom stops short of (C# TrailSystem.LooseEndsOf: the corridors touch, nothing holds the end): the
+   *  row's Join loose end (joinLooseEnd). Null when none. */
+  joinTop: Entity;
+  joinBottom: Entity;
 }
 
 /** Per-run values that move (same order and count as `runs`, joined by `entity`). */
@@ -2086,6 +2091,7 @@ export const TRIGGER = {
   trailMapExport: "trailMapExport",  // save the map as a picture (TRAIL_MAP_EXPORT_SIZE, names on or off)
   editLift: "editLift",  // a lift row's Edit (lift, top): the lift tool on that lift, the camera flies there
   setTrailClosed: "setTrailClosed",  // a trail row's Closed check (trail, closed)
+  joinLooseEnd: "joinLooseEnd",  // a trail row's Join loose end (trail): its loose ends bend onto the trails they stop short of
   placeSign: "placeSign",  // arm the object tool with a sign kind ("" = stop)
 } as const;
 
@@ -2418,6 +2424,9 @@ export const hubTriggers = {
   /** A trail's Closed check. C# queues TrailSystem.RequestClosed (FlagClosed only: free, undoable) and answers by pushing
    *  RunRow.closed. */
   setTrailClosed: (trail: Entity, closed: boolean): void => fire(TRIGGER.setTrailClosed, wire(trail), closed),
+  /** A trail's Join loose end. C# queues TrailSystem.RequestJoinLooseEnds (free, one undo step) and answers by pushing the new
+   *  RunRow.joinTop / joinBottom. */
+  joinLooseEnd: (trail: Entity): void => fire(TRIGGER.joinLooseEnd, wire(trail)),
   /** Arm the vanilla object tool with a sign kind (SignToolState.kinds). The active kind again or "" stops (the
    *  default tool). C# answers through signTool$.active. */
   placeSign: (id: string): void => fire(TRIGGER.placeSign, id),

@@ -1,5 +1,6 @@
 // The conversion joins a planned trail's loose end onto a trail its corridor touches (TrailConvertRules.JoinLooseEnds,
-// TrailEditRules.JoinLooseEnd). Cases MB-JE1..MB-JE3: the rule on synthetic plans, then the Corwen 1.0.5 save.
+// TrailEditRules.JoinLooseEnd). Cases MB-JE1..MB-JE4: the rule on synthetic plans, then the Corwen 1.0.5 save; MB-JE4: after the
+// conversion the hub's Join loose end (TrailJoinRules.LooseEnds, one rule with it) finds nothing left to join.
 
 using System;
 using System.Collections.Generic;
@@ -132,6 +133,28 @@ namespace MigrationBatch
                   $"Lower Whistle Stop's top joins the trail its corridor touches (moved {moved:F1} m, on a spine {onHost}); {joined} end(s) joined in all");
             Check(plans.Sum(p => p.Trails.Sum(t => (long)t.Paid)) == paidBefore, W, "the joins change no money (paid shares as planned)");
             Console.WriteLine($"  MB-JE3 corwen-1.0.5: {joined} loose end(s) joined; Lower Whistle Stop's top moved {moved:F1} m");
+
+            // MB-JE4: the converted trails, one group per old run (the game's m_Source): no loose end another trail could take is left,
+            // so the band shows no 'stops short' row and no trail row shows Join loose end right after the conversion
+            var shapes = new List<TrailShape>();
+            var kinds = new List<byte>();
+            var groups = new List<long>();
+            for (int a = 0; a < plans.Count; a++)
+                if (plans[a].Class != ConvertClass.Lost)
+                    foreach (ConvertTrail t in plans[a].Trails)
+                        if (t.Shape != null && t.Shape.Count >= 2)
+                        {
+                            shapes.Add(t.Shape);
+                            kinds.Add((byte)t.Kind);
+                            groups.Add(a);
+                        }
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            List<LooseJoin> left = TrailJoinRules.LooseEnds(shapes, kinds, groups, new List<float2>(), new List<float2>());
+            sw.Stop();
+            Console.WriteLine($"  MB-JE4 corwen-1.0.5: {shapes.Count} trails, {left.Count} joinable loose end(s) left; LooseEnds took {sw.Elapsed.TotalMilliseconds:F1} ms");
+            foreach (LooseJoin l in left)
+                Console.WriteLine($"    left: trail {l.Trail} (group {groups[l.Trail]}) {(l.AtStart ? "top" : "bottom")} -> trail {l.Host} {l.Snap.DistanceM:F1} m");
+            Check(left.Count == 0, "MB-JE4", $"after the conversion no joinable loose end is left ({left.Count} of {shapes.Count} trails' ends)");
         }
     }
 }

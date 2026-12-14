@@ -13,14 +13,15 @@ import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { NULL_ENTITY, city$, drawRun$, entityId, sameEntity, hubTriggers, liftRiders$, lifts$, pisteMap$, quickRuns$, resortLive$, runLive$, runs$, selectedResort$ } from "../bindings";
+import { NULL_ENTITY, city$, drawRun$, entityId, isNullEntity, sameEntity, hubTriggers, liftRiders$, lifts$, pisteMap$, quickRuns$, resortLive$, runLive$, runs$, selectedResort$ } from "../bindings";
+import type { Entity } from "cs2/utils";
 import type { RunRow } from "../bindings";
 import { useT } from "../l10n";
 import { areaLifts, liveOf, parkUncounted, runLiveMap, todaySummer, trailListOrder } from "./hubRules";
 import { focused$, reshapeRun$, sendHoverRun } from "./hubState";
 import { HUB_LOC } from "./hubText";
 import { CheckBox, Divider, Tip, cx, useFalling, useNumberSamples, useRowRename } from "./parts";
-import { RunHeader, RunLine, ToggleLegend } from "./RunList";
+import { RunHeader, RunLine, ToggleLegend, runTitle } from "./RunList";
 import { LiftSheetRows, QuickRunsRows, sheetShows } from "./QuickRunsControls";
 import { RunPropRows } from "./RunPropControls";
 import { liftsOf, runsOf } from "./resortData";
@@ -28,6 +29,7 @@ import styles from "./hub.module.scss";
 
 /** A run row's rename id. */
 const runId = (row: RunRow): string => entityId(row.entity);
+const NO_JOINS = { top: null, bottom: null };
 
 export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): JSX.Element {
   const t = useT();
@@ -80,8 +82,15 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   // The picked trail's detail opens with its stats (RunList TrailStats): its live row, the lift that serves it, snow gating
   const focusedLive = focusedId ? liveMap.get(focusedId) : undefined;
   const focusedLift = focusedRow && focusedRow.served ? liftNames.get(entityId(focusedRow.servedBy)) : undefined;
+  // the trails its loose ends stop short of (the row's Join loose end): null = that end has none; any area's trail can be the other
+  const joinName = (e: Entity | undefined): string | null => {
+    if (isNullEntity(e)) return null;
+    const r = (runs ?? []).find((x) => x && sameEntity(x.entity, e));
+    return r ? runTitle(r, t) : "–";
+  };
+  const joins = focusedRow ? { top: joinName(focusedRow.joinTop), bottom: joinName(focusedRow.joinBottom) } : NO_JOINS;
   const toolRows = quick?.active ? <QuickRunsRows />
-    : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={night} />
+    : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={night} joins={joins} />
     : null;
   // The plan sheet's lifts stay with the planner closed, above whatever else the area holds (the open planner draws them itself).
   const contextRows = !quick?.active && sheetShows(quick) ? (toolRows ? <><LiftSheetRows /><Divider />{toolRows}</> : <LiftSheetRows />) : toolRows;

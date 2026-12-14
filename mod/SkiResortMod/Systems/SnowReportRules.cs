@@ -1,10 +1,10 @@
-// The ski area snow report: the pure part. SkiSnowReportSystem reads the
-// game and calls these.
+// The ski area snow report: the pure part. SkiSnowReportSystem reads the game and calls these.
 //   Snowfall comes from the climate, not from depth changes. The weather is a pure function of the date and repeats every game year
 //   (ClimateSystem.cs:607-654, 1.6.2f1), so the snowfall of any past hour at any elevation follows from that hour's climate sample. An hour
 //   snows at an elevation when SkiDayRules.IsSnowHour holds (precipitation >= 0.1, SnowSystem.cs:487, and the lapsed air at or below
 //   freezing). It adds precipitation x CmPerPrecipHour, the map's as-fallen add (the snow the depth row settles). Melt and drift do not
-//   subtract: the report counts what fell, as a resort's does. Nothing is saved: a load rebuilds every total from the date.
+//   subtract: the report counts what fell, as a resort's does. The 24-hour row shows that snow settled (SettledNewCm), the season row
+//   as fallen. Nothing is saved: a load rebuilds every total from the date.
 //   Windows: the last 24 game hours (current hour included), and the season from the first hour of the ski season's first month
 //   (SkiClimateCalendar.SeasonFirstMonth, the season-pass season) up to now, wrapping over the year start. No "7 days": a game day
 //   advances the calendar by a month (12 days a year), so seven days outlast any winter.
@@ -81,6 +81,20 @@ namespace SkiResortMod.Systems
             if (IsBad(cm) || cm < 0f)
                 return -1;
             return (int)Math.Round(cm, MidpointRounding.AwayFromZero);
+        }
+
+        /// <summary>The 24-hour new snow settled as the depth row reads it: what fell (<paramref name="fallenCm"/>, as fallen) times the
+        /// node's settle ratio now (<paramref name="settledM"/> / <paramref name="rawM"/>: the depth row over the map's as-fallen depth, 0..1).
+        /// A storm day's 2 m as fallen on an 8 m map reads about 60 cm, as a cleared snow board would. No ratio (a bare or unknown map read)
+        /// keeps what fell; -1 (unknown) stays -1.</summary>
+        public static int SettledNewCm(int fallenCm, float settledM, float rawM)
+        {
+            if (fallenCm < 0)
+                return -1;
+            if (IsBad(settledM) || IsBad(rawM) || !(rawM > 0f) || settledM < 0f)
+                return fallenCm;
+            float ratio = Math.Min(1f, settledM / rawM);
+            return WholeCm(fallenCm * ratio);
         }
 
         /// <summary>The 24-hour new snow the report shows: what fell (<paramref name="fallenCm"/>), never more than the depth the ground holds

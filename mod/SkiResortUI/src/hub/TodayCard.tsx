@@ -1,6 +1,6 @@
 /*
  * src/hub/TodayCard.tsx - "Today on the mountain": the first page of the History view while the area has a day to show.
- * The card is flat rows of the paged view slot (no wrapper; two named parts, Today and Events), so a small window pages it like a view
+ * The card is flat rows of the paged view slot (no wrapper; named parts Today, Snow report and Events), so a small window pages it like a view
  * and the pager keeps "never a scrollbar" at every window size. It has no Close button: the view tiles and the History button leave it.
  * The ledger day rolls at 05:00 (C# SkiResortDayRules), so at night the card shows the ski day that just ended.
  * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, lifts$, runs$, skiDay$, liftRiders$, lodgeSeats$, convert$ (the
@@ -21,6 +21,7 @@ import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, twelveHour, useUnits } from "./parts";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
 import { rowName } from "./LodgeSeats";
+import { SnowReportBoard } from "./SnowReport";
 import { clockText } from "./trailMapRules";
 import styles from "./hub.module.scss";
 
@@ -249,6 +250,7 @@ export function TodayCard(): JSX.Element {
   const events = todayEvents(a);
   const report = l ? l.snowReport : null;
   const newSnow = todayNewSnowCm(a, report);   // held back with the ledger
+  const reportShown = !!report && report.known;
   const translate = (id: string): string | null => (loc ? loc.translate(id) : null);
 
   // One value per hubRules.todayLifts kind, the status line's own state (never "1 stopped" under nothing running). When every
@@ -312,7 +314,8 @@ export function TodayCard(): JSX.Element {
           <InfoLine label={t(clockLabel)} value={lastRide ?? DASH} tip={lastRide ? clockTip : undefined} />
         </>
       )}
-      {(!summer || newSnow > 0) && <InfoLine label={t(HUB_LOC.snowReportNew24)}
+      {/* the 24-hour snow is the snow report's (its own part below): this row only while the report is not shown */}
+      {!reportShown && (!summer || newSnow > 0) && <InfoLine label={t(HUB_LOC.snowReportNew24)}
         value={newSnow < 0 ? DASH : inches
           ? <LocText entry={HUB_FMT.snowDepthIn} args={{ DEPTH: numArg(depthValue(newSnow, true), Unit.Integer) }} />
           : <LocText entry={HUB_FMT.snowDepth} args={{ DEPTH: numArg(newSnow, Unit.Integer) }} />}
@@ -337,6 +340,15 @@ export function TodayCard(): JSX.Element {
             ? <InfoLine label={t(HUB_LOC.todayGroomingTonight)} value={groomed} tip={t(HUB_LOC.todayTipGroomingTonight)} />
             : <InfoLine label={t(HUB_LOC.todayGroomed)} value={groomed} tip={t(HUB_LOC.todayTipGroomed)} />}
           <DayRows a={a} l={l} lifts={lifts} lodges={seatRows ?? []} twelve={twelve} t={t} />
+        </>
+      )}
+      {/* the snow report of the area (the Welcome Sign card's board and stake), its own part */}
+      {reportShown && report && (
+        <>
+          <PagePart name={t(HUB_LOC.snowReportTitle)} />
+          <Divider />
+          <InfoLine header label={t(HUB_LOC.snowReportTitle)} />
+          <SnowReportBoard report={report} />
         </>
       )}
       {/* more events than the first page holds: the Events part is page 2, with its own header (no lone leftover row) */}

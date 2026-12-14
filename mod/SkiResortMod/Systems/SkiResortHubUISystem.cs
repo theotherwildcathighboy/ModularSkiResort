@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 103;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 104;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -558,6 +558,7 @@ namespace SkiResortMod.Systems
             SetTrailPark, EditParkFeatures, ParkAutoLine, ParkClear,   // the terrain park rows (SkiResortHubUISystem.Trails.cs; Bool = on)
             EditLift, SetTrailClosed,        // the lift row's Edit (Entity2 = the top, may be Null), the trail's Closed (Bool)
             PlaceSign,                       // the Signs dock (Text = the kind id, "" = stop; SkiResortHubUISystem.Signs.cs)
+            JoinLooseEnd,                    // the trail row's Join loose end (TrailSystem.RequestJoinLooseEnds)
         }
 
         private struct Request
@@ -985,6 +986,8 @@ namespace SkiResortMod.Systems
             // trail row's Closed check (TrailSystem.RequestClosed: FlagClosed). SkiResortHubUISystem.Trails.cs.
             AddBinding(new TriggerBinding<Entity, Entity>(Group, "editLift", OnEditLift));
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailClosed", OnSetTrailClosed));
+            // The trail row's Join loose end: its loose ends bend onto the trails they stop short of, one undo step.
+            AddBinding(new TriggerBinding<Entity>(Group, "joinLooseEnd", OnJoinLooseEnd));
             // The Signs dock arms the vanilla object tool with a sign prefab (SkiResortHubUISystem.Signs.cs).
             AddBinding(new TriggerBinding<string>(Group, "placeSign", OnPlaceSign));
 
@@ -1408,6 +1411,7 @@ namespace SkiResortMod.Systems
                 case RequestKind.EditTrail:
                 case RequestKind.EditLift:        // the row id (its second argument may be Null, checked in Apply)
                 case RequestKind.SetTrailClosed:
+                case RequestKind.JoinLooseEnd:
                     return true;
                 case RequestKind.SelectResort:
                     return entity != Entity.Null;
@@ -1613,6 +1617,7 @@ namespace SkiResortMod.Systems
                 case RequestKind.DeleteTrail:
                 case RequestKind.EditTrail:
                 case RequestKind.SetTrailClosed:
+                case RequestKind.JoinLooseEnd:
                     ApplyTrailRequest(r);
                     break;
                 case RequestKind.EditLift:
@@ -4341,6 +4346,11 @@ namespace SkiResortMod.Systems
                 writer.Write(r.ParkStanding);
                 writer.PropertyName("parkUpkeep");
                 writer.Write(r.ParkUpkeep);
+                // the trails its loose top / bottom stops short of (the Join loose end button), Null when none
+                writer.PropertyName("joinTop");
+                UnityWriters.Write(writer, r.JoinTop);
+                writer.PropertyName("joinBottom");
+                UnityWriters.Write(writer, r.JoinBottom);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

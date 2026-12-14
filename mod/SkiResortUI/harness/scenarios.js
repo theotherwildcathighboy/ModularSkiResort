@@ -66,6 +66,8 @@
     { entity: E(205), name: "Cat Track", kind: 4, bound: true, lengthM: 2400, dropM: 90, areaM2: 24000, sign: SIGN, ordinal: 5, customName: false, number: 0, band: 0, gradePct: 4, steepestPct: 8, approx: false, member: true, served: true, servedBy: E(302), valueFull: 0.2, bandValue: 0.2, sizeFactor: 1.0, typeFactor: 0.5, servedFactor: 1.0, gunSpacingM: 60, lightSpacingM: 0, paidSteps: 0, trailKind: 3, signsOff: false, closed: false },
     { entity: E(206), name: "Trail 6", kind: 0, bound: false, lengthM: 640, dropM: 95, areaM2: 19000, sign: NULL, ordinal: 6, customName: false, number: 0, band: -1, gradePct: 0, steepestPct: 0, approx: true, member: false, served: false, servedBy: NULL, valueFull: 0, bandValue: 0, sizeFactor: 0, typeFactor: 0, servedFactor: 0, gunSpacingM: 0, lightSpacingM: 0, paidSteps: 0, trailKind: 0, signsOff: false, closed: false },
   ];
+  // no loose trail end in the base fixture (Null hosts)
+  for (const r of runs) { r.joinTop = NULL; r.joinBottom = NULL; }
   const runLive = [
     { entity: E(201), openState: 2, openFactor: 1.0, snowPct: 92, snowEstimated: false, valueNow: 1.0, costMonth: 4600, snowDepthCm: 180, gunWhy: 1, snowGap: 0, runEnd: 1, thinM: 0, thinCount: 0, icyM: 120, hazard: 0, hazardUntilMin: -1, hazardLevel: -1 },
     { entity: E(202), openState: 2, openFactor: 1.0, snowPct: 100, snowEstimated: false, valueNow: 1.6, costMonth: 17600, snowDepthCm: 240, gunWhy: 2, snowGap: 0, runEnd: 1, thinM: 0, thinCount: 0, icyM: 0, hazard: 0, hazardUntilMin: -1, hazardLevel: -1 },
@@ -473,7 +475,7 @@
   const SIGNS_NA = ["naGreen", "naBlue", "naBlack", "naDouble", "caution", "slow", "merge", "rope"];
   const SIGNS_EU = ["euGreen", "euBlue", "euRed", "euBlack", "euRoute", "caution", "slow", "merge", "rope"];
   const signTool = (kinds, active) => ({ active: active || "", kinds, costs: kinds.map((k) => (k === "rope" ? 100 : 50)) });
-  const base = { hubOpen: false, contract: 103, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 104, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking, lodgeSeats, buildings,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -594,6 +596,17 @@
     "Ash Flat, snow report card, imperial, °F": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), displayUnits: 23, snowCard: { shown: true, report: snowReport } }),
     "Ash Flat, snow report card, depth not measured": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), snowCard: { shown: true,
       report: Object.assign({}, snowReport, { baseDepthCm: -1, summitDepthCm: -1 }) } }),
+    // the snow stake at 0, 30 in, 150 in (the tall scale) and 315 in (the map's top); imperial, with the 24-hour band
+    "Ash Flat, snow report card, stake 0": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), displayUnits: 23, snowCard: { shown: true,
+      report: Object.assign({}, snowReport, { summitDepthCm: 0, baseDepthCm: 0, summitNew24Cm: 0, baseNew24Cm: 0 }) } }),
+    "Ash Flat, snow report card, stake 30 in": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), displayUnits: 23, snowCard: { shown: true,
+      report: Object.assign({}, snowReport, { summitDepthCm: 76, baseDepthCm: 41, summitNew24Cm: 18, baseNew24Cm: 8 }) } }),
+    "Ash Flat, snow report card, stake 150 in": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), displayUnits: 23, snowCard: { shown: true,
+      report: Object.assign({}, snowReport, { summitDepthCm: 381, baseDepthCm: 203, summitNew24Cm: 61, baseNew24Cm: 30 }) } }),
+    "Ash Flat, snow report card, stake 315 in": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), displayUnits: 23, snowCard: { shown: true,
+      report: Object.assign({}, snowReport, { summitDepthCm: 800, baseDepthCm: 520, summitNew24Cm: 101, baseNew24Cm: 64, summitSeasonCm: 1540, baseSeasonCm: 990 }) } }),
+    "Ash Flat, snow report card, stake metric": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), snowCard: { shown: true,
+      report: Object.assign({}, snowReport, { summitDepthCm: 162, summitNew24Cm: 21 }) } }),
     "Ash Flat, snow report card, no runs": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), snowCard: { shown: true, report: Object.assign({}, snowReport, { known: false }) } }),
     // A ski school on a sign with no counted run (summer: schoolValue 0, no row 25): the School row must read "No run counts
     // yet" (dim), never "No ski school".
@@ -1204,6 +1217,13 @@
     S["Ash Flat, no tool on (runs, lifts, problems), lift closed no trail"] = liftWhy({ service: 2, closedWhy: 2, chair: 0, skiing: 0 }, { service: 1, closedWhy: 4 }, { service: 2, closedWhy: 3 });
     // r65 (contract 96): the lift rows say why a lift gets no riders (feed 3 = no way in, 4 = only from lifts without riders)
     S["Ash Flat, no tool on (runs, lifts, problems), lift no riders"] = liftWhy({ feed: 4 }, { feed: 3 }, {});
+    // Trail 2's bottom stops short of the Cat Track. The picked trail's title row has Join loose end (its tip names the
+    // cat track); the band has the row (code 37, detail 1 = the bottom, subject the trail, subjectTop the cat track) and its lever tip.
+    S["Ash Flat, no tool on (runs, lifts, problems), loose trail end"] = Object.assign({}, pick, {
+      runs: pick.runs.map((r) => (r.entity.index === 202 ? Object.assign({}, r, { joinBottom: E(205) }) : r)),
+      problems: [
+        { sign: SIGN, code: 37, severity: 1, subject: E(202), subjectTop: E(205), name: "", count: -1, pct: -1, factor: "", more: 0, detail: 1, ifFixed: -1, buildItem: "" },
+      ] });
     // a running lift without riders is a band problem (code 35, detail = the feed) with its capacity on line 2 in the caution
     // tone; Meadow Quad's low span (a geometry fact, code 32) leaves the band for its row's tooltip
     S["Ash Flat, no tool on (runs, lifts, problems), r122 no riders problem"] = Object.assign(liftWhy({ feed: 3 }, {}, {}), {

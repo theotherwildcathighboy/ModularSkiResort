@@ -91,8 +91,9 @@ namespace SkiResortMod.Systems
         public const byte SurfaceGroomed = 0, SurfacePacked = 1, SurfaceIcy = 2, SurfaceDebris = 3, SurfaceNatural = 4, Hole = 255;
         public const int Surfaces = 5;
 
-        /// <summary>What a ribbon draws of its natural snow. Sheet: the Natural surface (a groomed trail before its first pass). None: a
-        /// natural trail shows the game's own snow, only a slide's bed draws. Marks: the skier chop and the ice patches as well.</summary>
+        /// <summary>What a ribbon draws of its natural snow. Sheet: the Natural surface (a groomed trail's segments the groomer has not
+        /// worked yet, once it has worked any). None: a natural trail, or a groomed one before its first pass, shows the game's own snow,
+        /// only a slide's bed draws. Marks: the skier chop and the ice patches as well.</summary>
         public const byte NaturalSheet = 0, NaturalNone = 1, NaturalMarks = 2;
         /// <summary>In Marks the chop and ice thin out over this inside the trail's outline: no line shows where the trail ends.</summary>
         public const float MarkFringeM = 6f;
@@ -100,6 +101,24 @@ namespace SkiResortMod.Systems
         /// <summary>The natural look of a trail kind: natural trails None, or Marks with the developer switch; every other kind Sheet.</summary>
         public static byte NaturalLookOf(byte kind, bool marks) =>
             kind == TrailRules.TrailNatural ? (marks ? NaturalMarks : NaturalNone) : NaturalSheet;
+
+        /// <summary>The natural look of a trail with its snow: a groomed trail no groomer has worked yet (<paramref name="groomedOnce"/>
+        /// false: no segment has a grooming stamp) shows the game's snow, as a natural trail does (None), until its first pass; else
+        /// NaturalLookOf.</summary>
+        public static byte NaturalLookOf(byte kind, bool marks, bool groomedOnce) =>
+            kind == TrailRules.TrailGroomed && !groomedOnce ? NaturalNone : NaturalLookOf(kind, marks);
+
+        /// <summary>True when a groomer has worked any segment of the model (a grooming stamp, SkiTrailSnow.m_GroomFrame != 0). False for no
+        /// model (a trail drawn since the snow system's last pass).</summary>
+        public static bool GroomedOnce(TrailSnowModel m)
+        {
+            if (m == null || m.GroomFrame == null)
+                return false;
+            for (int i = 0; i < m.Count; i++)
+                if (m.GroomFrame[i] != 0)
+                    return true;
+            return false;
+        }
 
         /// <summary>True when a ribbon in this natural look has nothing to draw: None with no slide on the trail.</summary>
         public static bool DrawsNothing(byte natural, bool slide) => natural == NaturalNone && !slide;

@@ -173,10 +173,11 @@ namespace SkiResortMod.Systems
                 r.BaseTempC = m_SnowLine.GetLocalTemperature(x.BaseM);
                 r.SummitTempC = m_SnowLine.GetLocalTemperature(x.SummitM);
             }
-            if (m_Injection.TrySampleDepthM(x.BaseXZ, out float baseD))
-                r.BaseDepthCm = SnowReportRules.DepthCm(Settle(m_BaseSettle, sign, x.BaseXZ, baseD));   // settled, as the trails read it
-            if (m_Injection.TrySampleDepthM(x.SummitXZ, out float summitD))
-                r.SummitDepthCm = SnowReportRules.DepthCm(Settle(m_SummitSettle, sign, x.SummitXZ, summitD));
+            float baseRaw = float.NaN, baseSettled = float.NaN, summitRaw = float.NaN, summitSettled = float.NaN;
+            if (m_Injection.TrySampleDepthM(x.BaseXZ, out baseRaw))
+                r.BaseDepthCm = SnowReportRules.DepthCm(baseSettled = Settle(m_BaseSettle, sign, x.BaseXZ, baseRaw));   // settled, as the trails read it
+            if (m_Injection.TrySampleDepthM(x.SummitXZ, out summitRaw))
+                r.SummitDepthCm = SnowReportRules.DepthCm(summitSettled = Settle(m_SummitSettle, sign, x.SummitXZ, summitRaw));
             if (climate && RefreshYear())
             {
                 int days = Math.Max(1, m_Time.daysPerYear);
@@ -185,9 +186,12 @@ namespace SkiResortMod.Systems
                 int seasonHours = SnowReportRules.SeasonHours(hourKey, SnowReportRules.MonthStartHour(first - 1, days), m_Precip.Length);
                 float baseH = m_SnowLine.GetBaseHeight(), lapse = m_SnowLine.GetLapsePerM(), freezing = m_SnowLine.GetFreezingTemperature();
                 r.SeasonFirstMonth = first;
-                // never more new snow than the ground holds at the node now (rain on a cold night's snow, a green summit in October)
-                r.BaseNew24Cm = SnowReportRules.NewShownCm(Whole(SnowReportRules.HoursInWindow, hourKey, x.BaseM, baseH, lapse, freezing), r.BaseDepthCm);
-                r.SummitNew24Cm = SnowReportRules.NewShownCm(Whole(SnowReportRules.HoursInWindow, hourKey, x.SummitM, baseH, lapse, freezing), r.SummitDepthCm);
+                // settled as the depth row reads it, and never more than the ground holds at the node now (rain on a cold night's
+                // snow, a green summit in October)
+                r.BaseNew24Cm = SnowReportRules.NewShownCm(SnowReportRules.SettledNewCm(
+                    Whole(SnowReportRules.HoursInWindow, hourKey, x.BaseM, baseH, lapse, freezing), baseSettled, baseRaw), r.BaseDepthCm);
+                r.SummitNew24Cm = SnowReportRules.NewShownCm(SnowReportRules.SettledNewCm(
+                    Whole(SnowReportRules.HoursInWindow, hourKey, x.SummitM, baseH, lapse, freezing), summitSettled, summitRaw), r.SummitDepthCm);
                 // never less than the ground holds at the node now (a pack older than the season's first month)
                 r.BaseSeasonCm = SnowReportRules.SeasonShownCm(Whole(seasonHours, hourKey, x.BaseM, baseH, lapse, freezing), r.BaseDepthCm);
                 r.SummitSeasonCm = SnowReportRules.SeasonShownCm(Whole(seasonHours, hourKey, x.SummitM, baseH, lapse, freezing), r.SummitDepthCm);

@@ -209,6 +209,8 @@ namespace SkiResortMod.Systems
         // The terrain park. Park = FlagPark; ParkSize = the largest feature built (0-3, all year); ParkFeatures = built;
         // ParkStanding = standing now (the season); ParkUpkeep = the month's upkeep of what stands.
         public bool Park; public int ParkSize, ParkFeatures, ParkStanding, ParkUpkeep;
+        // The trails its loose top / bottom stops short of (TrailSystem.LooseEndsOf; the row's Join loose end), Entity.Null when none.
+        public Entity JoinTop, JoinBottom;
     }
 
     /// <summary>bindings.ts RunLive. Same order and count as the runs rows.</summary>
@@ -558,6 +560,8 @@ namespace SkiResortMod.Systems
         private readonly List<HubProblemLift> m_PLifts = new List<HubProblemLift>(8);
         private readonly List<int> m_PLiftRows = new List<int>(8);
         private readonly List<HubProblem> m_POut = new List<HubProblem>(16);
+        private readonly List<TrailSystem.LooseEndRow> m_PLoose = new List<TrailSystem.LooseEndRow>(TrailSystem.MaxLooseRows);   // the area's loose trail ends
+        private readonly List<bool> m_PLooseTops = new List<bool>(TrailSystem.MaxLooseRows);
         // Reused scratch (no per-recompute allocation).
         private readonly List<int> m_CensusResort = new List<int>(8);                              // census row → resort (−1 Not linked)
         private readonly List<LiftServedRule.Lift> m_AreaServeLifts = new List<LiftServedRule.Lift>(8);   // one area's lifts
@@ -1851,6 +1855,9 @@ namespace SkiResortMod.Systems
                 int savedNumber = row.IsTrail ? TrailNumberSystem.Current?.ShownNumberOf(row.Entity) ?? 0 : 0;
                 bool defaultName = TrailNumberRule.NameHoldsNumber(row.IsTrail, row.NameIsOrdinal, row.CustomName, savedNumber,
                     Mod.Settings == null || Mod.Settings.ShowTrailNumbers);
+                Entity joinTop = Entity.Null, joinBottom = Entity.Null;
+                if (trailKind > 0)
+                    m_FrozenTrails.LooseEndsOf(row.Entity, out joinTop, out joinBottom);
                 m_RunsNext.Add(new RunStats
                 {
                     Entity = row.Entity,
@@ -1888,6 +1895,8 @@ namespace SkiResortMod.Systems
                     ParkFeatures = parkFeatures,
                     ParkStanding = park ? ParkFeatureSystem.Current?.StandingFeatures(row.Entity) ?? 0 : 0,
                     ParkUpkeep = park ? ParkFeatureSystem.Current?.MonthlyUpkeep(row.Entity) ?? 0 : 0,
+                    JoinTop = joinTop,
+                    JoinBottom = joinBottom,
                 });
                 int hazard = 0, hazardUntil = -1, hazardLevel = -1;   // a trail only; a run area carries no hazard
                 if (trailKind > 0 && SkiHazardSystem.Current != null)
@@ -3391,6 +3400,11 @@ namespace SkiResortMod.Systems
                 // the rows' subjects.
                 SchoolFacts(notLinked ? Entity.Null : sign, out int schoolsHere, out Entity firstSchool,
                             out int schoolsNoRoad, out Entity firstSchoolNoRoad);
+                // the area's trail ends short of another trail (TrailSystem.Joins.cs); none on the Not linked entry
+                m_FrozenTrails.LooseEndsOfGate(notLinked ? Entity.Null : sign, TrailSystem.MaxLooseRows, m_PLoose);
+                m_PLooseTops.Clear();
+                foreach (TrailSystem.LooseEndRow le in m_PLoose)
+                    m_PLooseTops.Add(le.Top);
                 var input = new HubProblemInput
                 {
                     Unlinked = notLinked,
@@ -3437,6 +3451,7 @@ namespace SkiResortMod.Systems
                     // Road-less top-level schools join LodgeNoRoad. Unlinked ones get their Not linked row.
                     SchoolsNoRoad = notLinked ? 0 : schoolsNoRoad,
                     FreeSchools = notLinked ? schoolsHere : 0,
+                    LooseEnds = m_PLooseTops,
                 };
                 HubProblems.Build(in input, m_POut);
                 for (int i = 0; i < m_POut.Count; i++)
@@ -3485,6 +3500,12 @@ namespace SkiResortMod.Systems
                     {
                         subject = lift.LowEdge;
                         subjectTop = Entity.Null;
+                    }
+                    // TrailLooseEnd: the trail (the click picks it) and the trail it could join
+                    if (p.Code == HubProblemCode.TrailLooseEnd && p.Item >= 0 && p.Item < m_PLoose.Count)
+                    {
+                        subject = m_PLoose[p.Item].Trail;
+                        subjectTop = m_PLoose[p.Item].Host;
                     }
                     if (p.Code == HubProblemCode.Efficiency)
                         m_EffRowOnNext.Add(sign); // the band shows it on this build (Not linked never has one)
@@ -3943,6 +3964,8 @@ namespace SkiResortMod.Systems
                 h = Mix(h, r.Closed ? 1u : 0u);
                 h = Mix(h, (r.Park ? 1u : 0u) | ((uint)r.ParkSize << 1) | ((uint)r.ParkFeatures << 3) | ((uint)r.ParkStanding << 9));
                 h = Mix(h, (uint)r.ParkUpkeep);
+                h = MixE(h, r.JoinTop);
+                h = MixE(h, r.JoinBottom);
                 h = Mix(h, (uint)r.Number | (shownNumbers ? 1u << 31 : 0u) | (r.DefaultName ? 1u << 30 : 0u));   // the number and the Options switch that shows it
             }
             return Mix(h, (uint)rows.Count);

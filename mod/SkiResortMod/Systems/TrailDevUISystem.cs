@@ -21,7 +21,7 @@
 //     features <target> <kind|keep> <mask hex> <bits hex>            kind and flag bits (the Groomed toggle path)
 //     groomed <target> on|off                                        the hub toggle path (SkiRunReemitSystem routes trails here)
 //     pin <target> <rating 1-4>                                      the pinned band, immediate (no undo)
-//     junctions                                                      the junction census, to the log
+//     junctions | loose | joinends <target>                         the junction census; the loose trail ends; join one trail's loose ends
 //     snap <x> <z> start|end                                         what a stroke end at (x, z) snaps to
 //     ribbon status | rebuild                                       the production ribbons (TrailRibbonSystem)
 //     snow [<target> | all]                                          the snow model of a trail (all: one line per trail, to the log)
@@ -148,7 +148,7 @@ namespace SkiResortMod.Systems
                 case "report":
                     return Report();
                 case "controls": case "node": case "width": case "insert": case "split": case "join": case "cut": case "features":
-                case "groomed": case "pin": case "junctions": case "snap":
+                case "groomed": case "pin": case "junctions": case "snap": case "loose": case "joinends":
                     return EditCmd(t);
                 case "tool":
                     return ToolCmd(t);
@@ -175,6 +175,16 @@ namespace SkiResortMod.Systems
                     var sb = new StringBuilder($"{js.Count} junction(s), {m_Trails.JunctionPointCount} junction point(s)");
                     foreach (TrailJunction j in js)
                         sb.Append($"\n  {j.Kind} #{j.From} -> #{j.To} at {j.AtM:F0} m ({j.Pos.x:F0}, {j.Pos.y:F0})");
+                    return sb.ToString();
+                }
+                case "loose":
+                {
+                    IReadOnlyList<LooseJoin> ls = m_Trails.LooseEnds();
+                    IReadOnlyList<TrailSystem.Entry> all = m_Trails.Trails();
+                    var sb = new StringBuilder($"{ls.Count} loose end(s)");
+                    foreach (LooseJoin j in ls)
+                        sb.Append($"\n  #{j.Trail} {SkiLog.Ent(all[j.Trail].Entity)} {(j.AtStart ? "top" : "bottom")} -> #{j.Host} " +
+                                  $"{SkiLog.Ent(all[j.Host].Entity)} {j.Snap.Kind} {j.Snap.DistanceM:F1} m at ({j.Snap.Pos.x:F0}, {j.Snap.Pos.y:F0})");
                     return sb.ToString();
                 }
                 case "snap":
@@ -261,6 +271,9 @@ namespace SkiResortMod.Systems
                 }
                 case "groomed":
                     return m_Trails.RequestGroomed(e, t.Length > 2 && t[2] == "on", "dev");
+                case "joinends":
+                    m_Trails.RequestJoinLooseEnds(e, "dev");
+                    return $"join loose ends of {SkiLog.Ent(e)} queued";
                 case "pin":
                     return t.Length < 3 ? "pin <target> <rating 1-4>" : m_Trails.DevPin(e, byte.Parse(t[2], ci));
             }

@@ -39,6 +39,7 @@
     <!-- T4 (Bowl.cs): the bowl mask rules -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\CoverageRules.cs" Link="CoverageRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailEditRules.cs" Link="TrailEditRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailJoinRules.cs" Link="TrailJoinRules.cs" />
     <!-- T3 look (TrailLook.cs): the ribbon, the props along the walls (with the area walk's table and mast aim) and the groomer's spine path -->
     <Compile Include="TrailLook.cs" />
     <!-- 1.1 T354e: the debris look of a slide (TB-R12) -->
@@ -126,6 +127,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailPendingRules.cs" Link="TrailPendingRules.cs" />
     <!-- StrokeJoin.cs, TB-SJ1..TB-SJ10: a trail drawn in several strokes joins into one; a stroke end snaps where the corridors touch -->
     <Compile Include="StrokeJoin.cs" />
+    <Compile Include="LooseJoin.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailStrokeJoinRules.cs" Link="TrailStrokeJoinRules.cs" />
     <Compile Include="SchemeColors.cs" />
     <Compile Include="RatingNames.cs" />
