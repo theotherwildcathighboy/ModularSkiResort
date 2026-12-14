@@ -18,6 +18,7 @@ using System.Collections.Generic;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
 using G = SkiResortMod.Systems.GroomerRules;
+using static ResortBatch.Tolerance;
 
 namespace ResortBatch
 {
@@ -43,8 +44,6 @@ namespace ResortBatch
         }
 
         private static void C(bool ok, string where, string msg) => s_Check(ok, where, msg);
-
-        private static bool Near(double a, double b, double tol) => Math.Abs(a - b) <= tol;
 
         // ---- GM-1 ---------------------------------------------------------------------------------------------------------------------
 

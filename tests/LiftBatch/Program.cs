@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
+using static LiftBatch.Tolerance;
 
 namespace LiftBatch
 {
@@ -375,12 +376,6 @@ namespace LiftBatch
                 what + ": expected " + expected + ", got " + actual);
         }
 
-        private static void Near(float expected, float actual, float tol, string where, string what)
-        {
-            Check(math.abs(expected - actual) <= tol, where,
-                what + ": expected " + expected.ToString("R") + " ± " + tol + ", got " + actual.ToString("R"));
-        }
-
 
         /// <summary>A tiny editable lift world, materialized into the census input lists</summary>
         internal sealed class World
@@ -588,12 +583,12 @@ namespace LiftBatch
             Check(!r.HasGap, W, "no gap expected");
             float len = 0f;
             for (int k = 0; k < 5; k++) len += w.EdgeLength(101 + k);
-            Near(len, r.LengthM, 1e-2f, W, "LengthM = sum of sections");
-            Near(100f, r.RiseM, 1e-3f, W, "rise = tip y difference");
-            Near(576f, r.HorizontalM, 1e-2f, W, "horizontal = tip distance");
+            CheckNear(Check, len, r.LengthM, 1e-2f, W, "LengthM = sum of sections");
+            CheckNear(Check, 100f, r.RiseM, 1e-3f, W, "rise = tip y difference");
+            CheckNear(Check, 576f, r.HorizontalM, 1e-2f, W, "horizontal = tip distance");
             Check(r.AlignKnown, W, "alignment known with both stations");
-            Near(0f, r.AlignOffsetM, 1e-3f, W, "offset");
-            Near(0f, r.AlignYawDeg, 1e-3f, W, "yaw");
+            CheckNear(Check, 0f, r.AlignOffsetM, 1e-3f, W, "offset");
+            CheckNear(Check, 0f, r.AlignYawDeg, 1e-3f, W, "yaw");
             Eq(0, w.Events.Count, W, "baseline build raises no events");
             Check(w.Census.HasBaseline, W, "baseline set");
         }
@@ -616,14 +611,14 @@ namespace LiftBatch
             Check(r.HasGap, W, "HasGap");
             Eq(4, r.Sections, W, "sections");
             float3 n202 = math.lerp(w.Tip(1), w.Tip(2), 2 / 5f) + new float3(0f, 8f, 0f);
-            Near(n202.z, r.GapAt.z, 1e-3f, W, "GapAt at the base-side dead end (node 202)");
+            CheckNear(Check, n202.z, r.GapAt.z, 1e-3f, W, "GapAt at the base-side dead end (node 202)");
             Eq(2, w.Events.Count, W, "events");
             Check(w.Events.Count > 0 && w.Events[0].Kind == LiftCensus.EventKind.SectionsDeleted, W,
                 "SectionsDeleted comes first");
             if (w.TryEvent(LiftCensus.EventKind.SectionsDeleted, out var del))
             {
                 Eq(1, del.Count, W, "sections deleted");
-                Near(lost, del.LengthM, 1e-2f, W, "length deleted");
+                CheckNear(Check, lost, del.LengthM, 1e-2f, W, "length deleted");
                 Eq(0, del.Row, W, "deleted row index now");
                 Eq(0, del.PrevRow, W, "deleted row index before");
             }
@@ -662,7 +657,7 @@ namespace LiftBatch
             Eq(R(1), r.Id, W, "id stays the base");
             Eq(1, r.Gaps, W, "a deleted approach section = 1 gap");
             float3 n201 = math.lerp(w.Tip(1), w.Tip(2), 1 / 5f);
-            Near(n201.z, r.GapAt.z, 1e-3f, W, "GapAt at tower 201");
+            CheckNear(Check, n201.z, r.GapAt.z, 1e-3f, W, "GapAt at tower 201");
             Eq(1, w.CountEvents(LiftCensus.EventKind.SectionsDeleted), W, "SectionsDeleted");
             Eq(1, w.CountEvents(LiftCensus.EventKind.Opened), W, "Opened");
         }
@@ -682,7 +677,7 @@ namespace LiftBatch
             Eq(3, r.Sections, W, "sections left");
             Eq(1, r.Gaps, W, "one gap (two fragments)");
             float3 n201 = math.lerp(w.Tip(1), w.Tip(2), 1 / 5f);
-            Near(n201.z, r.GapAt.z, 1e-3f, W, "GapAt at the base-side dead end (tower 201)");
+            CheckNear(Check, n201.z, r.GapAt.z, 1e-3f, W, "GapAt at the base-side dead end (tower 201)");
             if (Check(w.TryEvent(LiftCensus.EventKind.SectionsDeleted, out var del), W, "SectionsDeleted"))
                 Eq(2, del.Count, W, "2 sections gone with the tower");
             Eq(1, w.CountEvents(LiftCensus.EventKind.Opened), W, "Opened");
@@ -772,7 +767,7 @@ namespace LiftBatch
             Check(rows[0].Base.IsNull && rows[0].Top.IsNull, W, "no stations");
             Eq(1, w.CountEvents(LiftCensus.EventKind.NewLine), W, "NewLine event");
             Check(!rows[0].AlignKnown, W, "no alignment without stations");
-            Near(200f, rows[0].HorizontalM, 1e-3f, W, "horizontal = sum of chords");
+            CheckNear(Check, 200f, rows[0].HorizontalM, 1e-3f, W, "horizontal = sum of chords");
         }
 
         private static void CensusLineRemovedEntirely()
@@ -991,7 +986,7 @@ namespace LiftBatch
             Eq(0, w.CountEvents(LiftCensus.EventKind.NewLine), W, "no NewLine");
             Eq(0, w.CountEvents(LiftCensus.EventKind.SectionsDeleted), W, "no section deleted");
             float3 tip2 = new float3(0f, 100f, 588f);
-            Near(tip2.z, r.GapAt.z, 1e-3f, W, "GapAt at the dead terminal node");
+            CheckNear(Check, tip2.z, r.GapAt.z, 1e-3f, W, "GapAt at the dead terminal node");
             // (TowersRemoved for the orphaned connection node is held, unverified in the field: not asserted)
 
             // A new top station placed on the dead end and connected: a new key, "complete"
@@ -1100,14 +1095,14 @@ namespace LiftBatch
             const string W = "align/tip-axis";
             quaternion north = quaternion.RotateY(math.radians(180f));   // local −Z → world +z
             float3 tip = StationAlign.StubTip(new float3(10f, 5f, 20f), north);
-            Near(10f, tip.x, 1e-4f, W, "tip x");
-            Near(5f, tip.y, 1e-4f, W, "tip y");
-            Near(32f, tip.z, 1e-4f, W, "tip z (12 m out along +z)");
+            CheckNear(Check, 10f, tip.x, 1e-4f, W, "tip x");
+            CheckNear(Check, 5f, tip.y, 1e-4f, W, "tip y");
+            CheckNear(Check, 32f, tip.z, 1e-4f, W, "tip z (12 m out along +z)");
             float2 ax = StationAlign.Axis(north);
-            Near(0f, ax.x, 1e-5f, W, "axis x");
-            Near(1f, ax.y, 1e-5f, W, "axis z");
+            CheckNear(Check, 0f, ax.x, 1e-5f, W, "axis x");
+            CheckNear(Check, 1f, ax.y, 1e-5f, W, "axis z");
             float2 south = StationAlign.Axis(quaternion.identity);
-            Near(-1f, south.y, 1e-5f, W, "identity rotation leaves along −z");
+            CheckNear(Check, -1f, south.y, 1e-5f, W, "identity rotation leaves along −z");
         }
 
         private static void AlignLateralSign()
@@ -1116,14 +1111,14 @@ namespace LiftBatch
             float2 fp = new float2(0f, 1f);   // partner looks north
             float2 fs = new float2(0f, -1f);  // subject points back south
             var right = StationAlign.Measure(float3.zero, fp, new float3(0.3f, 50f, 600f), fs);
-            Near(-0.3f, right.LateralM, 1e-4f, W, "+x of a north axis is RIGHT = negative");
-            Near(600f, right.AlongM, 1e-3f, W, "along");
-            Near(50f, right.RiseM, 1e-4f, W, "rise");
-            Near(600f, right.DistanceM, 1e-2f, W, "distance");
+            CheckNear(Check, -0.3f, right.LateralM, 1e-4f, W, "+x of a north axis is RIGHT = negative");
+            CheckNear(Check, 600f, right.AlongM, 1e-3f, W, "along");
+            CheckNear(Check, 50f, right.RiseM, 1e-4f, W, "rise");
+            CheckNear(Check, 600f, right.DistanceM, 1e-2f, W, "distance");
             var left = StationAlign.Measure(float3.zero, fp, new float3(-0.3f, 0f, 600f), fs);
-            Near(0.3f, left.LateralM, 1e-4f, W, "−x of a north axis is LEFT = positive");
+            CheckNear(Check, 0.3f, left.LateralM, 1e-4f, W, "−x of a north axis is LEFT = positive");
             var abeam = StationAlign.Measure(float3.zero, fp, new float3(100f, 0f, 0f), fs);
-            Near(90f, abeam.BearingErrorDeg, 1e-3f, W, "abeam bearing error 90°");
+            CheckNear(Check, 90f, abeam.BearingErrorDeg, 1e-3f, W, "abeam bearing error 90°");
         }
 
         private static void AlignYawSign()
@@ -1135,12 +1130,12 @@ namespace LiftBatch
             float2 back = -fp;
             float2 ccw = new float2(back.x * math.cos(th) - back.y * math.sin(th), back.x * math.sin(th) + back.y * math.cos(th));
             var r = StationAlign.Measure(float3.zero, fp, new float3(0f, 0f, 600f), ccw);
-            Near(2f, r.YawDeg, 1e-3f, W, "counter-clockwise turn is positive yaw");
+            CheckNear(Check, 2f, r.YawDeg, 1e-3f, W, "counter-clockwise turn is positive yaw");
             float2 cw = new float2(back.x * math.cos(-th) - back.y * math.sin(-th), back.x * math.sin(-th) + back.y * math.cos(-th));
             r = StationAlign.Measure(float3.zero, fp, new float3(0f, 0f, 600f), cw);
-            Near(-2f, r.YawDeg, 1e-3f, W, "clockwise turn is negative yaw");
+            CheckNear(Check, -2f, r.YawDeg, 1e-3f, W, "clockwise turn is negative yaw");
             r = StationAlign.Measure(float3.zero, fp, new float3(0f, 0f, 600f), fp);
-            Near(180f, math.abs(r.YawDeg), 1e-3f, W, "stub pointing away = 180° off");
+            CheckNear(Check, 180f, math.abs(r.YawDeg), 1e-3f, W, "stub pointing away = 180° off");
             Eq(180f, StationAlign.SignedAngleDeg(new float2(1f, 0f), new float2(-1f, 0f)), W, "±180 maps to +180");
         }
 
@@ -1184,9 +1179,9 @@ namespace LiftBatch
             var a = StationAlign.Measure(baseTip, baseAxis, topTip, topAxis);
             var b = StationAlign.Measure(topTip, topAxis, baseTip, baseAxis);
             Check(a.Aligned && b.Aligned, W, "a perfect line is aligned whichever station is the subject");
-            Near(150f, a.RiseM, 1e-2f, W, "rise base→top");
-            Near(-150f, b.RiseM, 1e-2f, W, "rise top→base");
-            Near(700f, a.DistanceM, 1e-2f, W, "distance");
+            CheckNear(Check, 150f, a.RiseM, 1e-2f, W, "rise base→top");
+            CheckNear(Check, -150f, b.RiseM, 1e-2f, W, "rise top→base");
+            CheckNear(Check, 700f, a.DistanceM, 1e-2f, W, "distance");
         }
 
 
@@ -1248,14 +1243,14 @@ namespace LiftBatch
             // (a) The top placed facing away (its stub points north, away from the base): measured against the base it is in
             //     front, yaw 180 -> FacingAway.
             var topAway = StationAlign.Measure(baseTip, baseAxis, topTip, new float2(0f, 1f));
-            Near(180f, math.abs(topAway.YawDeg), 1e-3f, W, "top facing away: |yaw| 180");
+            CheckNear(Check, 180f, math.abs(topAway.YawDeg), 1e-3f, W, "top facing away: |yaw| 180");
             Check(topAway.AlongM > 0f, W, "top facing away: it is in front of the base");
             Eq(StationAlign.Readout.FacingAway, StationAlign.Classify(topAway), W, "top facing away → 'turn it around'");
             // (b) The same lift seen from the base (selected): the partner (top) faces away, so the base sits behind the top's
             //     stub. Yaw is 180 too, but turning the base would be wrong advice.
             var baseSeen = StationAlign.Measure(topTip, new float2(0f, 1f), baseTip, baseAxis);
             Check(baseSeen.AlongM < 0f, W, "base behind the back-facing top");
-            Near(180f, math.abs(baseSeen.YawDeg), 1e-3f, W, "base: |yaw| 180 as well");
+            CheckNear(Check, 180f, math.abs(baseSeen.YawDeg), 1e-3f, W, "base: |yaw| 180 as well");
             Eq(StationAlign.Readout.PartnerFacingAway, StationAlign.Classify(baseSeen), W, "base → 'the other station faces away'");
             // (c) Correct lift: both classes are Straight.
             var good = StationAlign.Measure(baseTip, baseAxis, topTip, new float2(0f, -1f));
@@ -1318,7 +1313,7 @@ namespace LiftBatch
             Eq(1, lines, W, "one line for the whole episode (was 18)");
             Eq(18, closed.Moves, W, "18 moves");
             Eq(18, closed.MoveFrames, W, "18 move frames");
-            Near(3.4f, (float)closed.SpanSeconds, 1e-6f, W, "span 3.4 s");
+            CheckNear(Check, 3.4f, (float)closed.SpanSeconds, 1e-6f, W, "span 3.4 s");
             Check(closed.Station == st, W, "the station");
             Eq(0, eps.OpenCount, W, "nothing left open");
         }
@@ -1472,7 +1467,7 @@ namespace LiftBatch
             Eq(34, closed.Changes, W, "34 changes counted");
             Eq(34, closed.Moves, W, "34 moves counted");
             Eq(4, closed.Pokes, W, "pokes decided by OnChange (the trailing one is the caller's)");
-            Near(33f / 60f, (float)closed.SpanSeconds, 1e-4f, W, "span seconds");
+            CheckNear(Check, 33f / 60f, (float)closed.SpanSeconds, 1e-4f, W, "span seconds");
             Eq(0, eps.OpenCount, W, "nothing left open");
         }
 
@@ -1584,7 +1579,7 @@ namespace LiftBatch
             bool got = LiftServedRule.Reaches(top, lift, chords, out float dist);
             Check(got == expect, where, "Reaches " + top + ": expected " + expect + ", got " + got);
             if (expect)
-                Near(d, dist, 1e-3f, where, "distance");
+                CheckNear(Check, d, dist, 1e-3f, where, "distance");
             else
                 Check(float.IsPositiveInfinity(dist), where, "distance must be +inf when not reached, got " + dist.ToString("R"));
         }
@@ -1599,10 +1594,10 @@ namespace LiftBatch
             Check(LiftServedRule.TopMarginM == 15f, W, "TopMarginM != 15");
             Check(LiftServedRule.PowerGatesService, W, "PowerGatesService must ship true");
 
-            Near(10000f, LiftServedRule.DistanceSqXZ(new float2(100f, 500f), new float2(0f, 0f), new float2(0f, 1000f)), 1e-3f, W, "row 2 perpendicular");
-            Near(10000f, LiftServedRule.DistanceSqXZ(new float2(0f, 1100f), new float2(0f, 0f), new float2(0f, 1000f)), 1e-3f, W, "row 3 clamped to the end");
-            Near(5000f, LiftServedRule.DistanceSqXZ(new float2(50f, -50f), new float2(0f, 0f), new float2(0f, 0f)), 1e-3f, W, "row 4 degenerate segment");
-            Near(16f, LiftServedRule.DistanceSqXZ(new float2(3f, 4f), new float2(0f, 0f), new float2(10f, 0f)), 1e-4f, W, "row 5");
+            CheckNear(Check, 10000f, LiftServedRule.DistanceSqXZ(new float2(100f, 500f), new float2(0f, 0f), new float2(0f, 1000f)), 1e-3f, W, "row 2 perpendicular");
+            CheckNear(Check, 10000f, LiftServedRule.DistanceSqXZ(new float2(0f, 1100f), new float2(0f, 0f), new float2(0f, 1000f)), 1e-3f, W, "row 3 clamped to the end");
+            CheckNear(Check, 5000f, LiftServedRule.DistanceSqXZ(new float2(50f, -50f), new float2(0f, 0f), new float2(0f, 0f)), 1e-3f, W, "row 4 degenerate segment");
+            CheckNear(Check, 16f, LiftServedRule.DistanceSqXZ(new float2(3f, 4f), new float2(0f, 0f), new float2(10f, 0f)), 1e-4f, W, "row 5");
 
             LiftServedRule.Lift l1 = ServedL1();
             ReachesCase(new float3(100f, 250f, 500f), l1, chords, true, 100f, W + " row 6");
@@ -1644,13 +1639,13 @@ namespace LiftBatch
 
             int s = LiftServedRule.ServingLift(new float3(100f, 250f, 500f), lifts, chords, out float d);
             Eq(1, s, W + " row 18", "tie at 100 m goes to the lower Id (55,1)");
-            Near(100f, d, 1e-3f, W + " row 18", "distance");
+            CheckNear(Check, 100f, d, 1e-3f, W + " row 18", "distance");
             s = LiftServedRule.ServingLift(new float3(120f, 250f, 500f), lifts, chords, out d);
             Eq(1, s, W + " row 19", "nearest lift");
-            Near(80f, d, 1e-3f, W + " row 19", "distance");
+            CheckNear(Check, 80f, d, 1e-3f, W + " row 19", "distance");
             s = LiftServedRule.ServingLift(new float3(60f, 250f, 500f), lifts, chords, out d);
             Eq(0, s, W + " row 20", "nearest lift");
-            Near(60f, d, 1e-3f, W + " row 20", "distance");
+            CheckNear(Check, 60f, d, 1e-3f, W + " row 20", "distance");
             s = LiftServedRule.ServingLift(new float3(400f, 250f, 500f), lifts, chords, out d);
             Eq(-1, s, W + " row 21", "no lift within 150 m");
             Check(float.IsPositiveInfinity(d), W + " row 21", "distance must be +inf, got " + d.ToString("R"));
@@ -1669,8 +1664,8 @@ namespace LiftBatch
                 Eq(1, serving[0], W + " row 22", "run 0 serving lift");
                 Eq(0, serving[1], W + " row 22", "run 1 serving lift");
                 Eq(-1, serving[2], W + " row 22", "run 2 serving lift");
-                Near(100f, dist[0], 1e-3f, W + " row 22", "run 0 distance");
-                Near(60f, dist[1], 1e-3f, W + " row 22", "run 1 distance");
+                CheckNear(Check, 100f, dist[0], 1e-3f, W + " row 22", "run 0 distance");
+                CheckNear(Check, 60f, dist[1], 1e-3f, W + " row 22", "run 1 distance");
                 Check(float.IsPositiveInfinity(dist[2]), W + " row 22", "run 2 distance must be +inf, got " + dist[2].ToString("R"));
                 Eq(2, served[0], W + " row 22", "L1 serves runs 0 and 1");
                 Eq(2, served[1], W + " row 22", "L2 serves runs 0 and 1 (run 1 at 140 m)");

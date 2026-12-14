@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
 using Score = SkiResortMod.Systems.SkiResortScore;
+using static ResortBatch.Tolerance;
 
 namespace ResortBatch
 {
@@ -39,8 +40,6 @@ namespace ResortBatch
         {
             Check(EqualityComparer<T>.Default.Equals(expected, actual), where, what + ": expected " + expected + ", got " + actual);
         }
-
-        private static bool Near(double a, double b, double relEps) => Math.Abs(a - b) <= relEps * Math.Max(1.0, Math.Abs(b));
 
         /// <summary>One lift of type <paramref name="def"/>: a straight line (0,0) to (0,1000) xz, top station tip y 100 at
         /// (0,1000), with the type's serve rule and numbers.</summary>
@@ -165,7 +164,7 @@ namespace ResortBatch
             Eq(0.0, off40.Result.LiftsApplied, w2, "OFF LiftsApplied");
             Eq(0.4, off40.ServedFactor, w2, "OFF the run's ServedFactor (backcountry 40 %)");
             Eq(1, off40.Result.RunsUnserved, w2, "OFF RunsUnserved");
-            Check(on40.Result.RunsCapacity > 0.0 && Near(off40.Result.RunsCapacity, 0.4 * on40.Result.RunsCapacity, 1e-12), w2,
+            Check(on40.Result.RunsCapacity > 0.0 && NearRel(off40.Result.RunsCapacity, 0.4 * on40.Result.RunsCapacity, 1e-12), w2,
                   "OFF RunsCapacity = 0.4 × ON's (" + off40.Result.RunsCapacity + " vs " + on40.Result.RunsCapacity + ")");
             Check(off40.Result.Attraction < on40.Result.Attraction, w2,
                   "OFF Attraction < ON's (" + off40.Result.Attraction + " vs " + on40.Result.Attraction + ")");
@@ -217,7 +216,7 @@ namespace ResortBatch
             double capOn = SkiDayRules.Capacity(on40.Result.RunsCapacity, 10, 0.0, out SkiDayLimit limOn);
             double capOff = SkiDayRules.Capacity(off40.Result.RunsCapacity, 10, 0.0, out SkiDayLimit limOff);
             Check(limOn == SkiDayLimit.Runs && limOff == SkiDayLimit.Runs, w6, "runs-limited with 10 lodges (" + limOn + ", " + limOff + ")");
-            Check(capOn > 0.0 && Near(capOff, 0.4 * capOn, 1e-12), w6, "OFF capacity = 0.4 × ON's (" + capOff + " vs " + capOn + ")");
+            Check(capOn > 0.0 && NearRel(capOff, 0.4 * capOn, 1e-12), w6, "OFF capacity = 0.4 × ON's (" + capOff + " vs " + capOn + ")");
             Eq((byte)1, SkiDayRules.ClosingEdgeOf(true, false, true, false, off0.Result.RunsCounted, false), w6,
                "ClosingEdgeOf(hill seen open, runsCounted 0) = PullNoRun");
         }

@@ -18,6 +18,7 @@ using System;
 using System.Collections.Generic;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
+using static LiftBatch.Tolerance;
 
 namespace LiftBatch
 {
@@ -26,11 +27,6 @@ namespace LiftBatch
         private static Func<bool, string, string, bool> s_Check;
 
         private static bool Check(bool ok, string where, string msg) => s_Check(ok, where, msg);
-
-        private static void Near(double want, double got, double tol, string where, string what)
-        {
-            Check(Math.Abs(want - got) <= tol, where, what + ": expected " + want + ", got " + got);
-        }
 
         public static void Run(Func<bool, string, string, bool> check)
         {
@@ -69,10 +65,10 @@ namespace LiftBatch
         private static void Tc1Widths()
         {
             const string W = "trees/TC-1";
-            Near(11.4, LiftTreeCorridor.WidthM(Type("fixedGrip")), 1e-4, W, "fixed grip corridor (2 x (1.8 + 0.9 + 3))");
-            Near(13.6, LiftTreeCorridor.WidthM(Type("detachable")), 1e-4, W, "detachable corridor (2 x (2.6 + 1.2 + 3))");
-            Near(14.56, LiftTreeCorridor.WidthM(Type("gondola")), 1e-4, W, "gondola corridor (2 x (3.0 + 1.28 + 3))");
-            Near(20.8, LiftTreeCorridor.WidthM(Type("tram")), 1e-4, W, "tram corridor (2 x (5.5 + 1.9 + 3))");
+            CheckNear(Check, 11.4, LiftTreeCorridor.WidthM(Type("fixedGrip")), 1e-4, W, "fixed grip corridor (2 x (1.8 + 0.9 + 3))");
+            CheckNear(Check, 13.6, LiftTreeCorridor.WidthM(Type("detachable")), 1e-4, W, "detachable corridor (2 x (2.6 + 1.2 + 3))");
+            CheckNear(Check, 14.56, LiftTreeCorridor.WidthM(Type("gondola")), 1e-4, W, "gondola corridor (2 x (3.0 + 1.28 + 3))");
+            CheckNear(Check, 20.8, LiftTreeCorridor.WidthM(Type("tram")), 1e-4, W, "tram corridor (2 x (5.5 + 1.9 + 3))");
             for (int i = 0; i < SkiCatalog.Lifts.Count; i++)
             {
                 LiftTypeDef d = SkiCatalog.Lifts[i];
@@ -197,12 +193,12 @@ namespace LiftBatch
             // a 20 x 30 m station (bounds x -10..10, z -12..18) at (100, 5, 200), turned 90 deg: its local z points to world +x
             quaternion rot = quaternion.RotateY(math.radians(90f));
             LiftTreeCorridor.Footprint f = LiftTreeCorridor.FootprintOf(new float3(100f, 5f, 200f), rot, new float3(-10f, 0f, -12f), new float3(10f, 9f, 18f));
-            Near(1.0, math.dot(f.Fwd, new float2(1f, 0f)), 1e-5, W, "turned 90 deg: forward is +x");
-            Near(0.0, LiftTreeCorridor.FootprintDistanceM(new float2(100f, 200f), f), 1e-5, W, "the center is inside");
-            Near(0.0, LiftTreeCorridor.FootprintDistanceM(new float2(117.9f, 200f), f), 1e-4, W, "17.9 m forward (bounds 18) is inside");
-            Near(2.0, LiftTreeCorridor.FootprintDistanceM(new float2(120f, 200f), f), 1e-4, W, "2 m past the front wall");
-            Near(3.0, LiftTreeCorridor.FootprintDistanceM(new float2(85f, 200f), f), 1e-4, W, "3 m past the back wall (z -12)");
-            Near(5.0, LiftTreeCorridor.FootprintDistanceM(new float2(121f, 186f), f), 1e-4, W, "a corner: 3 and 4 m out = 5 m");
+            CheckNear(Check, 1.0, math.dot(f.Fwd, new float2(1f, 0f)), 1e-5, W, "turned 90 deg: forward is +x");
+            CheckNear(Check, 0.0, LiftTreeCorridor.FootprintDistanceM(new float2(100f, 200f), f), 1e-5, W, "the center is inside");
+            CheckNear(Check, 0.0, LiftTreeCorridor.FootprintDistanceM(new float2(117.9f, 200f), f), 1e-4, W, "17.9 m forward (bounds 18) is inside");
+            CheckNear(Check, 2.0, LiftTreeCorridor.FootprintDistanceM(new float2(120f, 200f), f), 1e-4, W, "2 m past the front wall");
+            CheckNear(Check, 3.0, LiftTreeCorridor.FootprintDistanceM(new float2(85f, 200f), f), 1e-4, W, "3 m past the back wall (z -12)");
+            CheckNear(Check, 5.0, LiftTreeCorridor.FootprintDistanceM(new float2(121f, 186f), f), 1e-4, W, "a corner: 3 and 4 m out = 5 m");
             // the rule: trunk inside or within 1.5 m falls; a crown over the roof by more than 0.5 m falls; a crown just short stands
             Check(LiftTreeCorridor.FellsInFootprint(0f, 0f) && LiftTreeCorridor.FellsInFootprint(1.5f, 0f), W, "a trunk inside or at the wall falls");
             Check(!LiftTreeCorridor.FellsInFootprint(1.6f, 1f), W, "a trunk 1.6 m out with a 1 m crown stands (it reaches 0.6 m from the wall)");
@@ -218,8 +214,8 @@ namespace LiftBatch
             float3[] grown = LiftTreeCorridor.FootprintRing(f, 1f);
             Check(grown != null && Inside(grown, new float2(118.9f, 200f)) && !Inside(grown, new float2(119.1f, 200f)), W, "a grown ring");
             LiftTreeCorridor.FootprintBox(f, 8f, out float2 bmin, out float2 bmax);
-            Near(80.0, bmin.x, 1e-3, W, "search box min x (back wall 88 - 8)");
-            Near(126.0, bmax.x, 1e-3, W, "search box max x (front wall 118 + 8)");
+            CheckNear(Check, 80.0, bmin.x, 1e-3, W, "search box min x (back wall 88 - 8)");
+            CheckNear(Check, 126.0, bmax.x, 1e-3, W, "search box max x (front wall 118 + 8)");
             Check(LiftTreeCorridor.FootprintRing(new LiftTreeCorridor.Footprint { Center = new float2(float.NaN, 0f) }, 0f) == null, W, "a NaN footprint gives no hole");
         }
 
@@ -243,8 +239,8 @@ namespace LiftBatch
             {
                 new LiftTreeCorridor.Segment(new float3(0f, 100f, 0f), new float3(0f, 100f, 200f)),
             };
-            Near(92.0, LiftTreeCorridor.RopeYAt(new float2(0f, 100f), line), 1e-3, "trees/TC-8", "mid-span rope height with sag");
-            Near(100.0, LiftTreeCorridor.RopeYAt(new float2(0f, 0f), line), 1e-3, "trees/TC-8", "rope height at a tower");
+            CheckNear(Check, 92.0, LiftTreeCorridor.RopeYAt(new float2(0f, 100f), line), 1e-3, "trees/TC-8", "mid-span rope height with sag");
+            CheckNear(Check, 100.0, LiftTreeCorridor.RopeYAt(new float2(0f, 0f), line), 1e-3, "trees/TC-8", "rope height at a tower");
             float floor = 92f - fg.HangM;
             Check(!LiftTreeCorridor.Fells(new float2(0f, 100f), 3f, floor - LiftTreeCorridor.HeightClearM - 0.1f, line, fg), "trees/TC-8",
                   "a tree top under the carrier floor less the clearance stands");
@@ -260,10 +256,10 @@ namespace LiftBatch
         private static void Tc9CrownFromSizes()
         {
             const string W = "trees/TC-9";
-            Near(6.0, LiftTreeCorridor.CrownFromSizes(new float3(12f, 20f, 10f), new float3(11f, 22f, 11f)), 1e-5, W, "crown = half the widest xz");
-            Near(7.0, LiftTreeCorridor.CrownFromSizes(new float3(12f, 20f, 10f), new float3(11f, 22f, 14f)), 1e-5, W, "the elderly tree may be wider");
-            Near(22.0, LiftTreeCorridor.TopFromSizes(new float3(12f, 20f, 10f), new float3(11f, 22f, 11f)), 1e-5, W, "top = the taller grown state");
-            Near(0.0, LiftTreeCorridor.CrownFromSizes(new float3(float.NaN, 1f, -3f), new float3(-1f, 1f, float.PositiveInfinity)), 1e-5, W, "bad sizes read 0");
+            CheckNear(Check, 6.0, LiftTreeCorridor.CrownFromSizes(new float3(12f, 20f, 10f), new float3(11f, 22f, 11f)), 1e-5, W, "crown = half the widest xz");
+            CheckNear(Check, 7.0, LiftTreeCorridor.CrownFromSizes(new float3(12f, 20f, 10f), new float3(11f, 22f, 14f)), 1e-5, W, "the elderly tree may be wider");
+            CheckNear(Check, 22.0, LiftTreeCorridor.TopFromSizes(new float3(12f, 20f, 10f), new float3(11f, 22f, 11f)), 1e-5, W, "top = the taller grown state");
+            CheckNear(Check, 0.0, LiftTreeCorridor.CrownFromSizes(new float3(float.NaN, 1f, -3f), new float3(-1f, 1f, float.PositiveInfinity)), 1e-5, W, "bad sizes read 0");
             LiftTypeDef fg = Type("fixedGrip");
             var line = Line(0f, 0f, 0f, 400f);
             float crown = LiftTreeCorridor.CrownFromSizes(new float3(12f, 20f, 12f), new float3(12f, 20f, 12f));

@@ -12,6 +12,7 @@
 using System;
 using SkiResortMod.Systems;
 using R = SkiResortMod.Systems.TourismBonusRules;
+using static ResortBatch.Tolerance;
 
 namespace ResortBatch
 {
@@ -31,8 +32,6 @@ namespace ResortBatch
             DayMean();
             ColdThreshold();
         }
-
-        private static bool Near(double a, double b, double tol = 1e-9) => Math.Abs(a - b) <= tol;
 
         private static void C(bool ok, string where, string msg) => s_Check(ok, where, msg);
 
@@ -70,24 +69,24 @@ namespace ResortBatch
             const string W = "tourism TB-3 area size";
             C(R.AreaSizePct(0, 3) == 0.0, W, "no running lift line: 0");
             C(R.AreaSizePct(2, 0) == 0.0, W, "no lodge: 0");
-            C(Near(R.AreaSizePct(1, 1), 2.5), W, "one lift and a hut: 2 + 0.25 + 0.25 = 2.5 %");
+            C(Near(R.AreaSizePct(1, 1), 2.5, 1e-9), W, "one lift and a hut: 2 + 0.25 + 0.25 = 2.5 %");
             // Ash Flat (tourism-lab): 8 lift lines, own lodges 1 + 2 + 2 + 3 + 3 = 11, two merged hotels 4 -> 15 points.
-            C(Near(R.AreaSizePct(8, 15), 7.75), W, "8 lift lines, 15 points: 2 + 2 + 3.75 = 7.75 %");
-            C(Near(R.AreaSizePct(40, 40), 22.0), W, "a huge area: 2 + 10 + 10 = 22 % (only the city cap limits it)");
+            C(Near(R.AreaSizePct(8, 15), 7.75, 1e-9), W, "8 lift lines, 15 points: 2 + 2 + 3.75 = 7.75 %");
+            C(Near(R.AreaSizePct(40, 40), 22.0, 1e-9), W, "a huge area: 2 + 10 + 10 = 22 % (only the city cap limits it)");
         }
 
         // TB-4
         private static void OpenShare()
         {
             const string W = "tourism TB-4 open share";
-            C(Near(R.OpenShare(5.5, 21, 5.5, 21), 1.0), W, "everything open: 1");
-            C(Near(R.OpenShare(4.55, 21, 5.5, 21), 25.55 / 26.5), W, "some runs closed: (4.55 + 21) / (5.5 + 21)");
+            C(Near(R.OpenShare(5.5, 21, 5.5, 21), 1.0, 1e-9), W, "everything open: 1");
+            C(Near(R.OpenShare(4.55, 21, 5.5, 21), 25.55 / 26.5, 1e-9), W, "some runs closed: (4.55 + 21) / (5.5 + 21)");
             // Summer: runs 0, a fixed-grip lift counts its summer share 0.25 of 6.
-            C(Near(R.OpenShare(0, 1.5, 4, 6), 0.15), W, "summer: 1.5 / 10 = 0.15");
+            C(Near(R.OpenShare(0, 1.5, 4, 6), 0.15, 1e-9), W, "summer: 1.5 / 10 = 0.15");
             C(R.OpenShare(0, 0, 0, 0) == 0.0, W, "nothing to count: 0");
             C(R.OpenShare(double.NaN, 1, 4, 6) == 0.0 && R.OpenShare(1, 1, double.PositiveInfinity, 6) == 0.0, W, "not finite: 0");
             C(R.OpenShare(12, 0, 10, 0) == 1.0, W, "clamped to 1");
-            C(Near(R.AreaBonusPct(7.75, 0.5), 3.875), W, "bonus = size x share");
+            C(Near(R.AreaBonusPct(7.75, 0.5), 3.875, 1e-9), W, "bonus = size x share");
             C(R.AreaBonusPct(7.75, 0) == 0.0 && R.AreaBonusPct(0, 1) == 0.0, W, "closed or no size: 0");
         }
 
@@ -95,10 +94,10 @@ namespace ResortBatch
         private static void CityAndStack()
         {
             const string W = "tourism TB-5 city";
-            C(Near(R.CityBonusPct(7.75, 10), 7.75), W, "under the cap: the sum");
-            C(Near(R.CityBonusPct(12.5, 10), 10.0), W, "over the cap: the cap");
+            C(Near(R.CityBonusPct(7.75, 10), 7.75, 1e-9), W, "under the cap: the sum");
+            C(Near(R.CityBonusPct(12.5, 10), 10.0, 1e-9), W, "over the cap: the cap");
             C(R.CityBonusPct(7.75, 0) == 0.0, W, "cap 0 = off");
-            C(Near(R.CityBonusPct(30, 25), 20.0), W, "a cap above 20 clamps to 20");
+            C(Near(R.CityBonusPct(30, 25), 20.0, 1e-9), W, "a cap above 20 clamps to 20");
             C(R.CityBonusPct(double.PositiveInfinity, 10) == 0.0 && R.CityBonusPct(-1, 10) == 0.0, W, "not finite or negative: 0");
             // Vanilla Relative stacking (CityModifierUpdateSystem.cs:229): y' = y (1 + d) + d. The lab's log: 0.2003 + 5 % -> 0.2603.
             C(Math.Abs(R.StackRelative(0.2003f, 0.05f) - 0.260315f) < 1e-5f, W, "0.2003 (1.05) + 0.05 = 0.260315");

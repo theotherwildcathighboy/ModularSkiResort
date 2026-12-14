@@ -25,6 +25,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
+using static LiftBatch.Tolerance;
 
 namespace LiftBatch
 {
@@ -61,20 +62,20 @@ namespace LiftBatch
             string h = Block(cab, "G_HOLD = dict(", W);
             if (h == null)
                 return;
-            Near(Pair(h, "z_center", 0, W), RiderGearRules.HolderZ0, W, "HolderZ0 = G_HOLD z_center[0]");
-            Near(Pair(h, "z_center", 1, W), RiderGearRules.HolderZ1, W, "HolderZ1 = G_HOLD z_center[1]");
-            Near(Key(h, "pitch", W), RiderGearRules.PocketPitchM, W, "PocketPitchM = G_HOLD pitch");
-            Near(Key(h, "pocket_shift", W), RiderGearRules.PocketShiftM, W, "PocketShiftM = G_HOLD pocket_shift");
-            Near(Key(h, "y_top", W) + Key(h, "plate_t", W), RiderGearRules.HolderPlateTopY, W, "HolderPlateTopY = G_HOLD y_top + plate_t");
-            Near(Key(h, "ski_u", W), RiderGearRules.HolderSkiU, W, "HolderSkiU = G_HOLD ski_u");
-            Near(Key(h, "tail_low", W), RiderGearRules.HolderTailLowY, W, "HolderTailLowY = G_HOLD tail_low");
-            Near(Key(h, "tail_high", W), RiderGearRules.HolderTailHighY, W, "HolderTailHighY = G_HOLD tail_high");
-            Near(Key(h, "lean_deg", W), RiderGearRules.HolderLeanDeg, W, "HolderLeanDeg = G_HOLD lean_deg");
-            Near(Key(h, "fan_deg_per_m", W), RiderGearRules.HolderFanDegPerM, W, "HolderFanDegPerM = G_HOLD fan_deg_per_m");
-            Near(Key(h, "floor_y", W), RiderGearRules.AisleFloorY, W, "AisleFloorY = G_HOLD floor_y");
-            Near(Key(h, "aisle_gap", W), RiderGearRules.AisleGapM, W, "AisleGapM = G_HOLD aisle_gap");
-            Near(Py(cab, "HOLD_SKI_TAIL_M", W), RiderGearRules.SkiTailM, W, "SkiTailM = HOLD_SKI_TAIL_M (the carry pair's tail)");
-            Near(Py(cab, "HOLD_BOARD_HALF_M", W), RiderGearRules.BoardHalfLenM, W, "BoardHalfLenM = HOLD_BOARD_HALF_M");
+            CheckNear(s_Check, Pair(h, "z_center", 0, W), RiderGearRules.HolderZ0, 1e-5, W, "HolderZ0 = G_HOLD z_center[0]");
+            CheckNear(s_Check, Pair(h, "z_center", 1, W), RiderGearRules.HolderZ1, 1e-5, W, "HolderZ1 = G_HOLD z_center[1]");
+            CheckNear(s_Check, Key(h, "pitch", W), RiderGearRules.PocketPitchM, 1e-5, W, "PocketPitchM = G_HOLD pitch");
+            CheckNear(s_Check, Key(h, "pocket_shift", W), RiderGearRules.PocketShiftM, 1e-5, W, "PocketShiftM = G_HOLD pocket_shift");
+            CheckNear(s_Check, Key(h, "y_top", W) + Key(h, "plate_t", W), RiderGearRules.HolderPlateTopY, 1e-5, W, "HolderPlateTopY = G_HOLD y_top + plate_t");
+            CheckNear(s_Check, Key(h, "ski_u", W), RiderGearRules.HolderSkiU, 1e-5, W, "HolderSkiU = G_HOLD ski_u");
+            CheckNear(s_Check, Key(h, "tail_low", W), RiderGearRules.HolderTailLowY, 1e-5, W, "HolderTailLowY = G_HOLD tail_low");
+            CheckNear(s_Check, Key(h, "tail_high", W), RiderGearRules.HolderTailHighY, 1e-5, W, "HolderTailHighY = G_HOLD tail_high");
+            CheckNear(s_Check, Key(h, "lean_deg", W), RiderGearRules.HolderLeanDeg, 1e-5, W, "HolderLeanDeg = G_HOLD lean_deg");
+            CheckNear(s_Check, Key(h, "fan_deg_per_m", W), RiderGearRules.HolderFanDegPerM, 1e-5, W, "HolderFanDegPerM = G_HOLD fan_deg_per_m");
+            CheckNear(s_Check, Key(h, "floor_y", W), RiderGearRules.AisleFloorY, 1e-5, W, "AisleFloorY = G_HOLD floor_y");
+            CheckNear(s_Check, Key(h, "aisle_gap", W), RiderGearRules.AisleGapM, 1e-5, W, "AisleGapM = G_HOLD aisle_gap");
+            CheckNear(s_Check, Py(cab, "HOLD_SKI_TAIL_M", W), RiderGearRules.SkiTailM, 1e-5, W, "SkiTailM = HOLD_SKI_TAIL_M (the carry pair's tail)");
+            CheckNear(s_Check, Py(cab, "HOLD_BOARD_HALF_M", W), RiderGearRules.BoardHalfLenM, 1e-5, W, "BoardHalfLenM = HOLD_BOARD_HALF_M");
             // the cabin floor
             Match seats = Regex.Match(cab, @"(?m)^HOLD_SEATS = dict\(col=(-?[0-9.]+), row=(-?[0-9.]+), seats=([0-9]+)\)");
             s_Check(seats.Success, W, "lift_cabin.py HOLD_SEATS not found");
@@ -82,26 +83,26 @@ namespace LiftBatch
             s_Check(g != null, W, "no gondola in the catalog");
             if (seats.Success && g != null)
             {
-                Near(Num(seats.Groups[1].Value), SkiCustodyRules.CabinPitchXM, W, "CabinPitchXM = HOLD_SEATS col");
-                Near(Num(seats.Groups[2].Value), SkiCustodyRules.CabinRowPitchM, W, "CabinRowPitchM = HOLD_SEATS row");
-                Near(Num(seats.Groups[3].Value), g.SeatsPerCarrier, W, "the gondola's SeatsPerCarrier = HOLD_SEATS seats");
+                CheckNear(s_Check, Num(seats.Groups[1].Value), SkiCustodyRules.CabinPitchXM, 1e-5, W, "CabinPitchXM = HOLD_SEATS col");
+                CheckNear(s_Check, Num(seats.Groups[2].Value), SkiCustodyRules.CabinRowPitchM, 1e-5, W, "CabinRowPitchM = HOLD_SEATS row");
+                CheckNear(s_Check, Num(seats.Groups[3].Value), g.SeatsPerCarrier, 1e-5, W, "the gondola's SeatsPerCarrier = HOLD_SEATS seats");
                 s_Check(g.SeatsPerCarrier == 8, W, "the holders carry 8 pairs: the gondola has " + g.SeatsPerCarrier + " seats");
             }
             // the envelope: one number in five places
             Match env = Regex.Match(cab, @"""gear"": dict\(u=\((-?[0-9.]+), (-?[0-9.]+)\)");
             s_Check(env.Success, W, "lift_cabin.py HOLDER_ENV gear not found");
             if (env.Success)
-                Near(Num(env.Groups[2].Value), RiderGearRules.HolderReachM, W, "HolderReachM = HOLDER_ENV gear outboard");
+                CheckNear(s_Check, Num(env.Groups[2].Value), RiderGearRules.HolderReachM, 1e-5, W, "HolderReachM = HOLDER_ENV gear outboard");
             Match cj = Regex.Match(json, @"""gd8""[\s\S]*?""bounds_lat_m"":\s*\[(-?[0-9.]+),\s*(-?[0-9.]+)\]");
             s_Check(cj.Success, W, "carriers.json gd8 bounds_lat_m not found");
             if (cj.Success)
-                Near(Num(cj.Groups[2].Value), RiderGearRules.HolderReachM, W, "carriers.json gd8 bounds_lat_m outboard = HolderReachM");
+                CheckNear(s_Check, Num(cj.Groups[2].Value), RiderGearRules.HolderReachM, 1e-5, W, "carriers.json gd8 bounds_lat_m outboard = HolderReachM");
             Match cc = Regex.Match(cab, @"""bounds_lat_m"": \[(-?[0-9.]+), (-?[0-9.]+)\]");
             s_Check(cc.Success, W, "lift_cabin.py CARRIERS gd8 bounds_lat_m not found");
             if (cc.Success)
-                Near(Num(cc.Groups[2].Value), RiderGearRules.HolderReachM, W, "lift_cabin CARRIERS gd8 bounds_lat_m outboard = HolderReachM");
+                CheckNear(s_Check, Num(cc.Groups[2].Value), RiderGearRules.HolderReachM, 1e-5, W, "lift_cabin CARRIERS gd8 bounds_lat_m outboard = HolderReachM");
             if (g != null)
-                Near(RiderGearRules.HolderReachM, g.CarrierHalfWidthM, W, "SkiCatalog gondola CarrierHalfWidthM = HolderReachM");
+                CheckNear(s_Check, RiderGearRules.HolderReachM, g.CarrierHalfWidthM, 1e-5, W, "SkiCatalog gondola CarrierHalfWidthM = HolderReachM");
             Report.Add($"GR137-NUMS holders z {RiderGearRules.HolderZ0} / {RiderGearRules.HolderZ1}, pitch {RiderGearRules.PocketPitchM} " +
                        $"+ shift {RiderGearRules.PocketShiftM}, plate {RiderGearRules.HolderPlateTopY}, reach {RiderGearRules.HolderReachM}; " +
                        $"floor {SkiCustodyRules.CabinPitchXM} x {SkiCustodyRules.CabinRowPitchM}");
@@ -365,8 +366,5 @@ namespace LiftBatch
         }
 
         private static double Num(string s) => double.Parse(s, CultureInfo.InvariantCulture);
-
-        private static void Near(double want, double got, string w, string what, double tol = 1e-5) =>
-            s_Check(Math.Abs(want - got) <= tol, w, $"{what}: {got} (want {want})");
     }
 }

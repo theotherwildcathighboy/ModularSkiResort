@@ -19,6 +19,7 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 using SkiResortMod.Systems;
+using static ResortBatch.Tolerance;
 
 namespace ResortBatch
 {
@@ -239,13 +240,13 @@ namespace ResortBatch
             const string W = "upkeep/features";
             RunFeatures gun = RunFeatures.Of(RunBase.Piste, true, true, false);
             RunUpkeep depth = SkiRunUpkeepRates.PisteUpkeep(gun, 0f, 2f);
-            Check(Near(depth.Grooming, 2f * SkiRunUpkeepRates.GroomedPerHaMonth) && depth.Snowmaking == 0f && depth.Lights == 0f &&
-                  Near(depth.GroomedHa, 2f) && depth.SnowmakingHa == 0f, W,
+            Check(NearRel(depth.Grooming, 2f * SkiRunUpkeepRates.GroomedPerHaMonth, 1e-3f) && depth.Snowmaking == 0f && depth.Lights == 0f &&
+                  NearRel(depth.GroomedHa, 2f, 1e-3f) && depth.SnowmakingHa == 0f, W,
                   "a gun run at depth (2 ha held off) bills grooming 2 ha x 150, no snowmaking: " + depth.Total);
             RunFeatures night = RunFeatures.Of(RunBase.Piste, true, true, true);
             RunUpkeep lit = SkiRunUpkeepRates.PisteUpkeep(night, 0.5f, 2f);
-            Check(Near(lit.Total, 2f * (SkiRunUpkeepRates.GroomedPerHaMonth + SkiRunUpkeepRates.LightsStepPerHaMonth) +
-                                  0.5f * SkiRunUpkeepRates.SnowmakingStepPerHaMonth) && Near(lit.LitHa, 2f), W,
+            Check(NearRel(lit.Total, 2f * (SkiRunUpkeepRates.GroomedPerHaMonth + SkiRunUpkeepRates.LightsStepPerHaMonth) +
+                                  0.5f * SkiRunUpkeepRates.SnowmakingStepPerHaMonth, 1e-3f) && NearRel(lit.LitHa, 2f, 1e-3f), W,
                   "a lit gun run: grooming and lights on 2 ha, snowmaking on the 0.5 ha its guns raise: " + lit.Total);
             bool same = true;
             string why = "";
@@ -253,7 +254,7 @@ namespace ResortBatch
             {
                 RunFeatures f = RunFeatures.Of(RunBase.Piste, (m & 1) != 0, (m & 2) != 0 && (m & 1) != 0, (m & 4) != 0 && (m & 1) != 0);
                 RunUpkeep u = SkiRunUpkeepRates.PisteUpkeep(f, 3f, 3f);
-                if (!Near(u.Total, SkiRunUpkeepRates.PerHaMonth(f) * 3f))
+                if (!NearRel(u.Total, SkiRunUpkeepRates.PerHaMonth(f) * 3f, 1e-3f))
                 {
                     same = false;
                     why = f + ": " + u.Total + " vs " + SkiRunUpkeepRates.PerHaMonth(f) * 3f;
@@ -265,7 +266,7 @@ namespace ResortBatch
                   SkiRunUpkeepRates.PisteUpkeep(RunFeatures.Unknown, 3f, 3f).Total == 0f, W,
                   "cat tracks (plan-area rule), natural and unknown runs: 0");
             RunUpkeep odd = SkiRunUpkeepRates.PisteUpkeep(gun, 2f, 1f);
-            Check(Near(odd.GroomedHa, 2f) && Near(odd.SnowmakingHa, 2f), W, "covered below the snow hectares reads as the snow hectares");
+            Check(NearRel(odd.GroomedHa, 2f, 1e-3f) && NearRel(odd.SnowmakingHa, 2f, 1e-3f), W, "covered below the snow hectares reads as the snow hectares");
             Check(SkiRunUpkeepRates.PisteUpkeep(gun, float.NaN, float.PositiveInfinity).Total == 0f &&
                   SkiRunUpkeepRates.PisteUpkeep(gun, -1f, -1f).Total == 0f, W, "NaN, infinite and negative hectares bill 0");
 
@@ -273,8 +274,8 @@ namespace ResortBatch
             const string T = "upkeep/cat track lights";
             RunFeatures litTrack = RunFeatures.Of(RunBase.CatTrack, true, false, true);
             RunFeatures litGunTrack = RunFeatures.Of(RunBase.CatTrack, true, true, true);
-            Check(Near(SkiRunUpkeepRates.TrackLitHa(litTrack, 20000f, true), 2f) &&
-                  Near(SkiRunUpkeepRates.TrackLitHa(litGunTrack, 20000f, true), 2f), T, "a lit track in its season bills its 2 ha plan area, guns on or off");
+            Check(NearRel(SkiRunUpkeepRates.TrackLitHa(litTrack, 20000f, true), 2f, 1e-3f) &&
+                  NearRel(SkiRunUpkeepRates.TrackLitHa(litGunTrack, 20000f, true), 2f, 1e-3f), T, "a lit track in its season bills its 2 ha plan area, guns on or off");
             Check(SkiRunUpkeepRates.TrackLitHa(litTrack, 20000f, false) == 0f &&
                   SkiRunUpkeepRates.TrackLitHa(RunFeatures.Of(RunBase.CatTrack, true, true, false), 20000f, true) == 0f &&
                   SkiRunUpkeepRates.TrackLitHa(night, 20000f, true) == 0f && SkiRunUpkeepRates.TrackLitHa(RunFeatures.Unknown, 20000f, true) == 0f, T,
@@ -286,12 +287,10 @@ namespace ResortBatch
             float track = SnowGunPlumeRules.TrackBilledHa(20000f, true, true) *
                           (SkiRunUpkeepRates.GroomedPerHaMonth + SkiRunUpkeepRates.SnowmakingStepPerHaMonth) +
                           SkiRunUpkeepRates.TrackLitHa(litGunTrack, 20000f, true) * SkiRunUpkeepRates.LightsStepPerHaMonth;
-            Check(Near(track, SkiRunUpkeepRates.PerHaMonth(litGunTrack) * 2f) &&
-                  Near(track, SkiRunUpkeepRates.PisteUpkeep(night, 2f, 2f).Total), T,
+            Check(NearRel(track, SkiRunUpkeepRates.PerHaMonth(litGunTrack) * 2f, 1e-3f) &&
+                  NearRel(track, SkiRunUpkeepRates.PisteUpkeep(night, 2f, 2f).Total, 1e-3f), T,
                   "a lit gun track (2 ha) = PerHaMonth x ha = a night piste with guns on every hectare: " + track);
         }
-
-        private static bool Near(float a, float b) => Math.Abs(a - b) <= 1e-3f * Math.Max(1f, Math.Abs(b));
 
         private static bool Check(bool ok, string what, string detail) => s_Check(ok, what, detail);
     }

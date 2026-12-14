@@ -17,6 +17,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
+using static LiftBatch.Tolerance;
 
 namespace LiftBatch
 {
@@ -97,27 +98,24 @@ namespace LiftBatch
             s_Report.Add("KO-0 empty keep-outs plan bit-identically on " + (Lines.Length * Grounds.Length * 2) + " lines");
         }
 
-        private static void Near(float got, float want, string tag, string what) =>
-            Check(math.abs(got - want) < 0.01f, tag, $"{what}: got {F(got, "F3")}, want {F(want, "F3")}");
-
         private static void Ko1Geometry()
         {
             LiftLineEdit e = Edit("detachable", 400f, s => G);   // A (0, 0) -> B (400, 0) along x
             const string T = "keepout/KO-1";
             float2 s;
             Check(e.KeepoutOf(new float2(200f, -50f), new float2(200f, 50f), 10f, out s), T + "/square", "a square crossing missed");
-            Near(s.x, 190f, T + "/square", "from"); Near(s.y, 210f, T + "/square", "to");
+            CheckNear(Check, 190f, s.x, 0.01f, T + "/square", "from"); CheckNear(Check, 210f, s.y, 0.01f, T + "/square", "to");
             float d = 50f / math.sqrt(2f);
             Check(e.KeepoutOf(new float2(200f - d, -d), new float2(200f + d, d), 10f, out s), T + "/45", "a 45 deg crossing missed");
-            Near(s.x, 200f - 10f * math.sqrt(2f), T + "/45", "from"); Near(s.y, 200f + 10f * math.sqrt(2f), T + "/45", "to");
+            CheckNear(Check, 200f - 10f * math.sqrt(2f), s.x, 0.01f, T + "/45", "from"); CheckNear(Check, 200f + 10f * math.sqrt(2f), s.y, 0.01f, T + "/45", "to");
             Check(!e.KeepoutOf(new float2(0f, 30f), new float2(400f, 30f), 10f, out s), T + "/parallel", "a road 30 m off caught the line");
             Check(e.KeepoutOf(new float2(100f, 8f), new float2(300f, 8f), 10f, out s), T + "/alongside", "a road 8 m off missed");
-            Near(s.x, 100f - 6f, T + "/alongside", "from"); Near(s.y, 300f + 6f, T + "/alongside", "to");
+            CheckNear(Check, 100f - 6f, s.x, 0.01f, T + "/alongside", "from"); CheckNear(Check, 300f + 6f, s.y, 0.01f, T + "/alongside", "to");
             Check(e.KeepoutOf(new float2(200f, -50f), new float2(200f, -5f), 10f, out s), T + "/short", "a road ending 5 m short missed");
-            Near(s.x, 200f - math.sqrt(75f), T + "/short", "from"); Near(s.y, 200f + math.sqrt(75f), T + "/short", "to");
+            CheckNear(Check, 200f - math.sqrt(75f), s.x, 0.01f, T + "/short", "from"); CheckNear(Check, 200f + math.sqrt(75f), s.y, 0.01f, T + "/short", "to");
             Check(!e.KeepoutOf(new float2(200f, -50f), new float2(200f, -12f), 10f, out s), T + "/far-end", "a road ending 12 m short caught");
             Check(e.KeepoutOf(new float2(-5f, -50f), new float2(-5f, 50f), 10f, out s), T + "/clip", "a road past end A missed");
-            Near(s.x, 0f, T + "/clip", "from"); Near(s.y, 5f, T + "/clip", "to");
+            CheckNear(Check, 0f, s.x, 0.01f, T + "/clip", "from"); CheckNear(Check, 5f, s.y, 0.01f, T + "/clip", "to");
             Check(!e.KeepoutOf(new float2(-20f, -50f), new float2(-20f, 50f), 10f, out s), T + "/beyond", "a road 20 m past A caught");
             var m = new List<float2> { new float2(50f, 60f), new float2(10f, 20f), new float2(55f, 70f), new float2(20f, 25f), new float2(90f, 95f) };
             LiftLineEdit.MergeStretches(m);

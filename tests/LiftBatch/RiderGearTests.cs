@@ -25,6 +25,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
+using static LiftBatch.Tolerance;
 
 namespace LiftBatch
 {
@@ -261,24 +262,24 @@ namespace LiftBatch
             if (gear == null || chair == null)
                 return;
             double skiL = Py(gear, "SKI_L", W), bootS = Py(gear, "SKI_BOOT_S", W);
-            Near(skiL * bootS, RiderGearRules.SkiTailM, W, "SkiTailM = SKI_L x SKI_BOOT_S");
-            Near(skiL * (1 - bootS), RiderGearRules.SkiTipM, W, "SkiTipM = SKI_L x (1 - SKI_BOOT_S)");
-            Near(Py(gear, "SKI_HALF_GAP", W), RiderGearRules.SkiHalfGapM, W, "SkiHalfGapM");
-            Near(Py(gear, "SKI_W", W) * 0.049, RiderGearRules.SkiHalfWidthM, W, "SkiHalfWidthM = SKI_W x the widest station 0.049", 1e-4);
+            CheckNear(s_Check, skiL * bootS, RiderGearRules.SkiTailM, 1e-5, W, "SkiTailM = SKI_L x SKI_BOOT_S");
+            CheckNear(s_Check, skiL * (1 - bootS), RiderGearRules.SkiTipM, 1e-5, W, "SkiTipM = SKI_L x (1 - SKI_BOOT_S)");
+            CheckNear(s_Check, Py(gear, "SKI_HALF_GAP", W), RiderGearRules.SkiHalfGapM, 1e-5, W, "SkiHalfGapM");
+            CheckNear(s_Check, Py(gear, "SKI_W", W) * 0.049, RiderGearRules.SkiHalfWidthM, 1e-4, W, "SkiHalfWidthM = SKI_W x the widest station 0.049");
             string bldg = Read("assets/blender/cs2_bldg.py", W);
             s_Check(bldg != null && bldg.Contains("(0.80, 0.049, 0.0),") && bldg.Contains("(1.00, 0.011, 0.060))"), W,
                     "cs2_bldg.py SKI_STATIONS moved (the widest station 0.049, the tip curl 0.060)");
-            Near(Py(gear, "SKI_TH", W), RiderGearRules.SkiThickM, W, "SkiThickM");
-            Near(Py(gear, "BOARD_L", W) / 2, RiderGearRules.BoardHalfLenM, W, "BoardHalfLenM");
-            Near(Py(gear, "BOARD_STANCE", W) / 2, RiderGearRules.BoardStanceHalfM, W, "BoardStanceHalfM");
-            Near(Py(gear, "BOARD_TH", W), RiderGearRules.BoardThickM, W, "BoardThickM");
-            Near(Py(gear, "POLE_R", W), RiderGearRules.PoleR, W, "PoleR");
-            Near(Py(gear, "GRIP_ABOVE", W), RiderGearRules.GripTopM, W, "GripTopM = GRIP_ABOVE");
-            Near(Py(gear, "POLE_TIP_Z", W), RiderGearRules.PoleTip.y, W, "PoleTip.y = POLE_TIP_Z");
-            Near(Py(gear, "POLE_OUT", W) + RiderGearRules.PoleHandHalfM, RiderGearRules.PoleTipHalfM, W, "PoleTipHalfM = hand + POLE_OUT");
+            CheckNear(s_Check, Py(gear, "SKI_TH", W), RiderGearRules.SkiThickM, 1e-5, W, "SkiThickM");
+            CheckNear(s_Check, Py(gear, "BOARD_L", W) / 2, RiderGearRules.BoardHalfLenM, 1e-5, W, "BoardHalfLenM");
+            CheckNear(s_Check, Py(gear, "BOARD_STANCE", W) / 2, RiderGearRules.BoardStanceHalfM, 1e-5, W, "BoardStanceHalfM");
+            CheckNear(s_Check, Py(gear, "BOARD_TH", W), RiderGearRules.BoardThickM, 1e-5, W, "BoardThickM");
+            CheckNear(s_Check, Py(gear, "POLE_R", W), RiderGearRules.PoleR, 1e-5, W, "PoleR");
+            CheckNear(s_Check, Py(gear, "GRIP_ABOVE", W), RiderGearRules.GripTopM, 1e-5, W, "GripTopM = GRIP_ABOVE");
+            CheckNear(s_Check, Py(gear, "POLE_TIP_Z", W), RiderGearRules.PoleTip.y, 1e-5, W, "PoleTip.y = POLE_TIP_Z");
+            CheckNear(s_Check, Py(gear, "POLE_OUT", W) + RiderGearRules.PoleHandHalfM, RiderGearRules.PoleTipHalfM, 1e-5, W, "PoleTipHalfM = hand + POLE_OUT");
             s_Check(gear.Contains("HAND = (0.45, 0.20, 1.07)") && gear.Contains("tip at (-0.40, +-0.32, 0.32)"), W, "skier_gear.py HAND or the tip moved");
             float3 hand = RiderGearRules.PoleHand + new float3(RiderGearRules.PoleHandHalfM, 0f, 0f), tip = RiderGearRules.PoleTip + new float3(RiderGearRules.PoleTipHalfM, 0f, 0f);
-            Near(Py(gear, "POLE_L", W) - Py(gear, "GRIP_ABOVE", W), math.distance(hand, tip), W, "hand to tip = POLE_L - GRIP_ABOVE", 0.01);
+            CheckNear(s_Check, Py(gear, "POLE_L", W) - Py(gear, "GRIP_ABOVE", W), math.distance(hand, tip), 0.01, W, "hand to tip = POLE_L - GRIP_ABOVE");
             s_Check(gear.Contains("GRIP_L, GRIP_R = 0.14, 0.015") && gear.Contains("BASKET_UP, BASKET_R = 0.10, 0.045") &&
                     RiderGearRules.GripR == 0.015f && RiderGearRules.BasketUpM == 0.10f && RiderGearRules.BasketR == 0.045f, W, "grip / basket numbers");
             s_Check(gear.Contains("for at, h, w in ((-0.02, 0.105, 0.045), (0.10, 0.06, 0.03)):") && gear.Contains("Vector((0, 0, 0.20)) + lean"),
@@ -286,13 +287,13 @@ namespace LiftBatch
             // the quad's foot bar
             s_Check(chair.Contains("\"foot\": (0.580, 0.022),") && chair.Contains("\"foot_y\": 0.600,") && chair.Contains("\"foot_half\": 0.225,") &&
                     chair.Contains("\"footbar\": 0.022}"), W, "lift_chair.py DQ_BAR foot / foot_y / foot_half / footbar r moved");
-            Near(0.580, RiderGearRules.FootbarZ, W, "FootbarZ");
-            Near(0.022 + 0.022, RiderGearRules.FootbarTopY, W, "FootbarTopY = center + r");
-            Near(0.600 - 0.225, RiderGearRules.FootbarInnerX, W, "FootbarInnerX");
-            Near(0.600 + 0.225, RiderGearRules.FootbarOuterX, W, "FootbarOuterX");
+            CheckNear(s_Check, 0.580, RiderGearRules.FootbarZ, 1e-5, W, "FootbarZ");
+            CheckNear(s_Check, 0.022 + 0.022, RiderGearRules.FootbarTopY, 1e-5, W, "FootbarTopY = center + r");
+            CheckNear(s_Check, 0.600 - 0.225, RiderGearRules.FootbarInnerX, 1e-5, W, "FootbarInnerX");
+            CheckNear(s_Check, 0.600 + 0.225, RiderGearRules.FootbarOuterX, 1e-5, W, "FootbarOuterX");
             s_Check(chair.Contains("\"down\": (0.480, round(DQ_SEAT_TOP + PHOTO_LAP_ABOVE_CUSHION_M, 3)),") && chair.Contains("\"arm_y\": 1.120,") &&
                     Regex.IsMatch(chair, @"(?m)^PHOTO_LAP_ABOVE_CUSHION_M\s*=\s*0\.20?\b"), W, "the quad's lap bar moved (the shapes here)");
-            Near(SkiCustodyRules.SeatOffset(1, 3, true).x - SkiCustodyRules.SeatOffset(0, 3, true).x, RiderGearRules.SeatSpacingM, W, "SeatSpacingM");
+            CheckNear(s_Check, SkiCustodyRules.SeatOffset(1, 3, true).x - SkiCustodyRules.SeatOffset(0, 3, true).x, RiderGearRules.SeatSpacingM, 1e-5, W, "SeatSpacingM");
         }
 
         // ================================================================ GR115-MODE
@@ -632,8 +633,8 @@ namespace LiftBatch
                     t.Min = lo;
                     t.Max = hi;
                 }
-                Near(math.max(-t.Min.x, t.Max.x), t.HalfXConst, w, t.Lift + " building half width (manifest bounds)", 1e-3);
-                Near(t.LaneX, t.LaneXConst, w, t.Lift + " lane (manifest gauge / 2)", 1e-3);
+                CheckNear(s_Check, math.max(-t.Min.x, t.Max.x), t.HalfXConst, 1e-3, w, t.Lift + " building half width (manifest bounds)");
+                CheckNear(s_Check, t.LaneX, t.LaneXConst, 1e-3, w, t.Lift + " lane (manifest gauge / 2)");
                 ok.Add(t);
             }
             return ok;
@@ -965,8 +966,5 @@ namespace LiftBatch
             s_Check(m.Success, w, "C# constant " + name + " not found");
             return m.Success ? double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : double.NaN;
         }
-
-        private static void Near(double want, double got, string w, string what, double tol = 1e-5) =>
-            s_Check(Math.Abs(want - got) <= tol, w, $"{what}: {got} (want {want})");
     }
 }

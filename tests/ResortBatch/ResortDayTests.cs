@@ -23,6 +23,7 @@ using System;
 using System.Collections.Generic;
 using SkiResortMod.Systems;
 using R = SkiResortMod.Systems.SkiResortDayRules;
+using static ResortBatch.Tolerance;
 
 namespace ResortBatch
 {
@@ -53,7 +54,6 @@ namespace ResortBatch
         }
 
         private static void C(bool ok, string where, string msg) => s_Check(ok, where, msg);
-        private static bool Near(double a, double b, double tol) => Math.Abs(a - b) <= tol;
         private static float Tod(double hour) => (float)(hour / 24.0);
         private static long H(double hours) => R.HoldFrames(hours);
 

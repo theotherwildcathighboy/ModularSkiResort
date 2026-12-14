@@ -2,6 +2,7 @@
 // Oracles are literal hand values.
 using System;
 using SkiResortMod.Systems;
+using static ResortBatch.Tolerance;
 
 namespace ResortBatch
 {
@@ -15,10 +16,10 @@ namespace ResortBatch
                   "service constants", "tuning changed: update the oracles");
 
             // Duty cycle.
-            Near(check, SkiRunRatingRules.NextBackgroundStart(100f, 8f, true), 100.064f, "duty open 8 ms");
-            Near(check, SkiRunRatingRules.NextBackgroundStart(100f, 8f, false), 100.256f, "duty closed 8 ms (32 x 8 ms)");
-            Near(check, SkiRunRatingRules.NextBackgroundStart(100f, 4f, false), 100.25f, "duty closed 4 ms (min gap wins)");
-            Near(check, SkiRunRatingRules.NextBackgroundStart(100f, 10.9f, false), 100.3488f, "duty closed 10.9 ms");
+            CheckNear(check, 100.064f, SkiRunRatingRules.NextBackgroundStart(100f, 8f, true), 1e-4f, "service duty open 8 ms", "the next start");
+            CheckNear(check, 100.256f, SkiRunRatingRules.NextBackgroundStart(100f, 8f, false), 1e-4f, "service duty closed 8 ms (32 x 8 ms)", "the next start");
+            CheckNear(check, 100.25f, SkiRunRatingRules.NextBackgroundStart(100f, 4f, false), 1e-4f, "service duty closed 4 ms (min gap wins)", "the next start");
+            CheckNear(check, 100.3488f, SkiRunRatingRules.NextBackgroundStart(100f, 10.9f, false), 1e-4f, "service duty closed 10.9 ms", "the next start");
             check(SkiRunRatingRules.NextBackgroundStart(100f, 0f, true) == 100f, "duty open 0 ms", "not 100");
 
             byte W = SkiRunRatingRules.ServiceWarmingUp, R = SkiRunRatingRules.ServiceReady,
@@ -33,11 +34,6 @@ namespace ResortBatch
             // Natural is appended. The existing values must not shift
             check((byte)RunKind.Groomed == 0 && (byte)RunKind.Snowmaking == 1 && (byte)RunKind.Night == 2 &&
                   (byte)RunKind.Natural == 3, "runkind", "RunKind values != 0/1/2/3");
-        }
-
-        private static void Near(Func<bool, string, string, bool> check, float got, float expected, string what)
-        {
-            check(Math.Abs(got - expected) <= 1e-4f, "service " + what, "expected " + expected.ToString("R") + ", got " + got.ToString("R"));
         }
     }
 }

@@ -20,6 +20,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
+using static LiftBatch.Tolerance;
 
 namespace LiftBatch
 {
@@ -73,12 +74,12 @@ namespace LiftBatch
                 if (mesh == PoleMesh)
                 {
                     poles++;
-                    Near(P(m, "m_Position"), ShippedPole + Offset, 0.001f, W, "the pole");
+                    CheckNear(s_Check, ShippedPole + Offset, P(m, "m_Position"), 0.001f, W, "the pole");
                 }
                 else if (mesh == BoxMesh)
                 {
                     boxes++;
-                    Near(P(m, "m_Position"), ShippedBox + Offset, 0.001f, W, "the ElectricalBox02");
+                    CheckNear(s_Check, ShippedBox + Offset, P(m, "m_Position"), 0.001f, W, "the ElectricalBox02");
                 }
             }
             foreach (JsonElement lane in Comp(root.Value, "m_SubLanes"))
@@ -88,7 +89,7 @@ namespace LiftBatch
                 JsonElement ni = lane.GetProperty("m_NodeIndex"), c = lane.GetProperty("m_BezierCurve");
                 int x = ni.GetProperty("x").GetInt32(), y = ni.GetProperty("y").GetInt32();
                 if (x >= 10 && x <= 12 && x == y)
-                    Near(P(c, "a"), ShippedInsulators[x - 10] + Offset, 0.001f, W, "insulator anchor " + x);
+                    CheckNear(s_Check, ShippedInsulators[x - 10] + Offset, P(c, "a"), 0.001f, W, "insulator anchor " + x);
                 else if (x == 13 && y == 14)
                 {
                     risers++;
@@ -101,10 +102,10 @@ namespace LiftBatch
             if (!s_Check(stubs == 1 && poles == 1 && boxes == 1 && risers == 1, W,
                          "the FG base has " + stubs + " LV stub(s), " + poles + " pole(s), " + boxes + " box(es), " + risers + " riser(s); want 1 each"))
                 return;
-            Near(s_StubA, LvStubMoveRules.ShippedStubA + Offset, 0.001f, W, "the LV stub a");
-            Near(s_StubD, LvStubMoveRules.ShippedStubD + Offset, 0.001f, W, "the LV stub d");
-            Near(s_RiserA, LvStubMoveRules.ShippedRiserA + Offset, 0.001f, W, "the riser a");
-            Near(s_RiserD, LvStubMoveRules.ShippedRiserD + Offset, 0.001f, W, "the riser d");
+            CheckNear(s_Check, LvStubMoveRules.ShippedStubA + Offset, s_StubA, 0.001f, W, "the LV stub a");
+            CheckNear(s_Check, LvStubMoveRules.ShippedStubD + Offset, s_StubD, 0.001f, W, "the LV stub d");
+            CheckNear(s_Check, LvStubMoveRules.ShippedRiserA + Offset, s_RiserA, 0.001f, W, "the riser a");
+            CheckNear(s_Check, LvStubMoveRules.ShippedRiserD + Offset, s_RiserD, 0.001f, W, "the riser d");
             StationDef fg = FgBase();
             s_Check(fg != null && math.distance(fg.LvStubLocalA, s_StubA) <= 0.001f && math.distance(fg.LvStubLocalB, s_StubD) <= 0.001f, W,
                     "SkiCatalog's FG LV stub is not the mirror's row");
@@ -121,7 +122,7 @@ namespace LiftBatch
                     continue;
                 foreach (JsonElement net in Comp(o.Value, "m_SubNets"))
                     if (net.GetProperty("m_NetPrefab").GetString() == LvMarkerCid)
-                        Near(P(net.GetProperty("m_BezierCurve"), "a"), kv.Value, 0.001f, W, kv.Key + " LV stub a");
+                        CheckNear(s_Check, kv.Value, P(net.GetProperty("m_BezierCurve"), "a"), 0.001f, W, kv.Key + " LV stub a");
             }
             s_Mirror = true;
             Report.Add("LS142-ROWS FG LV service moved by (-0.3, 0, 12): stub (" + F(s_StubA) + ") -> (" + F(s_StubD) + "), riser (" + F(s_RiserA) +
@@ -307,9 +308,6 @@ namespace LiftBatch
 
         private static float3 World(float3 pos, quaternion rot, float3 local) => LvStubMoveRules.ToWorld(pos, rot, local);
         private static float3 Local(float3 pos, quaternion rot, float3 world) => LvStubMoveRules.ToLocal(pos, rot, world);
-
-        private static void Near(float3 got, float3 want, float tol, string w, string what) =>
-            s_Check(math.distance(got, want) <= tol, w, what + " is at (" + F(got) + "), want (" + F(want) + ")");
 
         private static StationDef FgBase()
         {

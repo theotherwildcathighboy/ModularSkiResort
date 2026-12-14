@@ -23,6 +23,7 @@ using System.Globalization;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
 using Random = System.Random;
+using static LiftBatch.Tolerance;
 
 namespace LiftBatch
 {
@@ -58,20 +59,14 @@ namespace LiftBatch
                   what + ": expected " + expected + ", got " + actual);
         }
 
-        private static void Near(double expected, double actual, double tol, string where, string what)
-        {
-            Check(Math.Abs(expected - actual) <= tol, where, what + ": expected " + expected.ToString("R", CultureInfo.InvariantCulture) +
-                  " ± " + tol + ", got " + actual.ToString("R", CultureInfo.InvariantCulture));
-        }
-
         private static void Sh1Trip()
         {
             const string W = "shuttle/SH-1";
-            Near(22.360679774997898, ShuttleProfile.TripTimeS(100, V, A), 1e-12, W, "100 m (triangle, peak √(aL) = 8.94 m/s)");
-            Near(25.0, ShuttleProfile.TripTimeS(125, V, A), 1e-12, W, "125 m (the trapezoid boundary v²/a)");
-            Near(112.5, ShuttleProfile.TripTimeS(1000, V, A), 1e-12, W, "1000 m");
-            Near(212.5, ShuttleProfile.TripTimeS(2000, V, A), 1e-12, W, "2000 m");
-            Near(312.5, ShuttleProfile.TripTimeS(3000, V, A), 1e-12, W, "3000 m");
+            CheckNear(Check, 22.360679774997898, ShuttleProfile.TripTimeS(100, V, A), 1e-12, W, "100 m (triangle, peak √(aL) = 8.94 m/s)");
+            CheckNear(Check, 25.0, ShuttleProfile.TripTimeS(125, V, A), 1e-12, W, "125 m (the trapezoid boundary v²/a)");
+            CheckNear(Check, 112.5, ShuttleProfile.TripTimeS(1000, V, A), 1e-12, W, "1000 m");
+            CheckNear(Check, 212.5, ShuttleProfile.TripTimeS(2000, V, A), 1e-12, W, "2000 m");
+            CheckNear(Check, 312.5, ShuttleProfile.TripTimeS(3000, V, A), 1e-12, W, "3000 m");
             Eq(0.0, ShuttleProfile.TripTimeS(0, V, A), W, "L 0");
             Eq(0.0, ShuttleProfile.TripTimeS(double.NaN, V, A), W, "L NaN");
             Eq(0.0, ShuttleProfile.TripTimeS(1000, 0, A), W, "v 0");
@@ -86,13 +81,13 @@ namespace LiftBatch
         {
             const string W = "shuttle/SH-2";
             Eq(0.0, ShuttleProfile.DistanceAt(0, 1000, V, A), W, "t 0");
-            Near(62.5, ShuttleProfile.DistanceAt(12.5, 1000, V, A), 1e-9, W, "t 12.5 (end of the ramp: v²/2a)");
-            Near(500.0, ShuttleProfile.DistanceAt(56.25, 1000, V, A), 1e-9, W, "t 56.25 (mid-trip)");
-            Near(937.5, ShuttleProfile.DistanceAt(100, 1000, V, A), 1e-9, W, "t 100 (start of the decel ramp)");
-            Near(1000.0, ShuttleProfile.DistanceAt(112.5, 1000, V, A), 1e-9, W, "t = T");
-            Near(1000.0, ShuttleProfile.DistanceAt(500, 1000, V, A), 1e-9, W, "t > T clamps to L");
+            CheckNear(Check, 62.5, ShuttleProfile.DistanceAt(12.5, 1000, V, A), 1e-9, W, "t 12.5 (end of the ramp: v²/2a)");
+            CheckNear(Check, 500.0, ShuttleProfile.DistanceAt(56.25, 1000, V, A), 1e-9, W, "t 56.25 (mid-trip)");
+            CheckNear(Check, 937.5, ShuttleProfile.DistanceAt(100, 1000, V, A), 1e-9, W, "t 100 (start of the decel ramp)");
+            CheckNear(Check, 1000.0, ShuttleProfile.DistanceAt(112.5, 1000, V, A), 1e-9, W, "t = T");
+            CheckNear(Check, 1000.0, ShuttleProfile.DistanceAt(500, 1000, V, A), 1e-9, W, "t > T clamps to L");
             Eq(0.0, ShuttleProfile.DistanceAt(-3, 1000, V, A), W, "t < 0 clamps to 0");
-            Near(50.0, ShuttleProfile.DistanceAt(ShuttleProfile.TripTimeS(100, V, A) / 2, 100, V, A), 1e-9, W, "triangle midpoint = L/2");
+            CheckNear(Check, 50.0, ShuttleProfile.DistanceAt(ShuttleProfile.TripTimeS(100, V, A) / 2, 100, V, A), 1e-9, W, "triangle midpoint = L/2");
 
             foreach (double L in new[] { 1000.0, 100.0, 125.0, 3000.0 })
             {
@@ -107,7 +102,7 @@ namespace LiftBatch
                     prev = s;
                 }
                 Check(monotone, W, "L " + L + ": DistanceAt not monotone over 10,000 samples");
-                Near(L, prev, 1e-9, W, "L " + L + ": the last sample");
+                CheckNear(Check, L, prev, 1e-9, W, "L " + L + ": the last sample");
 
                 // Continuity at the ramp ends (trapezoid: v/a and T - v/a, triangle: T/2).
                 double[] joints = L >= V * V / A ? new[] { V / A, trip - V / A } : new[] { trip / 2 };
@@ -127,14 +122,14 @@ namespace LiftBatch
         private static void Sh3Period()
         {
             const string W = "shuttle/SH-3";
-            Near(345.0, ShuttleProfile.PeriodS(1000, V, A, D), 1e-9, W, "PeriodS(1000)");
-            Near(164.72135954999578, ShuttleProfile.PeriodS(100, V, A, D), 1e-9, W, "PeriodS(100)");
-            Near(745.0, ShuttleProfile.PeriodS(3000, V, A, D), 1e-9, W, "PeriodS(3000)");
-            Near(225.0, ShuttleProfile.PeriodS(1000, V, A, 0), 1e-9, W, "PeriodS(1000, dwell 0)");
+            CheckNear(Check, 345.0, ShuttleProfile.PeriodS(1000, V, A, D), 1e-9, W, "PeriodS(1000)");
+            CheckNear(Check, 164.72135954999578, ShuttleProfile.PeriodS(100, V, A, D), 1e-9, W, "PeriodS(100)");
+            CheckNear(Check, 745.0, ShuttleProfile.PeriodS(3000, V, A, D), 1e-9, W, "PeriodS(3000)");
+            CheckNear(Check, 225.0, ShuttleProfile.PeriodS(1000, V, A, 0), 1e-9, W, "PeriodS(1000, dwell 0)");
             Eq(0.0, ShuttleProfile.PeriodS(1000, V, A, -1), W, "PeriodS dwell −1");
             Eq(0.0, ShuttleProfile.PeriodS(0, V, A, D), W, "PeriodS L 0");
             // 345 s = 20,700 frames, about 12.66 round trips a game day (262,144 frames).
-            Near(20700.0, 345.0 * ShuttleProfile.FramesPerSecond, 1e-9, W, "one 1 km cycle in frames");
+            CheckNear(Check, 20700.0, 345.0 * ShuttleProfile.FramesPerSecond, 1e-9, W, "one 1 km cycle in frames");
         }
 
         private static void Sh4Fraction()
@@ -160,7 +155,7 @@ namespace LiftBatch
                     double u = ShuttleProfile.FractionA(tau + cycle * P, 1000, V, A, D, out ShuttleLeg leg);
                     string at = "τ " + tau.ToString(CultureInfo.InvariantCulture) + " (+" + cycle + " P) ";
                     Eq((ShuttleLeg)r[1], leg, W, at + "leg");
-                    Near((double)r[2], u, 1e-6, W, at + "u");
+                    CheckNear(Check, (double)r[2], u, 1e-6, W, at + "u");
                 }
             }
             var rng = new Random(20261011);
@@ -244,25 +239,25 @@ namespace LiftBatch
                           got.ToString("R", CultureInfo.InvariantCulture) + ", ChairPin's clock " + want.ToString("R", CultureInfo.InvariantCulture));
                 }
             }
-            Near(4369.066666666667, ShuttleProfile.TimeSOf(262144u, 0f), 1e-9, W, "one game day (262,144 frames) in seconds");
+            CheckNear(Check, 4369.066666666667, ShuttleProfile.TimeSOf(262144u, 0f), 1e-9, W, "one game day (262,144 frames) in seconds");
             Eq(60.0, ShuttleProfile.FramesPerSecond, W, "FramesPerSecond");
         }
 
         private static void Sh8Capacity()
         {
             const string W = "shuttle/SH-8";
-            Near(2086.9565217391305, ShuttleProfile.CapacityPerHour(2, 100, 1000, V, A, D), 1e-9, W, "2 cabins × 100 at 1 km");
-            Near(1043.4782608695652, ShuttleProfile.CapacityPerHour(1, 100, 1000, V, A, D), 1e-9, W, "1 cabin × 100 at 1 km");
-            Near(4371.017832580889, ShuttleProfile.CapacityPerHour(2, 100, 100, V, A, D), 1e-6, W, "2 × 100 at 100 m (§3.3: 4,371.0)");
-            Near(4235.294117647059, ShuttleProfile.CapacityPerHour(2, 100, 125, V, A, D), 1e-6, W, "125 m (§3.3: 4,235.3)");
-            Near(1321.1009174311926, ShuttleProfile.CapacityPerHour(2, 100, 2000, V, A, D), 1e-6, W, "2000 m (§3.3: 1,321.10)");
-            Near(966.4429530201342, ShuttleProfile.CapacityPerHour(2, 100, 3000, V, A, D), 1e-6, W, "3000 m (§3.3: 966.44)");
+            CheckNear(Check, 2086.9565217391305, ShuttleProfile.CapacityPerHour(2, 100, 1000, V, A, D), 1e-9, W, "2 cabins × 100 at 1 km");
+            CheckNear(Check, 1043.4782608695652, ShuttleProfile.CapacityPerHour(1, 100, 1000, V, A, D), 1e-9, W, "1 cabin × 100 at 1 km");
+            CheckNear(Check, 4371.017832580889, ShuttleProfile.CapacityPerHour(2, 100, 100, V, A, D), 1e-6, W, "2 × 100 at 100 m (§3.3: 4,371.0)");
+            CheckNear(Check, 4235.294117647059, ShuttleProfile.CapacityPerHour(2, 100, 125, V, A, D), 1e-6, W, "125 m (§3.3: 4,235.3)");
+            CheckNear(Check, 1321.1009174311926, ShuttleProfile.CapacityPerHour(2, 100, 2000, V, A, D), 1e-6, W, "2000 m (§3.3: 1,321.10)");
+            CheckNear(Check, 966.4429530201342, ShuttleProfile.CapacityPerHour(2, 100, 3000, V, A, D), 1e-6, W, "3000 m (§3.3: 966.44)");
             Eq(-1.0, ShuttleProfile.CapacityPerHour(0, 100, 1000, V, A, D), W, "0 cabins");
             Eq(-1.0, ShuttleProfile.CapacityPerHour(2, 0, 1000, V, A, D), W, "0 seats");
             Eq(-1.0, ShuttleProfile.CapacityPerHour(2, 100, 1000, V, A, -1), W, "dwell −1");
             Eq(-1.0, ShuttleProfile.CapacityPerHour(2, 100, double.NaN, V, A, D), W, "L NaN");
-            Near(2250.0, ShuttleProfile.CapacityPerHour(2, 100, 1000, V, 1e9, D), 1e-3, W, "a → ∞ at 1 km (code-economy A.2: pax × 3600 / (L/v + dwell))");
-            Near(1000.0, ShuttleProfile.CapacityPerHour(2, 100, 3000, V, 1e9, D), 1e-3, W, "a → ∞ at 3 km (A.2)");
+            CheckNear(Check, 2250.0, ShuttleProfile.CapacityPerHour(2, 100, 1000, V, 1e9, D), 1e-3, W, "a → ∞ at 1 km (code-economy A.2: pax × 3600 / (L/v + dwell))");
+            CheckNear(Check, 1000.0, ShuttleProfile.CapacityPerHour(2, 100, 3000, V, 1e9, D), 1e-3, W, "a → ∞ at 3 km (A.2)");
         }
 
         private static void Sh9Invalid()
@@ -297,8 +292,8 @@ namespace LiftBatch
         private static void Sh10Quantum()
         {
             const string W = "shuttle/SH-10";
-            Near(1013.2, ShuttleProfile.QuantizeLengthM(1013.2049), 1e-9, W, "1013.2049 → 1013.20");
-            Near(1013.21, ShuttleProfile.QuantizeLengthM(1013.2051), 1e-9, W, "1013.2051 → 1013.21");
+            CheckNear(Check, 1013.2, ShuttleProfile.QuantizeLengthM(1013.2049), 1e-9, W, "1013.2049 → 1013.20");
+            CheckNear(Check, 1013.21, ShuttleProfile.QuantizeLengthM(1013.2051), 1e-9, W, "1013.2051 → 1013.21");
             Check(double.IsNaN(ShuttleProfile.QuantizeLengthM(double.NaN)), W, "NaN passes through");
             double q1 = ShuttleProfile.QuantizeLengthM(1013.2012), q2 = ShuttleProfile.QuantizeLengthM(1013.2037);
             Check(BitConverter.DoubleToInt64Bits(ShuttleProfile.PeriodS(q1, V, A, D)) ==
@@ -308,8 +303,8 @@ namespace LiftBatch
             LiftTypeDef tram = SkiCatalog.LiftById("tram");
             if (Check(tram != null, W, "no tram row"))
             {
-                Near(345.0, ShuttleProfile.PeriodS(1000, tram.SpeedMps, tram.AccelMps2, tram.DwellS), 1e-5, W, "catalog tram PeriodS(1000)");
-                Near(112.5, ShuttleProfile.TripTimeS(1000, tram.SpeedMps, tram.AccelMps2), 1e-5, W, "catalog tram TripTimeS(1000)");
+                CheckNear(Check, 345.0, ShuttleProfile.PeriodS(1000, tram.SpeedMps, tram.AccelMps2, tram.DwellS), 1e-5, W, "catalog tram PeriodS(1000)");
+                CheckNear(Check, 112.5, ShuttleProfile.TripTimeS(1000, tram.SpeedMps, tram.AccelMps2), 1e-5, W, "catalog tram TripTimeS(1000)");
                 Check(ShuttleProfile.Valid(1000, tram.SpeedMps, tram.AccelMps2, tram.DwellS), W, "the catalog tram row is not a valid profile");
             }
         }

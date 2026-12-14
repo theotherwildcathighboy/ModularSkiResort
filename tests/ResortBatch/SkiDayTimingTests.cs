@@ -26,6 +26,7 @@ using FollowResult = SkiResortMod.Systems.SkiDayTiming.FollowResult;
 using StillOut = SkiResortMod.Systems.SkiDayTiming.StillOut;
 using WalkerKind = SkiResortMod.Systems.SkiDayTiming.WalkerKind;
 using SpeedEvidence = SkiResortMod.Systems.SkiDayTiming.SpeedEvidence;
+using static ResortBatch.Tolerance;
 
 namespace ResortBatch
 {
@@ -114,11 +115,6 @@ namespace ResortBatch
         {
             int got = SkiDayTiming.HoldCounter(now, arrival, arrFrame, frame, needMet);
             check(got == expected, w, "HoldCounter(" + now + ", " + arrival + ", " + arrFrame + ", " + frame + ") " + got + " expected " + expected);
-        }
-
-        private static bool Near(double a, double b, double eps)
-        {
-            return Math.Abs(a - b) <= eps;
         }
 
         // ST0 constants

@@ -13,6 +13,7 @@ using SkiResortMod.Systems;
 using Billing = SkiResortMod.Systems.SkiMoneyRules.LiftBilling;
 using Gate = SkiResortMod.Systems.SkiMoneyRules.TicketGate;
 using Advance = SkiResortMod.Systems.SkiResortLedger.AdvanceResult;
+using static ResortBatch.Tolerance;
 
 namespace ResortBatch
 {
@@ -743,11 +744,6 @@ namespace ResortBatch
         {
             int got = SkiMoneyRules.SpendPaid(paid, spend, money);
             check(got == expected, w, $"SpendPaid({paid}, {spend}, {money}) {got}, want {expected}");
-        }
-
-        private static bool Near(double a, double b, double eps)
-        {
-            return Math.Abs(a - b) <= eps;
         }
 
         // ── T1 constants ────────────────────────────────────────────────────────────────────────

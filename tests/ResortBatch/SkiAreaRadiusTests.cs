@@ -10,6 +10,7 @@ using System;
 using System.IO;
 using SkiResortMod.Systems;
 using R = SkiResortMod.Systems.SkiAreaRadiusRules;
+using static ResortBatch.Tolerance;
 
 namespace ResortBatch
 {
@@ -25,8 +26,6 @@ namespace ResortBatch
             Survey();
             Readout();
         }
-
-        private static bool Near(double a, double b, double tol) => Math.Abs(a - b) <= tol;
 
         private static void C(bool ok, string where, string msg) => s_Check(ok, where, msg);
 

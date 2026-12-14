@@ -4,6 +4,7 @@
 
 using System;
 using SkiResortMod.Systems;
+using static ResortBatch.Tolerance;
 
 namespace ResortBatch
 {
@@ -23,8 +24,6 @@ namespace ResortBatch
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, where, msg);
-
-        private static bool Near(double a, double b, double eps) => Math.Abs(a - b) <= eps;
 
         /// <summary>The new snow never exceeds the depth on the ground (rain on a cold night's snow, a green summit).</summary>
         private static void SectionNewShown()

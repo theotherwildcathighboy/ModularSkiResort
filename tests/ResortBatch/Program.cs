@@ -11,6 +11,7 @@ using System.Globalization;
 using System.IO;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
+using static ResortBatch.Tolerance;
 
 namespace ResortBatch
 {
@@ -142,11 +143,6 @@ namespace ResortBatch
             if (!cond)
                 Fail(where, msg);
             return cond;
-        }
-
-        private static bool Near(double a, double b, double eps)
-        {
-            return Math.Abs(a - b) <= eps;
         }
 
 

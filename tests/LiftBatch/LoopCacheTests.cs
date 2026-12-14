@@ -16,6 +16,7 @@ using System.Globalization;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
 using Random = System.Random;
+using static LiftBatch.Tolerance;
 
 namespace LiftBatch
 {
@@ -47,12 +48,6 @@ namespace LiftBatch
         private static void Eq<T>(T expected, T actual, string where, string what)
         {
             Check(EqualityComparer<T>.Default.Equals(expected, actual), where, what + ": expected " + expected + ", got " + actual);
-        }
-
-        private static void Near(double expected, double actual, double tol, string where, string what)
-        {
-            Check(Math.Abs(expected - actual) <= tol, where, what + ": expected " + expected.ToString("R", CultureInfo.InvariantCulture) +
-                  " ± " + tol + ", got " + actual.ToString("R", CultureInfo.InvariantCulture));
         }
 
         private static bool SameBits(float a, float b) => BitConverter.SingleToInt32Bits(a) == BitConverter.SingleToInt32Bits(b);
@@ -321,8 +316,8 @@ namespace LiftBatch
                 Check(math.distance(a0, new float3(1.8f, 7f, 12f)) < 1e-3f, W, at + "A starts at " + a0 + ", want the base +x stub (1.8, 7, 12)");
                 Check(math.distance(a1, new float3(1.8f, 107f, 588f)) < 1e-3f, W, at + "A ends at " + a1 + ", want the top +x stub (1.8, 107, 588)");
                 Check(ta0.z > 0.9f && math.abs(math.length(ta0) - 1f) < 1e-5f, W, at + "A's start tangent " + ta0 + " is not a unit +z-ish travel tangent");
-                Near(3.6, p.TopGapM, 1e-4, W, at + "TopGapM");
-                Near(3.6, p.BaseGapM, 1e-4, W, at + "BaseGapM");
+                CheckNear(Check, 3.6, p.TopGapM, 1e-4, W, at + "TopGapM");
+                CheckNear(Check, 3.6, p.BaseGapM, 1e-4, W, at + "BaseGapM");
                 Eq(0, p.TypeIndex, W, at + "TypeIndex");
                 Check(map.TryGetValue(100, out int s0) && s0 == 0 && map.TryGetValue(101, out int s1) && s1 == 1, W,
                       at + "the station map lacks the stations' own indices (100 → 0, 101 → 1)");
@@ -356,13 +351,13 @@ namespace LiftBatch
             Eq(0, (int)p.BBaseDock, W, "BBaseDock");
             Eq(1, (int)p.ATopDock, W, "ATopDock (top yaw 0: world +x = local +X — the dock index is per station)");
             Eq(0, (int)p.BTopDock, W, "BTopDock");
-            Near(6.5, p.ABaseRunM, 1e-4, W, "ABaseRunM");
-            Near(6.5, p.BBaseRunM, 1e-4, W, "BBaseRunM");
-            Near(6.5, p.ATopRunM, 1e-4, W, "ATopRunM");
-            Near(6.5, p.BTopRunM, 1e-4, W, "BTopRunM");
+            CheckNear(Check, 6.5, p.ABaseRunM, 1e-4, W, "ABaseRunM");
+            CheckNear(Check, 6.5, p.BBaseRunM, 1e-4, W, "BBaseRunM");
+            CheckNear(Check, 6.5, p.ATopRunM, 1e-4, W, "ATopRunM");
+            CheckNear(Check, 6.5, p.BTopRunM, 1e-4, W, "BTopRunM");
             Check(p.ABaseRefusedM == 0f && p.BBaseRefusedM == 0f && p.ATopRefusedM == 0f && p.BTopRefusedM == 0f, W, "a dock refused");
-            Near(11.0, p.BaseGapM, 1e-4, W, "BaseGapM");
-            Near(11.0, p.TopGapM, 1e-4, W, "TopGapM");
+            CheckNear(Check, 11.0, p.BaseGapM, 1e-4, W, "BaseGapM");
+            CheckNear(Check, 11.0, p.TopGapM, 1e-4, W, "TopGapM");
             Eq(3, p.TypeIndex, W, "TypeIndex (tram)");
             // The docks themselves: world (−5.5, 16, 5.5) / (5.5, 16, 5.5) at the base (A is the +X bay, local 9.5, which yaw 180 about x 4
             // puts at world −5.5). At the top: (−5.5, 416, 994.5) / (5.5, …).
@@ -464,7 +459,7 @@ namespace LiftBatch
             Check(t.Diags.Count == 2 && t.Diags[0].Links == 1 && t.Diags[1].Links == 1, W, "chains of 1 link");
             Check(t.Pairs.Count == 1 && t.Pairs[0].Status == LiftLoopTopology.PairStatus.Ok, W, "single-edge loop not Ok");
             if (t.Pairs.Count == 1)
-                Near(3.6, t.Pairs[0].BaseGapM, 1e-4, W, "BaseGapM");
+                CheckNear(Check, 3.6, t.Pairs[0].BaseGapM, 1e-4, W, "BaseGapM");
 
             Graph one = FixedGrip(1, spans: 1, nodeLanes: false, bothSides: false);
             LiftLoopTopology u = one.Build(LiftLoopTopology.Mode.Loop);
@@ -667,7 +662,7 @@ namespace LiftBatch
             if (Check(t.Pairs.Count == 1, W, "(a) pairs"))
             {
                 Eq(LiftLoopTopology.PairStatus.GapOutOfRange, t.Pairs[0].Status, W, "(a) ropes 2.0 m apart");
-                Near(2.0, t.Pairs[0].BaseGapM, 1e-4, W, "(a) BaseGapM");
+                CheckNear(Check, 2.0, t.Pairs[0].BaseGapM, 1e-4, W, "(a) BaseGapM");
                 Eq(-1, (int)t.Pairs[0].ABaseDock, W, "(a) no docks on a refused pair");
             }
 
@@ -680,9 +675,9 @@ namespace LiftBatch
                 LiftLoopTopology.Pair p = f.Pairs[0];
                 Eq(-1, (int)p.ABaseDock, W, "(b) ABaseDock refused");
                 Eq(0f, p.ABaseRunM, W, "(b) ABaseRunM");
-                Near(41.0, p.ABaseRefusedM, 1e-3, W, "(b) ABaseRefusedM");
+                CheckNear(Check, 41.0, p.ABaseRefusedM, 1e-3, W, "(b) ABaseRefusedM");
                 Eq(1, (int)p.BBaseDock, W, "(b) BBaseDock kept");
-                Near(6.5, p.BBaseRunM, 1e-4, W, "(b) BBaseRunM");
+                CheckNear(Check, 6.5, p.BBaseRunM, 1e-4, W, "(b) BBaseRunM");
                 Eq(1, (int)p.ATopDock, W, "(b) the top is unaffected");
             }
 
