@@ -1,5 +1,5 @@
-// The lift running charge: every lift census row bills SkiMoneyRules.LiftRate per month. The charge accrues like the run upkeep and is
-// debited from PlayerMoney. Each lift's share is booked in the ledger under its ski area.
+// The lift running charge: every lift census row bills SkiMoneyRules.LiftRate per month. The charge accrues on an AccrualMeter (the run
+// upkeep's too) and is debited from PlayerMoney. Each lift's share is booked in the ledger under its ski area.
 // A lift bills in full only while it can run (SkiMoneyRules.LiftChargeBillingOf). It bills 25 % while it is unfinished, while it has had no
 // power past the debounce (LiftClosedRule.NoPowerHeld), or while it is held for the season (no counted run in its ski area; a tram runs
 // off-season only with a lodge within SkiLiftSpreadRules.TramReachM of its base, its sightseers). The night hold changes no bill.
@@ -31,11 +31,7 @@ namespace SkiResortMod.Systems
     {
         private static class Tuning
         {
-            /// <summary>Charge pass cadence in elapsed sim frames (the upkeep's).</summary>
-            public const int ChargeIntervalFrames = 1024;
-            /// <summary>Heartbeat: a charge line every Nth pass even at an unchanged rate.</summary>
-            public const int LogEveryNthCharge = 32;
-            /// <summary>At most one charge line and one state line per this many wall-clock seconds.</summary>
+            /// <summary>At most one state line per this many wall-clock seconds (the charge line: AccrualMeter.LogWindowS).</summary>
             public const float LogWindowS = 10f;
             /// <summary>Power-signature poll every this many ticks (64 x 4 = 256 sim frames).</summary>
             public const int PowerPollTicks = 64;
@@ -87,11 +83,8 @@ namespace SkiResortMod.Systems
             public override int GetHashCode() => (Id.GetHashCode() * 397) ^ Top.GetHashCode();
         }
 
-        private const string IdleNotArmed = "not armed (not in a city)";
-        private const string IdleFirstPass = "first charge pass pending";
         private const string IdleNoLifts = "no lifts";
         private const string IdleCensusOff = "lift census not running";
-        private const string IdleDisabled = "disabled after an exception (see the !!! line)";
         private const string WhyLoad = "load";
         private const string WhyPass = "charge pass";
         private const string WhyCensus = "lift census changed";
@@ -102,10 +95,10 @@ namespace SkiResortMod.Systems
         private static readonly int s_GameTicksPerDay = TimeSystem.kTicksPerDay;
 
         /// <summary>The monthly rate of the last charge pass. 0 while idle.</summary>
-        public float LastMonthlyRate { get; private set; }
+        public float LastMonthlyRate => m_Meter.LastMonthlyRate;
 
         /// <summary>"" while billing. Otherwise: why nothing is billed.</summary>
-        public string IdleReason { get; private set; } = IdleNotArmed;
+        public string IdleReason => m_Meter.IdleReason;
 
         /// <summary>++ when any LiftCharge / ResortLiftCharge changed.</summary>
         internal int Revision { get; private set; }
@@ -245,14 +238,11 @@ namespace SkiResortMod.Systems
         private int m_TotalFull, m_TotalReduced;
         private int m_TotalNoOpenRun; // of m_TotalReduced, billed reduced for no counted run
 
+        private readonly AccrualMeter m_Meter = new AccrualMeter("Lifts");   // the charge's gate, carry, idle state and [charge] lines
+
         // Per-load state, reset in OnGameLoadingComplete.
-        private bool m_Armed, m_Disabled, m_ErrorLogged, m_CityWarned;
-        private bool m_ChargeFrameValid;
-        private uint m_LastChargeFrame, m_LastSnapshotFrame;
-        private float m_CarryFraction;
-        private long m_ChargeCounter;
-        private int m_LastLoggedMonthlyRate;
-        private string m_LastIdleReason;
+        private bool m_Disabled, m_ErrorLogged;
+        private uint m_LastSnapshotFrame;
         private string m_SnapshotDue;
         private string m_LastSnapshotWhy = "-";
         private int m_SnapshotCensusRevision, m_SnapshotPowerSignature;
@@ -264,9 +254,7 @@ namespace SkiResortMod.Systems
         private double m_CostSumMs, m_CostMaxMs;
         private bool m_CostLogged;
 
-        // The charge lines and the per-lift state lines are folded separately.
-        private readonly FoldedLog m_ChargeLog = new FoldedLog("Lifts [charge] ", "charge line(s)", Tuning.LogWindowS,
-            w => $"debit {w.Range(0, "F0")} per pass, rate {w.Range(1, "F0")}/month");
+        // The per-lift state lines (the charge lines fold in m_Meter).
         private readonly FoldedLog m_StateLog = new FoldedLog("Lifts [state] ", "lift change(s)", Tuning.LogWindowS);
 
         protected override void OnCreate()
@@ -335,16 +323,10 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
 
-            m_Armed = false;
+            m_Meter.Load(mode == GameMode.Game);   // its charge fold was flushed in OnGamePreload
             m_Disabled = false;
             m_ErrorLogged = false;
-            m_CityWarned = false;
-            m_ChargeFrameValid = false;
-            m_LastChargeFrame = m_LastSnapshotFrame = 0;
-            m_CarryFraction = 0f;
-            m_ChargeCounter = 0;
-            m_LastLoggedMonthlyRate = -1;
-            m_LastIdleReason = null;
+            m_LastSnapshotFrame = 0;
             m_SnapshotDue = null;
             m_SnapshotCensusRevision = 0;
             m_SnapshotPowerSignature = 0;
@@ -355,52 +337,44 @@ namespace SkiResortMod.Systems
             m_CostPasses = 0;
             m_CostSumMs = m_CostMaxMs = 0.0;
             m_CostLogged = false;
-            m_ChargeLog.Reset(); // flushed in OnGamePreload. Nothing carries over
-            m_StateLog.Reset();
+            m_StateLog.Reset(); // flushed in OnGamePreload. Nothing carries over
             ClearSnapshot();
             m_LastSnapshotWhy = "-";
             Revision++; // the tables were emptied (readers compare for equality)
-            LastMonthlyRate = 0f;
-            IdleReason = IdleNotArmed;
 
             if (mode != GameMode.Game)
                 return;
 
-            m_Armed = true;
-            IdleReason = IdleFirstPass;
             if (s_GameTicksPerDay != SkiMoneyRules.TicksPerDay)
                 Mod.Log.Warn($"Lifts [charge]: TimeSystem.kTicksPerDay is {s_GameTicksPerDay}, SkiMoneyRules.TicksPerDay " +
                              $"{SkiMoneyRules.TicksPerDay} — the month length of the lift charge and the ledger is off (rebuild the mod)");
             SkiLog.Armed("Lifts [charge]", $"Lifts [charge]: ARMED — per lift per month {SkiMoneyRules.LiftFixedPerMonth:F0} + " +
                          $"{SkiMoneyRules.LiftPerKmPerMonth:F0}/km of line ({TypeRatesText()}); reduced to " +
                          $"{SkiMoneyRules.LiftReducedShare * 100f:F0} % while unfinished or while held for its ski area's season (no counted run; " +
-                         "a summer tram with a lodge in reach runs and bills in full; no power past the debounce 25 %; the night hold changes no bill); ski area within {SkiRunOwnershipSystem.TetherMeters:F0} m; charge pass every " +
-                         $"{Tuning.ChargeIntervalFrames} sim frames; LogWindowS={Tuning.LogWindowS:0} (one folded line per window)");
+                         $"a summer tram with a lodge in reach runs and bills in full; no power past the debounce 25 %; the night hold changes no bill); ski area within {SkiRunOwnershipSystem.TetherMeters:F0} m; charge pass every " +
+                         $"{m_Meter.IntervalFrames} sim frames; LogWindowS={Tuning.LogWindowS:0} (one folded line per window)");
         }
 
         protected override void OnUpdate()
         {
             try
             {
-                if (m_Disabled || !m_Armed)
+                if (m_Disabled || !m_Meter.Armed)
                     return;
 
                 uint frame = m_SimulationSystem.frameIndex;
-                if (!m_ChargeFrameValid)
+                AccrualMeter.Step step = m_Meter.Advance(frame, out uint elapsed);
+                if (step == AccrualMeter.Step.Anchor)
                 {
-                    // First tick after load anchors the meter (nothing owed for the pre-load past) and takes the first snapshot. So the gate and
-                    // the hub have lift numbers at once.
-                    m_ChargeFrameValid = true;
-                    m_LastChargeFrame = frame;
+                    // The anchor tick bills nothing (nothing owed for the pre-load past) and takes the first snapshot. So the gate and the hub
+                    // have lift numbers at once.
                     m_PollTicks = 0;
                     Snapshot(frame, WhyLoad);
                     return;
                 }
 
-                uint elapsed = frame - m_LastChargeFrame; // wrap-safe
-                if (elapsed >= (uint)Tuning.ChargeIntervalFrames)
+                if (step == AccrualMeter.Step.Pass)
                 {
-                    m_LastChargeFrame = frame;
                     long t0 = Stopwatch.GetTimestamp();
                     if (frame - m_LastSnapshotFrame >= (uint)Tuning.SnapshotMinFrames)
                         Snapshot(frame, WhyPass);
@@ -438,14 +412,12 @@ namespace SkiResortMod.Systems
                     }
                 }
 
-                if (m_StateLog.Count > 0 || m_ChargeLog.Count > 0)
-                    FlushFolds(all: false);
+                FlushFolds(all: false);
             }
             catch (Exception e)
             {
                 m_Disabled = true;
-                LastMonthlyRate = 0f;
-                IdleReason = IdleDisabled;
+                m_Meter.Disable();
                 ClearSnapshot();
                 Revision++;
                 if (!m_ErrorLogged)
@@ -970,19 +942,15 @@ namespace SkiResortMod.Systems
         {
             if (!m_Census.IsArmed)
             {
-                SetIdle(IdleCensusOff);
+                m_Meter.SetIdle(IdleCensusOff);
                 return;
             }
-            float total = m_TotalRate;
-            if (m_LiftList.Count == 0 || !(total > 0f))
-            {
-                SetIdle(IdleNoLifts);
+            float total = m_LiftList.Count > 0 ? m_TotalRate : 0f;
+            if (!m_Meter.Begin(total, IdleNoLifts))
                 return;
-            }
 
             int dpy = m_TimeSystem.daysPerYear;
-            LastMonthlyRate = total;
-            int debit = SkiMoneyRules.Accrue(ref m_CarryFraction, total, elapsedFrames, dpy);
+            int debit = m_Meter.Accrue(total, elapsedFrames, dpy);
 
             // Attribution: exact shares of what accrued this pass (sum = the accrued amount. The floored debit differs by the carry, < 1
             // credit).
@@ -994,46 +962,15 @@ namespace SkiResortMod.Systems
                     ledger.AddLiftCharge(LiftCensusSystem.Ref(sign), SkiMoneyRules.AccruedShare(rc.RatePerMonth, elapsedFrames, dpy));
             }
 
-            if (debit > 0)
-            {
-                Entity city = m_CitySystem.City;
-                if (city == Entity.Null || !EntityManager.HasComponent<PlayerMoney>(city))
-                {
-                    m_CarryFraction += debit; // the upkeep's rule: it keeps accruing, nothing is lost
-                    IdleReason = "the City entity has no PlayerMoney (charges accrue but are not billed)";
-                    if (!m_CityWarned)
-                    {
-                        m_CityWarned = true;
-                        Mod.Log.Warn("Lifts [charge]: City entity has no PlayerMoney — charges accrue but cannot be billed " +
-                                     "(warned once per load)");
-                    }
-                    return;
-                }
-                PlayerMoney money = EntityManager.GetComponentData<PlayerMoney>(city);
-                money.Subtract(debit);
-                EntityManager.SetComponentData(city, money);
-            }
-
-            m_ChargeCounter++;
-            m_LastIdleReason = null;
-            IdleReason = "";
-
-            int rateBucket = (int)math.round(total);
-            bool log = rateBucket != m_LastLoggedMonthlyRate || m_ChargeCounter % Tuning.LogEveryNthCharge == 1;
-            if (!log)
+            if (!m_Meter.Debit(EntityManager, m_CitySystem.City, debit))
+                return;
+            if (!m_Meter.Billed(total, out int rateBucket, out bool force))
                 return; // the trailing fold is flushed by OnUpdate
-            // -1 = after a load or an idle spell: the billing (re)start is forced (the upkeep's rule).
-            bool force = m_LastLoggedMonthlyRate < 0;
-            m_LastLoggedMonthlyRate = rateBucket;
-            Entity cityForLog = m_CitySystem.City;
-            string balance = cityForLog != Entity.Null && EntityManager.HasComponent<PlayerMoney>(cityForLog)
-                ? EntityManager.GetComponentData<PlayerMoney>(cityForLog).money.ToString()
-                : "n/a";
             // The reduced part names how many are reduced for no open run.
-            string body = $"-{debit} this pass (carry {m_CarryFraction:F2}) — rate {rateBucket}/month = {m_TotalFull} lift(s) " +
+            string body = $"-{debit} this pass (carry {m_Meter.Carry:F2}) — rate {rateBucket}/month = {m_TotalFull} lift(s) " +
                           $"full ({m_TotalFullKm:F1} km) + {m_TotalReduced} reduced ({m_TotalReducedKm:F1} km; {m_TotalNoOpenRun} " +
-                          $"for no open run); by type: {ByType()}; by ski area: {ByArea()}; balance {balance}";
-            m_ChargeLog.Offer(body, force, debit, rateBucket);
+                          $"for no open run); by type: {ByType()}; by ski area: {ByArea()}; balance {AccrualMeter.Balance(EntityManager, m_CitySystem.City)}";
+            m_Meter.Offer(body, force, debit, rateBucket);
         }
 
         /// <summary>"fixedGrip 2 full + 1 at 25 % = 6000" per lift type present in the last snapshot (log only: allocates when a charge
@@ -1106,27 +1043,14 @@ namespace SkiResortMod.Systems
         {
             if (all)
             {
-                m_ChargeLog.Flush();
+                m_Meter.Flush();
                 m_StateLog.Flush();
             }
             else
             {
-                m_ChargeLog.Tick();
+                m_Meter.Tick();
                 m_StateLog.Tick();
             }
-        }
-
-        /// <summary>Idle states log once per reason transition (the upkeep's rule).</summary>
-        private void SetIdle(string reason)
-        {
-            LastMonthlyRate = 0f;
-            IdleReason = reason;
-            if (m_LastIdleReason == reason)
-                return;
-            m_LastIdleReason = reason;
-            m_LastLoggedMonthlyRate = -1; // next billable pass logs unconditionally
-            m_ChargeLog.Flush();
-            Mod.Log.Info($"Lifts [idle]: {reason} — nothing billed; re-evaluated every {Tuning.ChargeIntervalFrames} sim frames");
         }
 
         /// <summary>`Lifts [cost]`, once per load. Only passes whose snapshot had at least one lift row count (32 passes over an empty
@@ -1170,10 +1094,10 @@ namespace SkiResortMod.Systems
         {
             try
             {
-                sb.Append("  Lifts [charge]: armed ").Append(m_Armed).Append(", disabled ").Append(m_Disabled)
+                sb.Append("  Lifts [charge]: armed ").Append(m_Meter.Armed).Append(", disabled ").Append(m_Disabled)
                   .Append(", idle '").Append(IdleReason).Append("', rate ").Append(m_TotalRate.ToString("F2"))
                   .Append("/month (last pass ").Append(LastMonthlyRate.ToString("F2")).Append("), carry ")
-                  .Append(m_CarryFraction.ToString("F2")).Append(", passes ").Append(m_ChargeCounter)
+                  .Append(m_Meter.Carry.ToString("F2")).Append(", passes ").Append(m_Meter.Passes)
                   .Append(", snapshots ").Append(m_Snapshots).Append(" (").Append(m_PowerSnapshots)
                   .Append(" on a power change; last '").Append(m_LastSnapshotWhy).Append("', due ")
                   .Append(m_SnapshotDue ?? "none").Append("), census revision ")

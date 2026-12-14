@@ -38,8 +38,8 @@ own budget-panel line item without Harmony (banned). The cost shows in the balan
 ## Time
 
 `TimeSystem.kTicksPerDay` is a public const (262144, TimeSystem.cs:18), and `daysPerYear` comes from `TimeSystem`. One calendar month =
-kTicksPerDay x daysPerYear / 12 frames. Charges accrue per elapsed frame between passes (wrap-safe uint math) with a fractional carry,
-so there is no cadence drift and no rounding loss on small resorts.
+kTicksPerDay x daysPerYear / 12 frames. Charges accrue on `AccrualMeter` (the lift charge's meter too) per elapsed frame between passes
+(wrap-safe uint math) with a fractional carry, so there is no cadence drift and no rounding loss on small resorts.
 
 ## Scheduling
 
@@ -63,7 +63,7 @@ The system uses the `ChairPinSystem` error pattern. It writes these lines:
 - an idle-state line once per reason transition
 
 Flood window: the rate moves on almost every pass while snow builds (a pass is ~4.3 s apart at 4x). So charge lines go through a
-`LogWindow`: at most one per `Tuning.LogWindowS` (10 s). The rest fold into one `Upkeep [charge] N more charge line(s) in T s,
+`LogWindow` in the meter: at most one per `AccrualMeter.LogWindowS` (10 s). The rest fold into one `Upkeep [charge] N more charge line(s) in T s,
 folded ...` line. The system flushes a fold before an idle line, before a load (`OnGamePreload`) and at quit (`OnDestroy`). It forces the first billable
 pass after a load or idle spell, so a billing restart is never folded away.
 
