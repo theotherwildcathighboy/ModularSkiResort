@@ -89,7 +89,7 @@ namespace ResortBatch
             LunchWarmListTests.Run(Check);
             SkiLogTests.Run(Check);   // r97: SkiLog (Armed once per process, OnChange, Ent)
             ErrorLatchTests.Run(Check);   // ErrorLatch: one "!!!" line per load, the free per-load reset, the line text (EL-*)
-            LogLineTests.Run(Check);  // SkiLogLine: zero clauses out, entity-id compare key, lift names wait, main menu fold (LL-1..LL-8)
+            LogLineTests.Run(Check);  // SkiLogLine: zero clauses out, entity-id compare key, lift names wait, main menu fold, no paused repeat (LL-1..LL-9)
             HazardTests.Run(Check);   // 1.1 T354a: mountain hazards (AV, CV, HZ-OFF, DB, DB-SRC)
             RushTests.Run(Check);     // 1.1 T354d: powder-day rush (RU-1..5, RU-OFF, RU-SRC)
             MorningTests.Run(Check);  // r53: the morning tilt (TL-1..4, TL-OFF, TL-SRC) and the trip measure (TR-1..3, TR-SRC)

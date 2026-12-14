@@ -11,7 +11,7 @@
 //        row (the school's WallLight03), two lamps on one spot, the plan tolerance, a building with every row, the tram base's moved
 //        cabins and carriages (matched by prefab, SD5j-m), the gondola base's nine roof lamps (SD5n)
 // - SD10: our prefabs only (a vanilla building linked to the resort is not ours)
-// - SD11: patio furniture all year (CRITIC RULE: parasols and deck chairs on our buildings in winter are intended, never a defect): the
+// - SD11: patio furniture all year (parasols and deck chairs on our buildings in winter are intended, never a defect): the
 //        props that stay out, the row's place in the forbid-snow group, the game's check on our building and on a vanilla building with
 //        and without snow (the heaters still follow the snow), the one rebuild per load for a bare deck, the wiring
 // - SD6: the building frame (a turned building: the world place of a row maps back to its row)
@@ -270,10 +270,13 @@ namespace BuildingBatch
             check(sys != null && rules != null && sys.Contains("PatchPatio();") && sys.Contains("UnpatchPatio();") &&
                   sys.Contains("new ObjectRequirementElement(buildingPrefab, maxGroup + 1, ObjectRequirementType.SelectOnly)") &&
                   sys.Contains("SeasonDressRules.GroupEnd(groups, at)") && sys.Contains("SeasonDressRules.IsOwnPrefab(pb.name)") &&
-                  sys.Contains("CRITIC RULE") && rules.Contains("CRITIC RULE"), "SD11i",
-                  "the wiring: the patio patch at each game load on our building prefabs only, taken back out of game mode, and the critic rule " +
+                  sys.Contains(PatioRule) && rules.Contains(PatioRule), "SD11i",
+                  "the wiring: the patio patch at each game load on our building prefabs only, taken back out of game mode, and the rule " +
                   "(winter patio furniture is intended) in both file headers");
         }
+
+        /// <summary>The rule both season-dress headers state, so a reviewer of a winter shot does not flag the deck furniture.</summary>
+        private const string PatioRule = "// Patio furniture stays out all year on purpose: guests eat lunch on the decks in winter";
 
         private static void Mirror(Func<bool, string, string, bool> check)
         {

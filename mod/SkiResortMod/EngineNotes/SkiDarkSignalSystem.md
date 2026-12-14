@@ -1,4 +1,4 @@
-# SkiDarkSignalSystem: one "dark" signal, and our lights on it (T250)
+# SkiDarkSignalSystem: one "dark" signal, and our lights on it
 
 Citations: decompile 1.6.4f1. The cited files are byte-identical in 1.6.2f1.
 
@@ -43,26 +43,20 @@ Citations: decompile 1.6.4f1. The cited files are byte-identical in 1.6.2f1.
 - `SkiNightLightSystem` runs every 2048 sim frames. A run prop can see the flip up to about 11 game minutes late. Groomers check
   every frame.
 
-## The floods' night session (r117)
+## The floods' session
 
-- Playtest: the trail floodlights stayed on at 22:45, after the 21:00 close, and in November before the season. The dark signal was
-  their only condition.
-- `SkiPisteFloodSource` now has its own gate, `DarkSignalRules.FloodGateFor`: the dark gate while some area runs a night session, else Off.
-  `NightSession` has three conditions. The area's night run is open (`SkiDaySystem.TryNightRunOpen`). It is not off-season
-  (`OffSeasonStaffSystem.IsOffSeason`). The hour is from the first chair (09:00) to 21:00 + 30 min (`FloodGraceHours`: the last skiers and the sweep get
-  down in light).
+- The trail masts and the load and unload floods of a station share `SkiPisteFloodSource`. Its gate is
+  `DarkSignalRules.FloodGateFor`: the dark gate while some area is in its lift session, else Off. With the dark gate only, the floods
+  stayed on at 22:45 after the 21:00 close, and in November before the season.
+- `DarkSignalRules.FloodSession` = `LiftSession`. It runs in season (`OffSeasonStaffSystem.IsOffSeason`), from 09:00
+  (`SkiDayRules.LiftsOpenHour`) to the closing of the area, plus `FloodGraceHours` (30 min: the last skiers and the sweep get down
+  in light). The closing is 16:30, or 21:00 when the night run of the area is open (`SkiDaySystem.TryNightRunOpen`).
+  `SkiDaySystem.AnyLiftSession` loops the areas. So the floods of a station light on a dark evening while its lift runs, also on a day
+  without a night run.
 - The session is polled every 64 frames. One `DarkSignal [floods]` line per start and end. `SkiNightLightSystem` re-stamps the run props on
   a flip of `LightsOn` or `FloodsOn`.
 - City-wide, not per trail: the effect is one shared prefab. A closed lit trail lights while another area's session runs. Accepted.
   Groomer lights and gun beacons keep the dark gate (groomers work at night).
-
-## The floods' lift session (r124)
-
-- r120 check: a station's load and unload floods were dark at 19:04 while its lift ran. They share `SkiPisteFloodSource` with the trail
-  masts, and the night session ruled them out on a day without a night run.
-- The floods' session is now the lift hours: `DarkSignalRules.FloodSession` = `LiftSession`. It runs in season, from 08:00 to the
-  area's closing (16:30, or 21:00 with a night run), plus `FloodGraceHours`. It contains the r117 night session. The 22:45 and
-  November cases stay off. `SkiDaySystem.AnyLiftSession` loops the areas.
 - The groomers read the same rule through `LiftHoursNow`, with their own lead and lag (`GroomerRules.ParkLeadHours` 1 h,
   `SweepLagHours` 0.5 h). They park before the first chair and come out after the sweep.
 

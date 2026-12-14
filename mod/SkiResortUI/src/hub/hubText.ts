@@ -739,7 +739,7 @@ export const HUB_LOC = {
   historyTipYoy: ["SkiResort.Hub.HISTORY_TIP[Yoy]", "Year over year."],
   historyTipStaff: ["SkiResort.Hub.HISTORY_TIP[Staff]", "The game's bill for buildings and wages, at the rate when the month closed."],
   historyTipChart: ["SkiResort.Hub.HISTORY_TIP[Chart]", "Faded bars are partial months. Hatched slots recorded nothing."],
-  // the Resort Planner tool (code name Quick runs, in QuickRunsControls.tsx and BuildStrip.tsx QuickRunsChip)
+  // the Resort Planner tool (code name Quick runs, in QuickRunsControls.tsx and the BuildStrip.tsx planner tile)
   quickTool: ["SkiResort.Hub.QUICK_TOOL", "Resort Planner"],
   quickToolTip: ["SkiResort.Hub.QUICK_TOOL_TIP", "Outline a region and get a plan of trails, cat tracks and lifts to pick from."],
   // the planner's step strip (QuickRunsControls.tsx StepStrip), in PLANNER_STEPS order

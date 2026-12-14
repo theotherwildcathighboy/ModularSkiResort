@@ -256,7 +256,23 @@ window.__dclk = (x, y) => { const el = document.elementFromPoint(x, y); if (!el)
 window.__dfind = (t, minx = 0) => [...document.querySelectorAll("*")].filter(e => e.children.length === 0 && e.textContent.trim() === t && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().left >= minx);
 window.__dtext = (t, minx = 0) => { const el = __dfind(t, minx)[0]; if (!el) return null; __dclkEl(el); return t; };
 window.__sleep = (ms) => new Promise(r => setTimeout(r, ms));
-window.__dpause = async () => { if (__dfind("Save Game").length || __dfind("Load Game").length) return "menu open"; const el = [...document.querySelectorAll("[class*=pause-menu-layout] button")].find(b => b.innerHTML.includes("Gear.svg")); if (!el) return "no pause toggle"; __dclkEl(el); await __sleep(1200); return "pause toggle"; };
+// Opens the pause menu. A Steam dialog over the game can leave the pause screen active (game.activeScreen 10, GameScreenUISystem.cs:55 in 1.7.0f1)
+// with nothing drawn: then the menu buttons never show. __dpauseRedraw leaves to the main screen (0) and enters the pause screen (10) again.
+window.__dpauseShown = () => __dfind("Save Game").length > 0 || __dfind("Load Game").length > 0;
+window.__dpauseRedraw = async () => {
+  engine.trigger("game.setActiveScreen", 0); await __sleep(500);
+  engine.trigger("game.setActiveScreen", 10); await __sleep(1200);
+  return __dpauseShown() ? "blank pause menu redrawn (screen 0 then 10)" : "pause menu still blank after screen 0 then 10";
+};
+window.__dpause = async () => {
+  if (__dpauseShown()) return "menu open";
+  if ((await __dbinding("game", "activeScreen")) === 10) return await __dpauseRedraw();
+  const el = [...document.querySelectorAll("[class*=pause-menu-layout] button")].find(b => b.innerHTML.includes("Gear.svg"));
+  if (!el) return "no pause toggle";
+  __dclkEl(el); await __sleep(1200);
+  if (!__dpauseShown() && (await __dbinding("game", "activeScreen")) === 10) return "pause toggle | " + await __dpauseRedraw();
+  return "pause toggle";
+};
 // The Load Game list is VIRTUALIZED (about 20 rows are in the DOM, the rest are created while the list scrolls): a save far down the list
 // (sorted by date, newest first) is not found by a plain query (T205: the staged copies were listed all along; `no save <name>` came from
 // looking only at the first rows). Scrolls the list from the top in steps of about two thirds of its height until the row shows.

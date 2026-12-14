@@ -67,6 +67,7 @@ if HERE not in sys.path:
 import cs2_asset            # noqa: E402
 import cs2_validate         # noqa: E402
 import safety_fence as F    # noqa: E402  (generation A: part / run / sky helpers and SkiNetPostA)
+import safety_fence_stage as S   # noqa: E402  (pure: the shipped tint)
 
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
 
@@ -125,7 +126,7 @@ PNG_TOL = 1.5 / 255.0             # equality tolerance that survives 8-bit PNG r
 # Previews
 # --------------------------------------------------------------------------------------
 
-TINT_SRGB = (1.0, 0.42, 0.15)     # ColorProperties slots 2 / 3 as shipped (read as sRGB in game)
+TINT_SRGB = S.NET_TINT_SRGB       # ColorProperties slots 2 / 3 as shipped (read as sRGB in game)
 POST_OPTIONS = {"tan": (0.80, 0.68, 0.46), "charcoal": (0.20, 0.20, 0.22)}   # slot 3 knobs, sRGB
 PREVIEW_DISTANCES = (2.0, 10.0, 50.0)
 PREVIEW_VIEWS = ("front", "oblique", "backlit")

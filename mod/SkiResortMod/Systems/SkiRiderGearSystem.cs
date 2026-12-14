@@ -1,7 +1,7 @@
 // SkiRiderGearSystem: the riders' gear off the runs, on a chair, in a lift line and in a gondola cabin (RiderGearRules: poses, modes).
 // One skis-or-board and one poles entity per geared rider, never saved (LivePath); the ski carrier keeps its own set (top hand-off).
 // Phase: Modification4B, right AFTER ChairPinSystem (Mod.cs): the pose job reads this frame's chair Transform, so gear never lags its chair.
-// LOG DISCIPLINE: "Riders [gear]": ARMED once per load, a ledger every SummaryEveryFrames frames while gear is worn or counts moved, an
+// LOG DISCIPLINE: "Riders [gear]": ARMED once per load, a ledger every SummaryEveryFrames frames while gear is worn and the sim runs, or counts moved, an
 // EXCEPTION line that turns the system off for the load. Every line is written after the frame's timer.
 // Engine notes: EngineNotes/SkiRiderGearSystem.md
 
@@ -63,6 +63,7 @@ namespace SkiResortMod.Systems
         private int m_Frame;
         private long m_Created, m_Deleted;
         private string m_LastLedger;
+        private uint m_LastLedgerFrame;
 
         protected override void OnCreate()
         {
@@ -99,6 +100,7 @@ namespace SkiResortMod.Systems
             m_Frame = 0;
             m_Created = m_Deleted = 0;
             m_LastLedger = null;
+            m_LastLedgerFrame = 0;
             m_CostRing.Reset();
         }
 
@@ -444,9 +446,11 @@ namespace SkiResortMod.Systems
             int leaked = RiderGearRules.Leaked(m_Created, m_Deleted, held);
             string counts = $"{m_Table.Count} riders geared (triple {fg}, quad {dq}, gondola {cabin}, line {line}); gear entities {held} held " +
                             $"({skis} skis, {boards} boards, {poles} poles), {missing} missing, made {m_Created} / deleted {m_Deleted} this load, leaked {leaked}";
-            if (counts == m_LastLedger && m_Table.Count == 0)
+            // the same counts with no rider geared, or on the same sim frame (paused): no repeat
+            if (counts == m_LastLedger && (m_Table.Count == 0 || m_Simulation.frameIndex == m_LastLedgerFrame))
                 return;
             m_LastLedger = counts;
+            m_LastLedgerFrame = m_Simulation.frameIndex;
             m_CostRing.Percentiles(out double p50, out double p95, out double max);
             m_FrameLines.Add($"Riders [gear]: {counts}; cost p50 {p50:F3} / p95 {p95:F3} / max {max:F3} ms, at frame {m_Simulation.frameIndex}");
         }

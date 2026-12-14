@@ -4,10 +4,11 @@
 // ability's class rules stay. At a run's end the options are: lap the own base, lead out to another base, or chain onto another run.
 // One seeded weighted draw (SkiAbilityRules.PickSeed): deterministic per skier and frame window, no saved state.
 // Nothing is saved: the ridden-today memory is per load (SkiCarrierSystem.Spread.cs); a load starts every skier fresh.
-// Pure file: System.Collections.Generic, Unity.Mathematics, SkiCarrierRules, SkiRunGraphRules and SkiLiftDayRules (scalar members Burst-safe).
+// Pure file: System.Collections.Generic, System.Globalization, Unity.Mathematics, SkiCarrierRules, SkiRunGraphRules and SkiLiftDayRules (scalar members Burst-safe).
 // Engine notes: EngineNotes/SkiLiftSpreadRules.md
 
 using System.Collections.Generic;
+using System.Globalization;
 using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
@@ -203,6 +204,20 @@ namespace SkiResortMod.Systems
         /// <summary>Whether lift <paramref name="l"/> is reached from the other lifts (SkiRunGraphRules.Reachable seeded with every lift but
         /// l): seeds stay marked, so l counts only when the spread reached it.</summary>
         public static bool WayInFromOthers(int l, bool[] fromOthers) => fromOthers != null && l >= 0 && l < fromOthers.Length && fromOthers[l];
+
+        /// <summary>Why no lodge feeds a lift, for the "Skiers [lifts]" line: no lodge seen yet (<paramref name="nearestM"/> null), the
+        /// nearest lodge beyond the walk, or a nearer lift takes its skiers. Without <paramref name="distance"/> it is the line's compare
+        /// key: a nearest-lodge distance that wobbles does not rewrite the line.</summary>
+        public static string LodgeText(float? nearestM, bool distance)
+        {
+            if (nearestM == null)
+                return "no skier reached a lodge yet this load";
+            float best = nearestM.Value;
+            string d = distance ? best.ToString("F0", CultureInfo.InvariantCulture) : "~";
+            return best > SkiLiftDayRules.LiftReachM
+                ? $"no lodge feeds it: the nearest lodge is {d} m away, past the {SkiLiftDayRules.LiftReachM.ToString("F0", CultureInfo.InvariantCulture)} m walk"
+                : $"no lodge feeds it: the nearest lodge, {d} m away, feeds a nearer lift";
+        }
 
         /// <summary>The log phrase of an unfed lift's reason (the "Skiers [lifts]" line).</summary>
         public static string WhyText(LiftFeed f)

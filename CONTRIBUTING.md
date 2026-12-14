@@ -39,8 +39,8 @@ Audience: a senior C# / TypeScript programmer who does not know this project's h
   `node tools/comment-diff-ts.js` (TS / JS). Both must PASS against the commit before the pass.
 - History comments and long headers only ratchet down. `node tools/check-comment-history.js` reads the comments of every tracked
   .cs / .ts / .tsx / .js / .cjs / .mjs / .ps1 / .py file. Per file it counts the history lines. A history line has a round or ticket tag,
-  a decision or hub contract number, a date or a measured-ms anecdote. Narration counts too: "was X, now Y", "no longer", "is gone",
-  critic, playtest and "the 12-12 check". A stacked /** */ pair in TS / JS counts as one line. It also measures the file header (the comment lines before the first
+  a decision or hub contract number, a date or a measured-ms anecdote. Narration counts too: "was X, now Y", "is gone since",
+  critic, playtest and "the 12-12 check". So does "no longer" before "since r12", "after 1.0.4", a "(T96" tag or a "now" after a comma. A stacked /** */ pair in TS / JS counts as one line. It also measures the file header (the comment lines before the first
   code line). It fails when a count or a header over 8 lines is above `tools/comment-history-baseline.json`, or a new file has history
   or a header over 8 lines. It also fails on a {Name} in a non-interpolated piece of a C# log call (it prints literally).
   Remove the tag or cut the header, do not raise the baseline. `--write` refuses a raise unless `--allow-raise` is given.

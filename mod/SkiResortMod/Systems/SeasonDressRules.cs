@@ -1,7 +1,7 @@
 // SeasonDressRules - the pure rules of two building passes (SkiSeasonDressSystem, SubObjectRetrofitSystem). Linked into tests/BuildingBatch.
 // Season dress: while a building's ski area is in season, its roof snow is held at HoldSnow or above, so the game's own snow rule dresses
 // it for winter (deleting the props instead makes the game re-create them on every pass). Out of season the weather decides.
-// CRITIC RULE: patio furniture stays out all year on purpose: guests eat lunch on the decks in winter, and an empty deck looks dead. Our requirement
+// Patio furniture stays out all year on purpose: guests eat lunch on the decks in winter, and an empty deck looks dead. Our requirement
 // rows name only our building prefabs, so vanilla buildings keep their look.
 // Row retrofit: once per load, a building of ours that lacks a row the game always places gets one sub-object rebuild.
 // Engine notes: EngineNotes/SeasonDressRules.md
