@@ -30,7 +30,7 @@
 //           maxDrawnGapM (a drawn luncher's InterpolatedTransform vs its seat), anchorGapM / anchorBoundsGapM (the kind-7 anchor's
 //           InterpolatedTransform and culling bounds center vs its Transform), maxStaleSeatM + seatsGone (live prop pose vs the cached
 //           seat); plus the deck counters (deckSat, deckFull, deckNoPose, deckStale, deckReposed, deckForcedHides, ...).
-//   lunchlinks (test slot 7): every station's lunch links with the mod's distM, the plan distance and the in-reach set (Slot7.cs).
+//   lunchlinks: every station's lunch links with the mod's distM, the plan distance and the in-reach set (TestBridgeSystem.LunchLinks.cs).
 //   lunchthrow {site}: SkiRiderSystem.DevLunchThrow (critique H2): the next pass through that lunch site throws once (decide, end,
 //           release = end then its fallback release, event, hostcheck, retire, adopt; empty = disarm). Replies the lunch read. After it:
 //           disabled false, lunchFailed true, no rider left on kind 7.
@@ -94,7 +94,7 @@ namespace SkiTestBridge
                 case "parties":
                     return new JObject { ["parties"] = (bool)RiderCall("DevParties", (bool?)args["on"] ?? true), ["frame"] = m_Simulation.frameIndex };
                 case "read": return RiderRead();
-                case "partylist": return RiderPartyList();   // test slot 4: every family in custody (Slot4.cs)
+                case "partylist": return RiderPartyList();   // every family in custody (TestBridgeSystem.Summer.cs)
                 case "follow": return RiderFollow(args);
                 case "vanish": return RiderVanish(args);
                 case "leisure": return RiderLeisure();
@@ -126,7 +126,7 @@ namespace SkiTestBridge
                 case "lunchseats":
                     // r102: the visible deck lunch per lodge (seats, seated, inside, walking in) and the deck counters (DevLunchSeats)
                     return new JObject { ["lunchSeats"] = JObject.Parse((string)RiderCall("DevLunchSeats")), ["frame"] = m_Simulation.frameIndex };
-                case "lunchlinks": return RiderLunchLinks();   // test slot 7: every station's lunch links with their meters (Slot7.cs)
+                case "lunchlinks": return RiderLunchLinks();   // every station's lunch links with their meters (TestBridgeSystem.LunchLinks.cs)
                 case "lunchread":
                     // 1.1 T351a: the lunch state: links, per lodge seats / ours / present / lunches today, the counters (DevLunchRead)
                     return new JObject { ["lunch"] = JObject.Parse((string)RiderCall("DevLunchRead")), ["frame"] = m_Simulation.frameIndex };

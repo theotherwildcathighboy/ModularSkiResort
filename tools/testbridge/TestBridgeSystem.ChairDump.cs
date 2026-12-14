@@ -1,4 +1,4 @@
-// tools/testbridge/TestBridgeSystem.Slot10.cs - the `chairdump` op (test slot 10, R15-BATCH7-MERGE check 1): the chair system's dev
+// tools/testbridge/TestBridgeSystem.ChairDump.cs - the `chairdump` op: the chair system's dev
 // numbers without the developer tab. Reads ChairPinSystem's ride-view counters by reflection (riderRevision, sameRideView,
 // reorderedRideView, loop-cache rebuilds) and, with `log` true (the default), also calls its DumpDiagnostics so the full block lands in
 // the mod log as the tab's Dump button writes it. Read-only: the dump only reads, nothing is saved.

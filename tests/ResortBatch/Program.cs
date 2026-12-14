@@ -46,6 +46,7 @@ namespace ResortBatch
             RunOutlineTests.Run(Check);
             RunLabelTests.Run(Check);
             DenyNameTests.Run(Check);   // r48: the test bridge's deny-name matching (tools/testbridge/DenyNameRules.cs)
+            SystemCostTests.Run(Check);   // the test bridge's perf systemCost phase rule (tools/testbridge/SystemCostRules.cs)
             SkiDayTests.Run(Check);
             SkiDayTimingTests.Run(Check);
             ResortDayTests.Run(Check);

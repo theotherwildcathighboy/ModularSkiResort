@@ -2617,26 +2617,6 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Test seam for the bridge op hubWriterFault: makes the named raw writer throw ONCE after it started an object, pushes
-        /// the binding, and says what went to the UI: "last-good" (the previous payload replayed), "empty" ([] because none existed) or
-        /// "fresh" (the fault did not fire: the binding is not observed, open its panel first). Returns a JSON object as text. Never saves.</summary>
-        public string FaultWriterOnce(string binding)
-        {
-            if (binding == null || !m_WriterSlots.TryGetValue(binding, out HubWriterSlot slot) || RawBindingByName(binding) == null)
-                return "{\"ok\":false,\"error\":\"unknown binding; names: " + string.Join(",", m_WriterSlots.Keys) + "\"}";
-            bool hadGood = slot.HasGood;
-            int writes = slot.Writes;
-            slot.FaultNext = true;
-            RawBindingByName(binding).Update();
-            bool pushed = slot.Writes != writes;
-            bool fired = pushed && !slot.FaultNext;
-            if (!fired)
-                slot.FaultNext = false;   // never leave it armed: an unobserved binding would throw at some later subscribe
-            return "{\"ok\":true,\"binding\":\"" + binding + "\",\"pushed\":" + (pushed ? "true" : "false") + ",\"fired\":" + (fired ? "true" : "false") +
-                   ",\"hadGoodBefore\":" + (hadGood ? "true" : "false") + ",\"outcome\":\"" + slot.LastOutcome + "\",\"opsSent\":" + slot.LastOps +
-                   ",\"note\":\"outcome last-good = the previous payload went to the UI again, empty = [] (no payload existed), fresh = no fault fired\"}";
-        }
-
         /// <summary>Test seam for the bridge op trailMap dump: pushes the named raw binding once (a fresh payload when it is observed)
         /// and returns its last good payload as JSON text, the shape the UI received, or null when the binding is unknown or sent nothing
         /// yet (an unobserved binding: open its panel first). Writes nothing, saves nothing.</summary>

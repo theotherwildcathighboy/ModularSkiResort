@@ -38,7 +38,6 @@ namespace SkiResortMod.Systems
         }
 
         private readonly Dictionary<Entity, OutfitEntry> m_Outfits = new Dictionary<Entity, OutfitEntry>();
-        private bool m_OutfitsOn = true;       // dev switch (bridge op outfits {on}); memory only
         private bool m_OutfitsBroken;          // an exception or a vanilla enum that moved: off until the next load
         private bool m_OutfitFirstLogged;
         private int m_DressReseeded, m_DressColdOnly, m_DressKept, m_DressNoWarm, m_DressNoSeed, m_DressNoTable, m_DressOffSeason, m_DressSkipped;
@@ -274,7 +273,7 @@ namespace SkiResortMod.Systems
         /// update tag). Never throws: an exception switches the outfits off for the load with one line.</summary>
         private void DressBody(Entity body, Entity citizen, bool inSeason, bool tag)
         {
-            if (!m_OutfitsOn || m_OutfitsBroken)
+            if (m_OutfitsBroken)
             {
                 m_DressSkipped++;
                 return;
@@ -332,15 +331,6 @@ namespace SkiResortMod.Systems
 
         // ================================================================ dev
 
-        /// <summary>Dev seam (bridge op outfits {on}): the winter outfits on / off for an A/B (memory only; a dressed creature keeps its
-        /// outfit). Returns the new value.</summary>
-        public bool DevOutfits(bool on)
-        {
-            m_OutfitsOn = on;
-            Mod.Log.Info($"Riders [dev]: winter outfits {(on ? "ON" : "OFF")}");
-            return on;
-        }
-
         /// <summary>Dev read (bridge op outfits): the tables (per prefab the warm pool; with <paramref name="detail"/> every character of
         /// the winter set with its meshes, overlays, verdict and weight), the dress counters of this load, and the riders now: how many
         /// are Cold, how many wear a warm character by the rule, and for the drawn ones whether vanilla's MeshGroup pick equals the rule's
@@ -350,7 +340,7 @@ namespace SkiResortMod.Systems
             EntityManager em = EntityManager;
             var inv = CultureInfo.InvariantCulture;
             var sb = new StringBuilder();
-            sb.Append("{\"on\":").Append(m_OutfitsOn ? "true" : "false").Append(",\"broken\":").Append(m_OutfitsBroken ? "true" : "false");
+            sb.Append("{\"broken\":").Append(m_OutfitsBroken ? "true" : "false");
             sb.Append(",\"tables\":[");
             bool first = true;
             foreach (KeyValuePair<Entity, OutfitEntry> kv in m_Outfits)

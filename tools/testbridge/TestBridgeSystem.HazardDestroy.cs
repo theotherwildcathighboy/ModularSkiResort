@@ -1,16 +1,10 @@
-// tools/testbridge/TestBridgeSystem.R16.cs - r16 (test slot 10 FAIL 1): the `hazard destroy` op is never silent.
-// Slot 10: `hazard destroy 5000533:3` (a SkiTopStationBuilding) twice queued vanilla's Damage + Destroy and replied "queued", but the station
-// never got Destroyed, and no line said so. Vanilla's DestroySystem (1.7.0f1 Game.Objects/DestroySystem.cs:112-197) adds Destroyed to any
-// object with a PrefabRef that is not already Destroyed; it has no filter by prefab. So either the component was added and a later system
-// took it away (the one vanilla path that removes Destroyed from a live building is SubObjectSystem's reuse of a sub-object, :2839-2856,
-// and a net node or edge owner passes isDestroyed false, :1089 / :1094), or the event never reached DestroySystem. Cause unverified.
-// So the op now:
+// tools/testbridge/TestBridgeSystem.HazardDestroy.cs - the `hazard destroy` op is never silent. Vanilla's DestroySystem (1.7.0f1
+// Game.Objects/DestroySystem.cs:112-197) adds Destroyed to any object with a PrefabRef that is not already Destroyed, but a later system
+// can take it away again (SubObjectSystem's reuse of a sub-object, :2839-2856), so the op:
 //   - refuses (a clear error) a building that is Temp, Deleted or already Destroyed;
-//   - replies the building's facts before the events (Owner chain to the top, Temp / Hidden / Deleted, the prefab's geometry flags,
-//     Physical + HasLot = vanilla's collapse path);
-//   - watches the building for DestroyWatchFrames UI frames after the events: the first frame Destroyed shows, a removal after it, and the
-//     verdict. One bridge log line per destroy: "hazard destroy <id> <prefab>: Destroyed set ..." or "!!! hazard destroy <id> <prefab>: NO
-//     Destroyed ..." (with the facts, so slot 11 reads the cause from one line);
+//   - replies the building's facts before the events (Owner chain, Temp / Hidden / Deleted, the prefab's geometry flags);
+//   - watches the building for DestroyWatchFrames UI frames: one bridge log line per destroy ("Destroyed set", or a "!!!" line with the
+//     facts when it was set and removed again, or never set);
 //   - `hazard destroyCheck {id}` replies the watch record (state "watching", "destroyed", "healed" or "never").
 // Dev bridge code, never player code. A forced state: never save after a destroy.
 using System;

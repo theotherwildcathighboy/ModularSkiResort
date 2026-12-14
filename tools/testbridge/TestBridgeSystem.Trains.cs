@@ -10,6 +10,7 @@
 // ends {front, back}, bones [{name, expectDeg, boneDeg | null, diffDeg | null}]}.
 
 using System.Collections.Generic;
+using Colossal.Entities;
 using Colossal.Mathematics;
 using Game.Common;
 using Game.Net;
@@ -97,7 +98,7 @@ namespace SkiTestBridge
                     }
                     if (any)
                         allocated++;
-                    rows.Add(new JObject { ["id"] = U1Probe.E(e), ["prefab"] = m_Prefabs.GetPrefabName(prefab), ["pos"] = U1Probe.V(t.m_Position),
+                    rows.Add(new JObject { ["id"] = EntityId(e), ["prefab"] = m_Prefabs.GetPrefabName(prefab), ["pos"] = V3(t.m_Position),
                         ["frontDeg"] = math.degrees(front), ["backDeg"] = math.degrees(back),
                         ["ends"] = new JObject { ["front"] = nF, ["back"] = nB }, ["bones"] = boneRows });
                 }
@@ -194,6 +195,8 @@ namespace SkiTestBridge
                 nB++;
             }
         }
+
+        private static string V3(float3 v) => "(" + v.x.ToString("F3") + "," + v.y.ToString("F3") + "," + v.z.ToString("F3") + ")";
 
         private static bool Near(List<float3> pts, float3 p)
         {

@@ -310,15 +310,6 @@ namespace SkiResortMod.Systems
         /// <summary>For the bridge's trailMap dump: the last good payload as JSON text, null when none went out yet.</summary>
         public string GoodJson() => m_HasGood ? m_Good.ToJson() : null;
 
-        /// <summary>What the last Write sent: "fresh", "last-good" or "empty". Writes counts the calls (the fault op reads both).</summary>
-        public string LastOutcome { get; private set; } = "none";
-        public int LastOps { get; private set; }
-        public int Writes { get; private set; }
-
-        /// <summary>Test seam (the bridge op hubWriterFault): the next Write fills its rows, then starts an object and throws, so the
-        /// buffer holds a cut object exactly as a writer exception would leave it. Cleared by that Write.</summary>
-        public bool FaultNext { get; set; }
-
         /// <summary>Runs <paramref name="rows"/> into the buffer and replays a whole payload into <paramref name="real"/>. On any
         /// failure (a throw, a cut object, a changed property set) the last good payload goes out instead, or an empty array when
         /// none exists. Returns true when the fresh payload went out; <paramref name="problem"/> says what failed otherwise.</summary>
@@ -327,7 +318,6 @@ namespace SkiResortMod.Systems
         {
             problem = null;
             error = null;
-            Writes++;
             if (m_Busy)
             {
                 rows(real);   // a writer that reaches itself again: no second buffer, the caller owns the outcome
@@ -340,13 +330,6 @@ namespace SkiResortMod.Systems
                 try
                 {
                     rows(m_Work);
-                    if (FaultNext)
-                    {
-                        FaultNext = false;
-                        m_Work.TypeBegin("HubWriterGuard.FaultProbe");   // never replayed (the throw below); outside the SkiResortMod. names, so contract rule R2 does not ask for a TS interface
-                        m_Work.PropertyName("cut");
-                        throw new InvalidOperationException("hubWriterFault: forced writer exception");
-                    }
                 }
                 catch (Exception e)
                 {
@@ -362,22 +345,14 @@ namespace SkiResortMod.Systems
                     m_Work = t;
                     m_HasGood = true;
                     m_Good.Replay(real);
-                    LastOutcome = "fresh";
-                    LastOps = m_Good.Count;
                     return true;
                 }
                 if (m_HasGood)
-                {
                     m_Good.Replay(real);
-                    LastOutcome = "last-good";
-                    LastOps = m_Good.Count;
-                }
                 else
                 {
                     real.ArrayBegin(0u);
                     real.ArrayEnd();
-                    LastOutcome = "empty";
-                    LastOps = 2;
                 }
                 return false;
             }

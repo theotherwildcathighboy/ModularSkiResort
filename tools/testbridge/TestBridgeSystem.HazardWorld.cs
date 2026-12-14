@@ -1,5 +1,5 @@
-// tools/testbridge/TestBridgeSystem.R21.cs - 1.1 r21/avaworld (avalanches in the world). Dev bridge code, never player code. Two actions of
-// the op {op:"hazard"} (the switch in TestBridgeSystem.Slot8.cs). Every write action is a FORCED state: never save the city after one.
+// tools/testbridge/TestBridgeSystem.HazardWorld.cs - avalanches in the world. Dev bridge code, never player code. Two actions of
+// the op {op:"hazard"} (the switch in TestBridgeSystem.Hazard.cs). Every write action is a FORCED state: never save the city after one.
 //
 //   dayslide {trail (a name substring or "index:version"), dry false}: the DAYTIME slide on that trail now (SkiHazardSystem.DaySlide with
 //        forced = true, chance 1, dice 0): past the dice and the DayGate (the bridge skips the lift hours, coverage, the injury option and

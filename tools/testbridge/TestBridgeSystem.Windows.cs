@@ -1,4 +1,4 @@
-// tools/testbridge/TestBridgeSystem.R23.cs - 1.1 r23/windows step 0 (lit night windows). Dev bridge code, never player code.
+// tools/testbridge/TestBridgeSystem.Windows.cs - lit night windows. Dev bridge code, never player code.
 // Op {op:"windows"}. The `set` action is a FORCED state: never save the city after it.
 //
 //   read {prefabs (names, default the shipped lodge / school / patrol set), all false}: per placed building of those prefabs: the

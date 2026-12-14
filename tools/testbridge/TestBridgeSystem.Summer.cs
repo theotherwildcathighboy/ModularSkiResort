@@ -1,5 +1,5 @@
-// tools/testbridge/TestBridgeSystem.Slot4.cs - three test slot 4 ops (r9/slot4-bridge). Dev bridge code, never player code. None of
-// them is safe to save after: a test that uses one of them never saves the city again (load the save fresh instead).
+// tools/testbridge/TestBridgeSystem.Summer.cs - the season and money ops (summer, ledgerAdd, rider partylist). Dev bridge code, never
+// player code. None of them is safe to save after: a test that uses one of them never saves the city again (load the save fresh instead).
 //
 // `summer` {date (0.55 = mid July), removeSnow (true)}: puts the game in summer on the game's own paths (decompile 1.7.0f1):
 //   1. the calendar: TimeSystem.DebugAdvanceTime in whole game days (one game day is one month, 1440 minutes, TimeSystem.cs:155-161)
@@ -34,7 +34,7 @@ namespace SkiTestBridge
 {
     public partial class TestBridgeSystem
     {
-        private const BindingFlags Slot4Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        private const BindingFlags SummerFlags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
         private JObject CalendarState()
         {
@@ -113,7 +113,7 @@ namespace SkiTestBridge
                         ?? throw new InvalidOperationException("TrailSnowSystem not found (the mod is older than 1.1)");
                     object ts = World.GetExistingSystemManaged(tsType)
                         ?? throw new InvalidOperationException("TrailSnowSystem is not registered");
-                    MethodInfo clear = tsType.GetMethod("DevClearSnow", Slot4Flags)
+                    MethodInfo clear = tsType.GetMethod("DevClearSnow", SummerFlags)
                         ?? throw new InvalidOperationException("TrailSnowSystem has no DevClearSnow (the mod's seam changed: update this op)");
                     object[] a = { 0, 0, null };
                     trailsCleared = (int)clear.Invoke(ts, a);
@@ -162,9 +162,9 @@ namespace SkiTestBridge
                 ?? throw new InvalidOperationException("SkiGuestCounterSystem not found");
             object counter = World.GetExistingSystemManaged(counterType)
                 ?? throw new InvalidOperationException("SkiGuestCounterSystem is not registered");
-            object ledger = counterType.GetProperty("Ledger", Slot4Flags)?.GetValue(counter)
+            object ledger = counterType.GetProperty("Ledger", SummerFlags)?.GetValue(counter)
                 ?? throw new InvalidOperationException("SkiGuestCounterSystem has no Ledger");
-            var signs = counterType.GetProperty("LiveSigns", Slot4Flags)?.GetValue(counter) as IReadOnlyList<Entity>
+            var signs = counterType.GetProperty("LiveSigns", SummerFlags)?.GetValue(counter) as IReadOnlyList<Entity>
                 ?? throw new InvalidOperationException("SkiGuestCounterSystem has no LiveSigns");
             if (signs.Count == 0)
                 throw new InvalidOperationException("no live Welcome Sign (the counter has not rebuilt yet: run the sim)");
@@ -180,9 +180,9 @@ namespace SkiTestBridge
                 ?? throw new InvalidOperationException("EntityRef not found");
             object sref = Activator.CreateInstance(refType, sign.Index, sign.Version);
             Type ledgerType = ledger.GetType();
-            MethodInfo add = ledgerType.GetMethod("AddLessons", Slot4Flags)
+            MethodInfo add = ledgerType.GetMethod("AddLessons", SummerFlags)
                 ?? throw new InvalidOperationException("SkiResortLedger has no AddLessons");
-            MethodInfo tryGet = ledgerType.GetMethod("TryGet", Slot4Flags);
+            MethodInfo tryGet = ledgerType.GetMethod("TryGet", SummerFlags);
             long LessonIncome()
             {
                 object[] a = { sref, null };
@@ -208,9 +208,9 @@ namespace SkiTestBridge
         private JObject RiderPartyList()
         {
             object system = RiderSystem();
-            FieldInfo partiesField = m_RiderType.GetField("m_Parties", Slot4Flags)
+            FieldInfo partiesField = m_RiderType.GetField("m_Parties", SummerFlags)
                 ?? throw new InvalidOperationException("SkiRiderSystem has no m_Parties (the mod is older than T335)");
-            FieldInfo ridersField = m_RiderType.GetField("m_Riders", Slot4Flags)
+            FieldInfo ridersField = m_RiderType.GetField("m_Riders", SummerFlags)
                 ?? throw new InvalidOperationException("SkiRiderSystem has no m_Riders");
             var parties = (IDictionary)partiesField.GetValue(system);
             var riders = (IDictionary)ridersField.GetValue(system);
