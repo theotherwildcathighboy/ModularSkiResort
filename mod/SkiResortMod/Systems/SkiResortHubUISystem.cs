@@ -1615,9 +1615,9 @@ namespace SkiResortMod.Systems
                 case RequestKind.ParkAutoLine:
                 case RequestKind.ParkClear:
                 case RequestKind.DeleteTrail:
+                case RequestKind.JoinLooseEnd:
                 case RequestKind.EditTrail:
                 case RequestKind.SetTrailClosed:
-                case RequestKind.JoinLooseEnd:
                     ApplyTrailRequest(r);
                     break;
                 case RequestKind.EditLift:

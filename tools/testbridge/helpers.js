@@ -32,6 +32,7 @@ window.__TRIG_TABLE = {
   "skiResort.gladeSetTreeLine": ["bool"],
   "skiResort.gladeToggle": [],
   "skiResort.hoverRun": ["Entity"],
+  "skiResort.joinLooseEnd": ["Entity"],
   "skiResort.launch": ["string"],
   "skiResort.liftLineToggle": [],
   "skiResort.mergeBuilding": ["Entity","int"],

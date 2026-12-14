@@ -30,8 +30,8 @@ precipitation hour, the field calibration of the natural snow's settling. So the
 The depth row is that snow settled, less the melt. The season row shows the snow as fallen and is never shown under the depth row
 (`SeasonShownCm`).
 
-The 24-hour row shows the new snow settled: what fell times the node's settle ratio now, the depth row over the map's as-fallen depth
-(`SettledNewCm`), as a snow board cleared once a day would read it. It is never shown over the depth row (`NewShownCm`). It can read
-more than the depth row rose over the same 24 hours: the old pack settles under the new snow, and at the vanilla 12-day year 24 game hours
-are a calendar month. The Corwen season sim (tests/ResortBatch SR-SIM) reads its storm day at 101 cm settled (311 cm fell) and peaks at
+The 24-hour row shows the new snow settled, as a snow board cleared once a day would read it (`SettledNewCm`). The value is what fell
+times the node's settle ratio now. That ratio is the depth row over the map's as-fallen depth. The row is never shown over the depth row
+(`NewShownCm`). It can read more than the depth row rose over the same 24 hours, because the old pack settles under the new snow. At the
+vanilla 12-day year, 24 game hours are a calendar month. The Corwen season sim (tests/ResortBatch SR-SIM) reads its storm day at 101 cm settled (311 cm fell) and peaks at
 138 cm.

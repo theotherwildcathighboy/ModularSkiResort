@@ -1,8 +1,7 @@
 // Loose trail ends that join another trail: the join a built trail makes at draw time, the hub's "Join loose end" and its band row.
-// One rule with the conversion (TrailConvertRules.JoinLooseEnds): an end held by nothing bends onto a trail its corridor touches
-// (TrailEditRules.JoinLooseEnd: both half widths + TrailRules.CorridorMarginM, never back over a trail it crossed). Held: within HoldM of
-// another trail, or within SnapLiftM of a lift station of its own role (a top at a top station, a bottom at a base). A cat track or a bowl
-// never moves its ends; a bowl hosts nothing; a trail of the same group (one old run's network) never hosts its siblings.
+// One rule with the conversion (TrailConvertRules.JoinLooseEnds, TrailEditRules.JoinLooseEnd: both half widths + CorridorMarginM).
+// Held: within HoldM of another trail, or within SnapLiftM of a lift station of its own role (a top at a top station, a bottom at a base).
+// A cat track or a bowl never moves its ends; a bowl hosts nothing; a trail of the same group (one old run's network) hosts no sibling.
 // Pure file: System + Unity.Mathematics (tests/TrailBatch LooseJoin.cs, tests/MigrationBatch JoinEnds.cs).
 
 using System.Collections.Generic;
