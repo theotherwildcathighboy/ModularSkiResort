@@ -258,11 +258,11 @@ namespace ResortBatch
             const string W = "dayledger/RD-8 ring";
             var a = new SkiDayArea();
             a.Clear(false);
-            for (int i = 1; i <= 5; i++)
+            for (int i = 1; i <= R.EventsMax + 2; i++)
                 a.AddEvent(SkiDayEventKind.NoPower, 600 + i, R.Key(i, 1));
-            C(R.EventsMax == 3 && a.Events.Count == 3 && a.MoreEvents == 2, W, "5 events: 3 kept, 2 counted");
-            C(a.Events[0].Minute == 605 && a.Events[1].Minute == 604 && a.Events[2].Minute == 603, W, "newest first");
-            C(a.Events[0].Subject == R.Key(5, 1) && a.Events[0].Kind == SkiDayEventKind.NoPower, W, "kind and subject kept");
+            C(R.EventsMax == 12 && a.Events.Count == 12 && a.MoreEvents == 2, W, "14 events: 12 kept, 2 counted");
+            C(a.Events[0].Minute == 614 && a.Events[1].Minute == 613 && a.Events[11].Minute == 603, W, "newest first");
+            C(a.Events[0].Subject == R.Key(14, 1) && a.Events[0].Kind == SkiDayEventKind.NoPower, W, "kind and subject kept");
             a.StoppedToday.Add(R.Key(1, 1));
             a.PowderToday = true;
             a.Groomed = 4;

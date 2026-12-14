@@ -1169,7 +1169,7 @@ function run(srcDir) {
   eq("T31.2 two clicks: the first arms (setArmed(true); return), the second calls onDelete",
     [/if \(!armed\) \{\s*setArmed\(true\);\s*return;/.test(trashSrc), /setArmed\(false\);\s*onDelete\(\);/.test(trashSrc)], [true, true]);
   eq("T31.3 the arm times out (4 s) and picking another run disarms (RunPropRows keyed by the focused run)",
-    [trashSrc.includes("useResetAfter(armed, () => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} />")], [true, true]);
+    [trashSrc.includes("useResetAfter(armed, () => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={night} />")], [true, true]);
   // T32 (contract 19, field test 2026-10-26b) the Runs tab's Delete cat tracks chip: the catTrackDeleteMode value (off by default, C#
   // owns it and follows the tool) and the setCatTrackDeleteMode(bool) trigger. The chip flips the C# value and is drawn on the ok panel
   // only, beside the Quick runs chip, always (nothing moves under the mouse).
@@ -1243,8 +1243,8 @@ function run(srcDir) {
     // r168: tools 12720 -> 12800 for the Welcome Sign lot line (T2: "Crosses the lot of the Welcome Sign" and its "and {N} more" form; 71 over, plus a margin).
     // overview 19000 holds the Lifts row's reasons ("2 of 7 running · 3 storm hold · 2 no power": six reason forms in place of five
     // whole-row sentences), "Limited", the neutral empty Events line and three day events, plus a margin. lifts 2750 holds "Open until
-    // {TIME}" beside "Last ride", plus a margin.
-    const HUB_TEXT_BUDGET = { overview: 19000, trails: 10500, lifts: 2750, guests: 5650, buildings: 307, money: 5250, history: 2250, build: 3300, tools: 12800 };
+    // {TIME}" beside "Last ride", plus a margin. lifts 2750 -> 2790 for the tram row's storm fact ("Stops only in the strongest storms.", 35 over, plus a margin).
+    const HUB_TEXT_BUDGET = { overview: 19000, trails: 10500, lifts: 2790, guests: 5650, buildings: 307, money: 5250, history: 2250, build: 3300, tools: 12800 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -1485,7 +1485,7 @@ function run(srcDir) {
   eq("T35.2 the rows send the two triggers, read C#'s value and are the context area's last choice (Quick runs, the reshaped trail, then the picked run; r25: the draw and tree rows are in the dock)",
     [propRows.includes("hubTriggers.setRunGunSpacing(row.entity, m)"), propRows.includes("hubTriggers.setRunLightSpacing(row.entity, m)"), propRows.includes("row.gunSpacingM"), propRows.includes("row.lightSpacingM"),
       // contract 33: the Run tile's option row takes their place while a run is drawn. T170: not while the picked run is reshaped.
-      /quick\?\.active \? <QuickRunsRows \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{reshaping\} draw=\{draw\} parkWhy=\{parkWhy\} live=\{focusedLive\} liftName=\{focusedLift\} gating=\{gating\} \/>/.test(runsView)],
+      /quick\?\.active \? <QuickRunsRows \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{reshaping\} draw=\{draw\} parkWhy=\{parkWhy\} live=\{focusedLive\} liftName=\{focusedLift\} gating=\{gating\} night=\{night\} \/>/.test(runsView)],
     [true, true, true, true, true]);
   // T170 -> 1.1 T6: a trail's Edit opens the trail tool at it (editTrail) and names it; a pick or the tool closing clears it. A 1.0.x run area
   // has no Reshape any more (no hub path paints an area run), and nothing launches the Run tile from a row.
@@ -3305,9 +3305,41 @@ function run(srcDir) {
       [-1, 1150, -1]);
     const ev = (kind, minute) => ({ kind, minute, subject: en(0), name: "" });
     const evs = R.todayEvents(area(1, { events: [ev(2, 900), ev(0, 880), ev(9, 800), ev(1, 700), ev(5, 600)], moreEvents: 2 }));
-    eq("T-life.8 todayEvents: known kinds, newest first, at most 3, the rest counted with C#'s dropped ones",
-      [evs.rows.map((e) => e.minute), evs.more, R.todayEvents(null), R.todayEvents(area(1)).more, R.SKI_DAY_EVENTS_SHOWN],
-      [[900, 800, 700], 3, { rows: [], more: 0 }, 0, 3]);
+    eq("T-life.8 todayEvents: known kinds, newest first, all of them, only C#'s dropped ones counted",
+      [evs.rows.map((e) => e.minute), evs.more, R.todayEvents(null), R.todayEvents(area(1)).more, R.SKI_DAY_EVENTS_SHOWN, R.SKI_DAY_EVENTS_FIRST_PAGE],
+      [[900, 800, 700, 600], 2, { rows: [], more: 0 }, 0, 12, 3]);
+    const many = R.todayEvents(area(1, { events: Array.from({ length: 14 }, (_, i) => ev(2, 900 - i)), moreEvents: 1 }));
+    eq("T-life.8b todayEvents: past 12 rows the surplus is counted (14 sent + 1 dropped = 3 more)", [many.rows.length, many.more], [12, 3]);
+    // P2: at night the trail's detail leads with the night line; its snow line follows only when the snow would still keep it shut
+    const rl = (openState, snowPct, snowGap, snowEstimated) => ({ openState, snowPct, snowGap, snowEstimated });
+    eq("T-r201.1 nightSnowLineShown: open or unknown = no snow line; patchy, a gap, estimated, or closed under 60% = the line; closed at 60%+ waits for the morning check",
+      [R.nightSnowLineShown(undefined), R.nightSnowLineShown(rl(2, 100, 0, false)), R.nightSnowLineShown(rl(-1, -1, 0, false)), R.nightSnowLineShown(rl(1, 70, 0, false)),
+        R.nightSnowLineShown(rl(0, 78, 1, false)), R.nightSnowLineShown(rl(0, 100, 0, true)), R.nightSnowLineShown(rl(0, 45, 0, false)), R.nightSnowLineShown(rl(0, 78, 0, false)),
+        R.nightSnowLineShown(rl(0, 60, 0, false)), R.TRAIL_OPEN_SHARE_PCT],
+      [false, false, false, true, true, true, true, false, false, 60]);
+    {
+      const listSrc = fs.readFileSync(path.join(srcDir, "hub", "RunList.tsx"), "utf8"), viewSrc = fs.readFileSync(path.join(srcDir, "hub", "RunsView.tsx"), "utf8");
+      eq("T-r201.2 the night line is the status line's entry; the trail's state and tooltip take night; RunsView reads the lift state of the area",
+        [listSrc.includes("open: night ? nightLine : openLine"), listSrc.includes("HUB_FMT.statusLineNight"), listSrc.includes("trailState(p.row, p.live, p.gating, p.t, units, twelve, p.night)"),
+          viewSrc.includes('areaLifts(liftsOf(lifts, selected)') && viewSrc.includes('.kind === "night"') && viewSrc.includes("night={night}")],
+        [true, true, true, true]);
+    }
+    {
+      const rd = (f) => fs.readFileSync(path.join(srcDir, "hub", f), "utf8");
+      const scss = rd("hub.module.scss");
+      eq("T-r201.3 the status line drops the condition word, then the snow pair, before the sentence is cut (data-fit boxes, two frames)",
+        [rd("StatusBlock.tsx").includes("function useStatusDrop("), rd("StatusBlock.tsx").includes("condWord && drop < 1"), rd("StatusBlock.tsx").includes("{drop < 2 && <div data-fit"),
+          (rd("StatusBlock.tsx").match(/data-fit="1"/g) || []).length === 3],
+        [true, true, true, true]);
+      eq("T-r201.4 the scrolling views keep one right gutter on the body (the list adds none); the serving lift's name shrinks with a tooltip",
+        [rd("HubPanel.tsx").includes('(view === "runs" || view === "lifts") && styles.bodyScrolls'), /\.bodyScrolls \{\s*padding-right: 8rem;/.test(scss), /\.listAll \{\s*padding-right: 0rem;/.test(scss),
+          rd("RunList.tsx").includes("value={<div className={styles.infoValueName}>{liftName}</div>} tip={liftName}")],
+        [true, true, true, true]);
+      eq("T-r201.5 the picked run has a title row (marker, name in the title size, Edit); Close trail is the check box's label; the Events part breaks to page 2 past 3 events",
+        [rd("RunPropControls.tsx").includes("function DetailTitle("), /\.quickLineRow \{[^}]*font-size: var\(--fontSizeM\)/.test(scss), /\.quickLineText \{[^}]*font-weight: bold/.test(scss),
+          rd("RunPropControls.tsx").includes("label={t(HUB_LOC.trailClose)}"), rd("TodayCard.tsx").includes("events.rows.length > SKI_DAY_EVENTS_FIRST_PAGE && <div className={styles.pageBreak} />")],
+        [true, true, true, true, true]);
+    }
   }
 
   // T-seats: 1.1 T345b (contract 79, docs/research/1.1/T345-DESIGN.md): the Lodge seats fold, hubRules.seat* and the harness data.
@@ -3600,7 +3632,7 @@ function run(srcDir) {
         liftsTsx.includes("liftTool.active && editing === focusedId"), liftsTsx.includes("<LiftEditRow edit={edit} />"), ridersTsx.includes("<EditAct edit={edit}")],
       [true, true, true, true, true]);
     eq("T-r29.2 Closed: a check box (ToggleAct) that sends !row.closed",
-      [/<ToggleAct label=\{t\(HUB_LOC\.trailClosed\)\}[^]*?setTrailClosed\(row\.entity, !row\.closed\)/.test(propsTsx)], [true]);
+      [/<ToggleAct label=\{t\(HUB_LOC\.trailClose\)\}[^]*?setTrailClosed\(row\.entity, !row\.closed\)/.test(propsTsx)], [true]);
     eq("T-r29.3 a closed trail reads Closed: the row state, the tooltip line, the memo, the map's openState from C#",
       [listTsx.includes("const state = row.closed ? OPEN_STATE.Closed"), listTsx.includes("!!p.row.closed && p.t(HUB_LOC.trailClosed)"), listTsx.includes("sameFields(a, b, [\"row\", \"live\"])"),
         /mt\.OpenState = r\.Closed \? \(int\)RunOpenState\.Closed/.test(mapCs)],

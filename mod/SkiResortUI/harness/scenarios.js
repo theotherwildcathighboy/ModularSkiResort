@@ -1153,13 +1153,17 @@
     // Night: the lifts closed, the card still shows the day that ended (the ledger rolls at 05:00): the last ride 19:10, a stopped lift and
     // one the player closed (the base lifts and riders), and one event, powder at 05:12.
     S["Ash Flat (runs, lifts, problems), today night"] = ashWith({ skiDay: { ready: true, areas: [Object.assign({}, dayAsh, { events: [{ kind: 5, minute: 312, count: 0, subject: NULL, name: cn("Ash Flat") }], moreEvents: 0 }), dayEmpty(SIGN2)] } });
-    // Many events: the three newest and "9 more events today", the longest names.
+    // Many events: seven of the day's events (the card lists them all; the Events part is page 2), the longest names.
     S["Ash Flat (runs, lifts, problems), today many events"] = ashWith({ skiDay: { ready: true, areas: [Object.assign({}, dayAsh, {
       events: [
         { kind: 3, minute: 1002, count: 0, subject: E(203), name: cn("North Face") },
         { kind: 8, minute: 955, count: 0, subject: E(999), name: cn("Grand Mountain Hospitality Express Gondola") },
         { kind: 4, minute: 930, count: 0, subject: E(201), name: cn("Ash Flat Meadow") },
-      ], moreEvents: 9 }), dayEmpty(SIGN2)] } });
+        { kind: 1, minute: 905, count: 0, subject: E(301), name: cn("Meadow Quad") },
+        { kind: 2, minute: 880, count: 0, subject: E(301), name: cn("Meadow Quad") },
+        { kind: 5, minute: 640, count: 0, subject: NULL, name: cn("Ash Flat") },
+        { kind: 3, minute: 600, count: 0, subject: E(202), name: cn("Trail 2") },
+      ], moreEvents: 0 }), dayEmpty(SIGN2)] } });
     // 1.1 T354c (contract 88): mountain hazards in the hub. The base scenarios keep the switch off (no rows). Hazards: coverage 58 %, danger
     // Considerable, a trail held for avalanche control until 09:45 (Ash Flat Meadow), one closed for danger (Trail 2), one buried (North Face),
     // the three newest events (powder rush, control, a closed trail), and the problem row for the closed trail.

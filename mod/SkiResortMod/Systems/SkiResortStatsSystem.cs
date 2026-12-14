@@ -1917,9 +1917,11 @@ namespace SkiResortMod.Systems
                     ThinM = thinM,
                     ThinCount = thinCount,
                     IcyM = icyM,
-                    GunWhy = catTrack   // a track set to Off is not a gun run: no gun line
-                        ? (int)TrackGunWhyOf(row, bound && trackGunsOn)
-                        : (int)GunWhyOf(row.Entity, bound && row.Features.Snowmaking),
+                    GunWhy = TrailSnow?.ModelOf(row.Entity) is TrailSnowModel gunModel   // a trail reads its own snow model, not the polygon runs' gun state
+                        ? (int)TrailGunWhyOf(gunModel, bound && (catTrack ? trackGunsOn : row.Features.Snowmaking))
+                        : catTrack   // a track set to Off is not a gun run: no gun line
+                            ? (int)TrackGunWhyOf(row, bound && trackGunsOn)
+                            : (int)GunWhyOf(row.Entity, bound && row.Features.Snowmaking),
                 });
                 m_RunTops.Add(row.NodeTopPos);
                 if (!m_FrozenTrails.IsFrozenArea(row.Entity))
@@ -1928,6 +1930,14 @@ namespace SkiResortMod.Systems
                 m_RunHeights.Add(row.OutlineY);
                 m_RunAreas.Add(bound ? resort : -1);
             }
+        }
+
+        /// <summary>A trail's snow-gun line (HubRules.TrailGunWhyOf) from its snow model. The polygon runs' per-run gun state is never filled
+        /// for a trail, so reading it left the line on Waiting for good.</summary>
+        private RunGunWhy TrailGunWhyOf(TrailSnowModel model, bool gunRun)
+        {
+            return HubRules.TrailGunWhyOf(gunRun, m_SnowLine.IsSnowGatingEnabled(), TrailSnow.GunSeason, model.NaturalKnown,
+                                          TrailSnowRules.AnyMaking(model), model.ColdAreaM2 > 0f);
         }
 
         /// <summary>A cat track's snow-gun line. While the injection runs: its pack model (HubRules.TrackGunWhyOf: making, base reached or

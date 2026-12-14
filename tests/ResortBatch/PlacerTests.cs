@@ -584,6 +584,15 @@ namespace ResortBatch
             Check(HubRules.GunWhyOf(false, true, true, true, true, true) == RunGunWhy.None, w, "an unbound track: no row");
             Check(HubRules.GunWhyOf(true, false, true, true, true, true) == RunGunWhy.None, w, "snow rules off: no row");
 
+            // A trail's gun line reads its snow model: once its natural snow is read it never says Waiting.
+            Check(HubRules.TrailGunWhyOf(false, true, true, true, true, true) == RunGunWhy.None, w, "trail without guns: no line");
+            Check(HubRules.TrailGunWhyOf(true, false, true, true, true, true) == RunGunWhy.None, w, "trail, snow rules off: no line");
+            Check(HubRules.TrailGunWhyOf(true, true, false, true, true, true) == RunGunWhy.OutOfSeason, w, "trail out of season");
+            Check(HubRules.TrailGunWhyOf(true, true, true, false, false, false) == RunGunWhy.Waiting, w, "trail before its first natural read: Waiting");
+            Check(HubRules.TrailGunWhyOf(true, true, true, true, true, true) == RunGunWhy.Making, w, "trail, guns making: Making");
+            Check(HubRules.TrailGunWhyOf(true, true, true, true, false, true) == RunGunWhy.DepthReached, w, "trail, cold but not making: deep enough");
+            Check(HubRules.TrailGunWhyOf(true, true, true, true, false, false) == RunGunWhy.TooWarm, w, "trail, nothing cold: too warm");
+
             TrackGunLine();
             TrackBillModel();
         }
