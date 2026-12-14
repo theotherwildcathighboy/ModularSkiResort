@@ -115,8 +115,6 @@ function measure(
     `list=${heightOf(list, unit)} rows=${rows} scale=${scale}${px ? " px" : ` rem=${unit.toFixed(2)}px`}`;
 }
 
-/** Sends the layout once after the first layout. It sends again on every row-bucket change, and on a text scale / root font size /
- * viewport change while the panel is open. */
 /** The overflow of the Scrollable's content div (the content element's parent) in `unit`s. It gives -1 without that element.
  *  A negative difference (content shorter than the box) reads 0. */
 function overflowOf(content: Element | null | undefined, unit: number): number {
@@ -136,6 +134,8 @@ function measureV3(r: LayoutRefs, rows: number, view: string): string | null {
     `over=${overflowOf(r.content.current, unit)}`;
 }
 
+/** Sends the layout once after the first layout. It sends again on every row-bucket change, and on a text scale / root font size /
+ * viewport change while the panel is open. */
 export function useLayoutReport(r: LayoutRefs, rows: number, view: string): void {
   const key = `${view}|${rowBucket(rows)}`;
   const rowsRef = useRef(rows);

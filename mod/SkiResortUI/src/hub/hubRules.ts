@@ -947,8 +947,9 @@ export function priceFullWith(tolerance: number): number {
 /** The Options slider's step for the lift ticket price (C# SkiMoneyRules.TicketPriceStep). */
 export const PRICE_STEP = 5;
 
-/** A price as the Options slider stores it: clamped to 0-PRICE_MAX and snapped to the nearest PRICE_STEP (half up). Mirrors
- *  C# SkiMoneyRules.SnapTicketPrice, which C# applies to the setTicketPrice trigger. */
+/** The ticket price C# stores for a sent price (C# SkiMoneyRules.SnapTicketPrice, applied to the setAreaTicket and setTicketPrice
+ *  triggers): clamped to 0-PRICE_MAX and snapped to the nearest PRICE_STEP (half up). The hub sends PRICE_STOPS values, already on the
+ *  step, and does not call it: it is the mirror test-hub-rules T240 checks. */
 export function snapTicketPrice(price: number): number {
   const p = Math.min(PRICE_MAX, Math.max(0, Math.round(Number.isFinite(price) ? price : 0)));
   return Math.min(PRICE_MAX, Math.floor((p + PRICE_STEP / 2) / PRICE_STEP) * PRICE_STEP);
@@ -1399,8 +1400,6 @@ export function presaleShown(l: ResortLive | null): boolean {
 export function cityIncomeShown(l: ResortLive | null, _city: CityStats): boolean {
   return !!l && l.cityIncomeEst >= 0;
 }
-
-/** The tourism value line (contract 50). */
 
 /** "Tourist spending drawn" (Overview): the area's share of the game's TouristIncome statistic, the Money view's estimate row. That
  *  statistic is money tourists bring minus money they take home (HouseholdInitializeSystem :242, HouseholdMoveAwaySystem :173), so it
@@ -2061,7 +2060,6 @@ export function schoolClosedKey(why: ClosedWhy): SchoolClosedKey {
   return why === "convert" ? "schoolClosedConvert" : why === "noTrail" ? "schoolClosedNoTrail" : "schoolClosed";
 }
 
-/** The Overview line for the lodges the resort closed, by closedWhy (HUB_FMT key name). */
 /** The Lifts receipt's held-lifts part by closedWhy, with the school's reason words: "liftsMissingSeason" (HUB_FMT, "{N} off-season")
  *  in the off-season; in a closed winter the reason instead of the count (HUB_LOC): "liftsMissingConvert" (old runs wait) while the old
  *  runs wait for the conversion, "liftWhyNoTrail" (no open trail) otherwise. An old save in February read "4 off-season". */
@@ -2069,6 +2067,7 @@ export function liftsSeasonKey(why: ClosedWhy): "liftsMissingSeason" | "liftWhyN
   return why === "convert" ? "liftsMissingConvert" : why === "noTrail" ? "liftWhyNoTrail" : "liftsMissingSeason";
 }
 
+/** The Overview line for the lodges the resort closed, by closedWhy (HUB_FMT key name). */
 export function lodgesClosedKey(why: ClosedWhy): "lodgesOffSeason" | "lodgesOffSeasonNoTrail" | "lodgesOffSeasonConvert" {
   return why === "convert" ? "lodgesOffSeasonConvert" : why === "noTrail" ? "lodgesOffSeasonNoTrail" : "lodgesOffSeason";
 }

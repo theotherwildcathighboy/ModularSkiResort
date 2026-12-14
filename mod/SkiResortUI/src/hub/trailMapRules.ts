@@ -419,10 +419,10 @@ export function polyLength(pts: readonly number[], loop = false): number {
   return total;
 }
 
-/** A name's rank on the map. Lifts first (the skeleton a skier reads the map by), then trails by their length on the map (the long
- *  ones carry the map; a closed trail counts half), spot heights last. */
 /** The summit, base and peak heights are placed before every name (the names then keep off them). */
 export const SPOT_FIRST_PRIO = 1e9;
+/** A name's rank on the map. Lifts first (the skeleton a skier reads the map by), then trails by their length on the map (the long
+ *  ones carry the map; a closed trail counts half), spot heights last. */
 export function labelPriority(kind: "lift" | "trail" | "cat" | "spot", lengthU: number, closed = false): number {
   if (kind === "spot") return -1;
   const len = Math.max(0, lengthU);
@@ -499,8 +499,7 @@ export const DISC_FAR_COST = 1e5;
 export const DISC_SHARES: readonly number[] = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9, 0.05, 0.95];
 
 /** A placed label: the candidate index, its box's top-left corner and width, and the pin its leader line runs to (leader spots only). `disc`:
- *  the number alone in a disc on the line (the name did not fit; the legend lists "N Name"). */
-/** `halo`, a last-resort disc set over other labels (no free spot on its line was left): it carries a paper ring. */
+ *  the number alone in a disc on the line (the name did not fit; the legend lists "N Name"). `halo`: a last-resort disc set over other labels (no free spot on its line was left): it carries a paper ring. */
 export interface PlacedLabel { i: number; x: number; y: number; w: number; pin?: [number, number]; disc?: boolean; halo?: boolean }
 
 /** Whether the segment (x0, y0)-(x1, y1) crosses or lies in rectangle r (Liang-Barsky clipping). */

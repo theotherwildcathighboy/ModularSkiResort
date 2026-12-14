@@ -275,8 +275,7 @@ function bandTip(b: BandRow, factors: readonly ProblemRow[], live: ResortLive | 
   );
 }
 
-/** The tooltip body of a band row. */
-/** the cannot-reach tip names the dominant failure cause, the row's `detail` (C# SkiDayRules.ReachCause). 0 or unknown: the plain tip. */
+/** The cannot-reach tip names the dominant failure cause, the row's `detail` (C# SkiDayRules.ReachCause). 0 or unknown: the plain tip. */
 function reachTip(cause: number): LocEntry {
   switch (cause) {
     case REACH_CAUSE.NoRoute: return HUB_LOC.problemTipSkiDaysCannotReachNoRoute;
