@@ -243,6 +243,9 @@ Then to load:
 events on the page elements instead of OS input, so the game window can sit behind other windows and nobody's mouse is taken.
 `tools/loadcheck.ps1` uses them. The pause menu opens from the Gear button of the top-right group; `pause-menu-toggle` is the
 Advisor button, not the pause menu.
+A Steam dialog over the game (seen: a Steam Cloud IOException on a save) can leave the pause screen active with nothing drawn.
+`__dpause` then reads `game.activeScreen` 10 without the menu buttons and calls `game.setActiveScreen` 0, then 10, which draws the
+menu again (`__dpauseRedraw`, reply "blank pause menu redrawn"). `__dload` and `__dsave` go through `__dpause`.
 
 - `__dload(name)` answers the load dialogs until the bridge counts a new load (`status.preloads`), then replies
   `loading <name> yes <0|1> missing <n> started 1`, or `no save <name>` when the game does not list the file (see "A save copied into
@@ -852,6 +855,8 @@ What worked and what did not:
 - **Water on Lakeland.** The lake pump and the sewage outlet were refused at the west lake, and there is no groundwater west of the
   town. Groundwater pumps inside the town grid and an outlet on the north shore worked.
 - **Winter soak.** `node tools/testbridge/soak.mjs <label> <out dir> --climate <prefab>` runs one month at 8x on the climate's coldest date and writes the snowmaking bill, open run-hours and census (`gb-soak.md` plus one JSON per run). The date override freezes one instant (the fraction of a month is the time of day): the default is 12:00, `--hour 3` runs the leg at night, and every run records a night probe per season. It changes the city's climate and money: never save, and load the save again before the next climate.
+- **Soaks bring the game to the front.** An unfocused game runs 8x at about a quarter of the speed. `soak.mjs` and the `soak` step of
+  `sheet.mjs` run `focus-game.ps1` first (`focus-game.mjs`) and print its line. When the focus fails, the run goes on, only slower.
 - **Skipping months.** The bridge op `time` with `minutes` moves the clock: 1440 minutes is one month (one in-game day is one month).
   At 8x a month takes about 9 minutes. The date bar shows short month names ("Dec 2026"): a wait loop that looks for "December"
   never ends.

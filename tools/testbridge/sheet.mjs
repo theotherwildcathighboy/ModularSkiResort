@@ -36,6 +36,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lastExit, exitLine } from './game-exit.mjs';
+import { focusGame } from './focus-game.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CALL = path.join(here, 'bridge-call.mjs');
@@ -181,6 +182,7 @@ async function runStep(raw, no, depth) {
         }
         case 'soak': {
             const days = need(st, 'days'), speed = st.speed ?? 8, every = st.every ?? 30;
+            console.log('    ' + focusGame());   // the game in front: unfocused, 8x runs at about a quarter of the speed
             op({ op: 'sim', speed });
             const f0 = await frameIndex();
             const goal = f0 + Math.round(days * PER_DAY);
