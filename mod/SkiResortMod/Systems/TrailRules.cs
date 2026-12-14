@@ -350,7 +350,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Two trails' corridors touch when the walls are at most this far apart (m), edge to edge: the skiers' graph (a branch off a
-        /// trail, SkiRunGraphRules Split exits) and the signs (a loose fork, TrailSignRules) use this one constant.</summary>
+        /// trail, SkiRunGraphRules Split exits), the signs (a loose fork, TrailSignRules) and the trail tool's snap and stroke join
+        /// (TrailEditRules.TouchMarginM) use this one constant.</summary>
         public const float CorridorMarginM = 25f;
 
         /// <summary>A point of one trail (its start, full width <paramref name="otherWidthM"/> there) lies <paramref name="distanceM"/> from

@@ -120,7 +120,7 @@ namespace TrailBatch
             Check(!jb.Joined && q.Count == 2, "TB-SJ4", "a stroke from the end back up along the trail is a new piece, not a hairpin");
         }
 
-        // TB-SJ5: the join reach is the corridors touching: both half widths + 12 m; 1 m beyond does not join
+        // TB-SJ5: the join reach is the corridors touching: both half widths + 25 m; 1 m beyond does not join
         private static void StrokeJoinReach()
         {
             TrailShape first = TrailRules.Line(new float2(0f, 0f), new float2(0f, 300f), 30f);
@@ -129,8 +129,8 @@ namespace TrailBatch
             float2 dir = new float2(0f, -1f);   // out of a stroke heading +y, at its start
             StrokeJoin inReach = TrailStrokeJoinRules.Find(new float2(0f, 300f + reach - 0.5f), dir, 60f, pieces, -1);
             StrokeJoin beyond = TrailStrokeJoinRules.Find(new float2(0f, 300f + reach + 1f), dir, 60f, pieces, -1);
-            Check(Near(reach, 57f, 1e-4f) && inReach.Joined && !beyond.Joined, "TB-SJ5a",
-                  $"a start {reach - 0.5f:F1} m past the end joins, {reach + 1f:F1} m does not (reach {reach:F1} m = 15 + 30 + 12)");
+            Check(Near(reach, 70f, 1e-4f) && inReach.Joined && !beyond.Joined, "TB-SJ5a",
+                  $"a start {reach - 0.5f:F1} m past the end joins, {reach + 1f:F1} m does not (reach {reach:F1} m = 15 + 30 + 25)");
             StrokeJoin side = TrailStrokeJoinRules.Find(new float2(reach + 1f, 300f), dir, 60f, pieces, -1);
             Check(!side.Joined, "TB-SJ5b", "1 m beyond the reach beside the end does not join either");
         }
@@ -167,7 +167,7 @@ namespace TrailBatch
                   "a click (no shape) joins nothing and changes nothing");
         }
 
-        // TB-SJ9: P7 a stroke end snaps onto a trail its corridor touches (both half widths + 12 m); 1 m beyond does not
+        // TB-SJ9: P7 a stroke end snaps onto a trail its corridor touches (both half widths + 25 m); 1 m beyond does not
         private static void StrokeSnapTouch()
         {
             var none = new List<float2>();
@@ -175,7 +175,7 @@ namespace TrailBatch
             float reach = TrailEditRules.TouchReachM(30f, 20f);
             SnapPoint inReach = TrailEditRules.SnapStart(new float2(50f, 100f + reach - 0.5f), none, host, -1, 20f);
             SnapPoint beyond = TrailEditRules.SnapStart(new float2(50f, 100f + reach + 1f), none, host, -1, 20f);
-            Check(Near(reach, 37f, 1e-4f) && inReach.Kind == SnapKind.TrailSpine && Near(inReach.Pos.y, 100f, 1e-3f) && !beyond.Snapped, "TB-SJ9a",
+            Check(Near(reach, 50f, 1e-4f) && inReach.Kind == SnapKind.TrailSpine && Near(inReach.Pos.y, 100f, 1e-3f) && !beyond.Snapped, "TB-SJ9a",
                   $"a 20 m stroke start {reach - 0.5f:F1} m from a 30 m trail's spine joins it, {reach + 1f:F1} m does not ({inReach.Kind}, {beyond.Kind})");
             SnapPoint endIn = TrailEditRules.SnapEnd(new float2(-60f, 100f - reach + 0.5f), none, host, -1, 20f);
             SnapPoint endOut = TrailEditRules.SnapEnd(new float2(-60f, 100f - reach - 1f), none, host, -1, 20f);
@@ -195,7 +195,7 @@ namespace TrailBatch
                 raw.Add(new float3(x, 60f, 20f));   // then runs beside it, 60 m off the spine, for 120 m
             float2 last = raw[raw.Count - 1].xy;
             SnapPoint end = TrailEditRules.SnapEnd(last, new List<float2>(), host, -1, 20f);
-            Check(!end.Snapped, "TB-SJ10a", "60 m beside a 30 m track is beyond the reach of a 20 m stroke (37 m)");
+            Check(!end.Snapped, "TB-SJ10a", "60 m beside a 30 m track is beyond the reach of a 20 m stroke (50 m)");
             for (int i = 0; i < raw.Count; i++)
                 if (raw[i].y < 61f)
                     raw[i] = new float3(raw[i].x, 30f, 20f);   // the same stroke 30 m off the spine: within reach

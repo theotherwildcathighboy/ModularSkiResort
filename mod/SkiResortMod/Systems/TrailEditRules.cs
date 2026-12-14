@@ -93,8 +93,8 @@ namespace SkiResortMod.Systems
         /// <summary>A snap with no width of its own (the planner, the dev trigger) reaches another trail within half its width plus this.</summary>
         public const float SnapTrailMarginM = 4f;
         /// <summary>Corridors touch: an end within the other trail's half width + its own half width + this of the other's spine meets it.
-        /// The run graph counts the same gap as a branch exit, so what the tool joins the skiers can take.</summary>
-        public const float TouchMarginM = 12f;
+        /// The run graph and the signs use the same gap (TrailRules.CorridorMarginM), so what the tool joins the skiers can take.</summary>
+        public const float TouchMarginM = TrailRules.CorridorMarginM;
         /// <summary>A stroke end within this of another trail's start or end point snaps to that point (a chain) rather than the spine.</summary>
         public const float SnapEndM = 15f;
         /// <summary>A saved end within this of a target counts as snapped (rebuilt at load), and a junction needs its end within this of
