@@ -42,7 +42,7 @@ namespace SkiResortMod.Systems
         private EntityQuery m_StationQuery;
         private bool m_Pending;
         private int m_WaitFrames;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
 
         private readonly List<Entity> m_Stations = new List<Entity>();
         private readonly List<float3> m_Anchors = new List<float3>();
@@ -101,11 +101,7 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Pending = false;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(LvServiceBackfillSystem)} EXCEPTION - LV service backfill skipped. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(LvServiceBackfillSystem), " - LV service backfill skipped. Please report this stack", e);
             }
         }
 

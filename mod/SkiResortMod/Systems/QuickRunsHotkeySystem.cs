@@ -95,6 +95,6 @@ namespace SkiResortMod.Systems
         }
 
         private void Fail(Exception e) =>
-            m_State.Fail($"!!! {nameof(QuickRunsHotkeySystem)} EXCEPTION — Quick runs keys disabled until the next game load:\n{e}");
+            m_State.Fail(nameof(QuickRunsHotkeySystem), " — Quick runs keys disabled until the next game load", e);
     }
 }

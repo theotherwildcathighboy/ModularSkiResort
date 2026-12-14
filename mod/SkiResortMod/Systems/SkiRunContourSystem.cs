@@ -41,7 +41,7 @@ namespace SkiResortMod.Systems
 
         private bool m_Armed;
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
 
         /// <summary>Dev-tab line ("Ski Runs" tab, contour state): "off" / "overriding" / "latched (player had it on)" /
         /// "latched (player changed it)" / "DISABLED ...". A plain field written on transitions only.</summary>
@@ -69,7 +69,6 @@ namespace SkiResortMod.Systems
 
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_CachedPrefab = null;
             m_CachedIsRun = false;
             StateText = StateOff;
@@ -109,12 +108,7 @@ namespace SkiResortMod.Systems
                 m_Disabled = true;
                 SafeRelease("exception");
                 StateText = StateDisabled;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiRunContourSystem)} EXCEPTION — contour-line " +
-                                  $"override disabled until the next game load:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiRunContourSystem), " — contour-line override disabled until the next game load", e);
             }
         }
 

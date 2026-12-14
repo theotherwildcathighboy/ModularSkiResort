@@ -5,7 +5,7 @@
 // Runs at Modification4B: after SubObjectSystem (2B) and LaneSystem (4), before Game.Objects.SearchSystem and PreCulling (5).
 // It never throws into the game loop. The system leaves a chair with no matching cable sublane untouched.
 // LOG DISCIPLINE: silence must be impossible. Every way this system can fail or idle has a distinct log signature, once per load or per
-// change. There are no per-frame lines (see "Observability" below).
+// change. There are no per-frame lines (see "Observability" below). An exception writes its "!!!" line through ErrorLatch (once per load).
 // Engine notes: EngineNotes/ChairPinSystem.md
 
 using System;
@@ -230,7 +230,7 @@ namespace SkiResortMod.Systems
         private int m_FullPassRetries;     // frames a non-load pass stays armed while zero chairs match
         private string m_PendingPassLabel = "load pass"; // log label of the pending full pass
         private bool m_Disabled;           // tripped by the catch; re-armed per load
-        private bool m_ErrorLogged;        // one error with stack per load
+        private ErrorLatch m_Error;        // one error with stack per load
         private bool m_UpdateAliveLogged;  // one-time "[update] pass alive"
         private bool m_ZeroMatchLogged;    // one-time zero-prefab-match diagnostic
         private int m_WatchdogCountdown = WatchdogIntervalFrames;
@@ -388,7 +388,6 @@ namespace SkiResortMod.Systems
 
             // Re-arm per load. A tripped error does not kill the whole app run, and the one-time diagnostics fire again for each load.
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_UpdateAliveLogged = false;
             m_ZeroMatchLogged = false;
             m_WatchdogCountdown = WatchdogIntervalFrames;
@@ -613,12 +612,7 @@ namespace SkiResortMod.Systems
                 m_Disabled = true;
                 m_LastError = e.ToString();
                 m_DiagLastExit = "exception (see Last error)";
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(ChairPinSystem)} EXCEPTION — chair pinning disabled until " +
-                                  $"the next game load. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(ChairPinSystem), " — chair pinning disabled until the next game load. Please report this stack", e);
             }
         }
 

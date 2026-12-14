@@ -21,7 +21,8 @@ namespace SkiResortMod.Systems
     {
         private readonly ResortPlanSheet m_Sheet = new ResortPlanSheet();
         private ResortPlan m_SheetPlan;   // the published plan the rows came from (reference compare, one immutable snapshot per publish)
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
+        private bool m_Armed, m_Disabled;
+        private ErrorLatch m_Error;
         private LiftCensusSystem m_CensusSystem;
         private int m_HandSheetRev = -1, m_HandCensusRev = -1;   // the last sheet and census revisions the hand-built match looked at
         private string m_Notice;
@@ -44,7 +45,7 @@ namespace SkiResortMod.Systems
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
-            m_Disabled = m_ErrorLogged = false;
+            m_Disabled = false;
             m_Sheet.Clear("load");
             m_SheetPlan = null;
             ResetQueue();
@@ -258,12 +259,8 @@ namespace SkiResortMod.Systems
         private void Fail(Exception e, string where)
         {
             m_Disabled = true;
-            if (!m_ErrorLogged)
-            {
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(ResortLiftBuildSystem)} EXCEPTION in {where} — the planner's lift build is disabled until the next " +
-                              $"game load. Please report this stack:\n{e}");
-            }
+            m_Error.Fail(nameof(ResortLiftBuildSystem), $" in {where} — the planner's lift build is disabled until the next game load. " +
+                                                        "Please report this stack", e);
         }
     }
 }

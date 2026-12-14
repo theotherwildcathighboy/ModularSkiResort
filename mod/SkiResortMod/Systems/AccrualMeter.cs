@@ -188,6 +188,7 @@ namespace SkiResortMod.Systems
     internal sealed partial class AccrualMeter
     {
         private FoldedLog m_ChargeLog;
+        private ErrorLatch m_Error;
 
         private FoldedLog ChargeLog => m_ChargeLog ??= new FoldedLog(Tag + " [charge] ", "charge line(s)", LogWindowS,
             w => $"debit {w.Range(0, "F0")} per pass, rate {w.Range(1, "F0")}/month");
@@ -202,6 +203,13 @@ namespace SkiResortMod.Systems
                 return true;
             SetIdle(why);
             return false;
+        }
+
+        /// <summary>The owner system threw: Disable, and its "!!!" line once per load.</summary>
+        public void Fail(string tag, string consequence, Exception e)
+        {
+            Disable();
+            m_Error.Fail(tag, consequence, e);
         }
 
         public void SetIdle(string reason)

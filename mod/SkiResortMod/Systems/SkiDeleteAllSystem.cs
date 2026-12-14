@@ -57,7 +57,7 @@ namespace SkiResortMod.Systems
         private EntityQuery m_TrailQuery;
 
         private int m_Countdown;   // 0 = idle, 2 = tool reset this frame, 1 = delete this frame
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
 
         // Scratch, reused per run
         private readonly Dictionary<Entity, CatalogKind> m_TargetKinds = new Dictionary<Entity, CatalogKind>();
@@ -142,7 +142,6 @@ namespace SkiResortMod.Systems
             // A request never crosses a load
             s_Requested = false;
             m_Countdown = 0;
-            m_ErrorLogged = false;
         }
 
         protected override void OnUpdate()
@@ -172,12 +171,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Countdown = 0;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiDeleteAllSystem)} EXCEPTION — the delete stopped part way; whatever was marked is " +
-                                  "gone, the rest is untouched (press the button again to retry):\n" + e);
-                }
+                m_Error.Fail(nameof(SkiDeleteAllSystem), " — the delete stopped part way; whatever was marked is gone, the rest is " +
+                                                         "untouched (press the button again to retry)", e);
             }
         }
 

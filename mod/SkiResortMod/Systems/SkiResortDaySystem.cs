@@ -58,6 +58,7 @@ namespace SkiResortMod.Systems
         private SkiSnowReportSystem m_SnowReport;
 
         private bool m_Armed, m_Disabled, m_DayKnown, m_DaySinceLoad, m_MapBuilt;
+        private ErrorLatch m_Error;
         private uint m_LoadFrame;
         private long m_DayStart;
         /// <summary>the calendar (TimeSystem year + normalizedDate) when the ledger day began; NaN before Arm. A date jump rolls the day.</summary>
@@ -1044,8 +1045,8 @@ namespace SkiResortMod.Systems
                 return;
             m_Disabled = true;
             Revision++;
-            Mod.Log.Error($"!!! {nameof(SkiResortDaySystem)} EXCEPTION in {where} — the day ledger is off until the next load (the hub shows " +
-                          $"no day numbers; skiers, lifts and lessons are not affected; nothing is saved):\n{e}");
+            m_Error.Fail(nameof(SkiResortDaySystem), $" in {where} — the day ledger is off until the next load (the hub shows no day " +
+                                                     "numbers; skiers, lifts and lessons are not affected; nothing is saved)", e);
         }
 
         private void PassPercentiles(out double p99, out double max)

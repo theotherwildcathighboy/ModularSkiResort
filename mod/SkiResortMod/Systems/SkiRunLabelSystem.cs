@@ -118,7 +118,8 @@ namespace SkiResortMod.Systems
         private bool m_AreaPrefabIsRun;
 
         // Per-load state.
-        private bool m_Armed, m_Disabled, m_ErrorLogged, m_NoMaterialLogged;
+        private bool m_Armed, m_Disabled, m_NoMaterialLogged;
+        private ErrorLatch m_Error;
 
         /// <summary>Counters this load (dev tab, DUMP).</summary>
         public int Rebuilds, MeshBuilds, Draws;
@@ -170,7 +171,6 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             ReleaseAll();
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_NoMaterialLogged = false;
             m_AreaPrefabRef = null;
             m_AreaPrefabIsRun = false;
@@ -623,12 +623,8 @@ namespace SkiResortMod.Systems
         private void HandleException(Exception e)
         {
             m_Disabled = true;
-            if (!m_ErrorLogged)
-            {
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(SkiRunLabelSystem)} EXCEPTION — the run names on the hill are off until the next game load " +
-                              $"(everything else keeps working). Please report this stack:\n{e}");
-            }
+            m_Error.Fail(nameof(SkiRunLabelSystem), " — the run names on the hill are off until the next game load (everything else keeps " +
+                                                    "working). Please report this stack", e);
             try
             {
                 ReleaseAll();

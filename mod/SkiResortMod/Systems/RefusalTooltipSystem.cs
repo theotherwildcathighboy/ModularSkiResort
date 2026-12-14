@@ -21,7 +21,8 @@ namespace SkiResortMod.Systems
         private StationFacingRefusalSystem m_StationFacing;
         private StringTooltip m_PowerJoinLine;
         private StringTooltip m_StationFacingLine;
-        private bool m_PowerJoinDisabled, m_StationFacingDisabled;   // one latch per row: a throw in one row never silences the other
+        // One latch per row (tripped = that row is off until the next load): a throw in one row never silences the other
+        private ErrorLatch m_PowerJoinError, m_StationFacingError;
 
         protected override void OnCreate()
         {
@@ -38,7 +39,7 @@ namespace SkiResortMod.Systems
 
         protected override void OnUpdate()
         {
-            if (!m_PowerJoinDisabled)
+            if (!m_PowerJoinError.Tripped)
             {
                 try
                 {
@@ -47,11 +48,10 @@ namespace SkiResortMod.Systems
                 }
                 catch (Exception ex)
                 {
-                    m_PowerJoinDisabled = true;
-                    Fail("power-line refusal tooltip", ex);
+                    Fail(ref m_PowerJoinError, "power-line refusal tooltip", ex);
                 }
             }
-            if (!m_StationFacingDisabled)
+            if (!m_StationFacingError.Tripped)
             {
                 try
                 {
@@ -60,14 +60,12 @@ namespace SkiResortMod.Systems
                 }
                 catch (Exception ex)
                 {
-                    m_StationFacingDisabled = true;
-                    Fail("reversed-station tooltip", ex);
+                    Fail(ref m_StationFacingError, "reversed-station tooltip", ex);
                 }
             }
         }
 
-        private static void Fail(string what, Exception ex) =>
-            Mod.Log.Error($"!!! {nameof(RefusalTooltipSystem)} EXCEPTION — {what} disabled until the next game load (the refusal itself still " +
-                          $"works):\n{ex}");
+        private static void Fail(ref ErrorLatch latch, string what, Exception ex) =>
+            latch.Fail(nameof(RefusalTooltipSystem), $" — {what} disabled until the next game load (the refusal itself still works)", ex);
     }
 }

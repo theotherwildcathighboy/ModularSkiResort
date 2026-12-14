@@ -43,7 +43,8 @@ namespace SkiResortMod.Systems
         private LiftClearanceSystem m_Clearance;   // The problem check's low edges, for the disagreement line
         private readonly LiftTowerPlanner m_Planner = new LiftTowerPlanner();
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged, m_OffLogged;
+        private bool m_Armed, m_Disabled, m_OffLogged;
+        private ErrorLatch m_Error;
         private int m_Frame, m_LastQueueFrame;
         private readonly HashSet<uint> m_Seen = new HashSet<uint>();
         private readonly HashSet<EntityRef> m_StationNodes = new HashSet<EntityRef>();   // the last census build's station connection nodes
@@ -72,7 +73,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
-            m_Disabled = m_ErrorLogged = m_OffLogged = false;
+            m_Disabled = m_OffLogged = false;
             m_Frame = m_LastQueueFrame = 0;
             m_Seen.Clear();
             m_Pending.Clear();
@@ -201,12 +202,8 @@ namespace SkiResortMod.Systems
         {
             m_Disabled = true;
             m_Pending.Clear();
-            if (!m_ErrorLogged)
-            {
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(LiftTowerFitSystem)} EXCEPTION — lift lines are no longer fitted until the next game load " +
-                              $"(lines already fitted keep their towers). Please report this stack:\n{e}");
-            }
+            m_Error.Fail(nameof(LiftTowerFitSystem), " — lift lines are no longer fitted until the next game load (lines already fitted " +
+                                                     "keep their towers). Please report this stack", e);
         }
 
 

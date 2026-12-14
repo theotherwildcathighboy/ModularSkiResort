@@ -73,7 +73,7 @@ namespace SkiResortMod.Systems
             }
             catch (Exception e)
             {
-                m_State.Fail($"!!! {nameof(TrailHotkeySystem)} EXCEPTION, the trail tool key is off until the next load:\n{e}");
+                m_State.Fail(nameof(TrailHotkeySystem), ", the trail tool key is off until the next load", e);
             }
         }
     }

@@ -65,7 +65,6 @@ namespace SkiResortMod.Systems
         // PlayerMoney writes rare, and the elapsed-frame accrual keeps the amount exact at any cadence.
         private readonly AccrualMeter m_Meter = new AccrualMeter("Upkeep");
         private bool m_Disabled;
-        private bool m_ErrorLogged;
 
         // The split of each debit over the ski areas (engine notes, per-area booking). Carries per sign, reset per load
         private SkiGuestCounterSystem m_Counter;
@@ -131,7 +130,6 @@ namespace SkiResortMod.Systems
 
             m_Meter.Load(mode == GameMode.Game);   // its charge fold was flushed in OnGamePreload
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_SplitCarryOf.Clear();
             m_SplitCarryNotLinked = 0.0;
             m_LastSplitAreas = 0;
@@ -167,14 +165,7 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                m_Meter.Disable();
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiRunUpkeepSystem)} EXCEPTION — run upkeep " +
-                                  "disabled until the next game load. Please report this " +
-                                  $"stack:\n{e}");
-                }
+                m_Meter.Fail(nameof(SkiRunUpkeepSystem), " — run upkeep disabled until the next game load. Please report this stack", e);
             }
         }
 

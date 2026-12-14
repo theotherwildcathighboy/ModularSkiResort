@@ -122,7 +122,8 @@ namespace SkiResortMod.Systems
         private NativeList<ControlPoint> m_ControlPoints;
         private JobHandle m_EmitJob;
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
+        private bool m_Armed, m_Disabled;
+        private ErrorLatch m_Error;
         private int m_Frame, m_Serial;
         private PlacePhase m_Phase;
         private PlaceResult m_Result;
@@ -179,7 +180,7 @@ namespace SkiResortMod.Systems
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
-            m_Disabled = m_ErrorLogged = false;
+            m_Disabled = false;
             m_Phase = PlacePhase.Idle;
             m_Temp = Entity.Null;
             m_Current = null;
@@ -818,12 +819,8 @@ namespace SkiResortMod.Systems
         private void Fail(Exception e, string where)
         {
             m_Disabled = true;
-            if (!m_ErrorLogged)
-            {
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(StationPlaceToolSystem)} EXCEPTION in {where} — the station placer is disabled until the next game " +
-                              $"load. Please report this stack:\n{e}");
-            }
+            m_Error.Fail(nameof(StationPlaceToolSystem), $" in {where} — the station placer is disabled until the next game load. Please " +
+                                                         "report this stack", e);
         }
     }
 }

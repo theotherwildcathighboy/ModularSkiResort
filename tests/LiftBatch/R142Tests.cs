@@ -289,7 +289,7 @@ namespace LiftBatch
             s_Check(Regex.IsMatch(sys, @"m_Pending = mode == GameMode\.Game;"), W, "the pass is not armed per Game load");
             int pend = sys.IndexOf("m_Pending = false;", StringComparison.Ordinal), tr = sys.IndexOf("try", pend < 0 ? 0 : pend, StringComparison.Ordinal);
             s_Check(pend > 0 && tr > pend, W, "m_Pending is not cleared before the try (an exception must end the pass until the next load)");
-            s_Check(sys.Contains("Mod.Log.Error($\"!!! {nameof(LvStubMoveSystem)} EXCEPTION") && sys.Contains("catch (Exception e)"), W, "no one-shot !!! catch");
+            s_Check(sys.Contains("m_Error.Fail(nameof(LvStubMoveSystem), ") && sys.Contains("catch (Exception e)"), W, "no one-shot !!! catch (ErrorLatch)");
             s_Check(Regex.Matches(sys, @"Mod\.Log\.Info\(").Count == 2, W, "LvStubMoveSystem writes other Info lines than its created line and the load line");
             s_Check(!sys.Contains("AddComponent<Applied>") && !sys.Contains("DestroyEntity") && !sys.Contains("CreateEntity") &&
                     !sys.Contains("AddComponent<Deleted>"), W, "the pass must only write positions, curves and Updated");

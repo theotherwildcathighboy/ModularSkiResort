@@ -35,7 +35,8 @@ namespace SkiResortMod.Systems
 
         private SkiSyncSystem m_Sync;
         private OverlayRenderSystem m_Overlay;
-        private bool m_ErrorLogged;
+        private bool m_Disabled;   // for the rest of the process: the markers stay off until the game restarts
+        private ErrorLatch m_Error;
 
         protected override void OnCreate()
         {
@@ -46,7 +47,7 @@ namespace SkiResortMod.Systems
 
         protected override void OnUpdate()
         {
-            if (!m_Sync.CardOpen || m_ErrorLogged)
+            if (!m_Sync.CardOpen || m_Disabled)
                 return;
             try
             {
@@ -54,9 +55,9 @@ namespace SkiResortMod.Systems
             }
             catch (Exception e)
             {
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(SkiSyncOverlaySystem)} EXCEPTION — the Sync card's world markers are off until the game restarts. " +
-                              $"Please report this stack:\n{e}");
+                m_Disabled = true;
+                m_Error.Fail(nameof(SkiSyncOverlaySystem), " — the Sync card's world markers are off until the game restarts. Please report " +
+                                                            "this stack", e);
             }
         }
 

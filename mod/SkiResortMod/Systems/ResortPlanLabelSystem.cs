@@ -78,7 +78,8 @@ namespace SkiResortMod.Systems
         private ResortPlan m_BuiltFor;               // reference compare: m_Published is an immutable snapshot per publish
         private bool m_BuiltImperial;                // the unit setting the lift labels were written in: a change rebuilds
         private GradeScheme m_BuiltScheme;           // the run grading the group labels were colored in: a change rebuilds
-        private bool m_Armed, m_Disabled, m_ErrorLogged, m_NoMaterialLogged;
+        private bool m_Armed, m_Disabled, m_NoMaterialLogged;
+        private ErrorLatch m_Error;
         private int m_Dropped;                       // labels the cap refused in the last rebuild
 
         /// <summary>Counters this load (dev tab, DUMP).</summary>
@@ -113,7 +114,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             ReleaseAll();
-            m_Disabled = m_ErrorLogged = m_NoMaterialLogged = false;
+            m_Disabled = m_NoMaterialLogged = false;
             Rebuilds = MeshBuilds = 0;
             LastDrawn = 0;
             m_Armed = mode == GameMode.Game;
@@ -396,12 +397,8 @@ namespace SkiResortMod.Systems
         private void HandleException(Exception e)
         {
             m_Disabled = true;
-            if (!m_ErrorLogged)
-            {
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(ResortPlanLabelSystem)} EXCEPTION - the plan labels are off until the next game load " +
-                              $"(everything else keeps working). Please report this stack:\n{e}");
-            }
+            m_Error.Fail(nameof(ResortPlanLabelSystem), " - the plan labels are off until the next game load (everything else keeps " +
+                                                        "working). Please report this stack", e);
             try
             {
                 ReleaseAll();

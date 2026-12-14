@@ -48,6 +48,7 @@ namespace SkiResortMod.Systems
         private EntityQuery m_LineEdgeQuery;
         private EntityQuery m_TempNodeQuery;
 
+        private ErrorLatch m_Error;
         private bool m_Armed, m_Disabled;
         private PowerJoinEpisode m_Episode;
         // Reused per evaluation: the built lift-line edges (start, end), LineEnds' scratch and result, the Temp copies by original, and
@@ -125,8 +126,9 @@ namespace SkiResortMod.Systems
             {
                 m_Disabled = true;
                 RefusingNow = false;
-                Mod.Log.Error($"!!! {nameof(StationFacingRefusalSystem)} EXCEPTION — the reversed-station refusal is off until the next game " +
-                              $"load (a station can snap onto a line end facing away again). Please report this stack:\n{e}");
+                m_Error.Fail(nameof(StationFacingRefusalSystem), " — the reversed-station refusal is off until the next game load (a " +
+                                                                 "station can snap onto a line end facing away again). Please report this " +
+                                                                 "stack", e);
             }
         }
 

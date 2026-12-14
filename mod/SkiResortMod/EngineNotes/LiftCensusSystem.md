@@ -134,7 +134,7 @@ LastMovedRealtime is realtimeSinceStartup.
 This system follows these rules:
 - The "created" line.
 - One `LiftCensus [arm]` line per load (constants incl. RemovedLinesPerBuild, prefabs, first census counts).
-- m_Armed / m_Disabled / m_ErrorLogged reset per load.
+- m_Armed / m_Disabled reset per load.
 - Game mode only.
 - One-shot `!!! LiftCensusSystem EXCEPTION` that disables the census until the next load (ChairPinSystem is unaffected).
 

@@ -231,7 +231,7 @@ namespace SkiResortMod.Systems
         // Per-load state
         private bool m_Armed;
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
         private bool m_WasDemanded;
         private string m_RebuildRequest;
         private string m_SoonRequest;   // RequestRebuildSoon: waits out ClosedMinRebuildIntervalS; any rebuild answers it
@@ -627,7 +627,6 @@ namespace SkiResortMod.Systems
 
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_WasDemanded = false;
             m_RebuildRequest = null;
             m_SoonRequest = null;
@@ -1943,14 +1942,9 @@ namespace SkiResortMod.Systems
                 ServiceState = RatingServiceState.Failed;
                 RatingRevision++;
             }
-            if (!m_ErrorLogged)
-            {
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(SkiRunCatalogSystem)} EXCEPTION in {where} — the run list, resort links and " +
-                              "run ratings stop updating until the next game load (the hub keeps the last rows; the rating " +
-                              "service reports Failed: the attraction model stops waiting and runs that were not rated " +
-                              $"count 0):\n{e}");
-            }
+            m_Error.Fail(nameof(SkiRunCatalogSystem), $" in {where} — the run list, resort links and run ratings stop updating until the " +
+                                                      "next game load (the hub keeps the last rows; the rating service reports Failed: " +
+                                                      "the attraction model stops waiting and runs that were not rated count 0)", e);
         }
     }
 }

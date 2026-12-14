@@ -35,6 +35,7 @@ namespace SkiResortMod.Systems
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private EntityQuery m_TempEdgeQuery;
 
+        private ErrorLatch m_Error;
         private bool m_Armed, m_Disabled;
         private PowerJoinEpisode m_Episode;
         private readonly HashSet<Entity> m_LiftTempEnds = new HashSet<Entity>();     // reused; ends of lift-side Temp edges
@@ -91,8 +92,9 @@ namespace SkiResortMod.Systems
             {
                 m_Disabled = true;
                 RefusingNow = false;
-                Mod.Log.Error($"!!! {nameof(PowerJoinRefusalSystem)} EXCEPTION — the power-line join refusal is off until the next game " +
-                              $"load (a vanilla HV line can join a lift again, as in the unmodded game). Please report this stack:\n{e}");
+                m_Error.Fail(nameof(PowerJoinRefusalSystem), " — the power-line join refusal is off until the next game load (a vanilla " +
+                                                             "HV line can join a lift again, as in the unmodded game). Please report this " +
+                                                             "stack", e);
             }
         }
 

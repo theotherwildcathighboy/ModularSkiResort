@@ -73,7 +73,7 @@ GetBuffer(out deps), then deps.Complete() before writing (GetBuffer :603-634, Dr
 - "created" line.
 - One `Align: ARMED` line per load with every constant.
 - Game mode only.
-- m_Armed / m_Disabled / m_ErrorLogged per load.
+- m_Armed / m_Disabled per load.
 - One-shot `!!!` catch that disables the aid until the next load.
 - No per-frame managed allocation: queries are probed with IsEmptyIgnoreFilter, chunk arrays are Allocator.Temp, strings are built only
   for log lines.

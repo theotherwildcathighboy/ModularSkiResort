@@ -80,7 +80,8 @@ namespace SkiResortMod.Systems
         private LvMarkMode m_RowsMode;
         private Entity m_RowsSelected;
         private int m_LastScanFrame = int.MinValue;
-        private bool m_Game, m_Disabled, m_ErrorLogged;
+        private bool m_Game, m_Disabled;
+        private ErrorLatch m_Error;
         private readonly bool[] m_ModeLogged = new bool[4];
 
         /// <summary>This frame's mode and the counters (DUMP).</summary>
@@ -119,7 +120,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Game = mode == GameMode.Game;
-            m_Disabled = m_ErrorLogged = false;
+            m_Disabled = false;
             m_NetPrefabRef = m_ObjectPrefabRef = null;
             m_InfoviewRef = null;
             m_NetIsLv = m_InfoviewIsPower = false;
@@ -190,12 +191,8 @@ namespace SkiResortMod.Systems
             {
                 m_Disabled = true;
                 Mode = LvMarkMode.None;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(StationLvMarkerSystem)} EXCEPTION — the LV stub marker is off until the next game load " +
-                                  $"(power is unaffected). Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(StationLvMarkerSystem), " — the LV stub marker is off until the next game load (power is unaffected). " +
+                                                            "Please report this stack", e);
             }
         }
 

@@ -53,14 +53,14 @@ namespace SkiResortMod.Systems
         // Per-load state, reset at OnGameLoadingComplete.
         private bool m_Armed;
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
         private bool m_FirstTriggerLogged;
         private int m_UpdatesSinceLoad;
         private bool m_GuardLogged;
         private bool m_NameDisabled;      // the auto-name's own one-shot (binding keeps working)
-        private bool m_NameErrorLogged;
-        private bool m_NameStallLogged;   // the UIUpdate writer did not drain the queue
-        private bool m_PickErrorLogged;   // PickSignName's own one-shot line
+        private ErrorLatch m_NameError;
+        private ErrorLatch m_NameStall;   // the UIUpdate writer did not drain the queue
+        private ErrorLatch m_PickError;   // PickSignName's own one-shot line
 
         // The "Ski area N" template of the current pick and its cached formatter (the shared SkiResortAggregate.SmallestFreeOrdinal takes a
         // Func. OnCreate creates the one delegate).
@@ -145,14 +145,10 @@ namespace SkiResortMod.Systems
 
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_FirstTriggerLogged = false;
             m_UpdatesSinceLoad = 0;
             m_GuardLogged = false;
             m_NameDisabled = false;
-            m_NameErrorLogged = false;
-            m_NameStallLogged = false;
-            m_PickErrorLogged = false;
             m_PendingNameSigns.Clear();
             m_PendingNames.Clear();
             LastReason = "none";
@@ -185,10 +181,9 @@ namespace SkiResortMod.Systems
                 {
                     if (m_UpdatesSinceLoad < int.MaxValue)
                         m_UpdatesSinceLoad++;
-                    if (m_PendingNameSigns.Count > 0 && !m_NameStallLogged)
+                    // Engine notes "Written at UIUpdate": a name queued last frame and still here means the writer is not running.
+                    if (m_PendingNameSigns.Count > 0 && m_NameStall.Take())
                     {
-                        // Engine notes "Written at UIUpdate": the name was queued last frame and is still here, so the writer is not running.
-                        m_NameStallLogged = true;
                         Mod.Log.Error($"!!! Resort [name] {m_PendingNameSigns.Count} queued sign name(s) were not written by " +
                                       "SkiSignNameSystem (UIUpdate) — it is not running (not registered, or disabled by an " +
                                       "exception): new Welcome Signs stay unnamed this load (the hub shows its fallback label); " +
@@ -246,14 +241,9 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
+                if (m_Error.Fail(nameof(SkiRunBindTriggerSystem), " — bind on draw disabled until the next game load (the 64-frame sweep " +
+                                                                  "still binds)", e))
                     LastReason = "DISABLED by exception (see mod log)";
-                    Mod.Log.Error($"!!! {nameof(SkiRunBindTriggerSystem)} EXCEPTION — bind on " +
-                                  "draw disabled until the next game load (the 64-frame sweep " +
-                                  $"still binds):\n{e}");
-                }
             }
         }
 
@@ -318,13 +308,9 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_NameDisabled = true;
-                if (!m_NameErrorLogged)
-                {
-                    m_NameErrorLogged = true;
-                    Mod.Log.Error("!!! " + nameof(SkiRunBindTriggerSystem) + " EXCEPTION in the sign auto-name — new Welcome " +
-                                  "Signs stay unnamed until the next game load (the hub shows its fallback label; bind on " +
-                                  "draw keeps working):\n" + e);
-                }
+                m_NameError.Fail(nameof(SkiRunBindTriggerSystem), " in the sign auto-name — new Welcome Signs stay unnamed until the next " +
+                                                                  "game load (the hub shows its fallback label; bind on draw keeps " +
+                                                                  "working)", e);
             }
         }
 
@@ -371,12 +357,8 @@ namespace SkiResortMod.Systems
             }
             catch (Exception e)
             {
-                if (!m_PickErrorLogged)
-                {
-                    m_PickErrorLogged = true;
-                    Mod.Log.Error("!!! " + nameof(SkiRunBindTriggerSystem) + " EXCEPTION picking a sign name for a hub rename " +
-                                  "— the rename removes the name instead (the vanilla default shows):\n" + e);
-                }
+                m_PickError.Fail(nameof(SkiRunBindTriggerSystem), " picking a sign name for a hub rename — the rename removes the name " +
+                                                                  "instead (the vanilla default shows)", e);
                 return null;
             }
         }
@@ -433,13 +415,9 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_NameDisabled = true;
-                if (!m_NameErrorLogged)
-                {
-                    m_NameErrorLogged = true;
-                    Mod.Log.Error("!!! " + nameof(SkiRunBindTriggerSystem) + " EXCEPTION writing a sign auto-name — new Welcome " +
-                                  "Signs stay unnamed until the next game load (the hub shows its fallback label; bind on " +
-                                  "draw keeps working):\n" + e);
-                }
+                m_NameError.Fail(nameof(SkiRunBindTriggerSystem), " writing a sign auto-name — new Welcome Signs stay unnamed until the " +
+                                                                  "next game load (the hub shows its fallback label; bind on draw keeps " +
+                                                                  "working)", e);
             }
             finally
             {
@@ -512,7 +490,8 @@ namespace SkiResortMod.Systems
     public sealed partial class SkiSignNameSystem : GameSystemBase
     {
         private SkiRunBindTriggerSystem m_BindTrigger;
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
+        private bool m_Armed, m_Disabled;
+        private ErrorLatch m_Error;
 
         protected override void OnCreate()
         {
@@ -526,7 +505,6 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
             m_Disabled = false;
-            m_ErrorLogged = false;
             if (m_Armed)
                 SkiLog.Armed("SignName", "SignName: ARMED — writes the Welcome Sign auto-names queued by SkiRunBindTriggerSystem " +
                              "(ModificationEnd) through NameSystem.SetCustomName at UIUpdate, where EndFrameBarrier is allowed");
@@ -543,12 +521,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiSignNameSystem)} EXCEPTION — new Welcome Signs are no longer auto-named " +
-                                  $"until the next game load. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiSignNameSystem), " — new Welcome Signs are no longer auto-named until the next game load. Please " +
+                                                        "report this stack", e);
             }
         }
     }

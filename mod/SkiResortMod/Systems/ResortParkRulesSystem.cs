@@ -36,7 +36,8 @@ namespace SkiResortMod.Systems
 
         private readonly HashSet<Entity> m_OurPrefabs = new HashSet<Entity>();
         private readonly HashSet<Entity> m_DepotPrefabs = new HashSet<Entity>();
-        private bool m_Armed, m_Disabled, m_ErrorLogged, m_FirstPassLogged;
+        private bool m_Armed, m_Disabled, m_FirstPassLogged;
+        private ErrorLatch m_Error;
 
         // Counts for the DUMP / the first-pass line (this load).
         private int m_Passes, m_Buildings, m_Refilled, m_FactorsReset, m_LowMaintCleared, m_VisitorRemoved, m_CapacityRemoved, m_SeatsSet,
@@ -72,7 +73,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
-            m_Disabled = m_ErrorLogged = m_FirstPassLogged = false;
+            m_Disabled = m_FirstPassLogged = false;
             m_Passes = m_Buildings = m_Refilled = m_FactorsReset = m_LowMaintCleared = m_VisitorRemoved = m_CapacityRemoved = m_SeatsSet = 0;
             m_DepotLeisureDataRemoved = m_DepotLeisureTagRemoved = m_CostsSet = 0;
             m_OurPrefabs.Clear();
@@ -86,9 +87,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(ResortParkRulesSystem)} EXCEPTION at load - resort buildings keep the game's park rules this load " +
-                              $"(maintenance, visitor icons). Please report this stack:\n{e}");
+                m_Error.Fail(nameof(ResortParkRulesSystem), " at load - resort buildings keep the game's park rules this load (maintenance, " +
+                                                             "visitor icons). Please report this stack", e);
             }
         }
 
@@ -213,12 +213,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(ResortParkRulesSystem)} EXCEPTION - resort buildings fall back to the game's park rules " +
-                                  $"until the next load. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(ResortParkRulesSystem), " - resort buildings fall back to the game's park rules until the next load. " +
+                                                            "Please report this stack", e);
             }
         }
 

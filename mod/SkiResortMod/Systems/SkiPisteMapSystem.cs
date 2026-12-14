@@ -171,8 +171,8 @@ namespace SkiResortMod.Systems
         private string m_LastBuildWhy = "-";
         private float m_LastWidthScale = 1f;
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged, m_FirstBuildLogged, m_TruncLogged, m_SlowDrawLogged,
-            m_SlowBuildLogged, m_CostLogged;
+        private bool m_Armed, m_Disabled, m_FirstBuildLogged, m_TruncLogged, m_SlowDrawLogged, m_SlowBuildLogged, m_CostLogged;
+        private ErrorLatch m_Error;
         private static bool s_FirstDrawDone;   // per PROCESS (the JIT of Schedule<PisteDrawJob> is paid once)
 
         /// <summary>The glade tool or the Quick runs tool is open, or the cat track tool is in Delete mode: the map hides. Their overlays use
@@ -281,7 +281,6 @@ namespace SkiResortMod.Systems
                 Mod.Log.Error($"!!! {nameof(SkiPisteMapSystem)} EXCEPTION completing the draw job at load:\n{e}");
             }
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_WasVisible = false;
             m_BuiltShown = Entity.Null;
             m_BuiltArea = "-";
@@ -625,12 +624,8 @@ namespace SkiResortMod.Systems
             {
                 // already in the failure path. The "!!!" line carries the cause
             }
-            if (!m_ErrorLogged)
-            {
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(SkiPisteMapSystem)} EXCEPTION — the piste map is off until the next game load (the " +
-                              $"hub keeps working). Please report this stack:\n{e}");
-            }
+            m_Error.Fail(nameof(SkiPisteMapSystem), " — the piste map is off until the next game load (the hub keeps working). Please " +
+                                                    "report this stack", e);
         }
     }
 }

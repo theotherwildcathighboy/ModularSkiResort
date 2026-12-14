@@ -38,7 +38,7 @@ namespace SkiResortMod.Systems
         // Per-load state: reset and re-armed at OnGameLoadingComplete.
         private bool m_Armed;
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
         private int m_BridgedCount;
 
         // Corner stop: every EdgePlacement entry of our run prefabs, its chance recorded before the first write (session cache: prefab
@@ -115,7 +115,6 @@ namespace SkiResortMod.Systems
 
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_BridgedCount = 0;
             m_FullScanDue = true;
 
@@ -146,13 +145,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiRunPropSystem)} EXCEPTION during load setup — " +
-                                  "bridge disabled until the next game load. Please " +
-                                  $"report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiRunPropSystem), " during load setup — bridge disabled until the next game load. Please report this " +
+                                                       "stack", e);
             }
 
             // After the bridge's setup (ResolveRunPrefabs found the run prefabs by name), in its own try/catch, so neither catch stops the
@@ -247,13 +241,7 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiRunPropSystem)} EXCEPTION — " +
-                                  "bridge disabled until the next game load. Please report " +
-                                  $"this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiRunPropSystem), " — bridge disabled until the next game load. Please report this stack", e);
             }
         }
 

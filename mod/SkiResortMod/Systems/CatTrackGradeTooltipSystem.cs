@@ -19,7 +19,7 @@ namespace SkiResortMod.Systems
         private CatTrackGradeToolSystem m_Tool;
         private StringTooltip m_Prompt, m_Mode, m_Notice, m_Plan, m_Guard, m_Bank, m_Check;
         private string m_LastPrompt, m_LastMode, m_LastNotice, m_LastPlan, m_LastGuard, m_LastBank, m_LastCheck, m_LoggedPrompt;
-        private bool m_Disabled;
+        private ErrorLatch m_Error;   // tripped = off until the next load
 
         protected override void OnCreate()
         {
@@ -37,7 +37,7 @@ namespace SkiResortMod.Systems
 
         protected override void OnUpdate()
         {
-            if (m_Disabled || !m_Tool.IsActive)
+            if (m_Error.Tripped || !m_Tool.IsActive)
             {
                 m_LoggedPrompt = null;
                 return;
@@ -76,8 +76,7 @@ namespace SkiResortMod.Systems
             }
             catch (Exception ex)
             {
-                m_Disabled = true;
-                Mod.Log.Error($"!!! {nameof(CatTrackGradeTooltipSystem)} EXCEPTION — grading tooltip disabled until the next game load:\n{ex}");
+                m_Error.Fail(nameof(CatTrackGradeTooltipSystem), " — grading tooltip disabled until the next game load", ex);
             }
         }
 

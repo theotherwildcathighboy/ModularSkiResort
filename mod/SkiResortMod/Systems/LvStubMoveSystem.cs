@@ -41,7 +41,8 @@ namespace SkiResortMod.Systems
     {
         private PrefabSystem m_PrefabSystem;
         private EntityQuery m_StationQuery;
-        private bool m_Pending, m_ErrorLogged;
+        private bool m_Pending;
+        private ErrorLatch m_Error;
 
         private readonly Dictionary<Entity, bool> m_IsFgBase = new Dictionary<Entity, bool>();
         private readonly Dictionary<Entity, float3> m_Moved = new Dictionary<Entity, float3>();
@@ -80,7 +81,6 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Pending = mode == GameMode.Game;
-            m_ErrorLogged = false;
             m_IsFgBase.Clear();
         }
 
@@ -99,11 +99,7 @@ namespace SkiResortMod.Systems
             }
             catch (Exception e)
             {
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(LvStubMoveSystem)} EXCEPTION - the FG LV stub move is off until the next load. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(LvStubMoveSystem), " - the FG LV stub move is off until the next load. Please report this stack", e);
             }
             finally
             {

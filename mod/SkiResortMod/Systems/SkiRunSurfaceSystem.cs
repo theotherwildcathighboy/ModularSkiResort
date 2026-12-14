@@ -60,7 +60,7 @@ namespace SkiResortMod.Systems
 
         private bool m_Armed;
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
         private int m_LastByte = -1;
         private int m_LastAreaCount = -1;
 
@@ -150,7 +150,6 @@ namespace SkiResortMod.Systems
 
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_LastByte = -1;
             m_LastAreaCount = -1;
             m_PassLog.Reset();   // flushed in OnGamePreload. Nothing carries over
@@ -180,13 +179,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiRunSurfaceSystem)} EXCEPTION during load " +
-                                  "setup — prop snow sync disabled until the next game load. " +
-                                  $"Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiRunSurfaceSystem), " during load setup — prop snow sync disabled until the next game load. Please " +
+                                                          "report this stack", e);
             }
         }
 
@@ -268,13 +262,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiRunSurfaceSystem)} EXCEPTION — prop snow " +
-                                  "sync disabled until the next game load. Please report this " +
-                                  $"stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiRunSurfaceSystem), " — prop snow sync disabled until the next game load. Please report this " +
+                                                          "stack", e);
             }
         }
 

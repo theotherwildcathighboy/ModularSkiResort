@@ -80,6 +80,7 @@ namespace SkiResortMod.Systems
         private SkiDarkSignalSystem m_Dark;
 
         private bool m_Game, m_Armed, m_Failed, m_Resolved, m_HaveNight, m_LastNight;
+        private ErrorLatch m_Error;
         private readonly Dictionary<string, PrefabInfo> m_PrefabByName = new Dictionary<string, PrefabInfo>();
         private readonly Dictionary<Entity, Standing> m_Standing = new Dictionary<Entity, Standing>();
         private readonly HashSet<Entity> m_Seen = new HashSet<Entity>();
@@ -211,8 +212,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Failed = true;
-                Mod.Log.Error($"!!! {nameof(ParkFeatureSystem)} EXCEPTION: terrain park features are off until the next load (the saved parks " +
-                              $"are untouched). Please report this stack:\n{e}");
+                m_Error.Fail(nameof(ParkFeatureSystem), ": terrain park features are off until the next load (the saved parks are " +
+                                                        "untouched). Please report this stack", e);
                 try
                 {
                     foreach (Standing s in m_Standing.Values)

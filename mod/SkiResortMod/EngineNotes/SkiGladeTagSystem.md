@@ -80,7 +80,7 @@ the spot.
 
 - Game mode only.
 - One ARMED line per load (it lists the layout version, PlanGeneration and the layer/variant constants).
-- m_Armed/m_Disabled/m_ErrorLogged and the warn-once flags reset in OnGameLoadingComplete.
+- m_Armed/m_Disabled and the warn-once flags reset in OnGameLoadingComplete.
 - One-shot "!!!" catch that disables tagging until the next load (the tool keeps planting, and those trees are simply untagged, i.e. plain trees).
 - No managed allocation outside Apply frames (OnUpdate returns on the guards first).
 

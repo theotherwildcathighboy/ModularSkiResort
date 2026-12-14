@@ -22,7 +22,7 @@ namespace SkiResortMod.Systems
         private StringTooltip m_Prompt, m_Notice, m_Plan, m_Hover;
         private LocalizedString m_LastPrompt, m_LastNotice, m_LastPlan, m_LastHover;
         private string m_LoggedPrompt;
-        private bool m_Disabled;
+        private ErrorLatch m_Error;   // tripped = off until the next load
 
         protected override void OnCreate()
         {
@@ -37,7 +37,7 @@ namespace SkiResortMod.Systems
 
         protected override void OnUpdate()
         {
-            if (m_Disabled || !m_Tool.IsActive)
+            if (m_Error.Tripped || !m_Tool.IsActive)
             {
                 m_LoggedPrompt = null;
                 return;
@@ -69,8 +69,7 @@ namespace SkiResortMod.Systems
             }
             catch (Exception ex)
             {
-                m_Disabled = true;
-                Mod.Log.Error($"!!! {nameof(LiftLineTooltipSystem)} EXCEPTION — lift-line tooltip disabled until the next game load:\n{ex}");
+                m_Error.Fail(nameof(LiftLineTooltipSystem), " — lift-line tooltip disabled until the next game load", ex);
             }
         }
 

@@ -52,7 +52,8 @@ namespace SkiResortMod.Systems
         private CitySystem m_CitySystem;
         private EntityQuery m_MergedQuery;
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
+        private bool m_Armed, m_Disabled;
+        private ErrorLatch m_Error;
         private bool m_ChargeFrameValid;
         private uint m_LastChargeFrame;
         private double m_Carry;
@@ -100,7 +101,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
-            m_Disabled = m_ErrorLogged = false;
+            m_Disabled = false;
             m_ChargeFrameValid = false;
             m_Carry = 0.0;
             m_SerialsKnown = false;
@@ -141,11 +142,7 @@ namespace SkiResortMod.Systems
             {
                 m_Disabled = true;
                 MonthlyRate = 0;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiMergeSystem)} EXCEPTION - merge billing disabled until the next game load. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiMergeSystem), " - merge billing disabled until the next game load. Please report this stack", e);
             }
         }
 

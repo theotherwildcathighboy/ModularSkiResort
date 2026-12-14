@@ -40,7 +40,8 @@ namespace SkiResortMod.Systems
         private readonly List<int> m_Seats = new List<int>(8);
         private readonly List<string> m_Names = new List<string>(8);
         private JobHandle m_Handle;
-        private bool m_InFlight, m_HasRefresh, m_ArmedLogged, m_FirstLogged, m_ErrorLogged;
+        private bool m_InFlight, m_HasRefresh, m_ArmedLogged, m_FirstLogged;
+        private ErrorLatch m_Error;
         private int m_KeepPermille, m_EmptyRefreshes;
 
         // ---- the lunch break ----
@@ -204,11 +205,8 @@ namespace SkiResortMod.Systems
             }
             catch (Exception e)
             {
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
+                if (m_Error.Take())
                     Mod.Log.Error($"!!! {nameof(SkiDayLunchShareSystem)} EXCEPTION - paused seat read skipped (logged once per load): {e}");
-                }
             }
             return read;
         }
@@ -495,11 +493,8 @@ namespace SkiResortMod.Systems
             }
             catch (Exception e)
             {
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
+                if (m_Error.Take())
                     Mod.Log.Error($"!!! {nameof(SkiDayLunchShareSystem)} EXCEPTION - lunch share paused this pass (logged once per load): {e}");
-                }
             }
         }
 

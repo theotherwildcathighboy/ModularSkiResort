@@ -43,12 +43,12 @@ namespace SkiResortMod.Systems
     {
         public bool Armed;
         public bool Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
         private int m_Probe;
 
         public void Reset()
         {
-            Armed = Disabled = m_ErrorLogged = false;
+            Armed = Disabled = false;
             m_Probe = -1;
         }
 
@@ -70,15 +70,11 @@ namespace SkiResortMod.Systems
                              "load (probable key conflict with a vanilla action, InputConflictResolution.cs:138-198) — rebind it");
         }
 
-        /// <summary>Disables the keys until the next load; the error line is written once (true when this call wrote it).</summary>
-        public bool Fail(string text)
+        /// <summary>Disables the keys until the next load; the error line is written once per load (true when this call wrote it).</summary>
+        public bool Fail(string tag, string consequence, Exception e)
         {
             Disabled = true;
-            if (m_ErrorLogged)
-                return false;
-            m_ErrorLogged = true;
-            Mod.Log.Error(text);
-            return true;
+            return m_Error.Fail(tag, consequence, e);
         }
     }
 }

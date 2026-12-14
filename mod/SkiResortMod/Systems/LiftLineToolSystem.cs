@@ -139,7 +139,8 @@ namespace SkiResortMod.Systems
             public LiftTypeDef Type;
         }
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
+        private bool m_Armed, m_Disabled;
+        private ErrorLatch m_Error;
         private ToolState m_State;
         private LiftLineEdit m_Edit;
         private LiftPlanDraw m_Draw;
@@ -214,7 +215,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = false;
-            m_Disabled = m_ErrorLogged = false;
+            m_Disabled = false;
             ToolLines.Clear();
             m_CompositionChecked.Clear();
             Reset("load");
@@ -2476,12 +2477,8 @@ namespace SkiResortMod.Systems
         private void Fail(Exception e, string where)
         {
             m_Disabled = true;
-            if (!m_ErrorLogged)
-            {
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(LiftLineToolSystem)} EXCEPTION in {where} — the lift-line tool is disabled until the next " +
-                              $"game load (the vanilla net tool still works). Please report this stack:\n{e}");
-            }
+            m_Error.Fail(nameof(LiftLineToolSystem), $" in {where} — the lift-line tool is disabled until the next game load (the vanilla " +
+                                                     "net tool still works). Please report this stack", e);
         }
 
     }

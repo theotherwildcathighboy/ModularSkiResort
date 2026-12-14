@@ -76,7 +76,8 @@ namespace SkiResortMod.Systems
         private EntityQuery m_Buildings, m_Edges, m_Areas;
         private EntityArchetype m_PartsEvent;
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged, m_IntakeDone, m_AssetsLogged;
+        private bool m_Armed, m_Disabled, m_IntakeDone, m_AssetsLogged;
+        private ErrorLatch m_Error;
         private int m_Frame, m_IntakeAt, m_Revision, m_HoldLogged;
         private readonly List<Entity> m_Intake = new List<Entity>(256);
         private readonly List<Item> m_Items = new List<Item>(32);
@@ -170,7 +171,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
-            m_Disabled = m_ErrorLogged = m_IntakeDone = m_AssetsLogged = false;
+            m_Disabled = m_IntakeDone = m_AssetsLogged = false;
             m_Frame = m_IntakeAt = m_HoldLogged = 0;
             m_RunDone = m_RunFailed = m_RunTotal = 0;
             m_Intake.Clear();
@@ -201,12 +202,8 @@ namespace SkiResortMod.Systems
                 m_Disabled = true;
                 m_Queue.Clear();
                 m_Revision++;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiSyncSystem)} EXCEPTION — Sync Resort is off until the next load (nothing else changes). " +
-                                  $"Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiSyncSystem), " — Sync Resort is off until the next load (nothing else changes). Please report this " +
+                                                    "stack", e);
             }
         }
 

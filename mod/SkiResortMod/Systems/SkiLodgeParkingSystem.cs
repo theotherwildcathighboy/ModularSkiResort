@@ -157,7 +157,8 @@ namespace SkiResortMod.Systems
         private readonly FoldedLog m_CensusLog = new FoldedLog("Parking [census] ", "change(s)", Tuning.LogWindowS,
             w => $"spaces {w.Range(0, "F0")}");
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged, m_Idle;
+        private bool m_Armed, m_Disabled, m_Idle;
+        private ErrorLatch m_Error;
         private int m_LastRev = int.MinValue, m_LastSig = int.MinValue;
         private int m_TicksSince, m_SigTicks;
         private int m_Censuses, m_Revision;
@@ -379,7 +380,6 @@ namespace SkiResortMod.Systems
             m_InFlight = false;
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_Idle = false;
             m_LastRev = int.MinValue;
             m_LastSig = int.MinValue;
@@ -530,12 +530,8 @@ namespace SkiResortMod.Systems
                 m_ByLodge.Clear();
                 m_Order.Clear();
                 m_Revision++;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiLodgeParkingSystem)} EXCEPTION — the lodge parking census is disabled until " +
-                                  $"the next game load (hub row 21 stays empty). Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiLodgeParkingSystem), " — the lodge parking census is disabled until the next game load (hub row 21 " +
+                                                            "stays empty). Please report this stack", e);
             }
         }
 

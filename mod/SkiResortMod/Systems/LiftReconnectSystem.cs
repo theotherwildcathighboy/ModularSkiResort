@@ -61,7 +61,7 @@ namespace SkiResortMod.Systems
         private long m_Frame;
         private bool m_Armed;
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
 
         /// <summary>Dev counters: episodes open now / lines written this load</summary>
         internal int OpenEpisodes => m_Episodes.OpenCount;
@@ -114,7 +114,6 @@ namespace SkiResortMod.Systems
             m_Frame = 0;
             EpisodeLines = 0;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_Armed = mode == GameMode.Game || mode == GameMode.Editor;
             if (!m_Armed)
                 return;
@@ -158,12 +157,7 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(LiftReconnectSystem)} EXCEPTION — reconnection disabled until " +
-                                  $"the next game load. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(LiftReconnectSystem), " — reconnection disabled until the next game load. Please report this stack", e);
                 try
                 {
                     FlushEpisodes("exception", lookupNames: false);

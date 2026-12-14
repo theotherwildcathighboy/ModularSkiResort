@@ -334,7 +334,8 @@ namespace SkiResortMod.Systems
         private readonly Entity[] m_Runs = new Entity[4];
         private int m_RunCount;
         private bool m_FlagsMatch;                    // RunOutlineRules' mirrors equal the game's enums (OnCreate)
-        private bool m_Armed, m_Disabled, m_ErrorLogged, m_CostLogged, m_SlowDrawLogged;
+        private bool m_Armed, m_Disabled, m_CostLogged, m_SlowDrawLogged;
+        private ErrorLatch m_Error;
         private int m_DrawnSize = -1;                 // the size of the last draw (a change logs at the next draw)
 
         // Per-load counters and timings (cost line).
@@ -483,7 +484,6 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_CostLogged = false;
             m_SlowDrawLogged = false;
             m_RunCount = 0;
@@ -719,12 +719,8 @@ namespace SkiResortMod.Systems
         private void Fail(Exception e)
         {
             m_Disabled = true;
-            if (!m_ErrorLogged)
-            {
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(SkiRunOutlineSystem)} EXCEPTION — our run outline is off until the next game " +
-                              $"load (the game's thin outline remains). Please report this stack:\n{e}");
-            }
+            m_Error.Fail(nameof(SkiRunOutlineSystem), " — our run outline is off until the next game load (the game's thin outline " +
+                                                      "remains). Please report this stack", e);
         }
     }
 }

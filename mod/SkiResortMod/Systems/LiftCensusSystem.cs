@@ -119,7 +119,8 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, uint> m_PendingSince = new Dictionary<Entity, uint>();
         private Game.Simulation.SimulationSystem m_Simulation;                                      // frameIndex (SimulationSystem.cs:68)
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
+        private bool m_Armed, m_Disabled;
+        private ErrorLatch m_Error;
         private string m_LastError;
 
         /// <summary>Increases by one whenever the row content changed (LiftCensus.Revision).</summary>
@@ -824,7 +825,6 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_LastError = null;
             m_Census.Reset();
             m_Frame = 0;
@@ -957,13 +957,8 @@ namespace SkiResortMod.Systems
                 m_Disabled = true;
                 m_LastError = e.ToString();
                 m_ParkQueue.Clear();
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(LiftCensusSystem)} EXCEPTION — lift census, section logs and park " +
-                                  $"disabled until the next game load (chairs keep moving: ChairPinSystem is unaffected). " +
-                                  $"Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(LiftCensusSystem), " — lift census, section logs and park disabled until the next game load (chairs " +
+                                                       "keep moving: ChairPinSystem is unaffected). Please report this stack", e);
             }
             finally
             {
@@ -2079,7 +2074,8 @@ namespace SkiResortMod.Systems
         private LiftCensusSystem m_Census;
         private EndFrameBarrier m_EndFrameBarrier;
         private EntityArchetype m_EventArchetype;
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
+        private bool m_Armed, m_Disabled;
+        private ErrorLatch m_Error;
 
         /// <summary>Events created this load (dev tab).</summary>
         public int EventsCreated;
@@ -2098,7 +2094,6 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
             m_Disabled = false;
-            m_ErrorLogged = false;
             EventsCreated = 0;
             if (m_Armed)
                 SkiLog.Armed("LiftPark", "LiftPark: ARMED — parks the chairs of an opened lift: one {Event, SubObjectsUpdated} entity per " +
@@ -2132,12 +2127,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(LiftParkSystem)} EXCEPTION — chairs of opened lifts are no longer parked " +
-                                  $"until the next game load. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(LiftParkSystem), " — chairs of opened lifts are no longer parked until the next game load. Please " +
+                                                     "report this stack", e);
             }
         }
     }

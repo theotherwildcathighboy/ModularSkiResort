@@ -51,7 +51,7 @@ namespace SkiResortMod.Systems
 
         private bool m_Armed;
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
         private bool m_HaveFlag;
         private bool m_LastNight, m_LastFloods;
         private int m_SettleRemaining;
@@ -104,7 +104,6 @@ namespace SkiResortMod.Systems
 
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_HaveFlag = false;
             m_SettleRemaining = 0;
             m_IsFlood.Clear();
@@ -132,13 +131,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiNightLightSystem)} EXCEPTION during load " +
-                                  "setup — night-light refresh disabled until the next game " +
-                                  $"load. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiNightLightSystem), " during load setup — night-light refresh disabled until the next game load. " +
+                                                          "Please report this stack", e);
             }
         }
 
@@ -187,13 +181,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiNightLightSystem)} EXCEPTION — night-light " +
-                                  "refresh disabled until the next game load. Please report " +
-                                  $"this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiNightLightSystem), " — night-light refresh disabled until the next game load. Please report this " +
+                                                          "stack", e);
             }
         }
 

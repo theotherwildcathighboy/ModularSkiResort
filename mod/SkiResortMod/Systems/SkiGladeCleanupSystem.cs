@@ -51,7 +51,7 @@ namespace SkiResortMod.Systems
         // Per-load state, reset and re-armed at OnGameLoadingComplete
         private bool m_Armed;
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
         private bool m_LoadSweepPending;
 
         /// <summary>Last cascade / sweep line (plain field, dev-tab safe at 10 Hz).</summary>
@@ -120,7 +120,6 @@ namespace SkiResortMod.Systems
 
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_LoadSweepPending = false;
             LastCensus = "nothing yet";
             MembersAtLoad = -1;
@@ -155,13 +154,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiGladeCleanupSystem)} EXCEPTION during load " +
-                                  $"setup — member-tree cascade disabled until the next game " +
-                                  $"load:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiGladeCleanupSystem), " during load setup — member-tree cascade disabled until the next game " +
+                                                            "load", e);
             }
         }
 
@@ -195,12 +189,7 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiGladeCleanupSystem)} EXCEPTION — member-" +
-                                  $"tree cascade disabled until the next game load:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiGladeCleanupSystem), " — member-tree cascade disabled until the next game load", e);
             }
         }
 

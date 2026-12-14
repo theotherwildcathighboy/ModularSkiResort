@@ -37,7 +37,8 @@ namespace SkiResortMod.Systems
         private EntityQuery m_SignProviderQuery;
         private EntityQuery m_EfficiencyParamQuery;
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged, m_LoadScanDone, m_TargetsReady;
+        private bool m_Armed, m_Disabled, m_LoadScanDone, m_TargetsReady;
+        private ErrorLatch m_Error;
         private int m_Frame, m_Writes, m_Polls;
 
         private readonly List<Entity> m_Buildings = new List<Entity>(16);
@@ -96,7 +97,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
-            m_Disabled = m_ErrorLogged = m_LoadScanDone = m_TargetsReady = false;
+            m_Disabled = m_LoadScanDone = m_TargetsReady = false;
             m_Frame = m_Writes = m_Polls = 0;
             m_Carriers.Clear();
             m_LodgeTargets.Clear();
@@ -119,12 +120,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(MountainJobsSystem)} EXCEPTION - mountain jobs frozen at their last value until the next " +
-                                  $"game load. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(MountainJobsSystem), " - mountain jobs frozen at their last value until the next game load. Please " +
+                                                         "report this stack", e);
             }
         }
 

@@ -224,6 +224,7 @@ namespace SkiResortMod.Systems
 
         private Entity m_CarrierPrefab;
         private bool m_PrefabLogged, m_InGame, m_Disabled, m_AdoptPending;
+        private ErrorLatch m_Error;
         private int m_ChairRev = int.MinValue, m_TramRev = int.MinValue, m_Frame;
         private AdoptWait m_AdoptWait;   // the adoption wait restarts on every load (m_Frame runs for the whole session)
         private ComponentTypeSet m_Grounded;
@@ -414,7 +415,7 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                Mod.Log.Error($"!!! {nameof(SkiRiderSystem)} EXCEPTION — custody off until the next load; every held rider is released now:\n{e}");
+                m_Error.Fail(nameof(SkiRiderSystem), " — custody off until the next load; every held rider is released now", e);
                 ReleaseAllOnDisable();
             }
             double ms = SkiFrameCost.Ms(t0);

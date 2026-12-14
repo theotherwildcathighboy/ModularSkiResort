@@ -82,5 +82,5 @@ original run (GenerateAreasSystem.cs:172-175). The feedback system filters on th
 Game mode only. House contract:
 - "created" line.
 - ARMED line per load.
-- `m_Armed` / `m_Disabled` / `m_ErrorLogged` reset in `OnGameLoadingComplete`.
+- `m_Armed` / `m_Disabled` reset in `OnGameLoadingComplete`.
 - One-shot "!!!" catch that silences the tooltip until the next game load.

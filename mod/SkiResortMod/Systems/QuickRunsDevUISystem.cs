@@ -33,7 +33,8 @@ namespace SkiResortMod.Systems
     {
         private QuickRunsToolSystem m_Tool;
         private readonly List<string> m_Queue = new List<string>();
-        private bool m_Disabled, m_ErrorLogged;
+        private bool m_Disabled;
+        private ErrorLatch m_Error;
 
         // The four built-in regions, corners as the mod log printed them (the test host's RunsFirst.Regions, the golden's set)
         private static readonly (string Id, float2[] Ring)[] Regions =
@@ -58,7 +59,7 @@ namespace SkiResortMod.Systems
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
-            m_Disabled = m_ErrorLogged = false;
+            m_Disabled = false;
             m_Queue.Clear();
         }
 
@@ -156,10 +157,7 @@ namespace SkiResortMod.Systems
         private void Fail(Exception e, string where)
         {
             m_Disabled = true;
-            if (m_ErrorLogged)
-                return;
-            m_ErrorLogged = true;
-            Mod.Log.Error($"!!! {nameof(QuickRunsDevUISystem)} EXCEPTION in {where} — the dev trigger is off until the next load:\n{e}");
+            m_Error.Fail(nameof(QuickRunsDevUISystem), $" in {where} — the dev trigger is off until the next load", e);
         }
     }
 }

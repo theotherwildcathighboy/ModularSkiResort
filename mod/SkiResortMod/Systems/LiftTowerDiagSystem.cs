@@ -36,7 +36,8 @@ namespace SkiResortMod.Systems
         private PrefabSystem m_PrefabSystem;
         private TerrainSystem m_TerrainSystem;
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
+        private bool m_Armed, m_Disabled;
+        private ErrorLatch m_Error;
         private int m_Frame, m_LastQueueFrame;
         private readonly HashSet<uint> m_Logged = new HashSet<uint>();
         private readonly List<List<LiftCensus.Edge>> m_Pending = new List<List<LiftCensus.Edge>>();
@@ -65,7 +66,6 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_Frame = 0;
             m_LastQueueFrame = 0;
             m_Logged.Clear();
@@ -135,12 +135,8 @@ namespace SkiResortMod.Systems
         {
             m_Disabled = true;
             m_Pending.Clear();
-            if (!m_ErrorLogged)
-            {
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(LiftTowerDiagSystem)} EXCEPTION — tower diagnostics disabled until the next game load " +
-                              $"(diagnostic only, nothing else is affected). Please report this stack:\n{e}");
-            }
+            m_Error.Fail(nameof(LiftTowerDiagSystem), " — tower diagnostics disabled until the next game load (diagnostic only, nothing " +
+                                                      "else is affected). Please report this stack", e);
         }
 
         /// <summary>Called by LiftCensusSystem after each build with its harvested line edges (main thread, cheap: the lists are

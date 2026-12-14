@@ -44,7 +44,7 @@ strips the tag, and the tree stays as a plain tree.
 - Game mode only.
 - The system resolves run prefabs with the tolerant PrefabID + name-scan resolver, cached per session.
 - ARMED line per load.
-- `m_Armed` / `m_Disabled` / `m_ErrorLogged` reset in `OnGameLoadingComplete`.
+- `m_Armed` / `m_Disabled` reset in `OnGameLoadingComplete`.
 - A one-shot "!!!" catch disables the cascade until the next load. Member trees then outlive their run, and the next sweep strips the
   dangling tags.
 

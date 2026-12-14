@@ -193,6 +193,7 @@ namespace SkiResortMod.Systems
         private PatrolSweepRules.TripMemory m_TripMemory = new PatrolSweepRules.TripMemory();   // this city's trip times (memory only)
         private PatrolSweepRules.WalkMemory m_WalkMemory = new PatrolSweepRules.WalkMemory();   // this city's on-foot trips (memory only)
 
+        private ErrorLatch m_Error;
         private bool m_Armed, m_Disabled;
         private uint m_LastPass;
         private double m_CostMaxMs, m_CallMaxMs;
@@ -333,8 +334,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                Mod.Log.Error($"!!! {nameof(SkiPatrolSweepSystem)} EXCEPTION — the patrol sweep is off until the next load; patrollers in custody " +
-                              $"finish as plain riders:\n{e}");
+                m_Error.Fail(nameof(SkiPatrolSweepSystem), " — the patrol sweep is off until the next load; patrollers in custody finish " +
+                                                           "as plain riders", e);
                 Forget();
             }
             double ms = SkiFrameCost.Ms(t0);

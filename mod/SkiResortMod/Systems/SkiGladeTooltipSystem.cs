@@ -102,7 +102,7 @@ namespace SkiResortMod.Systems
         // Per-load state — reset at OnGameLoadingComplete.
         private bool m_Armed;
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
 
         /// <summary>Frames on which the lines were added since the last load (dev / field aid).</summary>
         public long FramesShown;
@@ -193,7 +193,6 @@ namespace SkiResortMod.Systems
 
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             FramesShown = 0;
 
             if (mode != GameMode.Game)
@@ -272,12 +271,7 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiGladeTooltipSystem)} EXCEPTION — glade tooltip " +
-                                  $"disabled until the next game load:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiGladeTooltipSystem), " — glade tooltip disabled until the next game load", e);
             }
         }
 

@@ -175,7 +175,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<string, ulong> m_WriterShapes = new Dictionary<string, ulong>();   // HubWriterGuard: TypeBegin name -> its property set
         private readonly Dictionary<string, HubWriterSlot> m_WriterSlots = new Dictionary<string, HubWriterSlot>();
         private readonly HashSet<string> m_WriterFailed = new HashSet<string>();   // per load: raw binding writers that threw
-        private bool m_SentMismatchLogged;      // per load: WriteBuild's never-silent guard
+        private ErrorLatch m_SentMismatch;      // WriteBuild's never-silent guard
         private Entity m_LockSign = Entity.Null;   // the shown sign the locks were evaluated for (a switch re-checks)
         private int m_ActiveItem = -1;
 
@@ -676,7 +676,7 @@ namespace SkiResortMod.Systems
 
         private bool m_Armed;
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
         private Entity m_LastSelected;
         private bool m_BuildWasActive;
         private int m_BuildPushedSignature = int.MinValue;
@@ -684,7 +684,7 @@ namespace SkiResortMod.Systems
         private int m_LockResortsRevision = int.MinValue;
         private bool m_LocksDirty = true;
         private readonly HashSet<string> m_UiErrors = new HashSet<string>();
-        private bool m_UiErrorCapLogged;
+        private ErrorLatch m_UiErrorCap;
         private readonly Stopwatch m_PushTimer = new Stopwatch();
         private bool m_NonFiniteLogged;
         // Station tests ask m_PrefabCatalog.IsStation, which runs the catalog's per-frame validation. The build items' catalog
@@ -1005,7 +1005,6 @@ namespace SkiResortMod.Systems
                 }
                 m_Armed = false;
                 m_Disabled = false;
-                m_ErrorLogged = false;
                 m_Contract.Update(HubContract);   // undo HandleException's ContractAbsent (pushes only on a change)
                 m_LastSelected = Entity.Null;
                 m_BusCardSelected = m_BusCardDepot = Entity.Null;
@@ -1032,12 +1031,10 @@ namespace SkiResortMod.Systems
                 m_LockResortsRevision = int.MinValue;
                 m_LocksDirty = true;
                 m_UiErrors.Clear();
-                m_UiErrorCapLogged = false;
                 UiErrorRepeats = 0;
                 m_NonFiniteLogged = false;
                 s_NonFinite = 0;
                 Array.Clear(m_ItemDriftLogged, 0, m_ItemDriftLogged.Length);   // one drift WARN per item per load
-                m_SentMismatchLogged = false;
                 m_QueueDropLogged = m_UnknownLaunchLogged = false;
                 m_WriterFailed.Clear();
                 m_LockSign = Entity.Null;
@@ -1048,7 +1045,6 @@ namespace SkiResortMod.Systems
                 m_SelectedResort = Entity.Null;   // rule 1: Null at load
                 m_TrailMapOpen = false;           // contract 70: the trail map starts closed
                 m_MapSignature = long.MinValue;
-                m_MapFailedLogged = false;
                 m_ShadeSize = float.NaN;
                 m_SelectedBinding.Update(Entity.Null);
                 m_SignBaselineSet = false;
@@ -2540,12 +2536,9 @@ namespace SkiResortMod.Systems
             if (m_UiErrors.Count >= Tuning.UiErrorsMax)
             {
                 UiErrorRepeats++;
-                if (!m_UiErrorCapLogged)
-                {
-                    m_UiErrorCapLogged = true;
+                if (m_UiErrorCap.Take())
                     Mod.Log.Error($"!!! UI error: more than {Tuning.UiErrorsMax} distinct messages this load — further " +
                                   "ones are only counted (browser console / UI.log have them)");
-                }
                 return;
             }
             m_UiErrors.Add(message);
@@ -3810,12 +3803,10 @@ namespace SkiResortMod.Systems
                 writer.TypeEnd();
             }
             writer.ArrayEnd();
-            if (written != m_SentCount && !m_SentMismatchLogged)
-            {
-                m_SentMismatchLogged = true;   // cannot happen (both from m_ItemSent). Never silent if it does
+            // Cannot happen (both from m_ItemSent). Never silent if it does
+            if (written != m_SentCount && m_SentMismatch.Take())
                 Mod.Log.Error($"!!! Hub [build] wrote {written} item(s) into an array announced as {m_SentCount} — the UI may " +
                               "drop the build strip; logged once per load");
-            }
         }
 
         /// <summary>`resorts` (bindings.ts ResortRow: identity and slow facts): SkiResortStatsSystem
@@ -5352,13 +5343,9 @@ namespace SkiResortMod.Systems
         private void HandleException(Exception e, string where)
         {
             m_Disabled = true;
-            if (!m_ErrorLogged)
-            {
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(SkiResortHubUISystem)} EXCEPTION in {where} — the Ski Resort hub is closed " +
-                              "and refuses every request until the next game load (each refusal is logged); the UI " +
-                              $"is told contract {ContractAbsent} and shows its \"not connected\" notice:\n" + e);
-            }
+            m_Error.Fail(nameof(SkiResortHubUISystem), $" in {where} — the Ski Resort hub is closed and refuses every request until the " +
+                                                       "next game load (each refusal is logged); the UI is told contract " +
+                                                       $"{ContractAbsent} and shows its \"not connected\" notice", e);
             try
             {
                 if (m_Catalog != null)

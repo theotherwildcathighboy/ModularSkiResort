@@ -70,7 +70,7 @@ namespace SkiResortMod.Systems
         // Per load.
         private bool m_Armed;
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
         private bool m_CapWarned;
         private readonly Dictionary<Entity, int> m_RunPlumes = new Dictionary<Entity, int>();   // last logged count per run
         private int m_LastTotal = -1;
@@ -141,7 +141,6 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_CapWarned = false;
             m_RunPlumes.Clear();
             m_LastTotal = -1;
@@ -450,12 +449,9 @@ namespace SkiResortMod.Systems
         private void Fail(Exception e, string where)
         {
             m_Disabled = true;
-            if (m_ErrorLogged)
-                return;
-            m_ErrorLogged = true;
-            Mod.Log.Error($"!!! {nameof(SkiSnowGunPlumeSystem)} EXCEPTION {where} — snow-gun plumes frozen until the next game " +
-                          $"load (a plume's lease ends {SnowGunPlumeRules.PlumeLeaseFrames} sim frames after its last renewal; " +
-                          $"the game drops it at its next re-check). Please report this stack:\n{e}");
+            m_Error.Fail(nameof(SkiSnowGunPlumeSystem), $" {where} — snow-gun plumes frozen until the next game load (a plume's lease ends " +
+                                                         $"{SnowGunPlumeRules.PlumeLeaseFrames} sim frames after its last renewal; the game drops " +
+                                                         "it at its next re-check). Please report this stack", e);
         }
     }
 }

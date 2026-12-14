@@ -53,7 +53,7 @@ namespace SkiResortMod.Systems
 
         private bool m_Armed;
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
         private bool m_DeadRunWarned;
         private bool m_BadLayerWarned;
         private bool m_UnknownVariantWarned;
@@ -101,7 +101,6 @@ namespace SkiResortMod.Systems
 
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_DeadRunWarned = false;
             m_BadLayerWarned = false;
             m_UnknownVariantWarned = false;
@@ -246,12 +245,7 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiGladeTagSystem)} EXCEPTION — glade tree " +
-                                  $"tagging disabled until the next game load:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiGladeTagSystem), " — glade tree tagging disabled until the next game load", e);
             }
         }
 

@@ -345,7 +345,7 @@ namespace SkiResortMod.Systems
         // Per-load state.
         private bool m_Armed;
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
         private bool m_CapLogged;
         private bool m_SlowLogged;
         private bool m_HeightsLogged;
@@ -485,7 +485,6 @@ namespace SkiResortMod.Systems
 
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_CapLogged = false;
             m_SlowLogged = false;
             m_HeightsLogged = false;
@@ -1928,12 +1927,7 @@ namespace SkiResortMod.Systems
         {
             m_Disabled = true;
             LastError = $"{where}: {e.GetType().Name}: {e.Message}";
-            if (!m_ErrorLogged)
-            {
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(SkiRunDrawFeedbackSystem)} EXCEPTION in {where} — run " +
-                              $"draw feedback disabled until the next game load:\n{e}");
-            }
+            m_Error.Fail(nameof(SkiRunDrawFeedbackSystem), $" in {where} — run draw feedback disabled until the next game load", e);
         }
 
         private static string EntityText(Entity e)

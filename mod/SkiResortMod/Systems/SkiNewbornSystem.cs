@@ -32,6 +32,7 @@ namespace SkiResortMod.Systems
 
         private EntityQuery m_NewCitizens;
         private bool m_Armed, m_Disabled, m_FirstLogged;
+        private ErrorLatch m_Error;
 
         /// <summary>Since the load: newborns marked, newborns seen while no resort was counted, new citizens that were not newborns.</summary>
         public long Marked { get; private set; }
@@ -72,8 +73,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                Mod.Log.Error($"!!! {nameof(SkiNewbornSystem)} EXCEPTION: babies are not marked as growing up here until the next load " +
-                              $"(they start at the moved-here mix). Please report this stack:\n{e}");
+                m_Error.Fail(nameof(SkiNewbornSystem), ": babies are not marked as growing up here until the next load (they start at the " +
+                                                       "moved-here mix). Please report this stack", e);
             }
         }
 

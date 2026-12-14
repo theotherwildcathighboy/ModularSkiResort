@@ -112,7 +112,8 @@ namespace SkiResortMod.Systems
         private EntityQuery m_AreaQuery, m_DefinitionQuery, m_TempAreaQuery, m_TreePrefabQuery, m_RailQuery;
         private EntityQuery m_OutlineQuery;   // AreaOutlineSettingsData, the plan lines' width (VanillaOutline)
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
+        private bool m_Armed, m_Disabled;
+        private ErrorLatch m_Error;
         private int m_Frame;
         private ToolPhase m_Phase;
         private JobHandle m_Deps;
@@ -177,7 +178,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = false;
-            m_Disabled = m_ErrorLogged = false;
+            m_Disabled = false;
             // Entity handles never survive a load (undo is per tool session. The lists are cleared here and on close)
             ClearBatch("load");
             ClearTreeBatch("load");
@@ -870,12 +871,8 @@ namespace SkiResortMod.Systems
         {
             m_Disabled = true;
             Bump();
-            if (!m_ErrorLogged)
-            {
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(QuickRunsToolSystem)} EXCEPTION in {where} — the Quick runs tool is disabled until the next game " +
-                              $"load. Please report this stack:\n{e}");
-            }
+            m_Error.Fail(nameof(QuickRunsToolSystem), $" in {where} — the Quick runs tool is disabled until the next game load. Please " +
+                                                      "report this stack", e);
         }
 
     }

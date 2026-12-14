@@ -65,6 +65,6 @@ every vanilla tooltip system pays. Unit "integer" for counts: HomelessTooltipSys
 
 ## Scope
 
-Game mode only. The system writes a "created" line and an ARMED line per load. It resets m_Armed/m_Disabled/m_ErrorLogged in
+Game mode only. The system writes a "created" line and an ARMED line per load. It resets m_Armed/m_Disabled in
 OnGameLoadingComplete. A one-shot "!!!" catch silences the tooltip until the next game load (the tool's own log lines keep it
 non-silent).

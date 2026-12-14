@@ -117,7 +117,8 @@ namespace SkiResortMod.Systems
         private Entity m_LastSelected;
         private LiftPlanDraw m_LastDraw;
         private bool m_WaitLogged;
-        private bool m_Disabled, m_ErrorLogged;
+        private bool m_Disabled;
+        private ErrorLatch m_Error;
 
         protected override void OnCreate()
         {
@@ -132,7 +133,6 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Disabled = false;
-            m_ErrorLogged = false;
         }
 
         protected override void OnUpdate()
@@ -178,12 +178,8 @@ namespace SkiResortMod.Systems
             {
                 m_Disabled = true;
                 m_LastDraw = null;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(LiftTowerPlanOverlaySystem)} EXCEPTION — the tower plan overlay is disabled until the " +
-                                  $"next game load (debug aid only). Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(LiftTowerPlanOverlaySystem), " — the tower plan overlay is disabled until the next game load (debug " +
+                                                                 "aid only). Please report this stack", e);
             }
         }
 

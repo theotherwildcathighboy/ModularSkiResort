@@ -128,8 +128,7 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 SafeDisableActions();
-                m_State.Fail($"!!! {nameof(SkiGladeHotkeySystem)} EXCEPTION during load " +
-                             $"setup — glade and dump hotkeys disabled until the next game load:\n{e}");
+                m_State.Fail(nameof(SkiGladeHotkeySystem), " during load setup — glade and dump hotkeys disabled until the next game load", e);
             }
         }
 
@@ -184,8 +183,7 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 SafeDisableActions();
-                if (m_State.Fail($"!!! {nameof(SkiGladeHotkeySystem)} EXCEPTION — glade and dump " +
-                                 $"hotkeys disabled until the next game load:\n{e}"))
+                if (m_State.Fail(nameof(SkiGladeHotkeySystem), " — glade and dump hotkeys disabled until the next game load", e))
                     StatusLine = "DISABLED by exception (see mod log)";
             }
         }

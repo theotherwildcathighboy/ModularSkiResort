@@ -107,7 +107,7 @@ namespace SkiResortMod.Systems
         private bool m_ResolvedSinceLoad;        // a resolution ran since the last Game / Editor preload
         private bool m_IsResolved;               // resolved since the last invalidation, without an exception
         private int m_ValidatedFrame = -1;
-        private bool m_ErrorLogged;              // one "!!! PrefabCatalog EXCEPTION" per load
+        private ErrorLatch m_Error;              // one "!!! PrefabCatalog EXCEPTION" per load
         private int m_Generation;
         private int m_Loads;
         private int m_ReResolveLines;            // this load
@@ -448,6 +448,9 @@ namespace SkiResortMod.Systems
             {
                 if (mode != GameMode.Game && mode != GameMode.Editor)
                     return;
+                // First: every ErrorLatch and OnChange key of the mod starts this load from the new count, whatever throws below
+                m_Loads++;
+                SkiLog.NewLoad();
                 m_Dirty = true;
                 m_FailedThisLoad = false;
                 m_ResolvedSinceLoad = false;
@@ -455,13 +458,10 @@ namespace SkiResortMod.Systems
                 m_ReResolveLines = 0;
                 m_ReResolvesThisLoad = 0;
                 m_ReResolveSuppressed = 0;
-                m_ErrorLogged = false;
                 m_PendingFoundLogged = false;
                 m_NoBoundsWarned.Clear();
                 m_HangWarned.Clear();
-            m_SplitLogged.Clear();
-                m_Loads++;
-                SkiLog.NewLoad();
+                m_SplitLogged.Clear();
             }
             catch (Exception e)
             {
@@ -528,12 +528,9 @@ namespace SkiResortMod.Systems
                 m_IsResolved = false;
                 m_FailedThisLoad = true;
                 m_LastText = "FAILED at generation " + I(m_Generation) + ": " + e.GetType().Name + ": " + e.Message;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
+                if (m_Error.Take())
                     Mod.Log.Error("!!! PrefabCatalog EXCEPTION — every catalog prefab reads as MISSING until the next load; " +
                                   "each consumer logs its own missing line:\n" + e);
-                }
             }
         }
 

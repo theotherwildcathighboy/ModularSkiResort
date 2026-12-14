@@ -43,7 +43,8 @@ namespace SkiResortMod.Systems
         private OffSeasonStaffSystem m_OffSeason;
         private TimeSystem m_Time;
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged, m_FirstLogged;
+        private bool m_Armed, m_Disabled, m_FirstLogged;
+        private ErrorLatch m_Error;
         private int m_Passes, m_Writes, m_SeatKnown, m_SeatUnknown;
         private readonly List<Entity> m_Buildings = new List<Entity>(16);
         private readonly List<Entity> m_Signs = new List<Entity>(16);
@@ -82,7 +83,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
-            m_Disabled = m_ErrorLogged = m_FirstLogged = false;
+            m_Disabled = m_FirstLogged = false;
             m_Passes = m_Writes = m_SeatKnown = m_SeatUnknown = 0;
             m_Rows.Clear();
             if (m_Armed)
@@ -107,12 +108,9 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiBuildingLightsSystem)} EXCEPTION - resort windows keep their last value until the next game load " +
-                                  $"(vanilla's staff count takes over as people come and go). Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiBuildingLightsSystem), " - resort windows keep their last value until the next game load " +
+                                                              "(vanilla's staff count takes over as people come and go). Please report " +
+                                                              "this stack", e);
             }
         }
 
