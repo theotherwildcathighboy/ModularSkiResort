@@ -150,12 +150,12 @@ namespace SkiResortMod.Systems
 
         /// <summary>The key of everything one trail's plan reads: from the trail itself (Key, the carried spacings, the terrain under its
         /// spine (<paramref name="heightsKey"/> from HeightsHash: the masts tilt downhill), and for a lit park its features,
-        /// <paramref name="parkKey"/> from MixFeature) and from the rest of the map (<paramref name="sharedKey"/>: the other trails'
-        /// surfaces, the lift stations and lines, summed from ShapeHash / PointHash / LineHash so the order does not matter). Equal keys plan
-        /// the same props, so the placer re-plans only a trail whose key moved: a flag that changes no prop (open, closed, signs off, a park
-        /// without lights or without features) re-plans nothing.</summary>
+        /// <paramref name="parkKey"/> from MixFeature) and from the rest of the map within its reach (<paramref name="neighborsKey"/> from
+        /// NeighborsKey). Equal keys plan the same props, so the placer re-plans only a trail whose key moved: a flag that changes no prop
+        /// (open, closed, signs off, a park without lights or without features) re-plans nothing, and an edit re-plans the edited trail and
+        /// the trails within its reach only.</summary>
         public static uint PlanKey(TrailShape shape, byte kind, int flags, int carriedGunM, int carriedLightM, int densityPct, uint parkKey,
-            uint heightsKey, uint sharedKey)
+            uint heightsKey, uint neighborsKey)
         {
             unchecked
             {
@@ -166,7 +166,98 @@ namespace SkiResortMod.Systems
                 bool litPark = (flags & TrailRules.FlagPark) != 0 && (flags & TrailRules.FlagLights) != 0;
                 h = Mix(h, litPark ? parkKey : 0u);
                 h = Mix(h, heightsKey);
-                return Mix(h, sharedKey);
+                return Mix(h, neighborsKey);
+            }
+        }
+
+        /// <summary>A box (xmin, zmin, xmax, zmax) that overlaps nothing.</summary>
+        public static readonly float4 NoBox = new float4(float.MaxValue, float.MaxValue, float.MinValue, float.MinValue);
+
+        /// <summary>Slack (m) on the reach tests, so float rounding never drops a true neighbor (a false one only costs a re-plan).</summary>
+        public const float ReachSlackM = 1f;
+
+        /// <summary>One trail of the map as another trail's plan sees it: where its surface can block a slot (SurfaceBox, or a bowl's mask
+        /// bounds) and the hash of that surface (ShapeHash, plus a bowl's outline points x 31).</summary>
+        public struct PlanNeighbor
+        {
+            public float4 Box;
+            public uint Hash;
+        }
+
+        /// <summary>Where TrailRules.Hits (margin 0) can be true: within half the width at the nearest spine point, so inside the spine's
+        /// bounds grown by half the widest width.</summary>
+        public static float4 SurfaceBox(TrailShape s) => SpineBox(s, 0f);
+
+        /// <summary>Where the trail's prop slots can stand: on its walls (Edge.Of: half the width plus EdgeOutsideM from a spine point, and
+        /// between two such points), so inside the spine's bounds grown by half the widest width plus EdgeOutsideM.</summary>
+        public static float4 SlotBox(TrailShape s) => SpineBox(s, EdgeOutsideM);
+
+        private static float4 SpineBox(TrailShape s, float extraM)
+        {
+            if (s == null || s.Count < 2)
+                return NoBox;
+            float2 lo = s.Pos[0], hi = s.Pos[0];
+            float w = 0f;
+            for (int i = 0; i < s.Count; i++)
+            {
+                lo = math.min(lo, s.Pos[i]);
+                hi = math.max(hi, s.Pos[i]);
+                w = math.max(w, s.Width[i]);
+            }
+            float pad = w * 0.5f + extraM;
+            return new float4(lo - pad, hi + pad);
+        }
+
+        /// <summary>The box grown to hold <paramref name="pts"/> (may be null).</summary>
+        public static float4 Include(float4 box, IList<float2> pts)
+        {
+            if (pts != null)
+                for (int i = 0; i < pts.Count; i++)
+                    box = new float4(math.min(box.xy, pts[i]), math.max(box.zw, pts[i]));
+            return box;
+        }
+
+        public static float4 Grow(float4 box, float m) => new float4(box.xy - m, box.zw + m);
+
+        public static bool Overlaps(float4 a, float4 b) => a.x <= b.z && b.x <= a.z && a.y <= b.w && b.y <= a.w;
+
+        /// <summary>A trail whose surface lies in <paramref name="box"/> can block a slot or a pipe mast of the trail whose reach it is
+        /// (TrailRules.Hits / CoverageRules.Hits are false outside the box). The placer's plan reads exactly these trails.</summary>
+        public static bool Touches(float4 reach, float4 box) => Overlaps(Grow(reach, ReachSlackM), box);
+
+        /// <summary>The rest of the map one trail's plan reads, as a key (PlanKey's neighborsKey). <paramref name="reach"/> = SlotBox, with
+        /// the trail's halfpipe mast points included. It sums the hash of each trail that Touches the reach (the trail itself too: a bowl's own
+        /// mask blocks its fall line's walls), each lift station within StationKeepOutM of it (the slots' keep-out circles, the pipe masts'
+        /// clear rule) and each lift line chord within <paramref name="lineClearM"/> of it (<paramref name="lines"/> is null unless the trail
+        /// stands pipe masts: only their clear rule reads lines). Summed, so the order does not matter. A trail, station or line outside the
+        /// reach cannot change the plan, so its edit leaves this key alone.</summary>
+        public static uint NeighborsKey(float4 reach, IReadOnlyList<PlanNeighbor> trails, IList<float2> tops, IList<float2> bottoms,
+            IList<float4> lines, float lineClearM)
+        {
+            unchecked
+            {
+                uint sum = 0u;
+                if (trails != null)
+                    for (int i = 0; i < trails.Count; i++)
+                        if (Touches(reach, trails[i].Box))
+                            sum += trails[i].Hash;
+                float4 near = Grow(reach, StationKeepOutM + ReachSlackM);
+                if (tops != null)
+                    for (int i = 0; i < tops.Count; i++)
+                        if (Overlaps(near, new float4(tops[i], tops[i])))
+                            sum += PointHash(tops[i]) * 7u;
+                if (bottoms != null)
+                    for (int i = 0; i < bottoms.Count; i++)
+                        if (Overlaps(near, new float4(bottoms[i], bottoms[i])))
+                            sum += PointHash(bottoms[i]) * 11u;
+                if (lines != null)
+                {
+                    float4 lineNear = Grow(reach, lineClearM + ReachSlackM);
+                    for (int i = 0; i < lines.Count; i++)
+                        if (Overlaps(lineNear, new float4(math.min(lines[i].xy, lines[i].zw), math.max(lines[i].xy, lines[i].zw))))
+                            sum += LineHash(lines[i]) * 13u;
+                }
+                return sum;
             }
         }
 
@@ -192,10 +283,10 @@ namespace SkiResortMod.Systems
             return h;
         }
 
-        /// <summary>A trail's surface for the shared key: its spine points and widths (0.1 m) and its kind.</summary>
+        /// <summary>A trail's surface for a neighbor's key (PlanNeighbor.Hash): its spine points and widths (0.1 m) and its kind.</summary>
         public static uint ShapeHash(TrailShape shape, byte kind) => Key(shape, kind, 0, 0);
 
-        /// <summary>A point (a lift station, a bowl outline vertex) for the shared key, at 0.1 m.</summary>
+        /// <summary>A point (a lift station, a bowl outline vertex) for NeighborsKey, at 0.1 m.</summary>
         public static uint PointHash(float2 p)
         {
             unchecked
@@ -205,7 +296,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>A lift line chord (xy to zw) for the shared key, at 0.1 m.</summary>
+        /// <summary>A lift line chord (xy to zw) for NeighborsKey, at 0.1 m.</summary>
         public static uint LineHash(float4 l) => unchecked(Mix(PointHash(l.xy), PointHash(l.zw)));
 
         /// <summary>One wall of the trail, offset EdgeOutsideM outward, as a polyline with its arc length and (when known) heights.</summary>

@@ -26,6 +26,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
 
@@ -60,7 +61,164 @@ namespace LiftBatch
             Rg19Fixpoint();
             Rg19ForkPick();
             Rg19SkierMove();
+            Rg20Memo();
             s_Check = null;
+        }
+
+        // ---------------------------------------------------------------- RG-20 the geometry memo (SpineDistanceMemo)
+
+        /// <summary>RG-20: BuildGeometry with a SpineDistanceMemo (SkiCarrierSystem keeps one per load) makes the graph a build without it
+        /// makes, exit for exit, over a run of edits on a random field: a reshaped run, a removed run, a new run, a terrain change (end
+        /// heights), a closure. A rebuild with nothing changed scans no spine; an edit of a run far from every other scans none; an edit
+        /// in a cluster scans only the pairs it touches. The timing line compares a full build with an edit's build on 2 m spines.</summary>
+        private static void Rg20Memo()
+        {
+            const string W = "rungraph/RG-20";
+            var rnd = new System.Random(20);
+            var runs = new List<GraphRun>();
+            for (int i = 0; i < 60; i++)
+            {
+                float x = rnd.Next(0, 1500), z = rnd.Next(0, 1500);
+                runs.Add(R(x, z, x + rnd.Next(-300, 300), z + rnd.Next(-300, 300), rnd.Next(900, 1500), rnd.Next(10, 80), (sbyte)rnd.Next(1, 5), bowl: rnd.Next(0, 6) == 0));
+            }
+            // a run far from every other (its box overlaps none, no end or start of another lies near it)
+            runs.Add(R(5000, 5000, 5000, 4700, 1000));
+            runs = Groups(runs.ToArray());
+            int far = runs.Count - 1;
+            var lifts = new List<GraphLift>();
+            for (int i = 0; i < 6; i++)
+                lifts.Add(L(rnd.Next(0, 1500), rnd.Next(0, 1500), rnd.Next(850, 1300)));
+            var memo = new SpineDistanceMemo();
+            int bad = 0, steps = 0;
+            void Compare(string what)
+            {
+                steps++;
+                RunGraph a = SkiRunGraphRules.BuildGeometry(runs, lifts, memo), b = SkiRunGraphRules.BuildGeometry(runs, lifts);
+                string diff = GraphDiff(SkiRunGraphRules.WithOpen(a, runs), SkiRunGraphRules.WithOpen(b, runs));
+                if (diff != null)
+                {
+                    bad++;
+                    Console.WriteLine($"  RG-20 {what}: {diff}");
+                }
+            }
+            Compare("first build");
+            int fullScans = memo.Scans;
+            Compare("nothing changed");
+            s_Check(memo.Scans == 0 && memo.Reused == fullScans, W, $"a rebuild with nothing changed scans {memo.Scans} spine(s), reuses {memo.Reused} of {fullScans}");
+            runs[far] = new GraphRun { Shape = TrailRules.Line(new float2(5000f, 5000f), new float2(5010f, 4690f), 30f), EndY = 990f, Band = 2, Group = runs[far].Group };
+            Compare("the far run reshaped");
+            s_Check(memo.Scans == 0, W, $"an edit of a run far from every other scans {memo.Scans} spine(s), want 0");
+            int edits = 0, editScans = 0;
+            for (int e = 0; e < 30; e++)
+            {
+                int k = rnd.Next(0, far);
+                GraphRun old = runs[k];
+                switch (e % 5)
+                {
+                    case 0:   // reshaped: a new shape object, the end moved
+                        float2 a = old.Shape.Pos[0], b = old.Shape.Pos[old.Shape.Count - 1] + new float2(rnd.Next(-40, 40), rnd.Next(-40, 40));
+                        runs[k] = new GraphRun { Shape = TrailRules.Line(a, b, old.Shape.Width[0]), EndY = old.EndY, Band = old.Band, Group = old.Group, Bowl = old.Bowl };
+                        break;
+                    case 1:   // removed
+                        runs.RemoveAt(k);
+                        far--;
+                        break;
+                    case 2:   // a new run
+                        float x = rnd.Next(0, 1500), z = rnd.Next(0, 1500);
+                        runs.Insert(k, R(x, z, x + rnd.Next(-300, 300), z + rnd.Next(-300, 300), rnd.Next(900, 1500), rnd.Next(10, 80), 2, 5000 + e));
+                        far++;
+                        break;
+                    case 3:   // terrain: every end height moves
+                        foreach (GraphRun r in runs)
+                            r.EndY += (float)rnd.NextDouble() - 0.5f;
+                        break;
+                    default:  // a closure (geometry unchanged)
+                        runs[k].Open = !runs[k].Open;
+                        break;
+                }
+                Compare($"edit {e}");
+                if (e % 5 == 0)
+                {
+                    edits++;
+                    editScans += memo.Scans;
+                }
+            }
+            s_Check(bad == 0, W, $"the memo's graph differs from a plain build in {bad} of {steps} builds");
+            s_Check(editScans < edits * fullScans / 4, W, $"one reshaped run scans {editScans / (float)Math.Max(1, edits):F1} spine(s) on average, a full build {fullScans}");
+
+            // timing on 2 m spines (the carrier system's UniformSpine step): 14 runs of 0.4-2.2 km in a 2 km field
+            var dense = new List<GraphRun>();
+            for (int i = 0; i < 14; i++)
+            {
+                float x = rnd.Next(0, 2000), z = rnd.Next(0, 2000);
+                float len = rnd.Next(400, 2200), ang = (float)(rnd.NextDouble() * Math.PI * 2.0);
+                dense.Add(Dense(new float2(x, z), new float2(x, z) + len * new float2((float)Math.Cos(ang), (float)Math.Sin(ang)), rnd.Next(20, 60), rnd.Next(900, 1500), 9000 + i));
+            }
+            var denseLifts = new List<GraphLift>();
+            for (int i = 0; i < 5; i++)
+                denseLifts.Add(L(rnd.Next(0, 2000), rnd.Next(0, 2000), rnd.Next(850, 1300)));
+            var dm = new SpineDistanceMemo();
+            var sw = new System.Diagnostics.Stopwatch();
+            double fullMs = 0, editMs = 0;
+            int reps = 20, editScanSum = 0;
+            for (int rep = 0; rep < reps; rep++)
+            {
+                sw.Restart();
+                SkiRunGraphRules.BuildGeometry(dense, denseLifts);
+                sw.Stop();
+                fullMs += sw.Elapsed.TotalMilliseconds;
+                SkiRunGraphRules.BuildGeometry(dense, denseLifts, dm);
+                int k = rep % dense.Count;
+                GraphRun o = dense[k];
+                dense[k] = Dense(o.Shape.Pos[0], o.Shape.Pos[o.Shape.Count - 1] + new float2(3f, 0f), o.Shape.Width[0], o.EndY, o.Group);
+                sw.Restart();
+                SkiRunGraphRules.BuildGeometry(dense, denseLifts, dm);
+                sw.Stop();
+                editMs += sw.Elapsed.TotalMilliseconds;
+                editScanSum += dm.Scans;
+            }
+            Console.WriteLine($"INFO  RG-20 14 runs on 2 m spines ({dense.Sum(r => r.Shape.Count)} points): full geometry {fullMs / reps:F3} ms, " +
+                              $"after one edit with the memo {editMs / reps:F3} ms ({editScanSum / (float)reps:F1} spine scans)");
+        }
+
+        // a straight run sampled every 2 m
+        private static GraphRun Dense(float2 a, float2 b, float width, float endY, int group)
+        {
+            int n = Math.Max(2, (int)Math.Ceiling(math.distance(a, b) / 2f) + 1);
+            var s = new TrailShape(n);
+            for (int i = 0; i < n; i++)
+            {
+                s.Pos[i] = math.lerp(a, b, i / (float)(n - 1));
+                s.Width[i] = width;
+            }
+            return new GraphRun { Shape = s, EndY = endY, Band = 2, Group = group };
+        }
+
+        // null when the two graphs are the same exit for exit (kind, target, entry, distance, leave), closure, near bases, order and counts
+        private static string GraphDiff(RunGraph a, RunGraph b)
+        {
+            if (a.Exits.Length != b.Exits.Length)
+                return $"{a.Exits.Length} vs {b.Exits.Length} runs";
+            for (int r = 0; r < a.Exits.Length; r++)
+            {
+                if (a.Exits[r].Count != b.Exits[r].Count)
+                    return $"run {r}: {a.Exits[r].Count} vs {b.Exits[r].Count} exits";
+                for (int k = 0; k < a.Exits[r].Count; k++)
+                {
+                    RunExit x = a.Exits[r][k], y = b.Exits[r][k];
+                    if (x.Kind != y.Kind || x.Target != y.Target || x.EntryM != y.EntryM || x.DistanceM != y.DistanceM || x.LeaveM != y.LeaveM)
+                        return $"run {r} exit {k}: {x.Kind} {x.Target} vs {y.Kind} {y.Target}";
+                }
+                if (a.ReachesLift[r] != b.ReachesLift[r])
+                    return $"run {r}: reach {a.ReachesLift[r]} vs {b.ReachesLift[r]}";
+                if (string.Join(",", a.NearBases[r]) != string.Join(",", b.NearBases[r]))
+                    return $"run {r}: near bases differ";
+                if (a.Order[r] != b.Order[r])
+                    return $"order differs at {r}";
+            }
+            if (a.Ends != b.Ends || a.ToLift != b.ToLift || a.ToRun != b.ToRun || a.RunOut != b.RunOut || a.Nowhere != b.Nowhere || a.Splits != b.Splits)
+                return "counts differ";
+            return null;
         }
 
         // ---------------------------------------------------------------- RG-19 Split exits (a trail that starts on another trail)

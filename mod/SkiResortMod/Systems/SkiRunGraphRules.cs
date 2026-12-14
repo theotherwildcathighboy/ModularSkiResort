@@ -150,6 +150,97 @@ namespace SkiResortMod.Systems
         }
     }
 
+    /// <summary>TrailRules.DistanceToSpine answers and TrailRules.Arc kept from one geometry build to the next, by shape (the object: a caller hands
+    /// a new TrailShape for a changed spine and never changes one it handed) and point (its exact bits). A build asks
+    /// the memo first and keeps what it asked; the rest is dropped. An edit of one run then scans only its own spine and the spines its ends
+    /// reach, and the graph is the one a build without the memo makes.</summary>
+    public sealed class SpineDistanceMemo
+    {
+        private struct Answer
+        {
+            public float D, At, W;
+        }
+
+        private Dictionary<TrailShape, Dictionary<ulong, Answer>> m_Last = new Dictionary<TrailShape, Dictionary<ulong, Answer>>();
+        private Dictionary<TrailShape, Dictionary<ulong, Answer>> m_Next = new Dictionary<TrailShape, Dictionary<ulong, Answer>>();
+        private Dictionary<TrailShape, float[]> m_LastArc = new Dictionary<TrailShape, float[]>();
+        private Dictionary<TrailShape, float[]> m_NextArc = new Dictionary<TrailShape, float[]>();
+
+        /// <summary>The last build's spine scans (DistanceToSpine run) and answers reused.</summary>
+        public int Scans { get; private set; }
+        public int Reused { get; private set; }
+
+        /// <summary>Forgets every answer (a new load).</summary>
+        public void Clear()
+        {
+            m_Last.Clear();
+            m_Next.Clear();
+            m_LastArc.Clear();
+            m_NextArc.Clear();
+            Scans = Reused = 0;
+        }
+
+        internal void Begin()
+        {
+            m_Next.Clear();
+            m_NextArc.Clear();
+            Scans = Reused = 0;
+        }
+
+        internal void End()
+        {
+            Dictionary<TrailShape, Dictionary<ulong, Answer>> t = m_Last;
+            m_Last = m_Next;
+            m_Next = t;
+            m_Next.Clear();
+            Dictionary<TrailShape, float[]> ta = m_LastArc;
+            m_LastArc = m_NextArc;
+            m_NextArc = ta;
+            m_NextArc.Clear();
+        }
+
+        /// <summary>TrailRules.Arc through the memo (none: computed).</summary>
+        internal static float[] ArcOf(SpineDistanceMemo memo, TrailShape s)
+        {
+            if (memo == null)
+                return TrailRules.Arc(s.Pos);
+            if (!memo.m_NextArc.TryGetValue(s, out float[] arc))
+            {
+                if (!memo.m_LastArc.TryGetValue(s, out arc))
+                    arc = TrailRules.Arc(s.Pos);
+                memo.m_NextArc[s] = arc;
+            }
+            return arc;
+        }
+
+        /// <summary>DistanceToSpine through the memo (none: a plain scan).</summary>
+        internal static float Distance(SpineDistanceMemo memo, TrailShape s, float2 p, out float atM, out float widthM)
+        {
+            if (memo == null)
+                return TrailRules.DistanceToSpine(s, p, out atM, out widthM);
+            ulong key = (ulong)math.asuint(p.x) << 32 | math.asuint(p.y);
+            if (!memo.m_Next.TryGetValue(s, out Dictionary<ulong, Answer> next))
+            {
+                next = new Dictionary<ulong, Answer>();
+                memo.m_Next[s] = next;
+            }
+            if (!next.TryGetValue(key, out Answer a))
+            {
+                if (memo.m_Last.TryGetValue(s, out Dictionary<ulong, Answer> last) && last.TryGetValue(key, out a))
+                    memo.Reused++;
+                else
+                {
+                    a.D = TrailRules.DistanceToSpine(s, p, out a.At, out a.W);
+                    memo.Scans++;
+                }
+                next[key] = a;
+            }
+            atM = a.At;
+            widthM = a.W;
+            return a.D;
+        }
+    }
+
     public static class SkiRunGraphRules
     {
         /// <summary>A lift base within this of a run's end takes its skiers straight into the line (SkiCarrierRules.BottomReachM).</summary>
@@ -176,15 +267,15 @@ namespace SkiResortMod.Systems
         /// <summary>Two stations closer than this (plan, m) are one spot: a lift whose base is the other's base is no transfer target.</summary>
         public const float SameSpotM = 1f;
 
-        /// <summary>Fills Arc, LengthM and Box of each run (once per build).</summary>
-        public static void Prepare(IReadOnlyList<GraphRun> runs)
+        /// <summary>Fills Arc, LengthM and Box of each run (once per build; the arc from the memo when it knows the shape).</summary>
+        public static void Prepare(IReadOnlyList<GraphRun> runs, SpineDistanceMemo memo = null)
         {
             for (int i = 0; i < runs.Count; i++)
             {
                 GraphRun r = runs[i];
                 if (r?.Shape == null || r.Shape.Count < 2)
                     continue;
-                r.Arc = TrailRules.Arc(r.Shape.Pos);
+                r.Arc = SpineDistanceMemo.ArcOf(memo, r.Shape);
                 r.LengthM = r.Arc[r.Arc.Length - 1];
                 float2 lo = r.Shape.Pos[0], hi = r.Shape.Pos[0];
                 float w = 0f;
@@ -205,11 +296,14 @@ namespace SkiResortMod.Systems
 
         /// <summary>The geometry half of Build, the expensive part (every run end against every run: DistanceToSpine). Every Run
         /// exit is kept whatever the target's open flag; Order = the run indices in end-height order (the closure order). Rebuild it only
-        /// when a spine, a lift's place or the terrain changed. A closure, an opening or a band change needs only WithOpen.</summary>
-        public static RunGraph BuildGeometry(IReadOnlyList<GraphRun> runs, IReadOnlyList<GraphLift> lifts)
+        /// when a spine, a lift's place or the terrain changed. A closure, an opening or a band change needs only WithOpen. With a
+        /// <paramref name="memo"/> (SpineDistanceMemo) a spine scan whose shape and point the last build asked is not repeated: the same
+        /// graph, and an edit scans only the pairs it touches.</summary>
+        public static RunGraph BuildGeometry(IReadOnlyList<GraphRun> runs, IReadOnlyList<GraphLift> lifts, SpineDistanceMemo memo = null)
         {
+            memo?.Begin();
             int n = runs?.Count ?? 0;
-            Prepare(runs ?? new List<GraphRun>());
+            Prepare(runs ?? new List<GraphRun>(), memo);
             var g = new RunGraph { Exits = new List<RunExit>[n], ReachesLift = new bool[n], NearBases = new List<int>[n] };
             int nl = lifts?.Count ?? 0;
             for (int r = 0; r < n; r++)
@@ -268,14 +362,15 @@ namespace SkiResortMod.Systems
                         continue;
                     if (b.EndY > a.EndY - ChainDropM)
                         continue;
-                    float d = TrailRules.DistanceToSpine(b.Shape, end, out float at, out float w);
+                    float d = SpineDistanceMemo.Distance(memo, b.Shape, end, out float at, out float w);
                     float reach = w * 0.5f + (b.Bowl ? BowlJoinMarginM : JoinMarginM);
                     if (d > reach || b.LengthM - at < ChainMinM)
                         continue;
                     exits.Add(new RunExit { Kind = RunExitKind.Run, Target = k, EntryM = at, DistanceM = d });
                 }
-                AddSplits(runs, r, exits);
+                AddSplits(runs, r, exits, memo);
             }
+            memo?.End();
             // the closure order: every Run exit ends lower, so its target is decided first
             var order = new int[n];
             for (int i = 0; i < n; i++)
@@ -294,7 +389,7 @@ namespace SkiResortMod.Systems
         /// most TrailRules.CorridorMarginM apart; a bowl line's wider margin), with at least ChainMinM of the host above the fork and below it, and ChainMinM of the branch below its entry.
         /// The entry arc is BranchEntryM: a branch whose start lies off the host's spine is joined a little way down, so the glide across
         /// runs downhill, not sideways.</summary>
-        private static void AddSplits(IReadOnlyList<GraphRun> runs, int host, List<RunExit> exits)
+        private static void AddSplits(IReadOnlyList<GraphRun> runs, int host, List<RunExit> exits, SpineDistanceMemo memo)
         {
             GraphRun a = runs[host];
             int first = exits.Count;
@@ -309,7 +404,7 @@ namespace SkiResortMod.Systems
                 float pad = 0.5f * b.Shape.Width[0] + math.max(0f, margin - (a.Bowl ? BowlJoinMarginM : JoinMarginM));
                 if (start.x < a.Box.x - pad || start.y < a.Box.y - pad || start.x > a.Box.z + pad || start.y > a.Box.w + pad)
                     continue;
-                float d = TrailRules.DistanceToSpine(a.Shape, start, out float at, out float w);
+                float d = SpineDistanceMemo.Distance(memo, a.Shape, start, out float at, out float w);
                 if (!TrailRules.CorridorsTouch(d, w, b.Shape.Width[0], margin) || at < ChainMinM || a.LengthM - at < ChainMinM)
                     continue;
                 float entry = BranchEntryM(d, b.LengthM);

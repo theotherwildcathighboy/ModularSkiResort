@@ -62,6 +62,7 @@ namespace SkiResortMod.Systems
         private string m_GeoWhy = "first build of the load", m_OpenWhy;
         private int m_GeoWhyMore, m_OpenWhyMore;
         private RunGraph m_Geometry;
+        private readonly SpineDistanceMemo m_GeoMemo = new SpineDistanceMemo();   // an edit rescans only the spines it touches
         private int m_GeoTerrainEpoch = int.MinValue;
         private int m_GeoBuilds, m_OpenPasses, m_GeoSkips;
         private double m_GeoMaxMs, m_OpenMaxMs, m_LastTopMs;
@@ -99,6 +100,7 @@ namespace SkiResortMod.Systems
 
         private void ForgetGraph()
         {
+            m_GeoMemo.Clear();
             m_GeoOwed = true;
             m_GeoWhy = "first build of the load";
             m_OpenOwed = false;
@@ -221,10 +223,11 @@ namespace SkiResortMod.Systems
                 return;
             string counts = $"{m_GraphSpines.Count} spines, {m_GraphLifts.Count} lifts, {m_Graph.ToRun} run ends onto another run, {m_GraphReachable} reachable";
             string tally = $"(geometry builds {m_GeoBuilds}, open passes {m_OpenPasses}, skips {m_GeoSkips} this load)";
+            string scans = $"; {m_GeoMemo.Scans} spine scan(s), {m_GeoMemo.Reused} reused";
             string geoText = geoMs.ToString("F2", CultureInfo.InvariantCulture), openText = openMs.ToString("F2", CultureInfo.InvariantCulture),
                    topText = m_LastTopMs.ToString("F2", CultureInfo.InvariantCulture);
             Mod.Log.Info(geoWhy != null
-                ? $"Skiers [rebuild] full graph: {geoWhy}; {counts}; {geoText} ms geometry + {openText} ms open pass ({topText} ms of it the lift tops) {tally}"
+                ? $"Skiers [rebuild] full graph: {geoWhy}; {counts}; {geoText} ms geometry{scans} + {openText} ms open pass ({topText} ms of it the lift tops) {tally}"
                 : $"Skiers [rebuild] open pass only: {openWhy ?? "-"}; {counts}; {openText} ms ({topText} ms of it the lift tops) {tally}");
         }
 
@@ -296,11 +299,16 @@ namespace SkiResortMod.Systems
                     if (sp.U.Pos == null || sp.U.Pos.Length < 2 || sp.Slice < 0)
                         continue;
                     int n = sp.U.Pos.Length;
-                    var shape = new TrailShape(n);
-                    for (int k = 0; k < n; k++)
+                    TrailShape shape = sp.GraphShape;
+                    if (shape == null)
                     {
-                        shape.Pos[k] = sp.U.Pos[k];
-                        shape.Width[k] = 2f * sp.U.Half[k];
+                        shape = new TrailShape(n);
+                        for (int k = 0; k < n; k++)
+                        {
+                            shape.Pos[k] = sp.U.Pos[k];
+                            shape.Width[k] = 2f * sp.U.Half[k];
+                        }
+                        sp.GraphShape = shape;
                     }
                     sp.Graph = m_GraphRuns.Count;
                     m_GraphRuns.Add(new GraphRun
@@ -310,7 +318,7 @@ namespace SkiResortMod.Systems
                     m_GraphSpines.Add(sp);
                 }
             }
-            m_Geometry = SkiRunGraphRules.BuildGeometry(m_GraphRuns, m_GraphLifts);
+            m_Geometry = SkiRunGraphRules.BuildGeometry(m_GraphRuns, m_GraphLifts, m_GeoMemo);
             m_GeoBuilds++;
             m_TopReach.Clear();   // the stations, the spines or the terrain moved: StartsAtTop again
             m_TopCache.Clear();

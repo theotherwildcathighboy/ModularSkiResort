@@ -137,11 +137,12 @@ namespace TrailBatch
 
         /// <summary>TB-PK18: the prop plan key (TrailPropRules.PlanKey). A flag that changes no prop (park on / off without lights, open,
         /// closed, signs) keeps every trail's key, so the park switch on one trail of 11 re-plans none; shape, kind, guns, lights, spacing,
-        /// density, terrain, a lit park's features, a neighbor's surface and a lift station move it; the shared key ignores the order.
-        /// After a load the first switch re-plans none: the plan stores the key of the inputs it read (TrailPlanKeys.Planned), and the
-        /// load's note runs before the lift census knows the stations.</summary>
+        /// density, terrain, a lit park's features, a neighbor's surface and a lift station within the reach move it; a trail or station
+        /// outside the reach and the order keep it. After a load the first switch re-plans none: the plan stores the key of the inputs it
+        /// read (TrailPlanKeys.Planned), and the load's note runs before the lift census knows the stations.</summary>
         private static void PkPlanKey()
         {
+            PkPlanReach();
             const string W = "TB-PK18";
             TrailShape s = PkLine(400f, 40f);
             float[] heights = new float[s.Count];
@@ -150,7 +151,7 @@ namespace TrailBatch
             uint hk = TrailPropRules.HeightsHash(heights);
             uint park = TrailPropRules.MixFeature(2166136261u, 0, 15000, TerrainParkRules.KindPipe, 0, 0);
             var others = new List<TrailShape> { PkLine(300f, 30f), TrailRules.Line(new float2(100f, 0f), new float2(100f, 300f), 30f) };
-            uint shared = SharedOf(new[] { s, others[0], others[1] }, new[] { new float2(0f, -20f) });
+            uint shared = NearOf(s, new[] { s, others[0], others[1] }, new[] { new float2(0f, -20f) });
             int baseFlags = TrailRules.FlagSnowmaking;
             Func<int, uint> key = flags => TrailPropRules.PlanKey(s, TrailRules.TrailGroomed, flags, 0, 0, 100, park, hk, shared);
             uint k0 = key(baseFlags);
@@ -173,21 +174,24 @@ namespace TrailBatch
             heights[3] += 1f;
             Check(TrailPropRules.PlanKey(s, TrailRules.TrailGroomed, baseFlags, 0, 0, 100, park, TrailPropRules.HeightsHash(heights), shared) != k0,
                   W, "a terrain edit under the spine moves it");
-            uint moved = SharedOf(new[] { s, others[0], TrailRules.Line(new float2(100f, 0f), new float2(100f, 310f), 30f) }, new[] { new float2(0f, -20f) });
-            Check(moved != shared, W, "a neighbor's edit moves the shared key");
-            Check(SharedOf(new[] { s, others[0], others[1] }, new[] { new float2(0f, -21f) }) != shared, W, "a lift station move moves the shared key");
-            Check(SharedOf(new[] { others[1], s, others[0] }, new[] { new float2(0f, -20f) }) == shared, W, "the shared key does not depend on the order");
+            Check(NearOf(s, new[] { s, PkLine(310f, 30f), others[1] }, new[] { new float2(0f, -20f) }) != shared, W, "a neighbor's edit moves the key");
+            Check(NearOf(s, new[] { s, others[0], TrailRules.Line(new float2(100f, 0f), new float2(100f, 310f), 30f) }, new[] { new float2(0f, -20f) }) == shared,
+                  W, "an edit of a trail 63 m beyond the walls keeps the key (outside the reach)");
+            Check(NearOf(s, new[] { s, others[0], others[1] }, new[] { new float2(0f, -21f) }) != shared, W, "a lift station move moves the key");
+            Check(NearOf(s, new[] { s, others[0], others[1] }, new[] { new float2(0f, -20f), new float2(200f, 200f) }) == shared, W,
+                  "a lift station far from the walls keeps the key");
+            Check(NearOf(s, new[] { others[1], s, others[0] }, new[] { new float2(0f, -20f) }) == shared, W, "the key does not depend on the order");
             Check(TrailPropRules.LineHash(new float4(0f, 0f, 10f, 10f)) != TrailPropRules.LineHash(new float4(0f, 0f, 10f, 11f)), W, "a lift line chord hashes its ends");
 
             // 11 trails, the park switch on one of them; count the trails whose key moved
             var map = new List<TrailShape>();
             for (int i = 0; i < 11; i++)
                 map.Add(TrailRules.Line(new float2(i * 60f, 0f), new float2(i * 60f + 10f, 500f), 40f));
-            uint sh = SharedOf(map.ToArray(), new float2[0]);
             int replans = 0;
             for (int i = 0; i < 11; i++)
             {
                 int before = baseFlags, after = i == 4 ? baseFlags | TrailRules.FlagPark : baseFlags;
+                uint sh = NearOf(map[i], map.ToArray(), new float2[0]);
                 uint a = TrailPropRules.PlanKey(map[i], TrailRules.TrailGroomed, before, 0, 0, 100, 0u, 0u, sh);
                 uint b = TrailPropRules.PlanKey(map[i], TrailRules.TrailGroomed, after, 0, 0, 100, 0u, 0u, sh);
                 replans += a != b ? 1 : 0;
@@ -196,9 +200,11 @@ namespace TrailBatch
 
             // after a load (the placer's key book is empty): the load's first note runs before the lift census knows the stations, the
             // load's plan reads them. The first park switch afterwards compares against the keys the plan stored (TrailPlanKeys.Planned).
-            uint shNote = SharedOf(map.ToArray(), new float2[0]);
-            uint shPlan = SharedOf(map.ToArray(), new[] { new float2(30f, -60f), new float2(330f, 560f) });
-            Func<int, int, uint, uint> keyOf = (i, flags, shk) => TrailPropRules.PlanKey(map[i], TrailRules.TrailGroomed, flags, 0, 0, 100, 0u, 0u, shk);
+            // every trail has a lift station at its top, so every key moves once the census knows them
+            float2[] tops = Enumerable.Range(0, 11).Select(i => new float2(i * 60f, -10f)).ToArray();
+            uint[] shNote = Enumerable.Range(0, 11).Select(i => NearOf(map[i], map.ToArray(), new float2[0])).ToArray();
+            uint[] shPlan = Enumerable.Range(0, 11).Select(i => NearOf(map[i], map.ToArray(), tops)).ToArray();
+            Func<int, int, uint[], uint> keyOf = (i, flags, shk) => TrailPropRules.PlanKey(map[i], TrailRules.TrailGroomed, flags, 0, 0, 100, 0u, 0u, shk[i]);
             int SimulatedLoad(bool plannedKeys, out int loadPlans)
             {
                 var book = new TrailPlanKeys<int>();
@@ -231,27 +237,167 @@ namespace TrailBatch
             uint sink = 0;
             for (int rep = 0; rep < 100; rep++)
             {
-                uint shk = SharedOf(map.ToArray(), new float2[0]);
+                List<TrailPropRules.PlanNeighbor> table = TableOf(map.ToArray());
                 for (int i = 0; i < 11; i++)
-                    sink ^= TrailPropRules.PlanKey(map[i], TrailRules.TrailGroomed, baseFlags, 0, 0, 100, 0u, 0u, shk);
+                    sink ^= TrailPropRules.PlanKey(map[i], TrailRules.TrailGroomed, baseFlags, 0, 0, 100, 0u, 0u,
+                        TrailPropRules.NeighborsKey(TrailPropRules.SlotBox(map[i]), table, null, null, null, TerrainParkRules.LineClearM));
             }
             sw.Stop();
             Console.WriteLine($"INFO  TB-PK18 the keys of 11 trails: {sw.Elapsed.TotalMilliseconds / 100.0:F4} ms per trail version (sink {sink & 1})");
         }
 
-        // the placer's shared key (SkiRunPropSystem.SharedPlanKey) without bowls and lift lines: the summed surfaces and stations
-        private static uint SharedOf(TrailShape[] trails, float2[] stationTops)
+        /// <summary>TB-PK18 reach: a trail's key reads only what its plan can read (TrailPropRules.NeighborsKey). The plan of every trail of a
+        /// dense random map with crossings and lift stations is the same with only the trails that Touch its reach and the stations near it
+        /// as with all of them (the plan reads nothing else); a bowl's mask hits only inside its Facts bounds. On an 11-trail map an edit of
+        /// one trail re-plans it and its neighbor (2), a far trail's edit re-plans 1, a trail that leaves a neighbor re-plans the trails
+        /// whose reach it left or entered; a lift station move re-plans the trail it stands by.</summary>
+        private static void PkPlanReach()
         {
-            unchecked
+            const string W = "TB-PK18";
+            int lit = TrailRules.FlagSnowmaking | TrailRules.FlagLights;
+
+            // the plan reads nothing outside the reach
+            var rnd = new System.Random(211);
+            var map = new List<TrailShape>();
+            for (int i = 0; i < 40; i++)
             {
-                uint sum = 0u;
-                foreach (TrailShape t in trails)
-                    sum += TrailPropRules.ShapeHash(t, TrailRules.TrailGroomed);
-                foreach (float2 p in stationTops)
-                    sum += TrailPropRules.PointHash(p) * 7u;
-                return sum;
+                var a = new float2((float)rnd.NextDouble() * 1000f, (float)rnd.NextDouble() * 1000f);
+                float ang = (float)(rnd.NextDouble() * Math.PI * 2.0), len = 80f + (float)rnd.NextDouble() * 400f;
+                var b = a + len * new float2((float)Math.Cos(ang), (float)Math.Sin(ang));
+                var bend = math.lerp(a, b, 0.5f) + new float2((float)rnd.NextDouble() * 60f - 30f, (float)rnd.NextDouble() * 60f - 30f);
+                TrailShape s1 = TrailRules.Line(a, bend, 20f + (float)rnd.NextDouble() * 40f), s2 = TrailRules.Line(bend, b, 20f + (float)rnd.NextDouble() * 40f);
+                var s = new TrailShape(s1.Count + s2.Count - 1);
+                for (int k = 0; k < s1.Count; k++)
+                {
+                    s.Pos[k] = s1.Pos[k];
+                    s.Width[k] = s1.Width[k];
+                }
+                for (int k = 1; k < s2.Count; k++)
+                {
+                    s.Pos[s1.Count - 1 + k] = s2.Pos[k];
+                    s.Width[s1.Count - 1 + k] = s2.Width[k];
+                }
+                map.Add(s);
             }
+            var stations = new List<float2>();
+            for (int i = 0; i < 30; i++)
+                stations.Add(new float2((float)rnd.NextDouble() * 1100f, (float)rnd.NextDouble() * 1100f));
+            float3[] keepAll = stations.Select(p => new float3(p, TrailPropRules.StationKeepOutM)).ToArray();
+            List<TrailPropRules.PlanNeighbor> table = TableOf(map.ToArray());
+            var full = new List<PlacedProp>();
+            var cut = new List<PlacedProp>();
+            var free = new List<PlacedProp>();
+            int differ = 0, props = 0, blockedSlots = 0, nearTotal = 0, outsideReach = 0, freeTotal = 0;
+            for (int i = 0; i < map.Count; i++)
+            {
+                float4 reach = TrailPropRules.SlotBox(map[i]);
+                var near = new List<TrailShape>();
+                for (int j = 0; j < map.Count; j++)
+                    if (TrailPropRules.Touches(reach, table[j].Box))
+                        near.Add(map[j]);
+                nearTotal += near.Count;
+                float4 stationNear = TrailPropRules.Grow(reach, TrailPropRules.StationKeepOutM + TrailPropRules.ReachSlackM);
+                float3[] keepNear = keepAll.Where(k => TrailPropRules.Overlaps(stationNear, new float4(k.xy, k.xy))).ToArray();
+                int hits = 0;
+                Func<float2, bool> all = p =>
+                {
+                    bool hit = map.Any(t => TrailRules.Hits(t, p, 0f, out _));
+                    hits += hit ? 1 : 0;
+                    return hit;
+                };
+                TrailPropRules.Plan(map[i], null, TrailRules.TrailGroomed, lit, 0, 0, 100, all, keepAll, null, full);
+                TrailPropRules.Plan(map[i], null, TrailRules.TrailGroomed, lit, 0, 0, 100, p => near.Any(t => TrailRules.Hits(t, p, 0f, out _)),
+                    keepNear, null, cut);
+                blockedSlots += hits;
+                props += full.Count;
+                // every slot the walk can use lies in the reach (nothing blocked, so every slot stands)
+                TrailPropRules.Plan(map[i], null, TrailRules.TrailGroomed, lit, 0, 0, 100, null, null, null, free);
+                outsideReach += free.Count(q => !TrailPropRules.Overlaps(reach, new float4(q.X, q.Z, q.X, q.Z)));
+                freeTotal += free.Count;
+                if (full.Count != cut.Count)
+                {
+                    differ++;
+                    continue;
+                }
+                for (int k = 0; k < full.Count; k++)
+                    if (full[k].Prop != cut[k].Prop || full[k].X != cut[k].X || full[k].Z != cut[k].Z || full[k].FwdX != cut[k].FwdX ||
+                        full[k].FwdZ != cut[k].FwdZ)
+                    {
+                        differ++;
+                        break;
+                    }
+            }
+            Check(differ == 0, W, $"{differ} of {map.Count} trail plans differ with only the trails and stations within the reach");
+            Check(freeTotal > 0 && outsideReach == 0, W, $"{outsideReach} of {freeTotal} slots lie outside the trail's SlotBox");
+            Check(blockedSlots > 0 && props > 0, W, $"the random map blocks slots ({blockedSlots}) and stands props ({props}): the test bites");
+            Console.WriteLine($"INFO  TB-PK18 reach: 40 random trails, {props} props, {blockedSlots} slots blocked by a trail; a plan reads " +
+                              $"{nearTotal / (float)map.Count:F1} trails on average (the trail itself included)");
+
+            // a bowl blocks only inside its mask's bounds (the placer's bowl box: MaskFacts.Min / Max)
+            var mask = new CoverageMask(500);
+            CoverageRules.Stroke(mask, new float2(100f, 100f), new float2(260f, 180f), 90f, false);
+            MaskFacts facts = CoverageRules.Facts(mask);
+            var bowlBox = new float4(facts.Min, facts.Max);
+            int inside = 0, outside = 0;
+            for (float x = 0f; x <= 400f; x += 1.7f)
+                for (float z = 0f; z <= 300f; z += 1.7f)
+                {
+                    var p = new float2(x, z);
+                    if (!CoverageRules.Hits(mask, p))
+                        continue;
+                    if (TrailPropRules.Overlaps(bowlBox, new float4(p, p)))
+                        inside++;
+                    else
+                        outside++;
+                }
+            Check(inside > 0 && outside == 0, W, $"a bowl's mask hits outside its bounds at {outside} point(s) ({inside} inside)");
+
+            // edits on an 11-trail map: trail 5 runs beside trail 4 (their walls overlap), the others 20 m and more apart
+            float[] xs = { 0f, 60f, 120f, 180f, 240f, 275f, 360f, 420f, 480f, 540f, 600f };
+            TrailShape TrailAt(float x, float len) => TrailRules.Line(new float2(x, 0f), new float2(x + 10f, len), 40f);
+            var before = xs.Select(x => TrailAt(x, 500f)).ToArray();
+            float2[] tops = xs.Select(x => new float2(x, -10f)).ToArray();
+            uint[] Keys(TrailShape[] m, float2[] st) =>
+                Enumerable.Range(0, m.Length).Select(i => TrailPropRules.PlanKey(m[i], TrailRules.TrailGroomed, lit, 0, 0, 100, 0u, 0u, NearOf(m[i], m, st)))
+                          .ToArray();
+            List<int> Replans(TrailShape[] after, float2[] st)
+            {
+                var book = new TrailPlanKeys<int>();
+                uint[] k0 = Keys(before, tops), k1 = Keys(after, st);
+                for (int i = 0; i < k0.Length; i++)
+                    book.Planned(i, k0[i]);
+                var moved = new List<int>();
+                for (int i = 0; i < k1.Length; i++)
+                    if (book.Note(i, k1[i]))
+                        moved.Add(i);
+                return moved;
+            }
+            TrailShape[] Edit(int i, TrailShape s)
+            {
+                var m = (TrailShape[])before.Clone();
+                m[i] = s;
+                return m;
+            }
+            List<int> edit4 = Replans(Edit(4, TrailAt(240f, 510f)), tops);
+            Check(edit4.SequenceEqual(new[] { 4, 5 }), W, $"an edit of trail 4 re-plans [{string.Join(", ", edit4)}], want its neighbor and itself [4, 5] (11 with one shared key)");
+            List<int> edit9 = Replans(Edit(9, TrailAt(540f, 520f)), tops);
+            Check(edit9.SequenceEqual(new[] { 9 }), W, $"an edit of the far trail 9 re-plans [{string.Join(", ", edit9)}], want [9]");
+            List<int> away = Replans(Edit(5, TrailAt(320f, 500f)), tops);
+            Check(away.SequenceEqual(new[] { 4, 5, 6 }), W, $"trail 5 moved from beside 4 to beside 6 re-plans [{string.Join(", ", away)}], want [4, 5, 6]");
+            float2[] tops2 = (float2[])tops.Clone();
+            tops2[7] += new float2(0f, 3f);
+            List<int> station = Replans(before, tops2);
+            Check(station.SequenceEqual(new[] { 7 }), W, $"a station move at trail 7 re-plans [{string.Join(", ", station)}], want [7]");
+            Check(Replans(before, tops).Count == 0, W, "no change re-plans nothing");
         }
+
+        // a trail's neighbor key as the placer builds it (SkiRunPropSystem.FillNeighbors + TrailKeyOf) for corridor trails without pipe masts
+        private static uint NearOf(TrailShape self, TrailShape[] trails, float2[] stationTops) =>
+            TrailPropRules.NeighborsKey(TrailPropRules.SlotBox(self), TableOf(trails), stationTops, null, null, TerrainParkRules.LineClearM);
+
+        private static List<TrailPropRules.PlanNeighbor> TableOf(TrailShape[] trails) =>
+            trails.Select(t => new TrailPropRules.PlanNeighbor { Box = TrailPropRules.SurfaceBox(t), Hash = TrailPropRules.ShapeHash(t, TrailRules.TrailGroomed) })
+                  .ToList();
 
         // a straight trail from (0, 0) down +y: the top is the first point
         private static TrailShape PkLine(float lengthM, float widthM) => TrailRules.Line(new float2(0f, 0f), new float2(0f, lengthM), widthM);

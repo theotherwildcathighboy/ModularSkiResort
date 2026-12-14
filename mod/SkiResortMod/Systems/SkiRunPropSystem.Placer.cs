@@ -5,7 +5,7 @@
 // Old saves: the load sweep deletes the run's vanilla corner props once (Secondary + Owner == run). This is idempotent, and they cannot come back
 // with the corner chances at 0. Game mode only. House contract: ARMED line, one-shot "!!!" catch, one [cost] line per rebuild burst.
 // Trails take the same walk along their two walls (TrailPropRules): a trail re-plans when its plan key moves (TrailPropRules.PlanKey: its
-// own inputs and terrain, the other trails' surfaces, the lift stations and lines), the diff keeps what stands, its props carry m_Run = the trail.
+// own inputs and terrain, the trails, stations and lines within its reach), the diff keeps what stands, its props carry m_Run = the trail.
 // Engine notes: EngineNotes/SkiRunPropSystem.md, EngineNotes/SkiRunPropMember.md
 
 using System;
@@ -30,6 +30,8 @@ namespace SkiResortMod.Systems
         /// the closest spacing is about 100 props. So a long run or a slider settle spreads over a few frames.</summary>
         private const int MaxOpsPerFrame = 48;
         private const int MaxPlansPerFrame = 8;
+        /// <summary>A frame plans no further run once this much of it is spent (at least one plan per frame).</summary>
+        private const double PlanBudgetMs = 2.5;
 
         private enum OpKind : byte { Delete, Create, Applied }
 
@@ -90,6 +92,9 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, int> m_TrailPropStamp = new Dictionary<Entity, int>();
         private readonly TrailPlanKeys<Entity> m_TrailPlanKey = new TrailPlanKeys<Entity>();   // the key each trail was last planned on
         private readonly List<float4> m_KeyLines = new List<float4>();
+        private readonly List<float2> m_KeyMasts = new List<float2>();
+        private readonly List<TrailPropRules.PlanNeighbor> m_Neighbors = new List<TrailPropRules.PlanNeighbor>();   // parallel to Trails()
+        private readonly List<TrailSystem.Entry> m_Near = new List<TrailSystem.Entry>();   // the trails one plan reads (TrailPropRules.Touches)
         private readonly List<float2> m_StationTops = new List<float2>();
         private readonly List<float2> m_ParkMasts = new List<float2>();   // a lit park's halfpipe masts (TerrainParkRules.PipeMastPoints)
         private readonly List<float2> m_StationBottoms = new List<float2>();
@@ -511,9 +516,9 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Trails: when any trail or the density changed, a trail is dirty when its plan key moved (TrailPropRules.PlanKey). A plan
-        /// tests every slot against every other trail's surface (milliseconds per trail on a busy map), so a flag toggle on one trail, the
-        /// terrain park switch above all, must not re-plan the map. A shape edit moves the shared key and re-plans every trail.</summary>
+        /// <summary>Trails: when any trail or the density changed, a trail is dirty when its plan key moved (TrailPropRules.PlanKey). The key
+        /// reads the trail and what lies within its reach (NeighborsKey), so a flag that changes no prop re-plans nothing, and a shape
+        /// edit re-plans the edited trail and the trails whose reach it enters, leaves or crosses.</summary>
         private void NoteTrails()
         {
             int density = TrailDensityPct();
@@ -522,12 +527,13 @@ namespace SkiResortMod.Systems
             m_SeenTrailVersion = m_Trails.Version;
             m_SeenDensity = density;
             IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
-            uint shared = SharedPlanKey(trails);
+            FillNeighbors(trails);
+            m_Trails.LiftStations(m_StationTops, m_StationBottoms);
             bool any = false;
             for (int i = 0; i < trails.Count; i++)
             {
                 TrailSystem.Entry e = trails[i];
-                uint key = TrailKeyOf(e.Entity, e.Shape, e.Trail, density, m_Trails.HeightsAt(e.Shape?.Pos), shared);
+                uint key = TrailKeyOf(e.Entity, e.Shape, e.Trail, density, m_Trails.HeightsAt(e.Shape?.Pos));
                 if (!m_TrailPlanKey.Note(e.Entity, key))
                     continue;
                 m_Dirty.Add(e.Entity);
@@ -538,42 +544,69 @@ namespace SkiResortMod.Systems
                 m_ChangedThisFrame = true;
         }
 
-        /// <summary>One trail's plan key (TrailPropRules.PlanKey) from its inputs now: <paramref name="heights"/> under its spine and the
-        /// <paramref name="shared"/> key (SharedPlanKey).</summary>
-        private uint TrailKeyOf(Entity trail, TrailShape shape, SkiTrail t, int density, float[] heights, uint shared) =>
-            TrailPropRules.PlanKey(shape, t.m_Kind, t.m_Flags, t.PropGunM, t.PropLightM, density, ParkPlanKey(trail),
-                TrailPropRules.HeightsHash(heights), shared);
-
-        /// <summary>The shared half of every trail's plan key: each trail's surface (a bowl's mask outline too), the lift stations and the
-        /// lift line chords, summed so the order of the lists does not matter.</summary>
-        private uint SharedPlanKey(IReadOnlyList<TrailSystem.Entry> trails)
+        /// <summary>One trail's plan key (TrailPropRules.PlanKey) from its inputs now: <paramref name="heights"/> under its spine and its
+        /// neighbors (m_Neighbors and the stations as FillNeighbors and LiftStations left them).</summary>
+        private uint TrailKeyOf(Entity trail, TrailShape shape, SkiTrail t, int density, float[] heights)
         {
-            unchecked
+            float4 reach = PlanReach(trail, shape, t.m_Flags, m_KeyMasts);
+            List<float4> lines = null;
+            if (m_KeyMasts.Count > 0)
             {
-                uint sum = 0u;
-                for (int i = 0; i < trails.Count; i++)
+                CopyLines(m_KeyLines);
+                lines = m_KeyLines;
+            }
+            uint near = TrailPropRules.NeighborsKey(reach, m_Neighbors, m_StationTops, m_StationBottoms, lines, TerrainParkRules.LineClearM);
+            return TrailPropRules.PlanKey(shape, t.m_Kind, t.m_Flags, t.PropGunM, t.PropLightM, density, ParkPlanKey(trail),
+                TrailPropRules.HeightsHash(heights), near);
+        }
+
+        /// <summary>Where the trail's plan can look (TrailPropRules.SlotBox), its halfpipe mast points included (<paramref name="masts"/>
+        /// gets them, before the clear rule).</summary>
+        private float4 PlanReach(Entity trail, TrailShape shape, int flags, List<float2> masts)
+        {
+            TerrainParkRules.PipeMastPoints(shape, m_Trails.FeaturesOf(trail), flags, masts);
+            return TrailPropRules.Include(TrailPropRules.SlotBox(shape), masts);
+        }
+
+        /// <summary>The lift line chords (none before the census runs).</summary>
+        private void CopyLines(List<float4> into)
+        {
+            if (m_LiftCensus == null)
+                m_LiftCensus = World.GetExistingSystemManaged<LiftCensusSystem>();
+            if (m_LiftCensus == null)
+                into.Clear();
+            else
+                m_LiftCensus.CopyLineChords(into);
+        }
+
+        /// <summary>m_Neighbors, parallel to <paramref name="trails"/>: each trail's surface box and hash (TrailPropRules.PlanNeighbor). A bowl
+        /// blocks by its mask (CoverageRules.Hits): the mask's bounds, and its outline in the hash.</summary>
+        private void FillNeighbors(IReadOnlyList<TrailSystem.Entry> trails)
+        {
+            m_Neighbors.Clear();
+            for (int i = 0; i < trails.Count; i++)
+            {
+                TrailSystem.Entry e = trails[i];
+                var n = new TrailPropRules.PlanNeighbor
                 {
-                    sum += TrailPropRules.ShapeHash(trails[i].Shape, trails[i].Trail.m_Kind);
-                    if (trails[i].Trail.m_Kind != TrailRules.TrailBowl)
-                        continue;
-                    List<float2[]> loops = m_Trails.InfoOf(trails[i].Entity)?.Outline;
-                    if (loops != null)
-                        foreach (float2[] loop in loops)
-                            for (int k = 0; k < loop.Length; k++)
-                                sum += TrailPropRules.PointHash(loop[k]) * 31u;
+                    Box = TrailPropRules.SurfaceBox(e.Shape),
+                    Hash = TrailPropRules.ShapeHash(e.Shape, e.Trail.m_Kind),
+                };
+                if (e.Trail.m_Kind == TrailRules.TrailBowl)
+                {
+                    TrailSystem.BowlInfo info = m_Trails.InfoOf(e.Entity);
+                    n.Box = info != null && info.Mask != null && info.Facts.Max.x > info.Facts.Min.x
+                        ? new float4(info.Facts.Min, info.Facts.Max)
+                        : TrailPropRules.NoBox;
+                    if (info?.Outline != null)
+                        unchecked
+                        {
+                            foreach (float2[] loop in info.Outline)
+                                for (int k = 0; k < loop.Length; k++)
+                                    n.Hash += TrailPropRules.PointHash(loop[k]) * 31u;
+                        }
                 }
-                m_Trails.LiftStations(m_StationTops, m_StationBottoms);
-                for (int i = 0; i < m_StationTops.Count; i++)
-                    sum += TrailPropRules.PointHash(m_StationTops[i]) * 7u;
-                for (int i = 0; i < m_StationBottoms.Count; i++)
-                    sum += TrailPropRules.PointHash(m_StationBottoms[i]) * 11u;
-                if (m_LiftCensus == null)
-                    m_LiftCensus = World.GetExistingSystemManaged<LiftCensusSystem>();
-                m_KeyLines.Clear();
-                m_LiftCensus?.CopyLineChords(m_KeyLines);
-                for (int i = 0; i < m_KeyLines.Count; i++)
-                    sum += TrailPropRules.LineHash(m_KeyLines[i]) * 13u;
-                return sum;
+                m_Neighbors.Add(n);
             }
         }
 
@@ -654,7 +687,8 @@ namespace SkiResortMod.Systems
                 using (var members = m_MemberQuery.ToEntityArray(Allocator.Temp))
                 using (var tags = m_MemberQuery.ToComponentDataArray<SkiRunPropMember>(Allocator.Temp))
                 {
-                    for (int plans = 0; plans < MaxPlansPerFrame && m_PlanQueue.Count > 0 && m_Ops.Count < MaxOpsPerFrame; plans++)
+                    for (int plans = 0; plans < MaxPlansPerFrame && m_PlanQueue.Count > 0 && m_Ops.Count < MaxOpsPerFrame &&
+                                        (plans == 0 || SkiFrameCost.Ms(t0) < PlanBudgetMs); plans++)
                     {
                         Entity run = m_PlanQueue.Dequeue();
                         m_PlanQueued.Remove(run);
@@ -771,7 +805,15 @@ namespace SkiResortMod.Systems
                 keep[i] = new float3(m_StationTops[i], StationKeepOutM);
             for (int i = 0; i < m_StationBottoms.Count; i++)
                 keep[m_StationTops.Count + i] = new float3(m_StationBottoms[i], StationKeepOutM);
-            Func<float2, bool> blocked = p => TrailDressBlocked(all, Entity.Null, p);
+            // only the trails within the reach can block a slot or a pipe mast (TrailPropRules.Touches): the same plan as testing every trail
+            FillNeighbors(all);
+            float4 reach = PlanReach(trail, shape, t.m_Flags, m_KeyMasts);
+            m_Near.Clear();
+            for (int i = 0; i < all.Count; i++)
+                if (TrailPropRules.Touches(reach, m_Neighbors[i].Box))
+                    m_Near.Add(all[i]);
+            List<TrailSystem.Entry> near = m_Near;
+            Func<float2, bool> blocked = p => TrailDressBlocked(near, Entity.Null, p);
             // a lit park's halfpipe masts replace the wall masts along the pipe (TerrainParkRules.PipeMastPoints)
             TerrainParkRules.PipeMastPoints(shape, m_Trails.FeaturesOf(trail), t.m_Flags, m_ParkMasts);
             if (m_ParkMasts.Count > 0)
@@ -781,20 +823,15 @@ namespace SkiResortMod.Systems
                 m_ParkStations.Clear();
                 m_ParkStations.AddRange(m_StationTops);
                 m_ParkStations.AddRange(m_StationBottoms);
-                if (m_LiftCensus == null)
-                    m_LiftCensus = World.GetExistingSystemManaged<LiftCensusSystem>();
-                if (m_LiftCensus == null)
-                    m_ParkLines.Clear();
-                else
-                    m_LiftCensus.CopyLineChords(m_ParkLines);
-                Func<float2, bool> other = p => TrailDressBlocked(all, trail, p);
+                CopyLines(m_ParkLines);
+                Func<float2, bool> other = p => TrailDressBlocked(near, trail, p);
                 TerrainParkRules.ClearPoints(m_ParkMasts, m_ParkStations, m_ParkLines, other);
             }
             float[] heights = m_Trails.HeightsAt(shape.Pos);
             int density = TrailDensityPct();
             TrailPropRules.Plan(shape, heights, t.m_Kind, t.m_Flags, t.PropGunM, t.PropLightM, density, blocked, keep, m_ParkMasts, m_Plan);
             // the key of the inputs this plan read, so the next trail change compares against them (TrailPlanKeys)
-            m_TrailPlanKey.Planned(trail, TrailKeyOf(trail, shape, t, density, heights, SharedPlanKey(all)));
+            m_TrailPlanKey.Planned(trail, TrailKeyOf(trail, shape, t, density, heights));
             CollectStanding(trail, members, tags);
             RunPropPlacerRules.Diff(m_Plan, m_Standing, m_ToCreate, m_ToRemove);
             m_BurstRuns++;

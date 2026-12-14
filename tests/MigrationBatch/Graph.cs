@@ -99,6 +99,7 @@ namespace MigrationBatch
                                   $"{s1a} = {before:P0}, S1b {after:P0} (to a base {g2.ToLift}, onto a run {g2.ToRun}, run-out {g2.RunOut}, nowhere {g2.Nowhere}); " +
                                   $"longest route {maxHops} hops");
                 OpenPassBench(set, runs, lifts);
+                MemoBench(set, runs, lifts);
                 SplitChecks(set, runs, free);
                 if (s_Table)
                     for (int i = 0; i < runs.Count; i++)
@@ -269,6 +270,79 @@ namespace MigrationBatch
             if (set.StartsWith("corwen"))
                 Check(openMed < 1.0, W, $"{set}: one closure change takes {openMed:F3} ms (median), the target is under 1 ms");
             Check(openMed < geoMed, W, $"{set}: the open pass ({openMed:F3} ms) is not cheaper than the geometry ({geoMed:F2} ms)");
+        }
+
+        /// <summary>MB-RG-MEMO: the geometry on the layout's spines at the carrier system's 2 m step (SkiCarrierRules.PackStepM), a full build
+        /// against the build after one run's end moved 3 m with a SpineDistanceMemo (SkiCarrierSystem keeps one per load), every run edited
+        /// once: the same graph as a plain build, and the edit's build scans only the pairs it touches.</summary>
+        private static void MemoBench(string set, List<GraphRun> source, List<GraphLift> lifts)
+        {
+            const string W = "MB-RG-MEMO";
+            var runs = source.Select(r => new GraphRun { Shape = Step2(r.Shape), EndY = r.EndY, Band = r.Band, Bowl = r.Bowl, Group = r.Group }).ToList();
+            var memo = new SpineDistanceMemo();
+            var sw = new System.Diagnostics.Stopwatch();
+            SkiRunGraphRules.BuildGeometry(runs, lifts, memo);
+            int fullScans = memo.Scans;
+            double fullMs = 0, editMs = 0, worstEdit = 0;
+            int bad = 0, scans = 0;
+            for (int i = 0; i < runs.Count; i++)
+            {
+                sw.Restart();
+                RunGraph plainGeo = SkiRunGraphRules.BuildGeometry(runs, lifts);
+                sw.Stop();
+                fullMs += sw.Elapsed.TotalMilliseconds;
+                GraphRun o = runs[i];
+                var moved = new TrailShape(o.Shape.Count);
+                Array.Copy(o.Shape.Pos, moved.Pos, moved.Count);
+                Array.Copy(o.Shape.Width, moved.Width, moved.Count);
+                moved.Pos[moved.Count - 1] += new float2(3f, 0f);
+                runs[i] = new GraphRun { Shape = moved, EndY = o.EndY, Band = o.Band, Bowl = o.Bowl, Group = o.Group };
+                sw.Restart();
+                RunGraph memoGeo = SkiRunGraphRules.BuildGeometry(runs, lifts, memo);
+                sw.Stop();
+                editMs += sw.Elapsed.TotalMilliseconds;
+                worstEdit = Math.Max(worstEdit, sw.Elapsed.TotalMilliseconds);
+                scans += memo.Scans;
+                RunGraph a = SkiRunGraphRules.WithOpen(memoGeo, runs), b = SkiRunGraphRules.Build(runs, lifts);
+                for (int r = 0; r < runs.Count; r++)
+                {
+                    if (a.Exits[r].Count != b.Exits[r].Count || a.ReachesLift[r] != b.ReachesLift[r])
+                    {
+                        bad++;
+                        continue;
+                    }
+                    for (int k = 0; k < a.Exits[r].Count; k++)
+                        if (a.Exits[r][k].Kind != b.Exits[r][k].Kind || a.Exits[r][k].Target != b.Exits[r][k].Target ||
+                            a.Exits[r][k].EntryM != b.Exits[r][k].EntryM || a.Exits[r][k].LeaveM != b.Exits[r][k].LeaveM)
+                            bad++;
+                }
+            }
+            int n = Math.Max(1, runs.Count);
+            Console.WriteLine($"  MB-RG-MEMO {set}: {runs.Count} graph runs on 2 m spines ({runs.Sum(r => r.Shape.Count)} points): full geometry " +
+                              $"{fullMs / n:F3} ms ({fullScans} spine scans); one run edited, with the memo {editMs / n:F3} ms, worst {worstEdit:F3} ms " +
+                              $"({scans / (float)n:F1} spine scans)");
+            Check(bad == 0, W, $"{set}: the memo's graph differs from a plain build {bad} times");
+            Check(scans < runs.Count * Math.Max(1, fullScans), W, $"{set}: an edit scans as much as a full build ({scans / (float)n:F1} vs {fullScans})");
+        }
+
+        // the shape resampled every 2 m along its arc (widths interpolated), the spine the carrier system packs
+        private static TrailShape Step2(TrailShape s)
+        {
+            float[] arc = TrailRules.Arc(s.Pos);
+            float len = arc[arc.Length - 1];
+            int n = Math.Max(2, (int)Math.Floor(len / 2f) + 1);
+            var o = new TrailShape(n);
+            int seg = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float at = Math.Min(len, i * 2f);
+                while (seg < arc.Length - 2 && arc[seg + 1] < at)
+                    seg++;
+                float span = arc[seg + 1] - arc[seg], t = span > 1e-6f ? (at - arc[seg]) / span : 0f;
+                o.Pos[i] = math.lerp(s.Pos[seg], s.Pos[seg + 1], t);
+                o.Width[i] = math.lerp(s.Width[seg], s.Width[seg + 1], t);
+            }
+            return o;
         }
 
         /// <summary>The shape in skiing order: reversed when its first point lies lower than its last (as SkiCarrierSystem builds a trail spine).</summary>
