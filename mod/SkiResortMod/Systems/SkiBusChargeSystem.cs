@@ -104,12 +104,9 @@ namespace SkiResortMod.Systems
             }
             catch (Exception e)
             {
-                // m_Disabled stops every later tick, so this line is written once per load
                 m_Disabled = true;
-                m_Meter.Disable();
                 m_RateBySign.Clear();   // the hub shows no coach bill that nothing charges
-                Mod.Log.Error($"!!! {nameof(SkiBusChargeSystem)} EXCEPTION — coach bill disabled until the next game load. " +
-                              $"Please report this stack:\n{e}");
+                m_Meter.Fail(nameof(SkiBusChargeSystem), " — coach bill disabled until the next game load. Please report this stack", e);
             }
         }
 

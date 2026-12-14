@@ -67,7 +67,8 @@ namespace SkiResortMod.Systems
         private EntityQuery m_BuildingQuery;
         private readonly List<Candidate> m_Candidates = new List<Candidate>(64);
 
-        private bool m_Game, m_Disabled, m_ErrorLogged;
+        private bool m_Game, m_Disabled;
+        private ErrorLatch m_Error;
         private bool m_Armed;
         private int m_Request = -1;           // the hub button this frame: 1 arm, 0 disarm, -1 none
         private bool m_MergedPending, m_RebuildPending, m_LoadPending;
@@ -105,7 +106,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Game = mode == GameMode.Game;
-            m_Disabled = m_ErrorLogged = false;
+            m_Disabled = false;
             m_LoadPending = true;   // MergeRules.NextArmed: a load always disarms
             m_Request = -1;
             m_MergedPending = m_RebuildPending = m_MovePending = false;
@@ -174,11 +175,8 @@ namespace SkiResortMod.Systems
                 m_Disabled = true;
                 m_Armed = false;
                 ClearList();
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiMergeOverlaySystem)} EXCEPTION - the merge overlay is off until the next game load. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiMergeOverlaySystem), " - the merge overlay is off until the next game load. Please report this " +
+                                                            "stack", e);
             }
         }
 

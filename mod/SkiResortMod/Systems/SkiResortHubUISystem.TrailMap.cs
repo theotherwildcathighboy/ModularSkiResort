@@ -102,7 +102,8 @@ namespace SkiResortMod.Systems
         private readonly List<float2[]> m_MapGeom = new List<float2[]>();
         private long m_MapSignature = long.MinValue;
         private int m_MapBuiltFrame = int.MinValue;
-        private bool m_MapWasActive, m_MapFailedLogged;
+        private bool m_MapWasActive;
+        private ErrorLatch m_MapFailed;
         /// <summary>the box's height range from the shade grid (the relief's bands), a forced relief build at the next BuildMap (the map
         /// was opened), the relief revision last pushed.</summary>
         private float2 m_MapRange = new float2(float.NaN, float.NaN);
@@ -270,11 +271,8 @@ namespace SkiResortMod.Systems
             {
                 // The map is a view: a failed build shows an empty map and keeps the hub running (HandleException would disable it).
                 ClearMap();
-                if (!m_MapFailedLogged)
-                {
-                    m_MapFailedLogged = true;
+                if (m_MapFailed.Take())
                     Mod.Log.Error($"!!! Hub [trail map] build EXCEPTION — the map shows nothing; logged once per load. Please report this stack:\n{e}");
-                }
             }
             m_TrailMapBinding.Update();
         }

@@ -39,7 +39,8 @@ namespace SkiResortMod.Systems
         private EntityQuery m_TempEdgeQuery;
         private StringTooltip m_Line;
         private uint m_Key;
-        private bool m_Show, m_Disabled;
+        private bool m_Show;
+        private ErrorLatch m_Error;   // tripped = off until the next load
         private string m_ShownKey;
         private int m_ShownWhole = int.MinValue, m_ShownUnits = -1;
         private float m_OffsetM;
@@ -61,7 +62,7 @@ namespace SkiResortMod.Systems
 
         protected override void OnUpdate()
         {
-            if (m_Disabled)
+            if (m_Error.Tripped)
                 return;
             if (m_TempEdgeQuery.IsEmptyIgnoreFilter)
             {
@@ -99,9 +100,8 @@ namespace SkiResortMod.Systems
             }
             catch (Exception ex)
             {
-                m_Disabled = true;
-                Mod.Log.Error($"!!! {nameof(SnowShedTooltipSystem)} EXCEPTION — the snow shed height line is off until the next game load " +
-                              $"(the sheds themselves still work):\n{ex}");
+                m_Error.Fail(nameof(SnowShedTooltipSystem), " — the snow shed height line is off until the next game load (the sheds themselves " +
+                                                             "still work)", ex);
             }
         }
 

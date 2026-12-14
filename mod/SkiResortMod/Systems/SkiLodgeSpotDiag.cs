@@ -47,7 +47,8 @@ namespace SkiResortMod.Systems
         private SkiResortAttractivenessSystem m_Attractiveness;
         private EntityQuery m_BuildingQuery;
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
+        private bool m_Armed, m_Disabled;
+        private ErrorLatch m_Error;
         private int m_Frame, m_ChangeLines;
         private string m_Signature = string.Empty;
 
@@ -85,7 +86,6 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_Frame = 0;
             m_ChangeLines = 0;
             m_Signature = string.Empty;
@@ -129,12 +129,8 @@ namespace SkiResortMod.Systems
         private void Fail(Exception e)
         {
             m_Disabled = true;
-            if (!m_ErrorLogged)
-            {
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(SkiLodgeSpotDiag)} EXCEPTION - lodge spot diagnostics disabled until the next game load " +
-                              $"(diagnostic only, nothing else is affected). Please report this stack:\n{e}");
-            }
+            m_Error.Fail(nameof(SkiLodgeSpotDiag), " - lodge spot diagnostics disabled until the next game load (diagnostic only, nothing " +
+                                                   "else is affected). Please report this stack", e);
         }
 
 

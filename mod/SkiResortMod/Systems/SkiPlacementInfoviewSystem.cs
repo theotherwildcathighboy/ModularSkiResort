@@ -52,7 +52,7 @@ namespace SkiResortMod.Systems
 
         private bool m_Armed;
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
         private int m_LogLines;
         private bool m_CapLogged;
 
@@ -78,7 +78,6 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_Targets.Clear();
             m_TargetNames = "-";
             m_LastPrefab = null;
@@ -330,11 +329,8 @@ namespace SkiResortMod.Systems
         {
             m_Disabled = true;
             LastAction = "DISABLED (exception, see the mod log)";
-            if (m_ErrorLogged)
-                return;
-            m_ErrorLogged = true;
-            Mod.Log.Error($"!!! {nameof(SkiPlacementInfoviewSystem)} EXCEPTION in {where} — the lift tool's Electricity " +
-                          "view is left to vanilla until the next game load:\n" + e);
+            m_Error.Fail(nameof(SkiPlacementInfoviewSystem), $" in {where} — the lift tool's Electricity view is left to vanilla until the " +
+                                                              "next game load", e);
         }
     }
 }

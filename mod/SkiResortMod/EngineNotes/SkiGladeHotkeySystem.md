@@ -61,7 +61,7 @@ Whether vanilla binds Ctrl/Shift/Alt+G anywhere is input-asset data: unverified 
 House pattern (`SkiRunOwnershipSystem`):
 - "created" line.
 - ARMED line per load.
-- `m_Armed` / `m_Disabled` / `m_ErrorLogged` reset in `OnGameLoadingComplete`.
+- `m_Armed` / `m_Disabled` reset in `OnGameLoadingComplete`.
 - One-shot "!!!" catch that disables the hotkeys until the next game load.
 - Game mode only.
 - `GameManager.isGameLoading` guard (`GameManager.cs:262-272`): UIUpdate keeps ticking while a save loads and the tool is mid-reset

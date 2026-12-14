@@ -134,6 +134,6 @@ Temps never carry `SkiRunBinding` (GenerateAreasSystem.cs:256-273): callers reso
 Game mode only. House contract:
 - "created" line.
 - One ARMED line per load listing every constant.
-- `m_Armed` / `m_Disabled` / `m_ErrorLogged` reset in `OnGameLoadingComplete`.
+- `m_Armed` / `m_Disabled` reset in `OnGameLoadingComplete`.
 - One-shot "!!!" catch that disables binding until the next load.
 - No per-frame work.

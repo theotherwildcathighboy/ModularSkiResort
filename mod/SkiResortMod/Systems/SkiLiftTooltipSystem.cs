@@ -66,7 +66,8 @@ namespace SkiResortMod.Systems
         private IntTooltip m_Count;
         private FloatTooltip m_Length;
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
+        private bool m_Armed, m_Disabled;
+        private ErrorLatch m_Error;
 
         /// <summary>Frames on which a lift tooltip was added (dev / field aid).</summary>
         public long AlignFramesShown, BulldozeFramesShown;
@@ -194,7 +195,6 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_GroupLayout = -1;
             AlignFramesShown = BulldozeFramesShown = 0;
             if (!m_Armed)
@@ -230,12 +230,7 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiLiftTooltipSystem)} EXCEPTION — lift tooltips disabled until the next " +
-                                  $"game load:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiLiftTooltipSystem), " — lift tooltips disabled until the next game load", e);
             }
         }
 

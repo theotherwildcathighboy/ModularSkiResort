@@ -44,7 +44,7 @@ namespace SkiResortMod.Systems
 
         private bool m_Armed;
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
 
         public int Triggers;
 
@@ -132,7 +132,6 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
             m_Disabled = false;
-            m_ErrorLogged = false;
             Triggers = 0;
             m_TrailVersion = m_Trails.Version;
             if (m_Armed)
@@ -196,13 +195,9 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiResortAttractivenessWatchSystem)} EXCEPTION — ski area scores no longer " +
-                                  "follow placements until the next game load (the attractiveness system's own triggers and its " +
-                                  "4096-frame backstop still run):\n" + e);
-                }
+                m_Error.Fail(nameof(SkiResortAttractivenessWatchSystem), " — ski area scores no longer follow placements until the next " +
+                                                                         "game load (the attractiveness system's own triggers and its " +
+                                                                         "4096-frame backstop still run)", e);
             }
         }
 

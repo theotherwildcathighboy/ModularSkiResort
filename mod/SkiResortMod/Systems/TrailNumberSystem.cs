@@ -26,7 +26,8 @@ namespace SkiResortMod.Systems
         public static TrailNumberSystem Current { get; private set; }
 
         private TrailSystem m_Trails;
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
+        private bool m_Armed, m_Disabled;
+        private ErrorLatch m_Error;
         private int m_Frame, m_SigVersion = int.MinValue, m_Revision, m_Passes, m_Assigned;
 
         private readonly List<Entity> m_Ents = new List<Entity>(16);
@@ -94,7 +95,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
-            m_Disabled = m_ErrorLogged = false;
+            m_Disabled = false;
             m_Frame = m_Passes = m_Assigned = 0;
             m_SigVersion = int.MinValue;
             m_Shown.Clear();
@@ -120,12 +121,7 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(TrailNumberSystem)} EXCEPTION - trail numbers frozen until the next game load. Please report " +
-                                  $"this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(TrailNumberSystem), " - trail numbers frozen until the next game load. Please report this stack", e);
             }
         }
 

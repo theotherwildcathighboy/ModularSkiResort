@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
         private WindSystem m_WindSystem;
         private readonly Dictionary<Entity, CarrierWind> m_WindByStation = new Dictionary<Entity, CarrierWind>();
         private uint m_WindPollFrame = uint.MaxValue;
-        private bool m_WindErrorLogged;
+        private ErrorLatch m_WindError;
 
         // the pairing index (one rebuild or static pass): (edge, slot, side) maps to grip. It is built per edge on first use
         private readonly Dictionary<GripKey, Entity> m_GripIndex = new Dictionary<GripKey, Entity>();
@@ -91,7 +91,6 @@ namespace SkiResortMod.Systems
         {
             m_WindByStation.Clear();
             m_WindPollFrame = uint.MaxValue;
-            m_WindErrorLogged = false;
             m_NoGripRowsLogged.Clear();
             m_GripTwiceLogged = false;
             GripIndexClear();
@@ -289,12 +288,9 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_WindPollFrame = frame;   // a failing read is retried at the cadence, not every frame
-                if (!m_WindErrorLogged)
-                {
-                    m_WindErrorLogged = true;
+                if (m_WindError.Take())
                     Mod.Log.Error($"!!! {nameof(ChairPinSystem)} [grips]: reading the wind map failed ({e.GetType().Name}: {e.Message}); " +
                                   "the carriers keep their last wind (logged once per load)");
-                }
             }
         }
 

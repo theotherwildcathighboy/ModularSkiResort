@@ -132,6 +132,6 @@ namespace SkiResortMod.Systems
         }
 
         private void Fail(Exception e) =>
-            m_State.Fail($"!!! {nameof(CatTrackGradeHotkeySystem)} EXCEPTION — grading keys disabled until the next game load:\n{e}");
+            m_State.Fail(nameof(CatTrackGradeHotkeySystem), " — grading keys disabled until the next game load", e);
     }
 }

@@ -115,6 +115,6 @@ namespace SkiResortMod.Systems
         }
 
         private void Fail(Exception e) =>
-            m_State.Fail($"!!! {nameof(LiftLineHotkeySystem)} EXCEPTION — lift-line keys disabled until the next game load:\n{e}");
+            m_State.Fail(nameof(LiftLineHotkeySystem), " — lift-line keys disabled until the next game load", e);
     }
 }

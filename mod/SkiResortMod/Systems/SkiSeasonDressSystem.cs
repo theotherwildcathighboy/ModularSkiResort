@@ -62,6 +62,7 @@ namespace SkiResortMod.Systems
         private EntityQuery m_ObjectPrefabs, m_BuildingPrefabs;
 
         private bool m_Game, m_Armed, m_Failed, m_Patched, m_HaveSimFrame;
+        private ErrorLatch m_Error;
         private uint m_SimFrame;
         private int m_Frame, m_LastHeld = -1, m_LastLeft = -1, m_LastWaiting = -1, m_Passes;
         private readonly Dictionary<Entity, int> m_Gate = new Dictionary<Entity, int>();              // object prefab -> snow gate
@@ -159,8 +160,8 @@ namespace SkiResortMod.Systems
         private void Fail(Exception e)
         {
             m_Failed = true;
-            Mod.Log.Error($"!!! {nameof(SkiSeasonDressSystem)} EXCEPTION: the season dress is off until the next load (the props and racks " +
-                          $"follow the roof's weather). Please report this stack:\n{e}");
+            m_Error.Fail(nameof(SkiSeasonDressSystem), ": the season dress is off until the next load (the props and racks follow the " +
+                                                       "roof's weather). Please report this stack", e);
             try
             {
                 if (m_Patched)

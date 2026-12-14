@@ -155,7 +155,8 @@ namespace SkiResortMod.Systems
         private int m_WatchGeneration, m_WatchChargeRevision, m_WatchPrice;   // m_WatchPrice = PriceRevision
         private long m_GateMismatches;
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged, m_NoCityWarned, m_RwhWarned;
+        private bool m_Armed, m_Disabled, m_NoCityWarned, m_RwhWarned;
+        private ErrorLatch m_Error;
         private long m_BusyTicks, m_RequestsTotal, m_GuestsTotal, m_IncomeTotal;
         private long m_FeeBookedTotal;   // this load (DUMP, the counter's month line)
         private long m_SpendsTotal, m_SpendIncomeTotal; // this load (DUMP)
@@ -315,7 +316,6 @@ namespace SkiResortMod.Systems
             m_GateMismatches = 0;
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_NoCityWarned = false;
             m_RwhWarned = false;           // one WARN per load
             m_FeeBookedTotal = 0;
@@ -487,12 +487,7 @@ namespace SkiResortMod.Systems
                 // m_JobInFlight is NOT cleared here. The job above completed and may already have moved household money. Leaving the flag set lets
                 // the preload path (OnGamePreload / OnDestroy) book that completed job into the ledger and write the batch's passes. A cleared flag
                 // would drop both.
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiLiftTicketSystem)} EXCEPTION — lift tickets disabled until the next game " +
-                                  $"load. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiLiftTicketSystem), " — lift tickets disabled until the next game load. Please report this stack", e);
             }
         }
 

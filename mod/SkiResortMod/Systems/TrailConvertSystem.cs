@@ -54,7 +54,8 @@ namespace SkiResortMod.Systems
         private EntityQuery m_RunAreas, m_Converted, m_Husks, m_TreeMembers, m_TrailQuery, m_History;
         private EntityQuery m_ConvertedShown, m_ConvertedDeleted, m_AreaTemps;
 
-        private bool m_Game, m_Disabled, m_ErrorLogged, m_LoadPassDone;
+        private bool m_Game, m_Disabled, m_LoadPassDone;
+        private ErrorLatch m_Error;
         private Phase m_Phase;
         private readonly List<Entity> m_Pending = new List<Entity>();
         private readonly Dictionary<Entity, ConvertPlan> m_Plans = new Dictionary<Entity, ConvertPlan>();
@@ -147,7 +148,6 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Game = mode.IsGame();
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_LoadPassDone = false;
             m_Phase = Phase.None;
             m_Pending.Clear();
@@ -305,12 +305,9 @@ namespace SkiResortMod.Systems
                 m_ConvertAsked = m_KeepAsked = m_UndoAsked = false;
                 m_Trails.SetFrozen(null);
                 Revision++;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(TrailConvertSystem)} EXCEPTION: the old-run conversion is off until the next load. The card is " +
-                                  $"closed, waiting old runs are back in service, converted ones stay converted. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(TrailConvertSystem), ": the old-run conversion is off until the next load. The card is closed, " +
+                                                         "waiting old runs are back in service, converted ones stay converted. Please " +
+                                                         "report this stack", e);
             }
         }
 

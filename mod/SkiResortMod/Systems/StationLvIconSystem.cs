@@ -37,7 +37,8 @@ namespace SkiResortMod.Systems
         private EntityQuery m_IconQuery;
         private EntityQuery m_ElectricityConfigQuery;
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
+        private bool m_Armed, m_Disabled;
+        private ErrorLatch m_Error;
         private int m_Frame, m_Removed;
         private readonly Dictionary<Entity, LvStubWire> m_Logged = new Dictionary<Entity, LvStubWire>();
         private readonly Dictionary<Entity, string> m_LastState = new Dictionary<Entity, string>();
@@ -65,7 +66,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
-            m_Disabled = m_ErrorLogged = false;
+            m_Disabled = false;
             m_Frame = m_Removed = 0;
             m_Logged.Clear();
             m_LastState.Clear();
@@ -88,12 +89,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(StationLvIconSystem)} EXCEPTION - LV icon clean-up disabled until the next game load " +
-                                  $"(vanilla icons stay as the game writes them). Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(StationLvIconSystem), " - LV icon clean-up disabled until the next game load (vanilla icons stay as " +
+                                                          "the game writes them). Please report this stack", e);
             }
         }
 

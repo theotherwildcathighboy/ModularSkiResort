@@ -75,7 +75,8 @@ namespace SkiResortMod.Systems
         private ObjectPrefab m_LastToolPrefab;
         private Entity m_LastToolPrefabEntity;
         private readonly StationMoveEpisodes m_MoveEpisodes = new StationMoveEpisodes();
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
+        private bool m_Armed, m_Disabled;
+        private ErrorLatch m_Error;
 
         /// <summary>Dev counters (this load). MovesLogged counts move episodes.</summary>
         public long FramesDrawn, PlacementsLogged, MovesLogged;
@@ -111,7 +112,6 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
             m_Disabled = false;
-            m_ErrorLogged = false;
             ResetSubject();
             m_MoveEpisodes.Reset();   // an open episode names an entity of the previous world: dropped
             m_LastToolPrefab = null;
@@ -195,12 +195,8 @@ namespace SkiResortMod.Systems
             {
                 m_Disabled = true;
                 ResetSubject();
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiStationAlignSystem)} EXCEPTION — station alignment aid disabled until " +
-                                  $"the next game load. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiStationAlignSystem), " — station alignment aid disabled until the next game load. Please report " +
+                                                            "this stack", e);
             }
         }
 

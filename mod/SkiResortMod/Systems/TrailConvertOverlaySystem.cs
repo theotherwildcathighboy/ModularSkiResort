@@ -31,7 +31,8 @@ namespace SkiResortMod.Systems
         private TrailConvertSystem m_Convert;
         private SkiPisteMapSystem m_PisteMap;
         private OverlayRenderSystem m_Overlay;
-        private bool m_Disabled, m_ErrorLogged;
+        private bool m_Disabled;
+        private ErrorLatch m_Error;
 
         protected override void OnCreate()
         {
@@ -46,7 +47,6 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Disabled = false;
-            m_ErrorLogged = false;
         }
 
         protected override void OnUpdate()
@@ -67,12 +67,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(TrailConvertOverlaySystem)} EXCEPTION: the conversion preview is off until the next load (the " +
-                                  $"card still works). Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(TrailConvertOverlaySystem), ": the conversion preview is off until the next load (the card still " +
+                                                                "works). Please report this stack", e);
             }
         }
 

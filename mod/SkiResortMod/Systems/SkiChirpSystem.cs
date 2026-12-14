@@ -59,6 +59,7 @@ namespace SkiResortMod.Systems
         private int m_KindsReady;
         private string m_CatalogReport = "not tried";
         private bool m_Armed, m_Disabled, m_WasOn = true;
+        private ErrorLatch m_Error;
         private int m_LogLines;
         private long m_SentLoad, m_OffersLoad;
         private readonly List<Entity> m_Chair = new List<Entity>(16), m_Held = new List<Entity>(16), m_Standing = new List<Entity>(32);
@@ -446,8 +447,8 @@ namespace SkiResortMod.Systems
             if (m_Disabled)
                 return;
             m_Disabled = true;
-            Mod.Log.Error($"!!! {nameof(SkiChirpSystem)} EXCEPTION in {where} — no chirps from ski areas until the next load (the day ledger, " +
-                          $"the hub and saves are not affected):\n{e}");
+            m_Error.Fail(nameof(SkiChirpSystem), $" in {where} — no chirps from ski areas until the next load (the day ledger, the hub " +
+                                                 "and saves are not affected)", e);
         }
 
         // ================================================================ dev (tools/testbridge `chirp`)

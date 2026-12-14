@@ -107,7 +107,7 @@ namespace SkiResortMod.Systems
         // Per-load state, reset at OnGameLoadingComplete.
         private bool m_Armed;
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
         private bool m_CityWarned;
         private bool m_RefuseWarned;
         private bool m_PrefabSetsReady;
@@ -115,7 +115,7 @@ namespace SkiResortMod.Systems
         private bool m_LoadPassFailed; // the pass threw or a run's migration failed: no charges this load
         private bool m_LoadPassRetryPending; // one immediate sweep requested (trigger, first frame)
         private bool m_SignBuffersPending; // step 2 still owed by the sweep after a failed pass
-        private bool m_MigrateErrorLogged; // one "!!!" per load for per-run migration failures
+        private ErrorLatch m_MigrateError; // one "!!!" per load for per-run migration failures
         private int m_MigrateFailures; // per pass (load pass or sweep)
         private int m_LastMigrateFailures; // sweep change detector
         private uint m_LastSweepFrame;
@@ -195,7 +195,6 @@ namespace SkiResortMod.Systems
 
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_CityWarned = false;
             m_RefuseWarned = false;
             m_PrefabSetsReady = false;
@@ -203,7 +202,6 @@ namespace SkiResortMod.Systems
             m_LoadPassFailed = false;
             m_LoadPassRetryPending = false;
             m_SignBuffersPending = false;
-            m_MigrateErrorLogged = false;
             m_MigrateFailures = 0;
             m_LastMigrateFailures = 0;
             m_SweepFrameValid = false;
@@ -255,12 +253,7 @@ namespace SkiResortMod.Systems
             {
                 m_Disabled = true;
                 ResortPresence.MarkUnknown();
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiRunOwnershipSystem)} EXCEPTION during load " +
-                                  $"setup — run binding disabled until the next game load:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiRunOwnershipSystem), " during load setup — run binding disabled until the next game load", e);
             }
         }
 
@@ -288,13 +281,8 @@ namespace SkiResortMod.Systems
             {
                 m_Disabled = true;
                 ResortPresence.MarkUnknown();
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiRunOwnershipSystem)} EXCEPTION — run " +
-                                  "binding disabled until the next game load (the run cascade " +
-                                  $"keeps working):\n{e}");
-                }
+                m_Error.Fail(nameof(SkiRunOwnershipSystem), " — run binding disabled until the next game load (the run cascade keeps " +
+                                                            "working)", e);
             }
         }
 
@@ -406,13 +394,8 @@ namespace SkiResortMod.Systems
             {
                 m_Disabled = true;
                 ResortPresence.MarkUnknown();
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiRunOwnershipSystem)} EXCEPTION — run " +
-                                  "binding disabled until the next game load (the run cascade " +
-                                  $"keeps working):\n{e}");
-                }
+                m_Error.Fail(nameof(SkiRunOwnershipSystem), " — run binding disabled until the next game load (the run cascade keeps " +
+                                                            "working)", e);
             }
         }
 
@@ -589,7 +572,7 @@ namespace SkiResortMod.Systems
                 m_SignBuffersPending = true;
                 LastLoadPass = "FAILED — see the !!! line; no charges and no new binds this load; the sweep " +
                                "keeps migrating legacy runs (no charge) from the first frame";
-                // Its own one-shot (the load pass runs once per load). m_ErrorLogged stays free for the sweep's own "!!!".
+                // Its own one-shot (the load pass runs once per load). m_Error stays free for the sweep's own "!!!".
                 Mod.Log.Error($"!!! {nameof(SkiRunOwnershipSystem)} EXCEPTION in the load pass — no charges " +
                               "and no new binds this load (SkiRunGateCascadeSystem keeps working). The sweep " +
                               "still migrates runs left carrying Owner(sign) — no charge — on the first frame " +
@@ -624,15 +607,12 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_MigrateFailures++;
-                if (!m_MigrateErrorLogged)
-                {
-                    m_MigrateErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiRunOwnershipSystem)} EXCEPTION migrating run " +
-                                  $"{RunLabel(plan.Run, plan.Prefab)} ({context}) — skipped, the other runs " +
-                                  $"continue; it may still carry Owner({SkiLog.Ent(plan.Owner)}): until migrated, " +
-                                  "bulldozing it deletes that sign and every run bound to it. No charges this load; " +
-                                  "every sweep retries it (further migration failures this load are only counted):\n" + e);
-                }
+                m_MigrateError.Fail(nameof(SkiRunOwnershipSystem), $" migrating run {RunLabel(plan.Run, plan.Prefab)} ({context}) — " +
+                                                                   "skipped, the other runs continue; it may still carry " +
+                                                                   $"Owner({SkiLog.Ent(plan.Owner)}): until migrated, bulldozing it " +
+                                                                   "deletes that sign and every run bound to it. No charges this load; " +
+                                                                   "every sweep retries it (further migration failures this load are " +
+                                                                   "only counted)", e);
                 return false;
             }
         }

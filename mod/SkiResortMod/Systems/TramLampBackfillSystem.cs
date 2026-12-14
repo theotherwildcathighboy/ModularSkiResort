@@ -28,7 +28,8 @@ namespace SkiResortMod.Systems
     {
         private PrefabSystem m_PrefabSystem;
         private EntityQuery m_StationQuery;
-        private bool m_Pending, m_Collected, m_ErrorLogged;
+        private bool m_Pending, m_Collected;
+        private ErrorLatch m_Error;
         private readonly List<Entity> m_Todo = new List<Entity>();
         private readonly Dictionary<Entity, bool> m_IsFloodlight = new Dictionary<Entity, bool>(), m_IsStation = new Dictionary<Entity, bool>();
         private int m_Seen, m_Tagged;
@@ -102,11 +103,7 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Pending = false;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(TramLampBackfillSystem)} EXCEPTION - tram lamp backfill skipped. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(TramLampBackfillSystem), " - tram lamp backfill skipped. Please report this stack", e);
             }
         }
 

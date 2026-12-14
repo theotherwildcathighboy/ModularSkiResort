@@ -91,7 +91,8 @@ namespace SkiResortMod.Systems
         private float m_BuiltX, m_BuiltZ;
 
         // Per-load state.
-        private bool m_Armed, m_Disabled, m_ErrorLogged, m_SlowBuildLogged, m_NoClimateLogged;
+        private bool m_Armed, m_Disabled, m_SlowBuildLogged, m_NoClimateLogged;
+        private ErrorLatch m_Error;
 
         /// <summary>SkiSnowLineTooltipSystem reads it in the same frame's UITooltip phase. This system writes it at Rendering of the
         /// previous frame: one frame of lag, as the run tooltip's readout. True while the contours are drawn and the
@@ -167,7 +168,6 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_SlowBuildLogged = false;
             m_NoClimateLogged = false;
             m_Built = false;
@@ -595,11 +595,7 @@ namespace SkiResortMod.Systems
         {
             m_Disabled = true;
             Showing = false;
-            if (m_ErrorLogged)
-                return;
-            m_ErrorLogged = true;
-            Mod.Log.Error($"!!! {nameof(SkiSnowLineOverlaySystem)} EXCEPTION in {where} — the winter snow line is off until the " +
-                          $"next game load:\n{e}");
+            m_Error.Fail(nameof(SkiSnowLineOverlaySystem), $" in {where} — the winter snow line is off until the next game load", e);
         }
     }
 
@@ -640,7 +636,8 @@ namespace SkiResortMod.Systems
         private SkiAreaRadiusRules.SurveyResult m_ShownSurvey;
         private float m_ShownRadiusKm = float.NaN;
         private int m_ShownUnits = -1;   // DisplayState.Packed the lines were built in
-        private bool m_Disabled, m_ErrorLogged;
+        private bool m_Disabled;
+        private ErrorLatch m_Error;
 
         protected override void OnCreate()
         {
@@ -669,7 +666,6 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_ShownSnow = m_ShownGuns = int.MinValue;
             m_ShownReadout = SnowLineRules.LineReadout.Lines;
             m_ShownHere = m_ShownDiff = int.MinValue;
@@ -759,12 +755,7 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiSnowLineTooltipSystem)} EXCEPTION — the snow-line tooltip is off until the next " +
-                                  $"game load:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiSnowLineTooltipSystem), " — the snow-line tooltip is off until the next game load", e);
             }
         }
     }

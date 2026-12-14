@@ -286,7 +286,7 @@ namespace SkiResortMod.Systems
         // Per-load state
         private bool m_Armed;
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
         private string m_UnarmedReasonKey = ReasonKeyNotInGame;   // why !m_Armed (UnavailableReasonKey)
         private bool m_PlanKeyWarned;              // contract check: PlanKey(input) == result.PlanKey
         private bool m_LayerWarned;                // contract check: result.Layer == the target's layer
@@ -513,7 +513,6 @@ namespace SkiResortMod.Systems
 
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_UnarmedReasonKey = ReasonKeyNotInGame;
             LastError = "-";
             LastApplyCensus = "-";
@@ -3365,12 +3364,7 @@ namespace SkiResortMod.Systems
         {
             m_Disabled = true;
             LastError = $"{where}: {e.GetType().Name}: {e.Message}";
-            if (!m_ErrorLogged)
-            {
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(SkiGladeToolSystem)} EXCEPTION in {where} — glade tool " +
-                              $"disabled until the next game load:\n{e}");
-            }
+            m_Error.Fail(nameof(SkiGladeToolSystem), $" in {where} — glade tool disabled until the next game load", e);
         }
 
         /// <summary>The stop line: GladeHoverLog.Summary returns "tool stopped after ...". The tool prefixes "Glade: " (SkiGladeHover.cs

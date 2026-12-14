@@ -104,7 +104,8 @@ namespace SkiResortMod.Systems
         private SkiRunOwnershipSystem m_Ownership;
         private HeightmapWriter m_Writer;
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
+        private bool m_Armed, m_Disabled;
+        private ErrorLatch m_Error;
         private int m_Frame;
         private readonly GradeEdit m_Edit = new GradeEdit();
         private bool m_SkiWay;
@@ -185,7 +186,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = false;
-            m_Disabled = m_ErrorLogged = false;
+            m_Disabled = false;
             m_SkiWay = false;
             m_Writer.ResetGate();
             ClearPlan("load");
@@ -1574,12 +1575,8 @@ namespace SkiResortMod.Systems
         private void Fail(Exception e, string where)
         {
             m_Disabled = true;
-            if (!m_ErrorLogged)
-            {
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(CatTrackGradeToolSystem)} EXCEPTION in {where} — the grading tool is disabled until the next game " +
-                              $"load. Please report this stack:\n{e}");
-            }
+            m_Error.Fail(nameof(CatTrackGradeToolSystem), $" in {where} — the grading tool is disabled until the next game load. Please " +
+                                                          "report this stack", e);
         }
     }
 }

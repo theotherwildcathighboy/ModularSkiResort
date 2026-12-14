@@ -117,7 +117,8 @@ namespace SkiResortMod.Systems
         private Game.UI.NameSystem m_NameSystem;
         private EntityQuery m_HistoryQuery, m_ProgressQuery;
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
+        private bool m_Armed, m_Disabled;
+        private ErrorLatch m_Error;
         private int m_SeenGeneration;
         private uint m_LastMirrorFrame;
         private int m_LastMirrorRevision;
@@ -174,7 +175,6 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_Pending.Clear();
             m_HasPending = false;
             m_Mirrored = false;
@@ -230,12 +230,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiResortHistorySystem)} EXCEPTION — the hub history stops recording until the next " +
-                                  $"game load (months closed meanwhile are not sampled). Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiResortHistorySystem), " — the hub history stops recording until the next game load (months closed " +
+                                                             "meanwhile are not sampled). Please report this stack", e);
             }
         }
 

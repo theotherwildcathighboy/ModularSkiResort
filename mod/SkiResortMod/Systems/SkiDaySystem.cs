@@ -269,7 +269,8 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, NearCopy> m_NearByLodge = new Dictionary<Entity, NearCopy>(8);
         private readonly Dictionary<Entity, NearHour> m_NearHour = new Dictionary<Entity, NearHour>(8);
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged, m_CapWarned, m_DriftWarned, m_Idle;
+        private bool m_Armed, m_Disabled, m_CapWarned, m_DriftWarned, m_Idle;
+        private ErrorLatch m_Error;
         private string m_IdleReason;
         private SkiDayRules.MonthFlags m_Month;
         private SkiDayCityMonth m_CityThis;
@@ -1025,7 +1026,7 @@ namespace SkiResortMod.Systems
             m_PassInFlight = m_CensusInFlight = m_NearInFlight = false;
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = m_CapWarned = m_DriftWarned = m_Idle = false;
+            m_CapWarned = m_DriftWarned = m_Idle = false;
             m_IdleReason = null;
             m_Month = SkiDayRules.NewMonthFlags();
             m_CityThis = default;
@@ -1423,12 +1424,8 @@ namespace SkiResortMod.Systems
                     // the first exception is the one worth reporting
                 }
                 m_PassInFlight = m_CensusInFlight = m_NearInFlight = false;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiDaySystem)} EXCEPTION — ski days disabled until the next game load (ski days " +
-                                  $"already given finish as vanilla trips). Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiDaySystem), " — ski days disabled until the next game load (ski days already given finish as " +
+                                                   "vanilla trips). Please report this stack", e);
             }
         }
 

@@ -42,7 +42,7 @@ namespace SkiResortMod.Systems
         private QuickRunsShown m_Shown;              // the counts of the published result (pistes and cat tracks apart), per hub revision
         private int m_ShownRevision = -1;
         private AutoPlanResult m_ShownFor;
-        private bool m_Disabled;
+        private ErrorLatch m_Error;   // tripped = off until the next load
 
         protected override void OnCreate()
         {
@@ -90,7 +90,7 @@ namespace SkiResortMod.Systems
 
         protected override void OnUpdate()
         {
-            if (m_Disabled || !m_Tool.IsActive)
+            if (m_Error.Tripped || !m_Tool.IsActive)
             {
                 m_LoggedPrompt = null;
                 return;
@@ -181,8 +181,7 @@ namespace SkiResortMod.Systems
             }
             catch (Exception ex)
             {
-                m_Disabled = true;
-                Mod.Log.Error($"!!! {nameof(QuickRunsTooltipSystem)} EXCEPTION — Quick runs tooltip disabled until the next game load:\n{ex}");
+                m_Error.Fail(nameof(QuickRunsTooltipSystem), " — Quick runs tooltip disabled until the next game load", ex);
             }
         }
 

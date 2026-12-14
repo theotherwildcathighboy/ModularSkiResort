@@ -35,7 +35,7 @@ namespace SkiResortMod.Systems
 
         private bool m_FullPassPending;
         private bool m_Disabled; // tripped by the catch. Re-armed per load
-        private bool m_ErrorLogged; // one error with stack per load
+        private ErrorLatch m_Error; // one error with stack per load
 
         protected override void OnCreate()
         {
@@ -96,7 +96,6 @@ namespace SkiResortMod.Systems
             m_FullPassPending = true;
 
             m_Disabled = false;
-            m_ErrorLogged = false;
 
             LogStationPrefabs();
         }
@@ -126,12 +125,7 @@ namespace SkiResortMod.Systems
             {
                 // Unmissable, with the full stack, once per load. The next load re-arms automatically.
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(PowerBridgeSystem)} EXCEPTION — power bridging disabled until " +
-                                  $"the next game load. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(PowerBridgeSystem), " — power bridging disabled until the next game load. Please report this stack", e);
             }
         }
 

@@ -52,7 +52,8 @@ namespace SkiResortMod.Systems
         private ToolSystem m_ToolSystem;
         private EntityQuery m_New, m_CreatedAny, m_Edges, m_Buildings, m_Areas, m_Merged, m_LiftTouched;
         private int m_HandMarked;
-        private bool m_Armed, m_Disabled, m_ErrorLogged, m_GuardLogged, m_LoadCensusDone;
+        private bool m_Armed, m_Disabled, m_GuardLogged, m_LoadCensusDone;
+        private ErrorLatch m_Error;
         private int m_Frame, m_GuardSeen, m_GuardCreated, m_CensusDue;
         private readonly int[] m_NewByKind = new int[SkiRulesLevel.KindCount];
 
@@ -120,7 +121,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
-            m_Disabled = m_ErrorLogged = m_GuardLogged = m_LoadCensusDone = false;
+            m_Disabled = m_GuardLogged = m_LoadCensusDone = false;
             m_Frame = m_GuardSeen = m_GuardCreated = m_HandMarked = 0;
             m_CensusDue = -1;
             Array.Clear(m_NewByKind, 0, m_NewByKind.Length);
@@ -172,12 +173,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiRulesStampSystem)} EXCEPTION — objects built until the next load carry no rules stamp " +
-                                  $"(they read as level 0, which is safe). Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiRulesStampSystem), " — objects built until the next load carry no rules stamp (they read as level " +
+                                                          "0, which is safe). Please report this stack", e);
             }
         }
 

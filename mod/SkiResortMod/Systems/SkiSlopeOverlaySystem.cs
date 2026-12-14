@@ -294,7 +294,7 @@ namespace SkiResortMod.Systems
             {
                 Visible = false;
                 m_FillCount = m_CurveCount = 0;
-                m_State.Fail($"!!! {nameof(SkiSlopeOverlaySystem)} EXCEPTION — the slope overlay is off until the next game load:\n{e}");
+                m_State.Fail(nameof(SkiSlopeOverlaySystem), " — the slope overlay is off until the next game load", e);
             }
         }
 

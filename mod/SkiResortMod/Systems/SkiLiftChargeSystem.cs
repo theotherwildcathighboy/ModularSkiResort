@@ -241,7 +241,7 @@ namespace SkiResortMod.Systems
         private readonly AccrualMeter m_Meter = new AccrualMeter("Lifts");   // the charge's gate, carry, idle state and [charge] lines
 
         // Per-load state, reset in OnGameLoadingComplete.
-        private bool m_Disabled, m_ErrorLogged;
+        private bool m_Disabled;
         private uint m_LastSnapshotFrame;
         private string m_SnapshotDue;
         private string m_LastSnapshotWhy = "-";
@@ -325,7 +325,6 @@ namespace SkiResortMod.Systems
 
             m_Meter.Load(mode == GameMode.Game);   // its charge fold was flushed in OnGamePreload
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_LastSnapshotFrame = 0;
             m_SnapshotDue = null;
             m_SnapshotCensusRevision = 0;
@@ -417,15 +416,9 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                m_Meter.Disable();
+                m_Meter.Fail(nameof(SkiLiftChargeSystem), " — lift charge disabled until the next game load. Please report this stack", e);
                 ClearSnapshot();
                 Revision++;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiLiftChargeSystem)} EXCEPTION — lift charge disabled until the next game " +
-                                  $"load. Please report this stack:\n{e}");
-                }
             }
         }
 

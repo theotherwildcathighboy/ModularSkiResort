@@ -428,6 +428,7 @@ namespace SkiResortMod.Systems
         private Entity m_CarrierPrefab;
         private GearPrefab m_Skis, m_SkisCarry, m_Board, m_PolesPrefab;
         private bool m_Armed, m_Disabled, m_DrainOwed, m_AdoptPending, m_StanceDone, m_GearResolved, m_AnyOwed, m_RepackOwed;
+        private ErrorLatch m_Error;
         private long m_SyncedRebuilds = -1;
         private int m_LiftsRev = int.MinValue, m_Frame, m_AdoptFrames;
         private double m_LastTimeS = -1.0;
@@ -671,8 +672,8 @@ namespace SkiResortMod.Systems
                 m_Riders.TopHandoff = null;   // the rider system releases at the top again
                 ArmBootWalk(false);           // the hidden walk again
                 DropTraffic();                // T3's estimate again
-                Mod.Log.Error($"!!! {nameof(SkiCarrierSystem)} EXCEPTION — skiers off until the next load; every skier on a ski carrier is released " +
-                              $"next frame:\n{e}");
+                m_Error.Fail(nameof(SkiCarrierSystem), " — skiers off until the next load; every skier on a ski carrier is released next " +
+                                                       "frame", e);
             }
             m_Sections.Lap(SecLog);
             double ms = SkiFrameCost.Ms(t0);
@@ -1372,8 +1373,8 @@ namespace SkiResortMod.Systems
                 m_Riders.TopHandoff = null;
                 ArmBootWalk(false);
                 DropTraffic();
-                Mod.Log.Error($"!!! {nameof(SkiCarrierSystem)} EXCEPTION in the top handoff — skiers off until the next load; every skier on a ski " +
-                              $"carrier is released next frame:\n{e}");
+                m_Error.Fail(nameof(SkiCarrierSystem), " in the top handoff — skiers off until the next load; every skier on a ski " +
+                                                       "carrier is released next frame", e);
                 return false;
             }
         }

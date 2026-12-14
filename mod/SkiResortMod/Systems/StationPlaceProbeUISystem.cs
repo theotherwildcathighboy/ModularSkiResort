@@ -44,7 +44,8 @@ namespace SkiResortMod.Systems
         private readonly List<string> m_Queue = new List<string>();
         private readonly List<string> m_PlanQueue = new List<string>();
 #endif
-        private bool m_Disabled, m_ErrorLogged;
+        private bool m_Disabled;
+        private ErrorLatch m_Error;
 
         protected override void OnCreate()
         {
@@ -67,7 +68,7 @@ namespace SkiResortMod.Systems
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
-            m_Disabled = m_ErrorLogged = false;
+            m_Disabled = false;
 #if SKI_DEV
             m_Queue.Clear();
             m_PlanQueue.Clear();
@@ -280,12 +281,8 @@ namespace SkiResortMod.Systems
         private void Fail(Exception e, string where)
         {
             m_Disabled = true;
-            if (!m_ErrorLogged)
-            {
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(StationPlaceProbeUISystem)} EXCEPTION in {where} — the probe trigger is disabled until the next game " +
-                              $"load. Please report this stack:\n{e}");
-            }
+            m_Error.Fail(nameof(StationPlaceProbeUISystem), $" in {where} — the probe trigger is disabled until the next game load. " +
+                                                            "Please report this stack", e);
         }
     }
 }

@@ -28,7 +28,8 @@ namespace SkiResortMod.Systems
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private SkiResortAttractivenessSystem m_Attractiveness;
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
+        private bool m_Armed, m_Disabled;
+        private ErrorLatch m_Error;
         private int m_Frame, m_SigGeneration = int.MinValue, m_Revision, m_Passes, m_Assigned;
 
         private readonly List<Entity> m_Buildings = new List<Entity>(16);
@@ -62,7 +63,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
-            m_Disabled = m_ErrorLogged = false;
+            m_Disabled = false;
             m_Frame = m_Passes = m_Assigned = 0;
             m_SigGeneration = int.MinValue;
             m_Shown.Clear();
@@ -88,12 +89,7 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(LodgeNumberSystem)} EXCEPTION - lodge numbers frozen until the next game load. Please report " +
-                                  $"this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(LodgeNumberSystem), " - lodge numbers frozen until the next game load. Please report this stack", e);
             }
         }
 

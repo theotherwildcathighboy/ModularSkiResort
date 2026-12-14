@@ -58,7 +58,7 @@ Logging:
 - Game mode only.
 - A "created" line.
 - An ARMED line per load that lists every constant.
-- `m_Armed`/`m_Disabled`/`m_ErrorLogged` reset in `OnGameLoadingComplete`.
+- `m_Armed`/`m_Disabled` reset in `OnGameLoadingComplete`.
 - One log line per deleted sign (zero runs included), so silence is impossible.
 
 ## The warning before a bulldoze (SkiRunGateCascadeSystem.Confirm.cs)

@@ -16,7 +16,7 @@ namespace SkiResortMod.Systems
 
         private SkiAreaRingOverlaySystem m_Rings;
         private StringTooltip m_Line;
-        private bool m_Disabled, m_ErrorLogged;
+        private ErrorLatch m_Error;   // tripped = off until the next load
         private int m_ShownUnits = -1;   // the unit options can change in a session
 
         protected override void OnCreate()
@@ -33,7 +33,7 @@ namespace SkiResortMod.Systems
 
         protected override void OnUpdate()
         {
-            if (m_Disabled || m_Rings.ParkingMode != SkiAreaRingOverlaySystem.ParkingRingMode.PlacingLodge)
+            if (m_Error.Tripped || m_Rings.ParkingMode != SkiAreaRingOverlaySystem.ParkingRingMode.PlacingLodge)
                 return;
             try
             {
@@ -48,13 +48,7 @@ namespace SkiResortMod.Systems
             }
             catch (Exception e)
             {
-                m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiParkingRingTooltipSystem)} EXCEPTION — the parking ring tooltip is off until the next " +
-                                  $"game load:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiParkingRingTooltipSystem), " — the parking ring tooltip is off until the next game load", e);
             }
         }
     }

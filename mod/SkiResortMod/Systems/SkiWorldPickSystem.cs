@@ -80,7 +80,8 @@ namespace SkiResortMod.Systems
         private readonly List<int> m_RingRows = new List<int>(128);
         private readonly List<string> m_Lines = new List<string>(4);
 
-        private bool m_Game, m_Disabled, m_ErrorLogged, m_NoneLogged, m_SlowLogged, m_HoverLogged;
+        private bool m_Game, m_Disabled, m_NoneLogged, m_SlowLogged, m_HoverLogged;
+        private ErrorLatch m_Error;
         private Entity m_Hover;
         private float3 m_HoverA, m_HoverB;
         private Entity m_HoverShown;
@@ -116,7 +117,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Game = mode == GameMode.Game;
-            m_Disabled = m_ErrorLogged = m_NoneLogged = m_SlowLogged = m_HoverLogged = false;
+            m_Disabled = m_NoneLogged = m_SlowLogged = m_HoverLogged = false;
             m_Hover = Entity.Null;
             m_HoverShown = Entity.Null;
             m_HoverRevision = int.MinValue;
@@ -150,11 +151,7 @@ namespace SkiResortMod.Systems
             {
                 m_Disabled = true;
                 ClearHover();
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiWorldPickSystem)} EXCEPTION: clicking a cim or a trail picks nothing until the next game load:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiWorldPickSystem), ": clicking a cim or a trail picks nothing until the next game load", e);
             }
             finally
             {

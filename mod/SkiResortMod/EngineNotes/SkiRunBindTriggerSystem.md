@@ -104,7 +104,7 @@ old unnamed sign keeps the hub's display-only fallback label instead of being re
 
 ## Defensive contract
 
-House pattern (`SkiRunOwnershipSystem`): "created" line, ARMED line per load, `m_Armed` / `m_Disabled` / `m_ErrorLogged` reset in
+House pattern (`SkiRunOwnershipSystem`): "created" line, ARMED line per load, `m_Armed` / `m_Disabled` reset in
 OnGameLoadingComplete, one-shot "!!!" catch that disables the trigger until the next game load (the cadence sweep keeps binding). Game
 mode only. `GameManager.isGameLoading` guard (GameManager.cs:262-272, 1.6.2 :264-274).
 

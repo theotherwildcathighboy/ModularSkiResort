@@ -53,6 +53,7 @@ namespace SkiResortMod.Systems
         private EntityArchetype m_EventArchetype;
 
         private bool m_Game, m_Armed, m_Failed;
+        private ErrorLatch m_Error;
         private int m_Frame, m_Looked, m_Asked;
         private readonly HashSet<Entity> m_Checked = new HashSet<Entity>();
         private readonly List<Entity> m_Candidates = new List<Entity>(), m_Signs = new List<Entity>();
@@ -117,8 +118,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Failed = true;
-                Mod.Log.Error($"!!! {nameof(SubObjectRetrofitSystem)} EXCEPTION: the row retrofit is off until the next load (old buildings keep " +
-                              $"their sub-objects as built). Please report this stack:\n{e}");
+                m_Error.Fail(nameof(SubObjectRetrofitSystem), ": the row retrofit is off until the next load (old buildings keep their " +
+                                                              "sub-objects as built). Please report this stack", e);
             }
         }
 

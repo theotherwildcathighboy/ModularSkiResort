@@ -56,7 +56,8 @@ namespace SkiResortMod.Systems
         private string m_RegisterReport = "not tried";
         private bool m_RegisterFailed;
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged, m_FullPass;
+        private bool m_Armed, m_Disabled, m_FullPass;
+        private ErrorLatch m_Error;
         private int m_Frame, m_LogLines;
         private bool m_CapLogged;
 
@@ -141,7 +142,7 @@ namespace SkiResortMod.Systems
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
-            m_Disabled = m_ErrorLogged = m_CapLogged = false;
+            m_Disabled = m_CapLogged = false;
             m_Frame = m_LogLines = 0;
             m_TriggerPasses = m_Polls = m_HvRemovesQueued = m_HvFoundByPoll = m_Shown = m_Cleared = 0;
             m_LastNeed.Clear();
@@ -199,12 +200,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(LiftLineIconSystem)} EXCEPTION — lift line icons off until the next game load (vanilla " +
-                                  $"icons stay as the game writes them). Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(LiftLineIconSystem), " — lift line icons off until the next game load (vanilla icons stay as the game " +
+                                                         "writes them). Please report this stack", e);
             }
         }
 

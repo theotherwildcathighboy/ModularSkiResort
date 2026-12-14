@@ -42,7 +42,7 @@ namespace SkiResortMod.Systems
         private TrailSystem m_Trails;
         private StringTooltip m_Prompt, m_Width, m_Rating, m_Size, m_Skiers, m_Snow, m_Warn, m_Lot, m_Notice, m_HoverName, m_HoverRefund, m_SnapStart, m_SnapEnd;
         private IntTooltip m_Fee, m_EditFee;
-        private bool m_Disabled;
+        private ErrorLatch m_Error;   // tripped = off until the next load
         // this frame's lines, and the group above the cursor near the screen's bottom
         private readonly List<IWidget> m_Lines = new List<IWidget>();
         private TooltipGroup m_Above;
@@ -102,7 +102,7 @@ namespace SkiResortMod.Systems
 
         protected override void OnUpdate()
         {
-            if (m_Disabled || !m_Tool.Active)
+            if (m_Error.Tripped || !m_Tool.Active)
                 return;
             try
             {
@@ -112,8 +112,7 @@ namespace SkiResortMod.Systems
             }
             catch (Exception ex)
             {
-                m_Disabled = true;
-                Mod.Log.Error($"!!! {nameof(TrailTooltipSystem)} EXCEPTION — the trail tooltip is off until the next game load:\n{ex}");
+                m_Error.Fail(nameof(TrailTooltipSystem), " — the trail tooltip is off until the next game load", ex);
             }
         }
 

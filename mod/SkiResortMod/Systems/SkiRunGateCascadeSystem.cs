@@ -42,7 +42,7 @@ namespace SkiResortMod.Systems
         // Per-load state, reset at OnGameLoadingComplete
         private bool m_Armed;
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
 
         protected override void OnCreate()
         {
@@ -93,7 +93,6 @@ namespace SkiResortMod.Systems
 
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_DeletedSigns.Clear();
 
             // Game mode only: runs are bound only by the Game-mode ownership system
@@ -136,13 +135,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiRunGateCascadeSystem)} EXCEPTION — run cascade " +
-                                  "disabled until the next game load: a sign deleted meanwhile leaves " +
-                                  "its runs as paid orphans (kept, re-link free), never deleted:\n" + e);
-                }
+                m_Error.Fail(nameof(SkiRunGateCascadeSystem), " — run cascade disabled until the next game load: a sign deleted meanwhile " +
+                                                              "leaves its runs as paid orphans (kept, re-link free), never deleted", e);
             }
         }
 

@@ -56,7 +56,8 @@ namespace SkiResortMod.Systems
         private EntityQuery m_TreeMemberQuery;
 
         private readonly List<Pending> m_Pending = new List<Pending>(2);
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
+        private bool m_Armed, m_Disabled;
+        private ErrorLatch m_Error;
 
         protected override void OnCreate()
         {
@@ -79,7 +80,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
-            m_Disabled = m_ErrorLogged = false;
+            m_Disabled = false;
             m_Pending.Clear();
         }
 
@@ -141,12 +142,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiRunReemitSystem)} EXCEPTION — Groomed toggles disabled until the next game load. " +
-                                  $"Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiRunReemitSystem), " — Groomed toggles disabled until the next game load. Please report this " +
+                                                         "stack", e);
             }
             finally
             {

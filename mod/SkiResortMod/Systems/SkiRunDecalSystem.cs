@@ -199,7 +199,7 @@ namespace SkiResortMod.Systems
         private bool m_GameMode;
         private bool m_Active;
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
         private bool m_SummaryLogged;
         private bool m_PropertyWarnLogged;
         private int m_PendingCount;
@@ -272,7 +272,6 @@ namespace SkiResortMod.Systems
             // Deleted/Created rebuilds them per load)
             m_Active = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_SummaryLogged = false;
             m_PropertyWarnLogged = false;
             m_PendingCount = 0;
@@ -325,13 +324,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiRunDecalSystem)} EXCEPTION during load setup — " +
-                                  $"decal upgrade disabled until the next game load. Please report " +
-                                  $"this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiRunDecalSystem), " during load setup — decal upgrade disabled until the next game load. Please " +
+                                                        "report this stack", e);
             }
         }
 
@@ -385,12 +379,7 @@ namespace SkiResortMod.Systems
                 // Never throw into the game loop. The log line is unmissable, with the full stack, once per load. The system keeps session caches,
                 // so the next load re-arms automatically.
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiRunDecalSystem)} EXCEPTION — decal upgrade " +
-                                  $"disabled until the next game load. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiRunDecalSystem), " — decal upgrade disabled until the next game load. Please report this stack", e);
             }
         }
 

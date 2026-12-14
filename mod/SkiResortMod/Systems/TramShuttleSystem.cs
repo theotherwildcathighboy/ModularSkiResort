@@ -137,7 +137,8 @@ namespace SkiResortMod.Systems
 
         // Per-load state
         private bool m_InGame, m_InEditor;
-        private bool m_Disabled, m_ErrorLogged;
+        private bool m_Disabled;
+        private ErrorLatch m_Error;
         private bool m_ArmLogged, m_IdleLogged, m_CensusWarned, m_CensusBuilt;
         private int m_GateWaitFrames;
         private bool m_Dirty = true, m_Immediate = true, m_GateDirty, m_AnyPoseDirty;
@@ -374,9 +375,9 @@ namespace SkiResortMod.Systems
                 m_Disabled = true;
                 m_LastError = e.ToString();
                 m_LastExit = "exception (see Last error)";
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(TramShuttleSystem)} disabled for this load (the per-load reset failed): " +
-                              $"{e.GetType().Name}: {e.Message}\n{e.StackTrace}");
+                if (m_Error.Take())
+                    Mod.Log.Error($"!!! {nameof(TramShuttleSystem)} disabled for this load (the per-load reset failed): " +
+                                  $"{e.GetType().Name}: {e.Message}\n{e.StackTrace}");
             }
         }
 
@@ -390,7 +391,6 @@ namespace SkiResortMod.Systems
             // Drop every transient: the cache, the runs,
             // the bay map (entity indices are remapped on load), the latches, the once-per-load latches.
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_LastError = null;
             m_ArmLogged = false;
             m_LaneScanLogged = false;
@@ -600,11 +600,8 @@ namespace SkiResortMod.Systems
                 m_Disabled = true;
                 m_LastError = e.ToString();
                 m_LastExit = "exception (see Last error)";
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
+                if (m_Error.Take())
                     Mod.Log.Error($"!!! {nameof(TramShuttleSystem)} disabled for this load: {e.GetType().Name}: {e.Message}\n{e.StackTrace}");
-                }
             }
         }
 

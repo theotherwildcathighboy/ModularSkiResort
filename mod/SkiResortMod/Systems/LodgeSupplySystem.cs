@@ -61,7 +61,8 @@ namespace SkiResortMod.Systems
         private EntityQuery m_GarbageParamQuery;
         private EntityQuery m_TrafficParamQuery;
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
+        private bool m_Armed, m_Disabled;
+        private ErrorLatch m_Error;
         private int m_Revision = -1, m_Switches;
 
         private readonly List<Entity> m_Watch = new List<Entity>(4);
@@ -84,7 +85,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
-            m_Disabled = m_ErrorLogged = false;
+            m_Disabled = false;
             m_Revision = -1;   // ids remap at a load: the watch list is rebuilt from the attractiveness system's (limit 8)
             m_Switches = 0;
             m_Watch.Clear();
@@ -107,12 +108,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(LodgeSupplySystem)} EXCEPTION - lodge utilities frozen in their last shape until the next game " +
-                                  $"load. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(LodgeSupplySystem), " - lodge utilities frozen in their last shape until the next game load. Please " +
+                                                        "report this stack", e);
             }
         }
 

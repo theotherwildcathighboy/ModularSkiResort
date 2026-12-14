@@ -289,6 +289,7 @@ namespace SkiResortMod.Systems
         private NativeArray<int> m_Stats;
 
         private Step m_Step;
+        private ErrorLatch m_Error;
         private int m_Pass;              // 1 = the load pass, 2 = the second pass
         private uint m_DueFrame;         // simulation frame the next Release step may run at
         private int m_TerrainWaits;
@@ -408,7 +409,7 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Step = Step.Idle;
-                Mod.Log.Error($"!!! {nameof(SkiCustodyHeal)} EXCEPTION in pass {m_Pass} — heal off until the next load:\n{e}");
+                m_Error.Fail(nameof(SkiCustodyHeal), $" in pass {m_Pass} — heal off until the next load", e);
             }
         }
 

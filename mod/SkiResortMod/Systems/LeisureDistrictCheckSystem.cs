@@ -30,7 +30,8 @@ namespace SkiResortMod.Systems
         private EntityQuery m_DistrictQuery;
         private EntityQuery m_InsideQuery;
 
-        private bool m_Armed, m_FirstLogged, m_ErrorLogged;
+        private bool m_Armed, m_FirstLogged;
+        private ErrorLatch m_Error;
         private int m_Districts, m_Inside, m_Signs, m_Lodges, m_Others, m_Lines, m_Scans;
         private int m_LastDistricts, m_LastInside;
         private int m_CoveredGuests;
@@ -82,7 +83,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
-            m_FirstLogged = m_ErrorLogged = false;
+            m_FirstLogged = false;
             m_Districts = m_Inside = m_Signs = m_Lodges = m_Others = m_Lines = m_Scans = 0;
             m_LastDistricts = m_LastInside = 0;
             m_CoveredGuests = 0;
@@ -108,12 +109,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Armed = false;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(LeisureDistrictCheckSystem)} EXCEPTION - the park district check stops until the next game load " +
-                                  $"(tickets run as before, no district cover). Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(LeisureDistrictCheckSystem), " - the park district check stops until the next game load (tickets run " +
+                                                                 "as before, no district cover). Please report this stack", e);
             }
         }
 

@@ -52,7 +52,7 @@ namespace SkiResortMod.Systems
         private bool m_Armed;
         private bool m_LoadPass;
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
 
         /// <summary>Runs given a name this load and those given none (pool full). Dev tab / bridge.</summary>
         public int Named, Unnamed;
@@ -111,7 +111,6 @@ namespace SkiResortMod.Systems
             m_Armed = mode == GameMode.Game;
             m_LoadPass = m_Armed;   // runs of an older save, or saved before their rating, get a pick once
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_Pending.Clear();
             m_Waited.Clear();
             Named = Unnamed = 0;
@@ -172,12 +171,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiRunNameSystem)} EXCEPTION — new runs get no trail name until the next load (they show " +
-                                  $"\"Run N\"). Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiRunNameSystem), " — new runs get no trail name until the next load (they show \"Run N\"). Please " +
+                                                       "report this stack", e);
             }
         }
 

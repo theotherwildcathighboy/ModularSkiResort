@@ -80,7 +80,8 @@ namespace SkiResortMod.Systems
         private readonly List<float2> m_Signs = new List<float2>(8);
         private bool m_Active;
         private int m_LastScanFrame = int.MinValue;
-        private bool m_Game, m_Disabled, m_ErrorLogged;
+        private bool m_Game, m_Disabled;
+        private ErrorLatch m_Error;
 
         /// <summary>The modes drawn this frame and the counters (dev tab / DUMP).</summary>
         public RingMode Mode { get; private set; }
@@ -126,7 +127,6 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Game = mode == GameMode.Game;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_Active = false;
             m_Signs.Clear();
             m_LastScanFrame = int.MinValue;
@@ -176,11 +176,7 @@ namespace SkiResortMod.Systems
                 m_Disabled = true;
                 Mode = RingMode.None;
                 ParkingMode = ParkingRingMode.None;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiAreaRingOverlaySystem)} EXCEPTION — the ski area and parking rings are off until the next game load:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiAreaRingOverlaySystem), " — the ski area and parking rings are off until the next game load", e);
             }
         }
 

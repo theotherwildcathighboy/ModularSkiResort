@@ -216,7 +216,7 @@ need((body(injection, "private void RefreshRunSnow(") || "").includes("RunSnowRu
 const load = body(placer, "private void LoadPlacer(") || "";
 need(load.indexOf("mode != GameMode.Game") >= 0 && load.indexOf("mode != GameMode.Game") < load.indexOf("m_PlacerLive = true"), "R8 LoadPlacer: Game mode check missing before the placer goes live");
 need(placer.includes("placer ARMED"), "R8 no ARMED line");
-need(placer.includes("!!!") && placer.includes("m_PlacerErrorLogged"), "R8 no one-shot catch");
+need(placer.includes("!!!") && placer.includes("m_PlacerError.Take()"), "R8 no one-shot catch (ErrorLatch)");
 need(placer.includes("Props [cost] placer:"), "R8 no [cost] line");
 const tagged = fs.readdirSync(systems).filter((f) => f.endsWith(".cs") && code(read(systems, f)).includes("new SkiRunPropMember("));
 need(tagged.length === 1 && tagged[0] === "SkiRunPropSystem.Placer.cs", `R8 the tag is added in ${tagged.join(", ") || "no file"}, expected SkiRunPropSystem.Placer.cs alone`);

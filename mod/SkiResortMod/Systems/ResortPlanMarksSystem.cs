@@ -42,6 +42,7 @@ namespace SkiResortMod.Systems
         private CameraUpdateSystem m_Camera;
         private Unity.Entities.EntityQuery m_OutlineQuery;   // AreaOutlineSettingsData (VanillaOutline)
         private bool m_Armed, m_Disabled, m_Shown;
+        private ErrorLatch m_Error;
 
         protected override void OnCreate()
         {
@@ -92,8 +93,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                Mod.Log.Error($"!!! {nameof(ResortPlanMarksSystem)} EXCEPTION — the plan marks outside the planner are off until the next game " +
-                              $"load. Please report this stack:\n{e}");
+                m_Error.Fail(nameof(ResortPlanMarksSystem), " — the plan marks outside the planner are off until the next game load. " +
+                                                            "Please report this stack", e);
             }
         }
 

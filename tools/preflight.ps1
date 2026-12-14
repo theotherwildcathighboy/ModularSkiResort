@@ -932,6 +932,18 @@ if ($LASTEXITCODE -ne 0 -or -not $tdSelfOk) {
     $rows.Add("OK    TRAILDEL $(($tdOut | Select-Object -Last 1)) | $(($tdSelf | Select-Object -Last 1))")
 }
 
+# ---- 12c1a2. ERRORLATCH: a once-per-load "!!!" line goes through ErrorLatch, never a hand-rolled bool latch (cleanup E4) -----
+$elSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-error-latch.js") --self-test)
+$elSelfOk = ($LASTEXITCODE -eq 0)
+$elOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-error-latch.js"))
+if ($LASTEXITCODE -ne 0 -or -not $elSelfOk) {
+    $elFails = @(($elOut + $elSelf) | Where-Object { "$_" -match 'FAIL|LATCH' })
+    if ($elFails.Count -eq 0) { $elFails = @("non-zero exit: $($elOut + $elSelf -join ' ')") }
+    foreach ($l in $elFails) { $rows.Add("FAIL  ERRORLATCH $l"); $failures++ }
+} else {
+    $rows.Add("OK    ERRORLATCH $(($elOut | Select-Object -Last 1)) | $(($elSelf | Select-Object -Last 1))")
+}
+
 # ---- 12c1b. TRAILTERRAIN: the trail tool never writes the terrain; no terrain tool / terraforming / brush type in Trail*.cs (1.1 T2a) -----
 $ttSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-trail-terrain.js") --self-test)
 $ttSelfOk = ($LASTEXITCODE -eq 0)

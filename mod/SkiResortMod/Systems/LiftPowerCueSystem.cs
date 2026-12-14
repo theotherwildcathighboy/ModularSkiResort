@@ -45,7 +45,8 @@ namespace SkiResortMod.Systems
         private EntityQuery m_ElectricityConfigQuery;
 
         private ElectricityParameterData m_Icons;
-        private bool m_Armed, m_Disabled, m_ErrorLogged, m_FullPass;
+        private bool m_Armed, m_Disabled, m_FullPass;
+        private ErrorLatch m_Error;
         private int m_DispatchPasses, m_StatusPasses, m_StationRemoves, m_EdgeRemoves;
 
         protected override void OnCreate()
@@ -72,7 +73,7 @@ namespace SkiResortMod.Systems
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
-            m_Disabled = m_ErrorLogged = false;
+            m_Disabled = false;
             m_DispatchPasses = m_StatusPasses = m_StationRemoves = m_EdgeRemoves = 0;
             m_Armed = mode == GameMode.Game && !m_ElectricityConfigQuery.IsEmptyIgnoreFilter;
             m_FullPass = m_Armed;
@@ -116,12 +117,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(LiftPowerCueSystem)} EXCEPTION — vanilla electricity warnings stay on lifts until the next " +
-                                  $"game load. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(LiftPowerCueSystem), " — vanilla electricity warnings stay on lifts until the next game load. Please " +
+                                                         "report this stack", e);
             }
         }
 

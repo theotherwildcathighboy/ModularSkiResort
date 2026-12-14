@@ -52,5 +52,5 @@ override.
 
 - Game mode only. Outside it, `want` is false, so a leftover override is still restored.
 - A "created" line and an ARMED line per load.
-- `m_Armed` / `m_Disabled` / `m_ErrorLogged` reset in OnGameLoadingComplete.
+- `m_Armed` / `m_Disabled` reset in OnGameLoadingComplete.
 - A one-shot "!!!" catch restores the override (if ours) and disables it until the next game load.

@@ -770,7 +770,7 @@ namespace SkiResortMod.Systems
         // and ResortPresence.Present is false, OnUpdate returns before any query or sync.
         private bool m_NoRunsSettled;
         private bool m_Disabled;                   // one-shot catch or buffer drift
-        private bool m_ErrorLogged;                // one "!!!" with stack per load
+        private ErrorLatch m_Error;                // one "!!!" with stack per load
         private bool m_BufferValidated;
         private bool m_ReadbackWarned;
         private bool m_InitialTopupPending;
@@ -1547,7 +1547,6 @@ namespace SkiResortMod.Systems
             // deactivate injection too.
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_PlanesDirty = true;      // a new city starts from cleared planes
             m_NoRunsSettled = false;
             m_BufferValidated = false;
@@ -1698,13 +1697,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiSnowInjectionSystem)} EXCEPTION during load " +
-                                  "setup — snow injection disabled until the next game load. " +
-                                  $"Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiSnowInjectionSystem), " during load setup — snow injection disabled until the next game load. " +
+                                                             "Please report this stack", e);
             }
         }
 
@@ -1759,13 +1753,8 @@ namespace SkiResortMod.Systems
                 // Never throw into the game loop. Unmissable, with the full stack, once per
                 // load. Session caches are KEPT, so the next load re-arms automatically.
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiSnowInjectionSystem)} EXCEPTION — snow " +
-                                  "injection disabled until the next game load. Please report " +
-                                  $"this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiSnowInjectionSystem), " — snow injection disabled until the next game load. Please report this " +
+                                                             "stack", e);
                 // A pending measure-only request is left to complete (the preload and destroy paths await it). The run table is cleared (every run
                 // is then estimated) and the generation bumped.
                 ClearRunSnow();

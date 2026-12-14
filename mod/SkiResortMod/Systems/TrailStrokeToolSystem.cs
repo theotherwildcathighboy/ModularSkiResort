@@ -88,6 +88,7 @@ namespace SkiResortMod.Systems
 
         private InputBarrier m_ZoomBarrier;
         private bool m_Game, m_Disabled;
+        private ErrorLatch m_Error;
         private Mode m_Mode;
         private readonly List<float3> m_Raw = new List<float3>();   // x, z, size
         private int m_RawAtLive = -1, m_LiveFrame, m_Frame, m_DrawnVersion = -1, m_DrawnFrame, m_LiftsFrame = int.MinValue;
@@ -288,8 +289,7 @@ namespace SkiResortMod.Systems
                 m_Disabled = true;
                 if (m_ZoomBarrier != null)
                     m_ZoomBarrier.blocked = false;
-                Mod.Log.Error($"!!! {nameof(TrailStrokeToolSystem)} EXCEPTION, the trail tool is off until the next load (saved trails are " +
-                              $"untouched):\n{e}");
+                m_Error.Fail(nameof(TrailStrokeToolSystem), ", the trail tool is off until the next load (saved trails are untouched)", e);
                 try { Deactivate("exception"); } catch (Exception) { /* logged above */ }
             }
             return inputDeps;

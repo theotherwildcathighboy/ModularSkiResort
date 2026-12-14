@@ -153,7 +153,8 @@ namespace SkiResortMod.Systems
         private Dictionary<Entity, int> m_ResidentsLast = new Dictionary<Entity, int>(256);
         private int m_ResidentsLastKey = SkiResortLedger.NoMonth;
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged, m_PendingWarned;
+        private bool m_Armed, m_Disabled, m_PendingWarned;
+        private ErrorLatch m_Error;
         private bool m_MeetingBaseline, m_LeisureBaseline;
         private bool m_MapValid;
         private int m_MapParkCount, m_MapGeneration, m_TicksSinceRebuild, m_Rebuilds;
@@ -531,7 +532,6 @@ namespace SkiResortMod.Systems
             m_MeetingInFlight = m_LeisureInFlight = false;
             m_Armed = false;
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_PendingWarned = false;
             m_MeetingBaseline = true;
             m_LeisureBaseline = true;
@@ -670,12 +670,8 @@ namespace SkiResortMod.Systems
                     // the first exception is the one worth reporting
                 }
                 m_MeetingInFlight = m_LeisureInFlight = false;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiGuestCounterSystem)} EXCEPTION — guest counting disabled until the next " +
-                                  $"game load (tickets stop with it). Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiGuestCounterSystem), " — guest counting disabled until the next game load (tickets stop with it). " +
+                                                            "Please report this stack", e);
             }
         }
 

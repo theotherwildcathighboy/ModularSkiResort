@@ -37,7 +37,8 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, CarrierWind> m_WindByBase = new Dictionary<Entity, CarrierWind>();
         private uint m_WindPollFrame = uint.MaxValue;
         private bool m_TramWindForce;   // a rebuild attached the runs' winds: poll on the next pass
-        private bool m_WindErrorLogged, m_NoCarriageLogged;
+        private bool m_NoCarriageLogged;
+        private ErrorLatch m_WindError;
         private int m_DiagCarriagesFound, m_DiagCarriagesPaired, m_DiagCarriageWrites;
 
         private void CarriagesOnCreate()
@@ -53,7 +54,7 @@ namespace SkiResortMod.Systems
             m_WindByBase.Clear();
             m_TramWindForce = false;
             m_WindPollFrame = uint.MaxValue;
-            m_WindErrorLogged = m_NoCarriageLogged = false;
+            m_NoCarriageLogged = false;
             m_DiagCarriagesFound = m_DiagCarriagesPaired = m_DiagCarriageWrites = 0;
         }
 
@@ -261,12 +262,9 @@ namespace SkiResortMod.Systems
             {
                 m_WindPollFrame = frame;   // a failing read is retried at the cadence, not every frame
                 m_TramWindForce = false;
-                if (!m_WindErrorLogged)
-                {
-                    m_WindErrorLogged = true;
+                if (m_WindError.Take())
                     Mod.Log.Error($"!!! TramShuttle [carriages]: reading the wind map failed ({e.GetType().Name}: {e.Message}); the cabins keep " +
                                   "their last wind (logged once per load)");
-                }
             }
         }
 

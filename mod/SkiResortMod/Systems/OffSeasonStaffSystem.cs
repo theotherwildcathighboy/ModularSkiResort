@@ -53,7 +53,8 @@ namespace SkiResortMod.Systems
         private EntityQuery m_PolicyQuery;              // building policies (PoliciesUISystem's m_BuildingPoliciesQuery, options half)
         private EntityArchetype m_PolicyEventArchetype; // Event + Modify, as PoliciesUISystem.OnCreate builds it
 
-        private bool m_Armed, m_Disabled, m_ErrorLogged, m_LastEnabled, m_LastCloseEnabled, m_PolicyLogged;
+        private bool m_Armed, m_Disabled, m_LastEnabled, m_LastCloseEnabled, m_PolicyLogged;
+        private ErrorLatch m_Error;
         private int m_Frame, m_Writes, m_Polls, m_Closes, m_Opens;
         private Entity m_InactivePolicy;
         private readonly HashSet<Entity> m_CloseDue = new HashSet<Entity>();   // areas whose off-season edge this poll closes
@@ -132,7 +133,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
-            m_Disabled = m_ErrorLogged = false;
+            m_Disabled = false;
             m_Frame = m_Writes = m_Polls = m_Closes = m_Opens = 0;
             m_Areas.Clear();
             m_CloseDue.Clear();
@@ -165,12 +166,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(OffSeasonStaffSystem)} EXCEPTION - lodge staff frozen at their last value until the next " +
-                                  $"game load (MountainJobs reads full). Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(OffSeasonStaffSystem), " - lodge staff frozen at their last value until the next game load " +
+                                                           "(MountainJobs reads full). Please report this stack", e);
             }
         }
 

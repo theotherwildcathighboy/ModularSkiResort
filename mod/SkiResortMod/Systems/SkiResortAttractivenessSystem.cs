@@ -98,7 +98,7 @@ namespace SkiResortMod.Systems
         private EntityQuery m_MergedQuery;     // merged buildings (SkiMergedLodge), any kind
 
         private bool m_Disabled;
-        private bool m_ErrorLogged;
+        private ErrorLatch m_Error;
 
         // The snapshot (double-buffered, Engine notes: Snapshot)
 
@@ -565,12 +565,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiResortAttractivenessSystem)} EXCEPTION (paused recompute) — attractiveness " +
-                                  $"disabled until the next game load. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiResortAttractivenessSystem), " (paused recompute) — attractiveness disabled until the next game " +
+                                                                    "load. Please report this stack", e);
             }
         }
 
@@ -991,7 +987,6 @@ namespace SkiResortMod.Systems
 
             // Every per-load map starts empty, whatever the mode (nothing of the previous city survives).
             m_Disabled = false;
-            m_ErrorLogged = false;
             m_Cur.Clear();
             m_Next.Clear();
             m_Generation++;
@@ -1151,12 +1146,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiResortAttractivenessSystem)} EXCEPTION — attractiveness " +
-                                  $"disabled until the next game load. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(SkiResortAttractivenessSystem), " — attractiveness disabled until the next game load. Please report " +
+                                                                    "this stack", e);
             }
         }
 

@@ -45,7 +45,8 @@ namespace SkiResortMod.Systems
         private EndFrameBarrier m_EndFrameBarrier;
         private EntityArchetype m_EventArchetype;
         private EntityQuery m_EdgeQuery;
-        private bool m_Pending, m_Disabled, m_ErrorLogged;
+        private bool m_Pending, m_Disabled;
+        private ErrorLatch m_Error;
         private bool m_Checked;   // this load's comparison ran (or gave up); false from the preload on
         private int m_WaitFrames, m_SinceEmit = int.MaxValue;
         private readonly HashSet<Entity> m_Respaced = new HashSet<Entity>();
@@ -140,12 +141,8 @@ namespace SkiResortMod.Systems
             {
                 m_Disabled = true;
                 m_Pending = false;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(LiftRespaceSystem)} EXCEPTION - saved lift sections keep their carriers as saved until " +
-                                  $"they are redrawn. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(LiftRespaceSystem), " - saved lift sections keep their carriers as saved until they are redrawn. " +
+                                                        "Please report this stack", e);
             }
         }
 

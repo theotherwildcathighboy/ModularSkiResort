@@ -61,7 +61,7 @@ namespace SkiResortMod.Systems
         // Per load.
         private bool m_PlacerLive;
         private bool m_PlacerDisabled;
-        private bool m_PlacerErrorLogged;
+        private ErrorLatch m_PlacerError;
         private bool m_LoadSweepDue;
         private bool m_ChangedThisFrame;
         private int m_Stable;
@@ -181,7 +181,6 @@ namespace SkiResortMod.Systems
         {
             m_PlacerLive = false;
             m_PlacerDisabled = false;
-            m_PlacerErrorLogged = false;
             m_LoadSweepDue = false;
             m_ChangedThisFrame = false;
             m_Stable = 0;
@@ -263,11 +262,9 @@ namespace SkiResortMod.Systems
             m_Ops.Clear();
             m_PlanQueue.Clear();
             m_PlanQueued.Clear();
-            if (m_PlacerErrorLogged)
-                return;
-            m_PlacerErrorLogged = true;
-            Mod.Log.Error($"!!! {nameof(SkiRunPropSystem)} placer EXCEPTION — run props frozen until the next game load (runs keep the props " +
-                          $"they have). Please report this stack:\n{e}");
+            if (m_PlacerError.Take())
+                Mod.Log.Error($"!!! {nameof(SkiRunPropSystem)} placer EXCEPTION — run props frozen until the next game load (runs keep the props " +
+                              $"they have). Please report this stack:\n{e}");
         }
 
         // --- For the hub -----------------------------------------------------------------------------------------------------------

@@ -47,7 +47,8 @@ namespace SkiResortMod.Systems
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private Game.Objects.SearchSystem m_TreeSearch;
         private EntityQuery m_EdgeQuery;
-        private bool m_Pending, m_Disabled, m_ErrorLogged;
+        private bool m_Pending, m_Disabled;
+        private ErrorLatch m_Error;
         private int m_Frames;
 
         /// <summary>The last pass: trees felled (dev / bridge).</summary>
@@ -108,12 +109,8 @@ namespace SkiResortMod.Systems
             {
                 m_Disabled = true;
                 m_Pending = false;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(LiftCorridorRefellSystem)} EXCEPTION - trees in old lift lines stay until their sections are " +
-                                  $"redone. Please report this stack:\n{e}");
-                }
+                m_Error.Fail(nameof(LiftCorridorRefellSystem), " - trees in old lift lines stay until their sections are redone. Please " +
+                                                               "report this stack", e);
             }
         }
 

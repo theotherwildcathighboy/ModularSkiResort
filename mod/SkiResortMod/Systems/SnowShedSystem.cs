@@ -89,6 +89,7 @@ namespace SkiResortMod.Systems
         private readonly List<float2> m_Uvs = new List<float2>();
         private readonly List<int> m_Tris = new List<int>();
         private bool m_Game, m_Failed, m_Resolved, m_Armed;
+        private ErrorLatch m_Error;
         private int m_Frame, m_SeenOrder = -1;
         private uint m_SetKey;
         private float m_LastSnowCheck = -1e9f;
@@ -248,8 +249,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Failed = true;
-                Mod.Log.Error($"!!! {nameof(SnowShedSystem)} EXCEPTION: shed portals and roof snow are off until the next load (the sheds " +
-                              $"themselves and the forge are untouched). Please report this stack:\n{e}");
+                m_Error.Fail(nameof(SnowShedSystem), ": shed portals and roof snow are off until the next load (the sheds themselves and " +
+                                                     "the forge are untouched). Please report this stack", e);
                 try
                 {
                     DeletePortals();
