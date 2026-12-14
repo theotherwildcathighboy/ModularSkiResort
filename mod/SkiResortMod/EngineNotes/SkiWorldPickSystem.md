@@ -1,8 +1,8 @@
-# SkiWorldPickSystem: a click on a skiing cim or a trail (r112)
+# SkiWorldPickSystem: a click on a skiing cim or a trail
 
-Playtest 12-11 P8 / P9, DECISIONS 885. A plain left click with the default tool picks, only when no vanilla object is under the
+A plain left click with the default tool picks, only when no vanilla object is under the
 cursor. Vanilla selection always wins. Pure rules: `WorldPickRules.cs` (tests/LiftBatch WP-1..WP-10). Hub side:
-`SkiResortHubUISystem.WorldPick.cs` (contract 98). Rider read: `SkiRiderSystem.Pick.cs`. Bridge op: `worldpick` (tools/testbridge).
+`SkiResortHubUISystem.WorldPick.cs`. Rider read: `SkiRiderSystem.Pick.cs`. Bridge op: `worldpick` (tools/testbridge).
 
 ## Why vanilla never hits these
 

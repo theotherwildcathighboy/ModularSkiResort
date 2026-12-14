@@ -18,10 +18,9 @@ order) in three cases:
 - The lift is complete, its ski area has no counted run, and the lift is held for it (NoOpenRun, `LiftClosedRule.AreaOpenForBilling`,
   `LiftClosedRule.NoOpenRunShare`).
 
-r117 (owner decision on REPORT D2): a lift that runs while its area has no counted run bills in full. That is the summer tram
-(DECISIONS 374, 50 % before). A Loop lift also bills in full until the published closed state follows the run count (`LiftClosedRule.Step`,
-at most one game hour). The night hold (`LiftHoursRules.OutOfHours` and `Rests`) is no billing input. Within a season day, a lift held for
-the night bills in full, as before.
+A lift that runs while its area has no counted run bills in full. That is the summer tram. A Loop lift also bills in full until
+the published closed state follows the run count (`LiftClosedRule.Step`, at most one game hour). The night hold (`LiftHoursRules.OutOfHours` and `Rests`) is no billing input. Within a season day, a lift held for
+the night bills in full.
 
 The raw power read (before the debounce) stays in these places:
 

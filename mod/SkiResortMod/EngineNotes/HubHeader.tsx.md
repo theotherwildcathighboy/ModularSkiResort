@@ -27,8 +27,8 @@ The header is the title bar of the panel: the ski-area selector, or the plain ti
   `selectResort(sign | Null)`. C# answers by pushing `selectedResort` (it may refuse, so the UI never assumes).
 - The list shows the same entries in the same order (signs in the order of C#, Not linked last and only when it holds anything). Each
   entry shows "name" + "N runs · N lodges" (`hubRules.resortCountsVariant` / `resortListCounts`). Picking sends
-  `selectResort(entrySign(r))` and closes the list. The backdrop closes it. Under the list, `RESORT_MENU_NOTE` says what a map selection
-  does (`SkiResortHubUISystem.MapWorldSelection`).
+  `selectResort(entrySign(r))` and closes the list. The backdrop closes it. The last row, "New ski area", starts the Welcome Sign tool.
+  Its tooltip is the tooltip of the sign tile. The row shows while C# sends the sign item, and it is lit while that tool runs.
 - Rename: pen -> `RenameField` in the place of the selector. Commit -> `rename(sign, text)` (C# trims, cuts to 64, writes
   `NameSystem.SetCustomName`). Switching resort while typing commits first (the field unmounts).
 - The header is mounted only while the panel is open and the link is OK. It subscribes `resorts$` and `selectedResort$` (on a mismatch
