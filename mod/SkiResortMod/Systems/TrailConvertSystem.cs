@@ -660,6 +660,7 @@ namespace SkiResortMod.Systems
         {
             if (m_PrepIndex >= m_Pending.Count)
             {
+                JoinLooseEnds();
                 m_Phase = Phase.Offer;
                 Revision++;
                 LogPlanTotals();
@@ -689,6 +690,24 @@ namespace SkiResortMod.Systems
                          (plan.Class == ConvertClass.Lost ? $" ({plan.Why}: {plan.Detail}), refund {plan.Refund}" : $", {plan.Trails.Count} trail(s)") +
                          $"; area err {plan.Match.AreaErr:P1}, XOR {plan.Match.Xor:P1}, Hausdorff {plan.Match.HausdorffM:F1} m, aspect {plan.Aspect:F1}" +
                          $", band {(band == 0 ? "none" : ((SlopeBand)band).ToString())}, paid {old.PaidAmount}");
+        }
+
+        /// <summary>The planned trails' loose ends join a trail their corridor touches (TrailConvertRules.JoinLooseEnds), before the preview
+        /// shows them, so the player sees every join before choosing. A run planned again at Apply keeps its own ends as fitted.</summary>
+        private void JoinLooseEnds()
+        {
+            var plans = new List<ConvertPlan>();
+            foreach (Entity area in m_Pending)
+                if (m_Plans.TryGetValue(area, out ConvertPlan p))
+                    plans.Add(p);
+            var built = new List<TrailShape>();
+            IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
+            for (int i = 0; i < trails.Count; i++)
+                if (trails[i].Trail.m_Kind != TrailRules.TrailBowl && trails[i].Shape != null)
+                    built.Add(trails[i].Shape);
+            int joined = TrailConvertRules.JoinLooseEnds(plans, built);
+            Mod.Log.Info($"{Tag} [plan] {joined} loose trail end(s) joined to a trail their corridor touches (both half widths + " +
+                         $"{TrailEditRules.TouchMarginM:F0} m), shown in the preview; {plans.Count} run(s), {built.Count} built trail(s)");
         }
 
         private OldRun ReadOld(Entity area, byte band)

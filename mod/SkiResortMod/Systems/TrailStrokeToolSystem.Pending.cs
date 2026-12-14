@@ -47,20 +47,40 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------------------ start, create, cancel
 
-        /// <summary>The released stroke (Finish): the pending trail, or nothing when the stroke made no shape.</summary>
-        private void BeginPending(TrailShape shape, string src)
+        /// <summary>The released stroke (Finish): it joins the pending piece ends it meets (<paramref name="joinStart"/>,
+        /// <paramref name="joinEnd"/>) or becomes one more piece; nothing when the stroke made no shape. One Ctrl+Z step takes it back.</summary>
+        private void BeginPending(TrailShape shape, StrokeJoin joinStart, StrokeJoin joinEnd, string src)
         {
             bool had = HasPending;
-            if (!m_Pending.Begin(shape))
+            int before = m_Pending.Count;
+            if (!m_Pending.AddStroke(shape, joinStart, joinEnd, out int focus))
             {
                 if (!had)
                     m_Trails.ToolNotice("REFUSE_SHORT");   // as before: a click is not a trail
                 Mod.Log.Info($"{Tag} [pending] {src}: no shape (a click){(had ? ", the pending trail stays" : "")}");
                 return;
             }
-            m_FocusPiece = 0;
-            Mod.Log.Info($"{Tag} [pending] {src}: {shape.Count} points, {TrailRules.LengthM(shape):F0} m{(had ? ", replaces the pending trail (Ctrl+Z brings it back)" : "")}; " +
-                         $"waits for Create");
+            m_FocusPiece = math.max(0, focus);
+            string how = joinStart.Joined || joinEnd.Joined
+                ? $"joins piece {Joined(joinStart)}{(joinStart.Joined && joinEnd.Joined ? " and " : "")}{Joined(joinEnd)} " +
+                  $"({TrailRules.LengthM(m_Pending[m_FocusPiece]):F0} m now)"
+                : had ? $"one more piece ({before} before)" : "the first piece";
+            Mod.Log.Info($"{Tag} [pending] {src}: {shape.Count} points, {TrailRules.LengthM(shape):F0} m; {how}; {m_Pending.Count} piece(s), " +
+                         "Ctrl+Z takes this stroke back; waits for Create");
+        }
+
+        private static string Joined(StrokeJoin j) => j.Joined ? $"{j.Piece + 1} at its {(j.AtPieceEnd ? "end" : "start")} ({j.DistanceM:F0} m)" : "";
+
+        /// <summary>The pending piece ends a finished shape joins (the dev trigger's scripted stroke): TrailStrokeJoinRules.Find on its ends.</summary>
+        private void JoinsOf(TrailShape shape, out StrokeJoin atStart, out StrokeJoin atEnd)
+        {
+            atStart = atEnd = StrokeJoin.None;
+            if (shape == null || shape.Count < 2 || !HasPending)
+                return;
+            TrailStrokeJoinRules.EndOf(shape, true, out float2 p, out float2 o, out float w);
+            atStart = TrailStrokeJoinRules.Find(p, o, w, m_Pending.Pieces, -1);
+            TrailStrokeJoinRules.EndOf(shape, false, out p, out o, out w);
+            atEnd = TrailStrokeJoinRules.Find(p, o, w, m_Pending.Pieces, atStart.Piece);
         }
 
         /// <summary>Create: the dock cell or the Build key. Every piece goes to TrailSystem with the dock's kind and flags. A blocked
@@ -128,8 +148,8 @@ namespace SkiResortMod.Systems
             m_PendingLivePreview = null;
         }
 
-        /// <summary>Ctrl+Z on the pending trail: one edit back; with no edit left the stroke itself goes. False: nothing pending and no
-        /// step (the undo goes on to the built trails).</summary>
+        /// <summary>Ctrl+Z on the pending trail: one stroke or edit back; with no step left the first stroke itself goes. False: nothing
+        /// pending and no step (the undo goes on to the built trails).</summary>
         private bool PendingUndo()
         {
             if (m_Pending.Undo())
@@ -145,13 +165,15 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The dev trigger (bridge tests): a scripted shape as if a stroke had been released (the stroke's own path, Finish).</summary>
+        /// <summary>The dev trigger (bridge tests): a scripted shape as if a stroke had been released (the stroke's own path, Finish),
+        /// joining the pending piece ends it meets.</summary>
         internal string InjectPending(TrailShape shape, string source)
         {
             if (!Active)
                 return "tool closed";
             Strokes++;
-            BeginPending(shape, $"stroke {Strokes}, scripted ({source})");
+            JoinsOf(shape, out StrokeJoin atStart, out StrokeJoin atEnd);
+            BeginPending(shape, atStart, atEnd, $"stroke {Strokes}, scripted ({source})");
             return HasPending ? $"pending {m_Pending.Count} piece(s)" : "no shape";
         }
 
@@ -233,6 +255,8 @@ namespace SkiResortMod.Systems
                 DragWidthM = withNode.Width[k];
                 return true;
             }
+            if (HoverPendingEnd)
+                return false;   // a plain press on a pending end draws on from it: the stroke joins the piece (TrailStrokeJoinRules)
             if (HoverHandle == HandleKind.Node || HoverHandle == HandleKind.Edge)
             {
                 BeginPendingDrag(HoverHandle == HandleKind.Node ? Mode.DragNode : Mode.DragEdge, p, HoverNode, HoverLeft);
@@ -240,6 +264,10 @@ namespace SkiResortMod.Systems
             }
             return false;
         }
+
+        /// <summary>The cursor is on an end node of a pending piece (Shift+click joins there, a plain press draws on from it).</summary>
+        internal bool HoverPendingEnd =>
+            HoverPiece >= 0 && HoverPiece < m_Pending.Count && HoverHandle == HandleKind.Node && (HoverNode == 0 || HoverNode == m_Pending[HoverPiece].Count - 1);
 
         private void BeginPendingDrag(Mode mode, int piece, int node, bool left)
         {

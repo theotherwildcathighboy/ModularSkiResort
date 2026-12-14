@@ -15,7 +15,7 @@
 // - Links.cs MB-LK (T339): the served rule's run-link graph on the converted layouts (pruned = brute force, reuse, time)
 // - Spacing.cs MB-SP (T339): an old run's gun and light spacing carried into its trails
 // - Signs.cs MB-SG (1.1 wave 4): the trail signs on the converted Corwen and torture layouts (signposts at decision points)
-// - MB-D determinism: a second plan of the same run is identical (a second migration plans the same trails)
+// - MB-D determinism: a second plan is identical; JoinEnds.cs MB-JE1..JE3: a loose end joins a trail its corridor touches (Corwen)
 // - RoundTrip.cs MB-R1..R6: the load rules over a 1.1 -> 1.0.6 -> 1.1 round trip, a second migration (no-op), an interrupted one
 // Run from the repo root: dotnet run --project tests/MigrationBatch/MigrationBatch.csproj -c Release
 // Prints `FAIL  where: msg` lines and one SUMMARY line. Environment.ExitCode = failures (the LiftBatch convention). --table prints the
@@ -65,6 +65,8 @@ namespace MigrationBatch
             RunLinkSaves();
             SpacingCarried();
             Determinism();
+            JoinEndsSynthetic();
+            JoinEndsCorwen();
             RoundTripTests();
             Console.WriteLine($"SUMMARY MigrationBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;

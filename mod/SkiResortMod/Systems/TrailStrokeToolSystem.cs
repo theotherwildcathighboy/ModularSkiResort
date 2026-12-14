@@ -101,6 +101,12 @@ namespace SkiResortMod.Systems
         private readonly List<float2> m_LiftTops = new List<float2>(), m_LiftBottoms = new List<float2>();
         private readonly List<TrailShape> m_Shapes = new List<TrailShape>();
         private int m_ShapesVersion = -1;
+        // a stroke's snap targets: the built trails, then the pending pieces (a stroke may branch off a piece it does not continue)
+        private readonly List<TrailShape> m_StrokeTargets = new List<TrailShape>();
+        private int m_TargetsVersion = -1, m_TargetsRevision = -1;
+        // the stroke's own snaps (lift, trail, piece spine; pinned on release) and the pending piece ends it joins (TrailStrokeJoinRules)
+        private SnapPoint m_PressSnap, m_EndPin, m_StartAhead, m_EndAhead;
+        private StrokeJoin m_StartJoin = StrokeJoin.None, m_EndJoin = StrokeJoin.None;
 
         // the handle drag
         private Entity m_DragTrail = Entity.Null;
@@ -176,7 +182,8 @@ namespace SkiResortMod.Systems
                 SkiLog.Armed(Tag, $"{Tag}: ARMED; a stroke stays pending until Create (Build key or the dock), Cancel or a close drops it; " +
                              $"width {TrailRules.MinWidthM:F0}-{TrailRules.MaxWidthM:F0} m (Ctrl + wheel), trails under " +
                              $"{TrailRules.MinLengthM:F0} m refused, undo {TrailRules.UndoDepth} steps (this session); snaps: lift stations within " +
-                             $"{TrailEditRules.SnapLiftM:F0} m, trails within half their width + {TrailEditRules.SnapTrailMarginM:F0} m; handles within " +
+                             $"{TrailEditRules.SnapLiftM:F0} m, trails where the corridors touch (both half widths + {TrailEditRules.TouchMarginM:F0} m); " +
+                             $"a stroke that meets a pending piece's end joins it; handles within " +
                              $"{TrailEditRules.HandlePickM:F0} m; the tool never writes the terrain (own tool, raycast only)");
         }
 
@@ -301,7 +308,8 @@ namespace SkiResortMod.Systems
             Current = null;
             m_RightDown = false;
             m_HasCursor = false;
-            StartSnap = EndSnap = SnapPoint.None(float2.zero);
+            StartSnap = EndSnap = m_PressSnap = m_EndPin = m_StartAhead = m_EndAhead = SnapPoint.None(float2.zero);
+            m_StartJoin = m_EndJoin = StrokeJoin.None;
             EndDrag();
             ClearHover();
             DiscardPendingOnClose();   // a pending trail is never built by a close (TrailStrokeToolSystem.Pending.cs)
@@ -389,12 +397,12 @@ namespace SkiResortMod.Systems
                         BeginInsert();
                         break;
                     }
-                    if (HoverHandle == HandleKind.Node)
+                    if (HoverHandle == HandleKind.Node && Hover != Entity.Null)
                     {
                         BeginDrag(Mode.DragNode, Hover, HoverNode, false);
                         break;
                     }
-                    if (HoverHandle == HandleKind.Edge)
+                    if (HoverHandle == HandleKind.Edge && Hover != Entity.Null)
                     {
                         BeginDrag(Mode.DragEdge, Hover, HoverNode, HoverLeft);
                         break;
@@ -402,8 +410,10 @@ namespace SkiResortMod.Systems
                     m_Mode = Mode.Drawing;
                     ClearHover();
                     RefreshLots("stroke start");   // the lots of our buildings the readout warns about (TrailStrokeToolSystem.Lots.cs)
-                    StartSnap = TrailEditRules.SnapStart(m_Cursor, m_LiftTops, m_Shapes, -1);
+                    m_PressSnap = TrailEditRules.SnapStart(m_Cursor, m_LiftTops, StrokeTargets(), -1, m_WidthM);
+                    m_EndPin = SnapPoint.None(m_Cursor);
                     TrailRules.AddSegment(m_Raw, m_Cursor, m_Cursor, m_WidthM);
+                    UpdateJoins();
                     break;
                 case Mode.Drawing:
                     if (held)
@@ -411,7 +421,8 @@ namespace SkiResortMod.Systems
                         if (m_HasCursor)
                         {
                             TrailRules.AddSegment(m_Raw, hadCursor ? last : m_Cursor, m_Cursor, m_WidthM);
-                            EndSnap = TrailEditRules.SnapEnd(m_Cursor, m_LiftBottoms, m_Shapes, -1);
+                            m_EndPin = TrailEditRules.SnapEnd(m_Cursor, m_LiftBottoms, StrokeTargets(), -1, m_WidthM);
+                            UpdateJoins();
                         }
                         if ((m_Raw.Count != m_RawAtLive || LiveStale) && m_Frame % LiveEveryFrames == 0)
                             Recompute(false);   // the profile's estimate: cheap at the readout cadence
@@ -488,7 +499,9 @@ namespace SkiResortMod.Systems
         private void Finish()
         {
             m_Mode = Mode.Idle;
-            SnapPoint start = StartSnap, end = EndSnap;
+            UpdateJoins();
+            StrokeJoin joinStart = m_StartJoin, joinEnd = m_EndJoin;
+            SnapPoint start = StartPin, end = EndPin;   // an end that joins a pending piece is bridged by the join, never pinned
             List<float3> raw = TrailEditRules.SnapRaw(m_Raw, start, end);
             TrailShape shape = TrailRules.Smooth(raw);
             TrailEditRules.PinEnds(shape, start, end);
@@ -496,10 +509,62 @@ namespace SkiResortMod.Systems
             m_Raw.Clear();
             m_RawAtLive = -1;
             Current = null;
-            StartSnap = EndSnap = SnapPoint.None(float2.zero);
+            StartSnap = EndSnap = m_PressSnap = m_EndPin = m_StartAhead = m_EndAhead = SnapPoint.None(float2.zero);
+            m_StartJoin = m_EndJoin = StrokeJoin.None;
             Strokes++;
-            string src = $"stroke {Strokes}, {samples} samples, start {start.Kind}, end {end.Kind}";
-            BeginPending(shape, src);   // pending until Create (TrailStrokeToolSystem.Pending.cs), never built on release
+            string src = $"stroke {Strokes}, {samples} samples, start {(joinStart.Joined ? "piece" : start.Kind.ToString())}, " +
+                         $"end {(joinEnd.Joined ? "piece" : end.Kind.ToString())}";
+            BeginPending(shape, joinStart, joinEnd, src);   // pending until Create (TrailStrokeToolSystem.Pending.cs), never built on release
+        }
+
+        /// <summary>The pins of the stroke's ends: the snaps of an end that joins no pending piece.</summary>
+        private SnapPoint StartPin => m_StartJoin.Joined ? SnapPoint.None(float2.zero) : m_StartAhead;
+        private SnapPoint EndPin => m_EndJoin.Joined ? SnapPoint.None(float2.zero) : m_EndAhead;
+
+        /// <summary>The pending piece ends the stroke joins so far (TrailStrokeJoinRules.Find on the raw ends; a lift station snap wins),
+        /// the snaps that hold with the stroke's direction (TrailEditRules.Ahead), and the snaps shown: a join shows as the piece end it meets.</summary>
+        private void UpdateJoins()
+        {
+            m_StartJoin = m_EndJoin = StrokeJoin.None;
+            m_StartAhead = m_PressSnap;
+            m_EndAhead = m_EndPin;
+            if (m_Raw.Count > 0)
+            {
+                TrailStrokeJoinRules.RawEnd(m_Raw, true, out float2 sp, out float2 so, out float sw);
+                m_StartAhead = TrailEditRules.Ahead(m_PressSnap, sp, so);
+                if (HasPending && !m_PressSnap.OnLift)
+                    m_StartJoin = TrailStrokeJoinRules.Find(sp, so, sw, m_Pending.Pieces, -1);
+                if (m_Raw.Count > 1)
+                {
+                    TrailStrokeJoinRules.RawEnd(m_Raw, false, out float2 ep, out float2 eo, out float ew);
+                    m_EndAhead = TrailEditRules.Ahead(m_EndPin, ep, eo);
+                    if (HasPending && !m_EndPin.OnLift)
+                        m_EndJoin = TrailStrokeJoinRules.Find(ep, eo, ew, m_Pending.Pieces, m_StartJoin.Piece);
+                }
+            }
+            StartSnap = m_StartJoin.Joined ? JoinShown(m_StartJoin) : m_StartAhead;
+            EndSnap = m_EndJoin.Joined ? JoinShown(m_EndJoin) : m_EndAhead;
+        }
+
+        /// <summary>A join as the snap the overlay and the readout show: the met piece end, as a trail's end or start.</summary>
+        private static SnapPoint JoinShown(StrokeJoin j) => new SnapPoint
+        {
+            Kind = j.AtPieceEnd ? SnapKind.TrailEnd : SnapKind.TrailStart, Pos = j.Pos, Target = -1, DistanceM = j.DistanceM,
+        };
+
+        /// <summary>The stroke's snap targets: the built trails, then the pending pieces (refreshed on TrailSystem.Version and the pending
+        /// revision).</summary>
+        private List<TrailShape> StrokeTargets()
+        {
+            if (m_TargetsVersion != m_ShapesVersion || m_TargetsRevision != m_Pending.Revision)
+            {
+                m_TargetsVersion = m_ShapesVersion;
+                m_TargetsRevision = m_Pending.Revision;
+                m_StrokeTargets.Clear();
+                m_StrokeTargets.AddRange(m_Shapes);
+                m_StrokeTargets.AddRange(m_Pending.Pieces);
+            }
+            return m_StrokeTargets;
         }
 
         /// <summary>The dock changed the kind or flags since the live readout.</summary>
@@ -511,7 +576,7 @@ namespace SkiResortMod.Systems
         {
             m_RawAtLive = m_Raw.Count;
             m_LiveFrame = m_Frame;
-            TrailShape shape = TrailRules.Smooth(TrailEditRules.SnapRaw(m_Raw, StartSnap, SnapPoint.None(float2.zero)));
+            TrailShape shape = TrailRules.Smooth(TrailEditRules.SnapRaw(m_Raw, StartPin, SnapPoint.None(float2.zero)));
             Current = shape == null ? null : Readout(shape, rate);
         }
 
@@ -593,8 +658,12 @@ namespace SkiResortMod.Systems
                 int last = m_DragBase.Count - 1;
                 if (m_DragNode == 0 || m_DragNode == last)
                 {
-                    SnapPoint snap = m_DragNode == 0 ? TrailEditRules.SnapStart(to, m_LiftTops, m_Shapes, m_DragSelf)
-                                                     : TrailEditRules.SnapEnd(to, m_LiftBottoms, m_Shapes, m_DragSelf);
+                    // a built trail snaps to built trails only; a pending piece also to the other pieces (StrokeTargets)
+                    List<TrailShape> targets = m_DragPiece >= 0 ? StrokeTargets() : m_Shapes;
+                    int self = m_DragPiece >= 0 ? m_Shapes.Count + m_DragPiece : m_DragSelf;
+                    float w = m_DragBase.Width[m_DragNode];
+                    SnapPoint snap = m_DragNode == 0 ? TrailEditRules.SnapStart(to, m_LiftTops, targets, self, w)
+                                                     : TrailEditRules.SnapEnd(to, m_LiftBottoms, targets, self, w);
                     EndSnap = snap;
                     to = snap.Pos;
                 }
@@ -862,9 +931,10 @@ namespace SkiResortMod.Systems
                 DrawPark(buffer, ref hd);   // the park mode draws its trail, its features and the candidate only
                 return;
             }
-            if (m_HasCursor && m_Mode != Mode.DragNode && m_Mode != Mode.DragEdge && HoverHandle != HandleKind.Node && HoverHandle != HandleKind.Edge)
+            if (m_HasCursor && m_Mode != Mode.DragNode && m_Mode != Mode.DragEdge &&
+                ((HoverHandle != HandleKind.Node && HoverHandle != HandleKind.Edge) || HoverPendingEnd))
             {
-                // The cursor: a ring of the trail width (our stand-in for the vanilla brush outline).
+                // The cursor: a ring of the trail width (our stand-in for the vanilla brush outline); a pending end draws on from there.
                 var ring = new UnityEngine.Color(1f, 1f, 1f, m_Mode == Mode.Drawing ? 0.9f : 0.6f);
                 buffer.DrawCircle(ring, new UnityEngine.Color(1f, 1f, 1f, 0.06f), math.clamp(m_WidthM * 0.02f, 0.4f, 3f), projected,
                                   new float2(0f, 1f), m_Hit, m_WidthM);

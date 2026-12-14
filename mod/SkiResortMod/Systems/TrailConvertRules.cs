@@ -794,6 +794,58 @@ namespace SkiResortMod.Systems
             return $"{clean} before trails {stamp}";
         }
 
+        // ---- loose ends
+
+        /// <summary>The planned trails' loose ends joined where their corridors touch another trail: a planned trail of another run or a
+        /// built one (<paramref name="built"/>), never a trail of the same run or a bowl (TrailEditRules.JoinLooseEnd, the join a stroke end
+        /// makes while drawing). An end on a trail of its own run (a branch on its trunk) is held. A cat track only hosts: it stays on the
+        /// ground it was graded on. Plans in order, starts before ends; a joined trail's area follows its shape. Returns the ends joined.</summary>
+        public static int JoinLooseEnds(IReadOnlyList<ConvertPlan> plans, IReadOnlyList<TrailShape> built)
+        {
+            int joined = 0;
+            int np = plans == null ? 0 : plans.Count;
+            var hosts = new List<TrailShape>();
+            var own = new List<TrailShape>();
+            for (int a = 0; a < np; a++)
+            {
+                ConvertPlan plan = plans[a];
+                if (plan == null || plan.Class == ConvertClass.Lost)
+                    continue;
+                foreach (ConvertTrail t in plan.Trails)
+                {
+                    own.Clear();
+                    foreach (ConvertTrail o in plan.Trails)
+                        if (o != t && o.Kind != TrailRules.TrailBowl && o.Shape != null)
+                            own.Add(o.Shape);
+                    if (t.Kind == TrailRules.TrailBowl || t.Kind == TrailRules.TrailCatTrack || t.Shape == null || t.Shape.Count < 2)
+                        continue;
+                    for (int e = 0; e < 2; e++)
+                    {
+                        if (TrailEditRules.SnapToTrail(e == 0 ? t.Shape.Pos[0] : t.Shape.Pos[t.Shape.Count - 1], own, -1, true).Snapped)
+                            continue;
+                        hosts.Clear();
+                        for (int b = 0; b < np; b++)
+                        {
+                            if (b == a || plans[b] == null || plans[b].Class == ConvertClass.Lost)
+                                continue;
+                            foreach (ConvertTrail h in plans[b].Trails)
+                                if (h.Kind != TrailRules.TrailBowl && h.Shape != null)
+                                    hosts.Add(h.Shape);
+                        }
+                        if (built != null)
+                            hosts.AddRange(built);
+                        TrailShape s = TrailEditRules.JoinLooseEnd(t.Shape, e == 0, hosts, -1, out SnapPoint _);
+                        if (s == null)
+                            continue;
+                        t.Shape = s;
+                        t.AreaM2 = TrailRules.AreaM2(s);
+                        joined++;
+                    }
+                }
+            }
+            return joined;
+        }
+
         // ---- totals
 
         /// <summary>Counts and money of a set of plans: what the preview card shows.</summary>

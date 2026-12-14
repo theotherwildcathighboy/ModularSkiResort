@@ -9,15 +9,16 @@ import Icon from '../../../components/Icon.astro'
 
 ## Drawing
 
-Hub > **Trails** family > **Trail** tile. Hold the left mouse button and draw a stroke from the lift top downhill. The trail is built when you let go.
+Hub > **Trails** family > **Trail** tile. Hold the left mouse button and draw a stroke from the lift top downhill. When you let go, the trail waits as a preview. **Enter** builds it, **Esc** drops it.
 
-- **Controls:** left button draws. **Ctrl** + mouse wheel sets the width. Right click on a trail deletes it and refunds its fee. **Ctrl+Z** undoes the last create, delete or edit.
+- **Controls:** left button draws. **Ctrl** + mouse wheel sets the width. Right click on a trail deletes it and refunds its fee. **Ctrl+Z** undoes the last stroke, create, delete or edit.
+- **Several strokes:** a stroke that starts or ends at the end of the preview continues the same trail. The tool fills the gap and blends the two widths over a short stretch. So you can draw a trail in parts, each with its own width. A stroke away from the preview is one more trail. **Enter** builds them all.
 - **Width:** **30 m** by default, from **6 m** to **400 m**. It also changes while you draw. A ring around the cursor shows it.
-- **Start and end:** the start snaps to a lift top station and the end to a lift bottom station. Either end also snaps to another trail: onto its path (a junction), or to its start or end (a chain). A ring marks the snap target.
+- **Start and end:** the start snaps to a lift top station and the end to a lift bottom station. Either end also snaps to another trail or cat track up to **12 m** from its edge. It snaps onto its path (a junction), or to its start or end (a chain). A ring marks the snap target.
 - **Linking:** the trail links to the nearest Welcome Sign within the ski area radius (**5 km** by default), measured from the middle of the trail. It stays linked if the radius changes later. With no sign in range, the tooltip warns that the trail will not count. It links once you place a sign in range.
 - **Feedback:** each stretch of the stroke has the color of its slope, with a white line along each edge. The steepest **30 m** is marked on the trail with a thick bar. The tooltip shows the width, the rating with its steepest slope over **30 m**, length and drop. It also shows the one-time fee and the skiers a day the trail has room for. The rating changes as you draw. The built trail is rated as in Rating below.
 - **Colors:** the colors of the rating table below. North American: gray flat, green, blue, black, red for double black. European: gray flat, green, blue from 8.5°, red, black, orange for a ski route.
-- **Length:** a trail is at least **30 m** long. A shorter stroke is not built.
+- **Length:** a trail is at least **30 m** long. A shorter trail is not built.
 - **Money:** the fee row turns red when the city cannot pay it, and the tooltip says so. The trail is not built then.
 
 <Shot src="run-draw.jpg" label="A trail being drawn: each stretch in the color of its slope, the steepest 30 m marked, and the tooltip." />
