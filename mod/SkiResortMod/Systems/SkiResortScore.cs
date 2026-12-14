@@ -83,7 +83,7 @@ namespace SkiResortMod.Systems
         /// <summary>The climate's season now (CalendarSeasonOf). Unknown keeps the summer share in summer mode (the old rule).</summary>
         public enum CalendarSeason : byte { Unknown = 0, Summer = 1, Spring = 2, Autumn = 3, Winter = 4 }
 
-        /// <summary>The lodge base's season (Result.LodgeSeason, hub contract 103 ResortLive.lodgeSeason; the receipt's label names it).
+        /// <summary>The lodge base's season (Result.LodgeSeason, ResortLive.lodgeSeason; the receipt's label names it).
         /// Full: the area is open for skiing. Summer: summer mode in the summer with a lift running for sightseers (the lodges' summer
         /// mu). The rest are the off-season (OffSeasonLodgeShare): Spring and Autumn (summer mode between the seasons), SummerQuiet (a
         /// summer with no lift running), Winter (a winter with no counted run).</summary>
@@ -253,7 +253,7 @@ namespace SkiResortMod.Systems
             public int RunsPatrolled; // member runs with RunInput.Patrolled (all member runs, counted or not)
             public bool SchoolActive;
             public bool GreenCounted; // a counted piste Rated Green (the variety flag `green`). Cat tracks never set it
-            // Hub contract 40: the three variety flags as bits (VarietyGreen | VarietyBlue | VarietyBlack). Variety == (VarietyBands == VarietyAll).
+            // The three variety flags as bits (VarietyGreen | VarietyBlue | VarietyBlack). Variety == (VarietyBands == VarietyAll).
             // The hub's "Missing:" line names the cleared bits, so the UI never recomputes the rule (D10).
             public int VarietyBands;
             // Appended (1.0.1), in Equals. SchoolRunCounted: the ski school's run, a counted green piste or a counted cat track

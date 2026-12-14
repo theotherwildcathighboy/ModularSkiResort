@@ -1,5 +1,5 @@
 /*
- * src/hub/iconText.tsx - renders hub text with icon tags (icon scheme, hub contract 40).
+ * src/hub/iconText.tsx - renders hub text with icon tags (icon scheme).
  * Scope: icons only in structured lines (the receipt's missing lines, counts), defining marks, and lists of run ratings. Prose stays words.
  * Three layouts, by risk:
  * - line (IconText `line`, MissingLine, the legend rows): ONE flex row that never wraps: text boxes and fixed-size <img> items. Proven

@@ -6,12 +6,12 @@
  * (Today, Events), so a small window pages it like a view.
  * Rows (InfoLine, values in the value column): Lifts, the clock row (Last ride / Lifts open, hubRules.todayClock),
  * New snow, Groomed last night, Skiers today, Lift rides, Vertical skied (feet or meters, the lifts' rise per ride),
- * Lessons (only while the area sold lessons this month or last), Lunches (contract 82: once a lunch was served today or yesterday;
+ * Lessons (only while the area sold lessons this month or last), Lunches (once a lunch was served today or yesterday;
  * the tip names the busiest lodge by its Lodge seats row), Busiest lift, Longest line; then the EVENTS lead and at most three events,
  * newest first, with the count of the rest. Summer: one note in place of the day rows (the events stay; New snow only above 0), and no
  * page break after the card (the summer card is three rows; History's charts follow on its page instead of an empty page).
  * The ledger day rolls at 05:00 (C# SkiResortDayRules), so at night the card shows the ski day that just ended. Data: the day ledger
- * `skiDay` (contract 76, memory only), the lift rows (status, lastRideMin), the riders' Close lift flag, the snow report.
+ * `skiDay` (memory only), the lift rows (status, lastRideMin), the riders' Close lift flag, the snow report.
  * Not shown on purpose: open trails and the snow pair (the status line stays above the card), guests this month (the Guests view).
  * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, lifts$, runs$, skiDay$, liftRiders$, lodgeSeats$, convert$ (the
  * closed-season note, hubRules.closedSeasonLine: the old runs waiting for the conversion, a closed winter, the fall, the summer).
@@ -88,7 +88,7 @@ function EventText({ e, lifts, runs, t, translate }: {
     case SKI_DAY_EVENT.BuildingsLost: return e.count === 1
       ? <LocText entry={HUB_FMT.todayEventBuildingsLostOne} args={{ NAME: trail() }} />
       : <LocText entry={HUB_FMT.todayEventBuildingsLost} args={{ NAME: trail(), N: numArg(e.count, Unit.Integer) }} />;
-    // Contract 92: the slide's roads (one street: its name; more: the count of streets) and the evening sweep (count of total)
+    // The slide's roads (one street: its name; more: the count of streets) and the evening sweep (count of total)
     case SKI_DAY_EVENT.RoadDebris: return e.count > 1 ? <LocText entry={HUB_FMT.todayEventRoadDebrisMore} args={{ N: numArg(e.count, Unit.Integer) }} />
       : <LocText entry={HUB_FMT.todayEventRoadDebris} args={{ NAME: road() }} />;
     case SKI_DAY_EVENT.RoadClear: return e.count > 1 ? <LocText entry={HUB_FMT.todayEventRoadClearMore} args={{ N: numArg(e.count, Unit.Integer) }} />

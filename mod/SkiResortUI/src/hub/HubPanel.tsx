@@ -82,7 +82,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   const runs = useValue(runs$);
   const lifts = useValue(lifts$);
   const view = useValue(view$);
-  // Contract 66: old runs wait for the conversion choice. The open card takes the place of the body, a closed one leaves a line
+  // Old runs wait for the conversion choice. The open card takes the place of the body, a closed one leaves a line
   const convert = useValue(convert$);
   const due = convertDue(convert);
   const convertShown = due && convert.open;
@@ -128,7 +128,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
     }
     sendHoverRun(NULL_ENTITY);
     problemsOpen$.update(false);   // the popover lists the old area's rows
-    syncCardOpen$.update(false);   // contract 51: the Sync card lists one area
+    syncCardOpen$.update(false);   // the Sync card lists one area
   }, [areaKey]);
 
   // A re-emitted run (Groomed toggled: a new entity): the focus follows it
@@ -179,7 +179,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
     switch (view) {
       case "runs": shownView = <RunsView listRef={listRef} />; break;
       case "lifts": shownView = <LiftsView listRef={listRef} />; break;
-      case "buildings": shownView = <BuildingsView />; break;   // contract 95
+      case "buildings": shownView = <BuildingsView />; break;
       case "guests": shownView = <GuestsView />; break;
       case "money": shownView = <MoneyView />; break;
       case "history": shownView = <HistoryView />; break;
@@ -256,7 +256,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   );
 }
 
-/** contract 0 (absent) or a mismatch: core only */
+/** No contract number from C# (0) or a mismatch: core only */
 function LinkPanel({ onClose, c }: HubPanelProps & { c: HubConnection }): JSX.Element {
   const t = useT();
   const failed = <div className={styles.sectionFailed}>{t(HUB_LOC.sectionFailed)}</div>;

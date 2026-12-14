@@ -1,14 +1,14 @@
-// The hub's side of the Resort Planner tool (code name Quick runs, contract 17 plus the v2 plan fields, bumped at the merge to main).
+// The hub's side of the Resort Planner tool (code name Quick runs).
 // It has the `quickRuns` value binding (bindings.ts QuickRunsState, written here from the tool's fields). The two triggers are
 // quickRunsToggle (open / close, the glade toggle's pattern) and quickRunsSet(key, value) (every knob, button and tree setting:
 // QuickRunsToolSystem.HubSet). The system pushes the binding only while the panel observes it, when the tool's HubRevision,
 // availability or activity moved (the ArrayPush idea for one struct).
 // Resort Planner v2 (stage A, task A7): while a plan is showing, its pods, lifts and summary (pods, planLifts, plan). Every one is empty or
 // zero without a plan, so a Region step writes the same binding as before plus those empty fields.
-// Contract 41: the `sheet` field of the binding (written inside WriteQuickRuns, rule R2: the plan sheet's rows, the lift queue's
+// The `sheet` field of the binding (written inside WriteQuickRuns, rule R2: the plan sheet's rows, the lift queue's
 // progress, the lifts total, a notice) and the quickLiftsAct(action, key) trigger (buildAll, build, stop, clear: ResortLiftBuildSystem.HubAct).
 // The rows come from the sheet, not from the planner's preview, so they stay after the run build and with the tool closed.
-// Contract 42 (the runs-first plans): the Lifts / Mix / Way home knobs are gone (mix, liftsKnob, home, the lift row's
+// The Lifts / Mix / Way home knobs are gone (mix, liftsKnob, home, the lift row's
 // wantedKey, the plan's pods). The trail counts are pistes only, and the cat tracks have their own (tracks, the pod's tracks, the plan's
 // trackKm): QuickTotals counts a cat track as a green run, so QuickRunsShown counts again. The band counts (count, euGreen, the
 // tooltip's mix line) count a switched-on cat track as a green trail, the built list's meaning (HubRules.PlanCountBand). A lift row says how it builds (flagged,
@@ -129,7 +129,7 @@ namespace SkiResortMod.Systems
         private void OnQuickRunsSet(string key, int value) =>
             Trigger("quickRunsSet", new Request { Kind = RequestKind.QuickRunsSet, Text = key, Int = value });
 
-        /// <summary>Contract 41: the plan sheet's buttons. key: "buildAll", "build" (value = the row's key, a signed int), "stop", "clear".</summary>
+        /// <summary>The plan sheet's buttons. key: "buildAll", "build" (value = the row's key, a signed int), "stop", "clear".</summary>
         private void OnQuickLiftsAct(string action, int value) =>
             Trigger("quickLiftsAct", new Request { Kind = RequestKind.QuickLiftsAct, Text = action, Int = value });
 
@@ -187,7 +187,7 @@ namespace SkiResortMod.Systems
         {
             QuickRunsToolSystem t = m_QuickRunsTool;
             int key = t.HubRevision * 8 + (t.UnavailableReasonKey == null ? 1 : 0) + (t.IsActive ? 2 : 0) + (t.CanPlanAround ? 4 : 0);
-            // The plan sheet and the lift queue (contract 41) move on their own revisions, and a notice ends by time.
+            // The plan sheet and the lift queue move on their own revisions, and a notice ends by time.
             ResortLiftBuildSystem lb = LiftBuildSys();
             int sheetRev = lb != null ? lb.Sheet.Revision : -1, queueRev = lb != null ? lb.QueueRevision : -1;
             bool notice = lb != null && lb.Notice != null;
@@ -274,7 +274,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < warn.Count; i++)
                 writer.Write(warn[i]);
             writer.ArrayEnd();
-            // Contract 43: the N of QUICK_WARN[NoSignSome] ("N of M runs", M = enabled)
+            // The N of QUICK_WARN[NoSignSome] ("N of M runs", M = enabled)
             writer.PropertyName("unbound");
             writer.Write(preview ? t.UnboundPistes : 0);
             writer.PropertyName("clusters");
@@ -338,16 +338,16 @@ namespace SkiResortMod.Systems
             writer.Write(t.RemovingTrees ? t.RemoveDone : t.PlantDone);
             writer.PropertyName("treesTotal");
             writer.Write(t.Planting ? t.PlantTotal : t.RemovingTrees ? t.RemoveTotal : 0);
-            // What Plant will cost (contract 18): the ready preview's Temp cost per tree times the trees to plant. 0 without a preview
+            // What Plant will cost: the ready preview's Temp cost per tree times the trees to plant. 0 without a preview
             writer.PropertyName("treesCost");
             writer.Write(t.TreeCost);
-            // Why lines were dropped (contract 20): the scan's reject histogram in QuickRunsRules.RejectBuckets buckets, only when the
+            // Why lines were dropped: the scan's reject histogram in QuickRunsRules.RejectBuckets buckets, only when the
             // scan has a result (a preview, or the refusal in the Region step). Zeros otherwise
             AutoPlanResult scan = t.Result;
             bool scanned = scan.Candidates > 0 && (preview || (t.Phase == QuickRunsToolSystem.ToolPhase.Region && t.StatusKey != null));
             writer.PropertyName("rejects");
             WriteInts(writer, QuickRunsRules.RejectCounts(scan.Rejects), scanned);
-            // The site verdict (contract 21): the whole percent and its tier (QuickRunsRules.SiteTier, 0 = unknown, no line)
+            // The site verdict: the whole percent and its tier (QuickRunsRules.SiteTier, 0 = unknown, no line)
             int sitePct = QuickRunsRules.SitePercent(t.SiteGrade);
             writer.PropertyName("sitePercent");
             writer.Write(sitePct);
@@ -478,7 +478,7 @@ namespace SkiResortMod.Systems
             writer.PropertyName("siteBenchHa");
             writer.Write(plan != null ? (float)System.Math.Round(SkiMath.Fin(plan.Site.LargestBenchHa), 1) : 0f);
             writer.TypeEnd();
-            // Contract 41: the plan sheet and the lift queue (the rows come from the sheet, not from the preview; same function as the state, rule R2)
+            // The plan sheet and the lift queue (the rows come from the sheet, not from the preview; same function as the state, rule R2)
             ResortLiftBuildSystem lb = LiftBuildSys();
             // the sheet of another area is written as the empty sheet (HubRules.PlanSheetShown), so the Lifts and Runs views of the
             // shown area do not list it

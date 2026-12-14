@@ -10,7 +10,7 @@
  *   has none).
  *   A lift station or line adds the Type row (one chip per complete lift type; locked while a line is drawn). Each control is a cs2/ui
  *   Button with focusKey={FOCUS_DISABLED} in its own Tip (one focusable child per vanilla Tooltip).
- * - The key hints: the tool's mouse and keys (hubRules.toolKeyHints) with the player's own chords (C# keyHints, contract 93). An unbound
+ * - The key hints: the tool's mouse and keys (hubRules.toolKeyHints) with the player's own chords (C# keyHints). An unbound
  *   action has no hint; the hub never prints a default.
  * - The view toggle (Slope colors) at the status row's end, in every state. Mergeable buildings is the Lodges family's Merge tile.
  */
@@ -65,7 +65,7 @@ export interface DockInfo {
   /** A Welcome Sign exists: the merge overlay can arm (C# refuses without one). The Lodges family's Merge tile. */
   mergeTile: boolean;
   mergeOverlay: MergeOverlayState | null;
-  /** Contract 100: the Signs dock (the Safety family's Signs tile). */
+  /** The Signs dock (the Safety family's Signs tile). */
   signs: SignToolState;
 }
 
@@ -136,7 +136,7 @@ function modeCell(draw: DrawRun, t: Translate): DockCell {
   };
 }
 
-/* Contract 98: a drawn trail waits for Create. Create and Cancel take the Mode cell's place (a mode change would drop the trail);
+/* A drawn trail waits for Create. Create and Cancel take the Mode cell's place (a mode change would drop the trail);
  * each button carries its key as the vanilla key cap: the player's Build key (keys.build, no cap when unbound) and Esc (the frontend's Back
  * closes the tool, which discards the trail). A blocked Create is off and its tooltip says why (C# pendingBlock: too short, no money; a
  * stroke too long or not finite, which a brush stroke hardly makes, has no tip: the cursor tooltip names every refusal). */
@@ -205,7 +205,7 @@ function parkCells(draw: DrawRun, t: Translate): DockCell[] {
   ];
 }
 
-/** Contract 100: the Signs dock. Two rows: the difficulty markers of the grading in use (their rating icons in color) and the
+/** The Signs dock. Two rows: the difficulty markers of the grading in use (their rating icons in color) and the
  *  hazard signs (mask glyphs). A click arms that kind in the game's object tool; the lit one does nothing (the tile stops the tool). C#
  *  sends only the kinds it can place (signTool.kinds). */
 function signCells(s: SignToolState, t: Translate): DockCell[] {
@@ -432,7 +432,7 @@ export function KeyHintsView({ hints, t }: { hints: readonly KeyHint[]; t: Trans
 
 /* ---- the view toggles ---------------------------------------------------------------------------------------------------------- */
 
-/** Slope colors (contract 60: C# owns the option; its key and the Options page change it too). A view, not a tool: a family close leaves it as
+/** Slope colors (C# owns the option; its key and the Options page change it too). A view, not a tool: a family close leaves it as
  *  it is. The Lodges family's Merge tile arms the merge overlay (BuildStrip). */
 export function ViewToggles({ d, t }: { d: DockInfo; t: Translate }): JSX.Element {
   return (

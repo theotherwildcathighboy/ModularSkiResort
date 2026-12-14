@@ -1,4 +1,4 @@
-// BuildingRowRules - the hub's `buildings` rows (contract 95): one row per building of a
+// BuildingRowRules - the hub's `buildings` rows: one row per building of a
 // ski area, own and merged, for the Buildings view. Read-only: nothing here is saved.
 //   * Kinds: our own lodges (5 tiers), the ski school, patrol huts and HQs, the bus depot (each a top-level building the attraction model links
 //     to a sign, SchoolLinkRules.Kind*), and merged city buildings (SkiMergedLodge, MergeRules.State).

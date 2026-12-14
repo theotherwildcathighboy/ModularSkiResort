@@ -1,4 +1,4 @@
-// SkiResortHubUISystem, hand-placed trail signs (contract 100, P14; PlacedSignRules header). The Safety family's Signs tile docks the sign
+// SkiResortHubUISystem, hand-placed trail signs (P14; PlacedSignRules header). The Safety family's Signs tile docks the sign
 // kinds; picking one arms the VANILLA object tool with that sign prefab (ToolSystem.ActivatePrefabTool), so vanilla placement rules,
 // costs, bulldoze, Move It and the save all apply. The European disc's class color is the object tool's own color pick
 // (ObjectToolSystem.colorVariationNumber), set right after the prefab because its setter resets it (ObjectToolSystem.cs:2505-2520,
@@ -20,7 +20,7 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiResortHubUISystem
     {
-        /// <summary>Contract 100: bindings.ts SignToolState.</summary>
+        /// <summary>Bindings.ts SignToolState.</summary>
         public struct HubSignTool : IJsonWritable, IEquatable<HubSignTool>
         {
             public string Active;

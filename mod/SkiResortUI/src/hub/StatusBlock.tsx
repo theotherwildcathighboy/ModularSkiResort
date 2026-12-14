@@ -121,7 +121,7 @@ function statusTip(row: ResortRow | null, live: ResortLive | null, city: CitySta
         // The powder now (0-100, -1 unknown, 0 none: no line)
         live.skiDaysPowderPct > 0 && <LocText key="p" entry={HUB_FMT.statusTipPowder} args={{ PCT: numArg(live.skiDaysPowderPct, Unit.Percentage) }} />,
         city.snowVisualsOff && t(HUB_LOC.statusTipVisuals),
-        // Contract 48: the snow report, last (the Welcome Sign card shows the same).
+        // The snow report, last (the Welcome Sign card shows the same).
         ...snowReportTipLines(live.snowReport, t, inches),
       ]}
     />
@@ -168,7 +168,7 @@ export function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Elem
     case "runsRating": return <LocText entry={HUB_FMT.problemRunsRating} args={{ N }} />;
     case "freeLodges": return <LocText entry={HUB_FMT.problemFreeLodges} args={{ N }} />;
     case "runsFlat": return <LocText entry={HUB_FMT.problemRunsFlat} args={{ N }} />;
-    case "hazardClosed": return <LocText entry={HUB_FMT.problemHazardClosed} args={{ N }} />;   // contract 88
+    case "hazardClosed": return <LocText entry={HUB_FMT.problemHazardClosed} args={{ N }} />;
     case "hazardDebris": return <LocText entry={HUB_FMT.problemHazardDebris} args={{ N }} />;
     case "signNoRoad": return <>{t(HUB_LOC.problemSignNoRoad)}</>;
     case "lodgeNoRoad": return <>{t(HUB_LOC.problemLodgeNoRoad)}</>;

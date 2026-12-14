@@ -18,10 +18,10 @@
  * per lift, Build lifts / Stop, the lifts total and Clear list. It reads `quickRuns.sheet`, so it stays after the run build and with the tool
  * closed (RunsView mounts LiftSheetRows then, and LiftsView mounts LiftSheetAside).
  * Every action there is quickLiftsAct(action, key) and C# refuses a call it cannot take with a notice.
- * Contract 42: a Built row whose line has a tower over its sheave-train limit reads in the warning style with one fact line (tower, bend,
+ * A Built row whose line has a tower over its sheave-train limit reads in the warning style with one fact line (tower, bend,
  * limit) and the tower's distance in its tooltip. A Proposed row and a lift row of the preview say how the line builds: with one tower over its
  * limit (flagged), or waiting for a hand fit in the lift tool.
- * Contract 43: QUICK_WARN[NoSignSome] (some enabled pistes, not all, have no Welcome Sign in range) reads "N of M runs" (`unbound` of `enabled`).
+ * QUICK_WARN[NoSignSome] (some enabled pistes, not all, have no Welcome Sign in range) reads "N of M runs" (`unbound` of `enabled`).
  * Every knob is a button here, so nothing needs a hotkey.
  * It reads only the non-CORE quickRuns binding (ok panel only). Every action is quickRunsSet(key, value) and C# clamps it. Each Button sits
  * in its own Tip (one focusable child per Tooltip FocusBoundary, TreeControls.tsx).
@@ -363,7 +363,7 @@ function TreeRowsQuick({ q, t, wait }: { q: QuickRunsState; t: Translate; wait: 
   );
 }
 
-/* ---- the plan sheet's lifts block (contract 41) ---------------------------------------------------------------------------------------- */
+/* ---- the plan sheet's lifts block ---------------------------------------------------------------------------------------- */
 
 /* The planner has a scan, a preview or a build in progress (C# ResortLiftBuildSystem.HubAct refuses the lift calls then too): building a lift
    would take the tool from the planner and drop its preview. */

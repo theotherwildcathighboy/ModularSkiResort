@@ -126,7 +126,7 @@ export function problemVariant(p: ProblemRow): ProblemVariant | null {
     case PROBLEM.LiftBend: return "liftBend";
     case PROBLEM.LiftTrainLimit: return "liftTrainLimit";
     case PROBLEM.LiftLowSpan: return "liftLowSpan";
-    case PROBLEM.HazardClosed: return "hazardClosed";   // contract 88
+    case PROBLEM.HazardClosed: return "hazardClosed";
     case PROBLEM.HazardDebris: return "hazardDebris";
     case PROBLEM.LiftNoRiders: return p.detail === LIFT_FEED.OnlyFromUnfed ? "liftNoRidersUnfed" : "liftNoRidersWay";
     case PROBLEM.LiftLongLine: return "liftLongLine";   
@@ -323,8 +323,8 @@ export type LodgeBaseLabelKey = "receiptLodgeBaseNone" | "receiptLodgeBaseClosed
   "receiptLodgeBaseSpring" | "receiptLodgeBaseFall" | "receiptLodgeBaseQuiet" | "receiptLodgeBaseTrailsClosed";
 
 /** The lodge base row's label key (HUB_LOC): none active -> "no lodge", or "lodges closed" while the resort closed them for the
- *  off-season; otherwise the lodge season C# names (contract 103 lodgeSeason: the summer share, or the off-season one by its season,
- *  never "summer" in the fall). An unknown season (-1) reads the summer flag, as before contract 103. */
+ *  off-season; otherwise the lodge season C# names (lodgeSeason: the summer share, or the off-season one by its season,
+ *  never "summer" in the fall). An unknown season (-1) reads the summer flag. */
 export function lodgeBaseLabelKey(live: ResortLive | null): LodgeBaseLabelKey {
   if (live && live.lodgesActive === 0) return live.lodgesOffSeason > 0 ? "receiptLodgeBaseClosed" : "receiptLodgeBaseNone";
   if (!live) return "receiptLodgeBase";
@@ -693,7 +693,7 @@ export interface EngagedModes {
   catDelete: boolean;
   /** The merge overlay is armed (the Lodges family's Merge tile: a tool, no longer a view toggle). */
   merge?: boolean;
-  /** The object tool places one of our signs (contract 100, signTool.active). */
+  /** The object tool places one of our signs (signTool.active). */
   sign?: boolean;
 }
 
@@ -725,7 +725,7 @@ export function stripSlots(tileCounts: readonly number[]): number {
 
 /** The tool whose options the dock shows. "vanilla" = a tile that starts the game's own tool (a station, a building, the fence, a
  *  shed): the dock shows its facts. "merge" = the merge overlay armed (the Lodges family's Merge tile). "signs" = the game's object tool
- *  placing one of our signs (the Safety family's Signs tile, contract 100). */
+ *  placing one of our signs (the Safety family's Signs tile). */
 export type DockTool = "trail" | "bowl" | "park" | "catTrack" | "trees" | "planner" | "liftLine" | "vanilla" | "merge" | "signs";
 
 export interface DockInput {
@@ -815,7 +815,7 @@ export interface KeyHint {
   word: string;
 }
 
-/** The player's current keys (C# keyHints, contract 93): "" = unbound. */
+/** The player's current keys (C# keyHints): "" = unbound. */
 export interface KeyChords {
   build: string; catDelete: string; skiWay: string; gladeDensity: string; gladeTarget: string;
 }
@@ -851,7 +851,7 @@ export function toolKeyHints(tool: DockTool | null, keys: KeyChords, opts: { lif
   return out.filter((h) => h.cap !== "" || h.mouse !== "").slice(0, KEY_HINTS_MAX);
 }
 
-/** The merge card's gate for a building that is not merged yet (contract 39). A merged building changes tier freely ("open"). With no run
+/** The merge card's gate for a building that is not merged yet. A merged building changes tier freely ("open"). With no run
  *  outline and no lift station anywhere nothing is near ("noGeometry": the card warns, Merge is off). Out of reach of existing geometry
  *  ("far": Merge is off, the status line says it). Otherwise "open". A merge past this gate would be billed and never count. */
 export type MergeGate = "open" | "noGeometry" | "far";
@@ -861,7 +861,7 @@ export function mergeGate(merged: boolean, geometry: boolean, near: boolean): Me
   return near ? "open" : "far";
 }
 
-/** Contract 53: the city can pay this tier's fee now (MergeCardState.affordMask bit t). A tier the card has no bit for is not payable. */
+/** The city can pay this tier's fee now (MergeCardState.affordMask bit t). A tier the card has no bit for is not payable. */
 export function mergeAffordable(affordMask: number, tier: number): boolean {
   return tier >= 0 && tier < 31 && (affordMask & (1 << tier)) !== 0;
 }
@@ -1162,7 +1162,7 @@ export function stepRisePct(win: SaleWindow): number {
   return win.price > 0 && win.stepped > win.price ? Math.round(((win.stepped - win.price) * 100) / win.price) : 0;
 }
 
-// ---- contract 62: per-area prices. Mirror of C# SkiPassPlanRules (gate test-hub-rules T284). ----
+// ---- Per-area prices. Mirror of C# SkiPassPlanRules (gate test-hub-rules T284). ----
 
 /** A pass plan: the early price, the rise per step, the season months on sale (one unbroken run) and the months a rise starts (bits 0..11,
  *  0 = the season's first month). */
@@ -1503,8 +1503,8 @@ export function lastMonthMark(l: ResortLive | null): LastMonthMark {
   return l && l.guestsLastMonth >= 0 ? "partial" : "none";
 }
 
-// "roomLifts" / "lifts" (contract 64): SKI_DAY_LIMIT.Lifts (4, C# SkiDayLimit.Lifts) = the lifts' seats a day bind.
-// "cutOff" (contract 92): SKI_DAY_STATE.CutOff, avalanche debris on the area's road (ResortLive.cutOffRoad names the street).
+// "roomLifts" / "lifts": SKI_DAY_LIMIT.Lifts (4, C# SkiDayLimit.Lifts) = the lifts' seats a day bind.
+// "cutOff": SKI_DAY_STATE.CutOff, avalanche debris on the area's road (ResortLive.cutOffRoad names the street).
 export type SkiDayLine = "unknown" | "off" | "signOff" | "noRun" | "noLodge" | "night" | "roomRuns" | "roomLodges" | "roomParking" | "roomLifts" | "room" | "full" | "cutOff";
 
 /** The Guests view's one ski-day state line. Room splits by the limit that binds.
@@ -1670,7 +1670,7 @@ export const RULE_DIST_M = {
 /** How far a lift station may be from a lodge for skiers to lunch there (C# SkiLunchRules.LinkM, test-hub-rules T-lunch checks the copy). */
 export const LUNCH_LINK_M = 200;
 
-// ---- contract 88: mountain hazards in the hub ----------------------------------------------------------------------------------
+// ---- Mountain hazards in the hub ----------------------------------------------------------------------------------------------
 
 /** How far a patrol hut or HQ reaches to a trail's top (C# PatrolCoverageRules.RadiusM = SkiCatalog.Patrol.RadiusM; test-hub-rules T-haz checks the copy). */
 export const PATROL_RADIUS_M = 1000;
@@ -1701,7 +1701,7 @@ export function patrolShown(l: { hazardsOn: boolean; patrolCoveragePct: number }
   return l && l.hazardsOn && l.patrolCoveragePct >= 0 ? Math.min(100, l.patrolCoveragePct) : -1;
 }
 
-// ---- contract 80: the Lodge seats fold ---------------------------------------------------------------------------------------
+// ---- The Lodge seats fold ---------------------------------------------------------------------------------------------------
 
 /** A seat row's bar: integer flex-grow [fill, rest]. The fill is the people inside, clamped at the seats (over full is a full bar: the value
  *  says it). Unknown people inside (-1) or no seats (0, -1) give an empty track [0, 1]. */
@@ -1923,7 +1923,7 @@ export function liftMark(status: number): { ring: boolean; tone: LiftTone } {
 export function liftsTile(row: ResortRow, live: ResortLive | null): { built: number; drawn: number; open: number; closed: number } | null {
   if (!live || !(live.liftsComplete >= 0)) return null;
   const drawn = Math.max(row.liftRows | 0, live.liftsComplete);
-  // Contract 89: a complete lift that takes no riders now (a storm hold, debris, a blocked top, the player's Close, no
+  // A complete lift that takes no riders now (a storm hold, debris, a blocked top, the player's Close, no
   // open run; no power, chairs stopped, C# HubRules.LiftCarriesNow) is not open. The tile shows open / drawn; the tip names the count.
   const closed = Math.min(live.liftsComplete, Math.max(0, live.liftsClosed | 0));
   return { built: live.liftsComplete, drawn, open: live.liftsComplete - closed, closed };
@@ -1939,7 +1939,7 @@ export function liftsPoweredTip(row: ResortRow, live: ResortLive | null): number
   return live.liftsCounted;
 }
 
-/** Contract 89: the Trails tile, open trails out of all. A trail open by its snow that a hazard or the player's Close keeps shut is
+/** The Trails tile, open trails out of all. A trail open by its snow that a hazard or the player's Close keeps shut is
  *  not open (runsClosed). Null while runsOpen is unknown (-1). */
 export function runsTile(row: ResortRow, live: ResortLive | null): { open: number; total: number; closed: number } | null {
   if (!live || !(live.runsOpen >= 0)) return null;
@@ -2008,7 +2008,7 @@ export function schoolBuiltOf(build: readonly BuildItem[] | null | undefined): b
  *    school beside an open cat track from a missing run (rare: only a full band cuts the row).
  *  - "off" = built, runs count, a green run counts, still 0. The only way is SchoolActive false, the building switched off
  *    (BuildingOption.Inactive, SkiResortAttractivenessSystem.cs:1445). varietyBands unknown (< 0) falls back to "off".
- *  - "closed" = built and closed by the resort for the off-season (live.schoolOffSeason, contract 53). Dim, never a fault.
+ *  - "closed" = built and closed by the resort for the off-season (live.schoolOffSeason). Dim, never a fault.
  *  - "none" = no school.
  *  - "unknown" = no live row or schoolValue < 0.
  *  `built` = schoolBuiltOf(build) for the SAME shown sign. It reads only C#'s fields: no new contract field.
@@ -2085,7 +2085,7 @@ export const GLADE_STOPS: readonly number[] = Array.from({ length: GLADE_LEVEL_M
 /** A spacing slider's stops, left to right: Off, then the ladder from sparse to dense, so right is always "more". */
 export const RUN_PROP_SPACING_STOPS: readonly number[] = [RUN_PROP_SPACING_OFF, ...RUN_PROP_SPACING_LADDER.slice().reverse()];
 
-/* ---- icon tags in hub text (icon scheme, hub contract 40) ----------------------------------------------------------------------
+/* ---- icon tags in hub text (icon scheme) ----------------------------------------------------------------------
  * `<icon:NAME>` stands for a word: its word form is SkiResort.Hub.ICON[NAME] ("green", "open or patchy").
  * `<mark:NAME>` sits beside a word that stays, at the start of the text or of a sentence. It opens a hanging row (icon | text), so it
  * needs no inline layout. Its word form is nothing.
@@ -2323,7 +2323,7 @@ export function iconLineItems(tokens: readonly IconToken[]): IconLineItem[] {
   return out;
 }
 
-/* ---- the receipt's missing lines (hub contract 40). Every number is C#'s (D10): the rules only pick what to show. ------------- */
+/* ---- the receipt's missing lines. Every number is C#'s (D10): the rules only pick what to show. ------------- */
 
 /** The variety needs not met (VARIETY_BAND bits cleared), in the order green, blue, black. [] = nothing to say: the bonus applies,
  *  the bits are unknown (-1 or an older contract), or no run counts at all (summer: the Runs row already says why). */
@@ -2353,7 +2353,7 @@ export function verticalShort(l: ResortLive | null | undefined): number {
   return l.verticalShortM;
 }
 
-/** The Lifts row's missing counts: complete lifts without power, unfinished lines and (contract 102) lifts held for the season
+/** The Lifts row's missing counts: complete lifts without power, unfinished lines and lifts held for the season
  *  while every trail is closed (C# Result.LiftsHeld, of liftsCounted). null = nothing missing or unknown. */
 export function liftsMissing(row: ResortRow, l: ResortLive | null | undefined): { noPower: number; unfinished: number; season: number } | null {
   if (!l || !(l.liftsComplete >= 0) || !(l.liftsCounted >= 0)) return null;
@@ -2608,7 +2608,7 @@ export function nextPageTitleRow(pageOf: readonly number[], titled: readonly boo
 
 /* ---- 1.1 hub life: skier levels (H-B), the Today card (H-C) -------------------------------------------------------------------- */
 
-/** The day ledger row of an area (skiDay binding, contract 76), or null: the ledger not ready, Not linked, or the area not listed yet. */
+/** The day ledger row of an area (skiDay binding), or null: the ledger not ready, Not linked, or the area not listed yet. */
 export function skiDayOf(state: SkiDayState | null | undefined, sign: Entity | null | undefined): SkiDayArea | null {
   if (!state || !state.ready || !sign || (sign.index | 0) === 0) return null;
   for (const a of state.areas ?? []) if (a && sameEntity(a.sign, sign)) return a;
@@ -2904,7 +2904,7 @@ export function todayNewSnowCm(a: SkiDayArea | null, report: { known: boolean; s
   return report.summitNew24Cm;
 }
 
-/** Contract 92: the text of a vanilla Name (SkiDayEvent.name) as vanilla's LocalizedEntityName renders it (installed index.js:
+/** The text of a vanilla Name (SkiDayEvent.name) as vanilla's LocalizedEntityName renders it (installed index.js:
  *  names.CustomName -> name; LocalizedName / FormattedName -> the translated nameId, " (copy)" removed, FormattedName's {KEY} arguments
  *  translated in turn). LocalizedEntityName itself is a plain component, not a LocComponent, so it cannot be a <LocText> argument: this
  *  string can. "" when the name is missing or has no text. */
@@ -2925,7 +2925,7 @@ export function entityNameText(name: unknown, translate: (id: string) => string 
   });
 }
 
-/** Contract 92: the evening sweep line's form. "one" / "none": the area had one open trail (no "1 of 1 trails"); "count": N of M. */
+/** The evening sweep line's form. "one" / "none": the area had one open trail (no "1 of 1 trails"); "count": N of M. */
 export function sweepLine(count: number, total: number): "one" | "none" | "count" {
   if (total === 1) return count >= 1 ? "one" : "none";
   return "count";

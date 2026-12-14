@@ -27,7 +27,7 @@ export const HUB_LOC = {
   busCardNoRoad: ["SkiResort.Hub.BUS_CARD[NoRoad]", "No road to the hill"],
   busCardNoHillLodge: ["SkiResort.Hub.BUS_CARD[NoHillLodge]", "No hill lodge"],
   busCardOff: ["SkiResort.Hub.BUS_CARD[Off]", "Not running"],
-  /* contract 48: the snow report (the Welcome Sign card, the status tooltip) */
+  /* the snow report (the Welcome Sign card, the status tooltip) */
   snowReportTitle: ["SkiResort.Hub.SNOW_REPORT[Title]", "Snow report"],
   snowReportDepth: ["SkiResort.Hub.SNOW_REPORT[Depth]", "Snow depth"],
   snowReportNew24: ["SkiResort.Hub.SNOW_REPORT[New24]", "New snow, 24 hours"],
@@ -38,7 +38,7 @@ export const HUB_LOC = {
   snowReportNotMeasured: ["SkiResort.Hub.SNOW_REPORT[NotMeasured]", "Snow depth is not measured yet."],
   snowReportNoRuns: ["SkiResort.Hub.SNOW_REPORT[NoRuns]", "No trails yet."],
 
-  /* Sync Resort (contract 51): the Overview's Sync card. SYNC_STEP below holds one sentence per SkiSyncCatalog step */
+  /* Sync Resort: the Overview's Sync card. SYNC_STEP below holds one sentence per SkiSyncCatalog step */
   syncTitle: ["SkiResort.Hub.SYNC_CARD[Title]", "Sync resort"],
   syncTip: ["SkiResort.Hub.SYNC_CARD[Tip]", "Updates objects built before a change. Free. No undo."],
   syncKeep: ["SkiResort.Hub.SYNC_CARD[Keep]", "Keep as is"],
@@ -51,7 +51,7 @@ export const HUB_LOC = {
   syncStateHandEdited: ["SkiResort.Hub.SYNC_STATE[HandEdited]", "Edited by hand, skipped"],
   syncStepPatrolParts: ["SkiResort.Hub.SYNC_STEP[PatrolParts]", "Gets the parts its building has now, such as the firewood pile."],
 
-  /* the merge card (contract 35) and the Overview's merged buildings fold */
+  /* the merge card and the Overview's merged buildings fold */
   mergeCardTitle: ["SkiResort.Hub.MERGE_CARD[Title]", "Merge into a ski area"],
   mergeCardTip: ["SkiResort.Hub.MERGE_CARD[Tip]", "Merge fee: tier price less the building's cost. Monthly fee: tier upkeep less its own, only near the trails and lifts (straight line)."],
   mergeCardNote: ["SkiResort.Hub.MERGE_CARD[Note]", "Counts as a lodge of this ski area: adds score, skier room, staff and tourism. Guests still arrive at road lodges."],
@@ -74,12 +74,12 @@ export const HUB_LOC = {
   mergeStateInactive: ["SkiResort.Hub.MERGE_STATE[Inactive]", "Deactivated"],
   mergeStateDestroyed: ["SkiResort.Hub.MERGE_STATE[Destroyed]", "Destroyed"],
   mergeStateUnknown: ["SkiResort.Hub.MERGE_STATE[Unknown]", "Checking"],
-  /* the merge overlay chip in the merged buildings fold (contract 36) */
+  /* the merge overlay chip in the merged buildings fold */
   mergeOverlay: ["SkiResort.Hub.MERGE_OVERLAY", "Mergeable buildings"],
-  /* the Merge tile's tooltip (Lodges; was the status-line toggle, contract 37; its first line is MERGE_OVERLAY) and the green / gray legend */
+  /* the Merge tile's tooltip (Lodges; was the status-line toggle; its first line is MERGE_OVERLAY) and the green / gray legend */
   mergeTileFact: ["SkiResort.Hub.MERGE_TILE[Fact]", "A landmark, signature or recreation building near the trails can serve as a lodge"],
   mergeTileArmed: ["SkiResort.Hub.MERGE_TILE[Armed]", "Outlined buildings can join this ski area as lodges"],
-  // Contract 100: the Safety family's Signs tile
+  // The Safety family's Signs tile
   signsTool: ["SkiResort.Hub.SIGNS_TILE[Name]", "Hand-placed signs"],
   signsTileFact: ["SkiResort.Hub.SIGNS_TILE[Fact]", "Signs you place stay when a trail's own signs are off. Trail signs keep clear of them."],
   mergeLegendFits: ["SkiResort.Hub.MERGE_LEGEND[Fits]", "Tier fits"],
@@ -222,7 +222,7 @@ export const HUB_LOC = {
   scoreTickLandmark: ["SkiResort.Hub.SCORE_TICK[Landmark]", "Landmark"],
   receiptLodgeBase: ["SkiResort.Hub.RECEIPT[LodgeBase]", "Lodge base"],
   receiptLodgeBaseHalf: ["SkiResort.Hub.RECEIPT[LodgeBaseHalf]", "Lodge base in summer"],
-  /* contract 103: the off-season lodge base (a quarter of the winter value), named by its season */
+  /* the off-season lodge base (a quarter of the winter value), named by its season */
   receiptLodgeBaseSpring: ["SkiResort.Hub.RECEIPT[LodgeBaseSpring]", "Lodge base in spring"],
   receiptLodgeBaseFall: ["SkiResort.Hub.RECEIPT[LodgeBaseFall]", "Lodge base in the fall"],
   receiptLodgeBaseQuiet: ["SkiResort.Hub.RECEIPT[LodgeBaseQuiet]", "Lodge base in summer, no sightseeing"],
@@ -279,7 +279,7 @@ export const HUB_LOC = {
   receiptResult: ["SkiResort.Hub.RECEIPT[Result]", "Attraction"],
   receiptResultNoLodge: ["SkiResort.Hub.RECEIPT[ResultNoLodge]", "Attraction, no lodge"],
   receiptTipResult: ["SkiResort.Hub.RECEIPT_TIP[Result]", "Up to 200. A lodge's own info panel shows 0: it does not show this score."],
-  /* icon scheme (hub contract 40): each icon's word (the word form of <icon:NAME>, hubIcons.ts HUB_ICON) and the header legend */
+  /* icon scheme: each icon's word (the word form of <icon:NAME>, hubIcons.ts HUB_ICON) and the header legend */
   iconGreen: ["SkiResort.Hub.ICON[green]", "green"],
   iconBlue: ["SkiResort.Hub.ICON[blue]", "blue"],
   iconBlack: ["SkiResort.Hub.ICON[black]", "black"],
@@ -297,7 +297,7 @@ export const HUB_LOC = {
   iconLegendStates: ["SkiResort.Hub.ICON_LEGEND[States]", "Trail states"],
   iconLegendArea: ["SkiResort.Hub.ICON_LEGEND[Area]", "Ski area"],
   iconLegendCity: ["SkiResort.Hub.ICON_LEGEND[City]", "City services"],
-  /* the receipt's missing lines (contract 40): one line per row, at most 10 words with all its parts (gate T18.5) */
+  /* the receipt's missing lines: one line per row, at most 10 words with all its parts (gate T18.5) */
   receiptMissingVariety: ["SkiResort.Hub.RECEIPT_MISSING[Variety]", "Missing:"],
   varietyNeedGreen: ["SkiResort.Hub.RECEIPT_MISSING[Variety.Green]", "<icon:green> trail"],
   varietyNeedBlue: ["SkiResort.Hub.RECEIPT_MISSING[Variety.Blue]", "<icon:blue> trail"],
@@ -491,13 +491,13 @@ export const HUB_LOC = {
   liftTowerRemoved: ["SkiResort.Hub.LIFT_TOWER_REMOVED", "A tower was removed by another tool."],
   liftNameTip: ["SkiResort.Hub.LIFT_NAME_TIP", "The name is stored on the base station, or on the top station while there is no base."],
   liftSignTip: ["SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station. A trail stays linked to the ski area it was drawn for."],
-  // Contract 64: the picked lift's rider rows (LiftRiders.tsx). Riders are citizens in custody (SkiRiderSystem).
+  // The picked lift's rider rows (LiftRiders.tsx). Riders are citizens in custody (SkiRiderSystem).
   // This text says what the player gets from Close lift: boarding stops, the chairs run empty, then stop.
   liftClose: ["SkiResort.Hub.LIFT_CLOSE", "Close lift"],
   liftCloseTip: ["SkiResort.Hub.LIFT_CLOSE_TIP", "Boarding stops. Chairs stop when the last rider arrives. Saved with the city."],
   liftCloseTipLine: ["SkiResort.Hub.LIFT_CLOSE_TIP[Line]", "The skiers in line go to another lift in reach, or leave."],
-  // Contract 64: the Close lift flag is the base station's, so it closes every lift loading there (LiftRiderCount.shared >= 2)
-  // Contract 94: the picked lift's Edit (the lift tool on that lift; the camera flies there)
+  // The Close lift flag is the base station's, so it closes every lift loading there (LiftRiderCount.shared >= 2)
+  // The picked lift's Edit (the lift tool on that lift; the camera flies there)
   liftEdit: ["SkiResort.Hub.LIFT_EDIT", "Edit"],
   liftServiceClosing: ["SkiResort.Hub.LIFT_SERVICE[Closing]", "Closing"],
   liftServiceClosed: ["SkiResort.Hub.LIFT_SERVICE[Closed]", "Closed"],
@@ -515,7 +515,7 @@ export const HUB_LOC = {
   /* a closed lift's walkers already out of their lodge (hubRules.liftStillOnWay) */
   liftRidersStillWay: ["SkiResort.Hub.LIFT_RIDERS[StillWay]", "Still on the way"],
   liftRidersStillWayTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[StillWay]", "Out of the lodge before the close. They turn back at the line."],
-  // Contract 65: skiers on a run after this lift (LiftRiderCount.skiing)
+  // Skiers on a run after this lift (LiftRiderCount.skiing)
   liftRidersSkiing: ["SkiResort.Hub.LIFT_RIDERS[Skiing]", "Skiing"],
   liftRidersSkiingTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Skiing]", "Skiers from this lift on a trail or gliding to a lift nearby. Then they queue or go home."],
   liftTopNowhere: ["SkiResort.Hub.LIFT_TOP_NOWHERE", "No open trail starts at its top and no other lift starts near it. Skiers who ride it come back down out of sight."],
@@ -580,7 +580,7 @@ export const HUB_LOC = {
   skiDaysTipOff: ["SkiResort.Hub.SKI_DAYS_TIP[Off]", "Locals who ski and Tourists who ski are both 0 in Options."],
   skiDaysTipRuns: ["SkiResort.Hub.SKI_DAYS_TIP[Runs]", "To raise the skier room, draw more or bigger trails. A green trail holds 3 times a black one, a natural trail half as much."],
   skiDaysTipLodges: ["SkiResort.Hub.SKI_DAYS_TIP[Lodges]", "To raise the skier room, build more or bigger lodges. Powder adds up to 25%."],
-  // Contract 64 (the SKI_DAY_LIMIT.Lifts value is mapped in hubRules): the lift term of the skier room.
+  // The lift term of the skier room.
   skiDaysTipLifts: ["SkiResort.Hub.SKI_DAYS_TIP[Lifts]", "To raise the skier room, build another lift or a lift type with more seats per hour. Powder adds no seats."],
   // the Overview tourism group.
   spendRow: ["SkiResort.Hub.SPEND_ROW", "Tourist spending drawn"],
@@ -752,7 +752,7 @@ export const HUB_LOC = {
   quickStepTipLifts: ["SkiResort.Hub.QUICK_STEP_TIP[Lifts]", "Lifts that need a hand fit open in the lift tool after the others. The planner opens again when the lifts are done."],
   catTrackDeleteTip: ["SkiResort.Hub.CAT_TRACK_DELETE_TIP", "Removes cat tracks. The ground stays graded, no refund."],
   catTrackSkiWay: ["SkiResort.Hub.CAT_TRACK_SKI_WAY", "Ski way"],
-  /* contract 60: the Runs tab's Slope colors chip; the tip follows the run grading */
+  /* the Runs tab's Slope colors chip; the tip follows the run grading */
   slopeOverlay: ["SkiResort.Hub.SLOPE_OVERLAY", "Slope colors"],
   quickUnavailable: ["SkiResort.Hub.QUICK_UNAVAILABLE", "The Resort Planner is not available right now."],
   quickScan: ["SkiResort.Hub.QUICK_SCAN", "Scan"],
@@ -800,7 +800,7 @@ export const HUB_LOC = {
   quickLiftIdPinned: ["SkiResort.Tooltip.QUICK_LIFT_ID_PINNED", "Existing lift"],
   /** The plan row of the runs no lift starts (the map label's text) */
   quickOtherRuns: ["SkiResort.Label.PLAN_OTHER", "Other trails"],
-  /* contract 41: the plan sheet's lifts block, the texts without a placeholder (the formats are in HUB_FMT, the reasons in SENT_KEYS) */
+  /* the plan sheet's lifts block, the texts without a placeholder (the formats are in HUB_FMT, the reasons in SENT_KEYS) */
   quickLiftsBuild: ["SkiResort.Hub.QUICK_LIFTS_BUILD", "Build lifts"],
   quickLiftsBuildTip: ["SkiResort.Hub.QUICK_LIFTS_BUILD_TIP", "Builds the lifts switched on, lowest first. Skips lifts the city cannot afford. Lines needing hand-fitted towers open in the lift tool."],
   quickLiftBuild: ["SkiResort.Hub.QUICK_LIFT_BUILD", "Build"],
@@ -816,7 +816,7 @@ export const HUB_LOC = {
   quickLiftBuilt: ["SkiResort.Tooltip.QUICK_LIFT_STATE[Built]", "Built"],
   quickLiftFlagged: ["SkiResort.Tooltip.QUICK_LIFT_FIT[Flagged]", "Builds, with one tower over its limit"],
   quickLiftWaits: ["SkiResort.Tooltip.QUICK_LIFT_FIT[Waits]", "Towers need fitting by hand"],
-  /* Old-run conversion (contract 66): the conversion card and its notice line */
+  /* Old-run conversion: the conversion card and its notice line */
   convertTitle: ["SkiResort.Hub.CONVERT_CARD[Title]", "Runs from an older version"],
   convertTip: ["SkiResort.Hub.CONVERT_CARD[Tip]", "Painted runs become trails and bowls. The old runs stay on the map, out of service, until you keep the trails or undo the conversion."],
   convertCarry: ["SkiResort.Hub.CONVERT_CARD[Carry]", "Names, ratings, paid fees, snow and glade trees carry over. Cat tracks keep their graded ground."],
@@ -861,7 +861,7 @@ export const HUB_LOC = {
   dockDifficulty: ["SkiResort.Hub.DOCK[Difficulty]", "Difficulty"],   // the Signs dock's rows
   dockHazard: ["SkiResort.Hub.DOCK[Hazard]", "Hazard"],
   dockParkTip: ["SkiResort.Hub.DOCK[ParkTip]", "Terrain park features go on one groomed trail."],
-  // contract 98: the pending trail's Create and Cancel cells, and why Create is off (C# DrawRun.pendingBlock; money reads
+  // the pending trail's Create and Cancel cells, and why Create is off (C# DrawRun.pendingBlock; money reads
   // mergeCardNoMoney; a stroke too long or not finite has no tip, the cursor tooltip says it)
   dockCreate: ["SkiResort.Hub.DOCK[Create]", "Create"],
   dockCancel: ["SkiResort.Hub.DOCK[Cancel]", "Cancel"],
@@ -881,7 +881,7 @@ export const HUB_LOC = {
   trailSigns: ["SkiResort.Hub.TRAIL_SIGNS", "Signs"],
   trailSignsTip: ["SkiResort.Hub.TRAIL_SIGNS_TIP", "Junction signs, difficulty markers and a board at the bottom, plus edge poles on groomed trails and cat tracks."],
   trailSignsBowl: ["SkiResort.Hub.TRAIL_SIGNS_TIP[Bowl]", "A bowl carries no signs."],
-  // Contract 94: the picked trail's Closed check (FlagClosed); the word is also the trail row's tooltip line
+  // The picked trail's Closed check (FlagClosed); the word is also the trail row's tooltip line
   trailClosed: ["SkiResort.Hub.TRAIL_CLOSED", "Closed"],
   trailClosedTip: ["SkiResort.Hub.TRAIL_CLOSED_TIP", "Skiers do not enter it. Saved with the city."],
   trailPropsSpacing: ["SkiResort.Hub.TRAIL_PROPS[Spacing]", "To change how many stand along the edges, set Guns and lights along trails in Options."],
@@ -1082,7 +1082,7 @@ export const HUB_LOC = {
   liftWhyDebris: ["SkiResort.Hub.LIFT_WHY[Debris]", "avalanche debris"],
   liftWhyOpening: ["SkiResort.Hub.LIFT_WHY[Opening]", "avalanche control"],
   liftWhyStorm: ["SkiResort.Hub.LIFT_WHY[Storm]", "storm"],
-  /* contract 92: the cut-off state line, the slide's roads, the injuries, the evening sweep */
+  /* the cut-off state line, the slide's roads, the injuries, the evening sweep */
   skiDaysCutOffNoRoad: ["SkiResort.Hub.SKI_DAYS[CutOffNoRoad]", "Cut off: avalanche debris on its road"],
   skiDaysTipCutOff: ["SkiResort.Hub.SKI_DAYS_TIP[CutOff]", "New day skiers cannot arrive until a road crew clears the debris, at most 24 hours. Skiers already here stay."],
   todaySomeRoad: ["SkiResort.Hub.TODAY[SomeRoad]", "a road"],
@@ -1116,9 +1116,9 @@ export const HUB_FMT = {
   resortCountsRunOne: ["SkiResort.Hub.RESORT_COUNTS[RunOne]", "1 trail · {LODGES} lodges"],
   resortCountsLodgeOne: ["SkiResort.Hub.RESORT_COUNTS[LodgeOne]", "{RUNS} trails · 1 lodge"],
   contractMismatchCore: ["SkiResort.Hub.CONTRACT_MISMATCH_CORE", "This panel (version {UI}) and the mod's DLL (version {DLL}) come from different builds. Building still works. The resort statistics stay hidden until the mod is reinstalled."],
-  /* contract 39: the one warning of the merge card and the Mergeable buildings status line while no ski area has a run or a lift station ({M} = SlopesideMaxM) */
+  /* the one warning of the merge card and the Mergeable buildings status line while no ski area has a run or a lift station ({M} = SlopesideMaxM) */
   mergeWarnNoGeometry: ["SkiResort.Hub.MERGE_WARN[NoGeometry]", "No trails or lifts yet. Merges need one within {M}."],
-  /* contract 51: Sync Resort. {N} = objects of the area Sync can bring up to date (Button) or checked rows (Run) */
+  /* Sync Resort. {N} = objects of the area Sync can bring up to date (Button) or checked rows (Run) */
   syncButton: ["SkiResort.Hub.SYNC_FMT[Button]", "Sync resort ({N})"],
   syncRun: ["SkiResort.Hub.SYNC_FMT[Run]", "Sync {N}"],
   syncProgress: ["SkiResort.Hub.SYNC_FMT[Progress]", "Synced {DONE} of {TOTAL}"],
@@ -1233,7 +1233,7 @@ export const HUB_FMT = {
   /* the lodge-base tooltip's best tier ({NAME} = its LODGE_TIER word: an own lodge or a merged building) and the others' extras ({E}) */
   receiptTipLodgeBest: ["SkiResort.Hub.RECEIPT_TIP_LODGE_BEST", "Best tier: {NAME}."],
   receiptTipVertical: ["SkiResort.Hub.RECEIPT_TIP[Vertical]", "+1% per {STEP} between the lowest and highest <icon:openpatchy> trail, up to double at {TOP}. Now: {M}."],
-  /* the missing lines' parts with a number (contract 40) */
+  /* the missing lines' parts with a number */
   runsMissingClosed: ["SkiResort.Hub.RECEIPT_MISSING[Runs.Closed]", "{N} <icon:closed>"],
   runsMissingPatchy: ["SkiResort.Hub.RECEIPT_MISSING[Runs.Patchy]", "{N} <icon:patchy>"],
   runsMissingNoLift: ["SkiResort.Hub.RECEIPT_MISSING[Runs.NoLift]", "{N} no <icon:lift>"],
@@ -1255,7 +1255,7 @@ export const HUB_FMT = {
   snowDepth: ["SkiResort.Hub.SNOW_DEPTH", "{DEPTH} cm"],
   // the depth under vanilla's US customary units (Options > Weather, parts.tsx useUnits().depthImperial / depthValue: whole inches)
   snowDepthIn: ["SkiResort.Hub.SNOW_DEPTH_IN", "{DEPTH} in"],
-  /* contract 48: the snow report. {ELEV} = an elevation (Unit.Height), {DEPTH} / {SUMMIT} / {BASE} = SNOW_DEPTH or SNOW_DEPTH_IN, {TEMP} = Unit.Temperature, {MONTH} = the ski season's first month */
+  /* the snow report. {ELEV} = an elevation (Unit.Height), {DEPTH} / {SUMMIT} / {BASE} = SNOW_DEPTH or SNOW_DEPTH_IN, {TEMP} = Unit.Temperature, {MONTH} = the ski season's first month */
   snowReportSummit: ["SkiResort.Hub.SNOW_REPORT_SUMMIT", "Summit, {ELEV}"],
   snowReportBase: ["SkiResort.Hub.SNOW_REPORT_BASE", "Base, {ELEV}"],
   snowReportAt: ["SkiResort.Hub.SNOW_REPORT_AT", "{DEPTH} of snow, {TEMP}"],
@@ -1282,9 +1282,9 @@ export const HUB_FMT = {
   capacityValueRiders: ["SkiResort.Hub.CAPACITY_VALUE[Riders]", "{CAP} riders/h"],
   /* a running lift's live wait beside its clock, from 5 min up (LiftRiderRules.RowWaitOnS) */
   liftLineRow: ["SkiResort.Hub.LIFT_LINE_ROW", "{N} in line"],
-  /* Contract 64: {N} = LiftRiderCount.held, shown only when it is above 0. 1 hour = SkiCustodyRules.HoldWindowFrames (a game hour). */
+  /* {N} = LiftRiderCount.held, shown only when it is above 0. 1 hour = SkiCustodyRules.HoldWindowFrames (a game hour). */
   liftRidersHeldTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Held]", "{N} of them lost their chair when a lift section was rebuilt or removed. They board first and leave after 1 hour without a chair."],
-  /* Contract 64: {N} = LiftRiderCount.shared, shown only when 2 or more lifts load at the base station */
+  /* {N} = LiftRiderCount.shared, shown only when 2 or more lifts load at the base station */
   liftCloseTipShared: ["SkiResort.Hub.LIFT_CLOSE_TIP[Shared]", "{N} lifts load at this base station. The choice applies to all of them."],
   /* {N} = LiftRidersState.more: the open lift's riders beyond the listed names */
   liftRidersMore: ["SkiResort.Hub.LIFT_RIDERS_MORE", "{N} more riders"],
@@ -1452,7 +1452,7 @@ export const HUB_FMT = {
   quickBuildProgress: ["SkiResort.Tooltip.QUICK_BUILDING_PROGRESS", "Building cat tracks and trails {N} / {M}"],
   quickPlantProgress: ["SkiResort.Tooltip.QUICK_PLANTING_PROGRESS", "Planting trees {N} / {M}"],
   quickRemoveProgress: ["SkiResort.Tooltip.QUICK_REMOVING_PROGRESS", "Removing trees {N} / {M}"],
-  // contract 41: the plan sheet's lifts total, progress, row line and the state formats ({WHY} = a QUICK_LIFT_WHY text from SENT_KEYS)
+  // the plan sheet's lifts total, progress, row line and the state formats ({WHY} = a QUICK_LIFT_WHY text from SENT_KEYS)
   quickLiftsTotal: ["SkiResort.Hub.QUICK_LIFTS_TOTAL", "{N} of {M} lifts to build · about {COST}"],
   quickLiftsAllBuilt: ["SkiResort.Hub.QUICK_LIFTS_ALL_BUILT", "All {N} lifts built."],
   quickBuildingLift: ["SkiResort.Tooltip.QUICK_BUILDING_LIFT", "Building lift {N} / {M}"],
@@ -1465,7 +1465,7 @@ export const HUB_FMT = {
   quickLiftFlaggedAt: ["SkiResort.Tooltip.QUICK_LIFT_STATE[FlaggedAt]", "Builds flagged. Tower {TOWER} bends the rope {BEND} degrees, its limit is {CAP}."],
   quickLiftFittingAt: ["SkiResort.Tooltip.QUICK_LIFT_STATE[FittingAt]", "Towers need fitting by hand. Tower {TOWER} bends the rope {BEND} degrees, its limit is {CAP}."],
   quickLiftFlagTip: ["SkiResort.Hub.QUICK_LIFT_FLAG_TIP", "Tower {TOWER} stands {ALONG} from the base station. The rope bends more there than its wheels can follow."],
-  /* Old-run conversion (contract 66) */
+  /* Old-run conversion */
   convertIntro: ["SkiResort.Hub.CONVERT_FMT[Intro]", "Painted runs in this save: {N}"],
   convertPreparing: ["SkiResort.Hub.CONVERT_FMT[Preparing]", "Planning run {DONE} of {TOTAL}"],
   convertCorridors: ["SkiResort.Hub.CONVERT_FMT[Corridors]", "One trail each: {N}"],
@@ -1612,7 +1612,7 @@ export const HUB_FMT = {
   /* the area's avalanche danger word moved in lift hours (SKI_DAY_EVENT.DangerChange); {WORD} = the new danger word */
   todayEventDangerUp: ["SkiResort.Hub.TODAY_EVENT[DangerUp]", "Avalanche danger up: {WORD}"],
   todayEventDangerDown: ["SkiResort.Hub.TODAY_EVENT[DangerDown]", "Avalanche danger down: {WORD}"],
-  /* contract 92: the cut-off state line with the street, the slide's roads, the evening sweep */
+  /* the cut-off state line with the street, the slide's roads, the evening sweep */
   skiDaysCutOff: ["SkiResort.Hub.SKI_DAYS[CutOff]", "Cut off: avalanche debris on {ROAD}"],
   todayEventRoadDebris: ["SkiResort.Hub.TODAY_EVENT[RoadDebris]", "Debris on {NAME}: cars slowed until cleared"],
   todayEventRoadDebrisMore: ["SkiResort.Hub.TODAY_EVENT[RoadDebrisMore]", "Debris on {N} roads: cars slowed until cleared"],
@@ -1642,7 +1642,7 @@ export const QUICK_REJECT_TEXT: readonly LocEntry[] = [
   ["SkiResort.Hub.QUICK_REJECT[Other]", "other reasons"],
 ];
 
-/* The site verdict (contract 21), index = QuickRunsState.siteTier - 1 (QuickRunsRules.SiteTier Gentle .. Beyond). {N} = the mean grade in percent.
+/* The site verdict, index = QuickRunsState.siteTier - 1 (QuickRunsRules.SiteTier Gentle .. Beyond). {N} = the mean grade in percent.
    The same text is the tool tooltip's (SkiResort.Tooltip.QUICK_SITE[*]). */
 export const QUICK_SITE_TEXT: readonly LocEntry[] = [
   ["SkiResort.Tooltip.QUICK_SITE[Gentle]", "Gentle slope, {N} average: green and blue trails."],
@@ -1696,7 +1696,7 @@ export function liftStatusEntry(status: number): LocEntry {
   return status >= 0 && status < LIFT_STATUS_TEXT.length ? LIFT_STATUS_TEXT[status] : LIFT_STATUS_TEXT[4];
 }
 
-/* Contract 64: a listed rider's state word, index = RIDER_STATE value (Line, Chair, Holding). The list holds only these three. */
+/* A listed rider's state word, index = RIDER_STATE value (Line, Chair, Holding). The list holds only these three. */
 export const RIDER_STATE_TEXT: readonly LocEntry[] = [
   ["SkiResort.Hub.RIDER_STATE[Line]", "In line"],
   ["SkiResort.Hub.RIDER_STATE[Chair]", "Riding"],
@@ -1907,7 +1907,7 @@ export const EU_CLASS_NAME: readonly LocEntry[] = [
   ["SkiResort.EuClass[Route]", "Ski route"],
 ];
 
-/* Contract 100: the Signs dock's kind names (bindings.ts SignToolState.kinds). A marker reads its rating's name (BAND_NAME, EU_CLASS_NAME). */
+/* The Signs dock's kind names (bindings.ts SignToolState.kinds). A marker reads its rating's name (BAND_NAME, EU_CLASS_NAME). */
 const SIGN_KIND_NAME: Readonly<Record<string, LocEntry>> = {
   naGreen: BAND_NAME[1], naBlue: BAND_NAME[2], naBlack: BAND_NAME[3], naDouble: BAND_NAME[4],
   euGreen: EU_CLASS_NAME[1], euBlue: EU_CLASS_NAME[2], euRed: EU_CLASS_NAME[3], euBlack: EU_CLASS_NAME[4], euRoute: EU_CLASS_NAME[5],
@@ -2026,7 +2026,7 @@ export const SENT_KEYS: readonly LocEntry[] = [
   ["SkiResort.Tooltip.QUICK_WARN[Download]", "Some lift tops have no way down on skis."],
   ["SkiResort.Tooltip.QUICK_WARN[DeadEnd]", "A trail ends with no lift, trail, cat track or flat ground below it."],
   ["SkiResort.Tooltip.QUICK_WARN[NoWayToBottom]", "Some lifts have no trail or cat track to the bottom of the region."],
-  // contract 41: the plan sheet's reasons (QuickRunsSheetRow.reasonKey) and the notices of a refused lift call (QuickRunsSheet.notice)
+  // the plan sheet's reasons (QuickRunsSheetRow.reasonKey) and the notices of a refused lift call (QuickRunsSheet.notice)
   ["SkiResort.Tooltip.QUICK_LIFT_WHY[MONEY]", "the city cannot pay for it"],
   ["SkiResort.Tooltip.QUICK_LIFT_WHY[POSE]", "the two spots are too close together"],
   ["SkiResort.Tooltip.QUICK_LIFT_WHY[PREFAB]", "a station asset did not load"],

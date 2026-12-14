@@ -1,16 +1,16 @@
-// SkiResortHubUISystem.DrawRun.cs - the Trail tile and its option row (the Run tile: contract 33).
+// SkiResortHubUISystem.DrawRun.cs - the Trail tile and its option row (the Run tile).
 // Since 1.1 the strip's run tile (id runGroomed, kept for gate R16 and the saved tile order) opens THE trail tool (TrailStrokeToolSystem):
 // a stroke draws a trail, the bowl brush paints a bowl, and the tool's own handles edit, delete (right click), undo (Ctrl+Z) and split, join
 // or cut (Shift). It never opens the vanilla area tool with a run prefab again, so no hub path paints a 1.0-style run area (the
 // Run tile is retired; old runs meet the conversion card). The Cat track tile stays (CatTrackGradeToolSystem builds trail cat tracks).
-// The option row (binding `drawRun`, bindings.ts DrawRun, contract 70): Trail | Bowl (the tool's mode), Groomed (the trail kind) and the
+// The option row (binding `drawRun`, bindings.ts DrawRun): Trail | Bowl (the tool's mode), Groomed (the trail kind) and the
 // Snow guns and Lights features as on / off (a trail's props follow the density option, TrailPropRules). They set the kind and flags the
 // tool builds with (TrailStrokeToolSystem.Kind / Flags); a natural trail and a bowl carry no features (TrailRules.FeaturesOf).
 // The retired tiles (runNatural, runSnowmaking, runNight) stay in the catalog table (gate R16) but are not sent.
-// Contract 93: the row moved into the hub's build dock and gained Signs (a new trail's FlagSignsOff, on by default as
+// The row moved into the hub's build dock and gained Signs (a new trail's FlagSignsOff, on by default as
 // before) and the Park mode's map pick: setDrawRun "park" 1 opens the tool waiting for a groomed trail (TrailStrokeToolSystem.ParkPick.cs),
 // 0 returns to the stroke. The struct carries the pick state and the picked trail (entity and name) for the dock.
-// Contract 99: a released stroke stays pending until Create (TrailStrokeToolSystem.Pending.cs). The struct carries pending (a trail
+// A released stroke stays pending until Create (TrailStrokeToolSystem.Pending.cs). The struct carries pending (a trail
 // waits) and pendingBlock (why Create is off: a TrailRules refusal key or "REFUSE_MONEY"; "" = it may go); setDrawRun "create" / "cancel"
 // (value ignored) are the dock's Create and Cancel cells.
 using System;
@@ -25,14 +25,14 @@ namespace SkiResortMod.Systems
         public struct HubDrawRun : IJsonWritable, IEquatable<HubDrawRun>
         {
             public bool Active, Bowl, Groomed, Guns, Lights;
-            public bool Park;      // contract 90: the tool is in park mode (Edit features); ParkPick = the palette index
+            public bool Park;      // the tool is in park mode (Edit features); ParkPick = the palette index
             public int ParkPick;
-            public bool Signs;           // contract 93: a new trail gets its signs (FlagSignsOff clear)
-            public bool ParkPicking;     // contract 93: park mode, waiting for a click on a groomed trail
-            public Entity ParkTrail;     // contract 93: the park mode's trail (Entity.Null while picking or off)
+            public bool Signs;           // a new trail gets its signs (FlagSignsOff clear)
+            public bool ParkPicking;     // park mode, waiting for a click on a groomed trail
+            public Entity ParkTrail;     // the park mode's trail (Entity.Null while picking or off)
             public string ParkTrailName;
-            public bool Pending;          // contract 99: a drawn trail waits for Create
-            public string PendingBlock;   // contract 99: why Create is off ("" = it may go)
+            public bool Pending;          // a drawn trail waits for Create
+            public string PendingBlock;   // why Create is off ("" = it may go)
 
             public void Write(IJsonWriter writer)
             {
@@ -172,7 +172,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>setDrawRun(key, value), 0 / 1: "groomed", "guns", "lights", "signs" (the tool builds with them from its next stroke), "bowl"
         /// (the tool's mode; switches the open tool) and "park" (1 = the park mode's map pick, opening the tool if needed; 0 = back to the
-        /// stroke), "create" / "cancel" (contract 99: the pending trail; the value is ignored).</summary>
+        /// stroke), "create" / "cancel" (the pending trail; the value is ignored).</summary>
         private void ApplyDrawRun(string key, int value, string source)
         {
             bool on = value != 0;
@@ -221,8 +221,8 @@ namespace SkiResortMod.Systems
                             m_TrailTool.ActivateStroke(why);
                     }
                     break;
-                case "create":   // contract 99: the dock's Create cell (the Build key creates through TrailHotkeySystem)
-                case "cancel":   // contract 99: the dock's Cancel cell
+                case "create":   // the dock's Create cell (the Build key creates through TrailHotkeySystem)
+                case "cancel":   // the dock's Cancel cell
                 {
                     TrailStrokeToolSystem tool = TrailTool;
                     string why = "hub dock" + SourceSuffix(source);
@@ -232,7 +232,7 @@ namespace SkiResortMod.Systems
                     PushDrawRun();
                     return;
                 }
-                case "parkPick":   // contract 90: the palette pick of the park mode
+                case "parkPick":   // the palette pick of the park mode
                     TrailTool?.SetParkPick(value, "hub row" + SourceSuffix(source));
                     LastTriggerText = $"setDrawRun {key} {value}";
                     PushDrawRun();

@@ -22,7 +22,7 @@ namespace SkiResortMod.Systems
 
     /// <summary>bindings.ts OPEN_STATE (gate R17).</summary>
     /// <summary>bindings.ts RUN_GUN_WHY (gate R17), RunLive.gunWhy. On a snowmaking or night run, it tells whether its snow guns make snow
-    /// now and why not. None = not a gun run, not bound, or snow gating off. Held (contract 49, cat tracks only): the guns are off, too warm,
+    /// now and why not. None = not a gun run, not bound, or snow gating off. Held (cat tracks only): the guns are off, too warm,
     /// and the protection spell holds the made snow (TrackGunWhyOf).</summary>
     public enum RunGunWhy : byte { None = 0, Making = 1, DepthReached = 2, TooWarm = 3, OutOfSeason = 4, Waiting = 5, Held = 6 }
 
@@ -39,7 +39,7 @@ namespace SkiResortMod.Systems
         // A complete, powered lift held still because its ski area has no open run (LiftClosedRule.ClosedForLift). A tram is never held.
         Closed = 5 }
 
-    /// <summary>bindings.ts LIFT_CLOSED_WHY (gate R17), LiftRiderCount.closedWhy (contract 88): why a lift takes no new riders. None = it
+    /// <summary>bindings.ts LIFT_CLOSED_WHY (gate R17), LiftRiderCount.closedWhy: why a lift takes no new riders. None = it
     /// takes riders. Player = the Close lift check box. NoTrail = every trail at its top is closed (no top transfer). Destroyed = a station is a
     /// ruin. Debris = a slide's debris close. Opening = only a timed morning avalanche control keeps its trails shut: the line waits.</summary>
     public enum LiftClosedWhy : byte { None = 0, Player = 1, NoTrail = 2, Destroyed = 3, Debris = 4, Opening = 5, Storm = 6, Night = 7 }
@@ -60,7 +60,7 @@ namespace SkiResortMod.Systems
         LiftBend = 30,  // a complete or open lift's sharpest tower bend in plan is over LiftAlignMath.BendWarnDeg. Count = the tower's number, Detail = tenths of a degree
         LiftTrainLimit = 31,  // a complete or open lift has a tower whose rope goes past what its sheave train follows (a half past its pitch limit or the 40 deg break). Count = the tower's number
         LiftLowSpan = 32,  // a complete or open lift has a span whose carriers pass under the floor (LiftClearanceSystem). Count / More = the tower numbers at its ends (0 = a station), Detail = the carriers' height above the ground in tenths (rounded down, 0 at or below it), Pct = 1 cabins / 0 chairs
-        // (hub contract 88): trails the hazard system closed, counted per area. HazardClosed: Danger closures, Count = their number.
+        //: trails the hazard system closed, counted per area. HazardClosed: Danger closures, Count = their number.
         // HazardDebris: trails a slide buried (the debris closure), Count = their number.
         HazardClosed = 33, HazardDebris = 34,
         // A running lift (state 0, powered) that no skier can reach. Detail = the LiftFeed (NoWayIn: no trail or lift leads to its
@@ -85,11 +85,11 @@ namespace SkiResortMod.Systems
     /// game's effect number (FactorEffectPct).</summary>
     public struct HubProblemFactor { public string Name; public int EffectPct; }
 
-    /// <summary>Contract 77: one factor row of the Welcome Sign's own efficiency (HubRules.SignFactorRows): the EfficiencyFactor number,
+    /// <summary>One factor row of the Welcome Sign's own efficiency (HubRules.SignFactorRows): the EfficiencyFactor number,
     /// its change in percent and the running result in percent, as the sign's vanilla info panel lists them.</summary>
     public struct HubSignFactor { public byte Factor; public int DeltaPct; public int ResultPct; }
 
-    /// <summary>Contract 77 (hub life): the Welcome Sign alone, as its vanilla info panel shows it (WELCOME-SIGN-STATS-AUDIT.md 3.3).
+    /// <summary>The Welcome Sign alone, as its vanilla info panel shows it (WELCOME-SIGN-STATS-AUDIT.md 3.3).
     /// EfficiencyPct = round(100 × BuildingUtils.GetEfficiency(the sign's buffer)), −1 without a buffer. Jobs / Filled = the Employees
     /// section's max and count (EmploymentData.GetWorkplacesData(...).total, the Employee buffer), 0 / 0 while the sign hosts no jobs.
     /// EduJobs* / EduFilled* = the same split by education level (0 uneducated .. 4 highly educated). UpkeepMonth / WagesMonth = the sign's
@@ -603,7 +603,7 @@ namespace SkiResortMod.Systems
             return Math.Max(-99, (int)rounded - 100);
         }
 
-        /// <summary>Contract 77 (hub life, the Welcome Sign fold): the sign's factor rows exactly as its vanilla info panel lists them
+        /// <summary>The sign's factor rows exactly as its vanilla info panel lists them
         /// (EfficiencySection.OnProcess, Game.UI.InGame/EfficiencySection.cs:95-130, 1.7.0f1). <paramref name="factors"/> /
         /// <paramref name="efficiencies"/> are the sign's Efficiency buffer (count entries, any order). The rule sorts them as
         /// Efficiency.CompareTo does (efficiency high to low, then the factor number), then:
@@ -945,7 +945,7 @@ namespace SkiResortMod.Systems
             return FiniteOr0(r.K * Math.Sqrt(r.S));
         }
 
-        /// <summary>The receipt's Vertical "To the full bonus" meters (hub contract 40): max(0, VerticalRefM − r.VerticalM), so 0 once the
+        /// <summary>The receipt's Vertical "To the full bonus" meters: max(0, VerticalRefM − r.VerticalM), so 0 once the
         /// multiplier is 2.00. Non-finite VerticalM gives the whole VerticalRefM (no vertical counts).</summary>
         public static double VerticalShortM(in SkiResortScore.Result r)
         {

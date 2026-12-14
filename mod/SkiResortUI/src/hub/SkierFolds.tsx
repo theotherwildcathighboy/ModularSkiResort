@@ -1,7 +1,7 @@
 /*
  * src/hub/SkierFolds.tsx - the Guests view's two skier folds. GuestsView mounts them
  * after "Ski-day trips" and before "Lift tickets": arrivals, trips, on the trails, tickets.
- * - "Skiers today" (this ski area, the day ledger `skiDay`, contract 76): different skiers today in the header, a level bar (integer flex parts,
+ * - "Skiers today" (this ski area, the day ledger `skiDay`): different skiers today in the header, a level bar (integer flex parts,
  *   the Mountain difficulty bar's segments), a legend of four equal cells (rating mark of the level, band = level + 1, and the count), then
  *   Snowboarders, Residents and Tourists. Last a fixed-height slot for the missing line: the level whose skiers most often found no trail of
  *   their level from a lift top (C# SkiResortDayRules.MissingLevel decides; none in summer). The slot keeps its height when empty, so

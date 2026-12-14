@@ -62,7 +62,7 @@ function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: 
   const imperial = units.depthImperial;   // snow depth in cm or inches (Options > Weather)
   let openLine: string | JSX.Element | null = null;
   // A trail a hazard keeps shut never reads "Open": its snow line says "Snow", and the hazard line below says why.
-  // Contract 94: so does a trail the player closed (RunRow.closed), with the Closed line below
+  // So does a trail the player closed (RunRow.closed), with the Closed line below
   const shut = (!!live && live.hazard !== RUN_HAZARD.None) || !!row.closed;
   if (!row.bound) openLine = t(HUB_LOC.runOpenNone);
   else if (!gating) openLine = t(HUB_LOC.runOpenGating);
@@ -202,7 +202,7 @@ export function featureTip(t: Translate, what: "guns" | "lights", catTrack: bool
  *  nothing in this season (the on-but-idle look; the tooltip's last line says why). */
 interface RowToggle { key: "groomed" | "guns" | "lights"; on: boolean | null; idle: boolean; lines: string[]; onSet: (on: boolean) => void }
 
-/** The three toggles of a row (pure on the row: hubRules-free so it reads RunRow directly). A trail (contract 70): Groomed on a groomed or
+/** The three toggles of a row (pure on the row: hubRules-free so it reads RunRow directly). A trail: Groomed on a groomed or
  *  natural trail, Snowmaking and Night lights on a groomed trail or a cat track. A 1.0.x run area: Groomed (not a cat track); its snow gun and
  *  light spacings are the detail's sliders, so those two show their state and do not click here. */
 export function rowToggles(row: RunRow, t: Translate, offSeason = false, gunWhy: number = RUN_GUN_WHY.None): RowToggle[] {
@@ -296,9 +296,9 @@ export function ToggleLegend({ t }: { t: Translate }): JSX.Element {
 function RunLineImpl(p: RunLineProps): JSX.Element {
   const { row, live, t, samples, focused, renaming, offSeason, onPick, onPen, onRename, onRenameClose } = p;
   const typeName = isRunKind(row.kind) ? t(runFeaturesEntry(row.kind, row.gunSpacingM, row.lightSpacingM)) : "";
-  const name = trailLabel(row.number, row.name || typeName);   // contract 87: "12 Falcon Plunge" (number 0 = the name alone)
+  const name = trailLabel(row.number, row.name || typeName);   // "12 Falcon Plunge" (number 0 = the name alone)
   const units = useUnits();   // the tooltip's area, slopes and snow depth (Options > Lengths and elevation, Slope, Weather)
-  // Contract 94: a trail the player closed reads Closed (the ring, the row dimmed) whatever its snow says
+  // A trail the player closed reads Closed (the ring, the row dimmed) whatever its snow says
   const state = row.closed ? OPEN_STATE.Closed : live ? live.openState : OPEN_STATE.None;
   const hazard = live ? live.hazard : RUN_HAZARD.None;
   const twelve = useTwelveHour();

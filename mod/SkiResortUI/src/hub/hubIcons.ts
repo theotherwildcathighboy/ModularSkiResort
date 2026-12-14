@@ -1,5 +1,5 @@
 /*
- * src/hub/hubIcons.ts - the icon table of hub text (icon scheme, hub contract 40).
+ * src/hub/hubIcons.ts - the icon table of hub text (icon scheme).
  * A locale string names an icon by its short NAME (`<icon:green>`, `<mark:open>`), never by a path, so art and paths can change without
  * a locale change. Each NAME has its word (SkiResort.Hub.ICON[NAME]): the word form that renderString, the fallback and check-ste use.
  * v1 holds the 10-icon core: 4 run ratings, 4 run states, power and snow. The ratings and states are our own flat SVGs (src/hub/icons/,
@@ -118,7 +118,7 @@ export const TOOL_GLYPH: Readonly<Record<ToolGlyphName, string>> = {
   signs: glyphSigns,   // the Safety family's Signs tile (hand-placed trail signs)
 };
 
-/** Contract 100: the Signs dock's kinds (bindings.ts SignToolState.kinds, C# PlacedSignRules.Kinds ids). A difficulty marker shows
+/** The Signs dock's kinds (bindings.ts SignToolState.kinds, C# PlacedSignRules.Kinds ids). A difficulty marker shows
  *  its rating icon in color (`img`, the hub's own icons; `wide` = a 24 x 16 box); a hazard sign a mask glyph the stylesheet tints. */
 export interface SignKindArt {
   src: string;

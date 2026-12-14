@@ -3,7 +3,7 @@
  * the trail tool's draw rows (Mode, Groomed, Snowmaking, Night lights, Signs) and the park palette moved to the build dock
  * (BuildDock.tsx). The rows here are the per-trail ones, with the dock's words.
  * A picked trail (RunRow.trailKind > 0): its name line carries Edit (editTrail: the trail tool in the trail's mode, flown to it; a second
- * click closes the tool; no tooltip) and the trash (deleteTrail: refunded). Then Closed (contract 94: a check box, setTrailClosed; C# owns
+ * click closes the tool; no tooltip) and the trash (deleteTrail: refunded). Then Closed (a check box, setTrailClosed; C# owns
  * the value, RunRow.closed, the saved FlagClosed; any trail kind). Then the trail's stats (RunList TrailStats; Groomed,
  * Snowmaking and Night lights are the row's toggles), then Signs On / Off (setTrailSigns:
  * the trail's generated signs; a bowl carries none). A groomed trail then has Terrain park On / Off (setTrailPark) and, while on,
@@ -193,7 +193,7 @@ function AreaPropRows({ row, stats }: { row: RunRow; stats: StatsProps }): JSX.E
   );
 }
 
-/** The picked run's rows: a trail's (contract 70) or a 1.0.x run area's. `editing` = this trail's Edit opened the trail tool. */
+/** The picked run's rows: a trail's or a 1.0.x run area's. `editing` = this trail's Edit opened the trail tool. */
 export function RunPropRows({ row, editing, draw, parkWhy = null, live, liftName, gating }: {
   row: RunRow; editing: boolean; draw: DrawRun; parkWhy?: ParkWhy; live: RunLive | undefined; liftName: string | undefined; gating: boolean;
 }): JSX.Element {

@@ -70,25 +70,25 @@ function wire(e: Entity | null | undefined): Entity {
 export type RunKind = 0 | 1 | 2 | 3 | 4;
 export const RUN_KIND = { Groomed: 0, Snowmaking: 1, Night: 2, Natural: 3, CatTrack: 4 } as const;
 
-/** RunRow.paidSteps bits (C#: SkiRunFees.PaidGroomed / PaidSnowmaking / PaidLights, contract 33). */
+/** RunRow.paidSteps bits (C#: SkiRunFees.PaidGroomed / PaidSnowmaking / PaidLights). */
 export const RUN_PAID = { Groomed: 4, Snowmaking: 8, Lights: 16 } as const;
 
 /** RunRow.band: -2 cannot be rated (final for the current outline and terrain), -1 not
  *  rated yet, 0 Flat .. 4 DoubleBlack (C#: SkiRunRatingRules.RowBand). The values are literal ints, with no enum. */
 export const BAND = { Unrateable: -2, Pending: -1, Flat: 0, Green: 1, Blue: 2, Black: 3, DoubleBlack: 4 } as const;
 
-/** The run grading the player sees (contract 44, binding gradeScheme). C# GradeScheme (DisplayUnits.cs): Options > Run grading, Auto =
+/** The run grading the player sees (binding gradeScheme). C# GradeScheme (DisplayUnits.cs): Options > Run grading, Auto =
  *  the city's theme. Display only: bands, run kinds and saved data never change (src/hub/units.ts maps names, markers and icons). */
 export const GRADE_SCHEME = { NorthAmerican: 0, European: 1 } as const;
 
-/** The resolved unit and slope choices (contract 46, binding displayUnits): one int of bits. C# DisplayUnits.PackUnits / Pack* (the
+/** The resolved unit and slope choices (binding displayUnits): one int of bits. C# DisplayUnits.PackUnits / Pack* (the
  *  ResortBatch DU-7 checks pin the values). Options > Lengths and elevation, Weather and Slope; Auto resolves to the game's setting in C#.
  *  LengthImperial: lengths, heights, areas, earthwork, line speed. DepthImperial: snow depth in inches. TempShift / TempMask: the
  *  temperature unit (0 °C, 1 °F, 2 K, the values of cs2/l10n TemperatureUnit). SlopePercent: slopes in whole percent grade. */
 export const UNITS = { LengthImperial: 1, DepthImperial: 2, TempShift: 2, TempMask: 3, SlopePercent: 16 } as const;
 
-/** ResortLive.varietyBands bits (contract 40). C#: SkiResortScore.VarietyGreen / VarietyBlue / VarietyBlack / VarietyAll (literal ints,
- *  ResortBatch guards the values). Black covers double-black: either one sets it. CatTrack (C# BandCatTrack, contract 48) appears only in
+/** ResortLive.varietyBands bits. C#: SkiResortScore.VarietyGreen / VarietyBlue / VarietyBlack / VarietyAll (literal ints,
+ *  ResortBatch guards the values). Black covers double-black: either one sets it. CatTrack (C# BandCatTrack) appears only in
  *  ResortLive.bandsWhenOpen: a cat track never sets a variety bit. */
 export const VARIETY_BAND = { Green: 1, Blue: 2, Black: 4, All: 7, CatTrack: 8 } as const;
 
@@ -104,7 +104,7 @@ export const OPEN_STATE = { None: -1, Closed: 0, Partly: 1, Open: 2 } as const;
 /** ResortLive.seasonHint. C# HubRules SeasonHint. */
 export const SEASON_HINT = { None: 0, SnowSeason: 1, SnowGunsOnly: 2, Thawing: 3, WaitingForSnow: 4, TooWarm: 5, GatingOff: 6, ClosedForSummer: 7 } as const;
 
-/** ResortLive.lodgeSeason (contract 103). C# SkiResortScore.LodgeSeason: Spring, Autumn, SummerQuiet and Winter are the off-season. */
+/** ResortLive.lodgeSeason. C# SkiResortScore.LodgeSeason: Spring, Autumn, SummerQuiet and Winter are the off-season. */
 export const LODGE_SEASON = { Full: 0, Summer: 1, Spring: 2, Autumn: 3, SummerQuiet: 4, Winter: 5 } as const;
 
 /** ResortLive.nextStep. C# HubRules NextStepKind. */
@@ -116,19 +116,19 @@ export const LIFT_STATUS = { Running: 0, NoPower: 1, ChairsStopped: 2, SectionMi
 /** RunLive.snowGap. C# RunSnowRules RunSnowGap. */
 export const RUN_SNOW_GAP = { None: 0, Bottom: 1, Partway: 2 } as const;
 
-/** RunLive.runEnd. C# SkiRunGraphRules RunEnd (contract 69): where the skiers' run graph says the run's end leads. */
+/** RunLive.runEnd. C# SkiRunGraphRules RunEnd: where the skiers' run graph says the run's end leads. */
 export const RUN_END = { Unknown: 0, Lift: 1, Nowhere: 2 } as const;
 
-/** LiftRiderCount.topEnd. C# SkiRunGraphRules LiftTopEnd (contract 71): where the skiers go at the lift's top. Run = an open run
+/** LiftRiderCount.topEnd. C# SkiRunGraphRules LiftTopEnd: where the skiers go at the lift's top. Run = an open run
  *  starts there; Lift = no run, but another lift starts near it (they glide to its line); Nowhere = neither. */
 export const LIFT_TOP_END = { Unknown: 0, Run: 1, Lift: 2, Nowhere: 3 } as const;
 
-/** LiftRiderCount.feed. C# SkiLiftSpreadRules LiftFeed (contract 96): why the lift gets riders. Lodge = a lodge feeds it, Skiing = skiers reach it on
+/** LiftRiderCount.feed. C# SkiLiftSpreadRules LiftFeed: why the lift gets riders. Lodge = a lodge feeds it, Skiing = skiers reach it on
  *  the runs; NoWayIn = no trail ends at its base and no lift top reaches it; OnlyFromUnfed = only lifts without riders lead to it. Unknown = no
  *  graph, or no skier has reached a lodge yet this load. */
 export const LIFT_FEED = { Unknown: 0, Lodge: 1, Skiing: 2, NoWayIn: 3, OnlyFromUnfed: 4 } as const;
 
-/** RunLive.gunWhy. C# HubRules RunGunWhy. Held (contract 49): a cat track whose guns are off, too warm, while its made snow is held. */
+/** RunLive.gunWhy. C# HubRules RunGunWhy. Held: a cat track whose guns are off, too warm, while its made snow is held. */
 export const RUN_GUN_WHY = { None: 0, Making: 1, DepthReached: 2, TooWarm: 3, OutOfSeason: 4, Waiting: 5, Held: 6 } as const;
 
 /** ResortLive.ticketGate. C# SkiMoneyRules.TicketGate (chapter 4). */
@@ -142,12 +142,12 @@ export const PROBLEM = {
   RunsFlat: 17,
   SignNoRoad: 18,  // the Welcome Sign's Building.m_RoadEdge is null (C# HubProblemCode.SignNoRoad)
   LodgeNoRoad: 19,  // a lodge of the area has Building.m_RoadEdge null. `subject` = the first such lodge
-  SkiDaysCannotReach: 20,  // most car ski-day guests never arrived (sev 2). `subject` = that lodge, else the sign. `detail` = the dominant failure cause, REACH_CAUSE (contract 55)
+  SkiDaysCannotReach: 20,  // most car ski-day guests never arrived (sev 2). `subject` = that lodge, else the sign. `detail` = the dominant failure cause, REACH_CAUSE
   NoParkingNearLodge: 21,  // ski-day lodges with 0 car spaces within 600 m (sev 1). Uses `count`
   LodgeNotSlopeside: 22,  // active lodges more than 800 m from the runs and stations (sev 1). Uses `count`
   MixedLiftTypes: 23,  // a lift's line and stations span two of our lift types (sev 2). Counts are 0
   SummitLodgeNotLiftServed: 24,  // summit-bonus lodges no working lift's top reaches (sev 1). Uses `count`
-  SchoolNoGreenRun: 25,  // the ski school is on but no green run or cat track counts (sev 1). `detail` 1 = such runs exist, none open (contract 48). `subject` = the top-level school
+  SchoolNoGreenRun: 25,  // the ski school is on but no green run or cat track counts (sev 1). `detail` 1 = such runs exist, none open. `subject` = the top-level school
   SchoolsNotLinked: 26,  // top-level ski schools on no sign, Not linked entry (sev 1). Uses `count`. `subject` = the first
   SkiDaysNoGuestsNear: 27,  // an open hill with almost no homes or hotels within a ski day's drive (sev 2). `detail` = the nearest in tenths of a km
   DepotNoHillLodge: 28,  // a bus depot's area has no passing hill lodge (sev 1). Uses `count`. `subject` = the first such depot
@@ -155,13 +155,13 @@ export const PROBLEM = {
   LiftBend: 30,  // a complete or open lift's sharpest tower bend in plan is over 5 deg (sev 1). `count` = the tower number. `detail` = tenths of a degree. `subject` = the tower's net node, `subjectTop` null
   LiftTrainLimit: 31,  // a complete or open lift has a tower whose rope goes past what its sheave train follows (sev 1). `count` = the tower number. `subject` = the tower's net node, `subjectTop` null
   LiftLowSpan: 32,  // a complete or open lift has a span whose carriers pass under the floor (sev 1). `count` / `more` = the tower numbers at its ends (0 = a station). `detail` = their height above the ground in tenths (0 = at or below it). `pct` = 1 cabins / 0 chairs. `subject` = the span's net edge, `subjectTop` null
-  HazardClosed: 33,  // contract 88: trails the avalanche danger closed (sev 1). Uses `count`. `subject` = null; the row opens the run list
-  HazardDebris: 34,  // contract 88: trails a slide buried (sev 1). Uses `count`
+  HazardClosed: 33,  // trails the avalanche danger closed (sev 1). Uses `count`. `subject` = null; the row opens the run list
+  HazardDebris: 34,  // trails a slide buried (sev 1). Uses `count`
   LiftNoRiders: 35,  // A running lift no skier can reach (sev 2 no way in, 1 only from lifts without riders). `detail` = LIFT_FEED. `subject` = its base station
   LiftLongLine: 36,  // a running lift whose line held long (sev 1). `detail` = the people in line. `subject` = its base station
 } as const;
 
-/** ProblemRow.detail of PROBLEM.SkiDaysCannotReach (contract 55): C# SkiDayRules.ReachCause, the cause that holds at least half of
+/** ProblemRow.detail of PROBLEM.SkiDaysCannotReach: C# SkiDayRules.ReachCause, the cause that holds at least half of
  *  the recent failed car ski days. None = no clear cause (the plain tip). */
 export const REACH_CAUSE = {
   None: 0,
@@ -171,39 +171,39 @@ export const REACH_CAUSE = {
   OutOfTime: 4,  // still on the way when the ski day ran out
 } as const;
 
-/** ResortLive.skiDaysState. C# HubRules HubSkiDayState. Contract 92: CutOff 8 = avalanche debris on the area's road (no new ski days until it is cleared; ResortLive.cutOffRoad). */
+/** ResortLive.skiDaysState. C# HubRules HubSkiDayState. CutOff 8 = avalanche debris on the area's road (no new ski days until it is cleared; ResortLive.cutOffRoad). */
 export const SKI_DAY_STATE = { Unknown: 0, Off: 1, SignOff: 2, NoRun: 3, NoLodge: 4, Night: 5, Room: 6, Full: 7, CutOff: 8 } as const;
 
 /** ResortLive.skiDaysLimit. C# SkiDayRules SkiDayLimit: which term sets the capacity. */
 export const SKI_DAY_LIMIT = { None: 0, Runs: 1, Lodges: 2, Parking: 3, Lifts: 4 } as const;
 
-/** Contract 64: LiftRiderCount.wait. C# LiftRiderRules LiftWaitGrade: the wait for the last skier in line against the ride
+/** LiftRiderCount.wait. C# LiftRiderRules LiftWaitGrade: the wait for the last skier in line against the ride
  *  time. Long = longer than the ride: the lift limits the skiers it serves. */
 export const LIFT_WAIT = { None: 0, Short: 1, Medium: 2, Long: 3, Unknown: 4 } as const;
 
-/** Contract 64: LiftRiderCount.service. C# SkiLiftDayRules LiftServiceState (L2): Closing = Close lift on and skiers still on the chairs
+/** LiftRiderCount.service. C# SkiLiftDayRules LiftServiceState (L2): Closing = Close lift on and skiers still on the chairs
  *  (they ride to the top), Closed = Close lift on and the chairs empty. */
 export const LIFT_SERVICE = { Open: 0, Closing: 1, Closed: 2 } as const;
 
-/** Contract 88: LiftRiderCount.closedWhy. C# LiftClosedWhy (HubRules.cs). */
+/** LiftRiderCount.closedWhy. C# LiftClosedWhy (HubRules.cs). */
 export const LIFT_CLOSED_WHY = { None: 0, Player: 1, NoTrail: 2, Destroyed: 3, Debris: 4, Opening: 5, Storm: 6, Night: 7 } as const;
 
-/** Contract 88: RunLive.hazard. C# HazardReason (HazardRules.cs). Control = a timed morning avalanche control, Danger = closed for avalanche danger, Debris = buried by a slide. */
+/** RunLive.hazard. C# HazardReason (HazardRules.cs). Control = a timed morning avalanche control, Danger = closed for avalanche danger, Debris = buried by a slide. */
 export const RUN_HAZARD = { None: 0, Control: 1, Danger: 2, Debris: 3 } as const;
 
-/** Contract 95: BuildingRow.kind. C# BuildingKind (BuildingRowRules.cs). Lodge = one of our five lodge tiers, Merged = a city
+/** BuildingRow.kind. C# BuildingKind (BuildingRowRules.cs). Lodge = one of our five lodge tiers, Merged = a city
  *  building merged as a lodge. */
 export const BUILDING_KIND = { Lodge: 0, School: 1, Patrol: 2, Depot: 3, Merged: 4 } as const;
 
-/** Contract 95: BuildingRow.state. C# BuildingState (BuildingRowRules.cs). Closed = the resort closed it for the off-season, Off = the player
+/** BuildingRow.state. C# BuildingState (BuildingRowRules.cs). Closed = the resort closed it for the off-season, Off = the player
  *  deactivated it, NotCounted = a merged building that adds nothing now (BuildingRow.merge says why). */
 export const BUILDING_STATE = { Open: 0, Closed: 1, Off: 2, Destroyed: 3, NotCounted: 4 } as const;
 
-/** Contract 64: RiderRow.state. C# SkiCustodyRules CustodyState. Holding = the rider's chair was removed: it waits at the station and
+/** RiderRow.state. C# SkiCustodyRules CustodyState. Holding = the rider's chair was removed: it waits at the station and
  *  boards first. SkiCarrier (skiing a trail) and DeckSeat (a lunch seat) mirror the enum; RiderRow never carries them. */
 export const RIDER_STATE = { Line: 0, Chair: 1, Holding: 2, SkiCarrier: 3, DeckSeat: 4 } as const;
 
-/** Contract 64: names listed per lift (C# LiftRiderRules.ListMax). The view keeps this many fixed slots. */
+/** Names listed per lift (C# LiftRiderRules.ListMax). The view keeps this many fixed slots. */
 export const RIDER_LIST_MAX = 4;
 
 /** Build-strip ids: the 31 ids of the ONE C# table, SkiCatalog.cs BUILD-ITEMS, in its order. Gate
@@ -302,7 +302,7 @@ export interface BuildItem {
   monthlyPerHa?: number;
   /** Line items: running cost per km of line a month (the type's row). The fence: its upkeep per km a month. -1 for other items. */
   monthlyPerKm?: number;
-  /** The Run tile only (contract 33). Groomed off: the run pays the natural fee and nothing a month. Snow guns and lights each add a one-time
+  /** The Run tile only. Groomed off: the run pays the natural fee and nothing a month. Snow guns and lights each add a one-time
    *  step (base + per ha) and an upkeep step per ha a month. -1 on every other item. C# writes every field on every BuildItem:
    *  one shape per __Type, see SkiResortHubUISystem. */
   naturalPrice?: number;
@@ -332,7 +332,7 @@ export interface BusCardState {
   state: BusCardStateName;
 }
 
-/** Contract 48: one ski area's snow report (C# SnowReport, SkiSnowReportSystem). Elevations in m (the lowest and highest
+/** One ski area's snow report (C# SnowReport, SkiSnowReportSystem). Elevations in m (the lowest and highest
  *  node of its runs, cat tracks excluded), temperatures now in °C, depths and snowfall in whole cm, -1 = unknown. Snowfall comes from the
  *  climate (rebuilt from the date, nothing saved). known false: no run outline (every other field unknown). */
 export interface SnowReport {
@@ -355,7 +355,7 @@ export interface SnowReport {
   seasonFirstMonth: number;
 }
 
-/** Contract 48: the snow report card beside the game's selected-info panel. Sent while a Welcome Sign is selected. */
+/** The snow report card beside the game's selected-info panel. Sent while a Welcome Sign is selected. */
 export interface SnowCardState {
   shown: boolean;
   report: SnowReport;
@@ -366,17 +366,17 @@ export const UNKNOWN_SNOW_REPORT: SnowReport = {
   baseNew24Cm: -1, summitNew24Cm: -1, baseSeasonCm: -1, summitSeasonCm: -1, seasonFirstMonth: 0,
 };
 
-/** Contract 32: a run re-emitted under a new entity (Groomed toggled). seq counts replacements this load. 0 = none. */
+/** A run re-emitted under a new entity (Groomed toggled). seq counts replacements this load. 0 = none. */
 export interface RunReplaced {
   seq: number;
   from: Entity;
   to: Entity;
 }
 
-/** Contract 98: WorldPick.kind. */
+/** WorldPick.kind. */
 export const WORLD_PICK_KIND = { Trail: 1 } as const;
 
-/** Contract 98: the last world click that landed on a trail (SkiWorldPickSystem). C# already switched the shown ski area to the
+/** The last world click that landed on a trail (SkiWorldPickSystem). C# already switched the shown ski area to the
  *  trail and opened the hub. A new seq turns into the Trails view with that trail picked (hubState.ts applyWorldPick, from HubRoot).
  *  seq 0 = none (reset at every load). kind: WORLD_PICK_KIND. */
 export interface WorldPick {
@@ -385,7 +385,7 @@ export interface WorldPick {
   entity: Entity;
 }
 
-/** Contract 100: the Signs dock (the Safety family). kinds = the sign kind ids offered now (C# PlacedSignRules.Kinds: the grading
+/** The Signs dock (the Safety family). kinds = the sign kind ids offered now (C# PlacedSignRules.Kinds: the grading
  *  scheme's markers, then the hazard signs), costs = what the object tool charges for each, the same order. active = the kind the
  *  vanilla object tool places now ("" = none). placeSign(id) arms a kind; the active one again or "" stops. */
 export interface SignToolState {
@@ -394,7 +394,7 @@ export interface SignToolState {
   costs: number[];
 }
 
-/** Contract 70: the Trail tile's option row. Active while the trail tool is open. `bowl` = the tool's bowl brush (else a stroke
+/** The Trail tile's option row. Active while the trail tool is open. `bowl` = the tool's bowl brush (else a stroke
  *  draws a trail). `groomed` picks the trail kind it builds; `guns` and `lights` the features a new groomed trail starts with. */
 export interface DrawRun {
   active: boolean;
@@ -402,23 +402,23 @@ export interface DrawRun {
   groomed: boolean;
   guns: boolean;
   lights: boolean;
-  /** Contract 90: the tool is in park mode (Edit features on a trail); parkPick = the palette index (PARK_PICKS). */
+  /** The tool is in park mode (Edit features on a trail); parkPick = the palette index (PARK_PICKS). */
   park: boolean;
   parkPick: number;
-  /** Contract 93: a new trail gets its signs (FlagSignsOff clear). */
+  /** A new trail gets its signs (FlagSignsOff clear). */
   signs: boolean;
-  /** Contract 93: park mode before a trail is chosen (the dock's Park mode waits for a click on a groomed trail). park is true too. */
+  /** Park mode before a trail is chosen (the dock's Park mode waits for a click on a groomed trail). park is true too. */
   parkPicking: boolean;
-  /** Contract 93: the park mode's trail and its name (NULL_ENTITY and "" while picking or off). */
+  /** The park mode's trail and its name (NULL_ENTITY and "" while picking or off). */
   parkTrail: Entity;
   parkTrailName: string;
-  /** Contract 99: a drawn trail waits for Create (the dock shows Create and Cancel). */
+  /** A drawn trail waits for Create (the dock shows Create and Cancel). */
   pending: boolean;
-  /** Contract 99: why Create is off, a C# TrailRules refusal key ("REFUSE_SHORT", "REFUSE_LONG", "REFUSE_SHAPE", "REFUSE_MONEY", "REFUSE_HIGHWAY"); "" = it may go. */
+  /** Why Create is off, a C# TrailRules refusal key ("REFUSE_SHORT", "REFUSE_LONG", "REFUSE_SHAPE", "REFUSE_MONEY", "REFUSE_HIGHWAY"); "" = it may go. */
   pendingBlock: string;
 }
 
-/** Contract 93: the player's current key for each of our actions ("Ctrl+Shift+T"; "" = unbound). Keys can be rebound, so the
+/** The player's current key for each of our actions ("Ctrl+Shift+T"; "" = unbound). Keys can be rebound, so the
  *  build dock's status line prints these, never a default (C# SkiResortHubUISystem.KeyHints.cs, KeyHintRules). */
 export interface KeyHints {
   trail: string;
@@ -434,17 +434,17 @@ export interface KeyHints {
   slope: string;
 }
 
-/** Contract 70: RunRow.trailKind and TrailMapTrail.trailKind (C# TrailRules.Trail*). 0 = a 1.0.x run area. */
+/** RunRow.trailKind and TrailMapTrail.trailKind (C# TrailRules.Trail*). 0 = a 1.0.x run area. */
 export const TRAIL_KIND = { Area: 0, Groomed: 1, Natural: 2, CatTrack: 3, Bowl: 4 } as const;
 
-/** Contract 90: the park palette in C# TerrainParkRules.Palette order (DrawRun.parkPick, setDrawRun("parkPick", i)); the hub text keys
+/** The park palette in C# TerrainParkRules.Palette order (DrawRun.parkPick, setDrawRun("parkPick", i)); the hub text keys
  *  SkiResort.Hub.PARK_FEATURE[...]. */
 export const PARK_PICKS = ["KICKER_S", "KICKER_M", "KICKER_L", "RAIL", "RAIL_KINK", "BOX", "BOX_WIDE", "PIPE"] as const;
 
-/** Contract 70: the trail map's view box side in map units (C# TrailMapRules.MapUnits). */
+/** The trail map's view box side in map units (C# TrailMapRules.MapUnits). */
 export const TRAIL_MAP_UNITS = 1000;
 
-/** Contract 70: one run on the trail map. A corridor trail is its spine (`pts` x, y pairs in map units, north up), a bowl or an old run
+/** One run on the trail map. A corridor trail is its spine (`pts` x, y pairs in map units, north up), a bowl or an old run
  *  area its outline loop (`loop`). `thin` and `icy` are stretches along a spine as (from, to) permille pairs. */
 export interface TrailMapTrail {
   entity: Entity;
@@ -456,13 +456,13 @@ export interface TrailMapTrail {
   kind: number;
   /** TRAIL_KIND. */
   trailKind: number;
-  /** Contract 87: the trail's saved number (the SkiTrailNumber of its ski area), 0 = none. Always the saved number, whatever Options
+  /** The trail's saved number (the SkiTrailNumber of its ski area), 0 = none. Always the saved number, whatever Options
    *  "Trail numbers" says: the numbered discs of the trail map pictures keep it. The Plan label follows TrailMapState.numbersOn. */
   number: number;
-  /** Contract 87: the name is the generated fallback "Trail N" with N = number, which already holds the number: the label takes no
+  /** The name is the generated fallback "Trail N" with N = number, which already holds the number: the label takes no
    *  prefix. A pool name ("Falcon Plunge") and a player's name take it. */
   defaultName: boolean;
-  /** OPEN_STATE, -1 unknown. Contract 94: Closed for a trail the player closed (RunRow.closed), whatever its snow says. */
+  /** OPEN_STATE, -1 unknown. Closed for a trail the player closed (RunRow.closed), whatever its snow says. */
   openState: number;
   loop: boolean;
   /** Mean width of a spine, m (0 for a loop). */
@@ -470,11 +470,11 @@ export interface TrailMapTrail {
   pts: number[];
   thin: number[];
   icy: number[];
-  /** Contract 90: the terrain park size, 0 none, 1-3 = S / M / L (the orange oval badge, the legend item). */
+  /** The terrain park size, 0 none, 1-3 = S / M / L (the orange oval badge, the legend item). */
   park: number;
 }
 
-/** Contract 70: one lift on the trail map, base (x0, y0) to top (x1, y1) in map units. */
+/** One lift on the trail map, base (x0, y0) to top (x1, y1) in map units. */
 export interface TrailMapLift {
   entity: Entity;
   top: Entity;
@@ -487,46 +487,46 @@ export interface TrailMapLift {
   status: number;
 }
 
-/** Contract 73: TrailMapSpot.kind, what a spot height marks (C# SkiResortHubUISystem SpotSummit / SpotBase / SpotLiftTop).
- *  Contract 83: Low = the lowest trail point's quiet height (only when it lies 100 ft or more below the base); LiftTop = a secondary peak. */
+/** TrailMapSpot.kind, what a spot height marks (C# SkiResortHubUISystem SpotSummit / SpotBase / SpotLiftTop).
+ *  Low = the lowest trail point's quiet height (only when it lies 100 ft or more below the base); LiftTop = a secondary peak. */
 export const TRAIL_MAP_SPOT = { Summit: 0, Base: 1, LiftTop: 2, Low: 3 } as const;
 
-/** Contract 75: TrailMapState.reliefLayers bits, what the relief image draws (C# TrailMapReliefSystem.LayerForest / LayerWater). */
+/** TrailMapState.reliefLayers bits, what the relief image draws (C# TrailMapReliefSystem.LayerForest / LayerWater). */
 export const TRAIL_MAP_LAYER = { Forest: 1, Water: 2 } as const;
 
-/** Contract 78: TrailMapState.view, Plan (the default each load) or the painted Panorama (trigger trailMapView). Contract 91: Back = the
+/** TrailMapState.view, Plan (the default each load) or the painted Panorama (trigger trailMapView). Back = the
  *  "Back side" view: the panorama of the trails and lifts the last Panorama build hid (C# PanoramaSystem back set), offered while
  *  TrailMapState.panoBack is set. */
 export const TRAIL_MAP_VIEW = { Plan: 0, Panorama: 1, Back: 2 } as const;
 
-/** Contract 78: TrailMapState.panoState (C# PanoramaSystem.State*): none asked for, being painted (none shown yet), shown, off for this
+/** TrailMapState.panoState (C# PanoramaSystem.State*): none asked for, being painted (none shown yet), shown, off for this
  *  load (the map shows Plan; the Panorama button is disabled). */
 export const TRAIL_MAP_PANO_STATE = { Off: 0, Building: 1, Shown: 2, Failed: 3 } as const;
 
-/** Contract 78: TrailMapPanoLine.kind and TrailMapPanoSpot.kind (C# PanoramaPasses.LineTrail / LineLift, SpotSummit / SpotBase).
- *  Contract 84: Road (LineRoad, a named road: band = TRAIL_MAP_ROAD_KIND) and Box (LineBox, a painted building near the resort:
+/** TrailMapPanoLine.kind and TrailMapPanoSpot.kind (C# PanoramaPasses.LineTrail / LineLift, SpotSummit / SpotBase).
+ *  Road (LineRoad, a named road: band = TRAIL_MAP_ROAD_KIND) and Box (LineBox, a painted building near the resort:
  *  four corners, no name). */
 export const TRAIL_MAP_PANO_LINE = { Trail: 0, Lift: 1, Road: 2, Box: 3 } as const;
-/** Contract 84: a Road line's band (C# PanoramaRoads.Kind*). A small road carries no name, so no line has band Small. */
+/** A Road line's band (C# PanoramaRoads.Kind*). A small road carries no name, so no line has band Small. */
 export const TRAIL_MAP_ROAD_KIND = { Small: 0, Major: 1, Highway: 2, Access: 3 } as const;
-/** Contract 83: Peak = a secondary peak (its height alone), Low = the lowest trail point's quiet height (height alone). */
+/** Peak = a secondary peak (its height alone), Low = the lowest trail point's quiet height (height alone). */
 export const TRAIL_MAP_PANO_SPOT = { Summit: 0, Base: 1, Peak: 2, Low: 3 } as const;
 
-/** Contract 81: TrailMapState.exportState (C# PanoramaSystem.Export*): none this load, saving, saved (exportFile), failed
+/** TrailMapState.exportState (C# PanoramaSystem.Export*): none this load, saving, saved (exportFile), failed
  *  (exportFail). */
 export const TRAIL_MAP_EXPORT = { Idle: 0, Saving: 1, Saved: 2, Failed: 3 } as const;
 
-/** Contract 81: TrailMapState.exportFail (C# PanoramaSystem.ExportFail*): the Screenshots folder could not be written, or the picture could
+/** TrailMapState.exportFail (C# PanoramaSystem.ExportFail*): the Screenshots folder could not be written, or the picture could
  *  not be made. */
 export const TRAIL_MAP_EXPORT_FAIL = { None: 0, Folder: 1, Other: 2 } as const;
 
-/** Contract 81: trailMapExport's size (C# SkiResortHubUISystem.ExportSize*): the game window's size, or the 4096 x 2560 poster. */
+/** TrailMapExport's size (C# SkiResortHubUISystem.ExportSize*): the game window's size, or the 4096 x 2560 poster. */
 export const TRAIL_MAP_EXPORT_SIZE = { Screen: 0, Poster: 1 } as const;
 
-/** Contract 78: TrailMapPanoLine.pts flag bits per point: the point shows in the painting, and it is on open snow (not in timber). */
+/** TrailMapPanoLine.pts flag bits per point: the point shows in the painting, and it is on open snow (not in timber). */
 export const TRAIL_MAP_PANO_FLAG = { Visible: 1, Open: 2 } as const;
 
-/** Contract 78: one trail's spine or one lift's support tops in the shown panorama (C# PanoramaPasses.Overlay), from the build's own
+/** One trail's spine or one lift's support tops in the shown panorama (C# PanoramaPasses.Overlay), from the build's own
  *  snapshot (names may lag the trail list by one build). `pts` = x, y, flags triples in map units over the image (0..MAP_UNITS, y down).
  *  The lines themselves are baked into the image; the UI places only the text on them. */
 export interface TrailMapPanoLine {
@@ -536,13 +536,13 @@ export interface TrailMapPanoLine {
   name: string;
   /** The rating band (trails; 0 for a lift). */
   band: number;
-  /** Contract 87: a trail line's saved number, 0 = none (lifts, roads, boxes). Always the saved number (see TrailMapTrail.number). */
+  /** A trail line's saved number, 0 = none (lifts, roads, boxes). Always the saved number (see TrailMapTrail.number). */
   number: number;
   entity: Entity;
   pts: number[];
 }
 
-/** Contract 78: the summit and base elevation points of the shown panorama (map units over the image, height in whole meters). */
+/** The summit and base elevation points of the shown panorama (map units over the image, height in whole meters). */
 export interface TrailMapPanoSpot {
   /** TRAIL_MAP_PANO_SPOT. */
   kind: number;
@@ -552,15 +552,15 @@ export interface TrailMapPanoSpot {
   visible: boolean;
 }
 
-/** Contract 85: a place's fact bits (C# PanoramaPlaces.Fact*). One icon each, the bit order is the icon order (low bit first);
+/** A place's fact bits (C# PanoramaPlaces.Fact*). One icon each, the bit order is the icon order (low bit first);
  *  Paid is never an icon of its own: it turns a P badge into P$. Parking is its own badge row. */
 export const TRAIL_MAP_FACT = { Tickets: 1, Food: 2, School: 4, FirstAid: 8, Restroom: 16, Lodging: 32, Medical: 64, Bus: 128, Train: 256, Parking: 512, Paid: 1024 } as const;
-/** Contract 85: a place row's kind (C# PanoramaPlaces.Kind*): the lowest member kind (Resort when any member is ours), Parking for a P badge. */
+/** A place row's kind (C# PanoramaPlaces.Kind*): the lowest member kind (Resort when any member is ours), Parking for a P badge. */
 export const TRAIL_MAP_PLACE_KIND = { Resort: 0, Vanilla: 1, Transit: 2, Parking: 3 } as const;
-/** Contract 85: a place row's priority (C# PanoramaPlaces.Rank*). The rows arrive sorted by it; caps cut from the end per kind. */
+/** A place row's priority (C# PanoramaPlaces.Rank*). The rows arrive sorted by it; caps cut from the end per kind. */
 export const TRAIL_MAP_PLACE_RANK = { Base: 0, ParkingTop: 1, Food: 2, FirstAid: 3, Transit: 4, LodgingMedical: 5, ParkingOther: 6, Other: 7 } as const;
 
-/** Contract 85: one merged row of places (C# PanoramaPlaces rows). x, y in the
+/** One merged row of places (C# PanoramaPlaces rows). x, y in the
  *  map's units (Plan: the box, y down from the north edge; panel: over the image), the anchor = the member highest on the picture; facts =
  *  TRAIL_MAP_FACT bits; spaces = car spaces (a P badge only); members = places merged into it; kind = TRAIL_MAP_PLACE_KIND; rank =
  *  TRAIL_MAP_PLACE_RANK. */
@@ -574,7 +574,7 @@ export interface TrailMapPlace {
   rank: number;
 }
 
-/** Contract 73: one spot height on the trail map, its point in map units and its height (m, the game's height). C# sends at most 3
+/** One spot height on the trail map, its point in map units and its height (m, the game's height). C# sends at most 3
  *  (TrailMapRules.SpotCap), apart: the summit in the box, the lowest lift base, the lift tops highest first. */
 export interface TrailMapSpot {
   x: number;
@@ -584,12 +584,12 @@ export interface TrailMapSpot {
   kind: number;
 }
 
-/** Contract 70: the trail map of the shown area (SkiResortHubUISystem.TrailMap.cs). C# owns `open` (trailMapOpen) and builds
+/** The trail map of the shown area (SkiResortHubUISystem.TrailMap.cs). C# owns `open` (trailMapOpen) and builds
  *  the rest only while open: `ready` false = nothing built yet. The box is the square the map shows (m); `shade` = `grid` x `grid`
- *  characters, rows from the north edge: since contract 73 one base-36 code per cell, tone x 3 + elevation band (C# TrailMapRules.Shade,
- *  trailMapRules.ts shadeFill). `spots` (contract 73) = the spot heights. `more` = runs and lifts past the caps. `relief` (contract 74)
+ *  characters, rows from the north edge: one base-36 code per cell, tone x 3 + elevation band (C# TrailMapRules.Shade,
+ *  trailMapRules.ts shadeFill). `spots` = the spot heights. `more` = runs and lifts past the caps. `relief`
  *  = the URL of the smooth terrain image (C# TrailMapReliefSystem, live://), "" only when the relief is off: the cells draw.
- *  Contract 75: reliefMinX / reliefMinZ / reliefSizeM = the box the image holds (it may lag the map's box while a new one builds:
+ *  ReliefMinX / reliefMinZ / reliefSizeM = the box the image holds (it may lag the map's box while a new one builds:
  *  the image is placed by its own box; size 0 = nothing built yet, plain paper); reliefLayers = TRAIL_MAP_LAYER bits it draws. */
 export interface TrailMapState {
   open: boolean;
@@ -605,35 +605,35 @@ export interface TrailMapState {
   reliefSizeM: number;
   /** TRAIL_MAP_LAYER bits. */
   reliefLayers: number;
-  /** Contract 78: TRAIL_MAP_VIEW. */
+  /** TRAIL_MAP_VIEW. */
   view: number;
-  /** Contract 78: the panorama image's URL (live://) while one is shown in the Panorama view, "" otherwise (the map shows Plan). */
+  /** The panorama image's URL (live://) while one is shown in the Panorama view, "" otherwise (the map shows Plan). */
   pano: string;
-  /** Contract 78: TRAIL_MAP_PANO_STATE. */
+  /** TRAIL_MAP_PANO_STATE. */
   panoState: number;
-  /** Contract 79: the shown panorama's view direction in degrees (0 = looking north, 90 = east; C# PanoramaRules.MakeView), 0
+  /** The shown panorama's view direction in degrees (0 = looking north, 90 = east; C# PanoramaRules.MakeView), 0
    *  without one. The compass turns its needle by minus this. */
   panoAzDeg: number;
-  /** Contract 91: the last Panorama build hides enough of the trails to have a back side (over 15 % of the trail length, or
+  /** The last Panorama build hides enough of the trails to have a back side (over 15 % of the trail length, or
    *  2 or more trails each under 30 % visible): the "Back side" view chip shows. */
   panoBack: boolean;
-  /** Contract 79: the area's summit and base for the stats line (whole meters: the highest and lowest point of its trails and lift
-   *  stations), -1 = none. Contract 83: baseM is the base area (the lowest lift bottom of the cluster where most lifts start:
+  /** The area's summit and base for the stats line (whole meters: the highest and lowest point of its trails and lift
+   *  stations), -1 = none. baseM is the base area (the lowest lift bottom of the cluster where most lifts start:
    *  the lodges, the Welcome Sign), no longer the lowest trail point; the hub's vertical drop stays summit to lowest trail point. */
   summitM: number;
   baseM: number;
   panoLines: TrailMapPanoLine[];
   panoSpots: TrailMapPanoSpot[];
-  /** Contract 87: Options "Trail numbers" is on: the Plan and panorama labels put TrailMapTrail.number before the name. */
+  /** Options "Trail numbers" is on: the Plan and panorama labels put TrailMapTrail.number before the name. */
   numbersOn: boolean;
-  /** Contract 85: the Plan's place rows (merged in C# at PanoramaPlaces.PlanMergeUnits, priority order). */
+  /** The Plan's place rows (merged in C# at PanoramaPlaces.PlanMergeUnits, priority order). */
   places: TrailMapPlace[];
-  /** Contract 85: the shown panorama's visible place rows (merged at PanoramaPlaces.PanelMergeUnits), empty without a shown build. */
+  /** The shown panorama's visible place rows (merged at PanoramaPlaces.PanelMergeUnits), empty without a shown build. */
   panoPlaces: TrailMapPlace[];
-  /** Contract 85: the area's car spaces in lots and garages (each lane once), and on the street; 0 = none. */
+  /** The area's car spaces in lots and garages (each lane once), and on the street; 0 = none. */
   lotSpaces: number;
   streetSpaces: number;
-  /** Contract 81: the last "Save as picture" of this load (TRAIL_MAP_EXPORT), the saved file's name ("" until one is saved),
+  /** The last "Save as picture" of this load (TRAIL_MAP_EXPORT), the saved file's name ("" until one is saved),
    *  and why it failed (TRAIL_MAP_EXPORT_FAIL). */
   exportState: number;
   exportFile: string;
@@ -644,7 +644,7 @@ export interface TrailMapState {
   more: number;
 }
 
-/** Contract 35: the merge card beside the game's selected-info panel. Sent while the city has a ski area and one of these is selected:
+/** The merge card beside the game's selected-info panel. Sent while the city has a ski area and one of these is selected:
  *  a merged building, or a building that could be merged (a lot too small included). Numbers: C# MergeRules.Refusal / State,
  *  SkiMergeSystem.Outcome. */
 export interface MergeCardState {
@@ -668,18 +668,18 @@ export interface MergeCardState {
   charge: readonly number[];
   /** Per tier: its monthly fee. */
   monthly: readonly number[];
-  /** Contract 37: within reach of any ski area's runs or lift stations now (C# NearAnySlopeside). A merged building's state says it. */
+  /** Within reach of any ski area's runs or lift stations now (C# NearAnySlopeside). A merged building's state says it. */
   near: boolean;
-  /** Contract 39: some ski area has a run outline or a lift station (C# TryGetSlopesideBounds). False in a fresh ski area with only a sign:
+  /** Some ski area has a run outline or a lift station (C# TryGetSlopesideBounds). False in a fresh ski area with only a sign:
    *  nothing is near, and the card warns and turns Merge off. */
   geometry: boolean;
-  /** Contract 39: C# SkiDayRules.SlopesideMaxM in whole meters, the {M} of the warning text. */
+  /** C# SkiDayRules.SlopesideMaxM in whole meters, the {M} of the warning text. */
   reachM: number;
-  /** Contract 53: bit t = the city can pay charge[t] now. A tier without its bit shows its fee in the warning color and the button is off. */
+  /** Bit t = the city can pay charge[t] now. A tier without its bit shows its fee in the warning color and the button is off. */
   affordMask: number;
 }
 
-/** Contract 36: the merge overlay (C# SkiMergeOverlaySystem). While armed, the overlay outlines the buildings near a ski area that
+/** The merge overlay (C# SkiMergeOverlaySystem). While armed, the overlay outlines the buildings near a ski area that
  *  could be merged. It outlines a building green when a lodge tier fits the lot and gray when the lot is too small for every tier. */
 export interface MergeOverlayState {
   armed: boolean;
@@ -687,22 +687,22 @@ export interface MergeOverlayState {
   allowed: number;
   /** Outlined gray (lot too small). 0 while disarmed. */
   tooSmall: number;
-  /** Contract 39: as MergeCardState.geometry. False: the overlay has nothing to outline, and the chip says so. */
+  /** As MergeCardState.geometry. False: the overlay has nothing to outline, and the chip says so. */
   geometry: boolean;
-  /** Contract 39: as MergeCardState.reachM. */
+  /** As MergeCardState.reachM. */
   reachM: number;
 }
 
-/** Contract 51: SkiSyncSystem.ItemState of a Sync card row. */
+/** SkiSyncSystem.ItemState of a Sync card row. */
 export const SYNC_STATE = { Open: 0, Queued: 1, Working: 2, Failed: 3, HandEdited: 4 } as const;
 
-/** Contract 51: one ski area with objects Sync can bring up to date (n > 0). sign Entity.Null = Not linked. */
+/** One ski area with objects Sync can bring up to date (n > 0). sign Entity.Null = Not linked. */
 export interface SyncArea {
   sign: Entity;
   n: number;
 }
 
-/** Contract 51: one row of the open Sync card (the card's area only). */
+/** One row of the open Sync card (the card's area only). */
 export interface SyncRow {
   entity: Entity;
   /** SkiRulesKind (C#): 4 = a patrol building. */
@@ -716,7 +716,7 @@ export interface SyncRow {
   state: number;
 }
 
-/** Contract 51: Sync Resort (SkiResortHubUISystem.Sync.cs). ready = the load's intake finished. */
+/** Sync Resort (SkiResortHubUISystem.Sync.cs). ready = the load's intake finished. */
 export interface SyncState {
   ready: boolean;
   areas: readonly SyncArea[];
@@ -732,7 +732,7 @@ export interface SyncState {
   total: number;
 }
 
-/** Contract 35: one merged building, any state (the Overview's Merged buildings fold). */
+/** One merged building, any state (the Overview's Merged buildings fold). */
 export interface MergedLodgeRow {
   /** Its ski area's sign, Entity.Null = none. */
   sign: Entity;
@@ -791,11 +791,11 @@ export interface QuickRunsPod {
   /** Pistes in the group (cat tracks not counted), and how many are switched on (the group, its lift and single runs count). */
   runs: number;
   enabledRuns: number;
-  /** Cat tracks in the group that are switched on (contract 42); the group count counts them green. */
+  /** Cat tracks in the group that are switched on; the group count counts them green. */
   tracks: number;
   /** Enabled trails by SlopeBand (0 Flat, 1 Green, 2 Blue, 3 Black, 4 Double black). A switched-on cat track counts as Green (the green way home, as the built list rates it). */
   count: number[];
-  /** Of count[1]: the trails European grading shows green (crux under 15 %, units.ts euCounts; contract 47). */
+  /** Of count[1]: the trails European grading shows green (crux under 15 %, units.ts euCounts). */
   euGreen: number;
   skiers: number;
   fee: number;
@@ -828,9 +828,9 @@ export interface QuickRunsLift {
   startsNearTop: number;
   /** Locale key of the way-home verdict (SkiResort.Tooltip.QUICK_VERDICT[*]), "" = none. */
   homeKey: string;
-  /** The queue builds the line, with one tower over its sheave-train limit (PlanLift.BuildsFlagged, contract 42). The sheet row will be flagged. */
+  /** The queue builds the line, with one tower over its sheave-train limit (PlanLift.BuildsFlagged). The sheet row will be flagged. */
   flagged: boolean;
-  /** The line waits in the lift tool for the player (PlanLift.HandFit and not flagged, contract 42). */
+  /** The line waits in the lift tool for the player (PlanLift.HandFit and not flagged). */
   waits: boolean;
   /** Towers over their sheave-train limit in the planned line (PlanLift.OverLimitTowers), 0 when the line is not planned. */
   overLimitTowers: number;
@@ -843,7 +843,7 @@ export interface QuickRunsPlan {
   liftsProposed: number;
   liftsPinned: number;
   runKm: number;
-  /** Km of cat tracks in the plan (contract 42). */
+  /** Km of cat tracks in the plan. */
   trackKm: number;
   runKmPerKm2: number;
   deadEnds: number;
@@ -858,7 +858,7 @@ export interface QuickRunsPlan {
   siteBenchHa: number;
 }
 
-/** One row of the plan sheet (contract 41): a lift the Resort Planner proposed, with its build state. The rows come from the sheet, not
+/** One row of the plan sheet: a lift the Resort Planner proposed, with its build state. The rows come from the sheet, not
  *  from the preview, so they stay after the run build and with the planner closed. */
 export interface QuickRunsSheetRow {
   /** The stable key (signed int, as QuickRunsLift.key). Sent in quickLiftsAct("build", key). */
@@ -879,9 +879,9 @@ export interface QuickRunsSheetRow {
   step: string;
   /** A locale key (SkiResort.Tooltip.QUICK_LIFT_WHY[*]) for why the row is Refused, NeedsFitting or a stopped StationsPlaced. "" otherwise. */
   reasonKey: string;
-  /** The planned line builds with one tower over its limit (PlanLift.BuildsFlagged), from the plan of the same key. False when the tool no longer holds the plan (contract 42). */
+  /** The planned line builds with one tower over its limit (PlanLift.BuildsFlagged), from the plan of the same key. False when the tool no longer holds the plan. */
   flagged: boolean;
-  /** The planned line waits in the lift tool (PlanLift.HandFit and not flagged). False when the tool no longer holds the plan (contract 42). */
+  /** The planned line waits in the lift tool (PlanLift.HandFit and not flagged). False when the tool no longer holds the plan. */
   waits: boolean;
   /** A Built row whose line has towers past their sheave-train limit: how many (the queue builds a line with exactly one), 0 = none. */
   overLimitTowers: number;
@@ -893,7 +893,7 @@ export interface QuickRunsSheetRow {
   overLimitCapDeg: number;
 }
 
-/** The plan sheet and the lift build queue (contract 41). Empty and zero while the sheet is empty, and while the hub shows another area
+/** The plan sheet and the lift build queue. Empty and zero while the sheet is empty, and while the hub shows another area
  *  than the sheet's with the planner closed and the queue idle (C# HubRules.PlanSheetShown). */
 export interface QuickRunsSheet {
   rows: QuickRunsSheetRow[];
@@ -941,15 +941,15 @@ export interface QuickRunsState {
   density: number;
   /** AutoKinds flags: 1 Groomed, 2 Natural, 4 Snowmaking, 8 Night. */
   kinds: number;
-  /** Pistes in the plan (the cat tracks are counted apart in `tracks`, contract 42). */
+  /** Pistes in the plan (the cat tracks are counted apart in `tracks`). */
   runs: number;
   /** Pistes switched on. */
   enabled: number;
-  /** Cat tracks switched on (contract 42). */
+  /** Cat tracks switched on. */
   tracks: number;
   /** Enabled trails by SlopeBand (0 Flat, 1 Green, 2 Blue, 3 Black, 4 Double black). A switched-on cat track counts as Green (the green way home, as the built list rates it). */
   count: number[];
-  /** Of count[1]: the trails European grading shows green (crux under 15 %, units.ts euCounts; contract 47). */
+  /** Of count[1]: the trails European grading shows green (crux under 15 %, units.ts euCounts). */
   euGreen: number;
   /** The mix target by SlopeBand. All zeros with the runs-first planner: the hub then prints the counts alone. */
   target: number[];
@@ -963,7 +963,7 @@ export interface QuickRunsState {
   status: string;
   /** Locale keys (QUICK_WARN[*]). */
   warnings: string[];
-  /** Enabled pistes with no Welcome Sign in range: the N of QUICK_WARN[NoSignSome] ("N of M runs", M = `enabled`). Contract 43. */
+  /** Enabled pistes with no Welcome Sign in range: the N of QUICK_WARN[NoSignSome] ("N of M runs", M = `enabled`). */
   unbound: number;
   clusters: QuickRunsCluster[];
   /** Runs of the last build that Undo removes (with a refund). */
@@ -1004,11 +1004,11 @@ export interface QuickRunsState {
   /** What Plant will cost (money): the ready preview's Temp cost per tree times `plant` (exact up to one slice). 0 without a
    *  ready preview. */
   treesCost: number;
-  /** Why the scan dropped lines (contract 20). The QUICK_REJECT_BUCKETS counts follow this order (QuickRunsRules.RejectBuckets): too short,
+  /** Why the scan dropped lines. The QUICK_REJECT_BUCKETS counts follow this order (QuickRunsRules.RejectBuckets): too short,
    *  overlap other runs, too close to the region edge, blocked by other areas, too narrow, too twisted, too flat, other. All 0 unless the
    *  scan has a result (a preview, or the refusal shown in the Region step). */
   rejects: number[];
-  /** The site verdict (contract 21): the region's mean terrain grade as a whole percent (the corner phase's estimate, then the scan's
+  /** The site verdict: the region's mean terrain grade as a whole percent (the corner phase's estimate, then the scan's
    *  figure), -1 = unknown. `siteTier` is its tier (QuickRunsRules.SiteTier: 0 unknown, 1 Gentle, 2 Steep, 3 Very steep, 4 Beyond any real area). */
   sitePercent: number;
   siteTier: number;
@@ -1016,7 +1016,7 @@ export interface QuickRunsState {
   pods: QuickRunsPod[];
   planLifts: QuickRunsLift[];
   plan: QuickRunsPlan;
-  /** The plan sheet and the lift queue (contract 41). Not tied to the preview. */
+  /** The plan sheet and the lift queue. Not tied to the preview. */
   sheet: QuickRunsSheet;
 }
 
@@ -1057,7 +1057,7 @@ export interface ResortRow {
   rated: number;
   flat: number;
   green: number;
-  /** Of green: the runs European grading shows green (crux under 15 %), the rest show blue (units.ts euCounts; contract 47). */
+  /** Of green: the runs European grading shows green (crux under 15 %), the rest show blue (units.ts euCounts). */
   euGreen: number;
   blue: number;
   black: number;
@@ -1093,7 +1093,7 @@ export interface ResortLive {
   seasonHint: number;
   topTempKnown: boolean;
   topTempC: number;
-  /** Contract 48: the snow report. */
+  /** The snow report. */
   snowReport: SnowReport;
   attraction: number;
   attractionFull: number;
@@ -1141,7 +1141,7 @@ export interface ResortLive {
   ticketIncomeMonth: number;
   ticketPaidMonth: number;
   ticketIncomeEstimated: boolean;
-  /** Run upkeep a month by feature at today's rate (contract 33, SkiRunUpkeepRates.PisteUpkeep). Grooming and lights: a groomed run's
+  /** Run upkeep a month by feature at today's rate (SkiRunUpkeepRates.PisteUpkeep). Grooming and lights: a groomed run's
    *  hectares with snow (a gun run's at depth too). Snowmaking: only where its guns make snow. Cat tracks: by plan area while their guns
    *  run. */
   costGroomingMonth: number;
@@ -1262,18 +1262,18 @@ export interface ResortLive {
   busGuestsMonth: number;
   /** The coach bill's rate per month now, over the depots that work. */
   busBillMonth: number;
-  /** Contract 38: the Net's two sides (C# HubRules.IncomeMonth / CostsMonth over the same terms). incomeMonth - costsMonth = netMonth. */
+  /** The Net's two sides (C# HubRules.IncomeMonth / CostsMonth over the same terms). incomeMonth - costsMonth = netMonth. */
   incomeMonth: number;
   costsMonth: number;
-  /** Contract 40 (icon scheme): the score's variety flags as bits (VARIETY_BAND: green 1, blue 2, black or harder 4), a band set when a
+  /** The score's variety flags as bits (VARIETY_BAND: green 1, blue 2, black or harder 4), a band set when a
    *  counted, Rated run of it exists. 7 = the bonus applies. The receipt's Variety line names the cleared bits. -1 without a score. */
   varietyBands: number;
-  /** Contract 40: meters to the full vertical bonus (C# HubRules.VerticalShortM, 600 m minus the score's vertical, never below 0). -1 without a score. */
+  /** Meters to the full vertical bonus (C# HubRules.VerticalShortM, 600 m minus the score's vertical, never below 0). -1 without a score. */
   verticalShortM: number;
-  /** Contract 48: varietyBands' bits plus VARIETY_BAND.CatTrack over the member runs that count while open (open or not; C#
+  /** VarietyBands' bits plus VARIETY_BAND.CatTrack over the member runs that count while open (open or not; C#
    *  Result.BandsWhenOpen). A bit here that varietyBands lacks = such runs exist and none is open ("open green run"). -1 without a score. */
   bandsWhenOpen: number;
-  /** Contract 50: this area's part of the resort tourism bonus in percent, size x open share, before the
+  /** This area's part of the resort tourism bonus in percent, size x open share, before the
    *  city-wide cap (C# ResortTourismBonusSystem.AreaView). -1 without a score. bonusSizePct = the size term (2 % + 0.25 % per lift line
    *  and lodge point), bonusLiftLines / bonusTierPoints = its inputs, bonusOpenSharePct = the open share 0..100. */
   bonusPct: number;
@@ -1281,19 +1281,19 @@ export interface ResortLive {
   bonusLiftLines: number;
   bonusTierPoints: number;
   bonusOpenSharePct: number;
-  /** Contract 50: the merged buildings counted in this area: the people of the tourist households renting their
+  /** The merged buildings counted in this area: the people of the tourist households renting their
    *  rooms, the rooms rented, and all their rooms. Their own row, never added into the lodge guests. -1 = no merged hotel here. */
   hotelGuests: number;
   hotelRented: number;
   hotelRooms: number;
-  /** Contract 53: how many of the area's lodges the resort closed for the off-season (C# OffSeasonStaffSystem.IsClosedByResort;
+  /** How many of the area's lodges the resort closed for the off-season (C# OffSeasonStaffSystem.IsClosedByResort;
    *  a lodge the player switched off is not counted), and whether its ski school is closed that way. */
   lodgesOffSeason: number;
   schoolOffSeason: boolean;
-  /** Contract 59: passes sold at this area this month, the ledger's count behind passIncomeMonth (whose money also holds the
+  /** Passes sold at this area this month, the ledger's count behind passIncomeMonth (whose money also holds the
    *  destination passes' day fees). -1 unknown. */
   passesSoldMonth: number;
-  // Contract 62: the area's own prices (C# SkiLiftTicketSystem.AreaPrice of SkiPassPlanRules.Resolve). Appended in this order, as in
+  // The area's own prices (C# SkiLiftTicketSystem.AreaPrice of SkiPassPlanRules.Resolve). Appended in this order, as in
   // C# WriteResortLiveRows. Not linked and unknown: -1 / false. The plan "in force" is this season's (locked once its sale started); "next"
   // is the one the area's controls edit, the plan the next season gets as things stand (the same one while not locked).
   /** The area's day ticket (its own, or the Options default). 0 = tickets off. */
@@ -1329,38 +1329,38 @@ export interface ResortLive {
   /** The climate winter in season positions (months from the season's start, fractional; winterEnd at most 12). */
   winterStart: number;
   winterEnd: number;
-  /** Contract 77: the Welcome Sign alone, as its own info panel shows it (the Welcome Sign fold). */
+  /** The Welcome Sign alone, as its own info panel shows it (the Welcome Sign fold). */
   signPanel: SignPanel;
-  /** Contract 77: the receipt's sum before the square root, C#'s Result.S = (runs + lifts [+ school]) x variety x vertical. terrain =
+  /** The receipt's sum before the square root, C#'s Result.S = (runs + lifts [+ school]) x variety x vertical. terrain =
    *  K x sqrt(terrainSum). 0 = nothing counts yet, -1 = no result. */
   terrainSum: number;
-  /** Contract 88: the Mountain hazards switch is on and the system runs. false = no danger row, no coverage row. */
+  /** The Mountain hazards switch is on and the system runs. false = no danger row, no coverage row. */
   hazardsOn: boolean;
   /** The area's avalanche danger word, 0..4 (Low .. Extreme). -1 unknown (switch off, no trail with a start zone, before the first pass). */
   dangerLevel: number;
   /** The share of the area's trail start zones a patrol hut or HQ covers, 0..100. -1 unknown. */
   patrolCoveragePct: number;
-  /** Contract 89: of runsOpen, the trails closed now (the player's Close or a hazard). The Trails tile shows runsOpen - runsClosed. -1 unknown. */
+  /** Of runsOpen, the trails closed now (the player's Close or a hazard). The Trails tile shows runsOpen - runsClosed. -1 unknown. */
   runsClosed: number;
-  /** Contract 89: of liftsComplete, the lifts that take no riders now (no open run, the player's Close, a blocked top, a storm
+  /** Of liftsComplete, the lifts that take no riders now (no open run, the player's Close, a blocked top, a storm
    *  hold, debris, a ruin). The Lifts tile shows liftsComplete - liftsClosed. -1 unknown. */
   liftsClosed: number;
-  /** Contract 90: the terrain park term of the score (8 / 12 / 16 for the best park by size, 4 for each other, at most 24) and
+  /** The terrain park term of the score (8 / 12 / 16 for the best park by size, 4 for each other, at most 24) and
    *  the parks that count. 0 / 0 before a result or without a park. */
   parkValue: number;
   parksCounted: number;
-  /** Contract 92: the street whose avalanche debris cuts the area off (SKI_DAY_STATE.CutOff), as its label shows it. "" when
+  /** The street whose avalanche debris cuts the area off (SKI_DAY_STATE.CutOff), as its label shows it. "" when
    *  the area is not cut off or the street is gone. */
   cutOffRoad: string;
-  /** Contract 102: of liftsCounted, the lifts held for the season while every trail is closed (C# Result.LiftsHeld): they add nothing
+  /** Of liftsCounted, the lifts held for the season while every trail is closed (C# Result.LiftsHeld): they add nothing
    *  to the score. The receipt's "Not counted" line names them. -1 unknown. */
   liftsHeld: number;
-  /** Contract 103: the lodge base's season (C# SkiResortScore.LodgeSeason, LODGE_SEASON): the receipt's label names it; spring,
+  /** The lodge base's season (C# SkiResortScore.LodgeSeason, LODGE_SEASON): the receipt's label names it; spring,
    *  autumn, a quiet summer and a closed winter draw the off-season share of the winter base. -1 unknown. */
   lodgeSeason: number;
 }
 
-/** Contract 77: one factor row of the Welcome Sign's own efficiency, as the game's Efficiency section lists it. `factor` is the
+/** One factor row of the Welcome Sign's own efficiency, as the game's Efficiency section lists it. `factor` is the
  *  EfficiencyFactor name (the SelectedInfoPanel.EFFICIENCY_FACTORS key), `pct` the change, `result` the running result (whole
  *  percent; -100 / -100 for a factor that stops the building). */
 export interface SignFactorRow {
@@ -1369,7 +1369,7 @@ export interface SignFactorRow {
   result: number;
 }
 
-/** Contract 77: the Welcome Sign building alone, not the area. The numbers match the sign's own info panel. */
+/** The Welcome Sign building alone, not the area. The numbers match the sign's own info panel. */
 export interface SignPanel {
   /** round(100 x the game's efficiency of the sign). -1 = not known. */
   efficiencyPct: number;
@@ -1403,7 +1403,7 @@ export interface RunRow {
   sign: Entity;
   ordinal: number;
   customName: boolean;
-  /** Contract 87: the trail's saved number, shown before its name ("12 Falcon Plunge"). 0 = none: a cat track, a bowl, a 1.0.x run area,
+  /** The trail's saved number, shown before its name ("12 Falcon Plunge"). 0 = none: a cat track, a bowl, a 1.0.x run area,
    *  no number yet, or Options "Trail numbers" is off. */
   number: number;
   /** BAND. */
@@ -1426,21 +1426,21 @@ export interface RunRow {
   typeFactor: number;
   servedFactor: number;
   /** Meters between this run's snow guns and hydrants. 0 = off (no guns, no made snow, no bill). -1 = it carries none (a natural run:
-   *  snow guns need Groomed). Contract 28 (the Snowmaking feature). */
+   *  snow guns need Groomed). The Snowmaking feature. */
   gunSpacingM: number;
-  /** Meters between this run's floodlight masts. 0 = off, -1 = it carries none (a natural run). Contract 28 (the Lights feature). */
+  /** Meters between this run's floodlight masts. 0 = off, -1 = it carries none (a natural run). The Lights feature. */
   lightSpacingM: number;
-  /** The one-time steps already paid for this run (RUN_PAID bits, contract 33). Turning a paid feature on again is free. */
+  /** The one-time steps already paid for this run (RUN_PAID bits). Turning a paid feature on again is free. */
   paidSteps: number;
-  /** TRAIL_KIND: the 1.1 trail kind, 0 = a 1.0.x run area (contract 70). A trail's gunSpacingM / lightSpacingM are the spacing its props
+  /** TRAIL_KIND: the 1.1 trail kind, 0 = a 1.0.x run area. A trail's gunSpacingM / lightSpacingM are the spacing its props
    *  use now (the density option), 0 = off, -1 = it carries none; the row sets them on / off (setTrailGuns, setTrailLights). */
   trailKind: number;
-  /** Contract 71: the trail's generated signs are off (C# SkiTrail FlagSignsOff; setTrailSigns). False for a run area. */
+  /** The trail's generated signs are off (C# SkiTrail FlagSignsOff; setTrailSigns). False for a run area. */
   signsOff: boolean;
-  /** Contract 94: the player closed the trail (C# SkiTrail FlagClosed; setTrailClosed). Skiers do not enter it. False
+  /** The player closed the trail (C# SkiTrail FlagClosed; setTrailClosed). Skiers do not enter it. False
    *  for a run area. */
   closed: boolean;
-  /** Contract 90: a terrain park (C# FlagPark); parkSize = its largest feature built (0 none, 1 S, 2 M, 3 L, all year);
+  /** A terrain park (C# FlagPark); parkSize = its largest feature built (0 none, 1 S, 2 M, 3 L, all year);
    *  parkFeatures = built; parkStanding = standing now (the season rule); parkUpkeep = the month's upkeep of what stands. */
   park: boolean;
   parkSize: number;
@@ -1461,18 +1461,18 @@ export interface RunLive {
   costMonth: number;
   /** Coverage-weighted mean snow depth, cm. -1 not measured. */
   snowDepthCm: number;
-  /** RUN_GUN_WHY, the snow guns of a snowmaking or night run or a cat track now (a track: its made-snow model, contract 49). */
+  /** RUN_GUN_WHY, the snow guns of a snowmaking or night run or a cat track now (a track: its made-snow model). */
   gunWhy: number;
   /** RUN_SNOW_GAP: where the snow is too thin for the run to open (the top-to-bottom rule). 0 none. */
-  snowGap: number;  // contract 61: RUN_SNOW_GAP
+  snowGap: number;  // RUN_SNOW_GAP
   /** RUN_END: where the run's end leads for the skiers (a lift, directly, by a run-out or through other runs; or nowhere). 0 unknown. */
-  runEnd: number;  // contract 69: RUN_END
+  runEnd: number;  // RUN_END
   /** A trail's stretches too thin to ski (snow under 10 cm while some of it has snow): meters and how many stretches. 0 none. */
-  thinM: number;  // contract 70
+  thinM: number;
   thinCount: number;
   /** A trail's icy meters. 0 none. */
   icyM: number;
-  /** Contract 88: RUN_HAZARD. 0 none (always 0 for a run area and with the switch off). */
+  /** RUN_HAZARD. 0 none (always 0 for a run area and with the switch off). */
   hazard: number;
   /** The clock minute 0..1439 the hazard closure ends. -1 none or unknown. */
   hazardUntilMin: number;
@@ -1527,11 +1527,11 @@ export interface LiftRow {
   /** Cable speed of that type, m/s (the capacity and ride tooltips' {SPEED}). 0 unknown. */
   speedMps: number;
   /** The last minute of the day a day rider may board (minutes after midnight; its ride ends by the closing plus the grace). -1 = none
-   *  shown. Contract 70. */
+   *  shown. */
   lastRideMin: number;
 }
 
-/** Contract 64: the riders of the shown area's lifts (SkiResortHubUISystem.Riders.cs). The Lifts view only (no Demand). */
+/** The riders of the shown area's lifts (SkiResortHubUISystem.Riders.cs). The Lifts view only (no Demand). */
 export interface LiftRidersState {
   /** The custody core runs (SkiRiderSystem). false: the view draws no rider row. */
   ready: boolean;
@@ -1547,13 +1547,13 @@ export interface LiftRidersState {
   more: number;
 }
 
-/** Contract 66: TrailConvertSystem.Phase of the old-run conversion. */
+/** TrailConvertSystem.Phase of the old-run conversion. */
 export const CONVERT_PHASE = { None: 0, Preparing: 1, Offer: 2, Saving: 3, Review: 4 } as const;
 
-/** Contract 66: ConvertRow.what (TrailConvertSystem.Row*). */
+/** ConvertRow.what (TrailConvertSystem.Row*). */
 export const CONVERT_ROW = { Lost: 1, Bowl: 2, BowlFeatures: 3, Band: 4 } as const;
 
-/** Contract 66: one old run that needs the player's eye (at most 4; ConvertState.more counts the rest). */
+/** One old run that needs the player's eye (at most 4; ConvertState.more counts the rest). */
 export interface ConvertRow {
   name: string;
   /** CONVERT_ROW. */
@@ -1565,7 +1565,7 @@ export interface ConvertRow {
   shapeBand: number;
 }
 
-/** Contract 66: the old-run conversion (SkiResortHubUISystem.Convert.cs). The panel shows the card in place of its body while
+/** The old-run conversion (SkiResortHubUISystem.Convert.cs). The panel shows the card in place of its body while
  *  `open`, else one notice line while phase is not None. Every number is C#'s. */
 export interface ConvertState {
   phase: number;
@@ -1588,17 +1588,17 @@ export interface ConvertState {
   backupFailed: boolean;
   /** The backup save written before Convert (empty before it). */
   backupName: string;
-  /** Contract 67: the last choice was Undo conversion: the old runs are out of service until they are converted. */
+  /** The last choice was Undo conversion: the old runs are out of service until they are converted. */
   undone: boolean;
-  /** Contract 67: trails a load by an older version took away (a notice line with Dismiss; 0 = none). Shows also while phase is None. */
+  /** Trails a load by an older version took away (a notice line with Dismiss; 0 = none). Shows also while phase is None. */
   trailsLost: number;
-  /** Contract 68: the bulldozer was refused on an old run in the last seconds (C# debounces it): a short notice. */
+  /** The bulldozer was refused on an old run in the last seconds (C# debounces it): a short notice. */
   refused: boolean;
   rows: readonly ConvertRow[];
   more: number;
 }
 
-/** Contract 64: one lift's riders now (contract 65 adds `skiing`). */
+/** One lift's riders now. */
 export interface LiftRiderCount {
   /** The base station (LiftRow.entity). */
   entity: Entity;
@@ -1610,7 +1610,7 @@ export interface LiftRiderCount {
   held: number;
   /** Day skiers on the way to this lift, hidden in the world: walking to its line, or back down from a top no ski run leaves. */
   way: number;
-  /** Contract 65: skiers who left this lift at the top and ski down a run now (on ski carriers, visible; C# SkiRiderSystem DayCounts). */
+  /** Skiers who left this lift at the top and ski down a run now (on ski carriers, visible; C# SkiRiderSystem DayCounts). */
   skiing: number;
   /** LIFT_WAIT. */
   wait: number;
@@ -1621,14 +1621,14 @@ export interface LiftRiderCount {
   /** Lift rows that load at this base station (2: one Close lift choice closes both). */
   shared: number;
   /** LIFT_TOP_END: where the skiers go at its top (a run, another lift's line, or nowhere). 0 unknown. */
-  topEnd: number;  // contract 71
-  /** LIFT_FEED (contract 96): why the lift gets riders or not. 0 unknown. */
+  topEnd: number;
+  /** LIFT_FEED: why the lift gets riders or not. 0 unknown. */
   feed: number;
-  /** LIFT_CLOSED_WHY (contract 88): why a Closing / Closed lift takes no riders. 0 none. */
+  /** LIFT_CLOSED_WHY: why a Closing / Closed lift takes no riders. 0 none. */
   closedWhy: number;
 }
 
-/** Contract 64: one rider of the open lift. */
+/** One rider of the open lift. */
 export interface RiderRow {
   /** The creature: selectRider selects it (the citizen panel opens). */
   entity: Entity;
@@ -1636,30 +1636,30 @@ export interface RiderRow {
   name: Name;
   /** RIDER_STATE. */
   state: number;
-  /** Contract 76: the rider's ski level (C# SkiCarrierRules tier: 0 green, 1 blue, 2 black, 3 double black); -1 not a
+  /** The rider's ski level (C# SkiCarrierRules tier: 0 green, 1 blue, 2 black, 3 double black); -1 not a
    *  resident (a tourist or an unknown citizen keeps no level). */
   level: number;
-  /** Contract 76: RIDER_FLAG bits. */
+  /** RIDER_FLAG bits. */
   flags: number;
 }
 
-/** Contract 76: RiderRow.flags bits (C# SkiCarrierSystem.LevelOf). Board = a snowboarder, Local = grew up here. */
+/** RiderRow.flags bits (C# SkiCarrierSystem.LevelOf). Board = a snowboarder, Local = grew up here. */
 export const RIDER_FLAG = { Board: 1, Local: 2 } as const;
 
-/** Contract 76: SkiDayEvent.kind. C# SkiResortDayRules SkiDayEventKind. SeasonOpen and Record are reserved (not raised yet). */
+/** SkiDayEvent.kind. C# SkiResortDayRules SkiDayEventKind. SeasonOpen and Record are reserved (not raised yet). */
 export const SKI_DAY_EVENT = { None: 0, NoPower: 1, PowerBack: 2, TrailThin: 3, TrailBack: 4, Powder: 5, SeasonOpen: 6, Record: 7, NewLift: 8, LocalUp: 9, PowderRush: 10, AvalancheControl: 11, HazardClosed: 12, Avalanche: 13, LiftDebris: 14, BuildingsLost: 15, StormStop: 16, StormOver: 17, RoadDebris: 18, RoadClear: 19, PatrolSweep: 20, DangerChange: 21 } as const;
 
-/** Contract 76: one notable event of today (newest first, at most 3; SkiDayArea.moreEvents counts the dropped). */
+/** One notable event of today (newest first, at most 3; SkiDayArea.moreEvents counts the dropped). */
 export interface SkiDayEvent {
   /** SKI_DAY_EVENT. */
   kind: number;
   /** Minutes after midnight, game time. */
   minute: number;
-  /** Contract 88: the event's number N (skiers in line, trails open late, buildings lost). 0 for the older kinds. */
+  /** The event's number N (skiers in line, trails open late, buildings lost). 0 for the older kinds. */
   count: number;
-  /** Contract 92: the event's second number M (PatrolSweep: the open trails at the call). 0 for the other kinds. */
+  /** The event's second number M (PatrolSweep: the open trails at the call). 0 for the other kinds. */
   total: number;
-  /** Contract 97: the event's third number (PatrolSweep: the patrol staff called in from home for tonight's sweep). 0 for the other kinds. */
+  /** The event's third number (PatrolSweep: the patrol staff called in from home for tonight's sweep). 0 for the other kinds. */
   extra: number;
   /** The lift, trail, citizen or street (RoadDebris / RoadClear: null when the street is gone); null for an area-wide event (Powder). */
   subject: Entity;
@@ -1667,7 +1667,7 @@ export interface SkiDayEvent {
   name: Name;
 }
 
-/** Contract 76: the day before on this area. known false = the ledger did not see that day (the first day after a load or a day skipped). */
+/** The day before on this area. known false = the ledger did not see that day (the first day after a load or a day skipped). */
 export interface SkiDayTotals {
   known: boolean;
   /** The day started before the load: the counts are since load. */
@@ -1677,11 +1677,11 @@ export interface SkiDayTotals {
   verticalM: number;
   lessons: number;
   levelsGained: number;
-  /** Contract 82: lunches started in the area's lodges that day. */
+  /** Lunches started in the area's lodges that day. */
   lunches: number;
 }
 
-/** Contract 76: today on one area (C# SkiResortDaySystem, memory only, never saved; the day rolls at 05:00). Counts start
+/** Today on one area (C# SkiResortDaySystem, memory only, never saved; the day rolls at 05:00). Counts start
  *  at the load when the load fell mid-day (sinceLoad). -1 = not known yet (groomed, groomable, newSnowCm, lineN, lineMinute,
  *  lastBoardMinute). */
 export interface SkiDayArea {
@@ -1706,7 +1706,7 @@ export interface SkiDayArea {
   verticalM: number;
   lessons: number;
   levelsGained: number;
-  /** Contract 82: lunches started in the area's lodges today (a party member counts one each). 0 = none or the lunch break is off. */
+  /** Lunches started in the area's lodges today (a party member counts one each). 0 = none or the lunch break is off. */
   lunches: number;
   /** The lodge with the most lunches today; null none. Its name comes from the lodgeSeats row of the same entity. */
   busiestLodge: Entity;
@@ -1736,13 +1736,13 @@ export interface SkiDayArea {
   moreEvents: number;
 }
 
-/** Contract 76: the day ledger of every area. Pushed about once a second when it changed. */
+/** The day ledger of every area. Pushed about once a second when it changed. */
 export interface SkiDayState {
   ready: boolean;
   areas: SkiDayArea[];
 }
 
-/** Contract 76: the city's resident skiers (a scan job while observed: at first observe, at a season change and once an
+/** The city's resident skiers (a scan job while observed: at first observe, at a season change and once an
  *  in-game hour). Tourists and commuters are not counted. -1 = not known (known false, or seasonKnown false for the season fields). */
 export interface ResidentSkiersState {
   known: boolean;
@@ -1781,7 +1781,7 @@ export interface ProblemRow {
   buildItem: string;
 }
 
-/** One active road lodge and its car spaces (contract 29, the Guests view). Rows come per sign in `resorts` order, a sign's lodges by
+/** One active road lodge and its car spaces (the Guests view). Rows come per sign in `resorts` order, a sign's lodges by
  *  entity. Only lodges with a road edge that take arrivals: the Hut, the Summit and an off-road lodge have no row. */
 export interface LodgeParkingRow {
   sign: Entity;
@@ -1790,18 +1790,18 @@ export interface LodgeParkingRow {
   item: string;
   /** Street, lot and garage spaces within 600 m of this lodge (SkiLodgeParkingSystem). -1 = not counted yet. */
   carSpaces: number;
-  /** Contract 86: the area's car spaces, each counted once (the census's lot and garage groups and street total: a lot near two lodges
+  /** The area's car spaces, each counted once (the census's lot and garage groups and street total: a lot near two lodges
    *  counts once, where the rows count it for each lodge). The same on every row of a sign. -1 = not counted yet. */
   areaSpaces: number;
-  /** Contract 30: its number among the area's lodges of its tier (LodgeNumberSystem, persisted). 0 = the only one, no number shown. */
+  /** Its number among the area's lodges of its tier (LodgeNumberSystem, persisted). 0 = the only one, no number shown. */
   number: number;
-  /** Contract 31: the name the player gave the lodge in the game. See NameSystem and LodgeNumberRule.DisplayName (one line, at most
+  /** The name the player gave the lodge in the game. See NameSystem and LodgeNumberRule.DisplayName (one line, at most
    *  64 UTF-16 units, a cut name ends in "…"). "" = none, the tier word and number show. The UI shows it instead of them.
    *  It is a plain string argument. */
   name: string;
 }
 
-/** One active own lodge of an area and its seats (contract 80, the Guests view's "Lodge seats" fold). Rows come per sign in
+/** One active own lodge of an area and its seats (the Guests view's "Lodge seats" fold). Rows come per sign in
  *  `resorts` order, a sign's lodges by entity: road lodges and roadless ones (the Hut, the Summit, an off-road lodge). A merged building has
  *  no row. Every number is vanilla's own (the info panel's Park visitors row and the district panel's visitors per month), read inside
  *  C#'s lunch share job. -1 = not known (never a fake 0). */
@@ -1830,15 +1830,15 @@ export interface LodgeSeatRow {
   sinceLoad: boolean;
   /** Vanilla's visitors per month for this lodge (the park district panel's formula over ParkVisitorCounter). -1 = no counter. */
   perMonth: number;
-  /** Contract 82: a lift station of the lodge's ski area is within reach, so skiers may lunch here (SkiLunchRules.Links). */
+  /** A lift station of the lodge's ski area is within reach, so skiers may lunch here (SkiLunchRules.Links). */
   lunchLink: boolean;
-  /** Contract 82: lunches started here today (memory only: since the load on the load's day). */
+  /** Lunches started here today (memory only: since the load on the load's day). */
   lunches: number;
-  /** Contract 82: the Options switch Lunch break is on. False = off in Options (the header tip says so). */
+  /** The Options switch Lunch break is on. False = off in Options (the header tip says so). */
   lunchOn: boolean;
 }
 
-/** Contract 95: one building of an area, own or merged (the Buildings view and tile). Rows come per sign in
+/** One building of an area, own or merged (the Buildings view and tile). Rows come per sign in
  *  snapshot order, Not linked (sign Entity.Null) last; inside an area: own lodges, merged lodges, school, patrol, depot, by entity (merged ones by
  *  name). Every field is written on every row (one shape). A lodge row's seats and car spaces are its LodgeSeatRow / LodgeParkingRow (same
  *  entity). Nothing saved. */
@@ -1887,22 +1887,22 @@ export interface CityStats {
   tripPlannerBlocksSkiDays: boolean;
   /** The Options setting Season pass share, 0-100 (0 = passes off). */
   passShare: number;
-  /** Contract 56: the Options setting Season pass price, money (20-2,000 step 20, SkiMoneyRules.PassPriceMin..Max). */
+  /** The Options setting Season pass price, money (20-2,000 step 20, SkiMoneyRules.PassPriceMin..Max). */
   passPrice: number;
   /** The calendar month of the game date, 0 = January .. 11 = December (C# SkiMoneyRules.MonthKey, the month the guest
    *  ledger counts). -1 = not known. The views name it through vanilla Common.MONTH:<n> (hubText.monthEntry). */
   month: number;
-  /** Contract 50: the resort tourism bonus in the city's attractiveness modifier now, percent (0 = none), the Options cap
+  /** The resort tourism bonus in the city's attractiveness modifier now, percent (0 = none), the Options cap
    *  "Resort tourism bonus" (0 = off) and the areas' sum before the cap. */
   tourismBonusPct: number;
   tourismBonusSumPct: number;
   tourismBonusCapPct: number;
-  /** Contract 50: the city's tourist count averaged over the last game day (-1 until 3 game hours are sampled after a load). */
+  /** The city's tourist count averaged over the last game day (-1 until 3 game hours are sampled after a load). */
   touristsDayMean: number;
-  /** Contract 57: the ski season's first calendar month 1..12 (C# SkiClimateCalendar.SeasonFirstMonth), for the pass
+  /** The ski season's first calendar month 1..12 (C# SkiClimateCalendar.SeasonFirstMonth), for the pass
    *  sale window (hubRules.saleWindow). 0 = not known. */
   seasonFirstMonth: number;
-  /** Contract 63: our resort buildings that stand inside a vanilla park district (C# LeisureDistrictCheckSystem.BuildingsInDistrict), 0 = none
+  /** Our resort buildings that stand inside a vanilla park district (C# LeisureDistrictCheckSystem.BuildingsInDistrict), 0 = none
    *  or no district in the city. The Money view shows a note above 0. */
   parkDistrictBuildings: number;
 }
@@ -1954,7 +1954,7 @@ export interface HistoryArea {
   attraction: number[];
   /** Run snow coverage 0-100 at the roll. -1 unknown. */
   snowPct: number[];
-  /** Mean snow depth on the runs at the roll, whole cm. -1 unknown (gap months, months stored before contract 15). */
+  /** Mean snow depth on the runs at the roll, whole cm. -1 unknown (gap months, months stored before snow was recorded). */
   snowDepthCm: number[];
 }
 
@@ -1991,30 +1991,30 @@ export const BINDING = {
   history: "history",
   liftLine: "liftLine",  // the lift-line generator
   quickRuns: "quickRuns",  // the Quick runs tool (experimental)
-  catTrackDeleteMode: "catTrackDeleteMode",  // contract 19: the cat track tool is open and in Delete mode
-  catTrackSkiWay: "catTrackSkiWay",  // contract 45: the cat track tool's Ski way profile is on
-  slopeOverlay: "slopeOverlay",  // contract 60: the slope overlay option is on
-  busCard: "busCard",  // contract 26: the Ski Bus card
-  lodgeParking: "lodgeParking",  // contract 29: car spaces per road lodge
-  lodgeSeats: "lodgeSeats",  // contract 80: seats and people inside per lodge
-  runReplaced: "runReplaced",  // contract 32: a re-emitted run's old and new entity
-  worldPick: "worldPick",  // contract 98: a world click on a trail (always observed: HubRoot)
-  signTool: "signTool",  // contract 100: the Signs dock (offered kinds, costs, the active kind)
-  drawRun: "drawRun",  // contract 33: the Run tile's option row
-  keyHints: "keyHints",  // contract 93: the player's keys for the build dock's status line
-  mergeCard: "mergeCard",  // contract 35: the merge card
-  mergedLodges: "mergedLodges",  // contract 35: the merged buildings (no view reads it; buildings carries them)
-  buildings: "buildings",  // contract 95: every building of every area, own and merged
-  mergeOverlay: "mergeOverlay",  // contract 36: the merge overlay's armed state
-  gradeScheme: "gradeScheme",  // contract 44: the run grading the player sees (GRADE_SCHEME), always observed
-  displayUnits: "displayUnits",  // contract 46: the resolved unit and slope choices (UNITS bits), always observed
-  sync: "sync",  // contract 51: Sync Resort (the Overview's button and card)
-  snowCard: "snowCard",  // contract 48: the snow report card, always observed
-  liftRiders: "liftRiders",  // contract 64: the Lifts view's riders, Close lift and wait
-  convert: "convert",  // contract 66: the old-run conversion card
-  trailMap: "trailMap",  // contract 70: the trail map
-  skiDay: "skiDay",  // contract 76: the day ledger per area
-  residentSkiers: "residentSkiers",  // contract 76: the resident skier scan (runs while observed)
+  catTrackDeleteMode: "catTrackDeleteMode",  // the cat track tool is open and in Delete mode
+  catTrackSkiWay: "catTrackSkiWay",  // the cat track tool's Ski way profile is on
+  slopeOverlay: "slopeOverlay",  // the slope overlay option is on
+  busCard: "busCard",  // the Ski Bus card
+  lodgeParking: "lodgeParking",  // car spaces per road lodge
+  lodgeSeats: "lodgeSeats",  // seats and people inside per lodge
+  runReplaced: "runReplaced",  // a re-emitted run's old and new entity
+  worldPick: "worldPick",  // a world click on a trail (always observed: HubRoot)
+  signTool: "signTool",  // the Signs dock (offered kinds, costs, the active kind)
+  drawRun: "drawRun",  // the Run tile's option row
+  keyHints: "keyHints",  // the player's keys for the build dock's status line
+  mergeCard: "mergeCard",  // the merge card
+  mergedLodges: "mergedLodges",  // the merged buildings (no view reads it; buildings carries them)
+  buildings: "buildings",  // every building of every area, own and merged
+  mergeOverlay: "mergeOverlay",  // the merge overlay's armed state
+  gradeScheme: "gradeScheme",  // the run grading the player sees (GRADE_SCHEME), always observed
+  displayUnits: "displayUnits",  // the resolved unit and slope choices (UNITS bits), always observed
+  sync: "sync",  // Sync Resort (the Overview's button and card)
+  snowCard: "snowCard",  // the snow report card, always observed
+  liftRiders: "liftRiders",  // the Lifts view's riders, Close lift and wait
+  convert: "convert",  // the old-run conversion card
+  trailMap: "trailMap",  // the trail map
+  skiDay: "skiDay",  // the day ledger per area
+  residentSkiers: "residentSkiers",  // the resident skier scan (runs while observed)
 } as const;
 
 /** Trigger names (UI -> C#). */
@@ -2025,7 +2025,7 @@ export const TRIGGER = {
   uiError: "uiError",
   launch: "launch",
   focusRun: "focusRun",
-  deleteCatTrack: "deleteCatTrack",  // contract 18: the cat track row's trash button
+  deleteCatTrack: "deleteCatTrack",  // the cat track row's trash button
   gladeToggle: "gladeToggle",
   gladeSetLevel: "gladeSetLevel",
   gladeSetTreeLine: "gladeSetTreeLine",
@@ -2040,57 +2040,57 @@ export const TRIGGER = {
   liftLineToggle: "liftLineToggle",  // the lift-line generator
   quickRunsToggle: "quickRunsToggle",  // the Quick runs tool
   quickRunsSet: "quickRunsSet",
-  quickLiftsAct: "quickLiftsAct",  // contract 41: the plan sheet's buttons (action, key)
-  setCatTrackDeleteMode: "setCatTrackDeleteMode",  // contract 19: the Runs tab's Delete cat tracks chip
-  setCatTrackSkiWay: "setCatTrackSkiWay",  // contract 45: the Runs tab's Ski way chip
-  setRunGunSpacing: "setRunGunSpacing",  // contract 28: the Runs view's prop rows
+  quickLiftsAct: "quickLiftsAct",  // the plan sheet's buttons (action, key)
+  setCatTrackDeleteMode: "setCatTrackDeleteMode",  // the Runs tab's Delete cat tracks chip
+  setCatTrackSkiWay: "setCatTrackSkiWay",  // the Runs tab's Ski way chip
+  setRunGunSpacing: "setRunGunSpacing",  // the Runs view's prop rows
   setRunLightSpacing: "setRunLightSpacing",
-  setRunGroomed: "setRunGroomed",  // contract 32: the Groomed feature (a re-emit)
-  setDrawRun: "setDrawRun",  // contract 33: the Run tile's option row (key, value)
-  mergeBuilding: "mergeBuilding",  // contract 35: the merge card's tier buttons
+  setRunGroomed: "setRunGroomed",  // the Groomed feature (a re-emit)
+  setDrawRun: "setDrawRun",  // the Run tile's option row (key, value)
+  mergeBuilding: "mergeBuilding",  // the merge card's tier buttons
   unmergeBuilding: "unmergeBuilding",
-  armMergeOverlay: "armMergeOverlay",  // contract 36: the Merged buildings fold's overlay chip
-  syncCard: "syncCard",  // contract 51: Sync Resort card open / closed (sign, open)
-  syncInclude: "syncInclude",  // contract 51: a row's check box (entity, on)
-  syncKeep: "syncKeep",  // contract 51: a row's Keep as is (entity)
-  syncRun: "syncRun",  // contract 51: the card's Sync button (sign)
-  setTicketPrice: "setTicketPrice",  // contract 54: the Money view's price stepper
-  setPassPrice: "setPassPrice",  // contract 56: the Money view's season pass slider
-  setSlopeOverlay: "setSlopeOverlay",  // contract 60: the Runs tab's Slope colors chip
-  setAreaTicket: "setAreaTicket",  // contract 62: the area's ticket slider (sign, price)
-  setAreaPassEarly: "setAreaPassEarly",  // contract 62: the area's early pass price (sign, price)
-  setAreaPassRise: "setAreaPassRise",  // contract 62: the area's rise per step (sign, percent)
-  setAreaPassMonths: "setAreaPassMonths",  // contract 62: the area's month strip (sign, saleMask | riseMask << 12)
-  setAreaUseDefault: "setAreaUseDefault",  // contract 62: back to the Options default (sign, 1 ticket / 2 pass plan)
-  ridersOpen: "ridersOpen",  // contract 64: the lift whose riders liftRiders lists (lift; Null = none)
-  selectRider: "selectRider",  // contract 64: a rider name click (creature)
-  followSkier: "followSkier",  // contract 64: Follow a skier (lift: the picked row's base station)
-  setLiftClosed: "setLiftClosed",  // contract 64: the Close lift check box (lift, closed)
-  convertCard: "convertCard",  // contract 66: the conversion card open / closed (open)
-  convertRun: "convertRun",  // contract 66: Convert (after a failed backup: Convert without a backup)
-  convertKeep: "convertKeep",  // contract 66: Keep trails
-  convertUndo: "convertUndo",  // contract 66: Undo conversion
-  setTrailGuns: "setTrailGuns",  // contract 70: a trail row's Snow guns on / off (trail, on)
-  setTrailLights: "setTrailLights",  // contract 70: a trail row's Lights on / off (trail, on)
-  deleteTrail: "deleteTrail",  // contract 70: a trail row's trash (trail)
-  editTrail: "editTrail",  // contract 70: a trail row's Edit (trail): the trail tool in its mode
-  trailMapOpen: "trailMapOpen",  // contract 70: the trail map open / closed (open)
-  setTrailSigns: "setTrailSigns",  // contract 71: a trail row's Signs on / off (trail, on)
-  setTrailPark: "setTrailPark",  // contract 90: a trail row's Terrain park on / off (trail, on)
-  editParkFeatures: "editParkFeatures",  // contract 90: the trail tool's park mode on the trail (a toggle)
-  parkAutoLine: "parkAutoLine",  // contract 90: fill the park with Auto line
-  parkClear: "parkClear",  // contract 90: remove every feature (refunded)
-  trailMapReliefFailed: "trailMapReliefFailed",  // contract 74: the map's relief image failed (error, or no load in time)
-  trailMapView: "trailMapView",  // contract 78: the map's view (TRAIL_MAP_VIEW)
-  trailMapPanoFailed: "trailMapPanoFailed",  // contract 78: the panorama image failed (error, or no load in time)
-  trailMapExport: "trailMapExport",  // contract 81: save the map as a picture (TRAIL_MAP_EXPORT_SIZE, names on or off)
-  editLift: "editLift",  // contract 94: a lift row's Edit (lift, top): the lift tool on that lift, the camera flies there
-  setTrailClosed: "setTrailClosed",  // contract 94: a trail row's Closed check (trail, closed)
-  placeSign: "placeSign",  // contract 100: arm the object tool with a sign kind ("" = stop)
+  armMergeOverlay: "armMergeOverlay",  // the Merged buildings fold's overlay chip
+  syncCard: "syncCard",  // Sync Resort card open / closed (sign, open)
+  syncInclude: "syncInclude",  // a row's check box (entity, on)
+  syncKeep: "syncKeep",  // a row's Keep as is (entity)
+  syncRun: "syncRun",  // the card's Sync button (sign)
+  setTicketPrice: "setTicketPrice",  // the Money view's price stepper
+  setPassPrice: "setPassPrice",  // the Money view's season pass slider
+  setSlopeOverlay: "setSlopeOverlay",  // the Runs tab's Slope colors chip
+  setAreaTicket: "setAreaTicket",  // the area's ticket slider (sign, price)
+  setAreaPassEarly: "setAreaPassEarly",  // the area's early pass price (sign, price)
+  setAreaPassRise: "setAreaPassRise",  // the area's rise per step (sign, percent)
+  setAreaPassMonths: "setAreaPassMonths",  // the area's month strip (sign, saleMask | riseMask << 12)
+  setAreaUseDefault: "setAreaUseDefault",  // back to the Options default (sign, 1 ticket / 2 pass plan)
+  ridersOpen: "ridersOpen",  // the lift whose riders liftRiders lists (lift; Null = none)
+  selectRider: "selectRider",  // a rider name click (creature)
+  followSkier: "followSkier",  // Follow a skier (lift: the picked row's base station)
+  setLiftClosed: "setLiftClosed",  // the Close lift check box (lift, closed)
+  convertCard: "convertCard",  // the conversion card open / closed (open)
+  convertRun: "convertRun",  // Convert (after a failed backup: Convert without a backup)
+  convertKeep: "convertKeep",  // Keep trails
+  convertUndo: "convertUndo",  // Undo conversion
+  setTrailGuns: "setTrailGuns",  // a trail row's Snow guns on / off (trail, on)
+  setTrailLights: "setTrailLights",  // a trail row's Lights on / off (trail, on)
+  deleteTrail: "deleteTrail",  // a trail row's trash (trail)
+  editTrail: "editTrail",  // a trail row's Edit (trail): the trail tool in its mode
+  trailMapOpen: "trailMapOpen",  // the trail map open / closed (open)
+  setTrailSigns: "setTrailSigns",  // a trail row's Signs on / off (trail, on)
+  setTrailPark: "setTrailPark",  // a trail row's Terrain park on / off (trail, on)
+  editParkFeatures: "editParkFeatures",  // the trail tool's park mode on the trail (a toggle)
+  parkAutoLine: "parkAutoLine",  // fill the park with Auto line
+  parkClear: "parkClear",  // remove every feature (refunded)
+  trailMapReliefFailed: "trailMapReliefFailed",  // the map's relief image failed (error, or no load in time)
+  trailMapView: "trailMapView",  // the map's view (TRAIL_MAP_VIEW)
+  trailMapPanoFailed: "trailMapPanoFailed",  // the panorama image failed (error, or no load in time)
+  trailMapExport: "trailMapExport",  // save the map as a picture (TRAIL_MAP_EXPORT_SIZE, names on or off)
+  editLift: "editLift",  // a lift row's Edit (lift, top): the lift tool on that lift, the camera flies there
+  setTrailClosed: "setTrailClosed",  // a trail row's Closed check (trail, closed)
+  placeSign: "placeSign",  // arm the object tool with a sign kind ("" = stop)
 } as const;
 
 /**
- * CORE = frozen since contract 1. These names may only gain
+ * CORE = frozen. These names may only gain
  * OPTIONAL fields. Never rename, retype or remove them. This is the ONE machine-readable list:
  * tools/check-bundle.js reads it (string literals only) and checks it against tools/contract.lock.
  * On a contract mismatch the panel reads only these names (spec 4.5).
@@ -2159,7 +2159,7 @@ export const FALLBACK = {
   quickRuns: EMPTY_QUICK_RUNS,
   catTrackDeleteMode: false,
   catTrackSkiWay: false,
-  /** Contract 59: off until C# says otherwise (the option's default). */
+  /** Off until C# says otherwise (the option's default). */
   slopeOverlay: false,
   busCard: { shown: false, area: "", guestsMonth: -1, billMonth: 0, distanceM: 0, state: "off" } as BusCardState,
   lodgeParking: EMPTY_LODGE_PARKING,
@@ -2204,24 +2204,24 @@ export const quickRuns$: ValueBinding<QuickRunsState> = bindValue<QuickRunsState
 /** The cat track tool is open AND in Delete mode (C# owns it: closing the tool or picking another shows false). Panel only, the
  *  Build strip's Runs tab (never on a mismatch). */
 export const catTrackDeleteMode$: ValueBinding<boolean> = bindValue<boolean>(GROUP, BINDING.catTrackDeleteMode, FALLBACK.catTrackDeleteMode);
-/** The cat track tool's Ski way profile is on (contract 45, C# owns it: it stays on across closing the tool until switched off or the
+/** The cat track tool's Ski way profile is on (C# owns it: it stays on across closing the tool until switched off or the
  *  next load). Panel only, the Build strip's Runs tab (never on a mismatch). */
 export const catTrackSkiWay$: ValueBinding<boolean> = bindValue<boolean>(GROUP, BINDING.catTrackSkiWay, FALLBACK.catTrackSkiWay);
-/** Contract 60: the ShowSlopeOverlay option as C# holds it (the chip, the key and the Options page all change it). */
+/** The ShowSlopeOverlay option as C# holds it (the chip, the key and the Options page all change it). */
 export const slopeOverlay$: ValueBinding<boolean> = bindValue<boolean>(GROUP, BINDING.slopeOverlay, FALLBACK.slopeOverlay);
 /** The Ski Bus card. Always mounted: C# sends it only while a coach or a depot is selected. */
 export const busCard$: ValueBinding<BusCardState> = bindValue<BusCardState>(GROUP, BINDING.busCard, FALLBACK.busCard);
 /** The merge card. Always mounted: C# sends it only while a building it applies to is selected. */
 export const mergeCard$: ValueBinding<MergeCardState> = bindValue<MergeCardState>(GROUP, BINDING.mergeCard, FALLBACK.mergeCard);
-/** The snow report card (contract 48). Always mounted: C# sends it only while a Welcome Sign is selected. */
+/** The snow report card. Always mounted: C# sends it only while a Welcome Sign is selected. */
 export const snowCard$: ValueBinding<SnowCardState> = bindValue<SnowCardState>(GROUP, BINDING.snowCard, FALLBACK.snowCard);
-/** Every merged building, any state. Panel only. Since contract 95 no view subscribes it (buildings$ carries the merged rows). */
+/** Every merged building, any state. Panel only. No view subscribes it (buildings$ carries the merged rows). */
 export const mergedLodges$: ValueBinding<readonly MergedLodgeRow[]> = bindValue<readonly MergedLodgeRow[]>(GROUP, BINDING.mergedLodges, FALLBACK.mergedLodges);
-/** Contract 95: every building of every area, own and merged. Panel only: the Buildings view and the view tiles (no Demand). */
+/** Every building of every area, own and merged. Panel only: the Buildings view and the view tiles (no Demand). */
 export const buildings$: ValueBinding<readonly BuildingRow[]> = bindValue<readonly BuildingRow[]>(GROUP, BINDING.buildings, FALLBACK.buildings);
 /** The merge overlay's armed state. Panel only, the Overview's Merged buildings fold (no Demand). */
 export const mergeOverlay$: ValueBinding<MergeOverlayState> = bindValue<MergeOverlayState>(GROUP, BINDING.mergeOverlay, FALLBACK.mergeOverlay);
-/** Contract 51: Sync Resort. Panel only, the Overview subscribes it (no Demand). */
+/** Sync Resort. Panel only, the Overview subscribes it (no Demand). */
 export const sync$: ValueBinding<SyncState> = bindValue<SyncState>(GROUP, BINDING.sync, FALLBACK.sync);
 /** One row per sign, then the Not linked row (always last). Panel only. */
 export const resorts$: ValueBinding<readonly ResortRow[]> = bindValue<readonly ResortRow[]>(GROUP, BINDING.resorts, FALLBACK.resorts);
@@ -2239,17 +2239,17 @@ export const lifts$: ValueBinding<readonly LiftRow[]> = bindValue<readonly LiftR
 export const problems$: ValueBinding<readonly ProblemRow[]> = bindValue<readonly ProblemRow[]>(GROUP, BINDING.problems, FALLBACK.problems);
 /** The car spaces of every active road lodge. Panel only, and the Guests view (the total) and the Buildings view (the rows) subscribe it (no Demand). */
 export const lodgeParking$: ValueBinding<readonly LodgeParkingRow[]> = bindValue<readonly LodgeParkingRow[]>(GROUP, BINDING.lodgeParking, FALLBACK.lodgeParking);
-/** Contract 80: the seats and people inside of every active own lodge. Panel only, and the Guests view (the total) and the Buildings view (the rows) subscribe it (no Demand). */
+/** The seats and people inside of every active own lodge. Panel only, and the Guests view (the total) and the Buildings view (the rows) subscribe it (no Demand). */
 export const lodgeSeats$: ValueBinding<readonly LodgeSeatRow[]> = bindValue<readonly LodgeSeatRow[]>(GROUP, BINDING.lodgeSeats, FALLBACK.lodgeSeats);
-/** Contract 32: the last re-emitted run (HubPanel moves the focus to the new entity). */
+/** The last re-emitted run (HubPanel moves the focus to the new entity). */
 export const runReplaced$: ValueBinding<RunReplaced> = bindValue<RunReplaced>(GROUP, BINDING.runReplaced, FALLBACK.runReplaced);
-/** Contract 98: the last world click on a trail. Not a panel binding: HubRoot reads it with the hub closed. */
+/** The last world click on a trail. Not a panel binding: HubRoot reads it with the hub closed. */
 export const worldPick$: ValueBinding<WorldPick> = bindValue<WorldPick>(GROUP, BINDING.worldPick, FALLBACK.worldPick);
-/** Contract 100: the Signs dock. Panel only (no Demand): the build strip reads it. */
+/** The Signs dock. Panel only (no Demand): the build strip reads it. */
 export const signTool$: ValueBinding<SignToolState> = bindValue<SignToolState>(GROUP, BINDING.signTool, FALLBACK.signTool);
-/** Contract 33 (70: the Trail tile): the option row (the Runs view shows it while the trail tool is open). */
+/** The option row (the Runs view shows it while the trail tool is open). */
 export const drawRun$: ValueBinding<DrawRun> = bindValue<DrawRun>(GROUP, BINDING.drawRun, FALLBACK.drawRun);
-/** Contract 93: the player's keys (the build dock's key hints). Panel only (no Demand). */
+/** The player's keys (the build dock's key hints). Panel only (no Demand). */
 export const keyHints$: ValueBinding<KeyHints> = bindValue<KeyHints>(GROUP, BINDING.keyHints, FALLBACK.keyHints);
 /** City-wide settings and session facts. Panel only. */
 export const city$: ValueBinding<CityStats> = bindValue<CityStats>(GROUP, BINDING.city, FALLBACK.city);
@@ -2257,23 +2257,23 @@ export const city$: ValueBinding<CityStats> = bindValue<CityStats>(GROUP, BINDIN
 export const pisteMap$: ValueBinding<boolean> = bindValue<boolean>(GROUP, BINDING.pisteMap, FALLBACK.pisteMap);
 /** A counter C# moves on each automatic area switch (selection rule 7). Panel only. */
 export const follow$: ValueBinding<number> = bindValue<number>(GROUP, BINDING.follow, FALLBACK.follow);
-/** The run grading (contract 44): GRADE_SCHEME. Not a panel binding (no Demand): names, markers and icons read it anywhere. */
+/** The run grading: GRADE_SCHEME. Not a panel binding (no Demand): names, markers and icons read it anywhere. */
 export const gradeScheme$: ValueBinding<number> = bindValue<number>(GROUP, BINDING.gradeScheme, FALLBACK.gradeScheme);
-/** The unit and slope choices (contract 46): UNITS bits, decoded by units.ts unpackUnits. Not a panel binding (no Demand). */
+/** The unit and slope choices: UNITS bits, decoded by units.ts unpackUnits. Not a panel binding (no Demand). */
 export const displayUnits$: ValueBinding<number> = bindValue<number>(GROUP, BINDING.displayUnits, FALLBACK.displayUnits);
 /** The monthly history of every live ski area. Panel only, and only the History view subscribes it (no Demand).
  *  C# builds and sends it only while observed. The triggers are a stored month, an area change, or the month in progress (at most every 5 s). */
 export const history$: ValueBinding<readonly HistoryArea[]> = bindValue<readonly HistoryArea[]>(GROUP, BINDING.history, FALLBACK.history);
-/** Contract 64: the shown area's lift riders. Panel only, and only the Lifts view subscribes it (no Demand). C# takes a snapshot
+/** The shown area's lift riders. Panel only, and only the Lifts view subscribes it (no Demand). C# takes a snapshot
  *  about twice a second while observed and pushes it when it changed. */
 export const liftRiders$: ValueBinding<LiftRidersState> = bindValue<LiftRidersState>(GROUP, BINDING.liftRiders, FALLBACK.liftRiders);
-/** Contract 66: the old-run conversion. Panel only, the panel subscribes it (no Demand). */
+/** The old-run conversion. Panel only, the panel subscribes it (no Demand). */
 export const convert$: ValueBinding<ConvertState> = bindValue<ConvertState>(GROUP, BINDING.convert, FALLBACK.convert);
-/** Contract 70: the trail map. Panel only, the map panel subscribes it; C# builds it only while open (and demands the stats). */
+/** The trail map. Panel only, the map panel subscribes it; C# builds it only while open (and demands the stats). */
 export const trailMap$: ValueBinding<TrailMapState> = bindValue<TrailMapState>(GROUP, BINDING.trailMap, FALLBACK.trailMap);
-/** Contract 76: today on the mountain, every area. Memory only; SkierFolds.tsx and TodayCard.tsx subscribe it. */
+/** Today on the mountain, every area. Memory only; SkierFolds.tsx and TodayCard.tsx subscribe it. */
 export const skiDay$: ValueBinding<SkiDayState> = bindValue<SkiDayState>(GROUP, BINDING.skiDay, FALLBACK.skiDay);
-/** Contract 76: the resident skier facts. Observing it runs the scan job; subscribe only where it shows. */
+/** The resident skier facts. Observing it runs the scan job; subscribe only where it shows. */
 export const residentSkiers$: ValueBinding<ResidentSkiersState> = bindValue<ResidentSkiersState>(GROUP, BINDING.residentSkiers, FALLBACK.residentSkiers);
 
 // ---- triggers -----------------------------------------------------------------------------------
@@ -2313,21 +2313,21 @@ export const hubTriggers = {
   quickRunsToggle: (): void => fire(TRIGGER.quickRunsToggle),
   /** A Quick runs knob, button or tree setting (QuickRunsToolSystem.HubSet). C# clamps every value. */
   quickRunsSet: (key: QuickRunsKey, value: number): void => fire(TRIGGER.quickRunsSet, key, Math.round(value)),
-  /** A plan sheet button (contract 41): buildAll, build (key = QuickRunsSheetRow.key), stop, clear. C# refuses a call it cannot take with a notice. */
+  /** A plan sheet button: buildAll, build (key = QuickRunsSheetRow.key), stop, clear. C# refuses a call it cannot take with a notice. */
   quickLiftsAct: (action: QuickLiftsAction, key: number): void => fire(TRIGGER.quickLiftsAct, action, Math.round(key)),
   /** The cat track tool's Delete mode. On: opens the tool if needed (C# TryActivate, then SetDeleteMode). Off: leaves the tool open. */
   setCatTrackDeleteMode: (on: boolean): void => fire(TRIGGER.setCatTrackDeleteMode, on),
-  /** The cat track tool's Ski way profile (contract 45). On: C# SetSkiWay(true), then opens the tool out of Delete mode. Off: the
+  /** The cat track tool's Ski way profile. On: C# SetSkiWay(true), then opens the tool out of Delete mode. Off: the
    *  standard track again, the tool stays as it is. */
   setCatTrackSkiWay: (on: boolean): void => fire(TRIGGER.setCatTrackSkiWay, on),
-  /** Contract 60: the slope overlay on / off. C# SkiSlopeOverlaySystem.RequestSet saves the options file and logs `SlopeOverlay: ON|off (hub)`. */
+  /** The slope overlay on / off. C# SkiSlopeOverlaySystem.RequestSet saves the options file and logs `SlopeOverlay: ON|off (hub)`. */
   setSlopeOverlay: (on: boolean): void => fire(TRIGGER.setSlopeOverlay, on),
   /** A run's prop spacing in meters. C# clamps to Off or 20..200 and re-places after its settle. Look only. */
   setRunGunSpacing: (run: Entity, meters: number): void => fire(TRIGGER.setRunGunSpacing, wire(run), Math.round(meters)),
   setRunLightSpacing: (run: Entity, meters: number): void => fire(TRIGGER.setRunLightSpacing, wire(run), Math.round(meters)),
-  /** Contract 32: Groomed on or off. C# re-emits the run under a new entity (runReplaced). */
+  /** Groomed on or off. C# re-emits the run under a new entity (runReplaced). */
   setRunGroomed: (run: Entity, groomed: boolean): void => fire(TRIGGER.setRunGroomed, wire(run), groomed),
-  /** Contract 70: the Trail tile's option row, each 0 / 1: "bowl" (the tool's mode), "groomed", "guns", "lights". */
+  /** The Trail tile's option row, each 0 / 1: "bowl" (the tool's mode), "groomed", "guns", "lights". */
   setDrawRun: (key: "bowl" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "create" | "cancel", value: number): void => fire(TRIGGER.setDrawRun, key, value),
   /** Tree density level, clamped 1..8 here and again in C#. */
   gladeSetLevel: (level: number): void => fire(TRIGGER.gladeSetLevel, clampGladeLevel(level)),
@@ -2371,7 +2371,7 @@ export const hubTriggers = {
   /** Set the season pass price in money (the Options setting SeasonPassPrice, 20-2,000 step 20). C# snaps and clamps it, saves the
    *  options file and sends it back in city$.passPrice. */
   setPassPrice: (price: number): void => fire(TRIGGER.setPassPrice, price),
-  /** Contract 62: the area's own day ticket. C# snaps it (0-200 step 5) and stores it on the sign. */
+  /** The area's own day ticket. C# snaps it (0-200 step 5) and stores it on the sign. */
   setAreaTicket: (sign: Entity, price: number): void => fire(TRIGGER.setAreaTicket, wire(sign), Math.round(price)),
   /** The area's own early pass price (20-2,000 step 20). It starts the area's own plan from the plan it has now. */
   setAreaPassEarly: (sign: Entity, price: number): void => fire(TRIGGER.setAreaPassEarly, wire(sign), Math.round(price)),
@@ -2382,7 +2382,7 @@ export const hubTriggers = {
   setAreaPassMonths: (sign: Entity, masks: number): void => fire(TRIGGER.setAreaPassMonths, wire(sign), Math.round(masks)),
   /** Back to the Options default: part 1 the ticket, 2 the pass plan (from the next season once this season's sale started). */
   setAreaUseDefault: (sign: Entity, part: 1 | 2): void => fire(TRIGGER.setAreaUseDefault, wire(sign), part),
-  /** Contract 64: list this lift's riders in liftRiders$ (a lift row's entity = its base station). Null = none (the view unmounts). */
+  /** List this lift's riders in liftRiders$ (a lift row's entity = its base station). Null = none (the view unmounts). */
   ridersOpen: (lift: Entity): void => fire(TRIGGER.ridersOpen, wire(lift)),
   /** Select a rider (RiderRow.entity): the game's citizen panel opens. C# refuses a creature that is gone. */
   selectRider: (creature: Entity): void => fire(TRIGGER.selectRider, wire(creature)),
@@ -2390,7 +2390,7 @@ export const hubTriggers = {
   followSkier: (lift: Entity): void => fire(TRIGGER.followSkier, wire(lift)),
   /** The Close lift check box of a lift (its base station). The choice goes into the custody core's close queue. */
   setLiftClosed: (lift: Entity, closed: boolean): void => fire(TRIGGER.setLiftClosed, wire(lift), closed),
-  /** Contract 66: show (true) or hide (false) the conversion card. C# draws the map preview only while it shows. */
+  /** Show (true) or hide (false) the conversion card. C# draws the map preview only while it shows. */
   convertCard: (open: boolean): void => fire(TRIGGER.convertCard, open),
   /** Convert the old runs (a backup save first; after a failed backup, without one). */
   convertRun: (): void => fire(TRIGGER.convertRun),
@@ -2398,11 +2398,11 @@ export const hubTriggers = {
   convertKeep: (): void => fire(TRIGGER.convertKeep),
   /** Undo conversion: the trails go, the old runs come back as they were. */
   convertUndo: (): void => fire(TRIGGER.convertUndo),
-  /** Contract 70: a trail's Snow guns on / off. C# queues TrailSystem.RequestFeatures (the one-time step billed there). */
+  /** A trail's Snow guns on / off. C# queues TrailSystem.RequestFeatures (the one-time step billed there). */
   setTrailGuns: (trail: Entity, on: boolean): void => fire(TRIGGER.setTrailGuns, wire(trail), on),
   /** A trail's Lights on / off (as setTrailGuns). */
   setTrailLights: (trail: Entity, on: boolean): void => fire(TRIGGER.setTrailLights, wire(trail), on),
-  /** Contract 71: a trail's generated signs on / off. C# queues TrailSystem.RequestFeatures on FlagSignsOff (free, undoable). */
+  /** A trail's generated signs on / off. C# queues TrailSystem.RequestFeatures on FlagSignsOff (free, undoable). */
   setTrailSigns: (trail: Entity, on: boolean): void => fire(TRIGGER.setTrailSigns, wire(trail), on),
   setTrailPark: (trail: Entity, on: boolean): void => fire(TRIGGER.setTrailPark, wire(trail), on),
   editParkFeatures: (trail: Entity): void => fire(TRIGGER.editParkFeatures, wire(trail)),
@@ -2412,24 +2412,24 @@ export const hubTriggers = {
   deleteTrail: (trail: Entity): void => fire(TRIGGER.deleteTrail, wire(trail)),
   /** Edit a trail: C# opens the trail tool in the trail's mode and flies to it; again closes the tool. */
   editTrail: (trail: Entity): void => fire(TRIGGER.editTrail, wire(trail)),
-  /** Contract 94: a lift's Edit. C# opens THE lift tool for the row's lift type (the lift-line tile's entry: its first step
+  /** A lift's Edit. C# opens THE lift tool for the row's lift type (the lift-line tile's entry: its first step
    *  is the section redo) and flies to the lift as focusLift. Closing it again is liftLineToggle. */
   editLift: (lift: Entity, top: Entity): void => fire(TRIGGER.editLift, wire(lift), wire(top)),
-  /** Contract 94: a trail's Closed check. C# queues TrailSystem.RequestClosed (FlagClosed only: free, undoable) and answers by pushing
+  /** A trail's Closed check. C# queues TrailSystem.RequestClosed (FlagClosed only: free, undoable) and answers by pushing
    *  RunRow.closed. */
   setTrailClosed: (trail: Entity, closed: boolean): void => fire(TRIGGER.setTrailClosed, wire(trail), closed),
-  /** Contract 100: arm the vanilla object tool with a sign kind (SignToolState.kinds). The active kind again or "" stops (the
+  /** Arm the vanilla object tool with a sign kind (SignToolState.kinds). The active kind again or "" stops (the
    *  default tool). C# answers through signTool$.active. */
   placeSign: (id: string): void => fire(TRIGGER.placeSign, id),
   /** Open (true) or close (false) the trail map. C# owns the value (trailMap$.open). */
   trailMapOpen: (open: boolean): void => fire(TRIGGER.trailMapOpen, open),
-  /** Contract 74: the relief image did not show. C# logs one line and sends "" for the rest of the load: the map draws its cells. */
+  /** The relief image did not show. C# logs one line and sends "" for the rest of the load: the map draws its cells. */
   trailMapReliefFailed: (): void => fire(TRIGGER.trailMapReliefFailed),
-  /** Contract 78: the map's view (TRAIL_MAP_VIEW). C# owns the value (trailMap$.view). */
+  /** The map's view (TRAIL_MAP_VIEW). C# owns the value (trailMap$.view). */
   trailMapView: (view: number): void => fire(TRIGGER.trailMapView, view),
-  /** Contract 78: the panorama image did not show. C# logs one line and switches the map to Plan for the rest of the load. */
+  /** The panorama image did not show. C# logs one line and switches the map to Plan for the rest of the load. */
   trailMapPanoFailed: (): void => fire(TRIGGER.trailMapPanoFailed),
-  /** Contract 81: save the map as a PNG in the game's Screenshots folder (TRAIL_MAP_EXPORT_SIZE; labels false = the painting only).
+  /** Save the map as a PNG in the game's Screenshots folder (TRAIL_MAP_EXPORT_SIZE; labels false = the painting only).
    *  C# reports through trailMap$.exportState / exportFile / exportFail; a second press while one is saving does nothing. */
   trailMapExport: (size: number, labels: boolean): void => fire(TRIGGER.trailMapExport, size, labels),
 } as const;

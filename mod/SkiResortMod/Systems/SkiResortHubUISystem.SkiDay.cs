@@ -1,4 +1,4 @@
-// SkiResortHubUISystem, the day ledger's bindings (contract 76). Data only: the
+// SkiResortHubUISystem, the day ledger's bindings. Data only: the
 // hub's "Skiers today" and "Residents on skis" folds, the rider level mark and "Today on the mountain" draw them.
 //   `skiDay` (bindings.ts SkiDayState): every ski area's ledger day from SkiResortDaySystem (memory only): skiers by level, snowboarders,
 //            residents / tourists, "no trail at their level", the missing line's level, lift rides, vertical skied, lessons, levels
@@ -340,11 +340,11 @@ namespace SkiResortMod.Systems
                 writer.Write((int)ev.Kind);
                 writer.PropertyName("minute");
                 writer.Write(ev.Minute);
-                writer.PropertyName("count");   // contract 88: the event's number N, 0 for the older kinds
+                writer.PropertyName("count");   // the event's number N, 0 for the older kinds
                 writer.Write(ev.Count);
-                writer.PropertyName("total");   // contract 92: the second number M (PatrolSweep: open trails), 0 for the other kinds
+                writer.PropertyName("total");   // the second number M (PatrolSweep: open trails), 0 for the other kinds
                 writer.Write(ev.Total);
-                writer.PropertyName("extra");   // contract 97: the third number (PatrolSweep: patrol staff called in from home), 0 for the other kinds
+                writer.PropertyName("extra");   // the third number (PatrolSweep: patrol staff called in from home), 0 for the other kinds
                 writer.Write(ev.Extra);
                 writer.PropertyName("subject");
                 UnityWriters.Write(writer, subject);
@@ -360,7 +360,7 @@ namespace SkiResortMod.Systems
             writer.TypeEnd();
         }
 
-        /// <summary>Contract 92: ResortLive.cutOffRoad, the street's label (a custom name or the vanilla street name), "" for none.</summary>
+        /// <summary>ResortLive.cutOffRoad, the street's label (a custom name or the vanilla street name), "" for none.</summary>
         private string CutOffRoadName(Entity road) =>
             road != Entity.Null && EntityManager.Exists(road) ? m_NameSystem.GetRenderedLabelName(road) ?? "" : "";
 

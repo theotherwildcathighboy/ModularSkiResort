@@ -1,11 +1,11 @@
 /*
- * src/hub/MergeCard.tsx - the merge card beside the game's selected-info panel (contract 35), for a merged building or one that could be
+ * src/hub/MergeCard.tsx - the merge card beside the game's selected-info panel, for a merged building or one that could be
  * merged. It is always mounted at the "Game" hook, like the Ski Bus card. So it reads only mergeCard$, never a panel binding.
  * The tier rows pick a tier the lot allows. Each row shows that tier's one-time fee (charge[t]), none on the current tier. A tier the lot
- * cannot take has no row. A fee the city cannot pay now (MergeCardState.affordMask, contract 53) shows in the warning color, and the Merge
+ * cannot take has no row. A fee the city cannot pay now (MergeCardState.affordMask) shows in the warning color, and the Merge
  * button is off while the chosen tier is such a one. The button fires mergeBuilding. C# charges at once and says the outcome on the next push.
  * Its fees, states and refusals are C#'s numbers (SkiMergeSystem, MergeRules). The card decides nothing.
- * Contract 37: the title's tooltip holds what merging does and the fee rule.
+ * The title's tooltip holds what merging does and the fee rule.
  * Merge / unmerge are the hub's action buttons.
  * An unmerged building's status line says whether it is near enough to the runs and lifts to count (MergeCardState.near),
  * before the player pays. With no run outline and no lift station anywhere (MergeCardState.geometry false) nothing can be near: the card says

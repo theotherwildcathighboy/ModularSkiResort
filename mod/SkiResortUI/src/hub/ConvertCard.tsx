@@ -1,5 +1,5 @@
 /*
- * src/hub/ConvertCard.tsx - the old-run conversion (contract 66).
+ * src/hub/ConvertCard.tsx - the old-run conversion.
  * A save from an older version holds painted runs. C# (TrailConvertSystem) plans each one as trails or a bowl, writes a backup save on
  * Convert, then keeps the old runs out of service until Keep trails or Undo conversion. This file only shows C#'s state (convert$):
  * - ConvertCard: in place of the panel body while convert$.open. Its phases: Preparing (progress), Offer (the totals, the runs that need

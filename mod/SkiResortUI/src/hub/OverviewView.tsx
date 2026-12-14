@@ -11,8 +11,8 @@
  * longest run, complete lifts by type, uphill capacity, snowmaking share, lit runs (hubRules.mountainFacts over the area's rows).
  * Fixed heights only, so a value change never changes layout. Panel file: subscribes resorts$, selectedResort$, resortLive$, runs$, lifts$,
  * problems$, city$.
- * Contract 95: the Merged buildings fold moved to the Buildings view (one list of own and merged buildings).
- * Contract 51: SyncLine / SyncCard subscribe sync$; the card replaces the sections while
+ * The Merged buildings fold moved to the Buildings view (one list of own and merged buildings).
+ * SyncLine / SyncCard subscribe sync$; the card replaces the sections while
  * syncCardOpen$ is on.
  */
 import { useEffect } from "react";
@@ -293,7 +293,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, waiting, t }: {
   const why = closedWhy(l, waiting);   // why the resort closed the school and the lodges (the status line's reading)
   const schoolFlag = schoolFlagOf(schoolNow, why);
   const lk = lodgesClosedKey(why);   // the closed lodges line (its HUB_FMT entry below)
-  // The missing lines (icon scheme, contract 40): one caution line under a row's rule, only while something is missing. Every number is C#'s.
+  // The missing lines (icon scheme): one caution line under a row's rule, only while something is missing. Every number is C#'s.
   const schoolMiss = schoolMissingOf(schoolNow);
   const needs = varietyMissing(l);
   const vShort = verticalShort(l);
@@ -415,7 +415,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, waiting, t }: {
           vShort >= 0 && <IconText key="m" entry={HUB_FMT.receiptMissingVertical} args={{ M: numArg(vShort, Unit.Height) }} line missing />,
         ]} />} />
       {/* (critics: "546 counts as +93.5" read as jargon, the group total smaller than its rows): the terms' raw sum as its own row,
-          then what it adds after diminishing returns (K x sqrt, the fold's own total). Both numbers are C#'s (terrainSum, contract 77).
+          then what it adds after diminishing returns (K x sqrt, the fold's own total). Both numbers are C#'s (terrainSum).
           The step is a factor in the operator column ("× 17%"), so Sum 550 -> +93.8 reads as the equation it is */}
       {l && l.terrainSum > 0 && l.terrain >= 0 && (
         <>
@@ -568,7 +568,7 @@ export function OverviewView(): JSX.Element {
   const areaLifts = liftsOf(lifts, sign);
   const unrateable = unrateableCount(areaRuns);
 
-  if (syncOpen) return <SyncCard sign={sign} />;   // contract 51: in place of the sections
+  if (syncOpen) return <SyncCard sign={sign} />;   // in place of the sections
   if (unlinked) {
     return (
       <>

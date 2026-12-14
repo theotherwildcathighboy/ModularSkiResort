@@ -96,7 +96,7 @@ function SkiDayLineText({ l, t, trip, tripName }: { l: ResortLive | null; t: Tra
     case "noLodge": return <>{t(HUB_LOC.skiDaysNoLodge)}</>;
     case "night": return <>{t(HUB_LOC.skiDaysNight)}</>;
     case "full": return <>{t(HUB_LOC.skiDaysFull)}</>;
-    // contract 92: avalanche debris on the area's road, with the street when C# knows it
+    // avalanche debris on the area's road, with the street when C# knows it
     case "cutOff": return l && l.cutOffRoad ? <LocText entry={HUB_FMT.skiDaysCutOff} args={{ ROAD: l.cutOffRoad }} /> : <>{t(HUB_LOC.skiDaysCutOffNoRoad)}</>;
     case "roomRuns": return <LocText entry={HUB_FMT.skiDaysRoomRuns} args={{ N }} />;
     case "roomLodges": return <LocText entry={HUB_FMT.skiDaysRoomLodges} args={{ N }} />;
@@ -154,7 +154,7 @@ function TripPlannerNoteText({ note, name, t }: { note: TripPlannerNote; name: s
   }
 }
 
-/* The area's car spaces, each counted once (contract 86: a lot near two lodges is not counted twice). It
+/* The area's car spaces, each counted once (a lot near two lodges is not counted twice). It
  * shows "–" while none is counted yet (areaSpaces -1). */
 function parkingTotal(rows: readonly LodgeParkingRow[]): JSX.Element | string {
   const known = rows.find((r) => r.areaSpaces >= 0);

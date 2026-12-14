@@ -1,5 +1,5 @@
 /*
- * src/hub/BuildingsView.tsx - contract 95: the Buildings view, one list of
+ * src/hub/BuildingsView.tsx - the Buildings view, one list of
  * every building of the shown ski area (or of none, in the Not linked view), in C#'s order: our lodges, merged lodges, the school, patrol huts
  * and HQs, the bus depot (BuildingRow, buildings$).
  * A row: the building's card (a merged one: the merge glyph card), its name (the player's name, else the building word, numbered while the area

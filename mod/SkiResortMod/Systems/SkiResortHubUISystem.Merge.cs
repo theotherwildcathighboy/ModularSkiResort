@@ -1,17 +1,17 @@
-// SkiResortHubUISystem, merged buildings (contract 35, MergeRules header). The merge card beside the game's selected-info panel follows the
+// SkiResortHubUISystem, merged buildings (MergeRules header). The merge card beside the game's selected-info panel follows the
 // selection like the Ski Bus card. It shows for a merged building, or for a building that could be merged (or is too small),
 // while the city has a ski area. The card's buttons are the triggers mergeBuilding (entity, tier) and unmergeBuilding (entity).
 // SkiMergeSystem does the work. The Overview's "Merged buildings" fold reads `mergedLodges`: one row per merged building of the selected
 // area, any state.
-// Contract 36: the fold's overlay chip fires armMergeOverlay (bool). `mergeOverlay` says whether SkiMergeOverlaySystem is armed and how many
+// The fold's overlay chip fires armMergeOverlay (bool). `mergeOverlay` says whether SkiMergeOverlaySystem is armed and how many
 // buildings it tints (green: a tier fits, gray: lot too small).
-// Contract 37: the card says, before a merge, whether the building is Near: within SlopesideMaxM of any area's runs or lift stations
+// The card says, before a merge, whether the building is Near: within SlopesideMaxM of any area's runs or lift stations
 // (the overlay's test SkiResortAttractivenessSystem.NearAnySlopeside). So a player sees before paying that it would not count.
 // The Buildings tab's Mergeable buildings toggle and the fold's chip both fire armMergeOverlay.
-// Contract 39: the card and the overlay state also say whether any ski area has a run outline or a lift station (Geometry, TryGetSlopesideBounds)
+// The card and the overlay state also say whether any ski area has a run outline or a lift station (Geometry, TryGetSlopesideBounds)
 // and the reach in meters (ReachM = SlopesideMaxM). With none, nothing can be Near: the card warns and its Merge button is off, and the
 // overlay chip says there is nothing to outline.
-// Contract 53: the card shows beside the game's selected-info panel only while the hub is open, the overlay is armed, or the building is
+// The card shows beside the game's selected-info panel only while the hub is open, the overlay is armed, or the building is
 // merged. AffordMask says which tiers the city can pay now.
 // Engine notes: EngineNotes/SkiMergeSystem.md
 
@@ -31,11 +31,11 @@ namespace SkiResortMod.Systems
 
         /// <summary>bindings.ts MergeCardState. Tier -1 = not merged. AllowedMask: bit t = tier t fits the lot (MergeRules.AllowedMask).
         /// Refusal / State / Outcome: MergeRules.Refusal, MergeRules.State, SkiMergeSystem.Outcome numbers. Charge[t]: what merging (or
-        /// changing) to tier t costs now. Monthly[t]: its monthly fee. Near (contract 37): within SkiDayRules.SlopesideMaxM of any area's run
+        /// changing) to tier t costs now. Monthly[t]: its monthly fee. Near: within SkiDayRules.SlopesideMaxM of any area's run
         /// outline or lift station now (NearAnySlopeside, the last recompute's geometry). For a merged building, the State says it.
-        /// Geometry (contract 39): some ski area has a run outline or a lift station (TryGetSlopesideBounds). ReachM (contract 39):
+        /// Geometry: some ski area has a run outline or a lift station (TryGetSlopesideBounds). ReachM:
         /// SkiDayRules.SlopesideMaxM in whole meters, for the card's "no runs or lift stations yet" warning.
-        /// AffordMask (contract 53): bit t = the city can pay Charge[t] now (PlayerMoney). The card turns the fee red and the button off when
+        /// AffordMask: bit t = the city can pay Charge[t] now (PlayerMoney). The card turns the fee red and the button off when
         /// the chosen tier is not payable.</summary>
         public struct HubMergeCardState : IJsonWritable, IEquatable<HubMergeCardState>
         {
@@ -139,7 +139,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>bindings.ts MergeOverlayState (contract 36). Geometry and ReachM (contract 39) are the card's: with no run outline and no lift
+        /// <summary>bindings.ts MergeOverlayState. Geometry and ReachM are the card's: with no run outline and no lift
         /// station the overlay scans nothing, and the hub says so.</summary>
         public struct HubMergeOverlay : IJsonWritable, IEquatable<HubMergeOverlay>
         {
@@ -173,9 +173,9 @@ namespace SkiResortMod.Systems
             public override int GetHashCode() => (Armed ? 1 : 0) ^ (Allowed * 397) ^ (TooSmall * 7919) ^ (Geometry ? 104729 : 0);
         }
 
-        private ValueBinding<HubMergeOverlay> m_MergeOverlayBinding;   // contract 36: panel binding, no Demand
+        private ValueBinding<HubMergeOverlay> m_MergeOverlayBinding;   // panel binding, no Demand
         private SkiMergeOverlaySystem m_MergeOverlay;
-        private ValueBinding<HubMergeCardState> m_MergeCard;   // contract 35: always observed. A compare per frame until a building is selected
+        private ValueBinding<HubMergeCardState> m_MergeCard;   // always observed. A compare per frame until a building is selected
         private RawValueBinding m_Merged;
         private SkiMergeSystem m_Merge;
         private Entity m_MergeCardSelected, m_MergeCardBuilding;
@@ -400,7 +400,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The merged rows, rebuilt when the merged views moved (or on the merge card's refresh tick for names and fees). Called
-        /// by `mergedLodges` and, contract 95, by `buildings` (its merged rows are these): the second call in one frame finds them current.</summary>
+        /// by `mergedLodges` and, by `buildings` (its merged rows are these): the second call in one frame finds them current.</summary>
         private void RefreshMergedRows()
         {
             int revision = m_Attractiveness.MergedRevision;

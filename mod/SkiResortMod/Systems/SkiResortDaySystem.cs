@@ -16,7 +16,7 @@
 //   Detectors every pass (GameSimulation, interval 512 = about 8.5 s at 1x): lift power (NoPower / PowerBack), lift completion (NewLift),
 //             trail open state without the player's Close (TrailThin / TrailBack), powder (SkiDaySystem's area powder). Debounced
 //             (SkiResortDayRules.Step). Hourly: "groomed last night" (SkiTrailSnow groom stamps) and the summit's new snow (snow report).
-//   Hub       SkiResortHubUISystem.SkiDay.cs reads Revision / CopyAreaSigns / TryGetArea for the `skiDay` binding (contract 76).
+//   Hub       SkiResortHubUISystem.SkiDay.cs reads Revision / CopyAreaSigns / TryGetArea for the `skiDay` binding.
 // Logs: "Day [ledger] armed" once per load, "Day [ledger] first ..." once per kind and load, one "Day [ledger] day ended" line per area at a
 // roll, "Day [cost]" (pass max / p99, hook calls and time) at each roll, "!!!" once on an exception (the ledger is off until the next load).
 

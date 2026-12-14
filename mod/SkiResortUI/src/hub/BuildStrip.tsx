@@ -14,7 +14,7 @@
  *   row last at the panel's bottom edge, so opening, closing or starting a tool never moves the families or the status row.
  * A tool that engages (a tile, a key, the Start card) opens the build half on its family with the dock; a tool that ends leaves it open on
  * the family's tiles. The ok panel adds the tool tiles: Trees and Planner in Trails (buildItems TRAILS_ORDER), Merge in Lodges (the merge
- * overlay is a tool), Signs in Safety (contract 100: the game's object tool with one of our sign props; its dock picks the kind).
+ * overlay is a tool), Signs in Safety (the game's object tool with one of our sign props; its dock picks the kind).
  * the Lifts family draws Base / Top / Lift line of ONE lift type (hubRules.liftTileType: the lit one, else the type
  * last started, else the first complete type); the dock's Type row switches it (locked while a line is drawn). The Bowl tile is gone (a Mode
  * chip of the trail tool). The sign has no tile (the area list's "New ski area" row and the Start card launch it).
@@ -438,7 +438,7 @@ export function OkFooter(): JSX.Element {
   const live = useValue(resortLive$);
   const problems = useValue(problems$);
   const follow = useValue(follow$);
-  const mergeOverlay = useValue(mergeOverlay$);   // contract 37: the merge toggle's on state and the legend's counts
+  const mergeOverlay = useValue(mergeOverlay$);   // the merge toggle's on state and the legend's counts
   const glade = useValue(glade$);
   const quick = useValue(quickRuns$);
   const liftLine = useValue(liftLine$);
@@ -448,7 +448,7 @@ export function OkFooter(): JSX.Element {
   const keys = useValue(keyHints$);
   const slope = useValue(slopeOverlay$);
   const eu = useValue(gradeScheme$) === GRADE_SCHEME.European;
-  const signs = useValue(signTool$);   // contract 100: the Signs tile and dock
+  const signs = useValue(signTool$);   // the Signs tile and dock
   const [noticeOn, setNoticeOn] = useState(false);
   const baseline = useRef(follow);
 

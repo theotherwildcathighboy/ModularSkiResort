@@ -1,15 +1,15 @@
 /*
- * src/hub/LiftRiders.tsx - contract 64: the riders of the Lifts view. Real citizens ride our lifts in custody (C# SkiRiderSystem).
+ * src/hub/LiftRiders.tsx - the riders of the Lifts view. Real citizens ride our lifts in custody (C# SkiRiderSystem).
  * LiftRiderRows: the picked lift's rows in the view's context area (one context area, nothing when idle: the Runs view's idiom).
  *   - Close lift: a check box (an on / off feature is a ToggleAct, DESIGN-SYSTEM.md). C# owns the value (LiftRiderCount.closed, the saved
  *     SkiLiftService choice): a click sends !closed, and C# answers by pushing it. Its right end says Closing (caution: skiers still
  *     ride to the top) or Closed (LIFT_SERVICE), in a fixed-width cell. The tooltip adds the line's fate and, when 2 or more lifts load at
  *     the base station (LQ6), that the choice closes all of them. Drawn only for a complete lift with a base station.
- *   - Edit (contract 94): at the right end of the same row, on every picked lift. It opens THE lift tool on
+ *   - Edit: at the right end of the same row, on every picked lift. It opens THE lift tool on
  *     this lift (editLift: the lift-line tile's entry, whose first step is the section redo) and the camera flies there. It is lit while
  *     that tool is on from this Edit, and a click then closes it (liftLineToggle). LiftsView owns the state (LiftEdit). A picked lift that
  *     C# lists no count for (no base station, or the riders off) shows this row alone (LiftEditRow).
- *   - Riding, Skiing, In line, On the way, Wait: five data rows (DayCounts: on the carriers, on a run after the lift (contract 65),
+ *   - Riding, Skiing, In line, On the way, Wait: five data rows (DayCounts: on the carriers, on a run after the lift,
  *     standing in line + held, walking or back down hidden). The wait is C#'s (LiftRiderRules: line x 3600 / capacity, the ride time's clock); a wait
  *     longer than the ride carries the warning flag (LIFT_WAIT.Long: the lift limits the skiers it serves).
  *   - Up to RIDER_LIST_MAX rider names in fixed slots, then one "{N} more riders" slot. The slots keep their height when riders come and go,
@@ -21,7 +21,7 @@
  *   - A summer tram carries sightseers (hubRules.liftRidersSightseeing): no Skiing row, the foot button reads "Follow a rider". A closed
  *     lift's walkers already out of their lodge read "Still on the way" (hubRules.liftStillOnWay; C# keeps the others inside).
  * The names are the game's Name shape (RiderRow.name), rendered by LocalizedEntityName as vanilla's citizen lists do.
- * A level mark before each name (RiderRow.level, contract 76) and a slot tooltip with the level and the board.
+ * A level mark before each name (RiderRow.level) and a slot tooltip with the level and the board.
  * Panel file (gate R11): LiftsView passes liftRiders$ in; nothing here subscribes.
  */
 import { memo, useMemo } from "react";

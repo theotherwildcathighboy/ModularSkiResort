@@ -1,24 +1,24 @@
-// SkiResortHubUISystem.TrailMap.cs - the hub's trail map (contract 70).
+// SkiResortHubUISystem.TrailMap.cs - the hub's trail map.
 // Binding `trailMap` (bindings.ts TrailMapState, one shape: every field, every time): open (C# owns it, so a harness scenario can show it),
 // ready, the box (minX, minZ, sizeM: the square the map shows, TrailMapRules.Box), the hillshade (grid cells per side, shade: one digit per
 // cell from the north edge), trails (the selected area's runs: a corridor trail as its simplified spine, a bowl and a 1.0.x run area as
 // their outline loop; name, band and grade for the NA / European color, kind, open state, thin and icy stretches along a spine in
-// permille), lifts (base and top in map units, status), spots (contract 73: the spot heights, TrailMapRules.PickSpots over the
+// permille), lifts (base and top in map units, status), spots (the spot heights, TrailMapRules.PickSpots over the
 // summit in the box, the lowest lift base and the lift tops highest first, each in map units with its height in m and kind) and more (rows
-// past the caps). The shade is one base-36 character per cell since contract 73 (TrailMapRules.Shade: tone x bands + band).
-// Contract 74: relief = the live:// URL of TrailMapReliefSystem's texture of this box ("" while it has none: the UI draws the cells);
+// past the caps). The shade is one base-36 character per cell (TrailMapRules.Shade: tone x bands + band).
+// Relief = the live:// URL of TrailMapReliefSystem's texture of this box ("" while it has none: the UI draws the cells);
 // the hub asks for it whenever the box moves or the map opens (trees and water may have changed). Trigger trailMapReliefFailed: the UI
 // could not show the image (error or no load in time); the relief system logs one line and the cells draw for the rest of the load.
-// Contract 75: relief is the URL while the relief is on (not only when the texture holds this box); reliefMinX / reliefMinZ /
+// Relief is the URL while the relief is on (not only when the texture holds this box); reliefMinX / reliefMinZ /
 // reliefSizeM = the box the texture holds (size 0 before the first build: the UI draws plain paper), so the UI places the image by its own
 // box and a box change shows the old image in place until the new one lands (no flash of the cells fallback); reliefLayers = what it draws
 // for the legend (1 forest, 2 water). The hub polls the relief system before it writes, so the upload and its box reach the UI together.
-// Contract 78: view (0 Plan, the default each load; 1 Panorama, trigger trailMapView), pano = the live:// URL of
+// View (0 Plan, the default each load; 1 Panorama, trigger trailMapView), pano = the live:// URL of
 // PanoramaSystem's painted view while one is shown ("" otherwise: the UI shows Plan), panoState (bindings.ts TRAIL_MAP_PANO_STATE),
 // panoLines (per trail and lift of the shown build: kind, index, name, band, entity, pts = x, y, flags triples in map units over the
 // image) and panoSpots (summit and base: kind, x, y, m, visible). The UI places the text on them (the lines are baked into the image).
 // Trigger trailMapPanoFailed: the UI could not show the image; the panorama turns off for this load and the map shows Plan.
-// Contract 85 (SkiResortHubUISystem.TrailMapPlaces.cs): places (the Plan's merged place rows), panoPlaces (the panel's rows of the
+// Places (the Plan's merged place rows), panoPlaces (the panel's rows of the
 // shown build), lotSpaces / streetSpaces (the area's parking). The map signature holds the grading scheme and the unit setting.
 // Trigger trailMapOpen(bool). Labels on the map send the existing focusRun / focusLift. The map closes with the hub.
 // Built only while open and observed: on a stats or trail change, at most every RebuildFrames; the hillshade only when the box moved.
@@ -77,7 +77,7 @@ namespace SkiResortMod.Systems
         private float m_ShadeSize = float.NaN;
         /// <summary>The summit in the box from the shade's heights (x, z, height; NaN height = none), rebuilt with the shade.</summary>
         private float3 m_MapPeak = new float3(0f, 0f, float.NaN);
-        /// <summary>Contract 79: the area's summit and base for the map's stats (m): the highest and lowest point of its trails and lift
+        /// <summary>The area's summit and base for the map's stats (m): the highest and lowest point of its trails and lift
         /// stations (NaN without any).</summary>
         private float m_MapTopM = float.NaN, m_MapLowM = float.NaN;
         /// <summary>where the area's summit and base values are measured on the map: the highest and the lowest point of its piste
@@ -113,7 +113,7 @@ namespace SkiResortMod.Systems
 
         private TrailMapReliefSystem Relief => m_Relief ?? (m_Relief = World.GetExistingSystemManaged<TrailMapReliefSystem>());
 
-        /// <summary>Contract 78: the map view (bindings.ts TRAIL_MAP_VIEW): Plan (the default each load) or Panorama. Never saved. Contract 91
+        /// <summary>The map view (bindings.ts TRAIL_MAP_VIEW): Plan (the default each load) or Panorama. Never saved.
         /// Back side: the panorama of the area's back set only (BackSideKeeper: tied to the area, dropped on another area or a
         /// free, refreshed on new geometry), offered while this area's last Panorama build found a back side (panoBack). The written view is
         /// the drawn one: Back only while the Back side of this area is on screen.</summary>
@@ -157,7 +157,7 @@ namespace SkiResortMod.Systems
 
         private void OnTrailMapOpen(bool open) => Trigger("trailMapOpen", new Request { Kind = RequestKind.TrailMapOpen, Bool = open });
 
-        /// <summary>Contract 74: the map's relief image failed in the UI.</summary>
+        /// <summary>The map's relief image failed in the UI.</summary>
         private void OnTrailMapReliefFailed() => Trigger("trailMapReliefFailed", new Request { Kind = RequestKind.TrailMapReliefFailed });
 
         private void ApplyTrailMapReliefFailed(string source)
@@ -177,7 +177,7 @@ namespace SkiResortMod.Systems
             m_TrailMapOpen = open;
             m_MapSignature = long.MinValue;   // rebuild at the next push
             m_MapReliefForce |= open;         // a fresh relief (trees, water) each time the map opens
-            m_MapPanoForce |= open;           // contract 78: a fresh panorama each time the map opens in Panorama
+            m_MapPanoForce |= open;           // a fresh panorama each time the map opens in Panorama
             if (!open)
                 Panorama?.Release();
             Mod.Log.Info($"Hub [trail map] {(open ? "open" : "closed")} ({source})");
@@ -233,7 +233,7 @@ namespace SkiResortMod.Systems
                 if (m_MapWasActive)
                     m_TrailMapBinding.Update();
             }
-            // contract 78: the panorama the same way (a build shown, being painted, or off for this load)
+            // the panorama the same way (a build shown, being painted, or off for this load)
             PanoramaSystem pano = Panorama;
             pano?.Poll();
             pano?.KeepPlaces();   // the places scan refreshes while the map is open
@@ -252,7 +252,7 @@ namespace SkiResortMod.Systems
                 if (m_MapWasActive)
                     m_TrailMapBinding.Update();
             }
-            // contract 81: the picture export's status (saving, saved, failed)
+            // the picture export's status (saving, saved, failed)
             if (TrailMapExportChanged() && m_MapWasActive)
                 m_TrailMapBinding.Update();
             // long: m_MapBuiltFrame starts at int.MinValue, and the int difference overflowed to a negative number, so a map opened while the
@@ -379,7 +379,7 @@ namespace SkiResortMod.Systems
                 mt.Number = r.Number;
                 mt.DefaultName = r.DefaultName;
                 mt.ParkSize = r.Park ? r.ParkSize : 0;   // 
-                // contract 94: a trail the player closed draws closed (hollow), whatever its snow says
+                // a trail the player closed draws closed (hollow), whatever its snow says
                 mt.OpenState = r.Closed ? (int)RunOpenState.Closed : live.Entity == r.Entity ? live.OpenState : -1;
                 float2[] geom = m_MapGeom[t];
                 TrailMapRules.Simplify(geom, tol, TrailMapRules.MaxPointsPerTrail, m_MapKeep);
@@ -496,13 +496,13 @@ namespace SkiResortMod.Systems
             // 4b) the relief texture of this box: built off the main frame by TrailMapReliefSystem; the cells stay the fallback
             Relief?.Request(m_MapMin, m_MapSize, m_MapRange.x, m_MapRange.y, m_MapReliefForce);
             m_MapReliefForce = false;
-            // 4c) contract 78: the painted panorama of the same trails and lifts (PanoramaSystem; rebuilt only when they or the box changed)
+            // 4c) the painted panorama of the same trails and lifts (PanoramaSystem; rebuilt only when they or the box changed)
             if (m_MapView != MapViewPlan && Panorama != null)
             {
                 PanoramaSystem pano = Panorama;
                 pano.BeginInput();
                 bool eu = DisplayState.Scheme == GradeScheme.European;   // the line ink follows the marks' grading scheme
-                // contract 91: the whole area goes in; the Back side view paints the area's back set (the
+                // the whole area goes in; the Back side view paints the area's back set (the
                 // panorama keeps it per area and refreshes it on new geometry). Another area drops the last one's set: the Back side view
                 // turns to Panorama (the new area's own set comes with its main build).
                 long areaKey = PanoramaSystem.KeyOf(area);
@@ -637,7 +637,7 @@ namespace SkiResortMod.Systems
             writer.Write(Fin(reliefOn ? reliefSys.ShownSize : 0f));
             writer.PropertyName("reliefLayers");
             writer.Write(reliefOn ? reliefSys.Layers : 0);
-            // contract 78: the panorama view (one shape: every field, every time; empty arrays and "" in Plan or before the first build)
+            // the panorama view (one shape: every field, every time; empty arrays and "" in Plan or before the first build)
             PanoramaSystem panoShown = ShownPanorama(ready);
             // the drawn view: Back only while the shown build is the Back side of this area (the chip never says
             // "Back side" over the whole panorama or another area's)
@@ -648,22 +648,22 @@ namespace SkiResortMod.Systems
             writer.Write(panoShown != null ? panoShown.Url : "");
             writer.PropertyName("panoState");
             writer.Write(PanoramaStateOf(ready));
-            writer.PropertyName("panoAzDeg");   // contract 79: the compass
+            writer.PropertyName("panoAzDeg");   // the compass
             writer.Write(Fin(panoShown != null ? panoShown.ShownAzDeg : 0f));
-            writer.PropertyName("panoBack");   // contract 91: this area's last Panorama build found a back side (the Back side chip shows)
+            writer.PropertyName("panoBack");   // this area's last Panorama build found a back side (the Back side chip shows)
             writer.Write(ready && m_MapSize > 0f && Panorama != null && Panorama.HasBackSide(areaKey));
-            writer.PropertyName("summitM");   // contract 79: the area's summit, the hub's Mountain value (one definition, meters, -1 = none)
+            writer.PropertyName("summitM");   // the area's summit, the hub's Mountain value (one definition, meters, -1 = none)
             writer.Write(ready && !float.IsNaN(m_MapTopM) ? Fin(m_MapTopM) : -1f);
             writer.PropertyName("baseM");
-            writer.Write(ready && !float.IsNaN(m_MapBaseM) ? Fin(m_MapBaseM) : -1f);   // contract 83: the base area (not the lowest trail point)
+            writer.Write(ready && !float.IsNaN(m_MapBaseM) ? Fin(m_MapBaseM) : -1f);   // the base area (not the lowest trail point)
             writer.PropertyName("panoLines");
             WritePanoLines(writer, panoShown);
             writer.PropertyName("panoSpots");
             WritePanoSpots(writer, panoShown);
-            // contract 87: Options "Trail numbers" (the Plan and panorama labels put the number before the name while it is on)
+            // Options "Trail numbers" (the Plan and panorama labels put the number before the name while it is on)
             writer.PropertyName("numbersOn");
             writer.Write(Mod.Settings == null || Mod.Settings.ShowTrailNumbers);
-            // contract 85: the places rows (Plan: the box's map units; panel: the shown build's visible rows) and the parking totals
+            // the places rows (Plan: the box's map units; panel: the shown build's visible rows) and the parking totals
             writer.PropertyName("places");
             WritePlaceRows(writer, ready ? m_MapPlaceRows : null);
             writer.PropertyName("panoPlaces");
@@ -672,7 +672,7 @@ namespace SkiResortMod.Systems
             writer.Write(ready ? m_MapLotSpaces : 0);
             writer.PropertyName("streetSpaces");
             writer.Write(ready ? m_MapStreetSpaces : 0);
-            // contract 81: the last Save as picture of this load (SkiResortHubUISystem.TrailMapExport.cs)
+            // the last Save as picture of this load (SkiResortHubUISystem.TrailMapExport.cs)
             PanoramaSystem panoExport = Panorama;
             writer.PropertyName("exportState");
             writer.Write(panoExport != null ? panoExport.ExportStatus : PanoramaSystem.ExportIdle);
@@ -699,9 +699,9 @@ namespace SkiResortMod.Systems
                 writer.Write(t.Kind);
                 writer.PropertyName("trailKind");
                 writer.Write(t.TrailKind);
-                writer.PropertyName("number");   // contract 87: the saved piste number, 0 = none (always, whatever the Options switch says)
+                writer.PropertyName("number");   // the saved piste number, 0 = none (always, whatever the Options switch says)
                 writer.Write(t.Number);
-                writer.PropertyName("defaultName");   // contract 87: the name is the fallback "Trail N" that already holds the number (no label prefix)
+                writer.PropertyName("defaultName");   // the name is the fallback "Trail N" that already holds the number (no label prefix)
                 writer.Write(t.DefaultName);
                 writer.PropertyName("openState");
                 writer.Write(t.OpenState);
@@ -715,7 +715,7 @@ namespace SkiResortMod.Systems
                 WriteInts(writer, t.Thin);
                 writer.PropertyName("icy");
                 WriteInts(writer, t.Icy);
-                writer.PropertyName("park");   // contract 90: the terrain park size, 0 none, 1-3 = S / M / L (the orange oval badge)
+                writer.PropertyName("park");   // the terrain park size, 0 none, 1-3 = S / M / L (the orange oval badge)
                 writer.Write(t.ParkSize);
                 writer.TypeEnd();
             }
@@ -769,14 +769,14 @@ namespace SkiResortMod.Systems
             writer.TypeEnd();
         }
 
-        /// <summary>Contract 78: the panorama of the shown map, or null (not ready, no box, the Plan view, or no build shown yet).</summary>
+        /// <summary>The panorama of the shown map, or null (not ready, no box, the Plan view, or no build shown yet).</summary>
         private PanoramaSystem ShownPanorama(bool ready)
         {
             PanoramaSystem pano = ready && m_MapSize > 0f ? Panorama : null;
             return m_MapView != MapViewPlan && pano != null && pano.Url.Length > 0 ? pano : null;
         }
 
-        /// <summary>Contract 78: TrailMapState.panoState: the panorama's state in the Panorama view, Failed in either view (the button is
+        /// <summary>TrailMapState.panoState: the panorama's state in the Panorama view, Failed in either view (the button is
         /// disabled then), Off otherwise.</summary>
         private int PanoramaStateOf(bool ready)
         {
@@ -786,7 +786,7 @@ namespace SkiResortMod.Systems
             return m_MapView != MapViewPlan || pano.State == PanoramaSystem.StateFailed ? pano.State : PanoramaSystem.StateOff;
         }
 
-        /// <summary>Contract 78: TrailMapState.panoLines (the shown build's overlay; empty without one). A road line (kind 2) carries
+        /// <summary>TrailMapState.panoLines (the shown build's overlay; empty without one). A road line (kind 2) carries
         /// the road's name and its kind as the band (PanoramaRoads.Kind*); a building box (kind 3) no name; both no entity.</summary>
         private static void WritePanoLines(IJsonWriter writer, PanoramaSystem pano)
         {
@@ -808,7 +808,7 @@ namespace SkiResortMod.Systems
                 writer.Write(road ? pano.RoadName(index) : other ? "" : lift ? pano.LiftName(index) : pano.TrailName(index));
                 writer.PropertyName("band");
                 writer.Write(road ? PanoramaRoads.LineKind(index) : other || lift ? 0 : pano.TrailBand(index));
-                writer.PropertyName("number");   // contract 87: the saved piste number of a trail line, 0 = none
+                writer.PropertyName("number");   // the saved piste number of a trail line, 0 = none
                 writer.Write(other || lift ? 0 : TrailNumberSystem.Current?.ShownNumberOf(pano.TrailEntity(index)) ?? 0);
                 writer.PropertyName("entity");
                 UnityWriters.Write(writer, other ? Entity.Null : lift ? pano.LiftEntity(index) : pano.TrailEntity(index));
@@ -822,7 +822,7 @@ namespace SkiResortMod.Systems
             writer.ArrayEnd();
         }
 
-        /// <summary>Contract 78: TrailMapState.panoSpots (the shown build's summit and base; empty without one).</summary>
+        /// <summary>TrailMapState.panoSpots (the shown build's summit and base; empty without one).</summary>
         private static void WritePanoSpots(IJsonWriter writer, PanoramaSystem pano)
         {
             float[] spots = pano?.ShownSpots;

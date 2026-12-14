@@ -9,11 +9,11 @@
  * One list, no pager: this view and the Runs view may scroll. Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$ (summer), lifts$, liftRiders$,
  * problems$ (each lift's geometry facts, hubRules.liftFactsOf, in its tooltip) and skiDay$ (rides today pick the clock word).
  * "Capacity, all lifts" is the sum of the capacities the rows show (hubRules.liftsCapacitySum).
- * Contract 64: the picked lift's rider rows (LiftRiders.tsx LiftRiderRows) open under its row as one expanded block (.liftOpen: the
+ * The picked lift's rider rows (LiftRiders.tsx LiftRiderRows) open under its row as one expanded block (.liftOpen: the
  * row and its .liftDetail share the focus tint), so the rows plainly belong to that lift. Nothing is drawn while no lift is picked or while
  * C# lists no count for it. The view tells C# which lift's riders to list (ridersOpen: the picked row's base station, Null when none or on
  * unmount). "Follow a skier" is in the block and follows a rider of that lift.
- * Contract 94: the block's first row ends in Edit, on every picked lift (a lift with no rider count shows
+ * The block's first row ends in Edit, on every picked lift (a lift with no rider count shows
  * that row alone): editLift opens THE lift tool on this lift (the lift-line tile's entry; its first step is the section redo) and flies the
  * camera there. editLift$ remembers which lift's Edit opened it, so only that Edit is lit while liftLine$ is active; a click on a lit Edit
  * closes the tool (liftLineToggle). The tool closing by any path clears editLift$. Subscribes liftLine$ too.
@@ -129,7 +129,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
   const typeWords = liftTypesOf(lifts).length >= 2 ? allTypeWords : null;
   const focusedId = focused.kind === "lift" ? liftKey(focused.entity, focused.top) : "";
   const keyCount = new Map<string, number>();
-  // Contract 64: the picked lift of this area (a row with a base station lists riders)
+  // The picked lift of this area (a row with a base station lists riders)
   const focusedRow = focusedId ? lifts.find((l) => liftId(l) === focusedId) : undefined;
   const openKey = focusedRow && focusedRow.hasBase ? entityId(focusedRow.entity) : "";
   useEffect(() => {

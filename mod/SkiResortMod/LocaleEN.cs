@@ -1201,7 +1201,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUS_CARD[NoRoad]", "No road to the hill" },
                 { "SkiResort.Hub.BUS_CARD[NoHillLodge]", "No hill lodge" },
                 { "SkiResort.Hub.BUS_CARD[Off]", "Not running" },
-                // Sync Resort (contract 51): the Overview's Sync card.
+                // Sync Resort: the Overview's Sync card.
                 { "SkiResort.Hub.SYNC_CARD[Title]", "Sync resort" },
                 { "SkiResort.Hub.SYNC_CARD[Tip]", "Updates objects built before a change. Free. No undo." },
                 { "SkiResort.Hub.SYNC_CARD[Keep]", "Keep as is" },
@@ -1405,7 +1405,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SNOW_REPORT[Season]", "Season snowfall" },
                 { "SkiResort.Hub.SNOW_REPORT[NotMeasured]", "Snow depth is not measured yet." },
                 { "SkiResort.Hub.SNOW_REPORT[NoRuns]", "No trails yet." },
-                // The merge card (contract 35) and the Overview's merged buildings fold.
+                // The merge card and the Overview's merged buildings fold.
                 { "SkiResort.Hub.MERGE_CARD[Title]", "Merge into a ski area" },
                 { "SkiResort.Hub.MERGE_CARD[Tip]", "Merge fee: tier price less the building's cost. Monthly fee: tier upkeep less its own, only near the trails and lifts (straight line)." },
                 { "SkiResort.Hub.MERGE_CARD[Note]", "Counts as a lodge of this ski area: adds score, skier room, staff and tourism. Guests still arrive at road lodges." },
@@ -1429,10 +1429,10 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MERGE_STATE[Destroyed]", "Destroyed" },
                 { "SkiResort.Hub.MERGE_STATE[Unknown]", "Checking" },
                 { "SkiResort.Hub.MERGE_OVERLAY", "Mergeable buildings" },
-                // The Buildings tab's Mergeable buildings toggle (contract 37; label MERGE_OVERLAY) and the green / gray legend beside the tile's footer and the fold's chip.
+                // The Buildings tab's Mergeable buildings toggle (label MERGE_OVERLAY) and the green / gray legend beside the tile's footer and the fold's chip.
                 { "SkiResort.Hub.MERGE_TILE[Fact]", "A landmark, signature or recreation building near the trails can serve as a lodge" },
                 { "SkiResort.Hub.MERGE_TILE[Armed]", "Outlined buildings can join this ski area as lodges" },
-                // Contract 100: the Safety family's Signs tile (hand-placed trail signs) and its dock's kinds.
+                // The Safety family's Signs tile (hand-placed trail signs) and its dock's kinds.
                 { "SkiResort.Hub.SIGNS_TILE[Name]", "Hand-placed signs" },
                 { "SkiResort.Hub.SIGNS_TILE[Fact]", "Signs you place stay when a trail's own signs are off. Trail signs keep clear of them." },
                 { "SkiResort.Hub.SIGN_KIND[Caution]", "Caution" },
@@ -1479,7 +1479,7 @@ namespace SkiResortMod
                 // A lift without a base station stores its name on the top.
                 { "SkiResort.Hub.LIFT_NAME_TIP", "The name is stored on the base station, or on the top station while there is no base." },
                 { "SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station. A trail stays linked to the ski area it was drawn for." },
-                // Contract 64: the picked lift's rider rows in the Lifts view (hubText.ts, LiftRiders.tsx).
+                // The picked lift's rider rows in the Lifts view (hubText.ts, LiftRiders.tsx).
                 { "SkiResort.Hub.LIFT_CLOSE", "Close lift" },
                 { "SkiResort.Hub.LIFT_CLOSE_TIP", "Boarding stops. Chairs stop when the last rider arrives. Saved with the city." },
                 { "SkiResort.Hub.LIFT_EDIT", "Edit" },
@@ -1635,7 +1635,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SCORE_TICK[Landmark]", "Landmark" },
                 { "SkiResort.Hub.RECEIPT[LodgeBase]", "Lodge base" },
                 { "SkiResort.Hub.RECEIPT[LodgeBaseHalf]", "Lodge base in summer" },
-                // contract 103: the off-season lodge base (SkiResortScore.OffSeasonLodgeShare), named by its season
+                // the off-season lodge base (SkiResortScore.OffSeasonLodgeShare), named by its season
                 { "SkiResort.Hub.RECEIPT[LodgeBaseSpring]", "Lodge base in spring" },
                 { "SkiResort.Hub.RECEIPT[LodgeBaseFall]", "Lodge base in the fall" },
                 { "SkiResort.Hub.RECEIPT[LodgeBaseQuiet]", "Lodge base in summer, no sightseeing" },
@@ -2634,9 +2634,9 @@ namespace SkiResortMod
                 // The Guests view's ski-day line when parking limits the room, and its tooltip.
                 { "SkiResort.Hub.SKI_DAYS[RoomParking]", "Parking limits it to {N}" },
                 { "SkiResort.Hub.SKI_DAYS_TIP[Parking]", "Car guests need free parking within {DIST} of a road lodge. To raise it, add parking there." },
-                // Park district note (contract 63): the Finances view, under the ticket row, while any resort building stands in a vanilla park district.
+                // Park district note: the Finances view, under the ticket row, while any resort building stands in a vanilla park district.
                 { "SkiResort.Hub.MONEY_NOTE[District]", "A park district covers part of your resort. Guests who paid its entry fee skip the lift ticket." },
-                // Contract 64 (appends SkiDayLimit.Lifts and maps it): the lift term of the skier room.
+                // The lift term of the skier room.
                 { "SkiResort.Hub.SKI_DAYS[RoomLifts]", "Lifts limit it to {N}" },
                 { "SkiResort.Hub.SKI_DAYS_TIP[Lifts]", "To raise the skier room, build another lift or a lift type with more seats per hour. Powder adds no seats." },
 

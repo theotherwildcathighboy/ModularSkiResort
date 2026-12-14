@@ -1,5 +1,5 @@
 // The resort day ledger's pure rules. SkiResortDaySystem keeps one
-// SkiDayArea per ski area (per Welcome Sign) in memory and feeds it from event hooks; the hub's `skiDay` binding (contract 76) reads it.
+// SkiDayArea per ski area (per Welcome Sign) in memory and feeds it from event hooks; the hub's `skiDay` binding reads it.
 // NOTHING HERE IS SAVED. A load starts a fresh ledger day: counters of the day in progress are "since load" (SinceLoad) and yesterday is
 // unknown until the first roll.
 //   Day       one ledger day runs from 05:00 to 05:00 (SkiDayRules.ClaimStartHour): a player at 22:00 or 03:00 sees the
@@ -35,7 +35,7 @@ namespace SkiResortMod.Systems
         Record = 7,       // record day: this month passed 1.1 x the best month in the history (H-D, SkiChirpRules.RecordBar)
         NewLift = 8,      // a lift became complete in this session
         LocalUp = 9,      // a resident who grew up here reached the Advanced level (lesson or practice)
-        // Hub contract 88: the mountain-hazard and powder-rush events. SkiDayEvent.Count is the event's number N.
+        // The mountain-hazard and powder-rush events. SkiDayEvent.Count is the event's number N.
         PowderRush = 10,        // powder-day rush: Count skiers stand in the longest line, at this base station (Subject)
         AvalancheControl = 11,  // morning avalanche control: Count trails open late in this area (Subject = the sign)
         HazardClosed = 12,      // an uncovered trail closed for avalanche danger (Subject = the trail; its reopening is a TrailBack)
@@ -44,7 +44,7 @@ namespace SkiResortMod.Systems
         BuildingsLost = 15,     // a slide destroyed Count buildings below this trail (Subject = the trail)
         StormStop = 16,         // a storm held this lift (Subject = the lift's base station)
         StormOver = 17,         // that storm is over, the lift opens again (Subject = the lift's base station)
-        // Hub contract 92: the slide's roads and the evening sweep.
+        // The slide's roads and the evening sweep.
         RoadDebris = 18,        // a slide left debris on Count streets (Subject = the first street: its Aggregated street, else the edge)
         RoadClear = 19,         // the last debris edge of that slide is clear again (Subject and Count as the RoadDebris event)
         PatrolSweep = 20,       // the evening sweep ended: Count trails swept of Total open trails (Subject = the sign)

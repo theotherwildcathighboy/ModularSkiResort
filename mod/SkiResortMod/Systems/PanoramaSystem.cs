@@ -586,7 +586,7 @@ namespace SkiResortMod.Systems
         internal float[] ShownSpots { get; private set; } = new float[0];
         /// <summary>The shown build's overlay places (PanoramaPlaces.OvStride records, map units).</summary>
         internal float[] ShownPlaces { get; private set; } = new float[0];
-        /// <summary>Contract 79: the shown build's view azimuth (degrees; the hub's compass).</summary>
+        /// <summary>The shown build's view azimuth (degrees; the hub's compass).</summary>
         internal float ShownAzDeg { get; private set; }
 
         internal string TrailName(int i) => i >= 0 && i < m_Shown.TrailNames.Count ? m_Shown.TrailNames[i] : "";
