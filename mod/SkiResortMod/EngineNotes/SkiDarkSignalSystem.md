@@ -62,8 +62,8 @@ Citations: decompile 1.6.4f1. The cited files are byte-identical in 1.6.2f1.
   always: they stay parked until it is known.
 - Before that, until the first ski-day pass applies (`SkiDaySystem.AreasRead`, a few hundred frames), no area has a pass at all.
   `AnyLiftSession` then assumes one in-season area with an unknown night run (`DarkSignalRules.SessionBeforeAreasRead`), so the same
-  assumptions hold from the first frame. A city with no ski area is read once the snapshot holds none; a pass that never applies is read after
-  2,048 frames with one WARN.
+  assumptions hold from the first frame. A city with no ski area is read once the snapshot holds none. If a pass never applies, the areas count as read
+  after 2,048 frames, with one WARN.
 - A patrol sweep still out (`SkiPatrolSweepSystem.AnyOut`, a patroller called or on the hill) keeps the floods wanted past the grace
   (`DarkSignalRules.FloodsWanted`) and the groomers parked (`GroomerRules.WorkNow` with sweepOut). The sweep's hard end finishes it.
 - The session is polled every 64 frames. One `DarkSignal [floods]` line per start and end. `SkiNightLightSystem` re-stamps the run props on

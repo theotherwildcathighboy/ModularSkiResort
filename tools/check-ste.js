@@ -98,11 +98,20 @@ const py = findPython();
 if (!py) { console.log('FAIL check-ste: no Python 3 found (set STE_PYTHON)'); process.exit(1); }
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'check-ste-'));
 const targets = [playerTextFile(tmp), ...listTargets()];
-const r = cp.spawnSync(py[0], [...py[1], '-I', lintPy, '--json', '--baseline', '1000000', ...targets.map((t) => t.file)],
-  { encoding: 'utf8', maxBuffer: 1 << 28 });
+// Chunks of 40 files keep each command line far below the Windows limit (32767 chars) in a long worktree path.
+const out = { violations: [] };
+for (let i = 0; i < targets.length; i += 40) {
+  const files = targets.slice(i, i + 40).map((t) => t.file);
+  const r = cp.spawnSync(py[0], [...py[1], '-I', lintPy, '--json', '--baseline', '1000000', ...files],
+    { encoding: 'utf8', maxBuffer: 1 << 28 });
+  let part;
+  try { part = JSON.parse(r.stdout); } catch {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    console.log(`FAIL check-ste: linter exit ${r.status}: ${(r.stderr || r.stdout || String(r.error)).slice(0, 300)}`); process.exit(1);
+  }
+  out.violations.push(...(part.violations || []));
+}
 fs.rmSync(tmp, { recursive: true, force: true });
-let out;
-try { out = JSON.parse(r.stdout); } catch { console.log(`FAIL check-ste: linter exit ${r.status}: ${(r.stderr || r.stdout).slice(0, 300)}`); process.exit(1); }
 
 const norm = (p) => path.resolve(p).toLowerCase();
 const byFile = new Map(targets.map((t) => [norm(t.file), { t, hard: [] }]));
