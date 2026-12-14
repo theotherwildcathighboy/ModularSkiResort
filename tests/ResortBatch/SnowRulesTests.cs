@@ -10,6 +10,7 @@ using System;
 using System.IO;
 using System.Text.RegularExpressions;
 using SkiResortMod.Systems;
+using static ResortBatch.Tolerance;
 
 namespace ResortBatch
 {
@@ -298,11 +299,6 @@ namespace ResortBatch
             k[7] = 2.4;
             open = RunSnowRules.OpenShare(0.95f, RunSnowRules.WorstBandShare(f, k, 0, out bottom));
             check(RunSnowRules.NextState(RunSnowState.Open, open) == RunSnowState.Closed, W, "a 24 % run-out closes an open run (" + open + ")");
-        }
-
-        private static bool Near(double a, double b, double eps)
-        {
-            return Math.Abs(a - b) <= eps;
         }
 
         private static void Constants(Func<bool, string, string, bool> check)

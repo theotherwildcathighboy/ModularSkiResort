@@ -10,14 +10,13 @@
 
 using System;
 using SkiResortMod.Systems;
+using static ResortBatch.Tolerance;
 
 namespace ResortBatch
 {
     public static class SnowPackTests
     {
         private const string W = "SnowPack";
-
-        private static bool Near(float a, float b, float tol = 1e-4f) => Math.Abs(a - b) <= tol;
 
         public static void Run(Func<bool, string, string, bool> check)
         {
@@ -72,9 +71,9 @@ namespace ResortBatch
             var r = RunSnowRules.PackStep(prop, 0f, -6f, true, R, 1f, RunSnowRules.MeanRampRate, true);
             check(Near(r.DepthM, 1.536f, 1e-3f) && r.GunsMaking, W, "SP3 one cold hour builds 1.54 m on bare ground (" + r.DepthM + ")");
             r = RunSnowRules.PackStep(prop, r.DepthM, -6f, true, R, 1f, RunSnowRules.MeanRampRate, true);
-            check(Near(r.DepthM, 2.00f) && Near(r.BuiltM, 0.464f, 1e-3f), W, "SP3a and the second stops at the 2.00 m base (" + r.DepthM + ")");
+            check(Near(r.DepthM, 2.00f, 1e-4f) && Near(r.BuiltM, 0.464f, 1e-3f), W, "SP3a and the second stops at the 2.00 m base (" + r.DepthM + ")");
             r = RunSnowRules.PackStep(today, 0f, -6f, true, R, 1f, RunSnowRules.MeanRampRate, true);
-            check(Near(r.DepthM, 0.96f), W, "SP3b today's params stop at 0.96 m");
+            check(Near(r.DepthM, 0.96f, 1e-4f), W, "SP3b today's params stop at 0.96 m");
             r = RunSnowRules.PackStep(prop, 2.6f, -6f, true, R, 1f, RunSnowRules.MeanRampRate, false);
             check(r.DepthM == 2.6f && r.BuiltM == 0f && !r.GunsMaking, W, "SP3c deeper natural snow is never lowered and gets no made snow");
             // +2 C, margin 3.3: melt from 0.5 m for 1 h: the floor to 0.255 m (0.73499 h), then sqrt(0.065025 - 2 x 0.085 x 0.26501) =
@@ -86,7 +85,7 @@ namespace ResortBatch
             r = RunSnowRules.PackStep(prop, 0.5f, -6f, false, R, 1f, RunSnowRules.MeanRampRate, true);
             check(r.DepthM == 0.5f && !r.GunsMaking, W, "SP3e guns not available (off season, switch Off, no snowmaking): no build");
             r = RunSnowRules.PackStep(prop, 0.5f, -6f, true, R, 100f, RunSnowRules.MeanRampRate, true);
-            check(Near(r.DepthM, 2.00f), W, "SP3f a jump in the frame counter is capped at 6 h and still stops at the base");
+            check(Near(r.DepthM, 2.00f, 1e-4f), W, "SP3f a jump in the frame counter is capped at 6 h and still stops at the base");
 
             // SP4: a 48 h spell at +4 C with the guns unable to run (above freezing + 3.3)
             float d = 2.00f;

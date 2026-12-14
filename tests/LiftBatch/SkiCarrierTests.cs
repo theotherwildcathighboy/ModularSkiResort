@@ -251,7 +251,7 @@ namespace LiftBatch
                     float usable = SkiCarrierRules.UsableHalfWidth(half);
                     float lat = SkiCarrierRules.Lateral(line, path, s, usable);
                     samples++;
-                    if (!SkiCarrierRules.InsidePolygon(p, outline))
+                    if (!RingMath.Inside(outline, p))
                         outside++;
                     if (math.abs(lat) > usable + 1e-3f)
                         overWidth++;

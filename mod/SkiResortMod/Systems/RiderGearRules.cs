@@ -1,5 +1,5 @@
 // RiderGearRules: the gear of riders off the runs, and the poles of a skier on the runs. Pure (Unity.Mathematics only),
-// host-tested (tests/LiftBatch R115Tests, GR115-*), Burst-callable (no managed arrays in the pose calls).
+// host-tested (tests/LiftBatch RiderGearTests, GR115-*), Burst-callable (no managed arrays in the pose calls).
 //   seat   a rider on a chair (the fixed-grip triple, the detachable quad): skis or the board on the feet; on the triple (no foot rest)
 //          they hang nose-down from relaxed legs, tips low; on the quad they rest level on the foot bar (always down in the exported mesh,
 //          lift_chair.py DQ_BAR). The poles in both hands: on the triple held in the lap and hanging down beside the skis, nearly plumb;
@@ -22,7 +22,7 @@
 // origin at the boot midpoint on the snow plane, nose +z; the board at the midpoint between its bindings on its base, nose +z
 // (SkiCarrierRules.BoardMeshYawRad turns it for the role).
 // Numbers: the clip points are the vanilla Male_Bench_Sitting / Male_Idle joints (constant over the clip, read from the game's
-// animation data offline); the gear sizes are skier_gear.py's; the chair numbers are lift_chair.py's (R115Tests reads both scripts
+// animation data offline); the gear sizes are skier_gear.py's; the chair numbers are lift_chair.py's (RiderGearTests reads both scripts
 // and fails when a number here drifts from them).
 
 using System.Collections.Generic;
@@ -351,7 +351,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The least height of a pole tip over the terrain plane through the boot point, m: the drawn trail ribbon can rise
         /// toward a tip (SkierRibbonRules / TrailRibbonRules feather: at most 0.086 m per m, a tip reaches 0.6 m from the boot) plus 2 cm.
-        /// R115Tests derives the ribbon share from TrailRibbonRules' numbers.</summary>
+        /// RiderGearTests derives the ribbon share from TrailRibbonRules' numbers.</summary>
         public const float TipMarginM = 0.07f;
         /// <summary>The steepest shaft the counter-rotation leaves, deg back of the body's plumb in the pitch plane.</summary>
         public const float MinShaftBackDeg = 25f;
@@ -531,7 +531,7 @@ namespace SkiResortMod.Systems
     }
 
     /// <summary>The geared riders' table (SkiRiderGearSystem): items in a dense list for the pose job, a key -> index map, removal by
-    /// moving the last item into the hole. Pure, so R115Tests drives it through random boardings, unloads and scans and checks that the
+    /// moving the last item into the hole. Pure, so RiderGearTests drives it through random boardings, unloads and scans and checks that the
     /// gear made minus the gear deleted is always the gear the table holds.</summary>
     public sealed class GearRoster<TKey, TItem>
     {

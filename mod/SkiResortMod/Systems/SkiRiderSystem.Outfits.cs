@@ -94,7 +94,7 @@ namespace SkiResortMod.Systems
                 }
                 Mod.Log.Info($"Riders [outfits]: {tables} human prefab(s) with a winter set, {none} without one; warm pool per prefab " +
                              $"(warm / Cold set, the ski-ready characters a rider wears: a hat, no suit trousers or shoes): {(tables > 0 ? sb.ToString() : "none")}; " +
-                             FormattableString.Invariant($"{SkiWaitProbe.Ms(t0):F2} ms on the loading screen"));
+                             FormattableString.Invariant($"{SkiFrameCost.Ms(t0):F2} ms on the loading screen"));
             }
             catch (Exception e)
             {

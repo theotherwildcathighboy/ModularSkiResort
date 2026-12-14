@@ -398,7 +398,7 @@ namespace SkiResortMod.Systems
                     if (loopsBuilt && m_LoadLoopsFrame == 0)
                     {
                         m_LoadLoopsFrame = m_Simulation.frameIndex;
-                        m_LoadLoopsMs = SkiWaitProbe.Ms(l0);
+                        m_LoadLoopsMs = SkiFrameCost.Ms(l0);
                     }
                     hold = SkiCustodyRules.AdoptWaitsAFrame(loopsBuilt, m_Loops.Count, m_AdoptHolds);
                     if (hold)
@@ -935,7 +935,7 @@ namespace SkiResortMod.Systems
             RebuildParties();   // families by household and lodge (no saved data, SkiRiderSystem.PartyLine.cs)
             foreach (Anchor a in m_LineAnchors.Values)
                 m_DirtyLines.Add(a.Host);
-            double adoptMs = SkiWaitProbe.Ms(a0);
+            double adoptMs = SkiFrameCost.Ms(a0);
             Mod.Log.Info($"Riders [load]: adopted {adopted} riders from the save ({m_Anchors.Count} anchors, {m_Loops.Count} lifts known; " +
                          $"{reseated} carrier rider(s) moved to this build's seat of their lift type; " +
                          $"{onSkiCarriers} skiers on runs or boot walks, on ski carriers: the ski carrier system adopts them (its Skiers [load] line); " +
@@ -1056,7 +1056,7 @@ namespace SkiResortMod.Systems
                     synced = true;
                     long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
                     em.CompleteDependencyBeforeRO<Transform>();
-                    SkiWaitProbe.ProximityWaitMs += SkiWaitProbe.Ms(w0);
+                    SkiWaitProbe.ProximityWaitMs += SkiFrameCost.Ms(w0);
                 }
                 float3 basePos = em.GetComponentData<Transform>(loop.Base).m_Position;
                 float3 topPos = Live(loop.Top) ? em.GetComponentData<Transform>(loop.Top).m_Position : new float3(float.NaN);
@@ -1081,7 +1081,7 @@ namespace SkiResortMod.Systems
                             ride = RideFramesOf(loop);
                         long u0 = System.Diagnostics.Stopwatch.GetTimestamp();
                         UnloadAtBase(loop, v, ride);
-                        SkiWaitProbe.ProximityUnloadMs += SkiWaitProbe.Ms(u0);
+                        SkiWaitProbe.ProximityUnloadMs += SkiFrameCost.Ms(u0);
                         SkiWaitProbe.ProximityUnloads++;
                     }
                     else if (closeOff && atBase && SkiLiftDayRules.OffAtBaseOnClose(closeOff, m_Tram.CabinDocksAtBase(v), LoadOf(v)))
@@ -1099,14 +1099,14 @@ namespace SkiResortMod.Systems
                             m_LoadPointMisses++;
                         long b0 = System.Diagnostics.Stopwatch.GetTimestamp();
                         waiting = BoardFrom(loop, v, seats, bench, hold, line, dayOpen);
-                        SkiWaitProbe.ProximityBoardMs += SkiWaitProbe.Ms(b0);
+                        SkiWaitProbe.ProximityBoardMs += SkiFrameCost.Ms(b0);
                         SkiWaitProbe.ProximityBoards++;
                     }
                     else if (!math.isnan(topPos.x) && LoadOf(v) > 0 && math.distancesq(p.xz, topPos.xz) < StationRadiusM * StationRadiusM)
                     {
                         long u0 = System.Diagnostics.Stopwatch.GetTimestamp();
                         UnloadAtTop(loop, v);
-                        SkiWaitProbe.ProximityUnloadMs += SkiWaitProbe.Ms(u0);
+                        SkiWaitProbe.ProximityUnloadMs += SkiFrameCost.Ms(u0);
                         SkiWaitProbe.ProximityUnloads++;
                     }
                 }
@@ -1517,7 +1517,7 @@ namespace SkiResortMod.Systems
                 NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_Search.GetMovingSearchTree(false, out JobHandle deps);
                 long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 deps.Complete();
-                SkiWaitProbe.TreeWaitMs += SkiWaitProbe.Ms(w0);
+                SkiWaitProbe.TreeWaitMs += SkiFrameCost.Ms(w0);
                 SkiWaitProbe.TreeWaits++;
                 tree.TryRemove(c);
             }
@@ -1549,7 +1549,7 @@ namespace SkiResortMod.Systems
             em.SetComponentData(c, new Relative { m_Position = offset, m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
             em.SetComponentData(c, new RidePassengerAnimation { m_Activity = (byte)activity });
             SkiWaitProbe.Boards++;
-            SkiWaitProbe.BoardMs += SkiWaitProbe.Ms(b0);
+            SkiWaitProbe.BoardMs += SkiFrameCost.Ms(b0);
             if (r.Citizen != Entity.Null && em.Exists(r.Citizen) && !em.HasComponent<EngagedInActivity>(r.Citizen))
                 em.AddComponent<EngagedInActivity>(r.Citizen);
             r.Vehicle = vehicle;
@@ -1593,7 +1593,7 @@ namespace SkiResortMod.Systems
                 return;
             long r0 = System.Diagnostics.Stopwatch.GetTimestamp();
             Transform world = Compose(em, c);
-            SkiWaitProbe.ComposeMs += SkiWaitProbe.Ms(r0);
+            SkiWaitProbe.ComposeMs += SkiFrameCost.Ms(r0);
             // r.Host is the base station of the rider's lift (chairs, cabins, line and holding anchors): the base lane of the no-lane rule.
             // A power cut, the hold window, a gone host and Delete all release at the base (spotStation default); a top unload names the top.
             // a lunch rider's Host is the lodge (a roadless lodge has no walk lanes): its lift base stands in (LunchReleaseBase)
@@ -1630,8 +1630,8 @@ namespace SkiResortMod.Systems
                 m_VisitsEnded++;
             if (m_ResetPathOnRelease)
                 m_PathResets++;
-            SkiWaitProbe.StructMs += SkiWaitProbe.Ms(x0);
-            SkiWaitProbe.ReleaseMs += SkiWaitProbe.Ms(r0);
+            SkiWaitProbe.StructMs += SkiFrameCost.Ms(x0);
+            SkiWaitProbe.ReleaseMs += SkiFrameCost.Ms(r0);
             SkiWaitProbe.Releases++;
             TraceReleased(c, m_ResetPathOnRelease);
             Forget(r);
@@ -1663,7 +1663,7 @@ namespace SkiResortMod.Systems
             }
             long f0 = System.Diagnostics.Stopwatch.GetTimestamp();
             em.RemoveComponent<Relative>(c);
-            SkiWaitProbe.FirstWriteMs += SkiWaitProbe.Ms(f0);
+            SkiWaitProbe.FirstWriteMs += SkiFrameCost.Ms(f0);
             em.RemoveComponent<Unspawned>(c);
             em.AddComponent(c, m_Grounded);
             em.SetComponentData(c, new HumanCurrentLane(CreatureLaneFlags.Obsolete));
@@ -1911,12 +1911,12 @@ namespace SkiResortMod.Systems
             NativeQuadTree<Entity, QuadTreeBoundsXZ> nets = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle d1);
             long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
             d1.Complete();
-            SkiWaitProbe.TreeWaitMs += SkiWaitProbe.Ms(w0);
+            SkiWaitProbe.TreeWaitMs += SkiFrameCost.Ms(w0);
             nets.Iterate(ref it);
             NativeQuadTree<Entity, QuadTreeBoundsXZ> statics = m_Search.GetStaticSearchTree(readOnly: true, out JobHandle d2);
             w0 = System.Diagnostics.Stopwatch.GetTimestamp();
             d2.Complete();
-            SkiWaitProbe.TreeWaitMs += SkiWaitProbe.Ms(w0);
+            SkiWaitProbe.TreeWaitMs += SkiFrameCost.Ms(w0);
             SkiWaitProbe.TreeWaits += 2;
             statics.Iterate(ref it);
             var found = new List<SkiCustodyRules.WalkLane>();
@@ -1933,7 +1933,7 @@ namespace SkiResortMod.Systems
                 if (SkiCustodyRules.LowerBoundXZ(l, center) <= range + SkiCustodyRules.BoundSlackM &&
                     math.distance(SkiCustodyRules.NearestOnCubic(l.A, l.B, l.C, l.D, center, out _).xz, center.xz) <= range)
                     into.Add(l);
-            SkiWaitProbe.LaneSearchMs += SkiWaitProbe.Ms(s0);
+            SkiWaitProbe.LaneSearchMs += SkiFrameCost.Ms(s0);
             SkiWaitProbe.LaneSearches++;
         }
 

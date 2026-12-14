@@ -14,7 +14,7 @@
 // their trees, and chairs rode through the crowns on old saves; once per load every built line gets the same rule, with the build's
 // height exemption.
 // Pure file: System.Collections.Generic, Unity.Mathematics, SkiCatalog (LiftTypeDef). Linked into tests/LiftBatch (TreeCorridorTests,
-// R145Tests).
+// LiftLookTests).
 // The tool side (query, filter, the vanilla delete definition): LiftLineToolSystem.Trees.cs. Engine notes: EngineNotes/LiftTreeCorridor.md
 
 using System.Collections.Generic;

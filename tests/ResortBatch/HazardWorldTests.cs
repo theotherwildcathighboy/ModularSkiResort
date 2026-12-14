@@ -43,6 +43,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
+using static ResortBatch.Tolerance;
 
 namespace ResortBatch
 {
@@ -78,8 +79,6 @@ namespace ResortBatch
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, Tag + where, msg);
-
-        private static bool Near(double a, double b, double eps) => Math.Abs(a - b) <= eps;
 
         // ------------------------------------------------------------------------------------------------------------------------ AV-D1, D2
 

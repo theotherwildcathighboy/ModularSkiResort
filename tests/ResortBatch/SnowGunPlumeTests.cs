@@ -7,6 +7,7 @@
 using System;
 using SkiResortMod.Systems;
 using S = SkiResortMod.Systems.SnowGunPlumeRules;
+using static ResortBatch.Tolerance;
 
 namespace ResortBatch
 {
@@ -25,8 +26,6 @@ namespace ResortBatch
             Research();
             Look();
         }
-
-        private static bool Near(double a, double b, double tol) => Math.Abs(a - b) <= tol;
 
         private static void C(bool ok, string where, string msg) => s_Check(ok, where, msg);
 

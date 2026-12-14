@@ -33,6 +33,7 @@ using System.Globalization;
 using System.IO;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
+using static ResortBatch.Tolerance;
 
 namespace ResortBatch
 {
@@ -72,8 +73,6 @@ namespace ResortBatch
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, Tag + where, msg);
-
-        private static bool Near(double a, double b, double eps) => Math.Abs(a - b) <= eps;
 
         private static double Fph => AvalancheRules.FramesPerHour;
 

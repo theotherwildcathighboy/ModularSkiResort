@@ -31,7 +31,8 @@ namespace SkiResortMod.Systems
         internal static readonly string[] MastNames = { "SkiPisteFloodlight", "SkiPisteFloodlightLow", "SkiPisteFloodlightTall" };
 
         private PrefabSystem m_PrefabSystem;
-        private bool m_Failed;
+        private int m_FailedLoad = -1;   // SkiLog.Loads of the load whose writes threw; -1 = none
+        private ErrorLatch m_OffLine;   // one WashOffLine per later load
 
         protected override void OnCreate()
         {
@@ -43,8 +44,12 @@ namespace SkiResortMod.Systems
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
-            if (m_Failed)
+            if (m_FailedLoad >= 0)
+            {
+                if (m_OffLine.Take())
+                    Mod.Log.Warn(TrailLightRules.WashOffLine(m_FailedLoad));
                 return;
+            }
             try
             {
                 // PrefabID name-only: version-0 (our light effects; tools/check-prefab-id.js keeps them version-0)
@@ -81,7 +86,8 @@ namespace SkiResortMod.Systems
             }
             catch (Exception e)
             {
-                m_Failed = true;
+                m_FailedLoad = SkiLog.Loads;
+                m_OffLine.Take();   // this load writes the exception line, not the off line
                 Mod.Log.Error($"!!! {nameof(TrailLightLookSystem)} EXCEPTION: the run masts and groomers keep their authored light (everything else " +
                               $"keeps working). Please report this stack:\n{e}");
             }

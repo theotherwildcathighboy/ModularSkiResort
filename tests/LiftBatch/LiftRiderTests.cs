@@ -9,6 +9,7 @@
 
 using System;
 using SkiResortMod.Systems;
+using static LiftBatch.Tolerance;
 
 namespace LiftBatch
 {
@@ -27,13 +28,11 @@ namespace LiftBatch
             s_Check = null;
         }
 
-        private static bool Near(float a, float b) => Math.Abs(a - b) < 1e-3f;
-
         private static void Lr1Wait()
         {
             const string W = "riders/LR-1";
-            s_Check(Near(LiftRiderRules.WaitSeconds(40, 2400f), 60f), W, "40 in line at 2,400/h = 60 s, got " + LiftRiderRules.WaitSeconds(40, 2400f));
-            s_Check(Near(LiftRiderRules.WaitSeconds(1, 3600f), 1f), W, "1 at 3,600/h = 1 s");
+            s_Check(Near(LiftRiderRules.WaitSeconds(40, 2400f), 60f, 1e-3f), W, "40 in line at 2,400/h = 60 s, got " + LiftRiderRules.WaitSeconds(40, 2400f));
+            s_Check(Near(LiftRiderRules.WaitSeconds(1, 3600f), 1f, 1e-3f), W, "1 at 3,600/h = 1 s");
             s_Check(LiftRiderRules.WaitSeconds(0, 2400f) == 0f, W, "no line = 0");
             s_Check(LiftRiderRules.WaitSeconds(-3, 2400f) == 0f, W, "negative line = 0");
             s_Check(LiftRiderRules.WaitSeconds(5, -1f) == -1f, W, "capacity -1 (unknown) = -1");

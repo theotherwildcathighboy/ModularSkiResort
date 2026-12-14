@@ -21,6 +21,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="Tolerance.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\EntityRef.cs" Link="EntityRef.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortIndex.cs" Link="SkiResortIndex.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SchoolLinkRules.cs" Link="SchoolLinkRules.cs" />
@@ -31,6 +32,7 @@
     <!-- Road-optional lodges and the job carrier, LS1-LS13 and LC1-LC6: the chain walks real RunLinks. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LodgeSupplyRule.cs" Link="LodgeSupplyRule.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftServedRule.cs" Link="LiftServedRule.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RingMath.cs" Link="RingMath.cs" />
     <Compile Include="LodgeSupplyTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\MergeRules.cs" Link="MergeRules.cs" />
     <Compile Include="MergeTests.cs" />

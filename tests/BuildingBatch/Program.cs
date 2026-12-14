@@ -23,6 +23,7 @@ using System.Text.RegularExpressions;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
 using Score = SkiResortMod.Systems.SkiResortScore;
+using static BuildingBatch.Tolerance;
 
 namespace BuildingBatch
 {
@@ -293,21 +294,19 @@ namespace BuildingBatch
                   "D5", "new linked school, removed school, not-linked -> linked; sorted by (Index, Version)");
         }
 
-        private static bool Near(float a, float b) => Math.Abs(a - b) < 1e-5f;
-
         private static void EfficiencyRule()
         {
-            Check(Near(SchoolLinkRules.AreaEfficiency(0.87f, 0.0, 0.0), 0.87f), "E1", "no active top-level lodge: the sign's own efficiency");
+            Check(Near(SchoolLinkRules.AreaEfficiency(0.87f, 0.0, 0.0), 0.87f, 1e-5f), "E1", "no active top-level lodge: the sign's own efficiency");
             // A-frame (B 20) at 0.60 + Grand (B 40) at 0.90: mean (12 + 36) / 60 = 0.80, x sign 0.95 = 0.76
             float e2 = SchoolLinkRules.AreaEfficiency(0.95f, 20 * 0.60 + 40 * 0.90, 60.0);
-            Check(Near(e2, 0.76f), "E2", $"tier-weighted mean 0.80 x sign 0.95 = {e2} (0.76)");
+            Check(Near(e2, 0.76f, 1e-5f), "E2", $"tier-weighted mean 0.80 x sign 0.95 = {e2} (0.76)");
             Check(SchoolLinkRules.AreaEfficiency(1f, 20 * 0.0, 20.0) == 0f, "E3", "the only lodge at 0: area 0");
             Check(SchoolLinkRules.AreaEfficiency(0f, 20 * 1.0, 20.0) == 0f, "E4", "sign at 0 (Destroyed, D9): area 0");
             float e5a = SchoolLinkRules.AreaEfficiency(1f, 16 * 0.333, 16.0);
             float e5b = SchoolLinkRules.AreaEfficiency(0.02f, 16 * 0.2, 16.0);
-            Check(Near(e5a, 0.33f) && Near(e5b, 0.01f), "E5", $"rounded to 0.01 ({e5a}), floored at 0.01 ({e5b})");
+            Check(Near(e5a, 0.33f, 1e-5f) && Near(e5b, 0.01f, 1e-5f), "E5", $"rounded to 0.01 ({e5a}), floored at 0.01 ({e5b})");
             // E6: the school and patrol huts have no tier base (weight 0): with only them the area is the sign's.
-            Check(Near(SchoolLinkRules.AreaEfficiency(0.9f, 0.0 * 0.4, 0.0), 0.9f), "E6", "school / patrol weigh 0: the sign's efficiency");
+            Check(Near(SchoolLinkRules.AreaEfficiency(0.9f, 0.0 * 0.4, 0.0), 0.9f, 1e-5f), "E6", "school / patrol weigh 0: the sign's efficiency");
         }
 
         private static Dictionary<EntityRef, int> Sum(params (EntityRef sign, int jobs, bool live)[] rows)
@@ -363,8 +362,8 @@ namespace BuildingBatch
             float signTerm = MountainJobsRules.SignTerm(0.5f, 1f, true);
             float summitEff = MountainJobsRules.MountainEfficiency(1f, 0.5f);
             float a6 = SchoolLinkRules.AreaEfficiency(signTerm, 40 * summitEff + 20 * 1.0, 60.0);
-            Check(Near(a6, 0.67f), "J6", $"staffing 0.5 on the summit slice: area {a6} (0.67; counting it twice would give 0.33)");
-            Check(Near(MountainJobsRules.SignTerm(0.5f, 1f, false), 0.5f), "J6b",
+            Check(Near(a6, 0.67f, 1e-5f), "J6", $"staffing 0.5 on the summit slice: area {a6} (0.67; counting it twice would give 0.33)");
+            Check(Near(MountainJobsRules.SignTerm(0.5f, 1f, false), 0.5f, 1e-5f), "J6b",
                   "no mountain lodge in the mean (patrol huts only, weight 0): staffing stays on the sign term (as before T113)");
             Check(MountainJobsRules.MountainEfficiency(0.9f, float.NaN) == 0f && MountainJobsRules.MountainEfficiency(0.9f, -1f) == 0f,
                   "J6c", "non-finite / negative staffing reads 0");

@@ -19,6 +19,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
+using static LiftBatch.Tolerance;
 
 namespace LiftBatch
 {
@@ -58,12 +59,6 @@ namespace LiftBatch
         private static void Eq<T>(T expected, T actual, string where, string what)
         {
             Check(EqualityComparer<T>.Default.Equals(expected, actual), where, what + ": expected " + expected + ", got " + actual);
-        }
-
-        private static void Near(double expected, double actual, double tol, string where, string what)
-        {
-            Check(Math.Abs(expected - actual) <= tol, where, what + ": expected " + expected.ToString("R", CultureInfo.InvariantCulture) +
-                  ", got " + actual.ToString("R", CultureInfo.InvariantCulture) + " (+/-" + tol.ToString(CultureInfo.InvariantCulture) + ")");
         }
 
         // ================================================================== the frozen oracle (CT-2, CT-4, CT-8, CT-13)
@@ -502,7 +497,7 @@ namespace LiftBatch
                 Eq(o.StTop, r.StationCostTop, W, at + "StationCostTop");
                 Eq(o.LinePerKm, r.LinePerKm, W, at + "LinePerKm (computed)");
                 Eq(r.LineBuildPer8m * 125, r.LinePerKm, W, at + "LinePerKm == LineBuildPer8m × 125");
-                Near(o.Ceiling, r.ApproachPinCeilingM, 1e-5, W, at + "ApproachPinCeilingM (computed)");
+                CheckNear(Check, o.Ceiling, r.ApproachPinCeilingM, 1e-5, W, at + "ApproachPinCeilingM (computed)");
                 Eq(o.Value, r.ScoreValue, W, at + "ScoreValue");
                 Eq(o.Summer, r.SummerShare, W, at + "SummerShare");
                 Eq(o.MaxPylon, r.Envelope.MaxPylonM, W, at + "Envelope.MaxPylonM");
@@ -570,7 +565,7 @@ namespace LiftBatch
                   "LiftTypeDef shares the spec's carrier array");
             Check(copy.Carriers[0].Expected && !copy.Carriers[1].Expected && copy.LineExpected && !copy.Expected, W,
                   "per-name flags: line expected, carrier B pending → row Expected false (MUST 5)");
-            Near(4.8, copy.ApproachPinCeilingM, 1e-5, W, "spec HangM 3.3 → ceiling 4.8");
+            CheckNear(Check, 4.8, copy.ApproachPinCeilingM, 1e-5, W, "spec HangM 3.3 → ceiling 4.8");
             var profiled = new LiftTypeDef(0, new LiftTypeSpec { Id = "s", LinePrefab = "L", AccelMps2 = 0.5f, DwellS = 30f });
             Check(profiled.AccelMps2 == 0.5f && profiled.DwellS == 30f, W, "LiftTypeDef does not copy AccelMps2 / DwellS (Catalog Phase C)");
             var none = new LiftTypeDef(0, new LiftTypeSpec { Id = "t", LinePrefab = "L", LineExpected = true });
@@ -774,7 +769,7 @@ namespace LiftBatch
             StationDef tramBase = SkiCatalog.StationOf(3, StationRole.Base);
             LiftTypeDef tram = SkiCatalog.LiftById("tram");
             if (tramBase != null && tram != null)
-                Near(6.00, tramBase.DockLocalA.y - (tram.HangM - tram.GripTopAboveRopeM), 1e-5, W,
+                CheckNear(Check, 6.00, tramBase.DockLocalA.y - (tram.HangM - tram.GripTopAboveRopeM), 1e-5, W,
                      "tram base DockLocalA.y − (HangM − GripTopAboveRopeM) = the hosted pivot y 6.00");
             // The line axis per row (StubTipLocalX), literal oracle: +4.00 on the tram base (its 6 x 3 lot), 0 elsewhere. A Shuttle
             // station's docks sit +-lane about it (2 x 5.50 apart, centered on the axis). The legacy constructors give 0.
@@ -785,10 +780,10 @@ namespace LiftBatch
                 Eq(want, s.StubTipLocalX, W, "station '" + s.Prefab + "' StubTipLocalX (the line axis)");
                 if (math.all(math.isfinite(s.DockLocalA)) && math.all(math.isfinite(s.DockLocalB)))
                 {
-                    Near(s.StubTipLocalX, (s.DockLocalA.x + s.DockLocalB.x) * 0.5, 1e-5, W,
+                    CheckNear(Check, s.StubTipLocalX, (s.DockLocalA.x + s.DockLocalB.x) * 0.5, 1e-5, W,
                          "station '" + s.Prefab + "' docks centered on its line axis");
                     // the tram base's A is the +X bay, so B.x - A.x = -11 there (+11 on the top)
-                    Near(s.Prefab == "SkiTramBaseStationBuilding" ? -11.0 : 11.0, s.DockLocalB.x - s.DockLocalA.x, 1e-5, W,
+                    CheckNear(Check, s.Prefab == "SkiTramBaseStationBuilding" ? -11.0 : 11.0, s.DockLocalB.x - s.DockLocalA.x, 1e-5, W,
                          "station '" + s.Prefab + "' docks 2 x 5.50 apart (the lane gauge, unchanged by the shift)");
                 }
             }
@@ -1128,7 +1123,7 @@ namespace LiftBatch
                     }
                     if (Num(r, "bounds_lat_half_m", out double latHalf)) { halfW = latHalf; halfSources++; }
                     if (Check(halfSources == 1, W, at + "names its width " + halfSources + " ways (bench_m, bounds_lat_m, bounds_lat_half_m: want one)"))
-                        Near(halfW, d.CarrierHalfWidthM, 1e-6, W, at + "carrier half width (json) vs SkiCatalog CarrierHalfWidthM");
+                        CheckNear(Check, halfW, d.CarrierHalfWidthM, 1e-6, W, at + "carrier half width (json) vs SkiCatalog CarrierHalfWidthM");
                     NumEq(r, "axle_m", d.AxleM, false, W, at);
                     NumEq(r, "spacing_m", d.DesignSpacingM, false, W, at);
                     Check(Num(r, "speed_mps", out _), W, at + "has no speed_mps (round-2-contract §10.2)");
@@ -1173,7 +1168,7 @@ namespace LiftBatch
                 Check(!required, w, at + "has no numeric " + name);
                 return;
             }
-            Near(want, got, 1e-6, w, at + name + " (json) vs SkiCatalog");
+            CheckNear(Check, want, got, 1e-6, w, at + name + " (json) vs SkiCatalog");
         }
 
         /// <summary>A 3-number json array equals <paramref name="want"/> (float literals, 1e-6).</summary>
@@ -1183,7 +1178,7 @@ namespace LiftBatch
                        at + "split." + name + " is not a 3-number array"))
                 return;
             for (int i = 0; i < 3; i++)
-                Near(want[i], v[i].GetDouble(), 1e-6, w, at + "split." + name + "[" + i + "] (json) vs SkiCatalog Pivots");
+                CheckNear(Check, want[i], v[i].GetDouble(), 1e-6, w, at + "split." + name + "[" + i + "] (json) vs SkiCatalog Pivots");
         }
 
         // ================================================================== CT-18
@@ -1203,42 +1198,42 @@ namespace LiftBatch
             double lowest = PyNum(chair, "LOWEST_Z", W), hanger = PyNum(chair, "TR_HANGER_LEN", W), thick = PyNum(chair, "TR_SEAT_THICK", W);
             double dqTop = PyNum(chair, "DQ_SEAT_TOP", W);
             // tr: the plank bottom is the lowest point (the generator raises otherwise), its top TR_SEAT_THICK over it, the cushion on it
-            Near(lowest, -(hanger + thick / 2.0), 1e-9, W, "lift_chair.py: the tr plank bottom is LOWEST_Z (:191)");
+            CheckNear(Check, lowest, -(hanger + thick / 2.0), 1e-9, W, "lift_chair.py: the tr plank bottom is LOWEST_Z (:191)");
             Check(chair.Contains("prof = cushion_profile(cush_d, 0.09, 0.05, xs=cush_d / 0.50)"), W, "the tr cushion is no longer 0.09 thick at the front (:968)");
             Check(chair.Contains("P(seat_cx + 0.03, m * pitch, seat_top)") && chair.Contains("back_x = -0.45") && chair.Contains("seat_depth: float = 0.52"),
                   W, "the tr cushion center moved (:861-862 back_x / seat_depth, :971 seat_cx + 0.03)");
             LiftTypeDef fg = SkiCatalog.ByCarrierPrefab(SkiCatalog.Names.CarrierFixedGrip);
-            Near(thick + 0.09, fg.SeatTopM, 1e-6, W, "fixedGrip SeatTopM = plank top + cushion front");
-            Near(-0.45 + 0.52 / 2.0 + 0.03, fg.SeatZM, 1e-6, W, "fixedGrip SeatZM = the cushion center");
-            Near(SkiCatalog.FixedGrip.SeatTopM, fg.SeatTopM, 0.0, W, "FixedGrip.SeatTopM alias");
+            CheckNear(Check, thick + 0.09, fg.SeatTopM, 1e-6, W, "fixedGrip SeatTopM = plank top + cushion front");
+            CheckNear(Check, -0.45 + 0.52 / 2.0 + 0.03, fg.SeatZM, 1e-6, W, "fixedGrip SeatZM = the cushion center");
+            CheckNear(Check, SkiCatalog.FixedGrip.SeatTopM, fg.SeatTopM, 0.0, W, "FixedGrip.SeatTopM alias");
             // dq: DQ_SEAT_TOP is the cushion top = pan top 0.290 + the cushion's 0.110 front; the pan center x 0.073
             Check(chair.Contains("\"seat_top\": DQ_SEAT_TOP, \"pan\": (0.073, 0.262)") && chair.Contains("cushion_profile(0.50, 0.110, 0.067)"),
                   W, "the dq pan or cushion moved (lift_chair.py:1113, :1255)");
-            Near(0.262 + 0.056 / 2.0 + 0.110, dqTop, 1e-9, W, "DQ_SEAT_TOP = pan top + cushion front");
+            CheckNear(Check, 0.262 + 0.056 / 2.0 + 0.110, dqTop, 1e-9, W, "DQ_SEAT_TOP = pan top + cushion front");
             LiftTypeDef dq = SkiCatalog.LiftById("detachable");
-            Near(dqTop, dq.SeatTopM, 1e-6, W, "detachable SeatTopM");
-            Near(0.073, dq.SeatZM, 1e-6, W, "detachable SeatZM");
+            CheckNear(Check, dqTop, dq.SeatTopM, 1e-6, W, "detachable SeatTopM");
+            CheckNear(Check, 0.073, dq.SeatZM, 1e-6, W, "detachable SeatZM");
             // gondola: floor = the lowest point (lift_terminal_detach.py CARRIER_FALLBACK gd8 seat_top_m 0.0); tram: the interior floor
             LiftTypeDef gd = SkiCatalog.LiftById("gondola"), tram = SkiCatalog.LiftById("tram");
-            Near(0.0, gd.SeatTopM, 0.0, W, "gondola SeatTopM");
+            CheckNear(Check, 0.0, gd.SeatTopM, 0.0, W, "gondola SeatTopM");
             Match m = Regex.Match(cabin, @"TRAM_STATION = \{""deck_y"": ([0-9.]+), ""dock_z"": [-0-9.]+, ""track_y"": ([0-9.]+)");
             if (Check(m.Success, W, "lift_cabin.py: TRAM_STATION not found"))
             {
                 double deck = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), track = double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
-                Near(deck - (track - (tram.HangM - tram.GripTopAboveRopeM)), tram.SeatTopM, 1e-5, W, "tram SeatTopM = the interior floor (lift_cabin.py:3053)");
+                CheckNear(Check, deck - (track - (tram.HangM - tram.GripTopAboveRopeM)), tram.SeatTopM, 1e-5, W, "tram SeatTopM = the interior floor (lift_cabin.py:3053)");
             }
-            Near(0.0, gd.SeatZM, 0.0, W, "gondola SeatZM");
-            Near(0.0, tram.SeatZM, 0.0, W, "tram SeatZM");
+            CheckNear(Check, 0.0, gd.SeatZM, 0.0, W, "gondola SeatZM");
+            CheckNear(Check, 0.0, tram.SeatZM, 0.0, W, "tram SeatZM");
             // the seat: the sitting clip on the cushion, the pre-r109 offset from the dq datum, cabins on the floor
             foreach (LiftTypeDef d in SkiCatalog.Lifts)
             {
                 bool bench = d.Id == "fixedGrip" || d.Id == "detachable";
                 float3 s = SkiCustodyRules.SeatOffset(0, d.SeatsPerCarrier, bench, d.SeatTopM, d.SeatZM);
-                Near(d.SeatTopM, s.y + (bench ? SkiCustodyRules.SitDatumM : 0f), 1e-6, W, d.Id + ": the rider's seat height");
+                CheckNear(Check, d.SeatTopM, s.y + (bench ? SkiCustodyRules.SitDatumM : 0f), 1e-6, W, d.Id + ": the rider's seat height");
             }
             float3 legacy = SkiCustodyRules.SeatOffset(1, 4, true), dqSeat = SkiCustodyRules.SeatOffset(1, 4, true, dq.SeatTopM, dq.SeatZM);
-            Near(0.0, legacy.y, 1e-6, W, "pre-r109 seat y");
-            Near(0.1, legacy.z, 1e-6, W, "pre-r109 seat z");
+            CheckNear(Check, 0.0, legacy.y, 1e-6, W, "pre-r109 seat y");
+            CheckNear(Check, 0.1, legacy.z, 1e-6, W, "pre-r109 seat z");
             Check(math.all(math.abs(legacy - dqSeat) < 1e-6f), W, "the dq datum gives the pre-r109 seat (the calibration)");
             float3 fgSeat = SkiCustodyRules.SeatOffset(0, 3, true, fg.SeatTopM, fg.SeatZM);
             Console.WriteLine(FormattableString.Invariant($"INFO  {W}: FG seat y {fgSeat.y:0.000} z {fgSeat.z:0.000} (was 0 / 0.1); DQ y {dqSeat.y:0.000} z {dqSeat.z:0.000}; tram floor {tram.SeatTopM:0.00}"));
@@ -1332,7 +1327,7 @@ namespace LiftBatch
                     MirrorNum(line, RootField("m_Hanging"), d.Envelope.NetHanging, W, d.LinePrefab + " m_Hanging");
                     // The rope lanes sag as the net does: the engine cuts the terrain to the net's curve (+ HeightRange.min - 2). So
                     // equal sag keeps every carrier above the cut on any span (the CT-15 clearance bound with no sag difference).
-                    Near(d.Envelope.NetHanging, d.Envelope.LaneHanging, 1e-6, W, d.Id + " rope lane m_Hanging == net m_Hanging");
+                    CheckNear(Check, d.Envelope.NetHanging, d.Envelope.LaneHanging, 1e-6, W, d.Id + " rope lane m_Hanging == net m_Hanging");
                     foreach (string lane in RopeLanes(d.Id))
                     {
                         string laneText = Mirror(lane, W);
@@ -1348,7 +1343,7 @@ namespace LiftBatch
                         if (v <= 0)
                             continue;
                         spaced++;
-                        Near(d.SpacingM, v, 1e-6, W, d.LinePrefab + " NetSubObjects m_Spacing (D1: the catalog's SpacingM)");
+                        CheckNear(Check, d.SpacingM, v, 1e-6, W, d.LinePrefab + " NetSubObjects m_Spacing (D1: the catalog's SpacingM)");
                     }
                     Check(d.Mover != MoverKind.Loop || spaced > 0, W, d.LinePrefab + ": no NetSubObjects row with m_Spacing > 0 (a Loop line spawns its carriers)");
                 }
@@ -1365,7 +1360,7 @@ namespace LiftBatch
                     // ceiling (min + m_MinHeightOffset.y) stays where the old 6..20 / -2 pieces had it.
                     LiftTowerPlanConstants.NetHeightRange(d.Id, out float boxMin, out float boxMax);
                     MirrorNum(piece, @"""m_HeightRange"":\s*\{[^{}]*?""max"":\s*(-?[0-9.]+)", boxMax, W, d.PiecePrefab + " m_HeightRange.max (NetHeightRange)");
-                    Near(d.Envelope.HeightRangeMinM, boxMin, 1e-5, W, d.Id + " HeightRangeMinM == NetHeightRange min");
+                    CheckNear(Check, d.Envelope.HeightRangeMinM, boxMin, 1e-5, W, d.Id + " HeightRangeMinM == NetHeightRange min");
                     MirrorNum(piece, @"""m_MinHeightOffset"":\s*\{[^{}]*?""y"":\s*(-?[0-9.]+)", LiftTowerEdit.PieceMinHeightOffsetM, W,
                               d.PiecePrefab + " m_MinHeightOffset.y (PieceMinHeightOffsetM)");
                     double rope = d.AxleM + d.RopeSeatM, carrierBottom = rope - (d.Mover == MoverKind.Loop ? d.HangM : d.HangM - d.GripTopAboveRopeM);
@@ -1373,7 +1368,7 @@ namespace LiftBatch
                     Check(boxMin <= carrierBottom - 0.5, W, d.Id + " box min " + boxMin + " over the carrier bottom - 0.5 (" +
                           carrierBottom.ToString("0.##", CultureInfo.InvariantCulture) + ")");
                     double cut = boxMin + LiftTowerEdit.PieceMinHeightOffsetM, cutWas = (d.Id == "detachable" ? 5.8 : d.Id == "tram" ? 13.75 : 6.0) - 2.0;
-                    Near(cutWas, cut, 1e-4, W, d.Id + " terrain cut ceiling (box min + m_MinHeightOffset) unchanged");
+                    CheckNear(Check, cutWas, cut, 1e-4, W, d.Id + " terrain cut ceiling (box min + m_MinHeightOffset) unchanged");
                 }
             }
             foreach (StationDef s in SkiCatalog.Stations)
@@ -1511,7 +1506,7 @@ namespace LiftBatch
             if (!Check(m.Success, w, what + ": field not found in the mirror"))
                 return;
             double got = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
-            Near(want, got, 1e-6, w, what + " (mirror) vs SkiCatalog");
+            CheckNear(Check, want, got, 1e-6, w, what + " (mirror) vs SkiCatalog");
         }
 
         private static string Mirror(string name, string w)
@@ -1698,7 +1693,7 @@ namespace LiftBatch
             // AxleM − drop − MaxPylon × (laneHanging − netHanging) + 2 − 0.5, drop = HangM (Loop) / HangM − GripTop (Shuttle).
             foreach (LiftTypeDef d in SkiCatalog.Lifts)
             {
-                Near(Math.Max(4.0, d.HangM + 1.5), d.ApproachPinCeilingM, 1e-5, W, d.Id + " ApproachPinCeilingM == max(4, HangM + 1.5)");
+                CheckNear(Check, Math.Max(4.0, d.HangM + 1.5), d.ApproachPinCeilingM, 1e-5, W, d.Id + " ApproachPinCeilingM == max(4, HangM + 1.5)");
                 double drop = d.Mover == MoverKind.Loop ? d.HangM : d.HangM - d.GripTopAboveRopeM;
                 double bound = d.AxleM - drop - d.Envelope.MaxPylonM * (d.Envelope.LaneHanging - d.Envelope.NetHanging) + 2.0 - 0.5;
                 Check(d.Envelope.HeightRangeMinM <= bound + 1e-3, W, d.Id + " HeightRangeMinM " + d.Envelope.HeightRangeMinM +
@@ -2008,10 +2003,10 @@ namespace LiftBatch
                 CarrierPivots p = d.Pivots;
                 float3 rigid = p.RigidOffset;
                 float drop = d.HangM - d.GripTopAboveRopeM;
-                Near(0.0, rigid.x, 1e-3, W, at + " rigid offset x (the rope point straight above the body origin)");
-                Near(0.0, rigid.z, 1e-3, W, at + " rigid offset z");
-                Near(drop, rigid.y, 1e-3, W, at + " rigid offset y = HangM - GripTopAboveRopeM");
-                Near(drop, p.RigidDrop, 1e-3, W, at + " RigidDrop");
+                CheckNear(Check, 0.0, rigid.x, 1e-3, W, at + " rigid offset x (the rope point straight above the body origin)");
+                CheckNear(Check, 0.0, rigid.z, 1e-3, W, at + " rigid offset z");
+                CheckNear(Check, drop, rigid.y, 1e-3, W, at + " rigid offset y = HangM - GripTopAboveRopeM");
+                CheckNear(Check, drop, p.RigidDrop, 1e-3, W, at + " RigidDrop");
                 // Base-pivot meshes: nothing below the origin, so the rope point, the pin and the body pin are at y >= 0; the body pin
                 // is the body's top region (well above half the drop); the grip is small (its rope point and pin within 1 m of its base).
                 Check(p.GripRope.y >= 0f && p.GripPin.y >= 0f && p.BodyPin.y > 0.5f * drop, W,

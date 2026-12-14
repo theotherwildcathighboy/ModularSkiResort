@@ -45,24 +45,24 @@
     <Compile Include="TrailDebris.cs" />
     <Compile Include="TrailOutline.cs" />
     <Compile Include="TrailEdgeFix.cs" />
-    <Compile Include="TrailR110.cs" />
-    <Compile Include="TrailR118.cs" />
-    <Compile Include="TrailR121.cs" />
-    <Compile Include="TrailR124.cs" />
-    <Compile Include="TrailR144.cs" />
-    <Compile Include="TrailR146.cs" />
-    <Compile Include="TrailR151.cs" />
-    <Compile Include="TrailR155.cs" />
+    <Compile Include="RibbonSurface.cs" />
+    <Compile Include="ChopMelt.cs" />
+    <Compile Include="SnowSettle.cs" />
+    <Compile Include="NightWash.cs" />
+    <Compile Include="SnowTones.cs" />
+    <Compile Include="ProbeGate.cs" />
+    <Compile Include="RatingShown.cs" />
+    <Compile Include="SummerClear.cs" />
     <!-- r163 F3: the trail tool's lot warning (TB-LOT*) -->
-    <Compile Include="TrailR163.cs" />
+    <Compile Include="TrailLot.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailLotRules.cs" Link="TrailLotRules.cs" />
-    <Compile Include="TrailR125.cs" />
-    <Compile Include="TrailR127.cs" />
-    <Compile Include="TrailR129.cs" />
-    <Compile Include="TrailR132.cs" />
+    <Compile Include="SnowSeasons.cs" />
+    <Compile Include="BaseApron.cs" />
+    <Compile Include="NaturalBar.cs" />
+    <Compile Include="OpenTruth.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\BaseApronRules.cs" Link="BaseApronRules.cs" />
     <!-- the draw tooltip stays on screen and leads with its warning (TooltipFlipRules.cs) -->
-    <Compile Include="TrailR126.cs" />
+    <Compile Include="TooltipFlip.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TooltipFlipRules.cs" Link="TooltipFlipRules.cs" />
     <!-- r21: the slide look (AvalancheLookRules) and its preview export (AvaLookPreview.cs; AVALOOK = the new look is in this tree) -->
     <Compile Include="AvaLookPreview.cs" />

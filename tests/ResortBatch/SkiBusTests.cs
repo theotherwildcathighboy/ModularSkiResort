@@ -11,6 +11,7 @@ using SkiResortMod.Systems;
 using Unity.Mathematics;
 using Rules = SkiResortMod.Systems.SkiDayRules;
 using LodgeReject = SkiResortMod.Systems.SkiDayRules.LodgeReject;
+using static ResortBatch.Tolerance;
 
 namespace ResortBatch
 {
@@ -67,15 +68,13 @@ namespace ResortBatch
                     "class: the depot at 600 m is Walk, the lodge at 3.5 km was NoCarFar");
         }
 
-        private static bool Near(float a, float b) => Math.Abs(a - b) < 0.01f;
-
         private static void Bill()
         {
             const string w = "bus A";
             s_Check(SkiBusRules.BillFixedPerMonth == 1500f && SkiBusRules.BillPerKmPerMonth == 300f, w, "the constants: 1,500 + 300 per km (hubText repeats them, T22.1c)");
-            s_Check(Near(SkiBusRules.MonthlyBill(7000f), 3600f), w, "7 km = 1,500 + 2,100");
-            s_Check(Near(SkiBusRules.MonthlyBill(500f), 1650f), w, "0.5 km = 1,650 (a km is not rounded)");
-            s_Check(Near(SkiBusRules.MonthlyBill(50000f), 16500f), w, "50 km = 16,500 (no cap)");
+            s_Check(Near(SkiBusRules.MonthlyBill(7000f), 3600f, 0.01f), w, "7 km = 1,500 + 2,100");
+            s_Check(Near(SkiBusRules.MonthlyBill(500f), 1650f, 0.01f), w, "0.5 km = 1,650 (a km is not rounded)");
+            s_Check(Near(SkiBusRules.MonthlyBill(50000f), 16500f, 0.01f), w, "50 km = 16,500 (no cap)");
             s_Check(SkiBusRules.MonthlyBill(0f) == 1500f, w, "0 m = the fixed part");
             s_Check(SkiBusRules.MonthlyBill(-5f) == 1500f, w, "a negative distance = the fixed part");
             s_Check(SkiBusRules.MonthlyBill(float.NaN) == 1500f, w, "NaN = the fixed part");
@@ -88,11 +87,11 @@ namespace ResortBatch
             var none = new List<float2>();
             s_Check(SkiBusRules.NearestIndex(new float2(0f, 0f), none, out float d0) == -1 && float.IsPositiveInfinity(d0), w, "empty = -1, +inf");
             var two = new List<float2> { new float2(300f, 400f), new float2(0f, 100f) };
-            s_Check(SkiBusRules.NearestIndex(new float2(0f, 0f), two, out float d1) == 1 && Near(d1, 100f), w, "the nearer one, 100 m");
+            s_Check(SkiBusRules.NearestIndex(new float2(0f, 0f), two, out float d1) == 1 && Near(d1, 100f, 0.01f), w, "the nearer one, 100 m");
             var tie = new List<float2> { new float2(100f, 0f), new float2(-100f, 0f) };
-            s_Check(SkiBusRules.NearestIndex(new float2(0f, 0f), tie, out float d2) == 0 && Near(d2, 100f), w, "a tie: the first wins");
+            s_Check(SkiBusRules.NearestIndex(new float2(0f, 0f), tie, out float d2) == 0 && Near(d2, 100f, 0.01f), w, "a tie: the first wins");
             var nan = new List<float2> { new float2(float.NaN, 0f), new float2(900f, 0f) };
-            s_Check(SkiBusRules.NearestIndex(new float2(0f, 0f), nan, out float d3) == 1 && Near(d3, 900f), w, "a NaN position never wins");
+            s_Check(SkiBusRules.NearestIndex(new float2(0f, 0f), nan, out float d3) == 1 && Near(d3, 900f, 0.01f), w, "a NaN position never wins");
             var inf = new List<float2> { new float2(float.PositiveInfinity, 0f) };
             s_Check(SkiBusRules.NearestIndex(new float2(0f, 0f), inf, out float d4) == -1 && float.IsPositiveInfinity(d4), w, "only an infinite position: none");
         }

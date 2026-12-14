@@ -577,19 +577,6 @@ namespace SkiResortMod.Systems
 
         public static int SegmentOf(float s, float lengthM) => math.clamp((int)(s / SegmentM), 0, SegmentCount(lengthM) - 1);
 
-        /// <summary>Even-odd point-in-polygon (dev check and the host tests: lanes inside the run edges).</summary>
-        public static bool InsidePolygon(float2 p, float2[] ring)
-        {
-            bool inside = false;
-            for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++)
-            {
-                float2 a = ring[i], b = ring[j];
-                if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x)
-                    inside = !inside;
-            }
-            return inside;
-        }
-
         // ================================================================ the time budget (RUNS 3.2 / 3.4)
 
         /// <summary>Sim frames one more lap takes: the line wait, the ride up, the overhead and the run down.</summary>

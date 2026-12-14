@@ -15,6 +15,7 @@ using System;
 using System.Collections.Generic;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
+using static LiftBatch.Tolerance;
 
 namespace LiftBatch
 {
@@ -49,12 +50,6 @@ namespace LiftBatch
         private static void Eq<T>(T expected, T actual, string where, string what)
         {
             Check(EqualityComparer<T>.Default.Equals(expected, actual), where, what + ": expected " + expected + ", got " + actual);
-        }
-
-        private static void Near(float expected, float actual, float tol, string where, string what)
-        {
-            Check(math.abs(expected - actual) <= tol, where, what + ": expected " + expected.ToString("R") + " ± " + tol +
-                  ", got " + actual.ToString("R"));
         }
 
         /// <summary>Stamps lift types onto the census input by entity index (edges and stations, default = fixed-grip 0, the
@@ -331,7 +326,7 @@ namespace LiftBatch
             bool got = LiftServedRule.Reaches(top, lift, Chords(), out float dist);
             Check(got == expect, where, "Reaches " + top + ": expected " + expect + ", got " + got);
             if (expect)
-                Near(d, dist, 1e-3f, where, "distance");
+                CheckNear(Check, d, dist, 1e-3f, where, "distance");
             else
                 Check(float.IsPositiveInfinity(dist), where, "distance must be +inf when not reached, got " + dist.ToString("R"));
         }
@@ -384,7 +379,7 @@ namespace LiftBatch
             lifts[1] = fg;
             int s = LiftServedRule.ServingLift(new float3(50f, 250f, 600f), lifts, chords, out float sd);
             Eq(1, s, W, "ServingLift: only the AlongLine lift reaches mid-span");
-            Near(50f, sd, 1e-3f, W, "its distance");
+            CheckNear(Check, 50f, sd, 1e-3f, W, "its distance");
         }
 
         private static void Lt8SummitServed()
@@ -438,14 +433,14 @@ namespace LiftBatch
             Eq(false, StationAlign.LineLeavesBackward(float2.zero, float2.zero, new float2(5f, -100f)), "LineLeavesBackward", "degenerate axis");
             float3 dq = StationAlign.StubTip(pos, rot, -16f);
             float3 fg = StationAlign.StubTip(pos, rot);
-            Near(10f - 8f, dq.x, 1e-4f, W, "−16: x = 10 − 16 sin 30°");
-            Near(5f, dq.y, 1e-5f, W, "−16: y");
-            Near(20f - 13.856406f, dq.z, 1e-4f, W, "−16: z = 20 − 16 cos 30°");
-            Near(10f - 6f, fg.x, 1e-4f, W, "2-arg (−12): x = 10 − 12 sin 30°");
-            Near(20f - 10.392305f, fg.z, 1e-4f, W, "2-arg (−12): z = 20 − 12 cos 30°");
+            CheckNear(Check, 10f - 8f, dq.x, 1e-4f, W, "−16: x = 10 − 16 sin 30°");
+            CheckNear(Check, 5f, dq.y, 1e-5f, W, "−16: y");
+            CheckNear(Check, 20f - 13.856406f, dq.z, 1e-4f, W, "−16: z = 20 − 16 cos 30°");
+            CheckNear(Check, 10f - 6f, fg.x, 1e-4f, W, "2-arg (−12): x = 10 − 12 sin 30°");
+            CheckNear(Check, 20f - 10.392305f, fg.z, 1e-4f, W, "2-arg (−12): z = 20 − 12 cos 30°");
             float3 fg3 = StationAlign.StubTip(pos, rot, SkiCatalog.StubTipLocalZ);
             Check(math.all(fg3 == fg), W, "StubTip(pos, rot) == StubTip(pos, rot, StubTipLocalZ)");
-            Near(4f, math.distance(dq, fg), 1e-4f, W, "the −16 tip lies 4 m further along the axis");
+            CheckNear(Check, 4f, math.distance(dq, fg), 1e-4f, W, "the −16 tip lies 4 m further along the axis");
             float3 nan = StationAlign.StubTip(pos, rot, float.NaN);
             Check(math.all(nan == fg), W, "a NaN stub z falls back to the fixed-grip −12");
             StationDef dqBase = SkiCatalog.StationOf(1, StationRole.Base);
@@ -454,10 +449,10 @@ namespace LiftBatch
             // (-4, 0, -12) under the 30 degree yaw is pos + (-4 cos 30 - 12 sin 30, 0, 4 sin 30 - 12 cos 30). A NaN x counts as 0.
             Check(math.all(StationAlign.StubTip(pos, rot, -16f, 0f) == dq), W, "StubTip(pos, rot, z, 0) == StubTip(pos, rot, z)");
             float3 tb = StationAlign.StubTip(pos, rot, -12f, -4f);
-            Near(10f - 3.4641016f - 6f, tb.x, 1e-4f, W, "x −4, z −12: x = 10 − 4 cos 30° − 12 sin 30°");
-            Near(5f, tb.y, 1e-5f, W, "x −4, z −12: y");
-            Near(20f + 2f - 10.392305f, tb.z, 1e-4f, W, "x −4, z −12: z = 20 + 4 sin 30° − 12 cos 30°");
-            Near(4f, math.distance(tb, fg), 1e-4f, W, "the tram base's tip lies 4 m off the origin axis, abeam");
+            CheckNear(Check, 10f - 3.4641016f - 6f, tb.x, 1e-4f, W, "x −4, z −12: x = 10 − 4 cos 30° − 12 sin 30°");
+            CheckNear(Check, 5f, tb.y, 1e-5f, W, "x −4, z −12: y");
+            CheckNear(Check, 20f + 2f - 10.392305f, tb.z, 1e-4f, W, "x −4, z −12: z = 20 + 4 sin 30° − 12 cos 30°");
+            CheckNear(Check, 4f, math.distance(tb, fg), 1e-4f, W, "the tram base's tip lies 4 m off the origin axis, abeam");
             Check(math.all(StationAlign.StubTip(pos, rot, -12f, float.NaN) == fg), W, "a NaN axis x counts as 0");
             StationDef tramBase = SkiCatalog.StationOf(3, StationRole.Base);
             // +4.00 in the game frame

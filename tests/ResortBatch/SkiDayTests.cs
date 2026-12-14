@@ -26,6 +26,7 @@ using LodgeReject = SkiResortMod.Systems.SkiDayRules.LodgeReject;
 using AreaState = SkiResortMod.Systems.SkiDayRules.AreaState;
 using MonthStep = SkiResortMod.Systems.SkiDayRules.MonthStep;
 using ArmVerdict = SkiResortMod.Systems.SkiDayRules.ArmVerdict;
+using static ResortBatch.Tolerance;
 
 namespace ResortBatch
 {
@@ -71,11 +72,6 @@ namespace ResortBatch
         private static bool Check(bool cond, string where, string msg)
         {
             return s_Check(cond, where, msg);
-        }
-
-        private static bool Near(double a, double b, double eps)
-        {
-            return Math.Abs(a - b) <= eps;
         }
 
         private static string R(double x)

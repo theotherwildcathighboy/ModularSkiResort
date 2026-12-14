@@ -1397,7 +1397,7 @@ namespace SkiResortMod.Systems
                         m_PassNextClaim = m_PassClaims.Count;   // the next pass (a burst of arrivals spreads over passes)
                         break;
                     }
-                    if (!SkiLiftDayRules.InterceptGoesOn(moved, SkiWaitProbe.Ms(t0), 0.0))
+                    if (!SkiLiftDayRules.InterceptGoesOn(moved, SkiFrameCost.Ms(t0), 0.0))
                     {
                         CarryPass();
                         return;
@@ -1421,7 +1421,7 @@ namespace SkiResortMod.Systems
                     }
                     if (m_GroupGuard && InWalkingGroup(em, creature))
                     {
-                        if (!SkiLiftDayRules.InterceptGoesOn(moved, SkiWaitProbe.Ms(t0), TakeEstimate(true)))
+                        if (!SkiLiftDayRules.InterceptGoesOn(moved, SkiFrameCost.Ms(t0), TakeEstimate(true)))
                         {
                             CarryPass();
                             return;
@@ -1434,7 +1434,7 @@ namespace SkiResortMod.Systems
                         moved = true;
                         InterceptGroup(creature, target.m_Target, now, ref taken);   // once per group and pass (SkiRiderSystem.Party.cs)
                         if (taken > before)
-                            NoteTake(true, SkiWaitProbe.Ms(g0));
+                            NoteTake(true, SkiFrameCost.Ms(g0));
                         continue;
                     }
                     Entity lodge = target.m_Target;
@@ -1453,7 +1453,7 @@ namespace SkiResortMod.Systems
                         moved = true;
                         continue;
                     }
-                    if (!SkiLiftDayRules.InterceptGoesOn(moved, SkiWaitProbe.Ms(t0), TakeEstimate(false)))
+                    if (!SkiLiftDayRules.InterceptGoesOn(moved, SkiFrameCost.Ms(t0), TakeEstimate(false)))
                     {
                         CarryPass();
                         return;
@@ -1464,7 +1464,7 @@ namespace SkiResortMod.Systems
                     if (TakeSolo(creature, citizen, lodge, at, toLodge, DayDeadline(leisure.m_LastPossibleFrame), false, now) == OutingSkip.None)
                     {
                         taken++;
-                        NoteTake(false, SkiWaitProbe.Ms(s0));
+                        NoteTake(false, SkiFrameCost.Ms(s0));
                     }
                 }
                 if (!m_PassClaimsLogged)

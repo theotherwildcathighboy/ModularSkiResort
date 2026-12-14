@@ -2,7 +2,7 @@
 // below the cursor (TooltipUISystem: cursor + 16 px, alignment Start) and nothing keeps it on screen: near the bottom edge the trail
 // readout's last lines ran off. TrailTooltipSystem asks Above whether its lines fit below; if not it puts them in an own TooltipGroup
 // that grows upward (verticalAlignment End) from AboveY. Line heights are estimates in 1080p pixels, scaled by the screen height (the
-// game UI scales with it); a margin covers the estimate. No game types here: TrailBatch tests these (TrailR126.cs).
+// game UI scales with it); a margin covers the estimate. No game types here: TrailBatch tests these (TooltipFlip.cs).
 
 using System;
 using System.Collections.Generic;

@@ -88,7 +88,7 @@ namespace SkiResortMod.Systems
             {
                 stop = $"{e.GetType().Name}: {e.Message}";
             }
-            double ms = SkiWaitProbe.Ms(t0);
+            double ms = SkiFrameCost.Ms(t0);
             string made = before >= 0 && after >= 0 ? (after - before).ToString(System.Globalization.CultureInfo.InvariantCulture) : "unknown";
             Mod.Log.Info(FormattableString.Invariant(
                 $"Riders [take warm]: {walkerArchetypes} walker archetype(s) in the save, {asked} archetype(s) of the take asked, {made} new in the ") +

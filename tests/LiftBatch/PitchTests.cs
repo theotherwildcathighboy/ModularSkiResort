@@ -18,6 +18,7 @@
 //        matches, so the next load tags nothing.
 using System;
 using SkiResortMod.Systems;
+using static LiftBatch.Tolerance;
 
 namespace LiftBatch
 {
@@ -38,10 +39,6 @@ namespace LiftBatch
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, where, msg);
-
-        private static bool Near(double expected, double actual, double tol, string where, string what) =>
-            Check(Math.Abs(expected - actual) <= tol, where, what + ": expected " + expected.ToString("R") + " ± " + tol + ", got " +
-                  actual.ToString("R"));
 
         private static LiftTypeDef Type(string id) => SkiCatalog.LiftById(id);
 
@@ -85,13 +82,13 @@ namespace LiftBatch
         {
             const string W = "pitch/RP-1";
             LiftTypeDef fg = Type("fixedGrip"), tram = Type("tram");
-            Near(2630.0 / 276.0, LiftPitchRules.RidePitchM(276, 2630.0, fg), 1e-4, W, "the 12-11 playtest's 2,630 m loop with 276 chairs");
-            Near(fg.DesignSpacingM, LiftPitchRules.RidePitchM(0, 2630.0, fg), 0.0, W, "no carrier riding: the design pitch");
-            Near(fg.DesignSpacingM, LiftPitchRules.RidePitchM(10, 0.0, fg), 0.0, W, "no loop: the design pitch");
-            Near(fg.DesignSpacingM, LiftPitchRules.RidePitchM(10, double.PositiveInfinity, fg), 0.0, W, "an infinite loop: the design pitch");
-            Near(fg.DesignSpacingM, LiftPitchRules.RidePitchM(10, double.NaN, fg), 0.0, W, "a NaN loop: the design pitch");
-            Near(0.0, LiftPitchRules.RidePitchM(0, 0.0, null), 0.0, W, "no type: 0");
-            Near(0.0, LiftPitchRules.RidePitchM(0, 0.0, tram), 0.0, W, "the tram has no pitch");
+            CheckNear(Check, 2630.0 / 276.0, LiftPitchRules.RidePitchM(276, 2630.0, fg), 1e-4, W, "the 12-11 playtest's 2,630 m loop with 276 chairs");
+            CheckNear(Check, fg.DesignSpacingM, LiftPitchRules.RidePitchM(0, 2630.0, fg), 0.0, W, "no carrier riding: the design pitch");
+            CheckNear(Check, fg.DesignSpacingM, LiftPitchRules.RidePitchM(10, 0.0, fg), 0.0, W, "no loop: the design pitch");
+            CheckNear(Check, fg.DesignSpacingM, LiftPitchRules.RidePitchM(10, double.PositiveInfinity, fg), 0.0, W, "an infinite loop: the design pitch");
+            CheckNear(Check, fg.DesignSpacingM, LiftPitchRules.RidePitchM(10, double.NaN, fg), 0.0, W, "a NaN loop: the design pitch");
+            CheckNear(Check, 0.0, LiftPitchRules.RidePitchM(0, 0.0, null), 0.0, W, "no type: 0");
+            CheckNear(Check, 0.0, LiftPitchRules.RidePitchM(0, 0.0, tram), 0.0, W, "the tram has no pitch");
         }
 
         private static void Rp2DesignPitch()
@@ -108,14 +105,14 @@ namespace LiftBatch
                 switch (t.Id)
                 {
                     case "fixedGrip":
-                        Near(t.DesignSpacingM, mean, 0.03 * t.DesignSpacingM, W, "fixedGrip mean course pitch");
+                        CheckNear(Check, t.DesignSpacingM, mean, 0.03 * t.DesignSpacingM, W, "fixedGrip mean course pitch");
                         break;
                     case "detachable":
-                        Near(t.DesignSpacingM, mean, 0.05 * t.DesignSpacingM, W, "detachable mean course pitch");
+                        CheckNear(Check, t.DesignSpacingM, mean, 0.05 * t.DesignSpacingM, W, "detachable mean course pitch");
                         break;
                     case "gondola":
                         // The field datum (a playtest log, ChairPinSystem OD-7 line): 56 cabins, 3,445 m.
-                        Near(t.DesignSpacingM, 3445.0 / 56.0, 0.05 * t.DesignSpacingM, W, "gondola field pitch (12-11 playtest)");
+                        CheckNear(Check, t.DesignSpacingM, 3445.0 / 56.0, 0.05 * t.DesignSpacingM, W, "gondola field pitch (12-11 playtest)");
                         Check(min >= 0.7 * t.DesignSpacingM && max <= 1.15 * t.DesignSpacingM, W,
                               "gondola course pitch " + min.ToString("F1") + "-" + max.ToString("F1") + " m outside 0.7-1.15 x design");
                         break;
@@ -130,15 +127,15 @@ namespace LiftBatch
         {
             const string W = "pitch/RP-3";
             LiftTypeDef fg = Type("fixedGrip");
-            Near(11.0, fg.SpacingM, 0.0, W, "FG SpacingM (the line prefab's m_Spacing, CT-12 reads the mirror)");
-            Near(15.0, fg.DesignSpacingM, 0.0, W, "FG design pitch");
-            Near(1800.0, SkiDayRules.LiftPeoplePerHour(fg, 800.0), 1e-6, W, "FG design capacity 3 x 2.5 x 3600 / 15");
+            CheckNear(Check, 11.0, fg.SpacingM, 0.0, W, "FG SpacingM (the line prefab's m_Spacing, CT-12 reads the mirror)");
+            CheckNear(Check, 15.0, fg.DesignSpacingM, 0.0, W, "FG design pitch");
+            CheckNear(Check, 1800.0, SkiDayRules.LiftPeoplePerHour(fg, 800.0), 1e-6, W, "FG design capacity 3 x 2.5 x 3600 / 15");
             Course(fg, out double mean, out double min, out double max);
-            Near(1800.0, PerHour(fg, mean), 0.03 * 1800.0, W, "FG mean course capacity");
+            CheckNear(Check, 1800.0, PerHour(fg, mean), 0.03 * 1800.0, W, "FG mean course capacity");
             Check(PerHour(fg, max) >= 1400.0 && PerHour(fg, min) <= 2100.0, W,
                   "FG course capacity " + PerHour(fg, max).ToString("F0") + "-" + PerHour(fg, min).ToString("F0") + "/h outside 1,400-2,100");
             // The old 8 m: the 12-11 playtest's 2,630 m loop carried 276 chairs = 9.53 m, 2,834/h on the hub.
-            Near(2834.0, PerHour(fg, 2630.0 / 276.0), 1.0, W, "the old ride: 2,834/h (r133 item 6)");
+            CheckNear(Check, 2834.0, PerHour(fg, 2630.0 / 276.0), 1.0, W, "the old ride: 2,834/h (r133 item 6)");
             // A full 60 m edge: 7 chairs per row at 8 m, 4 at 11 m (8.6 m and 15 m apart within the edge).
             Check(SkiCatalog.EvenSpacingCount(60f, 8f) == 7 && SkiCatalog.EvenSpacingCount(60f, fg.SpacingM) == 4, W, "60 m edge: 7 -> 4 per row");
         }
@@ -155,7 +152,7 @@ namespace LiftBatch
                     {
                         double model = SkiDayRules.LiftPeoplePerHour(t, L);
                         double hub = ShuttleProfile.CapacityPerHour(2, t.SeatsPerCarrier, L, t.SpeedMps, t.AccelMps2, t.DwellS);
-                        Near(hub, model, 1e-6 * hub, W, "tram " + L + " m: day model == the mover's profile (the hub)");
+                        CheckNear(Check, hub, model, 1e-6 * hub, W, "tram " + L + " m: day model == the mover's profile (the hub)");
                         Check(model < last, W, "tram capacity falls with length at " + L + " m");
                         last = model;
                         if (L >= 2500)
@@ -193,12 +190,12 @@ namespace LiftBatch
                     double hub = (float)(riding * t.SeatsPerCarrier * (double)t.SpeedMps * 3600.0 / loopM);
                     float pitch = LiftPitchRules.RidePitchM(riding, loopM, t);
                     double model = SkiDayRules.LiftPeoplePerHour(t, loopM / 2.0, pitch);
-                    Near(hub, model, 1e-4 * hub, W, t.Id + " " + riding + " on " + loopM + " m: hub == day model");
+                    CheckNear(Check, hub, model, 1e-4 * hub, W, t.Id + " " + riding + " on " + loopM + " m: hub == day model");
                     float wait = LiftPitchRules.LineWaitS(120, t, loopM / 2.0, pitch);
-                    Near(120.0 * 3600.0 / model, wait, 1e-3 * wait + 1e-3, W, t.Id + " " + riding + " on " + loopM + " m: wait == 120 / capacity");
+                    CheckNear(Check, 120.0 * 3600.0 / model, wait, 1e-3 * wait + 1e-3, W, t.Id + " " + riding + " on " + loopM + " m: wait == 120 / capacity");
                 }
-                Near(SkiDayRules.LiftPeoplePerHour(t, 1000.0), SkiDayRules.LiftPeoplePerHour(t, 1000.0, 0.0), 0.0, W, t.Id + ": no pitch = the design");
-                Near(LiftPitchRules.LineWaitS(60, t, 1000.0, 0.0), LiftPitchRules.LineWaitS(60, t, 1000.0, t.DesignSpacingM), 1e-5, W,
+                CheckNear(Check, SkiDayRules.LiftPeoplePerHour(t, 1000.0), SkiDayRules.LiftPeoplePerHour(t, 1000.0, 0.0), 0.0, W, t.Id + ": no pitch = the design");
+                CheckNear(Check, LiftPitchRules.LineWaitS(60, t, 1000.0, 0.0), LiftPitchRules.LineWaitS(60, t, 1000.0, t.DesignSpacingM), 1e-5, W,
                      t.Id + ": a wait with no pitch = at the design pitch");
             }
         }
@@ -208,13 +205,13 @@ namespace LiftBatch
             const string W = "pitch/RP-6";
             LiftTypeDef tram = Type("tram");
             double perHour = SkiDayRules.LiftPeoplePerHour(tram, 1000.0);
-            Near(2086.96, perHour, 0.01, W, "the tram at 1 km: 100 x 3600 / (100 + 12.5 + 60) s");
+            CheckNear(Check, 2086.96, perHour, 0.01, W, "the tram at 1 km: 100 x 3600 / (100 + 12.5 + 60) s");
             float wait = LiftPitchRules.LineWaitS(100, tram, 1000.0, 0.0);
-            Near(100.0 * 3600.0 / perHour, wait, 1e-3, W, "100 in a tram line at 1 km wait one trip and dwell (172.5 s)");
+            CheckNear(Check, 100.0 * 3600.0 / perHour, wait, 1e-3, W, "100 in a tram line at 1 km wait one trip and dwell (172.5 s)");
             Check(wait > 60f, W, "the tram line waits (was 0.1 s at a 1 m pitch): " + wait);
             Check(LiftPitchRules.LineWaitS(0, tram, 1000.0, 0.0) == 0f && LiftPitchRules.LineWaitS(-5, tram, 1000.0, 0.0) == 0f, W, "no rider, no wait");
             Check(LiftPitchRules.LineWaitS(100, tram, 0.0, 0.0) > 0f, W, "an unknown tram length still waits (ramp + dwell)");
-            Near(SkiCarrierRules.LineWaitS(50, 4, 5f, 12f), LiftPitchRules.LineWaitS(50, null, 0.0, 0.0), 0.0, W, "an unknown lift: the old defaults");
+            CheckNear(Check, SkiCarrierRules.LineWaitS(50, 4, 5f, 12f), LiftPitchRules.LineWaitS(50, null, 0.0, 0.0), 0.0, W, "an unknown lift: the old defaults");
         }
 
         private static void Rp7Respace()

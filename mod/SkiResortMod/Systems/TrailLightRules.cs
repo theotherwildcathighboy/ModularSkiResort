@@ -20,6 +20,7 @@
 // before / after preview. Light count: three spots a mast, so 75 lights per km of lit trail (was 33): LightCullingSystem sorts every
 // light by distance and keeps the nearest maxLightCount (2048 by default, RenderingSystem.cs:125), so a far slope drops first.
 
+using System.Globalization;
 using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
@@ -57,6 +58,13 @@ namespace SkiResortMod.Systems
         public static TrailLightSpot Authored => new TrailLightSpot { InnerPct = AuthoredInnerPct, RangeM = AuthoredRangeM, Dimmer = AuthoredDimmer };
         public static TrailLightSpot Soft => new TrailLightSpot { InnerPct = SoftInnerPct, RangeM = SoftRangeM, Dimmer = SoftDimmer };
         public static TrailLightSpot Wash => new TrailLightSpot { InnerPct = SoftInnerPct, RangeM = WashRangeM, Dimmer = SoftDimmer, Intensity = WashIntensity };
+
+        /// <summary>The line of each load after the one whose writes threw (load 0 = the main menu at startup): the writes stay off for the
+        /// process.</summary>
+        public static string WashOffLine(int failedLoad) =>
+            "TrailLights: the trail light wash is off since the failure " +
+            (failedLoad > 0 ? "in load " + failedLoad.ToString(CultureInfo.InvariantCulture) : "at the main menu") +
+            "; it comes back after a game restart";
 
         /// <summary>The yaw (degrees, + = toward local +x) of a mast spot sitting <paramref name="localX"/> m left or right of the lamp bar's
         /// middle: the middle spot aims straight ahead, a side spot FanYawDeg to its own side.</summary>

@@ -16,32 +16,27 @@ using System.Text.RegularExpressions;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
 using C = SkiResortMod.Systems.ClockHandRules;
+using static BuildingBatch.Tolerance;
 
 namespace BuildingBatch
 {
     internal static class ClockHandTests
     {
-        private static bool Near(float a, float b, float tol = 1e-3f)
-        {
-            float d = Math.Abs(a - b) % 360f;
-            return Math.Min(d, 360f - d) <= tol;
-        }
-
         public static void Run(Func<bool, string, string, bool> check)
         {
             // CH1: the rule
             var a = C.HandAngles(3, 0);
-            check(Near(a.Hour, 90f) && Near(a.Minute, 0f), "CH1", $"03:00 = hour 90, minute 0 (got {a.Hour}, {a.Minute})");
+            check(NearDeg(a.Hour, 90f, 1e-3f) && NearDeg(a.Minute, 0f, 1e-3f), "CH1", $"03:00 = hour 90, minute 0 (got {a.Hour}, {a.Minute})");
             a = C.HandAngles(10, 10);
-            check(Near(a.Hour, 305f) && Near(a.Minute, 60f), "CH1b", $"10:10 = hour 305, minute 60 (got {a.Hour}, {a.Minute})");
+            check(NearDeg(a.Hour, 305f, 1e-3f) && NearDeg(a.Minute, 60f, 1e-3f), "CH1b", $"10:10 = hour 305, minute 60 (got {a.Hour}, {a.Minute})");
             a = C.HandAngles(16, 45);
-            check(Near(a.Hour, 142.5f) && Near(a.Minute, 270f), "CH1c", $"16:45 = hour 142.5, minute 270 on a 12-hour face (got {a.Hour}, {a.Minute})");
+            check(NearDeg(a.Hour, 142.5f, 1e-3f) && NearDeg(a.Minute, 270f, 1e-3f), "CH1c", $"16:45 = hour 142.5, minute 270 on a 12-hour face (got {a.Hour}, {a.Minute})");
             var m0 = C.HandAngles(0, 0);
             var n0 = C.HandAngles(12, 0);
-            check(Near(m0.Hour, 0f) && Near(m0.Minute, 0f) && Near(n0.Hour, 0f) && Near(n0.Minute, 0f), "CH1d",
+            check(NearDeg(m0.Hour, 0f, 1e-3f) && NearDeg(m0.Minute, 0f, 1e-3f) && NearDeg(n0.Hour, 0f, 1e-3f) && NearDeg(n0.Minute, 0f, 1e-3f), "CH1d",
                   "midnight and noon are the rest pose (both hands at 12)");
             a = C.HandAngles(23, 59);
-            check(Near(a.Hour, 359.5f) && Near(a.Minute, 354f), "CH1e", $"23:59 = hour 359.5, minute 354 (got {a.Hour}, {a.Minute})");
+            check(NearDeg(a.Hour, 359.5f, 1e-3f) && NearDeg(a.Minute, 354f, 1e-3f), "CH1e", $"23:59 = hour 359.5, minute 354 (got {a.Hour}, {a.Minute})");
 
             // CH2: the engine with our speeds draws the rule at every minute
             int bad = 0;
@@ -50,7 +45,7 @@ namespace BuildingBatch
             {
                 var r = C.HandAngles(t / 60, t % 60);
                 var e = C.EngineAngles(t / 1440.0);
-                if (!Near(r.Hour, e.Hour, 0.01f) || !Near(r.Minute, e.Minute, 0.01f))
+                if (!NearDeg(r.Hour, e.Hour, 0.01f) || !NearDeg(r.Minute, e.Minute, 0.01f))
                 {
                     bad++;
                     first ??= $"{t / 60:D2}:{t % 60:D2} rule {r.Hour}/{r.Minute} engine {e.Hour}/{e.Minute}";
@@ -58,7 +53,7 @@ namespace BuildingBatch
             }
             check(bad == 0, "CH2", $"timeOfDay x (2, 24) turns = the clock rule at all 1440 minutes ({bad} off; first {first ?? "none"})");
             var half = C.EngineAngles(0.5);
-            check(Near(half.Hour, 0f) && Near(half.Minute, 0f), "CH2b", "timeOfDay 0.5 (12:00) = both hands at 12 (two laps a day)");
+            check(NearDeg(half.Hour, 0f, 1e-3f) && NearDeg(half.Minute, 0f, 1e-3f), "CH2b", "timeOfDay 0.5 (12:00) = both hands at 12 (two laps a day)");
             check(C.HourTurnsPerDay == 2f && C.MinuteTurnsPerDay == 24f && C.TimeRotationType == 26, "CH2c",
                   "hour hand 2 turns a day, minute hand 24, BoneType.TimeRotation = 26");
 

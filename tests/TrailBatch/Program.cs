@@ -15,11 +15,11 @@
 // - r10 (SummerMelt.cs, TB-S11): a trail melts out in summer, the area goes off-season; a stale snow-map read falls to the estimate
 // - T3 look (TrailLook.cs, TB-R1..R8, TB-E1..E7, TB-G1..G4, TB-S10): the ribbon, props along the walls, the groomer spine, T154
 // - r19 (TrailEdgeFix.cs, TB-R14, TB-R15, TB-R12h, TB-TF5): the drape on the terrain, round ends, the debris outline, the glade log
-// - TrailR110.cs (TB-X1..X8): natural snow, the vanilla snow color, joins without a gap, patchy wear and ice
-// - TrailR124.cs (TB-L1..L2): the night wash of the trail masts (40 m, alternating walls, fanned spots), the brighter corduroy
-// - TrailR127.cs (TB-BA1..BA11, TB-GP1, TB-SN1): the base apron (a trail end near a lift station runs out to it as a flat groomed
+// - RibbonSurface.cs (TB-X1..X8): natural snow, the vanilla snow color, joins without a gap, patchy wear and ice
+// - NightWash.cs (TB-L1..L2): the night wash of the trail masts (40 m, alternating walls, fanned spots), the brighter corduroy
+// - BaseApron.cs (TB-BA1..BA11, TB-GP1, TB-SN1): the base apron (a trail end near a lift station runs out to it as a flat groomed
 //   ribbon), the snow guns' reach, the seasonal signs
-// - TrailR129.cs (TB-NB1..NB4): the natural open bar (20 in / 6 in without snow guns, 3 ft / 1 ft with them), a mild-map year, Corwen
+// - NaturalBar.cs (TB-NB1..NB4): the natural open bar (20 in / 6 in without snow guns, 3 ft / 1 ft with them), a mild-map year, Corwen
 // - T4 (Bowl.cs, TB-B1..TB-B12): the bowl mask rules (CoverageRules.cs): brush, area, pieces, holes, outline, rows, fall lines, money
 // - T6 (TrailMap.cs, TB-M1..TB-M6): the hub's trail map (box, map units, simplify, hillshade) and the snow marks (thin, icy stretches)
 // - T328 (Relief.cs, TB-M8, TB-M9): the map relief texture per pixel (relief, snow tint, forest, water) and the harness picture
@@ -98,24 +98,24 @@ namespace TrailBatch
             EdgeFixTests();   // r19: the drape, round ends, the debris outline, the glade log (TrailEdgeFix.cs)
             AvaLookTests();   // r21: the slide look and the mesh frame (AvaLook.cs)
             SkierRibbonTests();   // the skiers stand on the drawn ribbon (SkierRibbon.cs, SR-1..SR-4)
-            R110Tests();   // natural snow, vanilla color, joins, patchy wear and ice (TrailR110.cs)
+            RibbonSurfaceTests();   // natural snow, vanilla color, joins, patchy wear and ice (RibbonSurface.cs)
             NaturalSwitchTests();   // the switch to natural clears guns + lights; billing; the join bits (NaturalRoads.cs)
             MajorRoadTests();   // no new trail across a highway or a major road (NaturalRoads.cs)
-            R118Tests();   // TB-Y: chop, shown share, settled depth, sag at the outline, melt edge, light pools (TrailR118.cs)
-            R121SettleTests();   // TB-ST: the natural snow settles in the model (TrailR121.cs)
-            R124Tests();   // TB-L: the night wash and the corduroy (TrailR124.cs)
-            R144Tests();   // TB-S: the snow look in every light and season (TrailR144.cs)
-            R125SeasonTests();   // TB-R125: the season rules (the thaw, the morning check, the open season, the guns by day) (TrailR125.cs)
-            R127ApronTests();   // TB-BA: the base apron (TrailR127.cs)
-            R129NaturalBarTests();   // TB-NB: the natural open bar, 20 in without snow guns (TrailR129.cs)
-            R126TooltipTests();   // TB-R126: the draw tooltip flips above the cursor near the bottom, warnings first, five lines (TrailR126.cs)
-            R132SeasonTruthTests();   // TB-R132: one open truth, the gun rate, the spring thaw, a new trail's first look (TrailR132.cs)
-            R146ProbeGateTests();   // TB-R146: one lightProbeUsage write, in SetupSnowRenderer (TrailR146.cs)
-            R151RatingShownTests();   // TB-R151: the draw tooltip and the built trail show one rating (TrailR151.cs)
-            R155SummerClearTests();   // TB-R155: the bridge summer op clears the trails' snow (TrailR155.cs)
-            R155RingCostTests();   // TB-R155e-g: the draw readout rates the ring on a settled stroke (TrailR155.cs)
-            R155PlannedOutlineTests();   // TB-R155h: an old run with a plan draws as its trails on the piste map (TrailR155.cs)
-            R163LotTests();   // TB-LOT: the trail tool warns when a stroke crosses a resort building lot (TrailR163.cs)
+            ChopMeltTests();   // TB-Y: chop, shown share, settled depth, sag at the outline, melt edge, light pools (ChopMelt.cs)
+            SnowSettleTests();   // TB-ST: the natural snow settles in the model (SnowSettle.cs)
+            NightWashTests();   // TB-L: the night wash and the corduroy (NightWash.cs)
+            SnowToneTests();   // TB-S: the snow look in every light and season (SnowTones.cs)
+            SnowSeasonTests();   // TB-R125: the season rules (the thaw, the morning check, the open season, the guns by day) (SnowSeasons.cs)
+            BaseApronTests();   // TB-BA: the base apron (BaseApron.cs)
+            NaturalBarTests();   // TB-NB: the natural open bar, 20 in without snow guns (NaturalBar.cs)
+            TooltipFlipTests();   // TB-R126: the draw tooltip flips above the cursor near the bottom, warnings first, five lines (TooltipFlip.cs)
+            OpenTruthTests();   // TB-R132: one open truth, the gun rate, the spring thaw, a new trail's first look (OpenTruth.cs)
+            ProbeGateTests();   // TB-R146: one lightProbeUsage write, in SetupSnowRenderer (ProbeGate.cs)
+            RatingShownTests();   // TB-R151: the draw tooltip and the built trail show one rating (RatingShown.cs)
+            SummerClearTests();   // TB-R155: the bridge summer op clears the trails' snow (SummerClear.cs)
+            RingCostTests();   // TB-R155e-g: the draw readout rates the ring on a settled stroke (SummerClear.cs)
+            PlannedOutlineTests();   // TB-R155h: an old run with a plan draws as its trails on the piste map (SummerClear.cs)
+            TrailLotTests();   // TB-LOT: the trail tool warns when a stroke crosses a resort building lot (TrailLot.cs)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;
