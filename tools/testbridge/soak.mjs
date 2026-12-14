@@ -11,6 +11,7 @@ import { writeFileSync, appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lastExit, exitLine } from './game-exit.mjs';
+import { focusGame } from './focus-game.mjs';
 
 // R15: if the game process ends during the run (a throw below, a dead port), the last line says how: Steam's exit code.
 const exitBefore = lastExit();
@@ -44,6 +45,8 @@ function op(request) {
 
 // Page script (helpers.js must be in the page: load-save.ps1 injects it).
 const page = (code) => execFileSync(process.execPath, [call, '--js', Buffer.from(code).toString('base64'), '--timeout', '120']).toString();
+
+console.log(focusGame());   // the game in front: unfocused, 8x runs at about a quarter of the speed
 
 // The runSnow rows refresh only while the hub panel is open.
 page('(engine.trigger("skiResort.setHubOpen", true), 1)');   // --js takes one expression

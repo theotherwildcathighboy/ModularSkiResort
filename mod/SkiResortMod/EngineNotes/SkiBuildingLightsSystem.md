@@ -1,13 +1,12 @@
 # SkiBuildingLightsSystem: how the presence write reaches the lit windows
 
-Decompile baseline `Game.dll` 1.7.0f1. The pure rules live in `Systems/BuildingLightRules.cs` (tests: BuildingBatch BL1-BL8). Design and
-the in-game spike: the local research doc R23-WINDOWS-PLAN.md, sections 7 and 8.
+Decompile baseline `Game.dll` 1.7.0f1. The pure rules live in `Systems/BuildingLightRules.cs` (tests: BuildingBatch BL1-BL8).
 
 ## The renderer
 
 - `BatchDataHelpers.GetBuildingState` (`BatchDataHelpers.cs:59-66`) writes `colossal_BuildingState` per building: x = a random from the
   instance's saved PseudoRandomSeed, y = (0.2 + m_Presence x 0.0031372549) x lightFactor, 0 when not `Illuminated` or abandoned.
-- A `_Win` room lights when a hash of (room, x) is below y. Proven in game (2026-12-07): stable over frames and over a reload, a higher
+- A `_Win` room lights when a hash of (room, x) is below y. Proven in game: stable over frames and over a reload, a higher
   y only adds rooms, two identical lodges light different rooms.
 - `BatchDataSystem` re-stamps every building's state when `CitizenPresenceSystem.LastSystemVersion` or the light factor changes
   (`BatchDataSystem.cs:2591, :2612-2619`).

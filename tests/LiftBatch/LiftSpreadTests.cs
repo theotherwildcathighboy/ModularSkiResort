@@ -195,6 +195,29 @@ namespace LiftBatch
             s_Check(none[B] == LiftFeed.OnlyFromUnfed && none[C] == LiftFeed.OnlyFromUnfed, W, $"no lodge: B {none[B]}, C {none[C]} (reached from unfed lifts)");
             s_Check(none[D] == LiftFeed.NoWayIn && none[E] == LiftFeed.NoWayIn, W, $"no lodge: D {none[D]}, E {none[E]} (islands)");
             Report.Add($"LS-3 feed: {string.Join(", ", Array.ConvertAll(new[] { A, B, C, D, E }, l => Names[l] + " " + f[l]))}");
+            Ls3LodgeText();
+        }
+
+        /// <summary>LS-3L: the "Skiers [lifts]" lodge phrase and its compare key (a distance wobble does not rewrite the line).</summary>
+        private static void Ls3LodgeText()
+        {
+            const string W = "spread/LS-3L";
+            float reach = SkiLiftDayRules.LiftReachM;
+            string far812 = SkiLiftSpreadRules.LodgeText(reach + 662f, true);
+            s_Check(far812.Contains($"{reach + 662f:F0} m away") && far812.Contains("past the"), W, "a far lodge names its distance and the walk: " + far812);
+            s_Check(SkiLiftSpreadRules.LodgeText(reach + 662f, false) == SkiLiftSpreadRules.LodgeText(reach + 665.4f, false), W,
+                    "the key of two far distances is the same");
+            s_Check(SkiLiftSpreadRules.LodgeText(reach + 662f, true) != SkiLiftSpreadRules.LodgeText(reach + 665.4f, true), W,
+                    "the written line keeps the distance");
+            s_Check(SkiLiftSpreadRules.LodgeText(reach - 20f, false) == SkiLiftSpreadRules.LodgeText(reach - 60f, false) &&
+                    SkiLiftSpreadRules.LodgeText(reach - 20f, true).Contains("feeds a nearer lift"), W, "the key of two near distances is the same");
+            s_Check(SkiLiftSpreadRules.LodgeText(reach + 1f, false) != SkiLiftSpreadRules.LodgeText(reach - 1f, false), W,
+                    "past the walk or not: the key changes (the reason changed)");
+            s_Check(SkiLiftSpreadRules.LodgeText(null, false) == SkiLiftSpreadRules.LodgeText(null, true) &&
+                    SkiLiftSpreadRules.LodgeText(null, true).Contains("no skier reached a lodge"), W, "no lodge seen: one text, key and line alike");
+            string src = System.IO.File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiCarrierSystem.Spread.cs"));
+            s_Check(src.Contains("if (key == m_FeedKey)") && src.Contains("LodgeText(nearest, false)"), W,
+                    "MaybeLogLiftFeed compares the key without the distances");
         }
 
         // ---------------------------------------------------------------- LS-4..LS-7: a day

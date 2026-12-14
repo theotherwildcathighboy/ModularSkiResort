@@ -36,7 +36,7 @@ Nothing is saved. `LivePath` keeps the prop and its prefab reference out of the 
 9. `RefreshLights`: `EffectsUpdated` on the props for 8 passes after a day/night flip, the only other structural change, also before the job (see "Lights").
 10. `MoveProps`: pose per machine on the main thread. One Burst `IJob` on `Dependency` writes `Transform` and `CullingInfo.m_Bounds` through `ComponentLookup`s.
 
-A main-thread read or write of `Transform` would wait for every vehicle job in the city (the 2 ms lesson of docs/research/field/2026-11-01/PERF-BIG-CITY.md). So the system never touches it outside a spawn, and it never reads it at all: the pose comes from path, clock and terrain. For terrain, the system uses `TerrainSystem.GetHeightData` (`:2603-2624`) over `m_CPUHeights`. The game writes `m_CPUHeights` on the main thread only (`:3557`), so a synchronous main-thread read needs no `AddCPUHeightReader`.
+A main-thread read or write of `Transform` would wait for every vehicle job in the city (a 2 ms main-thread stall, measured in a big city). So the system never touches it outside a spawn, and it never reads it at all: the pose comes from path, clock and terrain. For terrain, the system uses `TerrainSystem.GetHeightData` (`:2603-2624`) over `m_CPUHeights`. The game writes `m_CPUHeights` on the main thread only (`:3557`), so a synchronous main-thread read needs no `AddCPUHeightReader`.
 
 ## Culling
 
@@ -65,17 +65,17 @@ Slopes clamp at 0.8. A height jump over 3 m is a terrain edit or a new path: sna
 
 ## Season
 
-`SeasonStep` uses `GetRunSnow(...).Share`, not `.State`, because with snow gating off `State` is always Open while `Share` stays real (`SkiSnowInjectionSystem.GetRunSnow`), and the machine must still leave in summer. Since T247 the groomer has its own lines, stricter than the hub: it leaves below `CloseBelowShare` (0.80) and returns at `OpenAtShare` (0.875). The hub calls a cat track open from 0.50, so a half-melted track had a machine on bare grass. 0.875 is 7 of the 8 made-snow cells (`RunSnowRules.TrackCells`). 0.90 would need all 8. The first look after a load uses 0.80. Between 0.50 and 0.80 the hub says open with no machine: intended. Trimming the drive to the snowy stretch was not done: `GetRunSnow` gives one share per run, not a profile along the path. A profile is new sampling work (more than a day).
+`SeasonStep` uses `GetRunSnow(...).Share`, not `.State`, because with snow gating off `State` is always Open while `Share` stays real (`SkiSnowInjectionSystem.GetRunSnow`), and the machine must still leave in summer. The groomer has its own lines, stricter than the hub: it leaves below `CloseBelowShare` (0.80) and returns at `OpenAtShare` (0.875). The hub calls a cat track open from 0.50, so a half-melted track had a machine on bare grass. 0.875 is 7 of the 8 made-snow cells (`RunSnowRules.TrackCells`). 0.90 would need all 8. The first look after a load uses 0.80. Between 0.50 and 0.80 the hub says open with no machine: intended. Trimming the drive to the snowy stretch was not done: `GetRunSnow` gives one share per run, not a profile along the path. A profile is new sampling work (more than a day).
 
-## Work window (T248)
+## Work window
 
-Machines work dusk to dawn. The signal is `SkiDarkSignalSystem.DarkNow`: the sun, or the 17:00-07:00 clock. The clock applies when the day/night visual cycle is off or the signal failed. Nothing spawns before the signal is `Ready` (30 frames after a load). `GroomerRules.DecideWork` gives the per-track action. Removals that are not the window's (option off, closed, no path, track gone) happen at once. A spawn and a dawn removal each wait `SpawnGapS` (0.25 s of real time) after the last one. The spawn goes to the waiting track nearest the camera (its path midpoint). At dawn a machine leaves when it stands at an end. It also leaves when its drive to the next end would take more than `FinishPassMaxS` (45 clock s). The farthest such machine goes first. The cap of 64 stays. One `[state]` line per staggered wave, one `[work]` line per dusk and dawn.
+Machines work in the dark while no area is in its lift hours (`GroomerRules.WorkNow`, below). The dark signal is `SkiDarkSignalSystem.DarkNow`: the sun, or the 17:00-07:00 clock. The clock applies when the day/night visual cycle is off or the signal failed. Nothing spawns before the signal is `Ready` (30 frames after a load). `GroomerRules.DecideWork` gives the per-track action. Removals that are not the window's (option off, closed, no path, track gone) happen at once. A spawn and a dawn removal each wait `SpawnGapS` (0.25 s of real time) after the last one. The spawn goes to the waiting track nearest the camera (its path midpoint). At dawn a machine leaves when it stands at an end. It also leaves when its drive to the next end would take more than `FinishPassMaxS` (45 clock s). The farthest such machine goes first. The cap of 64 stays. One `[state]` line per staggered wave, one `[work]` line per dusk and dawn.
 
 Short tracks: one way (drive, stop, pivot, stop) is lifted to `MinOneWayS` (90 clock s) by a rest in the Wait leg (`RestSeconds`). A 30 m track was a 29 s shuttle all night. It now drives about a quarter of the time. From about 240 m nothing changes. Chosen over "one pass per night, then park". The rest is a pure function of the clock: no state, nothing to save, and the trip still resumes after a reload. Parking would need per-track night state and a parking spot.
 
 ## Lights
 
-Without `Car` and `TransformFrame`, vanilla's vehicle lights are zeroed (`ObjectInterpolateSystem.cs:1097-1180`, `EffectControlData.cs:449-560`). So the mesh light of `SkiGroomerA` uses purpose `EffectSource` (`ObjectInterpolateSystem.cs:1181-1193`), which follows `effects[0]`, and row 0 is a Night-gated effect. The game re-evaluates the enable state only on `Updated`, `Deleted`, `EffectsUpdated` or `BatchesUpdated` (`EffectControlSystem.cs:1087-1097`). So `RefreshLights` stamps `EffectsUpdated` at each flip of `SkiDarkSignalSystem.LightsOn`, with the settle of `SkiNightLightSystem`. Since T250 that is the sun. Before the signal is known, it is the game's Night flag. The dark signal rewrites the conditions of `SkiGroomerFloodSource` and `SkiGroomerBeaconSource` (EngineNotes/SkiDarkSignalSystem.md). The stand-in has no effects. Asset side and costs: docs/research/groomer-lights-2026-11-01.md. In game (2026-11-01, `SkiGroomerA`):
+Without `Car` and `TransformFrame`, vanilla's vehicle lights are zeroed (`ObjectInterpolateSystem.cs:1097-1180`, `EffectControlData.cs:449-560`). So the mesh light of `SkiGroomerA` uses purpose `EffectSource` (`ObjectInterpolateSystem.cs:1181-1193`), which follows `effects[0]`, and row 0 is a Night-gated effect. The game re-evaluates the enable state only on `Updated`, `Deleted`, `EffectsUpdated` or `BatchesUpdated` (`EffectControlSystem.cs:1087-1097`). So `RefreshLights` stamps `EffectsUpdated` at each flip of `SkiDarkSignalSystem.LightsOn`, with the settle of `SkiNightLightSystem`. That flip follows the sun. Before the signal is known, it is the game's Night flag. The dark signal rewrites the conditions of `SkiGroomerFloodSource` and `SkiGroomerBeaconSource` (EngineNotes/SkiDarkSignalSystem.md). The stand-in has no effects. In game (`SkiGroomerA`):
 
 - Lit at night with `EnabledEffect` x2 and `LightState` 1.
 - Dark by day with `EnabledEffect` empty.
@@ -89,7 +89,7 @@ The light rows name owner-culled effects (`SkiGroomerFloodSource`, `SkiGroomerBe
 false, `EffectPrefab.cs:43`), nothing disabled the floods when the machine left `NearCamera`. Their pools stayed lit to 7.9 km after the mesh was
 culled at 6.8-7.3 km. Owner-culled, `EffectCullingJob` (`EffectControlSystem.cs:299-353`) enables them with a condition check when the prop arrives
 near the camera and disables them when it leaves. `EffectControlJob` skips them while the prop is far (`:215-231`), so the game picks up a flip far away
-on arrival. Measured in game (2026-11-03): `EnabledEffect` 3 -> 0 in the same camera step as `m_PassedCulling` 1 -> 0, and no pool in a settled
+on arrival. Measured in game: `EnabledEffect` 3 -> 0 in the same camera step as `m_PassedCulling` 1 -> 0, and no pool in a settled
 shot past the cut. MOVERLIGHT fails an owned light row with `m_DisableDistanceCulling` true.
 
 ## Lifecycle table
@@ -107,21 +107,21 @@ shot past the cut. MOVERLIGHT fails an owned light row with `m_DisableDistanceCu
 
 ## Unverified
 
-We saw this in game on 2026-11-01 with `SkiGroomerA`. The non-`Static` `Stopped` shape renders and faces its travel. It sits on the snow with `GroundOffsetM` 0 (no float or sink in close shots). It costs p50 0.017 to 0.024 ms on the main thread. Still open: hit tests, smoothness over a long watch, the forward axis of the stand-in. All are on the bridge list in docs/research/groomer-mover-2026-11-01.md.
+Seen in game with `SkiGroomerA`: the non-`Static` `Stopped` shape renders and faces its travel. It sits on the snow with `GroundOffsetM` 0 (no float or sink in close shots). It costs p50 0.017 to 0.024 ms on the main thread. Still open: hit tests, smoothness over a long watch, the forward axis of the stand-in.
 
 ## Adding groomed runs later
 
 `GroomerRules.SourceFor(kind)` returns an `IGroomerPathSource`. A later pass adds a source for groomed runs (say, lanes across the polygon) and returns it for that kind. The system, trip, ground and lifecycle do not change.
 
-## Work window and lights (r124)
+## Work window and lights
 
-- r120 check: on a gloomy winter day the dark signal said dark from 13:48. The cats drove among open lifts at 16:10 and during a
-  19:04 night session. They were still out at 08:01. The window is now `GroomerRules.WorkNow`: dark AND no area in its lift hours
+- The dark signal alone is not enough: on a gloomy winter day it says dark from early afternoon, while the lifts run. So the window
+  is `GroomerRules.WorkNow`: dark AND no area in its lift hours
   (`SkiDarkSignalSystem.LiftHoursNow` with `ParkLeadHours` 1 h before the opening and `SweepLagHours` 0.5 h after the closing).
 - The prefab's two `SkiGroomerFloodSource` rows were equal (an hourglass of light). `TrailLightLookSystem` writes
   `FrontLightIntensity` 1.25 on the row ahead (+z) and `RearLightIntensity` 0.3 on the one behind, at every load.
 - The corduroy behind the cat: the snow model grooms every groomed trail at night (TrailSnowRules), not where the machine drives. The
-  ribbon now re-reads its draw key every 5 s (`TrailRibbonSystem` LookPollS), so the night's grooming shows as corduroy in the morning.
+  ribbon re-reads its draw key every 5 s (`TrailRibbonSystem` LookPollS), so the night's grooming shows as corduroy in the morning.
   A band that follows the machine is an idea, not built.
 
 ## Groomed trails and the work window in short

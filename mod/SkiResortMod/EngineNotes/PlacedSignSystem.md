@@ -1,8 +1,8 @@
-# PlacedSignSystem: hand-placed trail signs (P14, r114)
+# PlacedSignSystem: hand-placed trail signs
 
 The player places our existing sign props through the vanilla object tool. The kinds are the trail markers, the caution cross, the slow
 banner, the merge diamond and the 12 m rope line. The hub's Safety family has a Signs tile. Its dock picks the kind
-(SkiResortHubUISystem.Signs.cs, contract 100). The kinds, costs and ids are `PlacedSignRules`.
+(SkiResortHubUISystem.Signs.cs). The kinds, costs and ids are `PlacedSignRules`.
 
 ## Why the vanilla object tool (route a)
 

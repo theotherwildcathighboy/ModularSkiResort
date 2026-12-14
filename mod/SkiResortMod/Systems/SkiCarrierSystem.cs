@@ -598,6 +598,7 @@ namespace SkiResortMod.Systems
             ForgetBootWalk();
             ForgetAdopt();
             m_Catches.Clear();   // entity indices are reused across loads
+            m_SummaryLast = null;
             m_Caught = m_CatchNoHost = m_CatchRefused = 0;
         }
 
@@ -662,7 +663,9 @@ namespace SkiResortMod.Systems
                                   $"{m_TransferReleased} released, {m_TransferLate} skipped for time), " +
                                   $"no run at the top {m_NoRun}, line refused {m_LineFail}, lost {m_Lost}, {BootWalkSummary()}, at frame {m_Simulation.frameIndex}; " +
                                   $"ability: {AbilitySummary()}; {RibbonSummary()}; {GlideSummary()}";
-                    m_SummaryLine = SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn ? head + tail : SkiLogLine.Compact(head, tail);
+                    string line = SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn ? head + tail : SkiLogLine.Compact(head, tail);
+                    if (SkiLogLine.Changed(line, ref m_SummaryLast))   // paused: the same numbers, no repeat
+                        m_SummaryLine = line;
                 }
             }
             catch (Exception e)
@@ -953,6 +956,7 @@ namespace SkiResortMod.Systems
         private int m_FrozenRowsLogged;
         private string m_FrozenLine;
         private string m_SummaryLine;   // the "Skiers:" summary, written after the frame's timer (FlushLoadLine)
+        private string m_SummaryLast;   // the last summary written (SkiLogLine.Changed)
 
         private static bool RoutesSkiers(bool open, SkiTrail trail) => HazardRules.RoutesSkiers(open, trail.m_Kind, trail.m_Flags);
 

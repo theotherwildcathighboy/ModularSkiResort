@@ -136,10 +136,10 @@ LANE_CAPACITY = 2.0
 UTILITY_FENCE = 16                    # UtilityTypes.Fence
 TILING_COUNT = 4                      # KNOB: 2 / 4 / 8 all clip on the tile's 0.5 m vertex columns
 OVERRIDE_LENGTH = 4.0
-PAD_RGB = (1.0, 0.15, 0.02)           # orchestrator 2026-10-13: the checker's redder "tintB" (the photo's net is
-                                      # crimson-red, and cs2_asset.PAD_RGB 0.85/0.25/0.10 read terracotta). It
-                                      # colors slot 2 (net) and slot 3 (posts). One constant: change here, re-run
-                                      # surgery, no re-import.
+# ColorProperties slots 2 (net) and 3 (posts) as shipped, read as sRGB in game. The ONE source: safety_fence_b
+# previews with NET_TINT_SRGB, and surgery writes both into the mesh prefabs (change here, re-run surgery, no re-import).
+NET_TINT_SRGB = (1.0, 0.42, 0.15)     # SkiSafetyNetA / SkiSafetyNetB Mesh
+POST_TINT_SRGB = (1.0, 0.15, 0.02)    # SkiNetPostA Mesh, the end post: it ships its first, redder tint
 TEMPLATE_HASH = {0: "Default", 1: "DefaultCutout", 13: "DefaultDoubleSided",
                  14: "DefaultCutoutDoubleSided", 16: "Curved", 30: "CurvedTransparent",
                  31: "CurvedCutout", 34: "CurvedHashedCutout", 35: "DefaultHashedCutout",
@@ -417,7 +417,7 @@ def curve_fragment(id0=900):
         "            }"])
 
 
-def colour_fragment(rgb_slot2=PAD_RGB, rgb_slot3=PAD_RGB, id0=910):
+def colour_fragment(rgb_slot2=NET_TINT_SRGB, rgb_slot3=NET_TINT_SRGB, id0=910):
     """ColorProperties with ONE VariationSet (the deployed SkiHydrantBoxA Mesh / kit-variant
     shape): ch0 white (no R texel), ch1 = net (ControlMask G), ch2 = posts (ControlMask B)."""
     g = ", ".join(_num(v) for v in rgb_slot2)
@@ -471,7 +471,7 @@ def colour_fragment(rgb_slot2=PAD_RGB, rgb_slot3=PAD_RGB, id0=910):
 MESH_FRAGMENTS = {
     f"{MESH} Mesh": (("CurveProperties", curve_fragment), ("ColorProperties", colour_fragment)),
     f"{MESH}_LOD1 Mesh": (("CurveProperties", curve_fragment),),
-    f"{POST_MESH} Mesh": (("ColorProperties", colour_fragment),),
+    f"{POST_MESH} Mesh": (("ColorProperties", lambda: colour_fragment(POST_TINT_SRGB, POST_TINT_SRGB)),),
 }
 
 
@@ -712,7 +712,8 @@ def stage(staging=STAGING, with_loc=True):
                    "piece_width": PIECE_WIDTH, "piece_length": PIECE_LENGTH,
                    "piece_height_range": list(PIECE_HEIGHT), "node_offset": NODE_OFFSET,
                    "allow_parallel": ALLOW_PARALLEL, "tiling_count": TILING_COUNT,
-                   "override_length": OVERRIDE_LENGTH, "colour_slot2_slot3": list(PAD_RGB),
+                   "override_length": OVERRIDE_LENGTH, "colour_slot2_slot3": list(NET_TINT_SRGB),
+                   "post_colour_slot2_slot3": list(POST_TINT_SRGB),
                    "lane_node_object_default": None},
         "loc": loc,
     }

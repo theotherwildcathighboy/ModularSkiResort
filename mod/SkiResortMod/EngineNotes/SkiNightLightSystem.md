@@ -19,9 +19,9 @@ Stamping also closes the fly-by hazard: `Game.Effects.SearchSystem`'s distance p
 WITHOUT re-testing its conditions (`ActionFlags.SkipEnabled`, `checkEnabled: false`, EffectControlSystem.cs:700). So a wrongly-on
 light survives at most one flag pass here.
 
-## Which flip (T250)
+## Which flip
 
-Since T250 the flip is `SkiDarkSignalSystem.LightsOn`, not the Night flag. The dark signal rewrites the required flags of our light effects at dusk and dawn (EngineNotes/SkiDarkSignalSystem.md). This system then stamps the props, so they re-read the new conditions. With the clock fallback, `LightsOn` is the Night flag again, and the anchor below still matters. A flip is seen up to 2048 sim frames late (about 11 game minutes).
+The flip is `SkiDarkSignalSystem.LightsOn`, not the Night flag. The dark signal rewrites the required flags of our light effects at dusk and dawn (EngineNotes/SkiDarkSignalSystem.md). This system then stamps the props, so they re-read the new conditions. With the clock fallback, `LightsOn` is the Night flag again, and the anchor below still matters. A flip is seen up to 2048 sim frames late (about 11 game minutes).
 
 ## Registration is load-bearing
 
@@ -43,14 +43,14 @@ fixes it, a single stamp at the flip would freeze most lights OFF. So after ever
 
 ## Scope
 
-The system stamps placed props of our runs only, by the `SkiRunPropMember` tag (EngineNotes/SkiRunPropMember.md). Masts face inward from the placer, and this system no longer turns them. In a city with no resort (`ResortPresence`) or no run area, the system returns before it reads any query result. Stamping a prop with no
+The system stamps placed props of our runs only, by the `SkiRunPropMember` tag (EngineNotes/SkiRunPropMember.md). Masts face inward from the placer, and this system does not turn them. In a city with no resort (`ResortPresence`) or no run area, the system returns before it reads any query result. Stamping a prop with no
 effects is a no-op. Per-pass cost is one batched `AddComponent`, twice per game day plus settle.
 
-## Station floods (r124)
+## Station floods
 
 The lift stations own `SkiPisteFloodlightLow` sub-objects with the masts' effect. Nothing stamped them, so they kept the state they
-loaded with. On every stamp pass the system now also walks the stations (`LiftCensusSystem.StationArrays`). It keeps the buildings whose
-prefab carries a floodlight row (cached per prefab). It stamps their floodlight sub-objects (matched by prefab name, cached). The run-prop emptiness early-out is gone: a resort with stations but no run prop still
+loaded with. On every stamp pass the system also walks the stations (`LiftCensusSystem.StationArrays`). It keeps the buildings whose
+prefab carries a floodlight row (cached per prefab). It stamps their floodlight sub-objects (matched by prefab name, cached). A resort with stations but no run prop still
 stamps. Cost: only on a flip, its 8 settle passes and the first pass after a load.
 
 ## Station list source

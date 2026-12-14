@@ -7,7 +7,7 @@ rule: `LiftTreeCorridor.cs` (LiftBatch TC-1..TC-6). Tool side: `LiftLineToolSyst
 
 Before, the lines felled nothing. Vanilla only hides an Overridable tree that collides with an object or net
 (`Game.Objects.OverrideSystem`, `ValidationHelpers.cs:691-715`). The moving carriers are Updated every 2 m (ChairPinSystem), so
-OverrideSystem re-ran around them. Trees beside the rope hid while a chair passed and came back after it (pop-in). DECISIONS 582 gives
+OverrideSystem re-ran around them. Trees beside the rope hid while a chair passed and came back after it (pop-in). The mod gives
 the carriers GeometryFlags.Marker (an empty collision mask) while the lift-line tool is open. So in a tool session the chairs passed
 through the crowns without hiding them. Outside a tool session they hid them. Felling the corridor makes both moot: no tree is left
 where a carrier sweeps.
@@ -23,7 +23,7 @@ where a carrier sweeps.
   - Not ObjectGeometryData.m_Bounds: for a plant those are the CHILD mesh's bounds, halved again (ObjectInitializeSystem.cs:
     1530-1543). A crown from them is about a quarter size. GrowthScaleData holds the full size per growth state (:1580-1584). TC-9.
   - The fell runs only when a section is built. Trees near a section built with the old crown rule stay until it is rebuilt.
-- Corridor widths: FG 11.4 m, DQ 13.6 m, gondola 14.2 m, tram 20.8 m.
+- Corridor widths: FG 11.4 m, DQ 13.6 m, gondola 14.6 m, tram 20.8 m. Each width is 2 x (gauge + carrier half width + `MarginM`).
 - The line consists of:
   - the planned nodes (ground ends, towers, station stub nodes)
   - each station end's own stub edges (ConnectedEdge at the stub node owned by the station, each curve in 4 pieces)
@@ -66,8 +66,8 @@ The tool writes these lines:
 
 The Resort Planner's tree filler (QuickRunsToolSystem.Trees.cs, `AddLiftCorridorHoles`) adds one hole per chord of every census lift
 row near its region. Each hole is `LiftTreeCorridor.HoleRing`, a rectangle of half width `EnvelopeHalfM` around the chord. The filler's own hole margin
-(3 m = `MarginM`) brings it to the trunk test's corridor. Before, the filler planted into a corridor the lift build had cut (a tram in the
-2026-11-14 field list). Any lift type, any census state. Logged once per session: `QuickRuns [trees]: N lift corridor hole(s) ...`.
+(3 m = `MarginM`) brings it to the trunk test's corridor. Without the holes, the filler planted into a corridor the lift build had cut (seen at a tram).
+Any lift type, any census state. Logged once per session: `QuickRuns [trees]: N lift corridor hole(s) ...`.
 
 ## Height exemption
 

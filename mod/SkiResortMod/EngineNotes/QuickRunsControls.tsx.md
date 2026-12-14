@@ -25,11 +25,10 @@ A Built row can have a tower over its sheave-train limit. Such a row reads in th
 limit). Its tooltip gives the distance of the tower. A Proposed row and a lift row of the preview say how the line builds. It
 builds with one tower over its limit (flagged), or it waits for a hand fit in the lift tool.
 
-- `QuickRunsChip`: the Build strip's Runs tab, in the slot beside the Tree tool chip, ok panel only (`FooterInfo.quickRuns`). It reads
-  the non-CORE `quickRuns` binding, so the contract-mismatch footer never draws it. The chip label is "Resort Planner"
-  (player name since DECISIONS 443, "experimental" dropped with T193). The code keeps QuickRuns*. While the tool is unavailable, the chip is disabled (grayed) and its
-  tooltip gives C#'s reason (`quickRuns.reason`, SENT_KEYS). A click on an available chip opens the tool (`quickRunsToggle`). A click on
-  the lit chip closes it. The pattern is the lift generator chip's pattern.
+- The `planner` tool tile: in the Trails family of the Build strip, after the Trees tile (`buildItems.TRAILS_ORDER`, `BuildStrip.tsx`).
+  The tile label is "Resort Planner". The code keeps QuickRuns*. While the tool is unavailable, the tile is disabled (grayed) and its
+  tooltip gives the reason from C# (`quickRuns.reason`, SENT_KEYS). A click on an available tile ends Merge and opens the tool
+  (`quickRunsToggle`). A click on the lit tile closes it. The Trees tile uses the same pattern.
 - `QuickRunsRows`: while the tool is open, the Runs view draws these rows instead of the tree tool's (`TreeRows`). In order:
   1. The tool button (closes), Scan / Build / Undo.
   2. The step's lines: region size against the cap, scan progress, totals (pistes and cat tracks apart) and the mix counts, the hint, the last build.

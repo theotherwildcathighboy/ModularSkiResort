@@ -9,12 +9,11 @@
 //              skier's time (SkiLiftSpreadRules.MoveInTime: a day skier also needs time for the longer walk home from a lift farther from
 //              its lodge, SkiRiderSystem.DayLodgeSpot); one seeded draw by OptionWeight. The lap is the default path, bit for bit.
 //   Logs       "Skiers [lifts]" names every lift and why it is fed or not (a lodge, skiing, NoWayIn, OnlyFromUnfed, with the nearest lodge),
-//              when the graph or the lodges seen change. "Skiers [spread]" once a game hour while skiers ride, and at the day's end: rides,
-//              skiers and moves per lift, the run-end choices, the top picks toward another lift and the decision cost.
+//              when that text changes (a lodge distance alone does not). "Skiers [spread]" once a game hour while skiers ride, and at
+//              the day's end: rides, skiers and moves per lift, the run-end choices, the top picks toward another lift and the decision cost.
 // Main thread only (the callers completed m_Job).
 
 using System.Collections.Generic;
-using System.Globalization;
 using System.Text;
 using Game.Simulation;
 using Unity.Entities;
@@ -62,7 +61,7 @@ namespace SkiResortMod.Systems
         private readonly List<SpreadKind> m_OptKind = new List<SpreadKind>();
         private readonly List<int> m_OptLift = new List<int>();
         private readonly List<int> m_OptExit = new List<int>();
-        private string m_FeedLine;
+        private string m_FeedKey;   // the last "Skiers [lifts]" line written, without its lodge distances
         private int m_FeedLodgeRev = int.MinValue;
         private RunGraph m_FeedGraph;
         // frames the "Skiers [lifts]" line has waited for the hub's lift names (0: not waiting); it asks again every FeedNameRetryFrames
@@ -84,7 +83,7 @@ namespace SkiResortMod.Systems
             m_SpreadTicks = 0;
             m_SpreadCalls = 0;
             m_SpreadMaxUs = 0.0;
-            m_FeedLine = null;
+            m_FeedKey = null;
             m_FeedLodgeRev = int.MinValue;
             m_FeedGraph = null;
             m_FeedWaitFrames = 0;
@@ -396,6 +395,7 @@ namespace SkiResortMod.Systems
             var lodge = new List<string>();
             var skiing = new List<string>();
             var unfed = new List<string>();
+            var unfedKey = new List<string>();
             bool named = true;
             for (int l = 0; l < n && l < feed.Length; l++)
             {
@@ -406,41 +406,44 @@ namespace SkiResortMod.Systems
                 else if (feed[l] == LiftFeed.Skiing)
                     skiing.Add(name);
                 else if (unfed.Count < 12)
-                    unfed.Add($"{name} ({SkiLiftSpreadRules.WhyText(feed[l])}; {LodgeText(m_GraphLifts[l].Base)})");
+                {
+                    float? nearest = NearestLodgeM(m_GraphLifts[l].Base);
+                    string why = SkiLiftSpreadRules.WhyText(feed[l]);
+                    unfed.Add($"{name} ({why}; {SkiLiftSpreadRules.LodgeText(nearest, true)})");
+                    unfedKey.Add($"{name} ({why}; {SkiLiftSpreadRules.LodgeText(nearest, false)})");
+                }
             }
-            string line = $"{n} lifts: fed by a lodge: {Names(lodge)}; reached by skiing: {Names(skiing)}; " +
-                          (unfed.Count > 0 ? $"unfed, no riders expected: {string.Join(", ", unfed)}" : "every lift is fed");
+            string head = $"{n} lifts: fed by a lodge: {Names(lodge)}; reached by skiing: {Names(skiing)}; ";
+            string line = head + (unfed.Count > 0 ? $"unfed, no riders expected: {string.Join(", ", unfed)}" : "every lift is fed");
+            string key = head + string.Join(", ", unfedKey);   // without the lodge distances (SkiLiftSpreadRules.LodgeText)
             switch (SkiLogLine.WaitForNames(n, named, m_FeedWaitFrames, FeedNameWaitFrames))
             {
                 case SkiLogLine.NamedLine.Skip:
                     m_FeedWaitFrames = 0;
-                    m_FeedLine = null;
+                    m_FeedKey = null;
                     return;
                 case SkiLogLine.NamedLine.Wait:
                     m_FeedWaitFrames = math.max(m_FeedWaitFrames, 1);
                     return;
             }
             m_FeedWaitFrames = 0;
-            if (line == m_FeedLine)
+            if (key == m_FeedKey)
                 return;
-            m_FeedLine = line;
+            m_FeedKey = key;
             Mod.Log.Info($"Skiers [lifts]: {line}");
         }
 
         private static string Names(List<string> names) => names.Count == 0 ? "none" : string.Join(", ", names);
 
-        /// <summary>Why no lodge feeds a lift: no lodge seen yet, the nearest lodge beyond the walk, or a nearer lift takes its skiers.</summary>
-        private string LodgeText(float2 baseXZ)
+        /// <summary>The distance from a lift base to the nearest lodge seen this load (m), or null before a skier reached a lodge.</summary>
+        private float? NearestLodgeM(float2 baseXZ)
         {
             if (m_LodgeSpots.Count == 0)
-                return "no skier reached a lodge yet this load";
+                return null;
             float best = float.MaxValue;
             foreach (float2 p in m_LodgeSpots)
                 best = math.min(best, math.distance(p, baseXZ));
-            string d = best.ToString("F0", CultureInfo.InvariantCulture);
-            return best > SkiLiftDayRules.LiftReachM
-                ? $"no lodge feeds it: the nearest lodge is {d} m away, past the {SkiLiftDayRules.LiftReachM.ToString("F0", CultureInfo.InvariantCulture)} m walk"
-                : $"no lodge feeds it: the nearest lodge, {d} m away, feeds a nearer lift";
+            return best;
         }
 
         /// <summary>"Skiers [spread]" once a game hour while skiers ride, when the day's rides changed (main thread, the summary's place).</summary>

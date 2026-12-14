@@ -138,6 +138,7 @@ def test_names():
     ok(raises(cs2_asset.validate_asset_name, n) is None, f"B1 {n} passes validate_asset_name")
     ok("fence" not in n.lower(), f"B1 {n} has no 'Fence' (its Editor wrapper is a StaticObjectPrefab)")
     ok(raises(cs2_asset.validate_asset_name, "SkiSafety_NetB") is not None, "B1 negative: underscore name raises")
+    ok(B.TINT_SRGB is B.S.NET_TINT_SRGB, "B1 the preview tint is the stage's shipped net tint (one constant)")
 
 
 def test_inprocess():
