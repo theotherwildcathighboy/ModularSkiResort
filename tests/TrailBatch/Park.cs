@@ -137,7 +137,9 @@ namespace TrailBatch
 
         /// <summary>TB-PK18: the prop plan key (TrailPropRules.PlanKey). A flag that changes no prop (park on / off without lights, open,
         /// closed, signs) keeps every trail's key, so the park switch on one trail of 11 re-plans none; shape, kind, guns, lights, spacing,
-        /// density, terrain, a lit park's features, a neighbor's surface and a lift station move it; the shared key ignores the order.</summary>
+        /// density, terrain, a lit park's features, a neighbor's surface and a lift station move it; the shared key ignores the order.
+        /// After a load the first switch re-plans none: the plan stores the key of the inputs it read (TrailPlanKeys.Planned), and the
+        /// load's note runs before the lift census knows the stations.</summary>
         private static void PkPlanKey()
         {
             const string W = "TB-PK18";
@@ -191,6 +193,40 @@ namespace TrailBatch
                 replans += a != b ? 1 : 0;
             }
             Check(replans == 0, W, $"the park switch on one of 11 trails re-plans {replans} trail(s), want 0 (11 before the key)");
+
+            // after a load (the placer's key book is empty): the load's first note runs before the lift census knows the stations, the
+            // load's plan reads them. The first park switch afterwards compares against the keys the plan stored (TrailPlanKeys.Planned).
+            uint shNote = SharedOf(map.ToArray(), new float2[0]);
+            uint shPlan = SharedOf(map.ToArray(), new[] { new float2(30f, -60f), new float2(330f, 560f) });
+            Func<int, int, uint, uint> keyOf = (i, flags, shk) => TrailPropRules.PlanKey(map[i], TrailRules.TrailGroomed, flags, 0, 0, 100, 0u, 0u, shk);
+            int SimulatedLoad(bool plannedKeys, out int loadPlans)
+            {
+                var book = new TrailPlanKeys<int>();
+                loadPlans = 0;
+                for (int i = 0; i < 11; i++)
+                    loadPlans += book.Note(i, keyOf(i, baseFlags, shNote)) ? 1 : 0;
+                if (plannedKeys)
+                    for (int i = 0; i < 11; i++)
+                        book.Planned(i, keyOf(i, baseFlags, shPlan));
+                int toggled = 0;
+                for (int i = 0; i < 11; i++)
+                    toggled += book.Note(i, keyOf(i, i == 4 ? baseFlags | TrailRules.FlagPark : baseFlags, shPlan)) ? 1 : 0;
+                return toggled;
+            }
+            int afterLoad = SimulatedLoad(true, out int loadPlanned);
+            int noteKeysOnly = SimulatedLoad(false, out _);
+            Check(loadPlanned == 11, W, $"a load plans every trail once ({loadPlanned} of 11)");
+            Check(afterLoad == 0, W, $"after a load the first park switch re-plans {afterLoad} trail(s), want 0");
+            Check(noteKeysOnly == 11, W, $"with the note's keys alone the first switch after a load re-plans {noteKeysOnly} of 11 (the game's 29 ms frame)");
+            var afterBook = new TrailPlanKeys<int>();
+            for (int i = 0; i < 11; i++)
+                afterBook.Planned(i, keyOf(i, baseFlags, shPlan));
+            int litMoved = 0;
+            for (int i = 0; i < 11; i++)
+                litMoved += afterBook.Note(i, keyOf(i, i == 4 ? baseFlags | TrailRules.FlagLights : baseFlags, shPlan)) ? 1 : 0;
+            Check(litMoved == 1, W, $"lights on one trail after a load re-plans that trail only ({litMoved})");
+            afterBook.Keep(i => i != 7);
+            Check(afterBook.Count == 10 && !afterBook.TryGet(7, out _), W, "a gone trail's key is dropped");
             var sw = System.Diagnostics.Stopwatch.StartNew();
             uint sink = 0;
             for (int rep = 0; rep < 100; rep++)

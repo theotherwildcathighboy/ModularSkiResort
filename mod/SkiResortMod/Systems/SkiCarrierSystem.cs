@@ -366,6 +366,15 @@ namespace SkiResortMod.Systems
             public Entity TrailSource;   // SkiTrail.m_Source (a converted run's old area), Null otherwise
             public RunFeatures Features;
             public readonly List<Spine> Spines = new List<Spine>();   // empty: no spine (the centerline failed, a bowl with no line)
+            public AreaWork Area;        // a 1.0.x run area's spine on a worker (BuildOneRun); null for a trail or a bowl
+        }
+
+        /// <summary>A run area's spine (SkiAreaSpine.Of) on a worker, for the outline and top it started from.</summary>
+        private sealed class AreaWork
+        {
+            public float2[] Outline;
+            public float2 TopXZ;
+            public System.Threading.Tasks.Task<SkiAreaSpine> Task;
         }
 
         /// <summary>One spine of a run (managed side): the run's centerline or trail spine, or one fall line of a bowl.</summary>
@@ -454,7 +463,7 @@ namespace SkiResortMod.Systems
 
         // counters this load
         private int m_Started, m_NoRun, m_Laps, m_Home, m_LineFail, m_Lost, m_Gone, m_Held, m_ReleasedEvent, m_HostLine, m_HostReleased,
-            m_Reprojected, m_Adopted, m_AdoptReleased, m_Retired, m_SpineBuilds, m_SpineFails;
+            m_Reprojected, m_Adopted, m_AdoptReleased, m_Retired, m_SpineBuilds, m_SpineFails, m_AreaWorkers;
 
         public SkiCarrierSystem()
         {
@@ -602,7 +611,7 @@ namespace SkiResortMod.Systems
             m_JobMs = 0;
             m_Started = m_NoRun = m_Laps = m_Home = m_LineFail = m_Lost = m_Gone = m_Held = m_ReleasedEvent = m_HostLine = m_HostReleased = 0;
             m_GlideShown = m_GlideHidden = m_XferShown = m_XferHidden = m_GlideDemoted = m_GlideUnhidden = 0;   // SkiCarrierSystem.Glide.cs
-            m_Reprojected = m_Adopted = m_AdoptReleased = m_Retired = m_SpineBuilds = m_SpineFails = 0;
+            m_Reprojected = m_Adopted = m_AdoptReleased = m_Retired = m_SpineBuilds = m_SpineFails = m_AreaWorkers = 0;
             ForgetAbility();
             ForgetParty();
             ForgetBootWalk();
@@ -998,86 +1007,118 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Builds the spines of one owed run: a trail from its own points, a bowl from its fall lines (TrailSystem.LinesOf), a 1.0.x
-        /// run area from its outline's centerline. Its skiers are re-projected.</summary>
+        /// run area from its outline's centerline, computed on a worker (AreaReady) and built here once it is done. Its skiers are
+        /// re-projected. A run still on its worker stays owed, so the adoption waits for it as for any owed run.</summary>
         private void BuildOneRun()
         {
             if (!m_AnyOwed)
                 return;
-            m_AnyOwed = false;
+            RunEntry ready = null;
             foreach (RunEntry run in m_RunList)
             {
                 if (!run.Owed)
                     continue;
-                run.Owed = false;
-                foreach (Spine old in run.Spines)
-                    m_SpineById.Remove(old.Id);
-                run.Spines.Clear();
-                run.Source = SourceArea;
-                run.TrailSource = Entity.Null;
-                string fail = null;
-                if (m_Trails.IsLiveTrail(run.Run))
+                bool done = m_Trails.IsLiveTrail(run.Run) || AreaReady(run);   // AreaReady starts every owed area's worker
+                if (done && ready == null)
+                    ready = run;
+            }
+            if (ready != null)
+                BuildRun(ready);
+            m_AnyOwed = false;
+            foreach (RunEntry other in m_RunList)
+                if (other.Owed)
                 {
-                    SkiTrail trail = EntityManager.GetComponentData<SkiTrail>(run.Run);
-                    run.TrailSource = trail.m_Source;
-                    if (trail.m_Kind == TrailRules.TrailBowl)
-                    {
-                        run.Source = SourceBowl;
-                        BowlLines lines = m_Trails.LinesOf(run.Run);
-                        if (lines == null || lines.Lines.Count == 0)
-                            fail = "no fall line";
-                        else
-                            for (int k = 0; k < lines.Lines.Count; k++)
-                                AddSpine(run, lines.Lines[k].Pos, lines.Lines[k].Width, k, false, null, 0);
-                    }
+                    m_AnyOwed = true;
+                    break;
+                }
+        }
+
+        /// <summary>A run area's spine is done on its worker. Starts the worker for the run's outline and top when none runs for them (a
+        /// new run, a moved outline), and starts every owed area's worker in the same frame, so they run side by side.</summary>
+        private bool AreaReady(RunEntry run)
+        {
+            AreaWork w = run.Area;
+            if (w == null || !ReferenceEquals(w.Outline, run.Outline) || !w.TopXZ.Equals(run.TopXZ))
+            {
+                float2[] outline = run.Outline;
+                float2 top = run.TopXZ;
+                run.Area = new AreaWork { Outline = outline, TopXZ = top, Task = System.Threading.Tasks.Task.Run(() => SkiAreaSpine.Of(outline, top)) };
+                m_AreaWorkers++;
+                return false;
+            }
+            return w.Task.IsCompleted;
+        }
+
+        private void BuildRun(RunEntry run)
+        {
+            run.Owed = false;
+            foreach (Spine old in run.Spines)
+                m_SpineById.Remove(old.Id);
+            run.Spines.Clear();
+            run.Source = SourceArea;
+            run.TrailSource = Entity.Null;
+            string fail = null;
+            if (m_Trails.IsLiveTrail(run.Run))
+            {
+                SkiTrail trail = EntityManager.GetComponentData<SkiTrail>(run.Run);
+                run.TrailSource = trail.m_Source;
+                if (trail.m_Kind == TrailRules.TrailBowl)
+                {
+                    run.Source = SourceBowl;
+                    BowlLines lines = m_Trails.LinesOf(run.Run);
+                    if (lines == null || lines.Lines.Count == 0)
+                        fail = "no fall line";
                     else
-                    {
-                        run.Source = SourceTrail;
-                        TrailShape shape = m_Trails.ShapeOf(run.Run);
-                        if (shape.Count < 2)
-                            fail = "under 2 points";
-                        else
-                        {
-                            float2[] pts = (float2[])shape.Pos.Clone();
-                            float[] w = (float[])shape.Width.Clone();
-                            bool reversed = TrailRules.DrawnUphill(HeightAt(pts[0]), HeightAt(pts[pts.Length - 1]));   // ski downhill, whatever way it was drawn
-                            if (reversed)
-                            {
-                                Array.Reverse(pts);
-                                Array.Reverse(w);
-                            }
-                            AddSpine(run, pts, w, 0, reversed, shape, trail.m_StepCm);
-                        }
-                    }
+                        for (int k = 0; k < lines.Lines.Count; k++)
+                            AddSpine(run, lines.Lines[k].Pos, lines.Lines[k].Width, k, false, null, 0);
                 }
                 else
                 {
-                    GroomerPath path = GroomerCenterline.Build(run.Outline, out GroomerPathFail gf);
-                    if (path == null || path.Points == null || path.Points.Length < 2)
-                        fail = gf.ToString();
+                    run.Source = SourceTrail;
+                    TrailShape shape = m_Trails.ShapeOf(run.Run);
+                    if (shape.Count < 2)
+                        fail = "under 2 points";
                     else
                     {
-                        float2[] pts = (float2[])path.Points.Clone();
-                        float[] w = SkiCarrierRules.WidthsFromOutline(pts, run.Outline);
-                        SkiCarrierRules.OrientDownhill(pts, w, run.TopXZ);
-                        AddSpine(run, pts, w, 0, false, null, 0);
+                        float2[] pts = (float2[])shape.Pos.Clone();
+                        float[] w = (float[])shape.Width.Clone();
+                        bool reversed = TrailRules.DrawnUphill(HeightAt(pts[0]), HeightAt(pts[pts.Length - 1]));   // ski downhill, whatever way it was drawn
+                        if (reversed)
+                        {
+                            Array.Reverse(pts);
+                            Array.Reverse(w);
+                        }
+                        AddSpine(run, pts, w, 0, reversed, shape, trail.m_StepCm);
                     }
                 }
-                if (run.Spines.Count == 0)
-                {
-                    m_SpineFails++;
-                    Mod.Log.Info($"Skiers [spine]: run \"{run.Name}\" has no spine ({fail ?? "too short"}); no skiers on it until it changes");
-                }
-                RelistSpines($"run \"{run.Name}\" ({run.Run.Index}:{run.Run.Version}) has new spines ({run.Spines.Count})");
-                Reproject(run);
-                m_SpineWork = true;   // the adoption waits a frame (SkiCarrierRules.AdoptHolds)
-                foreach (RunEntry other in m_RunList)
-                    if (other.Owed)
-                    {
-                        m_AnyOwed = true;
-                        break;
-                    }
-                return;
             }
+            else
+            {
+                SkiAreaSpine area = TakeArea(run);
+                if (area.Points == null)
+                    fail = area.Fail.ToString();
+                else
+                    AddSpine(run, area.Points, area.Widths, 0, false, null, 0);
+            }
+            if (run.Spines.Count == 0)
+            {
+                m_SpineFails++;
+                Mod.Log.Info($"Skiers [spine]: run \"{run.Name}\" has no spine ({fail ?? "too short"}); no skiers on it until it changes");
+            }
+            RelistSpines($"run \"{run.Name}\" ({run.Run.Index}:{run.Run.Version}) has new spines ({run.Spines.Count})");
+            Reproject(run);
+            m_SpineWork = true;   // the adoption waits a frame (SkiCarrierRules.AdoptHolds)
+        }
+
+        /// <summary>The worker's spine of a run area (AreaReady said done). A worker that threw throws here, on the main thread, so the
+        /// system's catch handles it as it would a centerline that threw in the frame.</summary>
+        private SkiAreaSpine TakeArea(RunEntry run)
+        {
+            System.Threading.Tasks.Task<SkiAreaSpine> task = run.Area.Task;
+            run.Area = null;
+            if (task.IsFaulted && task.Exception != null)
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(task.Exception.GetBaseException()).Throw();
+            return task.Result;
         }
 
         /// <summary>One spine of a run from points in skiing order and their FULL widths. <paramref name="trailShape"/> (a trail): the trail's
@@ -2196,7 +2237,7 @@ namespace SkiResortMod.Systems
               .Append(",\"leadOut\":").Append(lead).Append(",\"goingHome\":").Append(home).Append(",\"chaining\":").Append(chain)
               .Append(",\"runOutHome\":").Append(homeOut).Append(",\"transferring\":").Append(transfer).Append(",\"walking\":").Append(walking)
               .Append(BootWalkCounters()).Append(",\"waiting\":").Append(waiting).Append(",\"spines\":").Append(m_Slices.Length)
-              .Append(",\"runs\":").Append(m_RunList.Count).Append(",\"spineBuilds\":").Append(m_SpineBuilds).Append(",\"spineFails\":").Append(m_SpineFails)
+              .Append(",\"runs\":").Append(m_RunList.Count).Append(",\"spineBuilds\":").Append(m_SpineBuilds).Append(",\"spineFails\":").Append(m_SpineFails).Append(",\"areaWorkers\":").Append(m_AreaWorkers)
               .Append(",\"started\":").Append(m_Started).Append(",\"noRun\":").Append(m_NoRun).Append(",\"laps\":").Append(m_Laps)
               .Append(",\"home\":").Append(m_Home).Append(",\"lineFail\":").Append(m_LineFail).Append(",\"lost\":").Append(m_Lost)
               .Append(",\"gone\":").Append(m_Gone).Append(",\"held\":").Append(m_Held).Append(",\"releasedEvent\":").Append(m_ReleasedEvent)

@@ -208,6 +208,9 @@ namespace LiftBatch
             PartyTests.Run(Check);
             GroupCutTests.Run(Check);   // r75: the group cut in ModificationEnd (the r73 crash)
             BaseLaneTests.Run(Check);   // r78: the base-lane ring search, the load skip by kind, the route build budget
+            FrameSpreadTests.Run(Check);   // the base ring warm and the area spine off the frame (CR-15, SC-18, SPREAD-SRC)
+            foreach (string line in FrameSpreadTests.Report)
+                Console.WriteLine("SKI   " + line);
             RouteMemoTests.Run(Check);   // r81: the route build's leg memo and its steps (BW81-*)
             PatrolModeTests.Run(Check);   // r81: the mode on the way, every replacement ask answered, the load frames (PM81, PR81, LF81)
             SpineNearestTests.Run(Check);   // r84: the pruned nearest arc, the adoption in steps, the warm walks (SN84, AD84, SRC84)

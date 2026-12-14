@@ -123,6 +123,9 @@
     <!-- r75: the group cut (the r73 crash): GC-1, GC-2, GC-SRC (SkiPartyRules, linked above). -->
     <Compile Include="GroupCutTests.cs" />
     <Compile Include="BaseLaneTests.cs" />
+    <!-- work spread off the game frame: the base ring warm (CR-15), the area spine on a worker (SC-18) -->
+    <Compile Include="FrameSpreadTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiAreaSpine.cs" Link="SkiAreaSpine.cs" />
     <Compile Include="RouteMemoTests.cs" />
     <Compile Include="PatrolModeTests.cs" />
     <Compile Include="SpineNearestTests.cs" />
