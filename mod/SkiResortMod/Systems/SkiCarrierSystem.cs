@@ -397,6 +397,7 @@ namespace SkiResortMod.Systems
             public float[] Load;         // the last load pushed (smoothed)
             // the graph (SkiCarrierSystem.Graph.cs)
             public int Graph = -1;       // index into m_GraphRuns, -1 = not in the graph yet
+            public TrailShape GraphShape; // U as the graph's shape, made once: the geometry memo knows an unchanged spine by this object
             public bool Reach = true;    // its end leads back to a lift (true until the first graph)
             public bool Reachable;       // a lift top or a reachable run's end leads onto it
 
