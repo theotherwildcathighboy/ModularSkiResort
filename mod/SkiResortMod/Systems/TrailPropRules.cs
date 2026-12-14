@@ -354,4 +354,43 @@ namespace SkiResortMod.Systems
             }
         }
     }
+
+    /// <summary>The plan key each trail's standing props were planned on (the placer's memory, cleared on a load). Note marks a trail
+    /// dirty when the key of its inputs moved; Planned stores the key of the inputs the plan itself read. The two can differ: at a load
+    /// the first note runs before the lift census knows the stations, so a note-time key would make the next trail change re-plan
+    /// every trail.</summary>
+    internal sealed class TrailPlanKeys<T>
+    {
+        private readonly Dictionary<T, uint> m_Keys = new Dictionary<T, uint>();
+        private readonly List<T> m_Gone = new List<T>();
+
+        public int Count => m_Keys.Count;
+
+        public void Clear() => m_Keys.Clear();
+
+        /// <summary>True (and the key kept) when <paramref name="key"/> differs from the trail's last key or the trail has none.</summary>
+        public bool Note(T trail, uint key)
+        {
+            if (m_Keys.TryGetValue(trail, out uint had) && had == key)
+                return false;
+            m_Keys[trail] = key;
+            return true;
+        }
+
+        /// <summary>The trail was planned on <paramref name="key"/>.</summary>
+        public void Planned(T trail, uint key) => m_Keys[trail] = key;
+
+        public bool TryGet(T trail, out uint key) => m_Keys.TryGetValue(trail, out key);
+
+        /// <summary>Drops the trails <paramref name="live"/> rejects.</summary>
+        public void Keep(Func<T, bool> live)
+        {
+            m_Gone.Clear();
+            foreach (T t in m_Keys.Keys)
+                if (!live(t))
+                    m_Gone.Add(t);
+            foreach (T t in m_Gone)
+                m_Keys.Remove(t);
+        }
+    }
 }

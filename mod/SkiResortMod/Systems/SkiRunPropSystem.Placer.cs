@@ -88,9 +88,8 @@ namespace SkiResortMod.Systems
         private int m_SeenTrailVersion = int.MinValue;
         private int m_SeenDensity = -1;
         private readonly Dictionary<Entity, int> m_TrailPropStamp = new Dictionary<Entity, int>();
-        private readonly Dictionary<Entity, uint> m_TrailPlanKey = new Dictionary<Entity, uint>();   // the key each trail was last planned on
+        private readonly TrailPlanKeys<Entity> m_TrailPlanKey = new TrailPlanKeys<Entity>();   // the key each trail was last planned on
         private readonly List<float4> m_KeyLines = new List<float4>();
-        private readonly List<Entity> m_KeyGone = new List<Entity>();
         private readonly List<float2> m_StationTops = new List<float2>();
         private readonly List<float2> m_ParkMasts = new List<float2>();   // a lit park's halfpipe masts (TerrainParkRules.PipeMastPoints)
         private readonly List<float2> m_StationBottoms = new List<float2>();
@@ -528,23 +527,22 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < trails.Count; i++)
             {
                 TrailSystem.Entry e = trails[i];
-                uint key = TrailPropRules.PlanKey(e.Shape, e.Trail.m_Kind, e.Trail.m_Flags, e.Trail.PropGunM, e.Trail.PropLightM, density,
-                    ParkPlanKey(e.Entity), TrailPropRules.HeightsHash(m_Trails.HeightsAt(e.Shape?.Pos)), shared);
-                if (m_TrailPlanKey.TryGetValue(e.Entity, out uint had) && had == key)
+                uint key = TrailKeyOf(e.Entity, e.Shape, e.Trail, density, m_Trails.HeightsAt(e.Shape?.Pos), shared);
+                if (!m_TrailPlanKey.Note(e.Entity, key))
                     continue;
-                m_TrailPlanKey[e.Entity] = key;
                 m_Dirty.Add(e.Entity);
                 any = true;
             }
-            m_KeyGone.Clear();
-            foreach (Entity t in m_TrailPlanKey.Keys)
-                if (!m_Trails.IsLiveTrail(t))
-                    m_KeyGone.Add(t);
-            foreach (Entity t in m_KeyGone)
-                m_TrailPlanKey.Remove(t);
+            m_TrailPlanKey.Keep(m_Trails.IsLiveTrail);
             if (any)
                 m_ChangedThisFrame = true;
         }
+
+        /// <summary>One trail's plan key (TrailPropRules.PlanKey) from its inputs now: <paramref name="heights"/> under its spine and the
+        /// <paramref name="shared"/> key (SharedPlanKey).</summary>
+        private uint TrailKeyOf(Entity trail, TrailShape shape, SkiTrail t, int density, float[] heights, uint shared) =>
+            TrailPropRules.PlanKey(shape, t.m_Kind, t.m_Flags, t.PropGunM, t.PropLightM, density, ParkPlanKey(trail),
+                TrailPropRules.HeightsHash(heights), shared);
 
         /// <summary>The shared half of every trail's plan key: each trail's surface (a bowl's mask outline too), the lift stations and the
         /// lift line chords, summed so the order of the lists does not matter.</summary>
@@ -792,8 +790,11 @@ namespace SkiResortMod.Systems
                 Func<float2, bool> other = p => TrailDressBlocked(all, trail, p);
                 TerrainParkRules.ClearPoints(m_ParkMasts, m_ParkStations, m_ParkLines, other);
             }
-            TrailPropRules.Plan(shape, m_Trails.HeightsAt(shape.Pos), t.m_Kind, t.m_Flags, t.PropGunM, t.PropLightM, TrailDensityPct(), blocked, keep,
-                m_ParkMasts, m_Plan);
+            float[] heights = m_Trails.HeightsAt(shape.Pos);
+            int density = TrailDensityPct();
+            TrailPropRules.Plan(shape, heights, t.m_Kind, t.m_Flags, t.PropGunM, t.PropLightM, density, blocked, keep, m_ParkMasts, m_Plan);
+            // the key of the inputs this plan read, so the next trail change compares against them (TrailPlanKeys)
+            m_TrailPlanKey.Planned(trail, TrailKeyOf(trail, shape, t, density, heights, SharedPlanKey(all)));
             CollectStanding(trail, members, tags);
             RunPropPlacerRules.Diff(m_Plan, m_Standing, m_ToCreate, m_ToRemove);
             m_BurstRuns++;

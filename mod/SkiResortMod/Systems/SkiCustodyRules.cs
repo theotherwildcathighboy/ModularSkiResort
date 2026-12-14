@@ -510,6 +510,132 @@ namespace SkiResortMod.Systems
             return -1;
         }
 
+        /// <summary>SearchRings spread over steps (frames): the same rings in the same order, the same stop at the first ring that holds a
+        /// lane, the same lanes in the same order when the world holds still between the steps. One ring's search is its collectors (each
+        /// the whole tree query of the ring's box, run alone as the first unit of a step), then the expansion of every collected item into
+        /// its walk lanes (lanesOf), then the range filter (within), the last two a slice per step that ends when stop(units done in
+        /// this step) says so. Lanes and Ring hold the result once Done. Not thread-safe; LiftBatch CR-15 pins it against SearchRings.</summary>
+        public sealed class RingSteps<TItem>
+        {
+            private readonly System.Action<float, List<TItem>>[] m_Collectors;
+            private readonly System.Action<TItem, List<WalkLane>> m_LanesOf;
+            private readonly System.Func<WalkLane, float, bool> m_Within;
+            private readonly List<TItem> m_Items = new List<TItem>();
+            private readonly List<WalkLane> m_Found = new List<WalkLane>();
+            private int m_Phase, m_Cursor;
+
+            /// <summary>The first ring's lanes that holds any (empty with none within the last ring), once Done.</summary>
+            public readonly List<WalkLane> Lanes = new List<WalkLane>();
+            /// <summary>The ring searched now, or once Done the ring of Lanes (-1: none within the last ring).</summary>
+            public int Ring { get; private set; }
+            public bool Done { get; private set; } = true;
+            /// <summary>Steps and collector runs since Start.</summary>
+            public int Steps { get; private set; }
+            public int Collects { get; private set; }
+
+            /// <param name="collectors">Each adds the items of one search tree whose bounds meet the ring's box (range, list).</param>
+            /// <param name="lanesOf">Adds an item's release lanes (no range test).</param>
+            /// <param name="within">A lane lies within range (xz) of the base.</param>
+            public RingSteps(System.Action<float, List<TItem>>[] collectors, System.Action<TItem, List<WalkLane>> lanesOf,
+                System.Func<WalkLane, float, bool> within)
+            {
+                m_Collectors = collectors;
+                m_LanesOf = lanesOf;
+                m_Within = within;
+            }
+
+            /// <summary>Starts over at the first ring.</summary>
+            public void Start()
+            {
+                Ring = 0;
+                Done = false;
+                Steps = Collects = 0;
+                BeginRing();
+            }
+
+            /// <summary>One step. True once Done. <paramref name="stop"/>(units) is asked after every unit of a slice (an item expanded, a
+            /// lane tested); a step always does at least one unit.</summary>
+            public bool Step(System.Func<int, bool> stop)
+            {
+                if (Done)
+                    return true;
+                Steps++;
+                int units = 0;
+                while (!Done)
+                {
+                    if (m_Phase < m_Collectors.Length)
+                    {
+                        if (units > 0)
+                            return false;   // a tree query only as the first unit of a step
+                        m_Collectors[m_Phase](BaseLaneRangesM[Ring], m_Items);
+                        Collects++;
+                        m_Phase++;
+                        units++;
+                    }
+                    else if (m_Phase == m_Collectors.Length)
+                    {
+                        if (m_Cursor < m_Items.Count)
+                        {
+                            m_LanesOf(m_Items[m_Cursor++], m_Found);
+                            units++;
+                        }
+                        else
+                        {
+                            m_Phase++;
+                            m_Cursor = 0;
+                            continue;
+                        }
+                    }
+                    else
+                    {
+                        if (m_Cursor < m_Found.Count)
+                        {
+                            WalkLane l = m_Found[m_Cursor++];
+                            if (m_Within(l, BaseLaneRangesM[Ring]))
+                                Lanes.Add(l);
+                            units++;
+                        }
+                        else
+                        {
+                            EndRing();
+                            continue;
+                        }
+                    }
+                    if (stop(units))
+                        return Done;
+                }
+                return true;
+            }
+
+            private void BeginRing()
+            {
+                m_Items.Clear();
+                m_Found.Clear();
+                Lanes.Clear();
+                m_Phase = m_Cursor = 0;
+            }
+
+            private void EndRing()
+            {
+                if (Lanes.Count > 0)
+                {
+                    Done = true;
+                    m_Items.Clear();
+                    m_Found.Clear();
+                    return;
+                }
+                if (Ring + 1 >= BaseLaneRangesM.Length)
+                {
+                    Ring = -1;
+                    Done = true;
+                    BeginRing();
+                    return;
+                }
+                Ring++;
+                BeginRing();
+            }
+        }
+
         /// <summary>The base-lane ladder: the lanes of <paramref name="releasable"/> within the first ring of BaseLaneRangesM (xz, nearest
         /// point of each lane to <paramref name="at"/>) that holds any, added to <paramref name="into"/>. Returns that ring's index, or -1
         /// with no releasable lane within the last ring (the release then falls back to the drawn pose). The caller passes only lanes that

@@ -31,8 +31,8 @@ namespace SkiResortMod.Systems
             string spotText = "no base";
             try
             {
-                // a base with station lanes first. The warm compiles and runs the path; a base ring of a lane-less base is searched by its
-                // first release that needs it.
+                // a base with station lanes first. The warm compiles and runs the path; the base rings of the lane-less bases are searched
+                // over the next frames (SkiRiderSystem.RingWarm.cs).
                 Entity baseStation = Entity.Null, fallback = Entity.Null;
                 RollSpotCaches();
                 foreach (Entity b in m_Bases)
@@ -61,6 +61,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Error($"!!! Riders [spot warm]: the release spot pre-warm threw (custody is not affected; the first release pays its cold caches):\n{e}");
             }
             Mod.Log.Info(FormattableString.Invariant($"Riders [spot warm]: {SkiFrameCost.Ms(t0):F2} ms at load ({spotText}), at frame {m_Simulation.frameIndex}"));
+            QueueRingWarm();
         }
     }
 }
