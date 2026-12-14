@@ -20,7 +20,8 @@ pass's letter) and checks every face that draws a kick key's cell:
      Allowed only as named in FLAT_ALLOW_M2 (by recipe key); any other asset keeps 0.1 m2 or less;
   undersides (n . up < -0.05) and vertical faces (|n . up| <= 0.05) are reported (m2 and v direction), not gated: no
   ridge to lean toward; the kick turns a vertical slab edge's normal a little skyward.
-At least one export must draw a kick key (else the root is wrong). Plain checks; no file is written.
+At least one export must draw a kick key (else the root is wrong). Plain checks; no file is written. A bare run (no
+--root) on a checkout whose default root has no export FBX (gitignored build outputs) SKIPS with a printed line.
 """
 import json
 import os
@@ -179,6 +180,11 @@ def main():
     kick = getattr(TS, "TEXPASS_ROOF_KICK_MAX_DEG", None)
     assert kick, "cs2_tilesheet has no roof-kick key: nothing to check"
     assert os.path.isdir(root), f"no export folder {root} (pass --root <letter dir>)"
+    if "--root" not in sys.argv and not any(os.path.isfile(os.path.join(root, n, f"{n}.fbx")) for n in os.listdir(root)):
+        # the exports are gitignored build outputs: a bare run on a checkout without them has nothing to read
+        print(f"SKIP test_roof_uvv: no <name>.fbx export under the default root {root} (gitignored; pass --root "
+              f"<letter dir> of a tiled build with its sheet workspace)")
+        return
     report, checked = [], []
     for name in sorted(os.listdir(root)):
         d = os.path.join(root, name)

@@ -6,6 +6,7 @@ test_see_through - no hole in a building's shell from any play camera (T273, the
         [--allow tests/data/see_through_allow.json] [--self-test] [--no-self-test] [--images worst|all|none]
         [--shot [Asset=]bearing:dist:elev[:label[:x,y,z]] ...] [--shots-only] [--baseline <out dir> ...]
     (in this repo: BL_LIGHT=1 bash <stage>/bl.sh <log> --python tests/test_see_through.py -- --root <letter dir>)
+    With no --asset and no --root (a bare run, as the test suite runs it) only the self-test runs.
 
 What it checks. CS2 draws building meshes single-sided: a face seen from its back is culled, and the pixel shows whatever
 lies behind it (field fact, 1.0.4 reel: the ground showed through the L1 slot between the stone wall cap and the upper
@@ -1230,7 +1231,7 @@ def main():
     ok = True
     if a.self_test or not a.no_self_test:
         ok &= self_test(outdir)
-        if a.self_test:
+        if a.self_test or not (a.asset or a.root):     # a bare run (the test suite) is the self-test
             return 0 if ok else 1
     allow = load_allow(a.allow)
     baseline = load_baseline(a.baseline) if a.baseline else None
