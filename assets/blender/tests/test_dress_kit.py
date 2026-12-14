@@ -149,8 +149,9 @@ PALETTE = {"SkiSchoolCommercialLowA": "blue", "SkiLodgeAFrameCommercialLowB": "o
 
 
 def _family(host):
-    """A host name without its generation (CommercialLow<letter> / <letter>): SkiPatrolHQCommercialLowX -> SkiPatrolHQ."""
-    return re.sub(r"(CommercialLow)?[A-Z]$", "", host)
+    """A host name without its generation (<zone><letter> / <letter>): SkiPatrolHQCommercialLowX -> SkiPatrolHQ,
+    SkiLodgeSwankyBottomCommercialHighK / SkiLodgeSwankyBottomResidentialLowP -> SkiLodgeSwankyBottom."""
+    return re.sub(r"((Commercial|Residential)(Low|High))?[A-Z]$", "", host)
 
 
 HYDRANT_MESH = os.path.join(REPO, "gamedata-mirror", "ImportedData", "c030ee3ff256df91", "SkiHydrantBoxA",

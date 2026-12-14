@@ -481,7 +481,9 @@ def t2_negative():
               f"T2n C7 strict: 0.05 m overhang fails by part: {str(e)[:150]}")
     expect_fail("C8 height", "C8", B, lambda k: k.box("probe_c8", 0.0, 0.5, 25.0, 25.6, 0.0, 0.5,
                                                        "steel"))
-    expect_fail("C9 LOD0 cap", "C9", T, patch={"LOD0_CAP": {"top": 1000}})
+    # apply_texpass resets LOD0_CAP from LOD0_CAP_OFF / LOD0_CAP_PASS on every build: patch the sources too
+    expect_fail("C9 LOD0 cap", "C9", T, patch={"LOD0_CAP": {"top": 1000}, "LOD0_CAP_OFF": {"top": 1000},
+                                               "LOD0_CAP_PASS": {"top": 1000}})
     try:
         _t, win, _tb, _r = ts.build_checked(T)
         ts.check_win_cells(win, "base")
