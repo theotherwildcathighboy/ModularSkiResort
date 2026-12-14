@@ -63,6 +63,14 @@ namespace LiftBatch
             Check(sum != null && sum.IndexOf("FlushHeld(", StringComparison.Ordinal) < sum.IndexOf("Patrol [sweep]", StringComparison.Ordinal) &&
                   reset != null && reset.Contains("FlushHeld(") && skip != null && skip.Contains("FlushHeld("), "PS-ORDER",
                   "the summary (before its [sweep] line), the reset and a skipped day write any held line");
+            // an area first seen in the Sweep phase with no call (a load after the call time, a sign built after the closing) says so once
+            string pass = Body(s, "private void Pass(uint now)", "/// <summary>The area's call hour (PatrolSweepRules.CallHourOf)");
+            int gate = pass == null ? -1 : pass.IndexOf("phase == PatrolPhase.Sweep && !area.Called && area.Skip == null", StringComparison.Ordinal);
+            int slice = pass == null ? -1 : pass.IndexOf("bool waiting = ", StringComparison.Ordinal);
+            int call = pass == null ? -1 : pass.IndexOf("CallSlice(area", StringComparison.Ordinal);
+            Check(gate > 0 && gate < slice && slice < call && pass.IndexOf("SkipArea(area, $\"first seen at ", gate, StringComparison.Ordinal) > gate &&
+                  pass.IndexOf("continue;", gate, StringComparison.Ordinal) < slice && pass.Contains("the call time had passed"), "PS-LATE",
+                  "a first look in the Sweep phase with no call and no skip writes `no sweep today` (SkipArea, once per area and day) before any call slice");
         }
 
         // ---------------------------------------------------------------- PS-CALLER (r71 item 2)

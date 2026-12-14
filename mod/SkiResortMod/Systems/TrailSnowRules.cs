@@ -66,7 +66,7 @@ namespace SkiResortMod.Systems
         public float Warmth = float.NaN;   // runtime only: the air above freezing (C), area weighted, smoothed (TrailSnowRules.WarmthTauHours)
         public float OpenHeldHours;        // runtime only: game hours a closed trail has held the open bar (TrailSnowRules.GatedState)
         public float ThinBandDepthM = float.NaN;   // runtime only: the mean depth of the thinnest arc band (the melt look reads it)
-        public float UnknownHours;         // runtime only: game hours a new trail has waited in Unknown for its first natural read
+        public float UnknownHours;         // runtime only: game hours a trail has held its state, new or loaded, for its first natural read
 
         public TrailSnowModel(int n)
         {
@@ -498,17 +498,28 @@ namespace SkiResortMod.Systems
                 m.LookVersion++;
         }
 
+        /// <summary>The share of a trail built from a save (TrailSnowSystem.Build): the saved state stays while the trail is Unknown or has
+        /// no natural read yet (the natural snow is not saved, so the share reads 0 m and would close an open trail on the load).</summary>
+        public static void LoadMeasure(TrailSnowModel m, bool continuity)
+        {
+            RunSnowState state = m.State;
+            Measure(m, continuity);
+            if (state == RunSnowState.Unknown || !m.NaturalKnown)
+                m.State = state;
+        }
+
         /// <summary>Measure with the season state gate (GatedState): the share as Measure reads it, the state from the patrol's morning
         /// check.</summary>
         public static void Measure(TrailSnowModel m, bool continuity, bool morningCheck, bool openSeason, float dtHours, bool daylight = true)
         {
             RunSnowState before = m.State;
             Measure(m, continuity);
-            // A new trail (Unknown) waits for its first natural read, at most UnknownWaitHours: its state is the season's snow, not 0 m
-            if (before == RunSnowState.Unknown && !m.NaturalKnown && m.UnknownHours < UnknownWaitHours)
+            // A trail without a natural read (new, or loaded: the natural snow is not saved) keeps its state and waits for the first
+            // read, at most UnknownWaitHours: its share reads 0 m, which would close a loaded open trail
+            if (!m.NaturalKnown && m.UnknownHours < UnknownWaitHours)
             {
                 m.UnknownHours += dtHours > 0f ? dtHours : 0f;
-                m.State = RunSnowState.Unknown;
+                m.State = before;
                 return;
             }
             float held = m.OpenHeldHours;
@@ -690,7 +701,7 @@ namespace SkiResortMod.Systems
         /// hour at full chill, so one cold game night (a month of nights) lays the 1-2 m opening base. The 1.0.x ramp made 2 m in two hours
         /// of an October evening; a real gun lays 0.3-0.6 m a night on its trail.</summary>
         public const float SeasonBuildScale = 0.08f;
-        /// <summary>A new trail waits this long in Unknown for its first natural read, then the share decides on what it has.</summary>
+        /// <summary>A new or loaded trail holds its state this long for its first natural read, then the share decides on what it has.</summary>
         public const float UnknownWaitHours = 1f;
         /// <summary>Under this open share an open trail closes at once (no grass run waits for the morning).</summary>
         public const float HardCloseShare = 0.20f;

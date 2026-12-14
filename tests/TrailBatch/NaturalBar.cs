@@ -8,7 +8,7 @@
 //               morning check in the open season; no NaN
 //   TB-NB3a..b  Corwen (CorwenMeasuredClimate.csv): a groomed snowmaking trail's state, share and gun stop are the old rules' at every
 //               pass (the 3 ft / 1 ft bars, the stop on SkiableDepthM)
-//   TB-NB4a..b  an old save: a natural trail open in the save stays open on the load; nothing saved holds a bar (Write is the same)
+//   TB-NB4a..d  a natural trail open in a save stays open on the load (also through the build measure and a first pass without a read); Write is the same
 
 using System;
 using System.Collections.Generic;
@@ -287,6 +287,38 @@ namespace TrailBatch
             for (int i = 0; i < into.Length; i++)
                 same &= into[i].m_DepthMm == 0 && into[i].m_Version == saved[i].m_Version;
             Check(same, "TB-NB4b", "nothing saved holds a bar: a natural trail writes its made pack (none) as before");
+            R129LoadSeason(2.0f, "TB-NB4c", "a natural trail open in a save stays open through the load measure, a daylight first pass with no snapshot and a 2.0 m read");
+            R129LoadSeason(0f, "TB-NB4d", "the same load with a 0 m read ends closed: the hold ends at the first read");
+        }
+
+        // TB-NB4c..d: the season rules on a load (the natural snow is not saved, so the first share reads 0 m)
+        private static void R129LoadSeason(float readM, string id, string what)
+        {
+            TrailSnowModel t = SnowLine(400f, 30f, TrailRules.TrailNatural, 0, 1000f, 100f);
+            var saved = new SkiTrailSnow[t.Count];
+            for (int i = 0; i < saved.Length; i++)
+                saved[i] = SkiTrailSnow.New(0);
+            TrailSnowRules.Seed(t, saved, TrailSnowRules.PackFor(t.Features, 0f, 3.3f, out _), out _);
+            t.State = RunSnowState.Open;   // the saved open bit
+            TrailSnowRules.LoadMeasure(t, true);   // TrailSnowSystem.Build's measure
+            bool keptBuild = t.State == RunSnowState.Open;
+            uint frame = 1;
+            TrailSnowEnv e = SnowEnv(-5f, 500f, true, false, frame);
+            e.Seasons = true;
+            e.OpenSeason = true;
+            e.GunSeason = true;
+            frame += (uint)(SnowDt * RunSnowRules.FramesPerGameHour);
+            e.Frame = frame;
+            TrailSnowRules.Step(t, e, null, null);   // the first pass: daylight, no snapshot, no read
+            bool keptFirst = t.State == RunSnowState.Open && !t.NaturalKnown;
+            frame += (uint)(SnowDt * RunSnowRules.FramesPerGameHour);
+            e.Frame = frame;
+            e.SnapshotKnown = true;
+            e.SnapshotFrame = frame;
+            TrailSnowRules.Step(t, e, Fill(t.Count, readM), null);   // the first read
+            RunSnowState want = readM > 1f ? RunSnowState.Open : RunSnowState.Closed;
+            Check(keptBuild && keptFirst && t.NaturalKnown && t.State == want, id,
+                $"{what} (build {keptBuild}, first pass {keptFirst}, state {t.State}, {t.MeanDepthM:F2} m settled)");
         }
     }
 }

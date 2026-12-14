@@ -322,10 +322,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"{Tag} [resample] {SkiLog.Ent(t.Entity)} ({from}): {saved.Length} -> {m.Count} segment(s) by arc length " +
                              $"({m.LengthM:F0} m at {m.StepM:F1} m)");
             }
-            RunSnowState state = m.State;
-            TrailSnowRules.Measure(m, true);
-            if (state == RunSnowState.Unknown)
-                m.State = RunSnowState.Unknown;   // the share alone does not decide a new trail before its first read
+            TrailSnowRules.LoadMeasure(m, true);   // the share alone does not decide a new or loaded trail before its first read
             return m;
         }
 
