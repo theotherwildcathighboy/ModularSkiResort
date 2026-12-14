@@ -91,6 +91,24 @@ namespace SkiResortMod.Systems
         public const byte SurfaceGroomed = 0, SurfacePacked = 1, SurfaceIcy = 2, SurfaceDebris = 3, SurfaceNatural = 4, Hole = 255;
         public const int Surfaces = 5;
 
+        /// <summary>What a ribbon draws of its natural snow. Sheet: the Natural surface (a groomed trail before its first pass). None: a
+        /// natural trail shows the game's own snow, only a slide's bed draws. Marks: the skier chop and the ice patches as well.</summary>
+        public const byte NaturalSheet = 0, NaturalNone = 1, NaturalMarks = 2;
+        /// <summary>In Marks the chop and ice thin out over this inside the trail's outline: no line shows where the trail ends.</summary>
+        public const float MarkFringeM = 6f;
+
+        /// <summary>The natural look of a trail kind: natural trails None, or Marks with the developer switch; every other kind Sheet.</summary>
+        public static byte NaturalLookOf(byte kind, bool marks) =>
+            kind == TrailRules.TrailNatural ? (marks ? NaturalMarks : NaturalNone) : NaturalSheet;
+
+        /// <summary>True when a ribbon in this natural look has nothing to draw: None with no slide on the trail.</summary>
+        public static bool DrawsNothing(byte natural, bool slide) => natural == NaturalNone && !slide;
+
+        /// <summary>The drawn area of a ribbon in None or Marks (m inside, positive draws): a slide's bed (<paramref name="debrisM"/>,
+        /// AvalancheLookRules.Distance) and in Marks the chop and ice (<paramref name="state"/> 1 and over, StateValue).</summary>
+        public static float BareField(byte natural, float state, float debrisM) =>
+            math.max(natural == NaturalMarks ? (state - 1f - StateSnap) * PatchScaleM : -FarM, debrisM);
+
         // ---- tuning
         public const float RowStepM = 2f;
         public const float MaxColumnSpacingM = 2.5f;
@@ -219,10 +237,11 @@ namespace SkiResortMod.Systems
         /// (JoinsOf finds them). A joined end is laid ExtendM longer; every lookup along the trail (segments, slide, noise, UVs) keeps the
         /// trail's own arc length, so a join never moves the look of the rest. <paramref name="flatTopM"/> over 0: the interior lift is this
         /// (plus the seed's bias) whatever the depth (a base runout, BaseApronRules). <paramref name="clip"/>: a signed distance to more
-        /// obstacles (negative inside), holes like the keep-clear circles.</summary>
+        /// obstacles (negative inside), holes like the keep-clear circles. <paramref name="natural"/>: NaturalNone or NaturalMarks lay a
+        /// natural trail over the game's snow (BareField, at the edge lift: no Natural surface, no wall).</summary>
         public static RibbonPlan Lay(TrailShape s0, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, bool prefilter, SlideLook slide,
                                      RibbonEnd end0, RibbonEnd end1, float show = 1f, float melt = 0f, float flatTopM = 0f,
-                                     Func<float2, float> clip = null)
+                                     Func<float2, float> clip = null, byte natural = NaturalSheet)
         {
             var p = new RibbonPlan();
             if (s0 == null || s0.Count < 2)
@@ -287,6 +306,7 @@ namespace SkiResortMod.Systems
                 iceS[k] = ic / 9f;
             }
             bool hasDebris = slide.Any;
+            bool bare = natural != NaturalSheet;
             // the keep-clear points that can reach each row (rows x points, not vertices x points); null = test them all
             int[] candStart = null, cand = null;
             if (prefilter && keepClear != null && keepClear.Length > 0)
@@ -320,9 +340,21 @@ namespace SkiResortMod.Systems
                         bed = Smooth(math.saturate(0.5f + fDeb / AvalancheLookRules.BedBlendM));
                     }
                     float2 q = center[k] + right[k] * offV + fwd[k] * (atV - at[k]);
-                    float top = (flatTopM > 0f ? flatTopM : math.lerp(BaseLiftM + depthLift, AvalancheLookRules.BedLiftM, bed)) + bias;
+                    // over the game's snow the marks lie at the edge lift: no wall where they end
+                    float snowTop = bare ? EdgeLiftM : BaseLiftM + depthLift;
+                    float top = (flatTopM > 0f ? flatTopM : math.lerp(snowTop, AvalancheLookRules.BedLiftM, bed)) + bias;
                     // a slide draws over thin snow and bare ground too (the slide line, DebrisSpillM in)
                     float lift = LiftAt(frame, top, cover, half[k], offV, atTV, hasDebris ? fDeb - DebrisSpillM : -FarM, out float fShape, out float fCover);
+                    float rw = k + StateWarp(atTV, offV, seed) / RowStepM;
+                    float iceV = RowLerp(iceS, rw) * IcyFullShare - IceNoise(atTV, offV, seed);
+                    float wearV = CenterLean(RowLerp(wearS, rw), 2f * u - 1f, WearCenterGain) - WearNoise(atTV, offV, seed);
+                    if (natural == NaturalMarks)
+                    {
+                        float fade = 1f - Smooth(math.saturate(fShape / MarkFringeM));
+                        iceV -= fade;
+                        wearV -= fade;
+                    }
+                    float st = StateValue(iceV, wearV);
                     float keep = candStart != null ? KeepFactor(q, keepClear, cand, c0, c1) : KeepFactor(q, keepClear);
                     // the keep-clear term on the final (jittered) position, so a circle stays round inside a slide too
                     float fKeep = candStart != null ? KeepDistance(q, keepClear, cand, c0, c1) : KeepDistance(q, keepClear);
@@ -334,6 +366,8 @@ namespace SkiResortMod.Systems
                     }
                     float fv = SmoothMin(fShape, fKeep, CornerRoundM);
                     fv = math.min(fv, fCover);
+                    if (bare)
+                        fv = math.min(fv, BareField(natural, st, hasDebris ? fDeb : -FarM));
                     int vi = k * cols + c;
                     // pushed FieldSnapM off the zero, keeping its side (as dField): a vertex within a hair of the zero made two split
                     // points a hair apart on two of its edges, the sliver between them (under 1e-6 m2) dropped out and left a crack. A
@@ -344,19 +378,18 @@ namespace SkiResortMod.Systems
                     {
                         // pushed DebrisSnapM off the zero, keeping its side: a crossing within a hair of a grid point made two split
                         // points on two edges of that point, and the sliver between them (under 1e-6 m2) dropped out and left a crack
-                        dField[vi] = fDeb >= 0f ? math.max(fDeb, DebrisSnapM) : math.min(fDeb, -DebrisSnapM);
+                        // in None only the slide draws: all of it is bed, no snow side to split off
+                        dField[vi] = fDeb >= 0f || natural == NaturalNone ? math.max(fDeb, DebrisSnapM) : math.min(fDeb, -DebrisSnapM);
                     }
                     p.Xz[vi] = q;
                     p.Lift[vi] = EdgeLiftM + (lift - EdgeLiftM) * keep;
                     p.Uv[vi] = new float2(off / TileM, atTV / TileM);
-                    float rw = k + StateWarp(atTV, offV, seed) / RowStepM;
-                    state[vi] = StateValue(RowLerp(iceS, rw) * IcyFullShare - IceNoise(atTV, offV, seed),
-                                           CenterLean(RowLerp(wearS, rw), 2f * u - 1f, WearCenterGain) - WearNoise(atTV, offV, seed));
+                    state[vi] = st;
                 }
             }
             // cells: a base surface each, then both triangles clipped at the outline field's zero, split at the debris field's zero and
             // banded by the state field (chop and ice patches)
-            var o = new Outline(p.Xz, p.Lift, p.Uv, field, dField, state, grid);
+            var o = new Outline(p.Xz, p.Lift, p.Uv, field, dField, state, grid, bare ? SurfaceNatural : -1);
             p.Part = new byte[p.Cell.Length];
             for (int k = 0; k < rows - 1; k++)
             {
@@ -920,6 +953,7 @@ namespace SkiResortMod.Systems
             private readonly float2[] m_Xz, m_Uv;
             private readonly float[] m_Lift, m_F, m_D, m_S;
             private readonly int m_Grid;
+            private readonly int m_Dropped;   // a surface that never draws (Natural over the game's snow), -1 none
             private readonly List<float2> m_EXz = new List<float2>(), m_EUv = new List<float2>();
             private readonly List<float> m_ELift = new List<float>(), m_ED = new List<float>(), m_ES = new List<float>(), m_EF = new List<float>();
             // the state bands' points on grid edges, made once per (edge, threshold): both triangles of an edge share them
@@ -934,9 +968,9 @@ namespace SkiResortMod.Systems
             private readonly List<int> m_P = new List<int>(8), m_A = new List<int>(8), m_B = new List<int>(8);
             private readonly List<bool> m_POut = new List<bool>(8);    // the polygon edge from this point to the next is outline
 
-            public Outline(float2[] xz, float[] lift, float2[] uv, float[] f, float[] d, float[] s, int grid)
+            public Outline(float2[] xz, float[] lift, float2[] uv, float[] f, float[] d, float[] s, int grid, int dropped)
             {
-                m_Xz = xz; m_Lift = lift; m_Uv = uv; m_F = f; m_D = d; m_S = s; m_Grid = grid;
+                m_Xz = xz; m_Lift = lift; m_Uv = uv; m_F = f; m_D = d; m_S = s; m_Grid = grid; m_Dropped = dropped;
                 for (int i = 0; i < Surfaces; i++)
                     m_Tris[i] = new List<int>();
             }
@@ -1128,7 +1162,10 @@ namespace SkiResortMod.Systems
                         int b0 = m_S != null ? Band(m_S[i0]) : 0;
                         if (d0 || m_S == null || Band(m_S[i1]) == b0 && Band(m_S[i2]) == b0)
                         {
-                            List<int> t = m_Tris[d0 ? debris : BandSurface(b0, snow)];
+                            int s = d0 ? debris : BandSurface(b0, snow);
+                            if (s == m_Dropped)
+                                return 0;
+                            List<int> t = m_Tris[s];
                             t.Add(i0); t.Add(i1); t.Add(i2);
                             return 2;
                         }
@@ -1207,6 +1244,8 @@ namespace SkiResortMod.Systems
             /// vertex: its edges are shared or on the outline, so the sheet stays closed).</summary>
             private void Fan(List<int> poly, int s)
             {
+                if (s == m_Dropped)
+                    return;
                 List<int> t = m_Tris[s];
                 for (int j = 1; j + 1 < poly.Count; j++)
                 {
@@ -1219,6 +1258,8 @@ namespace SkiResortMod.Systems
 
             private void Segment(int a, int b, int s)
             {
+                if (s == m_Dropped)
+                    return;
                 m_Segments.Add(a); m_Segments.Add(b); m_Segments.Add(s);
             }
 
@@ -1475,15 +1516,24 @@ namespace SkiResortMod.Systems
         /// skied-off groomer in the afternoon is never chop wall to wall).</summary>
         public const float WearShareMax = 0.88f;
 
-        /// <summary>The ribbon state of a model segment: depth, ice, the base (groomed: a groomed or cat-track trail the groomer has
-        /// worked; a natural trail, or a groomed one before its first pass, shows natural snow) and the wear share.</summary>
+        /// <summary>The depth the ribbon draws for segment <paramref name="i"/>: the model's, but an open trail with no natural read yet
+        /// draws at least the bar it opened on (RunSnowRules.TrailOpenBarM). The game does not save the natural snow: after a load it is
+        /// unknown until the game's first snow-map read, and the state that opened the trail says there was at least that much.</summary>
+        public static float ProvisionalDepthM(TrailSnowModel m, int i)
+        {
+            float d = m.Depth(i);
+            return !m.NaturalKnown && m.State == RunSnowState.Open ? math.max(d, RunSnowRules.TrailOpenBarM(m.Features)) : d;
+        }
+
+        /// <summary>The ribbon state of a model segment: depth (ProvisionalDepthM), ice, the base (groomed: a groomed or cat-track trail
+        /// the groomer has worked; a natural trail, or a groomed one before its first pass, shows natural snow) and the wear share.</summary>
         public static RibbonSegment SegmentOf(TrailSnowModel m, int i)
         {
             if (m == null || i < 0 || i >= m.Count)
                 return new RibbonSegment { DepthM = 1f, Groomed = true };
             return new RibbonSegment
             {
-                DepthM = m.Depth(i),
+                DepthM = ProvisionalDepthM(m, i),
                 Icy = (m.Flags[i] & TrailSnowRules.SegIcy) != 0,
                 Groomed = m.Features.Groomed && m.GroomFrame[i] != 0,
                 Wear = WearShare(m.Wear[i]),

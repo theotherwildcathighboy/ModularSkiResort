@@ -282,6 +282,8 @@ namespace SkiResortMod.Systems
                 {
                     if (t.Trail.m_Kind == TrailRules.TrailBowl || t.Shape == null || t.Shape.Count < 2 || !m_Ribbons.TryGetValue(t.Entity, out Ribbon r) || r.Mesh == null)
                         continue;   // a bowl drapes its own mask; a trail without its ribbon yet waits for it
+                    if (NaturalLook(t.Trail.m_Kind) != TrailRibbonRules.NaturalSheet)
+                        continue;   // a natural trail shows the game's snow down to the station (a slide's bed is no runout)
                     ends[0] = t.Shape.Pos[0];
                     ends[1] = t.Shape.Pos[t.Shape.Count - 1];
                     float[] h = m_Trails.HeightsAt(ends);
@@ -289,8 +291,9 @@ namespace SkiResortMod.Systems
                     m_JoinGeo.TryGetValue(t.Entity, out JoinGeo g);
                     for (int end = 0; end < 2; end++)
                     {
-                        if ((end == 0 ? g.N0 : g.N1) != Entity.Null)
-                            continue;   // joined to another trail: the join carries the snow on
+                        Entity n = end == 0 ? g.N0 : g.N1;
+                        if (n != Entity.Null && !BareOf(n))
+                            continue;   // joined to another trail: the join carries the snow on (a natural one draws none)
                         bool isBottom = end == bottom;
                         List<float2> st = isBottom ? m_ApronBottoms : m_ApronTops;
                         float2 outward = -TrailRibbonRules.EndDirection(t.Shape, end);

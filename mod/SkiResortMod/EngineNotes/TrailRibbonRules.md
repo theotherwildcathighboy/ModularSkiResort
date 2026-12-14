@@ -20,6 +20,22 @@ Each quad between two rows and two columns gets one surface from the segment und
 (worn or never groomed), Icy, and Debris (a slide's buried stretch). All surfaces are opaque. So there is no sorting, no transparency
 overdraw and no alpha fringe.
 
+The game does not save the natural snow. After a load, until the game's first snow-map read, an open trail draws at least its open bar
+(`ProvisionalDepthM`, through `SegmentOf`). So the first build is not all holes. The skiers' depth table reads the same depth. Host
+gate: TB-NL8.
+
+## Natural trails over the game's snow
+A natural trail shows the game's own snow. `NaturalLookOf` gives the natural look of a trail kind:
+- `NaturalSheet` draws the Natural surface. Only a groomed trail before its first grooming pass uses it.
+- `NaturalNone` is the look of a natural trail. Nothing draws, but a slide's bed. `BareField` takes the slide's distance into the
+  outline field. So the bed gets its own outline and skirt. All of it is Debris.
+- `NaturalMarks` is a developer switch for an A/B test. The skier chop and the ice patches draw too. `BareField` takes the state
+  field (`StateValue` 1 and more) into the outline field. So each patch gets an outline and a skirt.
+- The marks lie at `EdgeLiftM`. So no wall shows where a patch ends.
+- Within `MarkFringeM` of the trail's outline, the chop and ice terms drop by up to 1. At the outline no mark draws. So the marks thin out,
+  and the trail's edge does not show.
+- In these two looks the Natural surface never draws. A sliver at a band line goes with it.
+
 ## Outline
 The outline is one smooth field per vertex, in meters. It is positive where snow draws. It is the minimum of four terms.
 - The wall: the distance inside the wall, less a wobbling inset of `WallInsetMinM` to `WallInsetMaxM`. The wobble is two octaves of

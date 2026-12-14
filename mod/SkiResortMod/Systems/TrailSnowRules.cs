@@ -665,7 +665,8 @@ namespace SkiResortMod.Systems
                     int q = (int)math.min(24f, m.Depth(i) / 0.05f);
                     h = h * 31 + (q | ((m.Flags[i] & (SegIcy | SegBare)) << 8));
                 }
-                return h * 31 + MeltStep(m);
+                // the first natural read ends the ribbon's provisional depth (TrailRibbonRules.ProvisionalDepthM)
+                return (h * 31 + MeltStep(m)) * 2 + (m.NaturalKnown ? 1 : 0);
             }
         }
 
