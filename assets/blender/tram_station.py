@@ -1377,12 +1377,6 @@ def arc_yz(cy, cz, r, a0, a1, n, x):
             for i in range(n + 1)]
 
 
-def arc_xz(cx, cz, r, a0, a1, n, y):
-    """Points on a horizontal circle at height y, angle in (x, z): (cos -> x, sin -> z)."""
-    return [(cx + r * math.cos(a0 + (a1 - a0) * i / n), y, cz + r * math.sin(a0 + (a1 - a0) * i / n))
-            for i in range(n + 1)]
-
-
 def _dedupe(pts):
     out = []
     for p in pts:

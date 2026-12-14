@@ -448,13 +448,11 @@ RECOLOR_ALBEDO = 0.80                    # light neutral gray under every recolo
 # Smoothness and metal come from the template (resources.assets Material "CurvedTransparent": _Smoothness 0.5, _Metallic
 # 0.0). Our MaterialSpec albedo is LINEAR, and rough = 1 - smoothness. Before T27, every station's "rope" had albedo (0.30,
 # 0.30, 0.32), metal 0.9, rough 0.65.
-VANILLA_CABLE_BASECOLOR = 0.018868       # the stored _BaseColor (gamma-encoded Unity Color)
-VANILLA_CABLE_ALBEDO_LIN = 0.00146       # its linear value
+VANILLA_CABLE_ALBEDO_LIN = 0.00146       # the stored _BaseColor's linear value
 VANILLA_CABLE_SMOOTHNESS = 0.5
 VANILLA_CABLE_METAL = 0.0
 ROPE_MATERIAL = dict(albedo=(VANILLA_CABLE_ALBEDO_LIN,) * 3, metal=VANILLA_CABLE_METAL,
                      rough=round(1.0 - VANILLA_CABLE_SMOOTHNESS, 6))
-ROPE_MATERIAL_PRE_T27 = dict(albedo=(0.30, 0.30, 0.32), metal=0.9, rough=0.65)
 
 
 def lift_atlas_quads(tex_root):

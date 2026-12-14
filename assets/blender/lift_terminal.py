@@ -154,23 +154,6 @@ def add_strut(name, p0, p1, radius, segments=8):
     return o
 
 
-def add_droop_rope(name, p0, p1, radius, sag, segs=5):
-    """
-    Rope between two points with parabolic droop (user direction, I-generation). Our static haul-rope pieces sag like the
-    game's own cables, so the free-air anchor junction reads as one continuous catenary instead of a kink. Returns a list of
-    strut objects that approximate the curve.
-    """
-    a, b = mathutils.Vector(p0), mathutils.Vector(p1)
-    pts = []
-    for i in range(segs + 1):
-        t = i / segs
-        p = a.lerp(b, t)
-        p.z -= sag * 4.0 * t * (1.0 - t)
-        pts.append(p)
-    return [add_strut(f"{name}{i}", tuple(pts[i]), tuple(pts[i + 1]), radius, segments=6)
-            for i in range(segs)]
-
-
 def build_spoked_wheel(cx, cy, cz, prefix=""):
     """
     This bullwheel matches the Pali photos (liftblog img_6900: the summit wheel seen from below). It has a deep dark RIM ring
@@ -885,105 +868,6 @@ def build_terminal_pali(p: TerminalParams, kind: str, finish=False):
     return _assemble(parts, finish)
 
 
-def build_terminal(p: TerminalParams, kind: str):
-    drive = (kind == "drive")
-    pad = p.pad if drive else p.r_pad
-    col_x = p.col_x if drive else p.r_col_x
-    col_size = p.col_size if drive else p.r_col_size
-    housing = p.housing if drive else p.r_housing
-
-    wheel_top = p.rope_height + p.wheel_depth / 2.0
-    housing_z0 = wheel_top + p.housing_gap
-    col_top = housing_z0 + housing[2] * 0.6
-
-    parts = []   # (object, atlas quadrant)
-
-    parts.append((add_box("pad", pad, (0, 0, pad[2] / 2.0)), QUAD_CONCRETE))
-
-    for sx in (-1, 1):
-        parts.append((add_box(f"col_{sx}",
-                              (col_size, col_size, col_top - pad[2]),
-                              (sx * col_x, 0, pad[2] + (col_top - pad[2]) / 2.0)), QUAD_GALV))
-        # haunches: short diagonal braces where columns meet the housing
-        parts.append((add_box(f"brace_{sx}",
-                              (0.9, col_size * 0.7, 0.22),
-                              (sx * (col_x - 0.5), 0, housing_z0 + 0.1)), QUAD_GALV))
-
-    parts.append((add_cyl("bullwheel", p.wheel_radius, p.wheel_depth,
-                          (0, 0, p.rope_height), segments=p.wheel_segments), QUAD_GALV))
-    parts.append((add_cyl("hub", p.wheel_radius * 0.22, p.wheel_depth + 0.14,
-                          (0, 0, p.rope_height), segments=12), QUAD_GALV))
-    parts.append((add_cyl("shaft", 0.15, housing_z0 - p.rope_height + 0.5,
-                          (0, 0, p.rope_height + (housing_z0 - p.rope_height) / 2.0 + 0.2),
-                          segments=10), QUAD_GALV))
-
-    parts.append((add_box("housing", housing,
-                          (0, 0, housing_z0 + housing[2] / 2.0)), QUAD_PAINT))
-    # A thin roof cap with a slight overhang sheds the boxy look
-    parts.append((add_box("roofcap", (housing[0] + 0.3, housing[1] + 0.3, 0.1),
-                          (0, 0, housing_z0 + housing[2] + 0.05)), QUAD_GALV))
-
-    # Liftie box: every lift has one at each end. Walls, wrap-around window band, roof.
-    hut = p.hut if drive else (1.8, 1.6, 2.3)
-    hx = pad[0] / 2.0 - hut[0] / 2.0 - 0.4
-    hy = pad[1] / 2.0 - hut[1] / 2.0 - 0.4
-    parts.append((add_box("hut", hut, (hx, hy, pad[2] + hut[2] / 2.0)), QUAD_PAINT))
-    band_h = 0.75
-    band_z = pad[2] + hut[2] * 0.62
-    parts.append((add_box("hutwindows",
-                          (hut[0] + 0.05, hut[1] + 0.05, band_h),
-                          (hx, hy, band_z)), QUAD_GLASS))
-    # Mullions: corner posts + one mid-bar per face, slightly prouder than the glass.
-    for cx, cy in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
-        parts.append((add_box(f"mull_c{cx}{cy}", (0.07, 0.07, band_h),
-                              (hx + cx * hut[0] / 2.0, hy + cy * hut[1] / 2.0, band_z)),
-                      QUAD_GALV))
-    for sx in (-1, 1):
-        parts.append((add_box(f"mull_x{sx}", (0.06, 0.06, band_h),
-                              (hx + sx * (hut[0] / 2.0 + 0.035), hy, band_z)), QUAD_GALV))
-        parts.append((add_box(f"mull_y{sx}", (0.06, 0.06, band_h),
-                              (hx, hy + sx * (hut[1] / 2.0 + 0.035), band_z)), QUAD_GALV))
-    # Sill band under the glass
-    parts.append((add_box("sill", (hut[0] + 0.09, hut[1] + 0.09, 0.06),
-                          (hx, hy, band_z - band_h / 2.0 - 0.03)), QUAD_GALV))
-    # Steel door on the pad-facing side of the hut
-    parts.append((add_box("door", (0.06, 0.85, 1.95),
-                          (hx - hut[0] / 2.0 - 0.02, hy - 0.15, pad[2] + 1.95 / 2.0)),
-                  QUAD_GALV))
-    parts.append((add_box("hutroof", (hut[0] + 0.2, hut[1] + 0.2, 0.08),
-                          (hx, hy, pad[2] + hut[2] + 0.04)), QUAD_GALV))
-    # Vent slats on one housing end
-    for i in range(3):
-        parts.append((add_box(f"vent_{i}", (0.05, housing[1] * 0.5, 0.09),
-                              (housing[0] / 2.0 + 0.02, 0,
-                               housing_z0 + 0.3 + i * 0.24)), QUAD_GALV))
-
-    if drive:
-        parts.append((add_box("cabinet", (0.9, 0.5, 1.4),
-                              (-col_x, pad[1] / 2.0 - 0.6, pad[2] + 0.7)), QUAD_GALV))
-
-    # Per-part UVs into atlas quadrants BEFORE joining
-    for obj, quad in parts:
-        cs2_asset.unwrap_into_quadrant(obj, quad)
-
-    bpy.ops.object.select_all(action="DESELECT")
-    for obj, _ in parts:
-        obj.select_set(True)
-    bpy.context.view_layer.objects.active = parts[0][0]
-    bpy.ops.object.join()
-    t = bpy.context.active_object
-
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.mesh.remove_doubles(threshold=0.0005)
-    bpy.ops.object.mode_set(mode="OBJECT")
-
-    bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
-    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
-    cs2_asset.orient_for_net(t)
-    return t
-
-
 def tri_count(obj):
     bm = bmesh.new(); bm.from_mesh(obj.data)
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
@@ -1234,7 +1118,6 @@ M_LABEL_GUTTER_PX = 8
 M_SCALE_PX = (16, 1560, 1616, 1640)            # 1,600 x 80
 M_SCALE_LEN = 4.0
 M_SCALE_H = 0.20
-M_SCALE_PPM = 400.0
 M_BADGE_EMB = 0.36                             # the badge's emblem square (X11: <= 0.40, square)
 # Fine-detail pass, step 3c (2026-10-12, build/fine-detail-step3c-tram-pali.md, design/fine-detail-pass.md A.2 / B / D as cut
 # by its skeptic FS1 / FS5 / FS6 / FS7).
@@ -2615,15 +2498,6 @@ def build_comm_arm_m(spec, bf):
         foot = (bf[0] + 0.01, s * K["y"], bf[2] + K["z_over_bottom"])
         out.append((_mcyl(f"commstrut_{k}", foot, p, K["r"], K["segs"], "none"), "paint1"))
     return out
-
-
-def _bake_loc(obj):
-    """Move the location of an object into its mesh (object at the origin). A box from _mbox keeps its center on the object, so
-    data.transform(M) alone maps only the center-relative mesh. The part then lands (I - R) c off the chord frame (about 0.2
-    m on the shipped hold boom, kept byte for byte when M_NOSE_TRAIN is off)."""
-    from mathutils import Matrix
-    obj.data.transform(Matrix.Translation(obj.location))
-    obj.location = (0.0, 0.0, 0.0)
 
 
 def _cuboids_bm(boxes):

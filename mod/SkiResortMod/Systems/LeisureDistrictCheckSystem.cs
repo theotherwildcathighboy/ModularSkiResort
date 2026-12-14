@@ -41,9 +41,6 @@ namespace SkiResortMod.Systems
         /// <summary>Our resort buildings inside a LeisureDistrict at the last scan (0 = none, or no district).</summary>
         internal int BuildingsInDistrict => m_Armed ? m_Inside : 0;
 
-        /// <summary>Guests the ticket system skipped for a paid district entry since the load (DUMP).</summary>
-        internal int CoveredGuests => m_CoveredGuests;
-
         internal void AddCovered(int people)
         {
             m_CoveredGuests += Math.Max(0, people);

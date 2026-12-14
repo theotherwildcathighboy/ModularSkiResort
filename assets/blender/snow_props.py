@@ -1611,13 +1611,6 @@ BUILDER = {"tower": build_tower, "lance": build_lance,
            "flood": build_floodlight}
 
 
-def build_one(key, args):
-    name, builder, quad_size = ASSETS[key]
-    parts = builder(args)
-    obj = finish(parts, name, quad_size * 2, smooth=key in SMOOTH_ASSETS)
-    return obj, name
-
-
 def report(key, obj):
     tris = tri_count(obj)
     target, cap = BUDGETS[key]

@@ -435,15 +435,6 @@ namespace SkiResortMod.Systems
             Revision++;
         }
 
-        /// <summary>the people turned away by price over every entry, this month or last.</summary>
-        public int TotalPriceTurned(bool last)
-        {
-            int t = 0;
-            for (int i = 0; i < m_Entries.Count; i++)
-                t += last ? m_Entries[i].PriceTurnedLast : m_Entries[i].PriceTurnedThis;
-            return t;
-        }
-
         public Month Total(bool last)
         {
             Month t = default;

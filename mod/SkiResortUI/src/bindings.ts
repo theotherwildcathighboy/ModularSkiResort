@@ -113,7 +113,6 @@ export const NEXT_STEP = { Done: 0, Lodge: 1, Lift: 2, Run: 3 } as const;
 /** LiftRow.status. C# HubRules HubLiftStatus. */
 export const LIFT_STATUS = { Running: 0, NoPower: 1, ChairsStopped: 2, SectionMissing: 3, Unfinished: 4, Closed: 5 } as const;  // Closed: a held lift, no open run
 
-/** RunLive.gunWhy. C# HubRules RunGunWhy. Held (contract 49): a cat track whose guns are off, too warm, while its made snow is held. */
 /** RunLive.snowGap. C# RunSnowRules RunSnowGap. */
 export const RUN_SNOW_GAP = { None: 0, Bottom: 1, Partway: 2 } as const;
 
@@ -129,6 +128,7 @@ export const LIFT_TOP_END = { Unknown: 0, Run: 1, Lift: 2, Nowhere: 3 } as const
  *  graph, or no skier has reached a lodge yet this load. */
 export const LIFT_FEED = { Unknown: 0, Lodge: 1, Skiing: 2, NoWayIn: 3, OnlyFromUnfed: 4 } as const;
 
+/** RunLive.gunWhy. C# HubRules RunGunWhy. Held (contract 49): a cat track whose guns are off, too warm, while its made snow is held. */
 export const RUN_GUN_WHY = { None: 0, Making: 1, DepthReached: 2, TooWarm: 3, OutOfSeason: 4, Waiting: 5, Held: 6 } as const;
 
 /** ResortLive.ticketGate. C# SkiMoneyRules.TicketGate (chapter 4). */
@@ -171,8 +171,7 @@ export const REACH_CAUSE = {
   OutOfTime: 4,  // still on the way when the ski day ran out
 } as const;
 
-/** ResortLive.skiDaysState. C# HubRules HubSkiDayState. */
-/** Contract 92: CutOff 8 = avalanche debris on the area's road (no new ski days until it is cleared; ResortLive.cutOffRoad). */
+/** ResortLive.skiDaysState. C# HubRules HubSkiDayState. Contract 92: CutOff 8 = avalanche debris on the area's road (no new ski days until it is cleared; ResortLive.cutOffRoad). */
 export const SKI_DAY_STATE = { Unknown: 0, Off: 1, SignOff: 2, NoRun: 3, NoLodge: 4, Night: 5, Room: 6, Full: 7, CutOff: 8 } as const;
 
 /** ResortLive.skiDaysLimit. C# SkiDayRules SkiDayLimit: which term sets the capacity. */
@@ -316,7 +315,6 @@ export interface BuildItem {
   lightsMonthlyPerHa?: number;
 }
 
-/** `glade`: the tree tool (SkiGladeToolSystem, density dial). CORE. */
 /** The coach's state on the Ski Bus card (C# BusCardRunning and its neighbors). */
 export type BusCardStateName = "running" | "noRoad" | "noHillLodge" | "off";
 
@@ -489,17 +487,17 @@ export interface TrailMapLift {
   status: number;
 }
 
-/** Contract 73: TrailMapSpot.kind, what a spot height marks (C# SkiResortHubUISystem SpotSummit / SpotBase / SpotLiftTop). */
-/** Contract 83: Low = the lowest trail point's quiet height (only when it lies 100 ft or more below the base); LiftTop = a secondary peak. */
+/** Contract 73: TrailMapSpot.kind, what a spot height marks (C# SkiResortHubUISystem SpotSummit / SpotBase / SpotLiftTop).
+ *  Contract 83: Low = the lowest trail point's quiet height (only when it lies 100 ft or more below the base); LiftTop = a secondary peak. */
 export const TRAIL_MAP_SPOT = { Summit: 0, Base: 1, LiftTop: 2, Low: 3 } as const;
 
 /** Contract 75: TrailMapState.reliefLayers bits, what the relief image draws (C# TrailMapReliefSystem.LayerForest / LayerWater). */
 export const TRAIL_MAP_LAYER = { Forest: 1, Water: 2 } as const;
 
-/** Contract 78: TrailMapState.view, Plan (the default each load) or the painted Panorama (trigger trailMapView). */
+/** Contract 78: TrailMapState.view, Plan (the default each load) or the painted Panorama (trigger trailMapView). Contract 91: Back = the
+ *  "Back side" view: the panorama of the trails and lifts the last Panorama build hid (C# PanoramaSystem back set), offered while
+ *  TrailMapState.panoBack is set. */
 export const TRAIL_MAP_VIEW = { Plan: 0, Panorama: 1, Back: 2 } as const;
-/** Contract 91: Back = the "Back side" view: the panorama of the trails and lifts the last Panorama build hid (C#
- *  PanoramaSystem back set), offered while TrailMapState.panoBack is set. */
 
 /** Contract 78: TrailMapState.panoState (C# PanoramaSystem.State*): none asked for, being painted (none shown yet), shown, off for this
  *  load (the map shows Plan; the Panorama button is disabled). */
@@ -747,6 +745,7 @@ export interface MergedLodgeRow {
   monthly: number;
 }
 
+/** `glade`: the tree tool (SkiGladeToolSystem, density dial). CORE. */
 export interface GladeState {
   /** The tool is armed and can be activated. */
   available: boolean;

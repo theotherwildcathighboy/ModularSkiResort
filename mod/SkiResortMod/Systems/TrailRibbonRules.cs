@@ -154,11 +154,10 @@ namespace SkiResortMod.Systems
         public const float TileM = 11.2f;              // two groomer passes of 5.6 m
         public const float NaturalTileScale = 0.25f;   // natural snow and chop tile 4 x TileM (44.8 m): no visible repeat from 50-300 m
         public const float GroovePitchM = 0.35f;
-        public const float SnowAlbedo = 0.88f;         // the old neutral mean, kept for the debris and relief textures (AvalancheLookRules)
         /// <summary>The snow albedo (LINEAR) that renders like vanilla's terrain snow in the same light. Measured on playtest
         /// shots (box means): the old ribbon showed R:G:B 1.03:1.03:1, vanilla snow 0.88-0.96:0.98-1.0:1 at about the
-        /// same brightness. Every snow surface's texture mean is this (the corduroy's grooves and the chop shade around it); a bound
-        /// vanilla snow texture is tinted to it (TintFor). The bridge check measures the ribbon against vanilla and tunes this one value.</summary>
+        /// same brightness. Every snow surface's texture mean is this (the corduroy's grooves and the chop shade around it). The
+        /// bridge check measures the ribbon against vanilla and tunes this one value.</summary>
         public static readonly float3 SnowLinear = new float3(0.60f, 0.695f, 0.80f);
         /// <summary>The groomed corduroy's mean (LINEAR): SnowLinear x GroomedGain, the same hue. Fresh corduroy is the brightest
         /// snow on the hill; at SnowLinear the groomed trail read as flat gray paint next to vanilla's sparkling snow (overcast and
@@ -933,7 +932,6 @@ namespace SkiResortMod.Systems
             private readonly Dictionary<long, int>[] m_OnEdgeS = { new Dictionary<long, int>(), new Dictionary<long, int>() };
             private readonly List<int> m_Lo = new List<int>(8), m_Hi = new List<int>(8), m_Lo2 = new List<int>(8), m_Hi2 = new List<int>(8);
             private readonly List<bool> m_LoOut = new List<bool>(8), m_HiOut = new List<bool>(8), m_Lo2Out = new List<bool>(8), m_Hi2Out = new List<bool>(8);
-            private readonly List<bool> m_TriOut = new List<bool> { false, false, false };
             private readonly List<bool> m_ESplit = new List<bool>();      // a point on the debris line inside the drawn area (no skirt)
             private readonly List<long> m_ECarrier = new List<long>();    // the grid edge (lo * grid + hi) the point lies on, -1 inside a triangle
             private readonly Dictionary<long, int> m_OnEdge = new Dictionary<long, int>();
@@ -2133,10 +2131,6 @@ namespace SkiResortMod.Systems
             }
             return new float3((float)(r / n), (float)(g / n), (float)(b / n));
         }
-
-        /// <summary>The _BaseColor tint that brings a texture of mean (linear) <paramref name="mean"/> to <paramref name="target"/>: per
-        /// channel, clamped 0.25..1.6 (a nearly black or far too dark texture is not stretched to snow).</summary>
-        public static float3 TintFor(float3 mean, float3 target) => math.clamp(target / math.max(mean, 1e-3f), 0.25f, 1.6f);
 
         /// <summary>An sRGB albedo texture of <paramref name="mean"/> (linear) times a pattern <paramref name="m"/> normalized to mean 1.</summary>
         private static byte[] AlbedoOf(float[] m, int size, float3 mean)

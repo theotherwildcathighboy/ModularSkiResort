@@ -37,7 +37,6 @@ namespace SkiResortMod.Systems
         public const float RailHalfWidthFallbackM = 4f;  // RailRings: no composition width read (a single track is about 4 m wide)
         public const float RailRaisedM = 4f;             // RailAtGrade: both ends this far up, the line is a bridge a run passes under
         public const int StageCount = 16;    // the v1 probe slots (AutoPlanResult.StageMs)
-        public const int SelectPhases = 5;   // stage 13's m_SelPhase as probe slots: pick, A* (reroute), build, rate, chamfer (4 and 5)
 
         // Station lot half-diagonals by lift type (fixed grip, detachable, gondola, tram): lots 16x24, 16x32, 24x32, 48x24 m ([C1] table
         // 3b, lot cell 8 m, DC/Game.Prefabs/BuildingInitializeSystem.cs:1266-1272). Private: read through StationHalfDiagonalOf.

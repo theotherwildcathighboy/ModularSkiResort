@@ -343,13 +343,13 @@ function demandText(pct: number, who: "guests" | "buyers", t: Translate): string
   return w ? t(demandWordEntry(w, who)) : DASH;
 }
 
-/** Under the tickets row: the Options price and its demand in one word (hubRules.demandWord of priceFactorPct)
- *  with the price slider under it. The slider writes the Options setting on release (trigger
- *  setTicketPrice, every ski area). While dragging, the line shows the price under the pointer and its word, live, with no trigger. The
+/** Under the tickets row: the area's ticket price and its demand in one word (hubRules.demandWord of priceFactorPct)
+ *  with the price slider under it. The slider writes the area's own price on release (trigger setAreaTicket; "Use default"
+ *  goes back to the Options price). While dragging, the line shows the price under the pointer and its word, live, with no trigger. The
  *  track is green up to this area's full-demand price (40 + the best lodge's tolerance), then amber to red (hubRules.demandHeat).
  *  Tooltip: the fact line with this area's limit, "about N % fewer than at the limit" at the shown price (hubRules.fewerPct,
  *  above the limit and under DEMAND_EXAMPLE_BELOW), the lever line (676: maxed with a luxury-tier lodge counted), and the pass holders.
- *  `price` = hubRules.hubPrice(city): -1 ("–", no thumb) until C# sends the city. The label is one text node (check-bundle rule R13). */
+ *  `price` = hubRules.areaTicketOf (the area's own price, else the Options price): -1 ("–", no thumb) until C# sends the city. The label is one text node (check-bundle rule R13). */
 function PriceLine({ sign, own, price, tolerance, passPrice, passShare, mode, t }: {
   sign: Entity; own: boolean; price: number; tolerance: number; passPrice: number; passShare: number; mode: "ski" | "tram" | "off"; t: Translate;
 }): JSX.Element {

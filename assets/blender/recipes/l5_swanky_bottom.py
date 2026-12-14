@@ -473,27 +473,6 @@ def curtain_rows(name, wall, u0, u1, zs, ncol=None, grid_u=1.6, mullion=0.08, ro
     return P
 
 
-def umbrella_at(name, x, y, z, r=1.5):
-    """cs2_bldg.umbrella without the grade lift (z = deck top)."""
-    K = _kit()
-    P = K._single(f"umbstand_{name}", lambda g: g.cyl((x, y, z), (x, y, z + 0.08), 0.24, 8,
-                                                       cap0=False), "galv")
-    P += K._single(f"umbpole_{name}", lambda g: g.cyl((x, y, z + 0.08), (x, y, z + 2.5), 0.04, 6,
-                                                       cap0=False), "galv")
-    P += K._single(f"umbcanopy_{name}", lambda g: g.cyl((x, y, z + 2.18), (x, y, z + 2.80), r, 8,
-                                                         cap0=True, r1=0.06), "accent")
-    return P
-
-
-def post_lantern(name, x, y, z0, h=3.2, size=0.12):
-    """Lantern post from z0 (no grade lift): `col_<name>` + cs2_bldg.lantern(kind post)."""
-    K = _kit()
-    P = K.box_part(f"col_{name}", (x - size / 2, y - size / 2, z0), (x + size / 2, y + size / 2, z0 + h),
-                   "trim", drop=("-Z",))
-    lp, _pt = K.lantern(name, (x, y, z0 + h), "+X", kind="post")
-    return P + lp
-
-
 def glass_balustrade(name, path, h=1.10, post_every=1.5, panel=(0.10, 1.05)):
     """Glass balustrade along a floor-level polyline (no grade lift). It builds slot-1 `post_<name>` posts every <= post_every,
     a `rail_<name>` top rail, and opaque `glassrail_<name>` panels (glass_dark, 0.02 thick, z + panel[0] .. z + panel[1]).
@@ -801,7 +780,6 @@ DOOR_PULL = (0.80, 1.40)           # vertical pull bar band
 DOOR_SILL_T = 0.012                # metal threshold strip on the recess floor
 DOOR_REAL_MIN = DOOR_SET - 0.08    # D1: the door's plane lies at least this far behind the face
 DOOR_CLEAR_OUT = 1.50              # D5: the clear box runs this far out in front of the face
-DOOR_PARTS = ("door_", "doorsill_", "glassback_")
 
 
 def _uniq(seq):
@@ -1130,10 +1108,6 @@ def check_gable_closed(parts, cams, x_face, ys, zs_of, depth_max, tag="G1"):
         out[cam_name] = k
     check(not bad, f"{tag} the gable is open: {len(bad)} ray(s) see into it, e.g. {bad[:5]}")
     return out
-
-
-def _vanilla_mount(vanilla, pf):
-    return vanilla[pf].get("mount", "ground")
 
 
 def closeup_previews(recipe, shots, out_dir=None, ground=True, modes=("pbr", "dusk"),
@@ -1594,7 +1568,6 @@ W_MEET = M_RIDGE_X - (M_RIDGE - W_RIDGE)           # -2.0 (wings)
 P_X0, P_X1, P_Y = 20.0, 27.4, 6.0                  # rake edge 27.8 + board 0.12 < 32
 P_TIE = 5.0                                        # truss chords (center) on the posts
 P_POST_X = (20.7, 26.8)
-E_X1 = 31.0                                        # forecourt front edge
 
 CT_C = (12.5, 16.5)
 CT_RISE = 4.0                                      # finial 29.8: the landmark over the 22 m ridge

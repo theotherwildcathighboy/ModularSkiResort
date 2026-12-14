@@ -87,7 +87,6 @@ SNOW = (0.95, 0.96, 0.98)
 # the worn-gear ColorVariation set: the rack palette minus white (white gear vanishes on snow; one palette, a subset)
 WORN_PALETTE = [tuple(c) for i, c in enumerate(SKI_PALETTE_SRGB) if i != 4]
 PALETTE = WORN_PALETTE
-PALETTE_NAMES = ("red", "blue", "yellow", "green", "black", "orange")
 
 
 def lin(c):
@@ -584,13 +583,6 @@ def show(objs, on):
         o.hide_render = not on
         for ch in o.children:
             ch.hide_render = not on
-
-
-def set_col(objs, rgb):
-    for o in objs:
-        for m in o.data.materials:
-            if m.name.startswith("gear_col"):
-                m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*lin(rgb), 1.0)
 
 
 # ------------------------------------------------------------------------------------------------ phone set (C)

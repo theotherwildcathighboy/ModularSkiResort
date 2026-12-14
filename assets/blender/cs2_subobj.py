@@ -162,10 +162,6 @@ def game_to_pack(p):
     return (-float(p[0]) + 0.0, -float(p[2]), float(p[1]))
 
 
-def pack_to_game(p):
-    return (-float(p[0]) + 0.0, float(p[2]), -float(p[1]))
-
-
 def quat_matrix(q):
     """3x3 rotation (row-major tuples) of a unit quaternion (x, y, z, w). For a pure yaw about +Y this is
     cs2_liftdress.subobj_box's x' = x cos + z sin, z' = -x sin + z cos."""

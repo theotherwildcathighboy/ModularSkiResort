@@ -103,7 +103,7 @@ def w2():
 
 
 def probe_arrays():
-    """The win_probe.py `_Win` geometry in the importer frame (Y up): walls A -z, B +x, C +z, D -x (any assignment
+    """The retired lit-window probe's `_Win` geometry in the importer frame (Y up): walls A -z, B +x, C +z, D -x (any assignment
     works; only the face order and the planes matter), 25 panes each, pane (col, row) -> UV cell (col, row)."""
     wall, pane, pitch, x0, z0, off, inset = 16.0, 2.2, 3.0, 0.9, 1.0, 0.03, 0.10
     half = wall / 2.0

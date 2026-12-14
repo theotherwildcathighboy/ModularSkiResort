@@ -1121,32 +1121,6 @@ RING_FRAC = 0.045           # pictogram ring stroke, x circle diameter (floored 
 T1_READ_M_PER_M = 50.0 / PICTO_T1   # design L3's screen basis: a D m pictogram reads to 125 x D m
 
 
-def _xf(prims, s=1.0, dx=0.0, dy=0.0, cx=128.0, cy=128.0):
-    """Scale a ski_launcher_glyph primitive list about (cx, cy) by s, then shift."""
-    def P(p):
-        return (cx + (p[0] - cx) * s + dx, cy + (p[1] - cy) * s + dy)
-    out = []
-    for p in prims:
-        k = p[0]
-        if k == "line":
-            out.append(("line", [P(q) for q in p[1]], p[2] * s))
-        elif k == "fill":
-            out.append(("fill", [P(q) for q in p[1]]))
-        elif k == "disk":
-            x, y = P((p[1], p[2]))
-            out.append(("disk", x, y, p[3] * s))
-        elif k == "ring":
-            x, y = P((p[1], p[2]))
-            out.append(("ring", x, y, p[3] * s, p[4] * s))
-        elif k == "rect":
-            x0, y0 = P((p[1], p[2]))
-            x1, y1 = P((p[3], p[4]))
-            out.append(("rect", x0, y0, x1, y1, p[5] * s))
-        else:
-            raise ValueError(k)
-    return out
-
-
 # --------------------------------------------------------------------------------------
 # Glyph primitives (2026-10-12). ski_launcher_glyph prim tuples on the 256 canvas, y DOWN. A pictogram is drawn
 # into the bounding square of its circle. Strokes >= 11 units = 4.1 texels in a 0.235 m circle at 400 px/m (the
@@ -1563,11 +1537,6 @@ def btext_tris(body, cap, weight=SIGN_WEIGHT, track=SIGN_TRACK):
 
 def btext_width(body, cap):
     return btext_tris(body, cap)[1]
-
-
-def bstem_ratio():
-    """Sign-bold stem / cap (the bold 'I' width over the bold 'H' height): ~0.20."""
-    return btext_tris("I", 1.0)[2]
 
 
 def _btext_cov(body, cap, cx, cy, cond, W, H, w, h):
@@ -2111,34 +2080,6 @@ def board_px(kind, ppm=400.0, size_m=None):
     """(w_px, h_px) of a label of `kind` (or `size_m`) at `ppm` (the sheet item size)."""
     W, H = size_m or BOARDS[kind]["size"]
     return int(round(W * ppm)), int(round(H * ppm))
-
-
-def board_rgb8(kind, ppm, size_m=None):
-    """A label painted alone at `ppm` -> (uint8 sRGB rows TOP-DOWN, metrics): the preview image of
-    exactly what paint_board writes (the same code path, any density)."""
-    w, h = board_px(kind, ppm, size_m)
-    base = np.zeros((h, w, 4), np.float32)
-    ctl = np.zeros((h, w, 4), np.float32)
-    met = paint_board(kind, (0, h, 0, w), None, base, ctl, size_m=size_m)
-    s = cs2_preview._linear_to_srgb(np.clip(base[..., 0:3], 0.0, 1.0))
-    return (np.clip(s, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)[::-1], met
-
-
-def render_board_preview(kind, path, long_px=1024, shipped_ppm=None):
-    """Write `kind` as a PNG whose longer side is `long_px` (vector paint at that density). With `shipped_ppm` the
-    image is the label at that density instead, nearest-upscaled to ~long_px (what the atlas carries). Returns
-    the metrics."""
-    import ski_launcher_glyph as slg
-    W, H = BOARDS[kind]["size"]
-    if shipped_ppm is None:
-        img, met = board_rgb8(kind, long_px / max(W, H))
-    else:
-        img, met = board_rgb8(kind, shipped_ppm)
-        k = max(1, int(round(long_px / max(img.shape[0], img.shape[1]))))
-        img = np.repeat(np.repeat(img, k, 0), k, 1)
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    slg.write_png(path, img)
-    return met
 
 
 # ======================================================================================

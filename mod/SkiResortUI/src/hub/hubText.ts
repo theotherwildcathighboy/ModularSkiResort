@@ -74,7 +74,6 @@ export const HUB_LOC = {
   mergeStateInactive: ["SkiResort.Hub.MERGE_STATE[Inactive]", "Deactivated"],
   mergeStateDestroyed: ["SkiResort.Hub.MERGE_STATE[Destroyed]", "Destroyed"],
   mergeStateUnknown: ["SkiResort.Hub.MERGE_STATE[Unknown]", "Checking"],
-  mergedFold: ["SkiResort.Hub.MERGED_FOLD", "Merged buildings"],
   /* the merge overlay chip in the merged buildings fold (contract 36) */
   mergeOverlay: ["SkiResort.Hub.MERGE_OVERLAY", "Mergeable buildings"],
   /* the Merge tile's tooltip (Lodges; was the status-line toggle, contract 37; its first line is MERGE_OVERLAY) and the green / gray legend */
@@ -185,7 +184,6 @@ export const HUB_LOC = {
   pageOverviewAttraction: ["SkiResort.Hub.PAGE_NAME[Overview.Attraction]", "Attraction"],
   pageOverviewTourism: ["SkiResort.Hub.PAGE_NAME[Overview.Tourism]", "Tourism"],
   pageOverviewMountain: ["SkiResort.Hub.PAGE_NAME[Overview.Mountain]", "Mountain"],
-  pageOverviewMerged: ["SkiResort.Hub.PAGE_NAME[Overview.Merged]", "Merged buildings"],
   pageGuestsMonth: ["SkiResort.Hub.PAGE_NAME[Guests.Month]", "Guests"],
   pageGuestsLodges: ["SkiResort.Hub.PAGE_NAME[Guests.Lodges]", "At the lodges"],
   pageGuestsTrips: ["SkiResort.Hub.PAGE_NAME[Guests.Trips]", "Ski-day trips"],
@@ -201,8 +199,6 @@ export const HUB_LOC = {
   pageHistoryAttraction: ["SkiResort.Hub.PAGE_NAME[History.Attraction]", "Attraction"],
   pageHistorySeason: ["SkiResort.Hub.PAGE_NAME[History.Season]", "This season"],
   liftTool: ["SkiResort.Hub.LIFT_TOOL", "Lift tool"],
-  liftToolTip: ["SkiResort.Hub.LIFT_TOOL_TIP", "The lift tool plans a lift line between two stations."],
-  liftToolUnavailable: ["SkiResort.Hub.LIFT_TOOL_UNAVAILABLE", "Available once a city is loaded."],
 
   tileAttraction: ["SkiResort.Hub.TILE[Attraction]", "Attraction"],
   tileRuns: ["SkiResort.Hub.TILE[Runs]", "Trails"],
@@ -375,7 +371,7 @@ export const HUB_LOC = {
   runOpenEstOpen: ["SkiResort.Hub.RUN_OPEN_EST[Open]", "Open, estimated from the day's temperature"],
   runOpenEstPartly: ["SkiResort.Hub.RUN_OPEN_EST[Partly]", "Patchy, estimated from the day's temperature"],
   runOpenEstClosed: ["SkiResort.Hub.RUN_OPEN_EST[Closed]", "Closed, estimated from the day's temperature"],
-  /* the run tooltip's snow-gun line by RUN_GUN_WHY (the depth line is HUB_FMT.runDepth) */
+  /* the run tooltip's snow-gun line by RUN_GUN_WHY (the depth line is HUB_FMT.snowDepth / snowDepthIn) */
   runGunsMaking: ["SkiResort.Hub.RUN_GUNS[Making]", "Snow guns: making snow now"],
   runGapBottom: ["SkiResort.Hub.RUN_GAP[Bottom]", "The snow is too thin at the bottom."],
   runGapPartway: ["SkiResort.Hub.RUN_GAP[Partway]", "The snow is too thin partway down."],
@@ -398,13 +394,11 @@ export const HUB_LOC = {
   runPropsLights: ["SkiResort.Hub.RUN_PROPS_LIGHTS", "Night lights"],   // the dock's word, the same in the Trails view
   runPropsOff: ["SkiResort.Hub.RUN_PROPS_OFF", "Off"],
   /* a cat track: its guns at Off also stop its snowmaking bill and its made snow (see SkiRunPropSystem.CatTrackGunsOn) */
-  /* the Groomed row (a re-emit) and the paid-once note (RunRow.paidSteps) */
+  /* the Groomed row (a re-emit) */
   runPropsGroomed: ["SkiResort.Hub.RUN_PROPS_GROOMED", "Groomed"],
-  drawRunTitle: ["SkiResort.Hub.DRAW_RUN_TITLE", "New trail"],
   runPropsOn: ["SkiResort.Hub.RUN_PROPS_ON", "On"],
   runPropsGroomedTip: ["SkiResort.Hub.RUN_PROPS_GROOMED_TIP", "Counts in full and can carry snow guns and lights. Off: no upkeep, natural snow only."],
   runPropsNeedsGroomed: ["SkiResort.Hub.RUN_PROPS_NEEDS_GROOMED", "Snow guns and lights need a groomed trail."],
-  runPropsPaid: ["SkiResort.Hub.RUN_PROPS_PAID", "Its one-time fee is paid: turning it back on costs nothing."],
   /* the slider tooltips, one idea per line */
   runPropsSpacingTip: ["SkiResort.Hub.RUN_PROPS_TIP[Spacing]", "Spacing on the trail's edge."],
   runPropsSpacingTipCatTrack: ["SkiResort.Hub.RUN_PROPS_TIP[SpacingCatTrack]", "Spacing on the track's edge."],
@@ -725,8 +719,6 @@ export const HUB_LOC = {
   historySeasonNoCompare: ["SkiResort.Hub.HISTORY_SEASON[NoCompare]", "No change yet: last season has no data for the same months, or this season has no whole month."],
   historyBestMonth: ["SkiResort.Hub.HISTORY_SEASON[BestMonth]", "Best month"],
   historyAvgTicket: ["SkiResort.Hub.HISTORY_SEASON[AvgTicket]", "Average ticket"],
-  historyIncomeMix: ["SkiResort.Hub.HISTORY_SEASON[IncomeMix]", "Income mix"],
-  historyCostMix: ["SkiResort.Hub.HISTORY_SEASON[CostMix]", "Cost mix"],
   // the revenue chart under "This season so far"
   historyRevenueHead: ["SkiResort.Hub.HISTORY_SEASON[RevenueHead]", "Income and costs"],
   historyPassShareTip: ["SkiResort.Hub.HISTORY_SEASON[PassShareTip]", "Season pass money as a share of lift income: lift tickets plus season passes. Lodge spend and lessons are not lift income."],
@@ -758,7 +750,6 @@ export const HUB_LOC = {
   quickStepLifts: ["SkiResort.Hub.QUICK_STEP[Lifts]", "Lifts"],
   quickStepTipTrees: ["SkiResort.Hub.QUICK_STEP_TIP[Trees]", "A lift line clears the trees in its path when it builds. Trees planted after it grow back into the line."],
   quickStepTipLifts: ["SkiResort.Hub.QUICK_STEP_TIP[Lifts]", "Lifts that need a hand fit open in the lift tool after the others. The planner opens again when the lifts are done."],
-  catTrackDelete: ["SkiResort.Hub.CAT_TRACK_DELETE", "Delete cat tracks"],
   catTrackDeleteTip: ["SkiResort.Hub.CAT_TRACK_DELETE_TIP", "Removes cat tracks. The ground stays graded, no refund."],
   catTrackSkiWay: ["SkiResort.Hub.CAT_TRACK_SKI_WAY", "Ski way"],
   /* contract 60: the Runs tab's Slope colors chip; the tip follows the run grading */
@@ -850,21 +841,18 @@ export const HUB_LOC = {
   convertLineOpen: ["SkiResort.Hub.CONVERT_LINE[Open]", "Open"],
   convertLineDismiss: ["SkiResort.Hub.CONVERT_LINE[Dismiss]", "Dismiss"],
   /* the trail tool rows, a trail's rows, the trail map, the lift rows' last ride */
-  drawBowlTitle: ["SkiResort.Hub.DRAW_BOWL_TITLE", "New bowl"],
   dockMode: ["SkiResort.Hub.DOCK[Mode]", "Mode"],
   dockPark: ["SkiResort.Hub.DOCK[Park]", "Park"],
   dockDraw: ["SkiResort.Hub.DOCK[Draw]", "Draw"],
   dockDelete: ["SkiResort.Hub.DOCK[Delete]", "Delete"],
   dockStep: ["SkiResort.Hub.DOCK[Step]", "Step"],
   dockTowers: ["SkiResort.Hub.DOCK[Towers]", "Towers"],
-  dockPerKm: ["SkiResort.Hub.DOCK[PerKm]", "Per km"],
   dockWidth: ["SkiResort.Hub.DOCK[Width]", "Width"],
   dockType: ["SkiResort.Hub.DOCK[Type]", "Type"],   // the Lifts family's Type row (the chips read LIFT_TYPE)
   dockTarget: ["SkiResort.Hub.DOCK[Target]", "Target"],
   dockFeature: ["SkiResort.Hub.DOCK[Feature]", "Feature"],
   dockTrail: ["SkiResort.Hub.DOCK[Trail]", "Trail"],
   dockNoTrail: ["SkiResort.Hub.DOCK[NoTrail]", "None chosen"],
-  dockCost: ["SkiResort.Hub.DOCK[Cost]", "Cost"],
   // the dock's short draw labels (the game's "Electricity Consumption" shrank to a tiny font in a dock cell)
   dockPower: ["SkiResort.Hub.DOCK[Power]", "Electricity"],
   dockWater: ["SkiResort.Hub.DOCK[Water]", "Water"],
@@ -883,7 +871,6 @@ export const HUB_LOC = {
   dockFamilyEmpty: ["SkiResort.Hub.DOCK[FamilyEmpty]", "Nothing to build in this group yet."],
   /* the build half's lead on its top hairline (the family row's names repeat the view tiles' words) */
   buildLead: ["SkiResort.Hub.BUILD_LEAD", "Build"],
-  drawShape: ["SkiResort.Hub.DRAW_SHAPE", "Shape"],
   drawShapeTrail: ["SkiResort.Hub.DRAW_SHAPE[Trail]", "Trail"],
   drawShapeBowl: ["SkiResort.Hub.DRAW_SHAPE[Bowl]", "Bowl"],
   drawShapeTrailTip: ["SkiResort.Hub.DRAW_SHAPE[TrailTip]", "A trail follows a center line at a set width."],
@@ -914,17 +901,6 @@ export const HUB_LOC = {
   trailParkAutoTip: ["SkiResort.Hub.TRAIL_PARK_AUTO_TIP", "Builds a line of features that fit the slope and difficulty."],
   trailParkClear: ["SkiResort.Hub.TRAIL_PARK_CLEAR", "Remove all"],
   trailParkClearTip: ["SkiResort.Hub.TRAIL_PARK_CLEAR_TIP", "Refunded in full."],
-  parkGroupKickers: ["SkiResort.Hub.PARK_GROUP[Kickers]", "Kickers"],
-  parkGroupRails: ["SkiResort.Hub.PARK_GROUP[Rails]", "Rails"],
-  parkGroupBoxes: ["SkiResort.Hub.PARK_GROUP[Boxes]", "Boxes"],
-  parkGroupPipe: ["SkiResort.Hub.PARK_GROUP[Pipe]", "Pipe"],
-  parkPickSmall: ["SkiResort.Hub.PARK_PICK[Small]", "Small"],
-  parkPickMedium: ["SkiResort.Hub.PARK_PICK[Medium]", "Medium"],
-  parkPickLarge: ["SkiResort.Hub.PARK_PICK[Large]", "Large"],
-  parkPickStraight: ["SkiResort.Hub.PARK_PICK[Straight]", "Straight"],
-  parkPickKinked: ["SkiResort.Hub.PARK_PICK[Kinked]", "Kinked"],
-  parkPickNarrow: ["SkiResort.Hub.PARK_PICK[Narrow]", "Narrow"],
-  parkPickWide: ["SkiResort.Hub.PARK_PICK[Wide]", "Wide"],
   parkFeatureKickerS: ["SkiResort.Hub.PARK_FEATURE[KICKER_S]", "Small kicker"],
   parkFeatureKickerM: ["SkiResort.Hub.PARK_FEATURE[KICKER_M]", "Medium kicker"],
   parkFeatureKickerL: ["SkiResort.Hub.PARK_FEATURE[KICKER_L]", "Large kicker"],
@@ -1292,10 +1268,6 @@ export const HUB_FMT = {
   runOpenPartly: ["SkiResort.Hub.RUN_OPEN[Partly]", "Patchy: {PCT} of it has enough snow to ski"],
   runOpenClosed: ["SkiResort.Hub.RUN_OPEN[Closed]", "Closed: {PCT} of it has {OPEN} of snow. It opens at 60%"],
   runOpenClosedGap: ["SkiResort.Hub.RUN_OPEN[ClosedGap]", "Closed: {PCT} of it has {OPEN} of snow"],
-  /* {DEPTH} = RunLive.snowDepthCm in cm, or whole inches under Options > Weather Imperial (parts.tsx useUnits / depthValue), like SNOW_DEPTH */
-  runDepth: ["SkiResort.Hub.RUN_DEPTH", "Snow depth {DEPTH} cm"],
-  runDepthIn: ["SkiResort.Hub.RUN_DEPTH_IN", "Snow depth {DEPTH} in"],
-  runServed: ["SkiResort.Hub.RUN_SERVED", "Served by {NAME}"],
   runNotServed: ["SkiResort.Hub.RUN_NOT_SERVED", "No lift to its top: counts {PCT}"],
   liftDetail: ["SkiResort.Hub.LIFT_DETAIL", "{CAP} skiers/h · {N} trails"],
   liftDetailOne: ["SkiResort.Hub.LIFT_DETAIL_ONE", "{CAP} skiers/h · 1 trail"],
@@ -1318,8 +1290,6 @@ export const HUB_FMT = {
   liftRidersMore: ["SkiResort.Hub.LIFT_RIDERS_MORE", "{N} more riders"],
   // The Guests view names a month bare, "{MONTH}" (bars, column heads and their tooltips). {MONTH} = monthName(city.month), last month's = city.month - 1.
   guestsMonthThis: ["SkiResort.Hub.GUESTS_MONTH[This]", "{MONTH}"],
-  /* one row per active road lodge of the area (own lodges only: a merged building has no parking row), {NAME} = its LODGE_BUILDING word */
-  guestsRowCarSpaces: ["SkiResort.Hub.GUESTS_ROW_FMT[CarSpaces]", "{NAME}"],
   /* a seat row's and the fold header's value ({N} people inside, "–" while unknown, of {SEATS}) and the row tooltip's lines.
      {PCT} = hubRules.seatPercent. {SKIERS} / {OTHERS} = the lunch skiers and the other visitors. {TIME} = the clock in the game's time format.
      {N} on the Fullest and PerMonth lines is a count of people and of arrivals. */

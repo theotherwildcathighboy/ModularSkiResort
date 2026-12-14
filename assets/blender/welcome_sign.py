@@ -155,7 +155,6 @@ BEAM_D = 0.30                         # beam depth (x), centered on PORTAL_X
 BEAM_Y = 5.45
 LOWER_BEAM = (3.45, 3.75)
 HEADER_BEAM = (3.85, 4.45)
-HEADER_X = PORTAL_X + BEAM_D / 2      # -0.35: header / beam front face
 HEADER_Y = 2.00                       # header face y +-2.00 (4.00 x 0.60)
 BRACE = 0.15
 BRACE_Z0 = 2.95

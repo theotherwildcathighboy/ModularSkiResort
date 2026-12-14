@@ -192,16 +192,6 @@ def test_inprocess():
     ok(F.LOD1_TRIS < 0.5 * F.LOD0_TRIS, "C5 LOD1 < 50 % of LOD0")
 
 
-def _edit_verts(obj, fn):
-    me = obj.data
-    co = np.empty(len(me.vertices) * 3)
-    me.vertices.foreach_get("co", co)
-    co = co.reshape(-1, 3)
-    fn(co, F._part_names(obj), me)
-    me.vertices.foreach_set("co", co.ravel())
-    me.update()
-
-
 def _vertex_parts(obj):
     names = F._part_names(obj)
     vp = {}

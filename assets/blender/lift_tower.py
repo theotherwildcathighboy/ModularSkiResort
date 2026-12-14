@@ -5841,7 +5841,6 @@ TWIN_TOP_GAP = 0.10                     # m, plan 3.4 gate LADDER (LiftTowerFitS
 # range is the excluded case 4.4 b of the plan: the range is ours to raise, the engine then never sees E past it)
 LINE_ELEVATION_MAX = {"FG": 16.0, "DQ": 11.0, "GD": 28.0}
 TWIN_BREAK_CAP = 5400                   # owner 2026-11-03 (v2): the Break kind's LOD0 cap, all four FG members
-TWIN_BREAK_CAP_X = 1.15                 # the B2 first estimate (4,370), superseded by TWIN_BREAK_CAP
 TWIN_CAP_RAISE = 1.05                   # DECISIONS 585: up to 5 % over, raise in-round. Beyond: stop and report
 TWIN_HALF_BREAK = {"Hold": 20.0, "Combo": 20.0, "Break": 16.0}  # G6 half-break limit (Break: 8 wheels x 4 / 2)
 TWIN_CONCAVE_ONLY = {"Hold": True, "Combo": False, "Break": False}

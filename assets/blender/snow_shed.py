@@ -671,7 +671,6 @@ CHAINS = {
 HILL_DEG = 32.0
 FILL_DEG = 12.0
 VALLEY_DEG = 28.0
-SEASONS = ("winter", "shoulder", "summer")
 
 
 def add_engine_snow(mat):

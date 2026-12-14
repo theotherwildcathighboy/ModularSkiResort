@@ -3858,33 +3858,6 @@ def gd_portal_yz(p, s):
     return [(s * (p.lane_y + u), z) for u, z in gd_portal_outline()]
 
 
-def build_gd_nose_wall(p):
-    """wall_nose: the portal (line-side) wall between the side walls, |y| <= w_half - WALL_T, z 0 .. eave: the outer and inner
-    faces (one polygon with the two portal notches, tessellated) and the reveals around each opening through the wall. Open
-    bottom: its z 0 edges (outer, inner and the reveal feet) are engine-base edges."""
-    from mathutils.geometry import tessellate_polygon
-    xn, wt = p.x_nose, WALL_T
-    wi = p.w_half - wt
-    poly = [(-wi, 0.0)]
-    for s in (-1.0, 1.0):
-        seq = gd_portal_yz(p, s)
-        poly += list(reversed(seq)) if s < 0 else seq
-    poly += [(wi, 0.0), (wi, p.z_top), (-wi, p.z_top)]
-    tris = _tess(poly)
-    mb = _MB()
-    for tri in tris:
-        a, b, c = (poly[i] for i in tri)
-        mb.f([(xn, a[0], a[1]), (xn, b[0], b[1]), (xn, c[0], c[1])], (-1.0, 0.0, 0.0))
-        mb.f([(xn + wt, a[0], a[1]), (xn + wt, b[0], b[1]), (xn + wt, c[0], c[1])],
-             (1.0, 0.0, 0.0))
-    for s in (-1.0, 1.0):
-        seq = gd_portal_yz(p, s)
-        for (y0, z0), (y1, z1) in zip(seq, seq[1:]):
-            mb.f([(xn, y0, z0), (xn + wt, y0, z0), (xn + wt, y1, z1), (xn, y1, z1)],
-                 (0.0, s * (z1 - z0), -s * (y1 - y0)))     # into the opening
-    return mb.obj("wall_nose")
-
-
 def build_gd_portal_trims(p):
     """portalframe_<side>: a GD_TRIM_W wide frame GD_TRIM_T proud of the portal face around each opening, from the stone-base
     top up and over (front face + both edge faces)."""

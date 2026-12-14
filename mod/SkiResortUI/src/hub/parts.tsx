@@ -227,11 +227,11 @@ export function Glyph({ src, className }: { src: string; className?: string }): 
  * cloneElement and drops it. So a component that needs a tooltip takes a `tip` prop and puts the Tip around its own
  * root div (InfoLine, SubLine, FlexBar).
  * A body that shows icon images gets the icon key under it (iconKey.tsx): the legend at the point of use.
+ * `up`: the balloon opens above its control, used by the build strip's tools so it does not cover the strip's tiles and status line,
+ * the things the player reads next.
+ * `off` keeps the Tooltip around the child with its balloon disabled (cs2/ui Tooltip `disabled`). A control whose tip comes and goes
+ * passes the tip always and `off` instead: dropping the wrapper would remount the child (AreaNameButton when the area list opens).
  */
-/** A tooltip. `up`: the balloon opens above its control, used by the build strip's tools so it does not cover the strip's
- *  tiles and status line, the things the player reads next. */
-/** `off` keeps the Tooltip around the child with its balloon disabled (cs2/ui Tooltip `disabled`). A control whose tip comes and goes
- *  passes the tip always and `off` instead: dropping the wrapper would remount the child (AreaNameButton when the area list opens). */
 export function Tip({ tip, children, up, off }: { tip?: ReactNode; children: JSX.Element; up?: boolean; off?: boolean }): JSX.Element {
   if (tip === undefined || tip === null || tip === "" || tip === false) return children;
   const keyRows = iconKeyOf(tip);

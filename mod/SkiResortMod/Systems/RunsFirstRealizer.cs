@@ -154,7 +154,6 @@ namespace SkiResortMod.Systems
             public float LengthM;
             public bool Done;             // the piste pass has realized (or dropped) it
             public readonly List<int> Areas = new List<int>();   // area ids in m_P (pistes) or m_T (tracks)
-            public int StartArea = -1, EndArea = -1;              // the areas that hold the source's first and last point
         }
 
         /// <summary>An accepted area (or an existing cat track from the obstacle list).</summary>

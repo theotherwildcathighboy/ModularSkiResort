@@ -27,7 +27,7 @@ predict_rooms() replays steps 1-4, optionally after gpu_order() (a replay of mes
 recalled from its source, UNVERIFIED: on lodge N it matched the three ground-floor shop windows and missed the hall
 gable by 3 rooms). Use it for previews only, never as a gate. Each LOD `_Win` mesh is imported on its own.
 
-The module is pure numpy at top level; the bpy helpers import bpy lazily.
+The module is pure numpy.
 """
 
 import math
@@ -461,55 +461,3 @@ def predict_rooms(positions, normals, uvs, tris, floor_h=3.0, max_window_distanc
         out.append({"index": j, "cell": r["cell"], "floor": r["floor"], "tris": ts,
                     "tile": tile_of(j)[0]})
     return out
-
-
-# ---------------------------------------------------------------------------------------------------------------
-# Blender side
-# ---------------------------------------------------------------------------------------------------------------
-
-def mesh_arrays(obj, unit=1.0, y_up=False):
-    """(positions, normals, uvs, tris, tri_face) of `obj` as the game's importer sees it: world space in meters, Y up
-    (Blender (x, y, z) -> (-x, z, -y); y_up=True for a mesh read back from an exported FBX, already Y up), one vertex
-    per (Blender vertex, UV) corner, quads / n-gons fanned from their first corner in face order. tri_face maps each
-    triangle to its Blender polygon index."""
-    me = obj.data
-    lay = me.uv_layers.active
-    M = obj.matrix_world
-    key_to_v, pos, nrm, uvs, tris, tri_face = {}, [], [], [], [], []
-    for p in me.polygons:
-        n_w = (M.to_3x3() @ p.normal).normalized()
-        n_u = (-n_w.x, n_w.y, n_w.z) if y_up else (-n_w.x, n_w.z, -n_w.y)
-        corner = []
-        for li in range(p.loop_start, p.loop_start + p.loop_total):
-            vi = me.loops[li].vertex_index
-            uv = lay.data[li].uv
-            key = (vi, round(uv[0], 6), round(uv[1], 6), round(n_u[0], 4), round(n_u[1], 4), round(n_u[2], 4))
-            idx = key_to_v.get(key)
-            if idx is None:
-                co = M @ me.vertices[vi].co
-                idx = len(pos)
-                key_to_v[key] = idx
-                pos.append((-co.x * unit, co.y * unit, co.z * unit) if y_up else (-co.x * unit, co.z * unit, -co.y * unit))
-                nrm.append(n_u)
-                uvs.append((uv[0], uv[1]))
-            corner.append(idx)
-        for k in range(1, len(corner) - 1):
-            tris.append((corner[0], corner[k], corner[k + 1]))
-            tri_face.append(p.index)
-    return (np.array(pos), np.array(nrm), np.array(uvs), np.array(tris, dtype=int).reshape(-1, 3),
-            np.array(tri_face, dtype=int))
-
-
-def rooms_of(obj, unit=1.0, y_up=False):
-    """predict_rooms on a Blender `_Win` object; each room also lists its Blender polygon indices ("faces")."""
-    P, N, UV, T, TF = mesh_arrays(obj, unit, y_up)
-    rooms = predict_rooms(P, N, UV, T)
-    for r in rooms:
-        r["faces"] = sorted({int(TF[t]) for t in r["tris"]})
-    return rooms
-
-
-def tile_report(obj, keyword=None, unit=1.0):
-    """[(room index, cell, tile n, cold?)] for a `_Win` object (keyword from the object name when None)."""
-    kw = keyword or keyword_of(obj.name)
-    return [(r["index"], r["cell"], r["tile"], r["tile"] in COLD_TILES[kw]) for r in rooms_of(obj, unit)]

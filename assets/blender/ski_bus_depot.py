@@ -1356,10 +1356,6 @@ def world_fields(me, A):
     return P, N, part
 
 
-def tint_mul(base, idx, f):
-    base[idx + (slice(0, 3),)] = base[idx + (slice(0, 3),)] * f
-
-
 def paint_weather(me, A, table, base, msk):
     """Return the height field (meters) of the painted relief. The function changes base (linear) and msk in place."""
     P, N, part = world_fields(me, A)
