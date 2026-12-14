@@ -118,49 +118,49 @@
     <!-- The ski patrol sweep at closing (1.1 T319): PS-1..PS-8, PS-SPEED, PS-SRC (pure: System + Unity.Mathematics). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\PatrolSweepRules.cs" Link="PatrolSweepRules.cs" />
     <Compile Include="PatrolSweepTests.cs" />
-    <Compile Include="PatrolR71Tests.cs" />
+    <Compile Include="PatrolHandoutTests.cs" />
     <!-- r75: the group cut (the r73 crash): GC-1, GC-2, GC-SRC (SkiPartyRules, linked above). -->
-    <Compile Include="GroupCutR75Tests.cs" />
-    <Compile Include="R78Tests.cs" />
-    <Compile Include="R81Tests.cs" />
-    <Compile Include="R81PatrolTests.cs" />
-    <Compile Include="R84Tests.cs" />
+    <Compile Include="GroupCutTests.cs" />
+    <Compile Include="BaseLaneTests.cs" />
+    <Compile Include="RouteMemoTests.cs" />
+    <Compile Include="PatrolModeTests.cs" />
+    <Compile Include="SpineNearestTests.cs" />
     <!-- r75: patrol callers whose car stands away from home (PS75-CAR, PS75-PLAN, PS75-SRC). -->
-    <Compile Include="PatrolR75Tests.cs" />
-    <Compile Include="PatrolR79Tests.cs" />
+    <Compile Include="PatrolCarTests.cs" />
+    <Compile Include="PatrolClosedTrailTests.cs" />
     <!-- r83: the call for the walk, the car at the send, the driver check, night 2 replayed, the route step stop (PS83-*, BW83-*). -->
-    <Compile Include="PatrolR83Tests.cs" />
-    <Compile Include="R86Tests.cs" />
+    <Compile Include="PatrolSendTests.cs" />
+    <Compile Include="InterceptBudgetTests.cs" />
     <!-- r104: the walker roster at 13:00, the r85 / r100 nights replayed at the 14:45 and the 13:00 roster (PS104-*). -->
-    <Compile Include="R104Tests.cs" />
+    <Compile Include="PatrolRosterTests.cs" />
     <!-- r106: the patrol call after a load (PS106-*), the lunch seats re-read when vanilla re-creates the deck props. -->
-    <Compile Include="R106Tests.cs" />
+    <Compile Include="PatrolLoadCallTests.cs" />
     <!-- the open slots: a first try with on-duty staff at the shift roster, the late roster fills a waiting slot (PS107-*) -->
-    <Compile Include="R107Tests.cs" />
-    <Compile Include="R108Tests.cs" />
+    <Compile Include="PatrolOpenSlotTests.cs" />
+    <Compile Include="LiftHoursTests.cs" />
     <!-- r163 F1: frozen old runs take no new skier (LH163-*). -->
-    <Compile Include="R163Tests.cs" />
-    <Compile Include="R168Tests.cs" />
-    <Compile Include="R171Tests.cs" />
+    <Compile Include="FrozenRunTests.cs" />
+    <Compile Include="TramDockTests.cs" />
+    <Compile Include="TramCloseTests.cs" />
     <!-- the riders' gear off the runs and the skiers' poles (GR115-*). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\RiderGearRules.cs" Link="RiderGearRules.cs" />
-    <Compile Include="R115Tests.cs" />
-    <Compile Include="R137Tests.cs" />
+    <Compile Include="RiderGearTests.cs" />
+    <Compile Include="GondolaHolderTests.cs" />
     <!-- r142: the FG LV service off the loading deck, the old-save stub move (LS142-*). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LvStubMoveRules.cs" Link="LvStubMoveRules.cs" />
-    <Compile Include="R142Tests.cs" />
+    <Compile Include="LvStubMoveTests.cs" />
     <!-- r145: chair re-space in order, the load-time tree corridor, the triple poles, the pace by crowd (r145/*). -->
-    <Compile Include="R145Tests.cs" />
+    <Compile Include="LiftLookTests.cs" />
     <!-- the people pass: clip labels, seat bindings, free seats, the unload, the load point, the stance (people/*). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\ClipLabelRules.cs" Link="ClipLabelRules.cs" />
-    <Compile Include="R123Tests.cs" />
+    <Compile Include="PeopleTests.cs" />
     <!-- the tram line, its riders and summer lodge; no power and storm stops (TS125-*). -->
-    <Compile Include="R125Tests.cs" />
+    <Compile Include="TramLineTests.cs" />
     <!-- The winter outfits of our skiers: the classifier, the mirror of vanilla pick, the dress, the 1.6.0 warm pools (OF135-*). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiOutfitRules.cs" Link="SkiOutfitRules.cs" />
     <Compile Include="OutfitTests.cs" />
-    <Compile Include="R88Tests.cs" />
-    <Compile Include="R90Tests.cs" />
+    <Compile Include="TakeChainTests.cs" />
+    <Compile Include="StationLaneTests.cs" />
     <!-- The day ledger's resident facts (1.1 T342): RF-1..RF-7. The day half (RD-*) is in ResortBatch. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortDayRules.cs" Link="SkiResortDayRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortDayRules.Residents.cs" Link="SkiResortDayRules.Residents.cs" />

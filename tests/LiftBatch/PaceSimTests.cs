@@ -1,7 +1,7 @@
 // PaceSimTests - the skier pace: a test-host day of skiers on three areas, the old rules against the new. Where-tags `pacesim/PD-n`.
 // The model (pure, from the real rules; an event queue over simulation frames):
 //   Crowd     outing skiers (the bulk: 1,096 of 1,126 intakes in a check session of the test city) arrive by the check session's intake hours (07:00-13:00,
-//             R123OutingTests), walk a quarter hour and start by SkiOutingRules.StartAt (the 08:30-10:30 spread); their deadline is
+//             OutingStartTests), walk a quarter hour and start by SkiOutingRules.StartAt (the 08:30-10:30 spread); their deadline is
 //             SkiOutingRules.Deadline with the stay (old: the frozen 3-6 h draw of every level; new: StayFrames by level). Claimed day skiers
 //             (one in ten) are ready 08:30-12:00, their deadline the closing (16:30). Level by the mix (SkiAbilityRules.BaseSkill).
 //   Lifts     FIFO lines; a carrier leaves the load point every spacing / speed and boards up to its seats from riders who stood

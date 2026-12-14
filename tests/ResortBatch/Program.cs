@@ -71,8 +71,8 @@ namespace ResortBatch
             SnowPackTests.Run(Check);
             SnowSpeedTests.Run(Check);
             RunFeaturesTests.Run(Check);
-            RunFeaturesR2Tests.Run(Check);
-            RunTypesR3Tests.Run(Check);
+            RunSliderTests.Run(Check);
+            RunNamePoolTests.Run(Check);
             SnowGunPlumeTests.Run(Check);
             HistoryTests.Run(Check);
             DeleteAllTests.Run(Check);
@@ -93,8 +93,8 @@ namespace ResortBatch
             RushTests.Run(Check);     // 1.1 T354d: powder-day rush (RU-1..5, RU-OFF, RU-SRC)
             MorningTests.Run(Check);  // r53: the morning tilt (TL-1..4, TL-OFF, TL-SRC) and the trip measure (TR-1..3, TR-SRC)
             OutingTests.Run(Check);   // r69: sightseeing tourists ski (OT-1..9, OT-SRC)
-            R123OutingTests.Run(Check);   // the outing skiers' staggered start, the day model (OS-*)
-            foreach (string line in R123OutingTests.Report)
+            OutingStartTests.Run(Check);   // the outing skiers' staggered start, the day model (OS-*)
+            foreach (string line in OutingStartTests.Report)
                 Console.WriteLine("OUTING  " + line);
             HazardStormTests.Run(Check);   // 1.1 T354e: storm holds (AV-W)
             HazardSlideTests.Run(Check);   // 1.1 T354b: avalanche slides, the storm normalization, the destroy order (AV-S)
@@ -104,7 +104,7 @@ namespace ResortBatch
             PlanSheetAreaTests.Run(Check);   // r37: the plan sheet shows on its own area (PS-1..3)
             SharedHelperTests.Run(Check);    // r99: shared helpers (SH-*)
             HubGainTests.Run(Check);         // r103: B5b problem gains and T147 plan band counts (HG-*)
-            R108Tests.Run(Check);            // The area-season state, the night word, the snow-open churn (SE108-*)
+            AreaSeasonTests.Run(Check);            // The area-season state, the night word, the snow-open churn (SE108-*)
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
                 "SUMMARY  ResortBatch checks={0} failures={1}", s_Checks, s_Failures));
             Environment.ExitCode = s_Failures;

@@ -1,0 +1,221 @@
+// The season rules of the trail snow (TrailSnowEnv.Seasons; TrailSnowRules.PackThawM / GroomedPackM / GunWeatherOk / GatedState /
+// CrossedMorningCheck, SnowGunPlumeRules.InOpenSeason, HubRules.Status in the summer mode).
+//   TB-R125-1a..f  the pure rules: the pack thaws by degree hours (the sun term), grooming packs the natural snow, the guns' weather,
+//                  the morning check crossing (the midnight roll, no check on a first pass or a jump), the gated state (opens only at a
+//                  check in the open season after the hold, closes at a check or in daylight with the snow gone), the open season around a
+//                  December winter
+//   TB-R125-2a..g  a Corwen year (fixtures/climate/CorwenMeasuredClimate.csv) on a groomed snowmaking trail, the season rules against the
+//                  1.1.0 rules: no opening before November, every opening and every keep-bar close at a morning check, no close in the dark, no guns by day
+//                  above freezing or in rain, the spring close no earlier, the thaw through a daylight window, the aspects closing apart
+//   TB-R125-3      the header in the summer mode reads Closed (never "Open · Thawing" beside "Only trams are open in summer")
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using SkiResortMod.Systems;
+using Unity.Mathematics;
+
+namespace TrailBatch
+{
+    internal static partial class Program
+    {
+        private static void SnowSeasonTests()
+        {
+            R125Pure();
+            R125Year();
+            R125Header();
+        }
+
+        // TB-R125-1
+        private static void R125Pure()
+        {
+            float d = TrailSnowRules.PackThawPerDegreeHourM;
+            Check(Near(TrailSnowRules.PackThawM(2f, 4f, 0f, 1f), 4f * d, 1e-6f) && TrailSnowRules.PackThawM(2f, 0f, 0f, 5f) == 0f &&
+                  TrailSnowRules.PackThawM(2f, -3f, 0f, 5f) == 0f && TrailSnowRules.PackThawM(0.01f, 20f, 0f, 6f) == 0.01f &&
+                  TrailSnowRules.PackThawM(float.NaN, 5f, 0f, 1f) == 0f && TrailSnowRules.PackThawM(1f, float.NaN, 0f, 1f) == 0f, "TB-R125-1a",
+                  "PackThawM: degree hours, nothing at or under freezing, at most the depth, NaN safe");
+            float hours2m = 2f / (4f * d);
+            Check(hours2m >= 36f && hours2m <= 72f, "TB-R125-1a", $"a 2 m pack at +4 C lasts {hours2m:F0} game hours (about two game days)");
+            Check(TrailSnowRules.GroomedPackM(0.3f, 1.2f, 2f) == 1.2f && TrailSnowRules.GroomedPackM(1.5f, 0.4f, 2f) == 1.5f &&
+                  TrailSnowRules.GroomedPackM(0.2f, 3.5f, 2f) == 2f && TrailSnowRules.GroomedPackM(2.4f, 3f, 2f) == 2.4f &&
+                  TrailSnowRules.GroomedPackM(float.NaN, float.NaN, 2f) == 0f, "TB-R125-1b",
+                  "GroomedPackM: the larger of the pack and the natural snow, the natural capped at the gun stop depth");
+            Check(TrailSnowRules.GunWeatherOk(-5f, 0f, false, false) && TrailSnowRules.GunWeatherOk(2.5f, 0f, false, false) &&
+                  !TrailSnowRules.GunWeatherOk(2.5f, 0f, true, false) && TrailSnowRules.GunWeatherOk(-1f, 0f, true, false) &&
+                  !TrailSnowRules.GunWeatherOk(1f, 0f, false, true) && TrailSnowRules.GunWeatherOk(-1f, 0f, false, true), "TB-R125-1c",
+                  "GunWeatherOk: night up to the margin, day only at freezing, never in rain above freezing (snowing is fine)");
+            Check(TrailSnowRules.CrossedMorningCheck(6.9, 7.0, 0.1f) && TrailSnowRules.CrossedMorningCheck(23.5, 7.5, 8f) &&
+                  !TrailSnowRules.CrossedMorningCheck(7.0, 7.4, 0.4f) && !TrailSnowRules.CrossedMorningCheck(6.0, 6.9, 0.9f) &&
+                  !TrailSnowRules.CrossedMorningCheck(double.NaN, 7.5, 0f) && !TrailSnowRules.CrossedMorningCheck(6.0, 8.0, 26f) &&
+                  TrailSnowRules.CrossedMorningCheck(8.0, 7.2, 23.2f) && !TrailSnowRules.CrossedMorningCheck(8.0, 6.5, 22.5f), "TB-R125-1d",
+                  "CrossedMorningCheck: the 07:00 crossing, across midnight too; none on a first pass, a jump over a day, or no crossing");
+            // the gated state
+            float held = 0f;
+            float early = TrailSnowRules.OpenHoldHours - 1f;
+            RunSnowState s = TrailSnowRules.GatedState(RunSnowState.Closed, 0.9f, ref held, early, true, true);
+            bool earlyHeld = s == RunSnowState.Closed && Near(held, early, 1e-4f);
+            s = TrailSnowRules.GatedState(RunSnowState.Closed, 0.9f, ref held, 2f, false, true);
+            bool noCheck = s == RunSnowState.Closed && Near(held, early + 2f, 1e-4f);
+            RunSnowState offSeason = TrailSnowRules.GatedState(RunSnowState.Closed, 0.9f, ref held, 0.1f, true, false);
+            held = TrailSnowRules.OpenHoldHours + 1f;
+            s = TrailSnowRules.GatedState(RunSnowState.Closed, 0.9f, ref held, 0.1f, true, true);
+            float held2 = 20f;
+            RunSnowState dip = TrailSnowRules.GatedState(RunSnowState.Closed, 0.5f, ref held2, 0.1f, false, true);
+            Check(earlyHeld && noCheck && offSeason == RunSnowState.Closed && s == RunSnowState.Open && dip == RunSnowState.Closed && held2 == 0f,
+                  "TB-R125-1e", "a closed trail opens only at a morning check, in the open season, after OpenHoldHours at the bar; a dip resets the hold");
+            float h0 = 0f;
+            Check(TrailSnowRules.GatedState(RunSnowState.Open, 0.3f, ref h0, 0.1f, false, true) == RunSnowState.Open &&
+                  TrailSnowRules.GatedState(RunSnowState.Open, 0.3f, ref h0, 0.1f, true, true) == RunSnowState.Closed &&
+                  TrailSnowRules.GatedState(RunSnowState.Open, 0.1f, ref h0, 0.1f, false, true) == RunSnowState.Closed &&
+                  TrailSnowRules.GatedState(RunSnowState.Open, 0.3f, ref h0, 0.1f, true, false) == RunSnowState.Closed &&
+                  TrailSnowRules.GatedState(RunSnowState.Open, 0.5f, ref h0, 0.1f, true, false) == RunSnowState.Open &&
+                  TrailSnowRules.GatedState(RunSnowState.Open, float.NaN, ref h0, 0.1f, false, true) == RunSnowState.Open &&
+                  TrailSnowRules.GatedState(RunSnowState.Open, 0.1f, ref h0, 0.1f, false, true, false) == RunSnowState.Open &&
+                  TrailSnowRules.GatedState(RunSnowState.Open, 0.1f, ref h0, 0.1f, true, true, false) == RunSnowState.Closed, "TB-R125-1e",
+                  "an open trail closes at a morning check under the keep bar or under HardCloseShare at once in daylight (in the dark at the next check); out of season it stays open on snow");
+            Check(TrailSnowRules.GatedState(RunSnowState.Unknown, 0.9f, ref h0, 0f, false, true) == RunSnowState.Open &&
+                  TrailSnowRules.GatedState(RunSnowState.Unknown, 0.9f, ref h0, 0f, false, false) == RunSnowState.Closed &&
+                  TrailSnowRules.GatedState(RunSnowState.Unknown, 0.2f, ref h0, 0f, false, true) == RunSnowState.Closed, "TB-R125-1e",
+                  "Unknown: the share decides at once, never open out of the open season");
+            // the open season around a December to February winter (normalized: winter 11/12 to 14/12)
+            float ws = 11f / 12f, we = 14f / 12f;
+            bool Open(float month) => SnowGunPlumeRules.InOpenSeason("SeasonAutumn", (month - 1f) / 12f + 0.01f, ws, we);
+            Check(!Open(9) && !Open(10) && Open(11) && Open(12) && Open(1) && Open(3) && Open(5) && !Open(6) && !Open(8) &&
+                  SnowGunPlumeRules.InOpenSeason("SeasonWinter", 0.95f, ws, we) && !SnowGunPlumeRules.InOpenSeason("SeasonWinter", 0.6f, ws, we) &&
+                  !SnowGunPlumeRules.InOpenSeason("SeasonSummer", 0.95f, ws, we),
+                  "TB-R125-1f", "the open season: November to May on a December winter; the winter name does not open out of the window (r132), a summer name never opens");
+            Check(SnowGunPlumeRules.InGunSeason("SeasonAutumn", 9f / 12f + 0.01f, ws, we) && !Open(10), "TB-R125-1f",
+                  "October: the guns build the base, no trail opens yet");
+        }
+
+        // TB-R125-2
+        private static void R125Year()
+        {
+            string path = Path.Combine(FindRepoRoot(), "tests", "ResortBatch", "fixtures", "climate", "CorwenMeasuredClimate.csv");
+            var temp = new List<float>();
+            var precip = new List<float>();
+            foreach (string line in File.ReadAllLines(path))
+            {
+                string[] c = line.Split(',');
+                if (c.Length < 4 || !float.TryParse(c[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float t))
+                    continue;
+                temp.Add(t);
+                precip.Add(float.Parse(c[3], CultureInfo.InvariantCulture));
+            }
+            if (temp.Count != 288)
+            {
+                Check(false, "TB-R125-2", $"the Corwen year has 288 game hours ({temp.Count})");
+                return;
+            }
+            const float addPerPrecipHourM = 0.6f, dt = 0.25f;
+            float ws = 11f / 12f, we = 14f / 12f;
+            // a groomed snowmaking trail from the climate base up 300 m, 1 km, facing the sun; its twin facing north
+            TrailSnowModel south = SnowLine(1000f, 30f, TrailRules.TrailGroomed, TrailRules.FlagSnowmaking, 300f, 300f);
+            TrailSnowModel north = SnowLine(1000f, 30f, TrailRules.TrailGroomed, TrailRules.FlagSnowmaking, 300f, 300f, southward: false);
+            TrailSnowModel old = SnowLine(1000f, 30f, TrailRules.TrailGroomed, TrailRules.FlagSnowmaking, 300f, 300f);
+            float[] raw = new float[south.Count];
+            RunSnowRules.PackParams p = RunSnowRules.PackParams.Default;
+            uint frame = 1;
+            double lastHour = double.NaN;
+            int firstOpenNew = -1, firstOpenOld = -1, springCloseNew = -1, springCloseOld = -1, springCloseNorth = -1;
+            int changesNew = 0, changesOld = 0, badOpen = 0, badClose = 0, dayGuns = 0, rainGuns = 0;
+            float thawStartH = float.NaN;
+            bool finite = true;
+            for (int year = 0; year < 2; year++)
+                for (int h = 0; h < 288; h++)
+                    for (int sub = 0; sub < 4; sub++)
+                    {
+                        float tBase = temp[h] + (temp[(h + 1) % 288] - temp[h]) * sub / 4f;
+                        for (int i = 0; i < raw.Length; i++)
+                        {
+                            float air = tBase - 0.01f * south.Elev[i];
+                            raw[i] = air <= 0f
+                                ? math.min(RunSnowRules.SnowHeightScaleM, raw[i] + addPerPrecipHourM * precip[h] * dt)
+                                : math.max(0f, raw[i] - RunSnowRules.PackMeltM(p, raw[i], air, dt));
+                        }
+                        frame += (uint)(dt * RunSnowRules.FramesPerGameHour);
+                        double hour = (h % 24) + sub * dt;
+                        float date = (h + sub * dt) / 288f;
+                        bool day = h % 24 >= 8 && h % 24 < 18;
+                        bool check = TrailSnowRules.CrossedMorningCheck(lastHour, hour, dt);
+                        lastHour = hour;
+                        TrailSnowEnv e = SnowEnv(tBase, 0f, day, !day, frame, dt);
+                        e.SnapshotKnown = true;
+                        e.SnapshotFrame = frame;
+                        e.GunSeason = SnowGunPlumeRules.InGunSeason("SeasonAutumn", date, ws, we);
+                        TrailSnowEnv eOld = e;
+                        e.Seasons = true;
+                        e.MorningCheck = check;
+                        e.OpenSeason = SnowGunPlumeRules.InOpenSeason("SeasonAutumn", date, ws, we);
+                        e.Raining = precip[h] >= 0.1f;   // SkiDayRules.SnowPrecipMin (not in this host)
+                        RunSnowState sBefore = south.State, oBefore = old.State, nBefore = north.State;
+                        TrailSnowRules.Step(south, e, raw, null);
+                        TrailSnowRules.Step(north, e, raw, null);
+                        TrailSnowRules.Step(old, eOld, raw, null);
+                        finite &= !float.IsNaN(south.MeanDepthM) && !float.IsInfinity(south.MeanDepthM);
+                        if (year == 0)
+                            continue;
+                        for (int i = 0; i < south.Count; i++)
+                        {
+                            if ((south.Flags[i] & TrailSnowRules.SegMaking) == 0)
+                                continue;
+                            float air = TrailSnowRules.AirAt(south, i, e);
+                            if (day && air > TrailSnowRules.DayGunMarginC)
+                                dayGuns++;
+                            if (e.Raining && air > 0f)
+                                rainGuns++;
+                        }
+                        if (south.State != sBefore)
+                        {
+                            changesNew++;
+                            if (south.State == RunSnowState.Open)
+                            {
+                                if (!check || !e.OpenSeason)
+                                    badOpen++;
+                                if (h >= 200 && firstOpenNew < 0)
+                                    firstOpenNew = h;
+                            }
+                            else if (!check && (!day || !(south.OpenShare < TrailSnowRules.HardCloseShare)))
+                                badClose++;
+                            else if (h < 200)
+                                springCloseNew = h;
+                        }
+                        if (north.State != nBefore && north.State == RunSnowState.Closed && h < 200)
+                            springCloseNorth = h;
+                        if (old.State != oBefore)
+                        {
+                            changesOld++;
+                            if (old.State == RunSnowState.Open && h >= 200 && firstOpenOld < 0)
+                                firstOpenOld = h;
+                            if (old.State == RunSnowState.Closed && h < 200)
+                                springCloseOld = h;
+                        }
+                        // the thaw: the first spring hour the pack is under 90 % of the stop depth on the open south trail
+                        if (h >= 72 && h < 200 && float.IsNaN(thawStartH) && south.State == RunSnowState.Open && south.MeanDepthM < 0.9f * p.StopDepthM)
+                            thawStartH = h + sub * dt;
+                    }
+            string Mon(int h) => h < 0 ? "never" : $"h {h} (month {h / 24 + 1}, {h % 24:00}:00)";
+            Console.WriteLine($"INFO  TB-R125-2 Corwen year, groomed snowmaking trail: first autumn open {Mon(firstOpenNew)} (1.1.0 rules {Mon(firstOpenOld)}); " +
+                              $"spring close south {Mon(springCloseNew)}, north {Mon(springCloseNorth)} (1.1.0 {Mon(springCloseOld)}); thaw from h {thawStartH:F1}; " +
+                              $"state changes {changesNew} (1.1.0 {changesOld})");
+            Check(firstOpenNew < 0 || firstOpenNew >= 240, "TB-R125-2a", "no opening before November: " + Mon(firstOpenNew));
+            Check(badOpen == 0, "TB-R125-2b", $"{badOpen} opening(s) not at a morning check in the open season");
+            Check(badClose == 0, "TB-R125-2c", $"{badClose} close(s) between morning checks with snow on the trail or in the dark");
+            Check(dayGuns == 0 && rainGuns == 0, "TB-R125-2d", $"guns by day above freezing {dayGuns} pass-segment(s), in rain {rainGuns}");
+            Check(springCloseNew < 0 || springCloseOld < 0 || springCloseNew >= springCloseOld, "TB-R125-2e",
+                  $"the spring close is no earlier than with the game's melt ({Mon(springCloseNew)} vs {Mon(springCloseOld)})");
+            Check(springCloseNew < 0 || float.IsNaN(thawStartH) || (springCloseNew - thawStartH >= 12f && springCloseNorth != springCloseNew), "TB-R125-2f",
+                  $"the thaw runs through a daylight window (12 h or more, from h {thawStartH:F1} to the close at {Mon(springCloseNew)}) and the aspects close apart (north {Mon(springCloseNorth)})");
+            Check(finite && changesNew <= math.max(4, changesOld), "TB-R125-2g", $"no NaN; state changes {changesNew} (1.1.0 {changesOld})");
+        }
+
+        // TB-R125-3
+        private static void R125Header()
+        {
+            Check(HubRules.Status(12, 1, 0, true) == ResortStatus.Closed && HubRules.Status(12, 1, 0, false) == ResortStatus.Open &&
+                  HubRules.Status(0, 0, 0, true) == ResortStatus.NoRuns, "TB-R125-3",
+                  "the summer mode reads Closed even with a cat track open; no runs stays NoRuns");
+        }
+    }
+}
