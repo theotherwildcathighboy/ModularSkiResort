@@ -145,6 +145,7 @@ namespace SkiResortMod.Systems
             public double DayShiftEndHour = double.NaN;  // the day shift's earliest end (RosterCallHour)
             public double ShiftRosterHour = double.NaN;  // the roster (RosterCallHour): the pick rules; CallHour (RosterHour): the calls
             public bool CallLogged;                // the [call] line is written; a later send is a replacement
+            public bool StartNoted;                // the day ledger has the sweep's start (SkiDayEventKind.PatrolSweepStart)
             public bool ClosedAtCall;              // the hill read closed at the call (a tram-only area): no "closed since the call"
             public uint HillClosedAt;              // the frame the hill was first read closed since the call (0: open)
             public int SnowClosedAtCall;           // trail listings at the lift tops left out at the call: their snow closed them
@@ -416,6 +417,13 @@ namespace SkiResortMod.Systems
                 if (area.Called && !area.Summarized && area.Skip == null && area.HillClosedAt == 0 && !area.ClosedAtCall &&
                     m_Charge.IsAreaClosed(sign))
                     HillClosed(area, now);
+                // the sweep began (its start passed, the call done, someone sent): Today lists it while it runs ("Evening sweep under way")
+                if (!area.StartNoted && area.Called && area.Step == CallStep.Done && !area.Summarized && area.Skip == null && area.Sent > 0 &&
+                    area.HillClosedAt == 0 && area.SweepStart != 0 && SkiLiftDayRules.AtOrAfter(now, area.SweepStart))
+                {
+                    area.StartNoted = true;
+                    SkiResortDaySystem.Current?.NotePatrolSweepStart(area.Sign, area.OpenTrails);
+                }
                 if (phase == PatrolPhase.Sweep && area.Called && area.Step == CallStep.Done && !area.Summarized &&
                     PatrolSweepRules.SweepOver(now, area.HardEnd, OutOf(area.Sign)))
                     EndSweep(area, now, "the sweep's hard end");

@@ -820,6 +820,10 @@ namespace SkiResortMod.Systems
         /// (not rated) passes through, as CatTrackBand does.</summary>
         public static int PlanCountBand(bool catTrack, int band) => catTrack && band >= 0 ? 1 : band;
 
+        /// <summary>A saved History month is the hub's last month after a load (the memory-only guest ledger has none then): the month
+        /// before the month in progress (<paramref name="nowKey"/>, SkiMoneyRules.MonthKey), not a gap.</summary>
+        public static bool IsSavedLastMonth(int monthKey, bool gap, int nowKey) => !gap && monthKey == nowKey - 1;
+
         /// <summary>A lift row shows LiftNoPower: complete (state 0 Running or 1 chairs stopped) and not powered. The stats system asks
         /// the what-ifs for exactly these rows, and folds two or more into one "all powered" number (hubRules.ts foldBandRows).</summary>
         public static bool ShowsNoPower(int state, bool powered) => (state == 0 || state == 1) && !powered;

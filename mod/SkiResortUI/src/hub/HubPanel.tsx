@@ -10,7 +10,7 @@
 import { useEffect, useRef } from "react";
 import { useValue } from "cs2/api";
 import { Panel } from "cs2/ui";
-import { HUB_CONTRACT, NULL_ENTITY, build$, convert$, liftLine$, lifts$, quickRuns$, resorts$, runReplaced$, runs$, sameEntity, selectedResort$ } from "../bindings";
+import { HUB_CONTRACT, NULL_ENTITY, build$, convert$, liftLine$, lifts$, pisteMap$, quickRuns$, resorts$, runReplaced$, runs$, sameEntity, selectedResort$ } from "../bindings";
 import { LOC, useT } from "../l10n";
 import { BuildStrip, MISMATCH_FOOTER, OkFooter } from "./BuildStrip";
 import { ConvertCard, ConvertLine, convertDue, convertLineShown } from "./ConvertCard";
@@ -84,6 +84,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   const convert = useValue(convert$);
   const due = convertDue(convert);
   const convertShown = due && convert.open;
+  const pisteMap = useValue(pisteMap$);   // the convert card's map legend names what the map draws (planned trails when it is on)
   const headerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLDivElement>(null);
@@ -163,7 +164,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   if (convertShown) {
     body = (
       <ErrorBoundary where="panel.convert" fallback={failed}>
-        <ConvertCard state={convert} />
+        <ConvertCard state={convert} pisteMap={pisteMap} />
       </ErrorBoundary>
     );
   } else if (!hasSign) {
@@ -218,7 +219,8 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
           {/* the pager at the top of the footer, over the tab row: its corners are where reading a page ends */}
           {hasSign && !convertShown && viewPager.pages > 1 && <Pager fit={viewPager} />}
           <ErrorBoundary where="panel.build" fallback={failed}>
-            <OkFooter />
+            {/* the conversion card shows the Trails family (the old runs become trails), never the remembered Safety tab */}
+            <OkFooter family={convertShown ? "trails" : undefined} />
           </ErrorBoundary>
         </div>
       }

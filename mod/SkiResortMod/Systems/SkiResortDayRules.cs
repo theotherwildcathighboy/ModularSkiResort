@@ -43,12 +43,16 @@ namespace SkiResortMod.Systems
         LiftDebris = 14,        // a slide closed this lift (Subject = the lift's base station)
         BuildingsLost = 15,     // a slide destroyed Count buildings below this trail (Subject = the trail)
         StormStop = 16,         // a storm held this lift (Subject = the lift's base station)
-        StormOver = 17,         // that storm is over, the lift opens again (Subject = the lift's base station)
+        StormOver = 17,         // the storm eased below this lift's level, it opens again (Subject = the lift's base station; Count = the storm
+                                // level left, 0 = the storm is over)
         // The slide's roads and the evening sweep.
         RoadDebris = 18,        // a slide left debris on Count streets (Subject = the first street: its Aggregated street, else the edge)
         RoadClear = 19,         // the last debris edge of that slide is clear again (Subject and Count as the RoadDebris event)
         PatrolSweep = 20,       // the evening sweep ended: Count trails swept of Total open trails (Subject = the sign)
         DangerChange = 21,      // the area's avalanche danger word moved in lift hours: Count = the new level 0..4, Total = the old (Subject = the sign)
+        // The stopped lift's riders and the start of the evening sweep.
+        RidersReleased = 22,    // a lift held (no power or closed) past the custody hold let Count riders off its carriers (Subject = the lift's base station)
+        PatrolSweepStart = 23,  // the evening sweep began: Count open trails to sweep (Subject = the sign)
     }
 
     /// <summary>The roll between two day starts.</summary>
@@ -132,8 +136,10 @@ namespace SkiResortMod.Systems
         public int Groomed = -1, Groomable, NewSnowCm = -1, OpenTrails;
         /// <summary>Groomed counts tonight's shift (SkiResortDayRules.GroomTonight), not last night's. Memory only.</summary>
         public bool GroomTonight;
-        /// <summary>The area's avalanche danger level at the last hourly pass (0..4), -1 = not read yet. Memory only.</summary>
-        public int DangerSeen = -1;
+        /// <summary>The area's avalanche danger level of the last event or the first read (0..4, -1 = not read yet), and a new level that
+        /// waits for its hold since that frame (SkiResortDayRules.DangerStep, -1 none). Memory only.</summary>
+        public int DangerSeen = -1, DangerPending = -1;
+        public long DangerPendingSince;
 
         /// <summary>A skier at its first boarding of the day here, or
         /// at a top handoff when it was never seen boarding. False when it was already counted today (or the set is full).</summary>
@@ -348,8 +354,9 @@ namespace SkiResortMod.Systems
         /// <summary>The missing line: a level whose skiers found no trail at their level from the lift top (design 1.4, estimates).</summary>
         public const float MissingShare = 0.5f;
         public const int MissingMin = 10;
-        /// <summary>A lift's power flip must hold this long (design 3.3 event 1: 30 in-game minutes, grid flicker).</summary>
-        public const double PowerHoldHours = 0.5;
+        /// <summary>A lift's power flip must hold this long: about 3 in-game minutes, just over the lift's own 512-frame guard against grid
+        /// flicker (LiftServedRule.PowerBackHoldFrames). So a stop with riders on the chairs is listed while the hub's band shows it.</summary>
+        public const double PowerHoldHours = 0.05;
         /// <summary>A lift must have run this long before a stop is an event (design 3.3 event 1).</summary>
         public const double PowerRanHours = 1.0;
         /// <summary>A trail's open flip must hold this long.</summary>
@@ -531,6 +538,46 @@ namespace SkiResortMod.Systems
             d.State = now;
             d.Pending = false;
             d.StateSince = d.Since;
+            return true;
+        }
+
+        /// <summary>The StateSince a lift's power watch starts with. A lift seen at the ledger's first map after a load ran before the load
+        /// (for how long is not saved), so it counts as having run PowerRanHours: a stop soon after the load is the day's event. A lift seen
+        /// later (built in this session) runs from now.</summary>
+        public static long FirstSeenSince(long frame, bool atLoad) => atLoad ? frame - HoldFrames(PowerRanHours) : frame;
+
+        /// <summary>The danger word's own debounce: a new level counts once it held this long, so a value on a word boundary does not
+        /// list two moves. The event is dated to when the new level was first seen, the time the hub's row first showed it.</summary>
+        public const double DangerHoldHours = 0.25;
+
+        /// <summary>One pass of the danger watch. <paramref name="seen"/> = the level of the last event or the first read (-1 not read
+        /// yet), <paramref name="pending"/> and <paramref name="pendingSince"/> = a new level waiting for its hold (-1 none). True when a
+        /// held move is the day's event: then <paramref name="seen"/> has the new level and <paramref name="pendingSince"/> the frame it
+        /// began. Outside lift hours a move waits for the next pass in lift hours (DangerEvent). A level not known changes nothing.</summary>
+        public static bool DangerStep(ref int seen, ref int pending, ref long pendingSince, int now, bool inLiftHours, long frame)
+        {
+            if (now < 0)
+                return false;
+            if (seen < 0)
+            {
+                seen = now;
+                pending = -1;
+                return false;
+            }
+            if (!DangerEvent(seen, now, inLiftHours))
+            {
+                pending = -1;
+                return false;
+            }
+            if (pending != now)
+            {
+                pending = now;
+                pendingSince = frame;
+            }
+            if (frame - pendingSince < HoldFrames(DangerHoldHours))
+                return false;
+            seen = now;
+            pending = -1;
             return true;
         }
 

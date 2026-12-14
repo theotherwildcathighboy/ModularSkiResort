@@ -6,7 +6,7 @@
  * Not linked: Runs and Lifts show totals, and Buildings shows the count of buildings in no area.
  * Panel file (hub gate). It subscribes resorts$, selectedResort$, resortLive$, city$ (the month's name in the Guests tooltip), the local
  * view$, lifts$ and liftRiders$ (the Lifts tip's "Open without riders", hubRules.liftsOpenNoRiders) and buildings$ (the Buildings tile's
- * open-of-all count, buildingRules.buildingsTile).
+ * open-of-all count, buildingRules.buildingsTile; "–" before the first building rows: buildingsTileShown).
  */
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
@@ -16,7 +16,7 @@ import { Unit } from "cs2/l10n";
 import { LocalizedFraction } from "../cs2shim";
 import { NULL_ENTITY, buildings$, city$, liftRiders$, lifts$, resortLive$, resorts$, selectedResort$ } from "../bindings";
 import type { ResortLive, ResortRow } from "../bindings";
-import { buildingsOf, buildingsTile } from "./buildingRules";
+import { buildingsOf, buildingsTileShown } from "./buildingRules";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { areaShut, buildingsAndWages, liftsOpenNoRiders, liftsPoweredTip, liftsTile, liveOf, moneyShort, runsTile, unfinishedLifts } from "./hubRules";
@@ -50,10 +50,10 @@ function numArgEl(n: number): JSX.Element {
   return typeof a === "string" ? <span>{a}</span> : a;
 }
 
-/** The Buildings tile's numbers (buildingRules.buildingsTile) of the shown area, or of no area. */
-type BuildingsTile = ReturnType<typeof buildingsTile>;
+/** The Buildings tile's numbers (buildingRules.buildingsTile) of the shown area, or of no area; null before the first rows. */
+type BuildingsTile = NonNullable<ReturnType<typeof buildingsTileShown>>;
 
-function tileValue(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boolean, bt: BuildingsTile): JSX.Element {
+function tileValue(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boolean, bt: BuildingsTile | null): JSX.Element {
   switch (v) {
     case "overview":
       // While the first write after a load is held the game keeps the SAVED provider, not this Result, so the tile shows "…".
@@ -73,7 +73,9 @@ function tileValue(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: b
       return lt ? <LocalizedFraction value={lt.open} total={lt.drawn} unit={Unit.Integer} /> : DASH;
     }
     case "buildings":
-      // open now / all (an open lodge whose seats are full is open); Not linked shows the count, like the Trails and Lifts tiles
+      // open now / all (an open lodge whose seats are full is open); Not linked shows the count, like the Trails and Lifts tiles.
+      // "–" before C#'s first building rows (buildingRules.buildingsTileShown): a false "0 / 0" stood there after a load
+      if (!bt) return DASH;
       if (unlinked) return numArgEl(bt.total);
       return <LocalizedFraction value={bt.open} total={bt.total} unit={Unit.Integer} />;
     case "guests":
@@ -162,7 +164,7 @@ export function ViewTiles({ tilesRef }: { tilesRef: RefObject<HTMLDivElement> })
   const row = cur.row;
   const unlinked = cur.isUnlinked;
   const l = row ? liveOf(live, unlinked ? null : row.sign) : null;
-  const bt = buildingsTile(buildingsOf(buildingRows, row && !unlinked ? row.sign : NULL_ENTITY));
+  const bt = buildingsTileShown(buildingRows, buildingsOf(buildingRows, row && !unlinked ? row.sign : NULL_ENTITY));
   const ltNow = row && !unlinked ? liftsTile(row, l) : null;
   const noRiders = row && !unlinked && ltNow ? liftsOpenNoRiders(allLifts, riders, row.sign, ltNow.open) : 0;
   return (

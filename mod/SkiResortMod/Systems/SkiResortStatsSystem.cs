@@ -1663,6 +1663,29 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The sign's saved History month before the month in progress (HubRules.IsSavedLastMonth: that key, not a gap). Main thread,
+        /// a buffer read; false without a history buffer or that month.</summary>
+        private bool SavedLastMonth(Entity sign, out SkiResortHistoryMonth month)
+        {
+            month = default;
+            if (sign == Entity.Null || !EntityManager.HasBuffer<SkiResortHistoryMonth>(sign))
+                return false;
+            int nowKey = SkiMoneyRules.MonthKey(m_TimeSystem.year, m_TimeSystem.normalizedDate);
+            DynamicBuffer<SkiResortHistoryMonth> buf = EntityManager.GetBuffer<SkiResortHistoryMonth>(sign, true);
+            for (int i = buf.Length - 1; i >= 0; i--)
+            {
+                SkiResortHistoryMonth m = buf[i];
+                if (m.m_MonthKey < nowKey - 1)
+                    break;
+                if (HubRules.IsSavedLastMonth(m.m_MonthKey, m.IsGap, nowKey))
+                {
+                    month = m;
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>True when a top-level ski school linked to <paramref name="sign"/> is closed by the resort for the off-season.</summary>
         private bool SchoolClosedByResort(Entity sign)
         {
@@ -2762,6 +2785,16 @@ namespace SkiResortMod.Systems
                     live.ResidentsLastMonth = lastKnown ? e.Last.LocalGuests : -1;
                     live.PaidLastMonth = lastKnown ? e.Last.TicketsPaid : -1;
                     live.TicketsLastMonth = lastKnown ? ClampToInt(Math.Max(0L, e.Last.TicketIncome)) : -1;
+                    // The guest ledger is memory only, so after a load last month is unknown while History holds it (the Guests view read
+                    // "June –" beside History's "Guests, last month 26"). The saved month fills the guest rows then.
+                    if (!lastKnown && SavedLastMonth(sign, out SkiResortHistoryMonth saved))
+                    {
+                        live.GuestsLastMonth = Math.Max(0, saved.m_Tourists) + Math.Max(0, saved.m_Residents);
+                        live.TouristsLastMonth = Math.Max(0, saved.m_Tourists);
+                        live.ResidentsLastMonth = Math.Max(0, saved.m_Residents);
+                        live.PaidLastMonth = Math.Max(0, saved.m_TicketsPaid);
+                        live.LastMonthFull = true;   // a whole saved month, never "counted since the load"
+                    }
                     // The season's sales (the ledger keeps them across month rolls) and the holders by month.
                     int seasonKey = SkiMoneyRules.SeasonKeyOfDate(m_TimeSystem.year, m_TimeSystem.normalizedDate,
                                                                   SkiClimateCalendar.SeasonFirstMonth(m_ClimateSystem, m_PrefabSystem));
@@ -2819,6 +2852,9 @@ namespace SkiResortMod.Systems
                 {
                     live.SkiDaysThisMonth = d.ArrivedThisMonth;
                     live.SkiDaysLastMonth = d.ArrivedLastMonth; // -1 until a month roll (partial: LastMonthFull false)
+                    // after a load, the saved month (as the guest rows above)
+                    if (live.SkiDaysLastMonth < 0 && SavedLastMonth(sign, out SkiResortHistoryMonth savedDays) && savedDays.m_SkiDays >= 0)
+                        live.SkiDaysLastMonth = savedDays.m_SkiDays;
                     live.SkiDaysSent = d.SentThisMonth;
                     live.SkiDaysSentCar = d.SentCarThisMonth;
                     live.SkiDaysSentNoCar = d.SentNoCarThisMonth;

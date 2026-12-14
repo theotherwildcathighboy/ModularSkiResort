@@ -53,6 +53,12 @@ export function buildingsTile(rows: readonly BuildingRow[]): { open: number; tot
   return { open, total: rows.length, notOpen: rows.length - open };
 }
 
+/** The Buildings tile's numbers, or null (the dash) before C# sent any building row (`all` empty): after a load the tile read "0 / 0"
+ *  for a few seconds. Every map with a ski area has its Welcome Sign row, so an empty list is "not known yet". */
+export function buildingsTileShown(all: readonly BuildingRow[] | null | undefined, rows: readonly BuildingRow[]): { open: number; total: number; notOpen: number } | null {
+  return !all || all.length === 0 ? null : buildingsTile(rows);
+}
+
 /** What a row's fold holds: seats and car spaces for an own lodge (each only while C# lists that lodge there), the tier and fee for a merged
  *  building. A row with nothing to fold draws no chevron (a click only flies). */
 export function buildingFold(r: BuildingRow, seat: LodgeSeatRow | null | undefined, parking: LodgeParkingRow | null | undefined): {

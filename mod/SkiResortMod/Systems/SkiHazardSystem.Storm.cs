@@ -161,9 +161,9 @@ namespace SkiResortMod.Systems
                 m_StormStarts++;
                 if (EntityManager.Exists(b))
                 {
-                    m_Riders.NoteLiftService(b, "storm over, lift opens again");
-                    Mod.Log.Info($"Hazard [event] \"{LiftName(b)}\" open again: storm over");
-                    NoteStormEvent(b, false);   // the hub ledger kind 17
+                    m_Riders.NoteLiftService(b, m_StormLevel > 0 ? $"storm easing (level {m_StormLevel}), lift opens again" : "storm over, lift opens again");
+                    Mod.Log.Info($"Hazard [event] \"{LiftName(b)}\" open again: " + (m_StormLevel > 0 ? $"storm easing (level {m_StormLevel})" : "storm over"));
+                    NoteStormEvent(b, false, m_StormLevel);   // the hub ledger kind 17 (Count = the level left: "storm easing" above 0)
                 }
             }
             foreach (Entity b in m_StormNext)

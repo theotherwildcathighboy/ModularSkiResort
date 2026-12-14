@@ -15,7 +15,7 @@
 //          stops boarding and the loop (its line still leaves: HazardRules.LineWaitsOut, LiftBatch TS125-STORM); a real close (the player's, a destroyed station, debris, a real top block) is not a wait.
 //   AV-W10 r13 batch 5 seams (T354c x T354e x T354d): the hub reason of a storm-held lift is Storm (after a ruin and debris, before the
 //          player's Close: pure, HubRules.LiftClosedWhyOf); ClosedWhyOf passes ReadClose's storm (no seam stub left); the two storm event
-//          lines each raise their ledger kind (NoteStormEvent true at "stopped: storm", false at "open again: storm over"); NoteStormEvent
+//          lines each raise their ledger kind (NoteStormEvent true at "stopped: storm", false at "open again", with the level left); NoteStormEvent
 //          maps held to StormStop / StormOver (kinds 16 / 17); the powder rush line raises PowderRush (kind 10) with the line length and the
 //          base station, only at RushLineMark or more; DropStormHolds (the option or the switch off) raises StormOver for each lift it
 //          releases.
@@ -233,8 +233,10 @@ namespace ResortBatch
             Check(!d.Contains("StormHeldSeam") && d.Contains("ReadClose(baseStation, top, out bool player, out bool debris, out bool storm, out bool baseDestroyed, out bool topDestroyed); " +
                 "return HubRules.LiftClosedWhyOf(player, m_TopBlocked.Contains(baseStation), m_TopWaits.Contains(baseStation), baseDestroyed || topDestroyed, debris, storm, night);"),
                 "AV-W10", "ClosedWhyOf passes ReadClose's storm to LiftClosedWhyOf; no seam stub left");
-            Check(s.Contains("stopped: storm (level {m_StormLevel})\"); NoteStormEvent(b, true);") && s.Contains("open again: storm over\"); NoteStormEvent(b, false);") &&
-                  Count(s, "NoteStormEvent(") == 3, "AV-W10", "each storm event line raises its ledger event, once");
+            Check(s.Contains("stopped: storm (level {m_StormLevel})\"); NoteStormEvent(b, true);") &&
+                  s.Contains(": \"storm over\")); NoteStormEvent(b, false, m_StormLevel);") &&
+                  Count(s, "NoteStormEvent(") == 3, "AV-W10", "each storm event line raises its ledger event, once (an opening carries the storm level left: r191 H6)");
+            Check(h.Contains("held ? 0 : Math.Max(0, levelLeft)"), "AV-W10", "r191 H6: StormOver's Count is the level left (0 = over, above 0 = easing); StormStop's 0");
             int drop = s.IndexOf("private void DropStormHolds(string why)", StringComparison.Ordinal);
             int dropEnd = drop >= 0 ? s.IndexOf("Hazard [storm] holds released", drop, StringComparison.Ordinal) : -1;
             Check(drop >= 0 && dropEnd > drop && s.Substring(drop, dropEnd - drop).Contains("m_Riders.NoteLiftService(b, why); NoteStormEvent(b, false);"), "AV-W10",

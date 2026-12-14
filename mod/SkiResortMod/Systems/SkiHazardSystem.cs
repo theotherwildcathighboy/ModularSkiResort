@@ -762,9 +762,12 @@ namespace SkiResortMod.Systems
         // ------------------------------------------------------------------------------------------------ the hub
 
         /// <summary>The seam for the storm ledger events: the two "Hazard [event]" log sites (SkiHazardSystem.Storm.cs, "stopped: storm" and
-        /// "open again: storm over") also call this with the lift's base station and held = true / false. No-op without the ledger.</summary>
-        internal static void NoteStormEvent(Entity baseStation, bool held) =>
-            SkiResortDaySystem.Current?.NoteHazardEvent(Entity.Null, held ? SkiDayEventKind.StormStop : SkiDayEventKind.StormOver, baseStation, 0);
+        /// "open again") also call this with the lift's base station and held = true / false. <paramref name="levelLeft"/> = the storm level
+        /// at an opening (0: the storm is over; above 0 it still holds the lifts of a weaker class: the hub reads "storm easing").
+        /// No-op without the ledger.</summary>
+        internal static void NoteStormEvent(Entity baseStation, bool held, int levelLeft = 0) =>
+            SkiResortDaySystem.Current?.NoteHazardEvent(Entity.Null, held ? SkiDayEventKind.StormStop : SkiDayEventKind.StormOver, baseStation,
+                                                        held ? 0 : Math.Max(0, levelLeft));
 
         /// <summary>Moves when anything the hub shows about hazards moves: a trail's reason (Version), an area's danger word or its coverage
         /// percent, the switch. The hub's stats rebuild reads it, like the catalog's Revision.</summary>

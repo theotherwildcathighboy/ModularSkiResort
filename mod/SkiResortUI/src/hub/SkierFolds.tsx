@@ -1,10 +1,11 @@
 /*
- * src/hub/SkierFolds.tsx - the Guests view's two skier folds: "Skiers today" (this area, the day ledger `skiDay`) and "Residents on
- * skis" (the whole city, `residentSkiers`).
+ * src/hub/SkierFolds.tsx - the Guests view's two skier folds: "Skiers today" (this area, the day ledger `skiDay`) and "City residents
+ * who ski" (the whole city, `residentSkiers`). In the closed season (hubRules.todaySummer) neither shows: only a tram runs, its riders are
+ * sightseers, so one row says the tram rides today (the ledger's rides) while there are any.
  * The missing-level slot keeps its height when empty, so nothing moves when the line comes or goes.
  * Words: a skier's ability is a level (Beginner, Intermediate, Advanced, Expert), never a tier or a rating. Skiers include snowboarders.
- * Panel file (gate R11): subscribes skiDay$, residentSkiers$, gradeScheme$. The resident scan job runs only while residentSkiers is
- * observed, so it runs only while the Guests view is shown.
+ * Panel file (gate R11): subscribes skiDay$, residentSkiers$ (WinterFolds only), gradeScheme$. The resident scan job runs only while
+ * residentSkiers is observed, so it runs only while the Guests view shows the winter folds.
  * Engine notes: EngineNotes/SkierFolds.tsx.md
  */
 import { useValue } from "cs2/api";
@@ -112,17 +113,27 @@ function ResidentsOnSkis({ r: r0, t }: { r: ResidentSkiersState | null | undefin
   );
 }
 
-/** Both folds with their page parts, flat rows in the view (the pager pages them). `sign` = the shown ski area (never Not linked). */
-export function SkierFolds({ sign, l, t }: { sign: Entity; l: ResortLive | null; t: Translate }): JSX.Element {
-  const day = useValue(skiDay$);
+/** Both winter folds with their page parts (a component of its own: residentSkiers is observed only while they show). */
+function WinterFolds({ a, l, t }: { a: SkiDayArea | null; l: ResortLive | null; t: Translate }): JSX.Element {
   const residents = useValue(residentSkiers$);
   return (
     <>
       <PagePart name={t(HUB_LOC.pageGuestsSkiers)} />
-      <SkiersToday a={skiDayOf(day, sign)} l={l} t={t} />
+      <SkiersToday a={a} l={l} t={t} />
       <PagePart name={t(HUB_LOC.pageGuestsResidentSkiers)} />
       <ResidentsOnSkis r={residents} t={t} />
     </>
   );
+}
+
+/** The skier folds, flat rows in the view (the pager pages them). `sign` = the shown ski area (never Not linked). In the closed season the
+ *  tram rides today replace them (nothing without a ride): "Skiers today 7" and "Residents on skis 83" stood on a July page. */
+export function SkierFolds({ sign, l, t }: { sign: Entity; l: ResortLive | null; t: Translate }): JSX.Element {
+  const day = useValue(skiDay$);
+  const a = skiDayOf(day, sign);
+  if (!todaySummer(l)) return <WinterFolds a={a} l={l} t={t} />;
+  return a && a.rides > 0
+    ? <InfoLine header label={t(HUB_LOC.guestsGroupTramRides)} value={count(a.rides)} tip={t(HUB_LOC.tramRidesTip)} />
+    : <></>;
 }
 

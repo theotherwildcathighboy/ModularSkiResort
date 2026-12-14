@@ -13,7 +13,7 @@
 // HG-8 fuzz (fixed seed): on random linked cities (node heights and caps, climbing cat tracks, several chords, shared tops, trams, a
 //      second area, unfinished lifts, several bases) the union (served now, or by the newly powered lifts alone) = a full re-run, for
 //      one base powered and for every no-power base at once (the folded rows' "all powered").
-// HG-9 the rows' rules: ShowsNoPower, and PowerFixes (a destroyed base or top station reads NoPower, but power does not fix it).
+// HG-9 the rows' rules: ShowsNoPower, PowerFixes (a destroyed station reads NoPower; power does not fix it), IsSavedLastMonth.
 
 using System;
 using System.Collections.Generic;
@@ -553,6 +553,10 @@ namespace ResortBatch
                   "HG-9 a destroyed top station on a cut base: power does not fix it");
             Check(!HubRules.PowerFixes(LiftPower.Powered, false, false) && !HubRules.PowerFixes(LiftPower.Pending, false, false) &&
                   !HubRules.PowerFixes(LiftPower.Unknown, false, false), "HG-9 only NoPower is a power cut");
+            // after a load the saved month before the month in progress fills the Guests view's last month
+            Check(HubRules.IsSavedLastMonth(24349, false, 24350) && !HubRules.IsSavedLastMonth(24349, true, 24350) &&
+                  !HubRules.IsSavedLastMonth(24348, false, 24350) && !HubRules.IsSavedLastMonth(24350, false, 24350),
+                  "HG-9 r191: the saved last month is the key before now and not a gap");
         }
 
         private static void PlanBands()
