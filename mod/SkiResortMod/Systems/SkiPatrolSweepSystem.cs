@@ -524,6 +524,18 @@ namespace SkiResortMod.Systems
             return math.distance(tt.m_Position.xz, m_Riders.PatrolLoadPoint(baseStation).xz);
         }
 
+        /// <summary>Some patroller of any area is still out (called or taken): the floods stay lit and the groomers stay parked
+        /// (DarkSignalRules.FloodsWanted, GroomerRules.WorkNow). EndSweep finishes every one by the hard end. Main thread, no allocation.</summary>
+        internal bool AnyOut()
+        {
+            if (!m_Armed || m_Disabled)
+                return false;
+            foreach (Patroller p in m_ByCitizen.Values)
+                if (p.Stage == Stage.Called || p.Stage == Stage.Taken)
+                    return true;
+            return false;
+        }
+
         /// <summary>The area's patrollers still out (called or taken).</summary>
         private int OutOf(Entity sign)
         {

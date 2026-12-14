@@ -53,6 +53,12 @@ Citations: decompile 1.6.4f1. The cited files are byte-identical in 1.6.2f1.
   in light). The closing is 16:30, or 21:00 when the night run of the area is open (`SkiDaySystem.TryNightRunOpen`).
   `SkiDaySystem.AnyLiftSession` loops the areas. So the floods of a station light on a dark evening while its lift runs, also on a day
   without a night run.
+- After a load the area score is held for about a game minute, so the night run is not known yet
+  (`DarkSignalRules.SessionNightRun`). The floods then assume a night run in the trails' open season
+  (`SkiSnowInjectionSystem.OpenSeasonForTrails`): a night session loaded at 20:45 is lit from the first frame. The groomers assume one
+  always: they stay parked until it is known.
+- A patrol sweep still out (`SkiPatrolSweepSystem.AnyOut`, a patroller called or on the hill) keeps the floods wanted past the grace
+  (`DarkSignalRules.FloodsWanted`) and the groomers parked (`GroomerRules.WorkNow` with sweepOut). The sweep's hard end finishes it.
 - The session is polled every 64 frames. One `DarkSignal [floods]` line per start and end. `SkiNightLightSystem` re-stamps the run props on
   a flip of `LightsOn` or `FloodsOn`.
 - City-wide, not per trail: the effect is one shared prefab. A closed lit trail lights while another area's session runs. Accepted.

@@ -34,6 +34,28 @@ namespace SkiResortMod.Systems
             return liftId == "fixedGrip" ? ModeFixedGrip : liftId == "detachable" ? ModeDetachable : ModeNone;
         }
 
+        /// <summary>Whether a lift station is out of season for its riders' gear and outfits (summer sightseers wear street clothes and carry
+        /// nothing). Once the station's ski area is known (<paramref name="areaKnown"/>) its published state decides
+        /// (<paramref name="areaClosed"/>). Before that, the first minute or so after a load, the calendar decides: out of the trails' open
+        /// season (<paramref name="openSeason"/>, SkiSnowInjectionSystem.OpenSeasonForTrails) reads closed, so a summer load never shows
+        /// skis.</summary>
+        public static bool SeasonClosed(bool areaKnown, bool areaClosed, bool openSeason) => areaKnown ? areaClosed : !openSeason;
+
+        /// <summary>What a boot walker's carried gear does now.</summary>
+        public enum WalkGearStep : byte { Keep = 0, Drop = 1, Give = 2 }
+
+        /// <summary>A boot walker's carried skis or board follow its station's season while it walks: a walker that carries gear at a station
+        /// now out of season drops it (adopted at a load, or the season turned), one without gear at a station in season gets it. A walker
+        /// hidden at its lodge door carries nothing (<paramref name="hiddenAtDoor"/>).</summary>
+        public static WalkGearStep WalkGear(bool carries, bool hiddenAtDoor, bool seasonClosed)
+        {
+            if (hiddenAtDoor)
+                return WalkGearStep.Keep;
+            if (carries && seasonClosed)
+                return WalkGearStep.Drop;
+            return !carries && !seasonClosed ? WalkGearStep.Give : WalkGearStep.Keep;
+        }
+
         // ================================================================ the clips (rider frame)
 
         /// <summary>Sitting: the ski's boot point ahead of the seat datum, m (the clip's ankles at z 0.360 plus 0.04 to the boot's

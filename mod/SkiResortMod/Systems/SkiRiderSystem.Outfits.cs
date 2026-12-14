@@ -226,8 +226,8 @@ namespace SkiResortMod.Systems
         }
 
         // The adoptions of a load wait until the simulation has run DressWaitFrames: SkiLiftChargeSystem takes its first snapshot on its
-        // first tick after the load (GameSimulation, every 4 frames, paused = never), and before it SeasonClosedStation reads false for
-        // every lift (a summer save would dress its sightseers).
+        // first tick after the load (GameSimulation, every 4 frames, paused = never). A ski area's season is known later still (its first
+        // released score); until then SeasonClosedStation reads the calendar (RiderGearRules.SeasonClosed).
         private const uint DressWaitFrames = 16;
         private readonly List<Entity> m_DressQueue = new List<Entity>();
         private uint m_DressQueuedAt;

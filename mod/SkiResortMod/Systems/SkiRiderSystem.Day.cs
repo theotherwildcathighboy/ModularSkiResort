@@ -32,6 +32,7 @@ namespace SkiResortMod.Systems
 
         private TimeSystem m_Time;
         private SkiLiftChargeSystem m_Charge;
+        private SkiSnowInjectionSystem m_SeasonCalendar;   // the trails' open season: a station's season before it is known
         private SkiDaySystem m_SkiDays;
         private NativeParallelHashSet<Entity> m_Claimed;
         private readonly HashSet<Entity> m_DirtyLines = new HashSet<Entity>();
@@ -900,12 +901,25 @@ namespace SkiResortMod.Systems
         // ================================================================ top, leave, reroute
 
         /// <summary>The lift's ski area is closed for the season (SkiLiftChargeSystem.IsSeasonClosedAt, the tram included): no ski
-        /// carrier at its top, no skis on a boot walk to or from it (IsSeasonClosedStation). Main thread.</summary>
-        internal bool SeasonClosedAt(in RideLoop loop) => m_Charge != null && m_Charge.IsSeasonClosedAt(loop.Base, loop.Top);
+        /// carrier at its top, no gear on its riders. Before its season is known, the calendar (RiderGearRules.SeasonClosed). Main thread.</summary>
+        internal bool SeasonClosedAt(in RideLoop loop) =>
+            RiderGearRules.SeasonClosed(m_Charge != null && m_Charge.IsSeasonKnownStation(loop.Base),
+                                        m_Charge != null && m_Charge.IsSeasonClosedAt(loop.Base, loop.Top), OpenSeasonNow());
 
-        /// <summary><paramref name="station"/> belongs to a lift closed for the season (SkiLiftChargeSystem.IsSeasonClosedStation):
-        /// SkiCarrierSystem.CreateWalkGear gives its walkers no skis. Main thread.</summary>
-        internal bool SeasonClosedStation(Entity station) => m_Charge != null && m_Charge.IsSeasonClosedStation(station);
+        /// <summary><paramref name="station"/> belongs to a lift closed for the season (SkiLiftChargeSystem.IsSeasonClosedStation; before
+        /// its season is known, the calendar: RiderGearRules.SeasonClosed): SkiCarrierSystem gives its walkers no skis, and the outfits stay
+        /// street clothes. Main thread.</summary>
+        internal bool SeasonClosedStation(Entity station) =>
+            RiderGearRules.SeasonClosed(m_Charge != null && m_Charge.IsSeasonKnownStation(station),
+                                        m_Charge != null && m_Charge.IsSeasonClosedStation(station), OpenSeasonNow());
+
+        /// <summary>The trails' open season by the calendar (SkiSnowInjectionSystem.OpenSeasonForTrails); true without that system.</summary>
+        private bool OpenSeasonNow()
+        {
+            if (m_SeasonCalendar == null)
+                m_SeasonCalendar = World.GetExistingSystemManaged<SkiSnowInjectionSystem>();
+            return m_SeasonCalendar == null || m_SeasonCalendar.OpenSeasonForTrails;
+        }
 
         /// <summary>The lap bookkeeping at the top, before any ski carrier (SkiPaceRules.AtTop): the run estimated at the skier's own
         /// level, as it would be seen (SkiPaceRules.VisibleRunFrames); a last run that starts before the deadline may end half an hour past it.</summary>

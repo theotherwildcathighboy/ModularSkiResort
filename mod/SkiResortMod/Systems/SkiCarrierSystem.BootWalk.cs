@@ -75,7 +75,7 @@ namespace SkiResortMod.Systems
         private uint m_WalkStartFrame;
         private int m_WalkStartsThisFrame;
         private int m_WalkStarted, m_WalkHome, m_WalkCap, m_WalkPassCap, m_WalkFar, m_WalkNoRoute, m_WalkLate, m_WalkLine, m_WalkReleased, m_WalkHomeDone,
-            m_WalkAdopted, m_WalkRoutes, m_WalkRoutesBlocked, m_WalkDetours, m_WalkCrossings, m_WalkStaggered;
+            m_WalkAdopted, m_WalkRoutes, m_WalkRoutesBlocked, m_WalkDetours, m_WalkCrossings, m_WalkStaggered, m_WalkGearDropped, m_WalkGearGiven;
         private double m_WalkRouteMs;
         private uint m_RouteBuildFrame;   // the route build budget's frame and its builds (BootWalkRules.RouteBuildsPerFrame)
         private int m_RouteBuildsThisFrame, m_WalkRoutesDeferred;
@@ -123,7 +123,7 @@ namespace SkiResortMod.Systems
             m_WalkStartFrame = 0;
             m_WalkStartsThisFrame = 0;
             m_WalkStarted = m_WalkHome = m_WalkCap = m_WalkPassCap = m_WalkFar = m_WalkNoRoute = m_WalkLate = m_WalkLine = m_WalkReleased = m_WalkHomeDone = 0;
-            m_WalkCrossings = m_WalkStaggered = 0;
+            m_WalkCrossings = m_WalkStaggered = m_WalkGearDropped = m_WalkGearGiven = 0;
             m_WalkAdopted = m_WalkRoutes = m_WalkRoutesBlocked = m_WalkDetours = 0;
             m_WalkRouteMs = 0;
             m_RouteBuildFrame = 0;
@@ -1036,9 +1036,36 @@ namespace SkiResortMod.Systems
 
         // ================================================================ events
 
+        /// <summary>Frames between two season checks of a walker's carried gear (a power of two).</summary>
+        private const int WalkGearEvery = 16;
+
+        /// <summary>A walker's carried skis or board follow its station's season (RiderGearRules.WalkGear): a walker adopted at a load, or
+        /// started before its ski area's season was known, drops the skis it should not carry in summer, and the reverse.</summary>
+        private void SyncWalkGear(ref CarrierState c)
+        {
+            bool carries = c.Gear != Entity.Null && Live(c.Gear);
+            switch (RiderGearRules.WalkGear(carries, (c.Flags & FlagWalkHidden) != 0, m_Riders.SeasonClosedStation(c.Base)))
+            {
+                case RiderGearRules.WalkGearStep.Drop:
+                    EntityManager.AddComponent<Deleted>(c.Gear);
+                    c.Gear = Entity.Null;
+                    m_WalkGearDropped++;
+                    break;
+                case RiderGearRules.WalkGearStep.Give:
+                    if (!EntityManager.TryGetComponent(c.Carrier, out Transform pose))
+                        break;
+                    c.Gear = CreateWalkGear(pose, c.Line, c.Base);
+                    if (c.Gear != Entity.Null)
+                        m_WalkGearGiven++;
+                    break;
+            }
+        }
+
         /// <summary>A walk state this frame (HandleEvents). True when the state stays.</summary>
         private bool WalkEvents(ref CarrierState c, bool deleteAll)
         {
+            if ((m_Frame & (WalkGearEvery - 1)) == 0)
+                SyncWalkGear(ref c);
             bool toLine = c.WalkKind != WalkHome;
             if (toLine)
             {
@@ -1294,7 +1321,7 @@ namespace SkiResortMod.Systems
             $",\"walkStarted\":{m_WalkStarted},\"walkHomeStarted\":{m_WalkHome},\"walkCap\":{m_WalkCap},\"walkPassCap\":{m_WalkPassCap},\"walkFar\":{m_WalkFar}," +
             $"\"walkNoRoute\":{m_WalkNoRoute},\"walkLate\":{m_WalkLate},\"walkLine\":{m_WalkLine},\"walkReleased\":{m_WalkReleased},\"walkHomeDone\":{m_WalkHomeDone}," +
             $"\"walkAdopted\":{m_WalkAdopted},\"walkRoutes\":{m_WalkRoutes},\"walkRoutesBlocked\":{m_WalkRoutesBlocked},\"walkDetours\":{m_WalkDetours}," +
-            $"\"walkCrossings\":{m_WalkCrossings},\"walkStaggered\":{m_WalkStaggered},\"walkRoutesDeferred\":{m_WalkRoutesDeferred}," +
+            $"\"walkCrossings\":{m_WalkCrossings},\"walkStaggered\":{m_WalkStaggered},\"walkGearDropped\":{m_WalkGearDropped},\"walkGearGiven\":{m_WalkGearGiven},\"walkRoutesDeferred\":{m_WalkRoutesDeferred}," +
             $"\"walkRouteSteps\":{m_WalkRouteSteps},\"walkRouteStepsMax\":{m_WalkRouteStepsMax},\"walkRouteLegs\":{m_WalkRouteLegs},\"walkRouteLegHits\":{m_WalkRouteLegHits}," +
             $"\"walkRoutePending\":{(m_PendingStage != RouteStage.None ? "true" : "false")}";
 
@@ -1304,6 +1331,7 @@ namespace SkiResortMod.Systems
             $"({m_WalkDetours} detours, {m_WalkCrossings} road crossings, {m_WalkRoutesBlocked} blocked, {m_WalkRoutesDeferred} asks past the " +
             $"frame's build budget; {m_WalkRouteSteps} build steps (each within the frame's route time), " +
             $"{m_WalkRouteStepsMax} the most for one build; leg tests {m_WalkRouteLegs} run, {m_WalkRouteLegHits} answered from the build's memo); " +
-            $"{m_WalkStaggered} starts waited for the door";
+            $"{m_WalkStaggered} starts waited for the door" +
+            (m_WalkGearDropped + m_WalkGearGiven > 0 ? $"; carried gear to the station's season: {m_WalkGearDropped} dropped, {m_WalkGearGiven} given" : "");
     }
 }
