@@ -80,9 +80,6 @@ namespace SkiResortMod.Systems
         /// <summary>The slots' angles, radians, for BullwheelBoneSystem's job (read only there).</summary>
         internal NativeArray<float> Angles => m_Angles;
 
-        /// <summary>Wheels turning now (the dev dump and the tests' in-game twin).</summary>
-        internal int WheelCount => m_Slots.Count;
-
         protected override void OnCreate()
         {
             base.OnCreate();

@@ -9,7 +9,7 @@
 //   TB-X5      StateValue: the bands and the snap off the thresholds
 //   TB-X6a..h  joins: JoinOf finds an end near a neighbor's wall and not one far off; the joined end is laid into the neighbor square
 //              (no gap, no fray), a yielding end sinks under the neighbor, a winning one rises over it; still one sheet
-//   TB-X7a..f  the textures: means at SnowLinear (the vanilla-matched snow) and IceLinear, TintFor, the natural normal does not repeat
+//   TB-X7a..f  the textures: means at SnowLinear (the vanilla-matched snow) and IceLinear, the sRGB round trip, the natural normal does not repeat
 //              inside its tile and has no direction, the chop is not a lattice, smoothness of ice 0.85
 //   TB-X8      the DrawKey moves with the wear step
 //   TB-X9      the baked thin-snow quantiles (Burst-safe PatchNoise) equal the computed ones
@@ -306,10 +306,7 @@ namespace TrailBatch
             float r = snow.x / snow.z, g = snow.y / snow.z;
             Check(Near3(mi, TrailRibbonRules.IceLinear) && r > 0.72f && r < 0.78f && g > 0.84f && g < 0.9f, "TB-X7b",
                 $"the ice averages IceLinear; the snow's linear ratio {r:F3}:{g:F3}:1 (about 0.88:0.94:1 in sRGB, the vanilla snow measured in the 12-11 shots)");
-            float3 t = TrailRibbonRules.TintFor(new float3(0.5f, 0.8f, 0.001f), new float3(0.6f, 0.4f, 0.8f));
-            Check(math.abs(t.x - 1.2f) < 1e-4f && math.abs(t.y - 0.5f) < 1e-4f && t.z == 1.6f &&
-                  math.abs(TrailRibbonRules.SrgbToLinear(TrailRibbonRules.LinearToSrgb(0.6f)) - 0.6f) < 1e-5f, "TB-X7c",
-                "TintFor = target / mean per channel, clamped (a near-black texture is not stretched); sRGB round trip");
+            Check(math.abs(TrailRibbonRules.SrgbToLinear(TrailRibbonRules.LinearToSrgb(0.6f)) - 0.6f) < 1e-5f, "TB-X7c", "sRGB round trip");
             // the natural height: no repeat inside its tile, no direction; it wraps at the tile
             float Corr(Func<float, float, float> f, float du, float dv)
             {

@@ -1086,9 +1086,6 @@ namespace SkiResortMod.Systems
                 into.Add(p);
         }
 
-        /// <summary>Skiers a lodge sent into this base's line today (the intercept and the family intercept), 0 for none.</summary>
-        internal int EntriesToday(Entity baseStation) => EntriesOn(baseStation, EntryDayNow());
-
         /// <summary>Skiers a lodge sent into this base's line on a game day (a SkiLiftSpreadRules.DayStamp): today or the day before, so
         /// the day-ended line still reads the day that ended after the next day's first entry rolled the count.</summary>
         internal int EntriesOn(Entity baseStation, uint day)

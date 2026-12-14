@@ -71,10 +71,6 @@ namespace SkiResortMod.Systems
             public bool Own;
         }
 
-        /// <summary>Buildings looked at and rebuilds asked this load (dev / bridge).</summary>
-        public int LookedThisLoad => m_Looked;
-        public int AskedThisLoad => m_Asked;
-
         protected override void OnCreate()
         {
             base.OnCreate();

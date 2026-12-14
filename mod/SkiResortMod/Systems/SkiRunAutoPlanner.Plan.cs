@@ -43,7 +43,6 @@ namespace SkiResortMod.Systems
         public bool IsBench;              // not base, MinY above the base band top
         public bool TouchesBase;          // touches the v1 base band (IsBase without the lowest-pad fallback). Set by FinishResort (Flow.cs)
         public float AccessM;             // distance from Center to the nearest access point (road / sign). +inf when none
-        public float GradeM3, GradeMaxM;  // balanced cut (= fill) to level the cheapest station lot at Center, deepest cut or fill
     }
 
     public struct PlanPod
@@ -53,13 +52,12 @@ namespace SkiResortMod.Systems
         public int LowerPad;              // the pad the pod drains to (its lift's bottom)
         public int UpperPad;              // a pad in the upper third of the pod, -1 = none (top station on the summit cells)
         public float2 TopCenter;          // the highest usable spot (top station spot when UpperPad < 0)
-        public float TopY, BottomY, VerticalM, ReachM, StraightGrade;
+        public float TopY, BottomY, VerticalM, ReachM;
         public float AreaM2, SkiableAreaM2, DevelopableShare;   // DevelopableShare
         public TerrainBand PrimaryClass;  // band of the 80th percentile of the skiable cells' 20 m window grade (Ecosign class)
         public float[] BandShare;         // [7] share of skiable cells per TerrainBand (allocated per pod by the planner: a struct field
                                           // cannot have an initializer in C# 9, the host LangVersion)
         public float MeanFanGrade;        // mean grade of the skiable cells (the [G] "fan steepness")
-        public bool AboveTreeLine;        // over half the cells above TreeLineY
         public int Lift;                  // Lifts index serving it, -1 = unserved
         public int RunFirst, RunCount;    // slice of Plan.PodRuns (indices into AutoPlanResult.Runs)
     }
@@ -99,7 +97,7 @@ namespace SkiResortMod.Systems
     public struct SiteVerdict
     {
         public byte Kind;                 // the v1 enum value; the planner keeps the v1 meaning
-        public float MeanGrade, SteepShare, LargestBenchHa, BaseBenchHa;   // the inputs the line quotes
+        public float MeanGrade, SteepShare, LargestBenchHa;   // the inputs the line quotes
         public int PodsWithGreenHome;     // served pods whose lift's verdict meets its Wanted (Green or Blue at or under it, name kept)
         public int PodsServed, Pods;      // pods with a lift (the line's denominator), all pods
     }

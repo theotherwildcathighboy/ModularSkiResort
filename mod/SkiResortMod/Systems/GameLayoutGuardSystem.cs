@@ -28,12 +28,6 @@ namespace SkiResortMod.Systems
         private string m_Detail = "";
         private bool m_BurstRan;
 
-        /// <summary>True when a struct size differs and the named system is switched off. Read by the systems' own status lines.</summary>
-        internal bool IsOff(string system) => m_Off.Contains(system);
-
-        /// <summary>True when the layout check found a resized struct.</summary>
-        internal bool Tripped => m_Off.Count > 0;
-
         [BurstCompile]
         private struct ProbeJob : IJob
         {

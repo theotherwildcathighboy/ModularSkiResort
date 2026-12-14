@@ -5,13 +5,14 @@
 // build stage runs per frame. A trail is queued only when what its ribbon DRAWS changed (shape, keep-clear points, look, terrain signature).
 // Options "Snow on trails" (ShowTrailRibbons) hides them all.
 // Game mode only, PreCulling (the frame's camera is set, nothing simulates; paused included). A one-shot "!!!" disables it until the next load.
-// Log discipline: [material] once, [color] once (the vanilla snow binding, TrailRibbonSystem.Look.cs), [build] at a new slowest stage
+// Log discipline: [material] once, [color] once (the snow albedos' mean), [build] at a new slowest stage
 // (each stage named), [terrain] at most once per TerrainLogS when a check queued trails. Joins: TrailRibbonSystem.Joins.cs (Status).
 // Base runouts to the lift stations: TrailRibbonSystem.Apron.cs ([apron]).
 // Engine notes: EngineNotes/TrailRibbonSystem.md
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading.Tasks;
 using Colossal.Serialization.Entities;
 using Game;
@@ -994,8 +995,6 @@ namespace SkiResortMod.Systems
                 m_Textures[i] = Tex(s_TextureNames[i], m_TexturePixels.Result[i], (i & 1) == 1, size);
                 step = s_TextureNames[i];
             }
-            else if (!m_VanillaSnowTried)
-                step = FindVanillaSnow();   // one step between the textures and the materials
             else
             {
                 if (m_MaterialsBuilding == null)
@@ -1019,6 +1018,9 @@ namespace SkiResortMod.Systems
             m_TexturePixels = null;
             Mod.Log.Info($"{Tag} [material] ready in {m_MaterialSteps.Count} main-thread step(s), one per frame (ms): " +
                          string.Join(", ", m_MaterialSteps) + $"; pixels {m_PixelsMs:F1} ms on a worker thread");
+            float3 snow = TrailRibbonRules.SnowLinear;
+            Mod.Log.Info($"{Tag} [color] procedural snow albedos, mean " +
+                         string.Format(CultureInfo.InvariantCulture, "({0:F3}, {1:F3}, {2:F3})", snow.x, snow.y, snow.z) + " (linear)");
             m_MaterialSteps.Clear();
             return true;
         }
@@ -1028,13 +1030,10 @@ namespace SkiResortMod.Systems
         /// Natural, not packed (no skier ever chopped a roof).</summary>
         internal Material RoofSnowMaterial() => MaterialsReady() ? m_Materials[TrailRibbonRules.SurfaceNatural] : null;
 
-        /// <summary>A ribbon surface's material: its albedo (or vanilla's snow, tinted: Natural and Packed, TrailRibbonSystem.Look.cs), its
-        /// normal map, its smoothness and its tiling (TrailRibbonRules.TileScale).</summary>
+        /// <summary>A ribbon surface's material: its albedo, its normal map, its smoothness and its tiling (TrailRibbonRules.TileScale).</summary>
         private Material SurfaceMaterial(int s)
         {
-            BaseColorOf(s, m_Textures[2 * s], out Texture albedo, out Color tint);
-            m_SurfaceTint[s] = tint;
-            Material m = MaterialFor(s, albedo, m_Textures[2 * s + 1], TrailRibbonRules.Smoothness((byte)s), tint);
+            Material m = MaterialFor(s, m_Textures[2 * s], m_Textures[2 * s + 1], TrailRibbonRules.Smoothness((byte)s));
             float scale = TrailRibbonRules.TileScale((byte)s);
             if (scale != 1f)
                 m.SetTextureScale("_BaseColorMap", new Vector2(scale, scale));   // HDRP Lit: _BaseColorMap_ST maps every texture of the layer
@@ -1042,7 +1041,6 @@ namespace SkiResortMod.Systems
         }
 
         private MaterialPropertyBlock m_WetBlock;
-        private readonly Color[] m_SurfaceTint = { Color.white, Color.white, Color.white, Color.white, Color.white };
 
         /// <summary>The wet snow of a melting trail (TrailRibbonRules.WetTint) and the gray of thin snow (TrailRibbonRules.ThinTint): a
         /// per-submesh property block over the shared materials' own base color; none (the shared materials as they are) for a full,
@@ -1061,11 +1059,11 @@ namespace SkiResortMod.Systems
             if (m_WetBlock == null)
                 m_WetBlock = new MaterialPropertyBlock();
             float3 w = TrailRibbonRules.WetTint(melt) * TrailRibbonRules.ThinTint(show);
+            Color tint = new Color(w.x, w.y, w.z, 1f).gamma;   // the materials' base color is white: tint in linear, hand back sRGB
             for (int s = 0; s < TrailRibbonRules.Surfaces; s++)
             {
-                Color own = m_SurfaceTint[s].linear;   // the material's base color (set as sRGB): tint in linear, hand back sRGB
                 m_WetBlock.Clear();
-                m_WetBlock.SetColor("_BaseColor", new Color(own.r * w.x, own.g * w.y, own.b * w.z, 1f).gamma);
+                m_WetBlock.SetColor("_BaseColor", tint);
                 mr.SetPropertyBlock(m_WetBlock, s);
             }
         }
@@ -1095,9 +1093,7 @@ namespace SkiResortMod.Systems
             return t;
         }
 
-        private Material MaterialFor(int surface, Texture albedo, Texture2D normal, float smoothness) => MaterialFor(surface, albedo, normal, smoothness, Color.white);
-
-        private Material MaterialFor(int surface, Texture albedo, Texture2D normal, float smoothness, Color baseColor)
+        private Material MaterialFor(int surface, Texture albedo, Texture2D normal, float smoothness)
         {
             Shader sh = Shader.Find("HDRP/Lit");
             Material m;
@@ -1117,7 +1113,7 @@ namespace SkiResortMod.Systems
             }
             m.name = "SkiTrailRibbon " + surface;
             m.SetTexture("_BaseColorMap", albedo);
-            m.SetColor("_BaseColor", baseColor);
+            m.SetColor("_BaseColor", Color.white);
             m.SetTexture("_NormalMap", normal);
             m.SetFloat("_NormalScale", 1f);
             m.SetFloat("_Smoothness", smoothness);

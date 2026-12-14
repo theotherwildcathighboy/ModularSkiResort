@@ -71,10 +71,6 @@ namespace SkiResortMod.Systems
         /// Unknown stamp, so the stamp-new pass leaves the copy alone.</summary>
         public static int CarriedLevel(bool sourceHasStamp, int sourceRules) => sourceHasStamp ? sourceRules : Unknown;
 
-        /// <summary>A lift line's edges are stamped when the tower fit takes a line that was built or edited this session (the census
-        /// queued it outside the load's baseline build). A line the load's baseline queued keeps whatever it had, fitted or kept.</summary>
-        public static bool FitStampsLine(bool loadBaseline) => !loadBaseline;
-
         /// <summary>Short census label of a kind (log lines, the bridge read).</summary>
         public static string Label(SkiRulesKind kind)
         {

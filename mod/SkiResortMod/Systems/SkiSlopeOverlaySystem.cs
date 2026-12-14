@@ -142,12 +142,10 @@ namespace SkiResortMod.Systems
         // Dev counters (the [cost] line, the dev tab).
         public bool Visible { get; private set; }
         public int StripsDrawn => m_FillCount;
-        public int CurvesDrawn => m_CurveCount;
         public int SubRows { get; private set; } = 4;
         public bool CapHit { get; private set; }
         public double LastBuildMs { get; private set; }
         public double PeakBuildMs { get; private set; }
-        public int TilesCached => m_Tiles.Count;
         public int TilesComputed => m_Tiles.TilesComputed;
         public int TilesMissing { get; private set; }
         public float LastFrameMs { get; private set; }

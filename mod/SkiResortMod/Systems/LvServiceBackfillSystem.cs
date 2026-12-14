@@ -1,12 +1,9 @@
-// LvServiceBackfillSystem - brings base stations placed before the LV service (1.0.4: a vanilla pole, an ElectricalBox02 and a riser on
-// each base station, PIPELINE §6 "LV service pole") up to date, once per game load:
-//   1. Wire backfill. A player LV line already wired to a station's LV stub keeps its old mid-air wire ends until its edge is Updated
-//      (LaneSystem rebuilds an edge's lanes, and re-runs FindAnchors, only then). The system tags each such edge Updated, plus its two
-//      end nodes (the redraw set, as LiftReconnectSystem). Only edges with an aerial wire of the anchor lane prefab and no wire end on an
-//      insulator yet, so a fixed save does nothing on its next load.
-//   2. Riser backfill (RiserBackfill). The riser is a two-point sub-lane of the station prefab, and lanes of an owner are built only on
-//      Created / Updated. A station with fewer UtilityLane sub-lanes than its prefab's two-point utility rows is tagged Updated once.
-//      After the rebuild the counts match, so it is one-time without persisted state.
+// LvServiceBackfillSystem - brings the LV wires of base stations placed before the LV service (1.0.4: a vanilla pole, an ElectricalBox02
+// and a riser on each base station, PIPELINE §6 "LV service pole") up to date, once per game load. A player LV line already wired to a
+// station's LV stub keeps its old mid-air wire ends until its edge is Updated (LaneSystem rebuilds an edge's lanes, and re-runs
+// FindAnchors, only then). The system tags each such edge Updated, plus its two end nodes (the redraw set, as LiftReconnectSystem). Only
+// edges with an aerial wire of the anchor lane prefab and no wire end on an insulator yet, so a fixed save does nothing on its next load.
+// No riser backfill: a station tagged Updated did not build the riser (EngineNotes).
 // Scheduling (load-bearing): UpdateAfter<LvServiceBackfillSystem, LiftReconnectSystem> at Modification4. LiftReconnectSystem sits right
 // before Game.Net.LaneSystem, so the tags land before LaneSystem in the same frame (immediate EntityManager writes; a barrier would defer
 // them past it), and after LiftReconnectSystem, which therefore never sees the station tag as a station event (no reconnect poke, no
@@ -32,12 +29,6 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class LvServiceBackfillSystem : GameSystemBase
     {
-        /// <summary>Part 2 (the one-time station Updated) is on. Off = the wire backfill only, and stations placed before 1.0.4 show the
-        /// pole and box without the riser (the fallback). Off because a probe on a 1.0.3 save copy showed the
-        /// station Updated had no side effect and it did not build the riser either (0 utility lanes owned by any base station after
-        /// it). A tag with no result is not shipped. The cause is not proven.</summary>
-        internal static readonly bool RiserBackfill = false;
-
         /// <summary>The service anchors are the single-point LV wire rows with these node indexes (gate LV-7).</summary>
         internal const int FirstAnchorIndex = 10, LastAnchorIndex = 12;
 
@@ -130,21 +121,15 @@ namespace SkiResortMod.Systems
                 }
             }
 
-            int serviced = 0, risers = 0, edges = 0;
+            int serviced = 0, edges = 0;
             m_Tags.Clear();
             for (int i = 0; i < m_Stations.Count; i++)
             {
                 Entity station = m_Stations[i];
                 Entity prefab = EntityManager.GetComponentData<PrefabRef>(station).m_Prefab;
-                if (!ServiceAnchors(station, prefab, out Entity anchorLane, out int twoPointRows))
+                if (!ServiceAnchors(station, prefab, out Entity anchorLane))
                     continue;   // a top station, or a prefab without the LV service rows
                 serviced++;
-
-                if (RiserBackfill && UtilityLaneCount(station) < twoPointRows)
-                {
-                    m_Tags.Add(station);
-                    risers++;
-                }
 
                 CollectForeignLvEdges(station);
                 foreach (Entity edge in m_Edges)
@@ -166,8 +151,8 @@ namespace SkiResortMod.Systems
                 if (EntityManager.Exists(e) && !EntityManager.HasComponent<Updated>(e))
                     EntityManager.AddComponent<Updated>(e);
             }
-            if (risers > 0 || edges > 0)
-                Mod.Log.Info($"LvServiceBackfill: {serviced} base station(s) with the LV service; {risers} riser backfill(s), " +
+            if (edges > 0)
+                Mod.Log.Info($"LvServiceBackfill: {serviced} base station(s) with the LV service; " +
                              $"{edges} LV edge(s) re-anchored ({m_Tags.Count} entities tagged Updated)");
             m_Stations.Clear();
             m_Edges.Clear();
@@ -175,12 +160,10 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>World positions of the station's service anchors into m_Anchors (single-point utility rows with node index
-        /// FirstAnchorIndex..LastAnchorIndex, LaneSystem.FindAnchors takes curve.a), their lane prefab, and the count of two-point
-        /// utility rows (the lane entities the station should own). False = no service anchors.</summary>
-        private bool ServiceAnchors(Entity station, Entity prefab, out Entity anchorLane, out int twoPointRows)
+        /// FirstAnchorIndex..LastAnchorIndex, LaneSystem.FindAnchors takes curve.a) and their lane prefab. False = no service anchors.</summary>
+        private bool ServiceAnchors(Entity station, Entity prefab, out Entity anchorLane)
         {
             anchorLane = Entity.Null;
-            twoPointRows = 0;
             m_Anchors.Clear();
             if (!EntityManager.TryGetBuffer(prefab, isReadOnly: true, out DynamicBuffer<Game.Prefabs.SubLane> rows) ||
                 !EntityManager.TryGetComponent(station, out Game.Objects.Transform transform))
@@ -190,31 +173,12 @@ namespace SkiResortMod.Systems
                 Game.Prefabs.SubLane row = rows[i];
                 if (!EntityManager.HasComponent<UtilityLaneData>(row.m_Prefab))
                     continue;
-                if (row.m_NodeIndex.x != row.m_NodeIndex.y)
-                {
-                    twoPointRows++;
-                    continue;
-                }
-                if (row.m_NodeIndex.x < FirstAnchorIndex || row.m_NodeIndex.x > LastAnchorIndex)
+                if (row.m_NodeIndex.x != row.m_NodeIndex.y || row.m_NodeIndex.x < FirstAnchorIndex || row.m_NodeIndex.x > LastAnchorIndex)
                     continue;
                 anchorLane = row.m_Prefab;
                 m_Anchors.Add(Game.Objects.ObjectUtils.LocalToWorld(transform, row.m_Curve.a));
             }
             return m_Anchors.Count > 0;
-        }
-
-        private int UtilityLaneCount(Entity station)
-        {
-            if (!EntityManager.TryGetBuffer(station, isReadOnly: true, out DynamicBuffer<Game.Net.SubLane> lanes))
-                return 0;
-            int n = 0;
-            for (int i = 0; i < lanes.Length; i++)
-            {
-                Entity lane = lanes[i].m_SubLane;
-                if (EntityManager.HasComponent<Game.Net.UtilityLane>(lane) &&!EntityManager.HasComponent<Deleted>(lane))
-                    n++;
-            }
-            return n;
         }
 
         /// <summary>m_Edges = the LV edges the station does not own that end at a node of its LV stub (the AtNode wires of

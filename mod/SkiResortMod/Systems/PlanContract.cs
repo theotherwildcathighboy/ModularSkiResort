@@ -224,8 +224,6 @@ namespace SkiResortMod.Systems
         public readonly float[] StageMs = new float[PlanGeometry.StageCount];
         public readonly float[] StageMaxMs = new float[PlanGeometry.StageCount];   // longest unit per stage (the probe names the slow stage)
         public float MaxUnitMs;
-        /// <summary>Longest stage 13 (Select) unit per phase: pick / A* (reroute) / build / rate / chamfer (the probe names the slow phase).</summary>
-        public readonly float[] SelectPhaseMaxMs = new float[PlanGeometry.SelectPhases];
         public int Units;
         public ulong Fingerprint;
         /// <summary>v2 additions (Resort mode). null in Runs mode.</summary>
@@ -252,7 +250,6 @@ namespace SkiResortMod.Systems
             Array.Copy(Rejects, c.Rejects, Rejects.Length);
             Array.Copy(StageMs, c.StageMs, StageMs.Length);
             Array.Copy(StageMaxMs, c.StageMaxMs, StageMaxMs.Length);
-            Array.Copy(SelectPhaseMaxMs, c.SelectPhaseMaxMs, SelectPhaseMaxMs.Length);
             return c;
         }
 
@@ -264,15 +261,6 @@ namespace SkiResortMod.Systems
                 if (Rejects[i] > 0)
                     sb.Append(sb.Length > 0 ? ", " : "").Append((AutoReject)i).Append(' ').Append(Rejects[i]);
             return sb.Length == 0 ? "none" : sb.ToString();
-        }
-
-        /// <summary>SelectPhaseMaxMs as "a/b/c/d/e" (pick/A*/build/rate/chamfer, 2 decimals, invariant culture).</summary>
-        public string SelectPhaseText()
-        {
-            var parts = new string[SelectPhaseMaxMs.Length];
-            for (int i = 0; i < parts.Length; i++)
-                parts[i] = SelectPhaseMaxMs[i].ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
-            return string.Join("/", parts);
         }
 
         public void Clear()
@@ -289,7 +277,6 @@ namespace SkiResortMod.Systems
             Candidates = Rated = 0;
             Array.Clear(StageMs, 0, StageMs.Length);
             Array.Clear(StageMaxMs, 0, StageMaxMs.Length);
-            Array.Clear(SelectPhaseMaxMs, 0, SelectPhaseMaxMs.Length);
             MaxUnitMs = 0f;
             Units = 0;
             Fingerprint = 0;
