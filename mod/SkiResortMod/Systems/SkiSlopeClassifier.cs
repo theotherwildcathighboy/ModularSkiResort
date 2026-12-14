@@ -1672,7 +1672,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             // A short pitch is capped whatever the width: a narrow spot alone (a cat track bank, a gully kink) never keeps the band.
-            // SlopeNote.NarrowKept stays in the enum for the tooltip mapping but FinishBand no longer sets it.
+            // SlopeNote.NarrowKept stays in the enum for the tooltip mapping but FinishBand never sets it.
             result.Band = black ? SlopeBand.Blue : SlopeBand.Black;
             float ceilingBelow = floor - 2f * DisplayHysteresis;
             result.BandGrade = rating < ceilingBelow ? rating : ceilingBelow;

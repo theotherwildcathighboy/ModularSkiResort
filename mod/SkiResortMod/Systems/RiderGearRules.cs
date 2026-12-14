@@ -50,7 +50,7 @@ namespace SkiResortMod.Systems
         public const float SitHandY = 0.66f, SitHandZ = 0.42f;
         /// <summary>The triple's poles' hand point, m: the clip's hands themselves (y 0.631, z 0.373). The triple has no lap bar to
         /// clear, and the quad's point (SitHandY / SitHandZ) left the grips 5 cm ahead of and 3 cm over the hands: the poles stood
-        /// beside the knees, unheld (the 12-12 check). The grips' lateral +-0.20 (the pole pair mesh) stays 4.5 cm outside the hands.</summary>
+        /// beside the knees, unheld. The grips' lateral +-0.20 (the pole pair mesh) stays 4.5 cm outside the hands.</summary>
         public const float HangHandY = 0.631f, HangHandZ = 0.373f;
         /// <summary>Standing: the ski's boot point ahead of the datum, m (Male_Idle's ankles at z -0.012 plus 0.04).</summary>
         public const float StandBootZ = 0.03f;

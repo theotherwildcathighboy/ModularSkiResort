@@ -619,7 +619,7 @@ export interface TrailMapState {
   panoBack: boolean;
   /** The area's summit and base for the stats line (whole meters: the highest and lowest point of its trails and lift
    *  stations), -1 = none. baseM is the base area (the lowest lift bottom of the cluster where most lifts start:
-   *  the lodges, the Welcome Sign), no longer the lowest trail point; the hub's vertical drop stays summit to lowest trail point. */
+   *  the lodges, the Welcome Sign), not the lowest trail point; the hub's vertical drop stays summit to lowest trail point. */
   summitM: number;
   baseM: number;
   panoLines: TrailMapPanoLine[];
@@ -1064,7 +1064,7 @@ export interface ResortRow {
   doubleBlack: number;
   /** m^2, plan area of the runs. */
   areaM2: number;
-  /** Highest run top - lowest run bottom (stations no longer count). -1 = no run. */
+  /** Highest run top - lowest run bottom (stations do not count). -1 = no run. */
   verticalM: number;
   /** true while any run of the area is still being rated (node estimates). */
   verticalApprox: boolean;
@@ -2054,7 +2054,7 @@ export const TRIGGER = {
   syncInclude: "syncInclude",  // a row's check box (entity, on)
   syncKeep: "syncKeep",  // a row's Keep as is (entity)
   syncRun: "syncRun",  // the card's Sync button (sign)
-  setTicketPrice: "setTicketPrice",  // the Money view's price stepper
+  setTicketPrice: "setTicketPrice",  // the default ticket price (no hub caller: the Money view's slider fires setAreaTicket)
   setPassPrice: "setPassPrice",  // the Money view's season pass slider
   setSlopeOverlay: "setSlopeOverlay",  // the Runs tab's Slope colors chip
   setAreaTicket: "setAreaTicket",  // the area's ticket slider (sign, price)

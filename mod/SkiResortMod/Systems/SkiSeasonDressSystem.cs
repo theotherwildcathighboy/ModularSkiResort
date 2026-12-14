@@ -458,7 +458,7 @@ namespace SkiResortMod.Systems
             TwinRows = 0;
         }
 
-        // ---- the patio patch (critic rule: patio furniture in winter is intended) -----------------------------------------------------
+        // ---- the patio patch (patio furniture stays out in winter on purpose) --------------------------------------------------------
 
         /// <summary>Every snow-forbidding prop on our building prefabs (SeasonDressRules.AllYear) passes the game's check on those buildings
         /// in snow: a row naming the building in the prop's forbid-snow group, a SelectOnly row on the building naming itself. Idempotent.</summary>

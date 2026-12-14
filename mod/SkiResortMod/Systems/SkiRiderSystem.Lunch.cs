@@ -672,7 +672,7 @@ namespace SkiResortMod.Systems
             m_EndScratch.Clear();
         }
 
-        /// <summary>Critique item 3 (the family deviation): a member the family lunch counted on that does not come (a refused join, or the
+        /// <summary>The family deviation: a member the family lunch counted on that does not come (a refused join, or the
         /// memo ran out before it came) leaves its party here, as a lunch split (lunchSplits, also a party split). The split is then made at
         /// one defined point with its own reason. Without it, the lunchers' return gate would find this member a lap away and drop it as
         /// regroupUnreachable, which reads like a lift problem in the slot and gives no lunch reason.</summary>

@@ -178,7 +178,7 @@ namespace SkiResortMod.Systems
 
         public static int ClampTicketPrice(int price) => math.clamp(price, 0, TicketPriceMax);
 
-        /// <summary>A price the hub's price stepper sends (trigger setTicketPrice), as the Options slider stores it: clamped to
+        /// <summary>A sent ticket price (triggers setAreaTicket and setTicketPrice), as the Options slider stores it: clamped to
         /// 0-TicketPriceMax and snapped to the nearest TicketPriceStep (half up). Mirrors hubRules.ts snapTicketPrice.</summary>
         public static int SnapTicketPrice(int price)
             => math.min(TicketPriceMax, (ClampTicketPrice(price) + TicketPriceStep / 2) / TicketPriceStep * TicketPriceStep);

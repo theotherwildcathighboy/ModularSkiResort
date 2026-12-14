@@ -305,7 +305,7 @@ namespace SkiResortMod.Systems
                     m_Unmapped++;
                     return;
                 }
-                // The day's vertical counts per lift ride (NoteBoarded: riders × the lift's rise); a visible ski-down no longer adds
+                // The day's vertical counts per lift ride (NoteBoarded: riders × the lift's rise); a visible ski-down does not add
                 // its drop, or one day would count a visible lap twice and a hidden lap once
                 if (!m_FirstRun)
                 {
@@ -342,7 +342,7 @@ namespace SkiResortMod.Systems
                 }
                 area.NoteRides(KeyOf(baseStation), count, line, MinuteNow);
                 if (m_BaseRise.TryGetValue(baseStation, out float riseM))
-                    area.NoteRideVertical(count, riseM);   // Vertical per lift ride (NoteRunDone no longer adds the ski-down drop)
+                    area.NoteRideVertical(count, riseM);   // Vertical per lift ride (NoteRunDone does not add the ski-down drop)
                 Revision++;
                 if (!m_FirstRide)
                 {

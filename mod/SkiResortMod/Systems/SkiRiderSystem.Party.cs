@@ -257,7 +257,7 @@ namespace SkiResortMod.Systems
         private int m_PartiesTaken, m_PartyMembersTaken, m_PartyRefused, m_PartyPartial, m_PartiesEnded;
         private string m_FirstPartyLine;   // the first family's line, written after the frame's timer (FlushTakeLines)
 
-        /// <summary>The take's once-per-load line, after the frame's timer (the take's own cost no longer holds a log write).</summary>
+        /// <summary>The take's once-per-load line, after the frame's timer (the take's own cost holds no log write).</summary>
         private void FlushTakeLines()
         {
             if (m_FirstPartyLine == null)

@@ -476,7 +476,7 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the line pass
 
-        /// <summary>Critic item 7: the line pass's structural work is budgeted (SkiLiftDayRules.LinePassReleases / LinePassVisibility).
+        /// <summary>The line pass's structural work is budgeted (SkiLiftDayRules.LinePassReleases / LinePassVisibility).
         /// m_ReleaseBudget and m_VisBudget are what is left in this pass; outside a line pass they are unlimited (int.MaxValue: the top,
         /// the intercept and the custody events keep their own rules). A pass that ran out sets m_LineBacklog: the next frame runs the pass
         /// again. Memory only: a load rebuilds the table, and a leaving rider's release re-derives from its deadline.</summary>
@@ -717,8 +717,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Where the riders of every line are now (diagnostics on, hourly): ready in a corral (drawn, or hidden past the drawn
-        /// slots or at the gate budget), not ready yet (a hidden run down or walk, the line's "on the way"), on the carriers. The 12-12 check
-        /// saw empty corrals at peak while chairs carried 13-23 riders: a lift loaded to a few percent of its capacity queues nobody
+        /// slots or at the gate budget), not ready yet (a hidden run down or walk, the line's "on the way"), on the carriers. Corrals can
+        /// stand empty at peak while chairs carry 13-23 riders: a lift loaded to a few percent of its capacity queues nobody
         /// (the chairs take each rider within seconds), so this line separates "nobody waits" from "riders wait unseen".</summary>
         private string LinesNowText(uint now)
         {
@@ -1637,7 +1637,7 @@ namespace SkiResortMod.Systems
         private uint RideFramesAt(Entity baseStation) =>
             m_BaseLoop.TryGetValue(baseStation, out int l) ? RideFramesOf(m_Loops[l]) : 0u;
 
-        /// <summary>1.1 T6: RideFramesAt for the hub's "Last ride" line (the same ride the boarding rule reads). Main thread.</summary>
+        /// <summary>RideFramesAt for the hub's "Last ride" line (the same ride the boarding rule reads). Main thread.</summary>
         internal uint RideFramesAtBase(Entity baseStation) => RideFramesAt(baseStation);
 
         /// <summary>Records a finished ride (boarded at <paramref name="boardedAt"/>) as this lift's observed ride.</summary>

@@ -388,7 +388,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>1.1 T6: whether the area's night run was open at its last pass (its closing is SkiDayRules.CloseHourOf of it: the hub's
+        /// <summary>Whether the area's night run was open at its last pass (its closing is SkiDayRules.CloseHourOf of it: the hub's
         /// "Last ride" line). False for an unarmed or unknown sign, or before the area's first pass. Main thread, no job sync.</summary>
         internal bool TryNightRunOpen(Entity sign, out bool nightRunOpen)
         {

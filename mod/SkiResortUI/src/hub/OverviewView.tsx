@@ -406,7 +406,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, waiting, t }: {
           receiptMaxed(l, "vertical") ? t(HUB_LOC.receiptMaxVertical) : t(HUB_LOC.receiptTipVerticalLever),
           vShort >= 0 && <IconText key="m" entry={HUB_FMT.receiptMissingVertical} args={{ M: numArg(vShort, Unit.Height) }} line missing />,
         ]} />} />
-      {/* (critics: "546 counts as +93.5" read as jargon, the group total smaller than its rows): the terms' raw sum as its own row,
+      {/* The terms' raw sum as its own row ("546 counts as +93.5" alone reads as jargon),
           then what it adds after diminishing returns (K x sqrt, the fold's own total). Both numbers are C#'s (terrainSum).
           The step is a factor in the operator column ("× 17%"), so Sum 550 -> +93.8 reads as the equation it is */}
       {l && l.terrainSum > 0 && l.terrain >= 0 && (

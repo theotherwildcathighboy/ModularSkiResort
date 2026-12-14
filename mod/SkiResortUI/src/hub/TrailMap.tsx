@@ -429,8 +429,6 @@ function Frame({ t, frame, eu, tips, cols }: { t: Translate; frame: MapFrame; eu
   );
 }
 
-/** The screen height in rem (innerHeight over the root font size; the game's rem follows the screen width). A style read and a window read,
- *  not an element size, so it does not lag a drawn frame. 0 when unknown. */
 /** A C# image URL the map shows (the relief, the panorama): shown while open and gate hold and the URL is not the one that failed. A URL
  *  that errors, or has not loaded RELIEF_LOAD_MS after it is shown with arm on, fails: report tells C# once and the URL is not tried
  *  again until the map closes (a closed map forgets the failure, so the next open tries again). */
@@ -660,7 +658,7 @@ export function TrailMapPanel(): JSX.Element | null {
     euShown: eu ? euClassesShown(row ? euCounts(bands, row.euGreen) : []) : undefined, naShown: eu ? undefined : naBandsShown(row ? bands : []) });
   const legendChars = legend.map((i) => i.chars), legendExtras = legend.map((i) => i.extra ?? 0);
   // The number key ("N Name" per disc) is a count-line block row, not a legend row: the block moves under the picture when the facts
-  // column runs long (mapSbsPlace), so two discs at text scale 1.5 no longer leave an empty band under the picture (test-hub-layout G3)
+  // column runs long (mapSbsPlace), so two discs at text scale 1.5 leave no empty band under the picture (test-hub-layout G3)
   const moreLines = discRows.length + (lost > 0 ? 1 : 0) + (map.more > 0 ? 1 : 0);
   // Stacked while the picture keeps its full side, side by side (picture left, facts right) when it would shrink: no bars at the
   // picture's sides. The note takes its two lines only while it shows (the cap still reserves them).

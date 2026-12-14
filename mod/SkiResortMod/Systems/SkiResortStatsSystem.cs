@@ -1908,7 +1908,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A cat track's snow-gun line. While the injection runs: its pack model (HubRules.TrackGunWhyOf: making, base reached or
-        /// too warm by the air at the track now; the hold is gone, so Held is never sent). Otherwise the day-mean rule the track's open state then follows
+        /// too warm by the air at the track now; Held is never sent). Otherwise the day-mean rule the track's open state then follows
         /// (CatTrackGunsCanRun through HubRules.GunWhyOf, never "deep enough").</summary>
         private RunGunWhy TrackGunWhyOf(in SkiRunCatalogSystem.RunRow row, bool gunRun)
         {

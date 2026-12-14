@@ -261,7 +261,7 @@ function TrailToggles({ row, t, offSeason, gunWhy }: { row: RunRow; t: Translate
   );
 }
 
-/** The run's state as a mark only where it says something. Open = no mark (critic: eleven identical white dots carried no
+/** The run's state as a mark only where it says something. Open = no mark (eleven identical white dots carry no
 *  information; open is the normal state, the row reads at full strength). Partly open (patchy) = half-filled in the caution color (icon
 *  scheme: the patchy icon of hub text, shape and color). Closed = a ring (the row dims too). Not linked = an empty slot of the same width.
 *  The word is tooltip line 3. */
@@ -273,7 +273,7 @@ function RunDot({ state, hazard }: { state: number; hazard: number }): JSX.Eleme
   return <div className={cx(styles.liftDot, cls)} />;
 }
 
-/** (critic: "unlabeled icon columns"): the key to the rows' toggle columns, in their order: each glyph with the dock's word. */
+/** The key to the rows' toggle columns (no unlabeled icon columns), in their order: each glyph with the dock's word. */
 export function ToggleLegend({ t }: { t: Translate }): JSX.Element {
   const items: ReadonlyArray<["groomed" | "guns" | "lights", LocEntry]> =
     [["groomed", HUB_LOC.runPropsGroomed], ["guns", HUB_LOC.runPropsGuns], ["lights", HUB_LOC.runPropsLights]];

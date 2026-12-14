@@ -1213,7 +1213,7 @@ namespace SkiResortMod.Systems
             return sb.ToString();
         }
 
-        /// <summary>The 12-12 check saw walkers whose carried skis lay across the shoulders. The walk writes the gear at the carrier's
+        /// <summary>A check for carried skis that lie across the shoulders. The walk writes the gear at the carrier's
         /// heading x CarryRotation (the CARRY gate); this measures, per drawn walker, what the screen shows: the yaw of the body's drawn
         /// transform, the carried pair's long axis and the carrier's heading, the body's ride activity and its walk clip slot. A body
         /// off the carrier or a pair off the body names the faulty half. Dev only (bridge op skier walk, "facing").</summary>

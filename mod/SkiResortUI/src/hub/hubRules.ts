@@ -691,7 +691,7 @@ export interface EngagedModes {
   quickRuns: boolean;
   liftTool: boolean;
   catDelete: boolean;
-  /** The merge overlay is armed (the Lodges family's Merge tile: a tool, no longer a view toggle). */
+  /** The merge overlay is armed (the Lodges family's Merge tile: a tool, not a view toggle). */
   merge?: boolean;
   /** The object tool places one of our signs (signTool.active). */
   sign?: boolean;
@@ -1583,7 +1583,7 @@ export const SCORE_MAX = 200;
 
 export type ScoreTickItem = { kind: "space"; grow: number } | { kind: "tick"; at: number } | { kind: "value"; at: number };
 
-/** (critic: "no marker for 157"): the tick row under the score bar as flex items: spaces (flex-grow in score points), the ticks
+/** The tick row under the score bar as flex items: spaces (flex-grow in score points), the ticks
  *  and one value marker at the score (rounded, 0..max). A value on a tick replaces that tick. Unknown value (< 0, not finite): the
  *  ticks only. A space of 0 is left out. */
 export function scoreTickRow(value: number, ticks: readonly number[] = SCORE_TICKS, max: number = SCORE_MAX): ScoreTickItem[] {
@@ -1605,7 +1605,7 @@ export function scoreTickRow(value: number, ticks: readonly number[] = SCORE_TIC
 
 export type ScoreLabelCell = { kind: "gap"; grow: number } | { kind: "label"; grow: number; index: number };
 
-/** (critic: "tick labels not under their ticks"): the label row as flex cells, each label's cell centered on its tick (a
+/** The label row as flex cells, each label's cell centered on its tick (a
  *  centered text then sits under the tick): half-width = the room to the nearer of the row's edge or the midpoint to the next tick.
  *  Park 10 [0, 20], Tourist attraction 50 [30, 70], Landmark 120 [85, 155] of 200. Gaps of 0 are left out. */
 export function scoreLabelCells(ticks: readonly number[] = SCORE_TICKS, max: number = SCORE_MAX): ScoreLabelCell[] {
@@ -1789,7 +1789,7 @@ export function seatOthers(r: LodgeSeatRow): number {
   return r.inside >= 0 && r.skiers >= 0 ? Math.max(0, r.inside - r.skiers) : -1;
 }
 
-/** The smallest full-bar scale, so 2 guests no longer fill the bar. */
+/** The smallest full-bar scale, so 2 guests do not fill the bar. */
 export const GUEST_BAR_MIN_SCALE = 50;
 
 /** Ladder 50, 100, 200, 500, 1000, … (× 2, × 2, × 2.5 repeating). The result is the smallest step >= both months (an
@@ -2981,7 +2981,7 @@ export function statusCondition(row: ResortRow | null, live: ResortLive | null):
 }
 
 /** The status line's snow pair ("64 cm · 88% covered") shows whenever a number is known, whatever the condition word says (the slot
- *  no longer swaps between the snow and a word). Never in summer. */
+ *  never swaps between the snow and a word). Never in summer. */
 export function statusSnowShown(row: ResortRow | null, live: ResortLive | null): boolean {
   if (!row || row.kind !== 0 || (row.runs | 0) <= 0 || !live || live.runsOpen < 0 || todaySummer(live)) return false;
   return live.snowDepthCm >= 0 || live.snowPct >= 0;

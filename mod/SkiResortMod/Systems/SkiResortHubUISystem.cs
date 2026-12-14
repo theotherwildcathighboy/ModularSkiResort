@@ -544,7 +544,7 @@ namespace SkiResortMod.Systems
             MergeBuilding, UnmergeBuilding,  // the merge card (Int = tier) in SkiResortHubUISystem.Merge.cs
             ArmMergeOverlay,                 // the merge overlay chip (Bool = arm)
             SyncCard, SyncInclude, SyncKeep, SyncRun,   // Sync Resort (SkiResortHubUISystem.Sync.cs)
-            SetTicketPrice,                  // the Money view's price slider (Int = price)
+            SetTicketPrice,                  // the default ticket price (Int = price; the bridge sends it, the Money view's slider sends setAreaTicket)
             SetPassPrice,                    // the Money view's season pass slider (Int = the price in money)
             SetAreaPrice,                    // one area's prices (Entity = sign, Bool unused, Int = value, Text = the edit kind)
             RidersOpen, SelectRider, FollowSkier, SetLiftClosed,   // the lift riders (SkiResortHubUISystem.Riders.cs)
@@ -1659,7 +1659,7 @@ namespace SkiResortMod.Systems
 
         private SkiLiftTicketSystem m_LiftTicket;
 
-        /// <summary>The Money view's price stepper writes the Options setting LiftTicketPrice (one price for every ski
+        /// <summary>Trigger setTicketPrice writes the Options setting LiftTicketPrice (one price for every ski
         /// area) and saves the options file, as the Options page does. Snapped to the slider's step (SkiMoneyRules.SnapTicketPrice).
         /// SkiLiftTicketSystem and the stats read the setting live, so the city binding shows the new price at the next stats pass.</summary>
         private void ApplyTicketPrice(int price, string source)

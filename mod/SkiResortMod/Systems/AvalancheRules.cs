@@ -279,7 +279,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The second-storm guard on a storm scale : min(<paramref name="scale"/>, <paramref name="cap"/> / next),
         /// so the next storm scaled stays at or under the cap (SecondStormFresh, just under the closing fresh). A next storm already at or
-        /// under the cap leaves the scale unchanged. <paramref name="peak1"/> is for the log lines and the host; it no longer floors the
+        /// under the cap leaves the scale unchanged. <paramref name="peak1"/> is for the log lines and the host; it does not floor the
         /// scale (a ratio pair let two near-equal storms both close). <paramref name="cap"/> is the host's sweep
         /// lever (AV-15); the game passes SecondStormFresh.</summary>
         public static double GuardSecondStorm(double scale, double peak1, double nextPeak, double cap = SecondStormFresh) =>

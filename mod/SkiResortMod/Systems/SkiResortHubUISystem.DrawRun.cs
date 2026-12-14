@@ -78,7 +78,7 @@ namespace SkiResortMod.Systems
         private TrailStrokeToolSystem TrailTool => m_TrailTool ?? (m_TrailTool = World.GetExistingSystemManaged<TrailStrokeToolSystem>());
         private TrailSystem Trails => m_TrailSystem ?? (m_TrailSystem = World.GetExistingSystemManaged<TrailSystem>());
 
-        /// <summary>A tile the strip no longer shows: the Trail tile draws both looks, and snowmaking or lights are its options.</summary>
+        /// <summary>A retired tile id the strip does not show: the Trail tile draws both looks, and snowmaking or lights are its options.</summary>
         private static bool IsRetiredRunItem(string id) => id == NaturalItemId || id == "runSnowmaking" || id == "runNight";
 
         private static bool IsTrailItem(int item) => item >= 0 && Items[item].Id == RunItemId;

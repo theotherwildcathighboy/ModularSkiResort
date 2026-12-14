@@ -751,7 +751,7 @@ namespace SkiResortMod.Systems
         /// CurrentBuilding, <paramref name="inside"/>: that is this lodge. <paramref name="claimed"/>: a claimed day skier.
         /// <paramref name="clockAtLunch"/>: its lunch clock says "at lunch" (SkiLunchRules.ClockAtLunch). <paramref name="flatKeep"/>: the
         /// 1.0.5 flat share keeps it (SkiDayRules.LunchKeep).
-        /// Critique M2: the mod removes its own entries in both modes. A foreign entry goes only by vanilla's own rule (citizen gone, or
+        /// The mod removes its own entries in both modes. A foreign entry goes only by vanilla's own rule (citizen gone, or
         /// inside another building), only while on. An entry with no CurrentBuilding stays (vanilla's load cleanup keeps it too). Off, a
         /// foreign entry gets exactly the 1.0.5 rule (ResortBatch LB-3, LB-8).</summary>
         public static LunchBufferAct Classify(bool on, bool lunchingHere, bool ours, bool citizenExists, bool hasBuilding, bool inside,

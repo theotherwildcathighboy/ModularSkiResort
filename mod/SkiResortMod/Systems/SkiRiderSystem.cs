@@ -1217,7 +1217,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The riders of a carrier coming down into the base get off there (SkiLiftDayRules.OffAtBase): seated on the down
-        /// side (the even-spacing restart at a load moves the chairs, OD-7) or past an unreached top, they no longer ride the whole loop
+        /// side (the even-spacing restart at a load moves the chairs, OD-7) or past an unreached top, they do not ride the whole loop
         /// again. A day rider takes its line at the base (ready now: it boards again, or the line pass reroutes it from a closed lift or
         /// sends it home at its deadline); any other rider is released at the base. A rider who just boarded (on its way up) stays on.</summary>
         private void UnloadAtBase(in RideLoop loop, Entity v, uint rideFrames)
@@ -1737,7 +1737,7 @@ namespace SkiResortMod.Systems
             if (m_StationLanesFrame == now)
                 return;
             FlushSpotLog();
-            // the station lanes are no longer dropped every frame: StationLanes keeps them per host (SkiCustodyRules.KeepStationLanes)
+            // the station lanes are not dropped every frame: StationLanes keeps them per host (SkiCustodyRules.KeepStationLanes)
             if (now - m_BaseLanesFrame > BaseLanesKeepFrames)
             {
                 m_BaseLanes.Clear();   // points, not lane entities: a wide ring is kept for a while (it is a wide tree search)

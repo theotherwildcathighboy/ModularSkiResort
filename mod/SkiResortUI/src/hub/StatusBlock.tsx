@@ -40,7 +40,7 @@ function StatusSentence({ row, live, lifts, waiting, t }: {
   if (v === "noRuns") return <>{t(HUB_LOC.statusNoRuns)}</>;
   if (v === "settling") return <>{t(HUB_LOC.statusSettling)}</>;
   if (v === "unknown" || !row || !live) return <>{"–"}</>;
-  // (critic: "Closed" with "Closed for the summer" beside it): the summer says itself here, the hint slot stays empty (statusHint)
+  // Never "Closed" with "Closed for the summer" beside it: the summer says itself here, the hint slot stays empty (statusHint)
   // with the season's first month known it says when skiing returns (hubRules.seasonOpenMonth, the Today card's month)
   if (todaySummer(live)) {
     const month = seasonOpenMonth(live);

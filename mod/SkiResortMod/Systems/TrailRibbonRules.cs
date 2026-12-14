@@ -148,7 +148,7 @@ namespace SkiResortMod.Systems
         public const float TileM = 11.2f;              // two groomer passes of 5.6 m
         public const float NaturalTileScale = 0.25f;   // natural snow and chop tile 4 x TileM (44.8 m): no visible repeat from 50-300 m
         public const float GroovePitchM = 0.35f;
-        /// <summary>The snow albedo (LINEAR) that renders like vanilla's terrain snow in the same light. Measured on playtest
+        /// <summary>The snow albedo (LINEAR) that renders like vanilla's terrain snow in the same light. Measured on in-game
         /// shots (box means): the old ribbon showed R:G:B 1.03:1.03:1, vanilla snow 0.88-0.96:0.98-1.0:1 at about the
         /// same brightness. Every snow surface's texture mean is this (the corduroy's grooves and the chop shade around it). The
         /// bridge check measures the ribbon against vanilla and tunes this one value.</summary>
@@ -1839,7 +1839,7 @@ namespace SkiResortMod.Systems
         public const int LookWearSteps = 5;   // the chop share in fifths: a ski day rebuilds a trail about five times (LookRebuildS apart at least)
         public const float LookLiftStepM = 0.03f;
 
-        /// <summary>A key of what the ribbon DRAWS from the model (critic item 1: the model's own LookKey moves at every 5 cm of depth on
+        /// <summary>A key of what the ribbon DRAWS from the model (the model's own LookKey moves at every 5 cm of depth on
         /// any segment, so a trail under running guns rebuilt every MinRebuildS): per segment its surface (bare, icy, groomed, packed, from
         /// SegmentOf), its patchy cover in LookCoverSteps and its depth lift in LookLiftStepM. Deeper than PatchyFullM + the lift cap the
         /// ribbon draws the same, so the key stops moving.</summary>
