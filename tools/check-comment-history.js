@@ -53,7 +53,12 @@ const PATTERNS = [
   /\bplaytest/i,
   /\b\d{1,2}-\d{2} (?:check|playtest)\b/i,       // "the 12-12 check"
   /\bcontract \d+/i,                             // hub contract numbers: tools/contract.lock keeps the history
-  /\bis gone\b|\bno longer\b/i,                  // narration of what an older version did
+  // Most "is gone" / "no longer" comments name run-time state (a batch, a lodge, a pid). Only these forms narrate an older version
+  // (examples in the self-test):
+  /\b(?:is|are) gone since\b/i,                                                       // the gone-since form
+  /\b(?:(?:is|are) gone|no longer)\b[^.;]{0,80}?\b(?:since|after)\s+(?:[rRT]\d|v?\d|the (?:fix|rewrite|redesign|change|round|patch|split|merge|move|cleanup)\b)/i, // a version or change after since / after
+  /\b(?:(?:is|are) gone|no longer)\b[^.]{0,80}?\((?:r|T)\d/,                         // a round or ticket tag in parentheses
+  /\b(?:(?:is|are) gone|no longer)\b[^.]{0,80}?[,;:]\s*(?:now|instead)\b/i,            // the new behavior after a comma, semicolon or colon
   /\b\d+(?:\.\d+)?\s*ms,?\s*was\b/i,
   /\bwas\s+\d+(?:\.\d+)?\s*ms\b|\btook\s+\d+(?:\.\d+)?\s*ms\b/i,
   /\bdocs\/[\w-]+/,
@@ -365,7 +370,8 @@ function selfTest() {
     "since 2026-12-10 it", "was 5 m, now 3 m", "was 0.61 ms; now 0.2", "this used to run first", "critique M1", "owner call 3",
     "0.61 ms, was 5.7", "took 44.85 ms", "r8-testpass B2", "P0f then P3a", "B5b rule", "1.1 T3 plan", "fix check M3", "fix round 2",
     "see docs/research/foo", "the r2 cost", "the bar (contract 33)", "Hub contract 76: a rider", "the critic flagged it", "CRITIC RULE",
-    "the old lever is gone", "the tool no longer holds it", "the 12-12 check showed", "seen in the playtest", "the owner picked it",
+    "the lever is gone since the rewrite", "it no longer scrolls after 1.0.4", "no longer drawn (T96)", "the chip is gone; now the dock holds it",
+    "the strip no longer jumps since T246", "the 12-12 check showed", "seen in the playtest", "the owner picked it",
   ];
   const good = [
     "Vanilla Game.cs:1512 sets this", "R8 texture, R16 height", "the value is used to place it", "it is used to seed", "the seed used to pick",
@@ -373,6 +379,8 @@ function selfTest() {
     "rules R5 / R13", "The owner calls Request", "radius r2 of the disc", "name ft5-r1", "tests TB-R9 and T350-*", "keys (R1, R2, R16)",
     "rack V1 = R1 10 pairs + 3 boards", "was an old name, so now we use it", "the binding contract holds", "a critical path",
     "the owner entity of a sub-object",
+    "until the batch is gone or stopped", "the tool no longer holds the plan", "a run gone or no longer in the catalog since the click is refused",
+    "a lock whose pid is gone is stale", "a rider who may no longer board leaves", "every lodge is gone: no stale seat rows",
   ];
   for (const t of bad) if (!isHistory(t)) say("should match: " + t);
   for (const t of good) if (isHistory(t)) say("should NOT match: " + t);

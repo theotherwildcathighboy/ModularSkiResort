@@ -420,7 +420,7 @@ def sg7():
     paths = [p for p in paths if os.sep + "archive" + os.sep not in p]
     # a TILED build (manifest "tiled" sheet) writes its own settings.json (lodge.py tiled settings: LOD2 maps = the LOD1 far
     # set), not a default write_settings output. The sheet owner (the school X / Y, the tram base B) and a non-owner whose
-    # LOD0 draws the owner's sheet through a post-import surface retarget (the Grand Lodge K-N: no LOD0 keys) both carry
+    # LOD0 draws that owner's sheet through a post-import surface retarget (the Grand Lodge K-N: no LOD0 keys) both carry
     # it; a non-owner that shares the sheet by sharedAssets is a sharer anyway. All are left out
     def tiled_build(p):
         d = os.path.dirname(p)
