@@ -40,6 +40,7 @@ namespace ResortBatch
             RatingServiceTests.Run(Check);
             SnowRulesTests.Run(Check);
             MoneyBatch.Run(Check);
+            AccrualMeterTests.Run(Check);   // the one accrual of the lift charge and the run upkeep, golden year vs the legacy paths (AM-*)
             FinanceReferenceTests.Run(Check);
             HubRulesTests.Run(Check);
             RunOutlineTests.Run(Check);
