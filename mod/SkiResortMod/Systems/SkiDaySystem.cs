@@ -44,6 +44,9 @@ namespace SkiResortMod.Systems
             public const int CostWaitPasses = 4096;
             /// <summary>Snapshot and SiteJob backstop (64 passes = 4,096 sim frames): a lodge moved with no score change.</summary>
             public const int BackstopPasses = 64;
+            /// <summary>AreasRead holds at most this long after the arm (2,048 sim frames: about 11 game minutes; the first pass applies
+            /// within a game minute), so a pass that never applies cannot hold the floods' session or park the groomers all night.</summary>
+            public const uint AreasReadCapFrames = 2048;
             /// <summary>Maximum claims tracked. Above it, there are no new claims. Tracking continues.</summary>
             public const int ClaimsCap = 32768;
             public const float LogWindowS = 10f;
@@ -293,6 +296,9 @@ namespace SkiResortMod.Systems
         private int m_TripHour = -1;
         private long m_OutingPeopleSeen, m_OutingPartiesSeen, m_OutingAtLodgeSeen;
         private bool m_LastPassKnown, m_CensusKnown;
+        // AreasRead: a pass applied this load, or the snapshot holds no area; AreasReadCapFrames after the arm it is read regardless
+        private bool m_AreasRead;
+        private uint m_ArmedFrame;
         private long m_PassesLoad, m_WalkPassesLoad, m_Rebuilds, m_SiteJobs;
         private int m_TrackedLast, m_OnTheWayLast, m_OnSiteLast;
         // This load's outcome totals (DUMP line 1). m_LoadArrivedNoLeisure counts only citizens that still exist when found in the lodge
@@ -405,11 +411,14 @@ namespace SkiResortMod.Systems
         /// from <paramref name="leadHours"/> before the opening to <paramref name="lagHours"/> after its own closing, 21:00 with its night
         /// run open). The floods' gate (SkiDarkSignalSystem, lag FloodGraceHours) and the groomers' park window (SkiGroomerSystem). An area
         /// whose night run is not known yet (after a load, until a pass on a released score) reads <paramref name="nightWhenUnknown"/>
-        /// (DarkSignalRules.SessionNightRun). Main thread, no allocation.</summary>
+        /// (DarkSignalRules.SessionNightRun); before the areas are read (AreasRead) one such area is assumed
+        /// (DarkSignalRules.SessionBeforeAreasRead). Main thread, no allocation.</summary>
         internal bool AnyLiftSession(OffSeasonStaffSystem offSeason, double hour, double leadHours, double lagHours, bool nightWhenUnknown)
         {
             if (!IsArmed)
                 return false;
+            if (!m_AreasRead)
+                return DarkSignalRules.SessionBeforeAreasRead(nightWhenUnknown, hour, leadHours, lagHours);
             foreach (KeyValuePair<Entity, AreaMemory> pair in m_State)
             {
                 AreaMemory mem = pair.Value;
@@ -418,6 +427,20 @@ namespace SkiResortMod.Systems
                     return true;
             }
             return false;
+        }
+
+        /// <summary>The areas are read this load: a pass applied (every area of the snapshot has one) or the snapshot holds no area. Before
+        /// that AnyLiftSession reads DarkSignalRules.SessionBeforeAreasRead. True while not armed (no session at all).</summary>
+        internal bool AreasRead => !IsArmed || m_AreasRead;
+
+        /// <summary>Ends the wait for the first pass AreasReadCapFrames after the arm, with one line.</summary>
+        private void AreasReadCap()
+        {
+            if (m_AreasRead || m_Simulation.frameIndex - m_ArmedFrame < Tuning.AreasReadCapFrames)
+                return;
+            m_AreasRead = true;
+            Mod.Log.Warn(Invariant($"SkiDays: no pass applied {Tuning.AreasReadCapFrames} frames after the arm; the floods and the groomers ") +
+                         "read the areas as they are now (none with a pass: no lift hours)");
         }
 
         /// <summary>TryNightRunOpen, but true only after a pass that ran on a known, released score. After a load the passes run on a held
@@ -1046,6 +1069,7 @@ namespace SkiResortMod.Systems
             m_RingValid = false;
             m_PassFrame = m_LastPassFrame = m_CensusFrame = m_CensusAppliedFrame = 0;
             m_LastPassKnown = m_CensusKnown = false;
+            m_AreasRead = false;
             m_PassesLoad = m_WalkPassesLoad = m_Rebuilds = m_SiteJobs = 0;
             m_TrackedLast = m_OnTheWayLast = m_OnSiteLast = 0;
             m_LoadSent = m_LoadCars = m_LoadArrived = m_LoadGone = m_LoadRetargeted = m_LoadRetargetedAtOrigin = 0;
@@ -1186,6 +1210,7 @@ namespace SkiResortMod.Systems
             }
 
             m_Armed = true;
+            m_ArmedFrame = m_Simulation.frameIndex;
             Revision++;
             SkiDayRules.Knobs k = ReadKnobs();
             int price = m_Ticket.Price;
@@ -1353,6 +1378,7 @@ namespace SkiResortMod.Systems
             {
                 if (m_Disabled || !m_Armed)
                     return;
+                AreasReadCap();
                 if (TripSystemsTick())
                     return; // a trip system is off and ski days stopped (logged)
                 long t0 = Stopwatch.GetTimestamp();
@@ -1388,6 +1414,7 @@ namespace SkiResortMod.Systems
                 bool work = m_Areas.Length > 0;
                 if (!work)
                 {
+                    m_AreasRead = true;   // no area: no session to wait for
                     SetIdle();                      // 7. no ski area. Claims in flight still resolve (as orphans)
                     if (m_Claims.Length == 0)
                     {
@@ -1685,6 +1712,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Warn($"SkiDays: {Tuning.FollowCap} guests already followed after leaving the lodge — more are booked \"not followed\" " +
                              "until some finish (measure only; warned once per load)");
             }
+            m_AreasRead = true;   // every area of the snapshot now has a pass
             if (changed)
                 Revision++;
         }

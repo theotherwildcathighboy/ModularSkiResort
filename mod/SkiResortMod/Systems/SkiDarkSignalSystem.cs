@@ -185,7 +185,7 @@ namespace SkiResortMod.Systems
                 {
                     Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
                         "DarkSignal [floods]: {0} at {1:00}:{2:00}; floodlights {3}",
-                        hours ? "lift hours in some area" : sweep ? "a patrol sweep still out" : "no area in its lift hours and no sweep out",
+                        hours ? (m_SkiDay.AreasRead ? "lift hours in some area" : "lift hours assumed until the ski areas are read") : sweep ? "a patrol sweep still out" : "no area in its lift hours and no sweep out",
                         (int)(time * 24f) % 24, (int)(time * 1440f) % 60, session ? "follow the dark signal" : "off"));   // trail masts and station floods
                     m_SessionKnown = true;
                     m_AnySession = session;

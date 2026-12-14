@@ -776,6 +776,18 @@ namespace SkiResortMod.Systems
             return SkiLiftDayRules.AtOrAfter(now + rest + moveFrames, lastBoard);
         }
 
+        /// <summary>The reason text of a ClearlyBehind replacement. Both distances are straight lines to the target: <paramref name="leftM"/>
+        /// from where the patroller is now, <paramref name="homeM"/> from its home at the call. It may have set out from elsewhere or
+        /// detoured away, so "left of the trip" is written only while the rest is within the home distance.</summary>
+        public static string BehindText(string clock, float leftM, float homeM, double allowanceHours)
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            string left = leftM.ToString("F0", inv), home = homeM.ToString("F0", inv);
+            string way = leftM <= homeM ? $"{left} of {home} m still to go in a straight line"
+                                        : $"{left} m from the target in a straight line, farther than its home ({home} m)";
+            return $"clearly behind at {clock}: {way}, {allowanceHours.ToString("0.00", inv)} h allowed";
+        }
+
         // ================================================================ the caller's own trip
 
         /// <summary>A walk's route against the straight home-to-target distance: an assumption, not measured on a road graph. Measured arrivals

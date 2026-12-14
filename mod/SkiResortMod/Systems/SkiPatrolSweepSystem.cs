@@ -2214,7 +2214,7 @@ namespace SkiResortMod.Systems
                 return;
             float leftM = math.distance(bt.m_Position.xz, tt.m_Position.xz);
             if (PatrolSweepRules.ClearlyBehind(now, p.LastBoard, PatrolSweepRules.MoveFrames(p.WalkM), p.TripH, leftM, p.HomeM))
-                RequestReplacement(p, $"clearly behind at {ClockOf(now, now)}: {leftM:F0} of {p.HomeM:F0} m still to go, {p.TripH:0.00} h allowed");
+                RequestReplacement(p, PatrolSweepRules.BehindText(ClockOf(now, now), leftM, p.HomeM, p.TripH));
         }
 
         /// <summary>The driver's state, each pass while a called-in caller is out: the first pass in its car or a taxi and the first out of

@@ -2696,14 +2696,18 @@ export type TodayLifts = { kind: "none" } | { kind: "all" } | { kind: "closed"; 
 /** The Today card's Lifts value and the status line's lift state. Unfinished lifts do not count. A lift without power, with a missing
  *  section or with its chairs stopped is stopped. A lift held for want of an open trail (LIFT_STATUS.Closed) or closed by the player or
  *  any closedWhy (closedIds: entityId of its base station) is closed, never stopped; of those, closedWhy Night (nightIds, outside the
- *  lift hours) is closed for the night. A lift that is neither runs. No lift running: night when any lift is closed for the night,
- *  else closed (one stopped lift at 21:44 read "1 stopped" under an "Open" header while nothing ran). */
+ *  lift hours) is closed for the night. A lift without power that is closed for the night is closed for the night, not stopped: its
+ *  power matters when it opens, and the band leaves its row out (bandRowsShown). A lift that is neither runs. No lift running: night
+ *  when any lift is closed for the night, else closed (one stopped lift at 21:44 read "1 stopped" under an "Open" header while nothing ran). */
 export function todayLifts(lifts: readonly LiftRow[], closedIds: ReadonlySet<string>, nightIds?: ReadonlySet<string>): TodayLifts {
   let counted = 0, stopped = 0, closed = 0, night = 0;
   for (const l of lifts) {
     if (!l || l.status === LIFT_STATUS.Unfinished) continue;
     counted++;
-    if (l.status === LIFT_STATUS.NoPower || l.status === LIFT_STATUS.SectionMissing || l.status === LIFT_STATUS.ChairsStopped) stopped++;
+    if (l.status === LIFT_STATUS.NoPower && nightIds && nightIds.has(entityId(l.entity))) {
+      closed++;
+      night++;
+    } else if (l.status === LIFT_STATUS.NoPower || l.status === LIFT_STATUS.SectionMissing || l.status === LIFT_STATUS.ChairsStopped) stopped++;
     else if (l.status === LIFT_STATUS.Closed || closedIds.has(entityId(l.entity))) {
       closed++;
       if (l.status !== LIFT_STATUS.Closed && nightIds && nightIds.has(entityId(l.entity))) night++;
@@ -2750,7 +2754,9 @@ export function liftReasons(lifts: readonly LiftRow[],
     if (!l || l.status === LIFT_STATUS.Unfinished) continue;
     counted++;
     const c = why.get(entityId(l.entity));
-    if (l.status === LIFT_STATUS.NoPower) n.noPower++;
+    // without power but closed for the night (nightLiftIds): closed, as the band leaves its power row out (bandRowsShown)
+    const idleNight = !!c && !c.closed && c.closedWhy === LIFT_CLOSED_WHY.Night;
+    if (l.status === LIFT_STATUS.NoPower && !idleNight) n.noPower++;
     else if (l.status === LIFT_STATUS.SectionMissing || l.status === LIFT_STATUS.ChairsStopped) n.stopped++;
     else if (c && c.closedWhy === LIFT_CLOSED_WHY.Storm) n.storm++;
     else if (c && (c.closedWhy === LIFT_CLOSED_WHY.Debris || c.closedWhy === LIFT_CLOSED_WHY.Destroyed)) n.debris++;
@@ -2780,13 +2786,17 @@ export function noEventsWord(r: LiftReasons, bandSevere: boolean): "calm" | "non
 }
 
 /** the stopped lifts of todayLifts all have no power (LIFT_STATUS.NoPower), so the Today card says the Lifts list's own
- *  word ("No power: 2") instead of "2 stopped". false with no stopped lift or any other stop (a missing section, chairs stopped). */
-export function todayStoppedNoPower(lifts: readonly LiftRow[]): boolean {
+ *  word ("No power: 2") instead of "2 stopped". false with no stopped lift or any other stop (a missing section, chairs stopped).
+ *  A lift without power in `nightIds` is closed for the night in todayLifts, not stopped, so it is not counted here either. */
+export function todayStoppedNoPower(lifts: readonly LiftRow[], nightIds?: ReadonlySet<string>): boolean {
   let stopped = 0, noPower = 0;
   for (const l of lifts) {
     if (!l || l.status === LIFT_STATUS.Unfinished) continue;
-    if (l.status === LIFT_STATUS.NoPower) { stopped++; noPower++; }
-    else if (l.status === LIFT_STATUS.SectionMissing || l.status === LIFT_STATUS.ChairsStopped) stopped++;
+    if (l.status === LIFT_STATUS.NoPower) {
+      if (nightIds && nightIds.has(entityId(l.entity))) continue;
+      stopped++;
+      noPower++;
+    } else if (l.status === LIFT_STATUS.SectionMissing || l.status === LIFT_STATUS.ChairsStopped) stopped++;
   }
   return stopped > 0 && stopped === noPower;
 }
