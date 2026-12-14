@@ -1,5 +1,5 @@
 /*
- * src/hub/trailMapRules.ts - pure display rules of the trail map (contract 70) and the lift rows' "Last ride" clock.
+ * src/hub/trailMapRules.ts - pure display rules of the trail map and the lift rows' "Last ride" clock.
  * The map draws C#'s map units (TRAIL_MAP_UNITS per side, north up). Everything here is pure: tools/test-hub-rules.js (T-map) holds its
  * literal oracles. Values only from ../bindings and ./units.
  * Colors: an SVG attribute takes no CSS variable, so the map's colors are literals here. Each one mirrors a hub.module.scss token, and
@@ -41,7 +41,7 @@ export const MAP_COLOR_TOKEN: Readonly<Record<MapColorKey, string>> = {
   edge: "--hubDiffEdge",
 };
 
-/** The terrain codes (contract 73): one base-36 character per cell = tone x SHADE_BANDS + band (C# TrailMapRules.ShadeChar).
+/** The terrain codes: one base-36 character per cell = tone x SHADE_BANDS + band (C# TrailMapRules.ShadeChar).
  *  Tone 0 (shadow) .. SHADE_TONES - 1 (snow) in steps centered on flat ground (SHADE_FLAT_TONE = relief TONE_FLAT); band 0 valley ..
  *  SHADE_BANDS - 1 summit. test-hub-rules T-map.3 reads these values out of TrailMapRules.cs. */
 export const SHADE_TONES = 12;
@@ -69,17 +69,17 @@ export function shadeTone(t: number): number {
   return TONE_FLOOR + (TONE_KNEE - TONE_FLOOR) * Math.pow(s / TONE_KNEE, TONE_KNEE / (TONE_KNEE - TONE_FLOOR));
 }
 
-/** Contract 74: how long the relief image may take to show before the map falls back to its cells (ms). A live:// texture loads in a
+/** How long the relief image may take to show before the map falls back to its cells (ms). A live:// texture loads in a
  *  frame or two; the margin covers a slow first frame after a load. */
 export const RELIEF_LOAD_MS = 5000;
 
-/** Whether the map shows the relief image: C# sent a URL (`relief`, contract 74) and the UI has not seen that URL fail. Otherwise the
+/** Whether the map shows the relief image: C# sent a URL (`relief`) and the UI has not seen that URL fail. Otherwise the
  *  cells draw (shadeRuns), never a blank map. */
 export function reliefShown(relief: string | undefined, failedUrl: string): boolean {
   return !!relief && relief !== failedUrl;
 }
 
-/** Contract 75: where the relief image sits in the map box, in percent of the box side (left, top, size), from the box the texture
+/** Where the relief image sits in the map box, in percent of the box side (left, top, size), from the box the texture
  *  holds (reliefMinX / reliefMinZ / reliefSizeM, world meters, north up). Null while the texture holds no box yet (size 0: the map draws plain
  *  paper, not the cells, so nothing flashes) or the map has no size. After a box change the old image stays in place, cut by the box,
  *  until the new one lands. */
@@ -92,7 +92,7 @@ export function reliefRect(minX: number, minZ: number, sizeM: number, rMinX: num
   };
 }
 
-/** Contract 75: the relief's layer bits (C# TrailMapReliefSystem.LayerForest / LayerWater, bindings TRAIL_MAP_LAYER). */
+/** The relief's layer bits (C# TrailMapReliefSystem.LayerForest / LayerWater, bindings TRAIL_MAP_LAYER). */
 export function reliefHas(layers: number, bit: number): boolean {
   return ((layers | 0) & bit) !== 0;
 }
@@ -208,14 +208,14 @@ export function spotSpots(x: number, y: number, w: number, h: number, gap = 14, 
  *  (a lift is a straight cable). */
 export const MAP_SMOOTH_PASSES = 3;
 
-/** Contract 87: a trail's label with its saved number before the name ("12 Falcon Plunge"). A number under 1 or no name gives the
+/** A trail's label with its saved number before the name ("12 Falcon Plunge"). A number under 1 or no name gives the
  *  name alone. Total: any input answers. */
 export function trailLabel(number: number | null | undefined, name: string | null | undefined): string {
   const n = name ?? "";
   return typeof number === "number" && number >= 1 && n !== "" ? `${Math.floor(number)} ${n}` : n;
 }
 
-/** Contract 87: the map as the Plan and the panorama label it. While Options "Trail numbers" is on (numbersOn), every numbered trail
+/** The map as the Plan and the panorama label it. While Options "Trail numbers" is on (numbersOn), every numbered trail
  *  and trail line carries "12 Falcon Plunge" as its name, so the label fit counts the digits too. The number field stays the saved number.
  *  The same object when the switch is off or nothing carries a number. */
 export function numberedMap(map: TrailMapState): TrailMapState {
@@ -862,7 +862,7 @@ export function clockText(minutes: number, twelveHour: boolean): string | null {
   return `${h12}:${mm} ${h < 12 ? "AM" : "PM"}`;
 }
 
-// ---- panorama (contract 78): the text layer over the painted panorama -----------------------------------------------------------
+// ---- panorama: the text layer over the painted panorama -----------------------------------------------------------
 // C# bakes the trail and lift lines into the image (PanoramaPasses.BakeLines) and sends each line's points in map units over the image with
 // visible / open-snow flags (TrailMapPanoLine.pts: x, y, flags triples). The UI places only text: trail names along a visible open stretch
 // (straight text rotated to the stretch's chord, never steeper than PANO_MAX_ANGLE, read left to right; flat beside a visible point when no
@@ -2209,8 +2209,8 @@ export function pictoRow(ids: readonly number[], cx: number, cy: number, s: numb
 /** One merged row of places: x, y in map units, the fact bits, car spaces, members, kind, rank. */
 export interface PlaceRow { x: number; y: number; facts: number; spaces: number; members: number; kind: number; rank: number }
 
-/** The rows of a binding field (contract 85 `places` / `panoPlaces`) read defensively: an array of rows, else none. This branch is
- *  contract 84, so the field may be missing. */
+/** The rows of a binding field (`places` / `panoPlaces`) read defensively: an array of rows, else none. An older
+ *  C# side may not send the field. */
 export function placeRowsOf(raw: unknown): PlaceRow[] {
   if (!Array.isArray(raw)) return [];
   const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -2364,7 +2364,7 @@ export function planBadges(rows: readonly PlaceRow[], boxes: readonly MapRect[],
   }, segs).placed;
 }
 
-/* ---- contract 90: the terrain park badge. NA maps mark freestyle terrain with an orange oval;
+/* ---- The terrain park badge. NA maps mark freestyle terrain with an orange oval;
  * both gradings use it here, with the size letter (TrailMapTrail.park: 1 S, 2 M, 3 L). It sits at the trail's middle point. */
 
 /** The badge's orange. */

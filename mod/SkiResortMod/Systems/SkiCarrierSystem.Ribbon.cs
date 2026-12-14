@@ -1,12 +1,10 @@
-// SkiCarrierSystem.Ribbon - the trail ribbon under the skis. The ribbon (TrailRibbonSystem) is drawn over the
-// terrain, so skiers placed on the terrain sank their skis 0.07-0.24 m into it. Per spine sample, the trail segment's snow depth there
-// sits in m_RibbonDepth, parallel to m_Pos; per slice, the trail's ribbon frame (TrailRibbonRules.FrameOf: length, joined ends, round
-// ends, the shown share of a piste closed for lack of snow), grid columns and direction sit in m_RibbonSlices, parallel to m_Slices.
+// SkiCarrierSystem.Ribbon - the trail ribbon under the skis. The ribbon (TrailRibbonSystem) is drawn over the terrain, so a skier placed
+// on the terrain would sink its skis 0.07-0.24 m into it. m_RibbonDepth (per spine sample, parallel to m_Pos) holds the segment's snow
+// depth; m_RibbonSlices (per slice, parallel to m_Slices) holds the ribbon frame (TrailRibbonRules.FrameOf), grid columns and direction.
 // MoveJob reads the ribbon's own per-vertex lift at the skier's lane as the mesh draws it (SkierRibbonRules.MeshLift over
-// TrailRibbonRules.LiftAt) and rate-limits the result per carrier (CarrierState.RibbonLift), so no step is a one-frame jump.
-// The table is rebuilt with every repack and when the snow look (TrailSnowSystem.LookVersion), the ribbon's joins or shown shares
-// (TrailRibbonSystem.SkierVersion) or the "Snow on trails" option change: hidden ribbons, bowls and 1.0.x run areas give 0 (the skier
-// on the terrain). Runtime only: nothing here is saved.
+// TrailRibbonRules.LiftAt) and rate-limits it per carrier (CarrierState.RibbonLift), so no step is a one-frame jump.
+// Rebuilt with every repack and when TrailSnowSystem.LookVersion, TrailRibbonSystem.SkierVersion or the "Snow on trails" option change;
+// hidden ribbons, bowls and legacy run areas give 0 (the skier on the terrain). Runtime only: nothing here is saved.
 
 using Unity.Collections;
 using Unity.Mathematics;

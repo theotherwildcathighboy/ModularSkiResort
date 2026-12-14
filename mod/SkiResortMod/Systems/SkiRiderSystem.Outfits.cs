@@ -1,14 +1,8 @@
 // SkiRiderSystem.Outfits: our skiers and boarders wear winter outfits. The rule is SkiOutfitRules (pure, header there):
 // outfit = seed + Cold; never write MeshGroup (a PIPELINE idiom). Vanilla's MeshGroupSystem re-picks the character from the two
 // saved fields on the next Updated / BatchesUpdated.
-// WHERE: when the citizen becomes our skier, before anyone sees it. Every intake path seats through Board (the arrival intercept, the
-// family take, the outing take, the patroller), and Board dresses first: its seat set adds Updated + BatchesUpdated in the same frame and
-// the intake hides the rider at once, so the change happens out of sight. The adoption paths dress too (a save from before this round, a
-// skier on a run or a boot walk at the load, a skier who comes off a ski carrier into a line: Adopted), with BatchesUpdated added here.
-// Only in season (the lift's area not closed for the season: the same signal that gives the boot walk its skis) and only for our riders:
-// street clothes everywhere else and in summer. The creature keeps the outfit until it despawns (its next trip spawns from the citizen's
-// own seed again); without the mod it keeps it the same way.
-// Tables: one per human prefab, built on the loading screen (OnGameLoadingComplete), one "Riders [outfits]" line with the warm pool of each.
+// Dress when the citizen becomes our skier, before anyone sees it: every intake path seats through Board, and Board dresses first.
+// Only in season and only for our riders: street clothes everywhere else and in summer.
 // LOG DISCIPLINE: the table line per load, the first dress of a load, an EXCEPTION line that switches only the outfits off for the load;
 // the dress runs inside timed regions (the intercept pass), so its lines go through LogAfterFrame.
 // Engine notes: EngineNotes/SkiRiderSystem.Outfits.md

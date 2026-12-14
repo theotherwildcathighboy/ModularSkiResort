@@ -16,7 +16,7 @@
 //   Detectors every pass (GameSimulation, interval 512 = about 8.5 s at 1x): lift power (NoPower / PowerBack), lift completion (NewLift),
 //             trail open state without the player's Close (TrailThin / TrailBack), powder (SkiDaySystem's area powder). Debounced
 //             (SkiResortDayRules.Step). Hourly: "groomed last night" (SkiTrailSnow groom stamps) and the summit's new snow (snow report).
-//   Hub       SkiResortHubUISystem.SkiDay.cs reads Revision / CopyAreaSigns / TryGetArea for the `skiDay` binding (contract 76).
+//   Hub       SkiResortHubUISystem.SkiDay.cs reads Revision / CopyAreaSigns / TryGetArea for the `skiDay` binding.
 // Logs: "Day [ledger] armed" once per load, "Day [ledger] first ..." once per kind and load, one "Day [ledger] day ended" line per area at a
 // roll, "Day [cost]" (pass max / p99, hook calls and time) at each roll, "!!!" once on an exception (the ledger is off until the next load).
 
@@ -305,7 +305,7 @@ namespace SkiResortMod.Systems
                     m_Unmapped++;
                     return;
                 }
-                // The day's vertical counts per lift ride (NoteBoarded: riders × the lift's rise); a visible ski-down no longer adds
+                // The day's vertical counts per lift ride (NoteBoarded: riders × the lift's rise); a visible ski-down does not add
                 // its drop, or one day would count a visible lap twice and a hidden lap once
                 if (!m_FirstRun)
                 {
@@ -342,7 +342,7 @@ namespace SkiResortMod.Systems
                 }
                 area.NoteRides(KeyOf(baseStation), count, line, MinuteNow);
                 if (m_BaseRise.TryGetValue(baseStation, out float riseM))
-                    area.NoteRideVertical(count, riseM);   // Vertical per lift ride (NoteRunDone no longer adds the ski-down drop)
+                    area.NoteRideVertical(count, riseM);   // Vertical per lift ride (NoteRunDone does not add the ski-down drop)
                 Revision++;
                 if (!m_FirstRide)
                 {

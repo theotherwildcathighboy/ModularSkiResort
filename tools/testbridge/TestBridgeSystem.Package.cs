@@ -105,7 +105,7 @@ namespace SkiTestBridge
                     throw new ArgumentException($"main '{mainName}' is not one of the resolved shipped prefabs");
             }
 
-            // The hub's Card icons (T210, buildItems.ts) are loaded by asset id and referenced by NO prefab, and the collector only follows
+            // The hub's Card icons (buildItems.ts) are loaded by asset id and referenced by NO prefab, and the collector only follows
             // references (DependencyCollector.cs CollectPrefabReferences: AssetReference fields and UIIconField strings), so they would not be
             // packed (1.0.1 shipped without them: check-cok ICON). Resolve each <Name>Card.png.cid of the mirror to its ImageAsset in the user
             // database (ImageAsset = the asset type of .png: ImageAsset.kExtensions, Colossal.IO.AssetDatabase/ImageAsset.cs:32, and of the Editor's
@@ -142,7 +142,7 @@ namespace SkiTestBridge
             }
             AssetData[] closure = collector.CompileAllAssets();
 
-            // Render references of RenderPrefab SUBCLASSES (slot 15, 2026-12-08). The collector walks fields with GetFields(Instance | Public |
+            // Render references of RenderPrefab SUBCLASSES (slot 15). The collector walks fields with GetFields(Instance | Public |
             // NonPublic | FlattenHierarchy) (DependencyCollector.cs CollectPrefabReferences, decompile 1.7.0f1). .NET returns no private field of
             // a base class that way, and m_GeometryAsset / m_SurfaceAssets are private on RenderPrefab (RenderPrefab.cs:21, 27). So a plain
             // RenderPrefab packs its mesh, but a NetPiecePrefab (: RenderPrefab, the only subclass) packs its prefab without its Geometry and

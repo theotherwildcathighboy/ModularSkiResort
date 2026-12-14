@@ -1019,7 +1019,7 @@ namespace SkiResortMod.Systems
                 // known = a score present AND not in the first-write hold. The efficiency is the result's while a score is present (held or not),
                 // 1 without one.
                 SkiMoneyRules.TicketGate gate = AreaGateNow(sign, AreaPriceOf(sign).R.Ticket, out float efficiency, out bool known, out int runs);
-                // The lift-charge operating count is printed in the line's body only (no longer a gate input).
+                // The lift-charge operating count is printed in the line's body only (not a gate input).
                 int operating = m_LiftCharge.TryGetResort(sign, out SkiLiftChargeSystem.ResortLiftCharge rc) ? rc.Operating : 0;
                 if (m_WatchGate.TryGetValue(sign, out SkiMoneyRules.TicketGate old) && old == gate)
                     continue;   // a new sign falls through: its first line

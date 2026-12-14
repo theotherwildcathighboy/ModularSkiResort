@@ -1,4 +1,4 @@
-// SkiResortHubUISystem.TrailMapPlaces.cs - the trail map's places (contract 85).
+// SkiResortHubUISystem.TrailMapPlaces.cs - the trail map's places.
 // BuildMap step 3d collects the selected area's places as PanoramaPlaces world records:
 //   - ours: every lodge (active and inactive, not merged: Food, and Tickets when it takes arrivals, LodgeSupplyRule via IsRoadLodge),
 //     the Ski School, the patrol huts and the bus depot linked to the area (CopyTopLevelLinks + the catalog's sets),
@@ -164,7 +164,7 @@ namespace SkiResortMod.Systems
             pano.SetParkingTotals(m_MapLotSpaces, m_MapStreetSpaces);
         }
 
-        /// <summary>Contract 85: the panel's rows of the shown build (merged once per shown overlay).</summary>
+        /// <summary>The panel's rows of the shown build (merged once per shown overlay).</summary>
         private List<float> PanoPlaceRows(PanoramaSystem pano)
         {
             float[] shown = pano?.ShownPlaces;

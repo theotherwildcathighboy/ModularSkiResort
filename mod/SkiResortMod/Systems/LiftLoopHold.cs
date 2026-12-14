@@ -1,8 +1,7 @@
-// Pure math of a chairlift loop that stops and resumes. An unpowered lift's carriers stop: ChairPinSystem holds a loop per
-// station pair (transient, no save data) and uses this arithmetic. Linked into tests/LiftBatch (LoopHoldTests).
-// Chair i stands at s_i = (offset_i + PhaseOf) % L. Rebase at the resume keeps spacing (every offset shifts by the same amount).
+// Pure math of a chairlift loop that stops and resumes, plus LiftHoursRules (the carriers' and the hub's lift hours).
+// An unpowered lift's carriers stop: ChairPinSystem holds a loop per station pair (transient, no save data) and uses this arithmetic.
+// Chair i stands at s_i = (offset_i + PhaseOf) % L; a resume rebase shifts every offset alike. Linked into tests/LiftBatch.
 // GateOf fails open: a loop the census cannot explain keeps running. ExpectsLoop: a Shuttle (the tram) never owes a loop.
-// LiftHoursRules: the carriers' and the hub's lift hours.
 // Pure file: System and Unity.Mathematics only, plus the pure siblings LiftServedRule.cs, SkiCatalog.cs and SkiDayRules.cs. Static and
 // Burst-safe except HeldSuffix (a log string, managed callers only). net48: no double.IsFinite (use math.isfinite), no Math.Clamp.
 // Engine notes: EngineNotes/LiftLoopHold.md

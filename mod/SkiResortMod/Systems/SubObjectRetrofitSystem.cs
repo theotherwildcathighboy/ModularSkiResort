@@ -1,25 +1,11 @@
-// SubObjectRetrofitSystem - our buildings get the prefab rows added after they were built.
-// A building keeps the sub-objects it was built with: the game reconciles them with the prefab rows only when the owner is Updated or a
-// SubObjectsUpdated event names it (SubObjectSystem.cs:406-417, 1.7.0f1). So the gondola base's back roof light (a RoofLightRandom01
-// row at (-5, 2.8, 14.98)) never reached a station built before it: the old stations stood dark at night but for the door light.
-// Once per load, each of our buildings (every lift station of the census, every top-level resort building whose prefab is ours,
-// SeasonDressRules.IsOwnPrefab: a vanilla hotel linked to the resort is left as the game built it) is compared with its prefab's rows
-// (SeasonDressRules.MissingRows): a row the game always places on that building (no requirement, no row Require* flag, and for a
-// placeholder a variant it can place there: trash bins only with a GarbageProducer, SkiSyncCatalog.VariantPlaceable) that has no
-// sub-object of its prefab, or of a variant of it, at its place in plan. A variant placed by a direct row (the school's WallLight03 next
-// to its WallLight placeholder rows) answers the direct row. A carrier row (the tram base's cabins and carriages, which TramShuttleSystem
-// moves along the rope) matches by prefab, not place (SeasonDressRules.IsMoverPrefab). A building that lacks one gets ONE SubObjectsUpdated event (the vanilla idiom of WetnessSystem.cs:91-95). The game then
-// rebuilds that building's sub-objects from its rows: the existing ones are reused by prefab (SubObjectSystem.cs:1239-1244, :3463-3473),
-// the missing ones are created. No Transform written, nothing deleted or created by this system but the event entity, which the game's
-// event cleanup removes at the frame end. Idempotent: the next load finds the rows and asks nothing.
-// Scheduling (load-bearing): UpdateAt<SubObjectRetrofitSystem>(Modification1). The event must stand before SubObjectSystem
-// (Modification2B) of the same frame. Game mode only. The building lists fill once the census and the attraction recompute ran, so the
-// pass repeats every CheckEveryFrames and looks at each building once per load.
-// Logs: one ARMED line per load, one [rows] line per pass that asked for a rebuild (building, prefab, missing rows by prefab), a summary
-// line when a pass saw new buildings, a one-shot "!!!" catch that turns the system off until the next load. Both [rows] lines carry the
-// load's totals. A load stops the passes at its preload (OnGamePreload) until its OnGameLoadingComplete: the game updates the
-// modification phase while it loads, and a pass there would run on the old load's state and counters (its [rows] line would come
-// before the load's ARMED line and outside its "this load" count).
+// SubObjectRetrofitSystem - our buildings get the prefab rows added after they were built: the game reconciles a building's sub-objects
+// with its prefab rows only on an Updated owner or a SubObjectsUpdated event (SubObjectSystem.cs:406-417, 1.7.0f1).
+// Once per load, each building of ours that lacks a row the game always places (SeasonDressRules.MissingRows) gets ONE SubObjectsUpdated
+// event; the game reuses the existing sub-objects and creates the missing ones. This system writes no Transform. Idempotent.
+// Scheduling (load-bearing): UpdateAt(Modification1): the event must stand before SubObjectSystem (Modification2B) of the same frame.
+// Passes stop from OnGamePreload to OnGameLoadingComplete: a pass while loading would run on the old load's state and counters.
+// Logs: ARMED per load, one [rows] line per pass that asked for a rebuild, a "!!!" catch that turns the system off until the next load.
+// Engine notes: EngineNotes/SubObjectRetrofitSystem.md
 
 using System;
 using System.Collections.Generic;

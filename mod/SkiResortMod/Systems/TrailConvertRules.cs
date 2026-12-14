@@ -160,7 +160,7 @@ namespace SkiResortMod.Systems
             {
                 RunFeatures f = TrailRules.FeaturesOf(t.Kind, t.Flags);
                 t.GunSpacingM = TrailPropRules.CarriedSpacing(run.GunSpacingM, TrailPropRules.GunBaseM(f));
-                t.LightSpacingM = TrailPropRules.CarriedMastSpacing(run.LightSpacingM, f);   // the old 90 m default carries 0 (r124)
+                t.LightSpacingM = TrailPropRules.CarriedMastSpacing(run.LightSpacingM, f);   // the old 90 m default carries 0
             }
         }
 

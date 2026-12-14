@@ -97,7 +97,7 @@ namespace SkiResortMod.Systems
         public const float NoGuidedM = 1e9f;
         // ---- the stopped lift (PLACEHOLDERS like the rest: in-game photos tune them) ----
         /// <summary>A held carrier's sway amplitude as a share of a running one's: the wind still swings it, the motion over the towers
-        /// no longer does (0.6: FG / DQ / GD about 2.6 to 3.5 deg peak to peak at |w| 0.31, CP-21).</summary>
+        /// does not (0.6: FG / DQ / GD about 2.6 to 3.5 deg peak to peak at |w| 0.31, CP-21).</summary>
         public const float HeldSwayShare = 0.6f;
         /// <summary>After a stop the amplitude settles from where it was to HeldSwayShare with this time constant (s of mover clock):
         /// about 1.5 pendulum periods, a pendulum that loses its extra swing over a few periods.</summary>

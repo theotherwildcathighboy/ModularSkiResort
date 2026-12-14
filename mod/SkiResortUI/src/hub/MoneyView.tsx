@@ -454,7 +454,7 @@ function MonthStrip({ plan, seasonMonth, firstMonth, winterMask, off, onPick, t 
   );
 }
 
-/** The season pass block of an area (contract 62: the area's own plan or the Options default plan).
+/** The season pass block of an area (the area's own plan or the Options default plan).
  *  the first slider sets the EARLY price of the NEXT plan (the plan the area's controls edit: this season's while its sale has
  *  not started, else the next season's). Under it: the rise per step (0-50 %) and the 12-month strip (on sale / rise months). The sale
  *  line says the price paid now in THIS season's plan and how long it holds, with the demand word of that price (hubRules.planDemand =

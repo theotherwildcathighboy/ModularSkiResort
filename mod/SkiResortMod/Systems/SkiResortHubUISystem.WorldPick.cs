@@ -18,7 +18,7 @@ namespace SkiResortMod.Systems
         /// <summary>bindings.ts WORLD_PICK_KIND.Trail.</summary>
         public const int WorldPickTrail = 1;
 
-        /// <summary>Contract 98: the last world pick (bindings.ts WorldPick).</summary>
+        /// <summary>The last world pick (bindings.ts WorldPick).</summary>
         public struct HubWorldPick : IJsonWritable, IEquatable<HubWorldPick>
         {
             public int Seq;

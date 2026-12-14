@@ -1,26 +1,10 @@
-// The per-segment snow model of a spine trail. Pure: no ECS, no Unity engine types beyond
-// Unity.Mathematics, so tests/TrailBatch runs it headless (TB-S*) and TrailSnowSystem only feeds it the air, the natural snow and the clock.
-//
-// A trail is cut into segments of SkiTrail.m_StepCm (10 m) of arc, in skiing direction. Each segment keeps:
-//   - Made: the made pack (m, a float live; SkiTrailSnow.m_DepthMm saves it in whole mm). It melts at the segment's own air (PackMeltM) and
-//     the guns build it (PackStep) where the trail has them. Natural snow is not ours: the vanilla grid holds it as fallen, read per
-//     segment (RawNatural, runtime); Natural is that snow settled (RunSnowRules.SettleStepM, runtime, never saved: see RunSnowRules).
-//   - the effective depth = max(natural, made): the cat-track precedent (TrackMadeSnow). Made snow on top of natural snow is not added,
-//     so a grid read that already holds injected snow (a legacy run under the trail) is never counted twice.
-//   - the gun state per segment (a segment whose natural pack reaches the stop depth stops its guns at once, its neighbors run on),
-//   - wear (traffic, permille), the groom and ice frame stamps, flags (making, bare, thawed, icy) and the natural depth when it iced.
-// The trail's open state is the 1.0.x rule on segment weights: area at the open bar (3 ft with snowmaking on, 20 in without:
-// TrailSnowModel.OpenBarM) for a closed trail, at the keep bar (1 ft, or 6 in without snowmaking) for an open one (MeasuredShare),
-// and the continuity walk over ContinuityBands bands of ARC (not elevation: a trail has a skiing direction, so a bare run-out is a
-// band at the end), the worst merged band mapped onto the run scale (OpenShare). Hysteresis: NextState.
-// Weights are areas in texel units (TexelAreaM2), so the band minimums (ContinuityMinBandTexels) mean what they mean on a run.
-// The bill: sum over segments of area x rate (SkiRunUpkeepRates): a piste through PisteUpkeep (making area, cold area), a cat track
-// through TrackUpkeep (plan area, making share), as 1.0.x bills them; the grooming plan (TrailRules.GroomingPlanMask) scales grooming.
-// Ice and bare spots (look and stats only; the open rule reads depth): a segment ices when its surface thawed (air plus the sun on a sunny
-// aspect above freezing) and refroze, it went ungroomed for IceUngroomedHours, and it is steep or worn. Grooming, fresh snow (natural
-// depth IceFreshSnowM above the depth when it iced) or the guns making snow on it clear the ice. Bare = effective under BareDepthM.
-// The melt (look only): Warmth is the trail's air above freezing, area weighted and smoothed over WarmthTauHours (a night frost
-// does not grow the snow back); Melt is that warmth times the pack's thinness. The ribbon frays its edges wider and draws wet snow by it.
+// TrailSnowRules: the per-segment snow model of a spine trail. Pure (Unity.Mathematics only): tests/TrailBatch runs it headless, and
+// TrailSnowSystem only feeds it the air, the natural snow and the clock.
+// A segment is SkiTrail.m_StepCm (10 m) of arc in skiing direction. Effective depth = max(natural, made), never the sum, so a grid read
+// that already holds injected snow is never counted twice. Natural snow lives in the vanilla grid and is never saved here.
+// The open state reads depth only (bars with hysteresis, continuity over bands of arc, not elevation); ice, bare and melt are look and
+// stats only.
+// Engine notes: EngineNotes/TrailSnowRules.md
 
 using System;
 using Unity.Mathematics;
@@ -80,7 +64,7 @@ namespace SkiResortMod.Systems
         public float MakingAreaM2, ColdAreaM2, IcyShare, BareShare;
         public int LookVersion;        // ++ when the ribbon would draw something else (depth quantum, ice, bare, groom, melt step)
         public float Warmth = float.NaN;   // runtime only: the air above freezing (C), area weighted, smoothed (TrailSnowRules.WarmthTauHours)
-        public float OpenHeldHours;        // runtime only (r125): game hours a closed trail has held the open bar (TrailSnowRules.GatedState)
+        public float OpenHeldHours;        // runtime only: game hours a closed trail has held the open bar (TrailSnowRules.GatedState)
         public float ThinBandDepthM = float.NaN;   // runtime only: the mean depth of the thinnest arc band (the melt look reads it)
         public float UnknownHours;         // runtime only: game hours a new trail has waited in Unknown for its first natural read
 

@@ -1,14 +1,8 @@
-// The pure part of the world pick: a plain left click with the default tool selects a
-// skiing cim, or opens the hub on the trail under the cursor, but only when vanilla selected nothing (vanilla selection always wins).
-// - A rider in custody is out of the moving search tree on purpose (keeping 500 there cost 1.4 ms per tick, SPIKE-RESULTS Problem 4),
-//   so vanilla's raycast never hits it. This pick runs on a click only: the camera ray against a capsule BodyHeightM x BodyRadiusM
-//   standing on each visible rider's composed pose, widened to a screen share far away (PickRadius), never behind the terrain.
-// - A trail has no Area and no geometry of the game's (SkiTrail.cs), so vanilla hits only the terrain there (and the default tool does
-//   not even ask for the terrain: DefaultToolSystem.InitializeRaycast, 1.7.0f1:798-822). The pick marches the camera ray to the terrain
-//   (TerrainHit) and takes the smallest catalog outline holding that point (PickOutline), cat tracks included.
-// - Priority (Decide): vanilla's selection, then a cim, then a trail. A click that only closed an open info panel (vanilla clears the
-//   selection on an empty click) opens no hub: that click meant "close", not "open the trail".
-// Unity.Mathematics only, so tests/LiftBatch proves it (WorldPickTests, WP-1..WP-9). The Game side is SkiWorldPickSystem.cs.
+// The pure part of the world pick: a plain left click with the default tool selects a skiing cim, or opens the hub on the trail under
+// the cursor, but only when vanilla selected nothing (vanilla selection always wins).
+// Vanilla's raycast never hits a custody rider (out of the moving search tree on purpose) or a trail (no Area, no geometry): click only.
+// Priority (Decide): vanilla's selection, then a cim, then a trail. A click that only closed an open info panel opens no hub.
+// Unity.Mathematics only, so tests/LiftBatch proves it (WorldPickTests, WP-1..WP-10). The Game side is SkiWorldPickSystem.cs.
 // Engine notes: EngineNotes/SkiWorldPickSystem.md
 
 using System;

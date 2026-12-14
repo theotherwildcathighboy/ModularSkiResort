@@ -1,10 +1,9 @@
 /*
  * src/hub/HubRoot.tsx - the always-mounted root of the hub (appended at the game's "Game" hook, so it exists only in Game mode).
- * Handshake: HubRoot fires uiHello(HUB_CONTRACT, BUNDLE_STAMP) once per mount, at the first render where C# is connected
- * (contract$ != CONTRACT_ABSENT). The panel cannot send it, because it mounts only while open.
- * HubRoot subscribes only contract$, hubOpen$ and worldPick$ and relays "connected" to the launchers.
- * worldPick$: a new seq opens the Trails view on the trail a world click landed on (hubState applyWorldPick; C# opened
- * the hub). The seq seen at mount is only remembered, so a UI reload never replays an old pick.
+ * Handshake: uiHello(HUB_CONTRACT, BUNDLE_STAMP) once per mount, at the first render where C# is connected (contract$ != CONTRACT_ABSENT);
+ * the panel cannot send it, because it mounts only while open. Subscribes only contract$, hubOpen$ and worldPick$.
+ * worldPick$: a new seq opens the Trails view on the trail a world click landed on (hubState applyWorldPick); the seq seen at mount is
+ * only remembered, so a UI reload never replays an old pick.
  * The panel sits in its own ErrorBoundary, re-created on every open. A render error above the section boundaries unmounts the panel with
  * its X button and Close/Back handler (cs2/ui Panel `ep onAction`, index.js@~684052). Meanwhile hubOpen stays true in C#.
  * So onError closes the hub and shows LOC.uiError until a click, CRASH_NOTICE_MS, or the next open.

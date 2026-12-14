@@ -1,5 +1,5 @@
 /*
- * tools/sync-listing.js - keeps the Paradox Mods listing text in step (release-prep, 2026-10-22). Written for this repo (all rights reserved, see LICENSE).
+ * tools/sync-listing.js - keeps the Paradox Mods listing text in step (release-prep). Written for this repo (all rights reserved, see LICENSE).
  *
  * release/DESCRIPTION.md is the source of the listing copy. mod/SkiResortMod/Properties/PublishConfiguration.xml carries the same text in
  * <ShortDescription Value="..."/> and <LongDescription>...</LongDescription>. If you copy by hand, the two drift, so this script copies it.
@@ -74,19 +74,19 @@ const clEnd = clRest.indexOf("\n## ", 1);
 const entry = (clEnd < 0 ? clRest : clRest.slice(0, clEnd)).split("\n").slice(1).join("\n").trim()
   .replace(/\n[ \t]+/g, " ")
   .replace(/ Draft notes \(check against the build at upload\):/, "");
-// Players get no technical header (owner, 2026-11-15): the three technical lines (save compatible, layout versions, do not load in
+// Players get no technical header (owner): the three technical lines (save compatible, layout versions, do not load in
 // older versions) stay in CHANGELOG.md and GitHub (not the docs site since 2026-11-22). The Paradox box opens with the first improvement group; a plain
 // "Saves from x load fine." line, when wanted, is an ordinary item in the entry.
 const log = entry.split("\n").filter((l) => !/^- (Save compatible with previous|Layout versions|Do not load in older versions):/.test(l))
   .join("\n").trim();
 if (/[<>&`]/.test(log)) problems.push("change log holds one of < > & `");
-// ModPublisher refuses a longer entry at the upload ("changelogEntry: Must be a string between 1 and 5000 length", 1.0.2, 2026-11-18).
+// ModPublisher refuses a longer entry at the upload ("changelogEntry: Must be a string between 1 and 5000 length", 1.0.2).
 if (log.length > 5000) problems.push("change log is " + log.length + " characters (Paradox Mods takes at most 5000)");
 const logRe = /<ChangeLog>\n?([\s\S]*?)\n?[ \t]*<\/ChangeLog>/;
 const curLog = (x.match(logRe) || [])[1];
 if (curLog === undefined) { console.error("PublishConfiguration.xml: ChangeLog not found"); process.exit(2); }
 const sameLog = curLog.trim() === log;
-// The docs page is for players too (2026-11-22): no technical lines there either. They live in CHANGELOG.md and GitHub only.
+// The docs page is for players too: no technical lines there either. They live in CHANGELOG.md and GitHub only.
 if (!/^- Layout versions: /m.test(entry)) problems.push("CHANGELOG.md newest entry has no Layout versions line");
 const mdx = fs.readFileSync(path.join(ROOT, "docs-site", "src", "content", "docs", "changelog.mdx"), "utf8");
 if (/^- (Save compatible with previous|Layout versions|Do not load in older versions):/m.test(mdx))

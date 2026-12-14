@@ -1,5 +1,5 @@
 # PreToolUse hook (matcher Bash|PowerShell): guards the commands that deploy to the game's Mods folder.
-# Rule source: CLAUDE.md "Build & deploy". Since 2026-11-09 (DECISIONS 633) Claude may build and deploy when the work needs it;
+# Rule source: CLAUDE.md "Build & deploy". Since 2026-11-09 Claude may build and deploy when the work needs it;
 # the owner knows when the game is in use. What stays guarded:
 #   (a) No deploying build while Cities2 runs: a full `dotnet build` (DeployWIP), `--env deploy` (UI) and `npm run dev`
 #       would hit the locked DLL or swap files under the running game.

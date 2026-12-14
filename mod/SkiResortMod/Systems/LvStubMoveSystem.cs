@@ -1,24 +1,10 @@
 // LvStubMoveSystem - once per load, moves the LV stub, the riser and the player's LV wires of each fixed-grip base station that still
-// sits at the shipped corner (on the loading deck) to the prefab's current corner. The pole, the box and the
-// insulator anchors already stand there: they are read live from the prefab. What is saved stays behind (LvStubMoveRules header).
-// Per FG base station, read from the live prefab rows (so a game whose prefab copy is still the 1.0.x one moves nothing):
-//   1. The stub (LvStubMoveRules.Classify). AtShipped: its two nodes, the nodes connected onto its middle and its edge curve move by the
-//      prefab-local offset turned by the station; each player edge at a moved node gets its end moved (re-drawn straight when it was,
-//      LvStubMoveRules.Recurve) and its new length. Tagged Updated: the moved nodes, the stub edge, the player edges and their far nodes.
-//      GeometrySystem, SubObjectSystem and LaneSystem then rebuild them in this frame; LaneSystem.FindAnchors seats the wire ends on the
-//      insulators of the station (the node's owner, Game.Net/LaneSystem.cs:2494-2507, the anchors live from the prefab :2424-2470).
-//   2. The riser: the station's own LV wire lane still at the 1.0.x riser row gets the prefab row's curve
-//      (LvStubMoveRules.RiserRowCurve, the curve LaneSystem would build) and Updated, the outputs of LaneSystem's own kept-lane path
-//      (:4737-4793, :2174-2181). A station without a riser lane keeps none: probe P1 (lv-connect/p1) saw a station
-//      Updated at Modification4 build none, cause not proven, so no pass creates one. The load line counts those.
-// One-time without saved state: a moved stub classifies AtTarget on the next load. One log line per Game load (silence impossible).
-// Writes the way vanilla applies a moved node (Game.Tools/ApplyNetSystem.cs:396-399 Node, :457 Curve, Updated :909) and the in-repo
-// precedent LiftTowerFitSystem.Write (Node, Curve + m_Length, Updated on the nodes, the edges and both end nodes).
-// Scheduling (load-bearing): UpdateAt<LvStubMoveSystem>(Modification1), no anchor to a vanilla system. Every consumer of the tags runs
-// later in the same frame (SystemOrder: SubObjectSystem Modification2B, Game.Net.GeometrySystem and LaneSystem Modification4, the search
-// trees Modification5) and Cleanup wipes Updated at the frame end. LvServiceBackfillSystem (Modification4) then finds these wires
-// tagged already. An exception logs one !!! line with the stack and turns the pass off until the next load.
-// Cost: one query over the buildings at the first frame after a load; a handful of component writes per old FG base station.
+// sits at the shipped corner to the prefab's current corner (LvStubMoveRules). Reads the live prefab rows: an old prefab moves nothing.
+// One-time without saved state: a moved stub classifies AtTarget on the next load. One log line per Game load. Never creates a riser lane.
+// Writes the way vanilla applies a moved node (ApplyNetSystem: Node, Curve + m_Length) and tags everything it moved Updated.
+// Scheduling (load-bearing): UpdateAt(Modification1), so every consumer of the tags (SubObjectSystem, GeometrySystem, LaneSystem,
+// LvServiceBackfillSystem, the search trees) runs later in the same frame. An exception logs one !!! line and stops until the next load.
+// Engine notes: EngineNotes/LvStubMoveSystem.md
 
 using System;
 using System.Collections.Generic;

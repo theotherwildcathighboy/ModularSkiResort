@@ -1,18 +1,11 @@
 /*
- * src/hub/Slider.tsx - the hub's value slider. Written for this repo (all rights reserved, see LICENSE). It replaces the stepper buttons of the ticket
- * price, the season pass, a run's snow gun and light spacing and the tree density.
- * The values are a list of stops in screen order, left to right, evenly spaced on the track. A list can be uneven in value (the
- * spacing ladder) or run high to low (spacing: Off, 200 m ... 20 m, so right is always "more").
- * Input: drag the thumb, or click the track (the thumb jumps there, a no-drag way in). No keyboard (the arrows move the game camera) and
- * no wheel (it scrolls the Runs view, and a wheel step on a run re-emits it).
- * C# writes: onCommit once, on release, and only when the stop changed. onShown gets the value the slider shows (each stop while
- * dragging, then the asked value, then C#'s), so a text line can show it and its effect live (the demand next to the price) with no trigger. After a commit the slider shows the asked value until C# sends it
- * back, or until C# sends any other value (it clamped or refused), or PENDING_ECHO_MS passes (no answer): hubRules.pendingHolds
- * (a paused game echoes in up to 5 s, and a fixed 3 s would let the thumb snap back). Same behavior as the price stepper.
- * The track position math is hubRules.sliderPos / sliderStopAt (test-hub-rules oracles). heat: a demand-colored track (the price and the
- * pass) in place of the accent fill.
- * Gameface: no <input type=range> (not drawn there). The thumb and fill sit by percent inside a fixed box, so a value change never moves
- * the layout. The track box is read once at mouse down (a size read lags one drawn frame, but the row does not move during a drag).
+ * src/hub/Slider.tsx - the hub's value slider (written for this repo, all rights reserved, see LICENSE).
+ * Stops sit in screen order, evenly spaced; a list may be uneven in value or run high to low, so right is always "more".
+ * Input: drag the thumb or click the track. No keyboard (the arrows move the game camera), no wheel (it scrolls the Runs view).
+ * onCommit fires once, on release, only when the stop changed. After it the slider holds the asked value until C# answers or
+ * PENDING_ECHO_MS passes (hubRules.pendingHolds: a paused game echoes in up to 5 s).
+ * Gameface: no <input type=range> (not drawn there). The thumb and fill sit by percent in a fixed box, so a value never moves the layout.
+ * Engine notes: EngineNotes/Slider.tsx.md
  */
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";

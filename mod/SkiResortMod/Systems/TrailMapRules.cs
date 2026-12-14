@@ -147,7 +147,7 @@ namespace SkiResortMod.Systems
         public const float ToneFlat = 0.86f, ToneGain = 1.25f, ToneSlopePerDeg = 0.0065f, ToneSlopeCapDeg = 40f;
 
         /// <summary>The three lights' weights: 315 degrees (northwest), 270 (west), 0 (north). A face that runs along one light still
-        /// faces another, so a northeast or southwest slope no longer reads flat.</summary>
+        /// faces another, so a northeast or southwest slope does not read flat.</summary>
         public const float LightWeightNw = 0.5f, LightWeightW = 0.25f, LightWeightN = 0.25f;
 
         /// <summary>The height range the bands span at least (m): a gentle box stays in the valley band (20 m of relief is 0.2 of the

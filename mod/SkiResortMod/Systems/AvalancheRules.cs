@@ -1,40 +1,10 @@
-// Mountain hazards: the avalanche danger of one
-// trail and what it does to the trail, every game hour. Pure file: System + Unity.Mathematics + the pure SkiDayRules (the snow-hour
-// rule) and HazardRules (the trail kinds, mirrored from TrailRules). Static, allocation-free, Burst-safe except ReplaySeason (managed
-// arrays, the host's tuning sheet).
+// Mountain hazards: the avalanche danger of one trail and what it does to the trail, every game hour.
+// Pure file (System, Unity.Mathematics, SkiDayRules, HazardRules): static, allocation-free, Burst-safe except ReplaySeason (managed arrays).
 // Linked into tests/ResortBatch (AV-1..AV-12, the season replay per fixture climate).
-//
-//   Start zone  the trail's steepest TrailRules.GradeWindowM window (TrailProfile.SteepFromM..SteepToM), its mean terrain height StartY.
-//   Terrain T   clamp01((grade - 0.45) / 0.30) x the kind factor (Natural and Bowl 1.0, Groomed 0.4, cat track and unknown 0).
-//               Upper taper: snow sloughs off very steep faces before a slab builds. Above grade 1.19 (50 deg) the ramp
-//               falls linearly to TaperFloor 0.3 at grade 1.73 (60 deg) and stays there. 37..50 deg keeps 1.0.
-//   Load Wf     the 24 h fresh snow at StartY (the snow-hour rule: precipitation of the hours that snow there): clamp01((fresh - 2.0) / 4.0).
-//   Warm Ww     hours of the last 24 with the air at StartY above freezing + 1 C, only with fresh >= 2.0: 0.25 x clamp01(hours / 8).
-//               Tuned on the fixture climates (season replay): 0.5 with fresh >= 1.0 closed an uncovered steep
-//               trail on 3 days of a 12-day year at +500 m (target: at most about 1 day a season).
-//   Storm scale both terms read fresh x StormScale: 1 up to a year snowfall of 12 at the start zone, 12 / snowfall above (
-//               no absolute snowfall threshold gives "about 1 day" in both the vanilla fixtures and the snowy high top). The year
-//               snowfall is normalized to 288 h (ReferenceYearHours, the 12-day table the reference is fitted to), so a
-//               longer climate table does not scale hazards away. The reference 12 is the only swept value that meets every AV-12 target
-//               (ResortBatch AV-S11).
-//               Second-storm guard: the scale is lowered further so the year's second biggest 24 h storm (at least 24 h from the
-//               biggest) stays under SecondStormFresh (the fresh that closes a T 1.0 trail less SecondStormMargin, no ratio pair):
-//               only the biggest storm of a year closes an uncovered steep trail. Corwen's field year and the game's measured
-//               Corwen year (storms 5.2 and 5.0) closed 2 days without it.
-//   Danger H    clamp01(T x clamp01(Wf + Ww) x frequency / 100). Only snow after the arm frame counts: old saves and new trails start at 0.
-//
-//   Covered by patrol: morning avalanche control. The first pass at or after ControlHour (05:00) of a day decides: H >= ControlAt closes
-//   the trail until the first chair (09:00) + (1 + 2H) h of that day. A rise over ControlAt later that day (the previous pass under it) closes it RiseCloseHours,
-//   once a day and not after a morning control.
-//   Not covered: closed at H >= CloseAt until H < ReopenAt (hysteresis, often into the next day as the 24 h window slides on). A control
-//   closure already decided runs to its end when the coverage goes (a coverage flicker never wipes a saved control time).
-//   A trail that becomes covered while risk-closed: patrol takes over, closed RiseCloseHours, then open.
-//   Experts' hold: a covered Experts-only trail (double black) opens after the rest when its area's danger word is Considerable or
-//   higher. The morning decision reads the area's danger when it is above the trail's own, and the trail opens ExpertsHoldHours after
-//   that control time; at High or Extreme it stays closed all day (until the night close). An area that reaches Considerable later in the
-//   day closes it RiseCloseHours (the rise closure, once a day). The area's danger is the highest H of its
-//   trails that can slide (the hub's word), so a groomed steep trail does not open with the cruisers on a big storm day.
+// Only snow after the arm frame counts: old saves and new trails start at danger 0.
+// Product rule: only the biggest storm of a year closes an uncovered steep trail (about 1 closed day a season).
 // Frame stamps are i32 (as SkiTrailSnow.m_GroomFrame): compare with a signed difference (FrameAfter), never with < on raw values.
+// Engine notes: EngineNotes/AvalancheRules.md
 
 using System;
 using Unity.Mathematics;
@@ -309,7 +279,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The second-storm guard on a storm scale : min(<paramref name="scale"/>, <paramref name="cap"/> / next),
         /// so the next storm scaled stays at or under the cap (SecondStormFresh, just under the closing fresh). A next storm already at or
-        /// under the cap leaves the scale unchanged. <paramref name="peak1"/> is for the log lines and the host; it no longer floors the
+        /// under the cap leaves the scale unchanged. <paramref name="peak1"/> is for the log lines and the host; it does not floor the
         /// scale (a ratio pair let two near-equal storms both close). <paramref name="cap"/> is the host's sweep
         /// lever (AV-15); the game passes SecondStormFresh.</summary>
         public static double GuardSecondStorm(double scale, double peak1, double nextPeak, double cap = SecondStormFresh) =>

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Gate GAMESURFACE (patch readiness, DECISIONS 581). It measures the mod's whole dependency surface on Game.dll from the code,
+// Gate GAMESURFACE (patch readiness). It measures the mod's whole dependency surface on Game.dll from the code,
 // freezes it in tools/game-surface.lock, and compares it with a decompile of whatever game is installed.
 // It turns "somebody diffs the patch" into one command. On patch day it names what broke (FAIL) and which of the files we stand on
 // changed at all (REVIEW). So a patch review reads the handful of files that touch us instead of the whole diff.
@@ -24,7 +24,7 @@
 //            tools/vanilla-guid-map.py on the installed game), every UnityGUID also still exists. A missing one loads as null with no log line
 //            (Colossal.IO.AssetDatabase PrefabAsset.cs:278-288). In a net's m_Lane, m_Piece or m_Section, that null is a hard crash (SPEC 8.3).
 //   DRIFT    the code's surface equals the lock. A new vanilla dependency is one more lock line in the same round as the code (the rule of
-//            tools/engine-contract-check.ps1). The tested game version is the same everywhere it is written. EXTERN (T328): each mod file
+//            tools/engine-contract-check.ps1). The tested game version is the same everywhere it is written. EXTERN: each mod file
 //            that calls Colossal.UI outside Colossal.UI.Binding, or cohtml, has an `extern` row with its code hash. No Colossal.UI decompile
 //            is kept, so a new or changed call is a lock diff in the same round, and the compile against the patched DLL checks it.
 //   REVIEW   the decompiled files of the surface whose content changed since the lock: the patch's reading list, not a failure.
@@ -850,7 +850,7 @@ function checkVersionSites(version) {
 }
 
 /** Names the code uses vs the lock, without a tree: every Game.X.Y qualified name and every Burst-job token must be on a lock row. */
-// ---- extern: Colossal.UI and cohtml.Net calls (T328, PIPELINE section 7 "Colossal.UI and cohtml.Net in the mod") -------------------------
+// ---- extern: Colossal.UI and cohtml.Net calls (PIPELINE section 7 "Colossal.UI and cohtml.Net in the mod") -------------------------
 // No Colossal.UI decompile is kept, so the tree compare cannot see these calls. The rule: they stay in as few files as possible, each such
 // file has an `extern` row with its code hash (comments and using lines do not count), and a new or changed file is DRIFT until --write.
 // Colossal.UI.Binding (the hub bindings) is not extern: every UI system uses it and the compile checks it.
@@ -1050,7 +1050,7 @@ public struct Curve : IComponentData, ISerializable
   check("fixture 1.6.2: the Household rename fails without the offset alarm", retro.fails.length === 2 && retro.fails.some((f) => f.includes("Household") && f.includes("offsets unchanged")));
   check("fixture 1.6.2: both files on the reading list", retro.review.length === 2);
 
-  // extern rows (T328): the scan, the parse and the three DRIFT cases.
+  // extern rows: the scan, the parse and the three DRIFT cases.
   check("extern: Colossal.UI and cohtml count", isExternCode("using Colossal.UI;") && isExternCode("cohtml.Net.ResourceResponse.UserImageData d;") && isExternCode("var m = Colossal.UI.UIManager.defaultUISystem;"));
   check("extern: Colossal.UI.Binding and look-alikes do not", !isExternCode("using Colossal.UI.Binding;") && !isExternCode("new Colossal.UI.Binding.ValueBinding<int>()") && !isExternCode("using Colossal.UIExtras;") && !isExternCode(stripCs("// Colossal.UI in a comment")));
   const xl = parseLock("version 1.7.0f1\nextern Systems/A.cs 0123456789\nextern Systems/Gone.cs aaaaaaaaaa\n");

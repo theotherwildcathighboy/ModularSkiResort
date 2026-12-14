@@ -79,7 +79,7 @@ namespace SkiResortMod.Systems
             return SkiAbilityRules.SkillOf(hash, age, SkiAbilityRules.OriginOf(tourist, local), progress);
         }
 
-        /// <summary>Hub contract 76: a lift rider's level (0..3) by the handoff's rule, and its RiderRow flags (bit 0 snowboard, bit 1 grew
+        /// <summary>A lift rider's level (0..3) by the handoff's rule, and its RiderRow flags (bit 0 snowboard, bit 1 grew
         /// up here). -1 for a body that is no resident creature. A rider on a ski carrier skis with its frozen skill; this reads the skill
         /// now (the same until its next top handoff unless a lesson or birthday came between). Main thread, a few component
         /// reads.</summary>

@@ -2,7 +2,7 @@
 // SnowSystem.Serialize reads it for a save (AsyncGPUReadback + WaitForCompletion, SnowSystem.cs:244-266, decompile 1.6.4f1).
 // Texel (x, y) covers playableOffset + ((x, y) + 0.5) / 1024 * playableArea (snow UV = playable UV, TerrainSystem.cs:2502-2508).
 // The red channel is the depth, 0..65535 = 0..8 m (kSnowHeightScale). The green channel (water) is not read.
-// Use it to compare a run's state in the hub with the snow the game holds under it (T183). Read-only: nothing is written back.
+// Use it to compare a run's state in the hub with the snow the game holds under it. Read-only: nothing is written back.
 
 using System;
 using Game.Simulation;

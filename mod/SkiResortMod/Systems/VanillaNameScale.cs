@@ -2,7 +2,7 @@
 // in the city entity's DistrictVisibilitySetting buffer, one row per DistrictVisibilityType (Game.City/DistrictVisibilitySetting.cs,
 // DistrictVisibilityUtils.GetScales at 1.7.0f1), and multiplies the district names by it (AreaBufferSystem.cs:543, :971). The run names and
 // the plan labels follow the CityDistrict row. No city, no buffer or no row: 1 (vanilla's GetDefaultSetting). Read-only, main thread, a few
-// rows: the label systems read it once per drawn frame. NamesShown (r124): the same row's mode, so "Marker only" hides the run names too.
+// rows: the label systems read it once per drawn frame. NamesShown: the same row's mode, so "Marker only" hides the run names too.
 
 using Colossal.Entities;   // EntityManager.TryGetBuffer
 using Game.Areas;

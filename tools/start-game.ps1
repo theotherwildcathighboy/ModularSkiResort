@@ -9,7 +9,7 @@
 #   -LiveReload  leave Gameface live reload as FallbackSettings.coc has it. Without it the script turns live reload OFF before the
 #            start (testbridge\live-reload.ps1 -Off; bridge runs keep it off)
 #   -Playset <name>  make sure the game runs with this playset (for example "MSR Base Test"). The game boots into the LAST ACTIVE
-#            playset, so without this a test can silently run on the wrong mod set (2026-12-02). After the start it waits for the
+#            playset, so without this a test can silently run on the wrong mod set. After the start it waits for the
 #            bridge READY, then runs playset.ps1 -Action Ensure (the game's own Paradox SDK, T221; nothing edits playset_config.json).
 #            If it had to switch: the game either closes or (seen 2026-12-02) freezes ~2 min and loads the new mods live; either way it
 #            waits, quits a still-running game through the page (Exit to Desktop), waits for Steam's cloud upload, starts the game again

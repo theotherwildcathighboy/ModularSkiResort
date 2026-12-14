@@ -1,5 +1,5 @@
 /*
- * src/hub/SnowReport.tsx - the ski area snow report (contract 52): the Welcome Sign card beside the game's selected-info panel
+ * src/hub/SnowReport.tsx - the ski area snow report: the Welcome Sign card beside the game's selected-info panel
  * (always mounted at the "Game" hook, reads only snowCard$ and displayUnits$, never a panel binding) and the status tooltip's lines.
  * Base and summit are the lowest and highest run node. Depth is the snow map there. New snow and season snowfall come from the climate
  * (C# SkiSnowReportSystem, nothing saved). Units: Options > Weather (cm / in, °C / °F), elevations Options > Lengths.

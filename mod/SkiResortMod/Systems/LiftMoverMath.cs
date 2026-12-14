@@ -155,9 +155,9 @@ namespace SkiResortMod.Systems
         /// <summary>How a rebuilt loop's chairs get their offsets. Carry: every chair rode this loop before, the length is unchanged and so
         /// is the count: each keeps its offset (zero jump). EvenInOrder: every chair rode before at an unchanged length, but the count
         /// changed (the load's re-space deleted the extra carriers of each section, LiftRespaceSystem, or another tool deleted some):
-        /// the chairs keep their order around the loop and close up to the even pitch (EvenInOrder). Before, such a loop was carried and
-        /// kept the old pitch with a hole per section: the old save of the 12-12 check rode a 1,254 m line at a 9.5 m median gap with gaps
-        /// of 17-47 m. Seed: no chair rode before (a load, a fresh closure): from where they stand, else the grid. Grid: a mix of old and new
+        /// the chairs keep their order around the loop and close up to the even pitch (EvenInOrder): a carried loop would
+        /// keep the old pitch with a hole per section (a 1,254 m line at a 9.5 m median gap with gaps
+        /// of 17-47 m). Seed: no chair rode before (a load, a fresh closure): from where they stand, else the grid. Grid: a mix of old and new
         /// chairs: the entity-index grid.</summary>
         internal enum SlotPlan : byte { Carry = 0, EvenInOrder = 1, Seed = 2, Grid = 3 }
 

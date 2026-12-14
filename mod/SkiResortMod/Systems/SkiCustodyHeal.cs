@@ -305,7 +305,7 @@ namespace SkiResortMod.Systems
             m_PassNow = true;
         }
 
-        /// <summary>Critic item 4 (the backstop): SkiRiderSystem (<paramref name="riders"/>: chairs, cabins, carriages, anchors) or
+        /// <summary>The backstop: SkiRiderSystem (<paramref name="riders"/>: chairs, cabins, carriages, anchors) or
         /// SkiCarrierSystem (<paramref name="skiers"/>: ski carriers) switched itself off for this load after an exception. It released its
         /// riders through its own release path first; from now on the keep rule no longer keeps that system's riders, and a pass runs at
         /// the next frame, so a rider whose release threw is not left seated with EngagedInActivity. Cleared at every load.</summary>

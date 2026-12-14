@@ -1,14 +1,7 @@
-// The ski area snow report. Pull-based like SnowLineSystem: Enabled = false,
-// no per-tick work. The stats rebuild (hub) and the Welcome Sign card (SkiResortHubUISystem) call TryGetReport for a sign.
-//   Elevations: the lowest and highest outline node of the sign's bound runs (cat tracks excluded, the hub's vertical rule), cached per
-//   catalog Revision.
-//   Temperature now: SnowLineSystem.GetLocalTemperature at each elevation.
-//   Depth: SkiSnowInjectionSystem.TrySampleDepthM at each node (the newest snapshot, no readback of its own), the as-fallen map depth
-//   settled like a trail's natural snow (RunSnowRules.SettleStepM, a runtime state per sign and node; the first read at SettleStartM).
-//   -1 without one.
-//   Snowfall (last 24 hours, season): SnowReportRules over one climate sample per hour of the year. Refilled at the first read of a load,
-//   at a game year roll, a climate change or a new day count (the SkiDaySystem powder-year rule: 24 x days SampleClimate calls).
+// The ski area snow report. Pull-based like SnowLineSystem: Enabled = false, no per-tick work.
+// The stats rebuild (hub) and the Welcome Sign card (SkiResortHubUISystem) call TryGetReport for a sign.
 // Nothing is saved: every number is rebuilt from the date, the climate and the live snow map.
+// Engine notes: EngineNotes/SkiSnowReportSystem.md
 
 using System;
 using System.Collections.Generic;

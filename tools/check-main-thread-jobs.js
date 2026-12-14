@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Gate JOBREAD (DECISIONS 521, PIPELINE "per-frame work at release scale"). No mod system reads or writes a vanilla component
+// Gate JOBREAD (PIPELINE "per-frame work at release scale"). No mod system reads or writes a vanilla component
 // through EntityManager when the city's vehicle jobs write that component. No mod system writes AttractivenessProvider that way.
 // Each such call completes the jobs on that type, so the main thread waits for the whole city. The cost is +4.8 ms per frame at 3x
 // on a 355k city. Use a Burst job on Dependency.

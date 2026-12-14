@@ -1,24 +1,9 @@
-// The base apron. Where a trail ends near a lift station, its snow does not stop as a round tongue 20-80 m short of the station with
-// ungroomed ground between. An unjoined trail end within reach of a station (the downhill end near a base station, the uphill end near a
-// top station) gets a groomed runout: a second, flat ribbon (TrailRibbonSystem.Apron.cs) laid by TrailRibbonRules.Lay on a derived
-// shape. The shape starts under the trail's own end, runs on to the station and flares to the station's keep-clear ring plus WrapM on
-// each side. The runouts of one station overlap there, so the base reads as one groomed area around the lift. Nothing is saved: the
-// shape follows the trail, the station and the obstacles at every build.
-// Rules:
-//   * Pick: the nearest station of the end's kind within the reach (BaseReachM, TopReachM) that lies ahead of the end (at most
-//     MaxTurnDeg off the end's outward direction).
-//   * Shape: UnderOf(...) back along the trail (under its round end and its fray), then a quadratic Bezier that leaves the trail along
-//     its own direction and ends TipPastM past the station's center. Under the trail the width is the trail's less 2 x UnderInsetM; the
-//     last FlareShare of the curve flares (smoothstep) to 2 x (keep-clear radius + WrapM). A width never exceeds 2 x FoldShare x the
-//     local bend radius, so no row folds over its neighbor.
-//   * Look: the trail's end segment, always groomed (a base area is groomed whatever the trail is); a flat top at FlatLiftM, under every
-//     trail's interior lift, so a trail draws over its apron and its frayed end dissolves into it; a square start (a joined end, no
-//     fray: it lies under the trail).
-//   * Clip: buildings, at-grade roads, water and tree trunks are holes (ApronClip: a signed distance, negative inside). The spine stops
-//     at the first obstacle that may cut it (CutAt: never a tree, never the box that holds the station itself) with a square end, so the
-//     groomed snow runs up to a lodge's lot or a road and the clip draws the edge; a runout shorter than MinRunM past the trail's end is
-//     dropped.
+// The base apron: an unjoined trail end within reach of a lift station gets a groomed runout, a second, flat ribbon
+// (TrailRibbonSystem.Apron.cs) laid by TrailRibbonRules.Lay on a derived shape that flares to the station's keep-clear ring.
+// The runouts of one station overlap into one groomed base. Nothing is saved: the shape follows trail, station and obstacles at every build.
+// A width never exceeds 2 x FoldShare x the local bend radius, so no row folds over its neighbor.
 // Pure: System + Unity.Mathematics. Linked into tests/TrailBatch (TB-BA*).
+// Engine notes: EngineNotes/BaseApronRules.md
 
 using System;
 using System.Collections.Generic;

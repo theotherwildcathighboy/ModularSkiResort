@@ -1,15 +1,11 @@
 /*
  * src/hub/RunList.tsx - one run row of the Runs view (RunLine) and the list header (RunHeader).
- * Row `div.runRow` (fixed 1.9 em): [fly part | toggles | pen]. The fly part leads with the state dot (RunDot).
- * The toggles are three glyph buttons (groomed, snowmaking, night lights; rowToggles), always shown, siblings of the fly part (never nested).
- * The tooltip is the name, the state and the problems (P17); the stats are the picked trail's detail (TrailStats, RunPropControls). A cat track's trash lives in the
- * context area once the track is picked (TrashButton in parts.tsx; a trail's too). The pen is a
- * sibling Button, never nested. While a row renames, the fly part is a plain div
- * with RenameField (an <input> is never inside a <button>).
- * Mouse enter sends hoverRun through hubState.sendHoverRun (dedup). Click -> onPick (every Button FOCUS_DISABLED, as in all of the hub: rule R15).
- * Number columns carry the useNumberSamples widths (no jitter).
+ * Row `div.runRow` (fixed 1.9 em): [fly part | toggles | pen]; the toggles and the pen are sibling Buttons, never nested in the fly part.
+ * While a row renames, the fly part is a plain div with RenameField (an <input> is never inside a <button>).
+ * Every Button passes FOCUS_DISABLED (rule R15). Number columns carry the useNumberSamples widths (no jitter).
  * RunLine is memoized on every prop and every RunRow / RunLive field (hubRules.sameFields).
- * Width (Overpass advances): name room 167 / 201 / 224 rem at 100 / 130 / 150 % text. The ellipsis is the net. The full name is tooltip line 1.
+ * Name room (Overpass advances): 167 / 201 / 224 rem at 100 / 130 / 150 % text; the ellipsis is the net, the full name is tooltip line 1.
+ * Engine notes: EngineNotes/RunList.tsx.md
  */
 import { memo } from "react";
 import { Unit } from "cs2/l10n";
@@ -62,7 +58,7 @@ function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: 
   const imperial = units.depthImperial;   // snow depth in cm or inches (Options > Weather)
   let openLine: string | JSX.Element | null = null;
   // A trail a hazard keeps shut never reads "Open": its snow line says "Snow", and the hazard line below says why.
-  // Contract 94: so does a trail the player closed (RunRow.closed), with the Closed line below
+  // So does a trail the player closed (RunRow.closed), with the Closed line below
   const shut = (!!live && live.hazard !== RUN_HAZARD.None) || !!row.closed;
   if (!row.bound) openLine = t(HUB_LOC.runOpenNone);
   else if (!gating) openLine = t(HUB_LOC.runOpenGating);
@@ -202,7 +198,7 @@ export function featureTip(t: Translate, what: "guns" | "lights", catTrack: bool
  *  nothing in this season (the on-but-idle look; the tooltip's last line says why). */
 interface RowToggle { key: "groomed" | "guns" | "lights"; on: boolean | null; idle: boolean; lines: string[]; onSet: (on: boolean) => void }
 
-/** The three toggles of a row (pure on the row: hubRules-free so it reads RunRow directly). A trail (contract 70): Groomed on a groomed or
+/** The three toggles of a row (pure on the row: hubRules-free so it reads RunRow directly). A trail: Groomed on a groomed or
  *  natural trail, Snowmaking and Night lights on a groomed trail or a cat track. A 1.0.x run area: Groomed (not a cat track); its snow gun and
  *  light spacings are the detail's sliders, so those two show their state and do not click here. */
 export function rowToggles(row: RunRow, t: Translate, offSeason = false, gunWhy: number = RUN_GUN_WHY.None): RowToggle[] {
@@ -265,7 +261,7 @@ function TrailToggles({ row, t, offSeason, gunWhy }: { row: RunRow; t: Translate
   );
 }
 
-/** The run's state as a mark only where it says something. Open = no mark (critic: eleven identical white dots carried no
+/** The run's state as a mark only where it says something. Open = no mark (eleven identical white dots carry no
 *  information; open is the normal state, the row reads at full strength). Partly open (patchy) = half-filled in the caution color (icon
 *  scheme: the patchy icon of hub text, shape and color). Closed = a ring (the row dims too). Not linked = an empty slot of the same width.
 *  The word is tooltip line 3. */
@@ -277,7 +273,7 @@ function RunDot({ state, hazard }: { state: number; hazard: number }): JSX.Eleme
   return <div className={cx(styles.liftDot, cls)} />;
 }
 
-/** (critic: "unlabeled icon columns"): the key to the rows' toggle columns, in their order: each glyph with the dock's word. */
+/** The key to the rows' toggle columns (no unlabeled icon columns), in their order: each glyph with the dock's word. */
 export function ToggleLegend({ t }: { t: Translate }): JSX.Element {
   const items: ReadonlyArray<["groomed" | "guns" | "lights", LocEntry]> =
     [["groomed", HUB_LOC.runPropsGroomed], ["guns", HUB_LOC.runPropsGuns], ["lights", HUB_LOC.runPropsLights]];
@@ -296,9 +292,9 @@ export function ToggleLegend({ t }: { t: Translate }): JSX.Element {
 function RunLineImpl(p: RunLineProps): JSX.Element {
   const { row, live, t, samples, focused, renaming, offSeason, onPick, onPen, onRename, onRenameClose } = p;
   const typeName = isRunKind(row.kind) ? t(runFeaturesEntry(row.kind, row.gunSpacingM, row.lightSpacingM)) : "";
-  const name = trailLabel(row.number, row.name || typeName);   // contract 87: "12 Falcon Plunge" (number 0 = the name alone)
+  const name = trailLabel(row.number, row.name || typeName);   // "12 Falcon Plunge" (number 0 = the name alone)
   const units = useUnits();   // the tooltip's area, slopes and snow depth (Options > Lengths and elevation, Slope, Weather)
-  // Contract 94: a trail the player closed reads Closed (the ring, the row dimmed) whatever its snow says
+  // A trail the player closed reads Closed (the ring, the row dimmed) whatever its snow says
   const state = row.closed ? OPEN_STATE.Closed : live ? live.openState : OPEN_STATE.None;
   const hazard = live ? live.hazard : RUN_HAZARD.None;
   const twelve = useTwelveHour();

@@ -1,4 +1,4 @@
-# engine-contract-check.ps1 - the engine internals the mod's meaning stands on, as (file, regex) pairs (R-5, DECISIONS 369).
+# engine-contract-check.ps1 - the engine internals the mod's meaning stands on, as (file, regex) pairs (R-5).
 # Its sibling tools/game-surface-check.js freezes the shape (types, field layouts, enum numbers, anchors, prefab fields, reading list).
 # These rows pin the behavior a shape cannot show. Both run on patch day, docs/PIPELINE.md section 7.
 #

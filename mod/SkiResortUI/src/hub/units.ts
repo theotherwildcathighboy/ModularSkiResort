@@ -1,17 +1,10 @@
 /*
- * src/hub/units.ts - the hub's display layer for slopes, units and run grading. The C# twin is
- * mod/SkiResortMod/Systems/DisplayUnits.cs: the same factors and rules (test-hub-rules.js T60 and ResortBatch DU-* pin both).
- * - Slopes: degrees with one decimal (vanilla Unit.Angle drops a trailing .0). Data stays in grade / percent; convert at display only.
- * - Units: the mod's Options, each with Auto = the game's setting, resolved in C# and read here from the binding displayUnits (UNITS
- *   bits, unpackUnits): Lengths and elevation (length, height, area, earthwork, line speed), Weather (temperature, snow depth), Slope
- *   (degrees or percent). Lengths, heights, areas and temperatures still go through vanilla's formatter (Unit.Length / Height / Area /
- *   Temperature), given the chosen unit system (unitSettingsFor, parts.tsx unitLoc). What vanilla has no format for (hectares, line speed,
- *   snow depth) converts here, with a metric and an imperial locale entry each.
- * - Grading: North American or European names, markers and icons (GRADE_SCHEME, binding gradeScheme). Display only. A European variant
- *   of a text is the same key + "@EU" (EU_SUFFIX) in LocaleEN.cs and in hubText.ts EU_TEXT; schemeEntry picks it. The European scheme
- *   has its own limits on the crux grade (euClassOf): green, blue, red, black piste, ski route. Green and blue are one
- *   band (SlopeBand Green), so they score the same.
+ * src/hub/units.ts - the hub's display layer for slopes, units and run grading. Its C# twin is mod/SkiResortMod/Systems/DisplayUnits.cs:
+ * keep the same factors and rules in both (test-hub-rules.js T60 and ResortBatch DU-* pin both).
+ * Data stays in grade / percent and metric; convert at display only. The unit choice is resolved in C# (binding displayUnits).
+ * Grading is display only: a European text is the same key + "@EU" (EU_SUFFIX) in LocaleEN.cs and hubText.ts EU_TEXT.
  * Pure: values only from ../bindings (no cs2/*), so test-hub-rules.js runs it under node.
+ * Engine notes: EngineNotes/units.ts.md
  */
 import { BAND, GRADE_SCHEME, UNITS } from "../bindings";
 import type { LocEntry } from "../l10n";

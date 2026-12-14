@@ -1,20 +1,12 @@
 /*
- * src/hub/iconText.tsx - renders hub text with icon tags (icon scheme, hub contract 40).
- * Scope: icons only in structured lines (the receipt's missing lines, counts), defining marks, and lists of run ratings. Prose stays words.
- * Three layouts, by risk:
- * - line (IconText `line`, MissingLine, the legend rows): ONE flex row that never wraps: text boxes and fixed-size <img> items. Proven
- *   Gameface primitives only (the rows already mix <img> and text boxes).
- * - hanging mark (`<mark:NAME>` at the start of the text or of a sentence): a flex row [icon | text box that wraps]. No inline layout.
- * - paragraph with icons (`<icon:NAME>` inside a wrapping sentence): `<p cohinline>`, the vanilla FormattedText path (installed
- *   index.js@647337). Unproven inside a cs2/ui Tooltip portal: hubIcons.ts iconMode() switches it off (spike S0), and the sentence then shows
- *   its word form, which is today's text.
+ * src/hub/iconText.tsx - renders hub text with icon tags. Icons only in structured lines, defining marks and run-rating lists; prose stays words.
+ * Three layouts, by risk: line (one nowrap flex row), hanging mark (`<mark:NAME>`: [icon | wrapping text box]) and paragraph with icons
+ * (`<icon:NAME>` in `<p cohinline>`, switched off where hubIcons.ts iconMode() says so).
  * Glue rule: a tag and the next word or punctuation sit in one nowrap span, so an icon never starts a line alone.
- * NBSP rescue (inline only, hubRules iconInlinePieces): Gameface drops the leading ASCII space of a text run after an inline element, so
- * that space is rendered as U+00A0 (inside a glue run) or moved to the end of the glue run before it. Strings stay ASCII.
- * Number and unit (hubRules unitNbsp): the shown text has U+00A0 between a number and its unit ("376 m"), in every mode.
+ * Gameface drops the leading ASCII space of a text run after an inline element: hubRules iconInlinePieces makes it U+00A0. Strings stay ASCII.
  * Fallback to the word: an unknown NAME (reported once), an image that fails to load, iconMode "words", and every renderString use.
- * IconText carries renderString (the word form) and propsAreEqual, so it may be a <LocText> argument (check-bundle R19), and iconKeySource,
- * so the tooltip key (iconKey.tsx, added by parts.tsx Tip) finds it in a tooltip body.
+ * IconText carries renderString and propsAreEqual (a <LocText> argument, check-bundle R19) and iconKeySource (the tooltip key, iconKey.tsx).
+ * Engine notes: EngineNotes/iconText.tsx.md
  */
 import { Fragment } from "react";
 import { useValue } from "cs2/api";

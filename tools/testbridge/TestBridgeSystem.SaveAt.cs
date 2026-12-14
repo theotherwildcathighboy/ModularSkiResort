@@ -1,4 +1,4 @@
-// T327: save the city at the instant a condition holds, so a reload can prove what a save mid-event keeps (T317 step 5: gliders in transit).
+// Save the city at the instant a condition holds, so a reload can prove what a save mid-event keeps (T317 step 5: gliders in transit).
 // Dev bridge code, never player code. The menu route (`__dsave`) takes seconds of UI clicks and the sim runs on meanwhile; this op polls
 // from OnUpdate and calls the game's own save (GameManager.Save, the call MenuUISystem.SaveGame / QuickSave make, MenuUISystem.cs:902-922
 // and :960-980) in the frame the condition is met, with the sim paused first.

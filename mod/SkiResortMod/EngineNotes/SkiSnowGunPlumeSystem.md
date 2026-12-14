@@ -75,3 +75,16 @@ writes only on a flip or a lease renewal.
 - The house one-shot "!!!" catch that disables the system for the load.
 
 The run rows of the catalog carry the guns clause (SkiRunCatalogSystem.SnowClause).
+
+## Trail guns, the look and the cap
+
+A trail's gun follows its own 10 m segment (`TrailSnowSystem.GunsMakingAt`: making snow now), not one flag per run. A segment stops when
+its own depth reaches the stop, so a deep top stops while a thin run-out keeps going. A gun farther than the trail's half width plus
+`TrailSnowRules.GunReachM` from its spine makes no snow for that trail and shows no plume.
+
+The plume's look (scale, intensity, and a pitch toward the gun's aim) is written onto the plume rows of the gun prefabs at every load
+(`WriteLook`).
+
+The effect shows at most `PlumeMaxCount` instances. When more guns want a plume, the guns nearest the camera keep it and the rest wait.
+The choice is made again every pass, so the cap never drops the guns in view. A [cap] line is written once per load when the guns exceed
+the effect's `m_MaxCount`.

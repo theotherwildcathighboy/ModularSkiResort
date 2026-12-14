@@ -1,6 +1,6 @@
 /*
- * tools/check-us-english.js - US English in every player-facing text (T130, 2026-10-20, field test note 18, "remove ALL British
- * English, here and everywhere", the owner is American, DECISIONS 350). Written for this repo (all rights reserved, see LICENSE). Reads only. Writes nothing.
+ * tools/check-us-english.js - US English in every player-facing text (field test note 18, "remove ALL British
+ * English, here and everywhere", the owner is American). Written for this repo (all rights reserved, see LICENSE). Reads only. Writes nothing.
  *
  * Scans the text a player can read:
  *   - mod/SkiResortMod/LocaleEN.cs and mod/SkiResortMod/Settings/LocaleEN.cs: every string literal outside a // comment.
@@ -9,9 +9,9 @@
  *     something a player opens and posts).
  *   - docs-site/src/content/**.md(x): the prose. Code fences are skipped. LOCK regions are scanned too. A hit there is reported for
  *     the owner and never edited by an agent (CLAUDE.md docs-site rule).
- * T130 part 2 (2026-10-20) adds the text a developer reads:
+ * T130 part 2 adds the text a developer reads:
  *   - the comments and docstrings of every .cs .ts .tsx .js .scss .py .ps1 .sh file under mod/, tests/, tools/, assets/blender, docs/,
- *     and the <!-- comments --> of every .svg there (the hub icons, DECISIONS 620).
+ *     and the <!-- comments --> of every .svg there (the hub icons).
  *   - the prose of every .md under docs/ (not docs/archive/), README / release / .claude / assets notes, code fences included.
  *   In comments and prose a token is NOT checked in these cases:
  *   - It is an identifier or a path. It holds _ or a digit or an inner capital (colour_set, GladeOutlineColour),
@@ -22,9 +22,9 @@
  *   tools/loop-identity/baseline-* (a frozen copy of an old source file), and the PENDING files below.
  * FAILS (exit 1) on a word of BRITISH below, matched case-insensitively at a word start. ALLOW holds the proper names that contain one
  * (another mod's or a vanilla name). Prints "file:line: word -> us" per hit.
- *   T130 part 3 (2026-10-24): the string literals of every .cs under mod/ tests/ tools/ (log lines, DUMP rows, warnings, assert messages),
+ *   The string literals of every .cs under mod/ tests/ tools/ (log lines, DUMP rows, warnings, assert messages),
  *   not only the ones inside a Log call. CS_LITERAL_ALLOW lists the few intentional ones. --cs-counts prints the count per file.
- *   T130 part 4 (2026-10-24): the string literals of every .py under assets/blender (print / log / assert / raise messages, report and manifest
+ *   The string literals of every .py under assets/blender (print / log / assert / raise messages, report and manifest
  *   text, section 8). tests/data is skipped, and docstrings are section 5's. A token with _ or a digit or an inner capital (colour_set), a path,
  *   an attribute (Mark.centre) or a call written with empty parentheses (storey()) is a code name, not prose. A literal that is a data key
  *   spelled the British way (the "centre" key of the frame records) goes in PY_LITERAL_ALLOW, with its reason. --py-counts prints the count per file.
@@ -100,7 +100,7 @@ function csLiterals(line) {
   while ((m = re.exec(line))) out.push(m[1]);
   return out;
 }
-/** Every C# string literal of `text` as {text, line}: regular, $"" (the {holes} blanked: they are code), verbatim @"", raw """. Comments and 'c' literals are skipped (T130 part 3). */
+/** Every C# string literal of `text` as {text, line}: regular, $"" (the {holes} blanked: they are code), verbatim @"", raw """. Comments and 'c' literals are skipped. */
 function csStrings(text){
   const out=[],n=text.length;let i=0,line=1;
   const nl=(a,b)=>{for(let k=a;k<b;k++)if(text[k]==="\n")line++;};
@@ -224,7 +224,7 @@ function walk(dir, pred, acc) {
   return acc;
 }
 
-// ---- comments and prose (T130 part 2) -------------------------------------------------------------------------------------------
+// ---- comments and prose -------------------------------------------------------------------------------------------
 /** Offsets {s, e} of every comment (and, for Python, every bare-string docstring) in `text`. cs = C# string forms, rx = JS regex literals. */
 function lexC(text, cs, rx) {
   const R = [], n = text.length; let i = 0;
@@ -482,7 +482,7 @@ if (fs.existsSync(docsDir)) {
   }
 }
 
-// 5. comments and docstrings of the source (T130 part 2)
+// 5. comments and docstrings of the source
 const pending = new Set(PENDING);
 let pendingSeen = 0;
 const SRC_EXT = /\.(cs|tsx?|jsx?|mjs|cjs|scss|css|py|ps1|sh|svg)$/i;
@@ -516,7 +516,7 @@ for (const f of mdFiles) {
   fs.readFileSync(f, "utf8").split(/\r?\n/).forEach((l, i) => { scanned++; add(f, i + 1, proseHits(l)); });
 }
 
-// 7. every C# string literal of the mod and the test hosts: log lines, DUMP text, warnings, assert messages (T130 part 3, 2026-10-24).
+// 7. every C# string literal of the mod and the test hosts: log lines, DUMP text, warnings, assert messages.
 // CS_LITERAL_ALLOW: literals that are British ON PURPOSE (a test's own fixture list of the words it forbids, or a JSON key the data file
 // spells that way): file -> exact literal texts. Add an entry only with a reason beside it.
 const CS_LITERAL_ALLOW = {
@@ -538,7 +538,7 @@ for (const f of walkSrc(ROOT, (p) => /\.cs$/i.test(p), []).filter((p) => /^(mod|
 if (process.argv.includes("--cs-counts")) for (const [k, v] of Object.entries(csCounts)) console.log(`cs-literals ${v}  ${k}`);
 
 // 8. every Python string literal of the Blender generators and their tests: print / log / assert messages, report and manifest text
-// (T130 part 4, 2026-10-24). Docstrings are bare-string statements: section 5 already reads those. The scan skips tests/data (frozen copies).
+//. Docstrings are bare-string statements: section 5 already reads those. The scan skips tests/data (frozen copies).
 // PY_LITERAL_ALLOW: literals that are British ON PURPOSE, file -> exact literal texts. Add an entry only with a reason beside it.
 const PY_LITERAL_ALLOW = {
   "*": ["centre"], // dict key of the frames / plate / wheel / door records that manifests, tests and tower-number-plates.json read

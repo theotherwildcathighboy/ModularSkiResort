@@ -37,3 +37,13 @@ idiom: an outfit is a seed and the `Cold` flag. The mod never writes `MeshGroup`
 
 One `Riders [outfits]` line per load with the warm pool of each human prefab. One line for the first dressed skier of a load. An
 EXCEPTION line switches only the outfits off for the load. A vanilla enum or constant that moved (`MirrorDrift`) does the same.
+
+## Intake and adoption paths
+
+Every intake path seats through `Board`: the arrival intercept, the family take, the outing take and the patroller. `Board` dresses
+first, so the outfit changes out of sight. The adoption paths dress too, with `BatchesUpdated` added by this partial. They cover a skier from a
+save made without outfits, and a skier on a run or a boot walk at the load. They also cover a skier who comes off a ski carrier into a
+line (`Adopted`).
+
+The creature keeps the outfit until it despawns. Without the mod it keeps it the same way. The outfit tables (one per human prefab) are
+built on the loading screen (`OnGameLoadingComplete`).

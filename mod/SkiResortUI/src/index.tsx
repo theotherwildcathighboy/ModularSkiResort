@@ -56,7 +56,7 @@ function SkiBusCardRoot(): JSX.Element {
   );
 }
 
-/** "Game": the merge card (contract 35), beside the game's panel for a building that is or could be merged. */
+/** "Game": the merge card, beside the game's panel for a building that is or could be merged. */
 function SkiMergeCardRoot(): JSX.Element {
   return (
     <ErrorBoundary where="mergeCard">
@@ -65,7 +65,7 @@ function SkiMergeCardRoot(): JSX.Element {
   );
 }
 
-/** "Game": the snow report card (contract 48), beside the game's panel for a selected Welcome Sign. */
+/** "Game": the snow report card, beside the game's panel for a selected Welcome Sign. */
 function SkiSnowCardRoot(): JSX.Element {
   return (
     <ErrorBoundary where="snowCard">

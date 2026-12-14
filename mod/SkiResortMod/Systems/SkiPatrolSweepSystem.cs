@@ -1,15 +1,11 @@
 // The ski patrol sweep at closing: at each ski area's closing, the citizens who work its patrol jobs ride up behind the last skier and
-// ski the last run down each open trail. Pure rules: PatrolSweepRules.cs (tests/LiftBatch PS-*). Custody: SkiRiderSystem.Patrol.cs (the
-// line), SkiCarrierSystem.Patrol.cs (the trail). Engine notes: EngineNotes/SkiPatrolSweepSystem.md
+// ski the last run down each open trail. Pure rules: PatrolSweepRules.cs. Custody: SkiRiderSystem.Patrol.cs (the line),
+// SkiCarrierSystem.Patrol.cs (the trail). Nothing is saved: a load forgets the day (an adopted patroller is a plain non-day rider).
 // Phase: Modification4B, BEFORE SkiRiderSystem (Mod.cs): the line seat (Board) is the custody core's structural write and lands in the
-// phase of the arrival intercept. Main thread, EntityManager, one pass per PassFrames simulation frames, at most ONE structural write
-// per pass (a clock-out or a take). The pass cost is measured; passes over PassBudgetMs are counted ([sweep] line, `patrol read`).
-// Nothing is saved: a load forgets the day (an adopted patroller is a plain non-day rider).
-// LOG DISCIPLINE: "Patrol" lines: armed per load, one [plan] line per area and day at the roster (it is not held), one [call] line per
-// area and day (or the reason there is none), one [patroller] line per patroller and day, one [sweep] summary per area and day, an
-// EXCEPTION line that stops the system for the load. The day's [replace], [late roster] and [patroller] lines written before its [call]
-// line (which waits for the day's last send) are held and follow it (AreaLog); held lines are never lost (the summary or the reset writes
-// them with a note).
+// phase of the arrival intercept. Main thread, one pass per PassFrames, at most ONE structural write per pass, slow passes counted.
+// LOG DISCIPLINE: "Patrol" lines per area and day, armed per load, an EXCEPTION line that stops the system for the load; lines written
+// before the day's [call] are held and follow it (AreaLog), and held lines are never lost.
+// Engine notes: EngineNotes/SkiPatrolSweepSystem.md
 
 using System;
 using System.Collections.Generic;

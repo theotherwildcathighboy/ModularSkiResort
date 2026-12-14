@@ -1,12 +1,10 @@
 // ClipLabelRules: the label of a vanilla AnimationClip buffer element, the part SkiStance's boarder relabel changes. Pure (no Game types:
 // the enums as ints), host-tested (tests/LiftBatch PeopleTests, people/ST-LABEL).
-// The element (Game.Prefabs.AnimationClip) mixes two kinds of fields:
-//   label     m_Type, m_Activity, m_VariationIndex / m_VariationCount, m_PropVariationIndex / m_PropVariationCount, m_Playback: what the
-//             passenger path's FindAnimationClip matches (ObjectInterpolateSystem.cs:4711-4748, decompile 1.7.0f1).
-//   live      m_InfoIndex (the renderer's slot of the loaded clip: AnimatedSystem.LoadAnimation writes it, :1490, and a game session never
-//             unloads it again, :1620-1680), m_ClipState and the clip's numbers.
-// A relabel and its restore write the label on the live element and nothing else. Writing back a whole element saved earlier puts a stale
-// m_InfoIndex (-1) over a clip the renderer counts as loaded: the snowboarder T-pose (SkiStance header).
+// The label is m_Type, m_Activity, m_VariationIndex / Count, m_PropVariationIndex / Count and m_Playback: what the passenger path's
+// FindAnimationClip matches (ObjectInterpolateSystem.cs:4711-4748, decompile 1.7.0f1). The rest is live: m_InfoIndex (the renderer's
+// slot of the loaded clip, AnimatedSystem.LoadAnimation :1490, never unloaded in a game session :1620-1680), m_ClipState, the numbers.
+// A relabel and its restore write the label on the live element and nothing else: a whole element written back puts a stale
+// m_InfoIndex (-1) over a clip the renderer counts as loaded, and boarders show a T-pose (EngineNotes/SkiStance.md).
 
 namespace SkiResortMod.Systems
 {

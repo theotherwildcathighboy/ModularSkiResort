@@ -1,4 +1,4 @@
-// SkiResortHubUISystem, the lodge seats binding (contract 80; 82 added lunchLink / lunches / lunchOn from the lunch break).
+// SkiResortHubUISystem, the lodge seats binding (82 added lunchLink / lunches / lunchOn from the lunch break).
 //   `lodgeSeats` (bindings.ts LodgeSeatRow): every active own lodge of every area (road lodges and roadless ones; merged buildings are not
 //            listed), its seats and the people inside as vanilla counts them (the info panel's Park visitors row), the skiers at lunch among
 //            them, the fullest moment of the ledger day and the park visitor counter's visitors per month. The numbers come from the existing
@@ -20,7 +20,7 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiResortHubUISystem
     {
-        private readonly ArrayPush m_LodgeSeatsPush = new ArrayPush("lodgeSeats");   // contract 80
+        private readonly ArrayPush m_LodgeSeatsPush = new ArrayPush("lodgeSeats");
         private RawValueBinding m_LodgeSeats;
         private SkiDayLunchShareSystem m_Lunch;
         private List<LodgeSeatRowData> m_LodgeSeatRows = new List<LodgeSeatRowData>(8);

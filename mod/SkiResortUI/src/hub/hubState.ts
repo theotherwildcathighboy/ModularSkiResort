@@ -30,7 +30,7 @@ export const reshapeRun$ = bindLocalValue<Entity>(NULL_ENTITY);
  *  editLift; this local only lights the button. */
 export const editLift$ = bindLocalValue<string>("");
 
-/** The views under the tiles. Contract 95: Buildings joins the object views (Trails, Lifts, Buildings), before the
+/** The views under the tiles. Buildings joins the object views (Trails, Lifts, Buildings), before the
  *  metric ones. */
 export type HubView = "overview" | "runs" | "lifts" | "buildings" | "guests" | "money" | "history";
 
@@ -96,7 +96,7 @@ export const folds$ = bindLocalValue<Readonly<Record<string, string>>>({});
 export const FOLD_DEFAULT: Readonly<Record<string, string>> = { overview: "terrain" };
 export const areaListOpen$ = bindLocalValue<boolean>(false);
 export const problemsOpen$ = bindLocalValue<boolean>(false);
-/** Contract 51: the Overview shows the Sync card instead of its sections (SyncCard.tsx). An area switch or a view switch closes it. */
+/** The Overview shows the Sync card instead of its sections (SyncCard.tsx). An area switch or a view switch closes it. */
 export const syncCardOpen$ = bindLocalValue<boolean>(false);
 
 export const foldLast$ = bindLocalValue<string>("");
@@ -144,7 +144,7 @@ export const NO_FOCUS: FocusedRow = { kind: "none", entity: NULL_ENTITY, top: NU
 
 export const focused$ = bindLocalValue<FocusedRow>(NO_FOCUS);
 
-/** Contract 98 (r112): a world click on a trail. The Trails view with that trail picked, as a click on its row picks it, but the camera
+/** A world click on a trail. The Trails view with that trail picked, as a click on its row picks it, but the camera
  *  stays (no focusRun). The cards that take the place of the view close. HubPanel keeps a picked run that runs$ does not hold yet (the
  *  list is pushed only while the panel is open). */
 export function applyWorldPick(pick: WorldPick): void {

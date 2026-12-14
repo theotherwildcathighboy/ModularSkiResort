@@ -1,6 +1,6 @@
 // Generic build helpers for player-like city building through the bridge `tool` op + real clicks (citybuilder round).
 // __net(prefab, pts): a straight net (road, pipe, power line) through the points, one click per point, Esc at the end.
-// r42: __net and __put refuse while `pointer hold` is on (see __heldRefusal). Refuse, not release: a release would drop the held pixel and
+// __net and __put refuse while `pointer hold` is on (see __heldRefusal). Refuse, not release: a release would drop the held pixel and
 // its deadline that the test chose, and the clicks of both helpers are real input that needs the window focus the hold stands in for.
 window.__heldRefusal = async (what) => {
   const p = JSON.parse(await __cmd({ op: "pointer" }));

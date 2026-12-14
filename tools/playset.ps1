@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Playsets through the game's own Paradox SDK (bridge op `playset`, T221). Needs the game RUNNING with the test bridge READY: the SDK
+  Playsets through the game's own Paradox SDK (bridge op `playset`). Needs the game RUNNING with the test bridge READY: the SDK
   context only exists inside the game. This script never reads or writes playset_config.json.
 
 .DESCRIPTION

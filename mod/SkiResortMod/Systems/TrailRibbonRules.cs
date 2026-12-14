@@ -1,12 +1,6 @@
 // The trail ribbon's layout and textures. Pure (Unity.Mathematics only), so tests/TrailBatch lays ribbons and writes the texture previews
 // headless (TB-R*). TrailRibbonSystem samples the terrain under the plan (a Burst job) and turns it into a mesh with one submesh per surface.
-// Geometry: rows every RowStepM along the spine, columns across the full width; each vertex is lifted straight up over the terrain. Each cell
-// has one opaque base surface (Groomed or Natural, or Debris under a slide); chop (Packed) and ice are patches cut out of it along the
-// state field's band lines (StateValue), never per 10 m segment. The drawn outline is a smooth field clipped per cell, never a cell
-// staircase. A joined end (JoinOf / RibbonEnd) runs square into its neighbor; a free end dissolves into patches (FrayField).
-// A slide's scoured bed is the fourth surface (the Debris slot; AvalancheLookRules, SkiTrailHazard's span passed to Lay as <debris>).
-// The crown and the debris pile are separate relief objects.
-// DebrisJitter, DebrisLiftMinM / DebrisLiftMaxM and DebrisGapDistance are from an earlier debris look and have no caller.
+// Each cell has one opaque base surface; chop and ice are patches cut along the state field's band lines, never per 10 m segment.
 // Engine notes: EngineNotes/TrailRibbonRules.md
 
 using System;
@@ -147,14 +141,14 @@ namespace SkiResortMod.Systems
         public const float JoinInsetTaperM = 8f;         // the wall inset grows from 0 at a joined end over this
         public const float JoinWinM = 0.02f;             // a winning end rises this far over the neighbor's top in its corridor
         public const float JoinYieldLiftM = 0.04f;       // a yielding end sinks to this in the neighbor's corridor (under its edge lift)
-        // ---- unjoined ends (r110): the last EndFrayM dissolve into patches like thin snow (no round blob)
+        // ---- unjoined ends: the last EndFrayM dissolve into patches like thin snow (no round blob)
         public const float EndFrayM = 9f, EndFrayCoverMin = 0.3f, EndFrayNoiseScale = 2f;
         // ---- the skirt: an apron out and down, lit like the top
         public const float SkirtOutM = 1.0f;           // a 19 degree shoulder; under half a meter the fold reads as a curb
         public const float TileM = 11.2f;              // two groomer passes of 5.6 m
         public const float NaturalTileScale = 0.25f;   // natural snow and chop tile 4 x TileM (44.8 m): no visible repeat from 50-300 m
         public const float GroovePitchM = 0.35f;
-        /// <summary>The snow albedo (LINEAR) that renders like vanilla's terrain snow in the same light. Measured on playtest
+        /// <summary>The snow albedo (LINEAR) that renders like vanilla's terrain snow in the same light. Measured on in-game
         /// shots (box means): the old ribbon showed R:G:B 1.03:1.03:1, vanilla snow 0.88-0.96:0.98-1.0:1 at about the
         /// same brightness. Every snow surface's texture mean is this (the corduroy's grooves and the chop shade around it). The
         /// bridge check measures the ribbon against vanilla and tunes this one value.</summary>
@@ -486,7 +480,7 @@ namespace SkiResortMod.Systems
         public static float IceNoise(float atM, float offM, uint seed) => TurnedNoise(atM, offM, -StateNoiseTurnRad, seed ^ 0x1CE5u);
 
         /// <summary>The thin-snow noise read on a lattice turned <paramref name="turnRad"/> against (along, across): the stretch above is
-        /// applied first, so a patch is long along the fall line but its sides follow no lattice row (r144).</summary>
+        /// applied first, so a patch is long along the fall line but its sides follow no lattice row.</summary>
         public static float TurnedNoise(float aM, float bM, float turnRad, uint seed)
         {
             math.sincos(turnRad, out float sn, out float cs);
@@ -1845,7 +1839,7 @@ namespace SkiResortMod.Systems
         public const int LookWearSteps = 5;   // the chop share in fifths: a ski day rebuilds a trail about five times (LookRebuildS apart at least)
         public const float LookLiftStepM = 0.03f;
 
-        /// <summary>A key of what the ribbon DRAWS from the model (critic item 1: the model's own LookKey moves at every 5 cm of depth on
+        /// <summary>A key of what the ribbon DRAWS from the model (the model's own LookKey moves at every 5 cm of depth on
         /// any segment, so a trail under running guns rebuilt every MinRebuildS): per segment its surface (bare, icy, groomed, packed, from
         /// SegmentOf), its patchy cover in LookCoverSteps and its depth lift in LookLiftStepM. Deeper than PatchyFullM + the lift cap the
         /// ribbon draws the same, so the key stops moving.</summary>
@@ -1951,7 +1945,7 @@ namespace SkiResortMod.Systems
                 for (int x = 0; x < size; x++)
                 {
                     float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
-                    float pass = 1f + PassOf(u * TileM);   // two passes across the tile, soft steps and an overlap seam (r124)
+                    float pass = 1f + PassOf(u * TileM);   // two passes across the tile, soft steps and an overlap seam
                     float groove = 0.5f + 0.5f * math.sin(u * grooves * 2f * math.PI);
                     float g = 1f - 0.03f * (1f - groove);
                     float n = 1f + 0.01f * (math.sin(v * 2f * math.PI * 3f + u * 2f * math.PI) + math.sin(v * 2f * math.PI * 7f));   // whole cycles: tiles

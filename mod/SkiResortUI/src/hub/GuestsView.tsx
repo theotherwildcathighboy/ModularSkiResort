@@ -1,14 +1,10 @@
 /*
- * src/hub/GuestsView.tsx - the Guests view. It shows arrivals this month and last month, the game-formula tourist estimate, and the notes
- * on what is counted and what tickets do. Two bars share one scale (hubRules.guestBarScale, integer flex-grow via guestBarParts).
- * The table is three Folds (Lodges, Sent, Tickets). Their populations differ by design. The view uses fixed slots only (StableWidth cells,
- * fixed-height note slots), so a state change moves nothing. Last month is never a fake 0 (hubRules.lastMonthMark):
- * "full" = a whole month, "partial" = counted since the load, "none" = -1 shown as "–".
- * the per-lodge seat and car space rows moved into each lodge's fold of the Buildings view. Under the
- * folds the view keeps the area's totals only: "Lodge seats" (the people inside of the seats over the active own lodges, lodgeSeats$) and "Car
- * spaces" (the area's spaces, each counted once, lodgeParking$). Each line shows while the area has a row of its kind.
+ * src/hub/GuestsView.tsx - the Guests view: arrivals this month and last month, the game-formula tourist estimate, and the notes on
+ * what is counted. Fixed slots only (StableWidth cells, fixed-height note slots), so a state change moves nothing.
+ * Last month is never a fake 0 (hubRules.lastMonthMark): "full" = a whole month, "partial" = counted since the load, "none" = "–".
  * Panel file: subscribes resorts$, selectedResort$, resortLive$, city$, lodgeParking$, lodgeSeats$. SkierFolds (its own file) adds the
  * "Skiers today" and "Residents on skis" folds after the trips.
+ * Engine notes: EngineNotes/GuestsView.tsx.md
  */
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
@@ -96,7 +92,7 @@ function SkiDayLineText({ l, t, trip, tripName }: { l: ResortLive | null; t: Tra
     case "noLodge": return <>{t(HUB_LOC.skiDaysNoLodge)}</>;
     case "night": return <>{t(HUB_LOC.skiDaysNight)}</>;
     case "full": return <>{t(HUB_LOC.skiDaysFull)}</>;
-    // contract 92: avalanche debris on the area's road, with the street when C# knows it
+    // avalanche debris on the area's road, with the street when C# knows it
     case "cutOff": return l && l.cutOffRoad ? <LocText entry={HUB_FMT.skiDaysCutOff} args={{ ROAD: l.cutOffRoad }} /> : <>{t(HUB_LOC.skiDaysCutOffNoRoad)}</>;
     case "roomRuns": return <LocText entry={HUB_FMT.skiDaysRoomRuns} args={{ N }} />;
     case "roomLodges": return <LocText entry={HUB_FMT.skiDaysRoomLodges} args={{ N }} />;
@@ -154,7 +150,7 @@ function TripPlannerNoteText({ note, name, t }: { note: TripPlannerNote; name: s
   }
 }
 
-/* The area's car spaces, each counted once (contract 86: a lot near two lodges is not counted twice). It
+/* The area's car spaces, each counted once (a lot near two lodges is not counted twice). It
  * shows "–" while none is counted yet (areaSpaces -1). */
 function parkingTotal(rows: readonly LodgeParkingRow[]): JSX.Element | string {
   const known = rows.find((r) => r.areaSpaces >= 0);

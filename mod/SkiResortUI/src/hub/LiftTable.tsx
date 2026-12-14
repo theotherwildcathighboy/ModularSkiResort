@@ -1,18 +1,11 @@
 /*
  * src/hub/LiftTable.tsx - one lift of the Lifts view: a two-line row (LiftLine2).
- * Line 1 = [fly part | pen]. It holds the status mark, the name, and the status word in a StableWidth of the five LIFT_STATUS words,
- * so the name never moves. Line 2 is ONE inert nowrap text node from hubRules.liftLine2. It shows what the lift does for the resort
- * (skiers/h and runs served). The row's tooltip, one layer down, shows the length, rise and ride time.
- * line 2 ends with the lift's clock (hubRules.liftClock): "Closes HH:MM" while it takes riders (LiftRow.lastRideMin, C#'s posted
- * quarter hour), "Last ride HH:MM" once it closed for the night after rides today, "Opens 08:00" before the first chair; nothing while it
- * is stopped or closed for another reason. Right-aligned beside the text node, which keeps its ellipsis. A lift that runs without riders
- * keeps its capacity on line 2 in the warning tone (the why: its tooltip and the band's LiftNoRiders row).
- * LiftRow.powered is the raw LiftPower. `counted` follows the one predicate LiftServedRule.IsPowered.
- * Both arrive from C#, and the UI decides nothing. While renaming, the fly part is a plain div (an <input> is never inside a <button>).
- * hubRules.liftCostReason gives the "billed at 25 %" reason, and liftCostReducedEntry maps it. The row shows the rise with its sign
- * (it prints a negative rise and does not treat it as unknown). LiftLine2 memoizes on every prop and every LiftRow field (hubRules.sameFields).
- * The fly part and the pen pass focusKey={FOCUS_DISABLED}, like every hub control (rule R15). The hub is mouse-only and never takes
- * the game's key focus. (A focused row re-firing was a false positive of a test helper, not the row.)
+ * Line 1 holds the status word in a StableWidth of the five LIFT_STATUS words, so the name never moves. Line 2 is ONE inert nowrap text node.
+ * LiftRow.powered (the raw LiftPower) and `counted` (LiftServedRule.IsPowered) arrive from C#; the UI decides nothing.
+ * While renaming, the fly part is a plain div (an <input> is never inside a <button>).
+ * LiftLine2 memoizes on every prop and every LiftRow field (hubRules.sameFields).
+ * The fly part and the pen pass focusKey={FOCUS_DISABLED} (rule R15): the hub is mouse-only and never takes the game's key focus.
+ * Engine notes: EngineNotes/LiftTable.tsx.md
  */
 import { memo } from "react";
 import { Unit } from "cs2/l10n";

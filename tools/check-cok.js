@@ -1,5 +1,5 @@
 /*
- * tools/check-cok.js - the packaging check of docs/RELEASE-CHECKLIST.md section 7 (release-prep, 2026-10-22). Written for this repo (all rights reserved, see LICENSE). Reads only.
+ * tools/check-cok.js - the packaging check of docs/RELEASE-CHECKLIST.md section 7 (release-prep). Written for this repo (all rights reserved, see LICENSE). Reads only.
  *
  * Opens a Paradox Mods .cok (a plain ZIP: the game's own container, entries "<Name>.Prefab" and "<Name>.Prefab.cid" side by side) and checks it
  * against tools/shipped-prefabs.json, the frozen list of our hand-made prefabs:
@@ -85,7 +85,7 @@ function main() {
   if (extra.length > 20) console.log("EXTRA   ... " + (extra.length - 20) + " more");
 
   // Assets that no prefab references are not packed: the package step walks references from the prefabs (DependencyCollector.cs
-  // CollectPrefabReferences: AssetReference fields + UIIconField strings). The hub's Card icons (T210) are loaded by id from buildItems.ts only,
+  // CollectPrefabReferences: AssetReference fields + UIIconField strings). The hub's Card icons are loaded by id from buildItems.ts only,
   // so they must be checked here. Every id below must be the content of some "<asset>.cid" entry of the .cok.
   const cokIds = new Set();
   for (const n of zip.names) {
@@ -120,7 +120,7 @@ function main() {
   console.log("hub icon ids " + wanted.size + " (" + cardCount + " Card files in the mirror, " + hubIds + " assetdb ids in buildItems.ts), missing " + iconMissing);
   if (cardCount === 0 && fs.existsSync(iconDir) === false) console.log("WARN    no SkiResortIcons folder: icon check skipped");
 
-  // RENDER: every mesh a packed prefab draws must be in the .cok (test slot 15, 2026-12-08). The game's collector skips the Geometry and
+  // RENDER: every mesh a packed prefab draws must be in the .cok (test slot 15). The game's collector skips the Geometry and
   // Surfaces of RenderPrefab SUBCLASSES (NetPiecePrefab): it reads fields with GetFields(... NonPublic | FlattenHierarchy), which returns no
   // private field of a base class, and m_GeometryAsset / m_SurfaceAssets are private on RenderPrefab. Candidate 1 of slot 15 passed every
   // check above, then MeshSystem.GetMaterialIndex threw at the menu and the 1.0.5 load ended in 0xC0000005 (three SkiSnowShed PieceB meshes).

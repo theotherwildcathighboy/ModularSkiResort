@@ -1,10 +1,10 @@
-// SkiResortHubUISystem.TrailMapExport.cs - the trail map's "Save as picture" (contract 81).
+// SkiResortHubUISystem.TrailMapExport.cs - the trail map's "Save as picture".
 // Trigger trailMapExport(size, labels): size 0 Screen (the game window's size), 1 Poster (4096 x 2560 with the printed band); labels false =
 // the clean painting only. The hub hands PanoramaSystem.Export the map's trails and lifts (the same input as the Panorama view) and an
 // ExportOrder with every text in the player's language and units: the area's name, the file name template, the summit and base texts,
 // each trail's mark (the grading in use), and the band's facts (the frame's stats as mountainFacts / mapFrame count them, the map key,
 // the lift table). The painting and the file happen off the main frame (PanoramaSystem.Export.cs).
-// Binding fields (TrailMapState, contract 81): exportState (bindings.ts TRAIL_MAP_EXPORT), exportFile (the saved file's name), exportFail
+// Binding fields (TrailMapState): exportState (bindings.ts TRAIL_MAP_EXPORT), exportFile (the saved file's name), exportFail
 // (1 the Screenshots folder could not be written, 2 the picture could not be made). Never saved.
 
 using System;

@@ -1,19 +1,11 @@
 /*
- * Status line and problems band of the shown ski area.
- * Status line `div.statusRow` (fixed 1.6 em): ONE text node chosen by hubRules.statusVariant (one <LocText> per branch, gate R13), then a hint slot.
- * Problems band `div.problems`: always ONE `div.problemSlotRow` (1.45 em, hubRules.BAND_SLOTS). It shows the worst row C# ranks first,
- * so its height never changes. It carries the "+N" button that opens the popover with the others. Two or more rows of one per-lift code
- * fold into one (hubRules.foldBandRows). A row is ONE text node. Clickable rows (hubRules.problemClick) are a cs2/ui Button, and inert rows are
- * a plain div. The row text is the tooltip's first line, so the ellipsis is the net.
- * While the area has a day to show (hubRules.todayAvailable), the status line is a cs2/ui Button that opens the History view, whose first page
- * is the Today card (the header's History button opens it too), a chevron at its end and the hub's one selected
- * look (.buttonOn) while History shows; a second click returns to the view before. Same height, same tooltip.
- * Otherwise it stays the plain row, and an open card closes (this leaf reads the live row, so HubPanel subscribes none).
- * after the last ride the line reads "Closed for the night", the Today card's own state (hubRules.areaLifts: lifts$ + liftRiders$).
- * The line never says "Open" while no lift runs: no lift running with one closed for the night reads "Closed for the night · opens
- * 08:00" (hubRules.LIFTS_OPEN_MIN), any other no-lift-running mix reads "Closed"; a lift stopped by a problem stays in the band.
+ * src/hub/StatusBlock.tsx - the status line and the problems band of the shown ski area.
+ * Both have fixed heights (the line 1.6 em; the band always ONE 1.45 em slot row with "+N"), so a value change never moves the layout.
+ * Each row is ONE text node (one <LocText> per branch, gate R13); the row text is the tooltip's first line, so the ellipsis is the net.
+ * The line never says "Open" while no lift runs. This leaf reads the live row, so HubPanel subscribes none.
  * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, problems$, city$, view$, lifts$, liftRiders$, convert$ (the
  * closed-season line names the old runs waiting for the conversion, hubRules.closedSeasonLine).
+ * Engine notes: EngineNotes/StatusBlock.tsx.md
  */
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
@@ -48,7 +40,7 @@ function StatusSentence({ row, live, lifts, waiting, t }: {
   if (v === "noRuns") return <>{t(HUB_LOC.statusNoRuns)}</>;
   if (v === "settling") return <>{t(HUB_LOC.statusSettling)}</>;
   if (v === "unknown" || !row || !live) return <>{"–"}</>;
-  // (critic: "Closed" with "Closed for the summer" beside it): the summer says itself here, the hint slot stays empty (statusHint)
+  // Never "Closed" with "Closed for the summer" beside it: the summer says itself here, the hint slot stays empty (statusHint)
   // with the season's first month known it says when skiing returns (hubRules.seasonOpenMonth, the Today card's month)
   if (todaySummer(live)) {
     const month = seasonOpenMonth(live);
@@ -121,7 +113,7 @@ function statusTip(row: ResortRow | null, live: ResortLive | null, city: CitySta
         // The powder now (0-100, -1 unknown, 0 none: no line)
         live.skiDaysPowderPct > 0 && <LocText key="p" entry={HUB_FMT.statusTipPowder} args={{ PCT: numArg(live.skiDaysPowderPct, Unit.Percentage) }} />,
         city.snowVisualsOff && t(HUB_LOC.statusTipVisuals),
-        // Contract 48: the snow report, last (the Welcome Sign card shows the same).
+        // The snow report, last (the Welcome Sign card shows the same).
         ...snowReportTipLines(live.snowReport, t, inches),
       ]}
     />
@@ -168,7 +160,7 @@ export function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Elem
     case "runsRating": return <LocText entry={HUB_FMT.problemRunsRating} args={{ N }} />;
     case "freeLodges": return <LocText entry={HUB_FMT.problemFreeLodges} args={{ N }} />;
     case "runsFlat": return <LocText entry={HUB_FMT.problemRunsFlat} args={{ N }} />;
-    case "hazardClosed": return <LocText entry={HUB_FMT.problemHazardClosed} args={{ N }} />;   // contract 88
+    case "hazardClosed": return <LocText entry={HUB_FMT.problemHazardClosed} args={{ N }} />;
     case "hazardDebris": return <LocText entry={HUB_FMT.problemHazardDebris} args={{ N }} />;
     case "signNoRoad": return <>{t(HUB_LOC.problemSignNoRoad)}</>;
     case "lodgeNoRoad": return <>{t(HUB_LOC.problemLodgeNoRoad)}</>;

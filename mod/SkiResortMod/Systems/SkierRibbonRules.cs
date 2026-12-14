@@ -1,19 +1,8 @@
-// SkierRibbonRules - where a skier's skis or board stand on a trail: on the drawn trail ribbon (TrailRibbonRules), not on the bare
-// terrain under it (on the terrain the gear sat 0.07-0.24 m under the ribbon). Pure (Unity.Mathematics + TrailRibbonRules),
-// Burst-callable: SkiCarrierSystem's MoveJob adds the lift to the terrain height.
-// The lift IS the ribbon's: TrailRibbonRules.LiftAt, the one per-vertex function Lay lays every grid vertex with (walls and their
-// noise insets, round or joined ends, the fray of a free end, the thin-snow patches, a closed piste's dissolve, a joined end's
-// sink or rise). A ribbon change moves both. The frame (RibbonFrame: length, joined ends, caps, shown share) is the trail's, built
-// with TrailRibbonRules.FrameOf from the same inputs the ribbon system lays with.
-// Off the spine (the glide in from the unload point, the lead-out) GlideLift reads the surface at the skier's own point, the stations'
-// keep-clear included.
-// Not modeled on the spine (the skier stands at LiftAt's value there): the keep-clear points (guns, masts, stations), a slide's bed, the drape's
-// sag raise over convex bumps (RibbonSagJob, up to SagMaxM), and the per-row snow depth (the skier reads its own spine sample).
-// MeshLift blends LiftAt at the four grid vertices around the skier (rows every RowStepM along the laid length, Columns of the widest
-// width), as the mesh draws it: the smooth function alone floats the skis up to 0.06 m over the drawn chords of the feathers.
-// At a joined end the skier stands on the higher of the two ribbons (VisibleJoin): a yielding end sinks under its neighbor, and the
-// neighbor's own surface is what the eye sees there.
+// SkierRibbonRules: a skier's skis or board stand on the drawn trail ribbon (TrailRibbonRules), not on the bare terrain under it.
+// Pure (Unity.Mathematics + TrailRibbonRules), Burst-callable: SkiCarrierSystem's MoveJob adds the lift to the terrain height.
+// The lift IS the ribbon's (TrailRibbonRules.LiftAt, the per-vertex function Lay uses), so a ribbon change moves both.
 // TrailBatch SR-1..SR-5 lay real ribbons with TrailRibbonRules.Lay and gate this file against them.
+// Engine notes: EngineNotes/SkierRibbonRules.md
 
 using Unity.Mathematics;
 

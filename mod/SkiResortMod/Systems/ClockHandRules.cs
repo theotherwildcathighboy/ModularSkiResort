@@ -1,21 +1,9 @@
-// ClockHandRules - the pure rules of the clock hands that follow the game clock. Linked into tests/BuildingBatch (ClockHandTests,
-// CH1-CH7). The Blender twin is assets/blender/clock_hands.py (same numbers, same bone names).
-//
-// No code of ours turns a hand. The clocks (Grand Lodge tower, tram base station tower) carry one TimeRotation bone per hand
-// (Game.Prefabs.BoneType.TimeRotation = 26, BoneType.cs:31, decompile 1.7.0f1). Vanilla poses it in ObjectInterpolateSystem's
-// UpdateTransformDataJob (Burst, parallel, near-camera objects only, ObjectInterpolateSystem.cs:263-268), AnimateStaticBone :1022-1040:
-// angle = timeOfDay x m_Speed, rotation = rest x RotateY(angle). timeOfDay is the rendered frame's day fraction, 0 = midnight
-// (RenderingSystem.cs:231, TimeSystem.cs:104-107; the UI clock reads hour = 24 x the same fraction, TimeSystem.cs:187-194). m_Speed
-// is authored in turns (MeshSystem.cs:479-480 converts it with the authored-rate rule), so in turns per game day: 2 for the hour hand, 24 for the
-// minute hand. Unity is left-handed: a positive turn is clockwise seen from the tip of the bone's +Y, and our hand bones point out
-// of the dial, so +m_Speed runs clockwise seen from the front (vanilla's TrainStation01ClockPointers01 points its bones into the
-// dial and authors -2 / -24). The rest pose is 12:00. A hand stands still while its building has no power (RequireElectricity :1024).
-// Cost: 0 ms per frame from the mod; the engine spends one switch case and a quaternion per hand bone of a near-camera clock.
-//
-// - HandAngles: the clock rule, degrees clockwise from 12 on a 12-hour face (30 per hour + 0.5 per minute; 6 per minute).
-// - EngineAngles: what the engine draws for a day fraction with our speeds (timeOfDay x turns per day x 360).
-// - IsHandBone / ExpectedSpeed: the bone names the generator writes (ClockHour<k>, ClockMinute<k>) and their m_Speed.
-// - CheckBone: one bone of a clock mesh as the import surgery must leave it (type 26, the speed of its hand).
+// ClockHandRules - the pure rules of the clock hands that follow the game clock. Linked into tests/BuildingBatch (ClockHandTests).
+// The Blender twin is assets/blender/clock_hands.py (same numbers, same bone names): change both together.
+// No code of ours turns a hand: vanilla poses each TimeRotation bone (type 26) as rest x RotateY(timeOfDay x m_Speed), with m_Speed in
+// turns per game day (hour 2, minute 24). Our hand bones point out of the dial, so a positive speed runs clockwise from the front.
+// The rest pose is 12:00. Cost: 0 ms per frame from the mod.
+// Engine notes: EngineNotes/ClockHandRules.md
 
 using System;
 

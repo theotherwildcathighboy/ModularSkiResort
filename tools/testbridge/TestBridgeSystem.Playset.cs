@@ -12,7 +12,7 @@
 //   create / clone           only for a name that starts with "SRM Test ". An existing playset of that name is reused, nothing is created.
 //   enable                   enables or disables ONE mod (modId, enable) in the ACTIVE playset, only when its name starts with "SRM Test ".
 //   There is no delete, no rename and no update.
-//   activate and enable are refused anywhere but the main menu (T293).
+//   activate and enable are refused anywhere but the main menu.
 //
 // The calls are async: an op starts the job and returns {state:"running"}; {op:"playset",action:"status"} returns the job's result.
 // bridge-call.mjs users: tools/playset.ps1 wraps both calls.
@@ -78,7 +78,7 @@ namespace SkiTestBridge
             if ((action == "create" || action == "clone") && !(((string)args["name"]) ?? "").StartsWith(kTestPlaysetPrefix, StringComparison.Ordinal))
                 throw new ArgumentException($"only playsets named \"{kTestPlaysetPrefix}...\" may be created");
 
-            // T293: a switch with a city loaded deletes the leaving mods' prefabs under it (2026-11-20: silent game exit).
+            // A switch with a city loaded deletes the leaving mods' prefabs under it (2026-11-20: silent game exit).
             if ((action == "activate" || action == "enable") && GameManager.instance.gameMode != GameMode.MainMenu)
                 throw new InvalidOperationException($"playset {action} only at the main menu (mode {GameManager.instance.gameMode}); a switch under a loaded city or map deletes its prefabs");
 

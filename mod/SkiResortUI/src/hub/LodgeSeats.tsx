@@ -1,11 +1,8 @@
 /*
- * src/hub/LodgeSeats.tsx - a lodge's seats (contract 80). Contract 95: the per-lodge
- * rows left the Guests view's "Lodge seats" fold and became the "Seats" line in that lodge's fold of the Buildings view (BuildingsView.tsx); the
- * Guests view keeps only the area's total (seatTotalTip, the header tooltip it had). One line: "Seats", a fill bar of the people inside over the
- * seats, and "{N} of {SEATS}". Every number is vanilla's own (the lodge's info panel and the district panel), read by C# inside the lunch share
- * job. The tooltip: share full, skiers at lunch and other visitors, the fullest moment of the resort day, visitors per month, the over-full facts
- * and, on a roadless lodge, whether skiers lunch there (contract 82: a lift station within reach, no station, or the lunch break off
- * in Options). A line whose number is -1 is skipped. Over full is a full bar, the value says it. Unknown people inside: "–" and an empty track.
+ * src/hub/LodgeSeats.tsx - a lodge's seats: the "Seats" line in that lodge's fold of the Buildings view (a fill bar of the people inside
+ * over the seats, "{N} of {SEATS}") and the Guests view's area total tooltip (seatTotalTip).
+ * Every number is vanilla's own (the lodge's info panel and the district panel), read by C# inside the lunch share job.
+ * A tooltip line whose number is -1 is skipped. Over full is a full bar (the value says it); unknown people inside: "–" and an empty track.
  * The line is no button: the building row above it flies to the lodge.
  * Panel file (gate R11): the views subscribe lodgeSeats$ and hand rows in. The pure rules (bar parts, share, which tooltip lines) are hubRules.seat*.
  */

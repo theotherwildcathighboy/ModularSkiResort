@@ -1,18 +1,9 @@
-// Pure rules of the hand-placed trail signs (P14). The player places our existing sign props through the vanilla object tool, armed from the
-// hub's Safety family (SkiResortHubUISystem.Signs.cs). The game saves them like any prop (Static, in the search tree: bulldoze and Move It
-// work); a save names each by its prefab (StaticObjectPrefab + name), so the names below are save data now: never rename one.
-//   * Kinds: the difficulty markers of the grading in use (North American: green circle, blue square, black diamond, double black; European:
-//     the disc in five class colors) and the scheme-free hazard signs (caution cross, slow banner, merge diamond, rope line). One prefab per
-//     kind, except the European disc: ONE prefab whose class color is a color variation (TrailSignRules.EuDiscColors). The hub picks the row
-//     through the object tool's own color pick (ObjectToolSystem.colorVariationNumber = row + 1, ColorNumberOf). In Game mode vanilla
-//     passes that pick to the placed object only in the Editor (ObjectToolBaseSystem.cs:1197-1200), so PlacedSignSystem stamps it on the
-//     tool's preview as MeshColorVariation (StampColor); the placed object keeps it and vanilla saves it, so a load paints the same color.
-//   * A hand-placed marker shows its symbol only: none of these prefabs carries a Write Everywhere layout (assets/we/junction/K45_WE/layouts
-//     holds the blades, the lift board and the trailhead name strip only), so no trail name and no digits stand on it.
-//   * Cost: vanilla's small placeable street objects cost 50 (EU_BusStop01 / EU_TaxiStop01 PlaceableObject m_ConstructionCost, the 1.7.0f1
-//     prefab dump); a sign costs the same, the 12 m rope line twice that. PlacedSignSystem writes it into the prefab's PlaceableObjectData at
-//     each load (prefab data, never saved).
-// Pure: System only. Linked into tests/TrailBatch (PlacedSigns.cs, PS-1..PS-8).
+// Pure rules of the hand-placed trail signs: the kinds, their prefab names, costs and the European disc's color pick.
+// The player places them through the vanilla object tool, armed from the hub's Safety family (SkiResortHubUISystem.Signs.cs).
+// A save names each placed sign by its prefab (StaticObjectPrefab + name), so the names below are save data: never rename one.
+// The European disc is ONE prefab whose class color is a color variation; PlacedSignSystem stamps the pick (StampColor).
+// Pure: System only. Linked into tests/TrailBatch (PlacedSigns.cs, PS-1..PS-9).
+// Engine notes: EngineNotes/PlacedSignRules.md
 
 using System;
 using System.Collections.Generic;

@@ -1,16 +1,8 @@
-// The trail tool's lot warning: a stroke or a pending trail whose corridor crosses the lot of one of our
-// resort buildings (a lodge, a lift station, the school, a patrol building, the bus depot, the Welcome Sign) says so in the draw
-// readout, naming the building. A warning, never a refusal: Create still builds it (the vanilla warning tint idea). Pure (Unity.Mathematics
-// and SkiCatalog's kinds only), linked into tests/TrailBatch (TB-LOT*).
-//   * A lot is the building's plan rectangle: the transform's position, its yaw axes and BuildingData.m_LotSize x 4 m half extents
-//     (BuildingUtils.CalculateCorners, decompile 1.7.0f1 Game.Buildings/BuildingUtils.cs:152-165).
-//   * Crossed = some spine segment comes nearer to the rectangle than its half width less LotGraceM (a corridor that only grazes the
-//     lot's edge says nothing; a spine through the lot always counts).
-//   * A lift station's lot does not count when a stroke end lies within StationEndM of it: a trail meets its lift there (the start snaps
-//     to the top station, the end to the bottom one, TrailEditRules.SnapLiftM; the base apron runs the end out to the station).
-//   * The first lot is the one the stroke reaches first from its start; Count = every lot crossed.
-//   * Cost: one bounds test per lot, then segments x candidate lots inside the stroke's bounds (one tiny array a call). The caller caches the
-//     lots (TrailStrokeToolSystem.Lots.cs reads them at each stroke start), so a readout of a drag pays only this.
+// The trail tool's lot warning: a stroke or a pending trail whose corridor crosses the lot of one of our resort buildings (a lodge,
+// a lift station, the school, a patrol building, the bus depot, the Welcome Sign) says so in the draw readout, naming the building.
+// A warning, never a refusal: Create still builds it. A lift station's lot near a stroke end does not count (the trail meets its lift).
+// Pure (Unity.Mathematics and SkiCatalog's kinds only), linked into tests/TrailBatch (TB-LOT*). The caller caches the lots.
+// Engine notes: EngineNotes/TrailLotRules.md
 
 using System.Collections.Generic;
 using Unity.Mathematics;

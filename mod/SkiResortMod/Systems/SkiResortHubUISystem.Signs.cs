@@ -1,11 +1,10 @@
-// SkiResortHubUISystem, hand-placed trail signs (contract 100, P14; PlacedSignRules header). The Safety family's Signs tile docks the sign
-// kinds; picking one arms the VANILLA object tool with that sign prefab (ToolSystem.ActivatePrefabTool), so vanilla placement rules,
-// costs, bulldoze, Move It and the save all apply. The European disc's class color is the object tool's own color pick
-// (ObjectToolSystem.colorVariationNumber), set right after the prefab because its setter resets it (ObjectToolSystem.cs:2505-2520,
-// decompile 1.7.0f1); vanilla hands the pick to the placed object only in the Editor, so PlacedSignSystem stamps it on the preview.
-// Binding `signTool` (bindings.ts SignToolState): {active, kinds, costs}. Kinds = the ids offered now (the grading scheme's markers plus the
-// hazard signs, prefab loaded and made placeable this load: PlacedSignSystem); costs = each kind's PlaceableObjectData cost, the same
-// order. Active = the kind the object tool places now ("" = none). A panel binding: computed only while observed (ValueBinding dedups).
+// SkiResortHubUISystem, hand-placed trail signs (PlacedSignRules header). The Safety family's Signs tile docks the sign kinds; picking
+// one arms the VANILLA object tool with that sign prefab (ToolSystem.ActivatePrefabTool), so vanilla placement rules, costs, bulldoze,
+// Move It and the save all apply. The European disc's class color is the object tool's own color pick (colorVariationNumber), set right
+// after the prefab because its setter resets it (ObjectToolSystem.cs:2505-2520, decompile 1.7.0f1). Vanilla hands the pick to the
+// placed object only in the Editor, so PlacedSignSystem stamps it on the preview.
+// Binding `signTool` (bindings.ts SignToolState): {active, kinds, costs}: the kinds offered now (PlacedSignSystem), each kind's
+// PlaceableObjectData cost, and the armed kind ("" = none). A panel binding: computed only while observed (ValueBinding dedups).
 // Trigger `placeSign(id)`: arms that kind; the active kind again or "" stops (the default tool), like a launch tile.
 
 using System;
@@ -20,7 +19,7 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiResortHubUISystem
     {
-        /// <summary>Contract 100: bindings.ts SignToolState.</summary>
+        /// <summary>Bindings.ts SignToolState.</summary>
         public struct HubSignTool : IJsonWritable, IEquatable<HubSignTool>
         {
             public string Active;

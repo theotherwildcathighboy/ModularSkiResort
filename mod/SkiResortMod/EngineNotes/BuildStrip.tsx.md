@@ -2,6 +2,42 @@
 
 The Build strip is the footer of the hub panel.
 
+## The footer's parts, top to bottom
+
+The footer grows upward. So a build tool that opens never makes the bottom bar jump. From top to bottom, it holds these parts:
+
+1. The "Build" lead on a hairline. It names the half, because its family words repeat the words of the view tiles.
+2. The tile row or the dock, only while the half is open. The tile row holds the tiles of the shown family in `stripSlots` slots.
+   Empty slots go at the end, so a tile has one width in every family. While a tool runs in the shown family, the dock
+   (BuildDock.tsx) takes the place of the tile row. The dock holds the active tile, then the labeled options of the tool. Both rows
+   have the tile height. So every open state has one height, and the views above never re-page when a tool opens.
+3. The status row. It holds the follow notice, the key hints of our tool, or the name and price of a vanilla tool. Else it holds
+   the reason of a locked tile, the merge legend, or the idle next step. On the ok panel, the view toggle (Slope colors) ends the
+   row in every state.
+4. The family row: five labeled families in one fixed row (`hubRules.BUILD_FAMILIES`). The families are Lifts, Trails, Lodges,
+   Services and Safety. The row sits last, at the bottom edge of the panel. So a tool that opens, closes or ends never moves the
+   families or the status row.
+
+A family without tiles is drawn dimmed and inert, so nothing moves. A click opens the build half on that family. A click on the open
+family closes the half and ends a tool that it runs (`hubRules.familyClick`, `closeCancel`). The one dot shows on the family that
+holds it while another family shows. The family that holds the running tool carries the live bar while another family shows.
+
+A tool that engages opens the build half on its family with the dock. A tile, a key or the Start card can engage a tool. A tool
+that ends leaves the half open on the tiles of the family.
+
+## Tool tiles and the lift type
+
+The ok panel adds the tool tiles. Trees and Planner are in Trails (`buildItems` `TRAILS_ORDER`). Merge is in Lodges, because the
+merge overlay is a tool. Signs is in Safety. It opens the game's object tool with one of our sign props, and its dock picks the kind.
+Bowl is a Mode chip of the trail tool and has no tile. The sign has no tile either. The "New ski area" row of the area list and the
+Start card place it.
+
+The Lifts family draws Base, Top and Lift line of one lift type (`hubRules.liftTileType`). This type is the lit type. Else it is the
+type that the player used last, else the first complete type. The Type row of the dock switches it. The row is locked while a line
+is drawn.
+
+The contract-mismatch footer is never collapsed and has no dock data, no tool tiles and no view toggles.
+
 ## r28 (1.1): five families in one row (DECISIONS 820, 821)
 
 r28/families replaced the eight r25 families. The r25 section below still holds for the dock, the status line and the focus rule.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// trail-terrain-check.mjs: the trail tool's terrain test for the bridge (1.1 T2a). Pass = the terrain checksum does not change: 0 points.
+// trail-terrain-check.mjs: the trail tool's terrain test for the bridge. Pass = the terrain checksum does not change: 0 points.
 // The first T2a build raised the terrain by up to 92 m along 3 strokes, and the next save kept it (T2a-REPORT 8). Since then the tool is
 // our own ToolBaseSystem (preflight TRAILTERRAIN). This script is the in-game proof, run by hand in a game slot (dev build, bridge* save):
 //   1  node tools/testbridge/trail-terrain-check.mjs snap  <scratch>/t-before.json     heights + checksum on the grid

@@ -446,7 +446,7 @@ namespace SkiTestBridge
         /// <summary>A Duplicate prefab ID line whose asset is the published pack's own .cok: the pack lists the same prefab more than once
         /// (about 160 lines per start, "assetdb://paradoxmods/pdx_mods/167215_N/ModularSkiResort.cok@..."). Harmless: info, never a FAIL.
         /// A Duplicate line naming a Ski prefab with ANY other asset (ImportedData, a local package) is a second copy of our prefabs beside the
-        /// pack: the world is not Player (DECISIONS 664).</summary>
+        /// pack: the world is not Player.</summary>
         private static readonly Regex s_LcPackAsset = new Regex(@"pdx_mods[/\\]167215_\d+[/\\]ModularSkiResort\.cok", RegexOptions.IgnoreCase);
 
         /// <summary>Exact prefab-ID line counts for the runner's world gate (T228 gate 2), kept apart from the capped hit list.</summary>

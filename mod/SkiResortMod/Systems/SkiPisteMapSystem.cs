@@ -1,18 +1,7 @@
-// The piste-map overlay draws the shown ski area's run outlines draped on the terrain in their difficulty colors. It draws only while
-// the hub is open with its Piste map toggle on (and the tree tool and the Quick runs tool off). Every outline is a solid line (dashed natural
-// runs read as floating bits cut by the trees). Off season (the shown area closed for the summer) the outlines draw faint
-// (PisteMapRules.SeasonAlpha): the trails stay findable for building, without a winter map over green slopes. The hovered run is twice as wide.
-// The line widths follow vanilla's zoom-scaled district border, per segment by its distance to the camera (VanillaOutline,
-// PisteMapRules.LineScale), so a trail outline is as wide as a 1.7 district border next to it.
-// It reads hub state (PisteMapVisible, ShownSign, HoveredRun), SkiGladeToolSystem.IsActive, QuickRunsToolSystem.IsActive, SkiRunCatalogSystem rows and each run's
-// Game.Areas.Node buffer. It makes no ECS write. m_Segments is written only in Build, after CompleteDraw(). The draw job reads no ECS data.
-// Phase: Rendering, UpdateBefore<SkiPisteMapSystem, Game.Rendering.OverlayRenderSystem> (Mod.cs). The order is load-bearing: the job must be
-// registered before OverlayRenderSystem completes and clears the lists in the same frame. It reads the hub state written at UIUpdate
-// earlier in the same MainLoop frame (SystemOrder.cs:67-68).
-// An old 1.0 run that waits for the conversion and has a plan (TrailConvertSystem, a corridor or a network) draws as the trails it becomes:
-// their outline rings (RunSourceRules.TrailRing) in its band color, the 1.1 look. Its polygon drew under the preview's corridor lines as a
-// band-colored ring with the preview's green on top (the wide neon-green outlines of an old save at night), and the preview then leaves those
-// runs to the map (TrailConvertOverlaySystem, DrawsPlanOf). Bowls, lost runs and unplanned old runs keep their polygon.
+// The piste-map overlay draws the shown ski area's run outlines on the terrain in their difficulty colors while the hub's Piste map toggle
+// is on (tree and Quick runs tools off). Outlines are solid, faint off season, and as wide as vanilla's district border (VanillaOutline).
+// It makes no ECS write. m_Segments is written only in Build, after CompleteDraw(); the draw job reads no ECS data.
+// Phase (load-bearing): Rendering, UpdateBefore OverlayRenderSystem (Mod.cs): the job must be registered before it clears the lists.
 // Engine notes: EngineNotes/SkiPisteMapSystem.md
 
 using System;
@@ -468,7 +457,7 @@ namespace SkiResortMod.Systems
                         m_Ring.Add(nodes[k].m_Position);
                     n = room <= 0 ? 0 : PisteMapRules.SolidRing(m_Ring, room, m_PieceA, m_PieceB);
                 }
-                bool natural = PisteMapRules.IsDashed(row.Kind);   // counted for the log; drawn solid like the others (r133)
+                bool natural = PisteMapRules.IsDashed(row.Kind);   // counted for the log; drawn solid like the others
                 if (room <= 0 || n == room)
                     dropped++;   // the cap was reached (an exact fit also counts — harmless, the WARN is once per load)
                 if (n == 0)

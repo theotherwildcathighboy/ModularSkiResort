@@ -1,13 +1,11 @@
 // LiftPitchRules: the ride pitch of a Loop lift (meters of loop per carrier riding) and what follows from it: people per hour and
-// the line wait. Pure (no ECS): tests/LiftBatch PitchTests (RP-1 to RP-7).
-//
-// One source. The line prefab's NetSubObjects m_Spacing = SkiCatalog SpacingM (LiftBatch CT-12 reads the mirror) places the carriers:
-// EvenSpacing spawns n = (int)(L_xz / m_Spacing - 0.5) per edge and row (SkiCatalog.EvenSpacingCount = Game.Objects.SubObjectSystem.cs
-// :1798-1812 in 1.7.0f1), one fewer than L / m_Spacing. ChairPinSystem rides every one of them, evenly, around the loop (base turn, up
-// chain, top turn, down chain, the terminal runs). So the live ride pitch is loop / carriers riding. The hub (SkiResortStatsSystem),
-// the day model's lift term (SkiDaySystem.LiftPeopleOf) and the line waits (SkiCarrierSystem.LiftNumbersAt, SkiRiderSystem.EntryWaitS)
-// all read that pitch (RidePitchM), so they cannot disagree. DesignSpacingM is only the fallback while a lift has no known loop; RP-2
-// pins it to the pitch SpacingM realizes on a straight course (CoursePitchM).
+// the line wait. Pure (no ECS): tests/LiftBatch PitchTests.
+// One source. The line prefab's NetSubObjects m_Spacing = SkiCatalog SpacingM places the carriers: EvenSpacing spawns
+// n = (int)(L_xz / m_Spacing - 0.5) per edge and row (SkiCatalog.EvenSpacingCount = Game.Objects.SubObjectSystem.cs:1798-1812 in 1.7.0f1),
+// and ChairPinSystem rides every one of them evenly around the loop, so the live ride pitch is loop / carriers riding (RidePitchM).
+// The hub (SkiResortStatsSystem), the day model (SkiDaySystem.LiftPeopleOf) and the line waits (SkiCarrierSystem.LiftNumbersAt,
+// SkiRiderSystem.EntryWaitS) all read RidePitchM, so they cannot disagree. DesignSpacingM is only the fallback while a lift has no known
+// loop; RP-2 pins it to the pitch SpacingM realizes on a straight course (CoursePitchM).
 using System;
 using Unity.Mathematics;
 

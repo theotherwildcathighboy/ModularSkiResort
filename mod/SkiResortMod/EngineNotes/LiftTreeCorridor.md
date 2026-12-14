@@ -30,8 +30,7 @@ where a carrier sweeps.
 
   The rule uses the distance to the nearest segment, so the ends are round (a
   ground end is covered by the cap). A loose end adds nothing: its edge belongs to the neighboring section.
-- Height is not considered: a tram span 80 m above a valley still cuts its strip. An idea for later: fell only where the carrier
-  bottom comes within reach of the tree top.
+- Height: see "Height exemption" below. A tree well under the carriers stands.
 
 ## Seam into the engine
 
@@ -69,3 +68,25 @@ The Resort Planner's tree filler (QuickRunsToolSystem.Trees.cs, `AddLiftCorridor
 row near its region. Each hole is `LiftTreeCorridor.HoleRing`, a rectangle of half width `EnvelopeHalfM` around the chord. The filler's own hole margin
 (3 m = `MarginM`) brings it to the trunk test's corridor. Before, the filler planted into a corridor the lift build had cut (a tram in the
 2026-11-14 field list). Any lift type, any census state. Logged once per session: `QuickRuns [trees]: N lift corridor hole(s) ...`.
+
+## Height exemption
+
+A tree falls when its trunk stands within `HalfWidthM` of the rope line. `HalfWidthM` is `GaugeHalfM` (the haul-rope lanes at +-x)
+plus `CarrierHalfWidthM` and `MarginM`. A tree also falls when its crown reaches into the carrier envelope. The test for this is: trunk
+distance minus crown radius <= `GaugeHalfM + CarrierHalfWidthM + CrownClearM`.
+
+A tree whose top stays `HeightClearM` under the carrier floor stands, whatever its plan distance. The rope height comes from the segment
+ends (the net nodes). This is conservative, because the rope lanes sit on or above them. A mid-span sag allowance of `SagShare` x span is
+taken off. The carrier floor is `HangM` under the rope. A segment without heights (NaN) keeps the plan-only rule.
+
+## Station footprints
+
+The station ends' footprints fell too (`FellsInFootprint`). A trunk within `FootprintMarginM` of the station building's geometry bounds
+falls, and so does a crown that reaches `FootprintCrownClearM` over them. The footprint has no height exemption, so no tree stands through
+a station wall.
+
+## The load pass
+
+A line in an older save may have been built before the corridor rule, the grown-crown rule or the footprint rule, and kept its trees.
+Once per load, `LiftCorridorRefellSystem` gives every built line the same rule through `Refell`, with the build's height exemption. See
+LiftCorridorRefellSystem.md.

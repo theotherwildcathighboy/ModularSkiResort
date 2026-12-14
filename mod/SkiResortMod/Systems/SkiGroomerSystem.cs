@@ -1,26 +1,10 @@
 // One snow groomer per bound cat track, driving back and forth along the track's centerline while the track is open, in the dark while
-// no area runs its lifts (GroomerRules.WorkNow: SkiDarkSignalSystem's dark signal, parked ParkLeadHours before the first chair and
-// out SweepLagHours after the last; machines come in at most SpawnGapS apart, nearest to the camera first, and leave the same way, after
-// the drive they are on when it is short). A prop, not a vehicle:
-// no pathfinding, no lanes, no traffic, no effect on snow, rating or upkeep. Never more than one per track.
-// The trip is a pure function of the render clock (GroomerRules). The path comes from the run's outline (GroomerCenterline).
-// A groomed trail (a groomed piste on a grooming plan, or a cat track as a trail) drives its spine instead (GroomerCenterline.FromSpine,
-// no ring guess); its season is the trail snow model's (SkiSnowInjectionSystem.GetRunSnow reads TrailSnowSystem first).
-// The ground comes from the terrain's CPU heights. This system computes poses on the main thread.
-// One Burst job on Dependency writes them (Transform + CullingInfo).
-// The entity is the prefab's archetype minus Static, plus Stopped, InterpolatedTransform and LivePath. It has no search tree
-// (not clickable, no panel, no bulldoze, no overlap with anything), and the saver skips it. The system respawns it from the catalog
-// after every load. Nothing stays in a save.
-// Log discipline:
-// - one ARMED line per load
-// - one [prefab] line (or one WARN and off)
-// - one [no path] line per track per outline
-// - one [state] line per pass that changed anything
-// - one [lights] line per dusk and dawn
-// - one [work] line per dusk and dawn
-// - one [cost] line per load
-// - a one-shot "!!!" catch.
-// The Editor never arms it.
+// no area runs its lifts (GroomerRules.WorkNow). A prop, not a vehicle: no pathfinding or traffic; no effect on snow, rating or upkeep.
+// The trip is a pure function of the render clock (GroomerRules); the path is the run's outline or a trail's spine (GroomerCenterline).
+// Poses are computed on the main thread; one Burst job on Dependency writes them (Transform + CullingInfo).
+// No search tree (not clickable, no bulldoze, no overlap) and never saved: the system respawns the machines from the catalog after a load.
+// Logs: ARMED, [prefab] (or one WARN and off) and [cost] once per load; [no path] once per track and outline; [state] per pass that changed
+// anything; [lights] and [work] at dusk and dawn; a one-shot "!!!" catch. The Editor never arms it.
 // Engine notes: EngineNotes/SkiGroomerSystem.md
 
 using System;

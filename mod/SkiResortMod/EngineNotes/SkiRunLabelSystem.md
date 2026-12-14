@@ -137,3 +137,21 @@ district names by it. `VanillaNameScale` reads the CityDistrict row once per dra
 wider trail, so FitLabel hides more names at 2. The dev state text names the value ("x the district name scale").
 
 The halo of the text is the game's overlay text shader. Its properties are not in the decompile, so the mod does not change it.
+
+## How a name sits on its run
+
+The name lies along the run and tilts with the slope like a road name, never upside down (`RunLabelRules.LongAxis`, `ReadsFlipped`,
+`TextBasis`). A curved run takes its direction at the label (`CurvedAnchor`). A run with no clear direction faces the camera. The name sits
+halfway across the trail and fits between its sides with a gap (`RunLabelRules.AcrossAt`, `FitLabel`). A trail too narrow on screen for its
+name hides the name. The fit holds along the whole text, and a spot off the run moves to the run's deepest point (`RunLabelRules.Place`).
+The name draws over the piste map outlines (`RunLabelRules.QueueAbove`, as the plan labels do).
+
+The name uses the piste-map color of the difficulty. At night (`SkiDarkSignalSystem`), a black or double-black name reads light
+(`RunLabelRules.LabelRgb`). It shows in the zoom range where the piste map reads, and it fades in and out like the district names. The
+outline clearance uses the piste map's 1.7 line width at that distance.
+
+## Trail names follow the drawn snow
+
+A trail's name follows its drawn snow. It fades with the ribbon of a trail that is closed for lack of snow, and it disappears with the
+ribbon (`TrailRibbonSystem.LabelShowOf`, `TrailRibbonRules.LabelAlpha`). So a spring thaw leaves no name on the grass. A trail whose guns
+build its base keeps its ribbon and its name. With "Snow on trails" off, every name stays.

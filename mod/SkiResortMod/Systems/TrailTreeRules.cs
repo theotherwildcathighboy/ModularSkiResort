@@ -1,24 +1,10 @@
-// Which trees a trail fells. ONE rule for every tool path that makes or moves a
-// trail: the Resort Planner's build, the trail tool's stroke and handle edits, and the dev command
-// skiResortDev.trail. The ECS side is TrailSystem.Trees.cs (the search, the filter, the bulldozer's end state).
-//   * Footprint: the trunk stands inside the trail's ring (RunSourceRules.TrailRing: the left wall forward, the right wall back, no
-//     margin), even-odd point in polygon (the planner's GradeRaster.Inside, same formula).
-//   * Crowns: a tree outside the ring falls too when its grown crown (LiftTreeCorridor.CrownFromSizes, the lift corridor's
-//     GrowthScaleData radius, capped at MaxCrownM) reaches more than CrownOverhangM over the skied width: its trunk
-//     stands closer to the ring's edge than crown - CrownOverhangM. Branch tips over the edge stay (a cut trail's natural edge); a crown
-//     over the skiers falls. The tags, the glade and the new-ground rules below apply to crowns as to trunks (a crown that already hung
-//     over the ring before an edit stays). New trails and edits only: a trail already built fells nothing more.
-//   * Tags (SkiRunTreeMember): a glade or tree-line member of any run stays (it belongs to that glade); a Quick runs filler tree with no
-//     run falls like a wild tree (the planner's rule). Owned trees (sub-objects) never reach the rule (the ECS filter drops them).
-//   * Glades keep their trees: a trail with glade members of its own is a glade trail. The glade tool counts the wild trees inside a
-//     glade trail toward its density (SkiGladeCompose: "now N (wild W, ...)") and keeps them untagged, so its wild trees are part of the
-//     glade. Inside the ring of ANOTHER live glade trail nothing falls (a trail drawn across a glade); an edit of a glade trail fells
-//     nothing at all (the glade tool sets that trail's density: re-apply it after a widen).
-//   * An edit fells only on new ground: a trunk inside the ring the trail had before the edit stays (a tree the player planted there,
-//     a glade's wild tree, an older trail's stand). A widen or a moved node fells in the swath the trail gained.
-//   * No fee: felling is never billed (the planner's fee is TrailRules.Fee by plan area; the bulldozer bills nothing for a tree).
-//   * Felled trees stay felled on Undo and on a delete (the bulldozer's rule).
+// Which trees a trail fells: ONE rule for every tool path that makes or moves a trail (the Resort Planner's build, the trail tool's
+// stroke and handle edits, the dev command skiResortDev.trail). The ECS side is TrailSystem.Trees.cs.
+// A trunk inside the trail's ring falls; a crown reaching more than CrownOverhangM over the skied width falls too.
+// Glade and tree-line members stay; inside another live glade trail nothing falls, and an edit of a glade trail fells nothing.
+// An edit fells only on new ground (the swath the trail gained). Felling is never billed and stays felled on Undo and on a delete.
 // Pure on purpose: System, System.Collections.Generic and Unity.Mathematics only. tests/TrailBatch (TB-TF*) and tests/GladeBatch link it.
+// Engine notes: EngineNotes/TrailTreeRules.md
 
 using System.Collections.Generic;
 using Unity.Mathematics;

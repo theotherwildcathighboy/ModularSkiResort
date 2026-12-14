@@ -1,4 +1,4 @@
-// tools/testbridge/TestBridgeSystem.Labels.cs - the `labels` op (r48): the ground labels' state without a screenshot. Reads, by
+// tools/testbridge/TestBridgeSystem.Labels.cs - the `labels` op: the ground labels' state without a screenshot. Reads, by
 // reflection, SkiRunLabelSystem (trail names: drawn last frame, hidden last frame as too narrow for their trail, StateText) and
 // ResortPlanLabelSystem (the planner's labels: drawn last frame, StateText). Read-only.
 using System;

@@ -1,4 +1,4 @@
-// tools/testbridge/TestBridgeSystem.DenyNames.cs - the `denyNames` op (r48): a name check before a photo. The game gives citizens
+// tools/testbridge/TestBridgeSystem.DenyNames.cs - the `denyNames` op: a name check before a photo. The game gives citizens
 // generated names, and one can match a real person's (r45: a hub frame listed a rider with a tester's surname). The page helper
 // __denyCheck (helpers.js) sends the hub's visible rider names and the page's visible text leaves; this op compares every word of them,
 // case-insensitive, with a deny list and replies the matches.

@@ -1,23 +1,11 @@
-// LiftCorridorRefellSystem - the lift tree corridor on lines built before it. A line section fells the trees of its corridor when it is
-// built or redone (LiftLineToolSystem.Trees.cs, the vanilla bulldoze definition in the same emission). A line built before that rule, or
-// before its grown-crown rule (TC-9) and station-footprint rule (TC-10), kept its trees: chairs and cabins of old saves rode through the
-// crowns (the 12-12 check: an old fixed-grip line and an old gondola).
-// Once per load (Game mode) this system applies the same rule to every built line (LiftTreeCorridor.Refell): the line edges with their
-// rope heights (the build's height exemption: a tree well under the carriers stands), each station end's own stub edges in plan, the
-// station footprints at the line ends (no height exemption). Widths as at a build (LiftTreeCorridor.WidthM: fixed grip 11.4 m,
-// detachable 13.6 m, gondola 14.6 m, tram 20.8 m, plus any crown reaching within CrownClearM of the carrier envelope).
-// How it fells: Deleted on the tree, the way vanilla's apply deletes the original of a bulldoze definition
-// (Game.Tools/ApplyObjectsSystem.cs:512-531 Delete: AddComponent<Deleted>(temp.m_Original), decompile 1.7.0f1). Trees only:
-// a TreeData prefab with no Owner (never a building's or a net's own tree), not burning, not deleted (LiftLineToolSystem.FellableTree,
-// the build's filter). Props and buildings never fall. No refund and no cost (the trees are old; a bulldoze refunds only a Recent one).
-// Idempotent: a felled tree is gone from the save, so the next load finds the corridors clear and logs 0.
-// Scheduling: UpdateAt Modification4B (Mod.cs, beside ParkFeatureSystem): a Deleted tag set there reaches Modification5, where
-// Objects.SearchSystem takes the tree out of its static search tree, before CleanUpSystem destroys it. A tag set at UIUpdate or later
-// would be destroyed with the tree still in the search tree (gate check-ui-phase-deletes). One batched EntityManager.AddComponent for
-// every felled tree (one structural change). It waits WaitFrames after the load (the static search tree fills on the first frames,
-// Objects/SearchSystem.cs GetLoaded) and for the prefab catalog to resolve the line prefabs. The search tree is read synchronously
-// (writer deps completed, the glade census idiom, SearchSystem.cs:421-425). No anchor to a vanilla system.
-// Logs: one "Lift [trees]" line per load (what fell, or that nothing did); one "!!!" line on an exception, then off until the next load.
+// LiftCorridorRefellSystem: once per load (Game mode), applies the lift tree corridor rule to every built line (LiftTreeCorridor.Refell),
+// so a line from an older save gets the same clear corridor as a new build.
+// Fells trees only (a TreeData prefab with no Owner, not burning, not deleted: LiftLineToolSystem.FellableTree); no refund, no cost.
+// Idempotent: a felled tree is not in the next save, so the next load finds the corridors clear and logs 0.
+// Scheduling (load-bearing): Modification4B (Mod.cs), so the Deleted tag reaches Objects.SearchSystem at Modification5 before CleanUpSystem
+// destroys the tree; a tag set at UIUpdate or later leaves a destroyed tree in the search tree (gate check-ui-phase-deletes).
+// Logs: one "Lift [trees]" line per load; one "!!!" line on an exception, then off until the next load.
+// Engine notes: EngineNotes/LiftCorridorRefellSystem.md
 
 using System;
 using System.Collections.Generic;

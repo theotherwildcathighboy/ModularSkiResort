@@ -47,8 +47,8 @@ namespace SkiResortMod.Systems
         public const float WalkSpeedMs = 6f / 3.6f;
         public const float WalkComfortPerM = 0.01f;
         // TODO 1.7.0: game 1.7.0f1 changed the time weight to 5 x (2 - 1.75 x counter / 15), counter 0-15 (CitizenUtils.cs:83). A mid
-        // counter (8) now gives 5.33, about half of 10.59, so the same budget pays roughly twice the walk. Kept at the 1.6 value until
-        // the owner decides whether RadiusM follows (a radius change is a design call, not a rebuild fix).
+        // counter (8) now gives 5.33, about half of 10.59, so the same budget pays roughly twice the walk. Kept at the 1.6 value: whether
+        // RadiusM follows is a design call, not a rebuild fix.
         public const float MidTimeWeight = 5f * (4f - 3.75f * 128f / 255f);   // 10.59
         public const float MidComfortWeight = 2f;
         public const float MeanRandom = 0.75f;

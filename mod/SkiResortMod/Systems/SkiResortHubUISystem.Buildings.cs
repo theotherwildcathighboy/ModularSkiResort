@@ -1,4 +1,4 @@
-// SkiResortHubUISystem, the buildings binding (contract 95).
+// SkiResortHubUISystem, the buildings binding.
 //   `buildings` (bindings.ts BuildingRow): one row per building of every ski area and of none (Not linked): our own lodges, the ski school,
 //            patrol huts and HQs and bus depots (the attraction model's top-level links, SkiResortAttractivenessSystem.CopyTopLevelLinks), and
 //            the merged city buildings (the merged rows `mergedLodges` writes: RefreshMergedRows). Kind, item, number, name, one state word and,
@@ -25,7 +25,7 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiResortHubUISystem
     {
-        private readonly ArrayPush m_BuildingsPush = new ArrayPush("buildings");   // contract 95
+        private readonly ArrayPush m_BuildingsPush = new ArrayPush("buildings");
         private RawValueBinding m_Buildings;
         private OffSeasonStaffSystem m_OffSeason;
         private List<BuildingRowRules.Row> m_BuildingRows = new List<BuildingRowRules.Row>(16);

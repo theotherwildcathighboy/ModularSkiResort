@@ -1,6 +1,6 @@
 /*
- * src/hub/TrailMap.tsx - the trail map (contract 70): a second draggable panel beside the hub. Plan shows the shown area's trails and
- * lifts from above, north up; Panorama (contract 78) is a painted view from the valley with text placed over it. HubPanel's OkPanel renders
+ * src/hub/TrailMap.tsx - the trail map: a second draggable panel beside the hub. Plan shows the shown area's trails and
+ * lifts from above, north up; Panorama is a painted view from the valley with text placed over it. HubPanel's OkPanel renders
  * it, so it exists only while the hub is open. C# owns `open` (trailMap$, trailMapOpen) and builds the map only while it is open
  * (SkiResortHubUISystem.TrailMap.cs). Placement rules are pure and live in trailMapRules.ts.
  * Esc: HubEscape closes the map first, then the hub, only in the plain game view: no tool active, nothing selected
@@ -288,7 +288,7 @@ function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, stre
         </div>
       </div>) });
   });
-  // The car spaces as counts, in lots and on the street (contract 85 lotSpaces / streetSpaces)
+  // The car spaces as counts, in lots and on the street (lotSpaces / streetSpaces)
   const park = (key: string, text: JSX.Element, br: boolean): void => {
     out.push({ key, chars: 24, br, el: (
       <div key={key} className={styles.mapLegendItem}>
@@ -429,8 +429,6 @@ function Frame({ t, frame, eu, tips, cols }: { t: Translate; frame: MapFrame; eu
   );
 }
 
-/** The screen height in rem (innerHeight over the root font size; the game's rem follows the screen width). A style read and a window read,
- *  not an element size, so it does not lag a drawn frame. 0 when unknown. */
 /** A C# image URL the map shows (the relief, the panorama): shown while open and gate hold and the URL is not the one that failed. A URL
  *  that errors, or has not loaded RELIEF_LOAD_MS after it is shown with arm on, fails: report tells C# once and the URL is not tried
  *  again until the map closes (a closed map forgets the failure, so the next open tries again). */
@@ -500,7 +498,7 @@ export function TrailMapPanel(): JSX.Element | null {
     };
   }, []);
   const mapRaw = useValue(trailMap$);
-  const map = useMemo(() => numberedMap(mapRaw), [mapRaw]);   // contract 87: "12 Falcon Plunge" while Options "Trail numbers" is on
+  const map = useMemo(() => numberedMap(mapRaw), [mapRaw]);   // "12 Falcon Plunge" while Options "Trail numbers" is on
   const scheme = useValue(gradeScheme$);
   const units = unpackUnits(useValue(displayUnits$));
   const resorts = useValue(resorts$);
@@ -509,10 +507,10 @@ export function TrailMapPanel(): JSX.Element | null {
   const liftRows = useValue(lifts$);
   const liveRows = useValue(resortLive$);
 
-  // Contract 74: the relief image, or the cells. C# hears a failed URL (it logs one line and sends "" for the rest of the load). The
+  // The relief image, or the cells. C# hears a failed URL (it logs one line and sends "" for the rest of the load). The
   // cells are built only while they draw.
   const relief = map.relief ?? "";
-  // contract 78: not in the Panorama view (no relief <img> there, so no load timer may report it failed)
+  // not in the Panorama view (no relief <img> there, so no load timer may report it failed)
   const planView = map.view !== TRAIL_MAP_VIEW.Panorama && map.view !== TRAIL_MAP_VIEW.Back;
   // Where the image sits (the box the texture holds); null = no texture yet: plain paper, no image, no load timer
   const rect = reliefRect(map.minX, map.minZ, map.sizeM, map.reliefMinX ?? 0, map.reliefMinZ ?? 0, map.reliefSizeM ?? 0);
@@ -520,10 +518,10 @@ export function TrailMapPanel(): JSX.Element | null {
   const showRelief = reliefImg.shown;
   const place = showRelief ? rect : null;
   const imgOn = place !== null;
-  // Contract 78: the panorama view. The image is C#'s while it shows a build (pano = the URL); a failed URL is reported once (C# turns
+  // The panorama view. The image is C#'s while it shows a build (pano = the URL); a failed URL is reported once (C# turns
   // the panorama off for the load and answers with Plan).
   const panoView = !planView;
-  // contract 91: the Back side view (the trails the Panorama hides, painted from their own side); its chip shows while the
+  // the Back side view (the trails the Panorama hides, painted from their own side); its chip shows while the
   // last Panorama build found a back side, and while it is the view
   const backView = map.view === TRAIL_MAP_VIEW.Back;
   const backChip = backView || map.panoBack === true;
@@ -535,7 +533,7 @@ export function TrailMapPanel(): JSX.Element | null {
   const shadeBg = useMemo(() => (showRelief || !planView ? -1 : shadeBase(map.shade, map.grid)), [showRelief, planView, map.shade, map.grid]);
   const shade = useMemo(() => (showRelief || !planView ? [] : shadeRuns(map.shade, map.grid, shadeBg)), [showRelief, planView, map.shade, map.grid, shadeBg]);
   const spots = map.spots ?? [];
-  // The merged place rows (contract 85 `panoPlaces` / `places`; placeRowsOf keeps a malformed row from drawing)
+  // The merged place rows (`panoPlaces` / `places`; placeRowsOf keeps a malformed row from drawing)
   // C# pushes the whole trailMap state on
   // each export status change (saving, saved), and in Panorama the state carries the shown build's overlay (panoLines, panoSpots, panoPlaces;
   // empty in Plan). Each push gave new arrays, so the panorama's label placement (panoLabels) ran again for the same overlay. The overlay is
@@ -582,7 +580,7 @@ export function TrailMapPanel(): JSX.Element | null {
   // Every named trail and lift that found no free spot (the unnamed ones have nothing to show); a numbered trail never counts
   const dropped = useMemo(() => planDropped(map.trails, map.lifts, labels, !!map.numbersOn), [labels, map.trails, map.lifts, map.numbersOn]);
 
-  // Contract 78: the panorama's text. The chip row's corner follows the text scale; the lettering itself has a fixed size.
+  // The panorama's text. The chip row's corner follows the text scale; the lettering itself has a fixed size.
   const panoLines = overlay.lines;
   const panoSpots = overlay.spots;
   // the elevation text's width estimate: "Summit 2,345 m" and "Base 1,400 ft" in characters (a placeholder entry fills only in <LocText>)
@@ -643,7 +641,7 @@ export function TrailMapPanel(): JSX.Element | null {
 
   // What the panel shows besides the picture sets the picture's side (trailMapRules mapStackParts / mapSideRem): the legend's
   // rows by their estimated widths, the count lines that are not zero, the stats in four columns or two
-  // The glyphs this view shows, and the parking counts (structural reads: contract 85 fields, 0 while C# does not send them)
+  // The glyphs this view shows, and the parking counts (structural reads: 0 while C# does not send them)
   const numOf = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
   // The trails whose number shows in a disc (their name found no spot), by number: the legend lists "N Name" for each
   const discRows: DiscRow[] = (panoView
@@ -660,7 +658,7 @@ export function TrailMapPanel(): JSX.Element | null {
     euShown: eu ? euClassesShown(row ? euCounts(bands, row.euGreen) : []) : undefined, naShown: eu ? undefined : naBandsShown(row ? bands : []) });
   const legendChars = legend.map((i) => i.chars), legendExtras = legend.map((i) => i.extra ?? 0);
   // The number key ("N Name" per disc) is a count-line block row, not a legend row: the block moves under the picture when the facts
-  // column runs long (mapSbsPlace), so two discs at text scale 1.5 no longer leave an empty band under the picture (test-hub-layout G3)
+  // column runs long (mapSbsPlace), so two discs at text scale 1.5 leave no empty band under the picture (test-hub-layout G3)
   const moreLines = discRows.length + (lost > 0 ? 1 : 0) + (map.more > 0 ? 1 : 0);
   // Stacked while the picture keeps its full side, side by side (picture left, facts right) when it would shrink: no bars at the
   // picture's sides. The note takes its two lines only while it shows (the cap still reserves them).

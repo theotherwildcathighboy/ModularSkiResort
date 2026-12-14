@@ -1,33 +1,9 @@
 // SkiStance: the ski stance from vanilla clips.
-// Production: every slope skier rides with RidePassengerAnimation { Squats }, the frame pinned at SquatT0 of the clip (a frame either way
-// per skier, RiderGearRules.StanceVariant), no blend (SquatMixW 0: the e-scooter clip is the bridge's comparison only). Snowboarders show
-// Vehicle_Scooter01Stopped:
-// their relabeled Skateboarding_Gliding, pinned at BoardT0, blended at BoardMixW0 = 1 toward that clip (route 1b). Nothing here is
-// saved (Animated is IEmptySerializable, the relabel is a run-time edit of prefab-entity buffers, redone at every load;
-// RidePassengerAnimation holds a vanilla activity). Mod removed: a saved Squats rider plays the squat loop (vanilla picks it).
-// The bridge op `skier pose` overrides any value for a test (dev only); a load puts the production values back.
-//
-// Route 1  squat: with an activity other than None / Standing / Enter / Exit, GetPropID returns Any and FindAnimationClip(Idle, Squats,
-//          Body, Any) picks *_Gympark_Squats (ObjectInterpolateSystem.cs:4807-4828, 4711-4748, decompile 1.7.0f1). SkiRiderComposeSystem
-//          pins the clip time: m_MovementSpeed.x = 1 and m_Time.x = t x length. In RelativeObjectSystem the movement delta of a Relative
-//          rider is 0 (:346/353/355, ObjectInterpolateSystem.cs:4385), so with a nonzero speed the time stays put (:4498-4500). The write
-//          lands after RelativeObjectSystem queued this frame, so it shapes the next frame (RelativeObjectSystem.cs:373).
-// Route 1b blend: Body0I + m_Interpolation, vanilla's turning-blend slot (AnimatedSystem.cs:426-430), toward the e-scooter clip. The
-//          passenger path never resets Body0I while the clip matches (:4405-4450).
-// Relabel  snowboard: *_Skateboarding_Gliding is activity None / type None, a pair no human code path asks for, and variation 54 of a
-//          69-clip group. Its buffer element becomes Idle + an activity no human Body Idle clip uses, variation 0 of 1, FullLoop, so the
-//          passenger path picks it for every boarder (FindAnimationClip, :4721-4729).
-//          Restored at every load's OnGamePreload (prefab entities live for the whole session) and redone by SkiCarrierSystem's prefab step.
-//          Label fields only (ClipLabelRules): the relabel and the restore write m_Type, m_Activity, the variation pairs and m_Playback on
-//          the LIVE element and never the rest. The element also holds m_InfoIndex, the renderer's slot of the loaded clip
-//          (AnimatedSystem.LoadAnimation writes it, :1490; a game session never unloads a loaded clip, only the editor does, :1620-1680).
-//          A restore of the whole element saved at the first relabel writes m_InfoIndex -1 back. Boarders drawn in that load had the
-//          clip loaded and marked loaded, so after the next load the clip stays "loaded" with index -1, and SetAnimationFrame draws the
-//          rest pose for a Body0 clip with no info (:345-380): every boarder in a bind pose (T-pose).
-//          The look is Vehicle_Scooter01Stopped at w 1 (feet about +-0.25 m on the +-0.265 bindings, knees bent).
-//          That clip is not relabeled itself: it is Standing / Idle with the Scooter01 prop, the clip vanilla asks for when a Scooter01
-//          rider stops (GetPropID, ObjectInterpolateSystem.cs:4807-4828). A relabel would leave that rider without it: on a miss
-//          FindAnimationClip gives clips[0] (:4713-4715). The Body0I slot plays it at the Body0 time (AnimatedSystem.cs:426-430).
+// Skiers ride with RidePassengerAnimation { Squats }, pinned at SquatT0 or one frame either side (RiderGearRules.StanceVariant), no blend.
+// Snowboarders show their relabeled Skateboarding_Gliding, pinned at BoardT0 and blended at BoardMixW0 = 1 toward Vehicle_Scooter01Stopped.
+// The relabel and its restore write label fields only, never m_InfoIndex (ClipLabelRules): a stale index draws boarders in a T-pose.
+// Nothing here is saved: every load redoes the relabel and puts the production values back (the bridge op `skier pose` is dev only).
+// Engine notes: EngineNotes/SkiStance.md
 
 using System;
 using System.Collections.Generic;

@@ -1,17 +1,8 @@
-// SkiBuildingLightsSystem - lit night windows that follow the resort. Pure rules and the lit-share math:
-// BuildingLightRules.cs.
-// Every 64 sim frames, right after vanilla CitizenPresenceSystem (same interval, the offset inherited through UpdateAfter: Mod.cs), it
-// writes CitizenPresence.m_Presence on each of our top-level lodges, the ski school and the patrol buildings to
-// BuildingLightRules.TargetPresence: the hour, the linked ski area's lift close (a night run moves it to 21:00), open or closed (off-season,
-// switched off) and the guests inside (SkiDayLunchShareSystem's seat numbers: vanilla's LocationVisitor count and the lodge's seats, read
-// by its own job whatever the hub shows). BatchDataSystem re-stamps every building's state when CitizenPresenceSystem's version moves
-// (BatchDataSystem.cs:2612-2619, 1.7.0f1), so a write in the same frame shows at once.
-// then the lift stations (BuildingLightKind.Station): every base and top of a complete lift (SkiLiftChargeSystem.CopyStationLifts,
-// the last lift snapshot) lights its _Win panes while the lift runs (in its hours, not closed, powered), y 0.2 otherwise. Old saves too.
-// Only buildings whose prefab is one of ours (BuildingLightRules.KindOf over the catalog rows) are touched; m_Delta (vanilla's pending
-// arrivals) is left alone. Nothing of ours is saved: CitizenPresence is vanilla saved data and this system recomputes it every pass, so an
-// old save gets the curve at the first pass and a save without the mod resumes vanilla's count from the last byte. Presence feeds only the
-// renderer (BatchDataHelpers.cs:59-66; the other reader is an Editor panel), so nothing in the simulation changes.
+// SkiBuildingLightsSystem - lit night windows that follow the resort. Pure rules and the lit-share math: BuildingLightRules.cs.
+// Every 64 sim frames, right after vanilla CitizenPresenceSystem (UpdateAfter, same interval: Mod.cs), it writes CitizenPresence.m_Presence
+// of our lodges, school, patrol buildings and lift stations to BuildingLightRules.TargetPresence; a write in that frame shows at once.
+// Only buildings whose prefab is ours (BuildingLightRules.KindOf) are touched; m_Delta (vanilla's pending arrivals) is left alone.
+// Nothing of ours is saved: vanilla's saved m_Presence is recomputed every pass. Presence feeds only the renderer, not the simulation.
 // Paused: GameSimulation does not run, so the value holds. Destroyed / abandoned buildings are skipped (vanilla's y is 0 there).
 // Logs: "created", ARMED once per load, one "Lights [first pass]" line per load, "!!!" once on a throw (then off until the next load).
 // Engine notes: EngineNotes/SkiBuildingLightsSystem.md

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Every local gate in parallel, one PASS / FAIL table, one exit code (DECISIONS 669). Replaces running the ui-gates list and the CI steps by hand.
+  Every local gate in parallel, one PASS / FAIL table, one exit code. Replaces running the ui-gates list and the CI steps by hand.
 
 .DESCRIPTION
   -Quick   the compile check (dotnet build -t:Compile, the only form: no flags that deploy), every node gate of ci.yml, the UI gates
@@ -10,7 +10,7 @@
   -Only <names>  run just the named gates (comma separated; names are the first column of the table), plus what they depend on.
   -List    print the gate table (name, kind, depends on) and exit.
 
-  Machine rule (CLAUDE.md, DECISIONS 398): no game running -> up to -Jobs (default 3) heavy jobs at once, none while free RAM is under 6 GB
+  Machine rule (CLAUDE.md): no game running -> up to -Jobs (default 3) heavy jobs at once, none while free RAM is under 6 GB
   (it waits). A game running -> every HEAVY gate is REFUSED (the compile, builds, test hosts, layout test); the light node gates still run.
   -AllowGame lets ONE heavy job run at BelowNormal priority beside the game (never use it while the owner plays). The compile check never
   deploys: it is exactly `dotnet build -t:Compile`. Nothing here ever runs a deploying build.

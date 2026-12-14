@@ -1,37 +1,11 @@
-// Season dress: our buildings dress for the resort's season with the game's own snow rule. Rules: SeasonDressRules.cs, RackSeasonRules.cs.
-//   * The input: SubObjectSystem places a building's snow-gated props (WeatherObject: the parasols and deck chairs forbid snow, the gas
-//     heaters require it) by the building's Snow flag, Surface.m_AccumulatedSnow >= 15 (SubObjectSystem.cs:3382-3385, :2094-2143,
-//     1.7.0f1). While the building's ski area is in season this system holds that roof snow at SeasonDressRules.HoldSnow or above: the game
-//     then dresses the building for winter by itself (tables, heaters, loaded racks) and never re-creates what it would not place. Out of season the weather decides again: WetnessSystem moves the roof snow and asks the rebuild when it crosses 15
-//     (WetnessSystem.cs:66-96; the building prefab's m_SubObjectMask names Snow, and the rack patch below adds it).
-//     Deleting the props in season made the game re-create them on every pass, and hiding a rack failed: SubObjectHiddenSystem strips
-//     Hidden from every owned object whose owner is not hidden (SubObjectHiddenSystem.cs:133-166), so both racks drew.
-//   * Racks: at each game load every loaded ski rack prefab gets a "requires snow" requirement row, each empty rack prefab a "forbids
-//     snow" row (the WeatherObject idiom, WeatherObject.cs:28-41), and each building prefab an empty rack row at each loaded rack row's
-//     place (RackSeasonRules.TwinsToAdd). The game places exactly one of the two. A load in the Editor or the menu takes the patch back
-//     (the Editor places every row). Nothing of it is saved: a save holds the sub-objects the game placed, old saves keep their racks
-//     until the first rebuild below.
-//   * Patio furniture all year (CRITIC RULE: parasols and deck chairs on our buildings in winter are intended, never a defect: the
-//     guests eat lunch on the decks in winter; an empty deck looks dead). At each game load every snow-forbidding prop on one of our
-//     building prefabs (SeasonDressRules.AllYear: parasols, deck chairs, outdoor sofas; not the empty rack twins) gets a requirement row
-//     naming that building prefab in the group of its forbid-snow row, and the building prefab a SelectOnly row naming itself: the game's
-//     own check then passes the prop on our buildings with snow (SubObjectSystem.cs:3386-3416 and :2094-2143; SeasonDressRules.RowsPass)
-//     and still fails it on every vanilla building. A building whose patio props the snow took (an old save) gets one rebuild per load
-//     (SeasonDressRules.PatioRestore). The Editor / menu load takes the rows back with the rack patch. The SelectOnly pick draws one number
-//     from the building's sub-object random: a rebuild may roll other variants once.
-//   * Which buildings: the resort's top-level buildings (SkiResortAttractivenessSystem.CopyTopLevelLinks) and the lift stations
-//     (CopyLiftViews) of our prefabs (a vanilla hotel linked to the resort keeps the weather) whose prefab has a snow-gated row. Season: the building's ski area (OffSeasonStaffSystem: in season once observed
-//     with an open run); a building in no area follows the whole resort (SeasonDressRules.HoldWinterDress). At a load nothing is decided
-//     (no hold, no rebuild) until the building's area season is known (SeasonDressRules.Decides: deciding earlier dressed buildings for summer
-//     and back each load); an area still unknown after SeasonWaitPasses simulated passes follows the weather (a pause does not count:
-//     SeasonDressRules.WaitPassCounts).
-//   * Rebuild: a building whose Snow flag turns on with the hold, or that has a sub-object the flag of now would not place (an old save's
-//     loaded rack in summer, a parasol from a warm day), gets one SubObjectsUpdated event (WetnessSystem.cs:91-95's idiom), once per
-//     flag state (SeasonDressRules.AskAgain): no loop.
-// Phase (load-bearing): Modification1, before SubObjectSystem (Modification2B) of the same frame, so the held snow and the event reach the
-// rebuild together. Game mode only.
-// Logs: two [prefab] lines per load (the rack patch, the patio patch), one ARMED line, one [season] line when a pass asked a rebuild or the held count or the
-// leftover count changed, a one-shot "!!!" catch that takes the rack patch back and turns the system off until the next load.
+// Season dress: our buildings dress for the resort's season with the game's own snow rule (SeasonDressRules.cs, RackSeasonRules.cs).
+// In season this system holds the roof snow at SeasonDressRules.HoldSnow or above, so the game dresses the building for winter by itself
+// and never re-creates what it would not place. Out of season the weather decides again (WetnessSystem moves the roof snow).
+// CRITIC RULE: patio furniture stays out all year on purpose: guests eat lunch on the decks in winter; an empty deck looks dead.
+// Never delete or hide a snow-gated prop: the game re-creates a deleted one, and SubObjectHiddenSystem strips Hidden from it.
+// Phase (load-bearing): Modification1, before SubObjectSystem (Modification2B), so the held snow and the rebuild event arrive together.
+// Game mode only. Nothing is saved; an Editor or menu load takes the prefab patches back. A "!!!" catch turns it off until the next load.
+// Engine notes: EngineNotes/SkiSeasonDressSystem.md
 
 using System;
 using System.Collections.Generic;
@@ -484,7 +458,7 @@ namespace SkiResortMod.Systems
             TwinRows = 0;
         }
 
-        // ---- the patio patch (critic rule: patio furniture in winter is intended) -----------------------------------------------------
+        // ---- the patio patch (patio furniture stays out in winter on purpose) --------------------------------------------------------
 
         /// <summary>Every snow-forbidding prop on our building prefabs (SeasonDressRules.AllYear) passes the game's check on those buildings
         /// in snow: a row naming the building in the prop's forbid-snow group, a SelectOnly row on the building naming itself. Idempotent.</summary>

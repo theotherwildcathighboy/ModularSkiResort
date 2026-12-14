@@ -134,7 +134,7 @@ function selfTest() {
     const visit = 'private static void Visit<V>(ref LWork l, ref V v) { v.On(l.F.M.L); v.On(l.F.B.L); v.On(l.Depth.L); v.On(l.Wx.L); v.On(l.Img.L); }';
     const vg = checkVisit(block(work, /struct\s+PanoramaWork\b/), method(visit, 'Visit'));
     const vb = checkVisit(block(work, /struct\s+PanoramaWork\b/), method(visit.replace(' v.On(l.Wx.L);', ''), 'Visit'));
-    // T352c: a grid PanoField declares (the water grids) must be walked too
+    // A grid PanoField declares (the water grids) must be walked too
     const field = 'public struct PanoField<TF> {\n    public TF M, B;\n    public PanoGrid MG;\n    public TF WM;\n}';
     const vf = checkVisit(block(work, /struct\s+PanoramaWork\b/), method(visit, 'Visit'), block(field, /struct\s+PanoField\b/));
     const ok = g.length === 0 && b.length === 1 && /Canvas/.test(b[0]) && vg.length === 0 && vb.length === 1 && /Wx/.test(vb[0]) &&

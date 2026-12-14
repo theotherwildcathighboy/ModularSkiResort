@@ -1,14 +1,9 @@
 // The base aprons (BaseApronRules): an unjoined trail end near a lift station runs out to it as a flat groomed ribbon, so the base reads
-// as one groomed area around the lift instead of round tongues short of it. One mesh per trail end, laid by TrailRibbonRules.Lay with the
-// trail's own end look (groomed), its shown share and its melt; the drape is the ribbon's (ScheduleDrape). Nothing is saved and nothing
-// is charged: the runout follows the trail, the station and the obstacles at every check.
-// The work runs only on a frame the trails' own build left idle, one stage per frame:
-//   gather  a Burst job reads the obstacles around the runout (buildings and extensions by their lot, at-grade roads, trees, water) and the
-//           terrain under it (the signature), registered as a reader of the static and net search trees, the water and the terrain;
-//   key     the runout's inputs and obstacles against the apron's last build: the same key skips the build;
-//   lay     TrailRibbonRules.Lay on a worker thread; then the drape jobs; then the mesh, attached at once (a few thousand triangles).
-// A runout whose inputs changed (its trail rebuilt, a station moved) is checked first; otherwise one apron per ApronStepS in turn (a road
-// or a lodge built next to it). Log: [apron] when the number of runouts changes (at most once per TerrainLogS), and the slowest stage.
+// as one groomed area around the lift instead of round tongues short of it. One mesh per trail end, laid by TrailRibbonRules.Lay.
+// Nothing is saved and nothing is charged: the runout follows the trail, the station and the obstacles at every check.
+// The work runs only on a frame the trails' own build left idle, one stage per frame (gather, key, lay).
+// Log: [apron] when the number of runouts changes (at most once per TerrainLogS), and the slowest stage.
+// Engine notes: EngineNotes/TrailRibbonSystem.Apron.md
 
 using System;
 using System.Collections.Generic;

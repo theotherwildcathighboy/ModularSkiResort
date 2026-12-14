@@ -54,7 +54,7 @@ namespace SkiResortMod.Systems
         public int Status, RunsOpen, RunsPartly;
         public bool SnowEstimated; public float SnowPct, SnowDepthCm;
         public int SeasonHint; public bool TopTempKnown; public float TopTempC;
-        public SnowReport Snow;   // contract 48: the snow report (SkiSnowReportSystem). Unknown on the Not linked row
+        public SnowReport Snow;   // the snow report (SkiSnowReportSystem). Unknown on the Not linked row
         public int Attraction, AttractionFull; public bool AttractionHeld; public int LodgesActive; public bool Summer;
         public float LodgePart, Terrain, RunsValue, RunsValueFull; public int OpenSharePct;
         public float LiftsValue; public int LiftsComplete, LiftsCounted;
@@ -76,7 +76,7 @@ namespace SkiResortMod.Systems
         public int SkiDaysState, SkiDaysThisMonth, SkiDaysLastMonth, SkiDaysSent, SkiDaysSentCar, SkiDaysSentNoCar,
                    SkiDaysNow, SkiDaysCap, SkiDaysLimit, SkiDaysPowderPct;
         // Appended in this order. LodgeBest = the season's best lodge's BuildItemId ("" none). LodgeExtra = the season's extras after
-        // the cap (Result.LodgeExtraApplied). SchoolValue, PatrolledRuns, PriceTolerance since contract 59 from SkiDaySystem.TryPriceToleranceOf (-1 unknown, as the
+        // the cap (Result.LodgeExtraApplied). SchoolValue, PatrolledRuns, PriceTolerance from SkiDaySystem.TryPriceToleranceOf (-1 unknown, as the
         // other score numbers). LodgeSpendMonth = the ledger's lodge spend per month by the tickets' month rule (-1 unknown, 0 while the
         // "Lodge spend per guest" setting is 0). LuxuryIgnored is retained for the wire only and is always 0: dropping the field would
         // bump HUB_CONTRACT (contract.lock) for nothing.
@@ -89,7 +89,7 @@ namespace SkiResortMod.Systems
         // (SkiMoneyRules.SeasonKeyOfDate). The ledger is in memory, so the sales count since the game was loaded. PassHoldersThisMonth / LastMonth
         // = guests who came in on a pass (-1 unknown, as the other guest numbers).
         public int PassesSoldSeason, PassIncomeSeason, PassHoldersThisMonth, PassHoldersLastMonth;
-        // Contract 58: the people of game-sent tourist parties that walked away at the ticket price, this month (since the
+        // The people of game-sent tourist parties that walked away at the ticket price, this month (since the
         // load: the ledger entry, not the saved month) and last month (-1 unknown).
         public int PriceTurnedThisMonth, PriceTurnedLastMonth;
         // Lessons, pre-season sale and city income, appended in this order:
@@ -118,16 +118,16 @@ namespace SkiResortMod.Systems
         // The Ski Bus Depots: BusChargedMonth = the coach bill booked this month (a ninth Net row). Depots = active depots linked here.
         // BusGuestsMonth = ski days that arrived at a depot this month (-1 ski days off). BusBillMonth = the bill's rate now.
         public int BusChargedMonth, Depots, BusGuestsMonth, BusBillMonth;
-        // Contract 38: the Net's two sides from the same terms (HubRules.IncomeMonth / CostsMonth, their difference is NetMonth).
+        // The Net's two sides from the same terms (HubRules.IncomeMonth / CostsMonth, their difference is NetMonth).
         public int IncomeMonth, CostsMonth;
-        // Contract 40 (icon scheme): the receipt's missing lines. VarietyBands = Result.VarietyBands (bits green 1, blue 2, black or harder 4),
+        // The receipt's missing lines. VarietyBands = Result.VarietyBands (bits green 1, blue 2, black or harder 4),
         // VerticalShortM = HubRules.VerticalShortM (meters to the full vertical bonus). Both -1 without a Result.
         public int VarietyBands;
         public float VerticalShortM;
-        // Contract 48: Result.BandsWhenOpen (VarietyBands' bits plus BandCatTrack 8 over the runs that count while open). -1 without a
+        // Result.BandsWhenOpen (VarietyBands' bits plus BandCatTrack 8 over the runs that count while open). -1 without a
         // Result.
         public int BandsWhenOpen;
-        // Contract 50: the area's part of the resort tourism bonus (ResortTourismBonusSystem.AreaView):
+        // The area's part of the resort tourism bonus (ResortTourismBonusSystem.AreaView):
         // BonusPct = size x open share in percent (before the city-wide cap), BonusSizePct = the size term, BonusLiftLines / BonusTierPoints
         // its inputs, BonusOpenSharePct = the open share 0..100. -1 (and -1f) without a score.
         // HotelGuests / HotelRented / HotelRooms = the merged buildings counted in this area: the people of the tourist households renting
@@ -136,14 +136,14 @@ namespace SkiResortMod.Systems
         public float BonusPct, BonusSizePct;
         public int BonusLiftLines, BonusTierPoints, BonusOpenSharePct;
         public int HotelGuests, HotelRented, HotelRooms;
-        // Contract 53: LodgesOffSeason = the area's lodges the resort closed for the off-season (0 none). SchoolOffSeason = its
+        // LodgesOffSeason = the area's lodges the resort closed for the off-season (0 none). SchoolOffSeason = its
         // ski school is closed that way. The hub says "Closed: off-season" for them, not "Deactivated".
         public int LodgesOffSeason;
         public bool SchoolOffSeason;
-        // Contract 59: PassesSoldMonth = the passes sold at the area this month (the ledger's month count: the count behind
+        // PassesSoldMonth = the passes sold at the area this month (the ledger's month count: the count behind
         // PassIncomeMonth, whose money also holds the destination passes' day fees). -1 unknown.
         public int PassesSoldMonth;
-        // Contract 62: the area's own prices (SkiLiftTicketSystem.AreaPriceOf), appended in this order.
+        // The area's own prices (SkiLiftTicketSystem.AreaPriceOf), appended in this order.
         // AreaTicket = the area's day ticket (0 = tickets off there), TicketOwn = it is the area's own (else the Options default).
         // The plan in force this season (Pass*: early price, rise %, sale months, rise months; masks are 12 bits of season months, 0 = the
         // season's first month) and the plan the next season gets (PassNext*). PlanOwn = the next plan is the area's own; PlanLocked = the
@@ -157,29 +157,29 @@ namespace SkiResortMod.Systems
         public bool PlanOwn, PlanLocked, PlanOnDefault;
         public int PassNow, PassDemandPct, ValueLeftPct, SeasonMonth, SeasonFirstMonth;
         public float WinterStart, WinterEnd;
-        // Contract 77 (hub life, the Welcome Sign fold): the sign alone, as its vanilla info panel shows it (HubSignPanel). Unknown on the
+        // The sign alone, as its vanilla info panel shows it (HubSignPanel). Unknown on the
         // Not linked row.
         public HubSignPanel SignPanel;
-        // Contract 77: the receipt's S before the square root (SkiResortScore.Result.S: (runs + lifts + school) x variety x vertical), so
+        // The receipt's S before the square root (SkiResortScore.Result.S: (runs + lifts + school) x variety x vertical), so
         // the Terrain fold's diminishing-returns line shows C#'s number. -1 without a result.
         public float TerrainSum;
-        // Contract 88: mountain hazards. HazardsOn = the switch is on and the system runs; DangerLevel = the area's danger word 0..4
+        // Mountain hazards. HazardsOn = the switch is on and the system runs; DangerLevel = the area's danger word 0..4
         // (-1 unknown: off, no trail with a start zone, before the first pass); PatrolCoveragePct = the share of the area's start zones a
         // patrol hut or HQ covers, 0..100 (-1 unknown).
         public bool HazardsOn; public int DangerLevel, PatrolCoveragePct;
-        // Contract 89: closures in the Trails and Lifts tiles. RunsClosed = of RunsOpen, the trails closed now (the
+        // Closures in the Trails and Lifts tiles. RunsClosed = of RunsOpen, the trails closed now (the
         // player's Close or a hazard: HazardRules.TakesSkiers false); LiftsClosed = of LiftsComplete, the lifts that take no riders now (no
         // open run in the area, the player's Close, a blocked top, a storm hold, debris, a ruin: SkiRiderSystem.ClosedWhyOf). -1 unknown.
         public int RunsClosed, LiftsClosed;
-        // Contract 90: the terrain park term of the score (Result.ParkValue) and the parks that count (0 before a result, as the school).
+        // The terrain park term of the score (Result.ParkValue) and the parks that count (0 before a result, as the school).
         public float ParkValue; public int ParksCounted;
-        // Contract 92: the street whose avalanche debris cuts the area off (SkiHazardSystem.CutOffRoad), Entity.Null when it is not
+        // The street whose avalanche debris cuts the area off (SkiHazardSystem.CutOffRoad), Entity.Null when it is not
         // cut off (the Not linked row too). The hub writes its rendered name.
         public Entity CutOffRoad;
-        // Contract 102 (r152): of LiftsCounted, the lifts held for the season while every trail is closed (Result.LiftsHeld): they add
+        // Of LiftsCounted, the lifts held for the season while every trail is closed (Result.LiftsHeld): they add
         // nothing to the score. -1 unknown.
         public int LiftsHeld;
-        // Contract 103: the lodge base's season (SkiResortScore.LodgeSeason: 0 full, 1 summer, 2 spring, 3 autumn, 4 summer without a
+        // The lodge base's season (SkiResortScore.LodgeSeason: 0 full, 1 summer, 2 spring, 3 autumn, 4 summer without a
         // running lift, 5 a closed winter; 2-5 draw the off-season share). The receipt's label names it. -1 unknown.
         public int LodgeSeason;
 
@@ -203,10 +203,10 @@ namespace SkiResortMod.Systems
         public int PaidSteps;                  // the one-time steps already paid by this run (SkiRunFees.PaidSteps bits of its binding): on again is free
         public int TrailKind;                  // the SkiTrail kind (TrailRules.Trail*), 0 = a 1.0.x run area
         public bool SignsOff;                  // the trail's FlagSignsOff (no generated signs); false for a run area
-        public bool Closed;                    // contract 94: the trail's FlagClosed (the player closed it); false for a run area
+        public bool Closed;                    // the trail's FlagClosed (the player closed it); false for a run area
         public bool DefaultName;               // the name is the fallback "Trail {N}" with N = Number (no prefix: it already holds the number)
         public int Number;                     // the piste's saved number (TrailNumberSystem), 0 = none (a cat track, a bowl, an area run)
-        // Contract 90, the terrain park. Park = FlagPark; ParkSize = the largest feature built (0-3, all year); ParkFeatures = built;
+        // The terrain park. Park = FlagPark; ParkSize = the largest feature built (0-3, all year); ParkFeatures = built;
         // ParkStanding = standing now (the season); ParkUpkeep = the month's upkeep of what stands.
         public bool Park; public int ParkSize, ParkFeatures, ParkStanding, ParkUpkeep;
     }
@@ -220,7 +220,7 @@ namespace SkiResortMod.Systems
         public int GunWhy;
         public int SnowGap;     // RunSnowGap (0 none, 1 bottom, 2 partway), only while the band rule keeps the run from opening
         public int ThinM, ThinCount, IcyM;   // a trail's snow marks (TrailMapRules.SnowMarks), 0 for a run area
-        // Contract 88: the hazard reason (HazardReason 0 none, 1 control, 2 danger, 3 debris), the clock minute 0..1439 it ends (-1 none or
+        // The hazard reason (HazardReason 0 none, 1 control, 2 danger, 3 debris), the clock minute 0..1439 it ends (-1 none or
         // unknown) and the trail's danger word 0..4 (-1 unknown)
         public int Hazard, HazardUntilMin, HazardLevel;
     }
@@ -279,18 +279,18 @@ namespace SkiResortMod.Systems
         public string TripPlanner;
         public bool TripPlannerBlocksSkiDays;   // LeisureSystem or CitizenBehaviorSystem off: ski days not armed
         public int PassShare; // SeasonPassShare, clamped 0..100 (0 = passes off)
-        public int PassPrice; // contract 56: SeasonPassPrice, clamped 20..2,000 (money)
+        public int PassPrice; // SeasonPassPrice, clamped 20..2,000 (money)
         // the calendar month 0..11 of the game date, the month the guest ledger counts as "this month" (SkiMoneyRules.MonthKey, as
         // SkiGuestCounterSystem rolls it). The UI names it through vanilla Common.MONTH:<0-11>.
         public int Month;
-        // Contract 50: TourismBonusPct = the bonus in the city's modifier now (percent, 0 = none), TourismBonusCapPct = the
+        // TourismBonusPct = the bonus in the city's modifier now (percent, 0 = none), TourismBonusCapPct = the
         // option (0 = off), TourismBonusSumPct = the areas' sum before the cap. TouristsDayMean = the city's tourist count averaged over
         // the last game day (-1 until 3 game hours are sampled after a load).
         public float TourismBonusPct, TourismBonusSumPct;
         public int TourismBonusCapPct, TouristsDayMean;
-        // Contract 57: the ski season's first calendar month 1..12 (SkiClimateCalendar.SeasonFirstMonth), for the pass sale window.
+        // The ski season's first calendar month 1..12 (SkiClimateCalendar.SeasonFirstMonth), for the pass sale window.
         public int SeasonFirstMonth;
-        // Contract 63: our resort buildings that stand inside a vanilla LeisureDistrict (LeisureDistrictCheckSystem), 0 = none or no district.
+        // Our resort buildings that stand inside a vanilla LeisureDistrict (LeisureDistrictCheckSystem), 0 = none or no district.
         public int ParkDistrictBuildings;
 
         public bool Equals(CityStats o)
@@ -436,8 +436,8 @@ namespace SkiResortMod.Systems
         private SkiLiftChargeSystem m_LiftCharge;
         private SkiBusChargeSystem m_BusCharge;
         private SkiMergeSystem m_Merge;                    // the merged buildings' monthly fee (BuildingsCost)
-        private LeisureDistrictCheckSystem m_DistrictCheck;   // contract 63: the hub note
-        private ResortTourismBonusSystem m_Bonus;   // the bonus parts and the tourist day mean (contract 50)
+        private LeisureDistrictCheckSystem m_DistrictCheck;   // the hub note
+        private ResortTourismBonusSystem m_Bonus;   // the bonus parts and the tourist day mean
         private SkiLiftTicketSystem m_LiftTicket;            // DUMP only
         private CityServiceBudgetSystem m_CityServiceBudget;
         private SimulationSystem m_Simulation;
@@ -580,7 +580,7 @@ namespace SkiResortMod.Systems
             public HubSnowSums Snow;
             public int RunsOpen, RunsPartly, LodgesActive, CompleteLifts;
             public int HazardClosed, HazardDebris;   // trails shut for danger / debris (HazardReason 2 / 3), the problem list's counts
-            public int RunsClosed, LiftsClosed;      // contract 89: open trails closed now, complete lifts that take no riders now
+            public int RunsClosed, LiftsClosed;      // open trails closed now, complete lifts that take no riders now
             public int LodgesClosedByResort;   // inactive lodges the resort closed for the off-season (OffSeasonStaffSystem.IsClosedByResort)
             public double RunsValueFull;
             public float TopM;                 // −∞ = none
@@ -1794,7 +1794,7 @@ namespace SkiResortMod.Systems
                     trailKind = trail.m_Kind;
                     trailFlags = trail.m_Flags;
                     signsOff = (trail.m_Flags & TrailRules.FlagSignsOff) != 0;
-                    closed = TrailRules.PlayerClosed(trail.m_Flags);   // contract 94
+                    closed = TrailRules.PlayerClosed(trail.m_Flags);
                     park = (trail.m_Flags & TrailRules.FlagPark) != 0;
                     if (EntityManager.HasBuffer<SkiTrailFeature>(row.Entity))
                     {
@@ -1874,7 +1874,7 @@ namespace SkiResortMod.Systems
                     m_Work[resort].HazardClosed++;
                 else if (bound && hazard == (int)HazardReason.Debris)
                     m_Work[resort].HazardDebris++;
-                // contract 89: a trail counted open by its snow that takes no skiers now (the player's Close or a hazard)
+                // a trail counted open by its snow that takes no skiers now (the player's Close or a hazard)
                 if (member && openNow >= 1.0 && trailKind > 0 && !HazardRules.TakesSkiers(trailFlags, SkiHazardSystem.Live, (HazardReason)hazard))
                     m_Work[resort].RunsClosed++;
                 m_RunLiveNext.Add(new RunLiveStats
@@ -1908,7 +1908,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A cat track's snow-gun line. While the injection runs: its pack model (HubRules.TrackGunWhyOf: making, base reached or
-        /// too warm by the air at the track now; the hold is gone, so Held is never sent). Otherwise the day-mean rule the track's open state then follows
+        /// too warm by the air at the track now; Held is never sent). Otherwise the day-mean rule the track's open state then follows
         /// (CatTrackGunsCanRun through HubRules.GunWhyOf, never "deep enough").</summary>
         private RunGunWhy TrackGunWhyOf(in SkiRunCatalogSystem.RunRow row, bool gunRun)
         {
@@ -2126,7 +2126,7 @@ namespace SkiResortMod.Systems
                 if (state == 0 || state == 1)
                 {
                     work.CompleteLifts++;
-                    // contract 89: a complete lift that takes no riders now (the area's "no open run" hold, or a boarding close); no
+                    // a complete lift that takes no riders now (the area's "no open run" hold, or a boarding close); no
                     // power or stopped chairs too (HubRules.LiftCarriesNow), so the Lifts tile never counts a lift that carries nobody
                     LiftClosedWhy why = Riders != null ? Riders.ClosedWhyOf(id) : LiftClosedWhy.None;
                     bool takesRiders = HubRules.LiftCarriesNow(state, carries, why);
@@ -2581,7 +2581,7 @@ namespace SkiResortMod.Systems
                 {
                     live.RunsOpen = work.RunsOpen;
                     live.RunsPartly = work.RunsPartly;
-                    live.RunsClosed = work.RunsClosed;   // contract 89
+                    live.RunsClosed = work.RunsClosed;
                     live.LiftsClosed = work.LiftsClosed;
                     live.Attraction = r.Attraction;
                     live.AttractionFull = r.AttractionFullEfficiency;
@@ -2590,15 +2590,15 @@ namespace SkiResortMod.Systems
                     live.Summer = (r.Flags & SkiResortScore.ScoreFlags.SummerMode) != 0;
                     live.LodgePart = (float)HubRules.LodgePart(in r);
                     live.Terrain = (float)HubRules.Terrain(in r);
-                    live.TerrainSum = r.S > 0.0 && !double.IsInfinity(r.S) ? (float)r.S : 0f;   // contract 77; NaN or <= 0 gives 0 (Terrain 0)
+                    live.TerrainSum = r.S > 0.0 && !double.IsInfinity(r.S) ? (float)r.S : 0f;   // NaN or <= 0 gives 0 (Terrain 0)
                     live.RunsValue = (float)r.RunsValue;
                     live.OpenSharePct = HubRules.OpenSharePct(r.RunsValue, work.RunsValueFull);
                     // The season's lift term of S, summed per type (equals LiftsValue x LiftShare for fixed-grip only: lambda is the one share).
                     live.LiftsValue = (float)r.LiftsApplied;
                     live.LiftsComplete = r.LiftsComplete;
                     live.LiftsCounted = r.LiftsCounted;
-                    live.LiftsHeld = r.LiftsHeld;   // contract 102
-                    live.LodgeSeason = (int)r.LodgeSeason;   // contract 103
+                    live.LiftsHeld = r.LiftsHeld;
+                    live.LodgeSeason = (int)r.LodgeSeason;
                     live.VarietyMultiplier = (float)r.VarietyMultiplier;
                     live.VerticalMultiplier = (float)r.VerticalMultiplier;
                     live.ScoreVerticalM = (float)r.VerticalM;
@@ -2627,9 +2627,9 @@ namespace SkiResortMod.Systems
                     live.VerticalShortM = -1f;
                     live.TerrainSum = -1f;
                     live.DangerLevel = live.PatrolCoveragePct = -1;
-                    live.RunsClosed = live.LiftsClosed = -1;   // contract 89
-                    live.LiftsHeld = -1;   // contract 102
-                    live.LodgeSeason = -1;   // contract 103
+                    live.RunsClosed = live.LiftsClosed = -1;
+                    live.LiftsHeld = -1;
+                    live.LodgeSeason = -1;
                     live.LodgeBest = ""; // no result: no best lodge, the counts 0
                 }
                 // the price tolerance the ski days and the destination pass use (SkiDaySystem.PriceToleranceOf), not the score's: the
@@ -2833,7 +2833,7 @@ namespace SkiResortMod.Systems
                     live.SkiDaysSentNoCar = live.SkiDaysNow = live.SkiDaysCap = live.SkiDaysPowderPct = -1;
                     live.SkiDaysLimit = 0;
                 }
-                bool cutOff = SkiHazardSystem.CutOffArea(sign);   // contract 92: avalanche debris on the area's road
+                bool cutOff = SkiHazardSystem.CutOffArea(sign);   // avalanche debris on the area's road
                 live.SkiDaysState = (int)HubRules.SkiDayStateOf(m_SkiDaysOff, has, hasResult && !v.WriteHeld,
                     hasResult && r.Efficiency > 0.0, hasResult ? r.SeasonRuns : 0, has ? d.TargetLodges : 0, has && d.ClaimHours,
                     live.SkiDaysNow, live.SkiDaysCap, cutOff);
@@ -2870,7 +2870,7 @@ namespace SkiResortMod.Systems
 
                 // Buildings and wages (game formula at the current service budget), then the net.
                 float buildingsF = -1f, wagesF = -1f;
-                float signUpkeepF = -1f, signWagesF = -1f;   // contract 77: the sign alone (the Welcome Sign fold), before the lodges are added
+                float signUpkeepF = -1f, signWagesF = -1f;   // the sign alone (the Welcome Sign fold), before the lodges are added
                 if (upkeepReady && BuildingCostSplit(sign, m_SignPrefabs[s], economy, resourcePrefabs, out float b, out float w))
                 {
                     buildingsF = b;
@@ -2931,9 +2931,9 @@ namespace SkiResortMod.Systems
                 LiftsComplete = -1, LiftsCounted = -1, EfficiencyPct = -1, OpenSharePct = -1,
                 SnowPct = -1f, SnowDepthCm = -1f, SharePct = -1f, Snow = SnowReport.Unknown,
                 SignPanel = HubSignPanel.Unknown, TerrainSum = -1f, DangerLevel = -1, PatrolCoveragePct = -1,
-                RunsClosed = -1, LiftsClosed = -1,   // contract 89
-                LiftsHeld = -1,   // contract 102
-                LodgeSeason = -1,   // contract 103
+                RunsClosed = -1, LiftsClosed = -1,
+                LiftsHeld = -1,
+                LodgeSeason = -1,
                 GuestsThisMonth = -1, TouristsThisMonth = -1, TouristGroupsThisMonth = -1, ResidentsThisMonth = -1,
                 PaidThisMonth = -1, UnpaidThisMonth = -1, FreeThisMonth = -1, TicketsThisMonth = -1,
                 GuestsLastMonth = -1, TouristsLastMonth = -1, TouristGroupsLastMonth = -1, ResidentsLastMonth = -1,
@@ -2941,7 +2941,7 @@ namespace SkiResortMod.Systems
                 TicketGate = -1, TicketIncomeMonth = -1, TicketPaidMonth = -1,
                 BuildingsMonth = -1, WagesMonth = -1,
                 VarietyMultiplier = 1f, VerticalMultiplier = 1f,
-                // no ski area: no score, so the missing lines have nothing to name (contract 40).
+                // no ski area: no score, so the missing lines have nothing to name.
                 VarietyBands = -1, VerticalShortM = -1f, BandsWhenOpen = -1,
                 // no ski area, no ski days: State and Limit 0, the other eight -1.
                 SkiDaysState = 0, SkiDaysLimit = 0,
@@ -2956,10 +2956,10 @@ namespace SkiResortMod.Systems
                 PriceTurnedThisMonth = -1, PriceTurnedLastMonth = -1, PassesSoldMonth = -1, PriceTolerance = -1,
                 // no ski area: the lesson, pre-season and city-income numbers unknown.
                 LessonsThisMonth = -1, LessonsLastMonth = -1, LessonIncomeMonth = -1, PassesPreSeason = -1, PassIncomePreSeason = -1, CityIncomeEst = -1,
-                // no ski area: no tourism bonus part, no resort hotel (contract 50).
+                // no ski area: no tourism bonus part, no resort hotel.
                 BonusPct = -1f, BonusSizePct = -1f, BonusLiftLines = -1, BonusTierPoints = -1, BonusOpenSharePct = -1,
                 HotelGuests = -1, HotelRented = -1, HotelRooms = -1,
-                // no ski area: no prices of its own (contract 62).
+                // no ski area: no prices of its own.
                 AreaTicket = -1, PassEarly = -1, PassRisePct = -1, PassSaleMask = -1, PassRiseMask = -1,
                 PassNextEarly = -1, PassNextRisePct = -1, PassNextSaleMask = -1, PassNextRiseMask = -1,
                 PassNow = -1, PassDemandPct = -1, ValueLeftPct = -1, SeasonMonth = -1, SeasonFirstMonth = -1,
@@ -2997,7 +2997,7 @@ namespace SkiResortMod.Systems
             return live;
         }
 
-        /// <summary>Contract 62: the area's own prices into the live row.</summary>
+        /// <summary>The area's own prices into the live row.</summary>
         private static void SetPriceFields(ref ResortLiveStats live, in SkiLiftTicketSystem.AreaPrice ap)
         {
             live.AreaTicket = ap.R.Ticket;
@@ -3039,14 +3039,14 @@ namespace SkiResortMod.Systems
             live.CostsMonth = HubRules.CostsMonth(in money);
         }
 
-        // Contract 77 (hub life): scratch of SignPanelOf (the sign's Efficiency buffer and HubRules.SignFactorRows), grown once.
+        // Scratch of SignPanelOf (the sign's Efficiency buffer and HubRules.SignFactorRows), grown once.
         private readonly List<byte> m_SignFactorIds = new List<byte>(16);
         private readonly List<float> m_SignFactorValues = new List<float>(16);
         private readonly List<int> m_SignFactorOrder = new List<int>(16);
         private readonly List<HubSignFactor> m_SignFactorRows = new List<HubSignFactor>(16);
         private float[] m_SignFactorArray = new float[16];
 
-        /// <summary>Contract 77 (WELCOME-SIGN-STATS-AUDIT.md 3.3): the Welcome Sign alone, as its vanilla info panel shows it. Efficiency =
+        /// <summary>The Welcome Sign alone, as its vanilla info panel shows it. Efficiency =
         /// round(100 x BuildingUtils.GetEfficiency(buffer)) (EfficiencySection.cs:88-93) and its factor rows (HubRules.SignFactorRows). Staff
         /// = EmployeesSection.AddEmployees (:212-232) for a building that is no spawnable: level 1, EmploymentData.GetWorkplacesData /
         /// GetEmployeesData, so the max and the split match the panel to the digit. Upkeep and wages = the sign's own BuildingCostSplit
@@ -3255,12 +3255,11 @@ namespace SkiResortMod.Systems
                 PassPrice = SkiMoneyRules.ClampPassPrice(settings != null ? settings.SeasonPassPrice : SkiMoneyRules.PassPriceDefault),
                 // the ledger month key's calendar month, 0..11 (MonthOfKey is 1..12)
                 Month = SkiMoneyRules.MonthOfKey(SkiMoneyRules.MonthKey(m_TimeSystem.year, m_TimeSystem.normalizedDate)) - 1,
-                // contract 50
                 TourismBonusPct = m_Bonus != null ? m_Bonus.AppliedPct : 0f,
                 TourismBonusSumPct = m_Bonus != null ? m_Bonus.SumPct : 0f,
                 TourismBonusCapPct = m_Bonus != null ? m_Bonus.CapPct : SkiResortSettings.CapPctOf(settings),
                 TouristsDayMean = m_Bonus != null ? m_Bonus.TouristsDayMean : -1,
-                // contract 57: the season's first month 1..12 (the pass sale window, SkiPassRules)
+                // the season's first month 1..12 (the pass sale window, SkiPassRules)
                 SeasonFirstMonth = SkiClimateCalendar.SeasonFirstMonth(m_ClimateSystem, m_PrefabSystem),
                 ParkDistrictBuildings = m_DistrictCheck != null ? m_DistrictCheck.BuildingsInDistrict : 0,
             };
@@ -3576,7 +3575,7 @@ namespace SkiResortMod.Systems
 
         private static string FactorName(EfficiencyFactor f) => s_FactorNames[(byte)f];
 
-        /// <summary>Contract 77: the factor NAME of an EfficiencyFactor byte (the Welcome Sign fold's rows; the hub writer reads it).</summary>
+        /// <summary>The factor NAME of an EfficiencyFactor byte (the Welcome Sign fold's rows; the hub writer reads it).</summary>
         internal static string FactorNameOf(byte f) => s_FactorNames[f];
 
         /// <summary>Templates from the ACTIVE dictionary (NameSystem.cs:250 precedent), English if
@@ -3838,16 +3837,16 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.SeasonFirstMonth);
                 h = MixF(h, r.WinterStart);
                 h = MixF(h, r.WinterEnd);
-                // Contract 77 (hub life): the Welcome Sign fold and the receipt's sum before the root
+                // The Welcome Sign fold and the receipt's sum before the root
                 h = MixSignPanel(h, r.SignPanel);
                 h = MixF(h, r.TerrainSum);
                 h = Mix(h, (r.HazardsOn ? 1u : 0u) | ((uint)(r.DangerLevel + 1) << 1) | ((uint)(r.PatrolCoveragePct + 1) << 8));
-                h = Mix(h, (uint)(r.RunsClosed + 1) | ((uint)(r.LiftsClosed + 1) << 16));   // contract 89
+                h = Mix(h, (uint)(r.RunsClosed + 1) | ((uint)(r.LiftsClosed + 1) << 16));
                 h = MixF(h, r.ParkValue);
                 h = Mix(h, (uint)r.ParksCounted);
-                h = Mix(h, (uint)r.CutOffRoad.Index ^ ((uint)r.CutOffRoad.Version << 24));   // contract 92
-                h = Mix(h, (uint)(r.LiftsHeld + 1));   // contract 102
-                h = Mix(h, (uint)(r.LodgeSeason + 1));   // contract 103
+                h = Mix(h, (uint)r.CutOffRoad.Index ^ ((uint)r.CutOffRoad.Version << 24));
+                h = Mix(h, (uint)(r.LiftsHeld + 1));
+                h = Mix(h, (uint)(r.LodgeSeason + 1));
             }
             return Mix(h, (uint)rows.Count);
         }
@@ -3895,7 +3894,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.PaidSteps);
                 h = Mix(h, (uint)r.TrailKind);
                 h = Mix(h, r.SignsOff ? 1u : 0u);
-                h = Mix(h, r.Closed ? 1u : 0u);   // contract 94
+                h = Mix(h, r.Closed ? 1u : 0u);
                 h = Mix(h, (r.Park ? 1u : 0u) | ((uint)r.ParkSize << 1) | ((uint)r.ParkFeatures << 3) | ((uint)r.ParkStanding << 9));
                 h = Mix(h, (uint)r.ParkUpkeep);
                 h = Mix(h, (uint)r.Number | (shownNumbers ? 1u << 31 : 0u) | (r.DefaultName ? 1u << 30 : 0u));   // the number and the Options switch that shows it

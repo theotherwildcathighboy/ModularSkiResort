@@ -1,16 +1,9 @@
-// The floods follow SkiDarkSignalSystem.FloodsOn (the lift hours, DarkSignalRules.FloodSession); a flip of either value re-stamps.
-// Makes Night-gated lights on our run props follow the day/night cycle: SkiDarkSignalSystem.LightsOn (real dusk and dawn; the
-// game's fixed 18:00-06:00 Night flag where the signal falls back).
-// Why: nothing in the engine re-evaluates EffectConditionFlags.Night on a static prop. A light loaded at night therefore stays ON next day
-// until a tool hover. This system stamps the re-evaluation tags at each flip (our StreetLightSystem). SkiDarkSignalSystem moves the
-// effects' conditions; this system makes the props re-read them. A flip is seen up to 2048 sim frames late (about 11 game minutes).
+// Makes Night-gated lights on our run props follow SkiDarkSignalSystem.LightsOn (real dusk and dawn; the game's 18:00-06:00 Night flag
+// where the signal falls back) and the floods follow FloodsOn (the lift hours); a flip of either value re-stamps.
+// Why: nothing in the engine re-evaluates EffectConditionFlags.Night on a static prop; this system stamps the re-evaluation tags at a flip.
 // Registration is load-bearing: UpdateAfter<EffectFlagSystem>(GameSimulation). GetUpdateInterval must equal EffectFlagSystem's
 // 2048 (UpdateSystem inherits an anchor's runtime offset only for EQUAL intervals, UpdateSystem.cs:406/:431).
-// Scope: the props the placer tagged with SkiRunPropMember, and (r124) the floodlights a building owns as sub-objects (the lift stations'
-// SkiPisteFloodlightLow rows): they share the masts' effect and gate, but nothing stamped them, so a station's load floods kept the state
-// they loaded with (dark at 19:04 while the lift ran). The stations come from LiftCensusSystem.StationArrays (its last build; a building
-// query when it is not current), a building's prefab is checked once for floodlight rows (cached per prefab). A city with no resort
-// returns before the system reads any query result.
+// Scope: props tagged SkiRunPropMember and the lift stations' floodlight sub-objects (SkiPisteFloodlightLow rows).
 // A mast's aim is set once, at placement (RunPropPlacerRules, MastAimRules): nothing rewrites a free-standing prop's rotation.
 // Engine notes: EngineNotes/SkiNightLightSystem.md
 

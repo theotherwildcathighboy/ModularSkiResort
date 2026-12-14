@@ -1,18 +1,10 @@
 /*
- * src/hub/RunPropControls.tsx - the Runs view's rows for the trail tool and the focused run.
- * the trail tool's draw rows (Mode, Groomed, Snowmaking, Night lights, Signs) and the park palette moved to the build dock
- * (BuildDock.tsx). The rows here are the per-trail ones, with the dock's words.
- * A picked trail (RunRow.trailKind > 0): its name line carries Edit (editTrail: the trail tool in the trail's mode, flown to it; a second
- * click closes the tool; no tooltip) and the trash (deleteTrail: refunded). Then Closed (contract 94: a check box, setTrailClosed; C# owns
- * the value, RunRow.closed, the saved FlagClosed; any trail kind). Then the trail's stats (RunList TrailStats; Groomed,
- * Snowmaking and Night lights are the row's toggles), then Signs On / Off (setTrailSigns:
- * the trail's generated signs; a bowl carries none). A groomed trail then has Terrain park On / Off (setTrailPark) and, while on,
- * its facts line and Features: Edit (editParkFeatures: the trail tool's park mode on it, with the palette below), Auto line, Remove all.
- * A picked 1.0.x run area (trailKind 0): Groomed, then the spacing sliders as before. It has no Reshape any more: no hub path
- * paints a 1.0-style area. An old cat track keeps its trash (deleteCatTrack, not refunded).
- * The values are C#'s (RunRow.gunSpacingM / lightSpacingM: the spacing, 0 = off, -1 = it carries none). A click sends one trigger and C#
- * answers by pushing the row.
+ * src/hub/RunPropControls.tsx - the Runs view's per-trail rows for the picked trail or 1.0.x run area, in the dock's words (the
+ * trail tool's draw rows and the park palette are in BuildDock.tsx).
+ * The values are C#'s (RunRow fields; spacing 0 = off, -1 = it carries none): a click sends one trigger and C# answers by pushing the row.
+ * No hub path paints a 1.0-style run area, so a picked run area has no Reshape.
  * Panel file: no subscription of its own. RunsView passes the row and whether this trail's Edit opened the tool (reshapeRun$).
+ * Engine notes: EngineNotes/RunPropControls.tsx.md
  */
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -193,7 +185,7 @@ function AreaPropRows({ row, stats }: { row: RunRow; stats: StatsProps }): JSX.E
   );
 }
 
-/** The picked run's rows: a trail's (contract 70) or a 1.0.x run area's. `editing` = this trail's Edit opened the trail tool. */
+/** The picked run's rows: a trail's or a 1.0.x run area's. `editing` = this trail's Edit opened the trail tool. */
 export function RunPropRows({ row, editing, draw, parkWhy = null, live, liftName, gating }: {
   row: RunRow; editing: boolean; draw: DrawRun; parkWhy?: ParkWhy; live: RunLive | undefined; liftName: string | undefined; gating: boolean;
 }): JSX.Element {

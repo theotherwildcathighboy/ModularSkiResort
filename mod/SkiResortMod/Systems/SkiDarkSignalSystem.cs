@@ -1,17 +1,10 @@
-// The shared "dark" signal: dark when the sun is dim, the way vanilla street lights decide (LightingSystem.dayLightBrightness),
-// with hysteresis (DarkSignalRules). It also steers our own Night-gated light effects to the signal.
-// Why: the game's Night flag is a fixed 18:00-06:00 clock (EffectFlagSystem.cs:155). Roads light at real dusk, our runs did not.
-// How the lights follow it, without Harmony: an effect's conditions live on its effect prefab entity (EffectData.m_Flags, written once at
-// EffectPrefab.LateInitialize, EffectPrefab.cs:31-45), and every enable check reads them fresh (EffectControlData.CheckConditions
-// :614-621). Our four light effects are our own prefabs (no vanilla object uses them), so this system rewrites their required flags at
-// dusk and dawn. The consumers (SkiNightLightSystem, SkiGroomerSystem) then stamp EffectsUpdated as before.
-// Readers: SkiGroomerSystem (work window, lights), SkiNightLightSystem (run props). Known stays false until the lighting had frames to run.
-// The floodlights (SkiPisteFloodSource: trail masts and the stations' load floods) get their own gate, DarkSignalRules.FloodGateFor: the
-// dark gate only while some area is in its flood session (DarkSignalRules.FloodSession: in season, the opening to its closing,
-// 16:30 or 21:00 with a night run, + 30 min), else Off. The session is polled every
-// SessionPollFrames; one [floods] line per session start and end. Groomer lights and gun beacons keep the dark gate.
-// Log discipline: one ARMED line per load, one [dark] line per dusk or dawn, one WARN per missing effect prefab, a one-shot "!!!" catch.
-// Game mode only. Any other load restores the prefabs' own conditions.
+// The shared "dark" signal: dark when the sun is dim, the way vanilla street lights decide (LightingSystem.dayLightBrightness), with
+// hysteresis (DarkSignalRules); the game's Night flag is a fixed 18:00-06:00 clock (EffectFlagSystem.cs:155).
+// Without Harmony, it rewrites the required flags of our four light effect prefabs at dusk and dawn (no vanilla object uses them); the
+// consumers (SkiNightLightSystem, SkiGroomerSystem) stamp EffectsUpdated. Floodlights get their own gate, DarkSignalRules.FloodGateFor.
+// Known stays false until the lighting had frames to run. Game mode only; any other load restores the prefabs' own conditions.
+// Log discipline: one ARMED line per load, one [dark] line per dusk or dawn, one [floods] line per session start and end, one WARN per
+// missing effect prefab, a one-shot "!!!" catch.
 // Engine notes: EngineNotes/SkiDarkSignalSystem.md
 
 using System;

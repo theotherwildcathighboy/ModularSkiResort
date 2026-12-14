@@ -130,7 +130,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>A closed trail may open now (TrailSnowRules.GatedState and RunSnowRules.SeasonGate): the window around the climate's
         /// winter (its own "SeasonWinter" span, SkiClimateCalendar.WinterWindow), never in a vanilla "SeasonSummer". The winter name does
-        /// not open by itself (r132): the window already holds that season, and a name read at any date let a closed run open out of it.</summary>
+        /// not open by itself: the window already holds that season, and a name read at any date let a closed run open out of it.</summary>
         public static bool InOpenSeason(string seasonName, float normalizedDate, float winterStart, float winterEnd)
         {
             if (seasonName == "SeasonSummer")

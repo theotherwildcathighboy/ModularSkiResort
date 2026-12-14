@@ -1,17 +1,8 @@
 /*
- * src/hub/HubHeader.tsx - the panel's title bar: the ski-area selector, or the plain title.
- * Row `‹ [name ▾] › [pen] [fly]`. It has no "N / COUNT": that would read like the pager's page count, and the list shows every area.
- * The name button toggles hubState.areaListOpen$, and HubPanel draws AreaList as an overlay in our body (no Portal). The
- * list ends with "New ski area", which places a Welcome Sign (launch("sign"); the sign has no build tile; the Start card keeps its button).
- * The arrows cycle the entries (resortData.ts) and send selectResort(sign | Null). C# may refuse, and the UI never assumes.
- * The Not linked entry has no sign: its pen / fly keep their space (visibility hidden). The arrows also keep their space with one area.
- * Rename: pen -> RenameField. Commit -> rename(sign, text).
- * The map button (the game's MapTile glyph) opens and closes the trail map of the shown area (trailMapOpen; TrailMap.tsx).
- * The History button (our HistoryGlyph.svg, three bars on a baseline) opens the History view. It replaces the History
- * tile (seven tiles cut their captions at text scale 1.25). Lit (.headerButtonOn, the shown tile's look) while the view shows; a click on the
- * lit button goes back to the view it left (historyBack$). It closes the Today card like a tile. It subscribes view$ (a local value).
- * The row ends with the icon legend: an Info glyph that looks and hovers like the header buttons, whose tooltip is the symbol table
- * "Symbols" (iconText.tsx IconLegend). Every tooltip with icon images also carries its own key (iconKey.tsx).
+ * src/hub/HubHeader.tsx - the panel's title bar: the ski-area selector `‹ [name ▾] › [pen] [fly]` and its buttons, or the plain title.
+ * The name button toggles hubState.areaListOpen$; HubPanel draws AreaList as an overlay in our body (no Portal).
+ * selectResort and rename go to C#, which may refuse: the UI never assumes, it waits for the pushed value.
+ * A hidden button keeps its space (visibility hidden), so the row never shifts. Subscribes view$ (a local value) for the History button.
  * Every button stops mousedown (the Panel title bar is a drag handle) and passes focusKey={FOCUS_DISABLED} (rule R15).
  * Engine notes: EngineNotes/HubHeader.tsx.md
  */

@@ -1,12 +1,10 @@
-// The trail tool's pending trail: a released stroke no longer builds at once. It stays pending, editable
-// with the same handles as a built trail, until Create (the dock cell or the Build key, Enter by default). Cancel, Esc (the frontend's
-// Back closes the tool) and closing the tool discard it. Nothing is charged, no tree falls, no sign or name exists until Create.
+// The trail tool's pending trail: a released stroke stays pending, editable with the same handles as a built trail, until Create (the
+// dock cell or the Build key, Enter by default). Cancel, Esc and closing the tool discard it. Nothing is charged until Create.
 // Pure: the pieces (a split or a section cut makes two), their edit history for Ctrl+Z, and the rule that blocks Create. The tool
 // (TrailStrokeToolSystem.Pending.cs) drives it with the pure edit rules a built trail uses (TrailEditRules); tests/TrailBatch TB-PD*.
-//   * A stroke that makes a shape replaces the pending trail; the replaced one is one Ctrl+Z step back. A click (no shape) keeps it.
-//   * Every edit is one history step (TrailRules.UndoDepth deep). Ctrl+Z with no step left discards the pending trail itself (the
-//     stroke was the first step); the next Ctrl+Z goes on to the built trails' undo (TrailSystem), as before.
-//   * Create is blocked by the first refusal of any piece (TrailRules.Refusal), an unknown kind, or a total fee the city cannot pay.
+// A new stroke replaces the pending trail (one Ctrl+Z step back). Every edit is one history step (TrailRules.UndoDepth deep); Ctrl+Z
+// with no step left discards the pending trail itself, and the next one goes on to the built trails' undo (TrailSystem).
+// Create is blocked by the first refusal of any piece (TrailRules.Refusal), an unknown kind, or a total fee the city cannot pay.
 // Never saved: it lives in the tool only. A load, a tool switch or a mode change drops it.
 
 using System.Collections.Generic;

@@ -1,21 +1,9 @@
-// SkiRiderGearSystem: the riders' gear off the runs. A visible rider on a fixed-grip or detachable chair wears its skis or board on
-// the feet and holds its poles; a visible rider standing in a lift line stands on them; a visible rider in a gondola cabin has its
-// skis (the carry pair, SkiSkierSkisCarry) in the door holders outside or its board upright in the aisle, and no poles (RiderGearRules:
-// the poses, the modes; SkiRiderSystem.Gear.cs: who wears gear). The tram draws none (its glass is painted), nor does a lift closed for
-// the season, a hidden rider, the hold anchor or a lunch seat.
-// Ownership: one skis-or-board entity and one poles entity per geared rider, made when the rider is first seen geared (boarding, a line
-// slot shown, a load) and deleted the frame it is not (unload, boarding the next carrier, hidden). The ski carrier keeps its own set: the
-// top hand-off deletes this set and the carrier makes its set in the same frame (no shared custody of gear, nothing to leak between the
-// two systems). Gear is never saved (LivePath, the carriers' idiom), so a load starts empty and riders saved on chairs get gear at the
-// first scan after the load.
-// Phase: Modification4B, right AFTER ChairPinSystem (Mod.cs): the chairs' Transform of this frame is written (ChairPin's mover job, on
-// Dependency) and the rider and carrier systems (earlier in 4B) have moved riders; the pose job writes the gear's Transform and
-// InterpolatedTransform from the chair's Transform, which vanilla copies to the chair's drawn pose at Rendering, so the gear never lags
-// its chair. Main thread: a per-frame check of the geared riders, a scan of the rider table every ScanEvery frames, the structural
-// changes; one Burst IJobParallelFor over the geared riders on Dependency.
-// LOG DISCIPLINE: "Riders [gear]" lines: the ARMED line once per load (prefabs found), the ledger every SummaryEveryFrames frames while
-// anyone wears gear or the counts moved (riders by mode, gear entities held and alive, made / deleted, leaked = made - deleted - held,
-// the cost), an EXCEPTION line that turns the system off for the load. Every line is written after the frame's timer.
+// SkiRiderGearSystem: the riders' gear off the runs, on a chair, in a lift line and in a gondola cabin (RiderGearRules: poses, modes).
+// One skis-or-board and one poles entity per geared rider, never saved (LivePath); the ski carrier keeps its own set (top hand-off).
+// Phase: Modification4B, right AFTER ChairPinSystem (Mod.cs): the pose job reads this frame's chair Transform, so gear never lags its chair.
+// LOG DISCIPLINE: "Riders [gear]": ARMED once per load, a ledger every SummaryEveryFrames frames while gear is worn or counts moved, an
+// EXCEPTION line that turns the system off for the load. Every line is written after the frame's timer.
+// Engine notes: EngineNotes/SkiRiderGearSystem.md
 
 using System;
 using System.Collections.Generic;

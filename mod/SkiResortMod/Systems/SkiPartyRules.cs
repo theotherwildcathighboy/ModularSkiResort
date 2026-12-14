@@ -449,7 +449,7 @@ namespace SkiResortMod.Systems
             rerouted && (int)(now - reroutedAt) < (int)RegroupMaxFrames;
 
         /// <summary>What the gate does with a member at <paramref name="p"/> (GatePlan): wait only for one that can reach (CanReach). A
-        /// Close lift reroute no longer waits for every member. It waits for the members TimedPlace finds in time (ViaClosed).</summary>
+        /// Close lift reroute does not wait for every member. It waits for the members TimedPlace finds in time (ViaClosed).</summary>
         public static GateAct GateActOf(MemberPlace p)
         {
             switch (p)

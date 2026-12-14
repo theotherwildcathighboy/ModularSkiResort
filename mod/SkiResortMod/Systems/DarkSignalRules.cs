@@ -1,10 +1,8 @@
-// Pure rules of the shared "dark" signal:
-//   * The light hysteresis on the game's sun brightness (LightingSystem.dayLightBrightness, 0..1).
-//   * The clock fallback when the brightness cannot say dark (the day/night visual cycle is off).
-//   * The gate our own Night-gated light effects get from the signal, and the required flags that gate writes.
-//   * The lift hours of an area (LiftSession): the floods' session (FloodSession, FloodGateFor) and the groomers' park window.
-// SkiDarkSignalSystem, SkiGroomerSystem and SkiDaySystem.AnyLiftSession call it. Linked into tests/ResortBatch (DarkSignalTests). `System` + `Unity.Mathematics`,
-// plus the pure sibling SkiDayRules.cs.
+// Pure rules of the shared "dark" signal: the light hysteresis on the game's sun brightness (LightingSystem.dayLightBrightness, 0..1),
+// the clock fallback when the brightness cannot say dark (the day/night visual cycle is off), the gate and required flags of our own
+// Night-gated light effects, and the lift hours of an area (LiftSession: the floods' session and the groomers' park window).
+// SkiDarkSignalSystem, SkiGroomerSystem and SkiDaySystem.AnyLiftSession call it. Linked into tests/ResortBatch (DarkSignalTests).
+// `System` + `Unity.Mathematics`, plus the pure sibling SkiDayRules.cs.
 // Engine notes: EngineNotes/SkiDarkSignalSystem.md
 
 using Unity.Mathematics;

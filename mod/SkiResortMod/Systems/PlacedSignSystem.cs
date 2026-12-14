@@ -1,28 +1,11 @@
-// Hand-placed trail signs (P14): our sign props, placed by the player through the vanilla object tool (the hub's Safety family arms it,
+// Hand-placed trail signs: our sign props, placed by the player through the vanilla object tool (the hub's Safety family arms it,
 // SkiResortHubUISystem.Signs.cs). The kinds and their numbers are PlacedSignRules.
-//   * Placeable: ObjectToolSystem.TrySetPrefab takes any ObjectPrefab (decompile 1.7.0f1 Game.Tools/ObjectToolSystem.cs:3191-3212), so the
-//     existing sign prefabs place as they are. Without PlaceableObjectData a placed object costs nothing (GenerateObjectsSystem.cs:1002-1004
-//     reads the Temp cost from it) and gets no ground height (ObjectToolSystem.cs:1661-1665 CalculateHeight returns). So at each Game-mode
-//     load this system writes the component vanilla's PlaceableObject would make (Game.Prefabs/PlaceableObject.cs: GetPrefabComponents
-//     adds PlaceableObjectData, Initialize sets the cost and PlacementFlags.OnGround) onto each sign prefab ENTITY that lacks one. Prefab
-//     data is rebuilt every boot and never saved, so a save gains nothing from this but the placed objects (PrefabRef by prefab name).
-//     The automatic signs stand from the same prefabs' archetype (TrailSignSystem) and never read PlaceableObjectData.
-//   * The European disc's class color is a color variation (TrailSignRules.EuDiscColors). The hub picks it with the object tool's own
-//     color pick, set right after ActivatePrefabTool because the prefab setter resets it (ObjectToolSystem.cs:2505-2520). Vanilla copies
-//     that pick into the object definition only in the Editor (ObjectToolBaseSystem.cs:1197-1200, m_EditorMode), so in Game mode the
-//     preview got no MeshColorVariation and MeshColorSystem painted a seed-random row (MeshColorSystem.cs:541-549): the disc showed a
-//     color, not the chosen one (the bridge's discByColor read -1, D6). This system stamps the pick on the tool's new preview
-//     (StampPreviewColors, PlacedSignRules.StampColor) every frame the preview is Created or Updated (GenerateObjectsSystem drops the
-//     component when it reuses a Temp without a definition number, :1203-1210); MeshColorSystem.cs:546-549 / TryGetSelectedColor :862-875
-//     paints the variation whose m_SourceIndex (the ColorProperties row, ColorProperties.cs:202, :219) is number - 1. ApplyObjectsSystem
-//     keeps the preview entity as the placed object (ApplyObjectsSystem.cs:698-715 Create only removes Temp) and MeshColorVariation is
-//     ISerializable (Game.Rendering/MeshColorVariation.cs), so a load paints the same color. A disc placed without the stamp keeps its seed row.
-//   * Revision counts changes to hand-placed signs (created, moved, deleted: Updated or Deleted without Temp; LivePath excluded, so the
-//     automatic signs never count). TrailSignSystem hashes it, so its next check re-plans and the obstacle job (static props >= 0.4 m,
-//     TrailSignSystem.Plan.cs AddObject) keeps the automatic signs off the player's own.
+// Each Game-mode load writes PlaceableObjectData onto each sign prefab ENTITY that lacks one (prefab data is rebuilt every boot, never saved).
+// In Game mode vanilla passes no color pick to the object: StampPreviewColors stamps it as MeshColorVariation on the tool's preview.
+// Revision counts hand-placed sign changes (LivePath excluded); TrailSignSystem hashes it and plans around the player's signs.
 // Phase: Modification4B (Mod.cs), before TrailSignSystem. Game mode only.
-// Log discipline: one ARMED line per load (prefabs made placeable, missing ones), at most one [placed] line per PlacedLogEveryS of real time
-// (the changes since the last), a one-shot "!!!" catch that turns the system off until the next load.
+// Log discipline: one ARMED line per load, at most one [placed] line per PlacedLogEveryS of real time, a one-shot "!!!" that turns it off.
+// Engine notes: EngineNotes/PlacedSignSystem.md
 
 using System;
 using System.Collections.Generic;

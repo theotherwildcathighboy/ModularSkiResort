@@ -20,10 +20,10 @@
 //   BONEROOT  every owned skinned mesh's root bone is identity (rotation 0,0,0,1, scale 1).
 //             The import gives it the FBX scene conversion, and the game composes it into every skin matrix.
 //             Bug class: the rig probe drew turned and 100x.
-//   CLOCKBONES (r149) every ClockHour<k> / ClockMinute<k> bone is TimeRotation (m_Type 26) at 2 / 24 turns a day, a child of the
+//   CLOCKBONES every ClockHour<k> / ClockMinute<k> bone is TimeRotation (m_Type 26) at 2 / 24 turns a day, a child of the
 //             root, and its bindPose is the inverse of its rest pose.
 //             Bug class: the Editor import wrote a mirrored bindPose for the hands on the dials that face +-x (off by 2|x| m).
-//   OURBONES  (T256) every bone our code writes (TrainFront* / TrainBack* / Head* / NoseTrain* / Bullwheel*) is type 0 (None) with an
+//   OURBONES every bone our code writes (TrainFront* / TrainBack* / Head* / NoseTrain* / Bullwheel*) is type 0 (None) with an
 //             identity rest rotation, and every LOD mesh of the asset carries the same bones of ours.
 //             Bug classes: a bone left on a vanilla rotating type spins on its own against our pose; a LOD without the bones draws
 //             frozen at rest while LOD0 moves.
@@ -51,7 +51,7 @@
 //             pins the deployed building prefab it was frozen from.
 //             prefab_contract.source_sha256 must equal the sha256 of that prefab under --root.
 //             test_fg_family_seams M1 checks the same thing but needs Blender. This gate finds the drift at preflight.
-//             Bug class: lift alignment phase 1 (2026-11-02) repointed the FG stations' two HV sub-lanes.
+//             Bug class: lift alignment phase 1 repointed the FG stations' two HV sub-lanes.
 //             The M manifests stayed frozen on the old prefab until the Blender suite failed (DECISIONS 592 q).
 //             Manifests without a "refrozen" note are import-time snapshots (the prefab as it was BEFORE that import's repoint, e.g. fixedgrip/N).
 //             They legitimately differ from the deployed file.
@@ -331,7 +331,7 @@ const TYPE = '"\\$type":\\s*(?:"[^"]*"|\\d+),\\s*';
 const boneRe = new RegExp('"name":\\s*"([^"]+)",\\s*"position":\\s*\\{[^}]*\\},\\s*"rotation":\\s*\\{\\s*' + TYPE +
     `${NUM},\\s*${NUM},\\s*${NUM},\\s*${NUM}\\s*\\},\\s*"scale":\\s*\\{\\s*${TYPE}${NUM},\\s*${NUM},\\s*${NUM}\\s*\\}` +
     '[\\s\\S]*?"parentId":\\s*(-?\\d+)(?:,\\s*"m_Type":\\s*(\\d+))?', 'gi');
-// OURBONES (T256): a bone that our code writes (TrainPitchSystem: TrainFront* / TrainBack* / Head* / NoseTrain*, BullwheelSpinSystem:
+// OURBONES: a bone that our code writes (TrainPitchSystem: TrainFront* / TrainBack* / Head* / NoseTrain*, BullwheelSpinSystem:
 // Bullwheel*) has bone type 0 (None) and an identity rest rotation. Vanilla animates every other type each frame
 // (ObjectInterpolateSystem.cs:796-1056) and would fight our pose; the code turns a bone about its own axis on top of the rest rotation,
 // and the art contract is an identity rest. Every LOD mesh of the asset carries the same bones of ours (a LOD without them draws
@@ -483,7 +483,7 @@ function anchorsOf(text) {
 }
 /** The mesh prefab CID of an object prefab's m_Meshes[0]. */
 const meshCidOf = text => { const m = text.match(/"m_Mesh":\s*\$fstrref:"CID:([0-9a-fA-F]{32})"/); return m ? m[1].toLowerCase() : null; };
-/** True when a mesh prefab text carries a bone named Head (the DQ / GD head bone, DECISIONS 594). */
+/** True when a mesh prefab text carries a bone named Head (the DQ / GD head bone). */
 const hasHeadBone = text => /"name":\s*"Head",\s*"position"/.test(text);
 const sameAnchor = (a, b, dy = 0) => a.lane === b.lane && a.pts.length === b.pts.length &&
     a.pts.every((v, k) => Math.abs(v - b.pts[k] - (k % 3 === 1 ? dy : 0)) <= ANCHOR_TOL_M);

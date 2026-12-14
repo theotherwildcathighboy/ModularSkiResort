@@ -1,4 +1,4 @@
-// T327: the Resort Planner's Build / fee / Undo steps by data (T7 sheet steps 6-8, WAVE5-MERGE finding 8). Load after helpers.js
+// The Resort Planner's Build / fee / Undo steps by data (T7 sheet steps 6-8, WAVE5-MERGE finding 8). Load after helpers.js
 // (load-save.ps1 injects it after every load). Needs a loaded city, the code mod 1.1 T7 (spine trails) and, for __plScan, Options >
 // Diagnostics > Measurement diagnostics ON (the dev trigger skiResortDev.quickRuns refuses otherwise; build and undo use the hub's own
 // quickRunsSet trigger and need no diagnostics).

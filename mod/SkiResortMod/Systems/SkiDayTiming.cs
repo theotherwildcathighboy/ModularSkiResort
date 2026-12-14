@@ -596,7 +596,7 @@ namespace SkiResortMod.Systems
         /// - WalkFrom: last ride to the arrival, less the stop waits in it.
         /// The stop waits are pass counts x the pass interval: <paramref name="waitBeforeRideH"/> before any ride,
         /// <paramref name="waitAfterRideH"/> since the last ride. Each wait is clamped to its time span.
-        /// a wait that ended with no boarding (the game's give-up at its wait limit, StopWaitLimitHours) is no longer booked as walking.
+        /// a wait that ended with no boarding (the game's give-up at its wait limit, StopWaitLimitHours) is not booked as walking.
         /// A field day logged "no car by foot 5: 12.45 / 0.00 / 0.00 / 0.00 h, waits 4.87 h".
         /// With a ride, the first stop is the first wait if it came at or before the first ride. Else the first stop is the first ride
         /// (a car, or a vehicle boarded with no wait seen). After a give-up, the walk from the stop to the first ride (back to the car,

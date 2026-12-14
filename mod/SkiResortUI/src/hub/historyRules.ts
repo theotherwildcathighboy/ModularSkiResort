@@ -118,7 +118,7 @@ function acc(): Acc {
 const num = (v: number | undefined): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 
 /** The depth of entry i, -1 when unknown. It is not part of lengthOf. A short or missing snowDepthCm array reads unknown and never cuts
- *  the money and guest series (contract 15 appended it). */
+ *  the money and guest series. */
 export function depthAt(area: HistoryArea, i: number): number {
   const d = area.snowDepthCm ? area.snowDepthCm[i] : undefined;
   return typeof d === "number" && Number.isFinite(d) && d >= 0 ? d : -1;

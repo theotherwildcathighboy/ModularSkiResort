@@ -1,0 +1,70 @@
+# SkiSeasonDressSystem: how our buildings dress for the season with the game's own snow rule
+
+`SkiSeasonDressSystem` makes the resort's buildings show their winter or summer props by the resort's season, not by the weather. The
+props are tables, gas heaters, and loaded or empty ski racks. The system uses the game's own snow rule. It never deletes or hides props.
+The pure rules are in `SeasonDressRules.cs` and `RackSeasonRules.cs`. Engine citations are `File.cs:line` against the Game.dll decompile
+1.7.0f1.
+
+## The input: the building's Snow flag
+
+`SubObjectSystem` places a building's snow-gated props by the building's Snow flag. The game sets this flag when
+`Surface.m_AccumulatedSnow >= 15` (SubObjectSystem.cs:3382-3385, :2094-2143). These props use the `WeatherObject` idiom. The parasols
+and deck chairs forbid snow. The gas heaters require it.
+
+While the building's ski area is in season, this system holds that roof snow at `SeasonDressRules.HoldSnow` or above. The game then
+dresses the building for winter by itself (tables, heaters, loaded racks). It never re-creates what it would not place. Out of season the
+weather decides again. `WetnessSystem` moves the roof snow and asks for the rebuild when it crosses 15 (WetnessSystem.cs:66-96). This
+works because the building prefab's `m_SubObjectMask` names Snow. The rack patch below adds it.
+
+Deleting the props in season does not work: the game re-creates them on every pass. Hiding a rack does not work either.
+`SubObjectHiddenSystem` strips Hidden from every owned object whose owner is not hidden (SubObjectHiddenSystem.cs:133-166). So both racks
+draw.
+
+## Racks
+
+At each game load, every loaded ski rack prefab gets a "requires snow" requirement row. Each empty rack prefab gets a "forbids snow" row.
+This is the `WeatherObject` idiom (WeatherObject.cs:28-41). Each building prefab gets an empty rack row at the place of each loaded rack
+row (`RackSeasonRules.TwinsToAdd`). The game then places exactly one of the two.
+
+A load in the Editor or the menu takes the patch back, because the Editor places every row. Nothing of the patch is saved. A save holds
+the sub-objects that the game placed. A save that holds a rack from before the patch keeps it until the first rebuild below.
+
+## Patio furniture stays out all year
+
+Parasols, deck chairs and outdoor sofas on our buildings stay out in winter on purpose. Guests eat lunch on the decks in winter, and an
+empty deck looks dead. This is the intended look, not a defect.
+
+At each game load, the system patches every snow-forbidding prop on one of our building prefabs. `SeasonDressRules.AllYear` names these
+props: parasols, deck chairs and outdoor sofas, but not the empty rack twins. Each such prop gets a requirement row that names that
+building prefab. The row goes in the group of the prop's forbid-snow row. The building prefab gets a SelectOnly row that names itself.
+The game's own check then passes the prop on our buildings with snow. It still fails the prop on every vanilla building
+(SubObjectSystem.cs:3386-3416 and :2094-2143, `SeasonDressRules.RowsPass`).
+
+A building that lost its patio props to the snow gets one rebuild per load (`SeasonDressRules.PatioRestore`). An Editor or menu load
+takes these rows back together with the rack patch. The SelectOnly pick draws one number from the building's sub-object random. So a
+rebuild may roll other variants once.
+
+## Which buildings, and which season
+
+The system dresses two kinds of buildings of our prefabs whose prefab has a snow-gated row. These are the resort's top-level buildings
+(`SkiResortAttractivenessSystem.CopyTopLevelLinks`) and the lift stations (`CopyLiftViews`). A vanilla hotel linked to the resort keeps
+the weather.
+
+The season is the season of the building's ski area. In `OffSeasonStaffSystem`, an area is in season once it is observed with an open
+run. A building in no area follows the whole resort (`SeasonDressRules.HoldWinterDress`).
+
+At a load nothing is decided until the season of the building's area is known (`SeasonDressRules.Decides`). There is no hold and no
+rebuild before that. Deciding earlier would dress buildings for summer and back again on each load. An area that is still unknown after
+`SeasonWaitPasses` simulated passes follows the weather. A pause does not count as a pass (`SeasonDressRules.WaitPassCounts`).
+
+## Rebuild
+
+A building gets one `SubObjectsUpdated` event when its Snow flag turns on with the hold. It also gets one when it has a sub-object that
+the current flag would not place. Examples are a loaded rack in summer, or a parasol from a warm day. The event uses the idiom of
+WetnessSystem.cs:91-95. The system sends it once per flag state (`SeasonDressRules.AskAgain`), so it cannot loop.
+
+## Logs
+
+Each load writes two [prefab] lines (the rack patch and the patio patch) and one ARMED line. A [season] line follows when a pass asked for a
+rebuild, or when the held count or the leftover count changed. A one-shot "!!!" catch takes the rack patch back. It then turns the system
+off until the next load.

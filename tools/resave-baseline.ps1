@@ -5,7 +5,7 @@
 
 .DESCRIPTION
   After a release is published and its pack has downloaded (.cache\Mods\pdx_mods\167215_<n>), the baseline for the NEXT round is made on
-  that pack alone (DECISIONS 664): the world is PLAYER with NO overlay, the save is loaded, saved under a NEW name, reloaded, and its census
+  that pack alone: the world is PLAYER with NO overlay, the save is loaded, saved under a NEW name, reloaded, and its census
   is written beside the copy. Everything runs through tools/loadcheck.ps1 (DOM clicks, bridge ops). The game must be running at the main
   menu with the bridge READY, started with the previous baseline STAGED while it was closed (-Stage does that).
 
@@ -17,7 +17,7 @@
 
   Steps:
     1. (-Alias, dev-id saves only) the bridge op `prefabalias`: maps the dev-made prefab ids of an old save onto the pack's prefabs
-       (T228). Needed for a baseline made in the Editor setup (Ash Flat); a save made on the pack alone needs none. The alias lives until the
+. Needed for a baseline made in the Editor setup (Ash Flat); a save made on the pack alone needs none. The alias lives until the
        game exits, so the PROOF of the new file is a fresh start: run tools\loadcheck.ps1 -Save <new> in a new game session (see the end).
     2. tools/loadcheck.ps1 -Save <previous> -Resave -ResaveName "<game name>": log scan + dev-id gate, census, one month, save, reload.
     3. The new save (.cok + .cid) is copied from the game's Saves folder to release/saves-by-release/<Version>_pdx<Pdx>_<date>_<what>.cok and
@@ -30,7 +30,7 @@
 .PARAMETER What        Short label for the file name (default: the part of the old file name after its last "_").
 .PARAMETER GameName    The save name inside the game (default "SRM Baseline <Version> <What>"). Must be new.
 .PARAMETER Alias       Run the prefabalias op first (the old save carries dev-made prefab ids).
-.PARAMETER Stage       Only stage the copy of -Save (game CLOSED; T205), then exit.
+.PARAMETER Stage       Only stage the copy of -Save (game CLOSED), then exit.
 .PARAMETER FinishOnly  Skip the alias and the loadcheck (they already ran and the new save is loaded): only copy the save, write the census baseline, print the README row.
 .PARAMETER NoMonth     Skip the in-game month of loadcheck part (c).
 .PARAMETER OutDir      Where the loadcheck JSON reports go (default docs\research\field\<date>\loadcheck).

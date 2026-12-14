@@ -1,21 +1,9 @@
-// The live side of the derived signs. The plan (TrailSignRules.PlanDerived) is pure; this partial keeps:
-//   * THE CLOSED LAYER. Every ClosureCheckFrames frames (no re-plan, no burst running, the lamp idiom of TrailSignSystem.Junctions.cs) each
-//     piste's flags are read straight from its SkiTrail and TrailSignRules.ShowsClosed decides: closed by the player, not open by its snow,
-//     or a hazard closure (HazardClosed), only while the trail's area (its Welcome Sign) has a piste open by snow. On a change
-//     only that trail's rope sets stand or go (Standing.Closures: planned with the trail, stood only while closed) and every gantry with a
-//     blade naming it stands again (Write Everywhere freezes a blade's text per entity, so "(Closed)" needs a new blade; the A2 sash too).
-//     One [closed] line per ClosureLogS of real time at most.
-//   * THE SEASONAL LAYER. In the same check, each trail's slow, merge and caution signs (TrailSignRules.IsSeasonal; Standing.Seasonal:
-//     planned with the trail) stand only while its area is in season, so a summer hill shows no slow zone (CheckSeasonal).
-//   * HazardClosed is the one-function seam to the hazard system: HazardRules.ClosesTrail(SkiHazardSystem.On, SkiHazardSystem.ReasonOf),
-//     the rule HazardRules.TakesSkiers reads, so the ropes stand exactly while a hazard keeps skiers out. With "Mountain hazards"
-//     off, or before the first hazard pass, ReasonOf reads None: the layer follows the two flag bits alone. A hazard reason change moves
-//     SkiHazardSystem.Version; the layer needs no hook, it reads every ClosureCheckFrames frames.
-//   * THE TRAILHEAD NAME. Each standing trailhead name strip (SkiTrailheadNameStrip, stood only with WE names and a named trail: the header
-//     alone is a finished sign) maps to its trail (m_TrailheadOf) for the Write Everywhere formula SkiSignWe.TrailheadName.
-//   * THE LODGES for the gantries' Lodge rows: every lodge of every ski area (active and inactive, merged buildings not), its door the
-//     footprint center ([I]: the door is not read), its rendered name while names are on (GatherLodges). LodgeRevision feeds the input hash.
+// TrailSignSystem.Closures: the live side of the derived signs (the plan, TrailSignRules.PlanDerived, is pure). Every ClosureCheckFrames
+// it stands the closed-trail ropes and "(Closed)" blades (TrailSignRules.ShowsClosed, hazard closures via HazardClosed) and the seasonal
+// signs only while the area is in season. It also maps trailhead name strips to their trails and gathers the lodges for the gantries.
+// Write Everywhere freezes a blade's text per entity, so a closure change re-stands every gantry with a blade naming that trail.
 // Never saved: everything here is rebuilt from the trails and the flags after a load (ResetState via ResetDerived).
+// Engine notes: EngineNotes/TrailSignSystem.Closures.md
 
 using System;
 using System.Collections.Generic;

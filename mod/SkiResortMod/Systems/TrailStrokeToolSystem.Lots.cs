@@ -1,14 +1,10 @@
 // The trail tool's lot warning: the partial of TrailStrokeToolSystem that reads the lots of our resort buildings and marks a
 // readout whose corridor crosses one (TrailLotRules, pure; TrailTooltipSystem shows "Crosses the lot of <building>" as a warning line).
-//   * The lots: every top-level building (no Owner, not Deleted or Temp) whose prefab is one of ours of a building kind (SkiCatalog
-//     names: lift stations, lodges, the school, patrol buildings, the bus depot, the Welcome Sign), as plan rectangles
-//     (BuildingData.m_LotSize x 4 m half extents about the transform, BuildingUtils.CalculateCorners) with the building's custom name
-//     (NameSystem) or its prefab name (Assets.NAME[...]).
-//   * Read at each stroke start (one scan of the city's buildings, timed: "Trail tool [lots]" when the count changes) and kept while
-//     the tool stays open: no building of ours can be placed, moved or removed while the trail tool is the active tool. A readout (a
-//     drag every LiveEveryFrames frames, a pending edit) pays only TrailLotRules.FirstCrossed over the cached list.
-//   * A warning, never a refusal: Create builds the trail as drawn (the player may want a trail past the lodge's yard).
+// The lots are read at each stroke start and kept while the tool stays open: no building of ours can be placed, moved or removed while
+// the trail tool is the active tool. A readout pays only TrailLotRules.FirstCrossed over the cached list.
+// A warning, never a refusal: Create builds the trail as drawn (the player may want a trail past the lodge's yard).
 // No log line in a timed region: the scan runs on the player's press.
+// Engine notes: EngineNotes/TrailStrokeToolSystem.Lots.md
 
 using System.Collections.Generic;
 using Colossal.Entities;

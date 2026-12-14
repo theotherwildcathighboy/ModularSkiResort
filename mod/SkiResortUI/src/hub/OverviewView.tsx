@@ -1,19 +1,11 @@
 /*
- * src/hub/OverviewView.tsx - the Overview (Attraction tile): the score receipt and the mountain.
- * The receipt multiplies nothing: every number is a ResortLive field of C#'s model Result. -1 or a missing live row renders "–" (numArg).
- * The total's tooltip spells out the equation "(runs + lifts [+ school] [+ terrain parks]) × variety × vertical" (SkiResortScore.cs:468 S) and
- * HubRules.Terrain = K × sqrt(S). Operators sit in fixed cells ("√" is not on the Gameface font safe list). While `attractionHeld` the game
- * keeps the saved score, so the result row and the bar show "…". The view does not read ResortLive.luxuryIgnored (always 0, kept on the
- * wire for the contract).
- * Layers: the view is the receipt's terms and the result. A term's breakdown is its fold. The formula is in the tooltip of
- * the number it explains. The score shows once here, in the result row (the tile above names it). The snow pair shows once, in the status line.
- * The Mountain section is the area's fact sheet (a resort web page's numbers): rating counts, skiable area, runs and cat tracks, the
- * longest run, complete lifts by type, uphill capacity, snowmaking share, lit runs (hubRules.mountainFacts over the area's rows).
- * Fixed heights only, so a value change never changes layout. Panel file: subscribes resorts$, selectedResort$, resortLive$, runs$, lifts$,
- * problems$, city$.
- * Contract 95: the Merged buildings fold moved to the Buildings view (one list of own and merged buildings).
- * Contract 51: SyncLine / SyncCard subscribe sync$; the card replaces the sections while
- * syncCardOpen$ is on.
+ * src/hub/OverviewView.tsx - the Overview (Attraction tile): the score receipt and the Mountain fact sheet.
+ * The receipt multiplies nothing: every number is a ResortLive field of C#'s model Result; -1 or a missing live row renders "–" (numArg).
+ * While `attractionHeld` the game keeps the saved score, so the result row and the bar show "…".
+ * Operators sit in fixed cells ("√" is not on the Gameface font safe list). Fixed heights only, so a value change never changes layout.
+ * Panel file: subscribes resorts$, selectedResort$, resortLive$, runs$, lifts$, problems$, city$. SyncLine / SyncCard subscribe sync$;
+ * the card replaces the sections while syncCardOpen$ is on.
+ * Engine notes: EngineNotes/OverviewView.tsx.md
  */
 import { useEffect } from "react";
 import { useValue } from "cs2/api";
@@ -293,7 +285,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, waiting, t }: {
   const why = closedWhy(l, waiting);   // why the resort closed the school and the lodges (the status line's reading)
   const schoolFlag = schoolFlagOf(schoolNow, why);
   const lk = lodgesClosedKey(why);   // the closed lodges line (its HUB_FMT entry below)
-  // The missing lines (icon scheme, contract 40): one caution line under a row's rule, only while something is missing. Every number is C#'s.
+  // The missing lines (icon scheme): one caution line under a row's rule, only while something is missing. Every number is C#'s.
   const schoolMiss = schoolMissingOf(schoolNow);
   const needs = varietyMissing(l);
   const vShort = verticalShort(l);
@@ -414,8 +406,8 @@ function Receipt({ row, l, city, problems, build, areaRuns, waiting, t }: {
           receiptMaxed(l, "vertical") ? t(HUB_LOC.receiptMaxVertical) : t(HUB_LOC.receiptTipVerticalLever),
           vShort >= 0 && <IconText key="m" entry={HUB_FMT.receiptMissingVertical} args={{ M: numArg(vShort, Unit.Height) }} line missing />,
         ]} />} />
-      {/* (critics: "546 counts as +93.5" read as jargon, the group total smaller than its rows): the terms' raw sum as its own row,
-          then what it adds after diminishing returns (K x sqrt, the fold's own total). Both numbers are C#'s (terrainSum, contract 77).
+      {/* The terms' raw sum as its own row ("546 counts as +93.5" alone reads as jargon),
+          then what it adds after diminishing returns (K x sqrt, the fold's own total). Both numbers are C#'s (terrainSum).
           The step is a factor in the operator column ("× 17%"), so Sum 550 -> +93.8 reads as the equation it is */}
       {l && l.terrainSum > 0 && l.terrain >= 0 && (
         <>
@@ -568,7 +560,7 @@ export function OverviewView(): JSX.Element {
   const areaLifts = liftsOf(lifts, sign);
   const unrateable = unrateableCount(areaRuns);
 
-  if (syncOpen) return <SyncCard sign={sign} />;   // contract 51: in place of the sections
+  if (syncOpen) return <SyncCard sign={sign} />;   // in place of the sections
   if (unlinked) {
     return (
       <>

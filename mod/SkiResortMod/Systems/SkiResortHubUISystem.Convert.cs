@@ -2,8 +2,8 @@
 // decides everything; this file shows it and passes the player's choice on.
 // Binding `convert` (bindings.ts ConvertState, one shape, every field every time): phase (TrailConvertSystem.Phase), open (the card is
 // shown in place of the panel body; closed, a one-line notice stays), runs, done / total (Preparing), the plan totals, backupFailed,
-// backupName, undone (contract 67: the last choice was Undo conversion: the card says the old runs stay out of service), trailsLost (trails a load by
-// an older version took away: a notice line with a Dismiss button, 0 = none), refused (contract 68: the bulldozer was refused on an old
+// backupName, undone (the last choice was Undo conversion: the card says the old runs stay out of service), trailsLost (trails a load by
+// an older version took away: a notice line with a Dismiss button, 0 = none), refused (the bulldozer was refused on an old
 // run in the last seconds; the hub opens at most once per TrailConvertRules.RefusalOpenGapS and shows a short notice), rows (at most AttentionMax runs that
 // need the player's eye)
 // and more (the rest).

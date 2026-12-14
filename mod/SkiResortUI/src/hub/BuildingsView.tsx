@@ -1,16 +1,10 @@
 /*
- * src/hub/BuildingsView.tsx - contract 95: the Buildings view, one list of
- * every building of the shown ski area (or of none, in the Not linked view), in C#'s order: our lodges, merged lodges, the school, patrol huts
- * and HQs, the bus depot (BuildingRow, buildings$).
- * A row: the building's card (a merged one: the merge glyph card), its name (the player's name, else the building word, numbered while the area
- * has two of it; a merged building's own name, cut with an ellipsis like every player name), and one state word (buildingRules.buildingWord:
- * Open, Full, Closed, Deactivated, Destroyed, Not counted) in a fixed-width cell. A click flies to the building (focusBuilding).
- * A row with facts is a fold (folds$ "buildings", one id per building, independent like every fold): the click that opens it also flies.
- * - Own lodge: Seats (LodgeSeats.tsx SeatLine over its LodgeSeatRow) and Car spaces (its LodgeParkingRow), each while C# lists that lodge there.
- *   These rows left the Guests view, which keeps the totals.
- * - Merged building: Lodge tier, Status (MERGE_STATE), Monthly fee (the old Overview "Merged buildings" fold, which left the Attraction view).
- * - School, patrol, depot: no fold (their numbers are vanilla's info panel; the area's patrol share stays on the Attraction view's Mountain fold).
+ * src/hub/BuildingsView.tsx - the Buildings view: one list of every building of the shown ski area (or of none, in the Not linked
+ * view), in C#'s order (BuildingRow, buildings$).
+ * A row is the building's card, its name and one state word (buildingRules.buildingWord) in a fixed-width cell; a click flies there.
+ * A row with facts is a fold (folds$ "buildings", one id per building); the click that opens it also flies.
  * Panel file (gate R11): subscribes resorts$, selectedResort$, buildings$, lodgeSeats$, lodgeParking$ (no Demand: the joins are by entity).
+ * Engine notes: EngineNotes/BuildingsView.tsx.md
  */
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
