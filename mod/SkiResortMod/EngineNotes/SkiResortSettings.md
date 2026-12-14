@@ -28,6 +28,18 @@ an old options file still reads.
 `Mod.MigrateSettings` moves the value once. While the hidden flag `SeasonPassPriceMigrated` is false, it sets `SeasonPassPrice =
 PassPriceFromMultiplier(multiplier, LiftTicketPrice)`. With tickets off it uses the default ticket 100. Then it sets the flag and saves.
 
+## Deleting a property
+
+A property may be deleted, for example a dead developer switch. An options file that still holds its key loads:
+- The game's settings load writes the file into the object with `JSON.WriteInto`. A try / catch wraps each fragment
+  (Colossal.IO.AssetDatabase/AssetDatabase.cs:613-641, 1.6.2f1 Colossal decompile).
+- The decoder skips a key with no field or writable property of that name (Colossal.Json/JSON.cs:624-645 and
+  `TryGetDecodableMember` :655-683, Colossal.Core.dll 1.7.0f1).
+- The file is saved as a diff against the defaults (`DiffUtility.DiffWithPersistent`, SettingAsset.cs:223). So a switch left at its
+  default was never written.
+
+A renamed property loses its value the same way. That is why names never change.
+
 - `SetDefaults` sets the flag false. The constructor calls it before the file loads, so a file without the key migrates.
 - The Reset button sets the flag true after `SetDefaults`. A reset already holds the new default. With a false flag, the next start
   would overwrite a pass price set after the reset with 4 x the ticket.

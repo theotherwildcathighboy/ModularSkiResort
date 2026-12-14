@@ -182,7 +182,8 @@ namespace SkiResortMod.Systems
             {
                 int days = Math.Max(1, m_Time.daysPerYear);
                 RunSnowRules.HourAlignedDate((float)m_Climate.currentDate, days, out int hourKey);
-                int first = SkiClimateCalendar.SeasonFirstMonth(m_Climate, m_Prefabs);
+                SkiClimateCalendar.WinterWindow(m_Climate, m_Prefabs, out float winterStart, out float _);
+                int first = SnowReportRules.SeasonFirstMonthOf(winterStart);
                 int seasonHours = SnowReportRules.SeasonHours(hourKey, SnowReportRules.MonthStartHour(first - 1, days), m_Precip.Length);
                 float baseH = m_SnowLine.GetBaseHeight(), lapse = m_SnowLine.GetLapsePerM(), freezing = m_SnowLine.GetFreezingTemperature();
                 r.SeasonFirstMonth = first;

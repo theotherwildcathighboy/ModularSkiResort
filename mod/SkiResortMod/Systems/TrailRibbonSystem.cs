@@ -299,13 +299,12 @@ namespace SkiResortMod.Systems
         private int m_Built, m_TerrainChecks, m_TerrainQueued, m_TerrainQueuedLogged, m_LookQueued;
         private int m_SagRaised;      // the last build's sag raise (vertices, the most in m)
         private float m_SagMost;
-        private bool m_Marks;         // the developer switch SkiResortSettings.NaturalTrailMarks as the ribbons were built
         private int m_Bare;           // natural trail builds left to the game's snow (no mesh)
 
         /// <summary>The natural look of trail <paramref name="e"/> now (TrailRibbonRules.NaturalLookOf with its snow model: a groomed
         /// trail before its first grooming pass shows the game's snow).</summary>
         private byte NaturalLook(Entity e, byte kind) =>
-            TrailRibbonRules.NaturalLookOf(kind, m_Marks, TrailRibbonRules.GroomedOnce(m_Snow.ModelOf(e)));
+            TrailRibbonRules.NaturalLookOf(kind, TrailRibbonRules.GroomedOnce(m_Snow.ModelOf(e)));
 
         /// <summary>True when trail <paramref name="e"/> draws no snow surface of its own (a natural trail, a groomed one before its
         /// first pass): its skiers stand on the terrain, or on a joined neighbor's ribbon (SkiCarrierSystem.Ribbon).</summary>
@@ -315,7 +314,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Ribbons built since the load and the slowest build stage (ms), for the dev trigger and the log.</summary>
         internal string Status => $"{m_Ribbons.Count} ribbon(s), {m_Built} build(s), {m_Bare} natural trail build(s) left to the game's snow, " +
-                                  $"natural look {(m_Marks ? "marks" : "none")}, slowest stage {m_StageMsMax:F1} ms, queue {m_Queue.Count}, " +
+                                  $"slowest stage {m_StageMsMax:F1} ms, queue {m_Queue.Count}, " +
                                   $"terrain checks {m_TerrainChecks} ({m_TerrainQueued} trail(s) queued by the terrain), look rebuilds queued " +
                                   $"{m_LookQueued}, {m_JoinedEnds} joined end(s), {m_Dissolving} dissolving or growing back (closed for snow), visible {m_Visible}, last build raised {m_SagRaised} vertex(es) for terrain bulges (most {m_SagMost:F2} m); " + ApronStatus + "; " + SlideStatus;
 
@@ -345,7 +344,6 @@ namespace SkiResortMod.Systems
             ClearAll();
             m_SeenTrails = m_SeenLook = m_SeenProps = -1;
             m_Built = m_TerrainChecks = m_TerrainQueued = m_TerrainQueuedLogged = m_LookQueued = m_Bare = 0;
-            m_Marks = SkiResortMod.Settings.SkiResortSettings.NaturalTrailMarksOn;
             m_StageMsMax = 0.0;
             m_LastTerrainCheck = m_LastTerrainLog = UnityEngine.Time.realtimeSinceStartup;
         }
@@ -392,15 +390,6 @@ namespace SkiResortMod.Systems
                 {
                     DropPending();
                     return;
-                }
-                bool marks = SkiResortMod.Settings.SkiResortSettings.NaturalTrailMarksOn;
-                if (marks != m_Marks)
-                {
-                    m_Marks = marks;
-                    ClearAll();   // every ribbon again in the other natural look (a developer A/B, never a player option)
-                    s_SkierVersion++;
-                    m_SeenTrails = -1;
-                    Mod.Log.Info($"{Tag} [natural] natural trails: {(marks ? "chop and ice marks only" : "the game's snow only")}; every ribbon rebuilds");
                 }
                 Sync();
                 if (!Advance())   // one build stage this frame at most

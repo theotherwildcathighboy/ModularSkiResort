@@ -7,8 +7,12 @@
 
 A trail is cut into segments of `SkiTrail.m_StepCm` (10 m) of arc, in skiing direction. Each segment keeps the values below.
 
-- **Made**: the made pack, in meters. It is a float while live. `SkiTrailSnow.m_DepthMm` saves it in whole millimeters. It melts at the
-  segment's own air (`PackMeltM`). The guns build it (`PackStep`) where the trail has them.
+- **Made**: the pack, in meters. It holds the guns' snow and the groomer's alike. It is a float while live. `SkiTrailSnow.m_DepthMm`
+  saves it in whole millimeters. It melts at the segment's own air (`PackMeltM`). The guns build it (`PackStep`) where the trail has
+  them.
+- A groomed trail without guns has no gun state. Its `TrailGun` stays Stopped. While cold, its groomer tops the pack up to
+  `GroomedTargetDepthM` (0.96 m). The grooming pass packs the natural snow into it (`GroomedPackM`). The top-up flags the segments
+  as building (`SegMaking`, the ribbon's build look). It bills no snowmaking. TrailBatch TB-GT1.
 - **Natural** snow is not ours. The vanilla grid holds it as fallen snow, read per segment (`RawNatural`, runtime only). `Natural` is that
   snow settled (`RunSnowRules.SettleStepM`). It is runtime only and never saved. See `RunSnowRules`.
 - **The effective depth** is max(natural, made). This is the cat-track precedent (`TrackMadeSnow`). Made snow on top of natural snow is not

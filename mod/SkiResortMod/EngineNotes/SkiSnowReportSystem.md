@@ -25,13 +25,41 @@ The last 24 hours and the season come from `SnowReportRules` over one climate sa
 samples at the first read of a load and at a game year roll. A climate change or a new day count also refills them. That follows the `SkiDaySystem` powder-year
 rule: 24 x days `SampleClimate` calls.
 
-Each snowing hour adds precipitation x `SnowReportRules.CmPerPrecipHour`. That is the snow map's as-fallen add: 0.6 m per
-precipitation hour, the field calibration of the natural snow's settling. So the season total and the depth row read the same snow.
-The depth row is that snow settled, less the melt. The season row shows the snow as fallen and is never shown under the depth row
-(`SeasonShownCm`).
+Each snowing hour adds precipitation x `SnowReportRules.CmPerPrecipHour`. That is the snow map's as-fallen add,
+`RunSnowRules.MapAddPerPrecipHourM`, the one rate every season simulation uses too. So the season total and the depth row read the
+same snow. The depth row is that snow settled, less the melt. The season row shows the snow as fallen and is never shown under the
+depth row (`SeasonShownCm`).
+
+The rate is measured with the test bridge on a winter save:
+- The map is read on a 25-point grid of open ground, more than 150 m from any trail.
+- The start is bare ground (the bridge's summer op). The climate is forced to -10 C and precipitation 1. The wind is forced to 0.
+- Sim speed 1: 0 to 0.354 m in 10,998 frames. That is 0.35 m per game hour (10,922.7 frames).
+- Sim speed 8: 0.354 to 5.61 m over 15 more hours. That is 0.333 m per hour, linear. It does not slow toward the 8 m cap.
+
+The 5 % between the speeds is not explained. SnowSystem runs every 4 frames (SnowSystem.cs:226-229). Which dispatches 8x drops is
+unverified. The measurement does not pin two things:
+- The add's form in precipitation. Linear is assumed. The add is compiled HLSL. The C# call site passes `_Rain` =
+  `ClimateSystem.precipitation` (SnowSystem.cs:466).
+- Its temperature dependence. The measurement is at -10 C only.
+
+An earlier 0.6 m was a fit, not a measurement. A season simulation was tuned until its February map matched the hub's 278-315 in on
+Mt Corwen's trails. Those were trail nodes. There the run injection writes made snow into the same texels
+(SkiSnowInjectionSystem.cs:1-2). So they read more than snowfall alone. The Corwen year at +290 m has about 13 snowing precipitation
+hours from October to February. That is 4.6 m at 0.35. No natural map on Corwen holds more without made snow.
+
+## Season start
+
+The season counts from the first hour of the snow season's first month (`SnowReportRules.SeasonFirstMonthOf`). That is the gun
+season's first month, `SnowGunPlumeRules.MonthsBeforeWinter` (2) before the climate's winter. October for a December winter. The pass
+season (`SkiClimateCalendar.SeasonFirstMonth`, five months before the winter: July) is a business year. "Counts from July 1" read
+wrong on a northern map.
+
+The four climate fixtures are in tests/ResortBatch/fixtures/climate. Read at 0, 500, 1,000 and 1,500 m over the base, only Polar Twin
+Mountain snows from July through September. It snows in September at +1,000 m and up (0.34 precipitation hours, 12 cm). The season
+row's depth floor (`SeasonShownCm`) covers that. ResortBatch SR-START pins the rule and the Lakeland year.
 
 The 24-hour row shows the new snow settled, as a snow board cleared once a day would read it (`SettledNewCm`). The value is what fell
 times the node's settle ratio now. That ratio is the depth row over the map's as-fallen depth. The row is never shown over the depth row
 (`NewShownCm`). It can read more than the depth row rose over the same 24 hours, because the old pack settles under the new snow. At the
-vanilla 12-day year, 24 game hours are a calendar month. The Corwen season sim (tests/ResortBatch SR-SIM) reads its storm day at 101 cm settled (311 cm fell) and peaks at
-138 cm.
+vanilla 12-day year, 24 game hours are a calendar month. The Corwen season sim (tests/ResortBatch SR-SIM) reads its storm day at 63 cm settled (181 cm fell).
+It peaks at 84 cm. At the end of February the map holds 4.15 m, the depth row 1.25 m and the season row 4.55 m (179 in).

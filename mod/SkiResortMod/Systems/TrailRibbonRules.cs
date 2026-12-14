@@ -93,20 +93,17 @@ namespace SkiResortMod.Systems
 
         /// <summary>What a ribbon draws of its natural snow. Sheet: the Natural surface (a groomed trail's segments the groomer has not
         /// worked yet, once it has worked any). None: a natural trail, or a groomed one before its first pass, shows the game's own snow,
-        /// only a slide's bed draws. Marks: the skier chop and the ice patches as well.</summary>
-        public const byte NaturalSheet = 0, NaturalNone = 1, NaturalMarks = 2;
-        /// <summary>In Marks the chop and ice thin out over this inside the trail's outline: no line shows where the trail ends.</summary>
-        public const float MarkFringeM = 6f;
+        /// only a slide's bed draws.</summary>
+        public const byte NaturalSheet = 0, NaturalNone = 1;
 
-        /// <summary>The natural look of a trail kind: natural trails None, or Marks with the developer switch; every other kind Sheet.</summary>
-        public static byte NaturalLookOf(byte kind, bool marks) =>
-            kind == TrailRules.TrailNatural ? (marks ? NaturalMarks : NaturalNone) : NaturalSheet;
+        /// <summary>The natural look of a trail kind: natural trails None, every other kind Sheet.</summary>
+        public static byte NaturalLookOf(byte kind) => kind == TrailRules.TrailNatural ? NaturalNone : NaturalSheet;
 
         /// <summary>The natural look of a trail with its snow: a groomed trail no groomer has worked yet (<paramref name="groomedOnce"/>
         /// false: no segment has a grooming stamp) shows the game's snow, as a natural trail does (None), until its first pass; else
         /// NaturalLookOf.</summary>
-        public static byte NaturalLookOf(byte kind, bool marks, bool groomedOnce) =>
-            kind == TrailRules.TrailGroomed && !groomedOnce ? NaturalNone : NaturalLookOf(kind, marks);
+        public static byte NaturalLookOf(byte kind, bool groomedOnce) =>
+            kind == TrailRules.TrailGroomed && !groomedOnce ? NaturalNone : NaturalLookOf(kind);
 
         /// <summary>True when a groomer has worked any segment of the model (a grooming stamp, SkiTrailSnow.m_GroomFrame != 0). False for no
         /// model (a trail drawn since the snow system's last pass).</summary>
@@ -123,10 +120,9 @@ namespace SkiResortMod.Systems
         /// <summary>True when a ribbon in this natural look has nothing to draw: None with no slide on the trail.</summary>
         public static bool DrawsNothing(byte natural, bool slide) => natural == NaturalNone && !slide;
 
-        /// <summary>The drawn area of a ribbon in None or Marks (m inside, positive draws): a slide's bed (<paramref name="debrisM"/>,
-        /// AvalancheLookRules.Distance) and in Marks the chop and ice (<paramref name="state"/> 1 and over, StateValue).</summary>
-        public static float BareField(byte natural, float state, float debrisM) =>
-            math.max(natural == NaturalMarks ? (state - 1f - StateSnap) * PatchScaleM : -FarM, debrisM);
+        /// <summary>The drawn area of a ribbon in None (m inside, positive draws): a slide's bed (<paramref name="debrisM"/>,
+        /// AvalancheLookRules.Distance), else nothing.</summary>
+        public static float BareField(float debrisM) => math.max(-FarM, debrisM);
 
         // ---- tuning
         public const float RowStepM = 2f;
@@ -256,8 +252,8 @@ namespace SkiResortMod.Systems
         /// (JoinsOf finds them). A joined end is laid ExtendM longer; every lookup along the trail (segments, slide, noise, UVs) keeps the
         /// trail's own arc length, so a join never moves the look of the rest. <paramref name="flatTopM"/> over 0: the interior lift is this
         /// (plus the seed's bias) whatever the depth (a base runout, BaseApronRules). <paramref name="clip"/>: a signed distance to more
-        /// obstacles (negative inside), holes like the keep-clear circles. <paramref name="natural"/>: NaturalNone or NaturalMarks lay a
-        /// natural trail over the game's snow (BareField, at the edge lift: no Natural surface, no wall).</summary>
+        /// obstacles (negative inside), holes like the keep-clear circles. <paramref name="natural"/>: NaturalNone lays a natural trail
+        /// over the game's snow (BareField: only a slide's bed, at the edge lift: no Natural surface, no wall).</summary>
         public static RibbonPlan Lay(TrailShape s0, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, bool prefilter, SlideLook slide,
                                      RibbonEnd end0, RibbonEnd end1, float show = 1f, float melt = 0f, float flatTopM = 0f,
                                      Func<float2, float> clip = null, byte natural = NaturalSheet)
@@ -367,12 +363,6 @@ namespace SkiResortMod.Systems
                     float rw = k + StateWarp(atTV, offV, seed) / RowStepM;
                     float iceV = RowLerp(iceS, rw) * IcyFullShare - IceNoise(atTV, offV, seed);
                     float wearV = CenterLean(RowLerp(wearS, rw), 2f * u - 1f, WearCenterGain) - WearNoise(atTV, offV, seed);
-                    if (natural == NaturalMarks)
-                    {
-                        float fade = 1f - Smooth(math.saturate(fShape / MarkFringeM));
-                        iceV -= fade;
-                        wearV -= fade;
-                    }
                     float st = StateValue(iceV, wearV);
                     float keep = candStart != null ? KeepFactor(q, keepClear, cand, c0, c1) : KeepFactor(q, keepClear);
                     // the keep-clear term on the final (jittered) position, so a circle stays round inside a slide too
@@ -386,7 +376,7 @@ namespace SkiResortMod.Systems
                     float fv = SmoothMin(fShape, fKeep, CornerRoundM);
                     fv = math.min(fv, fCover);
                     if (bare)
-                        fv = math.min(fv, BareField(natural, st, hasDebris ? fDeb : -FarM));
+                        fv = math.min(fv, BareField(hasDebris ? fDeb : -FarM));
                     int vi = k * cols + c;
                     // pushed FieldSnapM off the zero, keeping its side (as dField): a vertex within a hair of the zero made two split
                     // points a hair apart on two of its edges, the sliver between them (under 1e-6 m2) dropped out and left a crack. A

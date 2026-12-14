@@ -76,6 +76,10 @@ namespace SkiResortMod.Systems
         public const float ExpertNaturalSkiableDepthM = SkiableDepthM;
         public const byte ExpertBandMin = 3;                               // = SkiResortScore.BandBlack (3 black, 4 double black)
         public const float SnowHeightScaleM = 8f;                          // = SnowSystem kSnowHeightScale
+        /// <summary>The snow map's as-fallen add in m per game hour at precipitation 1, at or below freezing. Measured on open ground far from
+        /// any trail (bare start, -10 C, no wind): 0.35 at sim speed 1, 0.33 at 8, linear to 5.6 m. The add form is compiled HLSL. The one
+        /// rate the snow report and every season simulation use (EngineNotes/SkiSnowReportSystem.md).</summary>
+        public const float MapAddPerPrecipHourM = 0.35f;
         public const float SkiableNorm = SkiableDepthM / SnowHeightScaleM; // 0.11375
         public const float ExpertNaturalSkiableNorm = ExpertNaturalSkiableDepthM / SnowHeightScaleM;
         public const float HalfQuantum = 0.5f / 65535f;                    // = SkiSnowInjectionSystem.HalfQuantum
@@ -104,9 +108,8 @@ namespace SkiResortMod.Systems
         public static float TrailKeepBarM(RunFeatures f) => f.Snowmaking ? KeepDepthM : NaturalKeepDepthM;
 
         // ---- Snow settling. Vanilla's snow map never settles or compacts (SnowSystem only adds and melts) and saturates at
-        // kSnowHeightScale (8 m): Mt Corwen's map read 7-8 m in February (278-315 in on the hub). The map is read as snow AS FALLEN:
-        // its add rate (about 0.6 m per precipitation hour on Corwen, field calibrated) is fresh snow, so its depth is the season's
-        // cumulative snowfall less the melt. Our natural snow is that snow settled on the ground:
+        // kSnowHeightScale (8 m). The map is read as snow AS FALLEN: its add rate (MapAddPerPrecipHourM) is fresh snow, so its depth is
+        // the season's cumulative snowfall less the melt. Our natural snow is that snow settled on the ground:
         //   - water equivalent W = raw x NewSnowDensity (0.10: the 10:1 snow-to-liquid ratio of new snow; new snow runs 50-200 kg/m3,
         //     Paterson, The Physics of Glaciers, 3rd ed. 1994, table 2.1, via a secondary table: unverified page);
         //   - the equilibrium (old, fully settled) column: density rho(s) = DeepPackDensity - (DeepPackDensity - SettledSnowDensity) x
@@ -127,7 +130,7 @@ namespace SkiResortMod.Systems
         // off (2.0 m as fallen is only 0.72 m settled). A 1.0.x run not yet converted keeps its 1.0.x rules on the map (the made snow its
         // guns inject is in the same texels) and shows LegacyShownDepthM. Nothing is saved: the first read of a load starts at
         // SettleStartM (an old 8 m pack shows 2.15 m at once; a pack up to LoadHoldM keeps its depth and settles over the next hours, so
-        // no open trail flips closed on the load itself). Season sims: tests/TrailBatch TB-ST* (Corwen: peak 2.4 m, melt-out 1-2 game hours earlier).
+        // no open trail flips closed on the load itself). Season sims: tests/TrailBatch TB-ST* (Corwen: peak 1.5 m on a 4.4 m map, melt-out 1 game hour earlier).
         public const float NewSnowDensity = 0.10f;      // water fraction of the map's as-fallen snow
         public const float SettledSnowDensity = 0.25f;  // the top of a settled pack
         public const float DeepPackDensity = 0.45f;     // under a deep load

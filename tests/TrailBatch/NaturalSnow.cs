@@ -1,11 +1,10 @@
-// Natural trails show the game's own snow: the ribbon draws nothing over it (NaturalNone) or only the skier chop and the ice (NaturalMarks).
+// Natural trails show the game's own snow: the ribbon draws nothing over it (NaturalNone).
 //   TB-NS1 groomed and cat-track plans are the same as before the natural looks (one hash over a set of plans, the Sheet look).
 //   TB-NS2 the look of a trail kind; DrawsNothing. TB-NS3 None: nothing on a natural trail with snow, chop and ice. TB-NS4 None with a
-//   slide: only the slide's bed (Debris), the same area as in the Sheet look, skirted. TB-NS5 Marks: only chop and ice, at the edge
-//   lift, thinning out toward the walls, nothing with no wear and no ice. TB-NS6 the skiers on a natural trail (BareLift): 0, but on
-//   a groomed neighbor's ribbon where the trail ends inside it. TB-NL8 an open trail's first build after a load (ProvisionalDepthM).
+//   slide: only the slide's bed (Debris), the same area as in the Sheet look, skirted. TB-NS6 the skiers on a natural trail (BareLift):
+//   0, but on a groomed neighbor's ribbon where the trail ends inside it. TB-NL8 an open trail's first build after a load (ProvisionalDepthM).
 //   TB-NS7 a groomed trail before its first grooming pass draws nothing (None); after it, the groomed plan of TB-NS1.
-// With TB_PREVIEW_DIR set: plan views of one natural trail on vanilla snow, Sheet (before), None and Marks.
+// With TB_PREVIEW_DIR set: plan views of one natural trail on vanilla snow, Sheet and None.
 
 using System;
 using System.IO;
@@ -25,7 +24,6 @@ namespace TrailBatch
             NsLookOf();
             NsNone();
             NsNoneSlide();
-            NsMarks();
             NsSkier();
             NsGroomedFirstPass();
             NlFirstBuild();
@@ -108,7 +106,7 @@ namespace TrailBatch
                 m.Natural[i] = 1f;
                 m.AtM[i] = i * 10f;
             }
-            byte before = TrailRibbonRules.NaturalLookOf(TrailRules.TrailGroomed, false, TrailRibbonRules.GroomedOnce(m));
+            byte before = TrailRibbonRules.NaturalLookOf(TrailRules.TrailGroomed, TrailRibbonRules.GroomedOnce(m));
             TrailShape s = TrailRules.Line(float2.zero, new float2(0f, 300f), 30f);
             RibbonPlan none = TrailRibbonRules.Lay(s, at => TrailRibbonRules.SegmentAt(m, at), null, 7u, true, default(SlideLook), default(RibbonEnd),
                                                    default(RibbonEnd), natural: before);
@@ -116,12 +114,12 @@ namespace TrailBatch
             for (int k = 0; k < TrailRibbonRules.Surfaces; k++)
                 tris += NsTriangles(none, k);
             m.GroomFrame[4] = 12345;
-            byte after = TrailRibbonRules.NaturalLookOf(TrailRules.TrailGroomed, false, TrailRibbonRules.GroomedOnce(m));
+            byte after = TrailRibbonRules.NaturalLookOf(TrailRules.TrailGroomed, TrailRibbonRules.GroomedOnce(m));
             bool unchanged = NsGroomedHash() == NsGroomedHashBefore;   // the groomed plans the Sheet look lays (TB-NS1)
             Check(before == TrailRibbonRules.NaturalNone && TrailRibbonRules.DrawsNothing(before, false) && tris == 0 && none.OutlineSegments == 0 &&
                   after == TrailRibbonRules.NaturalSheet && unchanged &&
-                  !TrailRibbonRules.GroomedOnce(null) && TrailRibbonRules.NaturalLookOf(TrailRules.TrailCatTrack, false, false) == TrailRibbonRules.NaturalSheet &&
-                  TrailRibbonRules.NaturalLookOf(TrailRules.TrailNatural, false, true) == TrailRibbonRules.NaturalNone, "TB-NS7",
+                  !TrailRibbonRules.GroomedOnce(null) && TrailRibbonRules.NaturalLookOf(TrailRules.TrailCatTrack, false) == TrailRibbonRules.NaturalSheet &&
+                  TrailRibbonRules.NaturalLookOf(TrailRules.TrailNatural, true) == TrailRibbonRules.NaturalNone, "TB-NS7",
                   $"a groomed trail before its first pass draws nothing ({tris} triangle(s), look {before}); after one pass the Sheet look " +
                   $"(look {after}) and the groomed plans are unchanged (hash {(unchanged ? "same" : "CHANGED")}); a cat track keeps its sheet");
         }
@@ -129,14 +127,12 @@ namespace TrailBatch
         // TB-NS2
         private static void NsLookOf()
         {
-            Check(TrailRibbonRules.NaturalLookOf(TrailRules.TrailNatural, false) == TrailRibbonRules.NaturalNone &&
-                  TrailRibbonRules.NaturalLookOf(TrailRules.TrailNatural, true) == TrailRibbonRules.NaturalMarks &&
-                  TrailRibbonRules.NaturalLookOf(TrailRules.TrailGroomed, false) == TrailRibbonRules.NaturalSheet &&
-                  TrailRibbonRules.NaturalLookOf(TrailRules.TrailGroomed, true) == TrailRibbonRules.NaturalSheet &&
-                  TrailRibbonRules.NaturalLookOf(TrailRules.TrailCatTrack, true) == TrailRibbonRules.NaturalSheet &&
+            Check(TrailRibbonRules.NaturalLookOf(TrailRules.TrailNatural) == TrailRibbonRules.NaturalNone &&
+                  TrailRibbonRules.NaturalLookOf(TrailRules.TrailGroomed) == TrailRibbonRules.NaturalSheet &&
+                  TrailRibbonRules.NaturalLookOf(TrailRules.TrailCatTrack) == TrailRibbonRules.NaturalSheet &&
                   TrailRibbonRules.DrawsNothing(TrailRibbonRules.NaturalNone, false) && !TrailRibbonRules.DrawsNothing(TrailRibbonRules.NaturalNone, true) &&
-                  !TrailRibbonRules.DrawsNothing(TrailRibbonRules.NaturalMarks, false) && !TrailRibbonRules.DrawsNothing(TrailRibbonRules.NaturalSheet, false),
-                  "TB-NS2", "natural trails: None (Marks with the developer switch); groomed trails and cat tracks: Sheet; only None with no slide draws nothing");
+                  !TrailRibbonRules.DrawsNothing(TrailRibbonRules.NaturalSheet, false),
+                  "TB-NS2", "natural trails: None; groomed trails and cat tracks: Sheet; only None with no slide draws nothing");
         }
 
         /// <summary>A natural trail 300 m x 30 m with deep snow, chop (wear 0.6) and an icy stretch at 120-160 m.</summary>
@@ -189,41 +185,6 @@ namespace TrailBatch
                   $"{none.OutlineSegments} skirted outline segment(s)");
         }
 
-        // TB-NS5
-        private static void NsMarks()
-        {
-            RibbonPlan marks = NsNatural(TrailRibbonRules.NaturalMarks);
-            float2 lo = new float2(-20f, 20f), hi = new float2(20f, 280f);
-            double packed = SurfaceArea(marks, TrailRibbonRules.SurfacePacked, lo, hi), icy = SurfaceArea(marks, TrailRibbonRules.SurfaceIcy, lo, hi);
-            int baseTris = NsTriangles(marks, TrailRibbonRules.SurfaceNatural) + NsTriangles(marks, TrailRibbonRules.SurfaceGroomed) +
-                           NsTriangles(marks, TrailRibbonRules.SurfaceDebris);
-            double icyIn = SurfaceArea(marks, TrailRibbonRules.SurfaceIcy, new float2(-20f, 125f), new float2(20f, 155f));
-            Check(baseTris == 0 && packed > 1000 && icy > 200 && icyIn >= 0.8 * icy, "TB-NS5a",
-                  $"Marks draws chop ({packed:F0} m2) and ice ({icy:F0} m2, {icyIn / math.max(1.0, icy):P0} of it in the icy stretch) only: " +
-                  $"{baseTris} base or bed triangle(s)");
-            // thinning toward the walls (|x| from 12.5 m) against the middle (|x| under 7.5 m)
-            double edge = (DrawnArea(marks, new float2(-15f, 20f), new float2(-12.5f, 280f)) + DrawnArea(marks, new float2(12.5f, 20f), new float2(15f, 280f))) /
-                          (2.0 * 2.5 * 260.0);
-            double mid = DrawnArea(marks, new float2(-7.5f, 20f), new float2(7.5f, 280f)) / (15.0 * 260.0);
-            Check(edge < 0.25 * mid && mid > 0.3, "TB-NS5b",
-                  $"the marks thin out toward the walls (no trail edge shows): drawn share {edge:P1} within 2.5 m of the walls, {mid:P1} in the middle");
-            float most = 0f;
-            for (int s = 0; s < TrailRibbonRules.Surfaces; s++)
-            {
-                int[] t = marks.Tri[s];
-                for (int i = 0; i < t.Length; i++)
-                    if (t[i] < marks.SkirtStart)
-                        most = math.max(most, marks.Lift[t[i]]);
-            }
-            Check(most <= TrailRibbonRules.EdgeLiftM + TrailRibbonRules.OverlapBiasM + 1e-4f, "TB-NS5c",
-                  $"the marks lie flat at the edge lift: highest drawn vertex {most:F3} m (at most {TrailRibbonRules.EdgeLiftM + TrailRibbonRules.OverlapBiasM:F3})");
-            RibbonPlan quiet = NsNatural(TrailRibbonRules.NaturalMarks, 0f, false);
-            int any = 0;
-            for (int s = 0; s < TrailRibbonRules.Surfaces; s++)
-                any += NsTriangles(quiet, s);
-            Check(any == 0, "TB-NS5d", $"Marks on a natural trail nobody skied, with no ice: {any} triangle(s) (nothing)");
-        }
-
         // TB-NS6
         private static void NsSkier()
         {
@@ -251,9 +212,6 @@ namespace TrailBatch
             Check(before == 0f && math.abs(inside - nTop) < 1e-4f && wall == 0f, "TB-NS6b",
                   $"its end inside a groomed neighbor: on the neighbor's ribbon {inside:F3} m (top {nTop:F3}), 0 outside its drawn wall ({wall:F3}) " +
                   $"and up the trail ({before:F3})");
-            // B: the marks lie at most the edge lift high; a skier on the terrain sinks at most that into a chop patch
-            float markTop = TrailRibbonRules.EdgeLiftM + TrailRibbonRules.OverlapBias(7u);
-            Console.WriteLine($"INFO  TB-NS6 Marks: a skier on the terrain sinks at most {markTop:F3} m into a chop or ice patch (no lift on natural trails)");
         }
 
         // TB-NL8
@@ -317,10 +275,7 @@ namespace TrailBatch
             float2 from = new float2(-25f, 60f), to = new float2(25f, 240f);
             NsPlanPng(Path.Combine(dir, "r202-natural-sheet-before.png"), NsNatural(TrailRibbonRules.NaturalSheet), from, to);
             NsPlanPng(Path.Combine(dir, "r202-natural-a-none.png"), NsNatural(TrailRibbonRules.NaturalNone), from, to);
-            NsPlanPng(Path.Combine(dir, "r202-natural-b-marks.png"), NsNatural(TrailRibbonRules.NaturalMarks), from, to);
-            NsPlanPng(Path.Combine(dir, "r202-natural-b-marks-light.png"), NsNatural(TrailRibbonRules.NaturalMarks, 0.25f, false), from, to);
-            Console.WriteLine("INFO  TB-NS previews written: a natural trail (wear 0.6, ice at 120-160 m) on vanilla snow: Sheet (before), A None, " +
-                              "B Marks; B Marks at wear 0.25, no ice");
+            Console.WriteLine("INFO  TB-NS previews written: a natural trail (wear 0.6, ice at 120-160 m) on vanilla snow: Sheet and None");
         }
 
         /// <summary>Plan view in category colors: the game's snow gray-blue, the Natural sheet pale green-white (with its wall line), chop

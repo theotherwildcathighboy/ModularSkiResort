@@ -26,8 +26,6 @@ trails" (ShowTrailRibbons) hides them all.
 A natural trail shows the game's own snow. Its ribbon draws nothing (`TrailRibbonRules.DrawsNothing`). Its entry keeps its keys and its
 shown share, so the trail's name on the hill still fades with its snow. It has no mesh and no terrain signature. A slide on it draws the
 bed and the relief as on any trail.
-- The hidden setting `NaturalTrailMarks` (the test bridge's `modsetting` op) switches natural trails to the chop and ice marks. A change
-  rebuilds every ribbon and writes one `[natural]` log line.
 - A trail that ends on a natural trail gets a free end (round, frayed), not a join (`EndOf`). There is no ribbon to join.
 - A natural trail gets no base apron. A trail end joined only to a natural trail can get one.
 
