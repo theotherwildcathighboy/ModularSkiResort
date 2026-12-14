@@ -179,7 +179,7 @@ namespace SkiResortMod.Systems
                         continue;
                     }
                     topLevel.Add(row.Prefab);
-                    states.Add(row.Prefab + ": not written (top-level building: the game's own road rule, T100)");
+                    states.Add(row.Prefab + ": not written (top-level building: the game's own road rule)");
                     continue;
                 }
                 if (prefab == Entity.Null)
@@ -205,7 +205,7 @@ namespace SkiResortMod.Systems
                              "(SkiCatalog names; their road rule applies at the first load after the import)");
             if (topLevel.Count > 0)
                 Mod.Log.Info($"LodgeRoad: top-level prefab(s) — nothing written, the game's own road rule applies (RequireRoad from " +
-                             $"their power / water / garbage / worker demands): '{string.Join("', '", topLevel.ToArray())}' (T100)");
+                             $"their power / water / garbage / worker demands): '{string.Join("', '", topLevel.ToArray())}'");
             m_State = string.Join("; ", states.ToArray());
         }
 
@@ -225,7 +225,7 @@ namespace SkiResortMod.Systems
             if (!ours && (old & BuildingFlags.RequireRoad) != 0 && row.Rule != LodgeRoadRule.RoadOptional)
                 Mod.Log.Warn($"LodgeRoad: top-level {row.What} prefab {row.Prefab} has RequireRoad (0x{(uint)old:X}) — it still demands " +
                              "power / water / garbage / workers, so the game wants a road; cleared anyway, but the building will lack " +
-                             "what it demands when roadless (T113 option A: demand nothing)");
+                             "what it demands when roadless (by design: it demands nothing)");
             BuildingFlags flags = (BuildingFlags)LodgeSupplyRule.ClearRoadFlags((uint)old, (uint)BuildingFlags.RequireAccess, (uint)BuildingFlags.RequireRoad);
             if (flags != old)
             {
@@ -238,7 +238,7 @@ namespace SkiResortMod.Systems
                 Flags = flags,
             };
             string state = flags != old
-                ? $"written 0x{(uint)old:X} -> 0x{(uint)flags:X} (top-level roadless {row.What}: RequireAccess / RequireRoad off, T113)"
+                ? $"written 0x{(uint)old:X} -> 0x{(uint)flags:X} (top-level roadless {row.What}: RequireAccess / RequireRoad off)"
                 : $"already 0x{(uint)flags:X} (top-level roadless {row.What}; written earlier this session)";
             if (flags != old)
                 Mod.Log.Info($"LodgeRoad: prefab {row.Prefab} BuildingData {state}");

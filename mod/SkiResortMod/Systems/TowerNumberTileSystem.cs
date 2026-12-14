@@ -91,7 +91,7 @@ namespace SkiResortMod.Systems
             m_BuffersAdded = 0;
             m_Passes = 0;
             if (!m_Armed)
-                Mod.Log.Info($"Towers [numbers]: NOT ARMED (mode {mode})");
+                SkiLogLine.NotArmed("Towers [numbers]", mode);
         }
 
         /// <summary>Called by LiftCensusSystem after each build with its line edges (main thread, no ECS read here).</summary>

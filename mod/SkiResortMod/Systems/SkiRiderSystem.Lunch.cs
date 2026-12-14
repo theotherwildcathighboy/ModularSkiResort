@@ -1328,15 +1328,15 @@ namespace SkiResortMod.Systems
             $"lunch {(LunchOn ? "on" : "off")}{(m_LunchFailed ? " (failed)" : "")}{(m_DevLunch != 0 ? $" (bridge mode {m_DevLunch})" : "")}: " +
             $"{AtLunchAll()} at lunch ({DeckText()}), {LunchesTodayAll()} lunches today of {m_LunchWindow.Skiers} day skiers in custody while lunch could start " +
             $"({m_LunchWindow.AtOpen} at the first pass after 11:15, on runs included, {m_LunchWindow.Taken} taken in by 13:45); this load {m_LunchStarted} started ({m_LunchJoined} joined a family's, " +
-            $"{m_LunchJoinRefused} joins refused, {m_LunchSplits} family members left out, {m_LunchPendingGone} went home first), skipped {m_LunchSkipNoSeat} for no seat, " +
+            $"{m_LunchJoinRefused} joins refused, {m_LunchSplits} family members left out, {m_LunchPendingGone} went home first), skipped: {m_LunchSkipNoSeat} for no seat, " +
             $"{m_LunchSkipNoLink} for no linked lodge, {m_LunchSkipGuard} for the day's end, {m_LunchSkipApart} for a family apart; ended " +
             $"{m_LunchEnded}: {m_LunchEndSkiOff} skied off, {m_LunchEndBase} to the base line, {m_LunchEndOther} to another lift, " +
             $"{m_LunchEndHome} home, {m_LunchEndRelease} released ({m_LunchForced} forced, {m_LunchWatchdogs} by the watchdog, {m_LunchDrained} " +
             $"by the switch, {m_LunchAdopted} adopted at the load, {m_LunchStuck} left to the heal); {m_LunchEarly} started before the hungry " +
-            $"minute, {m_LunchMissed.Count} takers missed lunch today (asked by 13:45), {m_LunchAfter.Count} arrived after lunch, {m_LunchLate.Count} skipped it as too late; started at a base {m_LunchStartBase}, at a top {m_LunchStartTop}; asked at a base " +
-            $"{m_LunchAskBase}, at a top {m_LunchAskTop}, {m_LunchAskHolds} board holds for the ask; lunch pass mean " +
+            $"minute, {m_LunchMissed.Count} takers missed lunch today (asked by 13:45), {m_LunchAfter.Count} arrived after lunch, {m_LunchLate.Count} skipped it as too late; lunch starts: {m_LunchStartBase} at a base, {m_LunchStartTop} at a top; lunch asks: " +
+            $"{m_LunchAskBase} at a base, {m_LunchAskTop} at a top, {m_LunchAskHolds} board holds for the ask; lunch pass mean " +
             $"{LunchPassMeanMs():0.000} ms, max {LunchPassMaxMs():0.000} ms ({m_LunchPassMaxEnds} ends in it) over {m_LunchPasses} passes, " +
-            $"{m_LunchPassOver1} over 1 ms, first {SkiFrameCost.TicksMs(m_LunchPassFirstTicks):0.000} ms; slowest end {SkiFrameCost.TicksMs(m_LunchEndMaxTicks):0.000} ms" +
+            $"{m_LunchPassOver1} over a millisecond, first {SkiFrameCost.TicksMs(m_LunchPassFirstTicks):0.000} ms; slowest end {SkiFrameCost.TicksMs(m_LunchEndMaxTicks):0.000} ms" +
             (m_LunchFirstEndTicks >= 0 ? $", the game's first end {SkiFrameCost.TicksMs(m_LunchFirstEndTicks):0.000} ms" : "");
 
         private string LunchJson() =>

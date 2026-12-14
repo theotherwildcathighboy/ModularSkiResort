@@ -414,8 +414,8 @@ namespace LiftBatch
                   Body(s, "protected override void OnGameLoadingComplete(").Contains("walker roster \" +"), W,
                   "no [roster] line of its own: the [armed] text names the walker roster");
             string finish = Body(s, "private void FinishCall(");
-            check(finish.Contains("area.CallHour < area.ShiftRosterHour - 1e-6") && finish.Contains("the walker roster: callers from home are called for their walk from then (the pick and the on-duty sends keep r57"), W,
-                  "the [call] line names the walker roster and r57's roster when the walker roster set it");
+            check(finish.Contains("area.CallHour < area.ShiftRosterHour - 1e-6") && finish.Contains("the walker roster: callers from home are called for their walk from then (the pick and the on-duty sends keep the shift roster"), W,
+                  "the [call] line names the walker roster and the shift roster when the walker roster set it");
         }
 
         private static string Body(string text, string signature)

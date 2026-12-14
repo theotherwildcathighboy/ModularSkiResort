@@ -193,7 +193,7 @@ namespace SkiResortMod.Systems
             m_RunCatalog = World.GetExistingSystemManaged<SkiRunCatalogSystem>();
             if (mode != GameMode.Game)
             {
-                Mod.Log.Info($"Grade [tool]: NOT ARMED (mode {mode})");
+                SkiLogLine.NotArmed("Grade [tool]", mode);
                 return;
             }
             m_Armed = true;

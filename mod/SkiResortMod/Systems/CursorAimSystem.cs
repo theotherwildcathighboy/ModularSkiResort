@@ -169,7 +169,7 @@ namespace SkiResortMod.Systems
             if (patched == 0 && alreadyPatched > 0)
                 Mod.Log.Info($"CursorAim: {alreadyPatched} net prefab(s) already patched (aim plane {(alreadyPatched == 1 ? lastAim.ToString("F1") : already.ToString())})");
             if (pending.Length > 0)
-                Mod.Log.Info($"CursorAim: pending lift line(s) not imported yet, no aim plane to patch: {pending} (Catalog Phase B: " +
+                Mod.Log.Info($"CursorAim: pending lift line(s) not imported yet, no aim plane to patch: {pending} (" +
                              "no WARN for a pending name; the PrefabCatalog [arm] line lists it)");
             if (SkiCatalog.Lifts.Count == 0)
                 Mod.Log.Warn($"{nameof(CursorAimSystem)}: SkiCatalog lists no lift type — no aim plane patched " +

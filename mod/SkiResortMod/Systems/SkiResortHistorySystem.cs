@@ -297,7 +297,7 @@ namespace SkiResortMod.Systems
                 }
             }
             Mod.Log.Info($"History [load] month in progress {MonthText(key)}: nothing seeded — " +
-                         (total == 0 ? "the save holds no month in progress (a new city, or one saved before T78)"
+                         (total == 0 ? "the save holds no month in progress (a new city, or one saved before the mod kept month history)"
                                      : $"{stale} saved component(s) of {(staleKey == SkiResortLedger.NoMonth ? "no month" : MonthText(staleKey))}, not this month") +
                          "; this month counts since the load (the hub shows it \"(partial)\")");
         }

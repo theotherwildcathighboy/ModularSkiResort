@@ -100,7 +100,7 @@ namespace SkiResortMod.Integrations
             }
             if (we == null)
             {
-                line = $"not installed (assembly {AssemblyName}): no junction gantries, the T7 signposts and the plain lift boards stand";
+                line = $"not installed (assembly {AssemblyName}): no junction gantries, the signposts and the plain lift boards stand";
                 return BindState.Absent;
             }
             string version = we.GetName().Version?.ToString() ?? "?";

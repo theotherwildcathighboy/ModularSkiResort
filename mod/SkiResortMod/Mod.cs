@@ -64,7 +64,7 @@ namespace SkiResortMod
                     Settings.CatTrackGradeMaxDeg = DisplayUnits.LegacyPctToDeg(pct);
                     Settings.CatTrackGradeMaxPct = DisplayUnits.LegacyCatTrackPctDefault;
                     Settings.ApplyAndSave();
-                    Log.Info($"Options: cat track max grade {pct} % moved to {Settings.CatTrackGradeMaxDeg:0.0} degrees (T160)");
+                    Log.Info($"Options: cat track max grade {pct} % moved to {Settings.CatTrackGradeMaxDeg:0.0} degrees");
                 }
                 if (!Settings.SeasonPassPriceMigrated)
                 {
@@ -80,7 +80,7 @@ namespace SkiResortMod
                     Settings.ColdTourismThresholdC = ColdTourismRules.FromLegacy(legacy);
                     Settings.ColdThresholdMigrated = true;
                     Settings.ApplyAndSave();
-                    Log.Info($"Options: cold tourism option {(legacy ? "on" : "off")} moved to a threshold of {Settings.ColdTourismThresholdC} C (T313)");
+                    Log.Info($"Options: cold tourism option {(legacy ? "on" : "off")} moved to a threshold of {Settings.ColdTourismThresholdC} C");
                 }
             }
             catch (Exception e)

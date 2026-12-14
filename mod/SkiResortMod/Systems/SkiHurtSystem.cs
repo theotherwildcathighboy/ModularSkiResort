@@ -54,7 +54,7 @@ namespace SkiResortMod.Systems
             m_AddProblem = EntityManager.CreateArchetype(ComponentType.ReadWrite<Game.Common.Event>(),
                 ComponentType.ReadWrite<Game.Events.AddHealthProblem>());
             Current = this;
-            Mod.Log.Info($"{nameof(SkiHurtSystem)} created — avalanche injuries: vanilla's injury a frame after the custody release (r21)");
+            Mod.Log.Info($"{nameof(SkiHurtSystem)} created — avalanche injuries: vanilla's injury a frame after the custody release");
         }
 
         protected override void OnDestroy()

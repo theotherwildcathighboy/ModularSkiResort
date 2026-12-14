@@ -48,6 +48,8 @@
     <Compile Include="LunchWarmListTests.cs" />
     <Compile Include="SkiLogTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLog.cs" Link="SkiLog.cs" />
+    <Compile Include="LogLineTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLogLine.cs" Link="SkiLogLine.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiWarmUp.cs" Link="SkiWarmUp.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiFrameCost.Ms.cs" Link="SkiFrameCost.Ms.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ResortPresence.cs" Link="ResortPresence.cs" />

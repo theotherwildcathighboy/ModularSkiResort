@@ -159,7 +159,7 @@ namespace SkiResortMod.Systems
             CreateSlides();
             Current = this;
             Mod.Log.Info($"{nameof(SkiHazardSystem)} created — mountain hazards: avalanche danger, patrol coverage, morning control and " +
-                         "risk closures, one pass per game hour (T354a)");
+                         "risk closures, one pass per game hour");
         }
 
         protected override void OnDestroy()
@@ -276,7 +276,7 @@ namespace SkiResortMod.Systems
                 {
                     m_ArmLogged = true;
                     SkiLog.Armed("Hazard [armed]", $"Hazard [armed] frequency {frequency} %, the city's Natural disasters {(NaturalDisastersOn ? "on" : "off")} " +
-                                 $"(slides: T354b), climate table {precip.Length} hours, storm reference year snowfall " +
+                                 $"(slides included), climate table {precip.Length} hours, storm reference year snowfall " +
                                  $"{AvalancheRules.StormRefYearFresh:F1}");
                     Mod.Log.Info($"Hazard [clock]: the first pass of this load at climate hour {hourNow}");
                 }

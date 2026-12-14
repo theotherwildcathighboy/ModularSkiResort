@@ -966,15 +966,19 @@ namespace SkiResortMod.Systems
                 return;
             if (!m_Meter.Billed(total, out int rateBucket, out bool force))
                 return; // the trailing fold is flushed by OnUpdate
-            // The reduced part names how many are reduced for no open run.
-            string body = $"-{debit} this pass (carry {m_Meter.Carry:F2}) — rate {rateBucket}/month = {m_TotalFull} lift(s) " +
-                          $"full ({m_TotalFullKm:F1} km) + {m_TotalReduced} reduced ({m_TotalReducedKm:F1} km; {m_TotalNoOpenRun} " +
-                          $"for no open run); by type: {ByType()}; by ski area: {ByArea()}; balance {AccrualMeter.Balance(EntityManager, m_CitySystem.City)}";
+            // The reduced part names how many are reduced for no open run. Zero parts stay out.
+            string full = m_TotalFull > 0 ? $"{m_TotalFull} lift(s) full ({m_TotalFullKm:F1} km)" : "";
+            string reduced = m_TotalReduced > 0
+                ? $"{m_TotalReduced} reduced ({m_TotalReducedKm:F1} km" + (m_TotalNoOpenRun > 0 ? $"; {m_TotalNoOpenRun} for no open run)" : ")")
+                : "";
+            string body = $"-{debit} this pass (carry {m_Meter.Carry:F2}) — rate {rateBucket}/month = " +
+                          (full.Length > 0 && reduced.Length > 0 ? full + " + " + reduced : full + reduced) +
+                          $"; by type: {ByType()}; by ski area: {ByArea()}; balance {AccrualMeter.Balance(EntityManager, m_CitySystem.City)}";
             m_Meter.Offer(body, force, debit, rateBucket);
         }
 
-        /// <summary>"fixedGrip 2 full + 1 at 25 % = 6000" per lift type present in the last snapshot (log only: allocates when a charge
-        /// line is written).</summary>
+        /// <summary>"fixedGrip 2 full + 1 reduced = 6000" per lift type present in the last snapshot, zero parts out (log only: allocates
+        /// when a charge line is written).</summary>
         private string ByType()
         {
             var sb = new StringBuilder();
@@ -996,7 +1000,7 @@ namespace SkiResortMod.Systems
                     continue;
                 if (sb.Length > 0)
                     sb.Append(", ");
-                sb.Append(lifts[t].Id).Append(' ').Append(full).Append(" full + ").Append(reduced).Append(" at 25 % = ")
+                sb.Append(lifts[t].Id).Append(' ').Append(SkiLogLine.JoinNonzero(" + ", (full, "full"), (reduced, "reduced"))).Append(" = ")
                   .Append(math.round(rate).ToString("F0"));
             }
             return sb.Length > 0 ? sb.ToString() : "none";
@@ -1017,7 +1021,7 @@ namespace SkiResortMod.Systems
             return sb.ToString();
         }
 
-        /// <summary>"{sign i:v} {rate}, ..., not linked {rate}" (signs by Index / Version).</summary>
+        /// <summary>"{sign i:v} {rate}, ..., not linked {rate}" (signs by Index / Version; "not linked" only when nonzero).</summary>
         private string ByArea()
         {
             var sb = new StringBuilder();
@@ -1034,8 +1038,11 @@ namespace SkiResortMod.Systems
                 }
                 sb.Append(SkiLog.Ent(sign)).Append(' ').Append(math.round(rc.RatePerMonth).ToString("F0")).Append(", ");
             }
-            sb.Append("not linked ").Append(math.round(notLinked).ToString("F0"));
-            return sb.ToString();
+            if (math.round(notLinked) != 0f)
+                sb.Append("not linked ").Append(math.round(notLinked).ToString("F0"));
+            else if (sb.Length > 0)
+                sb.Length -= 2;   // the last ", "
+            return sb.Length > 0 ? sb.ToString() : "none";
         }
 
         /// <summary>Folded lines whose window has passed (or all of them before a load / at quit).</summary>

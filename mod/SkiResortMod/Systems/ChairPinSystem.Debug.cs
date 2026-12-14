@@ -88,7 +88,7 @@ namespace SkiResortMod.Systems
             moving.children.Add(Val("Loop generation (L1)", () => LoopGeneration));
             moving.children.Add(Val("Immediate rebuilds: requested / bypassed cooldown / last reason", () =>
                 $"{m_DiagImmediateRequests} / {m_DiagImmediateRebuilds} / {m_ImmediateWhy}"));
-            moving.children.Add(Val("OD-7 seeding: loops seeded / chairs / grid loops / re-spaced in order", () =>
+            moving.children.Add(Val("Restart seeding: loops seeded / chairs / grid loops / re-spaced in order", () =>
                 $"{m_DiagSeededLoops} / {m_DiagSeededChairs} / {m_DiagGridLoops} / {m_DiagEvenLoops}"));
             moving.children.Add(Val("Held loops (no power) / chairs held / power reads / last poll ms", () =>
                 $"{m_HeldLoopCount} / {m_HeldChairCount} / {m_DiagHoldPowerReads} / {m_DiagHoldPollMs:F3}"));

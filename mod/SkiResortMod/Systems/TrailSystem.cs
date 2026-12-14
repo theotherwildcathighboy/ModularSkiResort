@@ -878,7 +878,7 @@ namespace SkiResortMod.Systems
                          $"{JunctionPointCount} point(s) (rebuilt from the end points, never saved); kinds groomed {kinds[1]}, natural {kinds[2]}, " +
                          $"cat track {kinds[3]}, bowl {kinds[4]}, unknown {kinds[0]}; {orphans} without a live sign (re-linked by the sweep), " +
                          $"{malformed} with under 2 points (kept, never deleted on load), {husks} husk(s) with SkiRunBinding and neither Area " +
-                         $"nor SkiTrail (a 1.1 trail through 1.0.6; T5 removes them); {parks} terrain park(s), {features} park feature(s) (T355c){bowls}");
+                         $"nor SkiTrail (a 1.1 trail through 1.0.6; the trail conversion removes them); {parks} terrain park(s), {features} park feature(s){bowls}");
         }
 
         // ------------------------------------------------------------------------------------------------------------ reads

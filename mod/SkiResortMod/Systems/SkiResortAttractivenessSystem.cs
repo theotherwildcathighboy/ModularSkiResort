@@ -557,7 +557,7 @@ namespace SkiResortMod.Systems
                 m_PendingReason = null;
                 if (m_PausedRecomputes++ == 0)
                     Mod.Log.Info($"Attractiveness [watch]: recompute while paused ({reason}) — first this load; links and " +
-                                 "scores follow a placement without unpausing (T120); later ones are counted (hub DUMP)");
+                                 "scores follow a placement without unpausing; later ones are counted (hub DUMP)");
                 Recompute(reason, true);
                 WriteProviders();
                 FlushAreaLogs();
@@ -3109,7 +3109,7 @@ namespace SkiResortMod.Systems
                 double pollMean = m_PollCount > 0 ? m_PollSumMs / m_PollCount : 0.0;
                 sb.Append("  attractiveness: active ").Append(IsActive).Append(", disabled ").Append(m_Disabled)
                   .Append(", recomputes ").Append(m_Recomputes).Append(" (").Append(m_PausedRecomputes)
-                  .Append(" while paused, T120; by reason: ");
+                  .Append(" while paused; by reason: ");
                 AppendCounts(sb, m_RecomputesByReason);
                 sb.Append("), requests ").Append(m_Requests).Append(" (by reason: ");
                 AppendCounts(sb, m_RequestsByReason);
@@ -3129,7 +3129,7 @@ namespace SkiResortMod.Systems
                   .Append(", efficiency-only area lines skipped ").Append(m_EfficiencyLinesSkipped).Append('\n');
                 sb.Append("  B5b no-power gains: ").Append(WhatIfCostText()).Append('\n');
                 // The top-level resort buildings (lodges, the school, patrol huts) and their published links.
-                sb.Append("  top-level buildings (T100 / T113): ").Append(m_TopLinks.Count);
+                sb.Append("  top-level buildings: ").Append(m_TopLinks.Count);
                 foreach (KeyValuePair<EntityRef, SchoolLinkRules.Link> pair in m_TopLinks)
                 {
                     m_TopKindOf.TryGetValue(pair.Key, out byte kind);

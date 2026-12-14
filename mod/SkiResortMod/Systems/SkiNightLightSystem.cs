@@ -116,11 +116,11 @@ namespace SkiResortMod.Systems
             try
             {
                 // One line per load for the three run-visual features
-                SkiLog.Armed("RunVisuals", $"RunVisuals: ARMED - (T22) masts are placed facing into the run with up to " +
-                             $"{MastAimRules.BiasMaxDeg:0} deg downhill lean (lamp pitch stays the prefab's 25 deg); (T30) glade " +
+                SkiLog.Armed("RunVisuals", $"RunVisuals: ARMED - masts are placed facing into the run with up to " +
+                             $"{MastAimRules.BiasMaxDeg:0} deg downhill lean (lamp pitch stays the prefab's 25 deg); glade " +
                              $"tool outlines {HexOf(RunOutlineRules.GladeOutlineColour)} {RunOutlineRules.GladeLineWidthM:0.0#} m, " +
                              $"dashed {RunOutlineRules.GladeDashM:0}/{RunOutlineRules.GladeGapM:0} m on bound runs, solid when " +
-                             $"hovered; (T36) run corner dots opaque white with a dark rim at Options 'run outline size' (0 = the " +
+                             $"hovered; run corner dots opaque white with a dark rim at Options 'run outline size' (0 = the " +
                              "game's own dots)");
                 m_Armed = true;
                 SkiLog.Armed("NightLight", "NightLight: ARMED — stamping EffectsUpdated on placed run props and the stations' floodlights " +

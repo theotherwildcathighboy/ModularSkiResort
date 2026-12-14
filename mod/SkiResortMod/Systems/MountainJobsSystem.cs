@@ -89,7 +89,7 @@ namespace SkiResortMod.Systems
                 All = new[] { ComponentType.ReadOnly<BuildingEfficiencyParameterData>() },
                 Options = EntityQueryOptions.IncludeSystems,
             });
-            Mod.Log.Info($"{nameof(MountainJobsSystem)} created (the roadless mountain buildings' jobs on their area's carrier: a road lodge, else the Welcome Sign; DECISIONS 347 c)");
+            Mod.Log.Info($"{nameof(MountainJobsSystem)} created (the roadless mountain buildings' jobs on their area's carrier: a road lodge, else the Welcome Sign)");
         }
 
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
@@ -297,7 +297,7 @@ namespace SkiResortMod.Systems
         /// <summary>DUMP: per carrier sign its WorkProvider and staff vs the target and the breakdown.</summary>
         internal void AppendDump(StringBuilder sb)
         {
-            sb.Append("  mountain jobs (DECISIONS 347 c): armed ").Append(m_Armed).Append(", disabled ").Append(m_Disabled)
+            sb.Append("  mountain jobs: armed ").Append(m_Armed).Append(", disabled ").Append(m_Disabled)
               .Append(", polls ").Append(m_Polls).Append(", writes ").Append(m_Writes).Append(';');
             if (m_Carriers.Count == 0)
                 sb.Append(" no sign carries mountain jobs");

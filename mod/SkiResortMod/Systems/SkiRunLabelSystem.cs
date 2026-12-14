@@ -189,10 +189,10 @@ namespace SkiResortMod.Systems
                          $"text material (option ShowRunNamesOnTheHill, now {(s == null ? "default on" : s.ShowRunNamesOnTheHill ? "on" : "off")}); " +
                          $"visible between camera zoom {RunLabelRules.ZoomHideBelowM:0} and {RunLabelRules.ZoomHideAboveM:0} m (full " +
                          $"{RunLabelRules.ZoomFullFromM:0}-{RunLabelRules.ZoomFullToM:0} m, {RunLabelRules.AlphaSteps} alpha steps); hidden while " +
-                         "a run is drawn or edited, with the tree tool and in photo mode; rebuilt only when the catalog moves; r48: halfway across " +
+                         "a run is drawn or edited, with the tree tool and in photo mode; rebuilt only when the catalog moves; halfway across " +
                          $"the trail, text height + {RunLabelRules.GapFraction:0.00} of it each side inside the outline, hidden under " +
                          $"{RunLabelRules.MinFitFraction:0.00} of its zoom size (back from {RunLabelRules.MinFitFraction + RunLabelRules.FitHysteresis:0.00}); " +
-                         $"r50: size {Tuning.ScaleK:0.00} × the game's label scale (as large as at game 1.6 at {RunLabelRules.MidZoomM:0} m), none " +
+                         $"size {Tuning.ScaleK:0.00} × the game's label scale (as large as at game 1.6 at {RunLabelRules.MidZoomM:0} m), none " +
                          $"where the game's label scale is 0 (from {RunLabelRules.LabelHiddenFromM:0} m)");
         }
 

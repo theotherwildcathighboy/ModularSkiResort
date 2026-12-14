@@ -547,7 +547,7 @@ namespace SkiResortMod.Systems
             m_Riders.HomePractice = m_Armed ? m_HomePractice : null;   // a family's way home keeps each member's practice day
             ArmBootWalk(m_Armed);   // the boot walk hooks (SkiCarrierSystem.BootWalk.cs)
             if (m_Armed)
-                SkiLog.Armed("Skiers", "Skiers: ARMED — skiers ski down the runs from the lift tops on ski carriers (S1a: run centerline spines); " +
+                SkiLog.Armed("Skiers", "Skiers: ARMED — skiers ski down the runs from the lift tops on ski carriers along the run centerline spines; " +
                              $"ability mix {SkiCarrierRules.MixCumulative[0]:F2}/{SkiCarrierRules.MixCumulative[1]:F2}/{SkiCarrierRules.MixCumulative[2]:F2}/1, " +
                              $"lean caps {SkiCarrierRules.LeanCapDeg[0]}/{SkiCarrierRules.LeanCapDeg[1]}/{SkiCarrierRules.LeanCapDeg[2]}/{SkiCarrierRules.LeanCapDeg[3]} deg");
         }
@@ -652,12 +652,17 @@ namespace SkiResortMod.Systems
                 PushTraffic();
                 MaybeLogSpread();   // "Skiers [spread]" once a game hour while skiers ride
                 if (m_Frame % SummaryEveryFrames == 0 && m_States.Length > 0)
-                    Mod.Log.Info($"Skiers: {m_States.Length - WalkersNow()} on the runs, {WalkersNow()} walking; started {m_Started}, laps {m_Laps}, home {m_Home} ({m_DeadEnd} at a run that " +
-                                 $"leads nowhere, {m_RunOutHome} after a run-out), chained {m_Chained}, run-outs to a line {m_RunOutLap}, rehosted {m_Rehosted}, " +
-                                 $"top transfers {m_Transfers} ({m_TransferLine} into a line, {m_TransferRefused} refused, {m_TransferReplanned} re-planned, " +
-                                 $"{m_TransferReleased} released, {m_TransferLate} skipped for time), " +
-                                 $"no run at the top {m_NoRun}, line refused {m_LineFail}, lost {m_Lost}, {BootWalkSummary()}, at frame {m_Simulation.frameIndex}; " +
-                                 $"ability: {AbilitySummary()}; {RibbonSummary()}; {GlideSummary()}");
+                {
+                    // The head stays verbatim (field scripts parse it). Without Measurement diagnostics the other clauses only when nonzero.
+                    string head = $"Skiers: {m_States.Length - WalkersNow()} on the runs, {WalkersNow()} walking; started {m_Started}, laps {m_Laps}, home {m_Home}";
+                    string tail = $" ({m_DeadEnd} at a run that " +
+                                  $"leads nowhere, {m_RunOutHome} after a run-out), chained {m_Chained}, run-outs to a line {m_RunOutLap}, rehosted {m_Rehosted}, " +
+                                  $"top transfers {m_Transfers} ({m_TransferLine} into a line, {m_TransferRefused} refused, {m_TransferReplanned} re-planned, " +
+                                  $"{m_TransferReleased} released, {m_TransferLate} skipped for time), " +
+                                  $"no run at the top {m_NoRun}, line refused {m_LineFail}, lost {m_Lost}, {BootWalkSummary()}, at frame {m_Simulation.frameIndex}; " +
+                                  $"ability: {AbilitySummary()}; {RibbonSummary()}; {GlideSummary()}";
+                    m_SummaryLine = SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn ? head + tail : SkiLogLine.Compact(head, tail);
+                }
             }
             catch (Exception e)
             {
@@ -946,6 +951,7 @@ namespace SkiResortMod.Systems
         /// changed (FlushLoadLine writes it after the timer).</summary>
         private int m_FrozenRowsLogged;
         private string m_FrozenLine;
+        private string m_SummaryLine;   // the "Skiers:" summary, written after the frame's timer (FlushLoadLine)
 
         private static bool RoutesSkiers(bool open, SkiTrail trail) => HazardRules.RoutesSkiers(open, trail.m_Kind, trail.m_Flags);
 
@@ -1944,7 +1950,7 @@ namespace SkiResortMod.Systems
             m_LoadLine = FormattableString.Invariant(
                 $"Skiers [load]: adopted {m_AdoptCount} skiers from the save on {m_Spines.Count} run spines; {m_AdoptReleasedNow} released (run without a ") +
                 FormattableString.Invariant(
-                $"spine), {m_AdoptEmptied} empty ski carriers deleted; r84 steps: {m_AdoptQueue.Count} carrier(s) in {m_AdoptSteps} step(s) over frames ") +
+                $"spine), {m_AdoptEmptied} empty ski carriers deleted; adoption steps: {m_AdoptQueue.Count} carrier(s) in {m_AdoptSteps} step(s) over frames ") +
                 FormattableString.Invariant(
                 $"{m_AdoptStartFrame}-{m_Simulation.frameIndex}, snapshot {m_AdoptSnapMs:F2} ms, steps {m_AdoptStepsMs:F2} ms in all, at most ") +
                 FormattableString.Invariant(
@@ -2042,6 +2048,11 @@ namespace SkiResortMod.Systems
 
         private void FlushLoadLine()
         {
+            if (m_SummaryLine != null)
+            {
+                Mod.Log.Info(m_SummaryLine);
+                m_SummaryLine = null;
+            }
             if (m_FrozenLine != null)
             {
                 Mod.Log.Info(m_FrozenLine);
