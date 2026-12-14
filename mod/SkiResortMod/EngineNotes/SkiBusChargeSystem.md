@@ -42,9 +42,9 @@ rule wants it and vanilla's `LeisureSystem` searches on it. So a vanilla leisure
 
 Every 1,024 sim frames (the lift charge's cadence) `Charge` reads `SkiDaySystem.CopyDepots`. Each depot whose verdict is `SkiBusRules.IsBilled` (None,
 or NoLeisureTag: a temporary gate) bills `SkiBusRules.MonthlyBill(DistanceM)` = 1,500 + 300 per straight-line km to the area's nearest
-hill lodge. The bill accrues on an `AccrualMeter` (tag `Bus`), as the lift charge and the run upkeep do: the pass gate, the carry, the
-PlayerMoney debit, the `Bus [charge]` lines (a rounded-rate change, a heartbeat, a folded burst) and one `Bus [idle]` line per reason
-transition (no working depot). Shares go to `SkiResortLedger.AddBusCharge` on every pass, paid or not, as the lift charge books its own.
+hill lodge. The bill accrues on an `AccrualMeter` (tag `Bus`), like the lift charge and the run upkeep. The meter keeps the pass gate,
+the carry and the PlayerMoney debit. It writes the `Bus [charge]` lines (a rounded-rate change, a heartbeat, a folded burst). It writes
+one `Bus [idle]` line per reason transition (no working depot). Shares go to `SkiResortLedger.AddBusCharge` on every pass, paid or not, as the lift charge books its own.
 An exception disables the bill until the next load and clears the per-sign rates the hub reads (`MonthlyRateOf`).
 
 Ski days off or disarmed: `CopyDepots` is empty, so there is no bill. A depot with `NoHillLodge` or `NoRoad` bills nothing and raises

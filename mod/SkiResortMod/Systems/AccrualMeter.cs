@@ -23,7 +23,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The pass cadence in elapsed sim frames. The elapsed-frame accrual keeps the amount exact at any cadence.</summary>
         public const int DefaultIntervalFrames = 1024;
-        /// <summary>Heartbeat: a charge line every Nth billed pass even at an unchanged rate (~4 lines per game day at 1024).</summary>
+        /// <summary>Heartbeat: a charge line every Nth billed pass even at an unchanged rate (~8 lines per game day at 1024).</summary>
         public const int DefaultLogEveryNth = 32;
         /// <summary>At most one charge line per this many wall-clock seconds; the rest of a burst folds into one summary.</summary>
         public const float LogWindowS = 10f;
