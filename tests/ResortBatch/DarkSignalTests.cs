@@ -4,7 +4,7 @@
 //   DS-3 clock fallback 17:00-07:00 and the source choice
 //   DS-4 the light gate and the required flags it writes; the snow gun beacon also needs the run-gun lease (Disaster) in a Game load
 //   DS-5 the floods' night session and gate (off after the night close + 30 min, off out of season, off without a night run)
-//   DS-6 an unknown night run after a load (the caller's assumption) and the floods held while a patrol sweep is out
+//   DS-6 an unknown night run after a load (the caller's assumption) and the floods held while a patrol sweep is out; DS-7 before the areas are read
 // Oracles are literal hand values.
 
 using System;
@@ -148,6 +148,15 @@ namespace ResortBatch
               "20:45 load: the groomers stay parked until the night run is known");
             C(R.FloodsWanted(false, true) && R.FloodsWanted(true, false) && !R.FloodsWanted(false, false), w6,
               "21:38 with patrollers still out: lit; off once the sweep is done");
+            // DS-7: before the first ski-day pass of a load no area has a pass; one in-season area with an unknown night run stands in
+            const string w7 = "DS-7 the session before the areas are read";
+            C(R.SessionBeforeAreasRead(true, 20.75, 0.0, R.FloodGraceHours), w7,
+              "20:45 load in the open season: the floods' session holds before the first pass (no off-flip in the load minute)");
+            C(R.SessionBeforeAreasRead(true, 9.633, 0.0, R.FloodGraceHours), w7, "09:38 load: lift hours, no off-flip either");
+            C(!R.SessionBeforeAreasRead(false, 20.75, 0.0, R.FloodGraceHours), w7,
+              "20:45 load out of the open season: no night run assumed, past 16:30 + 0.5 h, off");
+            C(!R.SessionBeforeAreasRead(true, 21.6, 0.0, R.FloodGraceHours) && !R.SessionBeforeAreasRead(true, 3.0, 0.0, R.FloodGraceHours), w7,
+              "21:36 and 03:00 loads: past 21:00 + 0.5 h, off at once");
         }
     }
 }

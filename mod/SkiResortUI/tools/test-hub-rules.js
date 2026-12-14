@@ -4309,6 +4309,34 @@ function run(srcDir) {
       [BIND.SKI_DAY_EVENT.RidersReleased, BIND.SKI_DAY_EVENT.PatrolSweepStart], [22, 23]);
   }
 
+  // The night hub: a lift without power that is closed for the night is idle in the Lifts row too, as in the band
+  {
+    const S = BIND.LIFT_STATUS, W = BIND.LIFT_CLOSED_WHY;
+    const L = (i, status) => ({ entity: E(i), status, type: "chair", lastRideMin: 1260 });
+    const C = (i, closedWhy, closed = false) => ({ entity: E(i), closed, closedWhy });
+    // five lifts closed for the night, two of them also without power (the outage is still on)
+    const lifts = [L(1, S.Running), L(2, S.Running), L(3, S.Running), L(4, S.NoPower), L(5, S.NoPower)];
+    const counts = [C(1, W.Night), C(2, W.Night), C(3, W.Night), C(4, W.Night), C(5, W.Night)];
+    const nightIds = R.nightLiftIds(counts);
+    const NP = (i) => ({ sign: E(90), code: BIND.PROBLEM.LiftNoPower, severity: 2, subject: E(i), subjectTop: NUL, name: "Lift " + i });
+    const band = R.bandRowsShown([NP(4), NP(5)], R.liftsIdleNow(lifts, nightIds, false));
+    const reasons = R.liftReasons(lifts, counts);
+    eq("T-r194.1 night: the Lifts row, the status line and the band agree; idle lifts list no power (Closed for the night, no band row, calm, not Limited)",
+      [R.todayLifts(lifts, R.closedLiftIds(counts), nightIds), R.areaLifts(lifts, counts), band.length, R.todayStoppedNoPower(lifts, nightIds),
+        reasons.parts, R.noEventsWord(reasons, band.length > 0), R.liftsLimited(reasons, R.areaLifts(lifts, counts))],
+      [{ kind: "night", stopped: 0 }, { kind: "night", stopped: 0 }, 0, false, [{ kind: "closed", n: 5 }], "calm", false]);
+    // in the lift hours the same cut stays a fault everywhere; a lift whose closedWhy is not Night stays stopped
+    const day = [C(1, W.None), C(2, W.None), C(3, W.None), C(4, W.None), C(5, W.None)];
+    const dayReasons = R.liftReasons(lifts, day);
+    eq("T-r194.2 day: no power still stops a lift in the row, the band, Limited; a night area with one lift not idle keeps 'no power: 1'",
+      [R.todayLifts(lifts, R.closedLiftIds(day), R.nightLiftIds(day)), dayReasons.parts, R.liftsLimited(dayReasons, R.areaLifts(lifts, day)),
+        R.bandRowsShown([NP(4), NP(5)], R.liftsIdleNow(lifts, R.nightLiftIds(day), false)).length,
+        R.todayLifts(lifts, R.closedLiftIds(counts.slice(0, 4).concat([C(5, W.None)])), R.nightLiftIds(counts.slice(0, 4).concat([C(5, W.None)]))),
+        R.todayStoppedNoPower(lifts, R.nightLiftIds(counts.slice(0, 4).concat([C(5, W.None)]))),
+        /todayStoppedNoPower\(lifts, nightIds\)/.test(fs.readFileSync(path.join(srcDir, "hub", "TodayCard.tsx"), "utf8"))],
+      [{ kind: "stopped", n: 2 }, [{ kind: "noPower", n: 2 }], true, 2, { kind: "night", stopped: 1 }, true, true]);
+  }
+
   const hr = require("./test-history-rules").run(srcDir);
   checks += hr.checks;
   for (const f of hr.failures) failures.push(`test-history-rules ${f}`);

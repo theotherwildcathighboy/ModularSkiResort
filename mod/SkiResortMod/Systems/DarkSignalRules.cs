@@ -112,6 +112,13 @@ namespace SkiResortMod.Systems
         /// the floods assume one in the trails' open season (a night session loaded at 20:45 is lit from the first frame).</summary>
         public static bool SessionNightRun(bool nightKnown, bool nightRunOpen, bool whenUnknown) => nightKnown ? nightRunOpen : whenUnknown;
 
+        /// <summary>The lift hours before the areas are read after a load (SkiDaySystem.AreasRead: no ski-day pass applied yet, so no area
+        /// has a pass). One area is assumed: in season (an area's off-season is also unknown before its first poll) with its night run
+        /// unknown, so <paramref name="whenUnknown"/> decides as in SessionNightRun. A 20:45 load keeps the groomers parked and the floods'
+        /// session from the first frame instead of reading "no area in its lift hours" until the first pass.</summary>
+        public static bool SessionBeforeAreasRead(bool whenUnknown, double hour, double leadHours, double lagHours) =>
+            LiftSession(SessionNightRun(false, false, whenUnknown), false, hour, leadHours, lagHours);
+
         /// <summary>The floods are wanted: some area is in its flood session, or a patrol sweep is still out (a patroller called or on
         /// the hill, SkiPatrolSweepSystem.AnyOut). The sweep starts at the closing and can run past FloodGraceHours; it rides and skis
         /// in light until its last patroller is done.</summary>

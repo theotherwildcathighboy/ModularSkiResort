@@ -9,7 +9,7 @@
 //   GM-7 path lookup
 //   GM-8 hand-drawn shapes: rectangle, bend, neck, branch, bulge
 //   GM-9 degenerate rings: never a wild path
-//   GM-10 work window (T248): dusk to dawn, dawn removal after a short drive, short-track rest; GM-12 an unknown night run, a sweep out
+//   GM-10 work window (T248): dusk to dawn, dawn removal after a short drive, short-track rest; GM-12 an unknown night run, a sweep out; GM-13 a load before the areas are read
 //   (GM-6 also pins GroomerCenterline.GroomerHalfM to half the footprint; the lift keep-off itself is TrailBatch TB-G5..G8)
 // Oracles are literal hand values (the comments show the arithmetic) and geometric facts of the shape under test.
 
@@ -636,6 +636,12 @@ namespace ResortBatch
               "GM-12 sweep out", "work only in the dark, every area's lifts closed and no patroller out");
             C(!G.WorkNow(true, DarkSignalRules.LiftSession(DarkSignalRules.SessionNightRun(false, false, true), false, 20.75, G.ParkLeadHours, G.SweepLagHours), false),
               "GM-12 20:45 load", "night run not known yet: parked (never on an open lit trail)");
+            // GM-13: the load minute before the first ski-day pass (no area read yet): the same park rule, not "no lift hours"
+            C(!G.WorkNow(true, DarkSignalRules.SessionBeforeAreasRead(true, 20.75, G.ParkLeadHours, G.SweepLagHours), false),
+              "GM-13 20:45 load, areas not read", "parked: 20:45 < 21:00 + 0.5 h with an unknown night run");
+            C(G.WorkNow(true, DarkSignalRules.SessionBeforeAreasRead(true, 23.0, G.ParkLeadHours, G.SweepLagHours), false) &&
+              G.WorkNow(true, DarkSignalRules.SessionBeforeAreasRead(true, 3.0, G.ParkLeadHours, G.SweepLagHours), false),
+              "GM-13 23:00 and 03:00 loads", "past 21:30 and before 08:00: work at once, no wait for the first pass");
             // the lights: strong ahead, small behind
             C(G.FrontLightIntensity >= 1f && G.RearLightIntensity <= 0.35f * G.FrontLightIntensity && G.IsFrontLight(2.36f) && !G.IsFrontLight(-3.6f),
               "GM-10 r124 lights", $"front {G.FrontLightIntensity} at +2.36 m, rear {G.RearLightIntensity} at -3.6 m (the prefab's flood rows)");

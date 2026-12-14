@@ -796,6 +796,10 @@ namespace LiftBatch
             Check(check == sent + R.Frames(2.5) && R.ClearlyBehind(check, lb4, move, 5.0, 1300f, 1400f) && !R.ClearlyBehind(check, lb4, move, 5.0, 400f, 1400f) &&
                   !R.ClearlyBehind(check, lb4, move, 5.0, 1300f, float.NaN) && !R.ClearlyBehind(check, lb4, move, 5.0, 1300f, 0f), "PS-REPLACE",
                   "clearly behind at half the allowance: 1,300 of 1,400 m to go is late at the allowance's pace, 400 m is not; a bad distance never");
+            string within = R.BehindText("17:31", 994f, 1402f, 7.73), farther = R.BehindText("17:31", 981f, 816f, 6.0);
+            Check(within == "clearly behind at 17:31: 994 of 1402 m still to go in a straight line, 7.73 h allowed" &&
+                  farther == "clearly behind at 17:31: 981 m from the target in a straight line, farther than its home (816 m), 6.00 h allowed",
+                  "PS-REPLACE", $"the behind text never reads more left than the trip: '{within}' / '{farther}'");
             Check(R.CanStillReach(sent, 1.5, move, sent + R.Frames(1.5) + move + 1u) && !R.CanStillReach(sent, 1.5, move, sent + R.Frames(1.5) + move) &&
                   R.CanStillReach(sent, 5.0, 0u, lb) && !R.CanStillReach(sent, 6.0, 0u, lb), "PS-REPLACE",
                   "a replacement goes only when its own trip and the move end before LastBoard (TakePatroller refuses at it)");

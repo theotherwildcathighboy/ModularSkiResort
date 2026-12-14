@@ -253,7 +253,7 @@ export function TodayCard(): JSX.Element {
 
   // One value per hubRules.todayLifts kind, the status line's own state (never "1 stopped" under nothing running). When every
   // stopped lift has no power, the Lifts list's own word ("No power: 2", hubRules.todayStoppedNoPower), never a second word for it.
-  const noPower = todayStoppedNoPower(lifts);
+  const noPower = todayStoppedNoPower(lifts, nightIds);
   // "All open" beside a lift that gets no skiers carries the count (hubRules.liftsWithoutRiders, the band's LiftNoRiders)
   const noRiders = liftsNow.kind === "all" ? liftsWithoutRiders(riders && riders.ready ? riders.lifts : null, runningLiftIds(lifts, closedIds)) : 0;
   // some run, some do not: "2 of 7 running · 3 storm hold · 2 no power", each reason named (never "3 closed · no power: 2", which read as nested)
