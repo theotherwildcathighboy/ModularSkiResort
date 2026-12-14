@@ -2,7 +2,7 @@
 
 A line section fells the trees of its corridor when it is built or redone (`LiftLineToolSystem.Trees.cs`, with the vanilla bulldoze
 definition in the same emission). A line in an older save may have been built before the corridor rule, the grown-crown rule or the
-station-footprint rule, and kept its trees: its chairs and cabins rode through the crowns. Once per load, in Game mode,
+station-footprint rule. Such a line kept its trees, and its chairs and cabins rode through the crowns. Once per load, in Game mode,
 `LiftCorridorRefellSystem` applies the same rule to every built line (`LiftTreeCorridor.Refell`). See LiftTreeCorridor.md for the
 corridor itself.
 

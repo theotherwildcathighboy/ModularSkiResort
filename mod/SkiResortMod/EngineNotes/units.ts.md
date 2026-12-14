@@ -3,7 +3,7 @@
 ## Slopes
 
 Slopes show as degrees with one decimal. Vanilla `Unit.Angle` drops a trailing ".0", so the hub formats them itself. The data stays in
-grade / percent and converts at display only.
+grade / percent. It converts only where the hub shows it.
 
 ## Units
 
@@ -20,7 +20,7 @@ depth) converts here, with a metric and an imperial locale entry each.
 
 ## Grading
 
-The grading scheme picks North American or European names, markers and icons (`GRADE_SCHEME`, binding `gradeScheme`). It is display
-only. A European variant of a text is the same key plus "@EU" (`EU_SUFFIX`) in LocaleEN.cs and in hubText.ts `EU_TEXT`, and
+The grading scheme picks North American or European names, markers and icons (`GRADE_SCHEME`, binding `gradeScheme`). It changes only
+what the hub shows. A European variant of a text is the same key plus "@EU" (`EU_SUFFIX`) in LocaleEN.cs and in hubText.ts `EU_TEXT`, and
 `schemeEntry` picks it. The European scheme has its own limits on the crux grade (`euClassOf`): green, blue, red, black piste, ski
 route. Green and blue are one band (SlopeBand Green), so they score the same.

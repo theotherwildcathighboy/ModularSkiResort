@@ -3,11 +3,11 @@
 ## Context area
 
 The context area holds the Resort Planner's (Quick runs) rows or the picked run's rows, and it is empty when idle. The prop rows
-(`RunPropRows`) act on the focused run; a click on a run's row picks it. While the trail tool is on for the picked trail's Edit, the
+(`RunPropRows`) act on the focused run. A click on the row of a run picks it. While the trail tool is on for the picked trail's Edit, the
 area keeps that trail's rows.
 
-The Resort Planner's plan sheet (its proposed lifts and their build state) stays at the top while the planner is closed and the sheet
-has rows.
+The plan sheet of the Resort Planner holds its proposed lifts and their build state. It stays at the top while the planner is closed
+and the sheet has rows.
 
 ## Snow visuals note
 

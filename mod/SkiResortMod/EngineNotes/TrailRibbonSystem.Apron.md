@@ -14,8 +14,8 @@ obstacles at every check.
 
 The work runs only on a frame that the trails' own build left idle, one stage per frame:
 
-1. Gather: a Burst job reads the obstacles around the runout (buildings and extensions by their lot, at-grade roads, trees, water) and the
-   terrain under it (the signature). The job is registered as a reader of the static and net search trees, the water and the terrain.
+1. Gather: a Burst job reads the obstacles around the runout: buildings and extensions by their lot, at-grade roads, trees and water.
+   It also reads the terrain under the runout (the signature). The job is registered as a reader of the static and net search trees, the water and the terrain.
 2. Key: the runout's inputs and obstacles are compared against the apron's last build. The same key skips the build.
 3. Lay: `TrailRibbonRules.Lay` runs on a worker thread, then the drape jobs run, then the mesh is attached at once (a few thousand
    triangles).

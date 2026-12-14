@@ -5,8 +5,8 @@
 The status line `div.statusRow` has a fixed height of 1.6 em. It holds one text node chosen by `hubRules.statusVariant` (one `<LocText>`
 per branch, gate R13), then a hint slot.
 
-While the area has a day to show (`hubRules.todayAvailable`), the status line is a cs2/ui Button that opens the History view, whose
-first page is the Today card. The header's History button opens the same view. The button has a chevron at its end and takes the hub's
+While the area has a day to show (`hubRules.todayAvailable`), the status line is a cs2/ui Button. It opens the History view. The
+first page of that view is the Today card. The header's History button opens the same view. The button has a chevron at its end and takes the hub's
 one selected look (`.buttonOn`) while History shows. A second click returns to the view before. It keeps the same height and the same
 tooltip. Without a day to show, the line stays the plain row, and an open card closes.
 
@@ -24,4 +24,4 @@ When the summer closes the area, the summer says itself in the line, and the hin
 The problems band `div.problems` is always one `div.problemSlotRow` (1.45 em, `hubRules.BAND_SLOTS`), so its height never changes. It
 shows the worst row, the one C# ranks first, and carries the "+N" button that opens the popover with the others. Two or more rows of one
 per-lift code fold into one (`hubRules.foldBandRows`). A row is one text node. Clickable rows (`hubRules.problemClick`) are a cs2/ui
-Button; inert rows are a plain div.
+Button. Inert rows are a plain div.

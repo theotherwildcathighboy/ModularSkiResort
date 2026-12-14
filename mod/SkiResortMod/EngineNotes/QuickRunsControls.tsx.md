@@ -10,17 +10,20 @@ While the tool is open, the Runs view draws these rows at its top in place of th
 3. The step's lines (region size, scan progress), the warnings and the clusters. With a plan, the lines are the runs by color and the
    totals, the runs' cost, the lifts total, the terrain's mix, then the warnings. Each is one short line: no how-to, no site verdict,
    no dropped-lines tally (those stay in the Region step) and no proposal note. The totals count the pistes and the cat tracks apart.
-4. The plan, drawn by `PlanRows` only while a plan shows: one toggle row per lift (the lift and the runs it starts are one group) with
-   its band counts, its cat tracks, its way home and how its line builds, then "Other runs" (the group that no lift starts).
+4. The plan. `PlanRows` draws it only while a plan shows. It has one toggle row per lift, because the lift and the runs it starts
+   are one group. A row shows its band counts, its cat tracks, its way home and how its line builds. "Other runs" follows: the group
+   that no lift starts.
 5. The tree filler: on / off, density, tree line, the species group chips, the single-species stepper, Plant and Undo trees.
 
 A build runs a few runs per frame, and Plant plants a slice of trees per apply. The progress lines ("Building runs 4 / 11", "Planting
 trees 2,400 / 9,000") show while either is in flight. Stop sits beside Undo while building and in place of Plant while planting.
 
-The plan sheet's lifts block reads `quickRuns.sheet`, so it stays after the run build and with the tool closed (RunsView mounts
-`LiftSheetRows` then, and LiftsView mounts `LiftSheetAside`). A Built row whose line has a tower over its sheave-train limit reads in the
-warning style with one fact line (tower, bend, limit) and the tower's distance in its tooltip. A Proposed row and a lift row of the
-preview say how the line builds: with one tower over its limit (flagged), or waiting for a hand fit in the lift tool.
+The lifts block of the plan sheet reads `quickRuns.sheet`. So it stays after the run build and with the tool closed. RunsView then
+mounts `LiftSheetRows`, and LiftsView mounts `LiftSheetAside`.
+
+A Built row can have a tower over its sheave-train limit. Such a row reads in the warning style with one fact line (tower, bend,
+limit). Its tooltip gives the distance of the tower. A Proposed row and a lift row of the preview say how the line builds. It
+builds with one tower over its limit (flagged), or it waits for a hand fit in the lift tool.
 
 - `QuickRunsChip`: the Build strip's Runs tab, in the slot beside the Tree tool chip, ok panel only (`FooterInfo.quickRuns`). It reads
   the non-CORE `quickRuns` binding, so the contract-mismatch footer never draws it. The chip label is "Resort Planner"

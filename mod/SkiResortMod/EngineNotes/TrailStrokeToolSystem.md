@@ -5,8 +5,8 @@ The trail tool draws a trail with a brush stroke. It then edits the trail sectio
 ## Why the tool cannot write the terrain
 
 The tool follows the skeleton of `CatTrackGradeToolSystem` and `LiftLineToolSystem`: a terrain raycast for the cursor, our own samples and
-our own overlay. Nothing in its path can write the terrain: there is no terrain tool, no terraforming prefab or data, no brush entity and
-no creation definition (preflight TRAILTERRAIN). A guard around the vanilla terrain tool would depend on vanilla defaults and
+our own overlay. Nothing in its path can write the terrain. It has no terrain tool and no terraforming prefab or data. It has no brush
+entity and no creation definition (preflight TRAILTERRAIN). A guard around the vanilla terrain tool would depend on vanilla defaults and
 initialization order, so that path does not exist.
 
 ## Input and effects

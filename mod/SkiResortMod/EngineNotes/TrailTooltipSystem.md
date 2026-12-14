@@ -6,17 +6,18 @@ UpdateAfter `TempCostTooltipSystem` at UITooltip. This is load-bearing: `Tooltip
 
 ## The lines
 
-All lines are LocaleEN keys `SkiResort.Trail.*`, in display units (`DisplayText`).
+All lines are LocaleEN keys `SkiResort.Trail.*`. They use the player's units (`DisplayText`).
 
 - Always: the prompt (drawing, a hovered trail, or idle) and the width.
-- While drawing (`TrailStrokeToolSystem.Current`): the rating band and the steepest window (marked on the trail), the length and the drop,
-  and the fee (the vanilla money row, red when the city cannot pay). Then the skiers a day and the winter snow shares. The snowmaking share
-  shows only with the dock's Snow guns box on (`TrailRules.SnowLineKey`). Warnings cover no sign in range and a trail that is too short.
-- With a trail pending (`TrailStrokeToolSystem.PendingLive`): the same lines for what Create builds, where the fee is the total of its
-  pieces. These show off the built trails, or while one of its handles is dragged. Its refusal (why Create is off) shows as the warning.
+- While drawing (`TrailStrokeToolSystem.Current`): the rating band and the steepest window, which is marked on the trail.
+- Also while drawing: the length, the drop, and the fee. The fee is the vanilla money row, red when the city cannot pay.
+- Also while drawing: the skiers a day and the winter snow shares. The snowmaking share shows only with the dock's Snow guns box on
+  (`TrailRules.SnowLineKey`). Warnings cover no sign in range and a trail that is too short.
+- With a trail pending (`TrailStrokeToolSystem.PendingLive`): the same lines for what Create builds. The fee is the total of its pieces.
+  These lines show off the built trails, or while one of its handles is dragged. Its refusal (why Create is off) shows as the warning.
 - A resort building lot that the corridor crosses (`TrailLotRules`: "Crosses the lot of <building>") is a warning of its own while Create
   may go. It never shows over a refusal.
-- On a hovered trail: its name, its rating (the ring rater, the hub band; a pinned band says so) and the refund that a right click gives.
+- On a hovered trail: its name, its rating (the ring rater, the hub band) and the refund that a right click gives. A pinned band says so.
 - The prompt names the handle under the cursor (node, wall, body). While drawing, it also shows the snaps. While a handle is dragged, it
   shows the new width and the fee of the edit.
 - A notice shows for `NoticeSeconds` after a create, delete, undo or refusal (`TrailSystem.NoticeKey`).
@@ -28,6 +29,6 @@ The trail tool's readout has ten chips, with the refusal in the middle and "Draw
 five lines at most. A warning or a refusal leads (`TooltipFlipRules.WarningsFirst`). The width joins the size line, the skiers join the snow
 line, and both snaps share one line. No prompt shows over a readout. The notice, and a refusal that is the same as a warning, show once.
 
-The lines are collected first; `AddMouseTooltip` here hides the base tooltip. They go to the mouse group. Near the screen's bottom they go
-to an own group instead, which grows upward from just above the cursor (`TooltipFlipRules.Above`). The snow line's tooltip
+The system collects the lines first. `AddMouseTooltip` here hides the base tooltip. The lines go to the mouse group. Near the screen's
+bottom they go to an own group instead, which grows upward from just above the cursor (`TooltipFlipRules.Above`). The snow line's tooltip
 (`SkiSnowLineTooltipSystem`) stays off while the readout shows (`ReadoutShown`).

@@ -113,16 +113,16 @@ numbers on the line scale. A cat track edge is 0.8 / 3 of a run outline, and it 
 ## Solid lines, off season, and runs waiting for conversion
 
 Every outline is a solid line. Dashed natural runs read as floating bits cut by the trees. The map draws only while the hub is open with
-its Piste map toggle on, and while the tree tool and the Quick runs tool are off.
+its Piste map toggle on. The tree tool and the Quick runs tool must be off.
 
 Off season (the shown area is closed for the summer) the outlines draw faint (`PisteMapRules.SeasonAlpha`). The trails stay findable for
 building, without a winter map over green slopes. The hovered run is twice as wide.
 
-The line widths follow vanilla's zoom-scaled district border, per segment by its distance to the camera (`VanillaOutline`,
-`PisteMapRules.LineScale`), so a trail outline is as wide as a 1.7 district border next to it.
+The line widths follow vanilla's zoom-scaled district border (`VanillaOutline`, `PisteMapRules.LineScale`). Each segment gets its width
+by its distance to the camera. So a trail outline is as wide as a 1.7 district border next to it.
 
-A 1.0 run that waits for the conversion and has a plan (`TrailConvertSystem`, a corridor or a network) draws as the trails it becomes:
-their outline rings (`RunSourceRules.TrailRing`) in its band color, the 1.1 look. Its polygon would otherwise draw under the preview's
-corridor lines as a band-colored ring with the preview's green on top, which reads as wide neon-green outlines at night. The conversion
-preview leaves those runs to the map (`TrailConvertOverlaySystem`, `DrawsPlanOf`). Bowls, lost runs and unplanned old runs keep their
+A 1.0 run can wait for the conversion and have a plan (`TrailConvertSystem`, a corridor or a network). Such a run draws as the trails it
+becomes. It draws their outline rings (`RunSourceRules.TrailRing`) in its band color, the 1.1 look. Otherwise its polygon would draw under
+the preview's corridor lines as a band-colored ring. The preview's green would lie on top, which reads as wide neon-green outlines at
+night. The conversion preview leaves those runs to the map (`TrailConvertOverlaySystem`, `DrawsPlanOf`). Bowls, lost runs and unplanned old runs keep their
 polygon.

@@ -6,18 +6,18 @@ file and no prefab JSON, and nothing is saved. When the lights are on is decided
 
 ## What is written
 
-- **SkiPisteFloodSource** (the masts' spot effect): its managed LightEffect gets the soft cone and the wash range (`TrailLightRules`:
-  `m_InnerSpotPercentage`, `m_LightDimmer`, `m_Range`). Vanilla's LightCullingSystem rebuilds every light's render data from these
-  managed fields each frame (Game.Effects/LightCullingSystem.cs:417-495, GetRenderDataFromLigthEffet).
-- **The three mast prefabs** (SkiPisteFloodlight, Low and Tall; the stations' floods use the Low one): the Effect buffer rows of that spot
-  get the fan (`TrailLightRules.SpotRotation` of `SpotYawDeg`: the side lamps turn up and down the trail) and `WashIntensity`.
-- **The groomer** (`GroomerRules.PrefabName`): its SkiGroomerFloodSource rows get `GroomerRules.FrontLightIntensity` (the row ahead of the
-  machine's middle, +z) and `RearLightIntensity` (the row behind it). The result is a strong work light ahead and a small one behind, not
-  an hourglass.
+- **SkiPisteFloodSource** is the masts' spot effect. Its managed LightEffect gets the soft cone and the wash range. The values come from
+  `TrailLightRules`: `m_InnerSpotPercentage`, `m_LightDimmer` and `m_Range`. Vanilla's LightCullingSystem rebuilds every light's render
+  data from these managed fields each frame (Game.Effects/LightCullingSystem.cs:417-495, GetRenderDataFromLigthEffet).
+- **The three mast prefabs** are SkiPisteFloodlight, Low and Tall. The stations' floods use the Low one. The Effect buffer rows of that spot
+  get the fan and `WashIntensity`. The fan is `TrailLightRules.SpotRotation` of `SpotYawDeg`: the side lamps turn up and down the trail.
+- **The groomer** is `GroomerRules.PrefabName`. Its SkiGroomerFloodSource rows get `GroomerRules.FrontLightIntensity` and
+  `RearLightIntensity`. The front row is ahead of the machine's middle (+z), and the rear row is behind it. The result is a strong work
+  light ahead and a small one behind, not an hourglass.
 
 ## How a placed light picks up the Effect rows
 
-The Effect rows are what EffectTransformSystem reads for an effect's local rotation and intensity when it places or re-places the effect
-(Game.Rendering/EffectTransformSystem.cs:150, :167). The light color is scaled by `m_Intensity` (LightCullingSystem.cs:106). A placed mast
-re-reads the rows on its next EffectsUpdated: `SkiNightLightSystem` stamps every run prop and station flood on its first pass after a
-load. The writes are absolute (the same values at every load), so a second load changes nothing.
+EffectTransformSystem reads the Effect rows for an effect's local rotation and intensity. It reads them when it places or re-places the
+effect (Game.Rendering/EffectTransformSystem.cs:150, :167). The light color is scaled by `m_Intensity` (LightCullingSystem.cs:106). A
+placed mast reads the rows again on its next EffectsUpdated. `SkiNightLightSystem` stamps every run prop and station flood on its first
+pass after a load. The writes are absolute, with the same values at every load. So a second load changes nothing.

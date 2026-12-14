@@ -71,9 +71,9 @@ row near its region. Each hole is `LiftTreeCorridor.HoleRing`, a rectangle of ha
 
 ## Height exemption
 
-The full trunk test is: a tree falls when its trunk stands within `HalfWidthM` of the rope line (`GaugeHalfM`, the haul-rope lanes at
-+-x, plus `CarrierHalfWidthM` and `MarginM`), or when its crown reaches into the carrier envelope (trunk distance minus crown radius
-<= `GaugeHalfM + CarrierHalfWidthM + CrownClearM`).
+A tree falls when its trunk stands within `HalfWidthM` of the rope line. `HalfWidthM` is `GaugeHalfM` (the haul-rope lanes at +-x)
+plus `CarrierHalfWidthM` and `MarginM`. A tree also falls when its crown reaches into the carrier envelope. The test for this is: trunk
+distance minus crown radius <= `GaugeHalfM + CarrierHalfWidthM + CrownClearM`.
 
 A tree whose top stays `HeightClearM` under the carrier floor stands, whatever its plan distance. The rope height comes from the segment
 ends (the net nodes). This is conservative, because the rope lanes sit on or above them. A mid-span sag allowance of `SagShare` x span is

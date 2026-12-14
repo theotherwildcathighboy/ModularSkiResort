@@ -56,5 +56,5 @@ stamps. Cost: only on a flip, its 8 settle passes and the first pass after a loa
 ## Station list source
 
 The stations come from `LiftCensusSystem.StationArrays`, its last build. When that build is not current, the system falls back to a
-building query. The station floods share the masts' effect and gate, so without the stamp they keep the state they loaded with: a
+building query. The station floods share the masts' effect and gate. Without the stamp, they keep the state they loaded with. So a
 station loaded in daylight stays dark at 19:04 while its lift runs.

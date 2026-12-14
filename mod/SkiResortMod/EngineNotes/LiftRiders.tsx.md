@@ -17,8 +17,9 @@ the riders off) shows this row alone (`LiftEditRow`).
 
 ## Day counts and names
 
-Five data rows follow: Riding, Skiing, In line, On the way and Wait (`DayCounts`: on the carriers, on a run after the lift, standing in
-line plus held, and walking or hidden on the way back down). The wait is C#'s number (`LiftRiderRules`: line x 3600 / capacity, on the
+Five data rows follow: Riding, Skiing, In line, On the way and Wait (`DayCounts`). Riding counts the skiers on the carriers. Skiing
+counts the skiers on a run after the lift. In line counts the skiers who stand in line, plus the held skiers. On the way counts the
+skiers who walk, or who are hidden on the way back down. The wait is C#'s number (`LiftRiderRules`: line x 3600 / capacity, on the
 ride time's clock). A wait longer than the ride carries the warning flag (`LIFT_WAIT.Long`), because the lift then limits the skiers it
 serves.
 

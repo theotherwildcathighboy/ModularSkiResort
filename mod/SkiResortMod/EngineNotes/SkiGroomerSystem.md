@@ -126,10 +126,10 @@ We saw this in game on 2026-11-01 with `SkiGroomerA`. The non-`Static` `Stopped`
 
 ## Groomed trails and the work window in short
 
-A groomed trail (a groomed piste on a grooming plan, or a cat track drawn as a trail) drives its spine instead of an outline guess
-(`GroomerCenterline.FromSpine`). Its season is the trail snow model's: `SkiSnowInjectionSystem.GetRunSnow` reads `TrailSnowSystem` first.
+A groomed trail drives its spine instead of an outline guess (`GroomerCenterline.FromSpine`). A groomed trail is a groomed piste on a
+grooming plan, or a cat track drawn as a trail. Its season is the trail snow model's: `SkiSnowInjectionSystem.GetRunSnow` reads `TrailSnowSystem` first.
 
 The machines work in the dark while no area runs its lifts (`GroomerRules.WorkNow`, from `SkiDarkSignalSystem`'s dark signal). They are
 parked `ParkLeadHours` before the first chair and come out `SweepLagHours` after the last one. They come in at most `SpawnGapS` apart,
-nearest to the camera first, and leave the same way; a machine on a short drive finishes it first. The ground comes from the terrain's CPU
+nearest to the camera first, and leave the same way. A machine on a short drive finishes it first. The ground comes from the terrain's CPU
 heights.

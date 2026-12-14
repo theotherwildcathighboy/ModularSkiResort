@@ -5,13 +5,14 @@ The rows here are the per-trail ones, and they use the dock's words.
 
 ## A picked trail (RunRow.trailKind > 0)
 
-1. The name line carries Edit and the trash. Edit (`editTrail`) opens the trail tool in the trail's mode and flies the camera to it; a
+1. The name line carries Edit and the trash. Edit (`editTrail`) opens the trail tool in the trail's mode and flies the camera to it. A
    second click closes the tool. It has no tooltip. The trash (`deleteTrail`) refunds the trail.
 2. Closed: a check box (`setTrailClosed`) on any trail kind. C# owns the value (`RunRow.closed`, the saved FlagClosed).
 3. The trail's stats (RunList `TrailStats`). Groomed, Snowmaking and Night lights are the row's toggles.
 4. Signs On / Off (`setTrailSigns`): the trail's generated signs. A bowl carries none.
-5. A groomed trail then has Terrain park On / Off (`setTrailPark`). While it is on, the park's facts line and Features follow: Edit
-   (`editParkFeatures`: the trail tool's park mode on this trail, with the palette below), Auto line and Remove all.
+5. A groomed trail then has Terrain park On / Off (`setTrailPark`). While it is on, the facts line of the park follows. Then
+   Features follows: Edit, Auto line and Remove all. Edit (`editParkFeatures`) opens the park mode of the trail tool on this trail,
+   with the palette below.
 
 ## A picked 1.0.x run area (trailKind 0)
 

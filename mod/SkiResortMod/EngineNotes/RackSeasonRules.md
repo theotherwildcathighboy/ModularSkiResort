@@ -13,7 +13,7 @@ The racks follow the game's own snow rule, the one that puts the parasols away (
 - It gives each empty rack prefab a "forbids snow" row.
 - It adds to each building prefab an empty rack row of the same frame at the place of each loaded rack row (the twin).
 
-The game then places exactly one of the two by the building's Snow flag (`CheckRequirements`, SubObjectSystem.cs:2094-2143), and the flag
+The game then places exactly one of the two by the building's Snow flag (`CheckRequirements`, SubObjectSystem.cs:2094-2143). The flag
 follows the resort's season (the held roof snow). The empty racks are rigid copies of the loaded frames (dress_kit.py EMPTY_PROPS), so
 the frame does not move by a millimeter.
 

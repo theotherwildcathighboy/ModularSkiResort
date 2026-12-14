@@ -16,12 +16,15 @@ would re-emit it.
 
 ## Writes and the echo
 
-`onCommit` fires once, on release, and only when the stop changed. `onShown` gets the value the slider shows (each stop while dragging,
-then the asked value, then C#'s), so a text line can show the value and its effect live, such as the demand next to the price, without
-a trigger.
+`onCommit` fires once, on release, and only when the stop changed. `onShown` gets the value that the slider shows: each stop while
+dragging, then the asked value, then the value of C#. So a text line can show the value and its effect live without a trigger. An
+example is the demand next to the price.
 
-After a commit the slider shows the asked value until C# sends it back, until C# sends any other value (it clamped or refused), or until
-`PENDING_ECHO_MS` passes with no answer (`hubRules.pendingHolds`). A paused game echoes in up to 5 s, so a fixed 3 s hold would let the
+After a commit the slider shows the asked value until one of these events (`hubRules.pendingHolds`):
+
+- C# sends the asked value back.
+- C# sends any other value, because it clamped or refused the asked value.
+- `PENDING_ECHO_MS` passes with no answer. A paused game echoes in up to 5 s, so a fixed 3 s hold would let the
 thumb snap back. The price stepper behaves the same way.
 
 ## Look and layout

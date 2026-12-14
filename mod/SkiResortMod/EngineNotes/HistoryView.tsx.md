@@ -11,8 +11,8 @@ range. Both charts always draw, and in the area scope the Attraction strip alway
 
 ## This season so far
 
-Under the charts, "This season so far" (`historyRules.seasonSoFar`) shows guests, ski days, income, costs and net as running totals, each
-with the change against last season over the same whole months. It also shows the best month, the average ticket, and the income and
+Under the charts, "This season so far" (`historyRules.seasonSoFar`) shows guests, ski days, income, costs and net as running totals.
+Each total has its change against last season over the same whole months. It also shows the best month, the average ticket, and the income and
 cost mix. All of it comes from the history rows, so it needs no C# field. Season snowfall is not repeated here: the Welcome Sign's snow
 report card holds it.
 

@@ -12,11 +12,12 @@ The view does not read `ResortLive.luxuryIgnored`. That field is always 0 and st
 ## Layers
 
 The view shows the receipt's terms and the result. A term's breakdown is its fold. A formula is in the tooltip of the number it
-explains. The score shows once, in the result row; the tile above names it. The snow pair shows once, in the status line.
+explains. The score shows once, in the result row. The tile above names it. The snow pair shows once, in the status line.
 
 ## The Mountain section
 
-The Mountain section is the area's fact sheet, the numbers a resort's web page gives: rating counts, skiable area, runs and cat tracks,
-the longest run, complete lifts by type, uphill capacity, snowmaking share and lit runs (`hubRules.mountainFacts` over the area's rows).
+The Mountain section is the fact sheet of the area. It holds the numbers that the web page of a resort gives
+(`hubRules.mountainFacts` over the rows of the area). These are the rating counts, the skiable area, the runs and cat tracks, and the longest run. Then follow the
+complete lifts by type, the uphill capacity, the snowmaking share and the lit runs.
 
 Merged buildings are listed in the Buildings view, in one list with the area's own buildings, not here.

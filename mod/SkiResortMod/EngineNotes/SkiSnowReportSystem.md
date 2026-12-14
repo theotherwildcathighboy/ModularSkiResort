@@ -16,11 +16,11 @@ rule. The elevations are cached per catalog Revision.
 ## Depth
 
 `SkiSnowInjectionSystem.TrySampleDepthM` at each node, from the newest snapshot (the report does no readback of its own). The as-fallen
-map depth is settled like a trail's natural snow (`RunSnowRules.SettleStepM`), with a runtime state per sign and node; the first read
+map depth is settled like a trail's natural snow (`RunSnowRules.SettleStepM`), with a runtime state per sign and node. The first read
 starts at SettleStartM. The depth is -1 without a snapshot.
 
 ## Snowfall
 
-The last 24 hours and the season come from `SnowReportRules` over one climate sample per hour of the year. The samples are refilled at
-the first read of a load, at a game year roll, at a climate change, or at a new day count. That follows the `SkiDaySystem` powder-year
+The last 24 hours and the season come from `SnowReportRules` over one climate sample per hour of the year. The system refills the
+samples at the first read of a load and at a game year roll. A climate change or a new day count also refills them. That follows the `SkiDaySystem` powder-year
 rule: 24 x days `SampleClimate` calls.

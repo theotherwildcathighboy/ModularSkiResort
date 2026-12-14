@@ -41,8 +41,9 @@ the in-game spike: the local research doc R23-WINDOWS-PLAN.md, sections 7 and 8.
 ## Which buildings
 
 The system writes the presence of each of our top-level lodges, the ski school and the patrol buildings. Then it does the lift stations
-(`BuildingLightKind.Station`): every base and top of a complete lift (`SkiLiftChargeSystem.CopyStationLifts`, the last lift snapshot)
-lights its `_Win` panes while the lift runs (in its hours, not closed, powered), and gets y 0.2 otherwise. Old saves get this too. A
+(`BuildingLightKind.Station`). The stations are every base and top of a complete lift (`SkiLiftChargeSystem.CopyStationLifts`, the last
+lift snapshot). A station lights its `_Win` panes while the lift runs (in its hours, not closed, powered). Otherwise it gets y 0.2. Old
+saves get this too. A
 night run moves the lift close to 21:00. Only buildings whose prefab is one of ours (`BuildingLightRules.KindOf` over the catalog rows)
 are touched, and `m_Delta` (vanilla's pending arrivals) is left alone.
 

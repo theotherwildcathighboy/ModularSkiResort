@@ -41,8 +41,9 @@ EXCEPTION line switches only the outfits off for the load. A vanilla enum or con
 ## Intake and adoption paths
 
 Every intake path seats through `Board`: the arrival intercept, the family take, the outing take and the patroller. `Board` dresses
-first, so the outfit changes out of sight. The adoption paths dress too, with `BatchesUpdated` added by this partial: a skier from a save
-made without outfits, a skier on a run or a boot walk at the load, and a skier who comes off a ski carrier into a line (`Adopted`).
+first, so the outfit changes out of sight. The adoption paths dress too, with `BatchesUpdated` added by this partial. They cover a skier from a
+save made without outfits, and a skier on a run or a boot walk at the load. They also cover a skier who comes off a ski carrier into a
+line (`Adopted`).
 
-The creature keeps the outfit until it despawns; without the mod it keeps it the same way. The outfit tables (one per human prefab) are
+The creature keeps the outfit until it despawns. Without the mod it keeps it the same way. The outfit tables (one per human prefab) are
 built on the loading screen (`OnGameLoadingComplete`).

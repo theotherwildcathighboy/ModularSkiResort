@@ -18,13 +18,13 @@ The rows are `InfoLine`s with their values in the value column:
 - Busiest lift and Longest line.
 - The EVENTS lead and at most three events, newest first, with the count of the rest.
 
-In summer one note replaces the day rows. The events stay, and New snow shows only above 0. The summer card has no page break after it:
-it is three rows, so History's charts follow on its page instead of leaving an empty page.
+In summer one note replaces the day rows. The events stay, and New snow shows only above 0. The summer card has no page break after it.
+It is three rows, so the charts of History follow on its page. Else the page would stay almost empty.
 
 ## Data and what is left out
 
 The card reads the day ledger `skiDay` (kept in memory only), the lift rows (status, `lastRideMin`), the riders' Close lift flag and the
 snow report.
 
-These are left out on purpose: the open trails and the snow pair (the status line above the card shows them) and this month's guests
-(the Guests view shows them).
+Some numbers are left out on purpose. The status line above the card shows the open trails and the snow pair. The Guests view shows
+the guests of this month.

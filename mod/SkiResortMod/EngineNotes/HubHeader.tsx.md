@@ -6,14 +6,14 @@ The header is the title bar of the panel: the ski-area selector, or the plain ti
 
 - The row is `‹ [name ▾] › [pen] [fly]`. It has no "N / COUNT", because that would read like the pager's page count, and the list
   shows every area anyway.
-- The area list ends with "New ski area", which places a Welcome Sign (`launch("sign")`). The sign has no build tile; the Start card
+- The area list ends with "New ski area", which places a Welcome Sign (`launch("sign")`). The sign has no build tile. The Start card
   keeps its own button.
 - The Not linked entry has no sign, so its pen and fly buttons keep their space with `visibility: hidden`. The arrows also keep their
   space when there is only one area.
 - The map button (the game's MapTile glyph) opens and closes the trail map of the shown area (`trailMapOpen`, TrailMap.tsx).
 - The History button (our HistoryGlyph.svg, three bars on a baseline) opens the History view. The History view has no view tile,
-  because seven tiles cut their captions at text scale 1.25. The button is lit (`.headerButtonOn`, the shown tile's look) while the view
-  shows, and a click on the lit button goes back to the view it left (`historyBack$`). It closes the Today card like a tile does.
+  because seven tiles cut their captions at text scale 1.25. The button is lit while the view shows (`.headerButtonOn`, the look of the
+  shown tile). A click on the lit button goes back to the view that it left (`historyBack$`). It closes the Today card like a tile does.
 - The row ends with the icon legend: an Info glyph that looks and hovers like the header buttons. Its tooltip is the symbol table
   "Symbols" (iconText.tsx `IconLegend`). Every tooltip with icon images also carries its own key (iconKey.tsx).
 

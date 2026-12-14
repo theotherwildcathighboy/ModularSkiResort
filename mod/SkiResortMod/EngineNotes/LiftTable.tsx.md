@@ -2,8 +2,8 @@
 
 ## Line 1
 
-Line 1 is [fly part | pen]. It holds the status mark, the name, and the status word in a `StableWidth` of the five LIFT_STATUS words,
-so the name never moves when the status changes.
+Line 1 is [fly part | pen]. It holds the status mark, the name and the status word. The status word sits in a `StableWidth` of the
+five LIFT_STATUS words, so the name never moves when the status changes.
 
 ## Line 2
 
