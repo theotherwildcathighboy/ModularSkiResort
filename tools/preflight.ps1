@@ -1059,6 +1059,24 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    SPARERULE $(($srOut | Select-Object -Last 1))")
 }
 
+# ---- 12c4. ASSETPIN / COKDIFF: a new asset letter may not ship less than the shipped letter (tools/asset-pins.json) -------------
+$apSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-asset-pins.js") --self-test)
+if ($LASTEXITCODE -ne 0) { foreach ($l in $apSelf) { $rows.Add("FAIL  ASSETPIN self-test: $l"); $failures++ } }
+$apOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-asset-pins.js"))
+if ($LASTEXITCODE -ne 0) {
+    $apFails = @($apOut | Where-Object { "$_" -like "FAIL*" })
+    if ($apFails.Count -eq 0) { $apFails = @($apOut | Select-Object -Last 1) }
+    foreach ($l in $apFails) { $rows.Add("FAIL  ASSETPIN $l"); $failures++ }
+} else {
+    $rows.Add("OK    ASSETPIN $(($apOut | Select-Object -Last 1))")
+}
+$cdOut = @(Invoke-Node (Join-Path $PSScriptRoot "cok-diff.js") --self-test)
+if ($LASTEXITCODE -ne 0) {
+    foreach ($l in $cdOut) { $rows.Add("FAIL  COKDIFF $l"); $failures++ }
+} else {
+    $rows.Add("OK    COKDIFF $(($cdOut | Select-Object -Last 1))")
+}
+
 # ---- 12c3. STATIONLANES: no walk lanes on lift stations (docs/research/1.1/PEDLANES-RESEARCH.md option A) -----------
 $slSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-station-lanes.js") --self-test)
 if ($LASTEXITCODE -ne 0) { foreach ($l in $slSelf) { $rows.Add("FAIL  STATIONLANES self-test: $l"); $failures++ } }

@@ -105,6 +105,12 @@ jobs:
           node tools/layout-guard-gen.js --check
       - name: Spare rule (no new T over an existing persisted value)
         run: node tools/check-spare-rule.js --self-test && node tools/check-spare-rule.js
+      - name: Asset pins gate fixtures (ASSETPIN)
+        run: node tools/check-asset-pins.js --self-test
+      - name: Shipped asset letters hold their pins (ASSETPIN)
+        run: node tools/check-asset-pins.js
+      - name: .cok diff fixtures (COKDIFF)
+        run: node tools/cok-diff.js --self-test
       - name: No walk lanes on lift stations (STATIONLANES)
         run: node tools/check-station-lanes.js --self-test && node tools/check-station-lanes.js
       - name: Prefab-keyed lodge lookups reviewed for merged buildings
