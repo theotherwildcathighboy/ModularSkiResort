@@ -24,3 +24,8 @@ starts at SettleStartM. The depth is -1 without a snapshot.
 The last 24 hours and the season come from `SnowReportRules` over one climate sample per hour of the year. The system refills the
 samples at the first read of a load and at a game year roll. A climate change or a new day count also refills them. That follows the `SkiDaySystem` powder-year
 rule: 24 x days `SampleClimate` calls.
+
+Each snowing hour adds precipitation x `SnowReportRules.CmPerPrecipHour`. That is the snow map's as-fallen add: 0.6 m per
+precipitation hour, the field calibration of the natural snow's settling. So the season total and the depth row read the same snow.
+The depth row is that snow settled, less the melt. The season row is never shown under the depth row (`SeasonShownCm`), and the 24-hour row
+never over it (`NewShownCm`).

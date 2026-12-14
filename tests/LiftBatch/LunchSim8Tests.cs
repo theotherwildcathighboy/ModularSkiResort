@@ -5,7 +5,7 @@
 // mean start 12:48. The fixture (Fix8.Fit) is the slot's own curves after the load: 12 skiers on the runs, 28 chairs' riders on the up
 // side (top unloads 12 by 11:07, then 12:00-13:48), 21 on the down side that come off at the base over 3 hours (T339), 15 arrivals.
 // The cause: almost every rider is on the chair or a long run at its hungry minute, so its first decision point is late (an unload,
-// a base arrival from the down side, a new arrival), and each late lunch keeps its 30-50 minute stay: the busiest hour moves late. The
+// a base arrival from the down side, a new arrival), and each late lunch keeps its full stay: the busiest hour moves late. The
 // lead (HungryAt) cannot help (no earlier point exists), the hold window is at most 5.6 game minutes, and idea 3 (a top decides for the
 // base lodges at the bottom of its run) changes nothing: the base arrival is a decision point already, with a 86-minute lead.
 // - LT-7a the diagnosis: the fixture under the lunch2 rule (Seats) fails the busiest-hour bar on almost every day, most lunches start at
@@ -81,8 +81,11 @@ namespace LiftBatch
         private const int Load8 = 10 * 60 + 53;
         /// <summary>The taker share of main 7fd6b273 (permille): the r12 calibration of LT-1..LT-6 and the Seats baseline of LT-7.</summary>
         private const int MainPermille = 600;
-        // the slot bars (TEST-SLOT-8-REPORT section 3): the busiest hour starts 11:45-12:15 (it lies in 11:45-13:15), the mean start 12:00-12:45
-        private const int BusyFromMin = 11 * 60 + 45, BusyFromMax = 12 * 60 + 15, MeanMin = 12 * 60, MeanMax = 12 * 60 + 45;
+        // the slot bars (TEST-SLOT-8-REPORT section 3): the busiest hour starts 11:45-12:15 (it lies in 11:45-13:15), the mean start 12:00-12:45,
+        // for a 40-minute mean stay. A lunch's skier-minutes center half its stay after its start, so the busiest hour and the peak minute
+        // move by half the mean stay over 40 minutes (SkiLunchRules.StayMinMinutes..StayMaxMinutes); the mean start bar stays.
+        private const int StayShiftMin = ((SkiLunchRules.StayMinMinutes + SkiLunchRules.StayMaxMinutes) / 2 - 40) / 2;
+        private const int BusyFromMin = 11 * 60 + 45, BusyFromMax = 12 * 60 + 15 + StayShiftMin, MeanMin = 12 * 60, MeanMax = 12 * 60 + 45;
         private const double DownF0 = 1.1, DownF1 = 2.1;   // the real descent / RunDownFrames (the slot's chained runs)
 
         private static int Mn(int h, int m) => h * 60 + m;
@@ -259,16 +262,16 @@ namespace LiftBatch
         private static void Line8(string tag, Agg8 a) =>
             Report.Add(string.Format(CultureInfo.InvariantCulture,
                 "slot8 {0,-18} {1:F1} lunches a day ({2:P0} of takers), {3:P0} at a base; A-frame {4:P0} Grand {5:P0} Mid {6:P0}; mean start {7}; " +
-                "busiest hour from {8} (median); busiest in 11:45-13:15 {9:P0}, mean 12:00-12:45 {10:P0}, both {11:P0}",
+                "busiest hour from {8} (median); busiest from {12}-{13} {9:P0}, mean 12:00-12:45 {10:P0}, both {11:P0}",
                 tag, (double)a.Lunched / a.Days, a.TakeShare, a.BaseShare, a.Share(0), a.Share(1), a.Share(2), Hm((int)a.MeanStart),
-                Hm(a.MedianBusy()), a.Rate(a.BusyOk), a.Rate(a.MeanOk), a.Rate(a.BothOk)));
+                Hm(a.MedianBusy()), a.Rate(a.BusyOk), a.Rate(a.MeanOk), a.Rate(a.BothOk), Hm(BusyFromMin), Hm(BusyFromMax)));
 
         private static void RealLine(string tag, Resort r, int n, Rule rule, Agg a) =>
             Report.Add(string.Format(CultureInfo.InvariantCulture,
                 "slot8 {0,-7} {1,3} skiers {2,-6} {3:F1} lunches a day, takers {4:P0}, at a base {5:P0}, max share {6:P0} ({11}); mean start {7}; " +
-                "busiest from {8} (median); busiest in 11:45-13:15 {9:P0}, with mean 12:00-12:45 {10:P0}",
+                "busiest from {8} (median); busiest from {12}-{13} {9:P0}, with mean 12:00-12:45 {10:P0}",
                 tag, n, rule, (double)a.Lunched / a.Days, a.TakeShare, BaseShare(a), a.MaxShare(), Hm((int)a.MeanStart), Hm(a.MedianBusy()),
-                (double)a.BusyOk / a.Days, (double)a.BusyMeanOk / a.Days, Shares(r, a)));
+                (double)a.BusyOk / a.Days, (double)a.BusyMeanOk / a.Days, Shares(r, a), Hm(BusyFromMin), Hm(BusyFromMax)));
 
         private static string Shares(Resort r, Agg a)
         {
@@ -334,7 +337,7 @@ namespace LiftBatch
 
             // LT-7a the diagnosis (the fixture reproduces the slot: the busiest hour late, the base lodges most of the lunches)
             s_Check(fit.Rate(fit.BusyOk) <= 0.10 && fit5.Rate(fit5.BusyOk) <= 0.10, W,
-                    $"fixture, Seats: the busiest hour in 11:45-13:15 on {fit.Rate(fit.BusyOk):P0} (x5 {fit5.Rate(fit5.BusyOk):P0}) of the days " +
+                    $"fixture, Seats: the busiest hour from {Hm(BusyFromMin)}-{Hm(BusyFromMax)} on {fit.Rate(fit.BusyOk):P0} (x5 {fit5.Rate(fit5.BusyOk):P0}) of the days " +
                     $"(the slot's FAIL: need at most 10 %), median from {Hm(fit.MedianBusy())}");
             s_Check(fit.BaseShare >= 0.6 && fit.MeanStart >= MeanMin + 20, W,
                     $"fixture, Seats: {fit.BaseShare:P0} of the lunches at a base (slot 78 %), mean start {Hm((int)fit.MeanStart)} (slot 12:48)");

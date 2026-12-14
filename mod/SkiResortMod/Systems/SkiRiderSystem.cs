@@ -323,7 +323,7 @@ namespace SkiResortMod.Systems
                 WarmTakeArchetypes();   // on the loading screen, the archetypes the first take of the process made (SkiRiderSystem.TakeWarm.cs)
             if (m_InGame)
                 SkiLog.Armed("Riders", "Riders: ARMED — custody of riders on chairs, cabins and anchors; removal policy hold-at-station / release " +
-                             $"(hold window {SkiCustodyRules.HoldWindowFrames} frames, power debounce {SkiCustodyRules.PowerDebounceFrames} frames)");
+                             $"(hold window {SkiCustodyRules.HoldWindowFrames} frames, riders on a stopped chair wait {SkiCustodyRules.PowerReleaseFrames} frames)");
         }
 
         private void ForgetAll()
@@ -1487,7 +1487,7 @@ namespace SkiResortMod.Systems
                 }
                 m_ReleasedPower += n;
                 Mod.Log.Info($"Riders [power]: lift at station {loop.Base.Index}:{loop.Base.Version} held (no power or closed) for " +
-                             $"{SkiCustodyRules.PowerDebounceFrames} frames — released {n} riders from its carriers at frame {now}");
+                             $"{SkiCustodyRules.PowerReleaseFrames} frames — released {n} riders from its carriers at frame {now}");
                 if (n > 0)
                     SkiResortDaySystem.Current?.NoteHazardEvent(Entity.Null, SkiDayEventKind.RidersReleased, loop.Base, n);   // Today's event line
             }

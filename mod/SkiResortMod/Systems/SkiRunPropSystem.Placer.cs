@@ -4,8 +4,8 @@
 // same phase when the run carries Deleted. Bulldoze, hub trash, delete mode, the sign cascade and delete-all all mark the area before Modification4B.
 // Old saves: the load sweep deletes the run's vanilla corner props once (Secondary + Owner == run). This is idempotent, and they cannot come back
 // with the corner chances at 0. Game mode only. House contract: ARMED line, one-shot "!!!" catch, one [cost] line per rebuild burst.
-// Trails take the same walk along their two walls (TrailPropRules): every live trail re-plans when any trail or the
-// global density changes, the diff keeps what stands, and its props carry SkiRunPropMember.m_Run = the trail.
+// Trails take the same walk along their two walls (TrailPropRules): a trail re-plans when its plan key moves (TrailPropRules.PlanKey: its
+// own inputs and terrain, the other trails' surfaces, the lift stations and lines), the diff keeps what stands, its props carry m_Run = the trail.
 // Engine notes: EngineNotes/SkiRunPropSystem.md, EngineNotes/SkiRunPropMember.md
 
 using System;
@@ -88,6 +88,9 @@ namespace SkiResortMod.Systems
         private int m_SeenTrailVersion = int.MinValue;
         private int m_SeenDensity = -1;
         private readonly Dictionary<Entity, int> m_TrailPropStamp = new Dictionary<Entity, int>();
+        private readonly Dictionary<Entity, uint> m_TrailPlanKey = new Dictionary<Entity, uint>();   // the key each trail was last planned on
+        private readonly List<float4> m_KeyLines = new List<float4>();
+        private readonly List<Entity> m_KeyGone = new List<Entity>();
         private readonly List<float2> m_StationTops = new List<float2>();
         private readonly List<float2> m_ParkMasts = new List<float2>();   // a lit park's halfpipe masts (TerrainParkRules.PipeMastPoints)
         private readonly List<float2> m_StationBottoms = new List<float2>();
@@ -192,6 +195,7 @@ namespace SkiResortMod.Systems
             m_SeenTrailVersion = int.MinValue;
             m_SeenDensity = -1;
             m_TrailPropStamp.Clear();
+            m_TrailPlanKey.Clear();
 
             try
             {
@@ -508,8 +512,9 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Trails: when any trail or the density changed, every live trail is dirty. The plan is a few microseconds and the diff
-        /// leaves an unchanged trail's props alone, so a full re-plan costs no entity work.</summary>
+        /// <summary>Trails: when any trail or the density changed, a trail is dirty when its plan key moved (TrailPropRules.PlanKey). A plan
+        /// tests every slot against every other trail's surface (milliseconds per trail on a busy map), so a flag toggle on one trail, the
+        /// terrain park switch above all, must not re-plan the map. A shape edit moves the shared key and re-plans every trail.</summary>
         private void NoteTrails()
         {
             int density = TrailDensityPct();
@@ -518,10 +523,72 @@ namespace SkiResortMod.Systems
             m_SeenTrailVersion = m_Trails.Version;
             m_SeenDensity = density;
             IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
+            uint shared = SharedPlanKey(trails);
+            bool any = false;
             for (int i = 0; i < trails.Count; i++)
-                m_Dirty.Add(trails[i].Entity);
-            if (trails.Count > 0)
+            {
+                TrailSystem.Entry e = trails[i];
+                uint key = TrailPropRules.PlanKey(e.Shape, e.Trail.m_Kind, e.Trail.m_Flags, e.Trail.PropGunM, e.Trail.PropLightM, density,
+                    ParkPlanKey(e.Entity), TrailPropRules.HeightsHash(m_Trails.HeightsAt(e.Shape?.Pos)), shared);
+                if (m_TrailPlanKey.TryGetValue(e.Entity, out uint had) && had == key)
+                    continue;
+                m_TrailPlanKey[e.Entity] = key;
+                m_Dirty.Add(e.Entity);
+                any = true;
+            }
+            m_KeyGone.Clear();
+            foreach (Entity t in m_TrailPlanKey.Keys)
+                if (!m_Trails.IsLiveTrail(t))
+                    m_KeyGone.Add(t);
+            foreach (Entity t in m_KeyGone)
+                m_TrailPlanKey.Remove(t);
+            if (any)
                 m_ChangedThisFrame = true;
+        }
+
+        /// <summary>The shared half of every trail's plan key: each trail's surface (a bowl's mask outline too), the lift stations and the
+        /// lift line chords, summed so the order of the lists does not matter.</summary>
+        private uint SharedPlanKey(IReadOnlyList<TrailSystem.Entry> trails)
+        {
+            unchecked
+            {
+                uint sum = 0u;
+                for (int i = 0; i < trails.Count; i++)
+                {
+                    sum += TrailPropRules.ShapeHash(trails[i].Shape, trails[i].Trail.m_Kind);
+                    if (trails[i].Trail.m_Kind != TrailRules.TrailBowl)
+                        continue;
+                    List<float2[]> loops = m_Trails.InfoOf(trails[i].Entity)?.Outline;
+                    if (loops != null)
+                        foreach (float2[] loop in loops)
+                            for (int k = 0; k < loop.Length; k++)
+                                sum += TrailPropRules.PointHash(loop[k]) * 31u;
+                }
+                m_Trails.LiftStations(m_StationTops, m_StationBottoms);
+                for (int i = 0; i < m_StationTops.Count; i++)
+                    sum += TrailPropRules.PointHash(m_StationTops[i]) * 7u;
+                for (int i = 0; i < m_StationBottoms.Count; i++)
+                    sum += TrailPropRules.PointHash(m_StationBottoms[i]) * 11u;
+                if (m_LiftCensus == null)
+                    m_LiftCensus = World.GetExistingSystemManaged<LiftCensusSystem>();
+                m_KeyLines.Clear();
+                m_LiftCensus?.CopyLineChords(m_KeyLines);
+                for (int i = 0; i < m_KeyLines.Count; i++)
+                    sum += TrailPropRules.LineHash(m_KeyLines[i]) * 13u;
+                return sum;
+            }
+        }
+
+        /// <summary>A trail's park features as a key (0 without a buffer).</summary>
+        private uint ParkPlanKey(Entity trail)
+        {
+            if (!EntityManager.HasBuffer<SkiTrailFeature>(trail))
+                return 0u;
+            DynamicBuffer<SkiTrailFeature> buf = EntityManager.GetBuffer<SkiTrailFeature>(trail, true);
+            uint h = 2166136261u;
+            for (int i = 0; i < buf.Length; i++)
+                h = TrailPropRules.MixFeature(h, buf[i].m_X, buf[i].m_Z, buf[i].m_Kind, buf[i].m_Size, buf[i].m_Flags);
+            return h;
         }
 
         /// <summary>A run is dirty when the key of what its ring and sliders ask for differs from the key of what stands.</summary>

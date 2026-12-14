@@ -7,8 +7,8 @@
 //     (JudgeBowl: other bowls clipped, the fall lines); a refusal there is returned and the run becomes lost.
 //   * DeleteConverted: Undo conversion's delete. Riders first (the rider seam), then the Deleted tag only (preflight TRAILDEL). No
 //     refund here: the caller books the money once for the whole run.
-//   * The freeze: old runs that wait for the player's choice score nothing and make no snow
-//     (IsOutOfService), but stay in the catalog (their rating is the band the conversion pins).
+//   * The freeze: old runs that wait for the player's choice score and bill nothing (IsOutOfService) but keep their snow look
+//     (TrailConvertRules.LookOnly), and stay in the catalog (their rating is the band the conversion pins).
 // No terrain write anywhere (check-trail-terrain scans this file): a converted cat track keeps the ground its area graded.
 
 using System.Collections.Generic;
@@ -39,7 +39,7 @@ namespace SkiResortMod.Systems
     {
         private readonly HashSet<Entity> m_Frozen = new HashSet<Entity>();
 
-        /// <summary>An old run that waits for the conversion choice: no score, no snow, no upkeep (TrailConvertSystem keeps the set).</summary>
+        /// <summary>An old run that waits for the conversion choice: no score, no upkeep, its snow look only (TrailConvertSystem keeps the set).</summary>
         internal bool IsFrozenArea(Entity area) => area != Entity.Null && m_Frozen.Contains(area);
 
         /// <summary>Shadowed (converted) or frozen (waiting): the run consumers that earn or make snow skip it.</summary>

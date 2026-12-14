@@ -383,8 +383,8 @@ namespace LiftBatch
 
         /// <summary>The proposed slot checks for one ski day (replacing T351A section 6 step 2's "peak 12:00-13:00" and "every linked lodge
         /// present at 12:30", which a day at the slot's volume fails often under a correct rule: LT-4): the peak of skiers at lunch
-        /// 11:45-13:15, the mean start 11:50-12:50, and every lodge that is the nearest linked lodge of a station has a lunch that day.</summary>
-        private const int SlotPeakFrom = 11 * 60 + 45, SlotPeakTo = 13 * 60 + 15, SlotMeanFrom = 11 * 60 + 50, SlotMeanTo = 12 * 60 + 50;
+        /// 11:45-13:15 (later by StayShiftMin), the mean start 11:50-12:50, and every lodge that is the nearest linked lodge of a station has a lunch that day.</summary>
+        private const int SlotPeakFrom = 11 * 60 + 45, SlotPeakTo = 13 * 60 + 15 + StayShiftMin, SlotMeanFrom = 11 * 60 + 50, SlotMeanTo = 12 * 60 + 50;
 
         /// <summary>The lodges that are the nearest link of at least one station (PickLodge's first choice there).</summary>
         private static List<int> NearestLodges(Resort resort)
@@ -589,8 +589,9 @@ namespace LiftBatch
             const int grand = 1;
             double reach = (double)sSeats.SlotReach / sSeats.Days, reachLead = (double)sLead.SlotReach / sLead.Days;
             s_Check(reach >= 0.9, W, $"45 skiers, Seats: every lodge in reach of a station has a lunch on {reach:P0} of the days (Lead {reachLead:P0}; need 90 %)");
-            s_Check(cSeats.LunchShare(grand) >= 0.10 && cLead.LunchShare(grand) < 0.02, W,
-                    $"400 skiers: the Grand takes {cSeats.LunchShare(grand):P0} of the lunches (Lead {cLead.LunchShare(grand):P0}; need 10 %)");
+            s_Check(cSeats.LunchShare(grand) >= 0.10 && cLead.LunchShare(grand) <= cSeats.LunchShare(grand) / 2, W,
+                    $"400 skiers: the Grand takes {cSeats.LunchShare(grand):P0} of the lunches (Lead, overflow only: {cLead.LunchShare(grand):P0}; need 10 %, " +
+                    "at least twice Lead's)");
             double walk = cSeats.MeanWalk - cLead.MeanWalk;
             s_Check(walk >= 0.0 && walk <= 50.0, W, $"400 skiers: the walk to lunch {cLead.MeanWalk:F0} -> {cSeats.MeanWalk:F0} m (need at most +50 m)");
             double all = (double)sSeats.SlotAllReach / sSeats.Days;
@@ -663,7 +664,7 @@ namespace LiftBatch
                 }
                 Agg big = asked[400];
                 s_Check((double)big.SlotPeak / big.Days >= 0.9 && (double)big.SlotMean / big.Days >= 0.9, W,
-                        $"{m} 400 skiers, asked: the slot checks pass on {(double)big.SlotPeak / big.Days:P0} (peak 11:45-13:15) and " +
+                        $"{m} 400 skiers, asked: the slot checks pass on {(double)big.SlotPeak / big.Days:P0} (peak {Hm(SlotPeakFrom)}-{Hm(SlotPeakTo)}) and " +
                         $"{(double)big.SlotMean / big.Days:P0} (mean start 11:50-12:50) of the days (need 90 %)");
             }
         }

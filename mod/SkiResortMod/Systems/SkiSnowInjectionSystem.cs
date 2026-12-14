@@ -788,6 +788,8 @@ namespace SkiResortMod.Systems
         private SkiRunCatalogSystem m_Catalog;       // the run's rating (natural black needs 31 cm), resolved lazily, may stay null
         private readonly Dictionary<Entity, RunSnowRules.RunLedger> m_Ledger = new Dictionary<Entity, RunSnowRules.RunLedger>();
         private readonly List<LedgerRun> m_LedgerRuns = new List<LedgerRun>();
+        // This pass's frozen old runs (TrailConvertRules.LookOnly): injected for their look, never measured, booked or billed
+        private readonly HashSet<Entity> m_LookOnlyRuns = new HashSet<Entity>();
         private bool m_PassGunSeason = true;         // this pass is in the gun season (SnowGunPlumeRules.InGunSeason)
         // The gun season is known only from the first evaluated pass of a load (the same idea as OffSeasonRules.AwaitsFirstObservation for
         // lodge staff). Until then the hub's gun line reads Waiting, no estimate credits the guns, and a cat track holds its saved made snow.
@@ -1167,6 +1169,8 @@ namespace SkiResortMod.Systems
         {
             if (TryTrailUpkeep(run, out RunUpkeep trailUpkeep))
                 return trailUpkeep;
+            if (m_Trails != null && m_Trails.IsFrozenArea(run))
+                return default;   // a waiting old run is injected for its look only (TrailConvertRules.LookOnly)
             float texelHa = TexelAreaM2 / 10000f;
             int active = m_RunTexels.TryGetValue(run, out int a) ? a : 0;
             int stopped = RunStoppedTexels(run);
@@ -3343,6 +3347,7 @@ namespace SkiResortMod.Systems
             m_RunSnowInputs.Clear();
             m_LedgerRuns.Clear();   // refilled by the reduction below, read by the ledger pass after the merge
             m_NaturalRuns.Clear();
+            m_LookOnlyRuns.Clear();
             ulong naturalSig = 0;
 
             var pending = new List<PendingRun>();
@@ -3376,8 +3381,10 @@ namespace SkiResortMod.Systems
                         // Anything else groomed = the groomed class (guns Off: no made snow, no snowmaking bill. SkiRunUpkeepSystem bills
                         // a lit groomed run's lights on top of the groomed rate).
                         Entity runPrefab = prefabRefs[i].m_Prefab;
-                        if (m_Trails.IsOutOfService(entities[i]))
-                            continue;   // converted: no injection, measurement or bill; its trails stand for it (the trail snow system snows them); frozen: waits for the conversion choice
+                        bool shadowed = m_Trails.IsShadowedArea(entities[i]), frozen = m_Trails.IsFrozenArea(entities[i]);
+                        if (!TrailConvertRules.InjectsSnow(shadowed, frozen))
+                            continue;   // converted: no injection, measurement or bill; its trails stand for it (the trail snow system snows them)
+                        bool lookOnly = TrailConvertRules.LookOnly(shadowed, frozen);   // frozen: waits for the conversion choice, its snow look only
                         bool groomedPrefab = m_NightPrefabs.Contains(runPrefab) || m_SnowmakingPrefabs.Contains(runPrefab) ||
                                              m_GroomedPrefabs.Contains(runPrefab);
                         RunFeatures features = groomedPrefab ? m_RunProps.FeaturesOf(entities[i], m_Ownership.KindOf(runPrefab)) : RunFeatures.Unknown;
@@ -3387,6 +3394,8 @@ namespace SkiResortMod.Systems
                         bool groomed = injected && !features.Snowmaking;
                         if (!nightRun && !snowmaking && !groomed)
                         {
+                            if (lookOnly)
+                                continue;   // a waiting natural run: vanilla snow is its look; a measurement would give it an open state
                             // Natural runs come last and are only recorded here (entity, Geometry heights, a signature term). The system pre-clips and measures them
                             // after the injected chain, and only when a measurement is due. Never scheduled into the fold: no mask, decay or ramp texel, no
                             // active texels, no bill.
@@ -3477,6 +3486,8 @@ namespace SkiResortMod.Systems
                         }
 
                         Geometry geometry = geometries[i];
+                        if (lookOnly)
+                            m_LookOnlyRuns.Add(entities[i]);
                         // a gun run raises its cold texels only while its guns run (see SnowGunPlumeRules: Unknown until the
                         // first measurement of the load = no raise). Groomed runs have no guns and keep the old routing.
                         bool gunRun = publicKind == RunKind.Snowmaking || publicKind == RunKind.Night;
@@ -3601,34 +3612,37 @@ namespace SkiResortMod.Systems
                     stats.MeasuredTexels += contained;
                 // The worst elevation band (NaN without a snapshot, or with fewer than two bands: the area rule decides).
                 float worstBand = snap.Usable ? ReduceBands(run.Bands, run.Partials.Length, out bool worstIsBottom) : NoBand(out worstIsBottom);
-                m_RunSnowInputs.Add(new RunSnowInput
-                {
-                    Run = run.Run,
-                    Kind = run.PublicKind,
-                    BottomY = run.BottomY,
-                    TopY = run.TopY,
-                    WorstBand = worstBand,
-                    WorstIsBottom = worstIsBottom,
-                    Measured = snap.Usable,
-                    // With no usable snapshot this pass (a failed blocking readback invalidates m_Readback, and an injected-only city keeps no measure-only
-                    // copy), a run measured within MaxSnapshotAgeFrames keeps its last measurement, as a natural run does. It does not flip to the
-                    // day-mean estimate for one pass.
-                    CarryOver = !snap.Usable,
-                    WhiteW = whiteW,
-                    KeepW = keepW,
-                    FootprintW = footprintW,
-                    DepthW = depthW,
-                    Contained = contained,
-                    Cold = cold,
-                });
+                bool lookOnly = m_LookOnlyRuns.Contains(run.Run);   // a frozen old run: no measured state, no ledger (its look only)
+                if (!lookOnly)
+                    m_RunSnowInputs.Add(new RunSnowInput
+                    {
+                        Run = run.Run,
+                        Kind = run.PublicKind,
+                        BottomY = run.BottomY,
+                        TopY = run.TopY,
+                        WorstBand = worstBand,
+                        WorstIsBottom = worstIsBottom,
+                        Measured = snap.Usable,
+                        // With no usable snapshot this pass (a failed blocking readback invalidates m_Readback, and an injected-only city keeps no measure-only
+                        // copy), a run measured within MaxSnapshotAgeFrames keeps its last measurement, as a natural run does. It does not flip to the
+                        // day-mean estimate for one pass.
+                        CarryOver = !snap.Usable,
+                        WhiteW = whiteW,
+                        KeepW = keepW,
+                        FootprintW = footprintW,
+                        DepthW = depthW,
+                        Contained = contained,
+                        Cold = cold,
+                    });
                 m_RunTexelsNext[run.Run] = newTexels;
                 if (stoppedClaimed > 0)
                     m_RunStoppedNext[run.Run] = stoppedClaimed;
-                m_LedgerRuns.Add(new LedgerRun
-                {
-                    Run = run.Run, Kind = run.PublicKind, Slot = run.Slot,
-                    X0 = run.X0, Y0 = run.Y0, X1 = run.X1, Y1 = run.Y1,
-                });
+                if (!lookOnly)
+                    m_LedgerRuns.Add(new LedgerRun
+                    {
+                        Run = run.Run, Kind = run.PublicKind, Slot = run.Slot,
+                        X0 = run.X0, Y0 = run.Y0, X1 = run.X1, Y1 = run.Y1,
+                    });
                 stats.MaskTexels += newTexels;
                 stats.WarmTexels += newDecay;
                 if (newTexels > 0)

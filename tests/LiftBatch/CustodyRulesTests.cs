@@ -3,8 +3,8 @@
 //        their rows, S1a the ski carrier row, the wave-1 merge its closing-time and lodge-removed cells, T351a the deck seat row).
 // - CR-2 every L1 cell agrees with Decide (host stands, no Delete all; the LiftRemoved column is read as Delete all).
 // - CR-3 the removal policy: carrier Deleted holds only while the host stands and Delete all is not running.
-// - CR-4 the power debounce: fires once per Hold episode after the window; flicker, unarmed census, unknown row and the load sequence
-//        (Run while the row is unknown, then Hold) never fire early; uint-wrap safe.
+// - CR-4 the power-cut release: once per Hold episode after one game hour; flicker, unarmed census, unknown row and the load
+//        sequence (Run while the row is unknown, then Hold) never fire early; uint-wrap safe.
 // - CR-5 the hold window: wrap-safe expiry at exactly HoldWindowFrames.
 // - CR-6 slot and seat geometry: slots 0.8 m apart in files of 40, bench seats centered, floor rows centered, seat clamp.
 // - CR-10 no release on a highway pedestrian lane; the base-lane ladder 200 / 400 / 800 / 1600 m ends at the walk network.
@@ -100,7 +100,25 @@ namespace LiftBatch
         private static void Cr4Debounce()
         {
             const string W = "custody/CR-4";
-            uint win = SkiCustodyRules.PowerDebounceFrames;
+            uint win = SkiCustodyRules.PowerReleaseFrames;
+            // riders on a stopped chair wait one game hour (the hold window) before the evacuation; the lift's own no-power debounce
+            // (its line, its bill, a top block's download) stays about 11 game minutes
+            s_Check(win == SkiCustodyRules.HoldWindowFrames && win == 10923u, W, "the release window is not one game hour (" + win + ")");
+            s_Check(SkiCustodyRules.PowerDebounceFrames == 2048u && SkiCustodyRules.PowerDebounceFrames < win, W,
+                    "the no-power debounce moved or outlasts the riders' wait");
+            {
+                // a cut of 11 game minutes (the lift's debounce) and of 59 minutes keeps the riders seated; the hour evacuates them
+                var cut = new PowerDebounce();
+                int early = 0;
+                uint f0 = 5000u, f1 = f0;
+                for (; SkiCustodyRules.FramesSince(f0, f1) < win; f1 += 64)
+                    early += cut.Step(LoopGate.Hold, true, true, f1) ? 1 : 0;
+                s_Check(early == 0, W, "riders released before the hour (" + early + ")");
+                bool atHour = false;
+                for (int i = 0; i < 2 && !atHour; i++, f1 += 64)
+                    atHour = cut.Step(LoopGate.Hold, true, true, f1);
+                s_Check(atHour, W, "no release at the hour");
+            }
             foreach (uint start in new uint[] { 1000u, uint.MaxValue - 1000u })
             {
                 // the load sequence: Run while the row is unknown, then Hold. The window starts at the first known Hold poll.

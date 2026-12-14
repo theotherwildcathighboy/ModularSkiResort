@@ -144,8 +144,8 @@ namespace SkiResortMod.Systems
         /// arriving guest owes the lunch part of the lodge spend; once it closes the owed lunches book at the arrival lodge.</summary>
         public static bool LunchWindowOpen(int minuteOfDay) => minuteOfDay <= LastStartMinute;
 
-        /// <summary>The stay: 30 to 50 game minutes (stable per hash).</summary>
-        public const int StayMinMinutes = 30, StayMaxMinutes = 50;
+        /// <summary>The stay: 45 to 75 game minutes (stable per hash): a sit-down lunch at a ski lodge, long enough that the decks read busy.</summary>
+        public const int StayMinMinutes = 45, StayMaxMinutes = 75;
 
         /// <summary>Simulation frames per game minute (262,144 a day, TimeSystem.kTicksPerDay).</summary>
         public const double FramesPerMinute = 262144.0 / 1440.0;
@@ -213,7 +213,7 @@ namespace SkiResortMod.Systems
         public static int StayMinutes(int index, int version, int day) =>
             StayMinMinutes + (int)(Hash(index, version, day, SaltStay) % (uint)(StayMaxMinutes - StayMinMinutes + 1));
 
-        /// <summary>A stay in simulation frames (30 min = 5,461, 50 min = 9,102).</summary>
+        /// <summary>A stay in simulation frames (45 min = 8,192, 75 min = 13,653).</summary>
         public static uint StayFrames(int stayMinutes) => (uint)math.round(stayMinutes * FramesPerMinute);
 
         /// <summary>The most a lunch may start before the hungry minute (game minutes). Half of a 3-hour ride.</summary>
@@ -244,7 +244,7 @@ namespace SkiResortMod.Systems
         /// chair). Why: on a big lift most riders are on a chair or a long run at their hungry minute (the Gully ride is 2.9 game hours, the
         /// runs off its top 1-2 game hours), so the first point they reach can be hours late: after a load the chairs' riders come off at
         /// the top or ride down to the base at any time up to 13:45, and new arrivals reach a base line in the afternoon. Those late
-        /// starts, each with a 30-50 minute stay, moved the busiest hour past 13:00 (LiftBatch LT-7). The lead rule (HungryAt) cannot help:
+        /// starts, each with a 45-75 minute stay, moved the busiest hour past 13:00 (LiftBatch LT-7). The lead rule (HungryAt) cannot help:
         /// no earlier point exists for these riders.</summary>
         public static bool NotTooLate(int minuteOfDay, int hungryMinute, int lateMinutes = LateMinutes) =>
             minuteOfDay <= hungryMinute + math.max(0, lateMinutes);

@@ -125,8 +125,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>A hash of what the plan reads from the trail and the density (not the neighbors: the placer re-plans every trail when any
-        /// trail changes, and the diff keeps what already stands).</summary>
+        /// <summary>A hash of what the plan reads from the trail's shape, kind and features and the density (not the neighbors: PlanKey adds
+        /// them).</summary>
         public static uint Key(TrailShape shape, byte kind, int flags, int densityPct)
         {
             unchecked
@@ -147,6 +147,66 @@ namespace SkiResortMod.Systems
                 return h;
             }
         }
+
+        /// <summary>The key of everything one trail's plan reads: from the trail itself (Key, the carried spacings, the terrain under its
+        /// spine (<paramref name="heightsKey"/> from HeightsHash: the masts tilt downhill), and for a lit park its features,
+        /// <paramref name="parkKey"/> from MixFeature) and from the rest of the map (<paramref name="sharedKey"/>: the other trails'
+        /// surfaces, the lift stations and lines, summed from ShapeHash / PointHash / LineHash so the order does not matter). Equal keys plan
+        /// the same props, so the placer re-plans only a trail whose key moved: a flag that changes no prop (open, closed, signs off, a park
+        /// without lights or without features) re-plans nothing.</summary>
+        public static uint PlanKey(TrailShape shape, byte kind, int flags, int carriedGunM, int carriedLightM, int densityPct, uint parkKey,
+            uint heightsKey, uint sharedKey)
+        {
+            unchecked
+            {
+                RunFeatures f = TrailRules.FeaturesOf(kind, flags);
+                uint h = Key(shape, kind, flags, densityPct);
+                h = Mix(h, (uint)SpacingFor(GunBaseM(f, carriedGunM), densityPct));
+                h = Mix(h, (uint)SpacingFor(MastBaseM(f, carriedLightM), densityPct));
+                bool litPark = (flags & TrailRules.FlagPark) != 0 && (flags & TrailRules.FlagLights) != 0;
+                h = Mix(h, litPark ? parkKey : 0u);
+                h = Mix(h, heightsKey);
+                return Mix(h, sharedKey);
+            }
+        }
+
+        /// <summary>One saved park feature into a park key (its place, kind, size and flags: what TerrainParkRules.PipeMastPoints reads).</summary>
+        public static uint MixFeature(uint h, int xCm, int zCm, int kind, int size, int flags)
+        {
+            unchecked
+            {
+                h = Mix(h, (uint)xCm);
+                h = Mix(h, (uint)zCm);
+                return Mix(h, (uint)(kind | size << 8 | flags << 16));
+            }
+        }
+
+        /// <summary>The terrain heights under a trail's spine for its plan key, at 0.1 m (0 for null).</summary>
+        public static uint HeightsHash(float[] heights)
+        {
+            if (heights == null)
+                return 0u;
+            uint h = 2166136261u;
+            for (int i = 0; i < heights.Length; i++)
+                h = Mix(h, (uint)(int)Math.Round(heights[i] * 10.0));
+            return h;
+        }
+
+        /// <summary>A trail's surface for the shared key: its spine points and widths (0.1 m) and its kind.</summary>
+        public static uint ShapeHash(TrailShape shape, byte kind) => Key(shape, kind, 0, 0);
+
+        /// <summary>A point (a lift station, a bowl outline vertex) for the shared key, at 0.1 m.</summary>
+        public static uint PointHash(float2 p)
+        {
+            unchecked
+            {
+                uint h = Mix(2166136261u, (uint)(int)Math.Round(p.x * 10.0));
+                return Mix(h, (uint)(int)Math.Round(p.y * 10.0));
+            }
+        }
+
+        /// <summary>A lift line chord (xy to zw) for the shared key, at 0.1 m.</summary>
+        public static uint LineHash(float4 l) => unchecked(Mix(PointHash(l.xy), PointHash(l.zw)));
 
         /// <summary>One wall of the trail, offset EdgeOutsideM outward, as a polyline with its arc length and (when known) heights.</summary>
         private sealed class Edge

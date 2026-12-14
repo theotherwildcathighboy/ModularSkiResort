@@ -6,7 +6,7 @@
 //     grade_pct, prefab names), prices and upkeep;
 //   * placement validation: the footprint inside the trail with WallClearM to each wall (= the manifest's min trail width
 //     W + 2 x 1.5 m), GapM of snow between features (GapRailBoxM between rails and boxes), the per-size grade window, the halfpipe rules
-//     (a near-straight section, 25-40 %, ground within PipeEvenM of a fitted plane, snow guns on the trail), StationClearM from a lift
+//     (a straight or gently curving section, 25-40 %, ground within PipeEvenM of a fitted plane, snow guns), StationClearM from a lift
 //     station and LineClearM from a lift line chord, at most MaxPerTrail features;
 //   * Auto line (deterministic from the spine, never a halfpipe), the re-projection after a section edit (Distribute: an untouched
 //     feature keeps its cm, one off the new corridor is dropped and refunded), the pose (pitched to a least-squares line through 5
@@ -102,7 +102,13 @@ namespace SkiResortMod.Systems
         public const float CorridorExtraM = 5f;         // an edit keeps a feature within half the width + this of the new spine
         public const float StationClearM = 20f;         // the gantry clearances (PIPELINE.md, junction signs)
         public const float LineClearM = 8f;
-        public const float PipeBendDeg = 10f;           // a halfpipe needs a near-straight section
+        // A halfpipe is straight; the trail around it may curve gently. The trail's heading, smoothed over PipeHeadingWindowM, stays
+        // within PipeBendDeg of the pipe's axis along its length. On a centered arc of radius R the ends turn L / 2R: 15 degrees on the
+        // 120 m pipe is a radius of 229 m (a gentle bend of a wide trail); a sharper curve or a kink turns visibly away from the pipe.
+        // Real pipes (120-180 m) sit on a constant pitch with the run's walls following them; the corridor rule (Narrow) still keeps the
+        // straight footprint inside the walls.
+        public const float PipeBendDeg = 15f;
+        public const float PipeHeadingWindowM = 10f;
         public const float PipeEvenM = 1.0f;            // ... ground within this of a plane fitted over the footprint
         public const float PipeSnowM = 1.5f;            // ... and this much snow on its segments to stand
         public const float SampleStepM = 2f;            // the footprint check samples along its length
@@ -416,16 +422,21 @@ namespace SkiResortMod.Systems
             grade = (float)-b;
         }
 
-        /// <summary>The largest heading change (degrees) of the spine over [atM, atM + lengthM] against the feature's axis.</summary>
+        /// <summary>The largest angle (degrees) between the feature's axis and the spine's heading over [atM, atM + lengthM]. The heading
+        /// at a point is the chord over PipeHeadingWindowM around it (clamped to the trail), so the drawn stroke's small wiggles between
+        /// spine points do not read as a bend.</summary>
         public static float MaxBendDeg(TrailShape s, float[] arc, float atM, float lengthM, float2 axis)
         {
-            float worst = 0f;
+            float worst = 0f, len = arc[arc.Length - 1], half = PipeHeadingWindowM * 0.5f;
             int steps = math.max(1, (int)math.ceil(lengthM / 5f));
             for (int k = 0; k <= steps; k++)
             {
-                float2 left = LeftAt(s, arc, math.min(arc[arc.Length - 1], atM + lengthM * k / steps));
-                float2 t = new float2(left.y, -left.x);
-                float c = math.clamp(math.dot(t, axis), -1f, 1f);
+                float at = math.min(len, atM + lengthM * k / steps);
+                float2 d = TrailRules.PointAt(s.Pos, arc, math.min(len, at + half)) - TrailRules.PointAt(s.Pos, arc, math.max(0f, at - half));
+                float l = math.length(d);
+                if (!(l > 1e-3f))
+                    continue;
+                float c = math.clamp(math.dot(d / l, axis), -1f, 1f);
                 worst = math.max(worst, math.degrees(math.acos(c)));
             }
             return worst;
