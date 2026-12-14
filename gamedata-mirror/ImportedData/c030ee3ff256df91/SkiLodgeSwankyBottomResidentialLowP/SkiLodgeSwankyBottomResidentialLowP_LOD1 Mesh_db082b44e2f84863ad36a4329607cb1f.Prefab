@@ -1,0 +1,502 @@
+{
+    "$id": 0,
+    "$type": "0|Game.Prefabs.RenderPrefab, Game",
+    "name": "SkiLodgeSwankyBottomResidentialLowP_LOD1 Mesh",
+    "active": true,
+    "version": 1,
+    "m_prefabFormat": 0,
+    "components": {
+        "$id": 1,
+        "$type": "1|System.Collections.Generic.List`1[[Game.Prefabs.ComponentBase, Game]], mscorlib",
+        "$rlength": 1,
+        "$rcontent": [
+            {
+                "$id": 2,
+                "$type": "2|Game.Prefabs.ProceduralAnimationProperties, Game",
+                "name": "ProceduralAnimationProperties",
+                "active": true,
+                "m_Bones": {
+                    "$id": 3,
+                    "$type": "3|Game.Prefabs.ProceduralAnimationProperties+BoneInfo[], Game",
+                    "$rlength": 9,
+                    "$rcontent": [
+                        {
+                            "$id": 4,
+                            "$type": "4|Game.Prefabs.ProceduralAnimationProperties+BoneInfo, Game",
+                            "name": "Root",
+                            "position": {
+                                "$type": "5|UnityEngine.Vector3, UnityEngine.CoreModule",
+                                0,
+                                0,
+                                0
+                            },
+                            "rotation": {
+                                "$type": "6|UnityEngine.Quaternion, UnityEngine.CoreModule",
+                                0,
+                                0,
+                                0,
+                                1
+                            },
+                            "scale": {
+                                "$type": 5,
+                                1,
+                                1,
+                                1
+                            },
+                            "bindPose": {
+                                "$type": "7|UnityEngine.Matrix4x4, UnityEngine.CoreModule",
+                                "m00": 1,
+                                "m10": 0,
+                                "m20": 0,
+                                "m30": 0,
+                                "m01": 0,
+                                "m11": 1,
+                                "m21": 4.371139E-08,
+                                "m31": 0,
+                                "m02": 0,
+                                "m12": -4.371139E-08,
+                                "m22": 1,
+                                "m32": 0,
+                                "m03": 0,
+                                "m13": 0,
+                                "m23": 0,
+                                "m33": 1
+                            },
+                            "parentId": -1,
+                            "m_Type": 0,
+                            "m_Speed": 0,
+                            "m_Acceleration": 0,
+                            "m_ConnectionID": 0,
+                            "m_SourceID": 0
+                        },
+                        {
+                            "$id": 5,
+                            "$type": 4,
+                            "name": "ClockHour0",
+                            "position": {
+                                "$type": 5,
+                                -16.5,
+                                20.3,
+                                18.646
+                            },
+                            "rotation": {
+                                "$type": 6,
+                                5.338508E-08,
+                                -0.7071068,
+                                -0.7071067,
+                                5.33850724E-08
+                            },
+                            "scale": {
+                                "$type": 5,
+                                1,
+                                1,
+                                1
+                            },
+                            "bindPose": {
+                                "$type": 7,
+                                "m00": -0.999999824,
+                                "m10": 0,
+                                "m20": -1.50995791E-07,
+                                "m30": 0,
+                                "m01": -1.50995791E-07,
+                                "m11": 2.29630214E-07,
+                                "m21": 0.999999912,
+                                "m31": 0,
+                                "m02": 0,
+                                "m12": 0.999999912,
+                                "m22": -5.3212486E-08,
+                                "m32": 0,
+                                "m03": -16.499994,
+                                "m13": -18.646003,
+                                "m23": -20.2999997,
+                                "m33": 1
+                            },
+                            "parentId": 0,
+                            "m_Type": 26,
+                            "m_Speed": 2,
+                            "m_Acceleration": 0,
+                            "m_ConnectionID": 0,
+                            "m_SourceID": 0
+                        },
+                        {
+                            "$id": 6,
+                            "$type": 4,
+                            "name": "ClockMinute0",
+                            "position": {
+                                "$type": 5,
+                                -16.5,
+                                20.3,
+                                18.646
+                            },
+                            "rotation": {
+                                "$type": 6,
+                                5.338508E-08,
+                                -0.7071068,
+                                -0.7071067,
+                                5.33850724E-08
+                            },
+                            "scale": {
+                                "$type": 5,
+                                1,
+                                1,
+                                1
+                            },
+                            "bindPose": {
+                                "$type": 7,
+                                "m00": -0.999999824,
+                                "m10": 0,
+                                "m20": -1.50995791E-07,
+                                "m30": 0,
+                                "m01": -1.50995791E-07,
+                                "m11": 2.29630214E-07,
+                                "m21": 0.999999912,
+                                "m31": 0,
+                                "m02": 0,
+                                "m12": 0.999999912,
+                                "m22": -5.3212486E-08,
+                                "m32": 0,
+                                "m03": -16.499994,
+                                "m13": -18.646003,
+                                "m23": -20.2999997,
+                                "m33": 1
+                            },
+                            "parentId": 0,
+                            "m_Type": 26,
+                            "m_Speed": 24,
+                            "m_Acceleration": 0,
+                            "m_ConnectionID": 0,
+                            "m_SourceID": 0
+                        },
+                        {
+                            "$id": 7,
+                            "$type": 4,
+                            "name": "ClockHour1",
+                            "position": {
+                                "$type": 5,
+                                -18.646,
+                                20.3,
+                                16.5
+                            },
+                            "rotation": {
+                                "$type": 6,
+                                0.5,
+                                -0.5,
+                                -0.5,
+                                -0.49999997
+                            },
+                            "scale": {
+                                "$type": 5,
+                                1,
+                                0.99999994,
+                                1
+                            },
+                            "bindPose": {
+                                "$type": 7,
+                                "m00": 0,
+                                "m10": -0.99999997,
+                                "m20": -3E-08,
+                                "m30": 0,
+                                "m01": -3E-08,
+                                "m11": 0,
+                                "m21": 0.99999997,
+                                "m31": 0,
+                                "m02": -0.99999997,
+                                "m12": 3E-08,
+                                "m22": 0,
+                                "m32": 0,
+                                "m03": 16.5000001,
+                                "m13": -18.6459999,
+                                "m23": -20.3,
+                                "m33": 1
+                            },
+                            "parentId": 0,
+                            "m_Type": 26,
+                            "m_Speed": 2,
+                            "m_Acceleration": 0,
+                            "m_ConnectionID": 0,
+                            "m_SourceID": 0
+                        },
+                        {
+                            "$id": 8,
+                            "$type": 4,
+                            "name": "ClockMinute1",
+                            "position": {
+                                "$type": 5,
+                                -18.646,
+                                20.3,
+                                16.5
+                            },
+                            "rotation": {
+                                "$type": 6,
+                                0.5,
+                                -0.5,
+                                -0.5,
+                                -0.49999997
+                            },
+                            "scale": {
+                                "$type": 5,
+                                1,
+                                0.99999994,
+                                1
+                            },
+                            "bindPose": {
+                                "$type": 7,
+                                "m00": 0,
+                                "m10": -0.99999997,
+                                "m20": -3E-08,
+                                "m30": 0,
+                                "m01": -3E-08,
+                                "m11": 0,
+                                "m21": 0.99999997,
+                                "m31": 0,
+                                "m02": -0.99999997,
+                                "m12": 3E-08,
+                                "m22": 0,
+                                "m32": 0,
+                                "m03": 16.5000001,
+                                "m13": -18.6459999,
+                                "m23": -20.3,
+                                "m33": 1
+                            },
+                            "parentId": 0,
+                            "m_Type": 26,
+                            "m_Speed": 24,
+                            "m_Acceleration": 0,
+                            "m_ConnectionID": 0,
+                            "m_SourceID": 0
+                        },
+                        {
+                            "$id": 9,
+                            "$type": 4,
+                            "name": "ClockHour2",
+                            "position": {
+                                "$type": 5,
+                                -16.5,
+                                20.3,
+                                14.354001
+                            },
+                            "rotation": {
+                                "$type": 6,
+                                -0.7071068,
+                                0,
+                                0,
+                                0.7071067
+                            },
+                            "scale": {
+                                "$type": 5,
+                                1,
+                                1,
+                                1
+                            },
+                            "bindPose": {
+                                "$type": 7,
+                                "m00": 1,
+                                "m10": 0,
+                                "m20": 0,
+                                "m30": 0,
+                                "m01": 0,
+                                "m11": -5.32124802E-08,
+                                "m21": 0.999999912,
+                                "m31": 0,
+                                "m02": 0,
+                                "m12": -0.999999912,
+                                "m22": -5.32124802E-08,
+                                "m32": 0,
+                                "m03": 16.5,
+                                "m13": 14.3540008,
+                                "m23": -20.2999974,
+                                "m33": 1
+                            },
+                            "parentId": 0,
+                            "m_Type": 26,
+                            "m_Speed": 2,
+                            "m_Acceleration": 0,
+                            "m_ConnectionID": 0,
+                            "m_SourceID": 0
+                        },
+                        {
+                            "$id": 10,
+                            "$type": 4,
+                            "name": "ClockMinute2",
+                            "position": {
+                                "$type": 5,
+                                -16.5,
+                                20.3,
+                                14.354001
+                            },
+                            "rotation": {
+                                "$type": 6,
+                                -0.7071068,
+                                0,
+                                0,
+                                0.7071067
+                            },
+                            "scale": {
+                                "$type": 5,
+                                1,
+                                1,
+                                1
+                            },
+                            "bindPose": {
+                                "$type": 7,
+                                "m00": 1,
+                                "m10": 0,
+                                "m20": 0,
+                                "m30": 0,
+                                "m01": 0,
+                                "m11": -5.32124802E-08,
+                                "m21": 0.999999912,
+                                "m31": 0,
+                                "m02": 0,
+                                "m12": -0.999999912,
+                                "m22": -5.32124802E-08,
+                                "m32": 0,
+                                "m03": 16.5,
+                                "m13": 14.3540008,
+                                "m23": -20.2999974,
+                                "m33": 1
+                            },
+                            "parentId": 0,
+                            "m_Type": 26,
+                            "m_Speed": 24,
+                            "m_Acceleration": 0,
+                            "m_ConnectionID": 0,
+                            "m_SourceID": 0
+                        },
+                        {
+                            "$id": 11,
+                            "$type": 4,
+                            "name": "ClockHour3",
+                            "position": {
+                                "$type": 5,
+                                -14.3539991,
+                                20.3,
+                                16.5
+                            },
+                            "rotation": {
+                                "$type": 6,
+                                -0.5,
+                                -0.5,
+                                -0.5,
+                                0.49999997
+                            },
+                            "scale": {
+                                "$type": 5,
+                                1,
+                                0.99999994,
+                                1
+                            },
+                            "bindPose": {
+                                "$type": 7,
+                                "m00": 0,
+                                "m10": 0.99999997,
+                                "m20": 3E-08,
+                                "m30": 0,
+                                "m01": 3E-08,
+                                "m11": 0,
+                                "m21": 0.99999997,
+                                "m31": 0,
+                                "m02": 0.99999997,
+                                "m12": 3E-08,
+                                "m22": 0,
+                                "m32": 0,
+                                "m03": -16.5000001,
+                                "m13": 14.3539982,
+                                "m23": -20.299999,
+                                "m33": 1
+                            },
+                            "parentId": 0,
+                            "m_Type": 26,
+                            "m_Speed": 2,
+                            "m_Acceleration": 0,
+                            "m_ConnectionID": 0,
+                            "m_SourceID": 0
+                        },
+                        {
+                            "$id": 12,
+                            "$type": 4,
+                            "name": "ClockMinute3",
+                            "position": {
+                                "$type": 5,
+                                -14.3539991,
+                                20.3,
+                                16.5
+                            },
+                            "rotation": {
+                                "$type": 6,
+                                -0.5,
+                                -0.5,
+                                -0.5,
+                                0.49999997
+                            },
+                            "scale": {
+                                "$type": 5,
+                                1,
+                                0.99999994,
+                                1
+                            },
+                            "bindPose": {
+                                "$type": 7,
+                                "m00": 0,
+                                "m10": 0.99999997,
+                                "m20": 3E-08,
+                                "m30": 0,
+                                "m01": 3E-08,
+                                "m11": 0,
+                                "m21": 0.99999997,
+                                "m31": 0,
+                                "m02": 0.99999997,
+                                "m12": 3E-08,
+                                "m22": 0,
+                                "m32": 0,
+                                "m03": -16.5000001,
+                                "m13": 14.3539982,
+                                "m23": -20.299999,
+                                "m33": 1
+                            },
+                            "parentId": 0,
+                            "m_Type": 26,
+                            "m_Speed": 24,
+                            "m_Acceleration": 0,
+                            "m_ConnectionID": 0,
+                            "m_SourceID": 0
+                        }
+                    ]
+                },
+                "m_Animations": null
+            }
+        ]
+    },
+    "m_GeometryAsset": $fstrref:"CID:163d3e183fb87a2923b30f1245c8957a",
+    "m_SurfaceAssets": {
+        "$id": 13,
+        "$type": "8|Colossal.IO.AssetDatabase.AssetReference`1[[Colossal.IO.AssetDatabase.SurfaceAsset, Colossal.IO.AssetDatabase, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]][], Colossal.IO.AssetDatabase",
+        "$rlength": 2,
+        "$rcontent": [
+            $fstrref:"CID:2fbc5a67d788e5073cb2cbcfe0dc89c5",
+            $fstrref:"CID:3aa37888b88c00540ba3a1c44c1bb4de"
+        ]
+    },
+    "m_Bounds": {
+        "$type": "9|Colossal.Mathematics.Bounds3, Colossal.Mathematics",
+        "min": {
+            "$type": "10|Unity.Mathematics.float3, Unity.Mathematics",
+            "x": -38.5,
+            "y": -9.536743E-07,
+            "z": -35.4
+        },
+        "max": {
+            "$type": 10,
+            "x": 38.5,
+            "y": 30.5001945,
+            "z": 35.4
+        }
+    },
+    "m_SurfaceArea": 20812.9961,
+    "m_IndexCount": 34599,
+    "m_IndexCountLODOverride": 0,
+    "m_VertexCount": 21427,
+    "m_MeshCount": 2,
+    "m_IsImpostor": false,
+    "m_ManualVTRequired": false
+}

@@ -1,0 +1,23 @@
+{
+  "sharedAssets": {
+    "SkiTramTopStationE_BaseColor.png": "../SkiTramBaseStationE/SkiTramBaseStationE_BaseColor.png",
+    "SkiTramTopStationE_Normal.png": "../SkiTramBaseStationE/SkiTramBaseStationE_Normal.png",
+    "SkiTramTopStationE_MaskMap.png": "../SkiTramBaseStationE/SkiTramBaseStationE_MaskMap.png",
+    "SkiTramTopStationE_ControlMask.png": "../SkiTramBaseStationE/SkiTramBaseStationE_ControlMask.png",
+    "SkiTramTopStationE_Emissive.png": "../SkiTramBaseStationE/SkiTramBaseStationE_Emissive.png",
+    "SkiTramTopStationE_LOD1_BaseColor.png": "SkiTramTopStationE_LOD1_BaseColor.png",
+    "SkiTramTopStationE_LOD1_Normal.png": "SkiTramTopStationE_LOD1_Normal.png",
+    "SkiTramTopStationE_LOD1_MaskMap.png": "SkiTramTopStationE_LOD1_MaskMap.png",
+    "SkiTramTopStationE_LOD1_ControlMask.png": "SkiTramTopStationE_LOD1_ControlMask.png",
+    "SkiTramTopStationE_LOD2_BaseColor.png": "SkiTramTopStationE_LOD1_BaseColor.png",
+    "SkiTramTopStationE_LOD2_Normal.png": "SkiTramTopStationE_LOD1_Normal.png",
+    "SkiTramTopStationE_LOD2_MaskMap.png": "SkiTramTopStationE_LOD1_MaskMap.png",
+    "SkiTramTopStationE_LOD2_ControlMask.png": "SkiTramTopStationE_LOD1_ControlMask.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  }
+}
