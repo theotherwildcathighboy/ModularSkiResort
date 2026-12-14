@@ -51,10 +51,11 @@ namespace SkiResortMod.Systems
             m_Notice = null;
             m_HandSheetRev = m_HandCensusRev = -1;
             m_Armed = mode == GameMode.Game;
-            Mod.Log.Info(m_Armed
-                ? SkiLog.ArmedLine("ResortLifts [sheet]", "ResortLifts [sheet]: ARMED — the plan sheet is empty; a published Resort Planner plan fills it, a new plan replaces it; " +
-                  $"station height rule {StationHeight} (dev trigger \"height vanilla|lowest|fit\")")
-                : $"ResortLifts [sheet]: NOT ARMED (mode {mode})");
+            if (m_Armed)
+                Mod.Log.Info(SkiLog.ArmedLine("ResortLifts [sheet]", "ResortLifts [sheet]: ARMED — the plan sheet is empty; a published Resort Planner plan fills it, a new plan replaces it; " +
+                      $"station height rule {StationHeight} (dev trigger \"height vanilla|lowest|fit\")"));
+            else
+                SkiLogLine.NotArmed("ResortLifts [sheet]", mode);
         }
 
         protected override void OnUpdate()

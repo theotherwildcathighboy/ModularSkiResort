@@ -586,7 +586,8 @@ namespace SkiResortMod.Systems
             m_IsResolved = true;
 
             var sb = new StringBuilder(2048);
-            bool warn = AppendSlots(sb) || carrierWarn;
+            var extras = new StringBuilder();
+            bool warn = AppendSlots(sb, extras) || carrierWarn;
             string timing = "; took " + sw.Elapsed.TotalMilliseconds.ToString("0.0", CultureInfo.InvariantCulture) + " ms (" +
                             (why != null ? "re-resolved " + I(slots) + " of " + I(m_Slots.Count) + " slot(s); " : "") +
                             "PrefabID fast path " + I(fast) + "/" + I(fast + scanFor) +
@@ -598,13 +599,16 @@ namespace SkiResortMod.Systems
                 AppendLiftTypes(sb);
                 sb.Append("; ").Append(ResolverText);
                 string slotsText = sb.ToString();
-                m_LastText = head + slotsText + timing;
-                // The slot list in full at the first load and when it changed; later loads name the load it matches (the DUMP keeps it all)
-                string armed = SkiLog.ArmedLine("PrefabCatalog [arm]", slotsText);
+                m_LastText = head + slotsText + extras + timing;
+                // The slot list in full at the first load and when it changed; later loads name the load it matches (the DUMP keeps it all).
+                // The compare leaves out the entity ids (they move between loads) and the extras (other mods register theirs late): the
+                // extras are written either way.
+                string key = SkiLogLine.WithoutEntityIds(slotsText);
+                string armed = SkiLog.ArmedLine("PrefabCatalog [arm]", key);
                 if (warn)
                     Mod.Log.Warn(m_LastText);
                 else
-                    Mod.Log.Info(ReferenceEquals(armed, slotsText) ? m_LastText : head + armed.Substring("PrefabCatalog [arm]: ".Length) + timing);
+                    Mod.Log.Info(ReferenceEquals(armed, key) ? m_LastText : head + armed.Substring("PrefabCatalog [arm]: ".Length) + extras + timing);
                 LogPendingFound();
                 return;
             }
@@ -612,7 +616,7 @@ namespace SkiResortMod.Systems
             m_ReResolvesThisLoad++;
             m_ReResolvesTotal++;
             sb.Insert(0, "PrefabCatalog [re-resolve] (" + why + ") load " + I(m_Loads) + ", generation " + I(m_Generation) + ": ");
-            sb.Append(timing);
+            sb.Append(extras).Append(timing);
             m_LastText = sb.ToString();
             if (m_ReResolveLines < ReResolveLinesMax)
             {
@@ -912,10 +916,10 @@ namespace SkiResortMod.Systems
             return slot;
         }
 
-        /// <summary>"E/30 expected FOUND, P/0 pending FOUND — … ; MISSING: … ; pending (not imported yet): …" into sb.
-        /// Sets m_ExpectedMissing / m_PendingFound. True when an EXPECTED name is MISSING or any FOUND name has another
-        /// PrefabID type (pending MISSING names never raise it).</summary>
-        private bool AppendSlots(StringBuilder sb)
+        /// <summary>"E/30 expected FOUND, P/0 pending FOUND — … ; MISSING: … ; pending (not imported yet): …" into sb, the
+        /// "; extras (not catalog names): …" into <paramref name="extras"/>. Sets m_ExpectedMissing / m_PendingFound. True when an
+        /// EXPECTED name is MISSING or any FOUND name has another PrefabID type (pending MISSING names never raise it).</summary>
+        private bool AppendSlots(StringBuilder sb, StringBuilder extras)
         {
             int expectedTotal = 0, expectedFound = 0, pendingTotal = 0, pendingFound = 0;
             bool warn = false;
@@ -960,12 +964,12 @@ namespace SkiResortMod.Systems
             sb.Append("; pending (not imported yet): ").Append(pending.Count == 0 ? "none" : string.Join(", ", pending.ToArray()));
             if (m_Slots.Count > m_CatalogSlots)
             {
-                sb.Append("; extras (not catalog names): ");
+                extras.Append("; extras (not catalog names): ");
                 for (int i = m_CatalogSlots; i < m_Slots.Count; i++)
                 {
                     if (i > m_CatalogSlots)
-                        sb.Append(", ");
-                    AppendSlot(sb, m_Slots[i], "extra");
+                        extras.Append(", ");
+                    AppendSlot(extras, m_Slots[i], "extra");
                 }
             }
             return warn;
@@ -1086,7 +1090,7 @@ namespace SkiResortMod.Systems
                   .Append(d.Expected ? "" : anyExpected ? "partly pending; " : "pending; ")
                   .Append(I(d.SeatsPerCarrier)).Append(" seats, ")
                   .Append(F(d.SpeedMps, "0.###")).Append(" m/s, ")
-                  .Append(d.Mover == MoverKind.Loop ? "loop" : "shuttle (Phase C)").Append(", aim ")
+                  .Append(d.Mover == MoverKind.Loop ? "loop" : "shuttle").Append(", aim ")
                   .Append(F(d.AimHeightM, "0.0")).Append(" m, spacing ")
                   .Append(F(d.SpacingM, "0.#")).Append(" m (design ").Append(F(d.DesignSpacingM, "0.#")).Append(" m), hang ")
                   .Append(F(d.HangM, "0.000")).Append(" m, gauge ±").Append(F(d.GaugeHalfM, "0.0#")).Append(" m, serve ")

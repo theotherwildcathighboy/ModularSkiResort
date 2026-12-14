@@ -187,12 +187,12 @@ namespace SkiResortMod.Systems
             m_SpeciesResolved = false;
             if (mode != GameMode.Game)
             {
-                Mod.Log.Info($"QuickRuns [tool]: NOT ARMED (mode {mode})");
+                SkiLogLine.NotArmed("QuickRuns [tool]", mode);
                 return;
             }
             m_Armed = true;
             int missing = ResolveRunPrefabs();
-            SkiLog.Armed("QuickRuns [tool]", $"QuickRuns [tool]: ARMED — '{toolID}' (experimental, DECISIONS 404; setting {(OptionOn ? "ON" : "OFF: the tool cannot open")}): " +
+            SkiLog.Armed("QuickRuns [tool]", $"QuickRuns [tool]: ARMED — '{toolID}' (experimental; setting {(OptionOn ? "ON" : "OFF: the tool cannot open")}): " +
                          "click the corners of a region (drag one to move it, right click steps back), Enter scans it " +
                          $"(cap {PlanGeometry.V1MaxAreaM2 / 1e6f:F0} km2), a click leaves a run out, Enter builds the enabled runs in one batch " +
                          $"({(TrailOutput ? "as spine trails, 1.1 T7" : "as run areas (dev output)")}; refused when the city cannot pay the total), the hub's Undo (not right click) removes the " +
@@ -257,7 +257,7 @@ namespace SkiResortMod.Systems
             try
             {
                 Mod.Log.Info($"QuickRuns [tool]: closed in phase {m_Phase} with {m_Edit.Count} corner(s), {m_Batch.Count} run(s) and " +
-                             $"{m_TreeBatch.Count} tree(s) undoable — the undo lists end with the session (the tree list stays when the region is kept, T151)");
+                             $"{m_TreeBatch.Count} tree(s) undoable — the undo lists end with the session (the tree list stays when the region is kept)");
                 if (m_TrailBuild && (m_Phase == ToolPhase.Emitted || m_Phase == ToolPhase.Retry))
                     Mod.Log.Info($"QuickRuns [build]: closed mid-build — {m_BuildDone} of {m_BuildTotal} trail(s) built before stay as ordinary " +
                                  $"trails (the {(m_Phase == ToolPhase.Emitted ? m_EmitIdx.Count : 0)} of the chunk in flight are built by TrailSystem this frame and stay too); the rest is not built");

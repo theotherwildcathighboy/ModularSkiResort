@@ -1824,7 +1824,7 @@ namespace SkiResortMod.Systems
             {
                 Mod.Log.Info($"Snow [guns] season {(m_PassGunSeason ? "IN" : "OUT")} (season '{m_ClimateSystem.currentSeasonName}', date " +
                              $"{m_TimeSystem.normalizedDate:F3}, winter {m_GunWinterStart:F3} to {m_GunWinterEnd:F3}): snow guns run " +
-                             $"{SnowGunPlumeRules.MonthsBeforeWinter:F0} months before winter to {SnowGunPlumeRules.MonthsAfterWinter:F0} after (T135)" +
+                             $"{SnowGunPlumeRules.MonthsBeforeWinter:F0} months before winter to {SnowGunPlumeRules.MonthsAfterWinter:F0} after" +
                              (m_GunSeasonLogged < 0 ? " — first this load" : ""));
                 m_GunSeasonLogged = m_PassGunSeason ? 1 : 0;
             }
@@ -2851,7 +2851,7 @@ namespace SkiResortMod.Systems
                   .Append(l.MadeSeasonM3.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)).Append(" m3 made this season, ")
                   .Append(l.MadeTotalM3.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)).Append(" total");
             }
-            Mod.Log.Info($"Snow [made] {m_DayText}: {sb} (1 cm over one texel = {TexelAreaM2:F0} m3; the T269 seeds included; since this load, not saved)");
+            Mod.Log.Info($"Snow [made] {m_DayText}: {sb} (1 cm over one texel = {TexelAreaM2:F0} m3; the seeded snow included; since this load, not saved)");
         }
 
         /// <summary>The body of the open line: `run {Index}:{Version} ({kind}) {old} -> {new}: skiable ... % of ... texel(s), mean ...

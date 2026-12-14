@@ -293,7 +293,7 @@ namespace SkiResortMod.Systems
             m_CitizenLookup = GetComponentLookup<Citizen>(true);
             m_KeepPermille = SkiDayRules.LunchKeepPermille(SkiCatalog.LunchSeatRatio);
             Mod.Log.Info($"{nameof(SkiDayLunchShareSystem)} created (1.0.5: keeps {m_KeepPermille / 10.0:0.0} % of the claimed skiers in a lodge's " +
-                         "LocationVisitor buffer, the lunch crowd; 1.1 T351a: the lunch break lists the skiers at lunch instead)");
+                         "LocationVisitor buffer, the lunch crowd; 1.1: the lunch break lists the skiers at lunch instead)");
         }
 
         protected override void OnDestroy()

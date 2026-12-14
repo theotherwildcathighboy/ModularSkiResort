@@ -284,7 +284,7 @@ namespace SkiResortMod.Systems
             m_YearYear = year;
             m_YearLogged = true;
             Mod.Log.Info($"SnowReport [year] {hours} hourly climate samples in {ms:F1} ms ({why}): snowfall = precipitation x " +
-                         $"{SnowReportRules.CmPerPrecipHour} cm per hour that snows at the elevation (T200, nothing saved)");
+                         $"{SnowReportRules.CmPerPrecipHour} cm per hour that snows at the elevation (nothing saved)");
             return true;
         }
     }

@@ -333,7 +333,7 @@ namespace SkiResortMod.Systems
                     missing.Add(names[n]);
             }
             m_DerivedOn = TrailSignRules.KindsLoaded(m_PrefabByName.ContainsKey);   // A kind whose art is not loaded plans nothing
-            Mod.Log.Info($"TrailSigns [prefab]: {m_PrefabByName.Count} of {AllSignPrefabs.Length} found (T7 {TrailSignRules.AllPrefabs.Length}, junction " +
+            Mod.Log.Info($"TrailSigns [prefab]: {m_PrefabByName.Count} of {AllSignPrefabs.Length} found (signposts {TrailSignRules.AllPrefabs.Length}, junction " +
                          $"{JunctionSignRules.AllPrefabs.Length}, derived {TrailSignRules.DerivedPrefabs.Length}); derived kinds on: {m_DerivedOn}" +
                          (missing.Count > 0 ? $"; not loaded (their signs are skipped): {string.Join(", ", missing)}" : ""));
         }

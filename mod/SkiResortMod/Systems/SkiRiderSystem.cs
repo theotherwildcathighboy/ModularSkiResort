@@ -939,7 +939,7 @@ namespace SkiResortMod.Systems
                          $"{reseated} carrier rider(s) moved to this build's seat of their lift type; " +
                          $"{onSkiCarriers} skiers on runs or boot walks, on ski carriers: the ski carrier system adopts them (its Skiers [load] line); " +
                          $"{otherKinds} on vehicles of a kind this build does not know, left alone); " +
-                         FormattableString.Invariant($"r81 load frames: the loops built at frame {m_LoadLoopsFrame} in {m_LoadLoopsMs:F2} ms, ") +
+                         FormattableString.Invariant($"load frames: the loops built at frame {m_LoadLoopsFrame} in {m_LoadLoopsMs:F2} ms, ") +
                          FormattableString.Invariant($"adopted at frame {m_Simulation.frameIndex} in {adoptMs:F2} ms, the release warm on a later frame"));
             return true;
         }

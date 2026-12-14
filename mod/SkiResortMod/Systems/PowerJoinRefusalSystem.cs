@@ -65,10 +65,11 @@ namespace SkiResortMod.Systems
             m_Disabled = false;
             m_Episode.Reset();
             RefusingNow = false;
-            Mod.Log.Info(m_Armed
-                ? SkiLog.ArmedLine("PowerJoin", "PowerJoin: ARMED — a vanilla high-voltage line that joins a lift tower, stub or section (or replaces one) gets the " +
-                  "game's Error (red preview, cannot be built); vanilla lines elsewhere, low-voltage wires and our lift tool are untouched")
-                : $"PowerJoin: NOT ARMED (mode {mode})");
+            if (m_Armed)
+                Mod.Log.Info(SkiLog.ArmedLine("PowerJoin", "PowerJoin: ARMED — a vanilla high-voltage line that joins a lift tower, stub or section (or replaces one) gets the " +
+                      "game's Error (red preview, cannot be built); vanilla lines elsewhere, low-voltage wires and our lift tool are untouched"));
+            else
+                SkiLogLine.NotArmed("PowerJoin", mode);
         }
 
         protected override void OnUpdate()

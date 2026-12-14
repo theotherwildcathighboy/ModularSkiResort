@@ -69,9 +69,10 @@ namespace SkiResortMod.Systems
             m_Frame = m_Removed = 0;
             m_Logged.Clear();
             m_LastState.Clear();
-            Mod.Log.Info(m_Armed
-                ? SkiLog.ArmedLine("StationPower [lv icon]", $"StationPower [lv icon]: ARMED — polls every {PollFrames} frames; the first clear of a station is logged")
-                : $"StationPower [lv icon]: NOT ARMED (mode {mode})");
+            if (m_Armed)
+                Mod.Log.Info(SkiLog.ArmedLine("StationPower [lv icon]", $"StationPower [lv icon]: ARMED — polls every {PollFrames} frames; the first clear of a station is logged"));
+            else
+                SkiLogLine.NotArmed("StationPower [lv icon]", mode);
         }
 
         protected override void OnUpdate()
@@ -176,7 +177,7 @@ namespace SkiResortMod.Systems
         /// <summary>DUMP: per station seen with icons this load, its last LV wire state. Also the removal count.</summary>
         internal void AppendDump(StringBuilder sb)
         {
-            sb.Append("  station LV icon (T117 follow-up): armed ").Append(m_Armed).Append(", disabled ").Append(m_Disabled)
+            sb.Append("  station LV icon: armed ").Append(m_Armed).Append(", disabled ").Append(m_Disabled)
               .Append(", vanilla LV icons removed ").Append(m_Removed).Append(';');
             if (m_LastState.Count == 0)
                 sb.Append(" no station carried an icon at a poll");

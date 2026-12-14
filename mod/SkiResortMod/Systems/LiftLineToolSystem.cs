@@ -226,7 +226,7 @@ namespace SkiResortMod.Systems
             m_GhostRevision = -1;
             if (mode != GameMode.Game)
             {
-                Mod.Log.Info($"LiftLine [tool]: NOT ARMED (mode {mode})");
+                SkiLogLine.NotArmed("LiftLine [tool]", mode);
                 return;
             }
             try
@@ -234,7 +234,7 @@ namespace SkiResortMod.Systems
                 PatchSpans();
                 SetTypeLayers();
                 m_Armed = true;
-                SkiLog.Armed("LiftLine [tool]", $"LiftLine [tool]: ARMED — '{toolID}' (T125: THE lift tool, opened by the hub's line tiles): click one end " +
+                SkiLog.Armed("LiftLine [tool]", $"LiftLine [tool]: ARMED — '{toolID}' (THE lift tool, opened by the hub's line tiles): click one end " +
                              "(station stub, loose line end, or open ground once the type is known), then the other; left click on the " +
                              "line adds a tower, drag moves one (released off the line: removed), right click steps back one action " +
                              "(closes the tool when nothing is left), Build key builds, Esc closes. Objective: fewest towers (spans up " +

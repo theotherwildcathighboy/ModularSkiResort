@@ -2829,7 +2829,7 @@ namespace SkiResortMod.Systems
                 ? "links to the nearest sign within " + SkiRunOwnershipSystem.TetherMeters.ToString("F0", CultureInfo.InvariantCulture) + " m where placed"
                 : "beyond the tether here: place it within " + SkiRunOwnershipSystem.TetherMeters.ToString("F0", CultureInfo.InvariantCulture) +
                   " m of a sign or it counts for no ski area";
-            link = $" top-level (T100: ordinary placement, no Upgrade mode); nearest sign {ResortLabel(nearest)} " +
+            link = $" top-level (ordinary placement, no Upgrade mode); nearest sign {ResortLabel(nearest)} " +
                    $"{distance.ToString("F0", CultureInfo.InvariantCulture)} m from the camera, {fate}" +
                    (shownLive && sign != nearest ? $"; the hub shows {ResortLabel(sign)}" : "");
             return true;

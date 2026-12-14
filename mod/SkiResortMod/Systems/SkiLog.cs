@@ -46,6 +46,16 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The Game and Editor loads of this process so far.</summary>
+        public static int Loads
+        {
+            get
+            {
+                lock (s_Lock)
+                    return s_Load;
+            }
+        }
+
         /// <summary>True when <paramref name="text"/> names a problem state (s_ProblemWords, a state token of s_StateWords, or MISSING other
         /// than "MISSING: none").</summary>
         public static bool NamesProblem(string text)

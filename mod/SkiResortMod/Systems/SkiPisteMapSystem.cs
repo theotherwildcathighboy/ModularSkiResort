@@ -216,7 +216,7 @@ namespace SkiResortMod.Systems
                   .Append(" (last ").Append(LastDrawMs.ToString("F3", CultureInfo.InvariantCulture)).Append(" ms, max ")
                   .Append(MaxDrawMs.ToString("F3", CultureInfo.InvariantCulture)).Append("), hover slot ").Append(m_HoverSlot)
                   .Append(", width scale ").Append(m_LastWidthScale.ToString("F2", CultureInfo.InvariantCulture))
-                  .Append(" at the pivot (r50: run outline ").Append((Tuning.BaseWidthM * m_LastWidthScale).ToString("F2", CultureInfo.InvariantCulture))
+                  .Append(" at the pivot (run outline ").Append((Tuning.BaseWidthM * m_LastWidthScale).ToString("F2", CultureInfo.InvariantCulture))
                   .Append(" m, ").Append(m_OutlineSource).Append(")\n");
             }
             catch (Exception e)
@@ -310,7 +310,7 @@ namespace SkiResortMod.Systems
                          "paused included): color by difficulty (flat gray, green, blue, black and double black with a white " +
                          "edge, being rated faint white, cannot be rated amber), every run solid, faint off season (alpha x " +
                          $"{PisteMapRules.OffSeasonAlpha:0.00}), width BaseWidthM={Tuning.BaseWidthM:0} m × the line scale " +
-                         $"(r50: {PisteMapRules.TrailBorderFactor:0.##} vanilla district border wide per segment by its camera distance, cat tracks " +
+                         $"({PisteMapRules.TrailBorderFactor:0.##} vanilla district border wide per segment by its camera distance, cat tracks " +
                          $"{Tuning.CatTrackWidthM:0.0} m × at most {Tuning.CatTrackMaxScale:0.0}), the run " +
                          $"under the mouse in the hub's list HoverWidthFactor={Tuning.HoverWidthFactor:0}× wider; outlines cached " +
                          "(rebuilt on a ski-area change, a catalog revision, or every " +

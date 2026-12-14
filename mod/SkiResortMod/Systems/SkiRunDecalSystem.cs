@@ -216,6 +216,8 @@ namespace SkiResortMod.Systems
         private int m_ReassertLines;
         // True while a re-apply past the line cap runs: ApplyToMaterial counts its writes but logs nothing
         private bool m_ReassertQuiet;
+        // ApplyToMaterial's changed writes, one line per material without Measurement diagnostics (one line per write with them)
+        private readonly List<string> m_WriteNotes = new List<string>();
 
         protected override void OnCreate()
         {
@@ -462,7 +464,7 @@ namespace SkiResortMod.Systems
 
             Shader shader = material.shader;
             var sb = new StringBuilder(4096);
-            string head = $"Decal [probe] material '{material.name}' (instance {instanceId}) — T1 deliverable, values are PRE-mutation:";
+            string head = $"Decal [probe] material '{material.name}' (instance {instanceId}), values are PRE-mutation:";
             sb.AppendLine($"  shader '{shader.name}' | material renderQueue {material.renderQueue} | " +
                           $"shader renderQueue {shader.renderQueue} | passCount {material.passCount}");
 
@@ -520,6 +522,7 @@ namespace SkiResortMod.Systems
             Dictionary<string, ShaderPropertyType> props = CollectShaderProperties(material.shader);
             target.AppliedTextures.Clear();
             target.AppliedFloats.Clear();
+            m_WriteNotes.Clear();
 
             // 1) Our decal texture pair: the live material for immediacy, and the prefab's texture references via runtime TextureAssets.
             //    AreaBatchSystem re-derives batch material state from the prefab component, so a live-only swap perpetually loses to the
@@ -578,6 +581,11 @@ namespace SkiResortMod.Systems
                 rendered.m_Smoothness = Tuning.Smoothness;
 
             target.Applied = true;
+            if (m_WriteNotes.Count > 0)
+            {
+                Mod.Log.Info($"Decal: '{material.name}': {m_WriteNotes.Count} write(s): {string.Join(", ", m_WriteNotes)}");
+                m_WriteNotes.Clear();
+            }
         }
 
         private void LogActivationSummary()
@@ -661,7 +669,7 @@ namespace SkiResortMod.Systems
                     m_ReassertQuiet = !NextReassertLine(out string rebuiltCap);
                     if (!m_ReassertQuiet)
                         Mod.Log.Info($"Decal [reassert]: '{target.BatchMaterialName}' was rebuilt by " +
-                                     "the game — re-probing and re-applying (T8 path)" + rebuiltCap);
+                                     "the game — re-probing and re-applying" + rebuiltCap);
                     target.Material = found;
                     target.RebuildWarned = false;
                     ProbeIfNewInstance(found);
@@ -676,7 +684,7 @@ namespace SkiResortMod.Systems
                     m_ReassertQuiet = !NextReassertLine(out string driftCap);
                     if (!m_ReassertQuiet)
                         Mod.Log.Info($"Decal [reassert]: '{target.BatchMaterialName}' drifted ({drift}) — " +
-                                     "re-applying (T8 evidence: the game re-loaded prefab values over " +
+                                     "re-applying (the game re-loaded prefab values over " +
                                      "our live set)" + driftCap);
                     ApplyToMaterial(target);
                     m_ReassertQuiet = false;
@@ -749,9 +757,13 @@ namespace SkiResortMod.Systems
             if (old != texture)
             {
                 m_ChangedWrites++;
-                if (!m_ReassertQuiet)
+                if (m_ReassertQuiet)
+                    return true;   // counted, not logged
+                if (SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
                     Mod.Log.Info($"Decal: '{material.name}': {propertyName} <- '{texture.name}' " +
                              $"({texture.width}x{texture.height}), was '{(old != null ? old.name : "null")}'");
+                else
+                    m_WriteNotes.Add($"{propertyName} <- '{texture.name}'");
             }
             else
             {
@@ -780,9 +792,13 @@ namespace SkiResortMod.Systems
             if (!old.Equals(value))
             {
                 m_ChangedWrites++;
-                if (!m_ReassertQuiet)
+                if (m_ReassertQuiet)
+                    return true;   // counted, not logged
+                if (SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
                     Mod.Log.Info($"Decal: '{material.name}': {propertyName} {old:R} -> {value:R}" +
                              (mirrored ? " (+ prefab RenderedArea mirror)" : ""));
+                else
+                    m_WriteNotes.Add($"{propertyName} {old:R} -> {value:R}");
             }
             else
             {

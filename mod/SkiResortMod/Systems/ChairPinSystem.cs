@@ -1580,7 +1580,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"{nameof(ChairPinSystem)} [moving] cache rebuilt: {signature}" +
                              (enrolled > 0 ? $" ({enrolled} newly enrolled)" : string.Empty) +
                              $"; {rebuildMs:F1} ms, {boundsTagged} bounds tag(s), {carriedLoops.Count} loop(s) carried" +
-                             (seededChairs > 0 ? $"; {seededChairs} chair(s) start from where they stood (OD-7), closed up to the even pitch (the largest move {seedMovedM:F1} m)" : string.Empty) +
+                             (seededChairs > 0 ? $"; {seededChairs} chair(s) start from where they stood, closed up to the even pitch (the largest move {seedMovedM:F1} m)" : string.Empty) +
                              (evenLoops > 0 ? $"; {evenLoops} loop(s) re-spaced in order ({evenText} carriers; the largest move {evenMovedM:F1} m)" : string.Empty));
             }
             else if (evenLoops > 0)
@@ -1593,7 +1593,7 @@ namespace SkiResortMod.Systems
             // fresh closure or a load), so this is once per event, never per frame. Log only: the grid fallback above is unchanged.
             if (seedRefusals > 0)
             {
-                Mod.Log.Info($"{nameof(ChairPinSystem)} [moving] OD-7: {seedRefusals} loop(s) could not restart from " +
+                Mod.Log.Info($"{nameof(ChairPinSystem)} [moving] {seedRefusals} loop(s) could not restart from " +
                              "where their chairs stood and use the even spacing instead (each chair jumps once): " +
                              m_SeedRefusalText +
                              (seedRefusals > SeedRefusalLoopsLogged ? $"; … and {seedRefusals - SeedRefusalLoopsLogged} more loop(s)" : string.Empty) +
@@ -1989,7 +1989,7 @@ namespace SkiResortMod.Systems
                 SkiLog.Armed("ChairPinSystem [hold]", $"{nameof(ChairPinSystem)} [hold] power gate armed: a complete lift without power stops its chairs " +
                              $"where they stand and resumes from there (poll every {HoldPollFrames} frames and at each rebuild; " +
                              $"LiftServedRule.Carries; PowerGatesService={(LiftServedRule.PowerGatesService ? "true" : "false")}; " +
-                             "closed: its ski area has no open run, held one game hour — T13)");
+                             "closed: its ski area has no open run, held one game hour)");
             }
 
             // The census rows by station pair (either order), rebuilt on a census Revision change. A row's Base is the Base-role station

@@ -63,9 +63,10 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Disabled = m_Shown = false;
             m_Armed = mode == GameMode.Game;
-            Mod.Log.Info(m_Armed
-                ? SkiLog.ArmedLine("ResortLifts [marks]", "ResortLifts [marks]: ARMED — the plan sheet's lifts not built yet show while a lift tool or one of our stations is in hand")
-                : $"ResortLifts [marks]: NOT ARMED (mode {mode})");
+            if (m_Armed)
+                Mod.Log.Info(SkiLog.ArmedLine("ResortLifts [marks]", "ResortLifts [marks]: ARMED — the plan sheet's lifts not built yet show while a lift tool or one of our stations is in hand"));
+            else
+                SkiLogLine.NotArmed("ResortLifts [marks]", mode);
         }
 
         protected override void OnUpdate()

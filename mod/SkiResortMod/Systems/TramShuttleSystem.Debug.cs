@@ -21,7 +21,7 @@ namespace SkiResortMod.Systems
         /// <summary>The "Tram shuttle" foldout for ChairPinSystem's "Ski Resort" tab</summary>
         internal void AddDebugWidgets(List<DebugUI.Widget> into)
         {
-            var foldout = new DebugUI.Foldout { displayName = "Tram shuttle (Phase C)", opened = false };
+            var foldout = new DebugUI.Foldout { displayName = "Tram shuttle", opened = false };
             foldout.children.Add(TramVal("Mode", () => MovingShuttles ? "moving" : "off (every cabin parked)"));
             foldout.children.Add(TramVal("Armed / disabled / last exit", () => $"{IsArmed} / {m_Disabled} / {m_LastExit}"));
             foldout.children.Add(TramVal("Last error", () => m_LastError == null ? "-" : FirstLineOf(m_LastError)));

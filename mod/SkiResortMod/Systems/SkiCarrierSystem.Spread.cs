@@ -65,6 +65,10 @@ namespace SkiResortMod.Systems
         private string m_FeedLine;
         private int m_FeedLodgeRev = int.MinValue;
         private RunGraph m_FeedGraph;
+        // frames the "Skiers [lifts]" line has waited for the hub's lift names (0: not waiting); it asks again every FeedNameRetryFrames
+        private int m_FeedWaitFrames;
+        private const int FeedNameRetryFrames = 64;
+        private const int FeedNameWaitFrames = 1800;
         private readonly List<float2> m_LodgeSpots = new List<float2>();
 
         private void ForgetSpread()
@@ -83,6 +87,7 @@ namespace SkiResortMod.Systems
             m_FeedLine = null;
             m_FeedLodgeRev = int.MinValue;
             m_FeedGraph = null;
+            m_FeedWaitFrames = 0;
             m_FeedByBase.Clear();
         }
 
@@ -367,13 +372,15 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>"Skiers [lifts]" when the graph or the lodges seen changed and the text did: every lift fed by a lodge, reached by
-        /// skiing, or unfed with its reason and the nearest lodge seen. Main thread, after UpdateGraph.</summary>
+        /// skiing, or unfed with its reason and the nearest lodge seen. No line without lifts; one line per load once the lifts have their
+        /// names (SkiLogLine.WaitForNames). Main thread, after UpdateGraph.</summary>
         private void MaybeLogLiftFeed()
         {
             if (m_LiftGraph == null || m_Graph == null)
                 return;
             int rev = m_Riders.LodgeFeedRevision;
-            if (rev == m_FeedLodgeRev && ReferenceEquals(m_FeedGraph, m_Graph))
+            if (rev == m_FeedLodgeRev && ReferenceEquals(m_FeedGraph, m_Graph) &&
+                (m_FeedWaitFrames == 0 || ++m_FeedWaitFrames % FeedNameRetryFrames != 0))
                 return;
             m_FeedLodgeRev = rev;
             m_FeedGraph = m_Graph;
@@ -389,9 +396,11 @@ namespace SkiResortMod.Systems
             var lodge = new List<string>();
             var skiing = new List<string>();
             var unfed = new List<string>();
+            bool named = true;
             for (int l = 0; l < n && l < feed.Length; l++)
             {
                 string name = LiftNameOf(m_GraphLiftBase[l]);
+                named &= name[0] == '\'';
                 if (feed[l] == LiftFeed.Lodge)
                     lodge.Add(name);
                 else if (feed[l] == LiftFeed.Skiing)
@@ -401,6 +410,17 @@ namespace SkiResortMod.Systems
             }
             string line = $"{n} lifts: fed by a lodge: {Names(lodge)}; reached by skiing: {Names(skiing)}; " +
                           (unfed.Count > 0 ? $"unfed, no riders expected: {string.Join(", ", unfed)}" : "every lift is fed");
+            switch (SkiLogLine.WaitForNames(n, named, m_FeedWaitFrames, FeedNameWaitFrames))
+            {
+                case SkiLogLine.NamedLine.Skip:
+                    m_FeedWaitFrames = 0;
+                    m_FeedLine = null;
+                    return;
+                case SkiLogLine.NamedLine.Wait:
+                    m_FeedWaitFrames = math.max(m_FeedWaitFrames, 1);
+                    return;
+            }
+            m_FeedWaitFrames = 0;
             if (line == m_FeedLine)
                 return;
             m_FeedLine = line;

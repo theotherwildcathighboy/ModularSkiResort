@@ -86,7 +86,7 @@ namespace SkiResortMod.Systems
                              $"(heights by node elevation, positions along straight lines, the engine's node count); setting Plan lift towers = " +
                              $"{(Mod.Settings?.LiftTowerPlanner ?? true ? "on" : "OFF")}");
             else
-                Mod.Log.Info($"Towers [fit]: NOT ARMED (mode {mode})");
+                SkiLogLine.NotArmed("Towers [fit]", mode);
         }
 
         /// <summary>The twin heads the planner may place this load (LiftTowerPlanConstants.TwinFilter): the twin prefabs the game has
@@ -479,7 +479,7 @@ namespace SkiResortMod.Systems
             }
 
             string cutNote = cutAt.Count > 0
-                ? $"; own cut: ground at {cutAt.Count} sample spot(s) taken from beside this line's own trench (T127)"
+                ? $"; own cut: ground at {cutAt.Count} sample spot(s) taken from beside this line's own trench"
                 : string.Empty;
             if (sunk > 0)
                 cutNote += $"; {sunk} built tower(s) stand up to {F(sunkMax, "F2")} m over the ground now under them (our own cut sank it): judged at their feet (FIX-LIST 57)";

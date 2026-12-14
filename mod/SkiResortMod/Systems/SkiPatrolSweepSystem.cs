@@ -1453,9 +1453,9 @@ namespace SkiResortMod.Systems
                 (double.IsNaN(area.NeedHour) ? "no lift needs an earlier call for a called-in patroller" :
                     $"a called-in patroller of lift {Name(area.NeedLift)} (move to the line {area.NeedWalkM:F0} m, {PatrolSweepRules.MoveHours(area.NeedWalkM):0.0} h) " +
                     $"needs a call by {HourText(area.NeedHour)}") +
-                $" (the r47 lead alone: {HourText(area.BaseCallHour)}); the trips call at {HourText(area.TripCallHour)}" +
+                $" (the lead alone: {HourText(area.BaseCallHour)}); the trips call at {HourText(area.TripCallHour)}" +
                 (area.CallHour < area.ShiftRosterHour - 1e-6
-                    ? $", the roster at {HourText(area.CallHour)}: the walker roster: callers from home are called for their walk from then (the pick and the on-duty sends keep r57's roster " +
+                    ? $", the roster at {HourText(area.CallHour)}: the walker roster: callers from home are called for their walk from then (the pick and the on-duty sends keep the shift roster " +
                       $"{HourText(area.ShiftRosterHour)}, the day shift's earliest end {HourText(area.DayShiftEndHour)}; its on-duty staff stay for the sweep);"
                     : area.CallHour < area.TripCallHour - 1e-6
                     ? $", the roster at {HourText(area.CallHour)}: before the day shift's earliest end {HourText(area.DayShiftEndHour)} (its on-duty staff stay for the sweep);"

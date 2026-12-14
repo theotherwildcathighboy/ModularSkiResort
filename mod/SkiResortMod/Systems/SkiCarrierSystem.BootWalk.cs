@@ -1302,7 +1302,7 @@ namespace SkiResortMod.Systems
             $"boot walks {m_WalkStarted} to a line ({m_WalkLine} arrived, {m_WalkReleased} released), {m_WalkHome} home ({m_WalkHomeDone} done), " +
             $"refused {m_WalkCap} cap / {m_WalkPassCap} per frame / {m_WalkFar} far / {m_WalkNoRoute} no route / {m_WalkLate} late; routes {m_WalkRoutes} " +
             $"({m_WalkDetours} detours, {m_WalkCrossings} road crossings, {m_WalkRoutesBlocked} blocked, {m_WalkRoutesDeferred} asks past the " +
-            $"{BootWalkRules.RouteBuildsPerFrame} build(s) per frame budget; {m_WalkRouteSteps} build steps of at most {BootWalkRules.RouteStepMs.ToString("0.0#", System.Globalization.CultureInfo.InvariantCulture)} ms, " +
+            $"frame's build budget; {m_WalkRouteSteps} build steps (each within the frame's route time), " +
             $"{m_WalkRouteStepsMax} the most for one build; leg tests {m_WalkRouteLegs} run, {m_WalkRouteLegHits} answered from the build's memo); " +
             $"{m_WalkStaggered} starts waited for the door";
     }

@@ -403,14 +403,15 @@ namespace SkiResortMod.Systems
             foreach (RunEntry run in m_RunList)
                 if (EndOf(run) == RunEnd.Nowhere && nowhere.Count < 12)
                     nowhere.Add("\"" + run.Name + "\"");
-            string line = $"{g.Ends} run ends from {m_RunList.Count} runs and {m_GraphLifts.Count} lifts: {g.ToLift} at a lift, {g.ToRun} onto another run, " +
+            // the counts without their zero clauses (the head stays)
+            string line = SkiLogLine.Compact($"{g.Ends} run ends from {m_RunList.Count} runs and {m_GraphLifts.Count} lifts", $"; {g.ToLift} at a lift, {g.ToRun} onto another run, " +
                           $"{g.RunOut} by a run-out to a lift, {g.Nowhere} lead nowhere; {SkiRunGraphRules.LiftShare(g):P0} lead back to a lift; " +
                           $"{m_GraphReachable} of {m_GraphSpines.Count} spines reachable from a lift top" +
                           (m_LiftGraph != null
                               ? $"; lift tops: {m_LiftGraph.TopRun} with a run, {m_LiftGraph.TopLift} only to another lift's line, {m_LiftGraph.TopNowhere} " +
                                 $"lead nowhere; {m_LiftGraph.LinkCount} top transfers"
                               : "") +
-                          (nowhere.Count > 0 ? $"; runs whose end leads nowhere (skiers go home there): {string.Join(", ", nowhere)}" : "");
+                          (nowhere.Count > 0 ? $"; runs whose end leads nowhere (skiers go home there): {string.Join(", ", nowhere)}" : ""));
             if (line == m_GraphLine)
                 return;
             m_GraphLine = line;
