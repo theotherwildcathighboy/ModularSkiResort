@@ -4,30 +4,31 @@ The lift running charge works as follows:
 
 - Every lift census row bills `SkiMoneyRules.LiftRate` per month (the lift type's two rates, `SkiCatalog.LiftByIndex(row Type)`, else the
   fixed-grip row).
-- The charge accrues like the run upkeep and debits from PlayerMoney.
+- The charge accrues on `AccrualMeter` (the run upkeep's meter too) and debits from PlayerMoney.
 - The ledger books each lift's share under its ski area.
 
 ## Rate and power
 
-The charge is full when the lift is complete. It is reduced to 25 % (`LiftClosedRule.NoOpenRunShare`) in two cases:
+The charge is full when the lift is complete and can run. It is reduced to 25 % (`SkiMoneyRules.LiftChargeBillingOf`, precedence in this
+order) in three cases:
 
 - The lift is unfinished (any census state but Complete, lone stations included).
-- The lift is complete, its ski area has no counted run, and the lift is held for it (NoOpenRun, `LiftClosedRule.AreaOpenForBilling`).
+- The lift is complete and has had no power past the debounce (NoPower, `LiftClosedRule.NoPowerHeld`): it cannot run. A blip shorter
+  than the debounce keeps the full rate.
+- The lift is complete, its ski area has no counted run, and the lift is held for it (NoOpenRun, `LiftClosedRule.AreaOpenForBilling`,
+  `LiftClosedRule.NoOpenRunShare`).
 
 r117 (owner decision on REPORT D2): a lift that runs while its area has no counted run bills in full. That is the summer tram
 (DECISIONS 374, 50 % before). A Loop lift also bills in full until the published closed state follows the run count (`LiftClosedRule.Step`,
 at most one game hour). The night hold (`LiftHoursRules.OutOfHours` and `Rests`) is no billing input. Within a season day, a lift held for
 the night bills in full, as before.
 
-Power does not change the bill (`SkiMoneyRules.LiftUpkeepBillingOf` has no power input). An unpowered complete lift bills in full. The
-real power stays in these places:
+The raw power read (before the debounce) stays in these places:
 
 - LiftCharge.Powered.
 - The Operating count (complete && powered). The ticket gate line and the DUMP print it. It does not feed the gate.
 - The `Lifts [state]` "no power" word.
 - The power poll.
-
-LiftBilling.NoPower stays in the enum and the state switch, unreachable from here.
 
 Power read: `LiftServedRule.IsPowered(LiftCensusSystem.ReadLiftPower(base station))`. It reads the base station's electricity warning flags
 with the game's 2-dispatch debounce (DispatchElectricitySystem.cs:126-158). The score, the served rule and the hub all use this one reader
@@ -60,17 +61,19 @@ before it bills. So a run that closes or opens bills from the next pass. The tra
 
 ## Billing
 
-Billing follows the run-upkeep pattern (`SkiRunUpkeepSystem`):
+Billing runs on `AccrualMeter`, the one meter of the lift charge and the run upkeep (tests/ResortBatch AccrualMeterTests holds the golden
+year against both legacy copies):
 
-- The system gates itself every Tuning.ChargeIntervalFrames elapsed sim frames (SimulationSystem.frameIndex, wrap-safe uint).
+- The meter gates itself every AccrualMeter.IntervalFrames (1,024) elapsed sim frames (SimulationSystem.frameIndex, wrap-safe uint).
 - Accrual: `SkiMoneyRules.Accrue` (carry += rate x elapsed / month, with month = TimeSystem.kTicksPerDay x daysPerYear / 12, TimeSystem.cs:18).
-- Debit: PlayerMoney.Subtract on the City entity (PlayerMoney.cs:38-41, clamped +-2e9).
+  A rate that is NaN or infinite idles the meter (it would poison the carry for the rest of the load).
+- Debit: PlayerMoney.Subtract on the City entity (PlayerMoney.cs:38-41, clamped +-2e9). Without PlayerMoney the debit stays in the carry.
 
 Each ski area's exact AccruedShare goes into the ledger. The shares sum to what accrued, not to the floored debit. The difference is the
 carry, < 1 credit. Nothing is owed for the time before a load. The carry is separate from the run upkeep's carry. The Economy panel does
 not show the charge (closed enums, BudgetUISystem.cs:61-66). The hub says so.
 
-Reduced precedence: Unfinished, then NoOpenRun. `SkiMoneyRules.LiftAreaRunOpen` false = linked, the area's score released and 0 runs
+Reduced precedence: Unfinished, then NoPower, then NoOpenRun. `SkiMoneyRules.LiftAreaRunOpen` false = linked, the area's score released and 0 runs
 counted. A lift bills full in these cases: not linked, no score yet, or the first score after a load.
 
 ## Phase
@@ -90,8 +93,8 @@ measures `Lifts [cost]` once per load, after Tuning.CostPasses charge passes who
 ## Logs
 
 - created. ARMED (every type's rate).
-- `Lifts [charge]` when the rounded rate changes, else every Tuning.LogEveryNthCharge-th pass. It logs through a LogWindow as
-  `SkiRunUpkeepSystem.Charge`, with the full / reduced count per type.
+- `Lifts [charge]` when the rounded rate changes, else every 32nd billed pass (AccrualMeter.Billed). It folds through the meter's
+  LogWindow (AccrualMeter.LogWindowS), with the full / reduced count per type.
 - `Lifts [state]`: the first snapshot of a load lists every lift plain, at most Tuning.StateLinesPerPass + "and N more". Later changes go
   through m_StateLog, a 10 s LogWindow. The reason: a brownout can flip a base station's warning every 384 frames.
 - `Lifts [idle]` per reason transition. The no-PlayerMoney WARN once per load. `Lifts [cost]` once.
