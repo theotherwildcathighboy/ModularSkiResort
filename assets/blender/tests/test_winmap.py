@@ -1,5 +1,5 @@
 """
-test_winmap - r165 lit-window tiles (cs2_winmap.py): the field rule, the atlas classes and the night-window atlas gate.
+test_winmap - lit-window tiles (cs2_winmap.py): the field rule, the atlas classes and the night-window atlas gate.
 Pure numpy, no build: seconds.
 
     blender --background --factory-startup --python-exit-code 1 --python tests\\test_winmap.py
@@ -14,9 +14,14 @@ Gates:
       measured.
   W4  the classes are well formed: every tile 0-15 sits in at most one of COLD / WARM per atlas; CommercialLow is
       order-free warm (no cold tile), CommercialHigh and Default are not.
-  W5  night-window atlas gate: a Grand Lodge (SkiLodgeSwankyBottom*) or tram station (SkiTram*Station*) `_Win` asset
-      under assets/import must use an atlas without cold tiles, unless it is one of the names that existed before r165
-      (SHIPPED_COLD). Room order cannot be steered reliably (see cs2_winmap), so the atlas is the lever.
+  W5  hotel-room atlas gate: a Grand Lodge (SkiLodgeSwankyBottom*) `_Win` asset under assets/import has hotel rooms on
+      its upper floors and uses the HOTEL_KEYWORDS atlas (ResidentialLow: lamp-lit bedrooms, one cold tile), unless it is
+      one of the older names (LODGE_EXCEPTIONS). Vanilla hotels (EU / NA_CommercialHotel01, GrandHotel01) use the Default
+      atlas with Office decoration (their `_Win` surfaces reference the Default atlas CID), but Default has five cold tiles
+      of sixteen, so a lodge takes ResidentialLow. Room order cannot be steered reliably (see cs2_winmap): the atlas is
+      the lever.
+  W6  tram stations have no interior rooms: a tram base or top station (SkiTram*Station*) manifest under assets/import
+      lists no `_Win` file, unless it is one of the older names (TRAM_ROOM_EXCEPTIONS); the panes are dark glazing.
 Exit 1 on any failure (summary line); one PASS line otherwise.
 """
 
@@ -35,13 +40,17 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 IMPORT_ROOT = os.path.join(REPO, "assets", "import")
 FAILS = []
 
-# The Grand Lodge and tram `_Win` assets that existed before r165 (their atlases have cold tiles; r161 N / F are the
-# unreleased candidates the r165 rebuild replaces with CommercialLow O / G).
-SHIPPED_COLD = frozenset(
-    [f"SkiLodgeSwankyBottomCommercialHigh{x}" for x in "KLMN"]
-    + [f"SkiTramBaseStation{x}" for x in "ABCDEF"]
-    + [f"SkiTramTopStation{x}" for x in "ABCD"])
-GATED_PREFIXES = ("SkiLodgeSwankyBottom", "SkiTramBaseStation", "SkiTramTopStation")
+# Grand Lodge `_Win` assets older than the hotel-room rule: CommercialLow B / X and CommercialHigh K-N (shipped or earlier
+# candidates) and the CommercialLow candidate O (superseded by the hotel-room rule before any import).
+LODGE_EXCEPTIONS = frozenset([f"SkiLodgeSwankyBottomCommercialHigh{x}" for x in "KLMN"]
+                             + [f"SkiLodgeSwankyBottomCommercialLow{x}" for x in "BXO"])
+HOTEL_LODGE_PREFIXES = ("SkiLodgeSwankyBottom",)
+HOTEL_KEYWORDS = ("ResidentialLow",)
+# Tram stations with interior rooms, older than the no-rooms rule (base A-F, top A-D, the CommercialLow candidate G).
+TRAM_ROOM_EXCEPTIONS = frozenset(
+    [f"SkiTramBaseStation{x}" for x in "ABCDEF"] + [f"SkiTramTopStation{x}" for x in "ABCD"]
+    + ["SkiTramBaseStationCommercialLowG"])
+TRAM_PREFIXES = ("SkiTramBaseStation", "SkiTramTopStation")
 
 # r165 probe readings: (keyword, room index, tile column, tile row from the atlas TOP). Room index = facade offset +
 # pane id; offsets A 0, B 25, C 50, D 75 (shots p-n-ch-g1-y180 / -y90 / -y0 / -y270, p-n-rh-hut-y180).
@@ -74,6 +83,7 @@ def w1():
         "SkiLodgeSwankyBottomCommercialLowO_LOD1_Win": "CommercialLow",
         "SkiTramBaseStationF_Win": "Default",
         "SkiTramBaseStationCommercialLowG_Win": "CommercialLow",
+        "SkiLodgeSwankyBottomResidentialLowP_Win": "ResidentialLow",
         "SkiSchoolCommercialLowX_Win": "CommercialLow",
         "OfficeResidentialHigh": "Office",
         "CommercialHighResidentialLow": "ResidentialLow",
@@ -142,34 +152,51 @@ def w4():
     check(W.is_cold("CommercialHigh", 10) and not W.is_cold("CommercialHigh", 6), "W4 is_cold CommercialHigh 10 / 6")
 
 
-def w5():
-    seen = 0
-    for root, _dirs, files in os.walk(IMPORT_ROOT):
-        if os.sep + "archive" in root:
+def manifests(prefixes, root=None):
+    """(name, manifest) of every manifest under assets/import (archive skipped) whose asset name starts with a prefix."""
+    for r, _dirs, files in os.walk(root or IMPORT_ROOT):
+        if os.sep + "archive" in r:
             continue
         for f in files:
-            if not f.endswith(".manifest.json"):
-                continue
-            name = f[:-len(".manifest.json")]
-            if not name.startswith(GATED_PREFIXES):
-                continue
-            with open(os.path.join(root, f), encoding="utf-8") as fh:
-                m = json.load(fh)
-            if not any(k.endswith("_Win.fbx") for k in (m.get("files") or {})):
-                continue
-            seen += 1
-            kw = W.keyword_of(name)
-            if name in SHIPPED_COLD:
-                continue
-            check(W.order_free_warm(kw), f"W5 {name}: `_Win` atlas {kw} has cold tiles {sorted(W.COLD_TILES[kw])}; "
-                                         f"use an order-free warm keyword (CommercialLow) or extend SHIPPED_COLD with a "
-                                         f"ledger entry")
-    check(seen >= 10, f"W5 only {seen} gated `_Win` manifests found under {IMPORT_ROOT}")
-    print(f"[W5] {seen} Grand Lodge / tram `_Win` manifests checked")
+            if f.endswith(".manifest.json") and f.startswith(prefixes):
+                with open(os.path.join(r, f), encoding="utf-8") as fh:
+                    yield f[:-len(".manifest.json")], json.load(fh)
+
+
+def win_files(m):
+    return sorted(k for k in (m.get("files") or {}) if k.endswith("_Win.fbx"))
+
+
+def w5(root=None):
+    seen = 0
+    for name, m in manifests(HOTEL_LODGE_PREFIXES, root):
+        if not win_files(m):
+            continue
+        seen += 1
+        if name in LODGE_EXCEPTIONS:
+            continue
+        kw = W.keyword_of(name)
+        check(kw in HOTEL_KEYWORDS, f"W5 {name}: `_Win` atlas {kw}; a lodge with hotel rooms uses {HOTEL_KEYWORDS} "
+                                    f"(or extend LODGE_EXCEPTIONS with a ledger entry)")
+    check(root is not None or seen >= 4, f"W5 only {seen} Grand Lodge `_Win` manifests found under {IMPORT_ROOT}")
+    print(f"[W5] {seen} Grand Lodge `_Win` manifests checked")
+    return seen
+
+
+def w6(root=None):
+    seen = 0
+    for name, m in manifests(TRAM_PREFIXES, root):
+        seen += 1
+        wins = win_files(m)
+        if wins and name not in TRAM_ROOM_EXCEPTIONS:
+            check(False, f"W6 {name}: a tram station has no interior rooms, but its manifest lists {wins}")
+    check(root is not None or seen >= 10, f"W6 only {seen} tram station manifests found under {IMPORT_ROOT}")
+    print(f"[W6] {seen} tram station manifests checked")
+    return seen
 
 
 def main():
-    for g in (w1, w2, w3, w4, w5):
+    for g in (w1, w2, w3, w4, w5, w6):
         try:
             g()
         except Exception:
@@ -178,7 +205,7 @@ def main():
     if FAILS:
         print(f"test_winmap: {len(FAILS)} FAIL")
         sys.exit(1)
-    print("test_winmap: PASS (W1-W5)")
+    print("test_winmap: PASS (W1-W6)")
 
 
 main()
