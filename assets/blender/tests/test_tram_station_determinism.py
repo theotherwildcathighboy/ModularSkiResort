@@ -910,8 +910,13 @@ def t3_t4_t5(work):
         A = ctl.shape[0]
         # Light albedo ships under every recolor mask (review minor 6): p95 0.78-0.82 (sRGB of the 0.604 linear slot albedo),
         # ControlMask R + G + B <= 1, A 0.
-        check(float(ctl[..., :3].sum(axis=-1).max()) <= 1.0 + 1e-3 and float(ctl[..., 3].max()) < 1e-3,
-              f"T3 {role}: ControlMask R + G + B <= 1, A 0")
+        # The sum uses the validator's byte rule (cs2_validate.validate_texture_set: 1e-3 + 2 x 0.5 / 255): Blender 5.3
+        # bakes blended texels on recolor edges (R = G = 0.5) that write as 128 + 128.
+        rgb = ctl[..., :3].sum(axis=-1)
+        rgb_lim = 1.0 + 1e-3 + 1.0 / 255.0
+        check(float(rgb.max()) <= rgb_lim and float(ctl[..., 3].max()) < 1e-3,
+              f"T3 {role}: ControlMask R + G + B max {float(rgb.max()):.6f} <= {rgb_lim:.6f} (1e-3 + one byte; "
+              f"{int((rgb > 1.0 + 1e-3).sum())} texels above 1.001), A max {float(ctl[..., 3].max()):.3g} < 1e-3")
         lum = bc[..., :3].mean(axis=-1)
         # Nitpick B2 (RE-PINNED for the RAMPS base only, build/nitpick-b2-tram-ramps.md): AO is multiplied into BaseColor, so
         # p95 needs >= 5 % of a slot's texels unoccluded. The base's slot 1 (steel) was at the edge (5.53 % at 0.80: p95

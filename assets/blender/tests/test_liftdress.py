@@ -102,9 +102,12 @@ OKS = [0]
 
 # K5 goldens: the fixture packed / baked by the PRE-PASS cs2_uv / cs2_bake (sha1 abd2d830 /
 # 0014cca1), derived with `-- --golden` and those modules preloaded (build report, K5).
+# The bake bytes depend on the Blender version (GOLDEN_BLENDER made them; the pre-pass modules bake the same
+# bytes on it). A new Blender version: re-derive with the pre-pass modules, never from the current ones.
 GOLDEN_PACK = "b57877191610be76"
-GOLDEN_BAKE = {"BaseColor": "88dd394eecf603f2", "Normal": "de7d8e24102f2c21", "MaskMap": "a03e38aeed8e012f",
-               "ControlMask": "3f08f5b10af8dea5"}
+GOLDEN_BLENDER = "5.3.0"
+GOLDEN_BAKE = {"BaseColor": "f35dfdf24369caaf", "Normal": "de7d8e24102f2c21", "MaskMap": "123a68a5c79a9877",
+               "ControlMask": "7fecd7262fdaa55c"}
 
 # measured on this build, with the design 2.1 figure in the comment (deviations: build report)
 EXPECTED_TRIS = {
@@ -879,7 +882,8 @@ def k5_identity(tmp):
             check("shared_faces" not in rep, f"K5 {tag}: report gained shared_faces")
     check(hs["plain"] == hs["none"] == hs["empty"], f"K5 bake bytes differ: {hs}")
     if all(GOLDEN_BAKE.values()):
-        check(hs["plain"] == GOLDEN_BAKE, f"K5 bake {hs['plain']} != pre-pass golden {GOLDEN_BAKE}")
+        check(hs["plain"] == GOLDEN_BAKE, f"K5 bake {hs['plain']} != pre-pass golden {GOLDEN_BAKE} (golden from Blender "
+                                          f"{GOLDEN_BLENDER}, this is {bpy.app.version_string})")
     else:
         check(False, "K5 GOLDEN_BAKE not recorded")
     print(f"K5 identity: pack {h0}, bake {hs['plain']}")

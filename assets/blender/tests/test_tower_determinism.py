@@ -51,7 +51,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import cs2_asset  # noqa: E402
 import lift_tower as LT  # noqa: E402
 
-LEGACY_FG8_PIER_FINISH = "bdb614deb3a732e1b350258ffb7858613d26fb78"   # recorded pre-port
+# The hash depends on the Blender version (the counts do not): LEGACY_FG8_BLENDER made it, and the lift_tower.py
+# that first recorded the hash builds the same mesh on it. A new Blender version: re-record with that code.
+LEGACY_FG8_BLENDER = "5.3.0"
+LEGACY_FG8_PIER_FINISH = "1256ee1972d4404b87637a99988bf1cc110fd5de"
 LEGACY_FG8_COUNTS = (1332, 1137, 2370)
 
 
@@ -162,7 +165,8 @@ def main():
     legacy_ok = lh == LEGACY_FG8_PIER_FINISH and lc == LEGACY_FG8_COUNTS
     ok = ok and legacy_ok
     print(f"[det] legacy build_tower(8.0, finish, pier): {lh[:12]} {lc} vs recorded "
-          f"{LEGACY_FG8_PIER_FINISH[:12]} {LEGACY_FG8_COUNTS} -> {'SAME' if legacy_ok else 'DIFFERENT'}")
+          f"{LEGACY_FG8_PIER_FINISH[:12]} {LEGACY_FG8_COUNTS} -> {'SAME' if legacy_ok else 'DIFFERENT'}"
+          f"{'' if legacy_ok else f' (recorded on Blender {LEGACY_FG8_BLENDER}, this is {bpy.app.version_string})'}")
     if not ok:
         print("FAIL test_tower_determinism: builds differ (see [det] lines)")
         sys.exit(1)
