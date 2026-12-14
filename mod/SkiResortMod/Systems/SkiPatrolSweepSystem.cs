@@ -393,6 +393,12 @@ namespace SkiResortMod.Systems
                         ClearWait(area);   // the day's reset: a wait of the day before (a load after the closing) is not today's
                     continue;
                 }
+                if (phase == PatrolPhase.Sweep && !area.Called && area.Skip == null)
+                {
+                    // the area's first look is past its call time (a load after the call, a sign built after the closing): no call can follow
+                    SkipArea(area, $"first seen at {HourText(hour)}, after the closing at {HourText(close)}: the call time had passed; the patrol day is not saved");
+                    continue;
+                }
                 bool waiting = area.Step == CallStep.Send && !SendDue(area, hour);   // no lift's call due yet: no slice
                 if (area.Skip == null && area.Step != CallStep.Done && (area.Called || phase == PatrolPhase.Call) && !heavy && !waiting)
                 {
