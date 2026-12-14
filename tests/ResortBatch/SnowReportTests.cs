@@ -71,12 +71,12 @@ namespace ResortBatch
             Check(SnowReportRules.SeasonShownCm(0, 0) == 0, w, "nothing fell, bare ground: 0");
             Check(SnowReportRules.SeasonShownCm(40, -1) == 40, w, "depth unknown keeps what fell");
             Check(SnowReportRules.SeasonShownCm(-1, 100) == -1, w, "unknown snowfall stays unknown");
-            Check(Near(SnowReportRules.MapAddPerPrecipHourM, 0.6, 1e-6) && Near(SnowReportRules.CmPerPrecipHour, 60.0, 1e-4), w,
-                  "the season adds the map's own as-fallen rate (0.6 m per precipitation hour), not the kernel call site's 4.37 cm");
+            Check(Near(RunSnowRules.MapAddPerPrecipHourM, 0.35, 1e-6) && Near(SnowReportRules.CmPerPrecipHour, 35.0, 1e-4), w,
+                  "the season adds the map's own measured as-fallen rate (0.35 m per precipitation hour, open ground at sim speed 1), not the kernel call site's 4.37 cm");
         }
 
         /// <summary>A raw-map simulation of the measured Corwen year (fixtures/climate/CorwenMeasuredClimate.csv, 290 m over the climate's base:
-        /// the start zone): the map adds MapAddPerPrecipHourM x precipitation in every hour SkiDayRules.IsSnowHour holds (the report's own rule),
+        /// the start zone): the map adds RunSnowRules.MapAddPerPrecipHourM x precipitation in every hour SkiDayRules.IsSnowHour holds (the report's own rule),
         /// melts by RunSnowRules.PackMeltM above freezing and saturates at 8 m; the depth row settles it as SkiSnowReportSystem.Settle does.
         /// Every hour of the season (from October 1) the season total is at least the map's rise since the season began, and the season row
         /// never reads under the depth row. INFO: the February numbers on both bases.</summary>
@@ -117,7 +117,7 @@ namespace ResortBatch
                     rawAtStart = raw;   // the ground before the season's first hour
                 // the hour's add, as the report counts it (the hour's own sample), then the hour's melt in four steps
                 if (SkiDayRules.IsSnowHour(p[h], a[h], elevation, baseHeight, lapse, freezing) && p[h] > 0f)
-                    raw = Math.Min(RunSnowRules.SnowHeightScaleM, raw + SnowReportRules.MapAddPerPrecipHourM * p[h]);
+                    raw = Math.Min(RunSnowRules.SnowHeightScaleM, raw + RunSnowRules.MapAddPerPrecipHourM * p[h]);
                 for (int sub = 0; sub < 4; sub++)
                 {
                     float air = a[h] + (a[(h + 1) % 288] - a[h]) * sub / 4f - lapse * (elevation - baseHeight);
@@ -222,17 +222,54 @@ namespace ResortBatch
             Check(SnowReportRules.SeasonHours(10, 216, 288) == 83, w, "SeasonHours(10, 216, 288) != 83 (72 before the year start + 11)");
             Check(SnowReportRules.SeasonHours(215, 216, 288) == 288, w, "SeasonHours the hour before the start != 288 (a full year)");
             Check(SnowReportRules.SeasonHours(5, 0, 0) == 0, w, "SeasonHours with no hours != 0");
+            SectionSeasonStart();
+        }
+
+        /// <summary>The snow season starts with the gun season (two months before the climate's winter), not with the pass season
+        /// (July for a December winter): "counts from July 1" read wrong on a northern map. On the Lakeland year no hour from July through
+        /// September snows at any height up to 1,500 m over the base, so October 1 loses no snowfall there.</summary>
+        private static void SectionSeasonStart()
+        {
+            const string w = "SR-START";
+            Check(SnowReportRules.SeasonFirstMonthOf(11f / 12f) == 10, w, $"a December winter: October ({SnowReportRules.SeasonFirstMonthOf(11f / 12f)})");
+            Check(SnowReportRules.SeasonFirstMonthOf(5f / 12f) == 4, w, $"a June winter: April ({SnowReportRules.SeasonFirstMonthOf(5f / 12f)})");
+            Check(SnowReportRules.SeasonFirstMonthOf(0f) == 11, w, $"a January winter: November ({SnowReportRules.SeasonFirstMonthOf(0f)})");
+            Check(SnowReportRules.SeasonFirstMonthOf(1f + 11f / 12f) == 10 && SnowReportRules.SeasonFirstMonthOf(float.NaN) == 10, w,
+                  "the winter start wraps; not finite reads the December winter");
+            Check(SnowReportRules.SeasonFirstMonthOf(11f / 12f) != SkiMoneyRules.SeasonFirstMonthOf(11f / 12f), w,
+                  $"the snow season is not the pass season (pass season month {SkiMoneyRules.SeasonFirstMonthOf(11f / 12f)})");
+            string path = Path.Combine("tests", "ResortBatch", "fixtures", "climate", "ContinentalLakelandClimate.csv");
+            if (!Check(File.Exists(path), w, "fixture missing: " + path))
+                return;
+            var temp = new List<float>();
+            var precip = new List<float>();
+            foreach (string line in File.ReadAllLines(path))
+            {
+                string[] c = line.Split(',');
+                if (c.Length < 4 || !float.TryParse(c[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float t))
+                    continue;
+                temp.Add(t);
+                precip.Add(float.Parse(c[3], CultureInfo.InvariantCulture));
+            }
+            if (!Check(temp.Count == 288, w, $"the Lakeland year has 288 game hours ({temp.Count})"))
+                return;
+            int julyFirst = SnowReportRules.MonthStartHour(6, 12), octoberFirst = SnowReportRules.MonthStartHour(9, 12);
+            double lost = 0.0;
+            for (float e = 0f; e <= 1500f; e += 100f)
+                for (int h = julyFirst; h < octoberFirst; h++)
+                    lost += SnowReportRules.HourSnowCm(precip[h], temp[h], e, 0f, 0.01f, 0f);
+            Check(lost == 0.0, w, $"Lakeland, July through September, 0..1,500 m over the base: {lost:F1} cm of snow a July start would count");
         }
 
         private static void SectionHour()
         {
             const string w = "SR-2 hour";
             // Base height 0, lapse 0.01 °C per m (vanilla snowTemperatureHeightScale), freezing 0 °C.
-            Check(Near(SnowReportRules.HourSnowCm(1f, -5f, 1000f, 0f, 0.01f, 0f), 60.0, 1e-4), w, "precip 1, -15 °C: 60 cm");
+            Check(Near(SnowReportRules.HourSnowCm(1f, -5f, 1000f, 0f, 0.01f, 0f), 35.0, 1e-4), w, "precip 1, -15 °C: 35 cm");
             Check(SnowReportRules.HourSnowCm(0.05f, -5f, 1000f, 0f, 0.01f, 0f) == 0f, w, "precip 0.05 is under 0.1: no snow");
             Check(SnowReportRules.HourSnowCm(1f, 5f, 0f, 0f, 0.01f, 0f) == 0f, w, "5 °C at the base height: rain, no snow");
             // The same hour snows 600 m higher (5 - 6 = -1 °C): the elevation decides.
-            Check(Near(SnowReportRules.HourSnowCm(0.5f, 5f, 600f, 0f, 0.01f, 0f), 30.0, 1e-4), w, "5 °C ambient, 600 m: -1 °C, 0.5 x 60 cm");
+            Check(Near(SnowReportRules.HourSnowCm(0.5f, 5f, 600f, 0f, 0.01f, 0f), 17.5, 1e-4), w, "5 °C ambient, 600 m: -1 °C, 0.5 x 35 cm");
             Check(SnowReportRules.HourSnowCm(float.NaN, -5f, 0f, 0f, 0.01f, 0f) == 0f, w, "NaN precipitation: no snow");
         }
 
@@ -246,17 +283,17 @@ namespace ResortBatch
                 precip[h] = h < 24 ? 0.5f : 0f;
                 ambient[h] = -2f;
             }
-            // Hours 0..23 snow 0.5 each: 24 x 0.5 x 60 = 720 cm.
-            Check(Near(SnowReportRules.SnowfallCm(precip, ambient, 23, 24, 0f, 0f, 0.01f, 0f), 720.0, 1e-2), w, "24 h at hour 23 != 720");
-            // At hour 5 the window is hours 5..0 and 287..270: 6 x 0.5 x 60 = 180 cm.
-            Check(Near(SnowReportRules.SnowfallCm(precip, ambient, 5, 24, 0f, 0f, 0.01f, 0f), 180.0, 1e-2), w, "24 h at hour 5 != 180 (wrap)");
+            // Hours 0..23 snow 0.5 each: 24 x 0.5 x 35 = 420 cm.
+            Check(Near(SnowReportRules.SnowfallCm(precip, ambient, 23, 24, 0f, 0f, 0.01f, 0f), 420.0, 1e-2), w, "24 h at hour 23 != 420");
+            // At hour 5 the window is hours 5..0 and 287..270: 6 x 0.5 x 35 = 105 cm.
+            Check(Near(SnowReportRules.SnowfallCm(precip, ambient, 5, 24, 0f, 0f, 0.01f, 0f), 105.0, 1e-2), w, "24 h at hour 5 != 105 (wrap)");
             // A window longer than the year counts each hour once.
-            Check(Near(SnowReportRules.SnowfallCm(precip, ambient, 100, 1000, 0f, 0f, 0.01f, 0f), 720.0, 1e-2), w, "an over-long window != one year");
+            Check(Near(SnowReportRules.SnowfallCm(precip, ambient, 100, 1000, 0f, 0f, 0.01f, 0f), 420.0, 1e-2), w, "an over-long window != one year");
             // Too warm at 0 m with ambient +3 °C, snowing above 300 m: the summit gets it, the base does not.
             for (int h = 0; h < 288; h++)
                 ambient[h] = 3f;
             Check(SnowReportRules.SnowfallCm(precip, ambient, 23, 24, 100f, 0f, 0.01f, 0f) == 0f, w, "base at 100 m (+2 °C) != 0");
-            Check(Near(SnowReportRules.SnowfallCm(precip, ambient, 23, 24, 2000f, 0f, 0.01f, 0f), 720.0, 1e-2), w, "summit at 2,000 m != 720");
+            Check(Near(SnowReportRules.SnowfallCm(precip, ambient, 23, 24, 2000f, 0f, 0.01f, 0f), 420.0, 1e-2), w, "summit at 2,000 m != 420");
             Check(SnowReportRules.SnowfallCm(precip, ambient, 23, 24, float.NaN, 0f, 0.01f, 0f) == -1f, w, "NaN elevation != -1");
             Check(SnowReportRules.SnowfallCm(precip, new float[10], 23, 24, 0f, 0f, 0.01f, 0f) == -1f, w, "mismatched arrays != -1");
             Check(SnowReportRules.SnowfallCm(null, ambient, 23, 24, 0f, 0f, 0.01f, 0f) == -1f, w, "no samples != -1");

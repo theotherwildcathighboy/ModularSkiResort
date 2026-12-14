@@ -400,11 +400,14 @@ namespace SkiResortMod.Systems
                 if ((m.Flags[i] & TrailSnowRules.SegBare) != 0) bare++;
             }
             string bill = snow.TryUpkeep(e, out RunUpkeep u) ? FormattableString.Invariant($"bill {u.Total:F0} (grooming {u.Grooming:F0}, snowmaking {u.Snowmaking:F0}, lights {u.Lights:F0})") : "no bill";
+            // Made holds the guns' snow and the groomer's pack alike; a trail without guns has no gun state
+            RunFeatures f = m.Features;
+            string gun = f.Snowmaking ? m.TrailGun.ToString() : f.IsPiste && f.Groomed ? "none (groomer top-up)" : "none";
             return string.Format(CultureInfo.InvariantCulture,
-                "{0}: {1} seg, {2:F0} m, state {3}, share {4:P0}, worst band {5:P0}{6}, mean made {7:F2} m, natural {8:F2} m, min depth {9:F2} m, " +
-                "gun {10}, making {11}, icy {12}, bare {13}, {14}",
+                "{0}: {1} seg, {2:F0} m, state {3}, share {4:P0}, worst band {5:P0}{6}, mean pack (made and groomed) {7:F2} m, natural {8:F2} m, " +
+                "min depth {9:F2} m, gun {10}, building {11}, icy {12}, bare {13}, {14}",
                 SkiLog.Ent(e), m.Count, m.LengthM, m.State, m.Share, m.WorstBand, m.WorstIsBottom ? " (bottom)" : "", made / m.Count, nat / m.Count,
-                minD, m.TrailGun, making, icy, bare, bill);
+                minD, gun, making, icy, bare, bill);
         }
 
         // ------------------------------------------------------------------------------------------------------------ ribbon

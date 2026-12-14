@@ -5,10 +5,10 @@
 //   freezing). It adds precipitation x CmPerPrecipHour, the map's as-fallen add (the snow the depth row settles). Melt and drift do not
 //   subtract: the report counts what fell, as a resort's does. The 24-hour row shows that snow settled (SettledNewCm), the season row
 //   as fallen. Nothing is saved: a load rebuilds every total from the date.
-//   Windows: the last 24 game hours (current hour included), and the season from the first hour of the ski season's first month
-//   (SkiClimateCalendar.SeasonFirstMonth, the season-pass season) up to now, wrapping over the year start. No "7 days": a game day
-//   advances the calendar by a month (12 days a year), so seven days outlast any winter.
-// Pure file (System + SkiDayRules). tests/ResortBatch links it (SnowReportTests).
+//   Windows: the last 24 game hours (current hour included), and the season from the first hour of the snow season's first month
+//   (SeasonFirstMonthOf: the gun season's) up to now, wrapping over the year start. No "7 days": a game day advances the calendar by a
+//   month (12 days a year), so seven days outlast any winter.
+// Pure file (System, SkiDayRules, RunSnowRules, SnowGunPlumeRules). tests/ResortBatch links it (SnowReportTests).
 
 using System;
 
@@ -16,17 +16,25 @@ namespace SkiResortMod.Systems
 {
     public static class SnowReportRules
     {
-        /// <summary>The snow map's as-fallen add in m per game hour at precipitation 1: the field calibration the natural snow's settling and
-        /// the season sims use (Corwen's map reaches 7-8 m by February on about 12.5 precipitation hours; tests/TrailBatch SnowSettle,
-        /// NaturalBar, OpenTruth). The kernel's add form is compiled HLSL, so its C# call site alone (_AddMultiplier 1e-5 x _Timestep 0.2 per
-        /// dispatch, SnowSystem.cs:455-481, 1.6.2f1) does not give the rate: read literally it gives 4.37 cm, 14 times under the field.</summary>
-        public const float MapAddPerPrecipHourM = 0.6f;
-
-        /// <summary>Snow added by one game hour at precipitation 1, in cm (MapAddPerPrecipHourM).</summary>
-        public const float CmPerPrecipHour = MapAddPerPrecipHourM * 100f;
+        /// <summary>Snow added by one game hour at precipitation 1, in cm: the snow map's as-fallen add (RunSnowRules.MapAddPerPrecipHourM),
+        /// so the season row and the depth row read the same snow. The kernel's C# call site alone (_AddMultiplier 1e-5 x _Timestep 0.2 per
+        /// dispatch, SnowSystem.cs:455-481, 1.6.2f1) does not give the rate: the add form is compiled HLSL.</summary>
+        public const float CmPerPrecipHour = RunSnowRules.MapAddPerPrecipHourM * 100f;
 
         public const int HoursInWindow = 24;   // "last 24 hours"
         public const int MonthsPerYear = 12;
+
+        /// <summary>The snow season's first calendar month (1..12) for a climate winter starting at <paramref name="winterStart"/>
+        /// (normalized year, wraps): the gun season's first month, SnowGunPlumeRules.MonthsBeforeWinter before the winter (October for a
+        /// December winter, April for a June one). The pass season starts months earlier, in the warmest weeks, which a snow report never
+        /// names as its start. A value that is not finite reads the December winter.</summary>
+        public static int SeasonFirstMonthOf(float winterStart)
+        {
+            float w = float.IsNaN(winterStart) || float.IsInfinity(winterStart) ? 11f / MonthsPerYear : winterStart - (float)Math.Floor(winterStart);
+            int winterMonth0 = (int)Math.Round(w * MonthsPerYear, MidpointRounding.AwayFromZero) % MonthsPerYear;
+            int before = (int)Math.Round(SnowGunPlumeRules.MonthsBeforeWinter);
+            return ((winterMonth0 - before) % MonthsPerYear + MonthsPerYear) % MonthsPerYear + 1;
+        }
 
         /// <summary>The first hour key of calendar month <paramref name="month0"/> (0..11): the smallest h with SkiDayRules.MonthOfHour(h) ==
         /// month0, ceil(month0 x 24 x days / 12). Integer arithmetic.</summary>

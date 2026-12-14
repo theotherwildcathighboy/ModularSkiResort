@@ -54,7 +54,7 @@ namespace SkiResortMod.Systems
         public float[] RawNatural;     // runtime only: the grid's as-fallen depth at the last read (NaN = none this load); Natural is it settled
         public int[] GroomFrame, IceFrame, Flags, Aux;
         public RunSnowRules.PackGun[] Gun;               // per segment: Running = the trail's guns run AND this segment is under the stop depth
-        public RunSnowRules.PackGun TrailGun;            // the trail's one gun state (hysteresis on its mean pack), rebuilt at load
+        public RunSnowRules.PackGun TrailGun;            // the trail's one gun state (hysteresis on its mean pack), rebuilt at load; Stopped without guns
         public bool NaturalKnown;      // at least one grid read since the load
         public uint NaturalFrame;      // the snapshot frame of the last grid read (runtime only, never saved)
         // the trail
@@ -255,7 +255,7 @@ namespace SkiResortMod.Systems
                 sum += m.AreaM2[i] * math.min(m.Made[i], p.StopDepthM);
                 w += m.AreaM2[i];
             }
-            m.TrailGun = RunSnowRules.PackGunAfterLoad(p, w > 0.0 ? (float)(sum / w) : 0f);
+            m.TrailGun = m.Features.Snowmaking ? RunSnowRules.PackGunAfterLoad(p, w > 0.0 ? (float)(sum / w) : 0f) : RunSnowRules.PackGun.Stopped;
         }
 
         /// <summary>The buffer resampled to <paramref name="n"/> segments by arc length: each new segment reads the old ones at its own
@@ -409,9 +409,11 @@ namespace SkiResortMod.Systems
                 m.NaturalKnown = true;
                 m.NaturalFrame = e.SnapshotKnown ? e.SnapshotFrame : e.Frame;
             }
-            if (builds && coldW > 0.0)
-                m.TrailGun = gunKind ? RunSnowRules.NextPackGun(p, m.TrailGun, (float)(packSum / coldW))
-                                     : RunSnowRules.PackGun.Running;   // a groomed run has no gun state: the ramp runs while cold (as in 1.0.x)
+            if (gunKind && coldW > 0.0)
+                m.TrailGun = RunSnowRules.NextPackGun(p, m.TrailGun, (float)(packSum / coldW));
+            // A groomed trail without guns has no gun state (TrailGun stays Stopped): its groomer tops the pack up to GroomedTargetDepthM
+            // while cold, with no hysteresis. That top-up is pack built (SegMaking, MakingAreaM2: the ribbon's build look), not a gun.
+            bool building = gunKind ? m.TrailGun == RunSnowRules.PackGun.Running : builds;
             for (int i = 0; i < m.Count; i++)
             {
                 float air = AirAt(m, i, e);
@@ -419,7 +421,7 @@ namespace SkiResortMod.Systems
                 int flags = m.Flags[i] & ~SegMaking;
                 bool cold = air <= threshold;
                 // A segment whose own pack (natural snow included) is at the stop depth stops at once, whatever the trail's state
-                m.Gun[i] = m.TrailGun == RunSnowRules.PackGun.Running && math.max(made, m.GunNatural(i)) < p.StopDepthM - RunSnowRules.HalfQuantum * RunSnowRules.SnowHeightScaleM
+                m.Gun[i] = building && math.max(made, m.GunNatural(i)) < p.StopDepthM - RunSnowRules.HalfQuantum * RunSnowRules.SnowHeightScaleM
                     ? RunSnowRules.PackGun.Running : RunSnowRules.PackGun.Stopped;
                 if (available && cold)
                     m.ColdAreaM2 += m.AreaM2[i];

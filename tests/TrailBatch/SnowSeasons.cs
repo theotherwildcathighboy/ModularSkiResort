@@ -108,7 +108,7 @@ namespace TrailBatch
                 Check(false, "TB-R125-2", $"the Corwen year has 288 game hours ({temp.Count})");
                 return;
             }
-            const float addPerPrecipHourM = 0.6f, dt = 0.25f;
+            const float addPerPrecipHourM = RunSnowRules.MapAddPerPrecipHourM, dt = 0.25f;
             float ws = 11f / 12f, we = 14f / 12f;
             // a groomed snowmaking trail from the climate base up 300 m, 1 km, facing the sun; its twin facing north
             TrailSnowModel south = SnowLine(1000f, 30f, TrailRules.TrailGroomed, TrailRules.FlagSnowmaking, 300f, 300f);

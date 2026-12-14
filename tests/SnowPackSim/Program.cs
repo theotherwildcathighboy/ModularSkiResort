@@ -6,8 +6,8 @@
 // Model (every term is a stated assumption; the report lists them):
 // - Air: the climate's hourly curve at the map's base height (vanilla ClimatePrefab.m_Temperature, one key per game hour), linearly
 //   interpolated over 0.25 h substeps, lapsed by 0.01 C per meter (ClimateSystem.snowTemperatureHeightScale) at each cell's height.
-// - Vanilla snow on a cell: + AddPerPrecipHourM x precipitation per hour at or below 0 C (the add form is compiled HLSL: CALIBRATED,
-//   not measured), - melt x (T - 0) per hour above 0 C (the melt form: linear per the bridge r1d forced melt, the rate is the argument).
+// - Vanilla snow on a cell: + AddPerPrecipHourM x precipitation per hour at or below 0 C (the add form is compiled HLSL; the rate is
+//   RunSnowRules.MapAddPerPrecipHourM, measured), - melt x (T - 0) per hour above 0 C (the melt form: linear per the bridge r1d forced melt, the rate is the argument).
 // - A surface is CELLS cells evenly from BottomM to TopM above the base height (a run's texels down its fall line, a track's vertical).
 // - Open state: RunSnowRules.MeasuredShare / NextState over the cells (the share of cells at the bar).
 // - Year: 12 days of 24 h (TimeSettingsPrefab). The record starts at the season rollover (0.6) after one warm-up year.
@@ -368,13 +368,13 @@ namespace SnowPackSim
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
             if (args.Length < 2)
             {
-                Console.WriteLine("usage: SnowPackSim <climate csv dir> <out dir> [melt depth-term list (m^2/h/C), default 0.0425] [add m per precip-hour, default 0.35]");
+                Console.WriteLine("usage: SnowPackSim <climate csv dir> <out dir> [melt depth-term list (m^2/h/C), default 0.0425] [add m per precip-hour, default RunSnowRules.MapAddPerPrecipHourM]");
                 return 2;
             }
             string dir = args[0], outDir = args[1];
             Directory.CreateDirectory(outDir);
             var melts = args.Length > 2 ? args[2].Split(',') : new[] { "0.0425" };
-            s_AddPerPrecipHourM = args.Length > 3 ? float.Parse(args[3], CultureInfo.InvariantCulture) : 0.35f;
+            s_AddPerPrecipHourM = args.Length > 3 ? float.Parse(args[3], CultureInfo.InvariantCulture) : RunSnowRules.MapAddPerPrecipHourM;
             var summary = new StringBuilder();
             summary.AppendLine("Cells " + Cells + " from " + BottomM + " to " + TopM + " m above the base height, add " + s_AddPerPrecipHourM
                 + " m per precipitation-hour at or below 0 C, step " + Dt + " h, season from the 0.6 rollover, second year recorded, snow map melt "

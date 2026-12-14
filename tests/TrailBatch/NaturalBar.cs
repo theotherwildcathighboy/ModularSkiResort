@@ -137,7 +137,7 @@ namespace TrailBatch
         }
 
         private static YearRun R129Year(List<float> temp, List<float> precip, byte kind, int flags, float top, float drop, bool checkGunStop = false,
-            float addPerPrecipHourM = 0.6f)
+            float addPerPrecipHourM = RunSnowRules.MapAddPerPrecipHourM)
         {
             const float dt = 0.25f;
             float ws = 11f / 12f, we = 14f / 12f;
@@ -217,19 +217,18 @@ namespace TrailBatch
                 return;
             }
             string Mon(int h) => h < 0 ? "never" : $"h {h} (month {h / 24 + 1})";
-            // natural trails 1 km long with 200 m of drop at heights over the climate's base, at two snow-map add rates: 0.35 m per
-            // precipitation hour (tests/SnowPackSim's default, the rate at which mild-map natural trails never opened) and 0.6 (Corwen's
-            // field calibration, TB-ST4). Both are calibrations, not measurements (the add form is compiled HLSL).
+            // natural trails 1 km long with 200 m of drop at heights over the climate's base, at two snow-map add rates: the measured one
+            // (RunSnowRules.MapAddPerPrecipHourM, 0.35 m per precipitation hour) and 0.6, a wetter map's sensitivity
             YearRun chosen = null;
             bool neverWorse = true, finite = true;
             int bad = 0;
-            foreach (float add in new[] { 0.35f, 0.6f })
+            foreach (float add in new[] { RunSnowRules.MapAddPerPrecipHourM, 0.6f })
                 foreach (float top in new[] { 300f, 500f, 700f, 900f })
                 {
                     YearRun y = R129Year(temp, precip, TrailRules.TrailNatural, 0, top, 200f, false, add);
                     Console.WriteLine($"INFO  TB-NB2 ContinentalMountainVillage, add {add:F2} m per precipitation hour, natural trail +{top - 200f:0}..+{top:0} m: " +
                                       $"peak {y.PeakM:F2} m settled, open {y.OpenH:F0} h on 20 in (3 ft: {y.OpenOldH:F0} h), first opening {Mon(y.FirstOpen)}");
-                    if (add == 0.35f && top == 700f)
+                    if (add == RunSnowRules.MapAddPerPrecipHourM && top == 700f)
                         chosen = y;
                     neverWorse &= y.OpenH >= y.OpenOldH;
                     finite &= y.Finite;

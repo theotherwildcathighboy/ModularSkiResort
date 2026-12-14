@@ -32,7 +32,7 @@ namespace TrailSpikes
         private static readonly double BaseOffsetM = EnvD("S0_BASE_M", 500.0);
         private const float Dt = 0.25f;
         private const int HoursPerYear = 288;
-        private const float AddPerPrecipHourM = 0.35f;
+        private const float AddPerPrecipHourM = RunSnowRules.MapAddPerPrecipHourM;
         private const float LapsePerM = 0.01f;
 
         private static double EnvD(string name, double dflt) =>

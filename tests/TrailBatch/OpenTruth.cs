@@ -78,7 +78,7 @@ namespace TrailBatch
                 Check(false, "TB-R132-2", $"the Corwen year has 288 game hours ({temp.Count})");
                 return;
             }
-            const float addPerPrecipHourM = 0.6f, dt = 0.25f;
+            const float addPerPrecipHourM = RunSnowRules.MapAddPerPrecipHourM, dt = 0.25f;
             float ws = 11f / 12f, we = 14f / 12f;
             string[] names = { "low south", "south", "north", "high north", "cat track", "summit cat track" };
             TrailSnowModel[] t5 =

@@ -114,6 +114,7 @@ namespace TrailBatch
             ProbeGateTests();   // TB-R146: one lightProbeUsage write, in SetupSnowRenderer (ProbeGate.cs)
             RatingShownTests();   // TB-R151: the draw tooltip and the built trail show one rating (RatingShown.cs)
             SummerClearTests();   // TB-R155: the bridge summer op clears the trails' snow (SummerClear.cs)
+            GroomerTopUpTests();   // TB-GT: a groomed trail without guns has no gun state (GroomerTopUp.cs)
             RingCostTests();   // TB-R155e-g: the draw readout rates the ring on a settled stroke (SummerClear.cs)
             PlannedOutlineTests();   // TB-R155h: an old run with a plan draws as its trails on the piste map (SummerClear.cs)
             TrailLotTests();   // TB-LOT: the trail tool warns when a stroke crosses a resort building lot (TrailLot.cs)

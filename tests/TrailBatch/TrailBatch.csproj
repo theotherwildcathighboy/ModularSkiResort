@@ -54,6 +54,7 @@
     <Compile Include="ProbeGate.cs" />
     <Compile Include="RatingShown.cs" />
     <Compile Include="SummerClear.cs" />
+    <Compile Include="GroomerTopUp.cs" />
     <!-- r163 F3: the trail tool's lot warning (TB-LOT*) -->
     <Compile Include="TrailLot.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailLotRules.cs" Link="TrailLotRules.cs" />
