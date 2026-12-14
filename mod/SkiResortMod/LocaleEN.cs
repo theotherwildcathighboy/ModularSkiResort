@@ -1255,6 +1255,10 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TRAIL_CLOSED_TIP", "Skiers do not enter it. Saved with the city." },
                 { "SkiResort.Hub.TRAIL_PROPS[Spacing]", "To change how many stand along the edges, set Guns and lights along trails in Options." },
                 { "SkiResort.Hub.TRAIL_EDIT", "Edit" },
+                { "SkiResort.Hub.TRAIL_JOIN_END", "Join loose end" },
+                { "SkiResort.Hub.TRAIL_JOIN_END_TIP", "Bends the loose end onto that trail. Free." },
+                { "SkiResort.Hub.TRAIL_JOIN_END[Top]", "Its top stops short of {NAME}." },
+                { "SkiResort.Hub.TRAIL_JOIN_END[Bottom]", "Its bottom stops short of {NAME}." },
                 { "SkiResort.Hub.TRAIL_DELETE", "Delete this trail" },
                 { "SkiResort.Hub.TRAIL_DELETE_TIP", "Everything it paid is refunded." },
                 { "SkiResort.Hub.TRAIL_DELETE_CONFIRM", "Click again to delete this trail." },
@@ -1406,6 +1410,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SNOW_REPORT[Season]", "Season snowfall" },
                 { "SkiResort.Hub.SNOW_REPORT[NotMeasured]", "Snow depth is not measured yet." },
                 { "SkiResort.Hub.SNOW_REPORT[NoRuns]", "No trails yet." },
+                { "SkiResort.Hub.SNOW_REPORT[StakeIn]", "in" },
+                { "SkiResort.Hub.SNOW_REPORT[StakeCm]", "cm" },
                 // The merge card and the Overview's merged buildings fold.
                 { "SkiResort.Hub.MERGE_CARD[Title]", "Merge into a ski area" },
                 { "SkiResort.Hub.MERGE_CARD[Tip]", "Merge fee: tier price less the building's cost. Monthly fee: tier upkeep less its own, only near the trails and lifts (straight line)." },
@@ -1580,6 +1586,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_TIP[LiftNoRiders]", "Skiers come to a lift from a lodge near its base or down a trail that ends there. Without riders it still costs its upkeep." },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftLongLine]", "The line holds more skiers than a quarter of the lift's hourly capacity." },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftLongLine.Lever]", "To shorten the line, add a lift beside it." },
+                { "SkiResort.Hub.PROBLEM_TIP[TrailLooseEnd]", "Skiers change trails only where the trails meet." },
+                { "SkiResort.Hub.PROBLEM_TIP[TrailLooseEnd.Lever]", "To connect them, use Join loose end on the trail." },
                 { "SkiResort.Hub.PROBLEM_TIP[RunsUnrateable]", "The outline is too large or too thin, or has no terrain under it. These trails add only a few points each." },
                 { "SkiResort.Hub.PROBLEM_TIP[RunsRating]", "Trails are rated one at a time. A new trail adds 0 until rated. A reshaped trail keeps its last rating." },
                 { "SkiResort.Hub.PROBLEM_TIP[FreeLodges]", "They are out of range of every Welcome Sign, so they add nothing to any ski area." },
@@ -2169,6 +2177,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM[LiftNoRidersWay]", "{NAME}: no skiers reach it" },
                 { "SkiResort.Hub.PROBLEM[LiftNoRidersUnfed]", "{NAME}: reached only from lifts without riders" },
                 { "SkiResort.Hub.PROBLEM[LiftLongLine]", "{NAME}: {N} in line" },
+                { "SkiResort.Hub.PROBLEM[TrailLooseEndTop]", "{NAME}: its top stops short of {HOST}" },
+                { "SkiResort.Hub.PROBLEM[TrailLooseEndBottom]", "{NAME}: its bottom stops short of {HOST}" },
                 // C# HubProblemCode MixedLiftTypes and SummitLodgeNotLiftServed.
                 { "SkiResort.Hub.PROBLEM[MixedLiftTypes]", "{NAME} mixes lift types" },
                 // C# HubProblemCode LiftBend: {DEG} = the bend, one decimal, rounded up; {N} = the tower number its plates show.

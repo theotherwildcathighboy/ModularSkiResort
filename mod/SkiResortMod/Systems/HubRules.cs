@@ -68,6 +68,9 @@ namespace SkiResortMod.Systems
         LiftNoRiders = 35,
         // A running lift whose line held long (LiftRiderRules.LongLineStep). Detail = the people in line (LiftRiderRules.LineOver).
         LiftLongLine = 36,
+        // A trail end that stops short of another trail its corridor touches (TrailJoinRules). Detail 0 = its top, 1 = its bottom. Subject =
+        // the trail, SubjectTop = the other trail. One row per end, at most TrailSystem.MaxLooseRows per area.
+        TrailLooseEnd = 37,
     }
 
     /// <summary>bindings.ts SKI_DAY_STATE (gate R17): ResortLive.skiDaysState, the Guests view's state line. The hub's display state.
@@ -169,6 +172,9 @@ namespace SkiResortMod.Systems
         // Next field (FreeSchools): on the Not linked entry, the top-level schools linked to no sign (row SchoolsNotLinked).
         public int SchoolsNoRoad;
         public int FreeSchools;
+        // The area's trail ends that stop short of another trail their corridor touches (row TrailLooseEnd, its Item = the index here):
+        // true = a top, false = a bottom. May be null = none.
+        public List<bool> LooseEnds;
     }
 
     /// <summary>One problems row (band or Factor) before the stats system adds the area's entities.</summary>
@@ -177,6 +183,7 @@ namespace SkiResortMod.Systems
         public HubProblemCode Code; public byte Severity; public int LiftIndex;   // −1 when not a lift code
         public int Count, Pct, More, Detail, IfFixed;                             // defaults −1, −1, 0, 0, −1
         public string Factor, BuildItem;                                          // "" when none
+        public int Item;                                                          // the row's index in an input list (LooseEnds), −1 none
     }
 
     /// <summary>Area-weighted snow sums. Add ignores a run whose area is not &gt; 0 and finite.
@@ -1265,6 +1272,10 @@ namespace SkiResortMod.Systems
                 output.Add(Row(HubProblemCode.HazardClosed, 1, count: input.HazardClosedTrails));
             if (input.HazardDebrisTrails > 0)
                 output.Add(Row(HubProblemCode.HazardDebris, 1, count: input.HazardDebrisTrails));
+            // a trail end short of another trail: skiers change trails only where they meet. Dim (1), one row per end.
+            if (input.LooseEnds != null)
+                for (int k = 0; k < input.LooseEnds.Count; k++)
+                    output.Add(Row(HubProblemCode.TrailLooseEnd, 1, detail: input.LooseEnds[k] ? 0 : 1, item: k));
 
             // 8b. The ski-day rows. The stats system sets the inputs only while ski days are
             // on and the area has a SkiDaySystem view. CannotReach and no parking are severity 2 (warning glyph). A door with 0 spaces got
@@ -1396,12 +1407,12 @@ namespace SkiResortMod.Systems
         }
 
         private static HubProblem Row(HubProblemCode code, byte severity, int liftIndex = -1, int count = -1, int pct = -1,
-                                      int more = 0, int detail = 0, int ifFixed = -1, string factor = "", string buildItem = "")
+                                      int more = 0, int detail = 0, int ifFixed = -1, string factor = "", string buildItem = "", int item = -1)
         {
             return new HubProblem
             {
                 Code = code, Severity = severity, LiftIndex = liftIndex, Count = count, Pct = pct, More = more,
-                Detail = detail, IfFixed = ifFixed, Factor = factor ?? "", BuildItem = buildItem ?? "",
+                Detail = detail, IfFixed = ifFixed, Factor = factor ?? "", BuildItem = buildItem ?? "", Item = item,
             };
         }
 

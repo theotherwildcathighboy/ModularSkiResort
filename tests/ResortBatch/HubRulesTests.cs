@@ -1234,6 +1234,19 @@ namespace ResortBatch
                 P(HubProblemCode.LiftChairsStopped, 1, liftIndex: 2),
                 P(HubProblemCode.LiftLongLine, 1, liftIndex: 0, detail: 410));
 
+            // P49d loose trail ends: one dim row per end the stats system lists (TrailSystem.LooseEndsOfGate, at most MaxLooseRows), Detail 0 a
+            // top, 1 a bottom, Item = its index in the input list (the stats system maps it to the trail and the other trail). None listed: no row.
+            x = In(1, 1, 100, 1, 2);
+            x.Lifts = Ls(L(0, true, true, true));
+            HubProblems.Build(in x, o);
+            int looseNone = o.FindAll(r => r.Code == HubProblemCode.TrailLooseEnd).Count;
+            x.LooseEnds = new List<bool> { true, false };
+            HubProblems.Build(in x, o);
+            List<HubProblem> loose = o.FindAll(r => r.Code == HubProblemCode.TrailLooseEnd);
+            Check(looseNone == 0 && loose.Count == 2 && loose[0].Severity == 1 && loose[0].Detail == 0 && loose[0].Item == 0 &&
+                  loose[1].Severity == 1 && loose[1].Detail == 1 && loose[1].Item == 1, "hub C",
+                  $"P49d loose ends: {looseNone} row(s) without, then {Text(loose)}");
+
             // P50 band slots (DECISIONS 588 f): the hub draws the rows of a folded code (HubRules.FoldedCodes) as ONE line. So SortAndCut
             // counts them as one of the MaxBandRows slots and keeps every one of them. Eight slots in eleven rows (lodges off, four
             // "No power", a missing section, an unfinished line, chairs stopped, a bend, a train limit, a low span): all kept, the low span
@@ -1326,7 +1339,8 @@ namespace ResortBatch
             Eq((int)HubProblemCode.LiftLowSpan, 32, w, "HubProblemCode.LiftLowSpan");
             Eq((int)HubProblemCode.LiftNoRiders, 35, w, "HubProblemCode.LiftNoRiders");
             Eq((int)HubProblemCode.LiftLongLine, 36, w, "HubProblemCode.LiftLongLine");
-            Eq(Enum.GetValues(typeof(HubProblemCode)).Length, 37, w, "HubProblemCode has 37 values (append only)");
+            Eq((int)HubProblemCode.TrailLooseEnd, 37, w, "HubProblemCode.TrailLooseEnd");
+            Eq(Enum.GetValues(typeof(HubProblemCode)).Length, 38, w, "HubProblemCode has 38 values (append only)");
             Eq((int)HubSkiDayState.Full, 7, w, "HubSkiDayState.Full");
             Eq((int)HubSkiDayState.CutOff, 8, w, "HubSkiDayState.CutOff (r23/hub)");
             Eq(Enum.GetValues(typeof(HubSkiDayState)).Length, 9, w, "HubSkiDayState has 9 values");

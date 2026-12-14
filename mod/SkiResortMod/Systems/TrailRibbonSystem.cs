@@ -302,14 +302,16 @@ namespace SkiResortMod.Systems
         private bool m_Marks;         // the developer switch SkiResortSettings.NaturalTrailMarks as the ribbons were built
         private int m_Bare;           // natural trail builds left to the game's snow (no mesh)
 
-        /// <summary>The natural look of a trail kind now (TrailRibbonRules.NaturalLookOf).</summary>
-        private byte NaturalLook(byte kind) => TrailRibbonRules.NaturalLookOf(kind, m_Marks);
+        /// <summary>The natural look of trail <paramref name="e"/> now (TrailRibbonRules.NaturalLookOf with its snow model: a groomed
+        /// trail before its first grooming pass shows the game's snow).</summary>
+        private byte NaturalLook(Entity e, byte kind) =>
+            TrailRibbonRules.NaturalLookOf(kind, m_Marks, TrailRibbonRules.GroomedOnce(m_Snow.ModelOf(e)));
 
-        /// <summary>True when trail <paramref name="e"/> draws no snow surface of its own (a natural trail): its skiers stand on the
-        /// terrain, or on a joined neighbor's ribbon (SkiCarrierSystem.Ribbon).</summary>
+        /// <summary>True when trail <paramref name="e"/> draws no snow surface of its own (a natural trail, a groomed one before its
+        /// first pass): its skiers stand on the terrain, or on a joined neighbor's ribbon (SkiCarrierSystem.Ribbon).</summary>
         internal bool BareOf(Entity e) =>
             EntityManager.HasComponent<SkiTrail>(e) &&
-            NaturalLook(EntityManager.GetComponentData<SkiTrail>(e).m_Kind) != TrailRibbonRules.NaturalSheet;
+            NaturalLook(e, EntityManager.GetComponentData<SkiTrail>(e).m_Kind) != TrailRibbonRules.NaturalSheet;
 
         /// <summary>Ribbons built since the load and the slowest build stage (ms), for the dev trigger and the log.</summary>
         internal string Status => $"{m_Ribbons.Count} ribbon(s), {m_Built} build(s), {m_Bare} natural trail build(s) left to the game's snow, " +
@@ -648,7 +650,7 @@ namespace SkiResortMod.Systems
             bool groomedDefault = GroomedDefault(trail.m_Kind);   // no model yet: a natural trail never shows corduroy
             float lenM = LengthOf(shape);
             EndsOf(e, lenM, out RibbonEnd end0, out RibbonEnd end1);   // joined ends (copies)
-            byte natural = NaturalLook(trail.m_Kind);
+            byte natural = NaturalLook(e, trail.m_Kind);
             if (r == null)
             {
                 r = new Ribbon();

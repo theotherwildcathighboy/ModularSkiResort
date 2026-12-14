@@ -117,6 +117,9 @@ type ParkWhy = "trailParkUncountedClosed" | "trailParkUncountedNoLift" | null;
 /** What the picked trail's stats read beside the row (RunsView passes them: the live row, the serving lift's name, snow gating). */
 interface StatsProps { live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: boolean }
 
+/** The names of the trails the picked trail's loose top / bottom stops short of (RunRow.joinTop / joinBottom), null = none. */
+export interface JoinNames { top: string | null; bottom: string | null }
+
 /* The picked run's title: band marker and name (area-name size, bold), the row's buttons at the right. The full name is the tooltip. */
 function DetailTitle({ row, children }: { row: RunRow; children?: ReactNode }): JSX.Element {
   const t = useT();
@@ -131,7 +134,7 @@ function DetailTitle({ row, children }: { row: RunRow; children?: ReactNode }): 
 }
 
 /* A picked trail's rows. */
-function TrailPropRows({ row, editing, draw, parkWhy, stats }: { row: RunRow; editing: boolean; draw: DrawRun; parkWhy: ParkWhy; stats: StatsProps }): JSX.Element {
+function TrailPropRows({ row, editing, draw, parkWhy, stats, joins }: { row: RunRow; editing: boolean; draw: DrawRun; parkWhy: ParkWhy; stats: StatsProps; joins: JoinNames }): JSX.Element {
   const t = useT();
   const [armed, setArmed] = useState(false);
   const kind = row.trailKind;
@@ -149,6 +152,15 @@ function TrailPropRows({ row, editing, draw, parkWhy, stats }: { row: RunRow; ed
             reshapeRun$.update(editing && !draw.park ? NULL_ENTITY : row.entity);
             hubTriggers.editTrail(row.entity);
           }} />
+        {/* only while an end stops short of another trail; the tooltip names it */}
+        {(joins.top !== null || joins.bottom !== null) && (
+          <Act label={t(HUB_LOC.trailJoinEnd)} next onSelect={() => hubTriggers.joinLooseEnd(row.entity)}
+            tip={<TipLines lines={[
+              joins.top !== null && <LocText key="top" entry={HUB_FMT.trailJoinEndTop} args={{ NAME: joins.top }} />,
+              joins.bottom !== null && <LocText key="bottom" entry={HUB_FMT.trailJoinEndBottom} args={{ NAME: joins.bottom }} />,
+              t(HUB_LOC.trailJoinEndTip),
+            ]} />} />
+        )}
         <TrashButton lines={del} armed={armed} setArmed={setArmed} onDelete={() => hubTriggers.deleteTrail(row.entity)} />
       </DetailTitle>
       <div className={styles.quickRow}>
@@ -197,9 +209,12 @@ function AreaPropRows({ row, stats }: { row: RunRow; stats: StatsProps }): JSX.E
 }
 
 /** The picked run's rows: a trail's or a 1.0.x run area's. `editing` = this trail's Edit opened the trail tool. */
-export function RunPropRows({ row, editing, draw, parkWhy = null, live, liftName, gating, night }: {
+export function RunPropRows({ row, editing, draw, parkWhy = null, live, liftName, gating, night, joins }: {
   row: RunRow; editing: boolean; draw: DrawRun; parkWhy?: ParkWhy; live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: boolean;
+  joins: JoinNames;
 }): JSX.Element {
   const stats = { live, liftName, gating, night };
-  return row.trailKind > 0 ? <TrailPropRows row={row} editing={editing} draw={draw} parkWhy={parkWhy} stats={stats} /> : <AreaPropRows row={row} stats={stats} />;
+  return row.trailKind > 0
+    ? <TrailPropRows row={row} editing={editing} draw={draw} parkWhy={parkWhy} stats={stats} joins={joins} />
+    : <AreaPropRows row={row} stats={stats} />;
 }

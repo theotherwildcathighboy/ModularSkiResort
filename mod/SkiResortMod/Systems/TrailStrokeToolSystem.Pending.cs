@@ -1,8 +1,8 @@
-// The trail tool's pending trail (a stroke is never built on release). The partial of TrailStrokeToolSystem.
-// A released stroke becomes the pending trail (TrailPending, pure): nothing is charged, no tree falls, no sign or name, until Create.
-// The pending trail has the built trail's handles and edit rules (TrailEditRules); each edit is one Ctrl+Z step.
-// Create sends every piece to TrailSystem.RequestCreate with the dock's kind and flags; a refused Create keeps the pending trail.
-// Any close (Esc, another tool, the hub tile, a mode change, a load) runs Closed(): the pending trail is dropped and never saved.
+// The trail tool's pending trail, the partial of TrailStrokeToolSystem. A released stroke becomes the pending trail (TrailPending, pure):
+// nothing is charged, no tree falls, no sign or name, until Create.
+// The pending trail has the built trail's handles and edit rules (TrailEditRules); each edit is one Ctrl+Z step. Create sends every piece
+// to TrailSystem.RequestCreate with the dock's kind and flags and the built trails' loose ends it joins (PendingJoins, in the overlay); a
+// refused Create keeps it. Any close (Esc, another tool, the hub tile, a mode change, a load) runs Closed(): it is dropped, never saved.
 // Logs: "Trail tool [pending]" on every start, edit, undo, create, cancel and discard (player actions, never in a timed region).
 // Engine notes: EngineNotes/TrailStrokeToolSystem.Pending.md
 
@@ -24,6 +24,8 @@ namespace SkiResortMod.Systems
         private int m_PendingLiveRev = -1, m_PendingLiveFocus = -1, m_PendingLiveKind = -1, m_PendingLiveFlags, m_PendingLiveFrame;
         private TrailShape m_PendingLivePreview;
         private EntityQuery m_RenderingSettingsQuery;
+        private List<TrailSystem.EndJoin> m_PendingJoins = new List<TrailSystem.EndJoin>();
+        private int m_PendingJoinsRev = -1, m_PendingJoinsVersion = -1, m_PendingJoinsKind = -1;
 
         /// <summary>A trail is pending (drawn, not created).</summary>
         internal bool HasPending => m_Pending.Count > 0;
@@ -37,6 +39,44 @@ namespace SkiResortMod.Systems
         /// <summary>Why Create is off (a TrailRules refusal key, "REFUSE_MONEY"), null when it may go. Kept every frame.</summary>
         internal string PendingBlock { get; private set; }
         internal int PendingFee { get; private set; }
+        /// <summary>The loose ends of the built trails the pending pieces join on Create (TrailSystem.JoinsOnto: each bends onto the
+        /// nearest piece its corridor touches), refreshed when the pieces, the trails or the dock's kind changed. Cancel or Ctrl+Z on the
+        /// pieces leaves those trails as they are: nothing is written before Create.</summary>
+        internal IReadOnlyList<TrailSystem.EndJoin> PendingJoins
+        {
+            get
+            {
+                RefreshPendingJoins();
+                return m_PendingJoins;
+            }
+        }
+
+        private void RefreshPendingJoins()
+        {
+            if (!HasPending)
+            {
+                m_PendingJoins.Clear();
+                m_PendingJoinsRev = -1;
+                return;
+            }
+            if (m_PendingJoinsRev == m_Pending.Revision && m_PendingJoinsVersion == m_Trails.Version && m_PendingJoinsKind == Kind)
+                return;
+            m_PendingJoinsRev = m_Pending.Revision;
+            m_PendingJoinsVersion = m_Trails.Version;
+            m_PendingJoinsKind = Kind;
+            m_PendingJoins = m_Trails.JoinsOnto(m_Pending.Pieces, Kind);
+        }
+
+        /// <summary>The joins of pending piece <paramref name="piece"/> (null: none), handed to its create.</summary>
+        private List<TrailSystem.EndJoin> JoinsOfPiece(int piece)
+        {
+            List<TrailSystem.EndJoin> r = null;
+            foreach (TrailSystem.EndJoin j in PendingJoins)
+                if (j.Host == piece)
+                    (r ?? (r = new List<TrailSystem.EndJoin>())).Add(j);
+            return r;
+        }
+
         /// <summary>Pending trails created and discarded this load (the dev status line).</summary>
         internal int PendingCreated, PendingDiscarded;
 
@@ -103,10 +143,11 @@ namespace SkiResortMod.Systems
                 return "refused: " + block;
             }
             int n = m_Pending.Count;
+            int joins = PendingJoins.Count;
             for (int i = 0; i < n; i++)
-                m_Trails.RequestCreate(m_Pending[i], Kind, Flags, $"pending trail {i + 1}/{n}, stroke {Strokes} ({source})");
+                m_Trails.RequestCreate(m_Pending[i], Kind, Flags, $"pending trail {i + 1}/{n}, stroke {Strokes} ({source})", JoinsOfPiece(i));
             PendingCreated++;
-            Mod.Log.Info($"{Tag} [pending] create: {n} piece(s), kind {Kind} flags 0x{Flags:X}, fee {fee} ({source})");
+            Mod.Log.Info($"{Tag} [pending] create: {n} piece(s), kind {Kind} flags 0x{Flags:X}, fee {fee}, {joins} loose end(s) of built trails join it ({source})");
             DropPending();
             return $"created {n} piece(s), fee {fee}";
         }
@@ -138,6 +179,8 @@ namespace SkiResortMod.Systems
         private void DropPending()
         {
             m_Pending.Clear();
+            m_PendingJoins = new List<TrailSystem.EndJoin>();   // a new list: a create already queued keeps its own
+            m_PendingJoinsRev = -1;
             HoverPiece = -1;
             m_DragPiece = -1;
             m_FocusPiece = 0;
@@ -200,7 +243,7 @@ namespace SkiResortMod.Systems
 
         internal string PendingStatus() =>
             HasPending
-                ? $"pending {m_Pending.Count} piece(s), {m_Pending.UndoDepth} step(s), fee {PendingFee}, block {PendingBlock ?? "none"}" +
+                ? $"pending {m_Pending.Count} piece(s), {m_Pending.UndoDepth} step(s), fee {PendingFee}, block {PendingBlock ?? "none"}, joins {PendingJoins.Count}" +
                   (PendingLive != null ? $", focus {PendingLive.Profile.LengthM:F0} m {PendingLive.Profile.Band}" : "")
                 : $"nothing pending (created {PendingCreated}, discarded {PendingDiscarded} this load)";
 
@@ -424,6 +467,17 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------------------ overlay
 
+        /// <summary>The vanilla preview tint: the RenderingSettingsData singleton's hovered color (a Temp area's border), else
+        /// AreaBorderRenderSystem's fallback.</summary>
+        private UnityEngine.Color PendingTint() =>
+            m_RenderingSettingsQuery.IsEmptyIgnoreFilter ? new UnityEngine.Color(0.5f, 0.5f, 1f, 0.5f)
+                : m_RenderingSettingsQuery.GetSingleton<RenderingSettingsData>().m_HoveredColor;
+
+        /// <summary>The vanilla error tint (the singleton's error color, else AreaBorderRenderSystem's fallback).</summary>
+        private UnityEngine.Color PendingError() =>
+            m_RenderingSettingsQuery.IsEmptyIgnoreFilter ? new UnityEngine.Color(1f, 0.25f, 0.25f, 0.5f)
+                : m_RenderingSettingsQuery.GetSingleton<RenderingSettingsData>().m_ErrorColor;
+
         /// <summary>The pending pieces: the vanilla preview tint as a corridor with dashed walls (error tint while Create is blocked), the
         /// band-colored spine, the steepest window of the focus piece, and the handles of the hovered piece.</summary>
         private void DrawPending(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd)
@@ -436,6 +490,8 @@ namespace SkiResortMod.Systems
                     continue;   // the drag preview stands for it (Draw)
                 DrawPendingPiece(buffer, ref hd, m_Pending[p]);
             }
+            // the built trails' loose ends Create joins (TrailJoinPreview), in the pieces' tint
+            TrailJoinPreview.Draw(buffer, ref hd, PendingJoins, PendingBlock != null ? PendingError() : PendingTint());
             if (m_Mode == Mode.Idle && PendingLive != null && m_DragPiece < 0)
                 DrawSteepest(buffer, ref hd, m_Pending[math.clamp(m_FocusPiece, 0, m_Pending.Count - 1)], PendingLive.Profile);
             if (m_Mode == Mode.Idle && HoverPiece >= 0 && HoverPiece < m_Pending.Count)
@@ -446,15 +502,7 @@ namespace SkiResortMod.Systems
         /// blocked), the spine in band colors on top.</summary>
         private void DrawPendingPiece(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd, TrailShape s)
         {
-            UnityEngine.Color tint = new UnityEngine.Color(0.5f, 0.5f, 1f, 0.5f), error = new UnityEngine.Color(1f, 0.25f, 0.25f, 0.5f);
-            if (!m_RenderingSettingsQuery.IsEmptyIgnoreFilter)
-            {
-                // AreaBorderRenderSystem's fallbacks above, the singleton's colors here: a Temp area's border and an error's
-                RenderingSettingsData rs = m_RenderingSettingsQuery.GetSingleton<RenderingSettingsData>();
-                tint = rs.m_HoveredColor;
-                error = rs.m_ErrorColor;
-            }
-            UnityEngine.Color c = PendingBlock != null ? error : tint;
+            UnityEngine.Color c = PendingBlock != null ? PendingError() : PendingTint();
             var fill = new UnityEngine.Color(c.r, c.g, c.b, 0.22f);
             var wall = new UnityEngine.Color(c.r, c.g, c.b, 0.95f);
             var projected = OverlayRenderSystem.StyleFlags.Projected;

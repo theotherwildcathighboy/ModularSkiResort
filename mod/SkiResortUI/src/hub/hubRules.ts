@@ -88,7 +88,7 @@ export type ProblemVariant =
   | "skiDaysCannotReach" | "skiDaysNoGuestsNear" | "noParkingNearLodge" | "lodgeNotSlopeside"
   | "mixedLiftTypes" | "summitLodgeNotLiftServed" | "schoolNoGreenRun" | "schoolsNotLinked"
   | "depotNoHillLodge" | "depotNoRoad" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "hazardClosed" | "hazardDebris"
-  | "liftNoRidersWay" | "liftNoRidersUnfed" | "liftLongLine";
+  | "liftNoRidersWay" | "liftNoRidersUnfed" | "liftLongLine" | "trailLooseEndTop" | "trailLooseEndBottom";
 
 export function problemVariant(p: ProblemRow): ProblemVariant | null {
   switch (p.code) {
@@ -129,7 +129,8 @@ export function problemVariant(p: ProblemRow): ProblemVariant | null {
     case PROBLEM.HazardClosed: return "hazardClosed";
     case PROBLEM.HazardDebris: return "hazardDebris";
     case PROBLEM.LiftNoRiders: return p.detail === LIFT_FEED.OnlyFromUnfed ? "liftNoRidersUnfed" : "liftNoRidersWay";
-    case PROBLEM.LiftLongLine: return "liftLongLine";   
+    case PROBLEM.LiftLongLine: return "liftLongLine";
+    case PROBLEM.TrailLooseEnd: return p.detail === 1 ? "trailLooseEndBottom" : "trailLooseEndTop";
     default: return null;
   }
 }
@@ -170,7 +171,7 @@ export function problemIcon(p: ProblemRow | null): ProblemIcon {
   return { kind: "glyph", src: GLYPH_INFO, tone: "info" };
 }
 
-export type ProblemClick = "sign" | "lift" | "liftsView" | "runsView" | null;
+export type ProblemClick = "sign" | "lift" | "liftsView" | "runsView" | "trail" | null;
 
 /** What a click on a band row does. "sign" = fly to `subject`. The subject is a building: the sign, or for
  *  LodgeNoRoad the lodge. By code:
@@ -182,7 +183,8 @@ export type ProblemClick = "sign" | "lift" | "liftsView" | "runsView" | null;
  *  MixedLiftTypes (23) is a lift row. Its click flies to the lift (to its gap while a section is missing), like LiftUnfinished.
  *  LiftBend (30) sends the bent tower's node as its subject, with a null subjectTop. focusLift flies to that tower.
  *  LiftTrainLimit (31) does the same with its tower.
- *  LiftLowSpan (32) sends the low span's edge. focusLift flies to its lowest carrier point. */
+ *  LiftLowSpan (32) sends the low span's edge. focusLift flies to its lowest carrier point.
+ *  TrailLooseEnd (37): "trail", the Runs view with `subject` (the trail) picked, as a click on its row. */
 export function problemClick(p: ProblemRow): ProblemClick {
   switch (p.code) {
     case PROBLEM.NoLodge: case PROBLEM.LodgesAllOff: case PROBLEM.LodgesSomeOff: case PROBLEM.Efficiency:
@@ -199,6 +201,7 @@ export function problemClick(p: ProblemRow): ProblemClick {
     case PROBLEM.NoRuns: case PROBLEM.RunsUnserved: case PROBLEM.RunsUnrateable: case PROBLEM.RunsRating:
     case PROBLEM.RunsFlat: case PROBLEM.HazardClosed: case PROBLEM.HazardDebris:
       return "runsView";
+    case PROBLEM.TrailLooseEnd: return "trail";   // the Runs view with the trail picked (its row has Join loose end)
     default: return null;
   }
 }
@@ -2977,6 +2980,42 @@ export function runningLiftIds(lifts: readonly LiftRow[], closedIds: ReadonlySet
   const s = new Set<string>();
   for (const l of lifts) if (l && l.status === LIFT_STATUS.Running && !closedIds.has(entityId(l.entity))) s.add(entityId(l.entity));
   return s;
+}
+
+/** One mark of the snow stake: its height as a share of the scale (0..1), a major mark (longer, labeled) and the label value in the shown
+ *  unit (whole in or cm), null for a minor mark. */
+export interface SnowStakeTick { at: number; major: boolean; label: number | null }
+
+/** The snow stake beside the snow report (SnowReport.tsx SnowStake): a ruler of the summit depth in the shown unit. topCm = the scale's top;
+ *  depthAt = the depth line, newFromAt = where the last 24 hours' snow starts (the band from there to the depth line; newFromAt = depthAt
+ *  without a band). All shares of the scale, 0..1. */
+export interface SnowStake { inches: boolean; topCm: number; depthAt: number; newFromAt: number; ticks: SnowStakeTick[] }
+
+/** The stake's scales: [top, minor step, major step] in the shown unit. The short scale up to 120 in (300 cm); a depth over it takes the tall
+ *  one (320 in, 800 cm: the snow map holds at most 8 m, 315 in). */
+export const SNOW_STAKE_SCALES: Readonly<Record<"in" | "cm", readonly (readonly [number, number, number])[]>> = {
+  in: [[120, 6, 24], [320, 20, 80]],
+  cm: [[300, 10, 50], [800, 50, 200]],
+};
+
+/** The snow stake of a report: depthCm the summit depth row (settled), newCm its 24-hour row (settled, never over the depth row). Null while
+ *  the depth is unknown (negative): the stake shows no guess. The scale is chosen by the depth alone, so a storm does not rescale it. */
+export function snowStake(depthCm: number, newCm: number, inches: boolean): SnowStake | null {
+  if (!(depthCm >= 0)) return null;
+  const unit = inches ? 2.54 : 1;
+  const scales = SNOW_STAKE_SCALES[inches ? "in" : "cm"];
+  const short = scales[0], tall = scales[scales.length - 1];
+  const [top, minor, major] = depthCm / unit > short[0] ? tall : short;
+  const topCm = top * unit;
+  const share = (cm: number): number => Math.max(0, Math.min(1, cm / topCm));
+  const depthAt = share(depthCm);
+  const fresh = newCm > 0 ? Math.min(newCm, depthCm) : 0;
+  const ticks: SnowStakeTick[] = [];
+  for (let v = 0; v <= top; v += minor) {
+    const isMajor = v % major === 0;
+    ticks.push({ at: v / top, major: isMajor, label: isMajor ? v : null });
+  }
+  return { inches, topCm, depthAt, newFromAt: fresh > 0 ? share(depthCm - fresh) : depthAt, ticks };
 }
 
 /** The Today card's rows by source. LEDGER rows (from skiDay: Skiers today, Lift rides, Vertical

@@ -1169,7 +1169,7 @@ function run(srcDir) {
   eq("T31.2 two clicks: the first arms (setArmed(true); return), the second calls onDelete",
     [/if \(!armed\) \{\s*setArmed\(true\);\s*return;/.test(trashSrc), /setArmed\(false\);\s*onDelete\(\);/.test(trashSrc)], [true, true]);
   eq("T31.3 the arm times out (4 s) and picking another run disarms (RunPropRows keyed by the focused run)",
-    [trashSrc.includes("useResetAfter(armed, () => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={night} />")], [true, true]);
+    [trashSrc.includes("useResetAfter(armed, () => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={night} joins={joins} />")], [true, true]);
   // T32 (contract 19, field test 2026-10-26b) the Runs tab's Delete cat tracks chip: the catTrackDeleteMode value (off by default, C#
   // owns it and follows the tool) and the setCatTrackDeleteMode(bool) trigger. The chip flips the C# value and is drawn on the ok panel
   // only, beside the Quick runs chip, always (nothing moves under the mouse).
@@ -1244,7 +1244,8 @@ function run(srcDir) {
     // overview 19000 holds the Lifts row's reasons ("2 of 7 running · 3 storm hold · 2 no power": six reason forms in place of five
     // whole-row sentences), "Limited", the neutral empty Events line and three day events, plus a margin. lifts 2750 holds "Open until
     // {TIME}" beside "Last ride", plus a margin. lifts 2750 -> 2790 for the tram row's storm fact ("Stops only in the strongest storms.", 35 over, plus a margin).
-    const HUB_TEXT_BUDGET = { overview: 19000, trails: 10500, lifts: 2790, guests: 5650, buildings: 307, money: 5250, history: 2250, build: 3300, tools: 12800 };
+    // overview 19200 holds the loose-end band row (two forms and its two-line tip) and the snow stake's units, plus a margin.
+    const HUB_TEXT_BUDGET = { overview: 19200, trails: 10500, lifts: 2790, guests: 5650, buildings: 307, money: 5250, history: 2250, build: 3300, tools: 12800 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -1485,7 +1486,7 @@ function run(srcDir) {
   eq("T35.2 the rows send the two triggers, read C#'s value and are the context area's last choice (Quick runs, the reshaped trail, then the picked run; r25: the draw and tree rows are in the dock)",
     [propRows.includes("hubTriggers.setRunGunSpacing(row.entity, m)"), propRows.includes("hubTriggers.setRunLightSpacing(row.entity, m)"), propRows.includes("row.gunSpacingM"), propRows.includes("row.lightSpacingM"),
       // contract 33: the Run tile's option row takes their place while a run is drawn. T170: not while the picked run is reshaped.
-      /quick\?\.active \? <QuickRunsRows \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{reshaping\} draw=\{draw\} parkWhy=\{parkWhy\} live=\{focusedLive\} liftName=\{focusedLift\} gating=\{gating\} night=\{night\} \/>/.test(runsView)],
+      /quick\?\.active \? <QuickRunsRows \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{reshaping\} draw=\{draw\} parkWhy=\{parkWhy\} live=\{focusedLive\} liftName=\{focusedLift\} gating=\{gating\} night=\{night\} joins=\{joins\} \/>/.test(runsView)],
     [true, true, true, true, true]);
   // T170 -> 1.1 T6: a trail's Edit opens the trail tool at it (editTrail) and names it; a pick or the tool closing clears it. A 1.0.x run area
   // has no Reshape any more (no hub path paints an area run), and nothing launches the Run tile from a row.
@@ -3603,9 +3604,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 103, true]);
+      [true, 104, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4367,6 +4368,24 @@ function run(srcDir) {
         R.todayStoppedNoPower(lifts, R.nightLiftIds(counts.slice(0, 4).concat([C(5, W.None)]))),
         /todayStoppedNoPower\(lifts, nightIds\)/.test(fs.readFileSync(path.join(srcDir, "hub", "TodayCard.tsx"), "utf8"))],
       [{ kind: "stopped", n: 2 }, [{ kind: "noPower", n: 2 }], true, 2, { kind: "night", stopped: 1 }, true, true]);
+  }
+
+  {
+    // loose trail ends (code 37) and the snow stake
+    const hubRulesCs = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod", "Systems", "HubRules.cs"), "utf8");
+    eq("T-r206.1 code 37 TrailLooseEnd: the C# enum value; detail 0 = top, 1 = bottom; the click picks the trail; info glyph",
+      [BIND.PROBLEM.TrailLooseEnd, /TrailLooseEnd = (\d+),/.exec(hubRulesCs)?.[1] === "37", R.problemVariant(P(A, 37, 1, { detail: 0 })),
+        R.problemVariant(P(A, 37, 1, { detail: 1 })), R.problemClick(P(A, 37, 1)), R.problemIcon(P(A, 37, 1)).tone],
+      [37, true, "trailLooseEndTop", "trailLooseEndBottom", "trail", "info"]);
+    const st = (d, n, inches) => { const s = R.snowStake(d, n, inches); return s && [Math.round(s.topCm), +s.depthAt.toFixed(3), +s.newFromAt.toFixed(3), s.ticks.length,
+      s.ticks.filter((k) => k.label !== null).map((k) => k.label)]; };
+    eq("T-r206.2 snowStake: unknown depth none; 0 in, 30 in with 18 cm new, 120 in the short scale; 150 in and 315 in the tall one (the map's top fits)",
+      [R.snowStake(-1, 5, true), st(0, 0, true), st(76.2, 18, true), st(304.8, 0, true), st(381, 61, true), st(800, 101, true)],
+      [null, [305, 0, 0, 21, [0, 24, 48, 72, 96, 120]], [305, 0.25, 0.191, 21, [0, 24, 48, 72, 96, 120]], [305, 1, 1, 21, [0, 24, 48, 72, 96, 120]],
+        [813, 0.469, 0.394, 17, [0, 80, 160, 240, 320]], [813, 0.984, 0.86, 17, [0, 80, 160, 240, 320]]]);
+    eq("T-r206.3 snowStake metric: 0-300 cm by 10, labels every 50; over 300 cm the 800 cm scale; new snow never over the depth; no band without new snow",
+      [st(162, 21, false), st(450, 500, false), st(100, -1, false)],
+      [[300, 0.54, 0.47, 31, [0, 50, 100, 150, 200, 250, 300]], [800, 0.563, 0, 17, [0, 200, 400, 600, 800]], [300, 0.333, 0.333, 31, [0, 50, 100, 150, 200, 250, 300]]]);
   }
 
   const hr = require("./test-history-rules").run(srcDir);

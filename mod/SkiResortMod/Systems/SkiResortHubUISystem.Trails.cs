@@ -51,6 +51,9 @@ namespace SkiResortMod.Systems
         private void OnSetTrailClosed(Entity trail, bool closed) =>
             Trigger("setTrailClosed", new Request { Kind = RequestKind.SetTrailClosed, Entity = trail, Bool = closed });
 
+        private void OnJoinLooseEnd(Entity trail) =>
+            Trigger("joinLooseEnd", new Request { Kind = RequestKind.JoinLooseEnd, Entity = trail });
+
         private void OnEditLift(Entity lift, Entity top) =>
             Trigger("editLift", new Request { Kind = RequestKind.EditLift, Entity = lift, Entity2 = top });
 
@@ -182,6 +185,20 @@ namespace SkiResortMod.Systems
                     trails.RequestClosed(r.Entity, r.Bool, source);
                     Mod.Log.Info($"Hub [trail] closed {r.Bool} on {SkiLog.Ent(r.Entity)}: queued (FlagClosed, flags 0x{t.m_Flags:X}) ({r.Source})");
                     LastTriggerText = $"setTrailClosed {SkiLog.Ent(r.Entity)} {r.Bool}: queued";
+                    break;
+                }
+                case RequestKind.JoinLooseEnd:
+                {
+                    trails.LooseEndsOf(r.Entity, out Entity top, out Entity bottom);
+                    if (top == Entity.Null && bottom == Entity.Null)
+                    {
+                        LastTriggerText = $"joinLooseEnd {SkiLog.Ent(r.Entity)}: no loose end";
+                        Mod.Log.Info($"Hub [trail] join loose end {SkiLog.Ent(r.Entity)}: nothing to do, no loose end another trail can take ({r.Source})");
+                        return;
+                    }
+                    trails.RequestJoinLooseEnds(r.Entity, source);
+                    Mod.Log.Info($"Hub [trail] join loose end {SkiLog.Ent(r.Entity)}: queued (top -> {SkiLog.Ent(top)}, bottom -> {SkiLog.Ent(bottom)}) ({r.Source})");
+                    LastTriggerText = $"joinLooseEnd {SkiLog.Ent(r.Entity)}: queued";
                     break;
                 }
                 case RequestKind.DeleteTrail:

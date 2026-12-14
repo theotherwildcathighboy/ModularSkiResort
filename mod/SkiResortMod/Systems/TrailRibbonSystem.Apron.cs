@@ -282,7 +282,7 @@ namespace SkiResortMod.Systems
                 {
                     if (t.Trail.m_Kind == TrailRules.TrailBowl || t.Shape == null || t.Shape.Count < 2 || !m_Ribbons.TryGetValue(t.Entity, out Ribbon r) || r.Mesh == null)
                         continue;   // a bowl drapes its own mask; a trail without its ribbon yet waits for it
-                    if (NaturalLook(t.Trail.m_Kind) != TrailRibbonRules.NaturalSheet)
+                    if (NaturalLook(t.Entity, t.Trail.m_Kind) != TrailRibbonRules.NaturalSheet)
                         continue;   // a natural trail shows the game's snow down to the station (a slide's bed is no runout)
                     ends[0] = t.Shape.Pos[0];
                     ends[1] = t.Shape.Pos[t.Shape.Count - 1];

@@ -689,7 +689,7 @@ export function TrashButton({ lines, armed, setArmed, onDelete }: {
 }
 
 export function Act({ label, tip, on, disabled, onSelect, next }: {
-  label: string; tip?: string; on?: boolean; disabled?: boolean; onSelect: () => void; next?: boolean;
+  label: string; tip?: ReactNode; on?: boolean; disabled?: boolean; onSelect: () => void; next?: boolean;
 }): JSX.Element {
   return (
     <Tip tip={tip}>
