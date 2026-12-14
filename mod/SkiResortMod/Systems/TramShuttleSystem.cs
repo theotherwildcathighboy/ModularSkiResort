@@ -92,6 +92,9 @@ namespace SkiResortMod.Systems
             public string StateWhy = "";
             public bool HasLatch;  // the Held latch
             public double HoldU;
+            public ShuttleLeg HoldLeg;                             // the latched leg: a dwell at a dock, Up / Down for a no-power hold mid-line
+            public double HoldTau;                                 // the profile time a later Running resumes from (ShuttleProfile.HoldPoint)
+            public double PhaseS;                                  // this tram's clock offset: profile time = TimeS − PhaseS. Transient, 0 per load
             public double U;
             public ShuttleLeg Leg;
             public double BoundsU = double.NaN;
@@ -238,7 +241,7 @@ namespace SkiResortMod.Systems
                 {
                     Run run = m_Runs[r];
                     LiftLoopCache.Shuttle sh = run.Sh;
-                    string latch = run.HasLatch ? Inv($" (held at {run.HoldU:F0})") : "";
+                    string latch = run.HasLatch ? Inv($" (held at u {run.HoldU:F3} {run.HoldLeg}, phase {run.PhaseS:F1} s)") : "";
                     string row = run.RowFound ? run.RowState + (run.RowMixed ? " mixed" : "") : m_CensusBuilt ? "none" : "unknown (census not built)";
                     sb.Append(Inv($"    shuttle {r}: base {SkiLog.Ent(run.Base)} → top {SkiLog.Ent(run.Top)} ({(run.Def != null ? run.Def.Id : "not a Shuttle type")}): "))
                       .Append(Inv($"{run.State}{run.StateWhy}, leg {run.Leg}, u {run.U:F4}{latch}; "))
@@ -725,13 +728,13 @@ namespace SkiResortMod.Systems
                 {
                     running++;
                     cabinsRunning += run.Cabins;
-                    u = ShuttleProfile.FractionA(timeS, run.L, run.Def.SpeedMps, run.Def.AccelMps2, run.Def.DwellS, out leg);
+                    u = ShuttleProfile.FractionA(Clock(run, timeS), run.L, run.Def.SpeedMps, run.Def.AccelMps2, run.Def.DwellS, out leg);
                 }
                 else
                 {
                     // Held: the latched terminal. It is constant, so the system writes it only when it changed.
                     u = run.HoldU;
-                    leg = u > 0.5 ? ShuttleLeg.DwellTop : ShuttleLeg.DwellBase;
+                    leg = run.HoldLeg;   // a dwell at a dock, Up / Down for a no-power hold mid-line (no unload there)
                     if (!run.PoseDirty)
                     {
                         run.U = u;
@@ -904,15 +907,17 @@ namespace SkiResortMod.Systems
             if (!LiftServedRule.Carries(true, run.Power, closed))
             {
                 // A Close mid-line (power on): the tram finishes its run, each cabin docks at the terminal it is heading to, then holds
-                // there (MovePass re-gates at the dock). A power loss holds at once (the rule below).
-                if (LiftServedRule.IsPowered(run.Power) && run.StateKnown && run.State == ShuttleState.Running &&
-                    !double.IsNaN(timeS) && MidLine(run, timeS))
+                // there (MovePass re-gates at the dock). A tram held mid-line by a power loss finishes its run the same way once the
+                // power is back. A power loss holds at once, where the cabins stand (the rule below).
+                if (LiftServedRule.IsPowered(run.Power) && run.StateKnown && !double.IsNaN(timeS) &&
+                    ((run.State == ShuttleState.Running && MidLine(run, timeS)) ||
+                     (run.State == ShuttleState.Held && run.HasLatch && ShuttleProfile.CloseFinishesRun(run.HoldLeg))))
                 {
                     why = FinishingWhy;
                     return ShuttleState.Running;
                 }
-                why =!LiftServedRule.IsPowered(run.Power) ? " at the terminals last reached (no power)"
-                                                           : " at the terminals last reached (closed)";
+                why = !LiftServedRule.IsPowered(run.Power) ? " where the cabins stand (no power)"
+                                                           : " at the terminals (closed)";
                 return ShuttleState.Held;
             }
             why = "";
@@ -954,7 +959,7 @@ namespace SkiResortMod.Systems
         {
             if (run.Def == null || !run.ProfileValid)
                 return false;
-            ShuttleProfile.FractionA(timeS, run.L, run.Def.SpeedMps, run.Def.AccelMps2, run.Def.DwellS, out ShuttleLeg leg);
+            ShuttleProfile.FractionA(Clock(run, timeS), run.L, run.Def.SpeedMps, run.Def.AccelMps2, run.Def.DwellS, out ShuttleLeg leg);
             return ShuttleProfile.CloseFinishesRun(leg);
         }
 
@@ -967,16 +972,28 @@ namespace SkiResortMod.Systems
             ApplyState(run, gate, why, timeS, gate == ShuttleState.Held ? HoldHint(run, timeS) : double.NaN);
         }
 
-        /// <summary>The terminal configuration a Held episode latches (engine notes GATE).</summary>
+        /// <summary>This tram's profile time: the render clock minus its phase (ShuttleProfile.ResumePhaseS, set when a hold ends).</summary>
+        private static double Clock(Run run, double timeS) => timeS - run.PhaseS;
+
+        /// <summary>A held tram that runs again resumes where it stands: the phase puts the profile at the latched resume time
+        /// (no jump to the shared clock place). Idempotent within a frame; Rebuild calls it before AssignCabins, ApplyState again.</summary>
+        private static void ResumeFromHold(Run run, ShuttleState gate, double timeS)
+        {
+            if (gate == ShuttleState.Running && run.StateKnown && run.State == ShuttleState.Held && run.HasLatch && SkiMath.IsFinite(timeS))
+                run.PhaseS = ShuttleProfile.ResumePhaseS(timeS, run.HoldTau);
+        }
+
+        /// <summary>The terminal configuration a Held episode latches (engine notes GATE). NaN after Running: ApplyState takes
+        /// ShuttleProfile.HoldPoint (a dock after a Close, in place at a power loss).</summary>
         private double HoldHint(Run run, double timeS)
         {
             if (run.StateKnown && run.State == ShuttleState.Running && run.Def != null)
-                return ShuttleProfile.HoldFractionA(timeS, run.L, run.Def.SpeedMps, run.Def.AccelMps2, run.Def.DwellS, out _);
+                return double.NaN;
             double standing = StandingHoldU(run);
             if (!double.IsNaN(standing))
                 return standing;
             return run.Def != null
-                ? ShuttleProfile.HoldFractionA(timeS, run.L, run.Def.SpeedMps, run.Def.AccelMps2, run.Def.DwellS, out _)
+                ? ShuttleProfile.HoldFractionA(Clock(run, timeS), run.L, run.Def.SpeedMps, run.Def.AccelMps2, run.Def.DwellS, out _)
                 : 0.0;
         }
 
@@ -1011,15 +1028,29 @@ namespace SkiResortMod.Systems
         {
             ShuttleState previous = run.State;
             bool known = run.StateKnown;
+            ResumeFromHold(run, gate, timeS);
             if (gate == ShuttleState.Held)
             {
                 bool keepLatch = run.HasLatch && known && previous == ShuttleState.Held;
                 if (!keepLatch)
                 {
                     run.HasLatch = true;
-                    run.HoldU = !double.IsNaN(holdHint) ? holdHint
-                        : run.Def != null ? ShuttleProfile.HoldFractionA(timeS, run.L, run.Def.SpeedMps, run.Def.AccelMps2, run.Def.DwellS, out _)
-                        : 0.0;
+                    if (double.IsNaN(holdHint) && run.Def != null)
+                    {
+                        // Running → Held: a dock after a Close (the run finished first), in place at a power loss
+                        bool inPlace = !LiftServedRule.IsPowered(run.Power);
+                        run.HoldU = ShuttleProfile.HoldPoint(Clock(run, timeS), run.L, run.Def.SpeedMps, run.Def.AccelMps2, run.Def.DwellS,
+                                                             inPlace, out run.HoldLeg, out run.HoldTau);
+                    }
+                    else
+                    {
+                        // A terminal configuration (a load, a rebuild, Parked → Held): a full dwell there when the tram runs again
+                        run.HoldU = !double.IsNaN(holdHint) ? holdHint : 0.0;
+                        run.HoldLeg = run.HoldU > 0.5 ? ShuttleLeg.DwellTop : ShuttleLeg.DwellBase;
+                        run.HoldTau = run.Def != null
+                            ? ShuttleProfile.DwellStartTauS(run.HoldLeg, run.L, run.Def.SpeedMps, run.Def.AccelMps2, run.Def.DwellS)
+                            : 0.0;
+                    }
                 }
             }
             else
@@ -1048,7 +1079,7 @@ namespace SkiResortMod.Systems
         {
             ShuttleLeg leg = ShuttleLeg.DwellBase;
             double u = run.Def != null
-                ? ShuttleProfile.FractionA(timeS, run.L, run.Def.SpeedMps, run.Def.AccelMps2, run.Def.DwellS, out leg)
+                ? ShuttleProfile.FractionA(Clock(run, timeS), run.L, run.Def.SpeedMps, run.Def.AccelMps2, run.Def.DwellS, out leg)
                 : 0.0;
             string parkA = ShuttleProfile.CloseParkFractionA(leg) > 0.5 ? "top" : "base";
             string parkB = parkA == "top" ? "base" : "top";
@@ -1508,6 +1539,7 @@ namespace SkiResortMod.Systems
             }
 
             ShuttleState gate = Gate(run, timeS, out string why);
+            ResumeFromHold(run, gate, timeS);   // a held tram that runs again: its clock places start where it stands
             AssignCabins(run, gate, timeS, out double holdHint);
             if (gate == ShuttleState.Held && double.IsNaN(holdHint))
                 holdHint = HoldHint(run, timeS);
@@ -1582,7 +1614,7 @@ namespace SkiResortMod.Systems
                 int candidates;
                 if (gate == ShuttleState.Running)
                 {
-                    u0 = ShuttleProfile.FractionA(timeS, run.L, run.Def.SpeedMps, run.Def.AccelMps2, run.Def.DwellS, out _);
+                    u0 = ShuttleProfile.FractionA(Clock(run, timeS), run.L, run.Def.SpeedMps, run.Def.AccelMps2, run.Def.DwellS, out _);
                     u1 = u0;
                     candidates = 1;
                 }
@@ -1593,7 +1625,8 @@ namespace SkiResortMod.Systems
                 }
                 else if (gate == ShuttleState.Held && run.StateKnown && run.State == ShuttleState.Running && run.Def != null)
                 {
-                    u0 = u1 = ShuttleProfile.HoldFractionA(timeS, run.L, run.Def.SpeedMps, run.Def.AccelMps2, run.Def.DwellS, out _);
+                    u0 = u1 = ShuttleProfile.HoldPoint(Clock(run, timeS), run.L, run.Def.SpeedMps, run.Def.AccelMps2, run.Def.DwellS,
+                                                       !LiftServedRule.IsPowered(run.Power), out _, out _);
                     candidates = 1;
                 }
                 else if (gate == ShuttleState.Held)

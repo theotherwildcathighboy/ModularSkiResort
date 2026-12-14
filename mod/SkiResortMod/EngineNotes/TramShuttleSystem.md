@@ -31,7 +31,8 @@ one game day = 262,144 frames = 4,369 s of movement.
 The profile is the pure `ShuttleProfile`. It is a trapezoid at the type's SpeedMps and AccelMps2, with DwellS at each terminal, over L =
 `Shuttle.ProfileLengthM`. L is the mean of L_A and L_B rounded to 1 cm, so a float-noise rebuild cannot shift the
 period. Cabin A is at u = `ShuttleProfile.FractionA(TimeS, L, ...)`, with s_A = u * L_A. Cabin B is at s_B = (1 - u) * L_B. Both cabins
-dock at the same instant because they share one haul rope. One clock serves every tram. There is no per-tram phase offset.
+dock at the same instant because they share one haul rope. One clock serves every tram. Each tram reads it through its own
+transient PhaseS (0 per load). A tram sets PhaseS when a hold ends, so it starts where it stands (Held latch below).
 
 ## Gate
 
@@ -39,10 +40,15 @@ The system evaluates the gate per shuttle at a rebuild, on a power change and on
 The gate has three states:
 
 - Running = a shuttle path AND its census row Complete AND not Mixed AND `LiftServedRule.IsPowered(power)` AND not closed.
-- Held = a path AND Complete AND not Mixed AND (unpowered OR closed). Both cabins stand at the terminals that cabin A last reached.
-  Cabin A is at u 0 or 1. Cabin B is mirrored.
+- Held = a path AND Complete AND not Mixed AND (unpowered OR closed). After a Close the cabins stand at a terminal (u 0 or 1, B
+  mirrored). After a power loss they stand where they were, mid-line included.
 - Parked = everything else (no path, Open, Unfinished, StationsOnly, Mixed, no census row, the kill switch off, an invalid profile).
   Every cabin is in its hosted pose.
+
+A Close with the power on while the cabins travel keeps the tram Running until the profile reaches a dwell. The why is "closed: the
+cabins finish their run to the next terminal". One [state] line names where cabin A parks. At the dwell, MovePass re-gates and the hold
+latches at that dock. A tram held mid-line by a power loss does the same when the power comes back on a closed lift. (A hold at once
+moved both cabins about 1.25 km back to the terminals they last left.)
 
 The power test and the closed test are ONE predicate: `LiftServedRule.Carries(true, run.Power, IsClosed(run))`. This is THE run
 predicate. ChairPinSystem's hold and the hub's capacity use it too (LiftBatch PG-1). "Closed" is the lift's held-closed flag from
@@ -65,12 +71,16 @@ ReadLiftPower returns the guarded value. It returns NoPower at once. It returns 
 unlatched Held tram would swap both cabins between the bays every half cycle while it stays unpowered. So the mover latches
 HoldFractionA once per Held episode. The latch is transient, per shuttle, and never saved.
 
-- Running -> Held takes HoldFractionA at the cut. This is the terminal last reached: back to the station left, or on to the one reached.
+- Running -> Held takes ShuttleProfile.HoldPoint at the cut. Without power the cabins hold in place. Mid-line, HoldLeg is Up or Down,
+  so a cabin never reads as docked. Else the hold is HoldFractionA: after the finished run, the dock the cabins stand at.
+- HoldTau is the profile time to start again from: the cut mid-line, the start of the dwell at a dock.
 - Any other entry takes the terminal configuration that the cabins already stand at (summed distance <= 1 m), else HoldFractionA. The
   other entries are a load, a rebuild, the kill switch and Parked -> Held.
 
-Leaving Held drops the latch. Held -> Running jumps once to the clock place (stateless by design). Running -> Held also snaps mid-span
-cabins to the terminals last reached. The chairs, by contrast, stop where they are.
+Leaving Held sets PhaseS = TimeS - HoldTau (ResumeFromHold). ApplyState calls it, and Rebuild calls it before AssignCabins. Then the
+latch drops. The tram starts again where it stands. At a dock it waits one full dwell first. (Held -> Running jumped to the shared clock
+place before.) A load sets PhaseS to 0. The first rebuild after a load puts the cabins at the shared clock places, behind the loading
+screen.
 
 ## Cabin A / B identity (transient, per session, never saved)
 

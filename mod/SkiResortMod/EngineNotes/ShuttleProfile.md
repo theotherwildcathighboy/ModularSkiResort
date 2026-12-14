@@ -24,7 +24,12 @@ P = 2(T + D). tau = t - P x floor(t / P) (clamped to [0, P)).
   - tau < 2D + T gives 1 (DwellTop).
   - Otherwise, 1 - s(tau - 2D - T)/L (Down).
 - Cabin B is 1 - u (both dock at the same instant: one haul rope).
-- HOLD (no power): u = tau < D + T ? 0 : 1, the terminal of cabin A's latest dwell.
+- HoldFractionA: u = tau < D + T ? 0 : 1, the terminal of cabin A's latest dwell.
+- HoldPoint: where a Running tram holds. Without power it holds in place: u and leg now, mid-line too. Else it takes HoldFractionA.
+  A Close finishes the run first, so this is a dwell.
+- resumeTau: the profile time a held tram starts again from. Mid-line it is the cut. At a dock it is DwellStartTauS.
+- DwellStartTauS: the start of the dwell plus ResumeIntoDwellS (1 ms, at most D/2). The 1 ms keeps float noise off the leg before.
+- CloseFinishesRun(leg) = Up or Down. CloseParkFractionA(leg) = 1 on Up / DwellTop, else 0 (the terminal cabin A is heading to).
 - Invalid input (L, v, a <= 0 or not finite, D < 0 or not finite, t not finite) gives u 0, DwellBase.
 
 ## The clock
@@ -33,6 +38,9 @@ P = 2(T + D). tau = t - P x floor(t / P) (clamped to [0, P)).
 frame counter). It is frozen on pause, smooth at any speed, and resnapped to the saved frame on load. 60 frames = 1 s of movement at 1x. One
 game day = 262,144 frames = 4,369 s (movement runs about 20x slower than the clock), so a 1 km tram does about 12.7 round trips a
 game day.
+
+The tram reads the profile at its own clock, TimeS - PhaseS (TramShuttleSystem). When a held tram runs again, PhaseS =
+`ResumePhaseS(t, resumeTau)` = t - resumeTau. Thus the tram starts where it stands. PhaseS is transient (0 per load).
 
 ## Length quantum
 

@@ -36,7 +36,8 @@ namespace SkiResortMod.Systems
                 if (m_Runs.Count == 0)
                     return "-";
                 Run run = m_Runs[0];
-                double tau = run.CycleS > 0.0 ? m_LastTimeS - run.CycleS * Math.Floor(m_LastTimeS / run.CycleS) : 0.0;
+                double clock = m_LastTimeS - run.PhaseS;
+                double tau = run.CycleS > 0.0 ? clock - run.CycleS * Math.Floor(clock / run.CycleS) : 0.0;
                 return Inv($"{tau:F1} / {run.Leg} / {run.U:F3} ({run.State}{run.StateWhy})");
             }));
             foldout.children.Add(TramVal("First shuttle: L_A / L_B / profile L (m)", () =>

@@ -148,6 +148,42 @@ namespace SkiResortMod.Systems
         /// down or in the base dwell. Cabin B parks at 1 − this.</summary>
         public static double CloseParkFractionA(ShuttleLeg leg) => leg == ShuttleLeg.Up || leg == ShuttleLeg.DwellTop ? 1.0 : 0.0;
 
+        /// <summary>Where a Running tram holds at profile time <paramref name="clockS"/>: in place (no power: cabin A's u now, its leg, mid-line
+        /// included), else the terminal cabin A last reached (HoldFractionA: a Close finishes the run first, so it holds in a dwell).
+        /// resumeTauS = the profile time (0 ≤ τ &lt; period) a later Running resumes from: the start of the dwell at a dock (a full stop
+        /// there), the cut itself mid-line (the cabins move on from where they stand). Invalid input gives 0, DwellBase, τ 0.</summary>
+        public static double HoldPoint(double clockS, double lengthM, double speedMps, double accelMps2, double dwellS, bool inPlace,
+                                       out ShuttleLeg leg, out double resumeTauS)
+        {
+            leg = ShuttleLeg.DwellBase;
+            resumeTauS = 0.0;
+            if (!Valid(lengthM, speedMps, accelMps2, dwellS) || !SkiMath.IsFinite(clockS))
+                return 0.0;
+            double u = inPlace ? FractionA(clockS, lengthM, speedMps, accelMps2, dwellS, out leg)
+                               : HoldFractionA(clockS, lengthM, speedMps, accelMps2, dwellS, out leg);
+            resumeTauS = CloseFinishesRun(leg) ? Tau(clockS, PeriodS(lengthM, speedMps, accelMps2, dwellS))
+                                               : DwellStartTauS(leg, lengthM, speedMps, accelMps2, dwellS);
+            return u;
+        }
+
+        /// <summary>The profile time a resumed dwell starts from: ResumeIntoDwellS (at most half the dwell) after the dwell's start, 0 at
+        /// the base (DwellBase), dwell + trip at the top (DwellTop). The small step keeps float noise in the phase off the leg before the
+        /// dwell (a cabin at the base would read Down for a frame). 0 for a travel leg or invalid input.</summary>
+        public static double DwellStartTauS(ShuttleLeg leg, double lengthM, double speedMps, double accelMps2, double dwellS)
+        {
+            if ((leg != ShuttleLeg.DwellTop && leg != ShuttleLeg.DwellBase) || !Valid(lengthM, speedMps, accelMps2, dwellS))
+                return 0.0;
+            double into = Math.Min(ResumeIntoDwellS, 0.5 * dwellS);
+            return leg == ShuttleLeg.DwellTop ? dwellS + TripTimeS(lengthM, speedMps, accelMps2) + into : into;
+        }
+
+        /// <summary>DwellStartTauS's step into the dwell (1 ms of the profile: invisible, far above the phase's float noise).</summary>
+        public const double ResumeIntoDwellS = 1e-3;
+
+        /// <summary>The per-tram clock offset that resumes a held tram at profile time <paramref name="resumeTauS"/> at render time
+        /// <paramref name="timeS"/>: the profile then reads FractionA(timeS − phase), so the cabins start where they stand (no jump).</summary>
+        public static double ResumePhaseS(double timeS, double resumeTauS) => timeS - resumeTauS;
+
         /// <summary>Riders an hour: cabins × seats × 3600 / (2 × (trip + dwell)) (a cabin carries one load per one-way
         /// trip plus its station stop). −1 when !Valid, cabins ≤ 0 or seats ≤ 0.</summary>
         public static double CapacityPerHour(int cabins, int seats, double lengthM, double speedMps, double accelMps2,
