@@ -769,8 +769,8 @@ namespace SkiResortMod.Systems
         }
 
         // The game's melt. We can only WRITE depth; the game's shader melts it (SnowSystem.AddSnow every 4 frames: _MeltMultiplier
-        // 2e-5, the temperature, rain, the sun direction; compiled HLSL, the form is unreadable). A bridge melt probe (tools/
-        // testbridge meltprobe; 9 runs, forced 2 / 5 / 10 / 20 C and rain, flat and both aspects, 0.3 to 2.0 m patches) measured it as
+        // 2e-5, the temperature, rain, the sun direction; compiled HLSL, the form is unreadable). A bridge melt probe (9 runs, forced
+        // 2 / 5 / 10 / 20 C and rain, flat and both aspects, 0.3 to 2.0 m patches) measured it as
         //   dd/dt = -max(MeltFloorPerHourM, MeltDepthCoef x air / d)   while the local air is above freezing, 0 at or below it:
         // deep snow loses at least one R16 quantum (8 / 65535 m) per 4-frame snow update, 0.333 m per game hour, at ANY air above freezing;
         // thin or warm snow melts faster, inversely with the depth (0.0425 m^2/h/C, RMS 3.1 cm over 54 patch series). Aspect, slope and

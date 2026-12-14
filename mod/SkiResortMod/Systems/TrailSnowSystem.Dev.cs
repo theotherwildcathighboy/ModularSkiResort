@@ -1,4 +1,4 @@
-// Dev seam of TrailSnowSystem: the test bridge's `summer` op (tools/testbridge/TestBridgeSystem.Slot4.cs) calls DevClearSnow by reflection
+// Dev seam of TrailSnowSystem: the test bridge's `summer` op (tools/testbridge/TestBridgeSystem.Summer.cs) calls DevClearSnow by reflection
 // after the game's "Remove snow" (SnowSystem.DebugReset). No player path calls it. Without it the trails kept their made pack (150-190 cm)
 // and read open in July after the op, while the legacy runs and cat track packs went to 0.
 

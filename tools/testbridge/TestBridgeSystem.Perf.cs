@@ -3,8 +3,10 @@
 // Nothing here allocates per frame. Never `dump` during a window.
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Reflection;
 using Newtonsoft.Json.Linq;
 using Unity.Entities;
 using UnityEngine;
@@ -34,7 +36,8 @@ namespace SkiTestBridge
         private string[] m_CostError;
 
         /// <summary>Times one extra Update of each mod system in turn, on the bridge's own slot, once per frame. It answers what a run costs on the main thread,
-        /// waits for other systems' jobs included. It runs each system more often than the game does: a throwaway state only.</summary>
+        /// waits for other systems' jobs included. It runs each system more often than the game does: a throwaway state only. Only systems
+        /// that run in per-frame phases alone are measured (SystemCostRules); the reply lists the others as `skipped`.</summary>
         private void TickSystemCost()
         {
             if (m_CostSystems == null || m_CostIndex >= m_CostSystems.Length)
@@ -62,15 +65,56 @@ namespace SkiTestBridge
             }
         }
 
+        /// <summary>Every phase each system runs in: UpdateSystem's private m_Updates, the list its Update(phase) walks (1.6.0f1
+        /// Game/UpdateSystem.cs:80, :200; anchored registrations are in it too, :382-450). Throws when the field moved in a game patch:
+        /// the op then measures nothing rather than every system.</summary>
+        private Dictionary<ComponentSystemBase, List<string>> RegisteredPhases()
+        {
+            Game.UpdateSystem updates = World.GetExistingSystemManaged<Game.UpdateSystem>()
+                ?? throw new InvalidOperationException("perf systemCost: no UpdateSystem in this world");
+            var list = typeof(Game.UpdateSystem).GetField("m_Updates", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(updates) as IList
+                ?? throw new InvalidOperationException("perf systemCost: UpdateSystem.m_Updates is gone (a game patch): refusing to Update unknown phases");
+            var phases = new Dictionary<ComponentSystemBase, List<string>>();
+            FieldInfo phaseField = null, systemField = null;
+            foreach (object data in list)
+            {
+                if (phaseField == null)
+                {
+                    phaseField = data.GetType().GetField("m_Phase", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                    systemField = data.GetType().GetField("m_System", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                    if (phaseField == null || systemField == null)
+                        throw new InvalidOperationException("perf systemCost: UpdateSystem.SystemData has no m_Phase / m_System (a game patch)");
+                }
+                if (!(systemField.GetValue(data) is ComponentSystemBase system))
+                    continue;
+                if (!phases.TryGetValue(system, out List<string> own))
+                    phases[system] = own = new List<string>();
+                string phase = phaseField.GetValue(data).ToString();
+                if (!own.Contains(phase))
+                    own.Add(phase);
+            }
+            return phases;
+        }
+
         private JObject SystemCostStart(JObject args)
         {
+            Dictionary<ComponentSystemBase, List<string>> registered = RegisteredPhases();
             List<ComponentSystemBase> systems = new List<ComponentSystemBase>();
+            JArray skipped = new JArray();
             foreach (ComponentSystemBase system in World.Systems)
             {
                 string ns = system.GetType().Namespace;
-                if (ns != null && ns.StartsWith(ModNamespace, StringComparison.Ordinal) && system.Enabled)
+                if (ns == null || !ns.StartsWith(ModNamespace, StringComparison.Ordinal) || !system.Enabled)
+                    continue;
+                registered.TryGetValue(system, out List<string> phases);
+                string skip = SystemCostRules.SkipReason(phases);
+                if (skip != null)
+                    skipped.Add(new JArray(system.GetType().Name, skip));
+                else
                     systems.Add(system);
             }
+            if (skipped.Count > 0)
+                Mod.Log.Info($"Perf: system cost skips {skipped.Count} one-shot / unscheduled system(s): {skipped.ToString(Newtonsoft.Json.Formatting.None)}");
             m_CostSamples = (int?)args["samples"] ?? 64;
             m_CostSum = new double[systems.Count];
             m_CostMax = new double[systems.Count];
@@ -78,7 +122,7 @@ namespace SkiTestBridge
             m_CostIndex = 0;
             m_CostSample = 0;
             m_CostSystems = systems.ToArray();
-            return new JObject { ["systems"] = systems.Count, ["samples"] = m_CostSamples };
+            return new JObject { ["systems"] = systems.Count, ["samples"] = m_CostSamples, ["skipped"] = skipped };
         }
 
         private JObject SystemCostRead()

@@ -45,7 +45,7 @@ r140 check: groomed trails read tan at dusk and in storm light, dark gray-brown 
 no ambient light: `LightProbeUsage.Off` hands a MeshRenderer no ambient probe, while vanilla batches carry
 `RenderSettings.ambientProbe` (BatchDataSystem.cs:2673, 1.7.0f1). Lit by the warm low sun alone, white snow turned tan. Now every
 runtime snow renderer goes through `SetupSnowRenderer` (TrailRibbonSystem.Render.cs): BlendProbes and every rendering layer, as
-vanilla. Unverified in game until the r144 check. The bridge op `ribbonRender` A/Bs each input live.
+vanilla. In a game check A/B (each input off, then on), this removes the tan at dusk.
 The tints only gray now (`ThinTintFull` neutral, the corduroy at SnowLinear's hue). A closed trail built to a meter draws the full
 sheet (`BuildTarget`). Chop leans to the middle, runs long down the fall line on a turned lattice, and is a 6 % step. A warm day
 frays any pack's edge (`TrailSnowRules.MeltEdgeFloor`). TrailBatch TB-V1..V4.

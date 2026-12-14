@@ -1,5 +1,5 @@
-// tools/testbridge/TestBridgeSystem.Slot8.cs - test slot 8 (r13 batch 4: T354a mountain hazards, T354b slides, T354d powder rush). Dev bridge
-// code, never player code. Op {op:"hazard", action}. Every write action below is a FORCED state: never save the city after one of them
+// tools/testbridge/TestBridgeSystem.Hazard.cs - mountain hazards: avalanches, slides, the powder rush, storm holds. Dev bridge code,
+// never player code. Op {op:"hazard", action}. Every write action below is a FORCED state: never save the city after one of them
 // (load the save fresh instead). Read-only: `read`.
 //
 //   read {names: [substrings]}: SkiHazardSystem by reflection: the switch, Live, the arm, the city's Natural disasters, the options
@@ -7,37 +7,37 @@
 //        H, covered, storm scale, runout points, debris span), the reason (SkiHazardSystem.ReasonOf) and the saved SkiTrailHazard fields;
 //        per ski area the danger, the coverage share and the active patrol count; the debris-closed lifts; the slide counters.
 //   storm {precip 1.0, tempC -12, from -11, hours 12}: writes SkiDaySystem's year climate table (m_YearPrecip / m_YearAmbient, the arrays
-//        TryHazardClimate hands the hazard pass) for the hour keys hourNow+from .. hourNow+from+hours-1 (wrapped). r14: the written hours
+//        TryHazardClimate hands the hazard pass) for the hour keys hourNow+from .. hourNow+from+hours-1 (wrapped). The written hours
 //        of the last 24 also go into SkiDaySystem's powder ring (m_Precip / m_Ambient, newest at 0), and the ski-day snapshot is rebuilt at
 //        the next pass, so the powder (the SkiDays input, the rush) sees the storm too. The ring shifts one sample per game hour, so the
 //        storm ages out of it after 24 h; a full resample (a time jump, a climate change) drops it at once. The originals are kept for `calm`.
 //        The game's own snow (vanilla weather) is not touched: use the `climate` op's overrides for that.
-//        Slot 9 (T354e storm holds): `cloud` (0..1, optional) also writes the cloudiness of the same hours (m_YearCloud, the second input of
+//        Storm holds: `cloud` (0..1, optional) also writes the cloudiness of the same hours (m_YearCloud, the second input of
 //        StormRules.BuildPlan); `replan` (default true when `cloud` is given) makes SkiHazardSystem build its storm plan again at the next
 //        check (m_StormPlanGen = int.MinValue, m_StormKeyValid = false), so the written hours can become held hours. The plan is built only
 //        per year-table generation, and a bridge write does not move the generation. For a lift hold write the hours from 0 (the ring's
 //        newest sample is the live precipitation the hold also needs): {from: 0, hours: 3, precip: 1, cloud: 1}.
 //   calm: puts the written hours back (the ring entries at their shifted places, while still in the ring); the cloudiness too, and a
 //        replan when the storm asked for one.
-//   forget: slot 9, drops the saved originals without writing them (use it after a fresh load instead of `calm`).
+//   forget: drops the saved originals without writing them (use it after a fresh load instead of `calm`).
 //   read also returns `storm`: the hold level, the held base stations, the storm counters and the plan levels from 2 h back to 6 h ahead.
-//   close {trail, on true}: r14, the player's Close on a trail (SkiTrail FlagClosed) through TrailSystem.RequestFeatures (the hub's feature
+//   close {trail, on true}: the player's Close on a trail (SkiTrail FlagClosed) through TrailSystem.RequestFeatures (the hub's feature
 //        toggle path: KeepKind, no charge, undoable). on false opens it again. The catalog row's Open follows at its next rebuild.
-//   climate: r14, the year table as a fixture CSV (hourIndex,normalizedDate,tempC,precipitation,precipHourMean,cloudiness; precipHourMean
+//   climate: the year table as a fixture CSV (hourIndex,normalizedDate,tempC,precipitation,precipHourMean,cloudiness; precipHourMean
 //        repeats the hour's precipitation: the game keeps no 5-minute mean) plus the snow line's base height, lapse and freezing point.
-//        tests/ResortBatch reads columns 2 and 3 only (AV-12, AV-14): slot 9 settles the Corwen snowfall gap with it.
+//        tests/ResortBatch reads columns 2 and 3 only (AV-12, AV-14).
 //   rearm {hours 24}: every SkiTrailHazard's m_ArmFrame = now - hours game hours (only that field), so the written past hours count.
 //   pass: the next update (at most 256 frames) runs a full hazard pass (m_LastHour = int.MinValue), as a switch flip does.
-//   slide {trail (a name substring or "index:version"), dry false}: the slide of T354b on that trail now, past the dice and the window:
+//   slide {trail (a name substring or "index:version"), dry false}: the slide on that trail now, past the dice and the window:
 //        the real occupancy check (SkiHazardSystem.Occupancy: skiers on the trail, the first game hour after the load, riders at a building
 //        in the path, riders on a crossing lift's carriers) runs first and an occupied trail does NOT slide (the reply says why); then the
 //        real Slide (debris, the lift debris close, vanilla Damage + Destroy and the destroyed icon, at most 3 buildings). `dry` replies the
 //        path (buildings, lifts) without the slide. The gates the dice skips are NOT checked here: Natural disasters, the window, coverage.
-//   destroyCheck {id}: r16, the watch record of a destroy (TestBridgeSystem.R16.cs): state watching / destroyed / healed / never.
+//   destroyCheck {id}: the watch record of a destroy (TestBridgeSystem.HazardDestroy.cs): state watching / destroyed / healed / never.
 //   destroy {id}: vanilla's Damage + Destroy events on one building (DebugSystem "Destroy Selected Building", 1.7.0f1 DebugSystem.cs:511-521).
 //   disasters {on}: CityConfigurationSystem.naturalDisasters (a saved value of the city).
-//   cloud {rumble (bool), scale (a multiplier of the base scale)}: (r16: one graph, WaterVaporHugeVFX; the graph A/B is gone)
-//        1.1 T357 look test. Sets the knobs of SkiAvalancheCloudSystem (memory only, the next slide uses them) and replies its Census, the
+//   cloud {rumble (bool), scale (a multiplier of the base scale)}: one graph, WaterVaporHugeVFX.
+//        Look test: sets the knobs of SkiAvalancheCloudSystem (memory only, the next slide uses them) and replies its Census, the
 //        graphs and the last cloud summary. A `slide` reply carries that slide's cloud summary as "cloud".
 using System;
 using System.Collections;
@@ -55,10 +55,14 @@ namespace SkiTestBridge
     public partial class TestBridgeSystem
     {
         private const BindingFlags kAny = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        private static readonly MethodInfo s_SetComponent = typeof(EntityManager).GetMethods()
+            .First(m => m.Name == nameof(EntityManager.SetComponentData) && m.IsGenericMethod
+                && m.GetParameters().Length == 2 && m.GetParameters()[0].ParameterType == typeof(Entity));
+
         private Type m_HazardType, m_HazardCompType, m_SkiDayType;
         private object m_HazardSystem, m_SkiDaySystem;
         private readonly Dictionary<int, (float p, float t)> m_StormSaved = new Dictionary<int, (float, float)>();
-        private readonly Dictionary<int, (float p, float t)> m_RingSaved = new Dictionary<int, (float, float)>();   // r14: ring index at m_RingHour
+        private readonly Dictionary<int, (float p, float t)> m_RingSaved = new Dictionary<int, (float, float)>();   // ring index at m_RingHour
         private int m_RingHour = -1;
         private readonly Dictionary<int, float> m_CloudSaved = new Dictionary<int, float>();   // slot 9: the cloudiness the storm wrote over
         private bool m_StormReplanned;
@@ -137,9 +141,9 @@ namespace SkiTestBridge
                 case "destroy": return HazardDestroy(args);
                 case "destroyCheck": return HazardDestroyCheck(args);
                 case "cloud": return HazardCloud(args);
-                case "dayslide": return HazardDaySlide(args);   // r21/avaworld (TestBridgeSystem.R21.cs)
-                case "world": return HazardWorld();             // r21/avaworld (TestBridgeSystem.R21.cs)
-                case "look": return HazardLook(args);            // r21/avalook (TestBridgeSystem.R21Look.cs)
+                case "dayslide": return HazardDaySlide(args);   // TestBridgeSystem.HazardWorld.cs
+                case "world": return HazardWorld();             // TestBridgeSystem.HazardWorld.cs
+                case "look": return HazardLook(args);            // TestBridgeSystem.HazardLook.cs
                 case "disasters":
                 {
                     var city = World.GetExistingSystemManaged<CityConfigurationSystem>();
@@ -256,7 +260,7 @@ namespace SkiTestBridge
                 precip[h] = p;
                 ambient[h] = tc;
                 written.Add(h);
-                // r14: the powder ring (newest at 0 = hourNow): only the past 24 h, and only while the ring is sampled
+                // the powder ring (newest at 0 = hourNow): only the past 24 h, and only while the ring is sampled
                 int age = from + k <= 0 ? -(from + k) : -1;
                 if (ringValid && age >= 0 && age < ringP.Length)
                 {
@@ -296,7 +300,7 @@ namespace SkiTestBridge
             };
         }
 
-        /// <summary>r14: the saved ring entries follow the ring's hourly shift (index + hours passed); those past the ring are dropped (the
+        /// <summary>The saved ring entries follow the ring's hourly shift (index + hours passed); those past the ring are dropped (the
         /// storm sample aged out by itself).</summary>
         private void ShiftRingSaved(int hourNow)
         {
@@ -312,7 +316,7 @@ namespace SkiTestBridge
             m_RingHour = hourNow;
         }
 
-        /// <summary>r14: the player's Close on a trail (FlagClosed) through TrailSystem.RequestFeatures, as the hub's feature toggles call it.</summary>
+        /// <summary>The player's Close on a trail (FlagClosed) through TrailSystem.RequestFeatures, as the hub's feature toggles call it.</summary>
         private JObject HazardClose(JObject args)
         {
             HazardSystem();
@@ -331,7 +335,7 @@ namespace SkiTestBridge
             };
         }
 
-        /// <summary>r14: the year table as a fixture CSV (see the file header) and the snow line's numbers.</summary>
+        /// <summary>The year table as a fixture CSV (see the file header) and the snow line's numbers.</summary>
         private JObject HazardClimate()
         {
             HazardSystem();
@@ -494,8 +498,8 @@ namespace SkiTestBridge
             Type cloudSys = m_HazardType.Assembly.GetType("SkiResortMod.Systems.SkiAvalancheCloudSystem");
             FieldInfo lastCloud = cloudSys?.GetField("LastSummary", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
             lastCloud?.SetValue(null, "no cloud request (SkiAvalancheCloudSystem missing?)");
-            bool changed = (bool)HzCall("Slide", trail, m, hz, m_Simulation.frameIndex, destroy, lifts, 1.0, 0.0, (int)occ[5]);   // r14: the cap count
-            reply["cloud"] = (string)lastCloud?.GetValue(null) ?? "SkiAvalancheCloudSystem not in this build";   // 1.1 T357
+            bool changed = (bool)HzCall("Slide", trail, m, hz, m_Simulation.frameIndex, destroy, lifts, 1.0, 0.0, (int)occ[5]);   // the cap count
+            reply["cloud"] = (string)lastCloud?.GetValue(null) ?? "SkiAvalancheCloudSystem not in this build";
             if (changed)
                 HzCall("Published");
             reply["slid"] = true;
@@ -503,7 +507,7 @@ namespace SkiTestBridge
             return reply;
         }
 
-        /// <summary>1.1 T357: the avalanche cloud's look-test knobs and census (SkiAvalancheCloudSystem / AvalancheCloudAsset by reflection).</summary>
+        /// <summary>The avalanche cloud's look-test knobs and census (SkiAvalancheCloudSystem / AvalancheCloudAsset by reflection).</summary>
         private JObject HazardCloud(JObject args)
         {
             HazardSystem();
@@ -541,7 +545,7 @@ namespace SkiTestBridge
             Entity b = ParseEntity((string)args["id"] ?? throw new ArgumentException("hazard destroy: id"));
             if (!EntityManager.HasComponent<Game.Buildings.Building>(b))
                 throw new ArgumentException($"{EntityId(b)} is not a building");
-            // r16 (test slot 10 FAIL 1): refuse what vanilla would skip, reply the facts, and watch the result (TestBridgeSystem.R16.cs)
+            // refuse what vanilla would skip, reply the facts, and watch the result (TestBridgeSystem.HazardDestroy.cs)
             if (EntityManager.HasComponent<Game.Common.Destroyed>(b) || EntityManager.HasComponent<Game.Tools.Temp>(b) || EntityManager.HasComponent<Game.Common.Deleted>(b))
                 throw new ArgumentException($"hazard destroy: {EntityId(b)} {PrefabNameOf(b)} is already Destroyed, or Temp, or Deleted: vanilla would skip it");
             JObject facts = DestroyFacts(b);

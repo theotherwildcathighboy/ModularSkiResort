@@ -1,5 +1,5 @@
-// tools/testbridge/TestBridgeSystem.R21Look.cs - 1.1 r21/avalook (the slide look). Dev bridge code, never player code. One action of the
-// op {op:"hazard"} (the switch in TestBridgeSystem.Slot8.cs):
+// tools/testbridge/TestBridgeSystem.HazardLook.cs - the slide look. Dev bridge code, never player code. One action of the
+// op {op:"hazard"} (the switch in TestBridgeSystem.Hazard.cs):
 //
 //   look {trail (optional: a name substring or "index:version"), control false}: read only without `control`. Replies the ribbon system's
 //        status line (ribbons, builds, the slowest main-thread stage in ms, the slides drawn, the slowest relief stage) and, with a trail,

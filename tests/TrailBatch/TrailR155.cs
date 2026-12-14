@@ -74,13 +74,13 @@ namespace TrailBatch
             string root = FindRepoRoot();
             string sys = File.ReadAllText(Path.Combine(root, "mod", "SkiResortMod", "Systems", "TrailSnowSystem.cs"));
             string dev = File.ReadAllText(Path.Combine(root, "mod", "SkiResortMod", "Systems", "TrailSnowSystem.Dev.cs"));
-            string slot4 = File.ReadAllText(Path.Combine(root, "tools", "testbridge", "TestBridgeSystem.Slot4.cs"));
+            string summer = File.ReadAllText(Path.Combine(root, "tools", "testbridge", "TestBridgeSystem.Summer.cs"));
             Check(sys.Contains("TrailSnowRules.ReadAfterClear(snapFrame, m_ClearedAtFrame) ? NaturalOf(m) : null") && sys.Contains("m_ClearedAtFrame = 0;"),
                   "TB-R155d", "the pass ignores snapshots from before the clear; a load resets the clear frame");
             Check(dev.Contains("internal int DevClearSnow(out int deepestCm, out int failures, out string detail)") && dev.Contains("TrailSnowRules.ClearSnow(kv.Value, m_ClearedAtFrame)") &&
                   dev.Contains("m_Injection.GetRunSnow(e, default, 0f, 0f)"), "TB-R155d", "DevClearSnow clears every model and self-checks through GetRunSnow");
-            Check(slot4.Contains("GetMethod(\"DevClearSnow\", Slot4Flags)") && slot4.Contains("[\"trailsCleared\"] = trailsCleared") &&
-                  slot4.Contains("[\"trailSelfCheck\"]"), "TB-R155d", "the bridge summer op calls DevClearSnow and replies the count and the self-check");
+            Check(summer.Contains("GetMethod(\"DevClearSnow\", SummerFlags)") && summer.Contains("[\"trailsCleared\"] = trailsCleared") &&
+                  summer.Contains("[\"trailSelfCheck\"]"), "TB-R155d", "the bridge summer op calls DevClearSnow and replies the count and the self-check");
         }
 
         // TB-R155e..g: the draw readout's ring rater (D17 cost). Measured in game: dragging an 894 m stroke ran at 50.9 fps against 64 without the tool
