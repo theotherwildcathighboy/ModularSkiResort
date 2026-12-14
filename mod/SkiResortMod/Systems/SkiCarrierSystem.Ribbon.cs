@@ -4,7 +4,7 @@
 // MoveJob reads the ribbon's own per-vertex lift at the skier's lane as the mesh draws it (SkierRibbonRules.MeshLift over
 // TrailRibbonRules.LiftAt) and rate-limits it per carrier (CarrierState.RibbonLift), so no step is a one-frame jump.
 // Rebuilt with every repack and when TrailSnowSystem.LookVersion, TrailRibbonSystem.SkierVersion or the "Snow on trails" option change;
-// hidden ribbons, bowls and legacy run areas give 0 (the skier on the terrain). Runtime only: nothing here is saved.
+// hidden ribbons, bowls, legacy run areas and natural trails (BareLift: a joined neighbor only) give 0. Runtime only: nothing is saved.
 
 using Unity.Collections;
 using Unity.Mathematics;
@@ -16,7 +16,7 @@ namespace SkiResortMod.Systems
         private NativeList<float> m_RibbonDepth;          // per spine sample (parallel to m_Pos): the trail segment's snow depth, m
         private NativeList<RibbonSlice> m_RibbonSlices;   // per slice (parallel to m_Slices)
         private long m_RibbonKey = -1;                    // the look the table was built for: 0 = ribbons hidden
-        private int m_RibbonRefreshes, m_RibbonDrawn, m_RibbonJoined;   // the summary line's counters
+        private int m_RibbonRefreshes, m_RibbonDrawn, m_RibbonJoined, m_RibbonBare;   // the summary line's counters
         private TrailRibbonSystem m_RibbonSystem;
         // the lift stations in plan (LiftCensus via TrailSystem.LiftStations), the ribbon's keep-clear holes the glide reads
         private NativeList<float2> m_KeepStations;
@@ -42,7 +42,7 @@ namespace SkiResortMod.Systems
             m_RibbonRefreshes++;
             m_RibbonDepth.Clear();
             m_RibbonSlices.Clear();
-            m_RibbonDrawn = 0;
+            m_RibbonDrawn = m_RibbonBare = 0;
             m_RibbonJoined = 0;
             foreach (Spine sp in m_Spines)
             {
@@ -67,6 +67,7 @@ namespace SkiResortMod.Systems
                     TrailLenM = sp.TrailLengthM,
                     Cols = TrailRibbonRules.Columns(2f * MaxHalf(sp.U.Half)),
                     Drawn = drawn && show > 0f,
+                    Bare = drawn && m_RibbonSystem != null && m_RibbonSystem.BareOf(run.Run),
                     Reversed = sp.Reversed,
                 };
                 m_RibbonSlices.Add(rs);
@@ -83,6 +84,8 @@ namespace SkiResortMod.Systems
                 }
                 if (rs.Drawn)
                     m_RibbonDrawn++;
+                if (rs.Drawn && rs.Bare)
+                    m_RibbonBare++;
             }
             if (m_RibbonDepth.Length != m_Pos.Length || m_RibbonSlices.Length != m_Slices.Length)
             {
@@ -128,6 +131,7 @@ namespace SkiResortMod.Systems
         /// <summary>The summary line's ribbon part.</summary>
         private string RibbonSummary() =>
             $"ribbon under the skis: {m_RibbonDrawn} of {m_RibbonSlices.Length} spines drawn ({(m_RibbonKey == 0L ? "Snow on trails off" : "on")}), " +
+            $"{m_RibbonBare} of them on natural trails (the terrain), " +
             $"{m_RibbonJoined} joined end(s), {m_RibbonRefreshes} table builds";
     }
 }

@@ -38,6 +38,12 @@ the feathers.
 At a joined end the skier stands on the higher of the two ribbons (`VisibleJoin`). A yielding end sinks under its neighbor, and the
 neighbor's own surface is what the eye sees there.
 
+## Natural trails
+
+A natural trail draws no surface of its own (`RibbonSlice.Bare`). Its skiers stand on the terrain (`BareLift` is 0). Where its end lies
+inside a joined neighbor's drawn area, they stand on the neighbor's ribbon (`VisibleJoin`). With the chop and ice marks (a developer
+switch), the skis sink at most `EdgeLiftM` plus the overlap bias (about 0.06 m) into a patch. Host gate: TB-NS6.
+
 ## Tests
 
 TrailBatch SR-1..SR-5 lay real ribbons with `TrailRibbonRules.Lay` and gate this file against them.

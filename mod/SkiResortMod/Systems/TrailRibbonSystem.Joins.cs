@@ -103,7 +103,8 @@ namespace SkiResortMod.Systems
             return TrailRibbonRules.JoinRank(TrailRibbonRules.SegmentAt(m, atM));
         }
 
-        /// <summary>The join key of a trail: what its joined ends draw (neighbors, extensions in 0.5 m, who wins). 0 = no join.</summary>
+        /// <summary>The join key of a trail: what its joined ends draw (neighbors, extensions in 0.5 m, who wins, a natural
+        /// neighbor with no ribbon). 0 = no join.</summary>
         private int JoinKeyOf(Entity e, float lenM)
         {
             if (!m_JoinGeo.TryGetValue(e, out JoinGeo g))
@@ -112,10 +113,12 @@ namespace SkiResortMod.Systems
             {
                 int h = 17;
                 if (g.N0 != Entity.Null)
-                    h = h * 31 + g.N0.Index * 7 + (int)math.round(g.Ext0 * 2f) * 131 + (RankAt(e, 0f) - RankAt(g.N0, g.At0) + 2) * 977;
+                    h = h * 31 + g.N0.Index * 7 + (int)math.round(g.Ext0 * 2f) * 131 + (RankAt(e, 0f) - RankAt(g.N0, g.At0) + 2) * 977 +
+                        (BareOf(g.N0) ? 4099 : 0);
                 h = h * 31;
                 if (g.N1 != Entity.Null)
-                    h = h * 31 + g.N1.Index * 7 + (int)math.round(g.Ext1 * 2f) * 131 + (RankAt(e, lenM) - RankAt(g.N1, g.At1) + 2) * 977;
+                    h = h * 31 + g.N1.Index * 7 + (int)math.round(g.Ext1 * 2f) * 131 + (RankAt(e, lenM) - RankAt(g.N1, g.At1) + 2) * 977 +
+                        (BareOf(g.N1) ? 4099 : 0);
                 return h == 0 ? 1 : h;
             }
         }
@@ -124,8 +127,8 @@ namespace SkiResortMod.Systems
         /// highest possible top (so a deeper neighbor never rises over a winning end between rebuilds).</summary>
         private RibbonEnd EndOf(Entity e, Entity n, float ext, float nAt, float ownAtM)
         {
-            if (n == Entity.Null || !m_Trails.IsLiveTrail(n))
-                return default;
+            if (n == Entity.Null || !m_Trails.IsLiveTrail(n) || BareOf(n))
+                return default;   // a natural neighbor draws no ribbon to join: a free end (round, frayed) onto the game's snow
             TrailShape ns = m_Trails.ShapeOf(n), own = m_Trails.ShapeOf(e);
             if (ns == null || ns.Count < 2 || own == null || own.Count < 2)
                 return default;

@@ -3,8 +3,9 @@
 Header: `Systems/TrailRibbonSystem.cs` (slides: `Systems/TrailRibbonSystem.Slide.cs`).
 
 ## What it draws
-Each trail gets one runtime mesh with its snow, corduroy and ice. A GameObject with a MeshRenderer draws it. Nothing here is an entity.
-So nothing can reach a save. A load rebuilds every ribbon. The option "Snow on trails" (ShowTrailRibbons) hides them all.
+Each trail gets one runtime mesh with its snow, corduroy and ice (a natural trail does not: see Natural trails). A GameObject with a
+MeshRenderer draws it. Nothing here is an entity. So nothing can reach a save. A load rebuilds every ribbon. The option "Snow on
+trails" (ShowTrailRibbons) hides them all.
 
 ## Layout and terrain
 - Layout and textures are `TrailRibbonRules` (pure, tests/TrailBatch TB-R*).
@@ -20,6 +21,15 @@ So nothing can reach a save. A load rebuilds every ribbon. The option "Snow on t
 - Two more Burst jobs on the same reader raise each top triangle over the bulges between its corners. `RibbonSagJob` works per triangle
   and `RibbonRaiseJob` scatters. The limits are `SagClearanceM` and `SagMaxM`. The status line names the count.
 - Tangents and bounds of every mesh come from `MeshFrameJob` (a worker), never from `Mesh.Recalculate*`.
+
+## Natural trails
+A natural trail shows the game's own snow. Its ribbon draws nothing (`TrailRibbonRules.DrawsNothing`). Its entry keeps its keys and its
+shown share, so the trail's name on the hill still fades with its snow. It has no mesh and no terrain signature. A slide on it draws the
+bed and the relief as on any trail.
+- The hidden setting `NaturalTrailMarks` (the test bridge's `modsetting` op) switches natural trails to the chop and ice marks. A change
+  rebuilds every ribbon and writes one `[natural]` log line.
+- A trail that ends on a natural trail gets a free end (round, frayed), not a join (`EndOf`). There is no ribbon to join.
+- A natural trail gets no base apron. A trail end joined only to a natural trail can get one.
 
 ## Slides
 `AvalancheLookRules.cs` holds the look. The fourth surface is the slide's scoured bed. The crown step (curb) and the debris (pile, two LOD

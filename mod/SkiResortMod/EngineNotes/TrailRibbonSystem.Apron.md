@@ -1,8 +1,8 @@
 # TrailRibbonSystem.Apron: the base aprons and their build stages
 
 The base aprons follow `BaseApronRules`. An unjoined trail end near a lift station runs out to the station as a flat groomed ribbon. So
-the base reads as one groomed area around the lift instead of round tongues that stop short of it. See TrailRibbonSystem.md for the
-ribbon itself.
+the base reads as one groomed area around the lift instead of round tongues that stop short of it. A natural trail gets none: it shows
+the game's snow down to the station. See TrailRibbonSystem.md for the ribbon itself.
 
 ## The mesh
 

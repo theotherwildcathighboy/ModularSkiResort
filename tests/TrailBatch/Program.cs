@@ -116,6 +116,7 @@ namespace TrailBatch
             RingCostTests();   // TB-R155e-g: the draw readout rates the ring on a settled stroke (SummerClear.cs)
             PlannedOutlineTests();   // TB-R155h: an old run with a plan draws as its trails on the piste map (SummerClear.cs)
             TrailLotTests();   // TB-LOT: the trail tool warns when a stroke crosses a resort building lot (TrailLot.cs)
+            NaturalSnowTests();   // TB-NS, TB-NL8: natural trails show the game's snow, the first build after a load (NaturalSnow.cs)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

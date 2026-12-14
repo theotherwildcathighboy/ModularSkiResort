@@ -1,4 +1,4 @@
-// The trail ribbon: one runtime mesh per trail with its snow, corduroy and ice, drawn by a GameObject + MeshRenderer. Nothing here is an
+// The trail ribbon: one runtime mesh per drawn trail with its snow, corduroy and ice, drawn by a GameObject + MeshRenderer. Nothing here is an
 // entity, so nothing can reach a save; a load rebuilds every ribbon. Layout and textures: TrailRibbonRules (pure, tests/TrailBatch).
 // Partials: slides (.Slide.cs), joins (.Joins.cs), base runouts to the lift stations (.Apron.cs).
 // The terrain is read by Burst jobs as registered CPU height readers (TerrainSystem.AddCPUHeightReader). At most ONE main-thread build
@@ -299,9 +299,21 @@ namespace SkiResortMod.Systems
         private int m_Built, m_TerrainChecks, m_TerrainQueued, m_TerrainQueuedLogged, m_LookQueued;
         private int m_SagRaised;      // the last build's sag raise (vertices, the most in m)
         private float m_SagMost;
+        private bool m_Marks;         // the developer switch SkiResortSettings.NaturalTrailMarks as the ribbons were built
+        private int m_Bare;           // natural trail builds left to the game's snow (no mesh)
+
+        /// <summary>The natural look of a trail kind now (TrailRibbonRules.NaturalLookOf).</summary>
+        private byte NaturalLook(byte kind) => TrailRibbonRules.NaturalLookOf(kind, m_Marks);
+
+        /// <summary>True when trail <paramref name="e"/> draws no snow surface of its own (a natural trail): its skiers stand on the
+        /// terrain, or on a joined neighbor's ribbon (SkiCarrierSystem.Ribbon).</summary>
+        internal bool BareOf(Entity e) =>
+            EntityManager.HasComponent<SkiTrail>(e) &&
+            NaturalLook(EntityManager.GetComponentData<SkiTrail>(e).m_Kind) != TrailRibbonRules.NaturalSheet;
 
         /// <summary>Ribbons built since the load and the slowest build stage (ms), for the dev trigger and the log.</summary>
-        internal string Status => $"{m_Ribbons.Count} ribbon(s), {m_Built} build(s), slowest stage {m_StageMsMax:F1} ms, queue {m_Queue.Count}, " +
+        internal string Status => $"{m_Ribbons.Count} ribbon(s), {m_Built} build(s), {m_Bare} natural trail build(s) left to the game's snow, " +
+                                  $"natural look {(m_Marks ? "marks" : "none")}, slowest stage {m_StageMsMax:F1} ms, queue {m_Queue.Count}, " +
                                   $"terrain checks {m_TerrainChecks} ({m_TerrainQueued} trail(s) queued by the terrain), look rebuilds queued " +
                                   $"{m_LookQueued}, {m_JoinedEnds} joined end(s), {m_Dissolving} dissolving or growing back (closed for snow), visible {m_Visible}, last build raised {m_SagRaised} vertex(es) for terrain bulges (most {m_SagMost:F2} m); " + ApronStatus + "; " + SlideStatus;
 
@@ -330,7 +342,8 @@ namespace SkiResortMod.Systems
             m_ApronsOff = false;
             ClearAll();
             m_SeenTrails = m_SeenLook = m_SeenProps = -1;
-            m_Built = m_TerrainChecks = m_TerrainQueued = m_TerrainQueuedLogged = m_LookQueued = 0;
+            m_Built = m_TerrainChecks = m_TerrainQueued = m_TerrainQueuedLogged = m_LookQueued = m_Bare = 0;
+            m_Marks = SkiResortMod.Settings.SkiResortSettings.NaturalTrailMarksOn;
             m_StageMsMax = 0.0;
             m_LastTerrainCheck = m_LastTerrainLog = UnityEngine.Time.realtimeSinceStartup;
         }
@@ -377,6 +390,15 @@ namespace SkiResortMod.Systems
                 {
                     DropPending();
                     return;
+                }
+                bool marks = SkiResortMod.Settings.SkiResortSettings.NaturalTrailMarksOn;
+                if (marks != m_Marks)
+                {
+                    m_Marks = marks;
+                    ClearAll();   // every ribbon again in the other natural look (a developer A/B, never a player option)
+                    s_SkierVersion++;
+                    m_SeenTrails = -1;
+                    Mod.Log.Info($"{Tag} [natural] natural trails: {(marks ? "chop and ice marks only" : "the game's snow only")}; every ribbon rebuilds");
                 }
                 Sync();
                 if (!Advance())   // one build stage this frame at most
@@ -626,7 +648,7 @@ namespace SkiResortMod.Systems
             bool groomedDefault = GroomedDefault(trail.m_Kind);   // no model yet: a natural trail never shows corduroy
             float lenM = LengthOf(shape);
             EndsOf(e, lenM, out RibbonEnd end0, out RibbonEnd end1);   // joined ends (copies)
-            float3[] keep = KeepClear(e, shape);
+            byte natural = NaturalLook(trail.m_Kind);
             if (r == null)
             {
                 r = new Ribbon();
@@ -648,6 +670,18 @@ namespace SkiResortMod.Systems
             bool groomedCrown = look.Any && TrailRibbonRules.SegmentAt(segs, stepM, look.CrownM, groomedDefault).Groomed;
             r.BuiltAt = UnityEngine.Time.realtimeSinceStartup;
             r.Urgent = false;
+            if (TrailRibbonRules.DrawsNothing(natural, look.Any))
+            {
+                // the game's own snow: no mesh, no terrain signature to watch; the keys above stay, so only a change queues it again
+                Destroy(r);
+                m_SlideRibbons.Remove(e);
+                r.TerrainSig = 0u;
+                r.SigPoints = null;
+                r.Triangles = 0;
+                m_Bare++;
+                return;
+            }
+            float3[] keep = KeepClear(e, shape);
             m_SigScratch.Clear();
             TrailRibbonRules.SignaturePoints(shape, m_SigScratch);
             float2[] sig = m_SigScratch.ToArray();
@@ -660,7 +694,7 @@ namespace SkiResortMod.Systems
                 Work = Task.Run(() =>
                 {
                     long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                    RibbonPlan plan = TrailRibbonRules.Lay(shape, at => TrailRibbonRules.SegmentAt(segs, stepM, at, groomedDefault), keep, seed, true, look, end0, end1, show, melt);
+                    RibbonPlan plan = TrailRibbonRules.Lay(shape, at => TrailRibbonRules.SegmentAt(segs, stepM, at, groomedDefault), keep, seed, true, look, end0, end1, show, melt, natural: natural);
                     int[][] tris = null;
                     int[] top = null;
                     if (plan.Rows >= 2)

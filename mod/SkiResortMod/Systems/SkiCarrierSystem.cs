@@ -316,13 +316,16 @@ namespace SkiResortMod.Systems
                 if (share > 0f)
                 {
                     float lateral = SkiCarrierRules.Lateral(c.Line, c.Path, on, SkiCarrierRules.UsableHalfWidth(half));
-                    lane = share * SkierRibbonRules.MeshLift(depth, half, rs.TrailOffset(lateral), rs.TrailArc(on, spine.LengthM), rs.Frame, rs.Cols);
+                    float offM = rs.TrailOffset(lateral), atM = rs.TrailArc(on, spine.LengthM);
+                    lane = share * (rs.Bare ? SkierRibbonRules.BareLift(offM, atM, rs.Frame)
+                                            : SkierRibbonRules.MeshLift(depth, half, offM, atM, rs.Frame, rs.Cols));
                 }
                 if (s >= c.Path.SStart && s <= c.Path.SEnd)
                     return lane;
                 // off the spine: the drawn surface under the skier's own point, the stations' keep-clear holes as the ribbon lays them
                 float2 place = rs.PlaceNear(at, e, tan, on, spine.LengthM);
-                float glide = SkierRibbonRules.GlideLift(depth, half, place.x, place.y, rs.Frame, rs.Cols, KeepDistance(at));
+                float glide = rs.Bare ? SkierRibbonRules.BareLift(place.x, place.y, rs.Frame)
+                                      : SkierRibbonRules.GlideLift(depth, half, place.x, place.y, rs.Frame, rs.Cols, KeepDistance(at));
                 return math.max(lane, glide);
             }
 

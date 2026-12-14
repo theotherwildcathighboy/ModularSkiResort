@@ -72,6 +72,7 @@ namespace SkiResortMod.Settings
         public const bool DefaultSnowGunPlumes = true;
         public const bool DefaultGroomers = true;
         public const bool DefaultShowTrailRibbons = true;
+        public const bool DefaultNaturalTrailMarks = false;
         public const bool DefaultShowTrailSigns = true;
         public const bool DefaultShowTrailNumbers = true;
         public const int DefaultTrailPropDensityPct = 100;           // 100 = the kind spacings of RunPropPlacerRules
@@ -489,6 +490,15 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupRuns)]
         public bool ShowTrailRibbons { get; set; }
 
+        /// <summary>Developer A/B, not on the Options page (the test bridge's modsetting op sets it): on, natural trails draw the skier
+        /// chop and the ice patches over the game's snow; off (default), nothing. Read every frame by TrailRibbonSystem; a change rebuilds
+        /// every ribbon. Look only.</summary>
+        [SettingsUIHidden]
+        public bool NaturalTrailMarks { get; set; }
+
+        /// <summary>Null-tolerant read of NaturalTrailMarks. Main thread only.</summary>
+        public static bool NaturalTrailMarksOn => Mod.Settings?.NaturalTrailMarks ?? DefaultNaturalTrailMarks;
+
         /// <summary>Look only: every sign the mod stands (TrailSignSystem: the signposts, bottom boards, difficulty markers
         /// and edge poles, the junction gantries and the lift-base status boards). Read every frame by TrailSignSystem. Off removes
         /// every standing sign (spread over frames, MaxDeletesPerFrame); on stands them again from the trails. The signs are never saved,
@@ -768,6 +778,7 @@ namespace SkiResortMod.Settings
             SnowGunPlumes = DefaultSnowGunPlumes;
             Groomers = DefaultGroomers;
             ShowTrailRibbons = DefaultShowTrailRibbons;
+            NaturalTrailMarks = DefaultNaturalTrailMarks;
             ShowTrailSigns = DefaultShowTrailSigns;
             ShowTrailNumbers = DefaultShowTrailNumbers;
             TrailPropDensityPct = DefaultTrailPropDensityPct;

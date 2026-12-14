@@ -16,6 +16,7 @@ namespace SkiResortMod.Systems
         public float TrailLenM;    // the trail's own arc length (TrailRules.Arc), m
         public int Cols;           // the ribbon grid's columns (TrailRibbonRules.Columns of the trail's widest width)
         public bool Drawn;
+        public bool Bare;          // the trail draws no snow surface of its own (a natural trail): BareLift
         public bool Reversed;      // the spine runs from the trail's last point to its first
 
         /// <summary>The trail arc (the ribbon's "at") of spine arc <paramref name="s"/> on a spine of <paramref name="spineLenM"/>.</summary>
@@ -111,6 +112,19 @@ namespace SkiResortMod.Systems
             inside = math.min(fShape, fCover);
             if (!visibleJoin)
                 return lift;
+            if (f.End0.Joined)
+                lift = VisibleJoin(lift, -atM, offM, f.End0, ref inside);
+            if (f.End1.Joined)
+                lift = VisibleJoin(lift, atM - f.LenM, offM, f.End1, ref inside);
+            return lift;
+        }
+
+        /// <summary>The lift on a trail that draws no snow surface of its own (RibbonSlice.Bare: a natural trail on the game's snow), m:
+        /// 0, but inside a joined neighbor's drawn area the neighbor's surface (VisibleJoin). <paramref name="offM"/>, <paramref name="atM"/>
+        /// as in SurfaceLift.</summary>
+        public static float BareLift(float offM, float atM, in RibbonFrame f)
+        {
+            float lift = 0f, inside = -1f;
             if (f.End0.Joined)
                 lift = VisibleJoin(lift, -atM, offM, f.End0, ref inside);
             if (f.End1.Joined)
