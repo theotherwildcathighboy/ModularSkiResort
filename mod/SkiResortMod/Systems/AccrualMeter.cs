@@ -1,8 +1,8 @@
-// The accrual meter of a monthly charge debited from PlayerMoney (the lift running charge, the run upkeep): the pass gate on elapsed
-// sim frames, the fractional carry, the idle state, the rate of the last pass and the [charge] / [idle] log decisions. Per load, never
-// saved: the first tick after a load anchors the meter, so nothing is owed for the time before the load and the carry (< 1 credit)
-// starts at 0. The pure part has no Unity or Entities types (tests/ResortBatch links this file: AccrualMeterTests holds the golden);
-// the game part below writes the lines and debits the City's PlayerMoney.
+// The accrual meter of a monthly charge debited from PlayerMoney (the lift running charge, the run upkeep, the coach bill): the pass
+// gate on elapsed sim frames, the fractional carry, the idle state, the rate of the last pass and the [charge] / [idle] log decisions.
+// Per load, never saved: the first tick after a load anchors the meter, so nothing is owed for the time before the load and the carry
+// (< 1 credit) starts at 0. The pure part has no Unity or Entities types (tests/ResortBatch links this file: AccrualMeterTests
+// holds the golden); the game part below writes the lines and debits the City's PlayerMoney.
 
 using System;
 using Unity.Mathematics;

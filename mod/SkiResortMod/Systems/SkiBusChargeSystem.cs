@@ -1,6 +1,6 @@
 // The coach bill of the Ski Bus Depots. Every depot that SkiDaySystem reads as working (SkiBusRules.IsBilled) bills
-// SkiBusRules.MonthlyBill(straight-line distance to its area's nearest hill lodge) per month. The charge accrues like the lift charge, and
-// the system debits it from PlayerMoney. The system books each depot's share in the ledger under its ski area
+// SkiBusRules.MonthlyBill(straight-line distance to its area's nearest hill lodge) per month. The bill accrues on an AccrualMeter (the
+// lift charge's and the run upkeep's too) and is debited from PlayerMoney. Each depot's share is booked in the ledger under its ski area
 // (SkiResortLedger.AddBusCharge).
 // The bill stands for the coach that SkiCoachSystem shows. SkiCoachSystem reads the same SkiDaySystem.CopyDepots and adds no cost of its
 // own.
@@ -21,8 +21,7 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiBusChargeSystem : GameSystemBase
     {
-        /// <summary>Charge pass cadence in elapsed sim frames (the lift charge's).</summary>
-        private const int ChargeIntervalFrames = 1024;
+        private const string IdleNoDepot = "no working depot (none placed, none passes its claim check, or ski days off)";
 
         private SimulationSystem m_SimulationSystem;
         private CitySystem m_CitySystem;
@@ -31,10 +30,8 @@ namespace SkiResortMod.Systems
         private SkiGuestCounterSystem m_Counter;
         private readonly List<SkiDaySystem.DepotView> m_Depots = new List<SkiDaySystem.DepotView>(2);
         private readonly Dictionary<Entity, float> m_RateBySign = new Dictionary<Entity, float>(2);
-        private bool m_Armed, m_Disabled, m_FrameValid, m_CityWarned;
-        private uint m_LastFrame;
-        private float m_Carry;
-        private float m_LastLoggedRate = -1f;
+        private readonly AccrualMeter m_Meter = new AccrualMeter("Bus");   // the bill's gate, carry, idle state and [charge] lines
+        private bool m_Disabled;
 
         /// <summary>The coach bill per month of <paramref name="sign"/>'s working depots at the last charge pass (0 = none). Main thread.</summary>
         internal float MonthlyRateOf(Entity sign) => m_RateBySign.TryGetValue(sign, out float rate) ? rate : 0f;
@@ -56,16 +53,41 @@ namespace SkiResortMod.Systems
             return 4;
         }
 
+        /// <summary>A load (or leaving to the menu) writes the folded charge lines of the city being left. Never throws:
+        /// GameSystemBase.GamePreload DISABLES a system whose OnGamePreload throws (Game/GameSystemBase.cs:85-96).</summary>
+        protected override void OnGamePreload(Purpose purpose, GameMode mode)
+        {
+            base.OnGamePreload(purpose, mode);
+            try
+            {
+                m_Meter.Flush();
+            }
+            catch (Exception e)
+            {
+                Mod.Log.Warn($"Bus [charge]: folded charge lines could not be written before the load " +
+                             $"({e.GetType().Name}: {e.Message}) — non-fatal");
+            }
+        }
+
+        /// <summary>Quit to desktop raises no onGamePreload, so the folded charge lines are written here (LogWindow.cs header). Teardown
+        /// never throws.</summary>
+        protected override void OnDestroy()
+        {
+            try
+            {
+                m_Meter.Flush();
+            }
+            catch (Exception)
+            {
+            }
+            base.OnDestroy();
+        }
+
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
-            m_Armed = mode == GameMode.Game;
+            m_Meter.Load(mode == GameMode.Game);   // its charge fold was flushed in OnGamePreload
             m_Disabled = false;
-            m_FrameValid = false;
-            m_CityWarned = false;
-            m_Carry = 0f;
-            m_LastLoggedRate = -1f;
-            m_LastFrame = 0;
             m_RateBySign.Clear();
         }
 
@@ -73,26 +95,21 @@ namespace SkiResortMod.Systems
         {
             try
             {
-                if (m_Disabled || !m_Armed)
+                if (m_Disabled || !m_Meter.Armed)
                     return;
-                uint frame = m_SimulationSystem.frameIndex;
-                if (!m_FrameValid)
-                {
-                    // The first tick after a load anchors the meter: nothing is owed for the pre-load past.
-                    m_FrameValid = true;
-                    m_LastFrame = frame;
-                    return;
-                }
-                uint elapsed = frame - m_LastFrame; // wrap-safe
-                if (elapsed < (uint)ChargeIntervalFrames)
-                    return;
-                m_LastFrame = frame;
-                Charge(elapsed);
+                // The anchor tick (the first after a load) bills nothing: nothing is owed for the pre-load past
+                if (m_Meter.Advance(m_SimulationSystem.frameIndex, out uint elapsed) == AccrualMeter.Step.Pass)
+                    Charge(elapsed);
+                m_Meter.Tick();
             }
             catch (Exception e)
             {
+                // m_Disabled stops every later tick, so this line is written once per load
                 m_Disabled = true;
-                Mod.Log.Error($"Bus [charge]: disabled for this load after {e.GetType().Name}: {e.Message}");
+                m_Meter.Disable();
+                m_RateBySign.Clear();   // the hub shows no coach bill that nothing charges
+                Mod.Log.Error($"!!! {nameof(SkiBusChargeSystem)} EXCEPTION — coach bill disabled until the next game load. " +
+                              $"Please report this stack:\n{e}");
             }
         }
 
@@ -115,30 +132,18 @@ namespace SkiResortMod.Systems
                 m_RateBySign[depot.Sign] = MonthlyRateOf(depot.Sign) + rate;
                 ledger?.AddBusCharge(LiftCensusSystem.Ref(depot.Sign), SkiMoneyRules.AccruedShare(rate, elapsedFrames, dpy));
             }
-            if (total != m_LastLoggedRate && (m_LastLoggedRate >= 0f || billed > 0))
-            {
-                m_LastLoggedRate = total;
-                Mod.Log.Info($"Bus [charge] {billed} depot(s) billed, {total:F0} a month in all ({SkiBusRules.BillFixedPerMonth:F0} + " +
-                             $"{SkiBusRules.BillPerKmPerMonth:F0} per straight-line km to the area's nearest hill lodge, per depot); " +
-                             $"{m_Depots.Count - billed} not working");
-            }
-            int debit = SkiMoneyRules.Accrue(ref m_Carry, total, elapsedFrames, dpy);
-            if (debit <= 0)
+            if (!m_Meter.Begin(total, IdleNoDepot))
                 return;
-            Entity city = m_CitySystem.City;
-            if (city == Entity.Null || !EntityManager.HasComponent<PlayerMoney>(city))
-            {
-                m_Carry += debit; // the upkeep's rule: it keeps accruing, nothing is lost
-                if (!m_CityWarned)
-                {
-                    m_CityWarned = true;
-                    Mod.Log.Warn("Bus [charge]: City entity has no PlayerMoney: the coach bill accrues but cannot be billed (warned once per load)");
-                }
+            int debit = m_Meter.Accrue(total, elapsedFrames, dpy);
+            if (!m_Meter.Debit(EntityManager, m_CitySystem.City, debit))
                 return;
-            }
-            PlayerMoney money = EntityManager.GetComponentData<PlayerMoney>(city);
-            money.Subtract(debit);
-            EntityManager.SetComponentData(city, money);
+            if (!m_Meter.Billed(total, out int rateBucket, out bool force))
+                return;   // the trailing fold is flushed by OnUpdate
+            string body = $"-{debit} this pass (carry {m_Meter.Carry:F2}) — rate {rateBucket}/month = {billed} depot(s) billed " +
+                          $"({SkiBusRules.BillFixedPerMonth:F0} + {SkiBusRules.BillPerKmPerMonth:F0} per straight-line km to the area's " +
+                          $"nearest hill lodge, per depot), {m_Depots.Count - billed} not working; " +
+                          $"balance {AccrualMeter.Balance(EntityManager, m_CitySystem.City)}";
+            m_Meter.Offer(body, force, debit, rateBucket);
         }
     }
 }
