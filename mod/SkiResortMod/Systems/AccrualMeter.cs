@@ -1,8 +1,8 @@
-// The accrual meter of a monthly charge debited from PlayerMoney (the lift running charge, the run upkeep): the pass gate on elapsed
-// sim frames, the fractional carry, the idle state, the rate of the last pass and the [charge] / [idle] log decisions. Per load, never
-// saved: the first tick after a load anchors the meter, so nothing is owed for the time before the load and the carry (< 1 credit)
-// starts at 0. The pure part has no Unity or Entities types (tests/ResortBatch links this file: AccrualMeterTests holds the golden);
-// the game part below writes the lines and debits the City's PlayerMoney.
+// The accrual meter of a monthly charge debited from PlayerMoney (the lift running charge, the run upkeep, the coach bill): the pass
+// gate on elapsed sim frames, the fractional carry, the idle state, the rate of the last pass and the [charge] / [idle] log decisions.
+// Per load, never saved: the first tick after a load anchors the meter, so nothing is owed for the time before the load and the carry
+// (< 1 credit) starts at 0. The pure part has no Unity or Entities types (tests/ResortBatch links this file: AccrualMeterTests
+// holds the golden); the game part below writes the lines and debits the City's PlayerMoney.
 
 using System;
 using Unity.Mathematics;
@@ -23,7 +23,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The pass cadence in elapsed sim frames. The elapsed-frame accrual keeps the amount exact at any cadence.</summary>
         public const int DefaultIntervalFrames = 1024;
-        /// <summary>Heartbeat: a charge line every Nth billed pass even at an unchanged rate (~4 lines per game day at 1024).</summary>
+        /// <summary>Heartbeat: a charge line every Nth billed pass even at an unchanged rate (~8 lines per game day at 1024).</summary>
         public const int DefaultLogEveryNth = 32;
         /// <summary>At most one charge line per this many wall-clock seconds; the rest of a burst folds into one summary.</summary>
         public const float LogWindowS = 10f;
