@@ -633,12 +633,12 @@ namespace SkiResortMod.Systems
 
             if (!timed)
             {
-                RecordCost(Ms(Stopwatch.GetTimestamp() - t0));
+                RecordCost(SkiFrameCost.Ms(t0));
                 return;
             }
             handle.Complete();
             long tDone = Stopwatch.GetTimestamp();
-            RecordCost(Ms(tDeps - t0));
+            RecordCost(SkiFrameCost.TicksMs(tDeps - t0));
             ApplyCensus();
             m_CostLogged = true;
             m_CostMeasurements++;
@@ -649,9 +649,9 @@ namespace SkiResortMod.Systems
             Mod.Log.Info(Invariant($"Parking [cost] main thread per census tick: mean {m_CostSumMs / Math.Max(1, m_CostCensuses):F3} ms, ") +
                          Invariant($"max {m_CostMaxMs:F3} ms over {m_CostCensuses} census(es); last: {m_LastLodges} lodge(s), ") +
                          Invariant($"{m_LastLanesVisited} lane(s) visited ({m_LastMaxHits} at most for one lodge), ") +
-                         Invariant($"{m_LastFacilitiesInReach} parking building(s) in reach, job {Ms(tDone - tRun):F3} ms; ") +
-                         Invariant($"one synchronous census (schedule to complete): {Ms(tDone - tDeps):F3} ms; ") +
-                         Invariant($"waited first for vanilla jobs {Ms(tRun - tDeps):F3} ms (not ours)") +
+                         Invariant($"{m_LastFacilitiesInReach} parking building(s) in reach, job {SkiFrameCost.TicksMs(tDone - tRun):F3} ms; ") +
+                         Invariant($"one synchronous census (schedule to complete): {SkiFrameCost.TicksMs(tDone - tDeps):F3} ms; ") +
+                         Invariant($"waited first for vanilla jobs {SkiFrameCost.TicksMs(tRun - tDeps):F3} ms (not ours)") +
                          SkiGuestCounterSystem.CostSuffix(m_CostMeasurements, m_TimeSystem));
         }
 
@@ -857,30 +857,8 @@ namespace SkiResortMod.Systems
             return " '" + name + "'";
         }
 
-        private static double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
-
         private static string Invariant(FormattableString s) => FormattableString.Invariant(s);
 
-
-        /// <summary>Lane search tree hits inside the lodge's ± RadiusM box (bounds test only, the distance test runs on
-        /// each ParkingLane hit). Shape of the house iterator (SkiGladeToolSystem.TreeBoundsIterator).</summary>
-        private struct LaneBoxIterator : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>,
-            IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
-        {
-            public Bounds2 m_Bounds;
-            public NativeList<Entity> m_Results;
-
-            public bool Intersect(QuadTreeBoundsXZ bounds)
-            {
-                return MathUtils.Intersect(bounds.m_Bounds.xz, m_Bounds);
-            }
-
-            public void Iterate(QuadTreeBoundsXZ bounds, Entity entity)
-            {
-                if (MathUtils.Intersect(bounds.m_Bounds.xz, m_Bounds))
-                    m_Results.Add(entity);
-            }
-        }
 
         /// <summary>Steps 1-3 of the engine notes census, per lodge. Every lookup read is guarded (TryGetComponent / HasComponent /
         /// TryGetBuffer) and every index checked by its loop bound.</summary>
@@ -954,11 +932,7 @@ namespace SkiResortMod.Systems
 
                     // 2. Lane pass: the lane tree inside the ± RadiusM box.
                     hits.Clear();
-                    var iterator = new LaneBoxIterator
-                    {
-                        m_Bounds = new Bounds2(p - SkiParkingRules.RadiusM, p + SkiParkingRules.RadiusM),
-                        m_Results = hits,
-                    };
+                    var iterator = new XzBoxCollector(new Bounds2(p - SkiParkingRules.RadiusM, p + SkiParkingRules.RadiusM), hits);
                     LaneTree.Iterate(ref iterator);
                     LodgeHits[i] = hits.Length;
                     Stats[0] += hits.Length;

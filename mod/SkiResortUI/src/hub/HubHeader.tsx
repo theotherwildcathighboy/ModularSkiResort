@@ -15,13 +15,12 @@
  * Every button stops mousedown (the Panel title bar is a drag handle) and passes focusKey={FOCUS_DISABLED} (rule R15).
  * Engine notes: EngineNotes/HubHeader.tsx.md
  */
-import { useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { build$, hubTriggers, isNullEntity, resorts$, selectedResort$ } from "../bindings";
+import { build$, entityId, hubTriggers, isNullEntity, resorts$, selectedResort$ } from "../bindings";
 import type { ResortRow } from "../bindings";
 import { LOC, useT } from "../l10n";
 import type { Translate } from "../l10n";
@@ -29,7 +28,7 @@ import { GLYPH_INFO, resortCountsVariant, resortListCounts } from "./hubRules";
 import { IconLegend } from "./iconText";
 import { areaListOpen$, historyBack$, view$ } from "./hubState";
 import { HUB_FMT, HUB_LOC } from "./hubText";
-import { Glyph, LocText, Tip, TipLines, cx, numArg } from "./parts";
+import { Glyph, LocText, Tip, TipLines, cx, numArg, useRowRename } from "./parts";
 import { RenameField } from "./RenameField";
 import { findBuildItem } from "./buildItems";
 import { tileTip } from "./buildTiles";
@@ -171,11 +170,14 @@ export function AreaList(): JSX.Element | null {
   );
 }
 
+/** The header's rename row: the shown area's sign (useRowRename keys rows by idOf, which must be a module function). */
+const signId = (r: { entity: ResortRow["sign"] }): string => entityId(r.entity);
+
 export function HubHeader(): JSX.Element {
   const t = useT();
   const resorts = useValue(resorts$);
   const selected = useValue(selectedResort$);
-  const [renaming, setRenaming] = useState<string | null>(null);
+  const { renaming, onPen, onRename, onRenameClose } = useRowRename(signId);
   const mapOpen = useTrailMapOpen();
   const view = useValue(view$);
 
@@ -187,8 +189,8 @@ export function HubHeader(): JSX.Element {
   const unlinked = cur.isUnlinked;
   const count = e.entries.length;
   const single = count < 2;
-  const signKey = unlinked ? "" : `${row.sign.index}:${row.sign.version}`;
-  const isRenaming = !unlinked && renaming === signKey;
+  const sign = { entity: row.sign };
+  const isRenaming = !unlinked && renaming === signId(sign);
   const name = unlinked ? t(HUB_LOC.unlinkedShort) : row.name;   // The short form fits the header at text scale 1 (layout-check.js checkOne)
 
   const go = (step: number): void => {
@@ -205,14 +207,11 @@ export function HubHeader(): JSX.Element {
       {isRenaming ? (
         <div className={styles.switcherName}>
           <RenameField
-            key={signKey}
+            key={signId(sign)}
             initial={row.name}
             className={styles.renameInputHeader}
-            onCommit={(text) => {
-              setRenaming(null);
-              if (!isNullEntity(row.sign)) hubTriggers.rename(row.sign, text);
-            }}
-            onClose={() => setRenaming(null)}
+            onCommit={(text) => (isNullEntity(row.sign) ? onRenameClose() : onRename(sign, text))}
+            onClose={onRenameClose}
           />
         </div>
       ) : (
@@ -224,7 +223,7 @@ export function HubHeader(): JSX.Element {
         src="Media/Glyphs/Pen.svg"
         tip={<TipLines lines={[t(HUB_LOC.rename), t(HUB_LOC.renameTip)]} />}
         hidden={unlinked}
-        onSelect={() => { areaListOpen$.update(false); setRenaming(isRenaming ? null : signKey); }}
+        onSelect={() => { areaListOpen$.update(false); onPen(sign); }}
       />
       <HeaderButton
         src="Media/Game/Icons/MapMarker.svg"

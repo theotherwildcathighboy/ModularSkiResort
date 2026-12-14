@@ -233,7 +233,8 @@ namespace LiftBatch
             int end = sys.IndexOf("m_Sections.End(ms, m_Simulation.frameIndex);", StringComparison.Ordinal);
             Check(end > 0 && sys.IndexOf("FlushLoadLine();", StringComparison.Ordinal) > end && !Regex.IsMatch(sys, @"Mod\.Log\.Info\(\$""Skiers \[load\]"),
                   "r84/SRC84", "the Skiers [load] line is written after the frame's timer (FlushLoadLine), never inside the adopt section");
-            Check(sys.Contains("bool live = kind.Live.Valid;") && sys.Contains("Live = LiveGearArchetype(a)"), "r84/SRC84",
+            Check(sys.Contains("bool live = kind.Live.Valid;") && sys.Contains("PrefabLookup.FindGear(m_Prefabs, objects, EntityManager, name)") &&
+                  Read("PrefabLookup.cs").Contains("Live = LiveGearArchetype(em, a)"), "r84/SRC84",
                   "a gear entity is created from the swapped archetype when it was made, else the old four changes");
 
             // the warm walks (r101: whole-type roots, one WarmWalk per system)

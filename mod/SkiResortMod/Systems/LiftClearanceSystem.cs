@@ -231,7 +231,7 @@ namespace SkiResortMod.Systems
             if (!SameLow(m_Low, m_LowNext))
             {
                 (m_Low, m_LowNext) = (m_LowNext, m_Low);
-                double ms = m_PassTicks * 1000.0 / Stopwatch.Frequency, maxMs = m_PassMaxTicks * 1000.0 / Stopwatch.Frequency;
+                double ms = SkiFrameCost.TicksMs(m_PassTicks), maxMs = SkiFrameCost.TicksMs(m_PassMaxTicks);
                 Low w = new Low { ClearM = float.MaxValue };
                 Entity we = Entity.Null;
                 foreach (KeyValuePair<Entity, Low> kv in m_Low)

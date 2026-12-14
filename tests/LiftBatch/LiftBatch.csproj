@@ -169,6 +169,7 @@
     <Compile Include="ServedLinkTests.cs" />
     <!-- The pure tower planner and its tests. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftTowerPlanner.cs" Link="LiftTowerPlanner.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiFrameCost.Ms.cs" Link="SkiFrameCost.Ms.cs" />
     <Compile Include="LiftPlannerTests.cs" />
     <!-- The lift-line tool's pure edit model. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftLineEdit.cs" Link="LiftLineEdit.cs" />
@@ -199,6 +200,8 @@
     <Compile Include="StationPoseTests.cs" />
     <!-- The Resort Planner plan sheet (R1-c): ResortPlanSheet, PS-1..PS-6. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\ResortPlanSheet.cs" Link="ResortPlanSheet.cs" />
+    <!-- SkiLog.Ent renders the sheet rows' stations (the pure part: no Mod.Log under NETCOREAPP). -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLog.cs" Link="SkiLog.cs" />
     <Compile Include="SheetTests.cs" />
     <!-- The vanilla HV join refusal rule (PowerJoinRefusalSystem). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\PowerJoinRule.cs" Link="PowerJoinRule.cs" />

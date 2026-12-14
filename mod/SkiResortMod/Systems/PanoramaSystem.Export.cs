@@ -468,7 +468,7 @@ namespace SkiResortMod.Systems
                 return;
             long t0 = Stopwatch.GetTimestamp();
             if (m_XLastTick != 0)
-                RecordFrame(Ms(t0 - m_XLastTick));
+                RecordFrame(SkiFrameCost.TicksMs(t0 - m_XLastTick));
             m_XLastTick = t0;
             XStep step = m_XStep;
             m_XStepFrames[(int)step]++;
@@ -505,7 +505,7 @@ namespace SkiResortMod.Systems
                     case XStep.Write:
                         if (Volatile.Read(ref m_XW.Owner) != 0)
                             break;
-                        m_XStepMs[(int)step] = Math.Max(m_XStepMs[(int)step], Ms(Stopwatch.GetTimestamp() - t0));
+                        m_XStepMs[(int)step] = Math.Max(m_XStepMs[(int)step], SkiFrameCost.Ms(t0));
                         WriteDone();
                         return;   // the [cost] line is not timed
                 }
@@ -516,7 +516,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Error($"!!! {Tag} [export] stack (logged once per export):\n{e}");
                 return;
             }
-            m_XStepMs[(int)step] = Math.Max(m_XStepMs[(int)step], Ms(Stopwatch.GetTimestamp() - t0));
+            m_XStepMs[(int)step] = Math.Max(m_XStepMs[(int)step], SkiFrameCost.Ms(t0));
         }
 
         /// <summary>One frame's time (from this step to the last), kept when it is among the export's three worst, with what ran.</summary>
@@ -569,8 +569,8 @@ namespace SkiResortMod.Systems
             m_XHandle.Complete();
             m_XInFlight = false;
             XWork x = m_XW;
-            m_XHeightsMs = Ms(x.Stamps[1] - x.Stamps[0]);
-            m_XSnapshotMs = Ms(x.Stamps[2] - x.Stamps[1]);
+            m_XHeightsMs = SkiFrameCost.TicksMs(x.Stamps[1] - x.Stamps[0]);
+            m_XSnapshotMs = SkiFrameCost.TicksMs(x.Stamps[2] - x.Stamps[1]);
             x.RoadNames = RoadNamesOf(ref x.L);   // Before the paint thread releases the name table
             m_XThreads = s_XThreadMode >= 0;
             if (m_XThreads)
@@ -637,10 +637,10 @@ namespace SkiResortMod.Systems
             KeepState(x);
             HorizonOf(x);   // The job chain keeps every buffer
             x.Note("paint (jobs)");
-            m_XJobsPaintMs = Ms(x.Stamps[s_Stages.Length] - x.Stamps[0]);
+            m_XJobsPaintMs = SkiFrameCost.TicksMs(x.Stamps[s_Stages.Length] - x.Stamps[0]);
             var stages = new System.Text.StringBuilder();
             for (int k = 3; k <= s_Stages.Length; k++)
-                stages.Append(k > 3 ? ", " : "").Append(s_Stages[k - 1]).Append(' ').Append(Ms(x.Stamps[k] - x.Stamps[k - 1]).ToString("F0", System.Globalization.CultureInfo.InvariantCulture));
+                stages.Append(k > 3 ? ", " : "").Append(s_Stages[k - 1]).Append(' ').Append(SkiFrameCost.TicksMs(x.Stamps[k] - x.Stamps[k - 1]).ToString("F0", System.Globalization.CultureInfo.InvariantCulture));
             m_XJobsStages = stages.ToString();
             // the painting's buffers go on a worker (hundreds of MB of touched pages: 15-20 ms to give back), before the lettering's are made
             LWork l = x.L;
@@ -1052,7 +1052,7 @@ namespace SkiResortMod.Systems
             m_XHandle.Complete();
             m_XInFlight = false;
             XWork x = m_XW;
-            m_XJobsLetterMs = Ms(Stopwatch.GetTimestamp() - m_XLetterAt);
+            m_XJobsLetterMs = SkiFrameCost.Ms(m_XLetterAt);
             if (!ReadLetters(x) && x.Fonts != 0)
             {
                 FailExport("the game's fonts did not open as TrueType faces", ExportFailOther);
@@ -1182,7 +1182,7 @@ namespace SkiResortMod.Systems
             }
             sb.Append(FormattableString.Invariant($"free canvas {x.StageMs[XFreeCanvas]:F0}, deflate {x.StageMs[XDeflate]:F0} ({x.ZBytes / 1024} KB), file {x.StageMs[XFile]:F0}, "));
             sb.Append(FormattableString.Invariant($"free {x.StageMs[XFree]:F0}, largest single free {x.FreeMaxMs:F1}; "));
-            sb.Append(FormattableString.Invariant($"wall {Ms(Stopwatch.GetTimestamp() - m_XStart):F0} ms over {UnityEngine.Time.frameCount - m_XStartFrame} frame(s); "));
+            sb.Append(FormattableString.Invariant($"wall {SkiFrameCost.Ms(m_XStart):F0} ms over {UnityEngine.Time.frameCount - m_XStartFrame} frame(s); "));
             int longest = 1;
             for (int k = 1; k < m_XStepMs.Length; k++)
                 if (m_XStepMs[k] > m_XStepMs[longest])
@@ -1350,7 +1350,7 @@ namespace SkiResortMod.Systems
                     return;
                 }
                 x.Burst = x.Probe[0];
-                x.StageMs[XProbe] = Ms(Stopwatch.GetTimestamp() - t0);
+                x.StageMs[XProbe] = SkiFrameCost.Ms(t0);
                 crew = new Crew(threads);
                 x.Threads = crew.Size;
                 for (int s = 0; s < PanoramaPlan.Kind.Length && !x.Cancel; s++)
@@ -1374,10 +1374,10 @@ namespace SkiResortMod.Systems
                         HorizonOf(x);   // Sky goes back with this stage's release
                     long t1 = Stopwatch.GetTimestamp();
                     PanoramaPlan.ReleaseAfter(ref x.L, s);   // The buffers no later stage reads go back now
-                    double rel = Ms(Stopwatch.GetTimestamp() - t1);
+                    double rel = SkiFrameCost.Ms(t1);
                     x.ReleaseMs += rel;
                     x.FreeMaxMs = Math.Max(x.FreeMaxMs, rel);
-                    x.StageMs[s] = Ms(Stopwatch.GetTimestamp() - t0);
+                    x.StageMs[s] = SkiFrameCost.Ms(t0);
                     if (id == PanoramaPlan.StepPrepare && x.State[0].Ok == 0)
                     {
                         x.Empty = true;   // an empty scene paints nothing (the main thread fails the export)
@@ -1396,7 +1396,7 @@ namespace SkiResortMod.Systems
                 t_FreeMaxMs = 0.0;
                 x.FreePainting();
                 x.FreeMaxMs = Math.Max(x.FreeMaxMs, t_FreeMaxMs);
-                x.StageMs[XFreePainting] = Ms(Stopwatch.GetTimestamp() - t0);
+                x.StageMs[XFreePainting] = SkiFrameCost.Ms(t0);
             }
             catch (Exception e)
             {
@@ -1432,7 +1432,7 @@ namespace SkiResortMod.Systems
                     x.Note("letters");
                     bool fontsOk = ReadLetters(x);
                     x.FreeLettering();
-                    x.StageMs[XLetters] = Ms(Stopwatch.GetTimestamp() - t0);
+                    x.StageMs[XLetters] = SkiFrameCost.Ms(t0);
                     if (!fontsOk && x.Fonts != 0)
                     {
                         x.FontsFailed = true;
@@ -1445,12 +1445,12 @@ namespace SkiResortMod.Systems
                     crew = new Crew(threads);
                     x.Threads = Math.Max(x.Threads, crew.Size);
                     RunRows(crew, x, default, XPassFilter, x.H);
-                    x.StageMs[XScanlines] = Ms(Stopwatch.GetTimestamp() - t0);
+                    x.StageMs[XScanlines] = SkiFrameCost.Ms(t0);
                 }
                 x.Stage = XFreeCanvas;
                 t0 = Stopwatch.GetTimestamp();
                 x.Canvas.Dispose();
-                x.StageMs[XFreeCanvas] = Ms(Stopwatch.GetTimestamp() - t0);
+                x.StageMs[XFreeCanvas] = SkiFrameCost.Ms(t0);
                 if (x.Cancel)
                     return;
                 x.Stage = XDeflate;
@@ -1462,7 +1462,7 @@ namespace SkiResortMod.Systems
                 x.ZBytes = PosterPng.Zlib(new NativeSource(x.Raw, rawLen), new NativeSink(x.Z), chunk);
                 x.Note("deflate");
                 x.Raw.Dispose();
-                x.StageMs[XDeflate] = Ms(Stopwatch.GetTimestamp() - t0);
+                x.StageMs[XDeflate] = SkiFrameCost.Ms(t0);
                 if (x.Cancel)
                     return;
                 x.Stage = XFile;
@@ -1474,7 +1474,7 @@ namespace SkiResortMod.Systems
                     PosterPng.Png(s, x.W, x.H, zlib, c);
                     x.Bytes = s.Position;
                 });
-                x.StageMs[XFile] = Ms(Stopwatch.GetTimestamp() - t0);
+                x.StageMs[XFile] = SkiFrameCost.Ms(t0);
                 done = true;
             }
             catch (Exception e)
@@ -1494,7 +1494,7 @@ namespace SkiResortMod.Systems
                 x.FreeAll();   // saved, failed or canceled: nothing stays (the main thread only reads the results)
                 x.FreeMaxMs = Math.Max(x.FreeMaxMs, t_FreeMaxMs);
                 if (done)
-                    x.StageMs[XFree] = Ms(Stopwatch.GetTimestamp() - t1);
+                    x.StageMs[XFree] = SkiFrameCost.Ms(t1);
                 HandBack(x);
             }
         }
@@ -1804,7 +1804,7 @@ namespace SkiResortMod.Systems
                     rounds++;
                     if (first < 0)
                         first = mask;
-                    double ms = Ms(Stopwatch.GetTimestamp() - t0);
+                    double ms = SkiFrameCost.Ms(t0);
                     if (mask == 0)
                     {
                         s_XBurstWarm = first == 0

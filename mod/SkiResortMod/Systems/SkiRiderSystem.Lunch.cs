@@ -1290,11 +1290,9 @@ namespace SkiResortMod.Systems
         }
 
         private double LunchPassMeanMs() =>
-            m_LunchPasses > 0 ? m_LunchPassTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / m_LunchPasses : 0.0;
+            m_LunchPasses > 0 ? SkiFrameCost.TicksMs(m_LunchPassTicks) / m_LunchPasses : 0.0;
 
-        private double LunchPassMaxMs() => TicksMs(m_LunchPassMaxTicks);
-
-        private static double TicksMs(long ticks) => ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        private double LunchPassMaxMs() => SkiFrameCost.TicksMs(m_LunchPassMaxTicks);
 
         private static string Ms4(double ms) => ms.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture);
 
@@ -1338,8 +1336,8 @@ namespace SkiResortMod.Systems
             $"minute, {m_LunchMissed.Count} takers missed lunch today (asked by 13:45), {m_LunchAfter.Count} arrived after lunch, {m_LunchLate.Count} skipped it as too late; started at a base {m_LunchStartBase}, at a top {m_LunchStartTop}; asked at a base " +
             $"{m_LunchAskBase}, at a top {m_LunchAskTop}, {m_LunchAskHolds} board holds for the ask; lunch pass mean " +
             $"{LunchPassMeanMs():0.000} ms, max {LunchPassMaxMs():0.000} ms ({m_LunchPassMaxEnds} ends in it) over {m_LunchPasses} passes, " +
-            $"{m_LunchPassOver1} over 1 ms, first {TicksMs(m_LunchPassFirstTicks):0.000} ms; slowest end {TicksMs(m_LunchEndMaxTicks):0.000} ms" +
-            (m_LunchFirstEndTicks >= 0 ? $", the game's first end {TicksMs(m_LunchFirstEndTicks):0.000} ms" : "");
+            $"{m_LunchPassOver1} over 1 ms, first {SkiFrameCost.TicksMs(m_LunchPassFirstTicks):0.000} ms; slowest end {SkiFrameCost.TicksMs(m_LunchEndMaxTicks):0.000} ms" +
+            (m_LunchFirstEndTicks >= 0 ? $", the game's first end {SkiFrameCost.TicksMs(m_LunchFirstEndTicks):0.000} ms" : "");
 
         private string LunchJson() =>
             $"\"lunchOn\":{(LunchOn ? "true" : "false")},\"lunchFailed\":{(m_LunchFailed ? "true" : "false")},\"disabled\":{(m_Disabled ? "true" : "false")}," +
@@ -1351,8 +1349,8 @@ namespace SkiResortMod.Systems
             $"\"lunchWatchdogs\":{m_LunchWatchdogs},\"lunchDrained\":{m_LunchDrained},\"lunchAdopted\":{m_LunchAdopted},\"lunchStuck\":{m_LunchStuck}," +
             $"\"lunchPassMeanMs\":{LunchPassMeanMs().ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)}," +
             $"\"lunchPassMaxMs\":{LunchPassMaxMs().ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)},\"lunchPasses\":{m_LunchPasses}," +
-            $"\"lunchPassMaxEnds\":{m_LunchPassMaxEnds},\"lunchPassOver1Ms\":{m_LunchPassOver1},\"lunchPassFirstMs\":{Ms4(TicksMs(m_LunchPassFirstTicks))}," +
-            $"\"lunchEndMaxMs\":{Ms4(TicksMs(m_LunchEndMaxTicks))},\"lunchFirstEndMs\":{(m_LunchFirstEndTicks >= 0 ? Ms4(TicksMs(m_LunchFirstEndTicks)) : "-1")}," +
+            $"\"lunchPassMaxEnds\":{m_LunchPassMaxEnds},\"lunchPassOver1Ms\":{m_LunchPassOver1},\"lunchPassFirstMs\":{Ms4(SkiFrameCost.TicksMs(m_LunchPassFirstTicks))}," +
+            $"\"lunchEndMaxMs\":{Ms4(SkiFrameCost.TicksMs(m_LunchEndMaxTicks))},\"lunchFirstEndMs\":{(m_LunchFirstEndTicks >= 0 ? Ms4(SkiFrameCost.TicksMs(m_LunchFirstEndTicks)) : "-1")}," +
             $"\"lunchWarm\":\"{s_Warm.State}\",\"lunchEarly\":{m_LunchEarly},\"lunchMissed\":{m_LunchMissed.Count}," +
             $"\"lunchStartBase\":{m_LunchStartBase},\"lunchStartTop\":{m_LunchStartTop},\"lunchAskBase\":{m_LunchAskBase},\"lunchAskTop\":{m_LunchAskTop}," +
             $"\"lunchAskHolds\":{m_LunchAskHolds},\"lunchLate\":{m_LunchLate.Count},\"lunchWindowSkiers\":{m_LunchWindow.Skiers}," +

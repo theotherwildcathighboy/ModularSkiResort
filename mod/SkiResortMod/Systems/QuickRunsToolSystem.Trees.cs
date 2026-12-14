@@ -319,7 +319,7 @@ namespace SkiResortMod.Systems
             bool stopped = how.StartsWith("stopped", StringComparison.Ordinal);
             Say(string.Format(CultureInfo.InvariantCulture,
                 "QuickRuns [trees]: PLANTING {0} — {1} tree(s) planted in {2} slice(s), {3:F0} ms wall; {4} tree(s) undoable this session",
-                how.ToUpperInvariant(), m_PlantPlanted, m_PlantSlices, QuickRunsRules.MsSince(m_PlantStartTicks), m_TreeBatch.Count),
+                how.ToUpperInvariant(), m_PlantPlanted, m_PlantSlices, SkiFrameCost.Ms(m_PlantStartTicks), m_TreeBatch.Count),
                 notice ? NoticeKey(stopped ? "TREES_STOPPED" : "TREES_PLANTED") : null);
             Bump();
         }
@@ -368,7 +368,7 @@ namespace SkiResortMod.Systems
             m_TreeUndoStage = 1;
             if (SkiResortSettings.DiagnosticsOn)
                 Mod.Log.Info($"QuickRuns [probe] removing slice {m_RemoveSlices + 1}: {emitted} removal(s) emitted (batch {m_RemoveCursor}..{i} of " +
-                             $"{m_TreeBatch.Count}) in {QuickRunsRules.MsSince(t0):F1} ms, applying next frame");
+                             $"{m_TreeBatch.Count}) in {SkiFrameCost.Ms(t0):F1} ms, applying next frame");
         }
 
         /// <summary>Ends an undo. The applied part leaves the batch. The rest stays undoable. <paramref name="cancelInFlight"/>: the slice
@@ -401,7 +401,7 @@ namespace SkiResortMod.Systems
             Say(string.Format(CultureInfo.InvariantCulture,
                 "QuickRuns [trees]: {0} — {1} planted tree(s) removed in {2} slice(s), {3:F0} ms wall (vanilla refunds recently placed trees); " +
                 "{4} tree(s) still undoable this session", stopped ? "UNDO " + how.ToUpperInvariant() : "UNDONE", m_RemoveDone, m_RemoveSlices,
-                QuickRunsRules.MsSince(m_RemoveStartTicks), m_TreeBatch.Count), stopped ? null : NoticeKey("TREES_UNDONE"));   // a stopped undo: the hub's Undo trees count shows what is left
+                SkiFrameCost.Ms(m_RemoveStartTicks), m_TreeBatch.Count), stopped ? null : NoticeKey("TREES_UNDONE"));   // a stopped undo: the hub's Undo trees count shows what is left
             Bump();
         }
 
@@ -526,7 +526,7 @@ namespace SkiResortMod.Systems
                     if (SkiResortSettings.DiagnosticsOn && m_PlantSlices > 1)
                         Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
                             "QuickRuns [probe] planting slice {0}: {1} planted so far of about {2}; {3:F0} ms wall over {4} frame(s) since the last slice",
-                            m_PlantSlices, m_PlantPlanted, m_PlantTotal, QuickRunsRules.MsSince(m_SliceTicks), m_Frame - m_SliceFrame));
+                            m_PlantSlices, m_PlantPlanted, m_PlantTotal, SkiFrameCost.Ms(m_SliceTicks), m_Frame - m_SliceFrame));
                     m_SliceTicks = System.Diagnostics.Stopwatch.GetTimestamp();
                     m_SliceFrame = m_Frame;
                 }
@@ -607,7 +607,7 @@ namespace SkiResortMod.Systems
             if (m_TreeJobWild)
                 SearchTrees(new Bounds2(rb.min - around, rb.max + around), m_WildFound);
             m_TreeJobStage = 1;
-            double ms = QuickRunsRules.MsSince(t0);
+            double ms = SkiFrameCost.Ms(t0);
             m_TreeJobMainMs = ms;
             StepTreeCompose(ms);   // a small region finishes its census in this frame, as before the job
         }
@@ -641,7 +641,7 @@ namespace SkiResortMod.Systems
                         if (SkiResortSettings.DiagnosticsOn)
                             Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
                                 "QuickRuns [probe] tree compose ({0}) canceled on the worker after {1:F0} ms: out of date", m_TreeJobWhy,
-                                QuickRunsRules.MsSince(m_TreeJobTicks)));
+                                SkiFrameCost.Ms(m_TreeJobTicks)));
                     }
                     return;
                 }
@@ -660,7 +660,7 @@ namespace SkiResortMod.Systems
             bool done = CensusStep(t0, TreeCensusBudgetMs - spentMs);
             if (done)
                 LaunchTreeCompose();
-            double ms = QuickRunsRules.MsSince(t0);
+            double ms = SkiFrameCost.Ms(t0);
             m_TreeJobMainMs += ms;
             m_TreeJobFrameMaxMs = math.max(m_TreeJobFrameMaxMs, ms + spentMs);
         }
@@ -705,7 +705,7 @@ namespace SkiResortMod.Systems
                         m_WildAround.Add(tr.m_Position);
                     }
                 }
-                if (QuickRunsRules.MsSince(t0) >= budgetMs)
+                if (SkiFrameCost.Ms(t0) >= budgetMs)
                     break;
             }
             return m_CensusCursor >= m_CensusFound.Count && m_WildCursor >= m_WildFound.Count;
@@ -785,7 +785,7 @@ namespace SkiResortMod.Systems
                 if (skip != null && skip.TryGetValue(SkiGladeCompose.PlanKey(input), out HashSet<int> known))
                     input.SkipSlots = known;
                 GladeStatus st = SkiGladeCompose.Compose(input, result, cache);
-                m_TreeJobWorkerMs = QuickRunsRules.MsSince(w0);   // read after IsCompleted (the task's completion orders it)
+                m_TreeJobWorkerMs = SkiFrameCost.Ms(w0);   // read after IsCompleted (the task's completion orders it)
                 return st;
             });
         }
@@ -888,7 +888,7 @@ namespace SkiResortMod.Systems
             if (m_Planting && planted + removed == 0)
                 FinishPlanting(r.Complete ? "complete" : "done (" + m_TreeStatus + ")");
             m_TreesPreviewReady = false;
-            double emitMs = QuickRunsRules.MsSince(t0);
+            double emitMs = SkiFrameCost.Ms(t0);
             m_TreeJobMainMs += emitMs;
             m_TreeJobFrameMaxMs = math.max(m_TreeJobFrameMaxMs, emitMs);
             Say(string.Format(CultureInfo.InvariantCulture,
@@ -899,7 +899,7 @@ namespace SkiResortMod.Systems
                 m_TreeJobWhy, m_TreeStatus, m_TreeLevel, r.Target, r.Inside, r.WildInside, r.OwnInside, planted, removed,
                 r.Complete ? " (complete)" : r.Clamped ? " (clamped: apply again for the rest)" : string.Empty, mask.Holes?.Length ?? 0,
                 float.IsPositiveInfinity(mask.TreeLine) ? "none" : mask.TreeLine.ToString("F0", CultureInfo.InvariantCulture) + " m",
-                SpeciesText(), QuickRunsRules.MsSince(m_TreeJobTicks), m_TreeJobWorkerMs, m_TreeJobMainMs, m_TreeJobFrames, m_TreeJobFrameMaxMs,
+                SpeciesText(), SkiFrameCost.Ms(m_TreeJobTicks), m_TreeJobWorkerMs, m_TreeJobMainMs, m_TreeJobFrames, m_TreeJobFrameMaxMs,
                 emitMs, GC.CollectionCount(0) - m_TreeJobGc0));
             Bump();
             if (plantAfter)

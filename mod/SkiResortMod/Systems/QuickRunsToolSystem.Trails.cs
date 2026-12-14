@@ -243,7 +243,7 @@ namespace SkiResortMod.Systems
             }
             m_BuildDone += m_Batch.Count - before;
             m_BatchFresh = m_Batch.Count > 0;
-            double chunkMs = QuickRunsRules.MsSince(m_ChunkStartTicks);
+            double chunkMs = SkiFrameCost.Ms(m_ChunkStartTicks);
             m_ChunkMaxMs = System.Math.Max(m_ChunkMaxMs, chunkMs);
             m_ChunkMaxFrames = System.Math.Max(m_ChunkMaxFrames, m_Frame - m_ChunkFrame);
             if (SkiResortSettings.DiagnosticsOn)

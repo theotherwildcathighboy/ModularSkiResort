@@ -66,9 +66,7 @@ namespace SkiResortMod.Systems
             base.OnCreate();
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_EndFrameBarrier = World.GetOrCreateSystemManaged<EndFrameBarrier>();
-            m_EventArchetype = EntityManager.CreateArchetype(
-                ComponentType.ReadWrite<Game.Common.Event>(),
-                ComponentType.ReadWrite<SubObjectsUpdated>());
+            m_EventArchetype = SubObjectRebuild.Archetype(EntityManager);
             m_EdgeQuery = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[]
@@ -220,8 +218,7 @@ namespace SkiResortMod.Systems
                         ecb = m_EndFrameBarrier.CreateCommandBuffer();
                         any = true;
                     }
-                    Entity ev = ecb.CreateEntity(m_EventArchetype);
-                    ecb.SetComponent(ev, new SubObjectsUpdated(edge));
+                    SubObjectRebuild.Ask(ecb, m_EventArchetype, edge);
                     m_Respaced.Add(edge);
                     before += have;
                     after += expected;

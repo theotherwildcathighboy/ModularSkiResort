@@ -1,6 +1,6 @@
 // XzBoxCollector: the search-tree iterator that collects every entity whose xz bounds meet a box (the tree's own Intersect test, once
-// per node and once per item). The rider's walk-lane search, the boot-walk route, the Panorama scans, the Quick runs net scan, the
-// coach roads, the hazard sheds and the snow shed tooltip used the same struct under seven names. Burst-safe (used inside jobs too).
+// per node and once per item). The rider's walk-lane search and deck seats, the boot-walk route, the Panorama scans, the Quick runs net
+// scan, the coach roads, the hazard sheds, the snow shed tooltip and the lodge parking census share it. Burst-safe (used inside jobs too).
 
 using Colossal.Collections;
 using Colossal.Mathematics;

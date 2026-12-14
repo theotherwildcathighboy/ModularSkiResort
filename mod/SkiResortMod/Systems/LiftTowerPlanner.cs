@@ -2058,7 +2058,7 @@ namespace SkiResortMod.Systems
             {
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 AnglePass();
-                m_AnglesMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                m_AnglesMs = SkiFrameCost.Ms(t0);
             }
 
             // (e) lean: a span the leaned anchors leave short gets a taller tower.

@@ -161,7 +161,7 @@ namespace SkiResortMod.Systems
                 None = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Deleted>() },
             });
             // WetnessSystem.cs:161 (1.6.4f1): vanilla's archetype for "rebuild this owner's parts"
-            m_PartsEvent = EntityManager.CreateArchetype(ComponentType.ReadWrite<Game.Common.Event>(), ComponentType.ReadWrite<SubObjectsUpdated>());
+            m_PartsEvent = SubObjectRebuild.Archetype(EntityManager);
             Mod.Log.Info($"{nameof(SkiSyncSystem)} created (Sync Resort: {SkiSyncCatalog.Steps.Length} step(s), rules level " +
                          $"{SkiSyncCatalog.Current})");
         }
@@ -349,13 +349,7 @@ namespace SkiResortMod.Systems
             switch (step)
             {
                 case SkiSyncCatalog.StepPatrolParts:
-                    Entity ev;
-                    using (var created = new NativeArray<Entity>(1, Allocator.Temp))
-                    {
-                        EntityManager.CreateEntity(m_PartsEvent, created);   // the single-entity overload needs ReadOnlySpan, absent from this target
-                        ev = created[0];
-                    }
-                    EntityManager.SetComponentData(ev, new SubObjectsUpdated(e));
+                    SubObjectRebuild.Ask(EntityManager, m_PartsEvent, e);
                     return true;
                 default:
                     return false;

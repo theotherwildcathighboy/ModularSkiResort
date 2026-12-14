@@ -1,4 +1,5 @@
-// Hotkeys: what the tool hotkey systems share (LiftLineHotkeySystem, QuickRunsHotkeySystem, CatTrackGradeHotkeySystem, TrailHotkeySystem).
+// Hotkeys: what the hotkey systems share (LiftLineHotkeySystem, QuickRunsHotkeySystem, CatTrackGradeHotkeySystem, TrailHotkeySystem,
+// SkiGladeHotkeySystem, and the slope overlay's key in SkiSlopeOverlaySystem).
 // A mod action is null before RegisterKeyBindings (ModSetting.cs:289-292) and starts disabled (ProxyAction.cs:322-349). A toggle key that
 // is still not live ProbeDelayFrames after the load lost a key conflict with a vanilla action (InputConflictResolution.cs:138-198).
 
@@ -58,22 +59,26 @@ namespace SkiResortMod.Systems
             m_Probe = Hotkeys.ProbeDelayFrames;
         }
 
+        /// <summary>Counts the probe down once per frame; true once, at its end (a caller with its own warning).</summary>
+        public bool ProbeDue() => m_Probe > 0 && --m_Probe == 0;
+
         /// <summary>Counts the probe down once per frame; at its end, warns once when the toggle is not live.</summary>
         public void Probe(string tag, ProxyAction toggle, string toggleName)
         {
-            if (m_Probe > 0 && --m_Probe == 0 && !toggle.enabled)
+            if (ProbeDue() && !toggle.enabled)
                 Mod.Log.Warn($"{tag} [keys]: {toggleName} is not live {Hotkeys.ProbeDelayFrames} frames after the " +
                              "load (probable key conflict with a vanilla action, InputConflictResolution.cs:138-198) — rebind it");
         }
 
-        /// <summary>Disables the keys until the next load; the error line is written once.</summary>
-        public void Fail(string text)
+        /// <summary>Disables the keys until the next load; the error line is written once (true when this call wrote it).</summary>
+        public bool Fail(string text)
         {
             Disabled = true;
             if (m_ErrorLogged)
-                return;
+                return false;
             m_ErrorLogged = true;
             Mod.Log.Error(text);
+            return true;
         }
     }
 }

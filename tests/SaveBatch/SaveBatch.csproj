@@ -93,6 +93,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMath.cs" Link="SkiMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RingMath.cs" Link="RingMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunRater.cs" Link="SkiRunRater.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiFrameCost.Ms.cs" Link="SkiFrameCost.Ms.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ISpineSource.cs" Link="ISpineSource.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DisplayUnits.cs" Link="DisplayUnits.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunBindingRules.cs" Link="SkiRunBindingRules.cs" />

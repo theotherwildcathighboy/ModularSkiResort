@@ -190,7 +190,7 @@ export function TrailStats({ row, live, liftName, gating }: { row: RunRow; live:
   );
 }
 
-/* A trail feature's tooltip: what it does and what Off saves (the build dock has the same words). A cat track's own lines. */
+/* A trail feature's tooltip: what it does and what Off saves (the build dock shows it too, catTrack false). A cat track's own lines. */
 export function featureTip(t: Translate, what: "guns" | "lights", catTrack: boolean): string {
   const lines = what === "guns"
     ? catTrack ? [t(HUB_LOC.runPropsGunsCatTrack), t(HUB_LOC.runPropsGunsOffCatTrack)] : [t(HUB_LOC.runPropsGunsOff)]

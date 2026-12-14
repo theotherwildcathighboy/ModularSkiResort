@@ -128,7 +128,7 @@ namespace SkiResortMod.Systems
                     return;
                 LaunchScan(job, key);
             }
-            AddScanMainMs(QuickRunsRules.MsSince(t0));
+            AddScanMainMs(SkiFrameCost.Ms(t0));
         }
 
         /// <summary>The job on a worker thread.</summary>
@@ -148,7 +148,7 @@ namespace SkiResortMod.Systems
             {
                 long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 job.Run();
-                m_ScanWorkerMs = QuickRunsRules.MsSince(w0);   // read after IsCompleted (the task's completion orders it)
+                m_ScanWorkerMs = SkiFrameCost.Ms(w0);   // read after IsCompleted (the task's completion orders it)
             });
         }
 
@@ -186,7 +186,7 @@ namespace SkiResortMod.Systems
             {
                 if (!m_ScanTask.IsCompleted)
                 {
-                    AddScanMainMs(QuickRunsRules.MsSince(t0));
+                    AddScanMainMs(SkiFrameCost.Ms(t0));
                     return false;
                 }
                 CollectScanJob(true);
@@ -227,7 +227,7 @@ namespace SkiResortMod.Systems
             m_ScanCancel.Request();
             Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
                 "QuickRuns [scan]: CANCELED ({0}) — {1}; {2:F0} ms on the worker so far, progress {3:P0}; the worker stops at its next poll, its " +
-                "result is dropped", m_ScanJobWhy, reason, QuickRunsRules.MsSince(m_ScanLaunchTicks), m_ScanJob?.Progress ?? 0f));
+                "result is dropped", m_ScanJobWhy, reason, SkiFrameCost.Ms(m_ScanLaunchTicks), m_ScanJob?.Progress ?? 0f));
         }
 
         /// <summary>Main thread, the job is done. A fault is one failed scan (ScanFaulted): logged with its stack, its input dumped, the
@@ -274,7 +274,7 @@ namespace SkiResortMod.Systems
             m_DoneJob = job;
             m_Published = job.Result;
             FinishScan();
-            AddScanMainMs(QuickRunsRules.MsSince(m_CollectTicks));
+            AddScanMainMs(SkiFrameCost.Ms(m_CollectTicks));
             return true;
         }
 
@@ -304,7 +304,7 @@ namespace SkiResortMod.Systems
         /// collect frame so far is included.</summary>
         private string ScanJobText()
         {
-            double collect = QuickRunsRules.MsSince(m_CollectTicks);
+            double collect = SkiFrameCost.Ms(m_CollectTicks);
             double worst = m_ScanMsFrame == m_Frame ? m_ScanFrameMs + collect : collect;
             QuickRunsScanJob j = m_DoneJob;
             return string.Format(CultureInfo.InvariantCulture,
@@ -410,7 +410,7 @@ namespace SkiResortMod.Systems
                 QuickRunsScanDump.Write(fs, head, job.Input, job.Options);
             return string.Format(CultureInfo.InvariantCulture,
                 "dump of {0} written to {1} ({2:F1} MB, {3:F0} ms): plan {4:x16}, result {5:x16}, options {6:x16}, status {7}; replay: rf-replay <file>",
-                head.Tag, Mod.ScrubUserPath(path), new FileInfo(path).Length / 1048576.0, QuickRunsRules.MsSince(t0), head.PlanHash, head.ResultHash,
+                head.Tag, Mod.ScrubUserPath(path), new FileInfo(path).Length / 1048576.0, SkiFrameCost.Ms(t0), head.PlanHash, head.ResultHash,
                 head.OptionsPrint, head.Status);
         }
 
@@ -492,7 +492,7 @@ namespace SkiResortMod.Systems
             input.TreeLineY = !m_TreeLineStale && m_TreeLineEst.Source != TreeLineSource.None && math.isfinite(m_TreeLineEst.Height)
                 ? m_TreeLineEst.Height
                 : float.NaN;
-            m_ContextMs = QuickRunsRules.MsSince(t0);
+            m_ContextMs = SkiFrameCost.Ms(t0);
         }
 
         /// <summary>Census lifts with a chord within PinnedReachM of the region (LiftCensusSystem.CopyServeLifts, row order = CopyRows).

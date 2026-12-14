@@ -232,14 +232,14 @@ namespace SkiResortMod.Systems
                     Entity temp = FindTempRun();
                     if (temp != Entity.Null)
                         EntityManager.AddComponent<Deleted>(temp);
-                    Mod.Log.Info($"Grade [run]: closed while the game checked the run — the preview run {(temp != Entity.Null ? Describe(temp) + " deleted" : "was not there yet")}, " +
+                    Mod.Log.Info($"Grade [run]: closed while the game checked the run — the preview run {(temp != Entity.Null ? SkiLog.Ent(temp) + " deleted" : "was not there yet")}, " +
                                  "nothing graded");
                 }
                 else if (m_Phase == RunPhase.Applying)
                 {
                     // Closed in the one frame after Apply. FinishApplied will not run, so say what is known. Applied this frame. The run is
                     // permanent once ApplyAreasSystem has run. The terrain is graded.
-                    Mod.Log.Info($"Grade [run]: closed in the frame after Apply — run {Describe(m_AppliedRun)} applied with the grade (exists " +
+                    Mod.Log.Info($"Grade [run]: closed in the frame after Apply — run {SkiLog.Ent(m_AppliedRun)} applied with the grade (exists " +
                                  $"{EntityManager.Exists(m_AppliedRun)}, Temp {EntityManager.Exists(m_AppliedRun) && EntityManager.HasComponent<Temp>(m_AppliedRun)})");
                 }
                 ClearPlan("stopped");
@@ -540,17 +540,17 @@ namespace SkiResortMod.Systems
             {
                 case GradeDeleteClick.Arm:
                     m_DelArmed = m_DelTracks[m_DelHover];
-                    Say($"Grade [delete]: cat track {Describe(m_DelArmed)} selected — click it again to delete");   // PROMPT_DEL_ARMED says it
+                    Say($"Grade [delete]: cat track {SkiLog.Ent(m_DelArmed)} selected — click it again to delete");   // PROMPT_DEL_ARMED says it
                     return;
                 case GradeDeleteClick.Disarm:
-                    Say($"Grade [delete]: cat track {Describe(m_DelArmed)} deselected (click off the track)");
+                    Say($"Grade [delete]: cat track {SkiLog.Ent(m_DelArmed)} deselected (click off the track)");
                     m_DelArmed = Entity.Null;
                     return;
                 case GradeDeleteClick.Delete:
                     Entity e = m_DelArmed;
                     m_DelArmed = Entity.Null;
                     if (DeleteTrack(e, "tool delete mode"))
-                        Say($"Grade [delete]: cat track {Describe(e)} deleted from the tool's delete mode", GradeMsg.Of("DEL_DONE"));
+                        Say($"Grade [delete]: cat track {SkiLog.Ent(e)} deleted from the tool's delete mode", GradeMsg.Of("DEL_DONE"));
                     m_DelRingsFrame = int.MinValue;   // re-read next frame: the track is gone
                     return;
             }
@@ -1195,7 +1195,7 @@ namespace SkiResortMod.Systems
             if (!GetAllowApply())
             {
                 int errors = m_ErrorQuery.IsEmptyIgnoreFilter ? 0 : m_ErrorQuery.CalculateEntityCount();
-                Say($"Grade [run]: REFUSED by the game — {errors} error(s) on the run preview ({Describe(temp)}); nothing graded, back to editing");
+                Say($"Grade [run]: REFUSED by the game — {errors} error(s) on the run preview ({SkiLog.Ent(temp)}); nothing graded, back to editing");
                 BackToEdit(GradeMsg.Of("RUN_REFUSED"));
                 return;
             }
@@ -1212,7 +1212,7 @@ namespace SkiResortMod.Systems
             int points = m_Edit.Count;
             m_Edit.Clear();
             ClearPlan(null);
-            Say($"Grade [apply]: done — the cat-track run {Describe(temp)} applied with the grade; {points} point(s) cleared (a built track " +
+            Say($"Grade [apply]: done — the cat-track run {SkiLog.Ent(temp)} applied with the grade; {points} point(s) cleared (a built track " +
                 "stays: delete it with the hub row's trash; the ground stays graded)", GradeMsg.Of("BUILT"));
         }
 
@@ -1223,9 +1223,9 @@ namespace SkiResortMod.Systems
             m_AppliedRun = Entity.Null;
             m_Phase = RunPhase.Edit;
             if (EntityManager.Exists(run) && !EntityManager.HasComponent<Temp>(run) && !EntityManager.HasComponent<Deleted>(run))
-                Mod.Log.Info($"Grade [run]: BUILT — {Describe(run)} is permanent (it binds to the nearest Ski Area Welcome Sign like a drawn run)");
+                Mod.Log.Info($"Grade [run]: BUILT — {SkiLog.Ent(run)} is permanent (it binds to the nearest Ski Area Welcome Sign like a drawn run)");
             else
-                Mod.Log.Warn($"Grade [run]: the run {Describe(run)} is not permanent the frame after Apply (exists {EntityManager.Exists(run)}) — " +
+                Mod.Log.Warn($"Grade [run]: the run {SkiLog.Ent(run)} is not permanent the frame after Apply (exists {EntityManager.Exists(run)}) — " +
                              "the terrain is graded; undo restores it (please send the log)");
         }
 
@@ -1255,7 +1255,6 @@ namespace SkiResortMod.Systems
             return Entity.Null;
         }
 
-        private static string Describe(Entity e) => $"{e.Index}:{e.Version}";
 
         /// <summary>Read the base rect, re-rasterize on it, guard, write, clear trees, bump the run catalog. <paramref name="run"/> is the
         /// run this grade builds (named in the log). False when refused (reason in the notice).</summary>
@@ -1342,7 +1341,7 @@ namespace SkiResortMod.Systems
                 label, changed, raster.CutM3, raster.FillM3, trees, sw.Elapsed.TotalMilliseconds);
             Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
                 "Grade [apply:{0}]: GRADED — run {1}, {2:F0} m track, {3}; {4} texel(s) written; {5} tree(s) on the flat top removed; " +
-                "run catalog re-rate scheduled; {6:F1} ms total; {7}", label, Describe(run), path.LengthM, raster.Describe(), changed, trees,
+                "run catalog re-rate scheduled; {6:F1} ms total; {7}", label, SkiLog.Ent(run), path.LengthM, raster.Describe(), changed, trees,
                 sw.Elapsed.TotalMilliseconds, p.Describe()));
             return true;
         }
@@ -1408,18 +1407,18 @@ namespace SkiResortMod.Systems
             if (IsTrailCatTrack(e))
             {
                 Trails.RequestDelete(e, "cat track tool: " + why);   // a trail goes through TrailSystem (its fee refunded, undoable)
-                Mod.Log.Info($"Grade [delete]: cat-track trail {Describe(e)} queued for delete ({why}); the ground stays graded");
+                Mod.Log.Info($"Grade [delete]: cat-track trail {SkiLog.Ent(e)} queued for delete ({why}); the ground stays graded");
                 return true;
             }
             if (m_RunPrefab == Entity.Null && m_Catalog != null)
                 m_RunPrefab = m_Catalog.EntityOf(SkiCatalog.Names.RunCatTrack);
             if (!IsCatTrack(e))
             {
-                Mod.Log.Info($"Grade [delete]: {Describe(e)} is not a live cat track ({why}) — nothing deleted");
+                Mod.Log.Info($"Grade [delete]: {SkiLog.Ent(e)} is not a live cat track ({why}) — nothing deleted");
                 return false;
             }
             RunAreaEmit.DeleteLikeBulldozer(EntityManager, e);
-            Mod.Log.Info($"Grade [delete]: DELETED cat track {Describe(e)} ({why}); the ground stays graded, no refund");
+            Mod.Log.Info($"Grade [delete]: DELETED cat track {SkiLog.Ent(e)} ({why}); the ground stays graded, no refund");
             return true;
         }
 

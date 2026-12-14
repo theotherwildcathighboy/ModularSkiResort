@@ -905,7 +905,7 @@ namespace SkiResortMod.Systems
             m_Handle = ScheduleChain(ref m_L, m_State, m_Pixels, m_Stamps, m_Flight, hd, Px, Px, 0);
             m_InFlight = true;
             m_InFlightFrame = UnityEngine.Time.frameCount;
-            m_ScheduleMs = Ms(Stopwatch.GetTimestamp() - t0);
+            m_ScheduleMs = SkiFrameCost.Ms(t0);
             if (!m_HasShown)
                 Revision++;   // "being painted" reaches the UI
         }
@@ -1190,7 +1190,7 @@ namespace SkiResortMod.Systems
             long t0 = Stopwatch.GetTimestamp();
             m_Texture.SetPixelData(m_Pixels, 0);
             m_Texture.Apply(false, false);
-            double uploadMs = Ms(Stopwatch.GetTimestamp() - t0);
+            double uploadMs = SkiFrameCost.Ms(t0);
             ShownLines = m_L.OvLines.L.AsArray().ToArray();
             ShownSpots = m_L.OvSpots.L.AsArray().ToArray();
             ShownPlaces = m_L.OvPlaces.L.AsArray().ToArray();
@@ -1201,11 +1201,11 @@ namespace SkiResortMod.Systems
             Revision++;
             var stages = new System.Text.StringBuilder();
             for (int k = 1; k <= s_Stages.Length; k++)
-                stages.Append(k > 1 ? ", " : "").Append(s_Stages[k - 1]).Append(' ').Append(Ms(m_Stamps[k] - m_Stamps[k - 1]).ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
+                stages.Append(k > 1 ? ", " : "").Append(s_Stages[k - 1]).Append(' ').Append(SkiFrameCost.TicksMs(m_Stamps[k] - m_Stamps[k - 1]).ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
             Mod.Log.Info(FormattableString.Invariant(
                 $"{Tag} [cost] built {Px} px at az {st.AzDeg:F0}: {m_L.InTrees.L.Length} trees read ({st.TreesSuppressed} cut, {st.FillersAdded} fillers, {st.TreesDrawn} drawn), ") +
                 FormattableString.Invariant($"{m_L.Buildings.L.Length} buildings, {RoadCount()} road edges, {m_L.Trails.L.Length} trails, {m_L.Lifts.L.Length} lifts; ") +
-                FormattableString.Invariant($"worker ms: {stages}; wall {Ms(m_Stamps[s_Stages.Length] - m_Stamps[0]):F0} ms over {UnityEngine.Time.frameCount - m_InFlightFrame} frame(s); ") +
+                FormattableString.Invariant($"worker ms: {stages}; wall {SkiFrameCost.TicksMs(m_Stamps[s_Stages.Length] - m_Stamps[0]):F0} ms over {UnityEngine.Time.frameCount - m_InFlightFrame} frame(s); ") +
                 FormattableString.Invariant($"main thread: schedule {m_ScheduleMs:F2} ms, upload {uploadMs:F2} ms") + WaterText(ref m_L) + PrepText());
             LogWarm();
         }
@@ -1308,7 +1308,7 @@ namespace SkiResortMod.Systems
                 return;
             long t0 = Stopwatch.GetTimestamp();
             l.Dispose();
-            t_FreeMaxMs = Math.Max(t_FreeMaxMs, Ms(Stopwatch.GetTimestamp() - t0));
+            t_FreeMaxMs = Math.Max(t_FreeMaxMs, SkiFrameCost.Ms(t0));
         }
 
         /// <summary>One action on every list of a buffer set (FreeWork frees them, Bytes counts them: one list of fields for both).</summary>
@@ -1510,6 +1510,5 @@ namespace SkiResortMod.Systems
             return s.Trim();
         }
 
-        private static double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
     }
 }

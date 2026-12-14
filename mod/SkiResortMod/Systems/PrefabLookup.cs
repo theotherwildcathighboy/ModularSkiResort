@@ -4,17 +4,67 @@
 // (runs, lodges, carriers) and every prefab on a dev world miss it, so each miss falls back to a name scan over a caller's query.
 // The scan takes ONE snapshot of that query per call and walks it once for every missed name (first match in query order wins),
 // as SkiRunLayerRules.Resolve did. Callers keep their own cache / retry rule (some cache forever, some retry while nothing resolved).
+// FindGear: the gear prefabs the ski carrier and the rider gear systems both create live entities of.
 
 using System;
 using System.Collections.Generic;
+using System.Reflection;
+using Game.Objects;
 using Game.Prefabs;
+using Game.Routes;   // LivePath
 using Unity.Collections;
 using Unity.Entities;
 
 namespace SkiResortMod.Systems
 {
+    /// <summary>One resolved gear object prefab (skis, board, poles) of the ski carrier and the rider gear systems.</summary>
+    internal struct GearPrefab
+    {
+        public Entity Prefab;
+        public EntityArchetype Archetype;
+        /// <summary>Archetype without Static, with Stopped and LivePath: the never-saved gear entity in one structural change. Default
+        /// (not Valid) when it could not be made: the creator then makes those changes one by one.</summary>
+        public EntityArchetype Live;
+    }
+
     internal static class PrefabLookup
     {
+        /// <summary>A gear object prefab by name (Resolve over <paramref name="objects"/>, a PrefabData + ObjectData query) and its live
+        /// archetype; default when the prefab is missing or has no object archetype. Callers resolve once per load.</summary>
+        public static GearPrefab FindGear(PrefabSystem prefabs, EntityQuery objects, EntityManager em, string name)
+        {
+            Entity e = Resolve(prefabs, objects, nameof(StaticObjectPrefab), name);
+            if (e == Entity.Null || !em.HasComponent<ObjectData>(e))
+                return default;
+            EntityArchetype a = em.GetComponentData<ObjectData>(e).m_Archetype;
+            return a.Valid ? new GearPrefab { Prefab = e, Archetype = a, Live = LiveGearArchetype(em, a) } : default;
+        }
+
+        /// <summary>The prefab archetype minus Static, plus Stopped and LivePath (SkiCarrierRules.SwapTypes); default on any failure.</summary>
+        private static EntityArchetype LiveGearArchetype(EntityManager em, EntityArchetype prefab)
+        {
+            try
+            {
+                using (NativeArray<ComponentType> types = prefab.GetComponentTypes(Allocator.Temp))
+                {
+                    var list = new List<ComponentType>(types.Length + 2);
+                    foreach (ComponentType t in types)
+                        list.Add(t);
+                    List<ComponentType> swapped = SkiCarrierRules.SwapTypes(list, t => t.TypeIndex, ComponentType.ReadWrite<Static>(),
+                        new[] { ComponentType.ReadWrite<Stopped>(), ComponentType.ReadWrite<LivePath>() });
+                    MethodInfo create = SkiCarrierSystem.NativeArchetypeOverload();
+                    if (create == null)
+                        return default;
+                    using (var native = new NativeArray<ComponentType>(swapped.ToArray(), Allocator.Temp))
+                        return (EntityArchetype)create.Invoke(em, new object[] { native });
+                }
+            }
+            catch (Exception)
+            {
+                return default;
+            }
+        }
+
         /// <summary>Each name to its prefab entity (Entity.Null when missing). The scan matches by name alone.</summary>
         public static Entity[] Resolve(PrefabSystem prefabs, EntityQuery scan, string type, IReadOnlyList<string> names)
         {

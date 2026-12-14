@@ -78,10 +78,6 @@ namespace SkiResortMod.Systems
 
     public static class QuickRunsRules
     {
-        /// <summary>Milliseconds since a Stopwatch.GetTimestamp() reading: the one conversion for every wall-time log of the tool.</summary>
-        public static double MsSince(long ticks) =>
-            (System.Diagnostics.Stopwatch.GetTimestamp() - ticks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-
         /// <summary>The size line turns amber from this share of the cap.</summary>
         public const float NearCapShare = 0.85f;
 

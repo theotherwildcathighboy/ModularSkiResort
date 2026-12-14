@@ -927,7 +927,8 @@ namespace LiftBatch
             s_Check(mod.Contains("updateSystem.UpdateAfter<SkiRiderGearSystem, ChairPinSystem>(SystemUpdatePhase.Modification4B);"), W,
                     "the gear system is not right after ChairPinSystem in Modification4B");
             int rm = sys.IndexOf("em.RemoveComponent<Static>(gear);", StringComparison.Ordinal), lp = sys.IndexOf("em.AddComponent<LivePath>(gear);", StringComparison.Ordinal);
-            s_Check(rm > 0 && lp > rm && sys.Contains("ComponentType.ReadWrite<LivePath>()"), W, "the gear is not never-saved (LivePath)");
+            s_Check(rm > 0 && lp > rm && sys.Contains("PrefabLookup.FindGear(") &&
+                    (Read("mod/SkiResortMod/Systems/PrefabLookup.cs", W) ?? "").Contains("ComponentType.ReadWrite<LivePath>()"), W, "the gear is not never-saved (LivePath)");
             s_Check(sys.Contains("em.AddComponent<Deleted>(gear);") && sys.Contains("DropAll();"), W, "dropped gear is not deleted");
             s_Check(sys.Contains("m_Riders.CopyGearRiders(m_Scan);") && sys.Contains("m_Table.Clear();"), W,
                     "the scan (old saves: riders saved on chairs get gear at the first scan) or the load reset is missing");

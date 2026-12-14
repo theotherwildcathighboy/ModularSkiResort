@@ -1266,7 +1266,7 @@ function run(srcDir) {
       Object.keys(HUB_TEXT_BUDGET).filter((v) => !(used[v] > 0) || used[v] > HUB_TEXT_BUDGET[v]).map((v) => `${v}: ${used[v]} > ${HUB_TEXT_BUDGET[v]}`)], [true, []]);
   }
   // T-join (r33, in-game a562bbd3: "Off: no made snow, no upkeep To change how many stand ...") a hub function that joins strings with
-  // " " into one tooltip (RunPropControls / BuildDock featureTip) runs sentences together unless every part ends a sentence. The joined
+  // " " into one tooltip (RunList featureTip, which the build dock reuses) runs sentences together unless every part ends a sentence. The joined
   // sets: every HUB_LOC entry named in a src/hub function body that calls .join(" ") (functions with no HUB_LOC entry, such as class name
   // or SVG point joins, are not text). Each such entry's English ends in ".", "!" or "?". The check also names the sets it found, so a
   // parse that finds none cannot pass. r34: also every function that builds a sentence tooltip from a `lines` array and hands it to
@@ -1288,12 +1288,12 @@ function run(srcDir) {
     }
     const bad = [];
     for (const s of sets) for (const k of s.keys) if (!/[.!?]$/.test(english.get(k) || "")) bad.push(`${s.at} ${k}: "${english.get(k)}"`);
-    eq("T-join every hub string joined with \" \" or listed as lines into one tooltip ends a sentence (found the RunList and BuildDock " +
-      "sets and the spacing tip set; bad list)",
-      [sets.filter((s) => /^(RunList|BuildDock)\.tsx:/.test(s.at) && s.keys.includes("runPropsGunsOff") && s.keys.includes("trailPropsSpacing")).length,
+    eq("T-join every hub string joined with \" \" or listed as lines into one tooltip ends a sentence (found the RunList featureTip " +
+      "set and the spacing tip set; bad list)",
+      [sets.filter((s) => /^RunList\.tsx:/.test(s.at) && s.keys.includes("runPropsGunsOff") && s.keys.includes("trailPropsSpacing")).length,
         sets.filter((s) => /^RunPropControls\.tsx:/.test(s.at) && ["runPropsSpacingTip", "runPropsSpacingTipCatTrack", "runPropsFeeFirst", "runPropsFeePaid"]
           .every((k) => s.keys.includes(k))).length, bad],
-      [2, 1, []]);
+      [1, 1, []]);
   }
   // T-units (r33, in-game a562bbd3 on an imperial save: the status line read "within 800 m") the lodge reach is SLOPESIDE_M (C#
   // SkiDayRules.SlopesideMaxM, also MergeRules' TooFar), shown through numArg(..., Unit.Length) in the player's unit: NEXT[Lodge] and

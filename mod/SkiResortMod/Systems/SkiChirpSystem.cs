@@ -160,7 +160,7 @@ namespace SkiResortMod.Systems
                 if (kind == SkiDayEventKind.PowerBack)
                 {
                     if (m_Book.Cancel(SkiChirpEvent.NoPower, subject) == SkiChirpOffer.Cancelled)
-                        Line($"Chirp [offer] the power is back at {Ent(SkiResortDaySystem.EntityOf(subject))}: its queued stop chirp is not sent");
+                        Line($"Chirp [offer] the power is back at {SkiLog.Ent(SkiResortDaySystem.EntityOf(subject))}: its queued stop chirp is not sent");
                     return;
                 }
                 SkiChirpEvent e = SkiChirpRules.EventOf(kind, count, flag);
@@ -187,7 +187,7 @@ namespace SkiResortMod.Systems
                 // An AllClear offer
                 // names the kind its detail sends
                 Line($"Chirp [offer] {e}" + (e == SkiChirpEvent.AllClear ? $" ({SkiChirpRules.KindOf(e, false, c.Detail, false, false)})" : "") +
-                     $" at ski area {Ent(sign)}, subject {Ent(SkiResortDaySystem.EntityOf(subject))}" +
+                     $" at ski area {SkiLog.Ent(sign)}, subject {SkiLog.Ent(SkiResortDaySystem.EntityOf(subject))}" +
                      (c.Detail != 0 ? $", detail {c.Detail}" : "") + $": {r} (queue {m_Book.Queue.Count}, sent today {m_Book.SentToday} of {SkiChirpRules.DayCap})");
             }
             catch (Exception ex)
@@ -223,7 +223,7 @@ namespace SkiResortMod.Systems
                 if (!Send(c, frame, out string what))
                 {
                     m_Book.Discard();
-                    Line($"Chirp [dropped] {c.Event} at ski area {Ent(SkiResortDaySystem.EntityOf(c.Sign))}: {what}");
+                    Line($"Chirp [dropped] {c.Event} at ski area {SkiLog.Ent(SkiResortDaySystem.EntityOf(c.Sign))}: {what}");
                 }
             }
             catch (Exception e)
@@ -266,7 +266,7 @@ namespace SkiResortMod.Systems
                 return false;
             m_Book.Commit(c, kind, frame);
             m_SentLoad++;
-            what = $"Chirp [sent] {kind} from {SenderText(sender)} to {Ent(target)} ({m_Book.SentToday} of {SkiChirpRules.DayCap} today, " +
+            what = $"Chirp [sent] {kind} from {SenderText(sender)} to {SkiLog.Ent(target)} ({m_Book.SentToday} of {SkiChirpRules.DayCap} today, " +
                    $"{m_Book.Queue.Count} queued)";
             Line(what);
             return true;
@@ -418,7 +418,8 @@ namespace SkiResortMod.Systems
 
         private static long KeyOf(Entity e) => e == Entity.Null ? 0L : SkiResortDayRules.Key(e.Index, e.Version);
 
-        private static string Ent(Entity e) => $"{e.Index}:{e.Version}";
+        /// <summary>An entity in the bridge JSON: "index:version", the null entity as "0:0" (the log lines use SkiLog.Ent).</summary>
+        private static string JsonEnt(Entity e) => $"{e.Index}:{e.Version}";
 
         /// <summary>The sender for a log line. A citizen with a LifePathEntry buffer also gets the chirp in its life path (CreateChirpSystem.cs:206-213).</summary>
         private string SenderText(Entity sender)
@@ -428,7 +429,7 @@ namespace SkiResortMod.Systems
             if (sender == m_Patrol)
                 return "Ski Patrol";
             bool lifePath = EntityManager.HasBuffer<LifePathEntry>(sender);
-            return "citizen " + Ent(sender) + (lifePath ? " (life path)" : "");
+            return "citizen " + SkiLog.Ent(sender) + (lifePath ? " (life path)" : "");
         }
 
         private void Line(string text)
@@ -518,10 +519,10 @@ namespace SkiResortMod.Systems
                     if (fired++ > 0)
                         sb.Append(',');
                     sb.Append("{\"kind\":\"").Append(k).Append("\",\"prefab\":\"").Append(SkiChirpRules.PrefabName(k))
-                      .Append("\",\"sender\":").Append(Json(SenderText(sender))).Append(",\"target\":\"").Append(Ent(target)).Append('"')
+                      .Append("\",\"sender\":").Append(Json(SenderText(sender))).Append(",\"target\":\"").Append(JsonEnt(target)).Append('"')
                       .Append(k == SkiChirpKind.NoPowerRider && riderStandIn ? ",\"note\":\"no lift has a rider: a resident adult sends\"" : "")
                       .Append('}');
-                    Mod.Log.Info($"Chirp [dev] fired {k} from {SenderText(sender)} to {Ent(target)} (bridge; toggle and rate rules not applied)");
+                    Mod.Log.Info($"Chirp [dev] fired {k} from {SenderText(sender)} to {SkiLog.Ent(target)} (bridge; toggle and rate rules not applied)");
                 }
             }
             sb.Append("],\"skipped\":[").Append(string.Join(",", skipped.ToArray())).Append("],\"count\":").Append(fired).Append('}');
@@ -561,14 +562,14 @@ namespace SkiResortMod.Systems
             var sb = new StringBuilder(256);
             sb.Append("{\"armed\":").Append(m_Armed ? "true" : "false").Append(",\"disabled\":").Append(m_Disabled ? "true" : "false")
               .Append(",\"on\":").Append(On ? "true" : "false").Append(",\"kindsReady\":").Append(m_KindsReady)
-              .Append(",\"mountain\":\"").Append(Ent(m_Mountain)).Append("\",\"patrol\":\"").Append(Ent(m_Patrol)).Append('"')
+              .Append(",\"mountain\":\"").Append(JsonEnt(m_Mountain)).Append("\",\"patrol\":\"").Append(JsonEnt(m_Patrol)).Append('"')
               .Append(",\"catalog\":").Append(Json(m_CatalogReport))
               .Append(",\"sentToday\":").Append(m_Book.SentToday).Append(",\"queue\":[");
             for (int i = 0; i < m_Book.Queue.Count; i++)
             {
                 SkiChirpCandidate c = m_Book.Queue[i];
-                sb.Append(i > 0 ? "," : "").Append("{\"event\":\"").Append(c.Event).Append("\",\"sign\":\"").Append(Ent(SkiResortDaySystem.EntityOf(c.Sign)))
-                  .Append("\",\"subject\":\"").Append(Ent(SkiResortDaySystem.EntityOf(c.Subject))).Append("\",\"detail\":").Append(c.Detail)
+                sb.Append(i > 0 ? "," : "").Append("{\"event\":\"").Append(c.Event).Append("\",\"sign\":\"").Append(JsonEnt(SkiResortDaySystem.EntityOf(c.Sign)))
+                  .Append("\",\"subject\":\"").Append(JsonEnt(SkiResortDaySystem.EntityOf(c.Subject))).Append("\",\"detail\":").Append(c.Detail)
                   .Append(",\"merged\":").Append(c.Merged ? "true" : "false").Append(",\"ageFrames\":").Append(m_Simulation.frameIndex - c.Frame).Append('}');
             }
             sb.Append("],\"sentKinds\":[");

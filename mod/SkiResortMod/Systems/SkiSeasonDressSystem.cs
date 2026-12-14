@@ -91,7 +91,7 @@ namespace SkiResortMod.Systems
             m_OffSeason = World.GetOrCreateSystemManaged<OffSeasonStaffSystem>();
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Simulation = World.GetOrCreateSystemManaged<Game.Simulation.SimulationSystem>();
-            m_EventArchetype = EntityManager.CreateArchetype(ComponentType.ReadWrite<Game.Common.Event>(), ComponentType.ReadWrite<SubObjectsUpdated>());
+            m_EventArchetype = SubObjectRebuild.Archetype(EntityManager);
             m_ObjectPrefabs = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>());
             m_BuildingPrefabs = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<BuildingData>(),
                                                ComponentType.ReadOnly<Game.Prefabs.SubObject>());
@@ -237,7 +237,7 @@ namespace SkiResortMod.Systems
                 if (SeasonDressRules.PatioRestore(m_PatioBuildings.Contains(pr.m_Prefab), PatioProps(b), m_PatioAsked.Contains(b)))
                 {
                     m_PatioAsked.Add(b);   // an old save's deck, bare since a snowy rebuild: the rows place the furniture again
-                    AskRebuild(b);
+                    SubObjectRebuild.Ask(EntityManager, m_EventArchetype, b);
                     m_AskedFlag[b] = flag;
                     asked++;
                     restored++;
@@ -251,7 +251,7 @@ namespace SkiResortMod.Systems
                 bool before = m_AskedFlag.TryGetValue(b, out bool flagThen);
                 if (SeasonDressRules.AskAgain(before, flagThen, flag))
                 {
-                    AskRebuild(b);
+                    SubObjectRebuild.Ask(EntityManager, m_EventArchetype, b);
                     m_AskedFlag[b] = flag;
                     asked++;
                 }
@@ -362,17 +362,6 @@ namespace SkiResortMod.Systems
                 }
             m_SeasonRows[buildingPrefab] = yes;
             return yes;
-        }
-
-        /// <summary>One SubObjectsUpdated event naming <paramref name="building"/> (WetnessSystem.cs:91-95's idiom): the game rebuilds its
-        /// sub-objects from the prefab rows at SubObjectSystem (Modification2B) of this frame; the event cleanup removes the entity.</summary>
-        private void AskRebuild(Entity building)
-        {
-            using (var created = new NativeArray<Entity>(1, Allocator.Temp))
-            {
-                EntityManager.CreateEntity(m_EventArchetype, created);   // the single-entity overload needs ReadOnlySpan, absent from this target
-                EntityManager.SetComponentData(created[0], new SubObjectsUpdated(building));
-            }
         }
 
         // ---- the rack patch ---------------------------------------------------------------------------------------------------------

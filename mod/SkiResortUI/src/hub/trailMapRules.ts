@@ -354,6 +354,18 @@ export function labelLineU(scale = 1): number {
 /** A rectangle in map units that no label may cover (the scale bar, the north mark). */
 export interface MapRect { x: number; y: number; w: number; h: number }
 
+/** The point `d` along a line (flat x, y pairs; acc = lengths(pts), total = its last entry) and the unit normal of the local direction
+ *  (over 8 units on either side; straight up when that degenerates), turned to the side that lies higher on the page. */
+function sideNormal(pts: readonly number[], acc: readonly number[], total: number, d: number): [number, number, number, number] {
+  const [x, y] = pointAt(pts, acc, d);
+  const [x0, y0] = pointAt(pts, acc, Math.max(0, d - 8));
+  const [x1, y1] = pointAt(pts, acc, Math.min(total, d + 8));
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  let nx = len > 0 ? -(y1 - y0) / len : 0, ny = len > 0 ? (x1 - x0) / len : -1;
+  if (ny > 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }
+  return [x, y, nx, ny];
+}
+
 /** Up to LABEL_MAX_SPOTS places for a name along a spine (flat x, y pairs): at each share of its length in `fractions` the point on the
  *  line moved off it to either side, just far enough that the chip box clears the line. The side that lies higher on the page comes first.
  *  A short line (under two points) gives its one point. */
@@ -364,14 +376,7 @@ export function labelSpots(pts: readonly number[], fractions: readonly number[],
   const total = acc[acc.length - 1] ?? 0;
   const out: [number, number][] = [];
   for (const f of fractions) {
-    const d = total * f;
-    const [x, y] = pointAt(pts, acc, d);
-    const [x0, y0] = pointAt(pts, acc, Math.max(0, d - 8));
-    const [x1, y1] = pointAt(pts, acc, Math.min(total, d + 8));
-    const len = Math.hypot(x1 - x0, y1 - y0);
-    // normal of the local direction; a degenerate direction falls back to straight up
-    let nx = len > 0 ? -(y1 - y0) / len : 0, ny = len > 0 ? (x1 - x0) / len : -1;
-    if (ny > 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }   // first side: higher on the page
+    const [x, y, nx, ny] = sideNormal(pts, acc, total, total * f);
     const off = Math.abs(nx) * (w / 2) + Math.abs(ny) * (h / 2) + 4;
     out.push([x + nx * off, y + ny * off], [x - nx * off, y - ny * off]);
   }
@@ -398,13 +403,7 @@ export function labelLeadSpots(pts: readonly number[], fractions: readonly numbe
   const total = acc[acc.length - 1] ?? 0;
   const out: [number, number, number, number][] = [];
   for (const f of fractions) {
-    const d = total * f;
-    const [x, y] = pointAt(pts, acc, d);
-    const [x0, y0] = pointAt(pts, acc, Math.max(0, d - 8));
-    const [x1, y1] = pointAt(pts, acc, Math.min(total, d + 8));
-    const len = Math.hypot(x1 - x0, y1 - y0);
-    let nx = len > 0 ? -(y1 - y0) / len : 0, ny = len > 0 ? (x1 - x0) / len : -1;
-    if (ny > 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }
+    const [x, y, nx, ny] = sideNormal(pts, acc, total, total * f);
     const off = Math.abs(nx) * (w / 2) + Math.abs(ny) * (h / 2) + 4 + LABEL_LEAD_GAP_U;
     out.push([x + nx * off, y + ny * off, x, y], [x - nx * off, y - ny * off, x, y]);
   }

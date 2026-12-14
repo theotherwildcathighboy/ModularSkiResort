@@ -107,7 +107,7 @@ namespace SkiResortMod.Systems
                             if (!m.ContainsGenericParameters)
                                 WarmCompile(m, ref n, ref failed);
                     string listed = FormattableString.Invariant(
-                        $"{n} method(s) compiled on a worker thread at the first load, {failed} refused, {(Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency:F1} ms");
+                        $"{n} method(s) compiled on a worker thread at the first load, {failed} refused, {SkiFrameCost.Ms(t0):F1} ms");
                     SkiWarmUp.Result x = SkiWarmUp.Run(ExportWarmTypes, ExportWarmRoots());
                     s_WarmText = listed + "; the picture export's call tree: " + x.Text();
                 }
@@ -200,19 +200,19 @@ namespace SkiResortMod.Systems
             if (m_Texture == null || !m_Bound)
             {
                 EnsureTexture();
-                m_PrepTextureMs = Ms(Stopwatch.GetTimestamp() - t0);
+                m_PrepTextureMs = SkiFrameCost.Ms(t0);
                 return false;
             }
             if (!m_PrefabsRead)
             {
                 ReadPrefabs();
-                m_PrepPrefabsMs = Ms(Stopwatch.GetTimestamp() - t0);
+                m_PrepPrefabsMs = SkiFrameCost.Ms(t0);
                 return false;
             }
             if (!m_Allocated)
             {
                 Allocate();
-                m_PrepBuffersMs = Ms(Stopwatch.GetTimestamp() - t0);
+                m_PrepBuffersMs = SkiFrameCost.Ms(t0);
                 return false;
             }
             return true;

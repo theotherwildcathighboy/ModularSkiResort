@@ -1172,15 +1172,14 @@ namespace SkiResortMod.Systems
         /// <summary>"index 0.12, providers 0.30, ...; job waits 0.05 ms" (ms per section, the waits inside them).</summary>
         private string SectionText()
         {
-            double toMs = 1000.0 / Stopwatch.Frequency;
             var sb = new StringBuilder(160);
             for (int i = 0; i < m_SecTicks.Length; i++)
             {
                 if (i > 0)
                     sb.Append(", ");
-                sb.Append(s_SecNames[i]).Append(' ').Append((m_SecTicks[i] * toMs).ToString("F2", CultureInfo.InvariantCulture));
+                sb.Append(s_SecNames[i]).Append(' ').Append(SkiFrameCost.TicksMs(m_SecTicks[i]).ToString("F2", CultureInfo.InvariantCulture));
             }
-            sb.Append(" ms; job waits in them ").Append((m_WaitTicks * toMs).ToString("F2", CultureInfo.InvariantCulture)).Append(" ms");
+            sb.Append(" ms; job waits in them ").Append(SkiFrameCost.TicksMs(m_WaitTicks).ToString("F2", CultureInfo.InvariantCulture)).Append(" ms");
             return sb.ToString();
         }
 

@@ -760,10 +760,9 @@ namespace SkiResortMod.Systems
             // [cost] window: passes with riders only.
             if (riding > 0)
             {
-                double msPerTick = 1000.0 / Stopwatch.Frequency;
                 if (m_TagWindowStart < 0f)
                     m_TagWindowStart = UnityEngine.Time.realtimeSinceStartup;
-                m_CostRing[m_CostNext] = (float)(moverTicks * msPerTick);
+                m_CostRing[m_CostNext] = (float)SkiFrameCost.TicksMs(moverTicks);
                 m_CostNext = (m_CostNext + 1) % CostRingSize;
                 if (m_CostCount < CostRingSize)
                     m_CostCount++;
@@ -822,7 +821,6 @@ namespace SkiResortMod.Systems
         private string MoverCostLine(string window)
         {
             LiftMoverMath.Percentiles(m_CostRing, m_CostCount, m_CostScratch, out float p50, out float p95, out float max);
-            double msPerTick = 1000.0 / Stopwatch.Frequency;
             double mean = 0.0;
             for (int i = 0; i < m_CostCount; i++)
                 mean += m_CostRing[i];
@@ -842,7 +840,7 @@ namespace SkiResortMod.Systems
                 "on average",
                 nameof(ChairPinSystem), window, m_DiagMoverPath, s_StressFactor > 1 ? $", stress x{s_StressFactor}" : string.Empty,
                 p50, p95, max, mean, m_CostCount, m_PassRiding, m_LoopCache.m_Loops.Count, m_PassNear, m_PassFar, writtenPerPass,
-                m_BoundsCostPasses, m_BoundsCostPasses > 0 ? m_BoundsCostTicks * msPerTick / m_BoundsCostPasses : 0.0,
+                m_BoundsCostPasses, m_BoundsCostPasses > 0 ? SkiFrameCost.TicksMs(m_BoundsCostTicks) / m_BoundsCostPasses : 0.0,
                 m_TagTotal, seconds, tagsPerS,
                 pace.Enabled
                     ? string.Format(CultureInfo.InvariantCulture, "on (>= {0:F0} m, stride <= {1}, step <= {2:F1} mrad)",

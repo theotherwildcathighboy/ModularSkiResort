@@ -94,7 +94,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             AutoPlanResult pre = RunsFirstRealizer.Realize(null, Input, null);
-            PrecheckMs = QuickRunsRules.MsSince(t0);
+            PrecheckMs = SkiFrameCost.Ms(t0);
             if (pre.Status != AutoPlanStatus.BadInput)
             {
                 Result = pre;
@@ -121,7 +121,7 @@ namespace SkiResortMod.Systems
                 m_Stage = 1;
                 long tp = System.Diagnostics.Stopwatch.GetTimestamp();
                 RunsFirstResult plan = planner.Plan(Input.Snapshot, Input.Region, Options, cancel);
-                double planMs = QuickRunsRules.MsSince(tp);
+                double planMs = SkiFrameCost.Ms(tp);
                 if (plan == null)
                 {
                     Canceled = true;
@@ -141,7 +141,7 @@ namespace SkiResortMod.Systems
             m_Stage = 2;
             long tr = System.Diagnostics.Stopwatch.GetTimestamp();
             AutoPlanResult res = RunsFirstRealizer.Realize(Plan.Plan, Input, Report);
-            RealizeMs = QuickRunsRules.MsSince(tr);
+            RealizeMs = SkiFrameCost.Ms(tr);
             if (res.Canceled || (cancel != null && cancel.Requested))
                 Canceled = true;
             else
@@ -151,7 +151,7 @@ namespace SkiResortMod.Systems
 
         private void Finish(long t0)
         {
-            TotalMs = QuickRunsRules.MsSince(t0);
+            TotalMs = SkiFrameCost.Ms(t0);
             m_Stage = 3;
         }
 

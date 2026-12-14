@@ -35,14 +35,13 @@ namespace SkiResortMod.Systems
             IReadOnlyDictionary<Entity, LiftTypeDef> lineTypes = m_PrefabCatalog.LiftLineTypes;
             LiftCensusSystem census = World.GetExistingSystemManaged<LiftCensusSystem>();
             int owners = census != null ? census.CopyLineOwners(m_HarvestOwners) : -1;
-            double msPerTick = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
 
             if (owners < 0)
             {
                 var full = new List<LiftLoopCache.CableLane>();
                 long f0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 FullLaneScan(lineTypes, full, out int seen, out int hv);
-                double fullMs = (System.Diagnostics.Stopwatch.GetTimestamp() - f0) * msPerTick;
+                double fullMs = SkiFrameCost.Ms(f0);
                 m_DiagHarvestMode = census == null ? "full scan (census not registered)" : "full scan (census not armed)";
                 m_DiagHarvestOwners = 0;
                 m_DiagHarvestVisited = seen;
@@ -61,7 +60,7 @@ namespace SkiResortMod.Systems
             long s0 = System.Diagnostics.Stopwatch.GetTimestamp();
             int visited = LiftLaneHarvest.Scoped(EntityManager, m_HarvestOwners, lineTypes, MoverKind.Loop, scoped, m_HarvestSeen);
             LiftLaneHarvest.SortByLane(scoped);
-            double scopedMs = (System.Diagnostics.Stopwatch.GetTimestamp() - s0) * msPerTick;
+            double scopedMs = SkiFrameCost.Ms(s0);
             m_DiagHarvestMode = "scoped (census line edges + nodes)";
             m_DiagHarvestOwners = owners;
             m_DiagHarvestVisited = visited;

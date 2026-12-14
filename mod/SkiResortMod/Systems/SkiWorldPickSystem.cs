@@ -199,7 +199,7 @@ namespace SkiResortMod.Systems
                 ring = WorldPickRules.PickOutline((o + d * tTerrain).xz, m_Rings, out areaM2);
             }
             WorldPickRules.PickKind kind = WorldPickRules.Decide(false, cim >= 0, ring >= 0, panelWasOpen);
-            double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            double ms = SkiFrameCost.Ms(t0);
             MaxClickMs = Math.Max(MaxClickMs, ms);
             switch (kind)
             {
@@ -343,7 +343,7 @@ namespace SkiResortMod.Systems
                 if (ring >= 0)
                     hit = m_Catalog.GetRow(m_RingRows[ring]).Entity;
             }
-            double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            double ms = SkiFrameCost.Ms(t0);
             MaxHoverMs = Math.Max(MaxHoverMs, ms);
             if (hit != m_Hover)
             {

@@ -1281,7 +1281,6 @@ namespace SkiResortMod.Systems
         {
             IReadOnlyDictionary<Entity, LiftTypeDef> lineTypes = m_PrefabCatalog.LiftLineTypes;
             m_Lanes.Clear();
-            double msPerTick = 1000.0 / Stopwatch.Frequency;
             int owners = m_CensusBuilt && m_Census != null ? m_Census.CopyLineOwners(m_HarvestOwners) : -1;
             if (owners < 0)
             {
@@ -1292,7 +1291,7 @@ namespace SkiResortMod.Systems
                     m_LaneScanLogged = true;
                     Mod.Log.Info($"TramShuttle [cost] lane harvest (first harvest of the load): full scan (census not built): {seen} " +
                                  $"utility lane(s) in the city, {hv} of an HV lane prefab, {m_Lanes.Count} kept as tram cable lane(s), " +
-                                 $"{(Stopwatch.GetTimestamp() - f0) * msPerTick:F2} ms");
+                                 $"{SkiFrameCost.Ms(f0):F2} ms");
                 }
                 return;
             }
@@ -1300,7 +1299,7 @@ namespace SkiResortMod.Systems
             long s0 = Stopwatch.GetTimestamp();
             int visited = LiftLaneHarvest.Scoped(EntityManager, m_HarvestOwners, lineTypes, MoverKind.Shuttle, m_Lanes, m_HarvestSeen);
             LiftLaneHarvest.SortByLane(m_Lanes);
-            double scopedMs = (Stopwatch.GetTimestamp() - s0) * msPerTick;
+            double scopedMs = SkiFrameCost.Ms(s0);
             if (m_LaneScanLogged)
                 return;
             m_LaneScanLogged = true;

@@ -32,6 +32,7 @@ import { IconText } from "./iconText";
 import { PARK_GLYPH, SIGN_KIND_ART, TOOL_GLYPH } from "./hubIcons";
 import { STEP_TEXT, STEP_TIP, plannerNow } from "./QuickRunsControls";
 import { PARK_FEATURE_TEXT } from "./RunPropControls";
+import { featureTip } from "./RunList";
 import { Slider } from "./Slider";
 import { TileButton, costFacts, drawFacts, kindOf, labelEntry, terrainLine } from "./buildTiles";
 import type { TileView } from "./buildTiles";
@@ -135,12 +136,6 @@ function modeCell(draw: DrawRun, t: Translate): DockCell {
   };
 }
 
-/* A trail feature's tooltip: what it does and what Off saves (RunPropControls' words, so both places read the same). */
-function featureTip(t: Translate, what: "guns" | "lights"): string {
-  const lines = what === "guns" ? [t(HUB_LOC.runPropsGunsOff)] : [t(HUB_LOC.runPropsLightsEvening), t(HUB_LOC.runPropsLightsOff)];
-  return [...lines, t(HUB_LOC.trailPropsSpacing)].join(" ");
-}
-
 /* Contract 98: a drawn trail waits for Create. Create and Cancel take the Mode cell's place (a mode change would drop the trail);
  * each button carries its key as the vanilla key cap: the player's Build key (keys.build, no cap when unbound) and Esc (the frontend's Back
  * closes the tool, which discards the trail). A blocked Create is off and its tooltip says why (C# pendingBlock: too short, no money; a
@@ -174,8 +169,8 @@ function trailCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
   return [
     ...(draw.pending ? pendingCells(draw, buildKey, t) : [modeCell(draw, t)]),
     { key: "groomed", label: t(HUB_LOC.runPropsGroomed), control: <Check on={draw.groomed} tip={t(HUB_LOC.trailPropsGroomedTip)} onSet={(on) => hubTriggers.setDrawRun("groomed", on ? 1 : 0)} /> },
-    { key: "guns", label: t(HUB_LOC.runPropsGuns), control: <Check on={draw.groomed ? draw.guns : null} tip={draw.groomed ? featureTip(t, "guns") : needs} onSet={(on) => hubTriggers.setDrawRun("guns", on ? 1 : 0)} /> },
-    { key: "lights", label: t(HUB_LOC.runPropsLights), control: <Check on={draw.groomed ? draw.lights : null} tip={draw.groomed ? featureTip(t, "lights") : needs} onSet={(on) => hubTriggers.setDrawRun("lights", on ? 1 : 0)} /> },
+    { key: "guns", label: t(HUB_LOC.runPropsGuns), control: <Check on={draw.groomed ? draw.guns : null} tip={draw.groomed ? featureTip(t, "guns", false) : needs} onSet={(on) => hubTriggers.setDrawRun("guns", on ? 1 : 0)} /> },
+    { key: "lights", label: t(HUB_LOC.runPropsLights), control: <Check on={draw.groomed ? draw.lights : null} tip={draw.groomed ? featureTip(t, "lights", false) : needs} onSet={(on) => hubTriggers.setDrawRun("lights", on ? 1 : 0)} /> },
     { key: "signs", label: t(HUB_LOC.trailSigns), control: <Check on={draw.signs} tip={t(HUB_LOC.dockSigns)} onSet={(on) => hubTriggers.setDrawRun("signs", on ? 1 : 0)} /> },
   ];
 }
