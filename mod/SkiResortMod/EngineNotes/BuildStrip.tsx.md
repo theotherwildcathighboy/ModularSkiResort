@@ -40,8 +40,8 @@ The contract-mismatch footer is never collapsed and has no dock data, no tool ti
 
 ## Families, the lift type and Merge
 
-- `hubRules.BUILD_FAMILIES`: Lifts, Trails, Lodges, Services, Safety, in ONE row of 5. `stripSlots` is 6 (Lodges: five tiers and
-  Merge).
+- `hubRules.BUILD_FAMILIES`: Lifts, Trails, Lodges, Services, Safety, in ONE row of 5. `stripSlots` is the most tiles of any family,
+  at least 6 (Lodges: five tiers and Merge).
 - Lifts: Base, Top and Lift line of ONE lift type (`hubRules.liftTileType`). The order is: the type of the lit lift item, then the type
   the player started last (`hubState.liftTypeLast$`, UI-local), then the first complete type.
 - The dock's Type row (`BuildDock.typeCell`) has one chip per complete type. A chip starts the same role (base, top or line) in that type
