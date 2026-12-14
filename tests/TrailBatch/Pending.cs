@@ -1,5 +1,5 @@
 // The trail tool's pending trail, TrailPendingRules.cs. Cases TB-PD1..TB-PD8:
-// - TB-PD1 a stroke becomes the pending trail; a click (no shape) keeps it; a second stroke replaces it and one undo brings the first back
+// - TB-PD1 a stroke becomes the pending trail; a click (no shape) keeps it; a second stroke apart from it is one more piece, one undo takes it back
 // - TB-PD2 edits: a node move is one step, undo restores the exact shape; the history is TrailRules.UndoDepth deep (the oldest drops)
 // - TB-PD3 Ctrl+Z past the first step: Undo is false with no step left (the tool then discards the stroke)
 // - TB-PD4 split and cut through Apply: two pieces, undo back to one; a cut of the whole piece leaves nothing, undo restores it
@@ -17,7 +17,7 @@ namespace TrailBatch
     {
         private static void PendingTests()
         {
-            PendingStrokeAndReplace();
+            PendingStrokeAndAdd();
             PendingEditsAndDepth();
             PendingSections();
             PendingJoin();
@@ -36,21 +36,21 @@ namespace TrailBatch
         }
 
         // TB-PD1, TB-PD3
-        private static void PendingStrokeAndReplace()
+        private static void PendingStrokeAndAdd()
         {
             var p = new TrailPending();
             Check(p.Count == 0 && p.UndoDepth == 0, "TB-PD1a", "a new pending model holds nothing");
-            Check(!p.Begin(null) && p.Count == 0, "TB-PD1b", "a click (no shape) starts nothing");
+            Check(!p.AddStroke(null) && p.Count == 0, "TB-PD1b", "a click (no shape) starts nothing");
             TrailShape a = Straight(200f);
-            Check(p.Begin(a) && p.Count == 1 && ReferenceEquals(p[0], a) && p.UndoDepth == 0, "TB-PD1c",
+            Check(p.AddStroke(a) && p.Count == 1 && ReferenceEquals(p[0], a) && p.UndoDepth == 0, "TB-PD1c",
                 $"a stroke becomes the pending trail with no step to undo (count {p.Count}, depth {p.UndoDepth})");
-            Check(!p.Begin(null) && p.Count == 1 && ReferenceEquals(p[0], a), "TB-PD1d", "a click with a trail pending keeps it");
+            Check(!p.AddStroke(null) && p.Count == 1 && ReferenceEquals(p[0], a), "TB-PD1d", "a click with a trail pending keeps it");
             var dot = new TrailShape(1);
-            Check(!p.Begin(dot) && ReferenceEquals(p[0], a), "TB-PD1e", "a one-point shape keeps the pending trail");
+            Check(!p.AddStroke(dot) && ReferenceEquals(p[0], a), "TB-PD1e", "a one-point shape keeps the pending trail");
             TrailShape b = TrailRules.Line(new float2(100f, 0f), new float2(100f, 300f), 40f);
-            Check(p.Begin(b) && p.Count == 1 && ReferenceEquals(p[0], b) && p.UndoDepth == 1, "TB-PD1f",
-                $"a second stroke replaces it, one step back (depth {p.UndoDepth})");
-            Check(p.Undo() && p.Count == 1 && ReferenceEquals(p[0], a) && p.UndoDepth == 0, "TB-PD1g", "one undo brings the replaced trail back");
+            Check(p.AddStroke(b) && p.Count == 2 && ReferenceEquals(p[0], a) && ReferenceEquals(p[1], b) && p.UndoDepth == 1, "TB-PD1f",
+                $"a second stroke apart from the first is one more piece, the first stays, one step back (count {p.Count}, depth {p.UndoDepth})");
+            Check(p.Undo() && p.Count == 1 && ReferenceEquals(p[0], a) && p.UndoDepth == 0, "TB-PD1g", "one undo takes the second stroke back");
             Check(!p.Undo() && p.Count == 1, "TB-PD3", "no step left: Undo is false and the pending trail stays (the tool discards it)");
         }
 
@@ -59,7 +59,7 @@ namespace TrailBatch
         {
             var p = new TrailPending();
             TrailShape s = Straight(300f);
-            p.Begin(s);
+            p.AddStroke(s);
             int k = InnerControl(s);
             TrailShape moved = TrailEditRules.MoveNode(s, k, s.Pos[k] + new float2(25f, 0f), out int _);
             Check(moved != null && p.Apply(0, moved) && p.UndoDepth == 1 && ReferenceEquals(p[0], moved), "TB-PD2a", "a node move is one step");
@@ -82,7 +82,7 @@ namespace TrailBatch
         {
             var p = new TrailPending();
             TrailShape s = Straight(300f);
-            p.Begin(s);
+            p.AddStroke(s);
             int k = InnerControl(s);
             Check(TrailEditRules.Split(s, k, out TrailShape head, out TrailShape tail), "TB-PD4a", "the test trail splits at its inner control node");
             Check(p.Apply(0, head, tail) && p.Count == 2 && ReferenceEquals(p[0], head) && ReferenceEquals(p[1], tail), "TB-PD4b",
@@ -93,9 +93,9 @@ namespace TrailBatch
             Check(p.Apply(0) && p.Count == 0, "TB-PD4f", "a removed piece (right click) goes");
             TrailShape fresh = Straight(120f);
             var q = new TrailPending();
-            q.Begin(s);
+            q.AddStroke(s);
             q.Apply(0);
-            Check(q.Begin(fresh) && q.UndoDepth == 0 && !q.Undo() && ReferenceEquals(q[0], fresh), "TB-PD4h",
+            Check(q.AddStroke(fresh) && q.UndoDepth == 0 && !q.Undo() && ReferenceEquals(q[0], fresh), "TB-PD4h",
                 "a stroke after every piece was cut away starts fresh: its first Ctrl+Z discards it, never an older state");
             int[] c = TrailEditRules.Controls(s);
             TrailEditRules.Cut(s, c[0], c[1], out TrailShape h2, out TrailShape t2);
@@ -109,7 +109,7 @@ namespace TrailBatch
         {
             var p = new TrailPending();
             TrailShape s = Straight(300f);
-            p.Begin(s);
+            p.AddStroke(s);
             int k = InnerControl(s);
             TrailEditRules.Split(s, k, out TrailShape head, out TrailShape tail);
             p.Apply(0, head, tail);
@@ -151,10 +151,10 @@ namespace TrailBatch
         {
             var p = new TrailPending();
             int r0 = p.Revision;
-            p.Begin(null);
+            p.AddStroke(null);
             Check(p.Revision == r0, "TB-PD7a", "a refused stroke does not move the revision");
-            p.Begin(Straight(200f));
-            p.Begin(Straight(250f));
+            p.AddStroke(Straight(200f));
+            p.AddStroke(Straight(250f));
             Check(p.Revision == r0 + 2, "TB-PD7b", $"each stroke moves the revision ({p.Revision - r0})");
             p.Clear();
             Check(p.Count == 0 && p.UndoDepth == 0 && !p.Undo(), "TB-PD7c", "Clear drops the pieces and the history (Create, Cancel, a close)");

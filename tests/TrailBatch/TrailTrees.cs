@@ -245,7 +245,7 @@ namespace TrailBatch
             string sys = Src("mod/SkiResortMod/Systems/TrailSystem.cs"), edit = Src("mod/SkiResortMod/Systems/TrailSystem.Edit.cs");
             string trees = Src("mod/SkiResortMod/Systems/TrailSystem.Trees.cs"), planner = Src("mod/SkiResortMod/Systems/QuickRunsToolSystem.Trails.cs");
             string cat = Src("mod/SkiResortMod/Systems/CatTrackGradeToolSystem.Trails.cs");
-            Check(pending.Contains("m_Trails.RequestCreate(m_Pending[i], Kind, Flags, $\"pending trail") && stroke.Contains("BeginPending(shape, src);") &&
+            Check(pending.Contains("m_Trails.RequestCreate(m_Pending[i], Kind, Flags, $\"pending trail") && stroke.Contains("BeginPending(shape, joinStart, joinEnd, src);") &&
                   stroke.Contains("m_Trails.RequestEdit(trail, preview, what, \"handle\");") && !stroke.Contains("fellTrees: false") &&
                   !pending.Contains("fellTrees: false"), "TB-TF4a", "the stroke tool creates and edits through TrailSystem with the default (felling) create");
             Check(dev.Contains("m_Trails.RequestCreate(TrailRules.Line(") && dev.Contains("m_Trails.RequestEdit(e, n, \"width\", \"dev\");") &&

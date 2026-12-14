@@ -2,8 +2,8 @@
 // dock cell or the Build key, Enter by default). Cancel, Esc and closing the tool discard it. Nothing is charged until Create.
 // Pure: the pieces (a split or a section cut makes two), their edit history for Ctrl+Z, and the rule that blocks Create. The tool
 // (TrailStrokeToolSystem.Pending.cs) drives it with the pure edit rules a built trail uses (TrailEditRules); tests/TrailBatch TB-PD*.
-// A new stroke replaces the pending trail (one Ctrl+Z step back). Every edit is one history step (TrailRules.UndoDepth deep); Ctrl+Z
-// with no step left discards the pending trail itself, and the next one goes on to the built trails' undo (TrailSystem).
+// A stroke joins the piece whose end it meets (TrailStrokeJoinRules), else it is one more piece. Each stroke and edit is one Ctrl+Z
+// step (TrailRules.UndoDepth deep); with no step left Ctrl+Z discards the pending trail, then goes on to the built trails (TrailSystem).
 // Create is blocked by the first refusal of any piece (TrailRules.Refusal), an unknown kind, or a total fee the city cannot pay.
 // Never saved: it lives in the tool only. A load, a tool switch or a mode change drops it.
 
@@ -26,25 +26,45 @@ namespace SkiResortMod.Systems
         /// <summary>Bumped on every change (the tool recomputes its readout and redraw on it).</summary>
         public int Revision { get; private set; }
 
-        /// <summary>A released stroke: true when it becomes the pending trail (a shape of two points or more). The pending trail it
-        /// replaces is one history step back; after a cut of every piece the old steps go. False (a click, nothing drawn): the pending
-        /// trail stays as it was.</summary>
-        public bool Begin(TrailShape stroke)
+        /// <summary>A released stroke that joins no piece: one more piece (AddStroke with no join).</summary>
+        public bool AddStroke(TrailShape stroke) => AddStroke(stroke, StrokeJoin.None, StrokeJoin.None, out int _);
+
+        /// <summary>A released stroke: true when it made a shape (two points or more). Its start joins <paramref name="atStart"/>'s piece
+        /// and its end <paramref name="atEnd"/>'s (TrailStrokeJoinRules.Compose); with no join it is one more piece. The pieces as they were
+        /// are one history step back, so Ctrl+Z takes back exactly this stroke; after a cut of every piece the old steps go.
+        /// <paramref name="focus"/> = the piece that holds the stroke now. False (a click, nothing drawn): nothing changes.</summary>
+        public bool AddStroke(TrailShape stroke, StrokeJoin atStart, StrokeJoin atEnd, out int focus)
         {
-            if (!Replaces(stroke))
+            focus = -1;
+            if (!Draws(stroke))
                 return false;
+            TrailShape joined = TrailStrokeJoinRules.Compose(stroke, atStart, atEnd, m_Pieces, out int slot, out int removed);
             if (m_Pieces.Count > 0)
                 Push();
             else
                 m_History.Clear();   // everything was cut away: the new stroke starts fresh (its first Ctrl+Z discards it)
-            m_Pieces.Clear();
-            m_Pieces.Add(stroke);
+            if (slot >= 0 && joined != null)
+            {
+                m_Pieces[slot] = joined;
+                focus = slot;
+                if (removed >= 0)
+                {
+                    m_Pieces.RemoveAt(removed);
+                    if (removed < slot)
+                        focus--;
+                }
+            }
+            else
+            {
+                m_Pieces.Add(stroke);
+                focus = m_Pieces.Count - 1;
+            }
             Revision++;
             return true;
         }
 
-        /// <summary>A stroke replaces the pending trail only when it made a shape: a click on the terrain never drops the work.</summary>
-        public static bool Replaces(TrailShape stroke) => stroke != null && stroke.Count >= 2;
+        /// <summary>A stroke counts only when it made a shape: a click on the terrain never changes the work.</summary>
+        public static bool Draws(TrailShape stroke) => stroke != null && stroke.Count >= 2;
 
         /// <summary>One edit of piece <paramref name="piece"/>: it becomes <paramref name="with"/> (none = removed, two = split or cut).
         /// Null pieces in <paramref name="with"/> are skipped (a cut piece too short to keep). False (nothing changes) for a bad index.</summary>

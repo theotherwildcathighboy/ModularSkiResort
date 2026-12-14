@@ -6,7 +6,25 @@ holds the stroke as a pending trail until the player presses Create.
 ## The pending trail
 
 A released stroke becomes the pending trail (`TrailPending`, pure). Nothing is charged, no tree falls, and no sign or name is made until
-Create. A new stroke replaces the pending trail, and one Ctrl+Z step brings the old one back. A click that draws nothing keeps it.
+Create. A click that draws nothing keeps it.
+
+## A trail in several strokes
+
+A new stroke never drops the pending trail. When a stroke end meets an end of a pending piece, the stroke joins that piece
+(`TrailStrokeJoinRules`). Else the stroke is one more piece. Each stroke is one Ctrl+Z step, so Ctrl+Z takes back exactly the last stroke.
+
+- **Meet.** The two corridors touch. The stroke end is within both half widths + 12 m of the piece end (`TrailEditRules.TouchReachM`).
+  Or it is within that reach of the piece's last stretch. The stroke must go on from the piece. A stroke that turns back over the piece by more
+  than 100 degrees is a new piece. A lift station snap wins over a join.
+- **Either way.** Both ends of a piece can be met. A part drawn uphill to the piece's end, or up from its start, joins too. A stroke
+  between two pieces joins both into one.
+- **Join.** The overlap is cut away. A cubic curve along both directions bridges the gap. The width eases from one stroke to the next over
+  half the wider width on each side (10 to 40 m). The points outside that stretch stay as they were. The joint gets a control node.
+- **Press on an end.** A plain press on an end node of a pending piece starts a stroke there (it joins the piece), not a node drag.
+  Shift+click still joins two pieces there. The wall handles still set the width. After Create the end node drags as on any trail.
+- **Snaps.** A stroke end also snaps onto a built trail or a pending piece's spine where the corridors touch (a branch). The snap holds
+  only ahead of or beside the end (`TrailEditRules.Ahead`): a stroke that crossed a trail is not pulled back over it. The stroke's last
+  stretch bends onto the snap (`TrailEditRules.SnapRaw`, three times the gap).
 
 ## Edits
 
@@ -19,7 +37,7 @@ The pending trail has the built trail's handles and the same pure edit rules (`T
 - A right click to remove the piece.
 - Shift+right click to cut the section out.
 
-Each edit is one Ctrl+Z step. Ctrl+Z with no step left discards the stroke itself. The next Ctrl+Z undoes built trails.
+Each edit is one Ctrl+Z step. Ctrl+Z with no step left discards the first stroke itself. The next Ctrl+Z undoes built trails.
 
 ## Readout
 
