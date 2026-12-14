@@ -6,8 +6,8 @@
 // - The pack is below the stop depth, with hysteresis (stop at GunStopDepthM, restart below GunStopDepthM - GunRestartBandM).
 // - The pack is not already that deep from natural snow.
 // - It is the gun season (InGunSeason, around the climate's winter).
-// Plume: the setting is on, the run's guns are running, and the gun's own elevation is cold.
-// Lease: the plume effect is enabled while EarlyDisasterWarningDuration.m_EndFrame > the sim frame (EffectControlData.cs:419-424).
+// Lease: the run's guns are running and the gun's own elevation is cold. Plume: the lease and the setting on. Beacon: the lease and dark.
+// The lease: an effect requiring Disaster is on while EarlyDisasterWarningDuration.m_EndFrame > the sim frame (EffectControlData.cs:419-424).
 // Engine notes: EngineNotes/SnowGunPlumeRules.md
 
 using System;
@@ -185,10 +185,28 @@ namespace SkiResortMod.Systems
             return planAreaM2 / 10000f;
         }
 
-        /// <summary>The plume of one gun. NaN temperatures read warm.</summary>
+        /// <summary>The lease of one gun: its run's guns run and its own elevation is cold. The lease gates the plume (with the Options
+        /// toggle, PlumeRequired) and the tower guns' amber beacon (DarkSignalRules.BeaconRequiredFor). NaN temperatures read warm.</summary>
+        public static bool LeaseOn(bool runGunsRunning, float gunLocalC, float thresholdC)
+        {
+            return runGunsRunning && gunLocalC <= thresholdC;
+        }
+
+        /// <summary>The plume of one gun: the Options toggle on and the gun leased.</summary>
         public static bool PlumeOn(bool settingOn, bool runGunsRunning, float gunLocalC, float thresholdC)
         {
-            return settingOn && runGunsRunning && gunLocalC <= thresholdC;
+            return settingOn && LeaseOn(runGunsRunning, gunLocalC, thresholdC);
+        }
+
+        /// <summary>EffectConditionFlags.Occurring (Game.Prefabs/EffectConditionFlags.cs; the game-surface lock pins the enum). It is true only on
+        /// a weather event entity (EffectControlData.cs:425-430), so a required Occurring keeps an effect on our props off.</summary>
+        public const int OccurringFlag = 0x1000;
+
+        /// <summary>The plume effect's required flags: its own (Disaster, the lease) with the Options toggle on; with it off, Occurring too, so
+        /// no gun plumes while the lease still drives the beacons.</summary>
+        public static int PlumeRequired(int originalRequired, bool settingOn)
+        {
+            return settingOn ? originalRequired & ~OccurringFlag : originalRequired | OccurringFlag;
         }
 
         /// <summary>The lease end for a plume switched on (or renewed) at <paramref name="frame"/>, saturating at

@@ -33,6 +33,9 @@ Citations: decompile 1.6.4f1. The cited files are byte-identical in 1.6.2f1.
     (EffectControlData.cs:425-430). Our props never do, so the light is off.
   - Vanilla: the authored value, read from the managed prefab (`EffectPrefab.m_Conditions`). Used with the clock fallback, on
     every load, in the Editor and after a failure.
+  - The snow gun beacon in a Game load: the gate's value plus Disaster (`DarkSignalRules.BeaconRequiredFor`). Disaster holds while the
+    gun's EarlyDisasterWarningDuration lease is live (EffectControlData.cs:419-424), which SkiSnowGunPlumeSystem keeps on a gun whose
+    run makes snow and whose elevation is cold. So the lamp is lit only in the dark on a running gun. The Editor and a failure drop it.
 - Other readers of the required flags test other bits only: `EffectTransformSystem` (MainLights, ExtraLights, WarningLights,
   :198-200), `AudioGroupingSystem` (Cold, :129, :166), `BuildingInitializeSystem` (Collapsing, OnFire, :326, :435).
 - The rewrite changes nothing by itself. A prop re-reads its conditions only on `Updated`, `EffectsUpdated` or `BatchesUpdated`

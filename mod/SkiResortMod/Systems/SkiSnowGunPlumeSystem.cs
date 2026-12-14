@@ -1,6 +1,6 @@
 // Snow guns show a vapor plume while their run's guns are running (EffectSource entry on the gun prefabs, driven by a lease).
-// A gun plumes when the Options toggle is on, its run's guns ran in the injection's last pass (a cat track: its guns can run), and its
-// own elevation is cold (one predicate with the injection). A trail's gun follows its own 10 m segment (TrailSnowSystem.GunsMakingAt).
+// A gun is leased while its run's guns ran in the injection's last pass (a cat track: its guns can run) and its elevation is cold (one
+// predicate with the injection); it drives the plume (Options: PlumeRequired) and a tower gun's beacon. A trail gun follows its segment.
 // At most PlumeMaxCount plumes show; the guns nearest the camera keep theirs (re-chosen every pass), so the cap never drops guns in view.
 // Only guns tagged SkiRunPropMember; FanIdle, hydrants and the folded lance carry no plume entry and are never touched. Game mode only.
 // Cadence: every PlumeIntervalFrames (64) sim frames, after the injection (Mod.cs). Not load-bearing: it reads per-run flags.
@@ -51,6 +51,8 @@ namespace SkiResortMod.Systems
         private Entity m_CatTrackPrefab;
         private readonly HashSet<Entity> m_GunPrefabs = new HashSet<Entity>();
         private Entity m_PlumeEffect;
+        private int m_PlumeOriginal;          // the plume effect's authored required flags
+        private int m_PlumeSettingApplied = -1;   // -1 = not written this load; else 0 / 1
         private bool m_Resolved;
 
         // Per load.
@@ -132,6 +134,7 @@ namespace SkiResortMod.Systems
             m_LastTotal = -1;
             m_PendingTotal = -1;
             m_LastCensusAt = -1000f;
+            m_PlumeSettingApplied = -1;
             if (mode != GameMode.Game)
                 return;
 
@@ -226,7 +229,7 @@ namespace SkiResortMod.Systems
                     float gunC = lapseAmbient - (at.y - lapseBase) * lapseScale;
                     // a trail gun runs with its own segment; a run area's with the run
                     bool running = tally.Running && (!tally.Trail || m_TrailSnow.GunsMakingAt(run, at.xz));
-                    bool want = SnowGunPlumeRules.PlumeOn(setting, running, gunC, thresholdC);
+                    bool want = SnowGunPlumeRules.LeaseOn(running, gunC, thresholdC);
                     bool has = EntityManager.HasComponent<Game.Buildings.EarlyDisasterWarningDuration>(gun);
                     uint end = has ? EntityManager.GetComponentData<Game.Buildings.EarlyDisasterWarningDuration>(gun).m_EndFrame : 0u;
                     m_Tally[run] = tally;
@@ -266,8 +269,9 @@ namespace SkiResortMod.Systems
                     m_CapHeld++;
                 }
                 if (want)
-                {
                     kept++;
+                if (want && setting)
+                {
                     RunTally tally = m_Tally[c.Run];
                     tally.On++;
                     m_Tally[c.Run] = tally;
@@ -302,6 +306,16 @@ namespace SkiResortMod.Systems
                 }
             }
 
+            if (ApplySetting(setting))
+            {
+                // The plume effect's conditions changed: every gun re-reads them (a leased gun shows or drops its plume)
+                for (int i = 0; i < m_Candidates.Count; i++)
+                {
+                    if (!EntityManager.HasComponent<EffectsUpdated>(m_Candidates[i].Gun))
+                        EntityManager.AddComponent<EffectsUpdated>(m_Candidates[i].Gun);
+                }
+            }
+
             if (wanted > SnowGunPlumeRules.PlumeMaxCount && !m_CapWarned)
             {
                 m_CapWarned = true;
@@ -311,6 +325,23 @@ namespace SkiResortMod.Systems
                                  : $"no camera this pass, so the game shows the first {SnowGunPlumeRules.PlumeMaxCount} it meets (once per load)"));
             }
             Census(total, flips);
+        }
+
+        /// <summary>The Options toggle onto the plume effect's required flags (SnowGunPlumeRules.PlumeRequired), on the first pass of a load and
+        /// on a flip. True when it wrote.</summary>
+        private bool ApplySetting(bool setting)
+        {
+            int on = setting ? 1 : 0;
+            if (m_PlumeSettingApplied == on || m_PlumeEffect == Entity.Null || !EntityManager.HasComponent<EffectData>(m_PlumeEffect))
+                return false;
+            bool load = m_PlumeSettingApplied < 0;
+            m_PlumeSettingApplied = on;
+            EffectData data = EntityManager.GetComponentData<EffectData>(m_PlumeEffect);
+            data.m_Flags.m_RequiredFlags = (EffectConditionFlags)SnowGunPlumeRules.PlumeRequired(m_PlumeOriginal, setting);
+            EntityManager.SetComponentData(m_PlumeEffect, data);
+            if (!load)
+                Mod.Log.Info($"Plume: Options 'Snow-gun plumes' {(setting ? "on" : "off")}: the plumes {(setting ? "show again on running guns" : "are hidden")}; the gun beacons keep following the lease");
+            return true;
         }
 
         /// <summary>Whether this run's guns run now: the injection's flag, or on a cat track (no injection, no texels) its made-snow model
@@ -430,6 +461,9 @@ namespace SkiResortMod.Systems
             }
             PrefabLookup.ResolveInto(m_PrefabSystem, m_PrefabScanQuery, "StaticObjectPrefab", GunNames, m_GunPrefabs, "Plume: gun prefab");
             m_PlumeEffect = PrefabLookup.Resolve(m_PrefabSystem, m_PrefabScanQuery, "EffectPrefab", PlumeEffectName);
+            // Read before this system ever writes it (once per session): the authored conditions, Disaster
+            if (m_PlumeEffect != Entity.Null && EntityManager.HasComponent<EffectData>(m_PlumeEffect))
+                m_PlumeOriginal = (int)EntityManager.GetComponentData<EffectData>(m_PlumeEffect).m_Flags.m_RequiredFlags;
         }
 
         private void Fail(Exception e, string where)

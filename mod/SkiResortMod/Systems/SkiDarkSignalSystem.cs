@@ -1,7 +1,7 @@
 // The shared "dark" signal: dark when the sun is dim, the way vanilla street lights decide (LightingSystem.dayLightBrightness), with
 // hysteresis (DarkSignalRules); the game's Night flag is a fixed 18:00-06:00 clock (EffectFlagSystem.cs:155).
 // Without Harmony, it rewrites the required flags of our four light effect prefabs at dusk and dawn (no vanilla object uses them); the
-// consumers (SkiNightLightSystem, SkiGroomerSystem) stamp EffectsUpdated. Floodlights get their own gate, DarkSignalRules.FloodGateFor.
+// consumers stamp EffectsUpdated. Floods: DarkSignalRules.FloodGateFor; gun beacons also need the run-gun lease (BeaconRequiredFor).
 // Known stays false until the lighting had frames to run. Game mode only; any other load restores the prefabs' own conditions.
 // Log discipline: one ARMED line per load, one [dark] line per dusk or dawn, one [floods] line per session start and end, one WARN per
 // missing effect prefab, a one-shot "!!!" catch.
@@ -31,6 +31,9 @@ namespace SkiResortMod.Systems
         /// <summary>The index of SkiPisteFloodSource in EffectNames (the floods' own gate).</summary>
         private const int FloodIndex = 0;
 
+        /// <summary>The index of SkiSnowGunBeaconSource in EffectNames (in a Game load it also needs the run-gun lease, BeaconRequiredFor).</summary>
+        private const int BeaconIndex = 1;
+
         /// <summary>Frames between two night-session polls (a session starts and ends on the game clock: minutes are fine).</summary>
         private const int SessionPollFrames = 64;
 
@@ -51,7 +54,7 @@ namespace SkiResortMod.Systems
         private int m_Frames;
         private bool m_HaveLight;
         private LightGate m_Applied, m_FloodApplied;
-        private bool m_AppliedValid;
+        private bool m_AppliedValid, m_LeaseApplied;
         private SkiDaySystem m_SkiDay;
         private OffSeasonStaffSystem m_OffSeason;
         private SkiSnowInjectionSystem m_SeasonCalendar;   // the trails' open season: an area's night session before it is known
@@ -112,6 +115,7 @@ namespace SkiResortMod.Systems
                 if (mode != GameMode.Game || m_Disabled)
                     return;
                 m_Armed = true;
+                Apply(LightGate.Vanilla, LightGate.Vanilla);   // the beacon takes the run-gun lease from the first frame
                 int found = 0;
                 for (int i = 0; i < m_Effects.Length; i++)
                 {
@@ -243,7 +247,8 @@ namespace SkiResortMod.Systems
         /// read EffectData, twice per game day.</summary>
         private void Apply(LightGate gate, LightGate floodGate)
         {
-            if (m_AppliedValid && m_Applied == gate && m_FloodApplied == floodGate)
+            bool leased = m_Armed && !m_Disabled;
+            if (m_AppliedValid && m_Applied == gate && m_FloodApplied == floodGate && m_LeaseApplied == leased)
                 return;
             for (int i = 0; i < m_Effects.Length; i++)
             {
@@ -251,7 +256,8 @@ namespace SkiResortMod.Systems
                 if (e == Entity.Null || !EntityManager.Exists(e) || !EntityManager.HasComponent<EffectData>(e))
                     continue;
                 EffectData data = EntityManager.GetComponentData<EffectData>(e);
-                int want = DarkSignalRules.RequiredFor(i == FloodIndex ? floodGate : gate, m_Original[i]);
+                int want = i == BeaconIndex ? DarkSignalRules.BeaconRequiredFor(gate, m_Original[i], leased)
+                         : DarkSignalRules.RequiredFor(i == FloodIndex ? floodGate : gate, m_Original[i]);
                 if ((int)data.m_Flags.m_RequiredFlags == want)
                     continue;
                 data.m_Flags.m_RequiredFlags = (EffectConditionFlags)want;
@@ -259,6 +265,7 @@ namespace SkiResortMod.Systems
             }
             m_Applied = gate;
             m_FloodApplied = floodGate;
+            m_LeaseApplied = leased;
             m_AppliedValid = true;
         }
 

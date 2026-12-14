@@ -9,7 +9,7 @@
 //   TB-AL5  tangents and bounds on a draped ribbon and a draped pile: unit, square to the normal, along +u, the bounds hold every
 //           vertex; the cost on the cold Corwen case (a 1,222 m trail, 613 x 36 grid): the host's managed loop, the game runs it in
 //           Burst on a worker behind the drape
-//   TB-AL6  the textures: the dirt accent is light (few pixels, a small mean step), the block maps wrap
+//   TB-AL6  the textures: a light dirt accent, the maps wrap, the bed (ScourLinear) darker than the snow and never warmer
 
 using System;
 using System.Collections.Generic;
@@ -299,6 +299,12 @@ namespace TrailBatch
             int s = 256;
             byte[] scour = AvalancheLookRules.ScourAlbedo(s), scourN = AvalancheLookRules.ScourNormal(s);
             Check(scour.Length == s * s * 4 && NormalsValid(scourN) && WrapStep(scour, s) <= InteriorMaxStep(scour, s), "TB-AL6", "the scour maps are RGBA32 at 256 px and wrap");
+            float3 bed = TrailRibbonRules.MeanLinear(scour), snow = TrailRibbonRules.SnowLinear;
+            float bedLum = 0.2126f * bed.x + 0.7152f * bed.y + 0.0722f * bed.z, snowLum = 0.2126f * snow.x + 0.7152f * snow.y + 0.0722f * snow.z;
+            Console.WriteLine($"INFO  TB-AL6 the bed: mean {bed} (target {AvalancheLookRules.ScourLinear}), {bedLum / snowLum:P0} of the snow's luminance, blue / red {bed.z / bed.x:F3} (snow {snow.z / snow.x:F3})");
+            Check(math.all(math.abs(bed - AvalancheLookRules.ScourLinear) < 0.01f) && bedLum < snowLum * 0.95f && bedLum > snowLum * 0.8f
+                  && bed.z / bed.x >= snow.z / snow.x && bed.y / bed.x >= snow.y / snow.x, "TB-AL6",
+                "the bed reads as hard snow: its mean is ScourLinear, 5-20 % darker than the snow, never warmer (blue / red and green / red at least the snow's)");
         }
     }
 }

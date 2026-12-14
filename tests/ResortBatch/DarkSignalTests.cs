@@ -2,7 +2,7 @@
 //   DS-1 light hysteresis: dark below 0.20, light again from 0.30, no flicker between
 //   DS-2 first look of a load, NaN
 //   DS-3 clock fallback 17:00-07:00 and the source choice
-//   DS-4 the light gate and the required flags it writes
+//   DS-4 the light gate and the required flags it writes; the snow gun beacon also needs the run-gun lease (Disaster) in a Game load
 //   DS-5 the floods' night session and gate (off after the night close + 30 min, off out of season, off without a night run)
 //   DS-6 an unknown night run after a load (the caller's assumption) and the floods held while a patrol sweep is out
 // Oracles are literal hand values.
@@ -98,6 +98,14 @@ namespace ResortBatch
             C(R.RequiredFor(LightGate.Off, 0x4) == 0x4 && R.RequiredFor(LightGate.On, 0) == 0, "DS-4 not Night-gated: untouched", "");
             C(R.LightsOn(LightGate.Vanilla, true) && !R.LightsOn(LightGate.Vanilla, false), "DS-4 vanilla follows the flag", "");
             C(R.LightsOn(LightGate.On, false) && !R.LightsOn(LightGate.Off, true), "DS-4 the gate beats the flag", "");
+            // The beacon: an idle gun stays dark at night (Disaster = the lease, 0x800); dark and leased lights it
+            C(R.BeaconRequiredFor(LightGate.On, 0x2000, true) == 0x800 && R.BeaconRequiredFor(LightGate.Vanilla, 0x2000, true) == (0x2000 | 0x800),
+                "DS-4 beacon in a Game load: the gate plus the lease", "on -> Disaster only; clock fallback -> Night and Disaster");
+            C(R.BeaconRequiredFor(LightGate.Off, 0x2000, true) == (0x1000 | 0x800), "DS-4 beacon by day: off, leased or not", "");
+            C(R.BeaconRequiredFor(LightGate.Vanilla, 0x2000, false) == 0x2000 && R.BeaconRequiredFor(LightGate.On, 0x2000, false) == 0,
+                "DS-4 beacon outside a Game load: the gate alone", "the Editor and a failure restore the authored Night");
+            C(R.DisasterFlag == 0x800 && R.OccurringFlag == 0x1000,
+                "DS-4 Disaster is 0x800 (EffectConditionFlags)", "");
         }
 
         private static void Floods()
