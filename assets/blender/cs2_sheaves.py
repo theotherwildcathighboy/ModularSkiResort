@@ -1461,12 +1461,6 @@ def finish_train(parts, family, prefix=""):
     return done
 
 
-def train_tris(parts):
-    """Triangle count of a part list (n-gons fanned)."""
-    return sum(sum(len(pl.vertices) - 2 for pl in o.data.polygons) for o, _k in parts)
-
-
-
 # --------------------------------------------------------------------------------------
 # T62 round 2: the wheels' LOD forms (cs2_asset.make_lod_chain `fixed` hook)
 # --------------------------------------------------------------------------------------

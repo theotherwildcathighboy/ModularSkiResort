@@ -200,7 +200,6 @@ PROPS = (
          builder="dims of cs2_bldg.backboard (1.85 x 0.45 x 0.05) at lean 85 deg",
          rows="pending P1 1, P2 1"),
 )
-BY_CODE = {p["code"]: p for p in PROPS}
 #: r130 (owner queue 2026-12-11): EMPTY rack variants, same frame and footprint as R1 / W1, no gear, so a code round can
 #: swap racks in summer. NOT in PROPS (the shipped kit, its atlas and its tests stay as they are): built for previews only
 #: (assemble(props=PROPS + EMPTY_PROPS)). Joining the kit is an import decision: the frames are rigid copies of R1 / W1's
@@ -296,10 +295,6 @@ LABEL_SRGB = (0.90, 0.90, 0.88)
 INK_SRGB = (0.06, 0.06, 0.06)
 STRAP_SRGB = (0.05, 0.05, 0.05)
 SIGN_RED_SRGB = (0.70, 0.08, 0.06)
-
-#: ColorProperties fallback sets (slot-2 targets / RECOLOR_ALBEDO, the hydrant compensation:
-#: SkiHydrantBoxA Mesh 1.0 / 0.3125 / 0.125 = PAD_RGB / 0.80, clamped to 1)
-FALLBACK_SLOT2 = ((0.85, 0.25, 0.10), (0.10, 0.30, 0.75), (0.30, 0.60, 0.15), (0.90, 0.72, 0.08))
 
 
 def material_table():
@@ -2737,75 +2732,6 @@ def object_prefab_json(obj_name, mesh_name):
 def _num(v):
     s = f"{v:.6f}".rstrip("0").rstrip(".")
     return s if s not in ("-0", "") else "0"
-
-
-def colour_components_json():
-    """RETIRED 2026-10-12 (FS7 Parent dropped, kit color variants): the kit never writes it any more. The function stays
-    so the archived staging (assets/staging/archive/superseded-parent-2026-10-12) stays reproducible.
-
-    The mesh prefab's `components` block (FS7): ColorProperties, ExternalColorSource Parent (1), channel 1 external,
-    channels 0 / 2 not. It has 4 fallback VariationSets (slot-2 color / RECOLOR_ALBEDO, clamped), with channels 0 / 2
-    white (no R / B texels). Type ids 1-9. The importer tail renumbers to 10 (AssetReference[]), 11 (Bounds3), 12
-    (float3) exactly as SkiHydrantBoxA Mesh."""
-    sets = []
-    rid = 102
-    for k, rgb in enumerate(FALLBACK_SLOT2):
-        c = [min(1.0, v / cs2_asset.RECOLOR_ALBEDO) for v in rgb]
-        t_set = '"4|Game.Prefabs.ColorProperties+VariationSet, Game"' if k == 0 else "4"
-        t_arr = '"5|UnityEngine.Color[], UnityEngine.CoreModule"' if k == 0 else "5"
-        t_col = '"6|UnityEngine.Color, UnityEngine.CoreModule"' if k == 0 else "6"
-        sets.append(
-            '                        {\n'
-            f'                            "$id": {rid},\n'
-            f'                            "$type": {t_set},\n'
-            '                            "m_Colors": {\n'
-            f'                                "$id": {rid + 1},\n'
-            f'                                "$type": {t_arr},\n'
-            '                                "$rlength": 3,\n'
-            '                                "$rcontent": [\n'
-            f'                                    {{ "$type": {t_col}, 1, 1, 1, 1 }},\n'
-            f'                                    {{ "$type": 6, {_num(c[0])}, {_num(c[1])}, {_num(c[2])}, 1 }},\n'
-            '                                    { "$type": 6, 1, 1, 1, 1 }\n'
-            '                                ]\n'
-            '                            },\n'
-            '                            "m_VariationGroup": ""\n'
-            '                        }')
-        rid += 2
-    return (
-        '    "components": {\n'
-        '        "$id": 1,\n'
-        '        "$type": "1|System.Collections.Generic.List`1[[Game.Prefabs.ComponentBase, Game]], mscorlib",\n'
-        '        "$rlength": 1,\n'
-        '        "$rcontent": [\n'
-        '            {\n'
-        '                "$id": 100,\n'
-        '                "$type": "2|Game.Prefabs.ColorProperties, Game",\n'
-        '                "name": "ColorProperties",\n'
-        '                "active": true,\n'
-        '                "m_ColorVariations": {\n'
-        '                    "$id": 101,\n'
-        '                    "$type": "3|System.Collections.Generic.List`1[[Game.Prefabs.ColorProperties+VariationSet, Game]], mscorlib",\n'
-        f'                    "$rlength": {len(FALLBACK_SLOT2)},\n'
-        '                    "$rcontent": [\n'
-        + ",\n".join(sets) + '\n'
-        '                    ]\n'
-        '                },\n'
-        '                "m_ChannelsBinding": {\n'
-        '                    "$id": 120,\n'
-        '                    "$type": "7|System.Collections.Generic.List`1[[Game.Prefabs.ColorProperties+ColorChannelBinding, Game]], mscorlib",\n'
-        '                    "$rlength": 3,\n'
-        '                    "$rcontent": [\n'
-        '                        { "$id": 121, "$type": "8|Game.Prefabs.ColorProperties+ColorChannelBinding, Game", "m_ChannelId": 0, "m_CanBeModifiedByExternal": false },\n'
-        '                        { "$id": 122, "$type": 8, "m_ChannelId": 1, "m_CanBeModifiedByExternal": true },\n'
-        '                        { "$id": 123, "$type": 8, "m_ChannelId": 2, "m_CanBeModifiedByExternal": false }\n'
-        '                    ]\n'
-        '                },\n'
-        '                "m_VariationRanges": { "$type": "9|Unity.Mathematics.int3, Unity.Mathematics", "x": 0, "y": 0, "z": 0 },\n'
-        '                "m_AlphaRanges": { "$type": 9, "x": 0, "y": 0, "z": 0 },\n'
-        '                "m_ExternalColorSource": 1\n'
-        '            }\n'
-        '        ]\n'
-        '    },\n')
 
 
 def write_staging(spec, bounds):

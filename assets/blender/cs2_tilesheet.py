@@ -110,7 +110,6 @@ TRIM_V1_CELL = (5, 7, 1)
 TRIM_SHEET_VERSION = "+trim1"
 STRIP_PPM = 400.0                               # across the board at A = 4096 (scales with the sheet)
 STRIP_MIN_ALONG = 8.0                           # along-grain px/m floor at 4096: longer members (> 60 m) are cut
-STRIP_SEG_M = None                              # optional along-member segment cut (m). None = no cuts
 # MaskMap A of the two bands (texture-parity section 3: flat trim 0.35, siding_paint 0.38). They are kept out of
 # SMOOTH_TARGET so the flag-off layout hash never sees them
 TRIM_SMOOTH = {"trim_grain": 0.36, "trim_grain_w": 0.40}

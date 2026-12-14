@@ -273,7 +273,6 @@ KAGELOK_U = {
 }
 S_VERT = 0.3505            # m/u vertical + grip: seat top 2.900 below the grip top
 W_LAT = 0.375              # m/u lateral: cushion pitch 1.600 u -> 0.600 m
-D_TRAV = 0.2573            # m/u travel: cushion depth 2.021 u -> 0.520 m
 SIDE_Y = round((KAGELOK_U["hoop_outer_x"] - KAGELOK_U["hoop_r"]) * W_LAT, 3)   # 1.212
 PAD_TILT_DEG = round(KAGELOK_U["pad_tilt_deg"], 1)                            # 7.8
 
@@ -315,17 +314,8 @@ DQ_R = {"hanger": HANGER_R, "hoop": 0.044, "armrest": 0.020, "armpost": 0.018,
 #   Chairlift_in_Whistler_BC-small_1.webp (Doppelmayr-style quad, three-quarter from below): the lap bar crosses the
 #   riders' laps just above and in front of the knees, with their hands resting on it. The photos were shot from below.
 #   So they bound the height from above and give no number of their own.
-PHOTO_MM_PER_PX = (1.50, 1.53, 1.67)   # AL scale: low / central / high
-PHOTO_AL_PX = {                        # AL pixel rows (original frame), measured by column profiles
-    "cushion": 1046, "lap_bar": 918, "pivot": 740, "pad_top": 658, "foot_top": 1378,
-    "top_bar": 256, "helmet_tops": (512, 550), "t_bar_len": 318, "seat_pitch": 300,
-}
 PHOTO_LAP_ABOVE_CUSHION_M = 0.20       # AL 128 px: 0.19-0.21 (tube 28 px = 0.043 across)
 PHOTO_PIVOT_ABOVE_CUSHION_M = 0.47     # AL 306 px: 0.46-0.51, 0.12 under the pad top (388 px)
-PHOTO_FOOT_BELOW_CUSHION_M = 0.51      # AL 332 px: 0.50-0.55 to the footrest top (boots on skis ~0.46)
-PHOTO_HELMET_TOP_M = (0.76, 0.82)      # AL riders' helmet tops above the cushion (slouched)
-PHOTO_TOP_BAR_ABOVE_CUSHION_M = 1.21   # AL 790 px: 1.19-1.32 (this traced hoop: 1.10)
-PHOTO_T_BAR_M = 0.49                   # AL 318 px: the T's foot bar (this build: 0.45)
 LAP_WINDOW_M = (0.15, 0.25)            # C13: lap bar DOWN center above the cushion (brief + AL)
 
 # Seated rider (C13's obstacle envelope + the preview stand-in, NEVER exported). [D] adult medians (ANSUR-like,

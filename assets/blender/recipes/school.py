@@ -149,12 +149,10 @@ POST_TOP, POST_W = 13.40, 0.22
 RAIL_TOP = DECK_Z1 + 0.35
 HEAD_Z = (13.15, 13.40)
 CORNICE = (13.40, 13.58, 1.70)       # z0, z1, half size
-LANTERN_PITCH = 25.0
 SPIRE_TOP = 15.00
 BELL = (12.30, 13.00, 0.45, 0.18)    # z0, z1, r bottom, r top
 GLOW_Z = 13.10
 LANTERN_Z = (12.52, 12.74)           # T87c: the lantern lens z0 / z1, hung from the cross beam (underside 13.18) on a rod
-LANTERN_DX = 0.75                    # T87c: lantern x offset from the tower center (the bell hangs at the center, r 0.45)
 # pictogram field (tower front, 3.2 m square)
 FIELD = (-0.6, 2.6, 4.6, 7.8)        # y0, y1, z0, z1
 FIELD_FRAC = 0.85
@@ -278,10 +276,6 @@ SUB_OBJECTS = (
     _so(AC_VENT, "ACVentWallRandom01", _bf((4.4, 5.8, -7.0)), Y180, 0),
     _so(AC_VENT, "ACVentWallRandom01", _bf((0.6, 5.8, -7.0)), Y180, 0),
 )
-SUB_OBJECT_NOTES = ("ObjectSubObjects on SkiSchool: m_GroupIndex 0, m_Probability 100; "
-                    "m_ParentMesh per object (-1 lot, 0 wall-attached); GUIDs inferred (the "
-                    "one placeholder GUID every variant shares), proof = no UNLISTED WARN in "
-                    "preflight after whitelisting + the props appear in game")
 
 # ---- fine-detail pass step 2 (module docstring) ------------------------------------------
 SAFETY_CONE = "dc8abeea43367b24ba2668784a309e56"    # SafetyConeRandom01 (cs2_liftdress.SUBOBJ, verified)

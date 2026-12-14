@@ -45,8 +45,6 @@ ROOT = "Root"
 HOUR_BONE, MINUTE_BONE = "ClockHour", "ClockMinute"
 PART_PREFIX = "clockhand_"
 BONE_LEN = 0.25
-SAMPLE_TIMES = ((3, 0), (10, 10), (16, 45))
-PAINTED_TIME = (10, 10)         # the time both painters drew (paint_clock "K convention", tram contract 5.6)
 SEGS = 3                        # capsule end segments
 LIFT = {"h": 0.006, "m": 0.012}  # m proud of the dial face: the hour hand 6 mm, the minute hand 12 mm (it runs over the hour hand)
 
@@ -109,11 +107,6 @@ def outline(shape):
         tail, tip = 0.12, 0.65 * half
         return [(half, -tail), (half, 0.0), (tip, length), (-tip, length), (-half, 0.0), (-half, -tail)], tail
     raise ValueError(f"hand shape {kind!r}")
-
-
-def hand_tris(style):
-    """Triangles of one dial's two hands (flat fans)."""
-    return sum(len(outline(s)[0]) - 2 for s in style.values())
 
 
 TAILS = {}          # part name -> tail (m), filled by hand_geometry, read by the rig inference

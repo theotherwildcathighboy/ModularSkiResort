@@ -217,10 +217,6 @@ def g2b(p):
     return mathutils.Vector((p[0], -p[2], p[1]))
 
 
-def b2g(v):
-    return (float(v[0]), float(v[2]), float(-v[1]))
-
-
 def _uvr(rect, fu, fv):
     x0, y0, x1, y1 = rect
     return (x0 + INSET + fu * (x1 - x0 - 2.0 * INSET), y0 + INSET + fv * (y1 - y0 - 2.0 * INSET))

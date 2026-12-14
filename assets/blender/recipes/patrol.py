@@ -174,14 +174,6 @@ def ridge_cap_half(ridge_w):
     return max(0.5 * ridge_w, RIDGE_EXT + 0.05)
 
 
-def rest_foot(lean_deg, z_foot, bar_face, bar_top, gap, outward):
-    """Foot coordinate (along the wall normal) of an akja / board leaning at lean_deg whose
-    back line passes `gap` in front of a bar face at the bar's top: the back line moves
-    toward the wall by cot(lean) per meter of rise. outward = the wall normal's sign."""
-    run = (bar_top - z_foot) / math.tan(math.radians(lean_deg))
-    return bar_face + outward * (gap + run)
-
-
 def top_rest_foot(lean_deg, length, face, gap, outward):
     """Lean fix: foot coordinate (along the wall normal) of an akja / board of `length` at
     lean_deg whose TOP back edge rests `gap` in front of `face` (a wall, or the front face

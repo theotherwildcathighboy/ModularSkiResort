@@ -444,10 +444,6 @@ def d13_grade_audit(parts, lp, mod):
        f"{ {k: old[k] for k in GRADE_AUDIT_LEGACY} } is caught)")
 
 
-def tri_count_part(me, table, part):
-    return sum(len(p.vertices) - 2 for p in faces_of(me, table, (part,), exact=True))
-
-
 def d7_base(recipe, mod, me, M, label, others=()):
     table = table_of(me)
     V = auth_coords(me, M)

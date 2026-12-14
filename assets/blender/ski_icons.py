@@ -182,7 +182,6 @@ SNOW_SHADE = (190, 210, 236)
 FAR_LIT, FAR_SHADE = (214, 228, 246), (184, 204, 234)      # distant mountains
 GROOVE = (124, 162, 208)
 NSNOW_HI, NSNOW_LO = (156, 172, 210), (108, 126, 172)
-NGROOVE = (80, 98, 146)
 LAMPLIGHT = (255, 230, 168)
 SHADOW = (104, 136, 186)            # ground shadow ellipses (alpha 0.3)
 
@@ -1345,11 +1344,6 @@ CROSS_RED = (214, 52, 48)                                   # the patrol disc
 FACE = (246, 248, 250)                                      # clock faces, the white cross
 DECK = (190, 152, 108)                                      # timber decks
 DQ_SEP, GD_SEP, TRAM_SEP = 18.0, 14.0, 10.0                 # strand spacing per lift type
-
-
-def right_of(xs):
-    """Half plane x > xs."""
-    return xs - X
 
 
 def box(x0, y0, x1, y1, r=0.0):

@@ -63,7 +63,6 @@ LETTER, SOURCE = "D", "C"
 EMBLEM_LETTERS = {"glyph": ("D", "C"), "mark": ("F", "E")}
 ARGS = None                     # main_cli: vars(args) for the export manifest (MANIFESTARGS)
 HEIGHTS = (30, 45, 60)
-TYPE_MAX = 68.2                 # deg: the planner's tram max slope (atan 2.5)
 SADDLE_MAX = 60.0               # deg: each half's clamp = LiftAlignMath.TramSaddlePitchLimitDeg (the rope reach)
 HALF_BREAK = 30.0               # deg: the half-break clamp = LiftAlignMath.TramHalfBreakMaxDeg
 C_LIMITS = (TT.SKIN_TRAM["theta_max"], TT.SKIN_TRAM["half_break"])     # the shipped C: 30 / 20
