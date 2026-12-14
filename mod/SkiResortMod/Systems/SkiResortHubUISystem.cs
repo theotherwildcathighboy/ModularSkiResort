@@ -558,7 +558,7 @@ namespace SkiResortMod.Systems
             SetTrailPark, EditParkFeatures, ParkAutoLine, ParkClear,   // the terrain park rows (SkiResortHubUISystem.Trails.cs; Bool = on)
             EditLift, SetTrailClosed,        // the lift row's Edit (Entity2 = the top, may be Null), the trail's Closed (Bool)
             PlaceSign,                       // the Signs dock (Text = the kind id, "" = stop; SkiResortHubUISystem.Signs.cs)
-            JoinLooseEnd,                    // the trail row's Join loose end (TrailSystem.RequestJoinLooseEnds)
+            JoinLooseEnd,                    // the trail row's Connect button (TrailSystem.RequestJoinLooseEnds)
         }
 
         private struct Request
@@ -986,7 +986,7 @@ namespace SkiResortMod.Systems
             // trail row's Closed check (TrailSystem.RequestClosed: FlagClosed). SkiResortHubUISystem.Trails.cs.
             AddBinding(new TriggerBinding<Entity, Entity>(Group, "editLift", OnEditLift));
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailClosed", OnSetTrailClosed));
-            // The trail row's Join loose end: its loose ends bend onto the trails they stop short of, one undo step.
+            // The trail row's Connect button: its loose ends bend onto the trails they stop short of, one undo step.
             AddBinding(new TriggerBinding<Entity>(Group, "joinLooseEnd", OnJoinLooseEnd));
             // The Signs dock arms the vanilla object tool with a sign prefab (SkiResortHubUISystem.Signs.cs).
             AddBinding(new TriggerBinding<string>(Group, "placeSign", OnPlaceSign));
@@ -4346,7 +4346,7 @@ namespace SkiResortMod.Systems
                 writer.Write(r.ParkStanding);
                 writer.PropertyName("parkUpkeep");
                 writer.Write(r.ParkUpkeep);
-                // the trails its loose top / bottom stops short of (the Join loose end button), Null when none
+                // the trails its loose top / bottom stops short of (the Connect button), Null when none
                 writer.PropertyName("joinTop");
                 UnityWriters.Write(writer, r.JoinTop);
                 writer.PropertyName("joinBottom");
