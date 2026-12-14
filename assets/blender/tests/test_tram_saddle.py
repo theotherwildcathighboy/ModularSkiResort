@@ -20,6 +20,8 @@ Each case RAISES unless its condition holds:
        - G6 at the lean grid (tram_saddle.lean_grid): the saddle's mean to +-30 relative to a leaned mast, and the
          half-break to +-30.
        - G6 at the TS-1 towers under the 55 deg pitch cap relative to the least lean (tram_saddle.lean_rows).
+       SD1 needs the shipped C LOD0 FBX (gitignored, assets/import/tramtowers/C). A present FBX must have the
+       sha1 that its manifest records. An absent one SKIPS SD1 with a printed line; SD2 and SD3 still run.
   SD2  The hooks' defaults rebuild C. tram_tower.SKIN_TRAM = the shipped C manifest's skin design on every key the
        manifest has. half_break is 20, joint_d is None and roller_out is 0 (D's values live in tram_saddle.D_DESIGN only).
   SD3  Deterministic: two D builds hash alike (vertices, loops, part table).
@@ -108,6 +110,23 @@ def sd3(H):
     print(f"[saddle-test] SD3 tram{H}: two D builds hash alike {hs[0][:16]}")
 
 
+def shipped_lod0(H):
+    """(path, None) when the shipped C LOD0 FBX is present and its sha1 is the one its manifest records, else
+    (path, reason). The FBX is a gitignored build output (tram_tower.py, manifest args): a fresh checkout or
+    worktree lacks it, and a rebuild with today's code is not the shipped mesh."""
+    name = f"SkiTramTower{H}{TS.SOURCE}"
+    path = os.path.join(TS.c_folder(H), name + ".fbx")
+    if not os.path.isfile(path):
+        return path, "the file is missing (gitignored, copy the shipped C FBX files into assets/import)"
+    with open(os.path.join(TS.c_folder(H), name + ".manifest.json"), encoding="utf-8") as f:
+        want = json.load(f)["files"][name + ".fbx"]["sha1"]
+    with open(path, "rb") as f:
+        got = hashlib.sha1(f.read()).hexdigest()
+    if got != want:
+        _fail(f"SD1 tram{H}: {path} sha1 {got} != the manifest's {want} (not the shipped C LOD0)")
+    return path, None
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     heights = (30,)
@@ -116,10 +135,18 @@ def main():
         heights = TS.HEIGHTS if v == "all" else tuple(int(h) for h in v.split(","))
     sd2()
     out = tempfile.mkdtemp(prefix="tram_saddle_test_")
+    skipped = []
     for H in heights:
+        path, why = shipped_lod0(H)
+        if why:
+            print(f"[saddle-test] SKIP SD1 tram{H}: no shipped C LOD0 at {path}: {why}")
+            skipped.append(H)
+            continue
         sd1(H, out)
     sd3(heights[0])
-    print(f"PASS test_tram_saddle: SD1 ({', '.join(f'tram{H}' for H in heights)}), SD2, SD3")
+    ran = [H for H in heights if H not in skipped]
+    print(f"PASS test_tram_saddle: SD1 ({', '.join(f'tram{H}' for H in ran) or 'none'}), SD2, SD3"
+          + (f"; SD1 SKIPPED for {', '.join(f'tram{H}' for H in skipped)} (input missing)" if skipped else ""))
 
 
 if __name__ == "__main__":

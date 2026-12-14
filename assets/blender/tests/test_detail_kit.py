@@ -568,10 +568,12 @@ K4_TABLE = {
 # SkiSignSetGateB, the band keeps the emblem only, lanterns -> WallLightShortRange rows, 12-seg masts). ONLY the sign row
 # was re-based, measured in two separate processes (equal). Before (= `welcome_sign.py -- --no-fine --blockout`, checked
 # below as SIGN_LEGACY): 3d778a71a9ab, band 88bf4fef20d9 / e88b1fa9f78a / 828ae8976935 / cf68b6b6d391
-SIGN = ("welcome_sign.py", None, "5a22327dc22a")
-SIGN_BAND = {"BaseColor": "e6748ab2381e", "Normal": "c8069272138f", "MaskMap": "d8b521eb9f3b",
+# Both meshes are generation C (the gable slabs cut at the ridge plane, the ridge cap 1 cm proud). The band BaseColor
+# bytes depend on the Blender version: these are the Blender 5.3.0 values.
+SIGN = ("welcome_sign.py", None, "c358ce58073e")
+SIGN_BAND = {"BaseColor": "5b1ec3a2ca69", "Normal": "c8069272138f", "MaskMap": "d8b521eb9f3b",
              "ControlMask": "b0f9758d6475"}
-SIGN_LEGACY = ("3d778a71a9ab", {"BaseColor": "88bf4fef20d9", "Normal": "e88b1fa9f78a", "MaskMap": "828ae8976935",
+SIGN_LEGACY = ("6095853f501a", {"BaseColor": "613c476d6e3d", "Normal": "e88b1fa9f78a", "MaskMap": "828ae8976935",
                                 "ControlMask": "cf68b6b6d391"})
 
 
@@ -658,9 +660,12 @@ def demo_recipe(**kw):
     return replace(r, **kw)
 
 
-# PNG sha1s of demo_recipe() (weather None) through the PRE-PASS engine (measured 2026-10-11)
-K5_REF = {"BaseColor": "46907951f8ce", "ControlMask": "f15308e5d3d5", "Emissive": "a00969e9c689",
-          "MaskMap": "0fe1f2dc010a", "Normal": "a9e4fdf47529"}
+# PNG sha1s of demo_recipe() (weather None) through the PRE-PASS engine. The bytes depend on the Blender version
+# (K5_REF_BLENDER made them; the pre-pass engine writes the same bytes on it). A new Blender version: re-measure
+# with the pre-pass engine, never with the current one.
+K5_REF_BLENDER = "5.3.0"
+K5_REF = {"BaseColor": "e4260ec23b04", "ControlMask": "99cffada7bd4", "Emissive": "c6808605a522",
+          "MaskMap": "3dc2fda9797c", "Normal": "8a8ece65a598"}
 LABEL = "sign_bodyYn1b0_face"
 
 
@@ -688,7 +693,8 @@ def k5_weather():
         r0 = demo_recipe()
         res0, p0, m0 = _finish(r0, os.path.join(tmp, "none"))
         sha0 = {k: sha1_file(v) for k, v in sorted(p0.items())}
-        assert sha0 == K5_REF, f"weather None: PNGs {sha0} != pre-pass engine {K5_REF}"
+        assert sha0 == K5_REF, (f"weather None: PNGs {sha0} != pre-pass engine {K5_REF} (reference from Blender "
+                                f"{K5_REF_BLENDER}, this is {bpy.app.version_string})")
         assert "weather" not in m0 and "sub_objects" not in m0 and "labels" not in m0, \
             "weather None wrote new manifest keys"
         ok(f"K5 weather None: {len(sha0)} PNGs byte-identical to the pre-pass engine, no new "

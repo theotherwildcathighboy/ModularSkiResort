@@ -41,8 +41,9 @@ The test RAISES unless all of these hold:
   the authoring, net-rotated and chord-tilted frames. The test runs the mesh through
   cs2_asset.make_lod_chain(fixed=cs2_sheaves.lod_fixed()). LOD1 = every wheel exactly WHEEL_LOD[1] (8 crest
   vertices per side, 28 tris, no boss, tri-only, every corner UV inside one of that part's LOD0 UV triangles).
-  LOD2 = no wheel face. Every generator's make_lod_chain call passes fixed=...lod_fixed() (static check of the
-  four sources).
+  LOD2 = no wheel face. Every generator has a make_lod_chain call that passes fixed=...lod_fixed() (static check
+  of the four sources). The call may pass it directly or through a name that the same function sets from an
+  expression with lod_fixed() in it (lift_terminal M: fx = RigLodFixed(S.lod_fixed()) or fx = S.lod_fixed()).
 - N1: Normals survive the export. The test shades a wheel (shade_by_angle 66, weighted, as the generators do),
   exports it with cs2_asset.export_fbx, and re-imports it. Then it checks these points:
     * Cap corners (discs, boss tops) are exactly axial (flat caps, vanilla's hard tread / cap split).
@@ -430,6 +431,25 @@ def _in_any_tri(q, T, eps=1e-6):
     return bool(inside.any())
 
 
+def _passes_lod_fixed(src, i):
+    """True when the make_lod_chain call at src[i] passes the wheel hook: lod_fixed() in its own arguments, or
+    fixed=<name> where an assignment to <name> earlier in the same function has lod_fixed() on its right side."""
+    call = src[i:src.index(")\n", i) + 1]
+    if "lod_fixed()" in call:
+        return True
+    m = re.search(r"\bfixed=(\w+)\s*[,)]", call)
+    if not m:
+        return False
+    body = src[src.rfind("\ndef ", 0, i):i]
+    for line in body.splitlines():
+        lhs, eq, rhs = line.partition("=")
+        if not eq or rhs.startswith("=") or lhs.rstrip().endswith(("!", "<", ">")):
+            continue
+        if m.group(1) in re.findall(r"\w+", lhs) and "lod_fixed()" in rhs:
+            return True
+    return False
+
+
 def l1_lod():
     _clear()
     S.WHEEL_LOG.clear()
@@ -514,10 +534,17 @@ def l1_lod():
     for mod in ("lift_tower", "lift_terminal", "lift_terminal_detach", "tram_tower"):
         src = open(os.path.join(HERE, mod + ".py"), encoding="utf-8").read()
         calls = [m.start() for m in re.finditer(r"cs2_asset\.make_lod_chain\(", src)]
-        tail = [src[i:src.index(")\n", i) + 1] for i in calls]
-        v2_calls = [s for s in tail if "lod_fixed()" in s]
+        v2_calls = [i for i in calls if _passes_lod_fixed(src, i)]
         if not v2_calls:
             _fail("L1", f"{mod}: no make_lod_chain call passes fixed=...lod_fixed() (the wheels would be collapse-decimated)")
+    # the static check itself: a name not set from lod_fixed() and a call with no hook do not pass
+    neg = ("\ndef f():\n    fx = S.other()\n    lods = cs2_asset.make_lod_chain(t, n, fixed=fx)\n"
+           "\ndef g():\n    lods = cs2_asset.make_lod_chain(t, n, targets=(1, 2))\n")
+    pos = "\ndef h():\n    fx, t1 = S.lod_fixed(), 3\n    lods = cs2_asset.make_lod_chain(t, n, fixed=fx)\n"
+    if any(_passes_lod_fixed(neg, m.start()) for m in re.finditer(r"cs2_asset\.make_lod_chain\(", neg)):
+        _fail("L1", "static check passes a make_lod_chain call without the lod_fixed() hook")
+    if not _passes_lod_fixed(pos, pos.index("cs2_asset.make_lod_chain(")):
+        _fail("L1", "static check misses fixed=<name> set from lod_fixed()")
     _ok("L1", f"LOD1 = {S.WHEEL_LOD[1]['form']} ({S.WHEEL_LOD[1]['tris']} tris) and LOD2 = no wheel on "
               f"{len(wheels)} wheels ({len(FAM)} families x {len(frames)} frames), UVs inside LOD0 UV triangles; "
               f"lift_tower / lift_terminal / lift_terminal_detach / tram_tower chains take lod_fixed()")
