@@ -218,4 +218,4 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`TrailTreeRules.md`](TrailTreeRules.md) -> TrailTreeRules: which trees a trail fells (trunks, crowns, glade members, edits on new ground only), with no fee and no undo
 - [`TrainPitchSystem.md`](TrainPitchSystem.md) -> TrainPitchSystem: how a tower's sheave trains follow the rope, where the bones are written and the lean / head / station rules
 - [`TramShuttleSystem.md`](TramShuttleSystem.md) -> TramShuttleSystem: how the aerial tram's two cabins are driven, gated, identified and placed against vanilla's sub-object system
-- [`units.ts.md`](units.ts.md) -> units.ts: slope display, the unit Options and vanilla's formatter, and the North American / European grading
+- [`units.ts.md`](units.ts.md) -> units.ts: how a slope shows, the unit Options and vanilla's formatter, and the North American / European grading

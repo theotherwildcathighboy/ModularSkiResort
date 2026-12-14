@@ -1,7 +1,7 @@
 // Season dress: our buildings dress for the resort's season with the game's own snow rule (SeasonDressRules.cs, RackSeasonRules.cs).
 // In season this system holds the roof snow at SeasonDressRules.HoldSnow or above, so the game dresses the building for winter by itself
 // and never re-creates what it would not place. Out of season the weather decides again (WetnessSystem moves the roof snow).
-// Patio furniture stays out all year on purpose: guests eat lunch on the decks in winter; an empty deck looks dead.
+// CRITIC RULE: patio furniture stays out all year on purpose: guests eat lunch on the decks in winter; an empty deck looks dead.
 // Never delete or hide a snow-gated prop: the game re-creates a deleted one, and SubObjectHiddenSystem strips Hidden from it.
 // Phase (load-bearing): Modification1, before SubObjectSystem (Modification2B), so the held snow and the rebuild event arrive together.
 // Game mode only. Nothing is saved; an Editor or menu load takes the prefab patches back. A "!!!" catch turns it off until the next load.

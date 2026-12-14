@@ -348,7 +348,7 @@ function evaluate(counts, base, tracked, what = "history comment line(s)", floor
   for (const [f, n] of Object.entries(counts)) {
     const b = baselineOf(f, base, tracked, floor);
     if (n > b.n) {
-      const why = f in base ? "" : b.from ? ` (moved from ${b.from})` : " (new file; moved? run --write --allow-raise)";
+      const why = f in base ? "" : b.from ? ` (moved from ${b.from})` : " (not in the baseline: new file? a moved one: run --write --allow-raise)";
       fails.push(`${f}: ${n} ${what}, baseline ${b.n}${why}`);
       raises.push(f);
     } else if (n < b.n) below.push(`${f}: ${n} (baseline ${b.n})`);
