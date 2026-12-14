@@ -23,9 +23,6 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiGladeHotkeySystem : GameSystemBase
     {
-        /// <summary>UIUpdate frames between arming and the one-shot "not live" check (as QuickRunsHotkeySystem).</summary>
-        private const int ProbeDelayFrames = 120;
-
         private const int SlotToggle = 0, SlotVariant = 1, SlotMode = 2, SlotDump = 3, SlotCount = 4;
         private static readonly string[] SlotNames =
         {
@@ -44,13 +41,10 @@ namespace SkiResortMod.Systems
         private readonly ProxyAction[] m_Slots = new ProxyAction[SlotCount];
 
         // Per-load state — reset at OnGameLoadingComplete.
-        private bool m_Armed;          // at least one action group armed
+        private HotkeyState m_State;   // armed: at least one action group armed
         private bool m_GladeArmed;     // toggle + next variant + next mode resolved and enabled
         private bool m_DumpArmed;      // dump action resolved and enabled (independent)
-        private bool m_Disabled;
-        private bool m_ErrorLogged;
         private bool m_DumpOffLogged;  // the "diagnostics off" refusal, once per load
-        private int m_ProbeCountdown = -1;
 
         /// <summary>One-line hotkey status for the "Ski Glades" developer tab. The system writes it at arm and probe time, so the 10 Hz
         /// tab getter costs nothing.</summary>
@@ -73,13 +67,10 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
 
-            m_Armed = false;
+            m_State.Reset();
             m_GladeArmed = false;
             m_DumpArmed = false;
-            m_Disabled = false;
-            m_ErrorLogged = false;
             m_DumpOffLogged = false;
-            m_ProbeCountdown = -1;
 
             // shouldBeEnabled = mode.IsGame() (GameModeExtensions.cs:21-24)
             bool inGame = mode.IsGame();
@@ -123,8 +114,7 @@ namespace SkiResortMod.Systems
                     return;
                 }
 
-                m_Armed = true;
-                m_ProbeCountdown = ProbeDelayFrames;
+                m_State.Arm();
                 string bindings = DescribeBindings(withState: false);
                 StatusLine = "armed — " + bindings;
                 SkiLog.Armed("Glade hotkeys", $"Glade: hotkeys ARMED — {bindings}; glade keys {(m_GladeArmed ? "armed" : "INERT")}, " +
@@ -133,18 +123,13 @@ namespace SkiResortMod.Systems
                              "run feedback dump, glade tool → glade dump, otherwise both), then toggle always, " +
                              $"{SkiResortSettings.ActGladeNextMode} (interior / tree line) and " +
                              $"{SkiResortSettings.ActGladeNextVariant} (tree density 1-8) only while the tool is " +
-                             $"active; one WARN if an armed key is not live {ProbeDelayFrames} frames after the load");
+                             $"active; one WARN if an armed key is not live {Hotkeys.ProbeDelayFrames} frames after the load");
             }
             catch (Exception e)
             {
-                m_Disabled = true;
                 SafeDisableActions();
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiGladeHotkeySystem)} EXCEPTION during load " +
-                                  $"setup — glade and dump hotkeys disabled until the next game load:\n{e}");
-                }
+                m_State.Fail($"!!! {nameof(SkiGladeHotkeySystem)} EXCEPTION during load " +
+                             $"setup — glade and dump hotkeys disabled until the next game load:\n{e}");
             }
         }
 
@@ -152,14 +137,14 @@ namespace SkiResortMod.Systems
         {
             try
             {
-                if (m_Disabled || !m_Armed)
+                if (m_State.Disabled || !m_State.Armed)
                     return;
 
                 GameManager gm = GameManager.instance;
                 if (gm == null || gm.isGameLoading)
                     return;
 
-                if (m_ProbeCountdown > 0 && --m_ProbeCountdown == 0)
+                if (m_State.ProbeDue())
                     ProbeNotLive();
 
                 // The dump key first, in any tool, independent of the glade keys
@@ -198,15 +183,10 @@ namespace SkiResortMod.Systems
             }
             catch (Exception e)
             {
-                m_Disabled = true;
                 SafeDisableActions();
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
+                if (m_State.Fail($"!!! {nameof(SkiGladeHotkeySystem)} EXCEPTION — glade and dump " +
+                                 $"hotkeys disabled until the next game load:\n{e}"))
                     StatusLine = "DISABLED by exception (see mod log)";
-                    Mod.Log.Error($"!!! {nameof(SkiGladeHotkeySystem)} EXCEPTION — glade and dump " +
-                                  $"hotkeys disabled until the next game load:\n{e}");
-                }
             }
         }
 
@@ -319,7 +299,7 @@ namespace SkiResortMod.Systems
             return sb.Length == 0 ? "none missing" : "missing " + sb;
         }
 
-        /// <summary>One-shot, ProbeDelayFrames after arming: a WARN when an armed action is not live (a lost key conflict or a masked
+        /// <summary>One-shot, Hotkeys.ProbeDelayFrames after arming: a WARN when an armed action is not live (a lost key conflict or a masked
         /// keyboard). The dev tab's status line then shows each action's state.</summary>
         private void ProbeNotLive()
         {
@@ -333,7 +313,7 @@ namespace SkiResortMod.Systems
             string line = DescribeBindings(withState: true);
             StatusLine = "armed — " + line;
             if (anyOff)
-                Mod.Log.Warn($"Glade: hotkey probe — {line} {ProbeDelayFrames} frames after the load: a key that should be live is NOT " +
+                Mod.Log.Warn($"Glade: hotkey probe — {line} {Hotkeys.ProbeDelayFrames} frames after the load: a key that should be live is NOT " +
                              "(probable key conflict with a vanilla action, InputConflictResolution.cs:138-198) — rebind it under Options → " +
                              "Modular Ski Resort → Key bindings");
         }

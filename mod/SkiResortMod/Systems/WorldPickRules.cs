@@ -198,7 +198,7 @@ namespace SkiResortMod.Systems
             return (float)math.abs(a * 0.5);
         }
 
-        /// <summary>Even-odd point in ring (the carrier's InsidePolygon rule), after a bounds test.</summary>
+        /// <summary>RingMath.Inside after a bounds test (a pick tests every ring).</summary>
         public static bool Inside(float2 p, float2[] ring)
         {
             if (ring == null || ring.Length < 3)
@@ -211,14 +211,7 @@ namespace SkiResortMod.Systems
             }
             if (p.x < lo.x || p.y < lo.y || p.x > hi.x || p.y > hi.y)
                 return false;
-            bool inside = false;
-            for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++)
-            {
-                float2 a = ring[i], b = ring[j];
-                if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x)
-                    inside = !inside;
-            }
-            return inside;
+            return RingMath.Inside(ring, p);
         }
 
         /// <summary>The ring holding p with the smallest area (a cat track across a wide piste, a trail inside a bowl: the narrower one is

@@ -152,22 +152,6 @@ namespace SkiResortMod.Systems
             return !float.IsInfinity(plus) && !float.IsInfinity(minus);
         }
 
-        /// <summary>Even-odd point in ring.</summary>
-        public static bool Inside(float2[] outlineXZ, float2 p)
-        {
-            if (outlineXZ == null || outlineXZ.Length < 3)
-                return false;
-            bool inside = false;
-            int n = outlineXZ.Length;
-            for (int i = 0, j = n - 1; i < n; j = i++)
-            {
-                float2 a = outlineXZ[i], b = outlineXZ[j];
-                if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x)
-                    inside = !inside;
-            }
-            return inside;
-        }
-
         /// <summary>The clear width across the run at its label and where the label sits. With a direction (axis): the chord through `at`
         /// square to the axis, center = its middle. Without: the least of twice the distance to the nearer side over AcrossDirections
         /// directions, center = `at`. False (width 0, center = at) when `at` is off the run or the outline is bad: the caller keeps the old
@@ -176,7 +160,7 @@ namespace SkiResortMod.Systems
         {
             center = at;
             widthM = 0f;
-            if (!math.all(math.isfinite(at)) || !Inside(outlineXZ, at))
+            if (!math.all(math.isfinite(at)) || !RingMath.Inside(outlineXZ, at))
                 return false;
             if (hasAxis)
             {
@@ -255,7 +239,7 @@ namespace SkiResortMod.Systems
             for (int j = -half; j <= half; j++)
             {
                 float2 p = center + d * (j * step);
-                clear[half + j] = Inside(outlineXZ, p) && ChordAt(outlineXZ, p, side, out float plus, out float minus) ? math.min(plus, minus) : 0f;
+                clear[half + j] = RingMath.Inside(outlineXZ, p) && ChordAt(outlineXZ, p, side, out float plus, out float minus) ? math.min(plus, minus) : 0f;
             }
             return new ClearProfile { StepM = step, Clear = clear };
         }
@@ -355,7 +339,7 @@ namespace SkiResortMod.Systems
                     for (int iz = 0; iz < DeepGrid; iz++)
                     {
                         float2 p = from + new float2(ix, iz) * size;
-                        if (!Inside(outlineXZ, p))
+                        if (!RingMath.Inside(outlineXZ, p))
                             continue;
                         float dist = EdgeDistance(outlineXZ, p);
                         if (dist > depth)

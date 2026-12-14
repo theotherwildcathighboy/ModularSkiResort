@@ -230,38 +230,38 @@ namespace SkiResortMod.Systems
                         res.Warnings |= AutoPlanWarning.PartlyBlocked;
                 }
             }
-            rep.LatticeMs = QuickRunsRules.MsSince(t0);
+            rep.LatticeMs = SkiFrameCost.Ms(t0);
             Stage("lattice");
             if (s != AutoPlanStatus.Running || plan == null)
             {
                 res.Status = s == AutoPlanStatus.Running ? AutoPlanStatus.BadInput : s;
-                rep.Ms = QuickRunsRules.MsSince(t0);
+                rep.Ms = SkiFrameCost.Ms(t0);
                 return res;
             }
             Classify();
             Stage("classify");
             long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
             RealizeLifts();
-            rep.LiftMs = QuickRunsRules.MsSince(t1);
+            rep.LiftMs = SkiFrameCost.Ms(t1);
             Stage("lifts");
             t1 = System.Diagnostics.Stopwatch.GetTimestamp();
             RealizePistes();
-            rep.PisteMs = QuickRunsRules.MsSince(t1);
+            rep.PisteMs = SkiFrameCost.Ms(t1);
             Stage("pistes");
             if (Canceled)
                 return CanceledResult(t0);
             t1 = System.Diagnostics.Stopwatch.GetTimestamp();
             RealizeTracks();
-            rep.TrackMs = QuickRunsRules.MsSince(t1);
+            rep.TrackMs = SkiFrameCost.Ms(t1);
             Stage("tracks");
             if (Canceled)
                 return CanceledResult(t0);
             t1 = System.Diagnostics.Stopwatch.GetTimestamp();
             Assemble();
-            rep.GraphMs = QuickRunsRules.MsSince(t1);
+            rep.GraphMs = SkiFrameCost.Ms(t1);
             Stage("assemble");
             res.Fingerprint = Hash(res);
-            rep.Ms = QuickRunsRules.MsSince(t0);
+            rep.Ms = SkiFrameCost.Ms(t0);
             return res;
         }
 
@@ -321,7 +321,7 @@ namespace SkiResortMod.Systems
         private AutoPlanResult CanceledResult(long t0)
         {
             m_Res.Canceled = true;
-            m_Rep.Ms = QuickRunsRules.MsSince(t0);
+            m_Rep.Ms = SkiFrameCost.Ms(t0);
             return m_Res;
         }
 

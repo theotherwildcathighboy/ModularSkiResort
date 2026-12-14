@@ -352,7 +352,7 @@ namespace SkiResortMod.Systems
             m_InFlight = true;
             m_InFlightBox = new float4(box.xy, box.z, cells);
             m_InFlightFrame = UnityEngine.Time.frameCount;
-            m_ScheduleMs = Ms(Stopwatch.GetTimestamp() - t0);
+            m_ScheduleMs = SkiFrameCost.Ms(t0);
         }
 
         /// <summary>Completes the build in flight (no wait when IsCompleted) and, with <paramref name="upload"/>, puts it in the texture
@@ -368,7 +368,7 @@ namespace SkiResortMod.Systems
             long t0 = Stopwatch.GetTimestamp();
             m_Texture.SetPixelData(m_Pixels, 0);
             m_Texture.Apply(false, false);
-            double uploadMs = Ms(Stopwatch.GetTimestamp() - t0);
+            double uploadMs = SkiFrameCost.Ms(t0);
             m_Shown = new float4(m_InFlightBox.xyz, 0f);
             bool wet = false;
             for (int i = 0; i < m_RowWater.Length && !wet; i++)
@@ -424,6 +424,5 @@ namespace SkiResortMod.Systems
             m_Live.Bind(TrailMapLiveImage.Name, m_Texture);
         }
 
-        private static double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
     }
 }

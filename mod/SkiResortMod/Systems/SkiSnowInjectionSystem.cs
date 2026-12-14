@@ -1448,8 +1448,7 @@ namespace SkiResortMod.Systems
                 {
                     long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                     m_MeasureRequest.WaitForCompletion();
-                    double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 /
-                                System.Diagnostics.Stopwatch.Frequency;
+                    double ms = SkiFrameCost.Ms(t0);
                     Mod.Log.Info($"Snow [measure] quit: waited {ms:F1} ms for the pending snow-map readback before " +
                                  "freeing its array");
                 }
@@ -2257,8 +2256,7 @@ namespace SkiResortMod.Systems
             int serial = m_MeasureRequestSerial;
             m_MeasureRequest = AsyncGPUReadback.RequestIntoNativeArray(ref m_MeasureReadback, snowDepth, 0,
                 r => OnMeasureReadbackOf(serial, r));
-            m_MeasureRequestMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 /
-                                 System.Diagnostics.Stopwatch.Frequency;
+            m_MeasureRequestMs = SkiFrameCost.Ms(t0);
             if (m_CostThisPass)
             {
                 m_CostMeasureRequests++;
@@ -3848,8 +3846,7 @@ namespace SkiResortMod.Systems
             m_LastNaturalFromMeasure = snap.FromMeasure;
             m_LastNaturalSignature = naturalSig;
             m_LastNaturalInjectedHash = stats.FootprintHash;
-            stats.NaturalMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 /
-                              System.Diagnostics.Stopwatch.Frequency;
+            stats.NaturalMs = SkiFrameCost.Ms(t0);
         }
 
         /// <summary>Sums a run's per-row band sums (float per row, double per band, schedule order) and gives its worst band

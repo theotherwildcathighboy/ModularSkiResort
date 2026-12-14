@@ -241,6 +241,7 @@ namespace LiftBatch
             var b = new EntityRef(101, 3);
             Check(s.SetStations(5, b, EntityRef.Null) && s.Find(5).BaseStation == b && s.Find(5).TopStation.IsNull, W, "the base station did not stick");
             Check(!s.SetStations(5, b, EntityRef.Null), W, "a repeated station write reported a change");
+            Check(ResortPlanSheet.RowText(s.Find(5)).Contains("stations 101:3 / -"), W, "the row text names the stations: " + ResortPlanSheet.RowText(s.Find(5)));
             s.SetState(5, SheetLiftState.Refused, "TOP[OverlapExisting]");
             Check(s.Find(5).State == SheetLiftState.Refused && s.Find(5).ReasonKey == "TOP[OverlapExisting]" && s.Find(5).BaseStation == b, W,
                   "a refused row lost its base station or reason");

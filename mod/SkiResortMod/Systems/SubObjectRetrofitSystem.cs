@@ -77,7 +77,7 @@ namespace SkiResortMod.Systems
             m_Census = World.GetOrCreateSystemManaged<LiftCensusSystem>();
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
-            m_EventArchetype = EntityManager.CreateArchetype(ComponentType.ReadWrite<Game.Common.Event>(), ComponentType.ReadWrite<SubObjectsUpdated>());
+            m_EventArchetype = SubObjectRebuild.Archetype(EntityManager);
         }
 
         /// <summary>A load begins: no pass until it completes (the game runs the modification phase while it loads).</summary>
@@ -177,7 +177,7 @@ namespace SkiResortMod.Systems
                 int missing = SeasonDressRules.MissingRows(rows.Rows, m_Have, m_Missing, garbage);
                 if (missing == 0)
                     continue;
-                AskRebuild(b);
+                SubObjectRebuild.Ask(EntityManager, m_EventArchetype, b);
                 asked++;
                 if (lines++ < LinesPerPass)
                 {
@@ -274,17 +274,6 @@ namespace SkiResortMod.Systems
         private string NameOf(Entity prefab)
         {
             return m_Prefabs.TryGetPrefab(prefab, out PrefabBase pb) && pb != null ? pb.name : SkiLog.Ent(prefab);
-        }
-
-        /// <summary>One SubObjectsUpdated event naming <paramref name="building"/> (WetnessSystem.cs:91-95's idiom): the game rebuilds its
-        /// sub-objects from the prefab rows at SubObjectSystem (Modification2B) of this frame; the event cleanup removes the entity.</summary>
-        private void AskRebuild(Entity building)
-        {
-            using (var created = new Unity.Collections.NativeArray<Entity>(1, Unity.Collections.Allocator.Temp))
-            {
-                EntityManager.CreateEntity(m_EventArchetype, created);   // the single-entity overload needs ReadOnlySpan, absent from this target
-                EntityManager.SetComponentData(created[0], new SubObjectsUpdated(building));
-            }
         }
     }
 }

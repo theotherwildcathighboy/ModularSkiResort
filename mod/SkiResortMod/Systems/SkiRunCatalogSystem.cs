@@ -1503,7 +1503,7 @@ namespace SkiResortMod.Systems
             RateStatus status = SkiRunRater.Rate(m_RateNodes, n, origin, ref sampler, texel, 0, m_RateGrid, null, m_RateResult,
                 out int m, out float _, out float _, out RateDetail detail);
             long t1 = Stopwatch.GetTimestamp();
-            float ms = (float)((t1 - t0) * 1000.0 / Stopwatch.Frequency);
+            float ms = (float)SkiFrameCost.TicksMs(t1 - t0);
 
             SlopeResult res = m_RateResult;
             // The keys of the nodes actually rated. An edit since the last rebuild shows up as a mismatch at the next rebuild, and the system

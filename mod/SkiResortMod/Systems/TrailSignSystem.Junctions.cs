@@ -675,7 +675,7 @@ namespace SkiResortMod.Systems
                 return;
             m_LampLogAt = now + LampLogS;
             Mod.Log.Info($"TrailSigns [lamp]: {m_LampSwaps} lamp swap(s) since the last line ({m_LampOpened} to open, {m_LampClosed} to closed) on " +
-                         $"{m_Boards.Count} board(s); worst pass {m_LampMaxTicks * 1000.0 / Stopwatch.Frequency:F3} ms");
+                         $"{m_Boards.Count} board(s); worst pass {SkiFrameCost.TicksMs(m_LampMaxTicks):F3} ms");
             m_LampSwaps = m_LampOpened = m_LampClosed = 0;
             m_LampMaxTicks = 0;
         }

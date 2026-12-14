@@ -137,7 +137,7 @@ namespace SkiResortMod.Systems
         {
             AutoPlanResult r = m_Published;
             QuickRunsScanJob job = m_DoneJob;
-            double ms = QuickRunsRules.MsSince(m_ScanT0);
+            double ms = SkiFrameCost.Ms(m_ScanT0);
             m_StatusKey = QuickRunsRules.StatusKey(r.Status, m_Obstacles != null && m_Obstacles.Exists(o => o.Kind == AutoObstacleKind.Unowned));
             m_Phase = r.Status == AutoPlanStatus.Ok ? ToolPhase.Preview : ToolPhase.Region;
             RefreshEnabled();
@@ -248,7 +248,7 @@ namespace SkiResortMod.Systems
                 FillWet(ref water, s, x0, z0, w, d, 1f / hd.scale.x, hd.offset, ref h);
             m_Snap = s;
             m_SnapPrint = h;
-            m_SnapMs = QuickRunsRules.MsSince(t0);
+            m_SnapMs = SkiFrameCost.Ms(t0);
             return true;
         }
 
@@ -348,7 +348,7 @@ namespace SkiResortMod.Systems
             }
             h = CollectRail(area, h);
             m_ObstaclePrint = h;
-            m_ObstacleMs = QuickRunsRules.MsSince(t0);
+            m_ObstacleMs = SkiFrameCost.Ms(t0);
         }
 
         /// <summary>Every at-grade rail edge in the snapshot rectangle (PlanGeometry.RailAtGrade: Game.Net.Elevation and the

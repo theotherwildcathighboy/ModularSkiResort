@@ -217,7 +217,7 @@ namespace ResortBatch
             Check(!RunLabelRules.ChordAt(run, new float2(0f, 60f), new float2(0f, 1f), out _, out _), W, "outside the run: no crossing one way");
             Check(!RunLabelRules.ChordAt(run, new float2(0f, 0f), new float2(0f, 0f), out _, out _), W, "no direction");
             Check(!RunLabelRules.ChordAt(null, new float2(0f, 0f), new float2(0f, 1f), out _, out _), W, "no outline");
-            Check(RunLabelRules.Inside(run, new float2(0f, 0f)) && !RunLabelRules.Inside(run, new float2(0f, 30f)), W, "in and out of the ring");
+            Check(RingMath.Inside(run, new float2(0f, 0f)) && !RingMath.Inside(run, new float2(0f, 30f)), W, "in and out of the ring");
 
             // With a direction the label moves to the middle of the chord across it and the width is the whole chord.
             Check(RunLabelRules.AcrossAt(run, new float2(10f, 12f), true, new float2(1f, 0f), out float2 mid, out float width) &&
@@ -431,7 +431,7 @@ namespace ResortBatch
             var square = new[] { new float2(0f, 0f), new float2(100f, 0f), new float2(100f, 100f), new float2(0f, 100f) };
             Check(!RunLabelRules.AcrossAt(square, new float2(150f, 50f), false, new float2(1f, 0f), out _, out _), W, "r48: (150, 50) is off the run");
             RunLabelRules.LabelPlace off = RunLabelRules.Place(square, new float2(150f, 50f));
-            Check(!off.OffRun && RunLabelRules.Inside(square, off.Pos) && RunLabelRules.EdgeDistance(square, off.Pos) > 45f, W,
+            Check(!off.OffRun && RingMath.Inside(square, off.Pos) && RunLabelRules.EdgeDistance(square, off.Pos) > 45f, W,
                   $"off the run: moved to the deepest point, got ({off.Pos.x:F1}, {off.Pos.y:F1})");
             Check(Near(off.AcrossM, 2.0 * RunLabelRules.EdgeDistance(square, off.Pos), 0.5), W, "and its room is measured there");
             RunLabelRules.LabelPlace edge = RunLabelRules.Place(square, new float2(99.5f, 50f));
@@ -491,7 +491,7 @@ namespace ResortBatch
             for (float a = -half; a <= half; a += 0.5f)
             {
                 float2 p = place.Pos + d * a;
-                if (!RunLabelRules.Inside(ring, p + side * band) || !RunLabelRules.Inside(ring, p - side * band))
+                if (!RingMath.Inside(ring, p + side * band) || !RingMath.Inside(ring, p - side * band))
                     return false;
             }
             return true;

@@ -356,8 +356,9 @@ namespace BuildingBatch
                   sys.Contains("m_OffSeason.IsInSeason(") && !sys.Contains("AddComponent<Deleted>") && !sys.Contains("AddComponent<Hidden>"), "SD8b",
                   "the dress holds the roof snow the game's rule reads, takes the season from OffSeasonStaffSystem, and never deletes or hides " +
                   "(the game re-creates a deleted prop; SubObjectHiddenSystem strips Hidden from owned objects)");
-            check(retro.Contains("SeasonDressRules.MissingRows(rows.Rows, m_Have, m_Missing, garbage)") && retro.Contains("new SubObjectsUpdated(building)") &&
-                  sys.Contains("new SubObjectsUpdated(building)") && retro.Contains("SeasonDressRules.IsOwnPrefab(pb.name)") &&
+            check(retro.Contains("SeasonDressRules.MissingRows(rows.Rows, m_Have, m_Missing, garbage)") && retro.Contains("SubObjectRebuild.Ask(EntityManager, m_EventArchetype, b);") &&
+                  sys.Contains("SubObjectRebuild.Ask(EntityManager, m_EventArchetype, b);") &&
+                  (Read("mod/SkiResortMod/Systems/SubObjectRebuild.cs") ?? "").Contains("new SubObjectsUpdated(owner)") && retro.Contains("SeasonDressRules.IsOwnPrefab(pb.name)") &&
                   retro.Contains("SkiSyncCatalog.VariantPlaceable("), "SD8c",
                   "both systems ask the game for the rebuild with a SubObjectsUpdated event; the retrofit looks at our prefabs only and models the bins");
             check(sys.Contains("buf.Add(new ObjectRequirementElement(require, forbid, buf.Length));") && sys.Contains("RackSeasonRules.TwinsToAdd(rackRows, add)") &&

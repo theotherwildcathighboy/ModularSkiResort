@@ -2004,8 +2004,7 @@ namespace SkiResortMod.Systems
 
             // The plan line, also the Bound transition line:
             //    "Glade: plan run i:v Interior L4 (Open glade): target T, now N (wild W, fixed X, own M) -> plant P | remove R, fell F - <state>; ...".
-            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 /
-                        System.Diagnostics.Stopwatch.Frequency;
+            double ms = SkiFrameCost.Ms(t0);
             StringBuilder sb = m_LineBuilder;
             sb.Length = 0;
             sb.Append("run ").Append(EntityText(run)).Append(' ').Append(TargetText(treeLine))

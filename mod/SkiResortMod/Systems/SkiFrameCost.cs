@@ -104,7 +104,7 @@ namespace SkiResortMod.Systems
         public static double Ms(long fromTicks) => SkiFrameCost.Ms(fromTicks);
     }
 
-    internal sealed class SkiFrameCost
+    internal sealed partial class SkiFrameCost
     {
         /// <summary>A frame at or over this total writes the spike line (Measurement diagnostics on).</summary>
         public const double SpikeMs = 3.0;
@@ -117,9 +117,6 @@ namespace SkiResortMod.Systems
         private long m_Last;
         private int m_Spikes;
         private double m_Probe, m_ProbeMax;   // SkiWaitProbe.TreeWaitMs of the frame, the largest seen
-
-        /// <summary>Main-thread milliseconds since a Stopwatch.GetTimestamp() reading: the one conversion for the systems' timers.</summary>
-        public static double Ms(long fromTicks) => (Stopwatch.GetTimestamp() - fromTicks) * 1000.0 / Stopwatch.Frequency;
 
         public SkiFrameCost(string prefix, params string[] names)
         {
@@ -149,7 +146,7 @@ namespace SkiResortMod.Systems
         public void Lap(int section)
         {
             long now = Stopwatch.GetTimestamp();
-            m_Frame[section] += (now - m_Last) * 1000.0 / Stopwatch.Frequency;
+            m_Frame[section] += TicksMs(now - m_Last);
             m_Last = now;
         }
 

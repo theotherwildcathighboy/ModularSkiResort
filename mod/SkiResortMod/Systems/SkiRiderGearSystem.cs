@@ -20,7 +20,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Reflection;
 using System.Text;
 using Colossal.Mathematics;
 using Colossal.Serialization.Entities;
@@ -58,12 +57,6 @@ namespace SkiResortMod.Systems
             public float Scale;
             public int Seats;              // a cabin's floor (ModeCabin): its seats and rider datum (SkiCatalog gondola)
             public float SeatTopM, SeatZM;
-        }
-
-        private struct GearPrefab
-        {
-            public Entity Prefab;
-            public EntityArchetype Archetype, Live;
         }
 
         private SimulationSystem m_Simulation;
@@ -269,11 +262,13 @@ namespace SkiResortMod.Systems
                 : (byte)2;
         }
 
-        // ================================================================ the gear prefabs (SkiCarrierSystem's idiom)
+        // ================================================================ the gear prefabs (PrefabLookup.FindGear)
 
         private void Resolve()
         {
             m_Resolved = true;
+            EntityQuery objects = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>());
+            GearPrefab FindGear(string name) => PrefabLookup.FindGear(m_Prefabs, objects, EntityManager, name);
             m_Skis = FindGear(SkiCarrierSystem.SkisPrefabName);
             m_SkisCarry = FindGear(SkiCarrierSystem.SkisCarryPrefabName);
             m_Board = FindGear(SkiCarrierSystem.BoardPrefabName);
@@ -286,54 +281,6 @@ namespace SkiResortMod.Systems
                 $"{SkiCarrierSystem.SkisPrefabName} {Found(m_Skis)}, {SkiCarrierSystem.SkisCarryPrefabName} {Found(m_SkisCarry)}, " +
                 $"{SkiCarrierSystem.BoardPrefabName} {Found(m_Board)}, " +
                 $"{SkiCarrierSystem.PolesPrefabName} {Found(m_Poles)}; never saved"));
-        }
-
-        private GearPrefab FindGear(string name)
-        {
-            Entity e = Entity.Null;
-            if (m_Prefabs.TryGetPrefab(new PrefabID(nameof(StaticObjectPrefab), name), out PrefabBase p) && p != null)
-                m_Prefabs.TryGetEntity(p, out e);
-            if (e == Entity.Null)
-            {
-                EntityQuery objects = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>());
-                using (NativeArray<Entity> all = objects.ToEntityArray(Allocator.Temp))
-                    foreach (Entity candidate in all)
-                        if (m_Prefabs.GetPrefabName(candidate) == name)
-                        {
-                            e = candidate;
-                            break;
-                        }
-            }
-            if (e == Entity.Null || !EntityManager.HasComponent<ObjectData>(e))
-                return default;
-            EntityArchetype a = EntityManager.GetComponentData<ObjectData>(e).m_Archetype;
-            return a.Valid ? new GearPrefab { Prefab = e, Archetype = a, Live = LiveArchetype(a) } : default;
-        }
-
-        /// <summary>The prefab archetype minus Static, plus Stopped and LivePath (SkiCarrierRules.SwapTypes), once per load; default on
-        /// any failure (CreateGearOf then makes the changes one by one).</summary>
-        private EntityArchetype LiveArchetype(EntityArchetype prefab)
-        {
-            try
-            {
-                using (NativeArray<ComponentType> types = prefab.GetComponentTypes(Allocator.Temp))
-                {
-                    var list = new List<ComponentType>(types.Length + 2);
-                    foreach (ComponentType t in types)
-                        list.Add(t);
-                    List<ComponentType> swapped = SkiCarrierRules.SwapTypes(list, t => t.TypeIndex, ComponentType.ReadWrite<Static>(),
-                        new[] { ComponentType.ReadWrite<Stopped>(), ComponentType.ReadWrite<LivePath>() });
-                    MethodInfo create = SkiCarrierSystem.NativeArchetypeOverload();
-                    if (create == null)
-                        return default;
-                    using (var native = new NativeArray<ComponentType>(swapped.ToArray(), Allocator.Temp))
-                        return (EntityArchetype)create.Invoke(EntityManager, new object[] { native });
-                }
-            }
-            catch (Exception)
-            {
-                return default;
-            }
         }
 
         /// <summary>One never-saved gear entity (LivePath), else Null; <paramref name="seed"/> picks its worn color.</summary>
@@ -462,20 +409,8 @@ namespace SkiResortMod.Systems
                 }
             }
 
-            private void Write(Entity e, float3 pos, quaternion rot)
-            {
-                if (e == Entity.Null || !Transforms.HasComponent(e))
-                    return;
-                var t = new Transform(pos, rot);
-                Transforms[e] = t;
-                if (Interpolated.HasComponent(e))
-                    Interpolated[e] = new InterpolatedTransform(t);
-                if (Culling.TryGetComponent(e, out CullingInfo ci))
-                {
-                    ci.m_Bounds = ObjectUtils.CalculateBounds(pos, rot, LocalBounds);
-                    Culling[e] = ci;
-                }
-            }
+            private void Write(Entity e, float3 pos, quaternion rot) =>
+                GearPose.Write(ref Transforms, ref Interpolated, ref Culling, LocalBounds, e, pos, rot);
         }
 
         // ================================================================ the ledger

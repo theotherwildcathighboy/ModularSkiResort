@@ -878,6 +878,5 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private static string Describe(Entity e) => $"{e.Index}:{e.Version}";
     }
 }

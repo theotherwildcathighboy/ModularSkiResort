@@ -688,7 +688,7 @@ namespace SkiResortMod.Systems
             var found = new NativeList<Entity>(16, Allocator.Temp);
             try
             {
-                var it = new DeckBusyIterator { m_Box = new Bounds2(lo - 2f, hi + 2f), m_Found = found };
+                var it = new XzBoxCollector(new Bounds2(lo - 2f, hi + 2f), found);
                 tree.Iterate(ref it);
                 EntityManager em = EntityManager;
                 for (int k = 0; k < found.Length; k++)
@@ -716,21 +716,6 @@ namespace SkiResortMod.Systems
                 found.Dispose();
             }
             m_DeckTreeMs += SkiWaitProbe.Ms(t0);
-        }
-
-        /// <summary>The moving objects whose bounds touch the box (the caller tests each against the seats).</summary>
-        private struct DeckBusyIterator : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
-        {
-            public Bounds2 m_Box;
-            public NativeList<Entity> m_Found;
-
-            public bool Intersect(QuadTreeBoundsXZ bounds) => MathUtils.Intersect(bounds.m_Bounds.xz, m_Box);
-
-            public void Iterate(QuadTreeBoundsXZ bounds, Entity item)
-            {
-                if (MathUtils.Intersect(bounds.m_Bounds.xz, m_Box))
-                    m_Found.Add(item);
-            }
         }
 
         /// <summary>The luncher leaves its deck seat: with <paramref name="hide"/> it is hidden first (the end of the lunch, before the

@@ -293,11 +293,10 @@ if (-not (Test-Path $sysDir)) {
 }
 $liftFiles = Get-ChildItem $sysDir -Filter *.cs -File | Where-Object { $_.Name -match '^(Lift|Chair|Tram|TowerNumber|PowerBridge|Station)' }
 # Intentionally ownerless creators (no Owner component is created, so Better Bulldozer's null-owner sweep never sees them):
-#   LiftCensusSystem   m_EventArchetype      a vanilla event entity (Created/Updated/Deleted tag), consumed the same tick
+#   (the SubObjectsUpdated events of the lift park and respace passes are made in SubObjectRebuild.cs, outside this audit)
 #   LiftLineToolSystem ecb.CreateEntity()    a tool definition entity (CreationDefinition + NetCourse), consumed by the apply path
 #   PowerBridgeSystem  nodeArchetype         electricity flow nodes (ElectricityFlowSystem.nodeArchetype), graph data, not world objects
 $allow = @(
-    @('LiftCensusSystem.cs',   'm_EventArchetype'),
     @('LiftLineToolSystem.cs', 'ecb\.CreateEntity\(\)'),
     @('LiftLineToolSystem.Sections.cs', 'ecb\.CreateEntity\(\)'),   # the section delete definition (CreationFlags.Delete)
     @('PowerBridgeSystem.cs',  'nodeArchetype')

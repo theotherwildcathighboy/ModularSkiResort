@@ -45,16 +45,6 @@ namespace SkiResortMod.Systems
         /// <summary>The gear object prefabs (A1). The meshes are lettered (SkiSkierSkisA Mesh); these names are not.</summary>
         internal const string SkisPrefabName = "SkiSkierSkis", SkisCarryPrefabName = "SkiSkierSkisCarry", BoardPrefabName = "SkiSkierBoard", PolesPrefabName = "SkiSkierPoles";
 
-        /// <summary>One resolved gear prefab.</summary>
-        private struct GearPrefab
-        {
-            public Entity Prefab;
-            public EntityArchetype Archetype;
-            /// <summary>Archetype without Static, with Stopped and LivePath: the gear entity in one structural change
-            /// (CreateGearOf).</summary>
-            public EntityArchetype Live;
-        }
-
         private const float NearEndM = 45f;           // decide the bottom this far before the run's end (the slow-down ramp is RampM)
         private const float EntryAboveStationM = 15f; // a run start higher than the top station plus this is not reachable from it
         private const int AdoptWaitFrames = 1800;     // the catalog's first rebuild and the spines of a load: thirty seconds at most
@@ -346,20 +336,8 @@ namespace SkiResortMod.Systems
                 return d;
             }
 
-            private void Write(Entity e, float3 pos, quaternion rot)
-            {
-                if (!Transforms.HasComponent(e))
-                    return;
-                var t = new Transform(pos, rot);
-                Transforms[e] = t;
-                if (Interpolated.HasComponent(e))
-                    Interpolated[e] = new InterpolatedTransform(t);
-                if (Culling.TryGetComponent(e, out CullingInfo ci))
-                {
-                    ci.m_Bounds = ObjectUtils.CalculateBounds(pos, rot, LocalBounds);
-                    Culling[e] = ci;
-                }
-            }
+            private void Write(Entity e, float3 pos, quaternion rot) =>
+                GearPose.Write(ref Transforms, ref Interpolated, ref Culling, LocalBounds, e, pos, rot);
         }
 
         private const byte SourceArea = 0, SourceTrail = 1, SourceBowl = 2;
@@ -827,6 +805,8 @@ namespace SkiResortMod.Systems
         private void ResolveGear()
         {
             m_GearResolved = true;
+            EntityQuery objects = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>());
+            GearPrefab FindGear(string name) => PrefabLookup.FindGear(m_Prefabs, objects, EntityManager, name);
             m_Skis = FindGear(SkisPrefabName);
             m_SkisCarry = FindGear(SkisCarryPrefabName);   // the clamped pair for the carry; a missing one = the worn pair
             m_Board = FindGear(BoardPrefabName);
@@ -836,35 +816,9 @@ namespace SkiResortMod.Systems
                          $"{PolesPrefabName} {(m_PolesPrefab.Prefab != Entity.Null ? "found" : "not loaded")} — one per rider, never saved; a missing piece is skipped");
         }
 
-        /// <summary>A gear object prefab by name: the name-only PrefabID, else the name scan (a pack prefab is filed under its asset hash,
-        /// the PrefabID rule), once per load.</summary>
-        private GearPrefab FindGear(string name)
-        {
-            Entity e = Entity.Null;
-            if (m_Prefabs.TryGetPrefab(new PrefabID(nameof(StaticObjectPrefab), name), out PrefabBase p) && p != null)
-                m_Prefabs.TryGetEntity(p, out e);
-            if (e == Entity.Null)
-            {
-                EntityQuery objects = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>());
-                using (NativeArray<Entity> all = objects.ToEntityArray(Allocator.Temp))
-                    foreach (Entity candidate in all)
-                        if (m_Prefabs.GetPrefabName(candidate) == name)
-                        {
-                            e = candidate;
-                            break;
-                        }
-            }
-            if (e != Entity.Null && EntityManager.HasComponent<ObjectData>(e) && EntityManager.GetComponentData<ObjectData>(e).m_Archetype.Valid)
-            {
-                EntityArchetype a = EntityManager.GetComponentData<ObjectData>(e).m_Archetype;
-                return new GearPrefab { Prefab = e, Archetype = a, Live = LiveGearArchetype(a) };
-            }
-            return default;
-        }
-
         /// <summary>EntityManager.CreateArchetype(NativeArray&lt;ComponentType&gt;), found by reflection once: a C# call to CreateArchetype with one
         /// argument also weighs its ReadOnlySpan overload, a type the compile references lack (CS0518). Null when not found.</summary>
-        internal static MethodInfo NativeArchetypeOverload()   // SkiRiderSystem.TakeWarm.cs too
+        internal static MethodInfo NativeArchetypeOverload()   // SkiRiderSystem.TakeWarm.cs and PrefabLookup.FindGear too
         {
             foreach (MethodInfo m in typeof(EntityManager).GetMethods(BindingFlags.Public | BindingFlags.Instance))
             {
@@ -882,33 +836,6 @@ namespace SkiResortMod.Systems
                 }
             }
             return null;
-        }
-
-        /// <summary>The archetype of a gear entity (SkiCarrierRules.SwapTypes of the prefab's), made once per load, so a gear entity is one create
-        /// (not a create followed by the structural changes Static off, Stopped on, LivePath on). Default (not Valid) on any failure: CreateGearOf
-        /// builds the entity by those changes instead.</summary>
-        private EntityArchetype LiveGearArchetype(EntityArchetype prefab)
-        {
-            try
-            {
-                using (NativeArray<ComponentType> types = prefab.GetComponentTypes(Allocator.Temp))
-                {
-                    var list = new List<ComponentType>(types.Length + 2);
-                    foreach (ComponentType t in types)
-                        list.Add(t);
-                    List<ComponentType> swapped = SkiCarrierRules.SwapTypes(list, t => t.TypeIndex, ComponentType.ReadWrite<Static>(),
-                        new[] { ComponentType.ReadWrite<Stopped>(), ComponentType.ReadWrite<LivePath>() });
-                    MethodInfo create = NativeArchetypeOverload();
-                    if (create == null)
-                        return default;
-                    using (var native = new NativeArray<ComponentType>(swapped.ToArray(), Allocator.Temp))
-                        return (EntityArchetype)create.Invoke(EntityManager, new object[] { native });
-                }
-            }
-            catch (Exception)
-            {
-                return default;
-            }
         }
 
         // ================================================================ spines
@@ -1599,7 +1526,7 @@ namespace SkiResortMod.Systems
                 return Entity.Null;
             EntityManager em = EntityManager;
             Entity gear;
-            bool live = kind.Live.Valid;   // the swapped archetype, one structural change (LiveGearArchetype)
+            bool live = kind.Live.Valid;   // the swapped archetype, one structural change (GearPrefab.Live)
             using (var one = new NativeArray<Entity>(1, Allocator.Temp))
             {
                 em.CreateEntity(live ? kind.Live : kind.Archetype, one);

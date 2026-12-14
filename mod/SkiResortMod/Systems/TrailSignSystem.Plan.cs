@@ -232,8 +232,8 @@ namespace SkiResortMod.Systems
             long ts = Stopwatch.GetTimestamp();
             ScheduleObstacles(job);
             long t1 = Stopwatch.GetTimestamp();
-            job.ScheduleMs = (t1 - ts) * 1000.0 / Stopwatch.Frequency;
-            job.GatherMs = (t1 - t0) * 1000.0 / Stopwatch.Frequency;
+            job.ScheduleMs = SkiFrameCost.TicksMs(t1 - ts);
+            job.GatherMs = SkiFrameCost.TicksMs(t1 - t0);
             m_Job = job;
             if (!m_ObstaclesPending)
                 StartWorker(job);   // nothing to read (no trail, no station)

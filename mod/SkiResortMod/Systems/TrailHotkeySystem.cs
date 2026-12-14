@@ -21,7 +21,8 @@ namespace SkiResortMod.Systems
 
         private TrailStrokeToolSystem m_Tool;
         private ProxyAction m_Toggle, m_Build;
-        private bool m_Game, m_Disabled, m_KeyLogged;
+        private HotkeyState m_State;   // armed in a game, the fail latch
+        private bool m_KeyLogged;
 
         protected override void OnCreate()
         {
@@ -33,21 +34,25 @@ namespace SkiResortMod.Systems
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
-            m_Game = mode.IsGame();
-            m_Disabled = m_KeyLogged = false;
+            bool game = mode.IsGame();
+            m_State.Reset();
+            m_KeyLogged = false;
             m_Toggle = Hotkeys.TryGet(SkiResortSettings.ActToggleTrailTool);
             m_Build = Hotkeys.TryGet(SkiResortSettings.ActBuildLiftLine);
             if (m_Toggle != null)
-                m_Toggle.shouldBeEnabled = m_Game;
-            if (m_Game)
-                Mod.Log.Info(m_Toggle == null
-                    ? $"{Tag} [keys]: NOT REGISTERED ({SkiResortSettings.ActToggleTrailTool}; RegisterKeyBindings missing or failed)"
-                    : SkiLog.ArmedLine(Tag + " [keys]", $"{Tag} [keys]: ARMED, {SkiResortSettings.ActToggleTrailTool} cycles the trail tool: open, bowl brush, closed (default Ctrl+Shift+T)"));
+                m_Toggle.shouldBeEnabled = game;
+            if (!game)
+                return;
+            m_State.Arm();   // the Build key works without the toggle; the toggle has no default key, so no liveness probe
+            if (m_Toggle == null)
+                Mod.Log.Info($"{Tag} [keys]: NOT REGISTERED ({SkiResortSettings.ActToggleTrailTool}; RegisterKeyBindings missing or failed)");
+            else
+                SkiLog.Armed(Tag + " [keys]", $"{Tag} [keys]: ARMED, {SkiResortSettings.ActToggleTrailTool} cycles the trail tool: open, bowl brush, closed (default Ctrl+Shift+T)");
         }
 
         protected override void OnUpdate()
         {
-            if (!m_Game || m_Disabled)
+            if (!m_State.Armed || m_State.Disabled)
                 return;
             try
             {
@@ -68,8 +73,7 @@ namespace SkiResortMod.Systems
             }
             catch (Exception e)
             {
-                m_Disabled = true;
-                Mod.Log.Error($"!!! {nameof(TrailHotkeySystem)} EXCEPTION, the trail tool key is off until the next load:\n{e}");
+                m_State.Fail($"!!! {nameof(TrailHotkeySystem)} EXCEPTION, the trail tool key is off until the next load:\n{e}");
             }
         }
     }

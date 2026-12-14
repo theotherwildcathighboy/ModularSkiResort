@@ -1238,7 +1238,7 @@ namespace SkiResortMod.Systems
             if (m_CostLines < CostLinesMax && (Builds == 1 || (newMax && LastBuildMs > CostReportMs)))
             {
                 m_CostLines++;
-                double harvestMs = (t1 - t0) * 1000.0 / Stopwatch.Frequency;
+                double harvestMs = SkiFrameCost.TicksMs(t1 - t0);
                 Mod.Log.Info($"Census [cost] build {Builds} ({why}): {LastBuildMs:F2} ms, of it harvest {harvestMs:F2} ms over " +
                              $"{m_EdgeQuery.CalculateEntityCount()} city net edge(s) for {m_Edges.Count} lift edge(s); max this load " +
                              $"{MaxBuildMs:F2} ms" + (m_CostLines == CostLinesMax ? " (last [cost] line this load)" : ""));
@@ -2089,9 +2089,7 @@ namespace SkiResortMod.Systems
             base.OnCreate();
             m_Census = World.GetOrCreateSystemManaged<LiftCensusSystem>();
             m_EndFrameBarrier = World.GetOrCreateSystemManaged<EndFrameBarrier>();
-            m_EventArchetype = EntityManager.CreateArchetype(
-                ComponentType.ReadWrite<Game.Common.Event>(),
-                ComponentType.ReadWrite<SubObjectsUpdated>());
+            m_EventArchetype = SubObjectRebuild.Archetype(EntityManager);
             Mod.Log.Info($"{nameof(LiftParkSystem)} created");
         }
 
@@ -2125,8 +2123,7 @@ namespace SkiResortMod.Systems
                     if (!EntityManager.Exists(edge) || EntityManager.HasComponent<Deleted>(edge) ||
                         !EntityManager.HasBuffer<Game.Objects.SubObject>(edge))
                         continue;   // deleted since it was queued: nothing to re-seat
-                    Entity ev = ecb.CreateEntity(m_EventArchetype);
-                    ecb.SetComponent(ev, new SubObjectsUpdated(edge));
+                    SubObjectRebuild.Ask(ecb, m_EventArchetype, edge);
                     created++;
                 }
                 EventsCreated += created;

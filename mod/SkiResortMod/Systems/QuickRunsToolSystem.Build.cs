@@ -383,7 +383,7 @@ namespace SkiResortMod.Systems
             m_BatchFresh = m_Batch.Count > 0;   // undoable from the first chunk on
             if (lost > 0)
                 Mod.Log.Warn($"QuickRuns [build]: chunk {m_BuildChunk}: {lost} run(s) NOT permanent the frame after Apply (please send the log)");
-            double chunkMs = QuickRunsRules.MsSince(m_ChunkStartTicks);
+            double chunkMs = SkiFrameCost.Ms(m_ChunkStartTicks);
             m_ChunkMaxMs = Math.Max(m_ChunkMaxMs, chunkMs);
             m_ChunkMaxFrames = Math.Max(m_ChunkMaxFrames, m_Frame - m_ChunkFrame);
             if (SkiResortSettings.DiagnosticsOn)
@@ -417,7 +417,7 @@ namespace SkiResortMod.Systems
             DropPreview(null);
             LastBuildText = $"{m_Batch.Count} of {m_BuildTotal} run(s) in {m_BuildChunk} chunk(s)" +
                             $"{(stopped ? ", stopped" : m_BuildPartial ? ", partly refused" : string.Empty)}";
-            string wall = string.Format(CultureInfo.InvariantCulture, "{0:F0} ms wall", QuickRunsRules.MsSince(m_BuildStartTicks));
+            string wall = string.Format(CultureInfo.InvariantCulture, "{0:F0} ms wall", SkiFrameCost.Ms(m_BuildStartTicks));
             string notice = stopped ? NoticeKey("STOPPED") : m_BuildPartial ? NoticeKey("PARTIAL") : NoticeKey("BUILT");
             if (m_TrailBuild)
             {
@@ -436,7 +436,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
                     "QuickRuns [probe] build summary: {0} chunk(s) of {1}, {2} cat track(s) and {3} piste(s) queued, {4:F0} ms wall ({5:F0} ms and " +
                     "{6:F1} frame(s) per chunk on average), worst chunk {7:F0} ms wall, most frames {8}", m_BuildChunk, BuildChunkRuns, m_BuildTracks,
-                    m_BuildTotal - m_BuildTracks, QuickRunsRules.MsSince(m_BuildStartTicks), QuickRunsRules.MsSince(m_BuildStartTicks) / m_BuildChunk,
+                    m_BuildTotal - m_BuildTracks, SkiFrameCost.Ms(m_BuildStartTicks), SkiFrameCost.Ms(m_BuildStartTicks) / m_BuildChunk,
                     (m_Frame - m_BuildStartFrame) / (double)m_BuildChunk, m_ChunkMaxMs, m_ChunkMaxFrames));
             m_StopBuild = m_BuildPartial = false;
             m_TrailBuild = false;
@@ -720,7 +720,7 @@ namespace SkiResortMod.Systems
             {
                 if (k > 0)
                     sb.Append(' ');
-                sb.Append(k).Append("->").Append(tempOf[k] == Entity.Null ? "none" : Describe(tempOf[k]));
+                sb.Append(k).Append("->").Append(tempOf[k] == Entity.Null ? "none" : SkiLog.Ent(tempOf[k]));
             }
             // The planner refused these for what the game also checks (an obstacle: any Surface area or an unowned tile, the region / map
             // edge, a self-crossing outline). With the game's checks off, the game would have accepted them. Only the pre-check stood.
@@ -755,7 +755,7 @@ namespace SkiResortMod.Systems
                     break;
                 bool has = EntityManager.Exists(b.Run) && EntityManager.HasComponent<SkiRunBinding>(b.Run);
                 SkiRunBinding bd = has ? EntityManager.GetComponentData<SkiRunBinding>(b.Run) : default;
-                sb.Append(' ').Append(Describe(b.Run)).Append(" fee ").Append(b.Fee).Append(" paid ").Append(has ? bd.m_PaidAmount : 0)
+                sb.Append(' ').Append(SkiLog.Ent(b.Run)).Append(" fee ").Append(b.Fee).Append(" paid ").Append(has ? bd.m_PaidAmount : 0)
                   .Append(" flags ").Append(has ? bd.m_Flags : 0).Append(';');
             }
             Mod.Log.Info($"QuickRuns [probe] binds:{sb}");

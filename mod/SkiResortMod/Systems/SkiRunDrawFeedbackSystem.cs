@@ -725,7 +725,7 @@ namespace SkiResortMod.Systems
             StripCapHit = false;
 
             long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
-            PrewarmMs = (float)((t1 - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+            PrewarmMs = (float)SkiFrameCost.TicksMs(t1 - t0);
             Mod.Log.Info($"RunFeedback: JIT pre-warm {PrewarmMs:F2} ms (synthetic ring {ring}, " +
                          $"synthetic line {line}; Plan + Classify + strips into scratch objects, no " +
                          "terrain access; logged once per load)");
@@ -1099,13 +1099,12 @@ namespace SkiResortMod.Systems
 
             UpdateGateInRange(temp, nodeCount, isNew, tempData);
 
-            double toMs = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             // Plan = heights read + area + StepMultiple + Plan: the part before the rater plus the rater's own plan time.
-            LastPlanMs = (float)((tRate - t0) * toMs) + detail.PlanMs;
+            LastPlanMs = (float)SkiFrameCost.TicksMs(tRate - t0) + detail.PlanMs;
             LastFillMs = fillMs;
             LastClassifyMs = classifyMs;
-            LastStripMs = (float)((t4 - t3) * toMs);
-            LastRecomputeMs = (float)((t4 - t0) * toMs);
+            LastStripMs = (float)SkiFrameCost.TicksMs(t4 - t3);
+            LastRecomputeMs = (float)SkiFrameCost.TicksMs(t4 - t0);
             if (LastRecomputeMs > PeakRecomputeMs)
                 PeakRecomputeMs = LastRecomputeMs;
 
@@ -1360,7 +1359,7 @@ namespace SkiResortMod.Systems
         {
             long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
             VerifyNodesLast = nodes;
-            LastVerifyMs = (float)((t1 - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+            LastVerifyMs = (float)SkiFrameCost.TicksMs(t1 - t0);
             if (LastVerifyMs > PeakVerifyMs)
                 PeakVerifyMs = LastVerifyMs;
         }
@@ -1608,7 +1607,7 @@ namespace SkiResortMod.Systems
             m_DrawHandle = handle;
             long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
             StripsDrawn = count;
-            LastDrawMs = (t1 - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            LastDrawMs = SkiFrameCost.TicksMs(t1 - t0);
             if (!s_FirstDrawDone)
             {
                 // The first Draw of the PROCESS pays the one-time Mono JIT of Schedule<StripDrawJob> (PrewarmJit warms only the reflection

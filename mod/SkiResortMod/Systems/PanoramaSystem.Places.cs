@@ -180,7 +180,7 @@ namespace SkiResortMod.Systems
                 }
                 m_PlaceScans++;
                 if (m_PlaceScans == 1 || SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
-                    LogPlacesCost(n / PanoramaPlaces.PlaceStride, Ms(seenAt - m_PlaceSchedAt), Ms(System.Diagnostics.Stopwatch.GetTimestamp() - seenAt), frame);
+                    LogPlacesCost(n / PanoramaPlaces.PlaceStride, SkiFrameCost.TicksMs(seenAt - m_PlaceSchedAt), SkiFrameCost.Ms(seenAt), frame);
             }
             if (!m_PlaceRequested || (long)frame - m_PlaceAlive > PlacesAliveFrames)
                 return;
@@ -224,7 +224,7 @@ namespace SkiResortMod.Systems
             Dependency = job;
             m_PlaceHandle = job;
             m_PlaceInFlight = true;
-            m_PlaceSchedMs = Ms(System.Diagnostics.Stopwatch.GetTimestamp() - m_PlaceSchedAt);
+            m_PlaceSchedMs = SkiFrameCost.Ms(m_PlaceSchedAt);
         }
 
         /// <summary>The places scan's [cost] line (see the header): the first scan of a load always, later ones with Measurement diagnostics.</summary>

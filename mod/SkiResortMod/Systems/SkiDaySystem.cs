@@ -313,7 +313,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_StepAt.Length; i++)
             {
                 long at = m_StepAt[i] >= prev ? m_StepAt[i] : prev;   // a step the pass skipped (an early return) counts 0
-                m_CostMaxSteps[i] = (at - prev) * 1000.0 / Stopwatch.Frequency;
+                m_CostMaxSteps[i] = SkiFrameCost.TicksMs(at - prev);
                 prev = at;
             }
         }
@@ -1405,7 +1405,7 @@ namespace SkiResortMod.Systems
                 double jobsMs = Schedule(work, timed);   // 8.
 
                 long tEnd = Stopwatch.GetTimestamp();
-                double ms = (tEnd - t0) * 1000.0 / Stopwatch.Frequency;
+                double ms = SkiFrameCost.TicksMs(tEnd - t0);
                 m_StepAt[5] = tEnd;
                 RecordCost(ms, work, timed, jobsMs, t0);     // 9.
                 FlushLogs(all: false);
@@ -3719,7 +3719,7 @@ namespace SkiResortMod.Systems
                 m_Behavior.GetCarReserveQueue(out JobHandle reserveInputs);
                 reserveInputs.Complete();
                 tJobs = Stopwatch.GetTimestamp();
-                m_CostWaitMs = (tJobs - tWait) * 1000.0 / Stopwatch.Frequency;
+                m_CostWaitMs = SkiFrameCost.TicksMs(tJobs - tWait);
             }
 
             JobHandle all = Dependency;

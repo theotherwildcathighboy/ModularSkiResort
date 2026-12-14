@@ -127,8 +127,8 @@ namespace SkiResortMod.Systems
         private bool m_TightBoxes;
 
         private ProxyAction m_Toggle;
-        private bool m_Game, m_Armed, m_Disabled, m_ErrorLogged, m_SlowLogged, m_KeyProbeLogged;
-        private int m_KeyProbe = -1;
+        private HotkeyState m_State;   // armed in a game, the key's liveness probe, the fail latch of the whole overlay
+        private bool m_SlowLogged;
         private bool m_WasOn;
 
         // Rebuild key: the cursor, the tile generation, the heat-map grid, the scheme.
@@ -196,9 +196,9 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             CompleteDraw();
-            m_Game = mode == GameMode.Game;
-            m_Disabled = m_ErrorLogged = m_SlowLogged = m_KeyProbeLogged = false;
-            m_Armed = false;
+            bool game = mode == GameMode.Game;
+            m_State.Reset();
+            m_SlowLogged = false;
             m_Tiles.Clear();
             m_FillCount = m_CurveCount = 0;
             m_Gen++;   // a build still running for the old world is dropped when it lands
@@ -218,11 +218,10 @@ namespace SkiResortMod.Systems
                 m_Toggle = null;
             }
             if (m_Toggle != null)
-                m_Toggle.shouldBeEnabled = m_Game;
-            if (!m_Game)
+                m_Toggle.shouldBeEnabled = game;
+            if (!game)
                 return;
-            m_Armed = true;
-            m_KeyProbe = 120;
+            m_State.Arm();
             m_WasOn = IsOn;
             SkiLog.Armed("SlopeOverlay", $"SlopeOverlay: ARMED — option ShowSlopeOverlay {(m_WasOn ? "ON" : "off")}; the ground within {Tuning.RadiusM:F0} m of the " +
                          $"cursor in the run colors (SkiSlopeClassifier.CellValue, {SkiSlopeOverlayTiles.TileCells}x{SkiSlopeOverlayTiles.TileCells}-cell tiles, " +
@@ -247,11 +246,11 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The armed toggle action for SkiSlopeOverlayKeySystem, null when not in a game.</summary>
-        internal ProxyAction ToggleAction => m_Armed && !m_Disabled ? m_Toggle : null;
+        internal ProxyAction ToggleAction => m_State.Armed && !m_State.Disabled ? m_Toggle : null;
 
         protected override void OnUpdate()
         {
-            if (m_Disabled || !m_Game || !m_Armed)
+            if (m_State.Disabled || !m_State.Armed)
                 return;
             try
             {
@@ -293,24 +292,18 @@ namespace SkiResortMod.Systems
             }
             catch (Exception e)
             {
-                m_Disabled = true;
                 Visible = false;
                 m_FillCount = m_CurveCount = 0;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(SkiSlopeOverlaySystem)} EXCEPTION — the slope overlay is off until the next game load:\n{e}");
-                }
+                m_State.Fail($"!!! {nameof(SkiSlopeOverlaySystem)} EXCEPTION — the slope overlay is off until the next game load:\n{e}");
             }
         }
 
         private void Keys()
         {
             // isSet: the action has a key (ProxyBinding.cs:600). The action is unbound by default, and an unbound action is no conflict.
-            if (m_KeyProbe > 0 && --m_KeyProbe == 0 && m_Toggle != null && m_Toggle.isSet && !m_Toggle.enabled && !m_KeyProbeLogged)
+            if (m_State.ProbeDue() && m_Toggle != null && m_Toggle.isSet && !m_Toggle.enabled)
             {
-                m_KeyProbeLogged = true;
-                Mod.Log.Warn($"SlopeOverlay [keys]: {SkiResortSettings.ActToggleSlopeOverlay} is not live 120 frames after the load (probable key " +
+                Mod.Log.Warn($"SlopeOverlay [keys]: {SkiResortSettings.ActToggleSlopeOverlay} is not live {Hotkeys.ProbeDelayFrames} frames after the load (probable key " +
                              "conflict with a vanilla action, InputConflictResolution.cs:138-198) — rebind it; the hub chip still works");
             }
             bool toggle = m_RequestToggle;

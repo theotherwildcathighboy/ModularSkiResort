@@ -862,9 +862,8 @@ namespace SkiResortMod.Systems
         private void EndBurst()
         {
             m_BurstOn = false;
-            double toMs = 1000.0 / Stopwatch.Frequency;
             Mod.Log.Info($"Props [cost] placer: {m_BurstRuns} run(s) planned, {m_BurstCreated} created, {m_BurstDeleted} deleted, {m_BurstKept} kept over " +
-                         $"{m_BurstFrames} frame(s): {m_BurstTicks * toMs:F2} ms total, {m_BurstMaxTicks * toMs:F2} ms in the worst frame " +
+                         $"{m_BurstFrames} frame(s): {SkiFrameCost.TicksMs(m_BurstTicks):F2} ms total, {SkiFrameCost.TicksMs(m_BurstMaxTicks):F2} ms in the worst frame " +
                          $"(budget {MaxOpsPerFrame} objects per frame)");
             LogCensus();
         }

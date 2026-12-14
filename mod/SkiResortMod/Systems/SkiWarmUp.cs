@@ -231,7 +231,7 @@ namespace SkiResortMod.Systems
                 {
                     Item it = queue.Dequeue();
                     if (result.Compiled >= options.MaxMethods ||
-                        (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency > options.MaxMs)
+                        SkiFrameCost.Ms(t0) > options.MaxMs)
                     {
                         result.Capped += queue.Count + 1;
                         break;
@@ -310,7 +310,7 @@ namespace SkiResortMod.Systems
             {
                 result.Stopped = $"{e.GetType().Name}: {e.Message}";
             }
-            result.Ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            result.Ms = SkiFrameCost.Ms(t0);
             return result;
         }
 

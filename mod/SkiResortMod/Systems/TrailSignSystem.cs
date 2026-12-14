@@ -611,9 +611,8 @@ namespace SkiResortMod.Systems
         private void EndBurst()
         {
             m_BurstOn = false;
-            double toMs = 1000.0 / Stopwatch.Frequency;
             Mod.Log.Info($"TrailSigns [cost]: {m_BurstCreated} stood, {m_BurstDeleted} removed, {m_BurstSkipped} skipped (prefab not loaded) over " +
-                         $"{m_BurstFrames} frame(s): {m_BurstTicks * toMs:F2} ms total, {m_BurstMaxTicks * toMs:F2} ms in the worst frame; " +
+                         $"{m_BurstFrames} frame(s): {SkiFrameCost.TicksMs(m_BurstTicks):F2} ms total, {SkiFrameCost.TicksMs(m_BurstMaxTicks):F2} ms in the worst frame; " +
                          $"{StandingCount} standing ({GantryCount} gantr(ies), {BoardCount} board(s))");
             m_BurstCreated = m_BurstDeleted = m_BurstSkipped = m_BurstFrames = 0;
             m_BurstTicks = m_BurstMaxTicks = 0;

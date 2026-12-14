@@ -1,7 +1,7 @@
 // The Resort Planner's plan sheet: the proposed lifts of the last published plan, with their build state. It outlives the run build and the planner tool.
 // A new published plan replaces it, an explicit clear and a load empty it. Session only: nothing is saved. Owner: ResortLiftBuildSystem (it loads the rows from the planner tool, the build queue writes the
 // states). Readers: the build queue, the plan marks outside the planner, and the hub through Rows and Revision.
-// Pure file: System, System.Collections.Generic, System.Globalization, Unity.Mathematics, the shared pure EntityRef and the pure LiftCensus
+// Pure file: System, System.Collections.Generic, System.Globalization, Unity.Mathematics, the shared pure EntityRef and SkiLog, the pure LiftCensus
 // rows (the hand-built match). tests/LiftBatch SheetTests links it.
 // Engine notes: EngineNotes/StationPlaceToolSystem.md (Plan sheet)
 
@@ -363,9 +363,7 @@ namespace SkiResortMod.Systems
         public static string RowText(Row r) => string.Format(CultureInfo.InvariantCulture,
             "#{0} {1} key {2:X8} type {3} {4} {5}{6}{16}; bottom ({7:F0}, {8:F0}, {9:F0}) top ({10:F0}, {11:F0}, {12:F0}); cost {13}; stations {14} / {15}",
             r.Order, r.Name, r.Key, r.TypeIndex, r.On ? "on" : "off", r.State, r.ReasonKey != null ? " (" + r.ReasonKey + ")" : string.Empty,
-            r.Bottom.x, r.Bottom.y, r.Bottom.z, r.Top.x, r.Top.y, r.Top.z, r.Cost, Ref(r.BaseStation), Ref(r.TopStation),
+            r.Bottom.x, r.Bottom.y, r.Bottom.z, r.Top.x, r.Top.y, r.Top.z, r.Cost, SkiLog.Ent(r.BaseStation), SkiLog.Ent(r.TopStation),
             r.OverLimitTowers > 0 ? " [OverLimitTowers=" + r.OverLimitTowers + "]" : string.Empty);
-
-        private static string Ref(EntityRef e) => e.IsNull ? "-" : e.Index + ":" + e.Version;
     }
 }

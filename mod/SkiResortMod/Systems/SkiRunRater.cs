@@ -4,7 +4,7 @@
 // ShoelaceArea returns double because SkiSlopeClassifier.StepMultiple takes double (a float would move m at a budget boundary).
 // Parity: tests/SlopeBatch links this file and proves Rate bit-identical to the direct Plan, fill, Classify calls. Bit equality
 // between CoreCLR and the game's Mono is unverified (as for the classifier).
-// Pure file: `using System;` and `using Unity.Mathematics;` only (the tests/SlopeBatch rule). Stopwatch by full name (net48 and net8).
+// Pure file: `using System;` and `using Unity.Mathematics;` only (the tests/SlopeBatch rule); its timers use the pure SkiFrameCost.Ms.cs.
 // No allocation except FillHeights' growth of a too-small Heights array.
 
 using System;
@@ -230,10 +230,9 @@ namespace SkiResortMod.Systems
             long t3 = System.Diagnostics.Stopwatch.GetTimestamp();
             detail.Status = status;
 
-            double toMs = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-            detail.PlanMs = (float)((t1 - t0) * toMs);
-            fillMs = (float)((t2 - t1) * toMs);
-            classifyMs = (float)((t3 - t2) * toMs);
+            detail.PlanMs = (float)SkiFrameCost.TicksMs(t1 - t0);
+            fillMs = (float)SkiFrameCost.TicksMs(t2 - t1);
+            classifyMs = (float)SkiFrameCost.TicksMs(t3 - t2);
             return ToRateStatus(detail.PlanStatus, status);
         }
 
