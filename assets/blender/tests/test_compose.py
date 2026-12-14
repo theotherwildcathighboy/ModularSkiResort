@@ -566,6 +566,23 @@ def fg8_hook_hash(M, me, table, specs, A=1024):
     return {"h": sha1_arrays(h), "fields": sha1_arrays(pm, pp), "maps": sha1_arrays(b, n, m, c)}
 
 
+def fg8_pack():
+    """FG8_PACK, or (it is a gitignored build output) a fresh FG8 review pack built by lift_tower.py in a child
+    process. TC1 only needs a real FG8 mesh: both modules run on the same one."""
+    if os.path.isfile(FG8_PACK):
+        return FG8_PACK
+    tmp = tempfile.mkdtemp(prefix="test_compose_fg8_")
+    review, gen = os.path.join(tmp, "review"), os.path.dirname(HERE)
+    cmd = [bpy.app.binary_path, "--background", "--factory-startup", "--python-exit-code", "1",
+           "--python", os.path.join(gen, "lift_tower.py"), "--", "--variant", "FG8", "--out", os.path.join(tmp, "O"),
+           "--atlas", "256", "--ao-samples", "4", "--no-validate", "--review", review]
+    r = subprocess.run(cmd, cwd=gen, capture_output=True, text=True, timeout=900)
+    print(f"  note {FG8_PACK} absent: built a fresh FG8 pack in {review} (exit {r.returncode})")
+    if r.returncode != 0:
+        print(r.stdout[-600:], r.stderr[-600:])
+    return os.path.join(review, os.path.basename(FG8_PACK))
+
+
 def test_tc1_defaults_identical():
     print("[TC1] defaults byte-identical to the round-L module")
     R = load_reference_compose()
@@ -583,8 +600,9 @@ def test_tc1_defaults_identical():
         else:
             print(f"  note golden {k} = {ref[k]}")
     # the shipped tower hook on FG8 (review pack LOD0: part table + UVUnique)
-    check(os.path.isfile(FG8_PACK), f"FG8 review pack present ({FG8_PACK})")
-    with bpy.data.libraries.load(FG8_PACK, link=False) as (src, dst):
+    pack = fg8_pack()
+    check(os.path.isfile(pack), f"FG8 review pack present ({pack})")
+    with bpy.data.libraries.load(pack, link=False) as (src, dst):
         dst.objects = [nm for nm in src.objects if nm.endswith("_LOD0")]
     obs = [o for o in dst.objects if o is not None]
     check(len(obs) == 1, f"FG8 LOD0 object loaded ({[o.name for o in obs]})")

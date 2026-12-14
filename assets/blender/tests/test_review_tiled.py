@@ -28,6 +28,9 @@ closelook export of SkiPatrolHutCommercialLowW
 (assets/preview/fittings-closelook-2026-10-17/assets/W). The test uses temp copies only and writes
 nothing under assets/preview/review.
 
+The packs and the closelook export are gitignored build outputs. With none of the eight packs present, A SKIPS;
+with no closelook export, B1 / B2 / C SKIP (printed lines). B3 always runs. Some packs present = FAIL.
+
     blender --background --factory-startup --python-exit-code 1 --python tests\\test_review_tiled.py
 
 Exit 1 on any failure. One PASS line on success.
@@ -59,6 +62,7 @@ SRC_ROOT = os.path.join(cs2_review.REPO_ROOT, "assets", "preview", "fittings-clo
 SRC_NAME = "SkiPatrolHutCommercialLowW"
 
 FAILS = []
+SKIPS = []
 
 
 def check(cond, msg):
@@ -221,9 +225,29 @@ def generator_way(name, folder, out):
         bpy.data.batch_remove(new + meshes)
 
 
+def synthetic_writes(work):
+    """B3: a synthetic, NOT exported folder still writes an untextured pack (subobject tests)."""
+    out_b = os.path.join(work, "review_b")
+    syn = os.path.join(work, "syn", "SkiSynthTiledA")
+    os.makedirs(syn)
+    me = bpy.data.meshes.new("SkiSynthTiledA")
+    me.from_pydata([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [], [(0, 1, 2)])
+    ob = bpy.data.objects.new("SkiSynthTiledA", me)
+    try:
+        p = cs2_review.write_pack("SkiSynthTiledA", syn, {0: ob}, {}, manifest={}, out_dir=out_b,
+                                  meta={"kind": "prop"})
+        check(os.path.isfile(p), "B3: the synthetic (not exported) pack was not written")
+    except ValueError as exc:
+        check(False, f"B3: a synthetic, not exported folder raised: {exc}")
+    finally:
+        bpy.data.objects.remove(ob)
+        bpy.data.meshes.remove(me)
+
+
 def negatives_and_parity(work):
     src = os.path.join(SRC_ROOT, SRC_NAME)
-    if not check(os.path.isdir(src), f"source export missing: {src}"):
+    if not os.path.isdir(src):
+        SKIPS.append(f"B1 / B2 / C: no source export at {src}")
         return {}
     n = SRC_NAME
     res = {}
@@ -241,22 +265,6 @@ def negatives_and_parity(work):
     shutil.copytree(src, b2)
     expect_raise("far set without the sheet", lambda: cs2_review.write_folder_pack(b2, out_dir=out_b),
                  os.path.join(out_b, f"{n}.blend"))
-    # B3: a synthetic, NOT exported folder still writes an untextured pack (subobject tests)
-    syn = os.path.join(work, "syn", "SkiSynthTiledA")
-    os.makedirs(syn)
-    me = bpy.data.meshes.new("SkiSynthTiledA")
-    me.from_pydata([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [], [(0, 1, 2)])
-    ob = bpy.data.objects.new("SkiSynthTiledA", me)
-    try:
-        p = cs2_review.write_pack("SkiSynthTiledA", syn, {0: ob}, {}, manifest={}, out_dir=out_b,
-                                  meta={"kind": "prop"})
-        check(os.path.isfile(p), "B3: the synthetic (not exported) pack was not written")
-    except ValueError as exc:
-        check(False, f"B3: a synthetic, not exported folder raised: {exc}")
-    finally:
-        bpy.data.objects.remove(ob)
-        bpy.data.meshes.remove(me)
-
     # C: path parity. Folder copy with its sheet beside it (as lodge's --out root lays it out)
     root = os.path.join(work, "c", "W")
     shutil.copytree(src, os.path.join(root, n))
@@ -284,24 +292,35 @@ def negatives_and_parity(work):
 def main():
     t0 = time.perf_counter()
     rows = []
-    for name in W_PACKS:
-        r = check_pack(name)
-        if r:
-            rows.append(r)
-            print(f"[tiled-test] A {name}: {r['bytes']} bytes, {r['images']} images, {r['missing']} "
-                  f"missing; LOD0 {r.get('lod0')} on {r['sheet']} {r['A']} px; LOD1/2 far set "
-                  f"{r['Af']} px; Win subs {r['win']}; from {r['pack_from']} {r['source']}")
-    bases = {r["name"]: sha1(r["sheet_base"]) for r in rows if os.path.isfile(r["sheet_base"])}
-    check(len(bases) == len(W_PACKS) and len(set(bases.values())) == 1,
-          f"staged sheet BaseColors differ / missing: {bases}")
+    # the packs and the closelook export are gitignored build outputs: none present = SKIP, some = FAIL
+    if any(os.path.isfile(os.path.join(REVIEW_DIR, f"{n}.blend")) for n in W_PACKS):
+        for name in W_PACKS:
+            r = check_pack(name)
+            if r:
+                rows.append(r)
+                print(f"[tiled-test] A {name}: {r['bytes']} bytes, {r['images']} images, {r['missing']} "
+                      f"missing; LOD0 {r.get('lod0')} on {r['sheet']} {r['A']} px; LOD1/2 far set "
+                      f"{r['Af']} px; Win subs {r['win']}; from {r['pack_from']} {r['source']}")
+        bases = {r["name"]: sha1(r["sheet_base"]) for r in rows if os.path.isfile(r["sheet_base"])}
+        check(len(bases) == len(W_PACKS) and len(set(bases.values())) == 1,
+              f"staged sheet BaseColors differ / missing: {bases}")
+    else:
+        SKIPS.append(f"A: none of the {len(W_PACKS)} W review packs is in {REVIEW_DIR}")
     work = tempfile.mkdtemp(prefix="t63tiled_")
     try:
+        synthetic_writes(work)
         negatives_and_parity(work)
     finally:
         shutil.rmtree(work, ignore_errors=True)
+    for s in SKIPS:
+        print(f"[tiled-test] SKIP {s} (gitignored inputs; rebuild them to run this part)")
     if FAILS:
         print(f"[tiled-test] {len(FAILS)} FAIL(s)")
         sys.exit(1)
+    if SKIPS:
+        print(f"[tiled-test] PASS with {len(SKIPS)} part(s) SKIPPED: B3 synthetic folder writes "
+              f"({time.perf_counter() - t0:.1f} s)")
+        return
     print(f"[tiled-test] PASS: 8 tiled W packs textured (sheet LOD0 / far-set LOD1-2, "
           f"{sum(r['images'] for r in rows)} images, 0 missing); no-map folders raise; generator and "
           f"folder paths agree ({time.perf_counter() - t0:.1f} s)")
