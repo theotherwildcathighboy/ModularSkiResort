@@ -4,17 +4,19 @@
  * and the pager keeps "never a scrollbar" at every window size. It has no Close button: the view tiles and the History button leave it.
  * The ledger day rolls at 05:00 (C# SkiResortDayRules), so at night the card shows the ski day that just ended.
  * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, lifts$, runs$, skiDay$, liftRiders$, lodgeSeats$, convert$ (the
- * closed-season note, hubRules.closedSeasonLine: the old runs waiting for the conversion, a closed winter, the fall, the summer).
+ * closed-season note, hubRules.closedSeasonLine: the old runs waiting for the conversion, a closed winter, the fall, the summer) and
+ * problems$ (the empty Events line is calm only while the band shows nothing, hubRules.noEventsWord).
  * Engine notes: EngineNotes/TodayCard.tsx.md
  */
 import { useMemo } from "react";
 import { useValue } from "cs2/api";
 import { LocalizedEntityName, Unit, useLocalization } from "cs2/l10n";
-import { SKI_DAY_EVENT, convert$, entityId, isNullEntity, liftRiders$, lifts$, lodgeSeats$, resortLive$, resorts$, runs$, sameEntity, selectedResort$, skiDay$ } from "../bindings";
+import { SKI_DAY_EVENT, convert$, entityId, isNullEntity, liftRiders$, lifts$, lodgeSeats$, problems$, resortLive$, resorts$, runs$, sameEntity, selectedResort$, skiDay$ } from "../bindings";
 import type { LiftRow, LodgeSeatRow, ResortLive, RunRow, SkiDayArea, SkiDayEvent } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { DANGER_WORDS, closedLiftIds, closedSeasonLine, convertWaiting, dangerTone, groomTonight, liftsTile, lineLongerThanRide, liftsWithoutRiders, nightLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, rodeToday, runningLiftIds, skiDayOf, sweepLine, todayAvailable, todayClock, todayEvents, todayLifts, todayStoppedNoPower, todayNewSnowCm, todaySummer, seasonOpenMonth } from "./hubRules";
+import type { LiftReason } from "./hubRules";
+import { DANGER_WORDS, DAY_SAMPLE_MIN_RIDES, bandRowsOf, bandRowsShown, liftReasons, liftsIdleNow, noEventsWord, closedLiftIds, closedSeasonLine, convertWaiting, dangerTone, groomTonight, liftsTile, lineLongerThanRide, liftsWithoutRiders, nightLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, rodeToday, runningLiftIds, skiDayOf, sweepLine, todayAvailable, todayClock, todayEvents, todayLifts, todayStoppedNoPower, todayNewSnowCm, todaySummer, seasonOpenMonth } from "./hubRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, twelveHour, useUnits } from "./parts";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
@@ -75,7 +77,15 @@ function EventText({ e, lifts, runs, t, translate }: {
       : <LocText entry={HUB_FMT.todayEventAvalancheHurt} args={{ NAME: trail(), N: numArg(e.count, Unit.Integer) }} />;
     case SKI_DAY_EVENT.LiftDebris: return <LocText entry={HUB_FMT.todayEventLiftDebris} args={{ NAME: lift() }} />;
     case SKI_DAY_EVENT.StormStop: return <LocText entry={HUB_FMT.todayEventStormStop} args={{ NAME: lift() }} />;
-    case SKI_DAY_EVENT.StormOver: return <LocText entry={HUB_FMT.todayEventStormOver} args={{ NAME: lift() }} />;
+    // count = the storm level left: above 0 the storm still holds the weaker lifts ("storm easing"), 0 = over
+    case SKI_DAY_EVENT.StormOver: return e.count > 0 ? <LocText entry={HUB_FMT.todayEventStormEasing} args={{ NAME: lift() }} />
+      : <LocText entry={HUB_FMT.todayEventStormOver} args={{ NAME: lift() }} />;
+    // a lift held past the custody hold let its riders off (count = the riders)
+    case SKI_DAY_EVENT.RidersReleased: return e.count === 1 ? <LocText entry={HUB_FMT.todayEventRidersReleasedOne} args={{ NAME: lift() }} />
+      : <LocText entry={HUB_FMT.todayEventRidersReleased} args={{ NAME: lift(), N: numArg(e.count, Unit.Integer) }} />;
+    // the evening sweep began (count = the open trails to sweep); its end is the PatrolSweep line
+    case SKI_DAY_EVENT.PatrolSweepStart: return e.count === 1 ? <>{t(HUB_LOC.todayEventSweepStartOne)}</>
+      : <LocText entry={HUB_FMT.todayEventSweepStart} args={{ N: numArg(e.count, Unit.Integer) }} />;
     case SKI_DAY_EVENT.BuildingsLost: return e.count === 1
       ? <LocText entry={HUB_FMT.todayEventBuildingsLostOne} args={{ NAME: trail() }} />
       : <LocText entry={HUB_FMT.todayEventBuildingsLost} args={{ NAME: trail(), N: numArg(e.count, Unit.Integer) }} />;
@@ -100,6 +110,34 @@ function EventText({ e, lifts, runs, t, translate }: {
   }
 }
 
+/** One reason of the Lifts row ("3 storm hold"), a <LocText> the row's own text takes as an argument. */
+function reasonPart(kind: LiftReason, n: number): JSX.Element {
+  const N = { N: numArg(n, Unit.Integer) };
+  switch (kind) {
+    case "storm": return <LocText entry={HUB_FMT.todayReasonStorm} args={N} />;
+    case "noPower": return <LocText entry={HUB_FMT.todayReasonNoPower} args={N} />;
+    case "debris": return <LocText entry={HUB_FMT.todayReasonDebris} args={N} />;
+    case "stopped": return <LocText entry={HUB_FMT.todayReasonStopped} args={N} />;
+    case "closed": return <LocText entry={HUB_FMT.todayReasonClosed} args={N} />;
+    default: return <LocText entry={HUB_FMT.todayReasonOther} args={N} />;
+  }
+}
+
+/** The Lifts row while some lifts run and some do not: "2 of 7 running · 3 storm hold · 2 no power" (hubRules.liftReasons), ONE text
+ *  node per branch; each reason is an argument. */
+function LiftsRunningText({ r }: { r: ReturnType<typeof liftReasons> }): JSX.Element {
+  const RUN = numArg(r.running, Unit.Integer), ALL = numArg(r.counted, Unit.Integer);
+  const p = r.parts;
+  switch (p.length) {
+    case 0: return <LocText entry={HUB_FMT.todayLiftsRunning} args={{ RUN, ALL }} />;
+    case 1: return <LocText entry={HUB_FMT.todayLiftsRunningOne} args={{ RUN, ALL, A: reasonPart(p[0].kind, p[0].n) }} />;
+    case 2: return <LocText entry={HUB_FMT.todayLiftsRunningTwo} args={{ RUN, ALL, A: reasonPart(p[0].kind, p[0].n), B: reasonPart(p[1].kind, p[1].n) }} />;
+    default: return <LocText entry={HUB_FMT.todayLiftsRunningThree} args={{
+      RUN, ALL, A: reasonPart(p[0].kind, p[0].n), B: reasonPart(p[1].kind, p[1].n), C: reasonPart(p[2].kind, p[2].n),
+    }} />;
+  }
+}
+
 /** The day ledger rows: the counts, with yesterday's number and the since-load note in each tooltip. */
 function DayRows({ a, l, lifts, lodges, twelve, t }: {
   a: SkiDayArea | null; l: ResortLive | null; lifts: readonly LiftRow[]; lodges: readonly LodgeSeatRow[]; twelve: boolean; t: Translate;
@@ -108,8 +146,11 @@ function DayRows({ a, l, lifts, lodges, twelve, t }: {
   const since = !!a && a.sinceLoad && t(HUB_LOC.skiersNoteSinceLoad);
   const yesterday = (v: number | undefined): JSX.Element | false =>
     !!y && typeof v === "number" && <LocText key="y" entry={HUB_FMT.todayYesterday} args={{ N: numArg(v, Unit.Integer) }} />;
-  const busiest = a ? liftName(lifts, a.busiestLift) : null;
-  const lined = a ? liftName(lifts, a.lineLift) : null;
+  // the busiest lift and the longest line need a few rides first: from one or two rides they named a lift at random
+  const sample = !!a && a.rides >= DAY_SAMPLE_MIN_RIDES;
+  const busiest = a && sample ? liftName(lifts, a.busiestLift) : null;
+  const lined = a && sample ? liftName(lifts, a.lineLift) : null;
+  const fewTip = !!a && !sample ? <LocText entry={HUB_FMT.todayTipFewRides} args={{ N: numArg(DAY_SAMPLE_MIN_RIDES, Unit.Integer) }} /> : undefined;
   // The busiest lodge by its Lodge seats row (name rules of that fold); a lodge gone or not listed reads no tip.
   const lodgeRow = a && a.lunches > 0 ? lodges.find((r) => sameEntity(r.lodge, a.busiestLodge)) : undefined;
   const danger = dangerShown(l);   // -1 = the Mountain hazards switch is off, or nothing here can slide
@@ -145,13 +186,13 @@ function DayRows({ a, l, lifts, lodges, twelve, t }: {
       )}
       <InfoLine label={t(HUB_LOC.todayBusiest)}
         value={<div className={styles.todayName}>{busiest ?? DASH}</div>}
-        tip={busiest && a ? <LocText entry={HUB_FMT.todayBusiestTip} args={{ NAME: busiest, N: numArg(a.busiestRides, Unit.Integer) }} /> : undefined} />
+        tip={busiest && a ? <LocText entry={HUB_FMT.todayBusiestTip} args={{ NAME: busiest, N: numArg(a.busiestRides, Unit.Integer) }} /> : fewTip} />
       <InfoLine label={t(HUB_LOC.todayLine)}
         value={<div className={styles.todayName}>{a && a.lineN > 0 ? lined ?? DASH : DASH}</div>}
         tip={lined && a && a.lineN > 0 ? <TipLines lines={[
           <LocText key="l" entry={HUB_FMT.todayLineTip} args={{ N: numArg(a.lineN, Unit.Integer), TIME: clockText(a.lineMinute, twelve) ?? DASH }} />,
           lineLong && t(HUB_LOC.liftWaitLongTip),
-        ]} /> : undefined} />
+        ]} /> : fewTip} />
       {danger >= 0 && (
         <InfoLine label={t(HUB_LOC.todayDanger)} tip={t(HUB_LOC.todayTipDanger)}
           value={<div className={cx(dangerTone(danger) === "warn" && styles.warnText)}>{t(HUB_LOC[DANGER_WORDS[danger]])}</div>} />
@@ -183,6 +224,7 @@ export function TodayCard(): JSX.Element {
   const day = useValue(skiDay$);
   const seatRows = useValue(lodgeSeats$);
   const riders = useValue(liftRiders$);
+  const problems = useValue(problems$);
   const waiting = convertWaiting(useValue(convert$));   // the old runs wait for the conversion (the closed-season note)
 
   const cur = currentResort(resortEntries(resorts), selected);
@@ -214,6 +256,12 @@ export function TodayCard(): JSX.Element {
   const noPower = todayStoppedNoPower(lifts);
   // "All open" beside a lift that gets no skiers carries the count (hubRules.liftsWithoutRiders, the band's LiftNoRiders)
   const noRiders = liftsNow.kind === "all" ? liftsWithoutRiders(riders && riders.ready ? riders.lifts : null, runningLiftIds(lifts, closedIds)) : 0;
+  // some run, some do not: "2 of 7 running · 3 storm hold · 2 no power", each reason named (never "3 closed · no power: 2", which read as nested)
+  const reasons = liftReasons(lifts, riders && riders.ready ? riders.lifts : null);
+  // the band's rows as StatusBlock shows them (a lift idle for the night or the season does not list its power): the empty Events line is
+  // calm only while the band and the lifts show nothing wrong
+  const bandNow = bandRowsShown(bandRowsOf(problems, sign), liftsIdleNow(lifts, nightIds, summer));
+  const emptyWord = noEventsWord(reasons, bandNow.length > 0);
   let liftsValue: JSX.Element | string;
   switch (liftsNow.kind) {
     case "all": liftsValue = noRiders > 0
@@ -230,23 +278,13 @@ export function TodayCard(): JSX.Element {
         : noPower ? <LocText entry={HUB_FMT.todayNightNoPower} args={n} /> : <LocText entry={HUB_FMT.todayNightStopped} args={n} />;
       break;
     }
-    case "stopped": {
-      const n = { N: numArg(liftsNow.n, Unit.Integer) };
-      liftsValue = noPower ? <LocText entry={HUB_FMT.todayNoPower} args={n} /> : <LocText entry={HUB_FMT.todayStopped} args={n} />;
-      break;
-    }
-    case "closedSome": liftsValue = <LocText entry={HUB_FMT.todayClosedSome} args={{ N: numArg(liftsNow.n, Unit.Integer) }} />; break;
-    case "closedStopped": {
-      const nm = { N: numArg(liftsNow.closed, Unit.Integer), M: numArg(liftsNow.stopped, Unit.Integer) };
-      liftsValue = noPower ? <LocText entry={HUB_FMT.todayClosedNoPower} args={nm} /> : <LocText entry={HUB_FMT.todayClosedStopped} args={nm} />;
-      break;
-    }
+    case "stopped": case "closedSome": case "closedStopped": liftsValue = <LiftsRunningText r={reasons} />; break;
     default: liftsValue = DASH;
   }
-  // The clock row says what the time is (the rows' own rule, hubRules.todayClock): the posted last ride while a lift runs, "Last ride"
+  // The clock row says what the time is (the rows' own rule, hubRules.todayClock): the posted closing time while a lift runs, "Last ride"
   // once none runs after rides today, "Lifts open" before any ride; a past "Last ride" beside Running at noon read as yesterday's.
-  // one word for the last chair across the hub and the boards: "Last ride" while the lifts run too
-  const clockLabel = clock && clock.kind === "open" ? HUB_LOC.todayLiftsOpen : HUB_LOC.todayLastRide;
+  // while a lift runs the row reads "Lifts open until" ("Last ride 19:00" at 11:39 read as past); "Last ride" once none runs, as the boards
+  const clockLabel = clock && clock.kind === "open" ? HUB_LOC.todayLiftsOpen : clock && clock.kind === "close" ? HUB_LOC.todayRunsUntil : HUB_LOC.todayLastRide;
   const clockTip = !clock ? undefined : clock.kind === "close" ? t(HUB_LOC.todayTipLiftsClose)
     : clock.kind === "open" ? t(HUB_LOC.todayTipLiftsOpen) : t(HUB_LOC.todayTipLastRide);
   // "4 of 4" named its noun: of the trails the groomers can groom (natural trails and bowls are not groomed)
@@ -306,7 +344,8 @@ export function TodayCard(): JSX.Element {
       <InfoLine header label={t(HUB_LOC.todayEvents)} />
       {/* the events are the ledger's: with no ledger row they read a dash, never "Nothing unusual today." */}
       {!a && <div className={styles.todayEvent}><div className={styles.todayEventDim}>{DASH}</div></div>}
-      {!!a && events.rows.length === 0 && <div className={styles.todayEvent}><div className={styles.todayEventDim}>{t(HUB_LOC.todayNoEvents)}</div></div>}
+      {!!a && events.rows.length === 0 && <div className={styles.todayEvent}><div className={styles.todayEventDim}>
+        {t(emptyWord === "calm" ? HUB_LOC.todayNoEvents : HUB_LOC.todayNoEventsYet)}</div></div>}
       {events.rows.map((e, i) => {
         const local = e.kind === SKI_DAY_EVENT.LocalUp;
         // The facts behind the injury, road and sweep lines (what happens next, never a promise)

@@ -48,6 +48,9 @@ export interface FooterInfo {
   followName: string | null;
   /* collapsible: the build half may close (the ok panel). The mismatch panel's footer is always open. */
   collapsible?: boolean;
+  /* A family the build half turns to when this value arrives, while it has tiles (the conversion card: Trails, the family the old runs
+     become). A family click after that works as always. */
+  family?: BuildFamily;
   /* The ok panel's non-core state: the dock's tools, the tool tiles, the key hints and the view toggles. Absent on the mismatch panel. */
   dock?: DockInfo;
 }
@@ -208,6 +211,10 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
     const nf = familyOfNext(info.next, has);
     if (nf) buildShown$.update(nf);
   }, [info.next]);
+  // The family the panel asks for (the conversion card's Trails) once, when it arrives (a family click after that works as always)
+  useEffect(() => {
+    if (info.family && has.has(info.family) && buildShown$.value !== info.family) buildShown$.update(info.family);
+  }, [info.family, !!info.family && has.has(info.family)]);
   // The view pager re-fits on a new footer shape (HubPanel): open / closed only, every open state has one height.
   const shape = open ? "1" : "0";
   useEffect(() => { if (footerShape$.value !== shape) footerShape$.update(shape); }, [shape]);
@@ -415,7 +422,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
 }
 
 /* The ok panel's footer. It computes FooterInfo from the non-CORE bindings (panel file). */
-export function OkFooter(): JSX.Element {
+export function OkFooter({ family }: { family?: BuildFamily }): JSX.Element {
   const t = useT();
   const resorts = useValue(resorts$);
   const selected = useValue(selectedResort$);
@@ -455,6 +462,7 @@ export function OkFooter(): JSX.Element {
     next: nextVariant(hasSign, unlinked, l),
     followName: noticeOn && shown ? (unlinked ? t(HUB_LOC.unlinkedEntry) : shown.name) : null,
     collapsible: true,
+    family,
     dock: {
       draw, keys, glade, quick, liftLine, catDelete: !!catDelete, skiWay: !!skiWay, slope: !!slope, eu,
       mergeTile: hasSign, mergeOverlay,   // the Lodges family's Merge tile

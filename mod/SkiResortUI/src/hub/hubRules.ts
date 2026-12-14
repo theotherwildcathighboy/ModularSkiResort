@@ -254,23 +254,28 @@ export function gainShown(ifFixed: number, attraction: number | null): boolean {
   return ifFixed > 0 && (attraction === null || attraction < 0 || ifFixed > attraction);
 }
 
-/** The names of a folded row as one list. It reads "Lift 3, 4, 5" when every name is one shared prefix plus a number (the default
- *  names). Otherwise it joins the names ("Meadow Quad, Lift 4"). An empty name reads "–". */
+/** The names of a folded row as one list, each name whole as the Lifts list shows it ("Lift 6, Lift 7", "Meadow Quad, Lift 4"): "Lift 6,
+ *  7" read as one lift and a number. An empty name reads "–". */
 export function liftNameList(names: readonly string[]): string {
   const clean = names.map((n) => (n && n.trim() !== "" ? n.trim() : "–"));
   if (clean.length === 0) return "–";
-  const re = /^(.*\D)(\d+)$/;
-  const first = re.exec(clean[0]);
-  if (first && clean.length >= 2) {
-    const nums: string[] = [];
-    for (const n of clean) {
-      const m = re.exec(n);
-      if (!m || m[1] !== first[1]) { nums.length = 0; break; }
-      nums.push(m[2]);
-    }
-    if (nums.length === clean.length) return first[1] + nums.join(", ");
-  }
   return clean.join(", ");
+}
+
+/** The band rows the band shows: a LiftNoPower row of a lift that would not run now anyway is left out (`idleIds`, entityId of its
+ *  base station: closed for the night, or every lift but a tram in the closed season, liftsIdleNow). Power matters when it opens; until
+ *  then the row stood on every page all summer. Every other row stays. */
+export function bandRowsShown(rows: readonly ProblemRow[], idleIds: ReadonlySet<string>): ProblemRow[] {
+  if (idleIds.size === 0) return rows.slice();
+  return rows.filter((p) => !(p.code === PROBLEM.LiftNoPower && idleIds.has(entityId(p.subject))));
+}
+
+/** The base stations (entityId) of the lifts that would not run now whatever their power: closed for the night (nightIds), and in the
+ *  closed season (todaySummer) every lift but a tram (only a tram runs in summer, for sightseeing). */
+export function liftsIdleNow(lifts: readonly LiftRow[], nightIds: ReadonlySet<string>, closedSeason: boolean): Set<string> {
+  const s = new Set<string>(nightIds);
+  if (closedSeason) for (const l of lifts) if (l && l.type !== "tram") s.add(entityId(l.entity));
+  return s;
 }
 
 
@@ -2715,6 +2720,63 @@ export function todayLifts(lifts: readonly LiftRow[], closedIds: ReadonlySet<str
 /** No lift of the area runs now (todayLifts night or closed). The status line then never says "Open". */
 export function noLiftRuns(s: TodayLifts): boolean {
   return s.kind === "night" || s.kind === "closed";
+}
+
+/** Why a counted lift does not run, as the Today card's Lifts row names it. storm, debris (a slide's debris or a ruined station), no
+ *  power, stopped (a missing section, chairs stopped), closed (the player's Close, no open trail, avalanche control, the night). "other"
+ *  sums the kinds past the row's third. */
+export type LiftReason = "storm" | "noPower" | "debris" | "stopped" | "closed" | "other";
+export interface LiftReasons { running: number; counted: number; parts: { kind: LiftReason; n: number }[] }
+
+/** The Today card's Busiest lift and Longest line need this many rides in the area today: from one or two rides they named a lift at
+ *  random. Under it they read the dash. */
+export const DAY_SAMPLE_MIN_RIDES = 10;
+
+/** The row's order of the reasons: the ones the player can see or fix first. */
+const LIFT_REASON_ORDER: readonly LiftReason[] = ["storm", "noPower", "debris", "stopped", "closed"];
+/** The row names at most this many reasons ("2 of 7 running · 3 storm hold · 2 no power"); a fourth and a fifth fold into "other". */
+export const LIFT_REASONS_SHOWN = 3;
+
+/** The Today card's Lifts row: running of counted (unfinished lifts do not count, as todayLifts) and each reason for the rest, by
+ *  LIFT_REASON_ORDER. `counts`: the liftRiders rows of the same area (closedWhy, the player's Close), null while not ready (every
+ *  complete Running lift then runs). */
+export function liftReasons(lifts: readonly LiftRow[],
+  counts: ReadonlyArray<{ entity: Entity; closed: boolean; closedWhy: number } | null | undefined> | null | undefined): LiftReasons {
+  const why = new Map<string, { closed: boolean; closedWhy: number }>();
+  for (const c of counts ?? []) if (c) why.set(entityId(c.entity), c);
+  const n: Record<string, number> = { storm: 0, noPower: 0, debris: 0, stopped: 0, closed: 0 };
+  let counted = 0, running = 0;
+  for (const l of lifts) {
+    if (!l || l.status === LIFT_STATUS.Unfinished) continue;
+    counted++;
+    const c = why.get(entityId(l.entity));
+    if (l.status === LIFT_STATUS.NoPower) n.noPower++;
+    else if (l.status === LIFT_STATUS.SectionMissing || l.status === LIFT_STATUS.ChairsStopped) n.stopped++;
+    else if (c && c.closedWhy === LIFT_CLOSED_WHY.Storm) n.storm++;
+    else if (c && (c.closedWhy === LIFT_CLOSED_WHY.Debris || c.closedWhy === LIFT_CLOSED_WHY.Destroyed)) n.debris++;
+    else if (l.status === LIFT_STATUS.Closed || (c && (c.closed || c.closedWhy > LIFT_CLOSED_WHY.None))) n.closed++;
+    else running++;
+  }
+  const all = LIFT_REASON_ORDER.filter((k) => n[k] > 0).map((k) => ({ kind: k, n: n[k] }));
+  if (all.length <= LIFT_REASONS_SHOWN) return { running, counted, parts: all };
+  const kept = all.slice(0, LIFT_REASONS_SHOWN - 1);
+  kept.push({ kind: "other", n: all.slice(LIFT_REASONS_SHOWN - 1).reduce((s, p) => s + p.n, 0) });
+  return { running, counted, parts: kept };
+}
+
+/** Some lifts run and some are out for a fault or the weather (storm, debris, no power, stopped): the status line reads "Limited" in
+ *  the warning color, never the calm "Open". A lift the player closed, or one waiting for snow or the morning control, is no fault. */
+export function liftsLimited(r: LiftReasons, s: TodayLifts): boolean {
+  if (noLiftRuns(s) || r.running <= 0) return false;
+  return r.parts.some((p) => p.kind === "storm" || p.kind === "noPower" || p.kind === "debris" || p.kind === "stopped" || p.kind === "other");
+}
+
+/** The empty Events list's words. "calm" ("Nothing unusual today.") only while nothing is wrong now. With a lift out for any reason but
+ *  a plain close (liftReasons), or a band row of severity 2 (`bandSevere`), "none" ("No events listed yet."): the calm line stood under a
+ *  "no power" band while riders hung on a stopped chair. */
+export function noEventsWord(r: LiftReasons, bandSevere: boolean): "calm" | "none" {
+  if (bandSevere) return "none";
+  return r.parts.some((p) => p.kind !== "closed") ? "none" : "calm";
 }
 
 /** the stopped lifts of todayLifts all have no power (LIFT_STATUS.NoPower), so the Today card says the Lifts list's own

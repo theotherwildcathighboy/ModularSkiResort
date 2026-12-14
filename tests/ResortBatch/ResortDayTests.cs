@@ -8,7 +8,7 @@
 //   RD-7  the skier cap: past SkierSetCap the count stops and Capped says so; a roll clears it
 //   RD-8  the event ring: newest first, EventsMax kept, the rest counted; a roll clears it
 //   RD-9  the debounce: the first look sets the state, a flicker shorter than the hold is nothing, a held flip counts once and dates back
-//   RD-10 the event tests: NoPower in lift hours after an hour's run, the lift hours (night close), LocalUp, powder
+//   RD-10 the event tests: NoPower in lift hours after an hour's run (a loaded lift ran), the lift hours, LocalUp, powder, DangerStep
 //   RD-11 the missing line: the level with the largest share of skiers without a trail of their level (min skiers, min share, ties low)
 //   RD-12 rides: per lift, the busiest (ties: lower key), the longest wait and its minute, the last boarding; the vertical ignores junk
 //   RD-13 time helpers: HourOf, MinuteOf, MinuteAt across midnight, HoursIntoDay of NaN; the entity key round trip; HasLevelTrail
@@ -169,6 +169,20 @@ namespace ResortBatch
             C(R.DangerEvent(1, 2, true) && R.DangerEvent(3, 1, true), D, "a move up or down in lift hours is an event");
             C(!R.DangerEvent(2, 2, true) && !R.DangerEvent(-1, 2, true) && !R.DangerEvent(2, -1, true), D, "no move, or a level not known: none");
             C(!R.DangerEvent(1, 3, false), D, "outside lift hours: none (read at the next pass in lift hours)");
+            // the danger watch runs each pass with its own hold; the event is dated to when the row first showed the new word
+            int seen = -1, pend = -1;
+            long dSince = 0, dh = H(R.DangerHoldHours);
+            C(!R.DangerStep(ref seen, ref pend, ref dSince, 2, true, 100) && seen == 2 && pend == -1, D, "the first read sets the level, no event");
+            C(!R.DangerStep(ref seen, ref pend, ref dSince, -1, true, 200) && seen == 2, D, "a level not known changes nothing");
+            C(!R.DangerStep(ref seen, ref pend, ref dSince, 3, true, 1000) && pend == 3 && dSince == 1000, D, "a move starts pending");
+            C(!R.DangerStep(ref seen, ref pend, ref dSince, 2, true, 1500) && pend == -1 && seen == 2, D, "back before the hold: nothing");
+            C(!R.DangerStep(ref seen, ref pend, ref dSince, 3, true, 2000) && !R.DangerStep(ref seen, ref pend, ref dSince, 3, true, 2000 + dh - 1), D,
+              "held one frame short: nothing");
+            C(R.DangerStep(ref seen, ref pend, ref dSince, 3, true, 2000 + dh) && seen == 3 && dSince == 2000 && pend == -1, D,
+              "held the full hold: one event, dated to the frame the new word first showed");
+            C(!R.DangerStep(ref seen, ref pend, ref dSince, 3, true, 2000 + 3 * dh), D, "the same level again: no second event");
+            C(!R.DangerStep(ref seen, ref pend, ref dSince, 1, false, 90000) && seen == 3 && pend == -1, D, "a night move waits (lift hours only)");
+            C(dh == 2731, D, "the danger hold: a quarter hour = 2,731 frames");
         }
 
         // RD-15
@@ -258,6 +272,8 @@ namespace ResortBatch
             C(a.Groomed == 4 && a.NewSnowCm == 12, W, "snapshots (groomed, new snow) survive the roll until the next hourly pass");
             C((byte)SkiDayEventKind.NoPower == 1 && (byte)SkiDayEventKind.Powder == 5 && (byte)SkiDayEventKind.LocalUp == 9, W,
               "the kind numbers are the contract's (never renumber)");
+            C((byte)SkiDayEventKind.DangerChange == 21 && (byte)SkiDayEventKind.RidersReleased == 22 && (byte)SkiDayEventKind.PatrolSweepStart == 23, W,
+              "RidersReleased 22 and PatrolSweepStart 23 append after DangerChange 21");
         }
 
         // RD-9
@@ -265,7 +281,7 @@ namespace ResortBatch
         {
             const string W = "dayledger/RD-9 debounce";
             long hold = H(R.PowerHoldHours);
-            C(hold == 5461, W, "half an hour = 5,461 frames");
+            C(hold == 546, W, "three minutes = 546 frames, over the lift's own 512-frame flicker guard (LiftServedRule.PowerBackHoldFrames)");
             var d = default(SkiDebounced);
             C(!R.Step(ref d, true, 1000, hold) && d.Known && d.State && d.StateSince == 1000, W, "the first look sets the state, no flip");
             C(!R.Step(ref d, false, 2000, hold) && d.Pending && d.State, W, "a flip starts pending");
@@ -281,6 +297,12 @@ namespace ResortBatch
             const string W = "dayledger/RD-10 event tests";
             C(R.NoPowerEvent(true, H(1.0)) && !R.NoPowerEvent(true, H(1.0) - 1) && !R.NoPowerEvent(false, H(5.0)), W,
               "NoPower: in lift hours, after at least an hour's run");
+            // a lift of the loaded save counts as having run (a cut 4 minutes after a load is the day's event); a new lift runs from now
+            C(R.FirstSeenSince(100000, true) == 100000 - H(R.PowerRanHours) && R.FirstSeenSince(100000, false) == 100000, W,
+              "a lift seen at the load ran PowerRanHours before it; one built later from its first look");
+            long load = 500000, cut = load + H(4.0 / 60.0);
+            C(R.NoPowerEvent(true, cut - R.FirstSeenSince(load, true)) && !R.NoPowerEvent(true, cut - R.FirstSeenSince(load, false)), W,
+              "a power cut 4 minutes after the load is an event for a lift of the save, not for one just built");
             C(!R.InLiftHours(8.99, false) && R.InLiftHours(9.0, false) && R.InLiftHours(16.49, false) && !R.InLiftHours(16.5, false), W,
               "the lift hours are 09:00 to 16:30");
             C(R.InLiftHours(20.0, true) && !R.InLiftHours(21.0, true), W, "an open night run keeps them until 21:00");

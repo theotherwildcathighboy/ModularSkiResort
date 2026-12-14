@@ -84,7 +84,7 @@ a03-attraction-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; f
 a03-attraction-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a03-attraction-1080 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a03-attraction-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a03-attraction-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a03-attraction-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a03-attraction-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a03-attraction-1080 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -115,10 +115,11 @@ a03-attraction-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" |
 a03-attraction-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a03-attraction-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a03-attraction-1080 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a03-attraction-1080 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText stableValue statusText valueLead
+a03-attraction-1080 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
 a03-attraction-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a03-attraction-1080 | font | 22 | h-panel-close
-a03-attraction-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn statusText tileValue
+a03-attraction-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a03-attraction-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a03-attraction-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a03-attraction-1080 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a03-attraction-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel infoOp markSlot mergeTierFee pickerLabel tileCaption valueLead
@@ -130,7 +131,7 @@ a03-attraction-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; f
 a03-attraction-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a03-attraction-2160 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a03-attraction-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a03-attraction-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a03-attraction-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a03-attraction-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a03-attraction-2160 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -161,10 +162,11 @@ a03-attraction-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" |
 a03-attraction-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a03-attraction-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a03-attraction-2160 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a03-attraction-2160 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText stableValue statusText valueLead
+a03-attraction-2160 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
 a03-attraction-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a03-attraction-2160 | font | 22 | h-panel-close
-a03-attraction-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn statusText tileValue
+a03-attraction-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a03-attraction-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a03-attraction-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a03-attraction-2160 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a03-attraction-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel infoOp markSlot mergeTierFee pickerLabel tileCaption valueLead
@@ -176,7 +178,7 @@ a04-attraction-fold0-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 
 a04-attraction-fold0-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a04-attraction-fold0-1080 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a04-attraction-fold0-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a04-attraction-fold0-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a04-attraction-fold0-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a04-attraction-fold0-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a04-attraction-fold0-1080 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -207,10 +209,11 @@ a04-attraction-fold0-1080 | control | h-btn.actionButton.mergeAction.fitText "Me
 a04-attraction-fold0-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a04-attraction-fold0-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a04-attraction-fold0-1080 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a04-attraction-fold0-1080 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText stableValue statusText valueLead
+a04-attraction-fold0-1080 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
 a04-attraction-fold0-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a04-attraction-fold0-1080 | font | 22 | h-panel-close
-a04-attraction-fold0-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn statusText tileValue
+a04-attraction-fold0-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a04-attraction-fold0-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a04-attraction-fold0-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a04-attraction-fold0-1080 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a04-attraction-fold0-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel infoOp markSlot mergeTierFee pickerLabel tileCaption valueLead
@@ -222,7 +225,7 @@ a04-attraction-fold0-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 
 a04-attraction-fold0-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a04-attraction-fold0-2160 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a04-attraction-fold0-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a04-attraction-fold0-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a04-attraction-fold0-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a04-attraction-fold0-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a04-attraction-fold0-2160 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -253,10 +256,11 @@ a04-attraction-fold0-2160 | control | h-btn.actionButton.mergeAction.fitText "Me
 a04-attraction-fold0-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a04-attraction-fold0-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a04-attraction-fold0-2160 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a04-attraction-fold0-2160 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText stableValue statusText valueLead
+a04-attraction-fold0-2160 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
 a04-attraction-fold0-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a04-attraction-fold0-2160 | font | 22 | h-panel-close
-a04-attraction-fold0-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn statusText tileValue
+a04-attraction-fold0-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a04-attraction-fold0-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a04-attraction-fold0-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a04-attraction-fold0-2160 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a04-attraction-fold0-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel infoOp markSlot mergeTierFee pickerLabel tileCaption valueLead
@@ -268,7 +272,7 @@ a05-attraction-fold1-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 
 a05-attraction-fold1-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a05-attraction-fold1-1080 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a05-attraction-fold1-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a05-attraction-fold1-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a05-attraction-fold1-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a05-attraction-fold1-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a05-attraction-fold1-1080 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -298,10 +302,11 @@ a05-attraction-fold1-1080 | control | h-btn.actionButton.mergeAction.fitText "Me
 a05-attraction-fold1-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a05-attraction-fold1-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a05-attraction-fold1-1080 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a05-attraction-fold1-1080 | font | 14 | infoLabel infoOp infoValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText
+a05-attraction-fold1-1080 | font | 14 | infoLabel infoOp infoValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
 a05-attraction-fold1-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a05-attraction-fold1-1080 | font | 22 | h-panel-close
-a05-attraction-fold1-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn statusText tileValue
+a05-attraction-fold1-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a05-attraction-fold1-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a05-attraction-fold1-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a05-attraction-fold1-1080 | color | rgb(75, 195, 241) | busCardTitle pagerLabel.pagerLabelNext problemMoreButton
 a05-attraction-fold1-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel infoOp mergeTierFee pickerLabel tileCaption
@@ -313,7 +318,7 @@ a05-attraction-fold1-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 
 a05-attraction-fold1-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a05-attraction-fold1-2160 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a05-attraction-fold1-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a05-attraction-fold1-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a05-attraction-fold1-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a05-attraction-fold1-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a05-attraction-fold1-2160 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -343,10 +348,11 @@ a05-attraction-fold1-2160 | control | h-btn.actionButton.mergeAction.fitText "Me
 a05-attraction-fold1-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a05-attraction-fold1-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a05-attraction-fold1-2160 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a05-attraction-fold1-2160 | font | 14 | infoLabel infoOp infoValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText
+a05-attraction-fold1-2160 | font | 14 | infoLabel infoOp infoValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
 a05-attraction-fold1-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a05-attraction-fold1-2160 | font | 22 | h-panel-close
-a05-attraction-fold1-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn statusText tileValue
+a05-attraction-fold1-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a05-attraction-fold1-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a05-attraction-fold1-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a05-attraction-fold1-2160 | color | rgb(75, 195, 241) | busCardTitle pagerLabel.pagerLabelNext problemMoreButton
 a05-attraction-fold1-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel infoOp mergeTierFee pickerLabel tileCaption
@@ -358,7 +364,7 @@ a06-attraction-fold2-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 
 a06-attraction-fold2-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a06-attraction-fold2-1080 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a06-attraction-fold2-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a06-attraction-fold2-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a06-attraction-fold2-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a06-attraction-fold2-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a06-attraction-fold2-1080 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -389,10 +395,11 @@ a06-attraction-fold2-1080 | control | h-btn.actionButton.mergeAction.fitText "Me
 a06-attraction-fold2-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a06-attraction-fold2-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a06-attraction-fold2-1080 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a06-attraction-fold2-1080 | font | 14 | infoLabel infoOp infoValue markSlot pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText
+a06-attraction-fold2-1080 | font | 14 | infoLabel infoOp infoValue markSlot pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
 a06-attraction-fold2-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a06-attraction-fold2-1080 | font | 22 | h-panel-close
-a06-attraction-fold2-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn statusText tileValue
+a06-attraction-fold2-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a06-attraction-fold2-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a06-attraction-fold2-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a06-attraction-fold2-1080 | color | rgb(75, 195, 241) | busCardTitle pagerLabel.pagerLabelNext problemMoreButton
 a06-attraction-fold2-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel infoOp markSlot mergeTierFee pickerLabel tileCaption
@@ -404,7 +411,7 @@ a06-attraction-fold2-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 
 a06-attraction-fold2-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a06-attraction-fold2-2160 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a06-attraction-fold2-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a06-attraction-fold2-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a06-attraction-fold2-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a06-attraction-fold2-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a06-attraction-fold2-2160 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -435,10 +442,11 @@ a06-attraction-fold2-2160 | control | h-btn.actionButton.mergeAction.fitText "Me
 a06-attraction-fold2-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a06-attraction-fold2-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a06-attraction-fold2-2160 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a06-attraction-fold2-2160 | font | 14 | infoLabel infoOp infoValue markSlot pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText
+a06-attraction-fold2-2160 | font | 14 | infoLabel infoOp infoValue markSlot pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
 a06-attraction-fold2-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a06-attraction-fold2-2160 | font | 22 | h-panel-close
-a06-attraction-fold2-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn statusText tileValue
+a06-attraction-fold2-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a06-attraction-fold2-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a06-attraction-fold2-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a06-attraction-fold2-2160 | color | rgb(75, 195, 241) | busCardTitle pagerLabel.pagerLabelNext problemMoreButton
 a06-attraction-fold2-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel infoOp markSlot mergeTierFee pickerLabel tileCaption
@@ -450,7 +458,7 @@ a07-runs-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; font=16
 a07-runs-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-1080 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a07-runs-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a07-runs-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a07-runs-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -498,11 +506,12 @@ a07-runs-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26;
 a07-runs-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a07-runs-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a07-runs-1080 | font | 12 | buildLeadText buildTileLabel colLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap liftMarkSlot mergeTierFee pickerLabel pisteToggle.h-selected statusHint.statusHintOn tileCaption toggleLegendWord
-a07-runs-1080 | font | 14 | infoLabel infoValue problemMoreButton problemText rowName stableValue statusText
+a07-runs-1080 | font | 14 | infoLabel infoValue problemMoreButton problemText rowName stableValue statusText.statusHintWarn
 a07-runs-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a07-runs-1080 | font | 22 | h-panel-close
 a07-runs-1080 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
-a07-runs-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue
+a07-runs-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn tileValue
+a07-runs-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a07-runs-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a07-runs-1080 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a07-runs-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText colLabel div dockChip.dockChipNext dockLabel famLabel infoLabel liftMarkSlot mergeTierFee pickerLabel rowName stableValue tileCaption toggleLegendWord
@@ -514,7 +523,7 @@ a07-runs-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; font=16
 a07-runs-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-2160 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a07-runs-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a07-runs-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a07-runs-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -562,11 +571,12 @@ a07-runs-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26;
 a07-runs-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a07-runs-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a07-runs-2160 | font | 12 | buildLeadText buildTileLabel colLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap liftMarkSlot mergeTierFee pickerLabel pisteToggle.h-selected statusHint.statusHintOn tileCaption toggleLegendWord
-a07-runs-2160 | font | 14 | infoLabel infoValue problemMoreButton problemText rowName stableValue statusText
+a07-runs-2160 | font | 14 | infoLabel infoValue problemMoreButton problemText rowName stableValue statusText.statusHintWarn
 a07-runs-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a07-runs-2160 | font | 22 | h-panel-close
 a07-runs-2160 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
-a07-runs-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue
+a07-runs-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn tileValue
+a07-runs-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a07-runs-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a07-runs-2160 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a07-runs-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText colLabel div dockChip.dockChipNext dockLabel famLabel infoLabel liftMarkSlot mergeTierFee pickerLabel rowName stableValue tileCaption toggleLegendWord
@@ -578,7 +588,7 @@ a08-lifts-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; font=1
 a08-lifts-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08-lifts-1080 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08-lifts-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08-lifts-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a08-lifts-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a08-lifts-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08-lifts-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08-lifts-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -611,11 +621,11 @@ a08-lifts-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26
 a08-lifts-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a08-lifts-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a08-lifts-1080 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap liftLastRide liftLine2Main mergeTierFee pickerLabel stableValue statusHint.statusHintOn tileCaption
-a08-lifts-1080 | font | 14 | infoLabel infoValue problemMoreButton problemText rowName stableValue statusText
+a08-lifts-1080 | font | 14 | infoLabel infoValue problemMoreButton problemText rowName stableValue statusText.statusHintWarn
 a08-lifts-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a08-lifts-1080 | font | 22 | h-panel-close
-a08-lifts-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel problemText rowName span stableValue statusHint.statusHintOn statusText tileValue
-a08-lifts-1080 | color | rgb(255, 203, 0) | stableValue
+a08-lifts-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel problemText rowName span stableValue statusHint.statusHintOn tileValue
+a08-lifts-1080 | color | rgb(255, 203, 0) | stableValue statusText.statusHintWarn
 a08-lifts-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a08-lifts-1080 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a08-lifts-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel liftLastRide liftLine2Main mergeTierFee pickerLabel stableValue tileCaption
@@ -627,7 +637,7 @@ a08-lifts-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; font=1
 a08-lifts-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08-lifts-2160 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08-lifts-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08-lifts-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a08-lifts-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a08-lifts-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08-lifts-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08-lifts-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -660,11 +670,11 @@ a08-lifts-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26
 a08-lifts-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a08-lifts-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08-lifts-2160 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap liftLastRide liftLine2Main mergeTierFee pickerLabel stableValue statusHint.statusHintOn tileCaption
-a08-lifts-2160 | font | 14 | infoLabel infoValue problemMoreButton problemText rowName stableValue statusText
+a08-lifts-2160 | font | 14 | infoLabel infoValue problemMoreButton problemText rowName stableValue statusText.statusHintWarn
 a08-lifts-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a08-lifts-2160 | font | 22 | h-panel-close
-a08-lifts-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel problemText rowName span stableValue statusHint.statusHintOn statusText tileValue
-a08-lifts-2160 | color | rgb(255, 203, 0) | stableValue
+a08-lifts-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel problemText rowName span stableValue statusHint.statusHintOn tileValue
+a08-lifts-2160 | color | rgb(255, 203, 0) | stableValue statusText.statusHintWarn
 a08-lifts-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a08-lifts-2160 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a08-lifts-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel liftLastRide liftLine2Main mergeTierFee pickerLabel stableValue tileCaption
@@ -676,7 +686,7 @@ a08b-buildings-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; f
 a08b-buildings-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08b-buildings-1080 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08b-buildings-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a08b-buildings-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a08b-buildings-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08b-buildings-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -713,10 +723,11 @@ a08b-buildings-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" |
 a08b-buildings-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a08b-buildings-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a08b-buildings-1080 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
-a08b-buildings-1080 | font | 14 | infoLabel infoValue lodgeNameLabel problemMoreButton problemText stableValue statusText
+a08b-buildings-1080 | font | 14 | infoLabel infoValue lodgeNameLabel problemMoreButton problemText stableValue statusText.statusHintWarn
 a08b-buildings-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a08b-buildings-1080 | font | 22 | h-panel-close
-a08b-buildings-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn statusText tileValue
+a08b-buildings-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
+a08b-buildings-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a08b-buildings-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a08b-buildings-1080 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a08b-buildings-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel lodgeNameLabel mergeTierFee pickerLabel stableValue tileCaption
@@ -728,7 +739,7 @@ a08b-buildings-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; f
 a08b-buildings-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08b-buildings-2160 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08b-buildings-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a08b-buildings-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a08b-buildings-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08b-buildings-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -765,10 +776,11 @@ a08b-buildings-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" |
 a08b-buildings-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a08b-buildings-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08b-buildings-2160 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
-a08b-buildings-2160 | font | 14 | infoLabel infoValue lodgeNameLabel problemMoreButton problemText stableValue statusText
+a08b-buildings-2160 | font | 14 | infoLabel infoValue lodgeNameLabel problemMoreButton problemText stableValue statusText.statusHintWarn
 a08b-buildings-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a08b-buildings-2160 | font | 22 | h-panel-close
-a08b-buildings-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn statusText tileValue
+a08b-buildings-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
+a08b-buildings-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a08b-buildings-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a08b-buildings-2160 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a08b-buildings-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel lodgeNameLabel mergeTierFee pickerLabel stableValue tileCaption
@@ -780,7 +792,7 @@ a08c-buildings-folds-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 
 a08c-buildings-folds-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08c-buildings-folds-1080 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08c-buildings-folds-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a08c-buildings-folds-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a08c-buildings-folds-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08c-buildings-folds-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -814,10 +826,11 @@ a08c-buildings-folds-1080 | control | h-btn.actionButton.mergeAction.fitText "Me
 a08c-buildings-folds-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a08c-buildings-folds-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a08c-buildings-folds-1080 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
-a08c-buildings-folds-1080 | font | 14 | infoLabel infoLabel.seatName infoValue lodgeNameLabel pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText
+a08c-buildings-folds-1080 | font | 14 | infoLabel infoLabel.seatName infoValue lodgeNameLabel pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
 a08c-buildings-folds-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a08c-buildings-folds-1080 | font | 22 | h-panel-close
-a08c-buildings-folds-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn statusText tileValue
+a08c-buildings-folds-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
+a08c-buildings-folds-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a08c-buildings-folds-1080 | color | rgb(255, 255, 255) | stableValue
 a08c-buildings-folds-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a08c-buildings-folds-1080 | color | rgb(75, 195, 241) | busCardTitle pagerLabel.pagerLabelNext problemMoreButton
@@ -830,7 +843,7 @@ a08c-buildings-folds-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 
 a08c-buildings-folds-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08c-buildings-folds-2160 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08c-buildings-folds-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a08c-buildings-folds-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a08c-buildings-folds-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08c-buildings-folds-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -864,10 +877,11 @@ a08c-buildings-folds-2160 | control | h-btn.actionButton.mergeAction.fitText "Me
 a08c-buildings-folds-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a08c-buildings-folds-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08c-buildings-folds-2160 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
-a08c-buildings-folds-2160 | font | 14 | infoLabel infoLabel.seatName infoValue lodgeNameLabel pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText
+a08c-buildings-folds-2160 | font | 14 | infoLabel infoLabel.seatName infoValue lodgeNameLabel pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
 a08c-buildings-folds-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a08c-buildings-folds-2160 | font | 22 | h-panel-close
-a08c-buildings-folds-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn statusText tileValue
+a08c-buildings-folds-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
+a08c-buildings-folds-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a08c-buildings-folds-2160 | color | rgb(255, 255, 255) | stableValue
 a08c-buildings-folds-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a08c-buildings-folds-2160 | color | rgb(75, 195, 241) | busCardTitle pagerLabel.pagerLabelNext problemMoreButton
@@ -880,7 +894,7 @@ a09-guests-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; font=
 a09-guests-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a09-guests-1080 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a09-guests-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a09-guests-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a09-guests-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a09-guests-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -892,7 +906,7 @@ a09-guests-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2
 a09-guests-1080 | control | infoLine.foldRow.infoHeader "At the lodges" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | infoLine.foldRow.infoHeader "Ski-day trips" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | infoLine.foldRow.infoHeader "Skiers today1,342" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-1080 | control | infoLine.foldRow.infoHeader "Residents on skis3,870" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a09-guests-1080 | control | infoLine.foldRow.infoHeader "City residents who ski3,870" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | infoLine.foldRow.infoHeader "Lift tickets" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a09-guests-1080 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
@@ -912,10 +926,11 @@ a09-guests-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=2
 a09-guests-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a09-guests-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a09-guests-1080 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
-a09-guests-1080 | font | 14 | infoLabel infoLabelText infoValue problemMoreButton problemText stableValue statusText
+a09-guests-1080 | font | 14 | infoLabel infoLabelText infoValue problemMoreButton problemText stableValue statusText.statusHintWarn
 a09-guests-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a09-guests-1080 | font | 22 | h-panel-close
-a09-guests-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoLabelText infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn statusText tileValue
+a09-guests-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoLabelText infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
+a09-guests-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a09-guests-1080 | color | rgb(255, 255, 255) | stableValue
 a09-guests-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a09-guests-1080 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
@@ -928,7 +943,7 @@ a09-guests-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; font=
 a09-guests-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a09-guests-2160 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a09-guests-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a09-guests-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a09-guests-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a09-guests-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -940,7 +955,7 @@ a09-guests-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2
 a09-guests-2160 | control | infoLine.foldRow.infoHeader "At the lodges" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | infoLine.foldRow.infoHeader "Ski-day trips" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | infoLine.foldRow.infoHeader "Skiers today1,342" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-2160 | control | infoLine.foldRow.infoHeader "Residents on skis3,870" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a09-guests-2160 | control | infoLine.foldRow.infoHeader "City residents who ski3,870" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | infoLine.foldRow.infoHeader "Lift tickets" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a09-guests-2160 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
@@ -960,10 +975,11 @@ a09-guests-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=2
 a09-guests-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a09-guests-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a09-guests-2160 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
-a09-guests-2160 | font | 14 | infoLabel infoLabelText infoValue problemMoreButton problemText stableValue statusText
+a09-guests-2160 | font | 14 | infoLabel infoLabelText infoValue problemMoreButton problemText stableValue statusText.statusHintWarn
 a09-guests-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a09-guests-2160 | font | 22 | h-panel-close
-a09-guests-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoLabelText infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn statusText tileValue
+a09-guests-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoLabelText infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
+a09-guests-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a09-guests-2160 | color | rgb(255, 255, 255) | stableValue
 a09-guests-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a09-guests-2160 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
@@ -976,7 +992,7 @@ a10-finances-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; fon
 a10-finances-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a10-finances-1080 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a10-finances-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a10-finances-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a10-finances-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a10-finances-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a10-finances-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1006,10 +1022,11 @@ a10-finances-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h
 a10-finances-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a10-finances-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a10-finances-1080 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
-a10-finances-1080 | font | 14 | infoLabel infoLabelText infoValue problemMoreButton problemText stableValue statusText
+a10-finances-1080 | font | 14 | infoLabel infoLabelText infoValue problemMoreButton problemText stableValue statusText.statusHintWarn
 a10-finances-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue
 a10-finances-1080 | font | 22 | h-panel-close
-a10-finances-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoLabelText infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn statusText tileValue
+a10-finances-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoLabelText infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
+a10-finances-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a10-finances-1080 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a10-finances-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel mergeTierFee pickerLabel tileCaption
 a10-finances-2160 | control | h-iconbtn.headerButton | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
@@ -1020,7 +1037,7 @@ a10-finances-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; fon
 a10-finances-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a10-finances-2160 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a10-finances-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a10-finances-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a10-finances-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a10-finances-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a10-finances-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1050,10 +1067,11 @@ a10-finances-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h
 a10-finances-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a10-finances-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a10-finances-2160 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
-a10-finances-2160 | font | 14 | infoLabel infoLabelText infoValue problemMoreButton problemText stableValue statusText
+a10-finances-2160 | font | 14 | infoLabel infoLabelText infoValue problemMoreButton problemText stableValue statusText.statusHintWarn
 a10-finances-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue
 a10-finances-2160 | font | 22 | h-panel-close
-a10-finances-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoLabelText infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn statusText tileValue
+a10-finances-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoLabelText infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
+a10-finances-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a10-finances-2160 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a10-finances-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel mergeTierFee pickerLabel tileCaption
 a11-history-1080 | control | h-iconbtn.headerButton | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
@@ -1064,7 +1082,7 @@ a11-history-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; font
 a11-history-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a11-history-1080 | control | h-iconbtn.h-selected.headerButton.headerButtonOn | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(75, 195, 241); border=-
 a11-history-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a11-history-1080 | control | statusButton.buttonOn "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgb(75, 195, 241)
+a11-history-1080 | control | statusButton.buttonOn "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgb(75, 195, 241)
 a11-history-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a11-history-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a11-history-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1092,10 +1110,10 @@ a11-history-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=
 a11-history-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a11-history-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a11-history-1080 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
-a11-history-1080 | font | 14 | infoLabel infoValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText todayEventDim todayEventText todayName
+a11-history-1080 | font | 14 | infoLabel infoValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn todayEventDim todayEventText todayName
 a11-history-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a11-history-1080 | font | 22 | h-panel-close
-a11-history-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn statusText tileValue todayEventText todayName
+a11-history-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn statusText.statusHintWarn tileValue todayEventText todayName
 a11-history-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a11-history-1080 | color | rgb(75, 195, 241) | busCardTitle pagerLabel.pagerLabelNext problemMoreButton
 a11-history-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel mergeTierFee pickerLabel stableValue tileCaption todayEventDim
@@ -1107,7 +1125,7 @@ a11-history-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; font
 a11-history-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a11-history-2160 | control | h-iconbtn.h-selected.headerButton.headerButtonOn | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(75, 195, 241); border=-
 a11-history-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a11-history-2160 | control | statusButton.buttonOn "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgb(75, 195, 241)
+a11-history-2160 | control | statusButton.buttonOn "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgb(75, 195, 241)
 a11-history-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a11-history-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a11-history-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1135,10 +1153,10 @@ a11-history-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=
 a11-history-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a11-history-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a11-history-2160 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
-a11-history-2160 | font | 14 | infoLabel infoValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText todayEventDim todayEventText todayName
+a11-history-2160 | font | 14 | infoLabel infoValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn todayEventDim todayEventText todayName
 a11-history-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a11-history-2160 | font | 22 | h-panel-close
-a11-history-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn statusText tileValue todayEventText todayName
+a11-history-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn statusText.statusHintWarn tileValue todayEventText todayName
 a11-history-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a11-history-2160 | color | rgb(75, 195, 241) | busCardTitle pagerLabel.pagerLabelNext problemMoreButton
 a11-history-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel mergeTierFee pickerLabel stableValue tileCaption todayEventDim
@@ -1150,7 +1168,7 @@ a12-tab-lifts-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; fo
 a12-tab-lifts-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a12-tab-lifts-1080 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a12-tab-lifts-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a12-tab-lifts-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a12-tab-lifts-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a12-tab-lifts-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a12-tab-lifts-1080 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -1180,10 +1198,11 @@ a12-tab-lifts-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | 
 a12-tab-lifts-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a12-tab-lifts-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a12-tab-lifts-1080 | font | 12 | buildLeadText buildStep buildTileLabel div famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a12-tab-lifts-1080 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText statusText valueLead
+a12-tab-lifts-1080 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText statusText.statusHintWarn valueLead
 a12-tab-lifts-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a12-tab-lifts-1080 | font | 22 | h-panel-close
-a12-tab-lifts-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn statusText tileValue
+a12-tab-lifts-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn tileValue
+a12-tab-lifts-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a12-tab-lifts-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a12-tab-lifts-1080 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a12-tab-lifts-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText buildStep div famLabel infoLabel infoOp markSlot mergeTierFee pickerLabel tileCaption valueLead
@@ -1195,7 +1214,7 @@ a12-tab-lifts-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; fo
 a12-tab-lifts-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a12-tab-lifts-2160 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a12-tab-lifts-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a12-tab-lifts-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a12-tab-lifts-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a12-tab-lifts-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a12-tab-lifts-2160 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -1225,10 +1244,11 @@ a12-tab-lifts-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | 
 a12-tab-lifts-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a12-tab-lifts-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a12-tab-lifts-2160 | font | 12 | buildLeadText buildStep buildTileLabel div famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a12-tab-lifts-2160 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText statusText valueLead
+a12-tab-lifts-2160 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText statusText.statusHintWarn valueLead
 a12-tab-lifts-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a12-tab-lifts-2160 | font | 22 | h-panel-close
-a12-tab-lifts-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn statusText tileValue
+a12-tab-lifts-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn tileValue
+a12-tab-lifts-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a12-tab-lifts-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a12-tab-lifts-2160 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a12-tab-lifts-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText buildStep div famLabel infoLabel infoOp markSlot mergeTierFee pickerLabel tileCaption valueLead
@@ -1240,7 +1260,7 @@ a13-tab-runs-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; fon
 a13-tab-runs-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a13-tab-runs-1080 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a13-tab-runs-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a13-tab-runs-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a13-tab-runs-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a13-tab-runs-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a13-tab-runs-1080 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -1271,10 +1291,11 @@ a13-tab-runs-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h
 a13-tab-runs-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a13-tab-runs-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a13-tab-runs-1080 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a13-tab-runs-1080 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText stableValue statusText valueLead
+a13-tab-runs-1080 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
 a13-tab-runs-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a13-tab-runs-1080 | font | 22 | h-panel-close
-a13-tab-runs-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn statusText tileValue
+a13-tab-runs-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a13-tab-runs-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a13-tab-runs-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a13-tab-runs-1080 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a13-tab-runs-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel infoOp markSlot mergeTierFee pickerLabel tileCaption valueLead
@@ -1286,7 +1307,7 @@ a13-tab-runs-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; fon
 a13-tab-runs-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a13-tab-runs-2160 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a13-tab-runs-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a13-tab-runs-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a13-tab-runs-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a13-tab-runs-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a13-tab-runs-2160 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -1317,10 +1338,11 @@ a13-tab-runs-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h
 a13-tab-runs-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a13-tab-runs-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a13-tab-runs-2160 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a13-tab-runs-2160 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText stableValue statusText valueLead
+a13-tab-runs-2160 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
 a13-tab-runs-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a13-tab-runs-2160 | font | 22 | h-panel-close
-a13-tab-runs-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn statusText tileValue
+a13-tab-runs-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a13-tab-runs-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a13-tab-runs-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a13-tab-runs-2160 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a13-tab-runs-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel infoOp markSlot mergeTierFee pickerLabel tileCaption valueLead
@@ -1332,7 +1354,7 @@ a14-tab-buildings-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0
 a14-tab-buildings-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a14-tab-buildings-1080 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a14-tab-buildings-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a14-tab-buildings-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a14-tab-buildings-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a14-tab-buildings-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a14-tab-buildings-1080 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -1365,10 +1387,11 @@ a14-tab-buildings-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge
 a14-tab-buildings-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a14-tab-buildings-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a14-tab-buildings-1080 | font | 12 | buildLeadText buildTileLabel div famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a14-tab-buildings-1080 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText statusText valueLead
+a14-tab-buildings-1080 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText statusText.statusHintWarn valueLead
 a14-tab-buildings-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a14-tab-buildings-1080 | font | 22 | h-panel-close
-a14-tab-buildings-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn statusText tileValue
+a14-tab-buildings-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn tileValue
+a14-tab-buildings-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a14-tab-buildings-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a14-tab-buildings-1080 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a14-tab-buildings-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText div famLabel infoLabel infoOp markSlot mergeTierFee pickerLabel tileCaption valueLead
@@ -1380,7 +1403,7 @@ a14-tab-buildings-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0
 a14-tab-buildings-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a14-tab-buildings-2160 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a14-tab-buildings-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a14-tab-buildings-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a14-tab-buildings-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a14-tab-buildings-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a14-tab-buildings-2160 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -1413,10 +1436,11 @@ a14-tab-buildings-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge
 a14-tab-buildings-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a14-tab-buildings-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a14-tab-buildings-2160 | font | 12 | buildLeadText buildTileLabel div famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a14-tab-buildings-2160 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText statusText valueLead
+a14-tab-buildings-2160 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText statusText.statusHintWarn valueLead
 a14-tab-buildings-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a14-tab-buildings-2160 | font | 22 | h-panel-close
-a14-tab-buildings-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn statusText tileValue
+a14-tab-buildings-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn tileValue
+a14-tab-buildings-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a14-tab-buildings-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a14-tab-buildings-2160 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a14-tab-buildings-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText div famLabel infoLabel infoOp markSlot mergeTierFee pickerLabel tileCaption valueLead
@@ -1428,11 +1452,11 @@ a15-problems-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; fon
 a15-problems-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a15-problems-1080 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a15-problems-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a15-problems-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
-a15-problems-1080 | control | problemSlot.problemClickable "Unfinished: Lift 3, 4, 5" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a15-problems-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a15-problems-1080 | control | problemSlot.problemClickable "Unfinished: Lift 3, Lift 4, " | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-1080 | control | problemMoreButton.problemMoreOn "5 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(75, 195, 241); border=-
 a15-problems-1080 | control | popoverRow "Efficiency 62%: Lack of elec" | h=20.3; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a15-problems-1080 | control | popoverRow "No power: Lift 8, 9" | h=20.3; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a15-problems-1080 | control | popoverRow "No power: Lift 8, Lift 9" | h=20.3; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-1080 | control | popoverRow.problemDim "Trails without a lift: 4" | h=20.3; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-1080 | control | popoverRow.problemDim "No parking: Chalet and 1 mor" | h=20.3; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-1080 | control | popoverRow.problemDim "Lodge is far from the trails" | h=20.3; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
@@ -1463,10 +1487,11 @@ a15-problems-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h
 a15-problems-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a15-problems-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a15-problems-1080 | font | 12 | buildLeadText buildTileLabel famLabel mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a15-problems-1080 | font | 14 | infoLabel infoOp infoValue pagerLabel.pagerLabelNext problemMoreButton.problemMoreOn problemText statusText
+a15-problems-1080 | font | 14 | infoLabel infoOp infoValue pagerLabel.pagerLabelNext problemMoreButton.problemMoreOn problemText statusText.statusHintWarn
 a15-problems-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a15-problems-1080 | font | 22 | h-panel-close
-a15-problems-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn statusText tileValue
+a15-problems-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn tileValue
+a15-problems-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a15-problems-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a15-problems-1080 | color | rgb(75, 195, 241) | busCardTitle pagerLabel.pagerLabelNext problemMoreButton.problemMoreOn
 a15-problems-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText famLabel infoLabel infoOp mergeTierFee pickerLabel tileCaption
@@ -1478,11 +1503,11 @@ a15-problems-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; fon
 a15-problems-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a15-problems-2160 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a15-problems-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a15-problems-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
-a15-problems-2160 | control | problemSlot.problemClickable "Unfinished: Lift 3, 4, 5" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a15-problems-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a15-problems-2160 | control | problemSlot.problemClickable "Unfinished: Lift 3, Lift 4, " | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-2160 | control | problemMoreButton.problemMoreOn "5 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(75, 195, 241); border=-
 a15-problems-2160 | control | popoverRow "Efficiency 62%: Lack of elec" | h=20.3; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a15-problems-2160 | control | popoverRow "No power: Lift 8, 9" | h=20.3; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a15-problems-2160 | control | popoverRow "No power: Lift 8, Lift 9" | h=20.3; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-2160 | control | popoverRow.problemDim "Trails without a lift: 4" | h=20.3; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-2160 | control | popoverRow.problemDim "No parking: Chalet and 1 mor" | h=20.3; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-2160 | control | popoverRow.problemDim "Lodge is far from the trails" | h=20.3; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
@@ -1513,10 +1538,11 @@ a15-problems-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h
 a15-problems-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a15-problems-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a15-problems-2160 | font | 12 | buildLeadText buildTileLabel famLabel mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a15-problems-2160 | font | 14 | infoLabel infoOp infoValue pagerLabel.pagerLabelNext problemMoreButton.problemMoreOn problemText statusText
+a15-problems-2160 | font | 14 | infoLabel infoOp infoValue pagerLabel.pagerLabelNext problemMoreButton.problemMoreOn problemText statusText.statusHintWarn
 a15-problems-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a15-problems-2160 | font | 22 | h-panel-close
-a15-problems-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn statusText tileValue
+a15-problems-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn tileValue
+a15-problems-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a15-problems-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a15-problems-2160 | color | rgb(75, 195, 241) | busCardTitle pagerLabel.pagerLabelNext problemMoreButton.problemMoreOn
 a15-problems-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText famLabel infoLabel infoOp mergeTierFee pickerLabel tileCaption
@@ -1528,7 +1554,7 @@ a16-areas-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; font=1
 a16-areas-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a16-areas-1080 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a16-areas-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a16-areas-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a16-areas-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a16-areas-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a16-areas-1080 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -1563,11 +1589,11 @@ a16-areas-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26
 a16-areas-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a16-areas-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a16-areas-1080 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee overlayTitle pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a16-areas-1080 | font | 14 | infoLabel infoOp infoValue markSlot overlayItemCounts overlayItemCounts.warnText overlayItemName overlayItemName.warnText problemMoreButton problemText stableValue statusText valueLead
+a16-areas-1080 | font | 14 | infoLabel infoOp infoValue markSlot overlayItemCounts overlayItemCounts.warnText overlayItemName overlayItemName.warnText problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
 a16-areas-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a16-areas-1080 | font | 22 | h-panel-close
-a16-areas-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee overlayItemName pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn statusText tileValue
-a16-areas-1080 | color | rgb(255, 203, 0) | overlayItemName.warnText
+a16-areas-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee overlayItemName pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a16-areas-1080 | color | rgb(255, 203, 0) | overlayItemName.warnText statusText.statusHintWarn
 a16-areas-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a16-areas-1080 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a16-areas-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel infoOp markSlot mergeTierFee overlayItemCounts overlayItemCounts.warnText overlayTitle pickerLabel tileCaption valueLead
@@ -1579,7 +1605,7 @@ a16-areas-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; font=1
 a16-areas-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a16-areas-2160 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a16-areas-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a16-areas-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a16-areas-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a16-areas-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a16-areas-2160 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -1614,11 +1640,11 @@ a16-areas-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26
 a16-areas-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a16-areas-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a16-areas-2160 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee overlayTitle pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a16-areas-2160 | font | 14 | infoLabel infoOp infoValue markSlot overlayItemCounts overlayItemCounts.warnText overlayItemName overlayItemName.warnText problemMoreButton problemText stableValue statusText valueLead
+a16-areas-2160 | font | 14 | infoLabel infoOp infoValue markSlot overlayItemCounts overlayItemCounts.warnText overlayItemName overlayItemName.warnText problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
 a16-areas-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a16-areas-2160 | font | 22 | h-panel-close
-a16-areas-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee overlayItemName pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn statusText tileValue
-a16-areas-2160 | color | rgb(255, 203, 0) | overlayItemName.warnText
+a16-areas-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee overlayItemName pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a16-areas-2160 | color | rgb(255, 203, 0) | overlayItemName.warnText statusText.statusHintWarn
 a16-areas-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a16-areas-2160 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a16-areas-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel infoOp markSlot mergeTierFee overlayItemCounts overlayItemCounts.warnText overlayTitle pickerLabel tileCaption valueLead
@@ -1630,7 +1656,7 @@ a17-merge-card-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; f
 a17-merge-card-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a17-merge-card-1080 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a17-merge-card-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a17-merge-card-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a17-merge-card-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a17-merge-card-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a17-merge-card-1080 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -1664,10 +1690,11 @@ a17-merge-card-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" |
 a17-merge-card-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a17-merge-card-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a17-merge-card-1080 | font | 12 | buildLeadText buildTileLabel famLabel mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a17-merge-card-1080 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText statusText valueLead
+a17-merge-card-1080 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText statusText.statusHintWarn valueLead
 a17-merge-card-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a17-merge-card-1080 | font | 22 | h-panel-close
-a17-merge-card-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn statusText tileValue
+a17-merge-card-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn tileValue
+a17-merge-card-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a17-merge-card-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a17-merge-card-1080 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a17-merge-card-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText famLabel infoLabel infoOp markSlot mergeTierFee pickerLabel tileCaption valueLead
@@ -1679,7 +1706,7 @@ a17-merge-card-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; f
 a17-merge-card-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a17-merge-card-2160 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a17-merge-card-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a17-merge-card-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a17-merge-card-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a17-merge-card-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a17-merge-card-2160 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -1713,10 +1740,11 @@ a17-merge-card-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" |
 a17-merge-card-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a17-merge-card-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a17-merge-card-2160 | font | 12 | buildLeadText buildTileLabel famLabel mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a17-merge-card-2160 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText statusText valueLead
+a17-merge-card-2160 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText statusText.statusHintWarn valueLead
 a17-merge-card-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a17-merge-card-2160 | font | 22 | h-panel-close
-a17-merge-card-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn statusText tileValue
+a17-merge-card-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn tileValue
+a17-merge-card-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a17-merge-card-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a17-merge-card-2160 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a17-merge-card-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText famLabel infoLabel infoOp markSlot mergeTierFee pickerLabel tileCaption valueLead
@@ -1728,7 +1756,7 @@ a18-planner-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; font
 a18-planner-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-1080 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a18-planner-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a18-planner-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a18-planner-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1788,12 +1816,12 @@ a18-planner-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=
 a18-planner-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a18-planner-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a18-planner-1080 | font | 12 | buildLeadText buildTileLabel colLabel div dockLabel dockStep dockStep.dockStepNext dockStep.dockStepNext.dockStepNow famLabel keyCap liftMarkSlot mergeTierFee pickerLabel pisteToggle.h-selected planMixItem planRowSub.warnText quickCaption quickLine quickLine.quickLineMix quickLine.warnText statusHint.statusHintOn tileCaption toggleLabel toggleLegendWord
-a18-planner-1080 | font | 14 | h-btn.h-selected.segButton.segButtonNext.buttonOn h-btn.h-selected.treeToolButton.buttonOn h-btn.segButton h-btn.segButton.segButtonNext infoLabel infoValue problemMoreButton problemText rowName stableValue statusText
+a18-planner-1080 | font | 14 | h-btn.h-selected.segButton.segButtonNext.buttonOn h-btn.h-selected.treeToolButton.buttonOn h-btn.segButton h-btn.segButton.segButtonNext infoLabel infoValue problemMoreButton problemText rowName stableValue statusText.statusHintWarn
 a18-planner-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a18-planner-1080 | font | 22 | h-panel-close
 a18-planner-1080 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
-a18-planner-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div dockStep.dockStepNext.dockStepNow famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel pisteToggle.h-selected planMixItem problemText quickLine quickLine.quickLineMix quickLine.warnText rowName span stableValue statusHint.statusHintOn statusText tileValue toggleLabel
-a18-planner-1080 | color | rgb(255, 203, 0) | planRowSub.warnText
+a18-planner-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div dockStep.dockStepNext.dockStepNow famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel pisteToggle.h-selected planMixItem problemText quickLine quickLine.quickLineMix quickLine.warnText rowName span stableValue statusHint.statusHintOn tileValue toggleLabel
+a18-planner-1080 | color | rgb(255, 203, 0) | planRowSub.warnText statusText.statusHintWarn
 a18-planner-1080 | color | rgb(255, 255, 255) | h-btn.h-selected.segButton.segButtonNext.buttonOn h-btn.h-selected.treeToolButton.buttonOn h-btn.segButton h-btn.segButton.segButtonNext
 a18-planner-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a18-planner-1080 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
@@ -1806,7 +1834,7 @@ a18-planner-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; font
 a18-planner-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-2160 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a18-planner-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a18-planner-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a18-planner-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -1866,12 +1894,12 @@ a18-planner-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=
 a18-planner-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a18-planner-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a18-planner-2160 | font | 12 | buildLeadText buildTileLabel colLabel div dockLabel dockStep dockStep.dockStepNext dockStep.dockStepNext.dockStepNow famLabel keyCap liftMarkSlot mergeTierFee pickerLabel pisteToggle.h-selected planMixItem planRowSub.warnText quickCaption quickLine quickLine.quickLineMix quickLine.warnText statusHint.statusHintOn tileCaption toggleLabel toggleLegendWord
-a18-planner-2160 | font | 14 | h-btn.h-selected.segButton.segButtonNext.buttonOn h-btn.h-selected.treeToolButton.buttonOn h-btn.segButton h-btn.segButton.segButtonNext infoLabel infoValue problemMoreButton problemText rowName stableValue statusText
+a18-planner-2160 | font | 14 | h-btn.h-selected.segButton.segButtonNext.buttonOn h-btn.h-selected.treeToolButton.buttonOn h-btn.segButton h-btn.segButton.segButtonNext infoLabel infoValue problemMoreButton problemText rowName stableValue statusText.statusHintWarn
 a18-planner-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a18-planner-2160 | font | 22 | h-panel-close
 a18-planner-2160 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
-a18-planner-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div dockStep.dockStepNext.dockStepNow famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel pisteToggle.h-selected planMixItem problemText quickLine quickLine.quickLineMix quickLine.warnText rowName span stableValue statusHint.statusHintOn statusText tileValue toggleLabel
-a18-planner-2160 | color | rgb(255, 203, 0) | planRowSub.warnText
+a18-planner-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div dockStep.dockStepNext.dockStepNow famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel pisteToggle.h-selected planMixItem problemText quickLine quickLine.quickLineMix quickLine.warnText rowName span stableValue statusHint.statusHintOn tileValue toggleLabel
+a18-planner-2160 | color | rgb(255, 203, 0) | planRowSub.warnText statusText.statusHintWarn
 a18-planner-2160 | color | rgb(255, 255, 255) | h-btn.h-selected.segButton.segButtonNext.buttonOn h-btn.h-selected.treeToolButton.buttonOn h-btn.segButton h-btn.segButton.segButtonNext
 a18-planner-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a18-planner-2160 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
@@ -1884,8 +1912,8 @@ a19-runs-big-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; fon
 a19-runs-big-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a19-runs-big-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
-a19-runs-big-1080 | control | problemSlot.problemClickable "Unfinished: Lift 3, 4, 5" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a19-runs-big-1080 | control | problemSlot.problemClickable "Unfinished: Lift 3, Lift 4, " | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a19-runs-big-1080 | control | problemMoreButton "5 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a19-runs-big-1080 | control | tile.tileOn.h-selected "24 / 30Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -2032,11 +2060,12 @@ a19-runs-big-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h
 a19-runs-big-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a19-runs-big-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a19-runs-big-1080 | font | 12 | buildLeadText buildTileLabel colLabel famLabel liftMarkSlot mergeTierFee pickerLabel pisteToggle.h-selected statusHint.statusHintOn tileCaption toggleLegendWord
-a19-runs-big-1080 | font | 14 | infoLabel infoValue problemMoreButton problemText rowName stableValue statusText
+a19-runs-big-1080 | font | 14 | infoLabel infoValue problemMoreButton problemText rowName stableValue statusText.statusHintWarn
 a19-runs-big-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a19-runs-big-1080 | font | 22 | h-panel-close
 a19-runs-big-1080 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
-a19-runs-big-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue mergeTierFee pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue
+a19-runs-big-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue mergeTierFee pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn tileValue
+a19-runs-big-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a19-runs-big-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a19-runs-big-1080 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a19-runs-big-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText colLabel famLabel infoLabel liftMarkSlot mergeTierFee pickerLabel rowName stableValue tileCaption toggleLegendWord
@@ -2048,8 +2077,8 @@ a19-runs-big-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; fon
 a19-runs-big-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a19-runs-big-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
-a19-runs-big-2160 | control | problemSlot.problemClickable "Unfinished: Lift 3, 4, 5" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a19-runs-big-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a19-runs-big-2160 | control | problemSlot.problemClickable "Unfinished: Lift 3, Lift 4, " | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a19-runs-big-2160 | control | problemMoreButton "5 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a19-runs-big-2160 | control | tile.tileOn.h-selected "24 / 30Trails" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -2196,11 +2225,12 @@ a19-runs-big-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h
 a19-runs-big-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a19-runs-big-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a19-runs-big-2160 | font | 12 | buildLeadText buildTileLabel colLabel famLabel liftMarkSlot mergeTierFee pickerLabel pisteToggle.h-selected statusHint.statusHintOn tileCaption toggleLegendWord
-a19-runs-big-2160 | font | 14 | infoLabel infoValue problemMoreButton problemText rowName stableValue statusText
+a19-runs-big-2160 | font | 14 | infoLabel infoValue problemMoreButton problemText rowName stableValue statusText.statusHintWarn
 a19-runs-big-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a19-runs-big-2160 | font | 22 | h-panel-close
 a19-runs-big-2160 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
-a19-runs-big-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue mergeTierFee pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue
+a19-runs-big-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue mergeTierFee pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn tileValue
+a19-runs-big-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a19-runs-big-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a19-runs-big-2160 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a19-runs-big-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText colLabel famLabel infoLabel liftMarkSlot mergeTierFee pickerLabel rowName stableValue tileCaption toggleLegendWord
@@ -2212,7 +2242,7 @@ a20-tip-status-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; f
 a20-tip-status-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a20-tip-status-1080 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a20-tip-status-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a20-tip-status-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a20-tip-status-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a20-tip-status-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a20-tip-status-1080 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -2243,10 +2273,11 @@ a20-tip-status-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" |
 a20-tip-status-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a20-tip-status-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a20-tip-status-1080 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a20-tip-status-1080 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText stableValue statusText valueLead
+a20-tip-status-1080 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
 a20-tip-status-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a20-tip-status-1080 | font | 22 | h-panel-close
-a20-tip-status-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn statusText tileValue
+a20-tip-status-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a20-tip-status-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a20-tip-status-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a20-tip-status-1080 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a20-tip-status-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel infoOp markSlot mergeTierFee pickerLabel tileCaption valueLead
@@ -2258,7 +2289,7 @@ a20-tip-status-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; f
 a20-tip-status-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a20-tip-status-2160 | control | h-iconbtn.headerButton #6 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a20-tip-status-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a20-tip-status-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a20-tip-status-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a20-tip-status-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a20-tip-status-2160 | control | tile.tileOn.h-selected "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -2289,10 +2320,11 @@ a20-tip-status-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" |
 a20-tip-status-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a20-tip-status-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a20-tip-status-2160 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
-a20-tip-status-2160 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText stableValue statusText valueLead
+a20-tip-status-2160 | font | 14 | infoLabel infoOp infoValue markSlot problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
 a20-tip-status-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a20-tip-status-2160 | font | 22 | h-panel-close
-a20-tip-status-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn statusText tileValue
+a20-tip-status-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a20-tip-status-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a20-tip-status-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a20-tip-status-2160 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
 a20-tip-status-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel infoOp markSlot mergeTierFee pickerLabel tileCaption valueLead
@@ -2304,7 +2336,7 @@ a21-trail-map-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; fo
 a21-trail-map-1080 | control | h-iconbtn.h-selected.headerButton.headerButtonOn | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(75, 195, 241); border=-
 a21-trail-map-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a21-trail-map-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a21-trail-map-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a21-trail-map-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a21-trail-map-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a21-trail-map-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -2364,13 +2396,14 @@ a21-trail-map-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=1
 a21-trail-map-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a21-trail-map-1080 | font | 10.2 | mapStatLabel.fitText
 a21-trail-map-1080 | font | 12 | buildLeadText buildTileLabel colLabel famLabel liftMarkSlot mapLabelName mapLegendText.fitText mapMoreItem mapNorthText mapScaleText mapSpot pickerLabel pisteToggle.h-selected statusHint.statusHintOn tileCaption toggleLabel toggleLegendWord
-a21-trail-map-1080 | font | 14 | mapExportLabel.fitText problemMoreButton problemText rowName stableValue statusText
+a21-trail-map-1080 | font | 14 | mapExportLabel.fitText problemMoreButton problemText rowName stableValue statusText.statusHintWarn
 a21-trail-map-1080 | font | 16 | areaNameText mapTitle span tileValue tileValue.tileValueGood
 a21-trail-map-1080 | font | 16.8 | mapStatValue.fitText
 a21-trail-map-1080 | font | 22 | h-panel-close
 a21-trail-map-1080 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
 a21-trail-map-1080 | color | rgb(20, 24, 32) | mapLabelName mapLegendText.fitText mapNorthText mapScaleText mapSpot mapStatValue.fitText
-a21-trail-map-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-panel-close mapExportLabel.fitText mapLabelName pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue toggleLabel
+a21-trail-map-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-panel-close mapExportLabel.fitText mapLabelName pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn tileValue toggleLabel
+a21-trail-map-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a21-trail-map-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a21-trail-map-1080 | color | rgb(75, 195, 241) | mapTitle problemMoreButton
 a21-trail-map-1080 | color | rgb(82, 90, 104) | mapStatLabel.fitText
@@ -2383,7 +2416,7 @@ a21-trail-map-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 0 0 0; fo
 a21-trail-map-2160 | control | h-iconbtn.h-selected.headerButton.headerButtonOn | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(75, 195, 241); border=-
 a21-trail-map-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a21-trail-map-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a21-trail-map-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a21-trail-map-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a21-trail-map-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a21-trail-map-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -2443,13 +2476,14 @@ a21-trail-map-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; fo
 a21-trail-map-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a21-trail-map-2160 | font | 10.2 | mapStatLabel.fitText
 a21-trail-map-2160 | font | 12 | buildLeadText buildTileLabel colLabel famLabel liftMarkSlot mapLabelName mapLegendText.fitText mapMoreItem mapNorthText mapScaleText mapSpot pickerLabel pisteToggle.h-selected statusHint.statusHintOn tileCaption toggleLabel toggleLegendWord
-a21-trail-map-2160 | font | 14 | mapExportLabel.fitText problemMoreButton problemText rowName stableValue statusText
+a21-trail-map-2160 | font | 14 | mapExportLabel.fitText problemMoreButton problemText rowName stableValue statusText.statusHintWarn
 a21-trail-map-2160 | font | 16 | areaNameText mapTitle span tileValue tileValue.tileValueGood
 a21-trail-map-2160 | font | 16.8 | mapStatValue.fitText
 a21-trail-map-2160 | font | 22 | h-panel-close
 a21-trail-map-2160 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
 a21-trail-map-2160 | color | rgb(20, 24, 32) | mapLabelName mapLegendText.fitText mapNorthText mapScaleText mapSpot mapStatValue.fitText
-a21-trail-map-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-panel-close mapExportLabel.fitText mapLabelName pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue toggleLabel
+a21-trail-map-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-panel-close mapExportLabel.fitText mapLabelName pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn tileValue toggleLabel
+a21-trail-map-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a21-trail-map-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a21-trail-map-2160 | color | rgb(75, 195, 241) | mapTitle problemMoreButton
 a21-trail-map-2160 | color | rgb(82, 90, 104) | mapStatLabel.fitText
@@ -2462,7 +2496,7 @@ a22-trail-map-panorama-1080 | control | h-iconbtn.headerButton #4 | h=24; pad=0 
 a22-trail-map-panorama-1080 | control | h-iconbtn.h-selected.headerButton.headerButtonOn | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-1080 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a22-trail-map-panorama-1080 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a22-trail-map-panorama-1080 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-1080 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -2527,7 +2561,7 @@ a22-trail-map-panorama-1080 | font | 10.2 | mapStatLabel.fitText
 a22-trail-map-panorama-1080 | font | 11 | mapLabelName
 a22-trail-map-panorama-1080 | font | 12 | buildLeadText buildTileLabel colLabel famLabel liftMarkSlot mapLegendText.fitText mapMoreItem panoSpot pickerLabel pisteToggle.h-selected statusHint.statusHintOn tileCaption toggleLabel toggleLegendWord
 a22-trail-map-panorama-1080 | font | 13.5 | mapLabelName
-a22-trail-map-panorama-1080 | font | 14 | mapExportLabel.fitText problemMoreButton problemText rowName stableValue statusText
+a22-trail-map-panorama-1080 | font | 14 | mapExportLabel.fitText problemMoreButton problemText rowName stableValue statusText.statusHintWarn
 a22-trail-map-panorama-1080 | font | 16 | areaNameText mapTitle span tileValue tileValue.tileValueGood
 a22-trail-map-panorama-1080 | font | 16.8 | mapStatValue.fitText
 a22-trail-map-panorama-1080 | font | 22 | h-panel-close
@@ -2535,7 +2569,8 @@ a22-trail-map-panorama-1080 | color | rgb(104, 72, 44) | panoGlyph.panoGlyphRoad
 a22-trail-map-panorama-1080 | color | rgb(142, 27, 36) | mapLabelName
 a22-trail-map-panorama-1080 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
 a22-trail-map-panorama-1080 | color | rgb(20, 24, 32) | mapLegendText.fitText mapStatValue.fitText
-a22-trail-map-panorama-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-panel-close mapExportLabel.fitText pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue toggleLabel
+a22-trail-map-panorama-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-panel-close mapExportLabel.fitText pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn tileValue toggleLabel
+a22-trail-map-panorama-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a22-trail-map-panorama-1080 | color | rgb(27, 30, 38) | mapLabelName panoCompassN panoSpot
 a22-trail-map-panorama-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a22-trail-map-panorama-1080 | color | rgb(75, 195, 241) | mapTitle problemMoreButton
@@ -2549,7 +2584,7 @@ a22-trail-map-panorama-2160 | control | h-iconbtn.headerButton #4 | h=24; pad=0 
 a22-trail-map-panorama-2160 | control | h-iconbtn.h-selected.headerButton.headerButtonOn | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-2160 | control | h-iconbtn.headerButton #5 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a22-trail-map-panorama-2160 | control | statusButton "Open64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a22-trail-map-panorama-2160 | control | statusButton "Limited64 cm · 88% covered" | h=22.4; pad=0 5 0 5; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-2160 | control | tile "44Attraction" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
@@ -2615,7 +2650,7 @@ a22-trail-map-panorama-2160 | font | 10.2 | mapStatLabel.fitText
 a22-trail-map-panorama-2160 | font | 11 | mapLabelName
 a22-trail-map-panorama-2160 | font | 12 | buildLeadText buildTileLabel colLabel famLabel liftMarkSlot mapLegendText.fitText mapMoreItem panoSpot pickerLabel pisteToggle.h-selected statusHint.statusHintOn tileCaption toggleLabel toggleLegendWord
 a22-trail-map-panorama-2160 | font | 13.5 | mapLabelName
-a22-trail-map-panorama-2160 | font | 14 | mapExportLabel.fitText problemMoreButton problemText rowName stableValue statusText
+a22-trail-map-panorama-2160 | font | 14 | mapExportLabel.fitText problemMoreButton problemText rowName stableValue statusText.statusHintWarn
 a22-trail-map-panorama-2160 | font | 16 | areaNameText mapTitle span tileValue tileValue.tileValueGood
 a22-trail-map-panorama-2160 | font | 16.8 | mapStatValue.fitText
 a22-trail-map-panorama-2160 | font | 22 | h-panel-close
@@ -2623,8 +2658,9 @@ a22-trail-map-panorama-2160 | color | rgb(104, 72, 44) | panoGlyph.panoGlyphRoad
 a22-trail-map-panorama-2160 | color | rgb(142, 27, 36) | mapLabelName
 a22-trail-map-panorama-2160 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
 a22-trail-map-panorama-2160 | color | rgb(20, 24, 32) | mapLegendText.fitText mapStatValue.fitText
-a22-trail-map-panorama-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-panel-close mapExportLabel.fitText pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue toggleLabel
+a22-trail-map-panorama-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-panel-close mapExportLabel.fitText pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn tileValue toggleLabel
 a22-trail-map-panorama-2160 | color | rgb(252, 248, 238) | panoTag
+a22-trail-map-panorama-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a22-trail-map-panorama-2160 | color | rgb(27, 30, 38) | mapLabelName panoCompassN panoSpot
 a22-trail-map-panorama-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a22-trail-map-panorama-2160 | color | rgb(75, 195, 241) | mapTitle problemMoreButton

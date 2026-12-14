@@ -276,6 +276,8 @@ export function HistoryView(): JSX.Element {
 
   const plotH = H_TWO;
   const slots = slotsOf(buckets);
+  // a hatched month (nothing recorded inside the area's range) has its legend entry while the window shows one
+  const gapLegend = slots.some((x) => x.gap) ? [{ key: "g", color: "", label: t(HUB_LOC.historyGap), hatch: true }] : [];
   const labels = axisLabels(buckets, t);
   const b = (i: number): HistoryBucket => buckets[i];
   const hovered = hover >= 0 && hover < buckets.length ? buckets[hover] : null;
@@ -358,6 +360,8 @@ export function HistoryView(): JSX.Element {
     <>
       <InfoLine
         header
+        // a keep block (fit.tsx keepTailClass): the header never stands alone at a page's end without its chart
+        className={styles.pagerKeepTail}
         // "last month" (the last full month), never a past month's name on this month's page ("GUESTS, JUNE" on a July page)
         label={yoy.now ? t(HUB_LOC.historyHeadGuests) : t(HUB_LOC.historyGuests)}
         value={yoy.now ? (
@@ -376,6 +380,7 @@ export function HistoryView(): JSX.Element {
         { key: "r", color: HISTORY_COLOR.residents, label: t(HUB_LOC.historyResidents) },
         { key: "s", color: HISTORY_COLOR.skiDays, label: t(HUB_LOC.historySkiDays), line: true },
         ...(compare ? [{ key: "ls", color: HISTORY_COLOR.lastSeason, label: t(HUB_LOC.historyLastSeason) }] : []),
+        ...gapLegend,
       ]} />
     </>
   );
@@ -412,6 +417,8 @@ export function HistoryView(): JSX.Element {
     <>
       <InfoLine
         header
+        // a keep block, as the guests header: the Net header at a page's end read as "the chart is missing"
+        className={styles.pagerKeepTail}
         label={yoy.now ? t(HUB_LOC.historyHeadNet) : t(HUB_LOC.historyNet)}
         value={yoy.now ? (
           <div className={styles.histHeadValue}>
@@ -420,7 +427,11 @@ export function HistoryView(): JSX.Element {
             {vsCell}
           </div>
         ) : <div className={styles.histHeadValue}>{t(HUB_LOC.historyNoData)}</div>}
-        tip={head([t(HUB_LOC.historyTipYoy), beforeLine(yoy.before ? yoy.before.net : null, Unit.Money)])}
+        // the month's income parts and costs: a month with no guests can still earn (season passes sell before the season)
+        tip={head([t(HUB_LOC.historyTipYoy), beforeLine(yoy.before ? yoy.before.net : null, Unit.Money),
+          !!yoy.now && money(HUB_LOC.historyTickets, yoy.now.ticketIncome), !!yoy.now && money(HUB_LOC.historyLodge, yoy.now.lodgeIncome),
+          !!yoy.now && money(HUB_LOC.historyPasses, yoy.now.passIncome), !!yoy.now && money(HUB_LOC.historyLessons, yoy.now.lessonIncome),
+          !!yoy.now && money(HUB_LOC.historyCosts, -yoy.now.costs)])}
       />
       <BarChart slots={slots} up={incomeUp} down={costsDown} line={netLine} behind={moneyBehind} scale={{ top: mTop, bottom: mBottom }}
         height={plotH} hover={hover} onHover={setHover} topLabel={mTopLabel} bottomLabel={mBottomLabel} sizers={sizers} axis={labels} tip={moneyTip} />
@@ -429,6 +440,7 @@ export function HistoryView(): JSX.Element {
         { key: "c", color: HISTORY_COLOR.costs, label: t(HUB_LOC.historyCosts) },
         { key: "n", color: HISTORY_COLOR.net, label: t(HUB_LOC.historyNet), line: true },
         ...(compare ? [{ key: "ls", color: HISTORY_COLOR.lastSeason, label: t(HUB_LOC.historyLastSeason) }] : []),
+        ...gapLegend,
       ]} />
     </>
   );

@@ -2,7 +2,8 @@
  * src/hub/StatusBlock.tsx - the status line and the problems band of the shown ski area.
  * Both have fixed heights (the line 1.6 em; the band always ONE 1.45 em slot row with "+N"), so a value change never moves the layout.
  * Each row is ONE text node (one <LocText> per branch, gate R13); the row text is the tooltip's first line, so the ellipsis is the net.
- * The line never says "Open" while no lift runs. This leaf reads the live row, so HubPanel subscribes none.
+ * The line never says "Open" while no lift runs, and says "Limited" in the warning color while a lift is out for a fault or the weather
+ * (hubRules.liftsLimited). This leaf reads the live row, so HubPanel subscribes none.
  * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, problems$, city$, view$, lifts$, liftRiders$, convert$ (the
  * closed-season line names the old runs waiting for the conversion, hubRules.closedSeasonLine).
  * Engine notes: EngineNotes/StatusBlock.tsx.md
@@ -17,7 +18,7 @@ import type { BuildItemId, CityStats, ProblemRow, ResortLive, ResortRow } from "
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import {
-  BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, closedSeasonLine, convertWaiting, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
+  BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsShown, liftReasons, liftsIdleNow, liftsLimited, nightLiftIds, closedSeasonLine, convertWaiting, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
   problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, seasonOpenMonth, statusCondition, statusHint, statusSnowShown, statusVariant,
   statusWord, todayAvailable, todaySummer,
 } from "./hubRules";
@@ -31,8 +32,8 @@ import { snowReportTipLines } from "./SnowReport";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
 import styles from "./hub.module.scss";
 
-function StatusSentence({ row, live, lifts, waiting, t }: {
-  row: ResortRow | null; live: ResortLive | null; lifts: TodayLifts; waiting: boolean; t: Translate;
+function StatusSentence({ row, live, lifts, limited, waiting, t }: {
+  row: ResortRow | null; live: ResortLive | null; lifts: TodayLifts; limited: boolean; waiting: boolean; t: Translate;
 }): JSX.Element {
   const twelve = useTwelveHour();   // a hook: called on every render (React #300)
   const v = statusVariant(row, live);
@@ -58,7 +59,8 @@ function StatusSentence({ row, live, lifts, waiting, t }: {
   // goes; no lift running for any other reason reads Closed (a stopped lift stays a problem in the band).
   if (lifts.kind === "night") return <LocText entry={HUB_FMT.statusLineNight} args={{ TIME: clockText(LIFTS_OPEN_MIN, twelve) ?? "–" }} />;
   if (lifts.kind === "closed") return <>{t(STATUS_WORD.closed)}</>;
-  const STATE = t(STATUS_WORD[statusWord(live.status)]);
+  // a lift out for a fault or the weather while others run: "Limited", never the calm "Open" (the Today card names each reason)
+  const STATE = limited ? t(HUB_LOC.statusLimited) : t(STATUS_WORD[statusWord(live.status)]);
   const OPEN = numArg(live.runsOpen, Unit.Integer);
   const TOTAL = numArg(row.runs, Unit.Integer);
   const PARTLY = numArg(live.runsPartly, Unit.Integer);
@@ -429,10 +431,13 @@ export function StatusBlock({ statusRef, problemsRef }: {
   const sign = row && row.kind === 1 ? null : row ? row.sign : null;
   const l = row ? liveOf(live, sign) : null;
   // The riders snapshot is of the shown area; another area's (just switched) or a not-ready one reads every Running lift as running
-  const liftState: TodayLifts = !sign ? { kind: "none" }
-    : areaLifts(liftsOf(allLifts, sign), riders && riders.ready && sameEntity(riders.sign, sign) ? riders.lifts : null);
+  const counts = riders && riders.ready && sameEntity(riders.sign, sign) ? riders.lifts : null;
+  const areaLiftRows = sign ? liftsOf(allLifts, sign) : [];
+  const liftState: TodayLifts = !sign ? { kind: "none" } : areaLifts(areaLiftRows, counts);
   const liftsOff = noLiftRuns(liftState);
-  const band = foldBandRows(bandRowsOf(problems, sign));   // per-lift rows of one code fold into one
+  const limited = !!sign && !todaySummer(l) && liftsLimited(liftReasons(areaLiftRows, counts), liftState);
+  // per-lift rows of one code fold into one; a lift idle for the night or the season does not list its power (hubRules.bandRowsShown)
+  const band = foldBandRows(bandRowsShown(bandRowsOf(problems, sign), liftsIdleNow(areaLiftRows, nightLiftIds(counts), todaySummer(l))));
   const factors = factorRowsOf(problems, sign);
   const { slots, more } = bandSlots(band);
   const popOpen = useValue(problemsOpen$) && more > 0;
@@ -453,7 +458,10 @@ export function StatusBlock({ statusRef, problemsRef }: {
   const statusInner = (
     <>
       <StatusMark row={row} live={l} liftsOff={liftsOff} />
-      <div className={styles.statusText}><StatusSentence row={row} live={l} lifts={liftState} waiting={waiting} t={t} /></div>
+      {/* on the lit (blue) button the warning word takes the button's text color (.statusButton.buttonOn .statusHintWarn) */}
+      <div className={cx(styles.statusText, limited && styles.statusHintWarn)}>
+        <StatusSentence row={row} live={l} lifts={liftState} limited={limited} waiting={waiting} t={t} />
+      </div>
       <div className={styles.statusSpacer} />
       {/* the condition word, its own place; on the lit (blue) button a warning reads in the button's text color (contrast) */}
       {condWord && <div className={cx(styles.statusCond, warn && styles.statusHintWarn)}>{t(condWord)}</div>}

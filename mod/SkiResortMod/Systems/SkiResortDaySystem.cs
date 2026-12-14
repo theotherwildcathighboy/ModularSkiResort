@@ -504,6 +504,35 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>SkiPatrolSweepSystem.Pass: the area's evening sweep began (its sweep start passed with the call done), with
+        /// <paramref name="open"/> open trails to sweep. No event without an open trail. Fields only.</summary>
+        internal void NotePatrolSweepStart(Entity sign, int open)
+        {
+            if (!m_Armed || m_Disabled || !m_DayKnown || sign == Entity.Null || open <= 0)
+                return;
+            long t0 = Stopwatch.GetTimestamp();
+            m_InHook = true;
+            try
+            {
+                EnsureDay();
+                if (!m_Areas.TryGetValue(sign, out SkiDayArea area))
+                {
+                    m_Unmapped++;
+                    return;
+                }
+                AddEvent(sign, area, SkiDayEventKind.PatrolSweepStart, MinuteNow, KeyOf(sign), open);
+            }
+            catch (Exception e)
+            {
+                Fail(e, nameof(NotePatrolSweepStart));
+            }
+            finally
+            {
+                m_InHook = false;
+                Hook(t0, nameof(NotePatrolSweepStart));
+            }
+        }
+
         /// <summary>SkiLiftTicketSystem.ApplyResults: a party at this sign took <paramref name="count"/> lessons; a resident lesson taker
         /// (<paramref name="residentCitizen"/>, else Null) is placed at this area for the day (its level-up lands here).</summary>
         internal void NoteLessons(Entity sign, int count, Entity residentCitizen)
@@ -613,6 +642,7 @@ namespace SkiResortMod.Systems
                 WatchLifts(frame, hour, minute);
                 WatchTrails(frame, hour, minute);
                 WatchSeason(hour, minute);   // H-D: SeasonOpen and Record (SkiResortDaySystem.Chirps.cs)
+                WatchDanger(frame, minute);
                 // the grooming row turns from last night to tonight at the area's close, not up to an hour later
                 if (m_LastHourly == long.MinValue || frame - m_LastHourly >= (long)SkiResortDayRules.FramesPerHour || GroomPhaseMoved(tod))
                 {
@@ -766,8 +796,12 @@ namespace SkiResortMod.Systems
                 w.Complete = v.Complete;
                 w.CompleteKnown = true;
                 bool running = v.Complete && v.Powered;
+                bool firstLook = !w.Power.Known;
                 long ranSince = w.Power.StateSince;
-                if (SkiResortDayRules.Step(ref w.Power, running, frame, hold) && v.Complete)
+                bool flipped = SkiResortDayRules.Step(ref w.Power, running, frame, hold);
+                if (firstLook)
+                    w.Power.StateSince = SkiResortDayRules.FirstSeenSince(frame, !m_MapBuilt);   // a lift of the loaded save ran before the load
+                if (flipped && v.Complete)
                 {
                     int at = SkiResortDayRules.MinuteAt(minute, frame, w.Power.StateSince);
                     long subject = KeyOf(v.Base);
@@ -916,6 +950,27 @@ namespace SkiResortMod.Systems
             NoteHazardEvent(Entity.Null, SkiDayEventKind.PowderRush, at, best);   // the ledger kind 10 (Null: the station's area; queued like a hook event)
         }
 
+        /// <summary>Each pass: the area's avalanche danger word moved (Today's row shows the live word, SkiHazardSystem.AreaHub; a held
+        /// move is the day's event, dated to when the row first showed it: SkiResortDayRules.DangerStep).</summary>
+        private void WatchDanger(uint frame, int minute)
+        {
+            if (SkiHazardSystem.Current == null)
+                return;
+            double hour = SkiResortDayRules.HourOf(m_Time.normalizedTime);
+            foreach (Entity sign in m_Signs)
+            {
+                if (!m_Areas.TryGetValue(sign, out SkiDayArea area))
+                    continue;
+                SkiHazardSystem.Current.AreaHub(sign, out int danger, out _);
+                m_SkiDays.TryNightRunOpen(sign, out bool nightRun);
+                int was = area.DangerSeen;
+                if (SkiResortDayRules.DangerStep(ref area.DangerSeen, ref area.DangerPending, ref area.DangerPendingSince, danger,
+                                                 SkiResortDayRules.InLiftHours(hour, nightRun), frame))
+                    AddEvent(sign, area, SkiDayEventKind.DangerChange, SkiResortDayRules.MinuteAt(minute, frame, area.DangerPendingSince),
+                             KeyOf(sign), danger, was);
+            }
+        }
+
         /// <summary>Once per in-game hour and after a roll: "groomed last night" (groom stamps since yesterday's close, the groomed-kind trails)
         /// and the summit's snowfall over 24 hours (the snow report).</summary>
         private void Hourly()
@@ -947,16 +1002,6 @@ namespace SkiResortMod.Systems
                             groomed++;
                     }
                 int snow = m_SnowReport.GetReport(sign).SummitNew24Cm;
-                // the avalanche danger word moved (Today shows the word; a move is the day's event). Hourly, so one move an hour at most.
-                if (SkiHazardSystem.Current != null)
-                {
-                    SkiHazardSystem.Current.AreaHub(sign, out int danger, out _);
-                    bool liftHours = SkiResortDayRules.InLiftHours(SkiResortDayRules.HourOf(m_Time.normalizedTime), nightRun);
-                    if (SkiResortDayRules.DangerEvent(area.DangerSeen, danger, liftHours))
-                        AddEvent(sign, area, SkiDayEventKind.DangerChange, MinuteNow, KeyOf(sign), danger, area.DangerSeen);
-                    if (danger >= 0 && (liftHours || area.DangerSeen < 0))
-                        area.DangerSeen = danger;
-                }
                 int groomedShown = groomable > 0 ? groomed : -1;
                 if (groomedShown != area.Groomed || groomable != area.Groomable || snow != area.NewSnowCm || tonight != area.GroomTonight)
                 {

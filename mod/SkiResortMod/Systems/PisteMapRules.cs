@@ -40,6 +40,9 @@ namespace SkiResortMod.Systems
         public const float CurveEndM = 4000f, CurveEndScale = 6f;      // keys clamp it (the prefab field's tooltip)
         public const float TrailBorderFactor = 1f;   // a trail outline is this many solid district borders wide
         public const float MinPieceM = 0.05f;    // vanilla drops pieces under 0.01 m
+        // NearFactor: inside NearTaperM of the camera the piste map's lines thin linearly down to NearMinFactor. The vanilla curve bottoms
+        // out at x0.5 (a 1.35 m band with its white edge), which from a 12-45 m camera read as a road-wide black-and-white band.
+        public const float NearTaperM = 300f, NearMinFactor = 0.3f;
         public const int KindNatural = 3;        // RunKind.Natural
 
         /// <summary>Band -2 Unrateable, -1 Pending, 0..4 Flat..DoubleBlack, anything else Pending.</summary>
@@ -121,6 +124,16 @@ namespace SkiResortMod.Systems
             float w = borderLineWidthM > 0f && !float.IsInfinity(borderLineWidthM) ? borderLineWidthM : VanillaBorderLineWidthM;
             float k = c * w * TrailBorderFactor / OutlineBaseWidthM;
             return k < MaxWidthScale ? k : MaxWidthScale;
+        }
+
+        /// <summary>The piste map's near-camera thinning at a camera distance (m): distance / NearTaperM, clamped to NearMinFactor..1.
+        /// NaN or a distance not above 0 gives NearMinFactor; a far one 1 (the vanilla width unchanged from NearTaperM out).</summary>
+        public static float NearFactor(float distanceM)
+        {
+            if (!(distanceM > 0f))
+                return NearMinFactor;
+            float f = distanceM / NearTaperM;
+            return f < NearMinFactor ? NearMinFactor : f > 1f ? 1f : f;
         }
 
         /// <summary>LineScale with the default curve and border width at a camera distance (m).</summary>

@@ -162,7 +162,7 @@ export interface LiftLineProps {
 }
 
 function LiftLine2Impl({ row, partner, t, words, why, feed, service, typeWords, summer, rodeToday, lineN, facts, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
-  // "Closes HH:MM" while it takes riders, "Last ride" after it closed today, "Opens" before the first chair (hubRules.liftClock)
+  // "Open until HH:MM" while it takes riders, "Last ride" after it closed today, "Opens" before the first chair (hubRules.liftClock)
   const clock = liftClock(row, why, rodeToday);
   const twelve = useTwelveHour();   // a hook: called on every render
   const clockTime = clock ? clockText(clock.min, twelve) : null;
@@ -213,8 +213,9 @@ function LiftLine2Impl({ row, partner, t, words, why, feed, service, typeWords, 
         )}
         {clock && clockTime && (
           <div className={styles.liftLastRide}>
-            {/* "Last ride" while it runs too: the boards' word for the last chair */}
+            {/* "Open until" while it takes riders ("Last ride 19:00" at 11:39 read as past); "Last ride" once closed today, as the boards */}
             {clock.kind === "opens" ? <LocText entry={HUB_FMT.liftOpens} args={{ TIME: clockTime }} />
+              : clock.kind === "closes" ? <LocText entry={HUB_FMT.liftRunsUntil} args={{ TIME: clockTime }} />
               : <LocText entry={HUB_FMT.liftLastRide} args={{ TIME: clockTime }} />}
           </div>
         )}

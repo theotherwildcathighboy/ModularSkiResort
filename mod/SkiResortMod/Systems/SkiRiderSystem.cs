@@ -1488,6 +1488,8 @@ namespace SkiResortMod.Systems
                 m_ReleasedPower += n;
                 Mod.Log.Info($"Riders [power]: lift at station {loop.Base.Index}:{loop.Base.Version} held (no power or closed) for " +
                              $"{SkiCustodyRules.PowerDebounceFrames} frames — released {n} riders from its carriers at frame {now}");
+                if (n > 0)
+                    SkiResortDaySystem.Current?.NoteHazardEvent(Entity.Null, SkiDayEventKind.RidersReleased, loop.Base, n);   // Today's event line
             }
         }
 

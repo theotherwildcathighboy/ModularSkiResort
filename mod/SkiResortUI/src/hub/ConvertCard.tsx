@@ -3,7 +3,8 @@
  * notice line at the top of the body).
  * C# (TrailConvertSystem) plans each old painted run as trails or a bowl, writes a backup save on Convert, and keeps the old runs out of
  * service until Keep trails or Undo conversion. This file only shows C#'s state; the card decides nothing.
- * The look reuses the Sync card's classes. Panel file: HubPanel subscribes convert$ and passes it down.
+ * The look reuses the Sync card's classes; Convert wears the hub's chosen look (.buttonOn), the one action the card asks for.
+ * Panel file: HubPanel subscribes convert$ and passes it down; and pisteMap$ (the map legend names what the map draws).
  * Engine notes: EngineNotes/ConvertCard.tsx.md
  */
 import { Button } from "cs2/ui";
@@ -27,9 +28,11 @@ export function convertLineShown(state: ConvertState | null | undefined): boolea
   return !!state && ((convertDue(state) && !state.open) || (!convertDue(state) && state.trailsLost > 0));
 }
 
-function ActionButton({ label, tip, disabled, onSelect }: { label: string; tip?: string; disabled?: boolean; onSelect: () => void }): JSX.Element {
+function ActionButton({ label, tip, disabled, primary, onSelect }: {
+  label: string; tip?: string; disabled?: boolean; primary?: boolean; onSelect: () => void;
+}): JSX.Element {
   const button = (
-    <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.actionButton, styles.fitText)} disabled={!!disabled} onSelect={onSelect}>
+    <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.actionButton, styles.fitText, primary && styles.buttonOn)} disabled={!!disabled} onSelect={onSelect}>
       {label}
     </Button>
   );
@@ -56,13 +59,15 @@ function RowLine({ row }: { row: ConvertRow }): JSX.Element {
 }
 
 /** The conversion card, in place of the panel body. */
-export function ConvertCard({ state }: { state: ConvertState }): JSX.Element {
+export function ConvertCard({ state, pisteMap }: { state: ConvertState; pisteMap: boolean }): JSX.Element {
   const t = useT();
   const later = (): void => hubTriggers.convertCard(false);
   const n = (v: number): JSX.Element | string => numArg(v, Unit.Integer);
   const review = state.phase === CONVERT_PHASE.Review;
   const preparing = state.phase === CONVERT_PHASE.Preparing;
   const saving = state.phase === CONVERT_PHASE.Saving;
+  // With the piste map on, the map draws each planned trail in its rating color (C# SkiPisteMapSystem.DrawsPlanOf), so the green /
+  // blue preview colors are not on the map: the legend names the colors the map shows.
   return (
     <div className={styles.syncCard}>
       <Tip tip={t(HUB_LOC.convertTip)}>
@@ -105,7 +110,7 @@ export function ConvertCard({ state }: { state: ConvertState }): JSX.Element {
       )}
       {!preparing && !review && <div className={styles.syncNote}>{t(HUB_LOC.convertCarry)}</div>}
       {!review && <div className={styles.syncNote}>{t(HUB_LOC.convertFrozen)}</div>}
-      {state.phase === CONVERT_PHASE.Offer && !state.backupFailed && <div className={styles.syncNote}>{t(HUB_LOC.convertMap)}</div>}
+      {state.phase === CONVERT_PHASE.Offer && !state.backupFailed && <div className={styles.syncNote}>{t(pisteMap ? HUB_LOC.convertMapRated : HUB_LOC.convertMap)}</div>}
       {state.phase === CONVERT_PHASE.Offer && (
         <div className={styles.syncNote}>{t(state.backupFailed ? HUB_LOC.convertBackupFailed : HUB_LOC.convertBackup)}</div>
       )}
@@ -117,9 +122,9 @@ export function ConvertCard({ state }: { state: ConvertState }): JSX.Element {
       )}
       <div className={styles.syncActions}>
         {state.phase === CONVERT_PHASE.Offer && (
-          <ActionButton label={t(state.backupFailed ? HUB_LOC.convertRunNoBackup : HUB_LOC.convertRun)} onSelect={() => hubTriggers.convertRun()} />
+          <ActionButton primary label={t(state.backupFailed ? HUB_LOC.convertRunNoBackup : HUB_LOC.convertRun)} onSelect={() => hubTriggers.convertRun()} />
         )}
-        {review && <ActionButton label={t(HUB_LOC.convertKeep)} tip={t(HUB_LOC.convertKeepTip)} onSelect={() => hubTriggers.convertKeep()} />}
+        {review && <ActionButton primary label={t(HUB_LOC.convertKeep)} tip={t(HUB_LOC.convertKeepTip)} onSelect={() => hubTriggers.convertKeep()} />}
         {review && (
           <div className={styles.syncGap}>
             <ActionButton label={t(HUB_LOC.convertUndo)} tip={t(HUB_LOC.convertUndoTip)} onSelect={() => hubTriggers.convertUndo()} />

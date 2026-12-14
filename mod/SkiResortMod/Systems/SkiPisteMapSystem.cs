@@ -57,7 +57,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>One draw: every cached segment into the overlay buffer. Field layout follows AreaBorderRenderSystem.cs:40-41, 97
         /// (the Buffer field carries no attribute), as StripDrawJob. Reads only our own NativeArray, no ECS data. Each segment's line
-        /// scale comes from its middle's distance to the camera, as vanilla's CalculateZoomScale (AreaBorderRenderSystem.cs:659-666 at 1.7.0f1).</summary>
+        /// scale comes from its middle's distance to the camera, as vanilla's CalculateZoomScale (AreaBorderRenderSystem.cs:659-666 at 1.7.0f1),
+        /// thinned inside PisteMapRules.NearTaperM of the camera (NearFactor).</summary>
         [BurstCompile]
         private struct PisteDrawJob : IJob
         {
@@ -80,7 +81,9 @@ namespace SkiResortMod.Systems
                 {
                     PisteSegment g = Segments[s];
                     bool hover = g.Slot == HoverSlot;
-                    float scale = PerSegment ? Outline.LineScaleAt(math.distance(CameraPos, 0.5f * (g.A + g.B))) : FlatScale;
+                    // thinned near the camera (PisteMapRules.NearFactor): up close the vanilla minimum read as a road-wide band
+                    float d = math.distance(CameraPos, 0.5f * (g.A + g.B));
+                    float scale = PerSegment ? Outline.LineScaleAt(d) * PisteMapRules.NearFactor(d) : FlatScale;
                     float k = (scale < g.MaxScale ? scale : g.MaxScale) * (hover ? HoverWidthFactor : 1f);
                     UnityEngine.Color fill = g.Fill, outline = g.Outline;
                     if (hover)

@@ -909,7 +909,7 @@ const SEATS = [
 ];
 const HUBLIFE = [];
 {
-  const SK = "Skiers today|Residents on skis";
+  const SK = "Skiers today|City residents who ski";
   const S = (tag) => `${ASH}, ${tag}`;
   HUBLIFE.push(
     ["h01-guests-skiers-1080", 1080, { scenario: ASH, view: 4, tab: "trails", foldText: SK }],

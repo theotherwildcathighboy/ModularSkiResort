@@ -1490,6 +1490,14 @@ namespace ResortBatch
             NearF(PisteMapRules.LineScale(1f, 3f), 1f, 1e-6, w, "a 3 m border at curve 1: scale 1");
             NearF(PisteMapRules.LineScale(float.NaN, 2.4f), 0.8f, 1e-6, w, "NaN curve: unscaled border (vanilla without a camera)");
             NearF(PisteMapRules.LineScale(-1f, 2.4f), 0.8f, 1e-6, w, "negative curve: unscaled border");
+            // the near-camera thinning (a 12-45 m camera saw road-wide bands)
+            NearF(PisteMapRules.NearFactor(20f), PisteMapRules.NearMinFactor, 1e-6, w, "NearFactor at 20 m: the floor");
+            NearF(PisteMapRules.NearFactor(150f), 0.5f, 1e-6, w, "NearFactor at 150 m: half");
+            NearF(PisteMapRules.NearFactor(PisteMapRules.NearTaperM), 1f, 1e-6, w, "NearFactor at NearTaperM: 1 (vanilla width from there out)");
+            NearF(PisteMapRules.NearFactor(4000f), 1f, 1e-6, w, "NearFactor far: 1");
+            NearF(PisteMapRules.NearFactor(float.NaN), PisteMapRules.NearMinFactor, 1e-6, w, "NearFactor NaN: the floor");
+            Check(PisteMapRules.FallbackLineScale(30f) * PisteMapRules.NearFactor(30f) * PisteMapRules.OutlineBaseWidthM < 0.5f, w,
+                  "a run outline 30 m from the camera is under 0.5 m wide");
             NearF(PisteMapRules.LineScale(1f, 0f), 0.8f, 1e-6, w, "no border width: the 2.4 m default");
             NearF(PisteMapRules.LineScale(1f, float.PositiveInfinity), 0.8f, 1e-6, w, "infinite border width: the 2.4 m default");
             NearF(PisteMapRules.LineScale(100f, 2.4f), 6f, 1e-6, w, "a modded curve is capped at MaxWidthScale");

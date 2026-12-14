@@ -291,12 +291,18 @@ export function AxisRow({ labels }: { labels: ReadonlyArray<string> }): JSX.Elem
 }
 
 /** The legend: a swatch and a name per series (identity never by color alone). */
-export function Legend({ items }: { items: ReadonlyArray<{ key: string; color: string; label: string; line?: boolean }> }): JSX.Element {
+export function Legend({ items }: { items: ReadonlyArray<{ key: string; color: string; label: string; line?: boolean; hatch?: boolean }> }): JSX.Element {
   return (
     <div className={styles.histLegend}>
       {items.map((it) => (
         <div key={it.key} className={styles.histLegendItem}>
-          <div className={it.line ? styles.histSwatchLine : styles.histSwatch} style={{ backgroundColor: it.color }} />
+          {/* a hatch item: the gap band's own fill and 45-degree lines (gapMarks), in the swatch's box */}
+          {it.hatch ? (
+            <svg className={styles.histSwatch} viewBox="0 0 8 8">
+              <rect x={0} y={0} width={8} height={8} fill="#ffffff" fillOpacity={0.04} />
+              <path d={hatchPath(0, 8, 8, 3)} fill="none" stroke="#ffffff" strokeOpacity={0.5} strokeWidth={1} />
+            </svg>
+          ) : <div className={it.line ? styles.histSwatchLine : styles.histSwatch} style={{ backgroundColor: it.color }} />}
           <div className={styles.histLegendText}>{it.label}</div>
         </div>
       ))}

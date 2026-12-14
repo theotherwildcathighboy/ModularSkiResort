@@ -819,7 +819,7 @@ export const HUB_LOC = {
   /* Old-run conversion: the conversion card and its notice line */
   convertTitle: ["SkiResort.Hub.CONVERT_CARD[Title]", "Runs from an older version"],
   convertTip: ["SkiResort.Hub.CONVERT_CARD[Tip]", "Painted runs become trails and bowls. The old runs stay on the map, out of service, until you keep the trails or undo the conversion."],
-  convertCarry: ["SkiResort.Hub.CONVERT_CARD[Carry]", "Names, ratings, paid fees, snow and glade trees carry over. Cat tracks keep their graded ground."],
+  convertCarry: ["SkiResort.Hub.CONVERT_CARD[Carry]", "Each run keeps its name, rating, snow, glade trees and the fees you paid. Cat tracks stay graded."],
   convertFrozen: ["SkiResort.Hub.CONVERT_CARD[Frozen]", "Until you choose, the old runs earn nothing and draw no skiers."],
   convertBackup: ["SkiResort.Hub.CONVERT_CARD[Backup]", "A backup save is written before anything changes."],
   convertBackupFailed: ["SkiResort.Hub.CONVERT_CARD[BackupFailed]", "The backup save failed. Nothing changed."],
@@ -980,7 +980,7 @@ export const HUB_LOC = {
   pageToday: ["SkiResort.Hub.PAGE_NAME[Today]", "Today"],
   pageTodayEvents: ["SkiResort.Hub.PAGE_NAME[Today.Events]", "Events"],
   guestsGroupSkiers: ["SkiResort.Hub.GUESTS_GROUP[Skiers]", "Skiers today"],
-  guestsGroupResidentSkiers: ["SkiResort.Hub.GUESTS_GROUP[ResidentSkiers]", "Residents on skis"],
+  guestsGroupResidentSkiers: ["SkiResort.Hub.GUESTS_GROUP[ResidentSkiers]", "City residents who ski"],
   skiersTipHeader: ["SkiResort.Hub.SKIERS_TIP[Header]", "Different guests who rode a lift of this ski area today, counted at their first ride. Each counts once, at the level they ski."],
   skiersTipGuests: ["SkiResort.Hub.SKIERS_TIP[Guests]", "The Guests tile counts the whole month, and visitors who do not ski."],
   skiersNoteSinceLoad: ["SkiResort.Hub.SKIERS_NOTE_SINCE_LOAD", "Counted since the game was loaded."],
@@ -1044,6 +1044,13 @@ export const HUB_LOC = {
   todayLine: ["SkiResort.Hub.TODAY[Line]", "Longest line"],
   todayEvents: ["SkiResort.Hub.TODAY[Events]", "Events"],
   todayNoEvents: ["SkiResort.Hub.TODAY[NoEvents]", "Nothing unusual today."],
+  todayNoEventsYet: ["SkiResort.Hub.TODAY[NoEventsYet]", "No events yet today."],
+  statusLimited: ["SkiResort.Hub.STATUS_WORD[Limited]", "Limited"],
+  todayRunsUntil: ["SkiResort.Hub.TODAY[RunsUntil]", "Lifts open until"],
+  convertMapRated: ["SkiResort.Hub.CONVERT_CARD[MapRated]", "On the map: each old run shows as the trails it becomes, in its rating color. Violet: a bowl. Red: cannot convert."],
+  guestsGroupTramRides: ["SkiResort.Hub.GUESTS_GROUP[TramRides]", "Tram rides today"],
+  tramRidesTip: ["SkiResort.Hub.SKIERS_TIP[TramRides]", "Rides on this area's trams today. In summer the riders are sightseers: they ride up and back and do not ski."],
+  todayEventSweepStartOne: ["SkiResort.Hub.TODAY_EVENT[SweepStartOne]", "Evening sweep under way: the open trail"],
   todayMoreEventOne: ["SkiResort.Hub.TODAY[MoreEventOne]", "1 more event today"],
   todayEventPowder: ["SkiResort.Hub.TODAY_EVENT[Powder]", "Powder day"],
   todayEventSeasonOpen: ["SkiResort.Hub.TODAY_EVENT[SeasonOpen]", "First day of the ski season"],
@@ -1466,7 +1473,7 @@ export const HUB_FMT = {
   quickLiftFittingAt: ["SkiResort.Tooltip.QUICK_LIFT_STATE[FittingAt]", "Towers need fitting by hand. Tower {TOWER} bends the rope {BEND} degrees, its limit is {CAP}."],
   quickLiftFlagTip: ["SkiResort.Hub.QUICK_LIFT_FLAG_TIP", "Tower {TOWER} stands {ALONG} from the base station. The rope bends more there than its wheels can follow."],
   /* Old-run conversion */
-  convertIntro: ["SkiResort.Hub.CONVERT_FMT[Intro]", "Painted runs in this save: {N}"],
+  convertIntro: ["SkiResort.Hub.CONVERT_FMT[Intro]", "Old runs in this save: {N}"],
   convertPreparing: ["SkiResort.Hub.CONVERT_FMT[Preparing]", "Planning run {DONE} of {TOTAL}"],
   convertCorridors: ["SkiResort.Hub.CONVERT_FMT[Corridors]", "One trail each: {N}"],
   convertNetworks: ["SkiResort.Hub.CONVERT_FMT[Networks]", "Trails with branches: {N} runs, {T} trails"],
@@ -1519,7 +1526,7 @@ export const HUB_FMT = {
   /* The status line while no lift runs and at least one is closed for the night; {TIME} = the first chair */
   statusLineNight: ["SkiResort.Hub.STATUS_LINE_NIGHT", "Closed for the night · opens {TIME}"],
   /* the summer status line; {MONTH} = the month the ski season opens (hubRules.seasonOpenMonth) */
-  statusLineSummer: ["SkiResort.Hub.STATUS_LINE_SUMMER", "Closed for the summer · ski season from {MONTH}"],
+  statusLineSummer: ["SkiResort.Hub.STATUS_LINE_SUMMER", "Closed for the summer · opens in {MONTH}"],
   /* one or two months before the open season (hubRules.todayAutumn): never the summer word in the fall */
   statusLineOffSeason: ["SkiResort.Hub.STATUS_LINE_OFF_SEASON", "Closed for the season · opens in {MONTH}"],
   /* skier levels and the Today card */
@@ -1527,15 +1534,10 @@ export const HUB_FMT = {
   skiersAdvancedPlus: ["SkiResort.Hub.SKIERS_FMT[AdvancedPlus]", "Advanced or expert: {N}"],
   riderSkis: ["SkiResort.Hub.RIDER_FMT[Skis]", "{LEVEL} skier"],
   riderBoard: ["SkiResort.Hub.RIDER_FMT[Board]", "{LEVEL} snowboarder"],
-  todayStopped: ["SkiResort.Hub.TODAY_FMT[Stopped]", "{N} stopped"],
-  todayClosedSome: ["SkiResort.Hub.TODAY_FMT[ClosedSome]", "{N} closed"],
   /* The Lifts row in every mix of running, closed and stopped lifts (hubRules.todayLifts) */
-  todayClosedStopped: ["SkiResort.Hub.TODAY_FMT[ClosedStopped]", "{N} closed · {M} stopped"],
   todayNightStopped: ["SkiResort.Hub.TODAY_FMT[NightStopped]", "Closed for the night · {N} stopped"],
   todayAllClosedStopped: ["SkiResort.Hub.TODAY_FMT[AllClosedStopped]", "Closed · {N} stopped"],
   /* the Lifts row when every stopped lift has no power: the lift list's word (D8) */
-  todayNoPower: ["SkiResort.Hub.TODAY_FMT[NoPower]", "No power: {N}"],
-  todayClosedNoPower: ["SkiResort.Hub.TODAY_FMT[ClosedNoPower]", "{N} closed · no power: {M}"],
   todayNightNoPower: ["SkiResort.Hub.TODAY_FMT[NightNoPower]", "Closed for the night · no power: {N}"],
   todayAllClosedNoPower: ["SkiResort.Hub.TODAY_FMT[AllClosedNoPower]", "Closed · no power: {N}"],
   /* every lift open, some get no skiers (LIFT_FEED NoWayIn / OnlyFromUnfed) */
@@ -1619,6 +1621,22 @@ export const HUB_FMT = {
   todayEventRoadClear: ["SkiResort.Hub.TODAY_EVENT[RoadClear]", "Avalanche debris cleared from {NAME}"],
   todayEventRoadClearMore: ["SkiResort.Hub.TODAY_EVENT[RoadClearMore]", "Avalanche debris cleared from {N} roads"],
   todayEventSweep: ["SkiResort.Hub.TODAY_EVENT[Sweep]", "Evening sweep: {N} of {TOTAL} trails swept"],
+  todayEventStormEasing: ["SkiResort.Hub.TODAY_EVENT[StormEasing]", "{NAME} open again: storm easing"],
+  todayEventRidersReleased: ["SkiResort.Hub.TODAY_EVENT[RidersReleased]", "{NAME}: {N} riders evacuated"],
+  todayEventRidersReleasedOne: ["SkiResort.Hub.TODAY_EVENT[RidersReleasedOne]", "{NAME}: a rider evacuated"],
+  todayEventSweepStart: ["SkiResort.Hub.TODAY_EVENT[SweepStart]", "Evening sweep under way: {N} trails"],
+  todayLiftsRunning: ["SkiResort.Hub.TODAY_FMT[LiftsRunning]", "{RUN} of {ALL} running"],
+  todayLiftsRunningOne: ["SkiResort.Hub.TODAY_FMT[LiftsRunningOne]", "{RUN} of {ALL} running · {A}"],
+  todayLiftsRunningTwo: ["SkiResort.Hub.TODAY_FMT[LiftsRunningTwo]", "{RUN} of {ALL} running · {A} · {B}"],
+  todayLiftsRunningThree: ["SkiResort.Hub.TODAY_FMT[LiftsRunningThree]", "{RUN} of {ALL} running · {A} · {B} · {C}"],
+  todayReasonStorm: ["SkiResort.Hub.TODAY_FMT[ReasonStorm]", "{N} storm hold"],
+  todayReasonNoPower: ["SkiResort.Hub.TODAY_FMT[ReasonNoPower]", "{N} no power"],
+  todayReasonDebris: ["SkiResort.Hub.TODAY_FMT[ReasonDebris]", "{N} debris"],
+  todayReasonStopped: ["SkiResort.Hub.TODAY_FMT[ReasonStopped]", "{N} stopped"],
+  todayReasonClosed: ["SkiResort.Hub.TODAY_FMT[ReasonClosed]", "{N} closed"],
+  todayReasonOther: ["SkiResort.Hub.TODAY_FMT[ReasonOther]", "{N} other"],
+  liftRunsUntil: ["SkiResort.Hub.LIFT_FMT[RunsUntil]", "Open until {TIME}"],
+  todayTipFewRides: ["SkiResort.Hub.TODAY_TIP_FMT[FewRides]", "Shown once the lifts here have {N} rides today."],
   /* the sweep line's tooltip, the patrol staff called in from home for it (SkiDayEvent.extra; 0 shows nothing) */
   todaySweepCalledIn: ["SkiResort.Hub.TODAY_FMT[SweepCalledIn]", "Patrollers called in from home tonight: {N}"],
 } as const;
