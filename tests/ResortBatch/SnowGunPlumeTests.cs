@@ -125,6 +125,11 @@ namespace ResortBatch
             C(!S.PlumeOn(true, false, -10f, thr), W, "guns not running -> no plume, however cold");
             C(!S.PlumeOn(false, true, -10f, thr), W, "Options off -> no plume");
             C(!S.PlumeOn(true, true, float.NaN, thr), W, "NaN temperature reads warm");
+            C(S.LeaseOn(true, -5f, thr) && S.LeaseOn(true, 3.3f, thr) && !S.LeaseOn(true, 3.4f, thr) && !S.LeaseOn(false, -10f, thr)
+              && !S.LeaseOn(true, float.NaN, thr), W, "the lease ignores the Options toggle: running and cold, NaN warm");
+            // The toggle lives on the plume effect: on keeps its Disaster (0x800), off adds Occurring (0x1000), never true on a prop
+            C(S.PlumeRequired(0x800, true) == 0x800 && S.PlumeRequired(0x800, false) == 0x1800 && S.PlumeRequired(0x1800, true) == 0x800, W,
+              "Options off hides the plume by its conditions, on restores them; the lease (and the beacons) stay");
             // The thermal line crosses a run. Lapse 0.006 C/m (illustrative), ambient 5 C at 0 m -> the gate (3.3 C) sits
             // at 283 m. A top gun at 400 m (2.6 C) plumes. A bottom gun at 200 m (3.8 C) does not.
             float top = 5f - 400f * 0.006f, bottom = 5f - 200f * 0.006f;

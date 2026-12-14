@@ -895,17 +895,22 @@ namespace SkiResortMod.Systems
             return NormalOf(h, size, BlockTileM);
         }
 
-        /// <summary>The bed and track albedo: hard scoured snow, a little darker and bluer than the trail, with streaks down the fall
-        /// line (whole cycles across the tile: it wraps).</summary>
+        /// <summary>The bed's mean albedo (LINEAR): TrailRibbonRules.SnowLinear darkened about 10 % and shifted to blue, so the bed reads
+        /// as hard old snow beside the trail and the terrain snow, never as a gray-brown sheet (a tint warmer than the snow did).</summary>
+        public static readonly float3 ScourLinear = TrailRibbonRules.SnowLinear * new float3(0.86f, 0.90f, 0.96f);
+
+        /// <summary>The bed and track albedo (sRGB bytes of ScourLinear): hard scoured snow, darker and bluer than the trail, with
+        /// streaks down the fall line (whole cycles across the tile: it wraps).</summary>
         public static byte[] ScourAlbedo(int size)
         {
             var px = new byte[size * size * 4];
-            float3 bed = new float3(0.815f, 0.835f, 0.868f);
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
                 {
                     float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
-                    Put(px, x, y, size, bed * (1f + 2.6f * ScourHeight(u, v)));
+                    float3 lin = math.saturate(ScourLinear * (1f + 2.6f * ScourHeight(u, v)));
+                    Put(px, x, y, size, new float3(TrailRibbonRules.LinearToSrgb(lin.x), TrailRibbonRules.LinearToSrgb(lin.y),
+                        TrailRibbonRules.LinearToSrgb(lin.z)));
                 }
             return px;
         }

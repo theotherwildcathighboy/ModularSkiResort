@@ -46,12 +46,20 @@ the plume stops. Without this system (assets kept, code removed), every plume ru
 
 ## The rule
 
-One predicate with the injection (SnowGunPlumeRules header). A gun plumes when all three conditions hold:
+One predicate with the injection (SnowGunPlumeRules header). A gun is leased when both conditions hold (SnowGunPlumeRules.LeaseOn):
 
-- The Options toggle is on.
 - Its run's guns ran in the last pass of the injection (`SkiSnowInjectionSystem.TryGetRunGunsRunning`: hysteresis state Running AND a cold
   texel. Stopped at GunStopDepthM, natural snow that deep included. Warm texels never count).
 - The own elevation of the gun is cold (`SnowLineSystem.GetLocalTemperature` <= freezing + the margin, the per-texel test of the fold).
+
+The lease drives two effects on the gun:
+
+- The plume (SkiSnowGunPlume, requires Disaster). The Options toggle is applied to the effect prefab, not to the lease:
+  `SnowGunPlumeRules.PlumeRequired` adds Occurring (never true on our props) while the toggle is off. The system writes it on the first
+  pass of a load and on a flip, and stamps EffectsUpdated on every gun so the plumes show or drop at once.
+- The amber beacon of a tower gun (SkiSnowGunBeaconSource on the cabinet lid). In a Game load SkiDarkSignalSystem gives it the dark gate
+  plus Disaster (`DarkSignalRules.BeaconRequiredFor`), so it shines only in the dark on a gun whose run makes snow, never on an idle
+  gun in the off season.
 
 FanIdle, hydrants and the folded lance carry no plume entry and are never touched.
 

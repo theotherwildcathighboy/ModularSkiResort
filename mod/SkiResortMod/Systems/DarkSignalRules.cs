@@ -31,6 +31,9 @@ namespace SkiResortMod.Systems
         /// Occurring is true only on a weather event entity (EffectControlData.cs:425-430), so a required Occurring keeps our light off.</summary>
         public const int NightFlag = 0x2000;
         public const int OccurringFlag = 0x1000;
+        /// <summary>EffectConditionFlags.Disaster: true while the owner's EarlyDisasterWarningDuration.m_EndFrame is ahead of the sim frame
+        /// (EffectControlData.cs:419-424). On our snow guns that is the run-gun lease (SkiSnowGunPlumeSystem, SnowGunPlumeRules.LeaseOn).</summary>
+        public const int DisasterFlag = 0x800;
 
         /// <summary>One step of the light hysteresis. Not finite gives the last value.</summary>
         public static bool StepLight(bool wasDark, float brightness)
@@ -81,6 +84,15 @@ namespace SkiResortMod.Systems
                 return originalRequired;
             int withoutNight = originalRequired & ~NightFlag;
             return gate == LightGate.On ? withoutNight : withoutNight | OccurringFlag;
+        }
+
+        /// <summary>The snow gun beacon's required flags (SkiSnowGunBeaconSource, the amber lamp on a tower gun's cabinet): the gate's
+        /// (RequiredFor) plus Disaster while <paramref name="leased"/> (a Game load), so the lamp shines only in the dark AND while that gun's
+        /// run makes snow; never on an idle gun in the off season. Not leased: the prefab's own gate alone.</summary>
+        public static int BeaconRequiredFor(LightGate gate, int originalRequired, bool leased)
+        {
+            int required = RequiredFor(gate, originalRequired);
+            return leased ? required | DisasterFlag : required;
         }
 
         /// <summary>The floodlights (SkiPisteFloodSource: the trail masts and the stations' load and unload floods) stay on past the
