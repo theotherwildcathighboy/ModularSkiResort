@@ -30,7 +30,8 @@ Exit 1 on any failure. --quick skips the two child processes (C12 fresh-process 
 - STG: staged prefab JSON: design section 5 type tables in order, check_prefab_text clean except the
   two REPLACE_ placeholders, UTF-8 no BOM, CRLF, .cid 32 hex no newline. The staged files equal what
   stage() emits for their CIDs. prove_loc (SkiRunGroomedA .loc rewritten byte for byte).
-  renumber_types rejects a forward reference.
+  renumber_types rejects a forward reference. TINT: the staged net / post tints equal the shipped mesh prefabs
+  (gamedata-mirror), and surgery writes them.
 - SRG: surgery rehearsal in a temp ImportedData (simulate_import from the temp export): template
   gate passes at 34 and STOPs at 0 / 1. LOD gate. Fragments appended once (a second run skips).
   Every written prefab passes check_prefab_text. lane -> mesh CID. End posts wire m_NodeObject. The
@@ -39,6 +40,7 @@ Exit 1 on any failure. --quick skips the two child processes (C12 fresh-process 
   (C6), an opaque net (C8 mean), zeroed hole RGB (C8 fringe).
 """
 
+import glob
 import hashlib
 import json
 import os
@@ -423,6 +425,26 @@ def test_staging(tmp):
     return tstage
 
 
+def tint_row(rgb):
+    """The ColorProperties color row of a slot tint, as the stage and the shipped mesh prefabs write it."""
+    return ", ".join(S._num(v) for v in rgb) + ", 1 }"
+
+
+def mirror_mesh(mesh):
+    """The shipped mesh prefab text of <mesh> Mesh (gamedata-mirror), or None."""
+    hits = glob.glob(os.path.join(REPO, "gamedata-mirror", "ImportedData", S.LIBRARY, mesh, f"{mesh} Mesh_*.Prefab"))
+    return open(hits[0], "rb").read().decode("utf-8") if len(hits) == 1 else None
+
+
+def test_tint():
+    for mesh, rgb in ((S.MESH, S.NET_TINT_SRGB), ("SkiSafetyNetB", S.NET_TINT_SRGB), (S.POST_MESH, S.POST_TINT_SRGB)):
+        text = mirror_mesh(mesh)
+        ok(text is not None and text.count(tint_row(rgb)) == 2, f"TINT shipped {mesh} Mesh slots 2 / 3 = {rgb}")
+    ok(S.colour_fragment().count(tint_row(S.NET_TINT_SRGB)) == 2, "TINT the net fragment writes NET_TINT_SRGB")
+    post = dict(S.MESH_FRAGMENTS[f"{S.POST_MESH} Mesh"])["ColorProperties"]()
+    ok(post.count(tint_row(S.POST_TINT_SRGB)) == 2, "TINT the post fragment writes POST_TINT_SRGB")
+
+
 def test_surgery(tmp, export_root, tstage):
     def fresh(template=S.WANT_TEMPLATE):
         idd = tempfile.mkdtemp(prefix="test_fence_id_", dir=tmp)
@@ -460,6 +482,10 @@ def test_surgery(tmp, export_root, tstage):
        "SRG lane -> SkiSafetyNetA Mesh CID, m_NodeObject -> SkiNetPost (end posts)")
     again = S.surgery(idd, apply=True, end_posts=True, staging=tstage, log=quiet, backup_root=tmp)
     ok(sum("already carries" in s for s in again["steps"]) == 3, "SRG second run skips the mesh edits")
+    net_text = open(found[f"{S.MESH} Mesh"]["prefab"], "rb").read().decode("utf-8")
+    post_text = open(found[f"{S.POST_MESH} Mesh"]["prefab"], "rb").read().decode("utf-8")
+    ok(net_text.count(tint_row(S.NET_TINT_SRGB)) == 2 and post_text.count(tint_row(S.POST_TINT_SRGB)) == 2,
+       "SRG surgery writes the shipped net and post tints")
     idp = tempfile.mkdtemp(prefix="test_fence_probe_", dir=tmp)
     S.surgery(idp, apply=True, probe=True, staging=tstage, log=quiet)
     ok(all(os.path.isfile(os.path.join(idp, n, f"{n}.Prefab")) for n in S.PROBE_PREFABS),
@@ -477,6 +503,7 @@ def main():
         test_export(tmp)
         test_settings_additive(tmp)
         tstage = test_staging(tmp)
+        test_tint()
         test_surgery(tmp, tmp, tstage)
         test_fresh(tmp)
     except Exception:  # noqa: BLE001
