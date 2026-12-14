@@ -9,6 +9,7 @@
  * Engine notes: EngineNotes/TrailMap.tsx.md
  */
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { game, selectedInfo, tool } from "cs2/bindings";
 import { Button, Panel } from "cs2/ui";
@@ -430,6 +431,37 @@ function Frame({ t, frame, eu, tips, cols }: { t: Translate; frame: MapFrame; eu
 
 /** The screen height in rem (innerHeight over the root font size; the game's rem follows the screen width). A style read and a window read,
  *  not an element size, so it does not lag a drawn frame. 0 when unknown. */
+/** A C# image URL the map shows (the relief, the panorama): shown while open and gate hold and the URL is not the one that failed. A URL
+ *  that errors, or has not loaded RELIEF_LOAD_MS after it is shown with arm on, fails: report tells C# once and the URL is not tried
+ *  again until the map closes (a closed map forgets the failure, so the next open tries again). */
+function useImageWatch(url: string, open: boolean, gate: boolean, arm: boolean, report: () => void): {
+  shown: boolean; ref: RefObject<HTMLImageElement>; onLoad: () => void; onError: () => void;
+} {
+  const [failedUrl, setFailedUrl] = useState("");
+  const [loadedUrl, setLoadedUrl] = useState("");
+  const ref = useRef<HTMLImageElement>(null);
+  const shown = open && gate && reliefShown(url, failedUrl);
+  const on = shown && arm;
+  const fail = (u: string): void => {
+    setFailedUrl(u);
+    report();
+  };
+  useEffect(() => {
+    if (!open && failedUrl) setFailedUrl("");
+  }, [open, failedUrl]);
+  useEffect(() => {
+    if (!on || loadedUrl === url) return undefined;
+    const u = url;
+    const timer = setTimeout(() => {
+      const img = ref.current;
+      if (img && img.complete && img.naturalWidth > 0) setLoadedUrl(u);   // shown without a load event: keep it
+      else fail(u);
+    }, RELIEF_LOAD_MS);
+    return () => clearTimeout(timer);
+  }, [on, url, loadedUrl]);
+  return { shown, ref, onLoad: () => setLoadedUrl(url), onError: () => fail(url) };
+}
+
 function screenWidthRem(): number {
   try {
     const w = window.innerWidth, h = window.innerHeight;
@@ -477,38 +509,19 @@ export function TrailMapPanel(): JSX.Element | null {
   const liftRows = useValue(lifts$);
   const liveRows = useValue(resortLive$);
 
-  // Contract 74: the relief image, or the cells. A URL that errored or did not load in RELIEF_LOAD_MS is not tried again here, and
-  // C# hears it (it logs one line and sends "" for the rest of the load). The cells are built only while they draw.
+  // Contract 74: the relief image, or the cells. C# hears a failed URL (it logs one line and sends "" for the rest of the load). The
+  // cells are built only while they draw.
   const relief = map.relief ?? "";
-  const [failedUrl, setFailedUrl] = useState("");
-  const [loadedUrl, setLoadedUrl] = useState("");
-  const reliefImg = useRef<HTMLImageElement>(null);
   // contract 78: not in the Panorama view (no relief <img> there, so no load timer may report it failed)
   const planView = map.view !== TRAIL_MAP_VIEW.Panorama && map.view !== TRAIL_MAP_VIEW.Back;
-  const showRelief = map.open && map.ready && planView && reliefShown(relief, failedUrl);
   // Where the image sits (the box the texture holds); null = no texture yet: plain paper, no image, no load timer
-  const place = showRelief ? reliefRect(map.minX, map.minZ, map.sizeM, map.reliefMinX ?? 0, map.reliefMinZ ?? 0, map.reliefSizeM ?? 0) : null;
+  const rect = reliefRect(map.minX, map.minZ, map.sizeM, map.reliefMinX ?? 0, map.reliefMinZ ?? 0, map.reliefSizeM ?? 0);
+  const reliefImg = useImageWatch(relief, map.open, map.ready && planView, rect !== null, () => hubTriggers.trailMapReliefFailed());
+  const showRelief = reliefImg.shown;
+  const place = showRelief ? rect : null;
   const imgOn = place !== null;
-  const failRelief = (url: string): void => {
-    setFailedUrl(url);
-    hubTriggers.trailMapReliefFailed();
-  };
-  // a closed map forgets a failure, so the next open tries again (C# sends "" for the rest of the load when it turned the relief off)
-  useEffect(() => {
-    if (!map.open && failedUrl) setFailedUrl("");
-  }, [map.open, failedUrl]);
-  useEffect(() => {
-    if (!imgOn || loadedUrl === relief) return undefined;
-    const url = relief;
-    const timer = setTimeout(() => {
-      const img = reliefImg.current;
-      if (img && img.complete && img.naturalWidth > 0) setLoadedUrl(url);   // shown without a load event: keep it
-      else failRelief(url);
-    }, RELIEF_LOAD_MS);
-    return () => clearTimeout(timer);
-  }, [imgOn, relief, loadedUrl]);
-  // Contract 78: the panorama view. The image is C#'s while it shows a build (pano = the URL); a URL that errored or did not load in
-  // RELIEF_LOAD_MS is reported once (C# turns the panorama off for the load and answers with Plan).
+  // Contract 78: the panorama view. The image is C#'s while it shows a build (pano = the URL); a failed URL is reported once (C# turns
+  // the panorama off for the load and answers with Plan).
   const panoView = !planView;
   // contract 91: the Back side view (the trails the Panorama hides, painted from their own side); its chip shows while the
   // last Panorama build found a back side, and while it is the view
@@ -516,27 +529,8 @@ export function TrailMapPanel(): JSX.Element | null {
   const backChip = backView || map.panoBack === true;
   const panoOff = map.panoState === TRAIL_MAP_PANO_STATE.Failed;
   const pano = map.pano ?? "";
-  const [panoFailedUrl, setPanoFailedUrl] = useState("");
-  const [panoLoadedUrl, setPanoLoadedUrl] = useState("");
-  const panoRef = useRef<HTMLImageElement>(null);
-  const panoOn = map.open && map.ready && panoView && reliefShown(pano, panoFailedUrl);
-  const failPano = (url: string): void => {
-    setPanoFailedUrl(url);
-    hubTriggers.trailMapPanoFailed();
-  };
-  useEffect(() => {
-    if (!map.open && panoFailedUrl) setPanoFailedUrl("");
-  }, [map.open, panoFailedUrl]);
-  useEffect(() => {
-    if (!panoOn || panoLoadedUrl === pano) return undefined;
-    const url = pano;
-    const timer = setTimeout(() => {
-      const img = panoRef.current;
-      if (img && img.complete && img.naturalWidth > 0) setPanoLoadedUrl(url);
-      else failPano(url);
-    }, RELIEF_LOAD_MS);
-    return () => clearTimeout(timer);
-  }, [panoOn, pano, panoLoadedUrl]);
+  const panoImg = useImageWatch(pano, map.open, map.ready && panoView, true, () => hubTriggers.trailMapPanoFailed());
+  const panoOn = panoImg.shown;
   // the cells only when there is no relief at all (off or failed); while the relief is on but holds no box yet, plain paper
   const shadeBg = useMemo(() => (showRelief || !planView ? -1 : shadeBase(map.shade, map.grid)), [showRelief, planView, map.shade, map.grid]);
   const shade = useMemo(() => (showRelief || !planView ? [] : shadeRuns(map.shade, map.grid, shadeBg)), [showRelief, planView, map.shade, map.grid, shadeBg]);
@@ -757,7 +751,7 @@ export function TrailMapPanel(): JSX.Element | null {
         <div className={styles.mapFit} style={{ height: `${side}rem` }}>
         <div className={styles.mapFitInner} style={{ left: `${(MAP_SIDE_REM - side) / 2}rem`, transform: k < 1 ? `scale(${Math.round(k * 1000) / 1000})` : undefined }}>
         <div className={styles.mapBox}>
-          {panoView && panoOn && <img ref={panoRef} src={pano} className={styles.mapPano} onLoad={() => setPanoLoadedUrl(pano)} onError={() => failPano(pano)} />}
+          {panoView && panoOn && <img ref={panoImg.ref} src={pano} className={styles.mapPano} onLoad={panoImg.onLoad} onError={panoImg.onError} />}
           {panoView && panoOn && panoPlaced.some((k) => k.ax !== undefined) && (
             <svg viewBox={`0 0 ${TRAIL_MAP_UNITS} ${TRAIL_MAP_UNITS}`} className={styles.mapSvg} style={{ pointerEvents: "none" }}>
               {panoPlaced.map((k) => {
@@ -864,9 +858,9 @@ export function TrailMapPanel(): JSX.Element | null {
           })}
           {panoView && !panoOn && map.ready && !empty && <div className={styles.mapNote}>{t(HUB_LOC.mapPainting)}</div>}
           {!panoView && place && (
-            <img ref={reliefImg} src={relief} className={styles.mapRelief}
+            <img ref={reliefImg.ref} src={relief} className={styles.mapRelief}
               style={{ left: `${place.left * 5.2}rem`, top: `${place.top * 5.2}rem`, width: `${place.size * 5.2}rem`, height: `${place.size * 5.2}rem` }}
-              onLoad={() => setLoadedUrl(relief)} onError={() => failRelief(relief)} />
+              onLoad={reliefImg.onLoad} onError={reliefImg.onError} />
           )}
           {!panoView && <svg viewBox={`0 0 ${TRAIL_MAP_UNITS} ${TRAIL_MAP_UNITS}`} className={styles.mapSvg}>
             {!showRelief && <rect x={0} y={0} width={TRAIL_MAP_UNITS} height={TRAIL_MAP_UNITS} fill={shadeBg >= 0 ? shadeFill(shadeBg) : MAP_COLOR.paper} />}
