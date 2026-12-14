@@ -1,12 +1,13 @@
-// AccrualMeter: the one accrual of the lift running charge and the run upkeep (AM-*).
-// The golden (AM-GOLD) drives four meters through the same scripted year, pass by pass: the two legacy accruals as they stood in
-// SkiLiftChargeSystem.cs and SkiRunUpkeepSystem.cs before the meter (main 833dcb11: the OnUpdate gate, Charge, SetIdle and the
-// exception path, with the ECS reads replaced by the script's inputs), and the two systems' Charge on AccrualMeter (the same glue as
-// AccrualMeter's game part). After every tick the debit, the carry (bit for bit), the rate, the idle reason, the pass count, the
-// balance and the log decisions must match. The year: a lift under construction, the season hold, a summer tram with and without a
-// lodge, no power past the debounce, the night, all lifts deleted, the census off, no PlayerMoney, a load of an earlier save mid-month,
-// an exception and a reload, and a frame-index wrap. The year totals are pinned below (literal values), so a change to
-// SkiMoneyRules.Accrue that moves both sides still fails here.
+// AccrualMeter: the one accrual of the lift running charge, the run upkeep and the coach bill (AM-*).
+// The golden (AM-GOLD) drives six meters through the same scripted year, pass by pass: the three legacy accruals as they stood in
+// SkiLiftChargeSystem.cs and SkiRunUpkeepSystem.cs (main 833dcb11) and SkiBusChargeSystem.cs (main 5d67feca) before the meter (the
+// OnUpdate gate, Charge, SetIdle and the exception path, with the ECS reads replaced by the script's inputs), and the three systems'
+// Charge on AccrualMeter (the same glue as AccrualMeter's game part). After every tick the debit, the carry (bit for bit), the rate, the
+// idle reason, the pass count, the balance and the log decisions must match (the bus: debit, carry, per-sign rates and ledger shares bit
+// for bit; its log decisions changed on purpose, BusLines). The year: a lift under construction, the season hold, a summer tram with
+// and without a lodge, no power past the debounce, the night, all lifts deleted, the census off, depots placed, gated and not working,
+// no PlayerMoney, a load of an earlier save mid-month, an exception and a reload, and a frame-index wrap. The year totals are pinned
+// below (literal values), so a change to SkiMoneyRules.Accrue that moves every side still fails here.
 
 using System;
 using System.Collections.Generic;
@@ -27,12 +28,13 @@ namespace ResortBatch
             Logs();
             NoMoney();
             NotFinite();
-            Golden(12, 1, PinLift12, PinUpkeep12);
-            Golden(4, 7, PinLift4, PinUpkeep4);
+            Golden(12, 1, PinLift12, PinUpkeep12, PinBus12);
+            Golden(4, 7, PinLift4, PinUpkeep4, PinBus4);
         }
 
         // The year totals of the golden (credits debited from the City), first measured on the legacy code paths.
         private const long PinLift12 = 219650, PinUpkeep12 = 63203, PinLift4 = 219438, PinUpkeep4 = 62372;
+        private const long PinBus12 = 98992, PinBus4 = 98968;
 
         // ── pure rules ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -151,6 +153,14 @@ namespace ResortBatch
             public float UpkeepRate;
             public bool HasMoney;
             public int Dpy;
+            public Depot[] Depots;   // SkiDaySystem.CopyDepots: empty while ski days are off
+        }
+
+        private struct Depot
+        {
+            public int Sign;
+            public float DistanceM;
+            public SkiDayRules.LodgeReject Verdict;
         }
 
         private static readonly float[] s_LiftLengthM = { 1200f, 2100.5f, 1789.3f, 3010.7f };
@@ -194,22 +204,49 @@ namespace ResortBatch
                                                             (float)math.frac(t * 97.0));
             RunUpkeep groomed = SkiRunUpkeepRates.PisteUpkeep(RunFeatures.FromKind((int)RunKind.Groomed), winter ? 4.4f : 0f, winter ? 4.4f : 0f);
             x.UpkeepRate = gun.Total + lit.Total + groomed.Total + track.Total;
+
+            // Depots: none until 3 %; area 1 gets a depot 3.2 km out and one whose distance is not finite (the fixed part only), area 2
+            // one 12.7 km out. The second is gated by the leisure tag for a while (still billed), then loses its hill lodge; area 2's
+            // loses its road; ski days off for a spell (the list is empty); all three without a hill lodge late in the year.
+            var depots = new List<Depot>(3);
+            bool daysOff = t >= 0.55 && t < 0.555;
+            bool noHill = t >= 0.90 && t < 0.91;
+            if (!daysOff && t >= 0.03)
+                depots.Add(new Depot { Sign = 1, DistanceM = 3214.7f, Verdict = noHill ? SkiDayRules.LodgeReject.NoHillLodge : SkiDayRules.LodgeReject.None });
+            if (!daysOff && t >= 0.15)
+                depots.Add(new Depot
+                {
+                    Sign = 1, DistanceM = float.NaN,
+                    Verdict = noHill || (t >= 0.40 && t < 0.45) ? SkiDayRules.LodgeReject.NoHillLodge
+                            : t >= 0.20 && t < 0.22 ? SkiDayRules.LodgeReject.NoLeisureTag : SkiDayRules.LodgeReject.None,
+                });
+            if (!daysOff && t >= 0.05)
+                depots.Add(new Depot
+                {
+                    Sign = 2, DistanceM = 12706.3f,
+                    Verdict = noHill ? SkiDayRules.LodgeReject.NoHillLodge : t >= 0.60 && t < 0.62 ? SkiDayRules.LodgeReject.NoRoad : SkiDayRules.LodgeReject.None,
+                });
+            x.Depots = depots.ToArray();
             return x;
         }
 
-        private static void Golden(int dpy, int seed, long pinLift, long pinUpkeep)
+        private static void Golden(int dpy, int seed, long pinLift, long pinUpkeep, long pinBus)
         {
             string w = $"AM-GOLD dpy {dpy}";
             var oldLift = new LegacyLift();
             var newLift = new NewLift();
             var oldUpkeep = new LegacyUpkeep();
             var newUpkeep = new NewUpkeep();
+            var oldBus = new LegacyBus();
+            var newBus = new NewBus();
             void LoadAll(bool game)
             {
                 oldLift.Load(game);
                 newLift.Load(game);
                 oldUpkeep.Load(game);
                 newUpkeep.Load(game);
+                oldBus.Load(game);
+                newBus.Load(game);
             }
 
             double framesPerDay = SkiMoneyRules.TicksPerDay;
@@ -217,7 +254,7 @@ namespace ResortBatch
             uint start = uint.MaxValue - 300000u;   // the frame index wraps early in the year
             long sim = 0;
             long saveSim = -1;
-            bool reloaded = false, crashed = false, rearmed = false, menu = false;
+            bool reloaded = false, crashed = false, rearmed = false, menu = false, staleSeen = false;
             int ticks = 0, mismatches = 0;
             var rnd = new System.Random(seed);
             LoadAll(true);
@@ -246,6 +283,8 @@ namespace ResortBatch
                     newLift.Crash();
                     oldUpkeep.Crash();
                     newUpkeep.Crash();
+                    oldBus.Crash();
+                    newBus.Crash();
                 }
                 if (!menu && t >= 0.82)
                 {
@@ -263,11 +302,20 @@ namespace ResortBatch
                 newLift.Update(frame, x);
                 oldUpkeep.Update(frame, x);
                 newUpkeep.Update(frame, x);
+                oldBus.Update(frame, x);
+                newBus.Update(frame, x);
                 ticks++;
 
-                string diff = Diff(oldLift, newLift, oldUpkeep, newUpkeep);
+                string diff = Diff(oldLift, newLift, oldUpkeep, newUpkeep) ?? DiffBus(oldBus, newBus);
                 if (diff != null && mismatches++ < 3)
                     s_Check(false, w, $"tick {ticks} frame {frame} (year {t:F5}): {diff}");
+                if (oldBus.Disabled && !staleSeen)
+                {
+                    // The legacy kept the last pass's per-sign rates after an exception, so the hub showed a coach bill nothing charged.
+                    staleSeen = true;
+                    s_Check(oldBus.RateBySign.Count > 0 && newBus.RateBySign.Count == 0, w,
+                            $"after the exception: legacy shows {oldBus.RateBySign.Count} stale sign rate(s), the meter path {newBus.RateBySign.Count}");
+                }
 
                 // The system's 4-frame slot; a slow frame now and then skips a slot or two.
                 int r = rnd.Next(1000);
@@ -299,6 +347,60 @@ namespace ResortBatch
             foreach (string e in new[] { "idle:no active operations — all run gates off (too warm) or no runs placed",
                                          "idle:no injection mask measured yet (injection idle or disabled)", "warn" })
                 s_Check(newUpkeep.Events.Contains(e), w, "the script never reached the upkeep event " + e);
+
+            long busDebited = -newBus.Money;
+            Console.WriteLine($"INFO  {w}: bus {newBus.Passes} passes (this load) debited {busDebited} (exact {newBus.Share:F3}); " +
+                              $"legacy lines {oldBus.Events.Count}, meter lines {newBus.Events.Count}");
+            s_Check(busDebited == pinBus, w, $"the bus year total {busDebited}, pinned {pinBus}");
+            s_Check(busDebited <= newBus.Share + 0.05 && busDebited >= newBus.Share - 4.05, w, $"bus {busDebited} vs the integral {newBus.Share:F3}");
+            s_Check(staleSeen, w, "the script never reached the bus exception");
+            BusLines(w, oldBus, newBus);
+        }
+
+        // The bus's log decisions changed on purpose: the legacy wrote a line whenever the exact monthly total changed (before the debit,
+        // also on an unpaid pass) and was silent with no depot; the meter writes the lift's [charge] grammar (a rounded-rate change, the
+        // first billed pass after a load or an idle spell, a heartbeat every 32nd pass, a folded burst) and an [idle] line on a reason
+        // transition. Every rate the legacy announced must still be announced, in the same order; zeros and repeats aside.
+        private static void BusLines(string w, LegacyBus oldBus, NewBus newBus)
+        {
+            List<int> Announced(List<string> events, string prefix, int field)
+            {
+                var rates = new List<int>();
+                foreach (string e in events)
+                {
+                    if (!e.StartsWith(prefix, StringComparison.Ordinal))
+                        continue;
+                    int rate = int.Parse(e.Split(':')[field]);
+                    if (rate > 0 && (rates.Count == 0 || rates[rates.Count - 1] != rate))
+                        rates.Add(rate);
+                }
+                return rates;
+            }
+            List<int> legacy = Announced(oldBus.Events, "line:", 2), meter = Announced(newBus.Events, "offer:", 3);
+            s_Check(legacy.Count > 3 && string.Join(",", legacy) == string.Join(",", meter), w,
+                    $"bus rates announced: legacy {string.Join(",", legacy)} vs meter {string.Join(",", meter)}");
+            int legacyWarn = oldBus.Events.FindAll(e => e == "warn").Count, meterWarn = newBus.Events.FindAll(e => e == "warn").Count;
+            s_Check(legacyWarn == meterWarn && legacyWarn > 0, w, $"bus no-PlayerMoney warnings: legacy {legacyWarn}, meter {meterWarn}");
+            s_Check(newBus.Events.Contains("idle:" + NewBus.IdleNoDepot), w, "the script never reached the bus idle line");
+            s_Check(oldBus.Events.Exists(e => e.StartsWith("line:0:", StringComparison.Ordinal)), w,
+                    "the script never reached the legacy's all-depots-gone line");
+        }
+
+        private static string DiffBus(LegacyBus ob, NewBus nb)
+        {
+            if (Bits(ob.Carry) != Bits(nb.Meter.Carry)) return $"bus carry {ob.Carry:R} vs {nb.Meter.Carry:R}";
+            if (ob.Money != nb.Money) return $"bus money {ob.Money} vs {nb.Money}";
+            if (ob.Ledger.Count != nb.Ledger.Count) return $"bus ledger signs {ob.Ledger.Count} vs {nb.Ledger.Count}";
+            foreach (KeyValuePair<int, double> kv in ob.Ledger)
+                if (!nb.Ledger.TryGetValue(kv.Key, out double share) || BitConverter.DoubleToInt64Bits(share) != BitConverter.DoubleToInt64Bits(kv.Value))
+                    return $"bus ledger sign {kv.Key}: {kv.Value:R} vs {share:R}";
+            if (ob.Disabled)
+                return null;   // the stale rates after an exception: checked once in Golden
+            if (ob.RateBySign.Count != nb.RateBySign.Count) return $"bus signs {ob.RateBySign.Count} vs {nb.RateBySign.Count}";
+            foreach (KeyValuePair<int, float> kv in ob.RateBySign)
+                if (!nb.RateBySign.TryGetValue(kv.Key, out float rate) || Bits(rate) != Bits(kv.Value))
+                    return $"bus sign {kv.Key} rate {kv.Value:R} vs {rate:R}";
+            return null;
         }
 
         private static string Diff(LegacyLift ol, NewLift nl, LegacyUpkeep ou, NewUpkeep nu)
@@ -573,13 +675,13 @@ namespace ResortBatch
 
             public long Passes => Meter.Passes;
 
-            public void Load(bool game)
+            public virtual void Load(bool game)
             {
                 Disabled = false;
                 Meter.Load(game);
             }
 
-            public void Crash()
+            public virtual void Crash()
             {
                 Disabled = true;
                 Meter.Disable();
@@ -676,6 +778,145 @@ namespace ResortBatch
                 if (!Debit(x.HasMoney, debit))
                     return;
                 Offer(monthlyRate, debit);
+            }
+        }
+
+        /// <summary>SkiBusChargeSystem.Charge on the meter; the ledger is a per-sign sum of the booked shares.</summary>
+        private sealed class NewBus : MeterHost
+        {
+            public const string IdleNoDepot = "no working depot (none placed, none passes its claim check, or ski days off)";
+            public readonly Dictionary<int, float> RateBySign = new Dictionary<int, float>();
+            public readonly Dictionary<int, double> Ledger = new Dictionary<int, double>();
+
+            public NewBus() : base("Bus") { }
+
+            private float MonthlyRateOf(int sign) => RateBySign.TryGetValue(sign, out float rate) ? rate : 0f;
+
+            public override void Crash()
+            {
+                base.Crash();
+                RateBySign.Clear();
+            }
+
+            public override void Load(bool game)
+            {
+                base.Load(game);
+                RateBySign.Clear();
+            }
+
+            protected override void Charge(uint elapsed, Inputs x)
+            {
+                RateBySign.Clear();
+                float total = 0f;
+                int dpy = x.Dpy;
+                for (int i = 0; i < x.Depots.Length; i++)
+                {
+                    Depot depot = x.Depots[i];
+                    if (!SkiBusRules.IsBilled(depot.Verdict))
+                        continue;
+                    float rate = SkiBusRules.MonthlyBill(depot.DistanceM);
+                    total += rate;
+                    RateBySign[depot.Sign] = MonthlyRateOf(depot.Sign) + rate;
+                    Ledger.TryGetValue(depot.Sign, out double booked);
+                    Ledger[depot.Sign] = booked + SkiMoneyRules.AccruedShare(rate, elapsed, dpy);
+                }
+                if (!Begin(total, IdleNoDepot))
+                    return;
+                int debit = Meter.Accrue(total, elapsed, dpy);
+                Share += SkiMoneyRules.AccruedShare(total, elapsed, dpy);
+                if (!Debit(x.HasMoney, debit))
+                    return;
+                Offer(total, debit);
+            }
+        }
+
+        /// <summary>SkiBusChargeSystem before the meter (main 5d67feca): OnGameLoadingComplete (:57-68), OnUpdate's gate and the exception
+        /// path (:70-95), Charge (:97-138); the ledger is a per-sign sum of the booked shares, a line is "line:billed:rate:not working".</summary>
+        private sealed class LegacyBus
+        {
+            public bool Armed, Disabled, FrameValid, CityWarned;
+            public uint LastFrame;
+            public float Carry;
+            public float LastLoggedRate = -1f;
+            public long Money;
+            public readonly Dictionary<int, float> RateBySign = new Dictionary<int, float>();
+            public readonly Dictionary<int, double> Ledger = new Dictionary<int, double>();
+            public readonly List<string> Events = new List<string>();
+
+            private float MonthlyRateOf(int sign) => RateBySign.TryGetValue(sign, out float rate) ? rate : 0f;
+
+            public void Load(bool game)
+            {
+                Armed = game;
+                Disabled = false;
+                FrameValid = false;
+                CityWarned = false;
+                Carry = 0f;
+                LastLoggedRate = -1f;
+                LastFrame = 0;
+                RateBySign.Clear();
+            }
+
+            public void Crash()
+            {
+                Disabled = true;
+                Events.Add("error");
+            }
+
+            public void Update(uint frame, Inputs x)
+            {
+                if (Disabled || !Armed)
+                    return;
+                if (!FrameValid)
+                {
+                    FrameValid = true;
+                    LastFrame = frame;
+                    return;
+                }
+                uint elapsed = frame - LastFrame;
+                if (elapsed < 1024u)
+                    return;
+                LastFrame = frame;
+                Charge(elapsed, x);
+            }
+
+            private void Charge(uint elapsedFrames, Inputs x)
+            {
+                RateBySign.Clear();
+                float total = 0f;
+                int billed = 0;
+                int dpy = x.Dpy;
+                for (int i = 0; i < x.Depots.Length; i++)
+                {
+                    Depot depot = x.Depots[i];
+                    if (!SkiBusRules.IsBilled(depot.Verdict))
+                        continue;
+                    float rate = SkiBusRules.MonthlyBill(depot.DistanceM);
+                    total += rate;
+                    billed++;
+                    RateBySign[depot.Sign] = MonthlyRateOf(depot.Sign) + rate;
+                    Ledger.TryGetValue(depot.Sign, out double booked);
+                    Ledger[depot.Sign] = booked + SkiMoneyRules.AccruedShare(rate, elapsedFrames, dpy);
+                }
+                if (total != LastLoggedRate && (LastLoggedRate >= 0f || billed > 0))
+                {
+                    LastLoggedRate = total;
+                    Events.Add($"line:{billed}:{(int)math.round(total)}:{x.Depots.Length - billed}");
+                }
+                int debit = SkiMoneyRules.Accrue(ref Carry, total, elapsedFrames, dpy);
+                if (debit <= 0)
+                    return;
+                if (!x.HasMoney)
+                {
+                    Carry += debit;
+                    if (!CityWarned)
+                    {
+                        CityWarned = true;
+                        Events.Add("warn");
+                    }
+                    return;
+                }
+                Money -= debit;
             }
         }
     }
