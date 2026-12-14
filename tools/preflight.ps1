@@ -1270,6 +1270,21 @@ if ($verMod -notmatch '^\d+\.\d+\.\d+$') { $rows.Add("FAIL  VERSION  ModVersion 
 elseif (-not $verDerived) { $rows.Add("FAIL  VERSION  SkiResortMod.csproj must derive Version / AssemblyVersion / FileVersion from `$(ModVersion) (T255): no hand-set version"); $failures++ }
 else { $rows.Add("OK    VERSION  ModVersion $verMod -> AssemblyVersion / FileVersion $verMod.0 (derived)") }
 
+# ---- 17. BLENDER: the suite's version pin and its git-ignored inputs ----------------------------------------------------
+# A Blender update changes generator output (FBX bytes, bakes), so a mismatch with tools/blender-version.txt FAILs until the suite has run
+# on the new version and the pin moves in the same commit. No Blender on the machine = a NOTE (the pin is not checked).
+# The inputs line WARNs while a file the tests read (tools/blender-inputs.json) is missing or differs from its manifest sha1:
+# those tests then SKIP or fail (tools/blender-inputs.js --fix copies them from the known sources).
+$bpOut = @(Invoke-Node (Join-Path $PSScriptRoot "blender-tests.js") --version-check)
+if ($LASTEXITCODE -eq 1) { $rows.Add("FAIL  BLENDERPIN $(($bpOut | Select-Object -Last 1))"); $failures++ }
+elseif ($LASTEXITCODE -eq 0) { $rows.Add("OK    BLENDERPIN $(($bpOut | Select-Object -Last 1))") }
+else { $rows.Add("NOTE  BLENDERPIN $(($bpOut | Select-Object -Last 1))") }
+$biOut = @(Invoke-Node (Join-Path $PSScriptRoot "blender-inputs.js"))
+$biLine = "$(($biOut | Select-Object -Last 1))"
+if ($LASTEXITCODE -ne 0) { $rows.Add("FAIL  BLENDERINPUTS blender-inputs.js exit $LASTEXITCODE : $biLine"); $failures++ }
+elseif ($biLine -match ' - WARN') { $rows.Add("WARN  BLENDERINPUTS $biLine"); $warnings++ }
+else { $rows.Add("OK    BLENDERINPUTS $biLine") }
+
 # ---- summary -------------------------------------------------------------------------
 $rows | ForEach-Object { Write-Output $_ }
 Write-Output ""

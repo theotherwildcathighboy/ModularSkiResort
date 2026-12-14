@@ -4,9 +4,11 @@
 
 .DESCRIPTION
   -Quick   the compile check (dotnet build -t:Compile, the only form: no flags that deploy), every node gate of ci.yml, the UI gates
-           (typecheck, bundle contract, hub rules, history rules, gate fixtures, plain build + check-bundle, hub layout --quick).
+           (typecheck, bundle contract, hub rules, history rules, gate fixtures, plain build + check-bundle, hub layout --quick), the Blender pin.
   -Full    -Quick plus the test hosts (LiftBatch, ResortBatch, SlopeBatch, GladeBatch, GradeBatch, BuildingBatch, BindingBatch,
-           AutoGenBatch when present, SaveBatch after the compile) and tools\preflight.ps1.
+           AutoGenBatch when present, SaveBatch after the compile), tools\preflight.ps1 and the Blender tests (-Blender).
+  -Blender auto (default): the Blender tests that a change under assets\blender since the merge base with origin/main reaches
+           (tools\run-blender-tests.ps1 -Affected: 2 jobs, BelowNormal, the SKIP budget); all: the whole suite; none: SKIP (not green).
   -Only <names>  run just the named gates (comma separated; names are the first column of the table), plus what they depend on.
   -List    print the gate table (name, kind, depends on) and exit.
 
@@ -20,11 +22,7 @@
   FAIL, and makes the exit code 3.
 
   Exit: 0 every gate PASS, 1 a gate FAILED, 3 no FAIL but a gate was SKIPped / REFUSED (the run is incomplete: do not call it green).
-
-.EXAMPLE
-  powershell -NoProfile -ExecutionPolicy Bypass -File tools\gates.ps1 -Quick
-  powershell -NoProfile -ExecutionPolicy Bypass -File tools\gates.ps1 -Full -Jobs 3
-  powershell -NoProfile -ExecutionPolicy Bypass -File tools\gates.ps1 -Only compile,SaveBatch
+  Example: powershell -NoProfile -ExecutionPolicy Bypass -File tools\gates.ps1 -Full -Jobs 1   (or -Quick, or -Only compile,SaveBatch)
 #>
 param(
     [switch]$Quick,
@@ -33,7 +31,8 @@ param(
     [int]$Jobs = 3,
     [switch]$AllowGame,
     [switch]$List,
-    [switch]$Json
+    [switch]$Json,
+    [ValidateSet('auto', 'all', 'none')][string]$Blender = 'auto'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -97,6 +96,13 @@ foreach ($h in 'LiftBatch', 'ResortBatch', 'SlopeBatch', 'GladeBatch', 'GradeBat
 Add-Gate 'SaveBatch' 'heavy' $Repo 'dotnet run --project tests\SaveBatch\SaveBatch.csproj -c Release' 'compile' '' 'full'
 Add-Gate 'testbridge-compile' 'heavy' (Join-Path $Repo 'tools\testbridge') 'dotnet build -t:Compile' '' '' 'full'   # the bridge companion mod, compile check only
 Add-Gate 'preflight' 'heavy' $Repo 'powershell -NoProfile -ExecutionPolicy Bypass -File tools\preflight.ps1' '' '' 'full'
+# Blender: the version pin (local only, CI has no Blender) and the tests a round's change reaches. Each test is its own Blender process, so
+# this gate runs two of them at once by itself.
+$blenderExe = if ($env:SRM_BLENDER) { $env:SRM_BLENDER } else { 'C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe' }
+Add-Gate 'blender-pin' 'node' $Repo 'node tools\blender-tests.js --version-check' '' $blenderExe
+$btArgs = @{ auto = '-Affected '; all = ''; none = $null }[$Blender]
+$btNeed = if ($null -eq $btArgs) { Join-Path $Repo 'blender-tests-off' } else { $blenderExe }
+Add-Gate 'blender-tests' 'heavy' $Repo "powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-blender-tests.ps1 $($btArgs)-Jobs 2" '' $btNeed 'full'
 
 if ($List) { $G | Format-Table name, kind, set, after -AutoSize; exit 0 }
 if (-not $Quick -and -not $Full -and -not $Only) { Write-Output 'gates: pass -Quick, -Full or -Only <names> (-List shows the gates)'; exit 2 }
