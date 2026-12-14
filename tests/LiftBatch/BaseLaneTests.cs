@@ -176,7 +176,7 @@ namespace LiftBatch
                   b.Contains("SkiWaitProbe.Routes++;"), W, "RouteOf keeps the budget; the walker adoption forces; the cost probe counts builds");
             Check(k.Contains("boot routes built {Routes} ({RouteMs:F2} ms, {RoutesDeferred} asks left to a later frame)") &&
                   k.Contains("boot walk starts {WalkStarts} of {WalkStartAsks} asks ({WalkStartMs:F2} ms, of it the carrier job wait {CarrierJobWaitMs:F2} ms)") &&
-                  b.Contains("SkiWaitProbe.WalkStartMs += SkiWaitProbe.Ms(t0);") && b.Contains("SkiWaitProbe.CarrierJobWaitMs += SkiWaitProbe.Ms(t0);"), W,
+                  b.Contains("SkiWaitProbe.WalkStartMs += SkiFrameCost.Ms(t0);") && b.Contains("SkiWaitProbe.CarrierJobWaitMs += SkiFrameCost.Ms(t0);"), W,
                   "the spike line names the route builds and the boot walk starts (the day section's unexplained share in r77)");
             Check(c.Contains("skiers on runs or boot walks, on ski carriers: the ski carrier system adopts them (its Skiers [load] line)") &&
                   c.Contains("SkiCustodyRules.LoadSkipOf(mark.m_Kind)") && !c.Contains("other rounds' kinds"), W, "the load line says what it leaves alone");

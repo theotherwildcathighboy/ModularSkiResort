@@ -859,7 +859,7 @@ namespace SkiResortMod.Systems
             private bool InsideOf(int run, float2 p)
             {
                 float2[] ring = m_Outlines[run];
-                return BruteForce ? InsideRing(p, ring) : GridOf(run).Inside(p, ring);
+                return BruteForce ? RingMath.Inside(ring, p) : GridOf(run).Inside(p, ring);
             }
 
             /// <summary>NearAnyNode(p, run's ring, r2).</summary>
@@ -938,7 +938,7 @@ namespace SkiResortMod.Systems
                             return true;
                     }
                 }
-                return InsideRing(a[0], b) || InsideRing(b[0], a);
+                return RingMath.Inside(b, a[0]) || RingMath.Inside(a, b[0]);
             }
 
             /// <summary>One run's uniform grid: its nodes and its edges (edge k = node k to node k + 1, the last back to 0) per cell, as CSR
@@ -1288,7 +1288,7 @@ namespace SkiResortMod.Systems
                         return true;
                 }
             }
-            return InsideRing(a[0], b) || InsideRing(b[0], a);
+            return RingMath.Inside(b, a[0]) || RingMath.Inside(a, b[0]);
         }
 
         private static float Cross(float2 o, float2 p, float2 q)
@@ -1313,19 +1313,6 @@ namespace SkiResortMod.Systems
             s = d1 / (d1 - d2);
             t = d3 / (d3 - d4);
             return true;
-        }
-
-        /// <summary>Even-odd point-in-ring test.</summary>
-        private static bool InsideRing(float2 p, float2[] ring)
-        {
-            bool inside = false;
-            for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++)
-            {
-                float2 a = ring[i], b = ring[j];
-                if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x)
-                    inside = !inside;
-            }
-            return inside;
         }
 
         /// <summary>The served rule with downhill run-to-run links. The attraction and stats paths both call it, so they cannot disagree.

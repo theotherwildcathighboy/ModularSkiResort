@@ -30,7 +30,7 @@ namespace SkiResortMod.Systems
             list.Add(Val("Eligible Temp (idx:ver, nodes, new/edit, complete)", () =>
                 EligibleTemp == Entity.Null
                     ? "none"
-                    : $"{RunDebugEnt(EligibleTemp)}, {EligibleNodes} nodes, " +
+                    : $"{SkiLog.Ent(EligibleTemp)}, {EligibleNodes} nodes, " +
                       $"{(EligibleIsNew ? "new" : "edit")}, {(EligibleComplete ? "complete" : "open")}"));
             list.Add(Val("Temp candidates (ours, >= 2 nodes)", () => TempCandidates));
             list.Add(Val("Note", () => LastNote ?? "-"));
@@ -138,8 +138,6 @@ namespace SkiResortMod.Systems
                 },
             };
         }
-
-        private static string RunDebugEnt(Entity e) => $"{e.Index}:{e.Version}";
 
         private static string RunDebugFirstLine(string s)
         {

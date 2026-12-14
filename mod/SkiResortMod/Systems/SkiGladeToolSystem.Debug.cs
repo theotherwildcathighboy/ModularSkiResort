@@ -49,7 +49,7 @@ namespace SkiResortMod.Systems
                 $"{m_CenOverriddenInside} / {m_CenOverriddenBand}"));
             list.Add(Val("Last apply check", () => LastApplyCheck ?? "-"));
             list.Add(Val("Hovered run", () =>
-                HoveredRun == Entity.Null ? "-" : GladeDebugEnt(HoveredRun)));
+                SkiLog.Ent(HoveredRun)));
             list.Add(Val("Hover kind / detail", () => $"{HoverKind} — {HoverStatus ?? "-"}"));
             list.Add(Val("Input live (controlOverWorld, no UI/debug disable)", () => m_InputLive));
             list.Add(Val("Plan state", () => PlanState.ToString()));
@@ -168,8 +168,6 @@ namespace SkiResortMod.Systems
                 },
             };
         }
-
-        private static string GladeDebugEnt(Entity e) => $"{e.Index}:{e.Version}";
 
         private static string GladeDebugFirstLine(string s)
         {

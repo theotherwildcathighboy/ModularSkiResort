@@ -296,12 +296,12 @@ namespace SkiResortMod.Systems
                         if (!BeginBuild(m_PendingRoute, lodge, baseStation))
                         {
                             done = true;   // refused before the plan (no corral, no door): r.Why names it
-                            SkiWaitProbe.RouteCollectMs += SkiWaitProbe.Ms(s0);
+                            SkiWaitProbe.RouteCollectMs += SkiFrameCost.Ms(s0);
                             break;
                         }
                         CollectRouteObstacles(m_PendingRoute.Door, m_PendingRoute.Approach, out m_PendingBoxes, out m_PendingCircles);
                         m_PendingStage = RouteStage.Roads;
-                        SkiWaitProbe.RouteCollectMs += SkiWaitProbe.Ms(s0);
+                        SkiWaitProbe.RouteCollectMs += SkiFrameCost.Ms(s0);
                         m_CollectTicks = System.Diagnostics.Stopwatch.GetTimestamp() - s0;
                     }
                     else if (m_PendingStage == RouteStage.Roads)
@@ -310,13 +310,13 @@ namespace SkiResortMod.Systems
                         m_PendingRoute.Roads = m_PendingRoads;
                         m_PendingRoute.Crosswalks = m_PendingCrossings;
                         m_PendingStage = RouteStage.Plan;
-                        SkiWaitProbe.RouteCollectMs += SkiWaitProbe.Ms(s0);
+                        SkiWaitProbe.RouteCollectMs += SkiFrameCost.Ms(s0);
                         m_RoadsTicks = System.Diagnostics.Stopwatch.GetTimestamp() - s0;
                     }
                     else
                     {
                         done = PlanStep(m_PendingRoute, end);
-                        SkiWaitProbe.RoutePlanMs += SkiWaitProbe.Ms(s0);
+                        SkiWaitProbe.RoutePlanMs += SkiFrameCost.Ms(s0);
                         break;
                     }
                     // the next unit only when its last measured cost still fits (StageTicks)
@@ -326,7 +326,7 @@ namespace SkiResortMod.Systems
             }
             finally
             {
-                double ms = SkiWaitProbe.Ms(t0);
+                double ms = SkiFrameCost.Ms(t0);
                 m_RouteFrameMs += ms;
                 m_WalkRouteMs += ms;
                 SkiWaitProbe.RouteMs += ms;
@@ -478,7 +478,7 @@ namespace SkiResortMod.Systems
             TerrainHeightData heights = m_Terrain.GetHeightData();
             WaterSurfaceData<SurfaceWater> water = m_Water.GetSurfaceData(out JobHandle wdeps);
             wdeps.Complete();
-            SkiWaitProbe.RouteWaitMs += SkiWaitProbe.Ms(w0);
+            SkiWaitProbe.RouteWaitMs += SkiFrameCost.Ms(w0);
             bool haveWater = water.depths.IsCreated;
             WalkBlock LegTerrain(float2 a, float2 b)
             {
@@ -633,7 +633,7 @@ namespace SkiResortMod.Systems
                 em.CompleteDependencyBeforeRO<PrefabRef>();
                 em.CompleteDependencyBeforeRO<Owner>();
                 em.CompleteDependencyBeforeRO<ObjectGeometryData>();
-                SkiWaitProbe.RouteWaitMs += SkiWaitProbe.Ms(w0);
+                SkiWaitProbe.RouteWaitMs += SkiFrameCost.Ms(w0);
                 RouteLookups();
                 // the filter in Burst; the same tests, the same tree order, then the boxes and circles below
                 new RouteCandidatesJob
@@ -917,7 +917,7 @@ namespace SkiResortMod.Systems
             try
             {
                 m_Job.Complete();
-                SkiWaitProbe.CarrierJobWaitMs += SkiWaitProbe.Ms(t0);
+                SkiWaitProbe.CarrierJobWaitMs += SkiFrameCost.Ms(t0);
                 EntityManager em = EntityManager;
                 if (!Enabled || !m_Armed || m_Disabled || !m_WalkOn || !SkiSkierCarrier.Ready(em, m_CarrierPrefab) || !Live(creature) ||
                     !Live(lodge) || !Live(baseStation))
@@ -1008,7 +1008,7 @@ namespace SkiResortMod.Systems
             }
             finally
             {
-                SkiWaitProbe.WalkStartMs += SkiWaitProbe.Ms(t0);
+                SkiWaitProbe.WalkStartMs += SkiFrameCost.Ms(t0);
             }
         }
 

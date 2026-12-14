@@ -226,7 +226,7 @@ namespace LiftBatch
                   "AddSpine builds the bounds with the spine; the four nearest-arc reads (Reproject, Rehost, StartsAtTop, AdoptOne) are pruned");
             Check(Regex.IsMatch(sys, @"if \(SpineNearest\.Beyond\(sp\.Bounds, top\.xz, SkiCarrierRules\.GlideMaxM\)\)\s*return false;\s*s = SpineNearest\.NearestArc"),
                   "r84/SRC84", "StartsAtTop drops a spine beyond GlideMaxM before its scan");
-            Check(sys.Contains("SkiCarrierRules.AdoptHolds(m_SpineWork, m_AdoptHolds)") && sys.Contains("SkiCarrierRules.AdoptStepGoesOn(SkiWaitProbe.Ms(t0), done)") &&
+            Check(sys.Contains("SkiCarrierRules.AdoptHolds(m_SpineWork, m_AdoptHolds)") && sys.Contains("SkiCarrierRules.AdoptStepGoesOn(SkiFrameCost.Ms(t0), done)") &&
                   sys.Contains("m_SpineWork = false;") && sys.Contains("m_SpineWork = true;") && graph.Contains("m_SpineWork = true;") &&
                   sys.Contains("|| !SeatedOn(body, v))") && sys.Contains("if (!Live(v) || !em.HasComponent<SkiCustodyVehicle>(v))"),
                   "r84/SRC84", "the adoption holds on spine work, steps under the cap, and checks each carrier again at its step (gone: skipped; nobody seated: deleted)");

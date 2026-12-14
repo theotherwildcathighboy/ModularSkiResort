@@ -3,6 +3,7 @@
 //              old layout (90 m on one wall, three parallel spots): no dark gap on a 25 m trail, several times the light, no hot spot
 //              brighter than the old one, the fan rotation equals the authored one at yaw 0, the side lamps turn to their own side
 //   TB-L2a..c  the corduroy: the groomed mean is the brightest snow, the passes read (a soft step), the overlap seam is darker
+//   TB-L3      the line of a load after the wash threw: it names that load (or the main menu) and the way back (a game restart)
 //   TB-L9a..e  the October base: a closed trail whose guns build it draws thin patches (BuildShow), fringed toward its outline and
 //              grayer (ThinTint); the islands past the built part break up; an open trail keeps its full sheet
 // With TB_PREVIEW_DIR set, it writes the before / after night wash (plan view of a 30 m trail, 200 m) and the corduroy lit near and far.
@@ -20,6 +21,7 @@ namespace TrailBatch
         {
             R124Wash();
             R124Corduroy();
+            WashOffLine();
             R124Thin();
             R124Previews();
         }
@@ -54,6 +56,15 @@ namespace TrailBatch
                   left.x < -0.5f && right.x > 0.5f && left.y < 0f && right.y < 0f && mid.z > 0.85f && TrailLightRules.SpotYawDeg(0f) == 0f, "TB-L1e",
                   $"the fan: yaw 0 is the authored rotation ({q0.value.x:F5}, {q0.value.w:F5}); the left lamp aims left ({left.x:F2}), the right one " +
                   $"right ({right.x:F2}), both still down");
+        }
+
+        // TB-L3
+        private static void WashOffLine()
+        {
+            string later = TrailLightRules.WashOffLine(3), menu = TrailLightRules.WashOffLine(0);
+            Check(later.StartsWith("TrailLights: ", StringComparison.Ordinal) && later.Contains("off since the failure in load 3") &&
+                  later.EndsWith("it comes back after a game restart", StringComparison.Ordinal) && menu.Contains("since the failure at the main menu") &&
+                  !menu.Contains("load 0"), "TB-L3", $"the wash-off line names the failed load and the restart: \"{later}\" / \"{menu}\"");
         }
 
         // TB-L2

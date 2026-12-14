@@ -100,8 +100,6 @@ namespace SkiResortMod.Systems
                   FormattableString.Invariant($"{ProximityUnloads} unload(s) ({ProximityUnloadMs:F2} ms)"));
             return sb.Length > 0 ? sb.ToString() : "no wait point";
         }
-
-        public static double Ms(long fromTicks) => SkiFrameCost.Ms(fromTicks);
     }
 
     internal sealed partial class SkiFrameCost

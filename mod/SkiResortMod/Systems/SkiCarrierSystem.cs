@@ -1640,7 +1640,7 @@ namespace SkiResortMod.Systems
                     long d0 = System.Diagnostics.Stopwatch.GetTimestamp();
                     Decide(ref c);
                     m_States[i] = c;
-                    SkiWaitProbe.DecideMs += SkiWaitProbe.Ms(d0);
+                    SkiWaitProbe.DecideMs += SkiFrameCost.Ms(d0);
                     SkiWaitProbe.Decides++;
                 }
                 if ((c.Flags & FlagAtEnd) != 0 && c.Decided != 0)
@@ -1650,7 +1650,7 @@ namespace SkiResortMod.Systems
                         m_States[i] = c;   // chained onto the next run: still skiing
                     else
                         Remove(i, c);
-                    SkiWaitProbe.FinishMs += SkiWaitProbe.Ms(f0);
+                    SkiWaitProbe.FinishMs += SkiFrameCost.Ms(f0);
                     SkiWaitProbe.Finishes++;
                 }
             }
@@ -1925,7 +1925,7 @@ namespace SkiResortMod.Systems
                         m_AdoptQueue.Add(marked[i]);
             m_AdoptNext = 0;
             m_AdoptStartFrame = m_Simulation.frameIndex;
-            m_AdoptSnapMs = SkiWaitProbe.Ms(t0);
+            m_AdoptSnapMs = SkiFrameCost.Ms(t0);
             s_Warm.Note("adoption");
         }
 
@@ -1934,12 +1934,12 @@ namespace SkiResortMod.Systems
         {
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             int done = 0;
-            while (m_AdoptNext < m_AdoptQueue.Count && SkiCarrierRules.AdoptStepGoesOn(SkiWaitProbe.Ms(t0), done))
+            while (m_AdoptNext < m_AdoptQueue.Count && SkiCarrierRules.AdoptStepGoesOn(SkiFrameCost.Ms(t0), done))
             {
                 AdoptOne(m_AdoptQueue[m_AdoptNext++]);
                 done++;
             }
-            double ms = SkiWaitProbe.Ms(t0);
+            double ms = SkiFrameCost.Ms(t0);
             m_AdoptSteps++;
             m_AdoptStepMaxMs = Math.Max(m_AdoptStepMaxMs, ms);
             m_AdoptStepsMs += ms;
@@ -2204,7 +2204,7 @@ namespace SkiResortMod.Systems
                 if (c.Phase != PhaseSki || c.S < c.Path.SStart || c.S > c.Path.SEnd || !m_SpineById.TryGetValue(c.SpineId, out Spine sp))
                     continue;
                 onRun++;
-                if (sp.Outline != null && !SkiCarrierRules.InsidePolygon(c.LastPos.xz, sp.Outline))
+                if (sp.Outline != null && !RingMath.Inside(sp.Outline, c.LastPos.xz))
                     outside++;
                 float2 d1 = c.Prev1 - c.Prev2, d2 = c.LastPos.xz - c.Prev1;
                 float l1 = math.length(d1), l2 = math.length(d2);

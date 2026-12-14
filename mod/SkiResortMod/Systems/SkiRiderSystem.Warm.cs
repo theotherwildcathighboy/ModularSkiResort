@@ -60,7 +60,7 @@ namespace SkiResortMod.Systems
             {
                 Mod.Log.Error($"!!! Riders [spot warm]: the release spot pre-warm threw (custody is not affected; the first release pays its cold caches):\n{e}");
             }
-            Mod.Log.Info(FormattableString.Invariant($"Riders [spot warm]: {SkiWaitProbe.Ms(t0):F2} ms at load ({spotText}), at frame {m_Simulation.frameIndex}"));
+            Mod.Log.Info(FormattableString.Invariant($"Riders [spot warm]: {SkiFrameCost.Ms(t0):F2} ms at load ({spotText}), at frame {m_Simulation.frameIndex}"));
         }
     }
 }

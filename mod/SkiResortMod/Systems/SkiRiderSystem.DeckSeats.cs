@@ -683,7 +683,7 @@ namespace SkiResortMod.Systems
             NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_Search.GetMovingSearchTree(readOnly: true, out JobHandle deps);
             long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
             deps.Complete();
-            SkiWaitProbe.TreeWaitMs += SkiWaitProbe.Ms(w0);
+            SkiWaitProbe.TreeWaitMs += SkiFrameCost.Ms(w0);
             SkiWaitProbe.TreeWaits++;
             var found = new NativeList<Entity>(16, Allocator.Temp);
             try
@@ -715,7 +715,7 @@ namespace SkiResortMod.Systems
             {
                 found.Dispose();
             }
-            m_DeckTreeMs += SkiWaitProbe.Ms(t0);
+            m_DeckTreeMs += SkiFrameCost.Ms(t0);
         }
 
         /// <summary>The luncher leaves its deck seat: with <paramref name="hide"/> it is hidden first (the end of the lunch, before the

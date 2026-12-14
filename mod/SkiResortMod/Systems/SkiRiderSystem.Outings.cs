@@ -154,7 +154,7 @@ namespace SkiResortMod.Systems
             int band = SkiOutingRules.HourBand(SkiDayRules.HourOf(m_Time.normalizedTime));
             for (; m_PassNextRow < m_PassRows.Count; m_PassNextRow++)
             {
-                if (!SkiLiftDayRules.InterceptGoesOn(moved, SkiWaitProbe.Ms(t0), 0.0))
+                if (!SkiLiftDayRules.InterceptGoesOn(moved, SkiFrameCost.Ms(t0), 0.0))
                     return false;
                 OutingMeetingRow row = m_PassRows[m_PassNextRow];
                 SkiWaitProbe.InterceptCandidates++;
@@ -218,7 +218,7 @@ namespace SkiResortMod.Systems
                     bool group = m_GroupGuard && InWalkingGroup(em, creature);
                     // a take only when it still fits the frame's budget; else this row again in the next frame (Seen and Again are sets: a
                     // row read twice counts once)
-                    if (!SkiLiftDayRules.InterceptGoesOn(!first, SkiWaitProbe.Ms(t0), TakeEstimate(group)))
+                    if (!SkiLiftDayRules.InterceptGoesOn(!first, SkiFrameCost.Ms(t0), TakeEstimate(group)))
                         return false;
                     long u0 = System.Diagnostics.Stopwatch.GetTimestamp();
                     if (group)
@@ -227,7 +227,7 @@ namespace SkiResortMod.Systems
                         InterceptGroup(creature, lodge, now, ref taken);   // a family: taken whole or it walks on (ClassifyGroup)
                         why = m_Riders.ContainsKey(creature) ? OutingSkip.None : OutingSkip.Group;
                         if (taken > before)
-                            NoteTake(true, SkiWaitProbe.Ms(u0));
+                            NoteTake(true, SkiFrameCost.Ms(u0));
                     }
                     else
                     {
@@ -235,7 +235,7 @@ namespace SkiResortMod.Systems
                         if (why == OutingSkip.None)
                         {
                             taken++;
-                            NoteTake(false, SkiWaitProbe.Ms(u0));
+                            NoteTake(false, SkiFrameCost.Ms(u0));
                         }
                     }
                 }
