@@ -141,6 +141,7 @@
     <!-- r163 F1: frozen old runs take no new skier (LH163-*). -->
     <Compile Include="R163Tests.cs" />
     <Compile Include="R168Tests.cs" />
+    <Compile Include="R171Tests.cs" />
     <!-- the riders' gear off the runs and the skiers' poles (GR115-*). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\RiderGearRules.cs" Link="RiderGearRules.cs" />
     <Compile Include="R115Tests.cs" />

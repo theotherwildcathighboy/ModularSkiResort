@@ -139,6 +139,15 @@ namespace SkiResortMod.Systems
             return 1.0;
         }
 
+        /// <summary>A Close mid-line: true while the cabins travel (leg Up or Down), so the tram keeps Running until both cabins dock at the
+        /// terminal each is heading to; false in a dwell (the hold latches there at once, HoldFractionA = the dock they stand at). A power
+        /// loss does not use this rule.</summary>
+        public static bool CloseFinishesRun(ShuttleLeg leg) => leg == ShuttleLeg.Up || leg == ShuttleLeg.Down;
+
+        /// <summary>The terminal cabin A parks at when a Close finishes the run: 1 (top) on the way up or in the top dwell, 0 (base) on the way
+        /// down or in the base dwell. Cabin B parks at 1 − this.</summary>
+        public static double CloseParkFractionA(ShuttleLeg leg) => leg == ShuttleLeg.Up || leg == ShuttleLeg.DwellTop ? 1.0 : 0.0;
+
         /// <summary>Riders an hour: cabins × seats × 3600 / (2 × (trip + dwell)) (a cabin carries one load per one-way
         /// trip plus its station stop). −1 when !Valid, cabins ≤ 0 or seats ≤ 0.</summary>
         public static double CapacityPerHour(int cabins, int seats, double lengthM, double speedMps, double accelMps2,

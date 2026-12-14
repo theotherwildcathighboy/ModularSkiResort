@@ -715,6 +715,10 @@ namespace SkiResortMod.Systems
                     continue;
                 }
 
+                // A Close finishing the run: once the cabins dock (a dwell leg), re-gate so the hold latches at that dock (no snap).
+                if (run.State == ShuttleState.Running && run.StateWhy == FinishingWhy && !MidLine(run, timeS))
+                    ReGate(run, timeS);
+
                 double u;
                 ShuttleLeg leg;
                 if (run.State == ShuttleState.Running)
@@ -856,7 +860,7 @@ namespace SkiResortMod.Systems
         }
 
 
-        private ShuttleState Gate(Run run, out string why)
+        private ShuttleState Gate(Run run, double timeS, out string why)
         {
             if (!MovingShuttles)
             {
@@ -899,7 +903,15 @@ namespace SkiResortMod.Systems
             // Carries(true, power, closed) = IsPowered(power) && !closed (LiftBatch PG-1): power is named first.
             if (!LiftServedRule.Carries(true, run.Power, closed))
             {
-                why = !LiftServedRule.IsPowered(run.Power) ? " at the terminals last reached (no power)"
+                // A Close mid-line (power on): the tram finishes its run, each cabin docks at the terminal it is heading to, then holds
+                // there (MovePass re-gates at the dock). A power loss holds at once (the rule below).
+                if (LiftServedRule.IsPowered(run.Power) && run.StateKnown && run.State == ShuttleState.Running &&
+                    !double.IsNaN(timeS) && MidLine(run, timeS))
+                {
+                    why = FinishingWhy;
+                    return ShuttleState.Running;
+                }
+                why =!LiftServedRule.IsPowered(run.Power) ? " at the terminals last reached (no power)"
                                                            : " at the terminals last reached (closed)";
                 return ShuttleState.Held;
             }
@@ -934,10 +946,22 @@ namespace SkiResortMod.Systems
 
         private SkiLiftChargeSystem m_Charge;  // resolved lazily (GetExistingSystemManaged, never created here)
 
+        /// <summary>The why of a closed tram that still runs: its cabins finish the run to their next terminal (Gate).</summary>
+        private const string FinishingWhy = " (closed: the cabins finish their run to the next terminal)";
+
+        /// <summary>The cabins travel now (ShuttleProfile.CloseFinishesRun of the profile's leg at timeS).</summary>
+        private static bool MidLine(Run run, double timeS)
+        {
+            if (run.Def == null || !run.ProfileValid)
+                return false;
+            ShuttleProfile.FractionA(timeS, run.L, run.Def.SpeedMps, run.Def.AccelMps2, run.Def.DwellS, out ShuttleLeg leg);
+            return ShuttleProfile.CloseFinishesRun(leg);
+        }
+
         /// <summary>A gate change outside a rebuild (power, kill switch): transition, latch, log.</summary>
         private void ReGate(Run run, double timeS)
         {
-            ShuttleState gate = Gate(run, out string why);
+            ShuttleState gate = Gate(run, timeS, out string why);
             if (gate == run.State && run.StateKnown && why == run.StateWhy)
                 return;
             ApplyState(run, gate, why, timeS, gate == ShuttleState.Held ? HoldHint(run, timeS) : double.NaN);
@@ -1006,6 +1030,8 @@ namespace SkiResortMod.Systems
                 LogState(run, previous, gate, why);
             else if (!known && run.ReturnedFromVanish)
                 LogState(run, ShuttleState.Parked, gate, why);  // the pair gets a shuttle path back
+            else if (known && gate == ShuttleState.Running && why == FinishingWhy && run.StateWhy != FinishingWhy)
+                LogFinishing(run, timeS);  // a Close waits for the cabins to reach their next terminal
             run.ReturnedFromVanish = false;
             if (!known || previous != gate)
             {
@@ -1015,6 +1041,20 @@ namespace SkiResortMod.Systems
             run.State = gate;
             run.StateWhy = why;
             run.StateKnown = true;
+        }
+
+        /// <summary>One line when a Close waits for the cabins to finish their run (Gate FinishingWhy).</summary>
+        private void LogFinishing(Run run, double timeS)
+        {
+            ShuttleLeg leg = ShuttleLeg.DwellBase;
+            double u = run.Def != null
+                ? ShuttleProfile.FractionA(timeS, run.L, run.Def.SpeedMps, run.Def.AccelMps2, run.Def.DwellS, out leg)
+                : 0.0;
+            string parkA = ShuttleProfile.CloseParkFractionA(leg) > 0.5 ? "top" : "base";
+            string parkB = parkA == "top" ? "base" : "top";
+            string where = Inv($"A {u * run.LA:F0} m along its path {leg}, parks at the {parkA}; B parks at the {parkB}");
+            run.StateLog.Offer($"base {SkiLog.Ent(run.Base)} → top {SkiLog.Ent(run.Top)}: Running, closed mid-line: the cabins finish their " +
+                               $"run ({where}), then hold there");
         }
 
         private void LogState(Run run, ShuttleState from, ShuttleState to, string why)
@@ -1467,7 +1507,7 @@ namespace SkiResortMod.Systems
                 run.Power = LiftPower.Unknown;
             }
 
-            ShuttleState gate = Gate(run, out string why);
+            ShuttleState gate = Gate(run, timeS, out string why);
             AssignCabins(run, gate, timeS, out double holdHint);
             if (gate == ShuttleState.Held && double.IsNaN(holdHint))
                 holdHint = HoldHint(run, timeS);
