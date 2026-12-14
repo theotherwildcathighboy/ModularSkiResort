@@ -403,16 +403,18 @@ namespace SkiResortMod.Systems
 
         /// <summary>Some area with a pass is in its lift hours at <paramref name="hour"/> (DarkSignalRules.LiftSession: not off-season,
         /// from <paramref name="leadHours"/> before the opening to <paramref name="lagHours"/> after its own closing, 21:00 with its night
-        /// run open). The floods' gate (SkiDarkSignalSystem, lag FloodGraceHours) and the groomers' park window (SkiGroomerSystem). Main
-        /// thread, no allocation.</summary>
-        internal bool AnyLiftSession(OffSeasonStaffSystem offSeason, double hour, double leadHours, double lagHours)
+        /// run open). The floods' gate (SkiDarkSignalSystem, lag FloodGraceHours) and the groomers' park window (SkiGroomerSystem). An area
+        /// whose night run is not known yet (after a load, until a pass on a released score) reads <paramref name="nightWhenUnknown"/>
+        /// (DarkSignalRules.SessionNightRun). Main thread, no allocation.</summary>
+        internal bool AnyLiftSession(OffSeasonStaffSystem offSeason, double hour, double leadHours, double lagHours, bool nightWhenUnknown)
         {
             if (!IsArmed)
                 return false;
             foreach (KeyValuePair<Entity, AreaMemory> pair in m_State)
             {
-                if (pair.Value.HasPass && DarkSignalRules.LiftSession(pair.Value.NightRunOpen, offSeason != null && offSeason.IsOffSeason(pair.Key), hour,
-                                                                     leadHours, lagHours))
+                AreaMemory mem = pair.Value;
+                if (mem.HasPass && DarkSignalRules.LiftSession(DarkSignalRules.SessionNightRun(mem.NightKnown, mem.NightRunOpen, nightWhenUnknown),
+                                                               offSeason != null && offSeason.IsOffSeason(pair.Key), hour, leadHours, lagHours))
                     return true;
             }
             return false;

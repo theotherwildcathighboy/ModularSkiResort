@@ -54,6 +54,7 @@ namespace SkiResortMod.Systems
         private bool m_AppliedValid;
         private SkiDaySystem m_SkiDay;
         private OffSeasonStaffSystem m_OffSeason;
+        private SkiSnowInjectionSystem m_SeasonCalendar;   // the trails' open season: an area's night session before it is known
         private bool m_AnySession, m_SessionKnown;
         private int m_SessionFrames;
 
@@ -88,6 +89,7 @@ namespace SkiResortMod.Systems
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_SkiDay = World.GetOrCreateSystemManaged<SkiDaySystem>();
             m_OffSeason = World.GetOrCreateSystemManaged<OffSeasonStaffSystem>();
+            m_SeasonCalendar = World.GetOrCreateSystemManaged<SkiSnowInjectionSystem>();
         }
 
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
@@ -173,11 +175,13 @@ namespace SkiResortMod.Systems
             if (!m_SessionKnown || ++m_SessionFrames >= SessionPollFrames)
             {
                 m_SessionFrames = 0;
-                bool session = AnyFloodSession(time);
+                bool hours = AnyFloodSession(time), sweep = SweepOutNow;
+                bool session = DarkSignalRules.FloodsWanted(hours, sweep);
                 if (!m_SessionKnown || session != m_AnySession)
                 {
                     Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
-                        "DarkSignal [floods]: {0} at {1:00}:{2:00}; floodlights {3}", session ? "lift hours in some area" : "no area in its lift hours",
+                        "DarkSignal [floods]: {0} at {1:00}:{2:00}; floodlights {3}",
+                        hours ? "lift hours in some area" : sweep ? "a patrol sweep still out" : "no area in its lift hours and no sweep out",
                         (int)(time * 24f) % 24, (int)(time * 1440f) % 60, session ? "follow the dark signal" : "off"));   // trail masts and station floods
                     m_SessionKnown = true;
                     m_AnySession = session;
@@ -198,14 +202,19 @@ namespace SkiResortMod.Systems
         /// <summary>Some armed area is in its lift hours now, from <paramref name="leadHours"/> before its opening to <paramref name="lagHours"/>
         /// after its closing (DarkSignalRules.LiftSession). The groomers' park window (GroomerRules.WorkNow). Main thread, no allocation.</summary>
         public bool LiftHoursNow(double leadHours, double lagHours) =>
-            m_SkiDay != null && m_Time != null && m_SkiDay.AnyLiftSession(m_OffSeason, SkiDayRules.HourOf(m_Time.normalizedTime), leadHours, lagHours);
+            m_SkiDay != null && m_Time != null &&
+            m_SkiDay.AnyLiftSession(m_OffSeason, SkiDayRules.HourOf(m_Time.normalizedTime), leadHours, lagHours, true);   // an unknown night run parks them
+
+        /// <summary>A patrol sweep is still out (SkiPatrolSweepSystem.AnyOut): the floods stay lit, the groomers stay parked. Main thread.</summary>
+        public bool SweepOutNow => SkiPatrolSweepSystem.Current != null && SkiPatrolSweepSystem.Current.AnyOut();
 
         /// <summary>Some armed area is in its flood session now (DarkSignalRules.FloodSession over SkiDaySystem's areas: its lift hours plus
         /// FloodGraceHours). Main thread.</summary>
         private bool AnyFloodSession(float normalizedTime)
         {
             double hour = SkiDayRules.HourOf(normalizedTime);
-            return m_SkiDay != null && m_SkiDay.AnyLiftSession(m_OffSeason, hour, 0.0, DarkSignalRules.FloodGraceHours);
+            bool openSeason = m_SeasonCalendar == null || m_SeasonCalendar.OpenSeasonForTrails;   // an unknown night run: lit in the open season
+            return m_SkiDay != null && m_SkiDay.AnyLiftSession(m_OffSeason, hour, 0.0, DarkSignalRules.FloodGraceHours, openSeason);
         }
 
         private void Resolve()

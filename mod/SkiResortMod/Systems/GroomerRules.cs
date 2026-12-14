@@ -143,6 +143,10 @@ namespace SkiResortMod.Systems
         /// among open lifts.</summary>
         public static bool WorkNow(bool dark, bool liftHours) => dark && !liftHours;
 
+        /// <summary>WorkNow, and no patrol sweep still out (<paramref name="sweepOut"/>, SkiPatrolSweepSystem.AnyOut): a groomer never
+        /// climbs a trail behind a sweeping patroller. SweepLagHours is the least wait; a sweep that runs longer holds the machines.</summary>
+        public static bool WorkNow(bool dark, bool liftHours, bool sweepOut) => WorkNow(dark, liftHours) && !sweepOut;
+
         // ---- the lights (TrailLightLookSystem writes these onto the prefab's SkiGroomerFloodSource rows) ------------------------
         /// <summary>The flood ahead of the cab: the work light the driver sees by.</summary>
         public const float FrontLightIntensity = 1.25f;

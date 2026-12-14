@@ -1,7 +1,7 @@
 // The riders' gear off the runs and the skiers' poles (RiderGearRules, SkiRiderGearSystem). Where-tags `gear/GR115-*`.
 // - GR115-NUMS    RiderGearRules' numbers against the generators (assets/blender/skier_gear.py, lift_chair.py, read as text).
 // - GR115-MODE    who wears gear: chairs (triple, quad), the line and the gondola cabin (r137); never the tram, the hold anchor, a lunch seat, hidden,
-//                 leaving, a season-closed lift or an unknown lift type.
+//                 leaving, a season-closed lift or an unknown lift type. GR192-SEASON: an unknown season is the calendar's; walk gear follows it.
 // - GR115-SEAT    every seat of the fixed-grip triple and the detachable quad, every mix of skiers / regular / goofy boarders, an adult or
 //                 a child: the gear clears the chair (plank, cushions, back, armrests; pan, cushions, lap bar and arms, foot stems,
 //                 hoop) by 1 cm, rests on the quad's foot bar (touching, never through), and clears the neighbors' gear and its own.
@@ -316,6 +316,18 @@ namespace LiftBatch
                 s_Check(RiderGearRules.ModeFor(k, id, false, true, false) == RiderGearRules.ModeNone, W, "summer (season closed) " + k);
                 s_Check(RiderGearRules.ModeFor(k, id, false, false, true) == RiderGearRules.ModeNone, W, "leaving " + k);
             }
+            // GR192-SEASON: a station's season before its ski area is known (a load) is the calendar's, never "in season" by default
+            const string S = "gear/GR192-SEASON";
+            s_Check(RiderGearRules.SeasonClosed(false, false, false), S, "unknown area in July (out of the open season): no ski gear");
+            s_Check(!RiderGearRules.SeasonClosed(false, false, true), S, "unknown area in the open season: gear as in winter");
+            s_Check(RiderGearRules.SeasonClosed(true, true, true) && !RiderGearRules.SeasonClosed(true, false, false), S,
+                    "a known area decides, whatever the calendar says");
+            s_Check(RiderGearRules.WalkGear(true, false, true) == RiderGearRules.WalkGearStep.Drop, S, "a walker carrying skis at a summer station drops them");
+            s_Check(RiderGearRules.WalkGear(false, false, false) == RiderGearRules.WalkGearStep.Give, S, "a walker without gear at a winter station gets it");
+            s_Check(RiderGearRules.WalkGear(true, false, false) == RiderGearRules.WalkGearStep.Keep &&
+                    RiderGearRules.WalkGear(false, false, true) == RiderGearRules.WalkGearStep.Keep, S, "a walker that matches the season keeps what it has");
+            s_Check(RiderGearRules.WalkGear(false, true, false) == RiderGearRules.WalkGearStep.Keep &&
+                    RiderGearRules.WalkGear(true, true, true) == RiderGearRules.WalkGearStep.Keep, S, "a walker hidden at its lodge door is left alone");
             // the catalog has only these chairs: a new chair type needs its seat numbers here (no 6-pack exists)
             int chairs = 0;
             foreach (LiftTypeDef d in SkiCatalog.Lifts)
@@ -940,6 +952,11 @@ namespace LiftBatch
             s_Check(carrier.Contains("m_Riders.SeasonClosedStation(station) ? Entity.Null") && walk.Contains("CreateWalkGear(pose, line, baseStation)") &&
                     walk.Contains("CreateWalkGear(at, line, host)") && !walk.Contains("CreateGear(pose, line)") && !walk.Contains("CreateGear(at, line)"), W,
                     "a winter boot walk does not carry its gear (or a summer one does)");
+            string day = Read("mod/SkiResortMod/Systems/SkiRiderSystem.Day.cs", "gear/GR192-SEASON") ?? "";
+            s_Check(walk.Contains("SyncWalkGear(ref c);") && walk.Contains("RiderGearRules.WalkGear(carries, (c.Flags & FlagWalkHidden) != 0, m_Riders.SeasonClosedStation(c.Base))"),
+                    "gear/GR192-SEASON", "a walker's carried gear does not follow its station's season (an adopted July walker would keep its skis)");
+            s_Check(System.Text.RegularExpressions.Regex.Matches(day, @"RiderGearRules\.SeasonClosed\(m_Charge != null && m_Charge\.IsSeasonKnownStation\(").Count == 2,
+                    "gear/GR192-SEASON", "SeasonClosedAt / SeasonClosedStation do not read the calendar while the station's season is unknown");
             s_Check(riders.Contains("em.GetComponentData<CurrentVehicle>(body).m_Vehicle != r.Vehicle") && riders.Contains("HasComponent<Unspawned>(body)"),
                     W, "a rider on a boot walk or hidden would keep its chair or line gear");
         }

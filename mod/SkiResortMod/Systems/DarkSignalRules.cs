@@ -94,6 +94,17 @@ namespace SkiResortMod.Systems
         public static bool LiftSession(bool nightRunOpen, bool offSeason, double hour, double leadHours, double lagHours) =>
             !offSeason && hour >= SkiDayRules.LiftsOpenHour - leadHours && hour < SkiDayRules.CloseHourOf(nightRunOpen) + lagHours;
 
+        /// <summary>The night-run input of LiftSession for one area: its last pass once that pass ran on a known, released score
+        /// (SkiDaySystem.TryNightRunKnown). Before that (after a load the score is held while the snow settles, about a game minute) the
+        /// caller's <paramref name="whenUnknown"/>: the groomers assume a night session (they never drive onto a lit trail that is open),
+        /// the floods assume one in the trails' open season (a night session loaded at 20:45 is lit from the first frame).</summary>
+        public static bool SessionNightRun(bool nightKnown, bool nightRunOpen, bool whenUnknown) => nightKnown ? nightRunOpen : whenUnknown;
+
+        /// <summary>The floods are wanted: some area is in its flood session, or a patrol sweep is still out (a patroller called or on
+        /// the hill, SkiPatrolSweepSystem.AnyOut). The sweep starts at the closing and can run past FloodGraceHours; it rides and skis
+        /// in light until its last patroller is done.</summary>
+        public static bool FloodsWanted(bool anySession, bool sweepOut) => anySession || sweepOut;
+
         /// <summary>The floods' session: the lift hours, from the opening to the closing plus FloodGraceHours. The whole lift day, not the
         /// night session alone: a station's load floods must light a 16:00 winter dusk while its lift runs.</summary>
         public static bool FloodSession(bool nightRunOpen, bool offSeason, double hour) =>

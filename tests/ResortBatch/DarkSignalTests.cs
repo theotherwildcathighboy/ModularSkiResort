@@ -4,6 +4,7 @@
 //   DS-3 clock fallback 17:00-07:00 and the source choice
 //   DS-4 the light gate and the required flags it writes
 //   DS-5 the floods' night session and gate (off after the night close + 30 min, off out of season, off without a night run)
+//   DS-6 an unknown night run after a load (the caller's assumption) and the floods held while a patrol sweep is out
 // Oracles are literal hand values.
 
 using System;
@@ -129,6 +130,16 @@ namespace ResortBatch
             C(R.FloodGateFor(LightGate.On, false) == LightGate.Off && R.FloodGateFor(LightGate.Vanilla, false) == LightGate.Off, w,
               "no session: Off even when dark");
             C(!R.LightsOn(R.FloodGateFor(LightGate.Vanilla, false), true), w, "no session on the clock fallback at night: not lit");
+            // DS-6: a load at 20:45 into a night session: the night run is unknown for a game minute, and the sweep runs past the grace
+            const string w6 = "DS-6 the night session after a load and the sweep";
+            C(R.SessionNightRun(false, false, true) && !R.SessionNightRun(false, true, false), w6, "unknown: the caller's assumption decides");
+            C(R.SessionNightRun(true, true, false) && !R.SessionNightRun(true, false, true), w6, "known: the area's last pass decides");
+            C(R.LiftSession(R.SessionNightRun(false, false, true), false, 20.75, 0.0, R.FloodGraceHours), w6,
+              "20:45 load in the open season: the floods' session holds from the first frame");
+            C(R.LiftSession(R.SessionNightRun(false, false, true), false, 20.75, 1.0, 0.5), w6,
+              "20:45 load: the groomers stay parked until the night run is known");
+            C(R.FloodsWanted(false, true) && R.FloodsWanted(true, false) && !R.FloodsWanted(false, false), w6,
+              "21:38 with patrollers still out: lit; off once the sweep is done");
         }
     }
 }

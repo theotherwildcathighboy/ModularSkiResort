@@ -157,6 +157,11 @@ namespace SkiResortMod.Systems
         /// from it carries no skis or board. Main thread.</summary>
         internal bool IsSeasonClosedStation(Entity station) => station != Entity.Null && m_SeasonStations.Contains(station);
 
+        /// <summary><paramref name="station"/> is a base or top of a complete lift whose season state is known: its ski area had its first
+        /// settled observation (LiftClosedRule.Step), or it has no ski area. Before that IsSeasonClosedStation reads false whatever the
+        /// season. False before the first snapshot. Main thread.</summary>
+        internal bool IsSeasonKnownStation(Entity station) => station != Entity.Null && m_SeasonKnownStations.Contains(station);
+
         private const byte PairSeasonClosed = 1, PairOutOfHours = 2, PairRests = 4, PairNoPower = 8;
 
         /// <summary>The lift cannot run for want of power (LiftCharge.NoPowerHeld, past the debounce). Main thread.</summary>
@@ -218,6 +223,8 @@ namespace SkiResortMod.Systems
         private Dictionary<(Entity, Entity), byte> m_PairFlagsNext = new Dictionary<(Entity, Entity), byte>();
         private HashSet<Entity> m_SeasonStations = new HashSet<Entity>();      // Both stations of every SeasonClosed lift
         private HashSet<Entity> m_SeasonStationsNext = new HashSet<Entity>();
+        private HashSet<Entity> m_SeasonKnownStations = new HashSet<Entity>();   // Both stations of every complete lift whose season is known
+        private HashSet<Entity> m_SeasonKnownStationsNext = new HashSet<Entity>();
         // The first frame each complete lift was seen without power (carried snapshot to snapshot; a powered or gone row drops out)
         private Dictionary<LiftKey, uint> m_UnpoweredSince = new Dictionary<LiftKey, uint>();
         private Dictionary<LiftKey, uint> m_UnpoweredSinceNext = new Dictionary<LiftKey, uint>();
@@ -437,6 +444,7 @@ namespace SkiResortMod.Systems
             m_ClosedPairsNext.Clear();
             m_PairFlagsNext.Clear();
             m_SeasonStationsNext.Clear();
+            m_SeasonKnownStationsNext.Clear();
             m_UnpoweredSinceNext.Clear();
             m_TramLodgesNext.Clear();
             m_SightseeingLodgesNext.Clear();
@@ -470,7 +478,7 @@ namespace SkiResortMod.Systems
                 // The area's run state, read only where it can matter (complete. The rule ignores it otherwise, so the short cut changes no
                 // result). An unpowered complete lift is billed like a powered one, so its area is read too. The same read (AreaRunState) also
                 // steps the area's closed state, once per area per snapshot.
-                bool areaRunOpen = AreaRunState(sign, frame, out bool areaClosed);
+                bool areaRunOpen = AreaRunState(sign, frame, out bool areaClosed, out bool areaKnown);
                 // A Shuttle type (the tram, sightseeing) runs with no open run: never closed, so it bills in full. A held lift bills
                 // NoOpenRun at LiftClosedRule.NoOpenRunShare (25 %).
                 LiftTypeDef def = SkiCatalog.LiftByIndex(r.Type) ?? SkiCatalog.Lifts[0];
@@ -523,6 +531,11 @@ namespace SkiResortMod.Systems
                 {
                     m_SeasonStationsNext.Add(baseStation);
                     m_SeasonStationsNext.Add(top);
+                }
+                if (complete && areaKnown && !r.Base.IsNull && !r.Top.IsNull)
+                {
+                    m_SeasonKnownStationsNext.Add(baseStation);
+                    m_SeasonKnownStationsNext.Add(top);
                 }
                 m_LiftsNext[new LiftKey(id, top)] = lc;
                 m_LiftListNext.Add(lc);
@@ -582,6 +595,7 @@ namespace SkiResortMod.Systems
             Swap(ref m_ClosedPairs, ref m_ClosedPairsNext);
             Swap(ref m_PairFlags, ref m_PairFlagsNext);
             Swap(ref m_SeasonStations, ref m_SeasonStationsNext);
+            Swap(ref m_SeasonKnownStations, ref m_SeasonKnownStationsNext);
             Swap(ref m_UnpoweredSince, ref m_UnpoweredSinceNext);
             Swap(ref m_TramLodges, ref m_TramLodgesNext);
             Swap(ref m_SightseeingLodges, ref m_SightseeingLodgesNext);
@@ -780,6 +794,8 @@ namespace SkiResortMod.Systems
             m_PairFlagsNext.Clear();
             m_SeasonStations.Clear();
             m_SeasonStationsNext.Clear();
+            m_SeasonKnownStations.Clear();
+            m_SeasonKnownStationsNext.Clear();
             m_UnpoweredSince.Clear();
             m_UnpoweredSinceNext.Clear();
             m_TramLodges.Clear();
@@ -855,11 +871,12 @@ namespace SkiResortMod.Systems
         /// <paramref name="closed"/> = the lift's closed flag. That flag is LiftClosedRule's published state of the area, stepped once per area per
         /// snapshot with that same state (the first row of the area does the step, the rest read it). Not linked: never closed. An area
         /// whose score is not released yet (unknown / first write held) is not stepped: it stays open until the first real observation,
-        /// which is then taken at once.</summary>
-        private bool AreaRunState(Entity sign, uint frame, out bool closed)
+        /// which is then taken at once. <paramref name="known"/>: that first observation was taken (always true when not linked).</summary>
+        private bool AreaRunState(Entity sign, uint frame, out bool closed, out bool known)
         {
             bool open = AreaRunOpen(sign, out bool settled);
             closed = false;
+            known = true;   // no ski area: never closed, so its season is known
             if (sign == Entity.Null)
                 return open;
             if (!m_AreaClosedNext.TryGetValue(sign, out AreaClosedState st))
@@ -870,6 +887,7 @@ namespace SkiResortMod.Systems
                 m_AreaClosedNext[sign] = st;
             }
             closed = LiftClosedRule.ClosedFor(true, st);
+            known = st.Known;
             return open;
         }
 

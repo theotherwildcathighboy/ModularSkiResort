@@ -656,12 +656,14 @@ namespace SkiResortMod.Systems
         private void Reconcile(double timeS)
         {
             bool ready = m_Dark.Ready;
-            // dark AND no area in its lift hours (parked ParkLeadHours before the first chair, out SweepLagHours after the last)
-            bool work = ready && GroomerRules.WorkNow(m_Dark.DarkNow, m_Dark.LiftHoursNow(GroomerRules.ParkLeadHours, GroomerRules.SweepLagHours));
+            // dark AND no area in its lift hours (parked ParkLeadHours before the first chair, out SweepLagHours after the last) AND no
+            // patrol sweep still out
+            bool work = ready && GroomerRules.WorkNow(m_Dark.DarkNow, m_Dark.LiftHoursNow(GroomerRules.ParkLeadHours, GroomerRules.SweepLagHours),
+                                                      m_Dark.SweepOutNow);
             if (ready && (!m_HaveWork || work != m_LastWork))
             {
                 if (m_HaveWork)
-                    Mod.Log.Info($"Groomers [work]: {(work ? "dark and the lifts closed, machines come out" : "light or lift hours, machines go home")} " +
+                    Mod.Log.Info($"Groomers [work]: {(work ? "dark, the lifts closed and the sweep done, machines come out" : "light, lift hours or a sweep out, machines go home")} " +
                                  $"({m_Groomers} on the tracks; signal {(m_Dark.Known ? m_Dark.Source.ToString() : "failed, clock")})");
                 m_HaveWork = true;
                 m_LastWork = work;

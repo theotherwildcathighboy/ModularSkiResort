@@ -9,7 +9,7 @@
 //   GM-7 path lookup
 //   GM-8 hand-drawn shapes: rectangle, bend, neck, branch, bulge
 //   GM-9 degenerate rings: never a wild path
-//   GM-10 work window (T248): dusk to dawn, dawn removal after a short drive, short-track rest
+//   GM-10 work window (T248): dusk to dawn, dawn removal after a short drive, short-track rest; GM-12 an unknown night run, a sweep out
 //   (GM-6 also pins GroomerCenterline.GroomerHalfM to half the footprint; the lift keep-off itself is TrailBatch TB-G5..G8)
 // Oracles are literal hand values (the comments show the arithmetic) and geometric facts of the shape under test.
 
@@ -631,6 +631,11 @@ namespace ResortBatch
             C(G.WorkNow(true, DarkSignalRules.LiftSession(false, false, 6.99, G.ParkLeadHours, G.SweepLagHours)), "GM-10 r124 06:59", "before the park lead: out");
             C(!G.WorkNow(true, DarkSignalRules.LiftSession(true, false, 19.07, G.ParkLeadHours, G.SweepLagHours)), "GM-10 r124 19:04 night session",
               "a night session runs: no cats");
+            // GM-12: a patrol sweep still out holds the cats (never a groomer climbing behind a sweeping patroller)
+            C(G.WorkNow(true, false, false) && !G.WorkNow(true, false, true) && !G.WorkNow(true, true, false) && !G.WorkNow(false, false, false),
+              "GM-12 sweep out", "work only in the dark, every area's lifts closed and no patroller out");
+            C(!G.WorkNow(true, DarkSignalRules.LiftSession(DarkSignalRules.SessionNightRun(false, false, true), false, 20.75, G.ParkLeadHours, G.SweepLagHours), false),
+              "GM-12 20:45 load", "night run not known yet: parked (never on an open lit trail)");
             // the lights: strong ahead, small behind
             C(G.FrontLightIntensity >= 1f && G.RearLightIntensity <= 0.35f * G.FrontLightIntensity && G.IsFrontLight(2.36f) && !G.IsFrontLight(-3.6f),
               "GM-10 r124 lights", $"front {G.FrontLightIntensity} at +2.36 m, rear {G.RearLightIntensity} at -3.6 m (the prefab's flood rows)");
