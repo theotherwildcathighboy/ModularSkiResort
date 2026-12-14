@@ -5,7 +5,7 @@
 //   * with SYNTHETIC lift bases at the valley floor (every run end within ValleyBandM of the lowest end, merged within ValleyMergeM; a base
 //     at the end's height): the share of run ends that reach a lift, S1a's rule (a base within BottomReachM) against S1b's (a base, a
 //     run-out or other runs to one). Synthetic: the merge pass reads the real share in game (bridge op skier graph).
-// Prints one line per set; checks only what S1b promises: chaining never loses a lift end, and both layouts gain run-to-run ends.
+// Prints one line per set; checks: chaining never loses a lift end, both layouts gain run-to-run ends, Corwen's Spur is a Split (MB-RG-SPLIT).
 
 using System;
 using System.Collections.Generic;
@@ -99,12 +99,87 @@ namespace MigrationBatch
                                   $"{s1a} = {before:P0}, S1b {after:P0} (to a base {g2.ToLift}, onto a run {g2.ToRun}, run-out {g2.RunOut}, nowhere {g2.Nowhere}); " +
                                   $"longest route {maxHops} hops");
                 OpenPassBench(set, runs, lifts);
+                SplitChecks(set, runs, free);
                 if (s_Table)
                     for (int i = 0; i < runs.Count; i++)
                         Console.WriteLine($"    {set} {i,3} {names[i],-24} endY {runs[i].EndY,7:F1} reach {(g2.ReachesLift[i] ? "yes" : "no ")} exits " +
-                                          string.Join(" ", g2.Exits[i].Select(e => (e.Kind == RunExitKind.LiftBase ? "L" : e.Kind == RunExitKind.LiftRunOut ? "O" : "R") +
-                                                                                   e.Target + (e.Kind == RunExitKind.Run ? "@" + e.EntryM.ToString("F0") : ""))));
+                                          string.Join(" ", g2.Exits[i].Select(e => ExitText(e))) + " " + StartText(runs, i));
             }
+        }
+
+        private static string ExitText(RunExit e) =>
+            (e.Kind == RunExitKind.LiftBase ? "L" : e.Kind == RunExitKind.LiftRunOut ? "O" : e.Kind == RunExitKind.Split ? "S" : "R") + e.Target +
+            (e.Kind == RunExitKind.Split ? ":" + e.LeaveM.ToString("F0") : "") +
+            (e.Kind == RunExitKind.Run || e.Kind == RunExitKind.Split ? "@" + e.EntryM.ToString("F0") : "");
+
+        /// <summary>The table's start column: the start's nearest spine of another run, the arc there, and the gap between the two corridors'
+        /// edges (negative: they overlap; the Split rule takes up to SkiRunGraphRules.JoinMarginM).</summary>
+        private static string StartText(List<GraphRun> runs, int i)
+        {
+            float2 st = runs[i].Shape.Pos[0];
+            float bestD = float.MaxValue, bestAt = 0f, bestW = 0f;
+            int host = -1;
+            for (int k = 0; k < runs.Count; k++)
+            {
+                if (k == i || runs[k].Group == runs[i].Group)
+                    continue;
+                float d = TrailRules.DistanceToSpine(runs[k].Shape, st, out float at, out float w);
+                if (d < bestD)
+                {
+                    bestD = d;
+                    bestAt = at;
+                    bestW = w;
+                    host = k;
+                }
+            }
+            return host < 0 ? "" : $"start: host {host} at {bestAt:F0}/{TrailRules.LengthM(runs[host].Shape):F0} m, {bestD:F1} m off, " +
+                                   $"edge gap {bestD - 0.5f * (bestW + runs[i].Shape.Width[0]):F1} m";
+        }
+
+        /// <summary>MB-RG-SPLIT: the forks of a converted layout (a trail that starts in another trail's corridor). Corwen: Lake Wood Spur
+        /// starts beside the Sawmill (about 7 m between the corridors' edges) and the Sawmill beside the Promenade (overlapping): both
+        /// Split exits must exist (TrailRules.CorridorMarginM), or Lift 4 at the Spur's end has no way in.</summary>
+        private static void SplitChecks(string set, List<GraphRun> runs, RunGraph free)
+        {
+            const string W = "MB-RG-SPLIT";
+            var into = new int[runs.Count];
+            for (int i = 0; i < runs.Count; i++)
+                foreach (RunExit e in free.Exits[i])
+                    if (e.Kind == RunExitKind.Split)
+                        into[e.Target]++;
+            int branched = into.Count(n => n > 0);
+            Console.WriteLine($"  MB-RG-SPLIT {set}: {free.Splits} Split exits, {branched} runs entered from another run's corridor");
+            if (!set.StartsWith("corwen"))
+                return;
+            int spur = NearestCenter(runs, new float2(-606f, -2391f)), sawmill = -1;
+            for (int i = 0; i < runs.Count && spur >= 0; i++)
+                foreach (RunExit e in free.Exits[i])
+                    if (e.Kind == RunExitKind.Split && e.Target == spur)
+                        sawmill = i;
+            Check(spur >= 0 && sawmill >= 0, W, $"{set}: the Spur ({spur}) has no Split from a host");
+            if (sawmill >= 0)
+                Check(into[sawmill] > 0, W, $"{set}: the Spur's host ({sawmill}) is not entered from a run either");
+        }
+
+        private static int NearestCenter(List<GraphRun> runs, float2 at)
+        {
+            int best = -1;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < runs.Count; i++)
+            {
+                if (runs[i].Bowl)
+                    continue;
+                float2 c = float2.zero;
+                for (int k = 0; k < runs[i].Shape.Count; k++)
+                    c += runs[i].Shape.Pos[k];
+                float d = math.distance(c / runs[i].Shape.Count, at);
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = i;
+                }
+            }
+            return bestD < 100f ? best : -1;
         }
 
         /// <summary>MB-RG-PERF (r14): the host benchmark of the graph's two halves on a layout. Synthetic tops: each valley base gets the start

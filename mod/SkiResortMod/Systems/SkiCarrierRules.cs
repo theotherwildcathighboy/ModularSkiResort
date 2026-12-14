@@ -36,6 +36,7 @@ namespace SkiResortMod.Systems
         public float GlideLen;     // m; the glide covers s in [SStart - GlideLen, SStart)
         public float2 OutTo;       // plan point of the lift gate
         public float OutLen;       // m; the lead-out covers s in (SEnd, SEnd + OutLen]; 0 = none (decided at the end)
+        public byte Through;       // SkiCarrierRules.ThroughIn / ThroughOut: no speed ramp at that end (a fork: the skier skis through)
 
         public float Begin => SStart - GlideLen;
         public float Finish => SEnd + OutLen;
@@ -295,12 +296,42 @@ namespace SkiResortMod.Systems
             return SpineMath.Offset(p, t, Lateral(line, path, s, UsableHalfWidth(half)));
         }
 
+        /// <summary>SkiPath.Through: the path starts at a fork (the skier arrives at speed: no ramp up) / ends at a fork (it skis on: no
+        /// slow-down).</summary>
+        public const byte ThroughIn = 1, ThroughOut = 2;
+        /// <summary>A fork is decided this far past the turn length's half, the lane taper and the turn taper, before the skier reaches it
+        /// (m): a path that now ends at the fork bends the line from there with no jump.</summary>
+        public const float ForkMarginM = 5f;
+
+        /// <summary>How far before a fork the skier decides it (m): the lane taper and half a turn, whichever is longer, plus ForkMarginM.
+        /// Ending the path at the fork from there on changes neither the lane (LaneTaperM) nor the turns (half a wave) where the skier is.</summary>
+        public static float ForkLeadM(in SkiLine line) => math.max(LaneTaperM, 0.5f * line.WaveM) + ForkMarginM;
+
+        /// <summary>The path cut at a fork: it ends at <paramref name="leaveM"/> (the skier leaves there) with no slow-down.</summary>
+        public static SkiPath LeaveAt(SkiPath path, float leaveM)
+        {
+            path.SEnd = math.clamp(leaveM, path.SStart, path.SEnd);
+            path.OutLen = 0f;
+            path.Through |= ThroughOut;
+            return path;
+        }
+
+        /// <summary>The path onto a run entered at <paramref name="entryS"/> from <paramref name="from"/> (the skier's plan position) to
+        /// <paramref name="entryPoint"/> (the spine point there): a glide in, then the spine to its end. <paramref name="through"/> (entered at
+        /// a fork): no ramp up.</summary>
+        public static SkiPath EnterAt(float entryS, float spineLengthM, float2 from, float2 entryPoint, bool through) =>
+            new SkiPath
+            {
+                SStart = entryS, SEnd = spineLengthM, GlideFrom = from, GlideLen = math.max(1f, math.distance(from, entryPoint)),
+                Through = through ? ThroughIn : (byte)0,
+            };
+
         /// <summary>The speed along the line at s: up from GlideSpeedMps over RampM after the path's begin, down to it over RampM before
-        /// the finish.</summary>
+        /// the finish (neither at a fork, SkiPath.Through).</summary>
         public static float SpeedAt(in SkiLine line, in SkiPath path, float s)
         {
-            float up = math.smoothstep(0f, 1f, math.saturate((s - path.Begin) / RampM));
-            float down = math.smoothstep(0f, 1f, math.saturate((path.Finish - s) / RampM));
+            float up = (path.Through & ThroughIn) != 0 ? 1f : math.smoothstep(0f, 1f, math.saturate((s - path.Begin) / RampM));
+            float down = (path.Through & ThroughOut) != 0 ? 1f : math.smoothstep(0f, 1f, math.saturate((path.Finish - s) / RampM));
             return math.lerp(GlideSpeedMps, math.max(GlideSpeedMps, line.SpeedMps), math.min(up, down));
         }
 

@@ -1,6 +1,5 @@
-// The run graph: where a skier can go when its run ends. Pure rules, host-tested (tests/LiftBatch
-// RG-1..RG-9, tests/MigrationBatch MB-G on the Corwen and torture trail layouts). SkiCarrierSystem.Graph.cs feeds it the live spines (trails,
-// bowl fall lines, 1.0.x run areas) and the lifts, and asks it at each run's end.
+// The run graph: where a skier can go when its run ends. Pure rules, host-tested (tests/LiftBatch RG-*, tests/MigrationBatch MB-G on the
+// Corwen and torture layouts). SkiCarrierSystem.Graph.cs feeds it the live spines (trails, bowl fall lines, 1.0.x run areas) and the lifts.
 //   * A run end has exits, nearest first in each kind:
 //       LiftBase    a lift's base station within BottomReachM (150 m) of the end: the lead-out to its line (SkiCarrierRules.BottomReachM).
 //       Run         another run whose spine passes within its half width + JoinMarginM of the end (BowlJoinMarginM for a bowl line), with
@@ -9,7 +8,8 @@
 //                   graph acyclic: every hop ends lower.
 //       LiftRunOut  no base within BottomReachM, but one within RunOutM that sits at most RunOutClimbM above the end: a longer lead-out
 //                   (a run-out to the lift).
-//   * ReachesLift: the run's end reaches a lift directly, by a run-out, or through runs that do (closure in end-height order).
+//   * Split exits (a branch): a run whose START lies in this run's corridor (TrailRules.CorridorsTouch), ChainMinM from both its ends: the
+//     fork (LeaveM, nearest first), the entry (EntryM). ReachesLift: a lift directly, by a run-out, or through Run / Split exits (a fixpoint).
 //   * The end of a run whose ReachesLift is false leads nowhere (RunEnd.Nowhere): its skiers go home there (released at the nearest walk lane
 //     by the release ladder). The hub names it on the run (RunLive.runEnd) and the log line "Skiers [graph]" lists such runs.
 //   * Picks (soft rules, plausibility over strict rules): a skier takes a route that leads back to a lift before one that
@@ -21,7 +21,7 @@
 //   * Top transfer: a lift whose base station lies within TransferM (150 m) of another lift's top station and at
 //     most TransferClimbM (5 m) above it is a link (BuildLifts): a skier at that top may glide or skate on its carrier to the lift's line.
 //     A top leads to a run, only to another lift, or nowhere (LiftTopEnd, the hub's LIFT_TOP_END). PickTop weighs a top's runs and
-//     transfers (a transfer's band = the easiest route home from the target's top); Reachable follows lift tops, transfers, Run exits and
+//     transfers (a transfer's band = the easiest route home from the target's top); Reachable follows lift tops, transfers, Run / Split exits and
 //     the lifts at run ends. No paths: skiing never requires player-built paths.
 //   * Base areas: RunGraph.NearBases lists every lift base within BottomReachM of a run's end (the LiftBase exit's lift first);
 //     SkiLiftSpreadRules lets a skier lead out to any of them. Reachable follows them only when asked (nearBases, the feed log).
@@ -34,7 +34,7 @@ using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
-    public enum RunExitKind : byte { None = 0, LiftBase = 1, Run = 2, LiftRunOut = 3 }
+    public enum RunExitKind : byte { None = 0, LiftBase = 1, Run = 2, LiftRunOut = 3, Split = 4 }
 
     /// <summary>The hub's RUN_END (RunLive.runEnd): where a run's end leads. Unknown = no spine (not skied, or skiers off).</summary>
     public enum RunEnd : byte { Unknown = 0, Lift = 1, Nowhere = 2 }
@@ -43,12 +43,14 @@ namespace SkiResortMod.Systems
     public struct RunExit
     {
         public RunExitKind Kind;
-        /// <summary>The lift index (LiftBase, LiftRunOut) or the run index (Run) in the caller's lists.</summary>
+        /// <summary>The lift index (LiftBase, LiftRunOut) or the run index (Run, Split) in the caller's lists.</summary>
         public int Target;
-        /// <summary>Run exits: the arc (m) on the target's spine where the skier joins it.</summary>
+        /// <summary>Run and Split exits: the arc (m) on the target's spine where the skier joins it.</summary>
         public float EntryM;
-        /// <summary>Plan distance from the end to the target (m).</summary>
+        /// <summary>Plan distance from the end (a Split: from this run's spine to the branch's start) to the target (m).</summary>
         public float DistanceM;
+        /// <summary>Split exits: the arc (m) on this run's spine where the skier leaves it (the fork).</summary>
+        public float LeaveM;
     }
 
     /// <summary>One spine of the graph: a trail, a bowl's fall line or a 1.0.x run's centerline, in skiing order (top first).</summary>
@@ -131,6 +133,8 @@ namespace SkiResortMod.Systems
         public List<int>[] NearBases;
         /// <summary>Counts over the runs (one end each): to a lift base, onto another run, by a run-out, nowhere.</summary>
         public int Ends, ToLift, ToRun, RunOut, Nowhere;
+        /// <summary>The Split exits (branches onto an open run) over all runs.</summary>
+        public int Splits;
 
         public RunEnd EndOf(int run) =>
             run < 0 || ReachesLift == null || run >= ReachesLift.Length ? RunEnd.Unknown : ReachesLift[run] ? RunEnd.Lift : RunEnd.Nowhere;
@@ -270,6 +274,7 @@ namespace SkiResortMod.Systems
                         continue;
                     exits.Add(new RunExit { Kind = RunExitKind.Run, Target = k, EntryM = at, DistanceM = d });
                 }
+                AddSplits(runs, r, exits);
             }
             // the closure order: every Run exit ends lower, so its target is decided first
             var order = new int[n];
@@ -284,9 +289,48 @@ namespace SkiResortMod.Systems
             return g;
         }
 
-        /// <summary>The open half of Build, the cheap part (no distance test): a new graph with the Run exits onto a closed run
-        /// dropped (a closed run takes no skiers), the closure (ReachesLift, in the geometry's end-height order) and the counts. A closed run
-        /// keeps its own exits (its skiers still finish it). O(exits); <paramref name="geometry"/> stays unchanged.</summary>
+        /// <summary>Run <paramref name="host"/>'s Split exits, appended to <paramref name="exits"/> nearest fork first (then by run index): every
+        /// other run (not a bowl's fall line, not the host's group) whose start lies in the host's corridor (TrailRules.CorridorsTouch: the walls at
+        /// most TrailRules.CorridorMarginM apart; a bowl line's wider margin), with at least ChainMinM of the host above the fork and below it, and ChainMinM of the branch below its entry.
+        /// The entry arc is BranchEntryM: a branch whose start lies off the host's spine is joined a little way down, so the glide across
+        /// runs downhill, not sideways.</summary>
+        private static void AddSplits(IReadOnlyList<GraphRun> runs, int host, List<RunExit> exits)
+        {
+            GraphRun a = runs[host];
+            int first = exits.Count;
+            float margin = a.Bowl ? math.max(BowlJoinMarginM, TrailRules.CorridorMarginM) : TrailRules.CorridorMarginM;
+            for (int k = 0; k < runs.Count; k++)
+            {
+                GraphRun b = runs[k];
+                if (k == host || b?.Shape == null || b.Shape.Count < 2 || b.Arc == null || b.Bowl || b.Group == a.Group)
+                    continue;
+                float2 start = b.Shape.Pos[0];
+                // the box holds the host's half width + its join margin; the branch's half width and the wider corridor margin on top
+                float pad = 0.5f * b.Shape.Width[0] + math.max(0f, margin - (a.Bowl ? BowlJoinMarginM : JoinMarginM));
+                if (start.x < a.Box.x - pad || start.y < a.Box.y - pad || start.x > a.Box.z + pad || start.y > a.Box.w + pad)
+                    continue;
+                float d = TrailRules.DistanceToSpine(a.Shape, start, out float at, out float w);
+                if (!TrailRules.CorridorsTouch(d, w, b.Shape.Width[0], margin) || at < ChainMinM || a.LengthM - at < ChainMinM)
+                    continue;
+                float entry = BranchEntryM(d, b.LengthM);
+                if (b.LengthM - entry < ChainMinM)
+                    continue;
+                exits.Add(new RunExit { Kind = RunExitKind.Split, Target = k, EntryM = entry, DistanceM = d, LeaveM = at });
+            }
+            if (exits.Count - first > 1)
+                exits.Sort(first, exits.Count - first, Comparer<RunExit>.Create((x, y) =>
+                    x.LeaveM != y.LeaveM ? x.LeaveM.CompareTo(y.LeaveM) : x.Target.CompareTo(y.Target)));
+        }
+
+        /// <summary>Where a skier joins a branch whose start lies <paramref name="offM"/> from the host's spine: that far down the branch (a
+        /// diagonal glide across, never more than half the branch), 0 for a branch that starts on the spine.</summary>
+        public static float BranchEntryM(float offM, float branchLengthM) => math.clamp(offM, 0f, 0.5f * math.max(0f, branchLengthM));
+
+        /// <summary>The open half of Build, the cheap part (no distance test): a new graph with the Run and Split exits onto a closed run
+        /// dropped (a closed run takes no skiers), the closure (ReachesLift) and the counts. A closed run keeps its own exits (its skiers
+        /// still finish it). The closure walks the geometry's end-height order (every Run exit ends lower: one pass closes a graph without
+        /// branches) and repeats while a branch, which may end higher than its host, still changes it. O(exits) per pass; <paramref
+        /// name="geometry"/> stays unchanged.</summary>
         public static RunGraph WithOpen(RunGraph geometry, IReadOnlyList<GraphRun> runs)
         {
             int n = geometry?.Exits?.Length ?? 0;
@@ -296,21 +340,33 @@ namespace SkiResortMod.Systems
                 List<RunExit> all = geometry.Exits[r];
                 var exits = new List<RunExit>(all.Count);
                 foreach (RunExit e in all)
-                    if (e.Kind != RunExitKind.Run || (runs != null && e.Target < runs.Count && runs[e.Target] != null && runs[e.Target].Open))
+                    if ((e.Kind != RunExitKind.Run && e.Kind != RunExitKind.Split) ||
+                        (runs != null && e.Target < runs.Count && runs[e.Target] != null && runs[e.Target].Open))
+                    {
                         exits.Add(e);
+                        if (e.Kind == RunExitKind.Split)
+                            g.Splits++;
+                    }
                 g.Exits[r] = exits;
             }
             if (g.Order != null)
-                foreach (int r in g.Order)
+                for (int pass = 0; pass <= n; pass++)
                 {
-                    bool reach = false;
-                    foreach (RunExit e in g.Exits[r])
-                        if (e.Kind == RunExitKind.LiftBase || e.Kind == RunExitKind.LiftRunOut || (e.Kind == RunExitKind.Run && g.ReachesLift[e.Target]))
-                        {
-                            reach = true;
-                            break;
-                        }
-                    g.ReachesLift[r] = reach;
+                    bool changed = false;
+                    foreach (int r in g.Order)
+                    {
+                        if (g.ReachesLift[r])
+                            continue;
+                        foreach (RunExit e in g.Exits[r])
+                            if (e.Kind == RunExitKind.LiftBase || e.Kind == RunExitKind.LiftRunOut ||
+                                ((e.Kind == RunExitKind.Run || e.Kind == RunExitKind.Split) && g.ReachesLift[e.Target]))
+                            {
+                                g.ReachesLift[r] = changed = true;
+                                break;
+                            }
+                    }
+                    if (!changed || g.Splits == 0)
+                        break;   // without branches the end-height order closes it in one pass
                 }
             for (int r = 0; r < n; r++)
             {
@@ -371,8 +427,8 @@ namespace SkiResortMod.Systems
             return n / (float)g.Ends;
         }
 
-        /// <summary>Picks among candidate runs (a lift top's runs, or the runs a run's end joins): a route to a lift the ability fits, else
-        /// the easiest route to a lift, else SkiCarrierRules.PickRun (fits, else the easiest). Uniform by hash inside a class; with
+        /// <summary>Picks among candidate runs (a lift top's runs, the runs a run's end joins, a fork's run and branches): a route to a lift
+        /// the ability fits, else the easiest route to a lift, else SkiCarrierRules.PickRun (fits, else the easiest). Uniform by hash inside a class; with
         /// <paramref name="weights"/> (SkiAbilityRules.RouteWeight per candidate) the first class picks by weight. -1 when none.</summary>
         public static int PickRoute(byte tier, IReadOnlyList<sbyte> bands, IReadOnlyList<bool> reachesLift, uint hash,
                                     IReadOnlyList<float> weights = null)
@@ -436,6 +492,56 @@ namespace SkiResortMod.Systems
                 reach.Add(g.ReachesLift[ex[i].Target]);
             }
         }
+
+        // ---------------------------------------------------------------- the forks
+
+        /// <summary>Forks closer than this along a run (m) are one decision point (TrailSignRules.ClusterM: one signpost there).</summary>
+        public const float ForkClusterM = 20f;
+
+        /// <summary>The fork a skier on <paramref name="run"/> meets next past arc <paramref name="afterM"/>: the LeaveM of its first open
+        /// Split exit beyond it, -1 when none.</summary>
+        public static float NextFork(RunGraph g, int run, float afterM)
+        {
+            if (g?.Exits == null || run < 0 || run >= g.Exits.Length)
+                return -1f;
+            foreach (RunExit e in g.Exits[run])
+                if (e.Kind == RunExitKind.Split && e.LeaveM > afterM)
+                    return e.LeaveM;   // nearest fork first (AddSplits)
+            return -1f;
+        }
+
+        /// <summary>The branches of the fork at <paramref name="forkM"/> (one decision): the indices into Exits[run] of the Split exits that
+        /// leave within ForkClusterM past it.</summary>
+        public static void ForkOptions(RunGraph g, int run, float forkM, List<int> into)
+        {
+            into.Clear();
+            if (g?.Exits == null || run < 0 || run >= g.Exits.Length)
+                return;
+            List<RunExit> ex = g.Exits[run];
+            for (int i = 0; i < ex.Count; i++)
+                if (ex[i].Kind == RunExitKind.Split && ex[i].LeaveM >= forkM && ex[i].LeaveM <= forkM + ForkClusterM)
+                    into.Add(i);
+        }
+
+        /// <summary>Staying on the run past the fork at <paramref name="forkM"/> leads to a lift: its end does (a base, a run-out, a run that
+        /// leads to one) or a later fork's branch does.</summary>
+        public static bool StayReaches(RunGraph g, int run, float forkM)
+        {
+            if (g?.Exits == null || run < 0 || run >= g.Exits.Length)
+                return false;
+            foreach (RunExit e in g.Exits[run])
+                if (e.Kind == RunExitKind.LiftBase || e.Kind == RunExitKind.LiftRunOut ||
+                    (e.Kind == RunExitKind.Run && g.ReachesLift[e.Target]) ||
+                    (e.Kind == RunExitKind.Split && e.LeaveM > forkM + ForkClusterM && g.ReachesLift[e.Target]))
+                    return true;
+            return false;
+        }
+
+        /// <summary>The one choice at a fork: index 0 = stay on the run, k = the k-th branch. The same rules and weights as a top pick
+        /// (PickRoute over the run itself and its branches, each judged by its own band and whether it leads to a lift); no look further
+        /// ahead. A skier meets each fork once.</summary>
+        public static int PickFork(byte tier, IReadOnlyList<sbyte> bands, IReadOnlyList<bool> reachesLift, uint hash, IReadOnlyList<float> weights = null) =>
+            PickRoute(tier, bands, reachesLift, hash, weights);
 
         // ---------------------------------------------------------------- the top transfer
 
@@ -529,8 +635,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The runs skiers can reach from the fed lifts (<paramref name="seedLifts"/>; null = every lift): a fed lift's top runs and
-        /// its top transfers (the target lift is fed), a reachable run's Run exits, and the lift at a reachable run's end (base or run-out)
-        /// is fed. <paramref name="fedLifts"/>: the lifts reached. <paramref name="nearBases"/> also feeds every lift of a reachable
+        /// its top transfers (the target lift is fed), a reachable run's Run and Split exits, and the lift at a reachable run's end (base or
+        /// run-out) is fed. <paramref name="fedLifts"/>: the lifts reached. <paramref name="nearBases"/> also feeds every lift of a reachable
         /// run's NearBases (the base area a skier may lead out to; SkiLiftSpreadRules.Feed). Default off: the plain closure.</summary>
         public static bool[] Reachable(RunGraph g, LiftGraph lg, IReadOnlyList<bool> seedLifts, out bool[] fedLifts, bool nearBases = false)
         {
@@ -565,7 +671,7 @@ namespace SkiResortMod.Systems
                 }
                 foreach (RunExit e in g.Exits[~x])
                 {
-                    if (e.Kind == RunExitKind.Run)
+                    if (e.Kind == RunExitKind.Run || e.Kind == RunExitKind.Split)
                     {
                         if (e.Target >= 0 && e.Target < nr && !reach[e.Target])
                         {

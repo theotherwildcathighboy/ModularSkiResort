@@ -1,5 +1,5 @@
 // SkiCarrierSystem, families skiing together. The party itself is SkiRiderSystem's (memory only, PartyOf / PartyMembers); this side keeps
-// two per-party caches, also memory only:
+// per-party caches, also memory only:
 //   top        PartyTop at the top handoff: the party's pick skill (the members' minimum, per member: a kid's green wins) and speed
 //              cap (the slowest member's SkiLine.SpeedMps), then ONE pick per party and top within SkiPartyRules.CacheFrames: the first
 //              member picks (PickTop with the party skill), the next members (same chair, or the next chair seconds later) take the
@@ -8,7 +8,7 @@
 //              the family's level.
 //   decision   PartyDecide at a run's end: the first member to decide on a spine writes the party's choice (lap at base X, chain to
 //              spine Y, home); later members on that spine within the window take it when it is still valid. A member on another spine
-//              (cache missed) decides alone; the regroup cap at the line covers it.
+//              (cache missed) decides alone; the regroup cap at the line covers it. A fork (TryPartyFork): the same per spine and fork.
 //   home       Finish: a party member whose day ends at a base goes into that base's corral (SkiRiderSystem.TakeIntoLineHome) and
 //              is released with its party; dead ends and refused lines release one by one as before.
 // Counters in DevRead ("party"). Main thread (the callers completed m_Job).
@@ -41,9 +41,19 @@ namespace SkiResortMod.Systems
             public bool RunOut;
         }
 
+        /// <summary>The party's choice at a fork (ChooseFork): on spine SpineId at the fork at ForkAt, the branch's spine (0 = stay).</summary>
+        private struct PartyFork
+        {
+            public int SpineId;
+            public float ForkAt;
+            public uint At;
+            public int Branch;
+        }
+
         private const int PartyCacheCap = 4096;   // entries per cache before it is dropped whole (memory only)
         private readonly Dictionary<int, PartyPick> m_PartyPicks = new Dictionary<int, PartyPick>();
         private readonly Dictionary<int, PartyDecision> m_PartyDecisions = new Dictionary<int, PartyDecision>();
+        private readonly Dictionary<int, PartyFork> m_PartyForks = new Dictionary<int, PartyFork>();
         private readonly List<Entity> m_PartyMembers = new List<Entity>();
         private System.Action<Entity> m_HomePractice;
         private long m_PartyTop, m_PartyTopCached, m_PartyTopMiss, m_PartySpeedCapped, m_PartySkillLowered, m_PartyDecide, m_PartyDecideCached,
@@ -53,7 +63,8 @@ namespace SkiResortMod.Systems
         {
             m_PartyPicks.Clear();
             m_PartyDecisions.Clear();
-            m_PartyTop = m_PartyTopCached = m_PartyTopMiss = m_PartySpeedCapped = m_PartySkillLowered = 0;
+            m_PartyForks.Clear();
+            m_PartyTop =m_PartyTopCached = m_PartyTopMiss = m_PartySpeedCapped = m_PartySkillLowered = 0;
             m_PartyDecide = m_PartyDecideCached = m_PartyDecideMiss = m_PartyHomeWait = 0;
         }
 
@@ -202,6 +213,25 @@ namespace SkiResortMod.Systems
                     return true;
             }
             return false;
+        }
+
+        /// <summary>The party's choice at this fork (the same spine and fork, within SkiPartyRules.CacheHit): the branch's spine id, 0 =
+        /// stay. False: this member chooses (and writes it for the others).</summary>
+        private bool TryPartyFork(int party, int spineId, float forkAt, out int branch)
+        {
+            branch = 0;
+            if (!m_PartyForks.TryGetValue(party, out PartyFork f) ||
+                !SkiPartyRules.CacheHit(f.SpineId == spineId && math.abs(f.ForkAt - forkAt) < 1f, f.At, m_Simulation.frameIndex))
+                return false;
+            branch = f.Branch;
+            return true;
+        }
+
+        private void NotePartyFork(int party, int spineId, float forkAt, int branch)
+        {
+            if (m_PartyForks.Count >= PartyCacheCap)
+                m_PartyForks.Clear();
+            m_PartyForks[party] = new PartyFork { SpineId = spineId, ForkAt = forkAt, At = m_Simulation.frameIndex, Branch = branch };
         }
 
         /// <summary>Finish's home path for a party member: into its base's corral to go home with its party (TakeIntoLineHome). False: the

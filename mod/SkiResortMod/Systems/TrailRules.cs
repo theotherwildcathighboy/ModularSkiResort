@@ -349,6 +349,16 @@ namespace SkiResortMod.Systems
             return best;
         }
 
+        /// <summary>Two trails' corridors touch when the walls are at most this far apart (m), edge to edge: the skiers' graph (a branch off a
+        /// trail, SkiRunGraphRules Split exits) and the signs (a loose fork, TrailSignRules) use this one constant.</summary>
+        public const float CorridorMarginM = 25f;
+
+        /// <summary>A point of one trail (its start, full width <paramref name="otherWidthM"/> there) lies <paramref name="distanceM"/> from
+        /// another trail's spine (full width <paramref name="hostWidthM"/> at the nearest point): the corridors touch when the walls are at
+        /// most <paramref name="marginM"/> apart.</summary>
+        public static bool CorridorsTouch(float distanceM, float hostWidthM, float otherWidthM, float marginM = CorridorMarginM) =>
+            distanceM <= 0.5f * (hostWidthM + otherWidthM) + marginM;
+
         /// <summary>True when <paramref name="p"/> lies on the trail: within half its width of the spine (plus a pick margin).</summary>
         public static bool Hits(TrailShape s, float2 p, float marginM, out float distanceM)
         {

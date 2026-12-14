@@ -21,10 +21,10 @@
 // Decision points: FindJunctions finds only ends within
 // TrailEditRules.HoldM (1 m) of another trail, the drawn and snapped case. Converted trails (and unsnapped strokes) meet loosely: an end
 // lies inside the other trail's corridor, not on its spine, so they have no exact junction at all. Two more sources, each the skiers' own rule:
-//   * LOOSE junctions: an end within half the other trail's width + LooseJoinM of its spine (the run graph's "Run" exit,
-//     where a skier really goes on): a start near the other's start = a shared start, near its middle = a branch (Split), near its end =
-//     a chain; an end near the other's start = a chain, near its middle = a merge (no board: the skier goes on). Ends already in an
-//     exact junction are left to it.
+//   * LOOSE junctions: an end within half the other trail's width + LooseJoinM of its spine (the run graph's "Run" exit): a start near
+//     the other's start = a shared start, near its end = a chain; a start beside its middle whose corridor touches the other's
+//     (TrailRules.CorridorsTouch, the "Split" exit) = a branch; an end near the other's start = a chain, near its middle = a merge (no
+//     board: the skier goes on). Ends already in an exact junction are left to it.
 //   * LIFT TOPS: every trail a skier can start from a lift top (the nearest spine point within TopReachM, at least TopMinRunM left
 //     below it: SkiCarrierSystem.CandidatesAt) is an exit of one decision point at the top. Two or more: a
 //     signpost SignpostAheadM from the top station toward the exits, facing the station (the unloading skier reads it).
@@ -736,9 +736,12 @@ namespace SkiResortMod.Systems
                         if (j == i || shapes[j] == null)
                             continue;
                         float d = TrailRules.DistanceToSpine(shapes[j], p, out float at, out float w);
-                        if (d > 0.5f * w + LooseJoinM)
-                            continue;
+                        // within the other's half width + LooseJoinM (the skiers' Run exit); a start beside its middle: the corridors touch
+                        // (the skiers' Split exit, a branch)
                         bool nearStart = at <= ClusterM, nearEnd = at >= lens[j] - ClusterM;
+                        bool branch = fromStart && !nearStart && !nearEnd;
+                        if (branch ? !TrailRules.CorridorsTouch(d, w, shapes[i].Width[0]) : d > 0.5f * w + LooseJoinM)
+                            continue;
                         JunctionKind kind;
                         if (fromStart)
                             kind = nearStart ? JunctionKind.SharedStart : nearEnd ? JunctionKind.Chain : JunctionKind.Split;

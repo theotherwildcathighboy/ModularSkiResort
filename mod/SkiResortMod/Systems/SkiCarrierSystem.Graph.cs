@@ -4,9 +4,9 @@
 //            one GraphLift per lift of ours. the geometry (BuildGeometry) is rebuilt only when a spine, the lifts or their stations changed
 //            (once the owed spines are built), or the terrain moved (checked every GraphRefreshFrames); an open flag, a band or a hazard
 //            reason runs only the cheap open pass (WithOpen). "Skiers [rebuild]" (Measurement diagnostics) names each reason. Spine.Reach =
-//            its end leads back to a lift; Spine.Reachable = a
-//            lift top's candidates or a reachable run's end lead onto it. "Skiers [graph]" logs the counts when they change and names
-//            the runs whose end leads nowhere.
+//            it leads back to a lift (its end, or a branch); Spine.Reachable = a lift top's candidates, a reachable run's end or fork lead onto it.
+//   forks    ArmFork / DecideFork: one choice per fork (stay, or PhaseChain onto the branch from the fork; SkiRunGraphRules.PickFork).
+//            "Skiers [graph]" logs the counts when they change and names the runs that lead nowhere.
 //   bottom   Decide (near the end): another lap at the base at the end, else at a run-out's base (a longer lead-out); else onto
 //            another run (PhaseChain: PickRoute by "leads back to a lift" and ability, the same carrier, only m_Host moves); else a run-out
 //            home (PhaseHomeOut: released at that base); else home at the end (a dead end: released at the nearest walk lane by the rider system's
@@ -53,6 +53,7 @@ namespace SkiResortMod.Systems
         private const uint TrafficPushFrames = 2048;     // simulation frames between pushes (about 11 game minutes)
         private const uint TrafficMaxGapFrames = 4096;   // a longer gap between two samples (a pause, a load) is not counted
         private const byte FlagRunOut = 16;              // the lead-out is a run-out (counted as m_RunOutLap); the job never sets or reads it
+        private const uint SaltFork = 128u;              // the fork pick's seed site (SaltExit + hops uses 16..31, SaltSpread 64)
 
         // (perf): the graph has two halves. The geometry (SkiRunGraphRules.BuildGeometry: every run end against every run, the top reach)
         // is owed only by a spine change, a lift list change or the terrain; the open pass (WithOpen, the lift side, the top block,
@@ -127,6 +128,7 @@ namespace SkiResortMod.Systems
             m_TrafficSampleAt = m_TrafficPushAt = 0;
             m_TrafficClock = false;
             m_DeadEnd = m_RunOutHome = m_Chained = m_RunOutLap = m_Rehosted = m_GraphBuilds = m_TrafficPushes = 0;
+            m_Forks = m_ForkTurns = m_ForkBranched = m_ForkStays = m_ForkLate = m_ForkUndone = 0;
             ForgetTransfers();
             ForgetSpread();
         }
@@ -363,6 +365,7 @@ namespace SkiResortMod.Systems
                 if (reachable[i])
                     m_GraphReachable++;
             }
+            RearmForks();   // a branch opened, closed or appeared: each skier's next fork from where it is
             LogGraph();
         }
 
@@ -405,7 +408,8 @@ namespace SkiResortMod.Systems
                     nowhere.Add("\"" + run.Name + "\"");
             // the counts without their zero clauses (the head stays)
             string line = SkiLogLine.Compact($"{g.Ends} run ends from {m_RunList.Count} runs and {m_GraphLifts.Count} lifts", $"; {g.ToLift} at a lift, {g.ToRun} onto another run, " +
-                          $"{g.RunOut} by a run-out to a lift, {g.Nowhere} lead nowhere; {SkiRunGraphRules.LiftShare(g):P0} lead back to a lift; " +
+                          $"{g.RunOut} by a run-out to a lift, {g.Nowhere} lead nowhere; {g.Splits} branches where a run starts on another; " +
+                          $"{SkiRunGraphRules.LiftShare(g):P0} lead back to a lift; " +
                           $"{m_GraphReachable} of {m_GraphSpines.Count} spines reachable from a lift top" +
                           (m_LiftGraph != null
                               ? $"; lift tops: {m_LiftGraph.TopRun} with a run, {m_LiftGraph.TopLift} only to another lift's line, {m_LiftGraph.TopNowhere} " +
@@ -748,15 +752,21 @@ namespace SkiResortMod.Systems
             switch (c.Phase)
             {
                 case PhaseChain:
+                    bool fork = (c.Flags & FlagForkTurn) != 0;
                     if (m_SpineById.TryGetValue(c.NextSpine, out Spine next) && next.Slice >= 0 && next.Owner.Open && Live(next.Run))
                     {
                         NoteRun(c.Body, next, remember: false);   // picks by band (the novelty memory keeps the top pick)
-                        MoveOnto(ref c, next, c.NextEntry, true);
+                        MoveOnto(ref c, next, c.NextEntry, true, fork);
                         c.Hops++;
                         c.Base = Entity.Null;
-                        m_Chained++;
+                        if (fork)
+                            m_ForkBranched++;
+                        else
+                            m_Chained++;
                         return true;
                     }
+                    if (fork && UndoForkTurn(ref c))
+                        return true;   // the branch closed or changed under it: it skis on down its run
                     break;   // the next run changed or closed under it: home here
                 case PhaseLeadOut:
                     if (m_Riders.TakeIntoLine(c.Body, c.Carrier, c.Base))
@@ -796,6 +806,182 @@ namespace SkiResortMod.Systems
             m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, c.Base);
             m_Home++;
             return false;
+        }
+
+        // ================================================================ the forks
+
+        private readonly List<int> m_ForkExit = new List<int>();
+        // counters this load: forks decided, branches taken (decided and skied onto), stays, forks too close to turn smoothly, turns undone
+        private int m_Forks, m_ForkTurns, m_ForkBranched, m_ForkStays, m_ForkLate, m_ForkUndone;
+
+        /// <summary>Arms the first fork of the skier's spine past arc <paramref name="fromS"/> (SkiRunGraphRules.NextFork): the job raises
+        /// FlagFork ForkLeadM before it. A fork already that close (a skier put mid-run by a re-projection, a load or a new graph) is passed
+        /// by: turning there would bend the line in a jump. A skier still gliding in may take any fork ahead; with <paramref
+        /// name="decideNow"/> one already in reach is decided at once (before the job moves the skier on its new path). Patrollers sweep
+        /// their trail to its end: no forks.</summary>
+        private void ArmFork(ref CarrierState c, Spine sp, float fromS, bool decideNow)
+        {
+            c.ForkAt = c.ForkFlagS = 0f;
+            c.Flags &= unchecked((byte)~FlagFork);
+            RunGraph g = m_Graph;
+            if (g == null || sp == null || sp.Graph < 0 || g.Splits == 0 || c.Phase != PhaseSki || c.Decided != 0)
+                return;
+            SkiPatrolSweepSystem patrol = SkiPatrolSweepSystem.Current;
+            if (patrol != null && patrol.IsOnPatrol(c.Body))
+                return;
+            float lead = SkiCarrierRules.ForkLeadM(c.Line);
+            bool gliding = c.S < c.Path.SStart;
+            for (float at = SkiRunGraphRules.NextFork(g, sp.Graph, fromS); at > 0f;
+                 at = SkiRunGraphRules.NextFork(g, sp.Graph, at + SkiRunGraphRules.ForkClusterM))
+            {
+                if (gliding || at - lead > c.S)
+                {
+                    c.ForkAt = at;
+                    c.ForkFlagS = at - lead;
+                    break;
+                }
+                m_ForkLate++;
+            }
+            if (decideNow && c.ForkAt > 0f && c.S >= c.ForkFlagS)
+                DecideFork(ref c, sp);
+        }
+
+        /// <summary>Where a skier starting <paramref name="sp"/> at a lift top looks for forks: past its entry, and past every fork whose
+        /// branch the top itself offered (<paramref name="top"/>): the top pick already chose between them.</summary>
+        private float TopForkFrom(Spine sp, float entryS, List<Candidate> top)
+        {
+            float from = entryS;
+            RunGraph g = m_Graph;
+            if (g == null || sp.Graph < 0 || g.Splits == 0)
+                return from;
+            foreach (RunExit e in g.Exits[sp.Graph])
+            {
+                if (e.Kind != RunExitKind.Split || e.LeaveM <= from)
+                    continue;
+                Spine branch = m_GraphSpines[e.Target];
+                foreach (Candidate k in top)
+                    if (k.Spine == branch)
+                    {
+                        from = e.LeaveM + SkiRunGraphRules.ForkClusterM;   // that fork and its cluster
+                        break;
+                    }
+            }
+            return from;
+        }
+
+        /// <summary>The one decision at the fork at ForkAt (HandleEvents on FlagFork, or ArmFork): stay, or leave the run there for a branch
+        /// (ChooseFork). A turn ends the path at the fork (SkiCarrierRules.LeaveAt: no slow-down) and sets PhaseChain to the branch's entry,
+        /// decided, so the end of the run is never asked; Finish moves the skier onto the branch. A stay arms the next fork.</summary>
+        private void DecideFork(ref CarrierState c, Spine sp)
+        {
+            float at = c.ForkAt;
+            c.ForkAt = c.ForkFlagS = 0f;
+            c.Flags &= unchecked((byte)~FlagFork);
+            RunGraph g = m_Graph;
+            if (g == null || sp.Graph < 0 || at <= 0f || c.Phase != PhaseSki || c.Decided != 0)
+                return;
+            m_Forks++;
+            int turn = c.Hops < SkiRunGraphRules.MaxHops ? ChooseFork(c, sp, g, at) : -1;
+            if (turn < 0)
+            {
+                m_ForkStays++;
+                ArmFork(ref c, sp, at + SkiRunGraphRules.ForkClusterM, false);
+                return;
+            }
+            RunExit e = g.Exits[sp.Graph][turn];
+            c.Path = SkiCarrierRules.LeaveAt(c.Path, e.LeaveM);
+            c.Phase = PhaseChain;
+            c.NextSpine = m_GraphSpines[e.Target].Id;
+            c.NextEntry = e.EntryM;
+            c.Base = Entity.Null;
+            c.Decided = 1;
+            c.Flags = (byte)((c.Flags | FlagForkTurn) & ~FlagNearEnd);
+            m_ForkTurns++;
+        }
+
+        /// <summary>The branch a skier takes at the fork at <paramref name="at"/>: an index into the spine's exits, -1 = stay. The candidates
+        /// are the run itself (its band; it leads to a lift when its end or a later fork does, SkiRunGraphRules.StayReaches) and each open
+        /// branch of the fork, picked like a top pick: SkiRunGraphRules.PickFork by the skier's frozen skill, weighted by RouteWeight and
+        /// the lift factor of the lift each one leads to. A party member takes the party's choice at this fork (SkiPartyRules.CacheHit).</summary>
+        private int ChooseFork(in CarrierState c, Spine sp, RunGraph g, float at)
+        {
+            SkiRunGraphRules.ForkOptions(g, sp.Graph, at, m_ForkExit);
+            for (int i = m_ForkExit.Count - 1; i >= 0; i--)
+            {
+                Spine next = m_GraphSpines[g.Exits[sp.Graph][m_ForkExit[i]].Target];
+                if (next.Slice < 0 || !next.Owner.Open || !m_SpineById.ContainsKey(next.Id))
+                    m_ForkExit.RemoveAt(i);
+            }
+            if (m_ForkExit.Count == 0)
+                return -1;
+            int party = m_Riders.PartyOf(c.Body);
+            if (party != 0 && TryPartyFork(party, c.SpineId, at, out int cachedSpine))
+            {
+                if (cachedSpine == 0)
+                    return -1;
+                foreach (int x in m_ForkExit)
+                    if (m_GraphSpines[g.Exits[sp.Graph][x].Target].Id == cachedSpine)
+                        return x;
+            }
+            m_BandScratch.Clear();
+            m_ReachScratch.Clear();
+            m_RouteWeights.Clear();
+            m_LastRun.TryGetValue(c.Body, out Entity last);
+            m_BandScratch.Add(sp.Band);
+            m_ReachScratch.Add(SkiRunGraphRules.StayReaches(g, sp.Graph, at));
+            m_RouteWeights.Add(SkiAbilityRules.RouteWeight(c.Skill, sp.Band, LoadOf(sp), false) *
+                               LiftFactorOf(c.Body, SkiLiftSpreadRules.LeadLift(g, sp.Graph)));
+            foreach (int x in m_ForkExit)
+            {
+                int target = g.Exits[sp.Graph][x].Target;
+                Spine next = m_GraphSpines[target];
+                m_BandScratch.Add(next.Band);
+                m_ReachScratch.Add(g.ReachesLift[target]);
+                m_RouteWeights.Add(SkiAbilityRules.RouteWeight(c.Skill, next.Band, LoadOf(next), last != Entity.Null && next.Run == last) *
+                                   LiftFactorOf(c.Body, SkiLiftSpreadRules.LeadLift(g, target)));
+            }
+            uint seed = SkiAbilityRules.PickSeed(HashOf(c.Body), m_Simulation.frameIndex, math.hash(new uint2(SaltFork, (uint)at)));
+            int k = SkiRunGraphRules.PickFork(SkiAbilityRules.TierOf(c.Skill), m_BandScratch, m_ReachScratch, seed, m_RouteWeights);
+            int pick = k <= 0 ? -1 : m_ForkExit[k - 1];
+            if (party != 0)
+                NotePartyFork(party, c.SpineId, at, pick < 0 ? 0 : m_GraphSpines[g.Exits[sp.Graph][pick].Target].Id);
+            return pick;
+        }
+
+        /// <summary>A fork turn whose branch closed or changed before the skier left: the path runs to the run's end again and the next fork
+        /// is armed. False when the spine is gone (the caller's home rule).</summary>
+        private bool UndoForkTurn(ref CarrierState c)
+        {
+            if (!m_SpineById.TryGetValue(c.SpineId, out Spine sp) || sp.U.Pos == null)
+                return false;
+            c.Path.SEnd = sp.Length;
+            c.Path.Through = (byte)(c.Path.Through & ~SkiCarrierRules.ThroughOut);
+            c.Phase = PhaseSki;
+            c.Decided = 0;
+            c.Flags &= unchecked((byte)~(FlagForkTurn | FlagNearEnd | FlagAtEnd));
+            m_ForkUndone++;
+            ArmFork(ref c, sp, c.S, false);
+            return true;
+        }
+
+        /// <summary>After an open pass: every skier on a run (not yet decided at its end) arms its next fork again from where it is (a branch
+        /// opened, closed or a new one was drawn). A pending turn is left as it is (Finish undoes it when the branch is gone).</summary>
+        private void RearmForks()
+        {
+            if (m_Graph == null || !m_Allocated)
+                return;
+            bool forks = m_Graph.Splits > 0;
+            for (int i = 0; i < m_States.Length; i++)
+            {
+                CarrierState c = m_States[i];
+                if ((!forks && c.ForkAt <= 0f) || c.Phase != PhaseSki || c.Decided != 0 || c.Slice < 0 ||
+                    !m_SpineById.TryGetValue(c.SpineId, out Spine sp))
+                    continue;
+                // only forks still far enough ahead (a fork the skier already passed by or stayed at is not offered again)
+                float from = c.S < c.Path.SStart ? c.Path.SStart : c.S + SkiCarrierRules.ForkLeadM(c.Line);
+                ArmFork(ref c, sp, from, false);
+                m_States[i] = c;
+            }
         }
 
         // ================================================================ the seam and the traffic
@@ -936,7 +1122,7 @@ namespace SkiResortMod.Systems
         // ================================================================ dev
 
         /// <summary>Dev (bridge op skier "graph"): the counts, the shares, the graph counters and one row per spine (its exits as L = lift base,
-        /// O = run-out, R = run, with the target index and the entry arc).</summary>
+        /// O = run-out, R = run, S = a branch with its fork arc: S target:leave@entry, with the target index and the entry arc).</summary>
         public string DevGraph()
         {
             m_Job.Complete();
@@ -949,11 +1135,14 @@ namespace SkiResortMod.Systems
               .Append(FormattableString.Invariant($",\"geoMaxMs\":{m_GeoMaxMs:F2},\"openMaxMs\":{m_OpenMaxMs:F2}"));
             if (g != null)
                 sb.Append(",\"ends\":").Append(g.Ends).Append(",\"toLift\":").Append(g.ToLift).Append(",\"toRun\":").Append(g.ToRun)
-                  .Append(",\"runOut\":").Append(g.RunOut).Append(",\"nowhere\":").Append(g.Nowhere)
+                  .Append(",\"runOut\":").Append(g.RunOut).Append(",\"nowhere\":").Append(g.Nowhere).Append(",\"splits\":").Append(g.Splits)
                   .Append(FormattableString.Invariant($",\"reachShare\":{SkiRunGraphRules.ReachShare(g):F3},\"liftShare\":{SkiRunGraphRules.LiftShare(g):F3}"));
             sb.Append(",\"deadEnd\":").Append(m_DeadEnd).Append(",\"runOutHome\":").Append(m_RunOutHome).Append(",\"chained\":").Append(m_Chained)
               .Append(",\"runOutLap\":").Append(m_RunOutLap).Append(",\"rehosted\":").Append(m_Rehosted).Append(",\"trafficPushes\":").Append(m_TrafficPushes)
-              .Append(",\"trafficTrails\":").Append(m_TrafficPushed.Count).Append(",\"spineRows\":[");
+              .Append(",\"trafficTrails\":").Append(m_TrafficPushed.Count)
+              .Append(",\"forks\":").Append(m_Forks).Append(",\"forkTurns\":").Append(m_ForkTurns).Append(",\"forkBranched\":").Append(m_ForkBranched)
+              .Append(",\"forkStays\":").Append(m_ForkStays).Append(",\"forkLate\":").Append(m_ForkLate).Append(",\"forkUndone\":").Append(m_ForkUndone)
+              .Append(",\"spineRows\":[");
             for (int i = 0; i < m_GraphSpines.Count; i++)
             {
                 Spine sp = m_GraphSpines[i];
@@ -973,9 +1162,11 @@ namespace SkiResortMod.Systems
                         if (!first)
                             sb.Append(' ');
                         first = false;
-                        char kind = e.Kind == RunExitKind.LiftBase ? 'L' : e.Kind == RunExitKind.LiftRunOut ? 'O' : 'R';
+                        char kind = e.Kind == RunExitKind.LiftBase ? 'L' : e.Kind == RunExitKind.LiftRunOut ? 'O' : e.Kind == RunExitKind.Split ? 'S' : 'R';
                         sb.Append(kind).Append(e.Target.ToString(CultureInfo.InvariantCulture));
-                        if (e.Kind == RunExitKind.Run)
+                        if (e.Kind == RunExitKind.Split)
+                            sb.Append(':').Append(e.LeaveM.ToString("F0", CultureInfo.InvariantCulture));
+                        if (e.Kind == RunExitKind.Run || e.Kind == RunExitKind.Split)
                             sb.Append('@').Append(e.EntryM.ToString("F0", CultureInfo.InvariantCulture));
                     }
                 }

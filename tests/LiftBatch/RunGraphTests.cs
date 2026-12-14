@@ -12,7 +12,6 @@
 // - RG-9 traffic: the segment capacity (skiers per hectare by band x the kind factor), the load (mean skiers / capacity), the trail segment of
 //        a spine arc (reversed spines map from the other end; the ends clamp).
 // - RG-10 a long chain closes in one pass (the closure runs in end-height order), and the box prefilter agrees with a brute force pass.
-// T317 top transfer (BuildLifts, Reachable, PickTop, the glide):
 // - RG-11 stacked pair: A's top 50 m from B's base is a link; A's top leads to B's line, B's run is reachable from A alone; 200 m: none.
 // - RG-12 the choice at a top: a beginner with only a black takes the transfer to a green; a black skier splits; a long line above keeps
 //         skiers the run fits; no easier route above: the run; no run: the transfer; with no transfer PickTop == PickRoute (5,000 cases).
@@ -23,6 +22,7 @@
 // - RG-17 the route home through several lifts; a runless pair of lifts leads home nowhere.
 // - RG-18 (r14 perf) the geometry / open split: WithOpen(BuildGeometry) = brute force and a fresh Build over random closures; LiftsDiffer;
 //         source pins: the open path builds no geometry, a flag change owes only the open pass, CountAtTop reads the cached reach.
+// - RG-19 Split (a trail starting in another's corridor): fork, tolerance, feed, fixpoint (19F), fork pick (19P), a skier taking it (19M).
 
 using System;
 using System.Collections.Generic;
@@ -56,7 +56,263 @@ namespace LiftBatch
             Rg16Glide();
             Rg17HomeThroughLifts();
             Rg18OpenSplit();
+            Rg19Split();
+            Rg19Fixpoint();
+            Rg19ForkPick();
+            Rg19SkierMove();
             s_Check = null;
+        }
+
+        // ---------------------------------------------------------------- RG-19 Split exits (a trail that starts on another trail)
+
+        // The split resort: lift A base (0, 0) y 1000, top (0, 1000) y 1400; host H from A's top down to A's base (30 m wide). Branch B
+        // starts beside the middle of H, (40, 500): 40 m from H's spine, walls 10 m apart (15 + 15 + 25 = 55 m reach), and ends at lift
+        // C's base (720, -320) y 900, top (900, 600).
+        private static List<GraphRun> SplitRuns(float branchX, float branchZ = 500f, float hostEndY = 1000f, float hostEndZ = 20f) =>
+            Groups(R(0, 990, 0, hostEndZ, hostEndY, band: 1), R(branchX, branchZ, 700, -300, 905, band: 2));
+
+        private static List<GraphLift> SplitLifts() =>
+            new List<GraphLift> { LT(0, 0, 1000, 1000, 1400), new GraphLift { Base = new float2(720, -320), BaseY = 900, Top = new float2(900, 600), TopY = 1300 } };
+
+        private static void Rg19Split()
+        {
+            const string W = "rungraph/RG-19";
+            s_Check(TrailRules.CorridorMarginM == 25f, W, "the corridors touch with the walls up to 25 m apart");
+            List<GraphRun> runs = SplitRuns(40);
+            List<GraphLift> lifts = SplitLifts();
+            RunGraph g = SkiRunGraphRules.Build(runs, lifts);
+            RunExit s = g.First(0, RunExitKind.Split);
+            s_Check(s.Kind == RunExitKind.Split && s.Target == 1, W, $"H has no Split exit onto B ({s.Kind} {s.Target})");
+            s_Check(math.abs(s.LeaveM - 490f) < 0.5f && math.abs(s.DistanceM - 40f) < 0.01f, W, $"the fork at {s.LeaveM:F1} m, {s.DistanceM:F2} m off; want 490 / 40");
+            s_Check(math.abs(s.EntryM - SkiRunGraphRules.BranchEntryM(40f, TrailRules.LengthM(runs[1].Shape))) < 1e-3f && math.abs(s.EntryM - 40f) < 1e-3f, W,
+                    $"B is joined {s.EntryM:F1} m down (the glide runs diagonally down, not across)");
+            s_Check(g.First(0, RunExitKind.LiftBase).Target == 0 && g.First(1, RunExitKind.LiftBase).Target == 1, W, "H ends at A's base, B at C's");
+            s_Check(g.First(1, RunExitKind.Split).Kind == RunExitKind.None, W, "B has no Split back onto H");
+            s_Check(g.Splits == 1 && g.ToLift == 2 && g.ToRun == 0, W, $"counts: {g.Splits} splits, {g.ToLift} to a lift, {g.ToRun} onto a run (a fork is no run end)");
+            // A's top offers H only: C is fed through the branch, B is reachable; without the Split, C would have no way in
+            LiftGraph lg = SkiRunGraphRules.BuildLifts(lifts, Tops(new[] { 0 }, new int[0]), g, runs);
+            bool[] reach = SkiRunGraphRules.Reachable(g, lg, new List<bool> { true, false }, out bool[] fed);
+            s_Check(reach[0] && reach[1] && fed[1], W, "Reachable(seed A): H, B and C through the Split");
+            // the tolerance: the walls 25 m apart reach (inclusive), 1 m more does not
+            s_Check(SkiRunGraphRules.Build(SplitRuns(55f), lifts).First(0, RunExitKind.Split).Kind == RunExitKind.Split, W, "walls 25 m apart: a Split");
+            RunGraph far = SkiRunGraphRules.Build(SplitRuns(56f), lifts);
+            s_Check(far.First(0, RunExitKind.Split).Kind == RunExitKind.None && far.Splits == 0, W, "1 m past the tolerance: no exit");
+            LiftGraph flg = SkiRunGraphRules.BuildLifts(lifts, Tops(new[] { 0 }, new int[0]), far, runs);
+            SkiRunGraphRules.Reachable(far, flg, new List<bool> { true, false }, out bool[] farFed);
+            s_Check(!farFed[1], W, "1 m past the tolerance: C has no way in");
+            // a start near the host's start is a shared start (the top offers both), near its end a chain (Run exit): no Split
+            s_Check(SkiRunGraphRules.Build(SplitRuns(20f, 980f), lifts).Splits == 0, W, "a start 10 m below the host's start is no fork");
+            s_Check(SkiRunGraphRules.Build(SplitRuns(20f, 30f), lifts).Splits == 0, W, "a start 10 m above the host's end is no fork");
+            // a bowl's fall line is no branch; nor a run of the host's own group
+            List<GraphRun> bowl = SplitRuns(40);
+            bowl[1].Bowl = true;
+            s_Check(SkiRunGraphRules.Build(bowl, lifts).Splits == 0, W, "a bowl's fall line is entered at a lift top, not from a trail");
+            List<GraphRun> same = SplitRuns(40);
+            same[1].Group = same[0].Group;
+            s_Check(SkiRunGraphRules.Build(same, lifts).Splits == 0, W, "no Split inside one group");
+            // a closed branch takes no skiers: WithOpen drops the exit, the geometry keeps it
+            RunGraph geo = SkiRunGraphRules.BuildGeometry(runs, lifts);
+            runs[1].Open = false;
+            RunGraph closed = SkiRunGraphRules.WithOpen(geo, runs);
+            s_Check(closed.First(0, RunExitKind.Split).Kind == RunExitKind.None && closed.Splits == 0 && geo.First(0, RunExitKind.Split).Kind == RunExitKind.Split,
+                    W, "a closed branch: no Split in the open graph, kept in the geometry");
+            runs[1].Open = true;
+            // forks: the next one past an arc, the options of one fork (one cluster), staying
+            s_Check(math.abs(SkiRunGraphRules.NextFork(g, 0, 0f) - s.LeaveM) < 1e-4f && SkiRunGraphRules.NextFork(g, 0, s.LeaveM) < 0f &&
+                    SkiRunGraphRules.NextFork(g, 1, 0f) < 0f, W, "NextFork");
+            var opts = new List<int>();
+            SkiRunGraphRules.ForkOptions(g, 0, s.LeaveM, opts);
+            s_Check(opts.Count == 1 && g.Exits[0][opts[0]].Target == 1, W, "ForkOptions");
+            s_Check(SkiRunGraphRules.StayReaches(g, 0, s.LeaveM), W, "staying on H reaches A's base");
+            // two branches 10 m apart are one fork; a third 60 m on is the next one
+            List<GraphRun> three = Groups(R(0, 990, 0, 20, 1000, band: 1), R(40, 500, 700, -300, 905, band: 2), R(-40, 490, -700, -300, 905, band: 3),
+                                          R(40, 400, 600, -400, 905, band: 1));
+            RunGraph tg = SkiRunGraphRules.Build(three, lifts);
+            SkiRunGraphRules.ForkOptions(tg, 0, SkiRunGraphRules.NextFork(tg, 0, 0f), opts);
+            float second = SkiRunGraphRules.NextFork(tg, 0, SkiRunGraphRules.NextFork(tg, 0, 0f) + SkiRunGraphRules.ForkClusterM);
+            s_Check(tg.Splits == 3 && opts.Count == 2 && math.abs(second - 590f) < 0.5f, W, $"forks: {tg.Splits} splits, {opts.Count} options at the first, the next at {second:F0}");
+            // the Split prefilter agrees with brute force over a random field
+            var rnd = new System.Random(19);
+            var field = new List<GraphRun>();
+            for (int i = 0; i < 80; i++)
+            {
+                float x = rnd.Next(0, 1500), z = rnd.Next(0, 1500);
+                field.Add(R(x, z, x + rnd.Next(-300, 300), z + rnd.Next(-300, 300), rnd.Next(900, 1500), rnd.Next(10, 80), (sbyte)rnd.Next(1, 5), bowl: rnd.Next(0, 6) == 0));
+            }
+            List<GraphRun> fieldRuns = Groups(field.ToArray());
+            RunGraph fg = SkiRunGraphRules.Build(fieldRuns, new List<GraphLift>());
+            int mismatches = 0, splits = 0;
+            for (int h = 0; h < field.Count; h++)
+                for (int k = 0; k < field.Count; k++)
+                {
+                    if (k == h)
+                        continue;
+                    GraphRun a = field[h], b = field[k];
+                    float d = TrailRules.DistanceToSpine(a.Shape, b.Shape.Pos[0], out float at, out float w);
+                    float lenA = TrailRules.LengthM(a.Shape), lenB = TrailRules.LengthM(b.Shape);
+                    float margin = a.Bowl ? math.max(SkiRunGraphRules.BowlJoinMarginM, TrailRules.CorridorMarginM) : TrailRules.CorridorMarginM;
+                    bool want = !b.Bowl && d <= 0.5f * (w + b.Shape.Width[0]) + margin &&
+                                at >= SkiRunGraphRules.ChainMinM && lenA - at >= SkiRunGraphRules.ChainMinM &&
+                                lenB - SkiRunGraphRules.BranchEntryM(d, lenB) >= SkiRunGraphRules.ChainMinM;
+                    bool have = false;
+                    foreach (RunExit e in fg.Exits[h])
+                        have |= e.Kind == RunExitKind.Split && e.Target == k;
+                    if (want != have)
+                        mismatches++;
+                    if (have)
+                        splits++;
+                }
+            s_Check(mismatches == 0 && splits > 0, W, $"{mismatches} Split prefilter mismatches against brute force ({splits} splits)");
+            bool sorted = true;
+            for (int h = 0; h < field.Count; h++)
+            {
+                float last = -1f;
+                foreach (RunExit e in fg.Exits[h])
+                    if (e.Kind == RunExitKind.Split)
+                    {
+                        sorted &= e.LeaveM >= last;
+                        last = e.LeaveM;
+                    }
+            }
+            s_Check(sorted, W, "Split exits come nearest fork first");
+        }
+
+        // RG-19F the closure with branches: H2 ends nowhere (no lift within reach of its end, 1,100 m below its top), its branch B ends at
+        // C's base HIGHER than H2's end. The end-height order decides H2 before B, so one pass misses it: the fixpoint must not.
+        private static void Rg19Fixpoint()
+        {
+            const string W = "rungraph/RG-19F";
+            List<GraphRun> runs = SplitRuns(40, hostEndY: 800f, hostEndZ: -900f);
+            List<GraphLift> lifts = SplitLifts();
+            RunGraph g = SkiRunGraphRules.Build(runs, lifts);
+            s_Check(g.First(0, RunExitKind.LiftBase).Kind == RunExitKind.None && g.First(0, RunExitKind.LiftRunOut).Kind == RunExitKind.None, W,
+                    "H2's end reaches no lift");
+            s_Check(runs[1].EndY > runs[0].EndY && g.Order[0] == 0, W, "the branch ends higher than its host (the host comes first in the order)");
+            s_Check(g.ReachesLift[0] && g.ReachesLift[1], W, "H2 leads to a lift through its branch");
+            s_Check(g.EndOf(0) == RunEnd.Lift && g.Nowhere == 1, W, "the hub reads H2 as leading to a lift; its end still counts as leading nowhere");
+            s_Check(!SkiRunGraphRules.StayReaches(g, 0, g.First(0, RunExitKind.Split).LeaveM), W, "staying on H2 past the fork leads nowhere");
+            runs[1].Open = false;
+            RunGraph closed = SkiRunGraphRules.Build(runs, lifts);
+            s_Check(!closed.ReachesLift[0] && closed.EndOf(0) == RunEnd.Nowhere, W, "B closed: H2 leads nowhere");
+            runs[1].Open = true;
+            // a staircase of branches (each starts 40 m beside the middle of the one before, turns 90 degrees from it and ends 20 m higher):
+            // only the last reaches a lift, so the closure needs one pass per step
+            var chain = new List<GraphRun> { R(0, 990, 0, -1500, 600, band: 1) };
+            float2 at0 = new float2(40, 500);
+            for (int k = 0; k < 5; k++)
+            {
+                bool east = k % 2 == 0;
+                float2 dir = east ? new float2(600, -100) : new float2(0, -600);
+                chain.Add(R(at0.x, at0.y, at0.x + dir.x, at0.y + dir.y, 650 + 20 * k, band: 1));
+                at0 += 0.5f * dir + (east ? new float2(0, -40) : new float2(40, 0));
+            }
+            List<GraphRun> cr = Groups(chain.ToArray());
+            var last = new List<GraphLift> { new GraphLift { Base = new float2(1340, -400), BaseY = 500, Top = new float2(1340, 500), TopY = 900 } };
+            RunGraph cg = SkiRunGraphRules.Build(cr, last);
+            bool every = true;
+            for (int r = 0; r < cr.Count; r++)
+                every &= cg.ReachesLift[r];
+            s_Check(cg.Splits == 5 && every, W, $"a host whose branches lead on through each other reaches the lift ({cg.Splits} splits)");
+        }
+
+        // RG-19P the pick at a fork: the same rule and weights as a top pick (PickFork == PickRoute over [stay, branches]), a share that
+        // follows the weights, reach first.
+        private static void Rg19ForkPick()
+        {
+            const string W = "rungraph/RG-19P";
+            const int N = 30000;
+            // a blue skier at a fork between a green (stay) and a blue branch, both home: the weights of a top pick (RouteWeight)
+            int skill = SkiAbilityRules.SkillPerTier + SkiAbilityRules.SkillPerTier / 2;
+            byte tier = SkiAbilityRules.TierOf(skill);
+            var bands = new List<sbyte> { 1, 2 };
+            var reach = new List<bool> { true, true };
+            var w = new List<float> { SkiAbilityRules.RouteWeight(skill, 1, 0f, false), SkiAbilityRules.RouteWeight(skill, 2, 0f, false) };
+            int turned = 0, same = 0;
+            for (uint h = 0; h < N; h++)
+            {
+                uint seed = math.hash(new uint2(h, 19u));
+                int f = SkiRunGraphRules.PickFork(tier, bands, reach, seed, w);
+                same += f == SkiRunGraphRules.PickRoute(tier, bands, reach, seed, w) ? 1 : 0;
+                turned += f == 1 ? 1 : 0;
+            }
+            float want = w[1] / (w[0] + w[1]);
+            s_Check(same == N, W, "PickFork is PickRoute over the run and its branches");
+            s_Check(math.abs(turned / (float)N - want) < 0.02f, W, $"share taking the branch {turned / (float)N:F3}, want {want:F3} (the band weights of a top pick)");
+            // uniform without weights: half and half
+            turned = 0;
+            for (uint h = 0; h < N; h++)
+                turned += SkiRunGraphRules.PickFork(tier, bands, reach, math.hash(new uint2(h, 20u))) == 1 ? 1 : 0;
+            s_Check(math.abs(turned / (float)N - 0.5f) < 0.02f, W, $"uniform share {turned / (float)N:F3}, want 0.5");
+            // reach first: a dead-end stay and a branch home: everyone turns, even a black branch for a green skier
+            int all = 0;
+            for (uint h = 0; h < 2000; h++)
+                all += SkiRunGraphRules.PickFork(0, new List<sbyte> { 1, 3 }, new List<bool> { false, true }, math.hash(new uint2(h, 21u))) == 1 ? 1 : 0;
+            s_Check(all == 2000, W, $"a dead-end run: {all} of 2000 take the branch home");
+            // a green skier stays on a green home rather than take a black branch home
+            int stays = 0;
+            for (uint h = 0; h < 2000; h++)
+                stays += SkiRunGraphRules.PickFork(0, new List<sbyte> { 1, 3 }, new List<bool> { true, true }, math.hash(new uint2(h, 22u))) == 0 ? 1 : 0;
+            s_Check(stays == 2000, W, $"a green skier: {stays} of 2000 stay on the green");
+        }
+
+        // RG-19M a skier taking the split (the pure path rules the system uses): it skis H to the fork (LeaveAt: the path ends there, no
+        // slow-down), glides onto B (EnterAt with Through: no ramp up) and skis B to its end, within BottomReachM of C's base.
+        private static void Rg19SkierMove()
+        {
+            const string W = "rungraph/RG-19M";
+            List<GraphRun> runs = SplitRuns(40);
+            List<GraphLift> lifts = SplitLifts();
+            RunGraph g = SkiRunGraphRules.Build(runs, lifts);
+            RunExit split = g.First(0, RunExitKind.Split);
+            var hostPoly = new PolylineSpine(runs[0].Shape);
+            UniformSpine host = UniformSpine.Of(ref hostPoly);
+            var branchPoly = new PolylineSpine(runs[1].Shape);
+            UniformSpine branch = UniformSpine.Of(ref branchPoly);
+            SkiLine line = SkiCarrierRules.FitToRun(SkiCarrierRules.LineFor(SkiCarrierRules.TierBlue, 1234u), 13.5f);
+            float lead = SkiCarrierRules.ForkLeadM(line);
+            s_Check(lead >= SkiCarrierRules.LaneTaperM + SkiCarrierRules.ForkMarginM && lead >= 0.5f * line.WaveM, W, $"the fork lead {lead:F1} m");
+            // the path decided at ForkLeadM before the fork: the line where the skier is does not move
+            var full = new SkiPath { SStart = 0f, SEnd = host.LengthM };
+            SkiPath cut = SkiCarrierRules.LeaveAt(full, split.LeaveM);
+            float decideAt = split.LeaveM - lead;
+            float2 before = SkiCarrierRules.Point(ref host, line, full, decideAt), after = SkiCarrierRules.Point(ref host, line, cut, decideAt);
+            s_Check(math.distance(before, after) < 0.01f, W, $"deciding the turn moves the skier {math.distance(before, after):F3} m");
+            s_Check(cut.SEnd == split.LeaveM && cut.Finish == split.LeaveM && (cut.Through & SkiCarrierRules.ThroughOut) != 0, W, "the path ends at the fork");
+            s_Check(math.abs(SkiCarrierRules.SpeedAt(line, cut, cut.Finish) - math.max(SkiCarrierRules.GlideSpeedMps, line.SpeedMps)) < 1e-4f, W,
+                    "no slow-down at the fork");
+            // ski H from the decision point to the fork
+            float s = decideAt;
+            float2 last = before;
+            int frames = 0;
+            while (s < cut.Finish && frames++ < 100000)
+            {
+                SkiPose p = SkiCarrierRules.Pose(ref host, line, cut, s);
+                s = math.min(cut.Finish, SkiCarrierRules.Advance(s, 1f / 60f, p));
+                last = SkiCarrierRules.Point(ref host, line, cut, s);
+            }
+            host.Sample(split.LeaveM, out float2 forkPoint, out _, out _);
+            s_Check(s >= cut.Finish && math.distance(last, forkPoint) < 0.5f, W, $"the skier leaves H at the fork ({math.distance(last, forkPoint):F2} m off its spine point)");
+            // onto B at its entry, at speed
+            branch.Sample(split.EntryM, out float2 entry, out _, out _);
+            SkiPath onto = SkiCarrierRules.EnterAt(split.EntryM, branch.LengthM, last, entry, true);
+            s_Check(math.abs(SkiCarrierRules.SpeedAt(line, onto, onto.Begin) - math.max(SkiCarrierRules.GlideSpeedMps, line.SpeedMps)) < 1e-4f, W,
+                    "no ramp up onto the branch");
+            s_Check(math.distance(SkiCarrierRules.Point(ref branch, line, onto, onto.Begin), last) < 0.01f, W, "the glide starts where the skier left H");
+            float sb = onto.Begin;
+            frames = 0;
+            float minSpeed = float.MaxValue;
+            while (sb < onto.Finish && frames++ < 200000)
+            {
+                SkiPose p = SkiCarrierRules.Pose(ref branch, line, onto, sb);
+                if (sb < onto.Begin + 60f)
+                    minSpeed = math.min(minSpeed, p.SpeedMps);
+                sb = math.min(onto.Finish, SkiCarrierRules.Advance(sb, 1f / 60f, p));
+            }
+            float2 end = SkiCarrierRules.Point(ref branch, line, onto, sb);
+            s_Check(minSpeed >= 0.95f * line.SpeedMps, W, $"the first 60 m after the fork keep the pace ({minSpeed:F2} of {line.SpeedMps:F2} m/s)");
+            s_Check(sb >= onto.Finish && math.distance(end, lifts[1].Base) <= SkiRunGraphRules.BottomReachM, W,
+                    $"the skier ends B {math.distance(end, lifts[1].Base):F0} m from C's base");
+            s_Check(g.First(1, RunExitKind.LiftBase).Target == 1, W, "and B's end leads into C's line");
         }
 
         // ---------------------------------------------------------------- T317 top transfer
@@ -594,7 +850,7 @@ namespace LiftBatch
                 {
                     var want = new List<RunExit>();
                     foreach (RunExit e in geo.Exits[r])
-                        if (e.Kind != RunExitKind.Run || runs[e.Target].Open)
+                        if ((e.Kind != RunExitKind.Run && e.Kind != RunExitKind.Split) || runs[e.Target].Open)
                             want.Add(e);
                     if (want.Count != g.Exits[r].Count)
                     {
@@ -615,7 +871,7 @@ namespace LiftBatch
                         if (reach[r])
                             continue;
                         foreach (RunExit e in g.Exits[r])
-                            if (e.Kind != RunExitKind.Run || reach[e.Target])
+                            if ((e.Kind != RunExitKind.Run && e.Kind != RunExitKind.Split) || reach[e.Target])
                             {
                                 reach[r] = changed = true;
                                 break;
