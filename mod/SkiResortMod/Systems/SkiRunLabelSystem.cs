@@ -1,20 +1,9 @@
-// The run names on the hill. Each of our runs gets its name written on the ground at the run's center. The name lies along the run and
-// tilts with the slope like a road name, never upside down (RunLabelRules.LongAxis, ReadsFlipped, TextBasis). A curved run takes its
-// direction at the label (CurvedAnchor). A run with no clear direction faces the camera. The name sits halfway across the trail and
-// fits between its sides with a gap (RunLabelRules.AcrossAt, FitLabel); a trail too narrow on screen for its name hides the name. The
-// fit holds along the whole text, and a spot off the run moves to the run's deepest point (RunLabelRules.Place). It draws
-// over the piste map outlines (RunLabelRules.QueueAbove, as the plan labels). The name uses the piste-map color of the
-// difficulty; at night (SkiDarkSignalSystem) a black or double-black name reads light (RunLabelRules.LabelRgb). It shows at
-// the zoom range where the piste map reads, and fades in and out like the district names. Default on
-// (option ShowRunNamesOnTheHill). Built like the vanilla district labels (own TMP mesh per run, Graphics.DrawMesh), because
-// vanilla's label paths cannot target a Surface-area run.
-// The size follows vanilla's 1.7 label curve (a name keeps its size on screen, RunLabelRules.NameScaleK), no name is drawn
-// where vanilla's label scale is 0 (6500 m and more from the camera), and the outline clearance uses the piste map's 1.7 line width there.
-// The player's district name scale (the district panel, VanillaNameScale) sizes the run names as it sizes the district names.
-// A trail's name follows its drawn snow (no name left on the grass after a thaw): it fades with the ribbon of a trail closed for lack of snow and
-// is gone with it (TrailRibbonSystem.LabelShowOf, TrailRibbonRules.LabelAlpha), so a spring thaw leaves no name on the grass. A trail
-// whose guns build its base keeps its ribbon and its name; with "Snow on trails" off every name stays.
-// Phase: Rendering, NOT anchored to OverlayRenderSystem (nothing is written to its buffers). The system rebuilds the labels only when the catalog moved.
+// The run names on the hill: each of our runs gets its name written on the ground at its center, along the run and tilted with the slope
+// like a road name, never upside down (RunLabelRules). Built like the vanilla district labels (own TMP mesh per run, Graphics.DrawMesh),
+// because vanilla's label paths cannot target a Surface-area run. Sizes follow vanilla's 1.7 label curve and the district name scale.
+// A trail's name fades with its drawn snow, so a spring thaw leaves no name on the grass (TrailRibbonSystem.LabelShowOf).
+// Default on (option ShowRunNamesOnTheHill).
+// Phase: Rendering, NOT anchored to OverlayRenderSystem (nothing is written to its buffers). Labels rebuild only when the catalog moved.
 // Logs: one INFO line per load, one WARN if the overlay text material is missing, a one-shot `!!!` that switches labels off.
 // Engine notes: EngineNotes/SkiRunLabelSystem.md
 

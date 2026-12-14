@@ -1,25 +1,10 @@
 // The trail tool's mouse tooltip. The pattern is CatTrackGradeTooltipSystem's; in Mod.cs the system runs UpdateAfter
 // TempCostTooltipSystem at UITooltip (load-bearing: TooltipUISystem clears the mouse group each frame, TooltipUISystem.cs:48-55).
-// Lines, all LocaleEN keys SkiResort.Trail.* in display units (DisplayText):
-//   * always: the prompt (drawing, a hovered trail, or idle) and the width;
-//   * while drawing (TrailStrokeToolSystem.Current): the rating band and the steepest window (marked on the trail), length and drop, the
-//     fee (the vanilla money row; red when the city cannot pay), skiers a day, the winter snow shares (the snowmaking share only with
-//     the dock's Snow guns box on, TrailRules.SnowLineKey), no sign in range, too short;
-//   * with a trail pending (TrailStrokeToolSystem.PendingLive): the same lines for what Create builds (the fee is the total of
-//     its pieces), off the built trails or while one of its handles is dragged; its refusal (why Create is off) as the warning;
-//   * a resort building lot the corridor crosses (TrailLotRules: "Crosses the lot of <building>"), a warning of its own while
-//     Create may go (never over a refusal);
-//   * on a hovered trail: its name, rating (the ring rater, the hub band; a pinned band says so) and the refund a right click gives;
-//   * the prompt names the handle under the cursor (node, wall, body); the snaps while drawing; while dragging a handle the
-//     new width and the fee of the edit;
-//   * a notice for NoticeSeconds after a create, delete, undo or refusal (TrailSystem.NoticeKey).
-//   * in the tool's area mode (the bowl brush) the lines of TrailTooltipSystem.Bowls.cs instead.
-// (the trail tool readout: ten chips, the refusal in the middle, "Draw a trail" over the pending readout): the readout is five lines at most.
-// A warning or refusal leads (TooltipFlipRules.WarningsFirst), the width joins the size line, the skiers the snow line, both snaps one
-// line; no prompt over a readout; the notice and the same refusal as a warning show once. The lines are collected (AddMouseTooltip here
-// hides the base one) and go to the mouse group, or near the screen's bottom to an own group that grows upward from just above the
-// cursor (TooltipFlipRules.Above). The snow line's tooltip (SkiSnowLineTooltipSystem) stays off while the readout shows (ReadoutShown).
+// Lines are LocaleEN keys SkiResort.Trail.* in display units (DisplayText); the bowl brush uses TrailTooltipSystem.Bowls.cs instead.
+// The readout is five lines at most, and a warning or refusal leads (TooltipFlipRules.WarningsFirst).
+// Near the screen's bottom the lines go to an own group that grows upward from above the cursor (TooltipFlipRules.Above).
 // A "!!!" ERROR disables the system until the next load.
+// Engine notes: EngineNotes/TrailTooltipSystem.md
 
 using System;
 using System.Collections.Generic;

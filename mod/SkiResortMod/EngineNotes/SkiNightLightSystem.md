@@ -52,3 +52,9 @@ The lift stations own `SkiPisteFloodlightLow` sub-objects with the masts' effect
 loaded with. On every stamp pass the system now also walks the stations (`LiftCensusSystem.StationArrays`). It keeps the buildings whose
 prefab carries a floodlight row (cached per prefab). It stamps their floodlight sub-objects (matched by prefab name, cached). The run-prop emptiness early-out is gone: a resort with stations but no run prop still
 stamps. Cost: only on a flip, its 8 settle passes and the first pass after a load.
+
+## Station list source
+
+The stations come from `LiftCensusSystem.StationArrays`, its last build. When that build is not current, the system falls back to a
+building query. The station floods share the masts' effect and gate, so without the stamp they keep the state they loaded with: a
+station loaded in daylight stays dark at 19:04 while its lift runs.

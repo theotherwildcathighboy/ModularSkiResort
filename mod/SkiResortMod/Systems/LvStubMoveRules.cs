@@ -1,16 +1,8 @@
-// LvStubMoveRules - the pure half of LvStubMoveSystem (r142). 1.1 moves the fixed-grip base station's LV service (the vanilla pole, the
-// ElectricalBox02, the 3 insulator anchors, the riser and the LV stub) off the loading deck to the front corner, by (-0.3, 0, +12)
-// prefab-local. Meshes and single-point anchor rows are read live from the prefab, so an old save shows the pole at the new corner at
-// once. Three things are saved entities and stay at the 1.0.x corner until something moves them:
-//   - the LV stub: two sub-net nodes and one edge the station owns. Only a NEW placement builds sub-nets from the prefab rows; a move
-//     (relocate) copies the old ones at their old local spot (Game.Tools/ObjectToolBaseSystem.cs:1753-1754, then :1835-1859 and
-//     :1921-1933 in the 1.7.0f1 decompile).
-//   - the riser: a lane entity the station owns, built from its two-point row on Created / Updated only (Game.Net/LaneSystem.cs:9268-9287 the
-//     owner query, :754-765 the rows, CreateObjectLane :4558-4648).
-//   - the player's LV edges that end on a stub node: their curve ends at the old node, and their wire lanes sit on the old insulators.
-// These rules say which station needs the move and where each moved point goes. The system writes it the way vanilla applies a moved
-// node (Game.Tools/ApplyNetSystem.cs:396-399 Node, :457 Curve, Applied + Updated :909) and a re-seated lane (LaneSystem.cs:4737-4793:
-// the kept lane gets the new Curve, then Updated in UpdateLanes :2174-2181). Host tests: LiftBatch LS142-*.
+// LvStubMoveRules - the pure half of LvStubMoveSystem. The fixed-grip base station's LV service stands at the front corner,
+// (-0.3, 0, +12) prefab-local from the shipped spot on the loading deck. Meshes and single-point anchor rows are read live from the prefab,
+// but the LV stub (sub-net nodes + edge), the riser lane and the player's LV edges that end on a stub node are saved entities and stay at
+// the shipped corner. These rules say which station needs the move and where each moved point goes. Host tests: LiftBatch LS142-*.
+// Engine notes: EngineNotes/LvStubMoveRules.md
 
 using Unity.Mathematics;
 

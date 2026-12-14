@@ -1,24 +1,10 @@
 // Snow guns show a vapor plume while their run's guns are running (EffectSource entry on the gun prefabs, driven by a lease).
-// Rule (one predicate with the injection, EngineNotes/SnowGunPlumeRules.md). A gun shows a plume when all of these hold:
-// - The Options toggle is on.
-// - The run's guns ran in the injection's last pass. A cat track has no injection, so there the test is that its guns can run.
-// - The gun's own elevation is cold.
-// A trail's gun follows its own 10 m segment (TrailSnowSystem.GunsMakingAt: making snow now), not one flag per run (a
-// segment stops when ITS depth reaches the stop, so a deep top stops while a thin run-out keeps going). A gun farther than the trail's
-// half width plus TrailSnowRules.GunReachM from its spine makes no snow for it and shows no plume.
-// The plume's look (scale, intensity, a pitch toward the gun's aim) is written onto the gun prefabs' plume rows at every load (WriteLook).
-// The effect shows at most PlumeMaxCount instances. When more guns want a plume, the ones nearest the camera keep it and the rest
-// wait (re-chosen every pass), so the cap never drops the guns in view.
-// FanIdle, hydrants and the folded lance carry no plume entry. The system never touches them.
-// Scope: Game mode only. The system handles the guns the placer tagged with SkiRunPropMember (groomed runs with their guns
-// on, and cat tracks).
+// A gun plumes when the Options toggle is on, its run's guns ran in the injection's last pass (a cat track: its guns can run), and its
+// own elevation is cold (one predicate with the injection). A trail's gun follows its own 10 m segment (TrailSnowSystem.GunsMakingAt).
+// At most PlumeMaxCount plumes show; the guns nearest the camera keep theirs (re-chosen every pass), so the cap never drops guns in view.
+// Only guns tagged SkiRunPropMember; FanIdle, hydrants and the folded lance carry no plume entry and are never touched. Game mode only.
 // Cadence: every PlumeIntervalFrames (64) sim frames, after the injection (Mod.cs). Not load-bearing: it reads per-run flags.
-// Logs (silence must be impossible):
-// - An ARMED / inert line per load, and the look line (WriteLook).
-// - Per-run start/stop lines.
-// - A census on change.
-// - A [cap] line once per load when guns exceed the effect's m_MaxCount (the nearest keep their plume).
-// - The house one-shot "!!!" catch.
+// Logs: ARMED / inert and the look line per load, per-run start / stop, a census on change, a [cap] line once per load, a one-shot "!!!".
 // Engine notes: EngineNotes/SkiSnowGunPlumeSystem.md
 
 using System;

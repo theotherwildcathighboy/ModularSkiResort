@@ -1,35 +1,11 @@
-// An old save's lift stations and clock buildings get the skeleton that their new mesh needs.
-// Why: the game gives an object Skeleton + Bone + BoneHistory only when its prefab archetype is built from a mesh with
-// ProceduralAnimationProperties (Game.Prefabs/ObjectGeometryPrefab.cs:92-95, 157-161, decompile 1.6.4f1). A loaded entity keeps the
-// archetype of its save, and vanilla's RequiredComponentSystem adds only BoneHistory to entities that already have Bone
-// (Game.Serialization/RequiredComponentSystem.cs:494, 1187-1190), never a skeleton. So a station placed with a mesh without bones
-// (the FG O stations, ET62P) and loaded with a mesh that has bones (P, ET62Q) has no skeleton: the bullwheel and nose-train bones
-// are never uploaded and the art stays in its rest pose. Measured on a 1.0.3 save: 4 / 4 FG stations and the hosted
-// SkiLiftTerminalTowerTop had no Skeleton after the load.
-// The same holds for the clock hands (ClockHandRules: TimeRotation bones that vanilla turns with the game clock). A Grand Lodge or a
-// tram base station placed before its mesh had hand bones would keep the hands at 12:00 forever without the retrofit.
-// What: once per load, in the Deserialize phase right after RequiredComponentSystem (before the batch and culling post-deserialize
-// steps, SystemOrder.cs:803, :865, :891), ONE structural call adds the three buffers to every object of RetrofitPrefabs that has no
-// Skeleton, when that prefab's mesh now carries a bone one of our writers drives ("Bullwheel*", BullwheelBoneSystem; "NoseTrain*",
-// "TrainFront*", "TrainBack*", "Head*", TrainBoneSystem) or a clock hand bone ("ClockHour*", "ClockMinute*", vanilla's TimeRotation in
-// ObjectInterpolateSystem.cs:1022-1040, decompile 1.7.0f1). A prefab whose mesh has no driven bone gets nothing: no empty markers go
-// into saves. The result is the state vanilla loads for a skeleton object from a save (all three are IEmptySerializable: the buffers
-// load empty, InitializeBonesSystem sizes them near the camera, InitializeBonesSystem.cs:59, 129-146).
-// Never in a running city: a run-time add (Skeleton + Bone without BoneHistory, from a bridge op at UIUpdate) exited the game in the
-// probe. Its exact path is UNPROVEN (the Updated tag of that op is gone before the next culling pass). A second reason
-// holds without it: BatchDataSystem.cs:734-741 reads Skeleton[meshIndex] with no length check, so a skeleton added after the load and
-// not yet sized is read out of range at the next full property update.
-// Scope: the exact prefabs in RetrofitPrefabs (ours; ARCHSWAP fails a released prefab that gains bones and is not listed). No other
-// object is touched. Safe to repeat: the query excludes entities that already have a Skeleton. The prefabs resolve through
-// PrefabLookup (PrefabID fast path, then a name scan): SkiLodgeGrand is Editor-saved (version 1), the name-only key misses it on the pack.
-// Clocks: one "Clocks [cost]:" line per load says which clock prefabs carry hand bones and whether each bone is authored right
-// (ClockHandRules.CheckBone: m_Type 26, m_Speed 2 / 24), and that the mod spends 0 ms per frame on them.
-// Log discipline: one "Lifts [retrofit]:" line per Deserialize run (count, prefabs, scan ms). In the same update every added entity
-// must show all three buffers, else one "!!!" line. BoneRetrofitVerifySystem checks them again VerifyAfterUpdates main-loop updates
-// later: one OK line, or one WARN. Off switch: an exception (one "!!!" line, nothing added, no check, until the next load); the stations then
-// keep their rest pose. The retrofit always runs (no option).
+// Once per load, an old save's lift stations and clock buildings get the skeleton (Skeleton + Bone + BoneHistory) their current mesh
+// needs: a loaded entity keeps its save's archetype, so bullwheel, nose-train and clock-hand bones would stay in their rest pose.
+// Only RetrofitPrefabs whose mesh carries a driven bone; entities that already have a Skeleton are skipped (safe to repeat).
+// Never add a skeleton in a running city: it exited the game, and BatchDataSystem reads Skeleton[meshIndex] with no length check.
+// Log discipline: one "Lifts [retrofit]:" and one "Clocks [cost]:" line per load, "!!!" on failure; BoneRetrofitVerifySystem re-checks.
 // Mod.cs: UpdateAfter<BoneRetrofitSystem, Game.Serialization.RequiredComponentSystem>(Deserialize), UpdateAt<BoneRetrofitVerifySystem>
 // (Modification1).
+// Engine notes: EngineNotes/BoneRetrofitSystem.md
 
 using System;
 using System.Diagnostics;

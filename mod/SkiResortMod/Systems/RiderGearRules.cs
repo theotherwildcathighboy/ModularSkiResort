@@ -1,29 +1,10 @@
-// RiderGearRules: the gear of riders off the runs, and the poles of a skier on the runs. Pure (Unity.Mathematics only),
-// host-tested (tests/LiftBatch R115Tests, GR115-*), Burst-callable (no managed arrays in the pose calls).
-//   seat   a rider on a chair (the fixed-grip triple, the detachable quad): skis or the board on the feet; on the triple (no foot rest)
-//          they hang nose-down from relaxed legs, tips low; on the quad they rest level on the foot bar (always down in the exported mesh,
-//          lift_chair.py DQ_BAR). The poles in both hands: on the triple held in the lap and hanging down beside the skis, nearly plumb;
-//          on the quad pointing forward and down over the foot bar. A steeper or flatter angle on alternate seats, so neighbors' poles
-//          never meet. The tram: no gear drawn (inside the painted glass; a hidden pair is the honest choice).
-//   cabin  a rider in a gondola cabin (the 8D body, lift_cabin.py --holders v1): a skier's pair stands in its row's holder on the door
-//          leaves outside, tail in the pocket of its column, tips up and leaned out; a boarder's board stands upright in the aisle
-//          between the two rows at its column (the owner's verdict on the previews: boards ride inside). No poles in a cabin.
-//   line   a rider standing in a lift line: skis or the board flat on the terrain under the feet, the poles upright beside the boots
-//          with their tips on the snow.
-//   runs   a skier's poles sit in the hands of its stance variant (StanceHand: the squat frame's hands at the hips), then
-//          counter-rotate about the grip by the body's pitch, so the shafts point down and back instead of reading as a bar at chest
-//          height; the counter-rotation stops where a tip would come closer than TipMarginM to the snow.
-//   board  on a chair the board hangs from the FRONT foot (the left foot of a regular rider, the right of a goofy one): its front
-//          binding holds that boot and its rear binding sits empty under the seat, the way a rider rides a chair (never an empty
-//          binding ahead of the knees).
-// Frames. The rider frame is the body's (+z forward, +y up, +x right; origin = the clip datum: the floor of a standing rider, the seat
-// datum SkiCustodyRules.SitDatumM under the seat top of a sitting one). The chair frame is the carrier's: a seated rider's Relative
-// (SkiCustodyRules.SeatOffset) is its rider frame there, rotation identity. Gear meshes (skier_gear.py): skis and poles have their
-// origin at the boot midpoint on the snow plane, nose +z; the board at the midpoint between its bindings on its base, nose +z
-// (SkiCarrierRules.BoardMeshYawRad turns it for the role).
-// Numbers: the clip points are the vanilla Male_Bench_Sitting / Male_Idle joints (constant over the clip, read from the game's
-// animation data offline); the gear sizes are skier_gear.py's; the chair numbers are lift_chair.py's (R115Tests reads both scripts
-// and fails when a number here drifts from them).
+// RiderGearRules: the gear of riders off the runs (chair, gondola cabin, lift line) and the poles of a skier on the runs.
+// Pure (Unity.Mathematics only), host-tested (tests/LiftBatch R115Tests), Burst-callable (no managed arrays in the pose calls).
+// Boards ride inside a gondola cabin, upright in the aisle; skis stand in the door holders outside. The tram draws no gear (painted glass).
+// On a chair a board hangs from the front foot, its rear binding empty under the seat; alternate seats angle the poles so they never meet.
+// Frames: the rider frame is +z forward, +y up, +x right, origin at the clip datum; gear meshes have their origin at the boot midpoint.
+// Numbers come from the vanilla clips and from skier_gear.py / lift_chair.py; R115Tests fails when a number here drifts from them.
+// Engine notes: EngineNotes/RiderGearRules.md
 
 using System.Collections.Generic;
 using Unity.Mathematics;

@@ -1,16 +1,11 @@
 /*
- * src/hub/SkierFolds.tsx - the Guests view's two skier folds. GuestsView mounts them
- * after "Ski-day trips" and before "Lift tickets": arrivals, trips, on the trails, tickets.
- * - "Skiers today" (this ski area, the day ledger `skiDay`): different skiers today in the header, a level bar (integer flex parts,
- *   the Mountain difficulty bar's segments), a legend of four equal cells (rating mark of the level, band = level + 1, and the count), then
- *   Snowboarders, Residents and Tourists. Last a fixed-height slot for the missing line: the level whose skiers most often found no trail of
- *   their level from a lift top (C# SkiResortDayRules.MissingLevel decides; none in summer). The slot keeps its height when empty, so
- *   nothing moves when the line comes or goes.
- * - "Residents on skis" (the whole city, `residentSkiers`): residents who ever skied in the header, then this season's skiers and lesson
- *   takers, residents who moved up a level and residents who grew up here. "–" until the scan ran (and the season rows until a season is known).
+ * src/hub/SkierFolds.tsx - the Guests view's two skier folds: "Skiers today" (this area, the day ledger `skiDay`) and "Residents on
+ * skis" (the whole city, `residentSkiers`).
+ * The missing-level slot keeps its height when empty, so nothing moves when the line comes or goes.
  * Words: a skier's ability is a level (Beginner, Intermediate, Advanced, Expert), never a tier or a rating. Skiers include snowboarders.
  * Panel file (gate R11): subscribes skiDay$, residentSkiers$, gradeScheme$. The resident scan job runs only while residentSkiers is
  * observed, so it runs only while the Guests view is shown.
+ * Engine notes: EngineNotes/SkierFolds.tsx.md
  */
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";

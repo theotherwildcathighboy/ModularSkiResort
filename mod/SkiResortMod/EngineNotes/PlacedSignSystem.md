@@ -65,3 +65,9 @@ index is the ColorProperties row (ColorProperties.cs:202, :219). ApplyObjectsSys
 
 There is one ARMED line per load (the prefabs made placeable, and any missing one). There is at most one `[placed]` line per 2 s of real
 time. A one-shot "!!!" line turns the system off until the next load. The hub writes one `Hub [sign]` line per placeSign.
+
+## Phase and the automatic signs
+
+The system runs at Modification4B (Mod.cs), before TrailSignSystem, and in Game mode only. The automatic signs stand from the same
+prefabs' archetype (TrailSignSystem) and never read `PlaceableObjectData`, so the load-time write changes only what the object tool does.
+A save gains nothing from the write but the placed objects themselves (PrefabRef by prefab name).

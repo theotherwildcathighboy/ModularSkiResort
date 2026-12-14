@@ -2,6 +2,13 @@
 
 The trail tool draws a trail with a brush stroke. It then edits the trail section by section with handles. It is our own prefab-less `ToolBaseSystem`. It never writes the terrain (gate TRAILTERRAIN).
 
+## Why the tool cannot write the terrain
+
+The tool follows the skeleton of `CatTrackGradeToolSystem` and `LiftLineToolSystem`: a terrain raycast for the cursor, our own samples and
+our own overlay. Nothing in its path can write the terrain: there is no terrain tool, no terraforming prefab or data, no brush entity and
+no creation definition (preflight TRAILTERRAIN). A guard around the vanilla terrain tool would depend on vanilla defaults and
+initialization order, so that path does not exist.
+
 ## Input and effects
 
 - **Draw.** While the left button is down, each frame's move of the terrain hit is sampled every width x 0.25 m (`TrailRules.AddSegment`: x, z, width). On release the samples become a shape (`TrailRules.Smooth`). The shape becomes the pending trail. Nothing is built yet.

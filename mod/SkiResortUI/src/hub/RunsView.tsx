@@ -1,16 +1,12 @@
 /*
  * src/hub/RunsView.tsx - the Runs view: one context area, the piste-map toggle and the run list of the shown ski area.
- * The context area holds the Quick runs or picked run's rows. It is empty when idle. While the game's Snow visuals option is
- * off (CityStats.snowVisualsOff), one note sits above the list: the runs then draw almost no snow, and the player cannot tell that they still work.
- * The Resort Planner's plan sheet (its
- * proposed lifts and their build state) stays at the top while the planner is closed and the sheet has rows.
  * One list, no pager (this view and Lifts are the two that may scroll).
- * The piste-map check box shows C#'s value (pisteMap$), never a guess: a click sends setPisteMap(!value), and C# answers by pushing it.
- * RunLine sends hoverRun on enter (dedup). Leaving the list and unmounting send Null once (HubPanel covers the area switch and the panel unmount).
- * Joins: runLive by entityId (hubRules.runLiveMap), lift names by LiftRow.entity. The code memoizes both, so a live push re-renders only the
- * rows that moved. Panel file: subscribes selectedResort$, runs$, runLive$, resortLive$, lifts$, pisteMap$, city$, quickRuns$ and drawRun$, and the
- * locals focused$ and reshapeRun$. While the trail tool is on for the picked trail's Edit, the area keeps that trail's rows.
- * The prop rows (RunPropRows) act on the focused run: a click on its row picks it.
+ * The piste-map check box shows C#'s value (pisteMap$), never a guess: a click sends setPisteMap(!value), and C# pushes the answer.
+ * RunLine sends hoverRun on enter (dedup); leaving the list and unmounting send Null once (HubPanel covers the area switch and unmount).
+ * The joins (runLive by entityId, lift names by LiftRow.entity) are memoized, so a live push re-renders only the rows that moved.
+ * Panel file: subscribes selectedResort$, runs$, runLive$, resortLive$, lifts$, pisteMap$, city$, quickRuns$ and drawRun$, and the
+ * locals focused$ and reshapeRun$.
+ * Engine notes: EngineNotes/RunsView.tsx.md
  */
 import { useCallback, useEffect, useMemo } from "react";
 import type { RefObject } from "react";

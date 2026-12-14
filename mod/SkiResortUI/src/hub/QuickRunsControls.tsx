@@ -1,30 +1,10 @@
 /*
- * src/hub/QuickRunsControls.tsx - the Resort Planner's controls (code name Quick runs, experimental, C# QuickRunsToolSystem).
- * The file draws two things.
- * 1. The build dock's step readout.
- * 2. While the tool is open, the rows at the top of the Runs view, in place of the tree tool's (QuickRunsRows). From top to bottom:
- *    - Scan / Build / Undo (the step strip lives in the build dock).
- *    - The Density (how many) and Kinds knobs. The Lifts, Mix, Shuffle and Way home knobs do not exist: the runs-first
- *      planner ignores them.
- *    - The step's lines (region size, scan progress), warnings and clusters. With a plan: the runs by color
- *      and the totals, the runs' cost, the lifts total, the terrain's mix, then the warnings. One short line each: no how-to, no site verdict, no
- *      dropped-lines tally (those stay in the Region step), no proposal note. The totals count the pistes and the cat tracks apart.
- *    - The plan: one toggle row per lift (the lift and the runs it starts are one group) with its band counts, its cat tracks, its way home
- *      and how its line builds, then "Other runs" (the group no lift starts). PlanRows draws it, only while a plan shows.
- *    - The tree filler (on / off, density, tree line, species group chips and the single-species stepper, Plant / Undo trees).
- * A build runs a few runs per frame, and Plant plants a slice of trees per apply. The progress lines ("Building runs 4 / 11",
- * "Planting trees 2,400 / 9,000") show while either is in flight. Stop sits beside Undo (building) or in place of Plant (planting).
- * The plan sheet's lifts block shows the lifts the planner proposed with their build state, a Build button
- * per lift, Build lifts / Stop, the lifts total and Clear list. It reads `quickRuns.sheet`, so it stays after the run build and with the tool
- * closed (RunsView mounts LiftSheetRows then, and LiftsView mounts LiftSheetAside).
- * Every action there is quickLiftsAct(action, key) and C# refuses a call it cannot take with a notice.
- * A Built row whose line has a tower over its sheave-train limit reads in the warning style with one fact line (tower, bend,
- * limit) and the tower's distance in its tooltip. A Proposed row and a lift row of the preview say how the line builds: with one tower over its
- * limit (flagged), or waiting for a hand fit in the lift tool.
- * QUICK_WARN[NoSignSome] (some enabled pistes, not all, have no Welcome Sign in range) reads "N of M runs" (`unbound` of `enabled`).
- * Every knob is a button here, so nothing needs a hotkey.
- * It reads only the non-CORE quickRuns binding (ok panel only). Every action is quickRunsSet(key, value) and C# clamps it. Each Button sits
- * in its own Tip (one focusable child per Tooltip FocusBoundary, TreeControls.tsx).
+ * src/hub/QuickRunsControls.tsx - the Resort Planner's controls (code name Quick runs, C# QuickRunsToolSystem): the build dock's step
+ * readout, the Runs view rows while the tool is open (QuickRunsRows) and the plan sheet's lifts block (LiftSheetRows / LiftSheetAside).
+ * Reads only the non-CORE quickRuns binding (ok panel only). Every knob is a button, so nothing needs a hotkey.
+ * Every action is quickRunsSet(key, value) or quickLiftsAct(action, key): C# clamps the value or refuses the call with a notice.
+ * Plan text is one short line per item: numbers first, no how-to.
+ * Each Button sits in its own Tip (one focusable child per Tooltip FocusBoundary, TreeControls.tsx).
  * Engine notes: EngineNotes/QuickRunsControls.tsx.md
  */
 import { useValue } from "cs2/api";

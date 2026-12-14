@@ -1,14 +1,10 @@
 /*
- * src/hub/GuestsView.tsx - the Guests view. It shows arrivals this month and last month, the game-formula tourist estimate, and the notes
- * on what is counted and what tickets do. Two bars share one scale (hubRules.guestBarScale, integer flex-grow via guestBarParts).
- * The table is three Folds (Lodges, Sent, Tickets). Their populations differ by design. The view uses fixed slots only (StableWidth cells,
- * fixed-height note slots), so a state change moves nothing. Last month is never a fake 0 (hubRules.lastMonthMark):
- * "full" = a whole month, "partial" = counted since the load, "none" = -1 shown as "–".
- * the per-lodge seat and car space rows moved into each lodge's fold of the Buildings view. Under the
- * folds the view keeps the area's totals only: "Lodge seats" (the people inside of the seats over the active own lodges, lodgeSeats$) and "Car
- * spaces" (the area's spaces, each counted once, lodgeParking$). Each line shows while the area has a row of its kind.
+ * src/hub/GuestsView.tsx - the Guests view: arrivals this month and last month, the game-formula tourist estimate, and the notes on
+ * what is counted. Fixed slots only (StableWidth cells, fixed-height note slots), so a state change moves nothing.
+ * Last month is never a fake 0 (hubRules.lastMonthMark): "full" = a whole month, "partial" = counted since the load, "none" = "–".
  * Panel file: subscribes resorts$, selectedResort$, resortLive$, city$, lodgeParking$, lodgeSeats$. SkierFolds (its own file) adds the
  * "Skiers today" and "Residents on skis" folds after the trips.
+ * Engine notes: EngineNotes/GuestsView.tsx.md
  */
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";

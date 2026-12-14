@@ -1,10 +1,8 @@
 /*
  * src/hub/HubPanel.tsx - the Ski Resort hub panel: frame, link states, layout.
  * HubRoot mounts this only while the hub is open. So every useValue() below unsubscribes on close, and C# stops computing panel data.
- * Link states (useHubConnection):
- * - absent: a "not connected" notice.
- * - mismatch: plain title and core bindings only (C# never gates triggers on the contract).
- * - ok: switcher, status block, tiles, view, BuildStrip footer.
+ * Link states (useHubConnection): absent = a "not connected" notice; mismatch = plain title and core bindings only (C# never gates
+ * triggers on the contract); ok = switcher, status block, tiles, view, BuildStrip footer.
  * OkPanel subscribes only the slow bindings. Leaf components subscribe the live ones.
  * The panel has a FIXED height (.panelFixed), and the Scrollable's gutter is zero: see the note.
  * Engine notes: EngineNotes/HubPanel.tsx.md

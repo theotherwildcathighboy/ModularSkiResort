@@ -1,19 +1,11 @@
 /*
- * Status line and problems band of the shown ski area.
- * Status line `div.statusRow` (fixed 1.6 em): ONE text node chosen by hubRules.statusVariant (one <LocText> per branch, gate R13), then a hint slot.
- * Problems band `div.problems`: always ONE `div.problemSlotRow` (1.45 em, hubRules.BAND_SLOTS). It shows the worst row C# ranks first,
- * so its height never changes. It carries the "+N" button that opens the popover with the others. Two or more rows of one per-lift code
- * fold into one (hubRules.foldBandRows). A row is ONE text node. Clickable rows (hubRules.problemClick) are a cs2/ui Button, and inert rows are
- * a plain div. The row text is the tooltip's first line, so the ellipsis is the net.
- * While the area has a day to show (hubRules.todayAvailable), the status line is a cs2/ui Button that opens the History view, whose first page
- * is the Today card (the header's History button opens it too), a chevron at its end and the hub's one selected
- * look (.buttonOn) while History shows; a second click returns to the view before. Same height, same tooltip.
- * Otherwise it stays the plain row, and an open card closes (this leaf reads the live row, so HubPanel subscribes none).
- * after the last ride the line reads "Closed for the night", the Today card's own state (hubRules.areaLifts: lifts$ + liftRiders$).
- * The line never says "Open" while no lift runs: no lift running with one closed for the night reads "Closed for the night · opens
- * 08:00" (hubRules.LIFTS_OPEN_MIN), any other no-lift-running mix reads "Closed"; a lift stopped by a problem stays in the band.
+ * src/hub/StatusBlock.tsx - the status line and the problems band of the shown ski area.
+ * Both have fixed heights (the line 1.6 em; the band always ONE 1.45 em slot row with "+N"), so a value change never moves the layout.
+ * Each row is ONE text node (one <LocText> per branch, gate R13); the row text is the tooltip's first line, so the ellipsis is the net.
+ * The line never says "Open" while no lift runs. This leaf reads the live row, so HubPanel subscribes none.
  * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, problems$, city$, view$, lifts$, liftRiders$, convert$ (the
  * closed-season line names the old runs waiting for the conversion, hubRules.closedSeasonLine).
+ * Engine notes: EngineNotes/StatusBlock.tsx.md
  */
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";

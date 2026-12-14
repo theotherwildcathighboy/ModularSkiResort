@@ -1,19 +1,9 @@
 // BuildingLightRules - the pure rules of the resort buildings' lit night windows. Linked into tests/BuildingBatch.
-//
-// A `_Win` room lights when a hash of (room, the instance's saved random) is below y = (0.2 + presence x 0.8 / 255) x lightFactor
-// (Game.Rendering/BatchDataHelpers.cs:59-66, decompile 1.7.0f1; the room rule is proven in game). Vanilla
-// presence counts staff only, so a staffed lodge sits at y 0.75-0.95 all night and a building with no workplace at 0.2 for life.
-// SkiBuildingLightsSystem writes CitizenPresence.m_Presence on our lodges, school and patrol buildings from these rules instead:
-//   - lodge: open from the claim start (05:00) to the area's lift close plus a dining tail of TailHours: Busy(inside, seats), y 0.4-1.0
-//     with the guests inside (vanilla's own LocationVisitor count). Then a RampHours ramp down to NightFloor (y 0.25, a few rooms).
-//     The roadless hut and summit lodge are capped at RoadlessCap (y 0.7): modest. Closed (off-season, switched off): NightFloor.
-//   - ski school: SchoolOpen from the lifts' opening to their close, 0 after (y 0.2).
-//   - patrol HQ / hut: Patrol all night (on duty: the one-room hut lights on every instance, not 1 in 5). Switched off: NightFloor.
-//   - lift station: StationOpen while its lift runs, from StationLeadHours before the lifts open to StationTailHours after the
-//     area's lift close; 0 (y 0.2, vanilla's floor) when the lift is closed (the player, the season, no power, its area) or after hours.
-//     A station has no Workplace, so vanilla left it at y 0.2 for life: the halls read dark at dusk while the chairs still ran.
-// Presence feeds nothing but the renderer (its only readers: BatchDataHelpers and an Editor panel), so this changes no gameplay.
-// Engine notes: EngineNotes/SkiBuildingLightsSystem.md
+// A `_Win` room lights when a hash of (room, saved random) is below y = (0.2 + presence x 0.8 / 255) x lightFactor
+// (Game.Rendering/BatchDataHelpers.cs:59-66, decompile 1.7.0f1). Vanilla presence counts staff only; SkiBuildingLightsSystem writes
+// CitizenPresence.m_Presence on our lodges, school, patrol buildings and lift stations from these rules instead.
+// Presence feeds nothing but the renderer, so these rules change no gameplay.
+// Engine notes: EngineNotes/BuildingLightRules.md
 
 using System;
 

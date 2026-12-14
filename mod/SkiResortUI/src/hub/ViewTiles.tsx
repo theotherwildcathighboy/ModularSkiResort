@@ -1,14 +1,12 @@
 /*
- * src/hub/ViewTiles.tsx - the tiles: they are the navigation.
- * `div.tileRow` with one cs2/ui Button per HUB_TILES entry (selected = on). A click sets the local view$. A value change never changes a tile's size.
- * The Money tile is wider (a six-digit signed sum fits at every text scale). Its "≈" sits in a fixed trailing slot (a corner mark overlapped
- * the last digit at 130-150 % text). Not linked: Runs and Lifts show totals.
- * six tiles. History left the row for the header's History button (HubHeader.tsx): seven tiles cut "Attraction",
- * "History" and the Finances value at text scale 1.25. test-hub-layout.js checks that every caption and value shows whole in the harness.
- * Panel file (hub gate). It subscribes resorts$, selectedResort$, resortLive$ and city$ (the month's name in the Guests tooltip), and the local view$;
- * lifts$ and liftRiders$ for the Lifts tip's "Open without riders" (hubRules.liftsOpenNoRiders).
- * the Buildings tile shows the area's buildings open now, of all (buildingRules.buildingsTile over buildings$, which it
- * subscribes: C# builds those rows while the hub is open); on Not linked, the count of buildings in no area.
+ * src/hub/ViewTiles.tsx - the view tiles: they are the navigation. One cs2/ui Button per HUB_TILES entry; a click sets the local view$.
+ * A value change never changes a tile's size. The Money tile is wider (a six-digit signed sum fits at every text scale), with its "≈"
+ * in a fixed trailing slot. Six tiles: History is the header's button (HubHeader.tsx), because seven tiles cut captions at text scale
+ * 1.25 (test-hub-layout.js checks that every caption and value shows whole).
+ * Not linked: Runs and Lifts show totals, and Buildings shows the count of buildings in no area.
+ * Panel file (hub gate). It subscribes resorts$, selectedResort$, resortLive$, city$ (the month's name in the Guests tooltip), the local
+ * view$, lifts$ and liftRiders$ (the Lifts tip's "Open without riders", hubRules.liftsOpenNoRiders) and buildings$ (the Buildings tile's
+ * open-of-all count, buildingRules.buildingsTile).
  */
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";

@@ -1,32 +1,10 @@
 // SkiOutfitRules: the winter outfit of our skiers and boarders. Pure (Unity.Mathematics only), host-tested
 // (tests/LiftBatch OutfitTests, OF135-*). SkiRiderSystem.Outfits.cs applies it.
-//
-// How vanilla dresses a citizen (decompile 1.7.0f1). A human prefab's SubMeshGroup buffer is a list of blocks: one block per
-// character set of a CharacterGroup (the <Age>Cold group, the <Age>Warm group, Homeless, and each group's override sets: motorbike,
-// fishing, bicycle), one element per character of the prefab's gender (ObjectInitializeSystem.cs:1050-1213). Every element of a block
-// carries the block's size (m_SubGroupCount) and its MeshGroupFlags. MeshGroupSystem.SetMeshGroupsJob (MeshGroupSystem.cs:116-171)
-// walks the blocks with ONE random stream, PseudoRandomSeed.GetRandom(kMeshGroup): a block whose flags are all in the creature's flags
-// draws NextInt(size), any other block draws nothing. The creature's flags: Human.Cold -> RequireCold else RequireWarm, Homeless ->
-// RequireHomeless else RequireHome (GetHumanFlags :236-245); no motorbike / bicycle seat -> ForbidMotorcycle | ForbidBicycle (:247-270);
-// no fishing frame -> ForbidFishing (:272-284). It re-picks on every Updated / BatchesUpdated and on the first frame after a load.
-// HumanFlags.Cold is set once at the creature's Created frame below a per-creature 15-20 C (Creatures/InitializeSystem.cs:222-240), the
-// seed comes from the citizen at spawn (ObjectEmergeSystem.cs:691-704); both are saved, MeshGroup is not.
-//
-// So an outfit is a seed and the Cold flag: the rule never writes MeshGroup. "Cold" means below ~17 C, not snow: the Cold set mixes winter
-// jackets, hats and boots with skirts over stockings and suit shoes. The classifier reads the names of a character's meshes (and the body
-// parts CharacterProperties gives them):
-//   rejected   any skirt, dress, shorts, sandals, heels, swimwear, underwear, jumpsuit mesh (also a bare-legs overlay where no legs mesh
-//              covers the legs; every vanilla character wears an underwear overlay UNDER its clothes, so an overlay alone never rejects)
-//   warm       a torso mesh that is a winter piece (Winter*), a jacket (not a suit jacket), a coat, parka or anorak, AND a legs mesh that
-//              is long (trousers, pants, jeans, leggings, overalls)
-//   weight     among the warm ones: winter or rubber boots x2, a hat, beanie or scarf x2
-//   ski-ready  a warm one with a head cover (a winter hat, an aviator hat, a beanie, earmuffs; a hair cap overlay is no hat) and no
-//              suit trousers or suit shoes. Warm alone left most riders bare-headed, a third of the men in suit trousers and suit shoes
-//              under a winter vest: the vanilla Cold sets of 1.6.0 hold 5-12 ski-ready characters per age and gender (tests: OutfitTests). A
-//              table with at least MinReadyPool of them dresses only those; a smaller pool (a modded set) keeps the warm rule.
-// Dress: a creature whose current pick is dressed (ski-ready, or warm when the table uses the warm rule) keeps its seed (only Cold is set);
-// else a character of that set is chosen by weight from the citizen's hash and the first seed from the hash on that lands on it is
-// written. Deterministic: a citizen skis in the same outfit every day.
+// An outfit is a seed and the Human.Cold flag (both saved): the rule never writes MeshGroup, vanilla picks it again from those two.
+// "Cold" means below ~17 C, not snow, so the vanilla Cold set alone still holds skirts and suit shoes: the classifier filters it.
+// A table with at least MinReadyPool ski-ready characters dresses only those; a smaller pool (a modded set) keeps the warm rule.
+// Deterministic: a citizen skis in the same outfit every day.
+// Engine notes: EngineNotes/SkiOutfitRules.md
 
 using System;
 using System.Collections.Generic;

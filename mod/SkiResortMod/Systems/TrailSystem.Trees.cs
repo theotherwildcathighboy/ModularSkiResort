@@ -1,16 +1,9 @@
-// TrailSystem, the trees a trail fells. The rule is TrailTreeRules (pure, one rule for
-// every tool path); this partial does the ECS half for every caller:
-//   * Create (the trail tool's stroke, the dev command skiResortDev.trail): the new trail's ring, applied at PostTool right after the
-//     entity is made (TrailSystem.Create, fell = true). The cat track tool queues its trails with fell = false: its grade already
-//     cleared its flat top (CatTrackGradeToolSystem.ClearTrees, top width + its margin, crossed runs kept).
-//   * Edit (a handle: node move, width, inserted node): the new ring minus the ring before the edit; nothing on a glade trail.
-//     A split, a join, a cut and a kind / feature change move no ground: they fell nothing.
-//   * The Resort Planner's build (QuickRunsToolSystem.Trails) calls FellTreesIn for each trail it made, the frame after.
-// The search: Game.Objects.SearchSystem's static tree, read synchronously (the glade tool's CensusTrees idiom, SearchSystem.cs:421-425),
-// TreeBoundsIterator over the ring's bounds grown by the widest crown reach (TrailTreeRules.CrownReachM of MaxCrownM: a trunk outside the
-// ring falls when its grown crown hangs over the skied width; the crown is the lift corridor's GrowthScaleData radius). The filter is the planner's: a Tree, no Owner (sub-objects stay), not Deleted, not
-// Temp, with a Transform. The end state is the bulldozer's (RunAreaEmit.DeleteLikeBulldozer: plain Deleted, structural changes after the
-// read). Felled trees stay on Undo and on a delete; nothing is billed. Never a terrain write.
+// TrailSystem, the trees a trail fells. The rule is TrailTreeRules (pure, one rule for every tool path); this partial does the ECS half
+// for every caller: Create (at PostTool, right after the entity is made), Edit (the new ring minus the old) and the Resort Planner's build.
+// The search reads Game.Objects.SearchSystem's static tree synchronously (SearchSystem.cs:421-425); the filter is the planner's.
+// The end state is the bulldozer's (RunAreaEmit.DeleteLikeBulldozer: plain Deleted, structural changes after the read).
+// Felled trees stay on Undo and on a delete; nothing is billed. Never a terrain write.
+// Engine notes: EngineNotes/TrailSystem.Trees.md
 
 using System.Collections.Generic;
 using Colossal.Collections;

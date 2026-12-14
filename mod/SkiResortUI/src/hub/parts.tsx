@@ -2,8 +2,7 @@
  * src/hub/parts.tsx - small building blocks shared by the hub sections.
  * Relies on engine facts of the installed 1.6.2f1 UI bundle (Cities2_Data/Content/Game/UI/index.js / index.css):
  * - PanelSectionRow renders its `left` / `right` slots only when truthy. Never pass a bare 0: pass an element or a non-empty string.
- * - LocalizedNumber is the unit formatter.
- * - LocalizedString substitutes {NAME} placeholders also in the fallback.
+ * - LocalizedNumber is the unit formatter; LocalizedString substitutes {NAME} placeholders also in the fallback.
  * - The stable-width idiom is vanilla's FullWidthDigits.
  * - Use Tooltip, not a Button's `tooltipLabel`, for every hint.
  * - Glyphs are masked.

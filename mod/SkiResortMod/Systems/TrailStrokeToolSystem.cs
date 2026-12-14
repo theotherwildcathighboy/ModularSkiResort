@@ -1,12 +1,8 @@
 // The trail tool: draw a trail with a brush stroke, then edit it section by section with handles. A stroke stays pending (editable, not
 // built, not charged) until Create (TrailStrokeToolSystem.Pending.cs).
-// Our own prefab-less ToolBaseSystem (the skeleton of CatTrackGradeToolSystem / LiftLineToolSystem): a terrain raycast for the cursor,
-// our samples, our overlay. It never writes the terrain and nothing in its path can: no terrain tool, no terraforming prefab or data, no
-// brush entities, no creation definitions (preflight TRAILTERRAIN). A guard around the vanilla terrain tool would depend on vanilla
-// defaults and initialization order, so that path does not exist.
-// Raw input (Shift, Alt, right click, Ctrl+Z, Ctrl + wheel): no vanilla action covers them.
-// Entry: the hub (SkiResortHubUISystem.DrawRun.cs opens the tool and sets Kind and Flags), the ToggleTrailTool key (Options, no default key;
-// TrailHotkeySystem, an inactive tool never ticks) and the dev trigger (TrailDevUISystem).
+// Our own prefab-less ToolBaseSystem: it never writes the terrain, and nothing in its path can (no terrain tool, terraforming prefab or
+// data, brush entities or creation definitions; preflight TRAILTERRAIN).
+// Entry: the hub (SkiResortHubUISystem.DrawRun.cs), the ToggleTrailTool key (TrailHotkeySystem) and the dev trigger (TrailDevUISystem).
 // Engine notes: EngineNotes/TrailStrokeToolSystem.md (draw, snap, handles, sections, width, delete, undo, readout, overlay)
 // Phase: ToolUpdate (Mod.cs; ToolSystem runs only the active tool). Game mode only. An exception disables the tool until the next load
 // (one "!!!" line).

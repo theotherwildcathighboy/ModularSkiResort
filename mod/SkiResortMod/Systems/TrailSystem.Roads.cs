@@ -1,13 +1,9 @@
-// TrailSystem, the major roads a new trail may not cross. The rule is pure (TrailRules.MajorRoad,
-// TrailRules.Refusal(shape, roads, old)); this file reads the roads for it:
-//   * every live road edge (Game.Net.Edge + Curve + Road, not Deleted or Temp) whose prefab's RoadData is major (highway rules, or a speed
-//     limit at TrailRules.MajorRoadMps or more),
-//   * at grade only: a tunnel or a bridge raised at both ends is no crossing (PlanGeometry.RailAtGrade, the planner's rail test: the same
-//     Game.Net.Elevation and composition Tunnel flag),
-//   * as plan polylines (its Bezier sampled every RoadSampleM).
-// Cached for RoadCacheFrames rendered frames (the stroke tool's live readout asks every stroke step; a road built meanwhile counts at the next
-// refresh, and Create / Edit refresh first). One "Trail [roads]" line when the count changes. Trails that a save holds across a highway
-// stay: nothing here runs at load, and an edit refuses only a crossing it adds.
+// TrailSystem.Roads: the major roads a new trail may not cross. The rule is pure (TrailRules.MajorRoad, TrailRules.Refusal(shape, roads,
+// old)); this file reads the roads for it: every live road edge whose prefab's RoadData is major (highway rules, or a speed limit at
+// TrailRules.MajorRoadMps or more), at grade only (a tunnel or a bridge raised at both ends is no crossing: PlanGeometry.RailAtGrade, the
+// planner's Elevation and composition Tunnel test), as plan polylines (its Bezier sampled every RoadSampleM).
+// Cached for RoadCacheFrames rendered frames (the stroke tool asks every stroke step; Create / Edit refresh first). One "Trail [roads]"
+// line when the count changes. A saved trail across a highway stays: nothing here runs at load, and an edit refuses only a crossing it adds.
 
 using System.Collections.Generic;
 using Colossal.Entities;

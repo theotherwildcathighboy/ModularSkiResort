@@ -1,30 +1,11 @@
-// The lift day. The pure rules are SkiLiftDayRules.cs; this
-// partial applies them on top of the custody core (SkiRiderSystem.cs: seat, hand, release, anchors).
-//   intercept  every InterceptEvery frames: each claimed skier (SkiDaySystem.CopyClaimedCitizens) whose creature walks (no vehicle, not
-//              hidden) within SkiLiftDayRules.InterceptRadiusM of its lodge (the creature's Target, = its Leisure target) is seated on the
-//              line anchor of the nearest base station in reach whose lift takes riders, hidden (Unspawned, the vanilla passenger
-//              precedent), ReadyAt = now + the walk to the load point. Custody starts at the lodge's door: the ticket counts there
-//              (SkiGuestCounterSystem reads CopyDayCustody as "on site"). the lodge feeds its nearest open lift AND every open lift whose
-//              base lies at most SkiLiftSpreadRules.EntryExtraM (150 m) farther, one seeded draw per arrival (a family: per party) by the
-//              extra walk and the line (EntryLift); a farther lift that fails MayBoard falls back to the nearest.
-//   line       every DayEvery frames each line is laid out again: ready riders in SkiLiftDayRules.LineOrder on the corral slots
-//              (SkiLiftDayRules.CorralSlot, terrain height per slot), visible up to VisibleSlots, the rest hidden. Standing idle (the
-//              spike: WaitingAccess has no clip). The load gate (SkiRiderSystem.Gate.cs): a drawn rider stands LineStandFrames, then the
-//              head skates up to the gate at the load point and boards from there. Budgeted: at most LinePassReleases releases and
-//              LinePassVisibility hide / show changes per pass; the rest carries over and the pass runs again the next frame.
-//   top        a day rider who reached the top (the ski-down IS the lap's way down): the lap bookkeeping first
-//              (SkiPaceRules.AtTop: only the deadline or the lodge gone send it home, a closed lift does not; the run is estimated at the
-//              skier's own level, SkiPaceRules.VisibleRunFrames, and a last run may end half an hour past the deadline). A lap: TopHandoff
-//              puts it on a ski carrier (its day kept in m_OnCarrier, SkiRiderSystem.Carriers.cs, until TakeIntoLine brings it back), else
-//              it runs down hidden on the line anchor on the game clock (SkiPaceRules.HiddenRunFrames by its level); both count as a lap.
-//              Otherwise the way home, never a carrier (hidden for the run down and the walk to the lodge, then released at the lodge's walk
-//              lanes and its Leisure ends).
-//   closing    a day rider in line past its deadline + the grace leaves; the carriers run until empty (LiftLoopHold.ClosedForGate in
-//              ChairPinSystem / TramShuttleSystem reads CarrierRiders).
-//   Close lift RequestClose / RequestOpen queue -> SkiLiftService bit 0 on the lift's base station (the only saved bit); boarding stops,
-//              line and holding riders are rerouted to another lift in reach (SkiCustodyRules.Decide: Reroute) or leave.
+// The lift day: this partial applies SkiLiftDayRules.cs on top of the custody core (SkiRiderSystem.cs: seat, hand, release, anchors).
+// Passes: intercept (a claimed skier near its lodge is seated, hidden, on a base station's line anchor), line (ready riders on the corral
+// slots, budgeted per pass), top (a lap on a ski carrier or a hidden run down, else the way home), closing, and Close lift.
+// Custody starts at the lodge's door: the ticket counts there (SkiGuestCounterSystem reads CopyDayCustody as "on site").
+// The only saved state here is SkiLiftService bit 0 on a lift's base station (Close lift).
 // Every touch of a rider goes through RiderLive (Exists, not Deleted, still on our vehicle) first; every exit is ReleaseRider (removes
 // EngagedInActivity). Nothing here deletes a creature.
+// Engine notes: EngineNotes/SkiRiderSystem.Day.md
 
 using System;
 using System.Collections.Generic;

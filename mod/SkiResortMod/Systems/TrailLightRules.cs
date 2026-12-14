@@ -1,24 +1,10 @@
-// The trail light pools (seen in game as hard-edged opaque white ovals, "fried eggs", lined up along the run and spilling into
-// the forest). Our run masts (SkiPisteFloodlight / Low / Tall, tools/shipped-prefabs.json) carry three SkiPisteFloodSource spots each, 8,
-// 12 or 16 m up, pitched PitchDeg below the horizon and aimed into the trail (MastAimRules). As authored (the prefab JSON, kept as is) the
-// spot's inner cone is 75 % of its 110 degree cone, so the light is flat over most of the cone and drops at its rim: on bright snow a
-// flat white half oval with a hard rim, its brightest spot about 5 m from the mast and over-exposed. The look here keeps the cone, the
-// range (the range window is the far guard: a 30 m range ends the pool near the far wall of a 30 m trail), the color and the dimmer (a
-// dimmer over 1 is not proven in HDRP), and narrows the inner cone (SoftInnerPct): the light falls off from the axis to the rim, no flat
-// top, and the brightest spot moves to about 10 m from the mast, into the trail, at about a third of the old peak. TrailLightLookSystem
-// writes it onto our own effect prefab at a load; vanilla's
-// LightCullingSystem reads these managed fields every frame (1.7.0f1 Game.Effects/LightCullingSystem.cs:417-495). Pure: the ground
-// illuminance model below drives the host gates (TrailBatch TB-Y6) and the CPU preview. No Unity types.
-//
-// The wash (no "polka dots" at night: masts far apart on one wall with three parallel spots each light round pools with dark snow
-// between). Masts stand every TrailPropRules.MastSpacingM (40 m) on alternating walls, and each mast fans its three spots:
-// the middle one straight across the trail, the outer two FanYawDeg up and down the trail (the side lamps sit 0.65 m left and right of
-// the middle, so the left lamp turns left). The wash look reaches WashRangeM and each spot burns at WashIntensity (the prefab Effect
-// m_Intensity, a plain multiplier on the light color: LightCullingSystem.cs:106 at 1.7.0f1). TrailLightLookSystem writes the fan and
-// the intensity into the three mast prefabs' Effect buffers at a load (the stations' SkiPisteFloodlightLow included). Wash() is the
-// ground light of a straight lit trail under a mast layout; TrailBatch TB-L gates it (overlapping pools, no new hot spot) and draws the
-// before / after preview. Light count: three spots a mast, so 75 lights per km of lit trail (was 33): LightCullingSystem sorts every
-// light by distance and keeps the nearest maxLightCount (2048 by default, RenderingSystem.cs:125), so a far slope drops first.
+// The trail light pools: the soft spot look and the ground illuminance model of our run masts (SkiPisteFloodlight / Low / Tall).
+// TrailLightLookSystem writes the look onto our effect prefab and the three mast prefabs' Effect buffers at a load; the prefab JSON keeps
+// the authored values. Vanilla LightCullingSystem reads these managed fields every frame (1.7.0f1 LightCullingSystem.cs:417-495).
+// Each mast fans three spots, so masts on alternating walls wash the trail without round pools and dark snow between.
+// Three spots a mast = 75 lights per km of lit trail; LightCullingSystem keeps the nearest maxLightCount (2048), so a far slope drops first.
+// Pure, no Unity types: the model drives the host gates (TrailBatch TB-Y6, TB-L) and the CPU preview.
+// Engine notes: EngineNotes/TrailLightRules.md
 
 using Unity.Mathematics;
 

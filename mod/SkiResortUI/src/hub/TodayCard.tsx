@@ -1,20 +1,11 @@
 /*
- * src/hub/TodayCard.tsx - 1.1 hub life, round H-C: "Today on the mountain" (DESIGN-HUB-LIFE.md section 2). The status line is the day's
- * state at a glance; a click on it opens the History view, whose first page is this card (the header's
- * History button opens it too). HistoryView mounts it first, then a page break (styles.pageBreak), inside the paged view slot, so
- * the pager keeps "never a scrollbar" at every window size. No Close button: the view tiles and the History button leave it. The card is flat rows of the view slot (no wrapper), with two named parts
- * (Today, Events), so a small window pages it like a view.
- * Rows (InfoLine, values in the value column): Lifts, the clock row (Last ride / Lifts open, hubRules.todayClock),
- * New snow, Groomed last night, Skiers today, Lift rides, Vertical skied (feet or meters, the lifts' rise per ride),
- * Lessons (only while the area sold lessons this month or last), Lunches (once a lunch was served today or yesterday;
- * the tip names the busiest lodge by its Lodge seats row), Busiest lift, Longest line; then the EVENTS lead and at most three events,
- * newest first, with the count of the rest. Summer: one note in place of the day rows (the events stay; New snow only above 0), and no
- * page break after the card (the summer card is three rows; History's charts follow on its page instead of an empty page).
- * The ledger day rolls at 05:00 (C# SkiResortDayRules), so at night the card shows the ski day that just ended. Data: the day ledger
- * `skiDay` (memory only), the lift rows (status, lastRideMin), the riders' Close lift flag, the snow report.
- * Not shown on purpose: open trails and the snow pair (the status line stays above the card), guests this month (the Guests view).
+ * src/hub/TodayCard.tsx - "Today on the mountain": the first page of the History view while the area has a day to show.
+ * The card is flat rows of the paged view slot (no wrapper; two named parts, Today and Events), so a small window pages it like a view
+ * and the pager keeps "never a scrollbar" at every window size. It has no Close button: the view tiles and the History button leave it.
+ * The ledger day rolls at 05:00 (C# SkiResortDayRules), so at night the card shows the ski day that just ended.
  * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, lifts$, runs$, skiDay$, liftRiders$, lodgeSeats$, convert$ (the
  * closed-season note, hubRules.closedSeasonLine: the old runs waiting for the conversion, a closed winter, the fall, the summer).
+ * Engine notes: EngineNotes/TodayCard.tsx.md
  */
 import { useMemo } from "react";
 import { useValue } from "cs2/api";

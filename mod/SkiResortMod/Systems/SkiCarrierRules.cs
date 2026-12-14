@@ -1,22 +1,10 @@
-// Pure rules of the ski carriers (skiers on an abstract spine). SkiCarrierSystem applies them; tests/LiftBatch SkiCarrierTests
-// (SC-1..SC-10) pins them.
-//   Ability tier  a stable hash of the citizen (Citizen.m_PseudoRandom + m_BirthDay, both saved by vanilla) into the approved mix
-//                 green 20 / blue 60 / black 15 / double black 5 (an estimate). Not saved: a stand-in until the SkiAbility row takes over.
-//                 The ability system keeps the seed or replaces TierOf.
-//   The line      every skier has its own line down the spine: a lane across the trail width plus its own S-turns,
-//                 both in units of the usable half width, so |lane| + amplitude <= 1 keeps the line inside the width at every point.
-//                 Ability sets them: beginners traverse the whole width in long, wide turns; experts stay near the fall line (the spine)
-//                 with short, tight turns. Lane and turns taper to the spine over the first / last meters, so handoff points sit on it.
-//   Lean          INTO the turn, from the sideways acceleration only (the along-track part tipped bodies forward in the spike, Q12), capped
-//                 by tier at 15 / 19 / 23 / 25 deg and never past MaxLeanDeg = 32 (Problem 3). Body up = normalize(g up + a_side).
-//   The path      glide-in from the lift top (the unload point) to the entry arc, the spine, then a lead-out to the lift gate. Speed ramps
-//                 from GlideSpeedMps to the skier's speed and back near the end. The spine parameter advances at v / |dP/ds|, so the
-//                 skier's real speed along its winding line is v.
-//   Time budget   at the run's end: another lap while the skier can board before its deadline and the ride ends within an hour of it
-//                 (LapFits / LapBudgetFrames: the last chair; AtBottom, the whole lap plus HomeMarginFrames, is the stricter rule the tests compare);
-//                 else home (release at a walk lane).
+// SkiCarrierRules: pure rules of the ski carriers (skiers on an abstract spine). SkiCarrierSystem applies them; tests/LiftBatch
+// SkiCarrierTests pins them. The ability tier is a stable hash of the citizen (vanilla-saved fields); it is not saved itself.
+// Each skier's line: |lane| + amplitude <= 1 (units of the usable half width) keeps it inside the trail; lane and turns taper to the
+// spine at both ends, so handoff points sit on it. Lean comes from the sideways acceleration only, never past MaxLeanDeg.
 // Frames: plan coordinates are (x, z) of Unity's left-handed world, y up. "Right" of a direction t is (t.y, -t.x) (SpineMath.Offset).
 // Pure file: System, Unity.Mathematics and ISpineSource.cs (Burst-safe: the generic members take a struct spine).
+// Engine notes: EngineNotes/SkiCarrierRules.md
 
 using System;
 using System.Collections.Generic;

@@ -1,13 +1,10 @@
 // The trail ribbon: one runtime mesh per trail with its snow, corduroy and ice, drawn by a GameObject + MeshRenderer. Nothing here is an
-// entity, so nothing can reach a save; a load rebuilds every ribbon. Layout and textures are TrailRibbonRules (pure, tests/TrailBatch TB-R*);
-// slides (AvalancheLookRules.cs) add a scoured bed, a crown step and a debris pile in TrailRibbonSystem.Slide.cs.
-// The terrain under the plan is read by Burst jobs as registered CPU height readers (TerrainSystem.AddCPUHeightReader). At most ONE main-thread
-// build stage runs per frame. A trail is queued only when what its ribbon DRAWS changed (shape, keep-clear points, look, terrain signature).
-// Options "Snow on trails" (ShowTrailRibbons) hides them all.
+// entity, so nothing can reach a save; a load rebuilds every ribbon. Layout and textures: TrailRibbonRules (pure, tests/TrailBatch).
+// Partials: slides (.Slide.cs), joins (.Joins.cs), base runouts to the lift stations (.Apron.cs).
+// The terrain is read by Burst jobs as registered CPU height readers (TerrainSystem.AddCPUHeightReader). At most ONE main-thread build
+// stage runs per frame; a trail is queued only when what its ribbon DRAWS changed (shape, keep-clear points, look, terrain signature).
 // Game mode only, PreCulling (the frame's camera is set, nothing simulates; paused included). A one-shot "!!!" disables it until the next load.
-// Log discipline: [material] once, [color] once (the snow albedos' mean), [build] at a new slowest stage
-// (each stage named), [terrain] at most once per TerrainLogS when a check queued trails. Joins: TrailRibbonSystem.Joins.cs (Status).
-// Base runouts to the lift stations: TrailRibbonSystem.Apron.cs ([apron]).
+// Log discipline: [material] and [color] once, [build] at a new slowest stage, [terrain] at most once per TerrainLogS.
 // Engine notes: EngineNotes/TrailRibbonSystem.md
 
 using System;

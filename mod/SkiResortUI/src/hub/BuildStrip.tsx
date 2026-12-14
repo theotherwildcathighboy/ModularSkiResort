@@ -1,27 +1,11 @@
 /*
- * src/hub/BuildStrip.tsx - the build half, the panel's footer.
- * - The family grid: five labeled families in ONE fixed row (Lifts, Trails, Lodges, Services, Safety; hubRules.BUILD_FAMILIES). A
- *   family without tiles is drawn dimmed and inert, so nothing moves. A click opens the build half on
- *   that family; a click on the open family closes it and ends a tool it runs (hubRules.familyClick, closeCancel). The ONE dot shows on the
- *   family holding it while another shows; the family that holds the running tool carries the live bar while another shows.
- * - ONE row under it: the shown family's tiles (stripSlots slots, padded at the end, so a tile has one width in every family), or,
- *   while a tool runs in the shown family, the dock (BuildDock.tsx: the active tile, then the tool's labeled options). Both have the tile
- *   height, so every open state has one height and the views above never re-page when a tool starts.
- * - The status row: the follow notice, the tool's key hints (our tools) or its name and price (a vanilla tool), a locked tile's reason, the
- *   merge legend, or the idle next step; at its end the view toggle (Slope colors; ok panel, every state).
- * - (critic: "the bottom bar jumps 76 px when a build tool opens"): the footer grows UPWARD. Top to bottom: the "Build" lead on the
- *   hairline (the half's name: its family words repeat the view tiles' words), the tile row or dock (open only), the status row, the family
- *   row last at the panel's bottom edge, so opening, closing or starting a tool never moves the families or the status row.
- * A tool that engages (a tile, a key, the Start card) opens the build half on its family with the dock; a tool that ends leaves it open on
- * the family's tiles. The ok panel adds the tool tiles: Trees and Planner in Trails (buildItems TRAILS_ORDER), Merge in Lodges (the merge
- * overlay is a tool), Signs in Safety (the game's object tool with one of our sign props; its dock picks the kind).
- * the Lifts family draws Base / Top / Lift line of ONE lift type (hubRules.liftTileType: the lit one, else the type
- * last started, else the first complete type); the dock's Type row switches it (locked while a line is drawn). The Bowl tile is gone (a Mode
- * chip of the trail tool). The sign has no tile (the area list's "New ski area" row and the Start card launch it).
- * The strip dims locked tiles with a Lock glyph, not `disabled`: a click shows the reason and still sends launch(id); C# refuses and logs it.
- * BuildStrip reads only the core `build` binding (plus local values), so it is also the contract-mismatch panel's footer (never collapsed,
- * no dock data, no tool tiles, no view toggles). OkFooter reads the rest and passes it as FooterInfo.dock. Every tile and chip is a cs2/ui
- * Button with focusKey={FOCUS_DISABLED} (rule R15).
+ * src/hub/BuildStrip.tsx - the build half, the panel's footer: the family row, the tile row or tool dock, and the status row.
+ * The footer grows upward and keeps one shape: the family row sits last, at the panel's bottom edge, and the tile row and the dock share
+ * one height, so opening, closing or starting a tool never moves the families or the status row under the mouse.
+ * Locked tiles are dimmed with a Lock glyph, never `disabled`: a click shows the reason and still sends launch(id); C# refuses and logs it.
+ * BuildStrip reads only the core `build` binding (plus local values), so it is also the contract-mismatch panel's footer. OkFooter (a
+ * panel file) reads the rest and passes it as FooterInfo.dock.
+ * Every tile and chip is a cs2/ui Button with focusKey={FOCUS_DISABLED} (rule R15).
  * Engine notes: EngineNotes/BuildStrip.tsx.md
  */
 import { useEffect, useRef, useState } from "react";

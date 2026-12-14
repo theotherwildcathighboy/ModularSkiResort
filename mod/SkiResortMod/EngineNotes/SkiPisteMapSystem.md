@@ -1,7 +1,7 @@
 # SkiPisteMapSystem: how the piste-map overlay is cached, drawn and kept job-safe
 
-The overlay draws the run outlines of the shown ski area on the ground, draped on the terrain, in their difficulty colors. Natural runs
-are dashed. The run under the mouse in the run list of the hub is drawn twice as wide and fully opaque.
+The overlay draws the run outlines of the shown ski area on the ground, draped on the terrain, in their difficulty colors. Every outline
+is a solid line. The run under the mouse in the run list of the hub is drawn twice as wide and fully opaque.
 
 ## Reads
 
@@ -109,3 +109,20 @@ green runs. After a planner build of 44 tracks the owner saw "huge green lines".
 `CatTrackWidthM` (0.8 m) in `CatTrackLine` (the Resort Planner preview's cat-track color, one constant for both). It also stops growing at
 `CatTrackMaxScale` (2.5, per segment `MaxScale`). Runs keep `PisteMapRules.MaxWidthScale`. The hover still doubles the width. r50: the same
 numbers on the line scale. A cat track edge is 0.8 / 3 of a run outline, and it stops at 2 m from about 2100 m.
+
+## Solid lines, off season, and runs waiting for conversion
+
+Every outline is a solid line. Dashed natural runs read as floating bits cut by the trees. The map draws only while the hub is open with
+its Piste map toggle on, and while the tree tool and the Quick runs tool are off.
+
+Off season (the shown area is closed for the summer) the outlines draw faint (`PisteMapRules.SeasonAlpha`). The trails stay findable for
+building, without a winter map over green slopes. The hovered run is twice as wide.
+
+The line widths follow vanilla's zoom-scaled district border, per segment by its distance to the camera (`VanillaOutline`,
+`PisteMapRules.LineScale`), so a trail outline is as wide as a 1.7 district border next to it.
+
+A 1.0 run that waits for the conversion and has a plan (`TrailConvertSystem`, a corridor or a network) draws as the trails it becomes:
+their outline rings (`RunSourceRules.TrailRing`) in its band color, the 1.1 look. Its polygon would otherwise draw under the preview's
+corridor lines as a band-colored ring with the preview's green on top, which reads as wide neon-green outlines at night. The conversion
+preview leaves those runs to the map (`TrailConvertOverlaySystem`, `DrawsPlanOf`). Bowls, lost runs and unplanned old runs keep their
+polygon.

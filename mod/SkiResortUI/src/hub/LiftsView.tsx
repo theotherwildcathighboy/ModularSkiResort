@@ -1,24 +1,11 @@
 /*
- * src/hub/LiftsView.tsx - the Lifts view: the shown area's lifts and their totals.
- * Rows: census rows whose `sign` is the shown area (Entity.Null = Not linked), in C#'s order. Each row is a LiftLine2 (LiftTable.tsx).
- * Two always-shown totals follow. React key = liftId (entity/top) plus "#n" for a repeat: two unfinished lines from one station are
- * two census rows with the same (entity, top).
- * Click -> focused$ + focusLift (C# flies to the gap while a section is missing).
- * Pen -> rename(row.entity, text). C# renames the base station, else the top.
- * the Resort Planner's plan sheet (LiftSheetAside) sits on top while the planner is closed and lifts are planned.
- * One list, no pager: this view and the Runs view may scroll. Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$ (summer), lifts$, liftRiders$,
- * problems$ (each lift's geometry facts, hubRules.liftFactsOf, in its tooltip) and skiDay$ (rides today pick the clock word).
- * "Capacity, all lifts" is the sum of the capacities the rows show (hubRules.liftsCapacitySum).
- * The picked lift's rider rows (LiftRiders.tsx LiftRiderRows) open under its row as one expanded block (.liftOpen: the
- * row and its .liftDetail share the focus tint), so the rows plainly belong to that lift. Nothing is drawn while no lift is picked or while
- * C# lists no count for it. The view tells C# which lift's riders to list (ridersOpen: the picked row's base station, Null when none or on
- * unmount). "Follow a skier" is in the block and follows a rider of that lift.
- * The block's first row ends in Edit, on every picked lift (a lift with no rider count shows
- * that row alone): editLift opens THE lift tool on this lift (the lift-line tile's entry; its first step is the section redo) and flies the
- * camera there. editLift$ remembers which lift's Edit opened it, so only that Edit is lit while liftLine$ is active; a click on a lit Edit
- * closes the tool (liftLineToggle). The tool closing by any path clears editLift$. Subscribes liftLine$ too.
- * a click on the open row's header folds it (hubRules.pickFolds; no camera
- * fly), and a view switch (this view unmounts) folds a picked lift, as the Overview closes its Sync card.
+ * src/hub/LiftsView.tsx - the Lifts view: the shown area's lifts (LiftLine2 rows, LiftTable.tsx) and two always-shown totals.
+ * React key = liftId (entity/top) plus "#n" for a repeat: two unfinished lines from one station are two census rows with one key.
+ * One list, no pager: this view and the Runs view may scroll.
+ * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$ (summer), lifts$, liftRiders$, problems$ (each lift's
+ * geometry facts in its tooltip), skiDay$ (rides today pick the clock word) and liftLine$.
+ * editLift$ remembers which lift's Edit opened the lift tool, so only that Edit is lit; the tool closing by any path clears it.
+ * Engine notes: EngineNotes/LiftsView.tsx.md
  */
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { RefObject } from "react";

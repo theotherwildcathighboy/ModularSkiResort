@@ -1,32 +1,9 @@
-// SkiWorldPickSystem: a plain left click with the default tool on a skiing cim selects
-// that citizen (the vanilla info panel and follow camera), and on a trail opens the hub on it (Trails view, that trail picked, camera
-// unchanged). Vanilla selection always wins: the pick acts only when the default tool's own click selected nothing.
-// - Order (decompile 1.7.0f1): MainLoop runs ToolSystem (PreTool, ToolUpdate, PostTool) before UIUpdateSystem (SystemOrder.cs:58, :67).
-//   DefaultToolSystem.OnUpdate (ToolUpdate) handles the press: Apply -> SelectTempEntity sets ToolSystem.selected to the hovered object,
-//   or to Null when nothing is hovered (DefaultToolSystem.cs:905, :946-956, :1145-1149), synchronously (jobHandle.Complete). This system
-//   runs at PostTool, after it, so ToolSystem.selected already holds vanilla's answer: not Null = vanilla won, we do nothing. A cim
-//   selection written here reaches SelectedInfoUISystem at UIUpdate in the same frame (SystemOrder.cs:1023), so nothing clears it.
-// - The click: Mouse.current.leftButton pressed this frame (the default tool's "Mouse Apply" action is the left button; its binding lives
-//   in the input asset, not the decompile, so the button is read directly, the SkiMergeOverlaySystem idiom), the default tool active,
-//   and the raycast flags without DebugDisable / UIDisable (the default tool's own gate, DefaultToolSystem.cs:903; UIDisable mirrors
-//   InputManager.controlOverWorld, ToolRaycastSystem.cs:105-112).
-// - What the click tests (WorldPickRules): the camera ray (ToolRaycastSystem.CalculateRaycastLine, the tool raycast's own line) marched to
-//   the terrain, the visible riders (SkiRiderSystem.VisibleBodies, composed poses) as capsules in front of that terrain point, then the
-//   catalog outlines (every row: trails, cat tracks, bowls, 1.0.x run areas) at that point, the smallest first.
-// - An empty click while an info panel is open only closes the panel (vanilla), so it opens no trail (WorldPickRules.Decide).
-// - The cim: SelectedInfoUISystem.SetSelection(body), as the hub's rider-name click (SkiResortHubUISystem.Riders.cs ApplySelectRider),
-//   plus vanilla's citizen selection sound (DefaultToolSystem.PlaySelectedSound, :880-897). No hover highlight on a cim: vanilla's is a
-//   Temp copy of the hovered object (CreateDefinitionsJob), which on a rider in custody would make a second creature the custody core
-//   does not know.
-// - The trail: SkiResortHubUISystem.QueueWorldPick (applied at UIUpdate: the area switch, the hub open, the worldPick binding the UI
-//   turns into the Trails view with that trail picked).
-// - Hover: while the hub shows its piste map (SkiResortHubUISystem.PisteMapVisible) and the default tool is active, the trail of the shown
-//   area under the cursor gets the piste map's own hover emphasis (SkiResortHubUISystem.SetWorldHover; a hub row hover wins). It
-//   re-tests only when the camera ray or the catalog moved. Nothing per frame otherwise: two bool reads and a return.
-// Phase: PostTool (Mod.cs). Main thread. Game mode only.
-// LOG DISCIPLINE: ARMED once per load; one "Pick [cim]" line per cim pick and one "Hub [pick]" line (SkiResortHubUISystem) per trail pick; the first click of a
-// load that picked nothing says why (one line); a slow pick or hover (over SlowMs) once per load; an EXCEPTION line that disables the
-// system for the load. Lines written inside the timed click go through m_Lines (flushed after the timing).
+// SkiWorldPickSystem: a plain left click with the default tool on a skiing cim selects that citizen (vanilla info panel and follow
+// camera); on a trail it opens the hub on that trail. Vanilla selection always wins: Phase PostTool (Mod.cs), after DefaultToolSystem
+// selected on the press, acting only when ToolSystem.selected is still Null. Main thread. Game mode only. No hover highlight on a cim:
+// vanilla's Temp hover copy would be a creature the custody core does not know.
+// LOG DISCIPLINE: ARMED once per load; one line per pick; the first empty click and a slow pick or hover once per load; an EXCEPTION line
+// disables the system for the load. Lines written inside the timed click go through m_Lines (flushed after the timing).
 // Engine notes: EngineNotes/SkiWorldPickSystem.md
 
 using System;

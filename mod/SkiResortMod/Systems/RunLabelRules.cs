@@ -1,35 +1,9 @@
 // Pure part of the run label rules (SkiRunLabelSystem): zoom fade, band colors, text clean-up and size / distance rules of the
 // run-name labels.
-//   FadeAlpha  0 below ZoomHideBelowM and above ZoomHideAboveM (and for a zoom that is not a positive finite number), linear ramps
-//              between. Reads the same camera zoom as the piste map (IGameCameraController.zoom, PisteMapRules.WidthScale).
-//   AlphaStep  the fade quantized to AlphaSteps (0 = hidden). Vertex alpha is rewritten only when the step moves.
-//   BandRgb    the piste-map fill colors of SkiPisteMapSystem.s_Fill by catalog RunRow.Band (-2 cannot be rated .. 4 double black), and
-//              in European grading by the class of the band and the crux grade (DisplayUnits.EuClassOf).
-//   VertexByte the band color as the overlay text material reads it: it takes vertex colors as LINEAR values (measured: the
-//              European red 214,48,40 drew as 236,120,110 salmon, exactly the sRGB encoding of those bytes read as linear), so the label
-//              hands it the linear form of the sRGB color and the name draws in the piste map's own color.
-//   NamesShown the vanilla district panel's name toggle (DistrictVisibilityMode of the city district row): Marker only hides the names.
-//   CleanText  removes TextMeshPro mark-up characters ('<', '>') and control characters, so a run named "<b>x" cannot become mark-up.
-//   AcrossAt   the clear width across the run at its label (ChordAt, perpendicular to the text) and the spot halfway between the two
-//              sides, so the name sits in the middle of the trail. A label with no direction faces the camera: twice the distance to the
-//              nearer side, the least over AcrossDirections directions (it may turn any way on screen).
-//   FitLabel   the label's scale. The zoom scale, capped to the run's extent along (FitScale) and to the width across: the text
-//              height plus a GapFraction gap on each side must fit between the inner edges of the piste map's outline (StrokeInsideM).
-//              Under MinFitFraction of the zoom scale the label hides: the trail is too narrow on screen for its name (names on narrow trails in
-//              wide views smeared into the outlines). A hidden label needs FitHysteresis more to show again, so it does not blink while the camera moves at the limit.
-//   Place / FitLabel(profile)  the text is a straight bar up to some 100 m long, so the room at its middle is
-//              not enough on a bending trail (the name runs over its dashed outline). AcrossProfile samples the
-//              room on both sides of the text's center line along its whole length, and the fit keeps every covered sample clear. A spot off
-//              the run (the name sits on its outline) moves to the run's deepest point (DeepestPoint); a sound ring with no spot on it
-//              hides the name.
-//   NameScaleK the run name's factor on vanilla's label scale (AreaUtils.CalculateLabelScale). Game 1.7 changed that curve
-//              from sqrt(d x 0.001) to (0.03 + min(d, 2100) x 0.001222) x saturate((6500 - d) / 500) (Game.Areas/AreaUtils.cs:127-132 at
-//              1.7.0f1): a name keeps its size on screen out to 2100 m and fades out from 6000 m to 6500 m. The factor matches the 1.6 name
-//              size at MidZoomM (VanillaLabelScale, OldLabelScale). PlanNameScaleK does the same for the planner's labels.
-//   PlayerNameScale the player's 1.7 district name scale (Game.City.DistrictVisibilitySetting.m_NameScale of the city district type,
-//              the district panel's slider) multiplies both, as vanilla multiplies the district names (AreaBufferSystem.cs:543 at 1.7.0f1).
-//              Clamped to the panel's 0.5..2 (DistrictVisibilitySection.OnSetNameScale); anything that is not a positive number gives 1.
 // Pure file: `using System;` and Unity.Mathematics only (the ResortBatch host links it, with PisteMapRules).
+// The overlay text material reads vertex colors as LINEAR values: VertexByte hands it the linear form of the sRGB band color.
+// A label too narrow for its trail on screen hides; FitHysteresis keeps it from blinking at the limit while the camera moves.
+// Engine notes: EngineNotes/RunLabelRules.md
 
 using System;
 using System.Text;

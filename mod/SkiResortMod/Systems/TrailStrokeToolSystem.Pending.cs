@@ -1,20 +1,10 @@
 // The trail tool's pending trail (a stroke is never built on release). The partial of TrailStrokeToolSystem.
-//   * A released stroke becomes the pending trail (TrailPending, pure): nothing is charged, no tree falls, no sign or name, until Create.
-//     A new stroke replaces it (one Ctrl+Z step brings the old one back); a click that draws nothing keeps it.
-//   * The pending trail has the built trail's handles and the same pure edit rules (TrailEditRules): node drag (ends re-snap), wall
-//     width, Alt insert, Shift+click split (or a join of two pending pieces), right click removes the piece, Shift+right click cuts the
-//     section out. Each edit is one Ctrl+Z step; Ctrl+Z with no step left discards the stroke itself, the next one undoes built trails.
-//   * Readout: PendingLive (the hovered or last edited piece; the fee is the total of all pieces), recomputed when the pieces, the dock's
-//     kind / flags or a pending drag change; PendingBlock (TrailPending.Blocker) every frame, so the money gate follows the city.
-//   * Create (the hub dock's cell, setDrawRun "create"; the Build key through TrailHotkeySystem): every piece goes to
-//     TrailSystem.RequestCreate with the dock's kind and flags (fee, trees, sign link, name there, one undo step each). Refused (blocked)
-//     Create says why and keeps the pending trail. Cancel (setDrawRun "cancel") discards it.
-//   * Any close (Esc is the frontend's Back, another tool, the hub tile, a mode change, a load) runs Closed(): the pending trail is
-//     dropped with one log line. It is never saved and leaves nothing behind (the overlay is drawn per frame).
-//   * Look: the vanilla tool preview tint (RenderingSettingsData.m_HoveredColor, the color AreaBorderRenderSystem gives a Temp area;
-//     m_ErrorColor while Create is blocked) as a translucent corridor with dashed walls, the band-colored spine on top. A built trail draws
-//     solid white walls and no fill, so the two never read alike. The in-world ribbon appears only at Create.
+// A released stroke becomes the pending trail (TrailPending, pure): nothing is charged, no tree falls, no sign or name, until Create.
+// The pending trail has the built trail's handles and edit rules (TrailEditRules); each edit is one Ctrl+Z step.
+// Create sends every piece to TrailSystem.RequestCreate with the dock's kind and flags; a refused Create keeps the pending trail.
+// Any close (Esc, another tool, the hub tile, a mode change, a load) runs Closed(): the pending trail is dropped and never saved.
 // Logs: "Trail tool [pending]" on every start, edit, undo, create, cancel and discard (player actions, never in a timed region).
+// Engine notes: EngineNotes/TrailStrokeToolSystem.Pending.md
 
 using System.Collections.Generic;
 using Colossal.Mathematics;

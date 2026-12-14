@@ -1,17 +1,10 @@
-// The look of our run masts' and groomers' lights, written at every load onto OUR prefabs (no game file, no prefab JSON, nothing saved):
-//   * SkiPisteFloodSource (the masts' spot effect): its managed LightEffect gets the soft cone and the wash range
-//     (TrailLightRules: m_InnerSpotPercentage, m_LightDimmer, m_Range). Vanilla's LightCullingSystem rebuilds every light's render data
-//     from these managed fields each frame (1.7.0f1 Game.Effects/LightCullingSystem.cs:417-495, GetRenderDataFromLigthEffet).
-//   * The three mast prefabs (SkiPisteFloodlight / Low / Tall; the stations' floods are the Low one): the Effect buffer rows of that
-//     spot get the fan (TrailLightRules.SpotRotation of SpotYawDeg: the side lamps turn up and down the trail) and WashIntensity.
-//   * The groomer (GroomerRules.PrefabName): its SkiGroomerFloodSource rows get GroomerRules.FrontLightIntensity (the row ahead of the
-//     machine's middle, +z) and RearLightIntensity (behind it): a strong work light ahead, a small one behind, not an hourglass.
-// The Effect rows are what EffectTransformSystem reads for an effect's local rotation and intensity when it (re)places the effect
-// (1.7.0f1 Game.Rendering/EffectTransformSystem.cs:150, :167; the light color is scaled by m_Intensity, LightCullingSystem.cs:106).
-// A placed mast re-reads them on its next EffectsUpdated: SkiNightLightSystem stamps every run prop and station flood on its first pass
-// after a load. The writes are absolute (the same values at every load), so a second load changes nothing.
+// TrailLightLookSystem: the look of our run masts' and groomers' lights, written at every load onto OUR prefabs (no game file, no prefab
+// JSON, nothing saved): the flood's cone and range (TrailLightRules), the masts' spot fan and intensity, the groomer's front and rear lights.
+// Vanilla rebuilds light render data from the managed LightEffect fields every frame; a placed mast re-reads its Effect rows on its next
+// EffectsUpdated (SkiNightLightSystem stamps them after a load). The writes are absolute: a second load changes nothing.
 // When the lights are on is not this file's business (SkiDarkSignalSystem, SkiNightLightSystem).
 // Logs: one INFO line per load with the values written (one WARN per prefab that is not loaded), a one-shot "!!!" catch.
+// Engine notes: EngineNotes/TrailLightLookSystem.md
 
 using System;
 using System.Globalization;

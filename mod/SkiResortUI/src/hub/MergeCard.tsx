@@ -1,16 +1,10 @@
 /*
- * src/hub/MergeCard.tsx - the merge card beside the game's selected-info panel, for a merged building or one that could be
- * merged. It is always mounted at the "Game" hook, like the Ski Bus card. So it reads only mergeCard$, never a panel binding.
- * The tier rows pick a tier the lot allows. Each row shows that tier's one-time fee (charge[t]), none on the current tier. A tier the lot
- * cannot take has no row. A fee the city cannot pay now (MergeCardState.affordMask) shows in the warning color, and the Merge
- * button is off while the chosen tier is such a one. The button fires mergeBuilding. C# charges at once and says the outcome on the next push.
- * Its fees, states and refusals are C#'s numbers (SkiMergeSystem, MergeRules). The card decides nothing.
- * The title's tooltip holds what merging does and the fee rule.
- * Merge / unmerge are the hub's action buttons.
- * An unmerged building's status line says whether it is near enough to the runs and lifts to count (MergeCardState.near),
- * before the player pays. With no run outline and no lift station anywhere (MergeCardState.geometry false) nothing can be near: the card says
- * so in one warning line and the Merge button is off. A building out of reach gets the same disabled button (a merge there is billed and never counts).
- * Engine notes: EngineNotes/SkiMergeSystem.md
+ * src/hub/MergeCard.tsx - the merge card beside the game's selected-info panel, for a merged building or one that could be merged.
+ * Always mounted at the "Game" hook (like the Ski Bus card), so it reads only mergeCard$, never a panel binding.
+ * Fees, states and refusals are C#'s numbers (SkiMergeSystem, MergeRules); the card decides nothing. mergeBuilding is charged at once
+ * and the outcome arrives on the next push.
+ * The Merge button is off for a tier the city cannot pay now and for a building out of reach (a merge there is billed and never counts).
+ * Engine notes: EngineNotes/MergeCard.tsx.md
  */
 import { useEffect, useState } from "react";
 import { useValue } from "cs2/api";

@@ -1,12 +1,7 @@
-// Pure rules of the snow groomer:
-//   * The path source per run kind.
-//   * The restraint rule.
-//   * The season gate.
-//   * The work window: dark and the lifts closed (WorkNow, LiftHours), staggered spawns and dawn removals.
-//   * The lights: a strong flood ahead, a small work light behind (TrailLightLookSystem writes them onto the prefab).
-//   * The trip along the path as a function of the clock (drive, stop, pivot, stop, drive back).
-//   * The ground plane under the footprint, its smoothing and the pose.
-// SkiGroomerSystem is the only caller. Linked into tests/ResortBatch (GroomerTests, with EntityRef.cs and RunSnowRules.cs). `System` +
+// GroomerRules: pure rules of the snow groomer: the path source per run kind, the restraint rule, the season gate, the work window
+// (dark and the lifts closed, WorkNow / LiftHours; staggered spawns and dawn removals), the lights (a strong flood ahead, a small work light
+// behind), the trip along the path as a function of the clock, and the ground plane, its smoothing and the pose under the footprint.
+// SkiGroomerSystem is the only caller. Linked into tests/ResortBatch (GroomerTests, with EntityRef.cs and RunSnowRules.cs); `System` +
 // `Unity.Mathematics` only.
 // Engine notes: EngineNotes/SkiGroomerSystem.md
 

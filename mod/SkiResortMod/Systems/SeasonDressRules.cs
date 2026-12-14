@@ -1,42 +1,10 @@
-// SeasonDressRules - the pure rules of two building passes. Linked into tests/BuildingBatch (SeasonDressTests, SD1-SD12).
-//
-// Season dress (SkiSeasonDressSystem): the game itself dresses a building for snow. SubObjectSystem sets ObjectRequirementFlags.Snow for a
-// building whose own Surface.m_AccumulatedSnow is at least 15 (SubObjectSystem.cs:3382-3385, 1.7.0f1), and a sub-object row whose prefab
-// forbids snow (WeatherObject m_ForbidSnow: the lodges' parasols and deck chairs) or requires it (m_RequireSnow: the gas heaters) is placed
-// by that flag (CheckRequirements, SubObjectSystem.cs:2094-2143). WetnessSystem moves the roof snow toward the weather every 256 frames and
-// asks the rebuild when it crosses 15 (WetnessSystem.cs:66-96). That is the roof's weather, not the resort's season: a warm April
-// afternoon with every trail open brought the parasols back. So while a building's ski area is in season, the mod holds the building's
-// roof snow at HoldSnow or above: the game's own rule then reads "snowy" and dresses the building for winter, with nothing to fight
-// (deleting the props in season instead made the game re-create them on every pass). Out of season the weather decides again.
-// - HoldWinterDress: the season of one building. Its ski area decides once that area's season is known (OffSeasonStaffSystem); a building
-//   in no area follows the whole resort (held while any known area is in season). Nothing known: the weather (the shipped look).
-// - Held: the held roof snow (never lowered), and whether the game's Snow flag turns on with it (a rebuild is asked then).
-// - SnowGate: what a prop does with snow (its ObjectRequirementElement rows): requires it, forbids it, or neither.
-// - Mismatch: a sub-object the flag of now would not place (a forbidden prop with snow, a snow-only prop without); the building is asked
-//   for one rebuild per flag state (AskAgain), so a prop the game keeps placing for another reason never loops.
-// - Patio furniture all year (CRITIC RULE: winter patio furniture on our buildings is intended, never a defect: the guests eat lunch on
-//   the decks in winter, and a deck without chairs and parasols looks dead). The vanilla snow-forbidding props on our buildings (parasols,
-//   deck chairs, outdoor sofas; not the empty rack twins) stay out in every season. The game's own requirement groups do it: each of our
-//   building prefabs that hosts such a prop gets a SelectOnly requirement row naming itself (SubObjectSystem.cs:3386-3416 puts the picked
-//   requirement entity into the building's placeholder requirements), and the prop prefab gets a row naming that building in the group of
-//   its forbid-snow row (CheckRequirements, SubObjectSystem.cs:2094-2143: the rows of one group are ORed, a requirement entity in the set
-//   passes). A vanilla building never names our prefab, so the prop's group still fails there with snow: vanilla keeps its look.
-//   AllYear picks the props, GroupEnd places the row, RowsPass models the game's check (the tests prove both sides), PatioRestore asks
-//   one rebuild per load of a building whose patio furniture the snow took (an old save).
-//
-// Row retrofit (SubObjectRetrofitSystem): a building keeps the sub-objects it was built with. A later prefab row (the gondola base's back
-// roof light) reaches an old building only when the game rebuilds its sub-objects (an Updated owner or a SubObjectsUpdated
-// event). Once per load each of our buildings is compared with its prefab rows: when a row the game always places has no sub-object of its
-// prefab (or a variant of it) at its place, the game rebuilds that building's sub-objects once.
-// - IsOwnPrefab: only our buildings (every shipped prefab name starts with "Ski"; a vanilla hotel linked to the resort is not ours).
-// - MissingRows: the rows a building lacks, in plan (x, z of the building's frame). A row counts only when the game always places it:
-//   probability 100, no random group, on the building's own frame (parent mesh 0 or the lot), no requirement (weather, wealth, a row
-//   Require* flag: the game may rightly leave it out), and for a placeholder row a variant the game can place on THIS building
-//   (RowGate: a trash bin shows garbage and stands only on a building with a GarbageProducer, SkiSyncCatalog.VariantPlaceable).
-//   A sub-object matches a row when its prefab, or the placeholder row it is a variant of, is the row's prefab and it stands within
-//   MatchToleranceM in plan (a variant placed by a direct row, the school's WallLight03 beside its WallLight placeholder rows, matches
-//   the direct row). A carrier row (a tram base hosts its two cabins and their carriages as rows; TramShuttleSystem moves them along the
-//   rope) matches by prefab alone: matched by place, a running tram read as 4 rows missing on every load.
+// SeasonDressRules - the pure rules of two building passes (SkiSeasonDressSystem, SubObjectRetrofitSystem). Linked into tests/BuildingBatch.
+// Season dress: while a building's ski area is in season, its roof snow is held at HoldSnow or above, so the game's own snow rule dresses
+// it for winter (deleting the props instead makes the game re-create them on every pass). Out of season the weather decides.
+// Patio furniture stays out all year on purpose: guests eat lunch on the decks in winter, and an empty deck looks dead. Our requirement
+// rows name only our building prefabs, so vanilla buildings keep their look.
+// Row retrofit: once per load, a building of ours that lacks a row the game always places gets one sub-object rebuild.
+// Engine notes: EngineNotes/SeasonDressRules.md
 
 using System;
 using System.Collections.Generic;
@@ -128,7 +96,7 @@ namespace SkiResortMod.Systems
         /// flag changes (no loop; the pass counts it).</summary>
         public static bool AskAgain(bool askedBefore, bool askedWithFlag, bool snowFlag) => !askedBefore || askedWithFlag != snowFlag;
 
-        // ---- patio furniture all year (critic rule: intended in winter) -----------------------------------------------------------
+        // ---- patio furniture all year (on purpose: guests use the decks in winter) ------------------------------------------------
 
         /// <summary>Whether a prop row of one of our buildings stays out all year: it forbids snow (<paramref name="snowGate"/> -1: a parasol,
         /// a deck chair, an outdoor sofa) and is not an empty rack twin (<paramref name="rackTwin"/>: the rack swap needs its forbid).</summary>

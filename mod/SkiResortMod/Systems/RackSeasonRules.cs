@@ -1,16 +1,9 @@
 // RackSeasonRules - the pure rules of the season ski racks. Linked into tests/BuildingBatch (RackSeasonTests, RS1-RS6).
-//
-// The lodges and the stations carry dressing-kit ski racks loaded with skis and boards (SkiDressSkiRack*_<Color>, kit B). Out of season a
-// rack full of skis reads wrong. The racks follow the game's own snow rule, the one that puts the parasols away (SeasonDressRules): at
-// each game load SkiSeasonDressSystem gives every loaded rack prefab a "requires snow" requirement row and each empty rack prefab a
-// "forbids snow" row, and adds to each building prefab an empty rack row of the same frame at the place of each loaded rack row (the
-// twin). The game then places exactly one of the two by the building's Snow flag (CheckRequirements, SubObjectSystem.cs:2094-2143,
-// 1.7.0f1), and the flag follows the resort's season (the held roof snow). The empty racks are rigid copies of the loaded frames
-// (dress_kit.py EMPTY_PROPS), so the frame does not move by a millimeter. Hidden could not do it: SubObjectHiddenSystem strips Hidden
-// from every owned object whose owner is not hidden (SubObjectHiddenSystem.cs:133-166).
-// - KindOf: the frame of a loaded rack prefab by its name (A-frame or wall rack). The empty racks themselves and every other name: None.
-// - EmptyPrefab: the empty rack prefab of a kind.
-// - TwinsToAdd: the loaded rack rows of a building prefab without an empty twin of their frame at their place (none on a second pass).
+// Out of season a rack full of skis reads wrong: the racks follow the game's own snow rule, the one that puts the parasols away.
+// SkiSeasonDressSystem gives loaded racks a "requires snow" row, empty racks "forbids snow", and each loaded rack row an empty twin row
+// of the same frame at its place; the game places one of the two by the building's Snow flag.
+// Hidden cannot do it: SubObjectHiddenSystem strips Hidden from every owned object whose owner is not hidden.
+// Engine notes: EngineNotes/RackSeasonRules.md
 
 using System.Collections.Generic;
 using Unity.Mathematics;

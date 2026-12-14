@@ -1,13 +1,8 @@
-// Bowl snow, the partial of SkiSnowInjectionSystem that measures a bowl. A bowl is natural
-// (no guns, no grooming: TrailRules.FeaturesOf), so its snow is the vanilla snow the game lays and melts: the newest snapshot of the snow
-// map (TrySampleDepthM, a 3 x 3 texel mean) at one sample per 14 m texel over the mask (TrailSystem.SnowSamplesOf), each weighted by its
-// coverage; the share at or above the no-gun trail bar (RunSnowRules.TrailOpenBarM, 20 in) is the bowl's share, with the usual open / close
-// hysteresis (RunSnowRules.NextState) kept per bowl for this load. No snapshot (no readback yet, all stale): the estimate GetRunSnow gives
-// every unmeasured run. The measure is re-read every BowlRefreshFrames sim frames, not per call.
-// The snapshot itself: a bowl counts as a natural run for the measure-only readback (BowlsToMeasure in Topup), so a city whose only runs
-// are bowls is measured too. The per-segment trail model (TrailSnowRules) takes over corridor trails; a bowl stays on this grid measure.
-// The map's depth is snow as fallen: each sample's snow is settled like a trail segment's (RunSnowRules.SettleStepM, runtime only, the
-// first read of a load or of a reshaped bowl at SettleStartM), and the share and the shown mean read the settled depth.
+// Bowl snow, the partial of SkiSnowInjectionSystem that measures a bowl. A bowl is natural (no guns, no grooming), so its snow is the
+// vanilla snow the game lays and melts, measured on the snow map's newest snapshot over the bowl's mask.
+// The share at or above the no-gun trail bar (RunSnowRules.TrailOpenBarM) is the bowl's share, with open / close hysteresis per bowl.
+// The measure is re-read every BowlRefreshFrames sim frames, not per call. The settle state is runtime only, never saved.
+// Engine notes: EngineNotes/SkiSnowInjectionSystem.Bowls.md
 
 using System.Collections.Generic;
 using Unity.Entities;

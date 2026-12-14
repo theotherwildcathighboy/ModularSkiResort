@@ -1,23 +1,10 @@
-// Where snow guns, hydrants and light masts stand along a trail's edges. A trail has a spine and a width, not a ring,
-// so the walk runs along the two walls (spine +- half width) instead of around an outline. SkiRunPropSystem.Placer.cs does the entities
-// with the same Diff and the same prop table as the area walk (RunPropPlacerRules.Props, Pick).
-// Rules:
-//   * Guns and hydrants stand when the trail has Snowmaking, masts when it has Lights (TrailRules.FeaturesOf: the flags, never the count,
-//     decide snow and the bill).
-//   * Spacing = the kind's default (guns 50 m on a piste, 60 m on a cat track; masts MastSpacingM 40 m) x 100 / the global density (the density slider,
-//     25-200 %), clamped to MinSpacingM..MaxSpacingM. A converted trail carries its old run area's spacing (SkiTrail.PropGunM /
-//     PropLightM): that replaces the kind's default as the base, the density still scales it.
-//   * A trail narrower than BothSidesFromM stands guns on its left wall (left / right of the spine's direction); a wider trail alternates
-//     both walls slot by slot (guns start left). Masts alternate both walls on every trail (they start right), as on a real night hill: a
-//     mast every MastSpacingM on alternating sides throws overlapping pools across the run (masts far apart on one wall light round pools,
-//     "polka dots"). TrailLightRules has the light of one mast and the wash it gives.
-//   * Props stand EdgeOutsideM outside the wall (the ribbon feathers to the wall, so a base never sits on the snow band), keep EndClearM
-//     off the spine's ends, skip a slot inside another trail or a keep-out circle (lift stations) and move a gun off a mast by MastClearM.
-//   * Masts aim into the trail and a little downhill (MastAimRules). Guns face along the edge, as on a run area.
-//   * On a lit terrain park with a halfpipe, the pipe's own mast pairs light that section
-//     (TerrainParkRules.PipeMastPoints): a wall mast within ParkMastKeepM of a pipe mast is skipped, and a gun moves off
-//     a pipe mast by MastClearM like off a wall mast. So no two masts stand closer than MinSpacingM.
+// Where snow guns, hydrants and light masts stand along a trail's edges. A trail has a spine and a width, not a ring, so the walk runs
+// along the two walls (spine +- half width). SkiRunPropSystem.Placer.cs does the entities (same Diff and prop table as the area walk).
+// Guns and hydrants stand when the trail has Snowmaking, masts when it has Lights: the flags, never the count, decide snow and the bill.
+// Masts alternate both walls every MastSpacingM so their pools overlap across the run (TrailLightRules has the light of one mast).
+// Props stand EdgeOutsideM outside the wall, so a base never sits on the snow band.
 // Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch (TB-P).
+// Engine notes: EngineNotes/TrailPropRules.md
 
 using System;
 using System.Collections.Generic;

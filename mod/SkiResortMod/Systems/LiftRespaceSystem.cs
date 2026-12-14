@@ -1,21 +1,11 @@
-// LiftRespaceSystem - a saved lift keeps the carriers its sections got when they were placed. A load does not re-place net
-// sub-objects: Game.Serialization.SubObjectSystem.cs:36-60 (1.7.0f1) only refills each owner's SubObject buffer from the saved Owner
-// components, and Game.Objects.SubObjectSystem re-places an owner's sub-objects only for Updated / Deleted owners or a
-// {Event, SubObjectsUpdated} entity (query :4116-4131). So after the fixed-grip spacing went from 8 m to 11 m (1.1), every section of an
-// older save would keep its 7-per-60 m chairs until the player redid that section, and a half-redone line would ride dense and sparse
-// stretches around its loop.
-// Once per load (Game mode) this system compares each lift section's carriers with what its line prefab places now: the sum over
-// the prefab's EvenSpacing rows of SkiCatalog.EvenSpacingCount(plan length, row spacing) (SubObjectSystem.cs:1798-1812: n =
-// (int)(L_xz / max(1, s) - 0.5) per row; NetInitializeSystem.cs:1110-1119 puts m_Spacing into the row's m_Position.z). A section that
-// differs (LiftPitchRules.NeedsRespace) gets one {Event, SubObjectsUpdated} entity, the LiftParkSystem path: SubObjectSystem collects
-// its old sub-objects by prefab (FillOldSubObjectsBuffer :1224-1246), re-places the rows and re-uses old ones by align index
-// (FindOldSubObject :3478-3520), and deletes the ones left over (RemoveUnusedOldSubObjects :1282-1300). No doubled and no orphan
-// carrier: the engine's own reconcile. Riders on a deleted carrier take the CarrierDeleted custody row (as at a section edit); the
-// chair mover rebuilds and spaces every loop evenly. The next load finds every section matching and tags nothing: one-time without a
-// saved field. The census (LiftCensusSystem) asks Explains so the deleted carriers do not read as "removed by another tool".
-// Scheduling (load-bearing, as LiftParkSystem): UpdateAt UIUpdate, so EndFrameBarrier.CreateCommandBuffer is allowed
-// (SafeCommandBufferSystem.cs:16-23); SubObjectSystem consumes the events at the next Modification2B. No anchor to a vanilla system.
+// LiftRespaceSystem: once per load (Game mode), each saved lift section whose carrier count differs from what its line prefab places
+// now gets its carriers placed again. A load never re-places net sub-objects, so a spacing change would leave old saves dense.
+// A differing section (LiftPitchRules.NeedsRespace) gets one {Event, SubObjectsUpdated} entity: the engine's own reconcile, no doubled
+// or orphan carrier. One-time without a saved field: the next load finds every section matching and tags nothing.
+// The census (LiftCensusSystem) asks Explains so the deleted carriers do not read as "removed by another tool".
+// Scheduling (load-bearing): UpdateAt UIUpdate, so EndFrameBarrier.CreateCommandBuffer is allowed (SafeCommandBufferSystem.cs:16-23).
 // Logs: one line per load (what it re-placed, or that nothing needed it); one "!!!" line on an exception, then off until the next load.
+// Engine notes: EngineNotes/LiftRespaceSystem.md
 
 using System;
 using System.Collections.Generic;

@@ -1,12 +1,6 @@
 // The trail ribbon's layout and textures. Pure (Unity.Mathematics only), so tests/TrailBatch lays ribbons and writes the texture previews
 // headless (TB-R*). TrailRibbonSystem samples the terrain under the plan (a Burst job) and turns it into a mesh with one submesh per surface.
-// Geometry: rows every RowStepM along the spine, columns across the full width; each vertex is lifted straight up over the terrain. Each cell
-// has one opaque base surface (Groomed or Natural, or Debris under a slide); chop (Packed) and ice are patches cut out of it along the
-// state field's band lines (StateValue), never per 10 m segment. The drawn outline is a smooth field clipped per cell, never a cell
-// staircase. A joined end (JoinOf / RibbonEnd) runs square into its neighbor; a free end dissolves into patches (FrayField).
-// A slide's scoured bed is the fourth surface (the Debris slot; AvalancheLookRules, SkiTrailHazard's span passed to Lay as <debris>).
-// The crown and the debris pile are separate relief objects.
-// DebrisJitter, DebrisLiftMinM / DebrisLiftMaxM and DebrisGapDistance are from an earlier debris look and have no caller.
+// Each cell has one opaque base surface; chop and ice are patches cut along the state field's band lines, never per 10 m segment.
 // Engine notes: EngineNotes/TrailRibbonRules.md
 
 using System;

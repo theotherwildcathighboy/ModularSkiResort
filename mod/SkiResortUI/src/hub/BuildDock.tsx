@@ -1,18 +1,12 @@
 /*
- * src/hub/BuildDock.tsx - the build half's dock, key hints and view toggles (direction C plus B's
- * labeled options). No binding is read here: BuildStrip.tsx (a panel file) reads them in OkFooter and passes them in, so the contract-mismatch
- * footer (core `build` only) never mounts a non-core subscription.
- * - The dock takes the tile row's place and height while a tool runs: the active tile at the left (a click stops the tool), a hairline, then
- *   DOCK_ROWS rows of labeled cells (label left, control right; hubRules.dockLayout). Cells past two rows go to a second page behind the
- *   "More options (n)" fold (dockMore$), so the dock never grows and never scrolls. A second page of facts alone drops instead (r111):
- *   the fold always opens an option.
- * - One cell builder per tool (trail, bowl, park, cat track, trees, planner, lift line, the signs, a vanilla tool's facts; the merge overlay
- *   has none).
- *   A lift station or line adds the Type row (one chip per complete lift type; locked while a line is drawn). Each control is a cs2/ui
- *   Button with focusKey={FOCUS_DISABLED} in its own Tip (one focusable child per vanilla Tooltip).
- * - The key hints: the tool's mouse and keys (hubRules.toolKeyHints) with the player's own chords (C# keyHints). An unbound
- *   action has no hint; the hub never prints a default.
- * - The view toggle (Slope colors) at the status row's end, in every state. Mergeable buildings is the Lodges family's Merge tile.
+ * src/hub/BuildDock.tsx - the build half's dock, key hints and view toggle.
+ * No binding is read here: BuildStrip.tsx (a panel file) reads them in OkFooter and passes them in, so the contract-mismatch footer (core
+ * `build` only) never mounts a non-core subscription.
+ * The dock takes the tile row's place and height while a tool runs. Cells past DOCK_ROWS rows go behind "More options (n)", so the dock
+ * never grows or scrolls. A second page of facts alone is dropped: the fold always opens an option.
+ * Key hints show the player's own chords (C# keyHints); an unbound action has no hint, and the hub never prints a default.
+ * Each control is a cs2/ui Button with focusKey={FOCUS_DISABLED} in its own Tip (one focusable child per vanilla Tooltip).
+ * Engine notes: EngineNotes/BuildDock.tsx.md
  */
 import type { ReactNode } from "react";
 import { Button } from "cs2/ui";

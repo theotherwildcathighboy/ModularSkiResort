@@ -3,9 +3,8 @@
 // A lift bills in full only while it can run (SkiMoneyRules.LiftChargeBillingOf). It bills 25 % while it is unfinished, while it has had no
 // power past the debounce (LiftClosedRule.NoPowerHeld), or while it is held for the season (no counted run in its ski area; a tram runs
 // off-season only with a lodge within SkiLiftSpreadRules.TramReachM of its base, its sightseers). The night hold changes no bill.
-// Phase: GameSimulation, UpdateAfter<SkiLiftChargeSystem, SkiRunUpkeepSystem> (Mod.cs, keeps the two monthly debits together, not
-// load-bearing). GetUpdateInterval 4 = the upkeep's slot (UpdateSystem.cs:400-431). The real cadence is self-gated. Pause stops it.
-// A snapshot is a Transform sync point (sign index, TryLiveXz): once per snapshot, never per frame.
+// Phase: GameSimulation, UpdateAfter<SkiLiftChargeSystem, SkiRunUpkeepSystem> (Mod.cs, not load-bearing), interval 4 = the upkeep's slot
+// (UpdateSystem.cs:400-431), self-gated cadence. A snapshot is a Transform sync point: once per snapshot, never per frame.
 // Engine notes: EngineNotes/SkiLiftChargeSystem.md
 
 using System;

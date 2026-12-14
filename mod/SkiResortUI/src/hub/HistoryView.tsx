@@ -1,16 +1,10 @@
 /*
  * src/hub/HistoryView.tsx - the History view: guests and money month by month, by ski season for long ranges.
- * Top level shows the chart and the number that matters (headline = last whole month against the same month a year earlier). Tooltips
- * hold the detail. Controls are local values (hubState.ts, nothing sent): scope area / whole city, and range. Both charts and (area scope)
- * the Attraction strip always draw.
- * The first page is "Today on the mountain" (TodayCard) while the area has a day to show; the header's History
- * button and the status line open it. Under the charts, "This season so far" (historyRules.seasonSoFar): guests, ski days, income, costs and net as running
- * totals with the change against last season over the same whole months, the best month, the average ticket and the income and cost mix.
- * All from the history rows (no C# change). Season snowfall is not repeated here: the Welcome Sign's snow report card holds it.
- * Snow is not drawn as a line. The Attraction strip's hover names each month's snow at the roll as its two numbers, depth and run
- * coverage. Snow is never one number. Hover: one index shared by
- * every chart of the view. Panel file (gate R11): subscribes history$ (only this view, so C# builds `history` only while it is shown),
- * resorts$, selectedResort$.
+ * The first page is the Today card (TodayCard) while the area has a day to show. Controls are local values (hubState.ts, nothing sent).
+ * Everything comes from the history rows. Snow is never one number: the Attraction strip's hover names depth and run coverage.
+ * Hover: one index shared by every chart of the view.
+ * Panel file (gate R11): subscribes history$ (only this view, so C# builds `history` only while it is shown), resorts$, selectedResort$.
+ * Engine notes: EngineNotes/HistoryView.tsx.md
  */
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";

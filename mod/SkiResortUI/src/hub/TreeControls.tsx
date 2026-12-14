@@ -1,12 +1,10 @@
 /*
- * src/hub/TreeControls.tsx - the glade (tree) tool's controls. The rows sit at the top of the Runs view while the tool is on.
- * There, the footer's Tree chip is the on/off (TreeRows toggle={false}).
- * The same rows, with their own on/off, sit in a foldout on the contract-mismatch panel (TreesFoldout).
- * Row A: an on/off Button and the density slider (8 stops with ticks, "4 · Open glade"; it was a - / + stepper). The Button is
- * disabled unless available or active, so an active tool can always be stopped. The slider spans 1..8. The density hotkey wraps 8 -> 1.
- * The slider has no tooltip: its readout names the level, and there is nothing to add.
- * Row B [Run interior | Tree line]: each Button sits in its own Tip. One Tip around two focusable Buttons puts two children under
- * one vanilla Tooltip FocusBoundary. A PassThroughFocusController hosts one child ("can only host a single child" on every toggle).
+ * src/hub/TreeControls.tsx - the glade (tree) tool's controls: rows at the top of the Runs view while the tool is on (the footer's Tree
+ * chip is the on/off there, TreeRows toggle={false}), and the same rows with their own on/off in the mismatch panel's TreesFoldout.
+ * The on/off Button is disabled unless available or active, so an active tool can always be stopped.
+ * The density slider spans 1..8 (the density hotkey wraps 8 -> 1); its readout names the level, so it has no tooltip.
+ * Each Button sits in its own Tip: one Tip around two focusable Buttons puts two children under one vanilla Tooltip FocusBoundary, whose
+ * PassThroughFocusController hosts one child ("can only host a single child" on every toggle).
  * It reads only the core `glade` binding. Content area: default focus for every Button.
  */
 import { useState } from "react";
