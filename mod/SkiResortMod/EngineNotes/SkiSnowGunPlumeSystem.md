@@ -54,12 +54,11 @@ One predicate with the injection (SnowGunPlumeRules header). A gun is leased whe
 
 The lease drives two effects on the gun:
 
-- The plume (SkiSnowGunPlume, requires Disaster). The Options toggle is applied to the effect prefab, not to the lease:
-  `SnowGunPlumeRules.PlumeRequired` adds Occurring (never true on our props) while the toggle is off. The system writes it on the first
-  pass of a load and on a flip, and stamps EffectsUpdated on every gun so the plumes show or drop at once.
-- The amber beacon of a tower gun (SkiSnowGunBeaconSource on the cabinet lid). In a Game load SkiDarkSignalSystem gives it the dark gate
-  plus Disaster (`DarkSignalRules.BeaconRequiredFor`), so it shines only in the dark on a gun whose run makes snow, never on an idle
-  gun in the off season.
+- The plume (SkiSnowGunPlume, requires Disaster). The Options toggle sets the conditions of the effect prefab, not the lease.
+  While the toggle is off, `SnowGunPlumeRules.PlumeRequired` adds Occurring. Occurring is never true on our props.
+  The system writes this on the first pass of a load and on a flip. Then it stamps EffectsUpdated on every gun.
+- The amber beacon of a tower gun (SkiSnowGunBeaconSource on the cabinet lid). In a Game load, SkiDarkSignalSystem adds Disaster to
+  its dark gate (`DarkSignalRules.BeaconRequiredFor`). So the beacon shines only in the dark, on a gun whose run makes snow.
 
 FanIdle, hydrants and the folded lance carry no plume entry and are never touched.
 
