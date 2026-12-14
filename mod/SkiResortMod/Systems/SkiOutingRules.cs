@@ -126,7 +126,7 @@ namespace SkiResortMod.Systems
         /// <summary>Outing skiers taken in before the first chair start spread over this many hours from the intake hour (08:30 to 10:30),
         /// one draw per citizen and day (StartAt). Most sightseeing tourists reach their lodge before the first chair: with all of them in
         /// line at the intake and a stay of 3-6 hours from it, the mountain fills at the first chair and empties from noon (a check session:
-        /// 169 of 377 outing intakes from 07:00 to 08:00, 3 after 13:00). 2 hours: the R123OutingTests model of that session keeps 10:00 at
+        /// 169 of 377 outing intakes from 07:00 to 08:00, 3 after 13:00). 2 hours: the OutingStartTests model of that session keeps 10:00 at
         /// about 80 % of the old count and raises 11:00 to 16:00; 3 hours empties 10:00 further for little gain after 13:00.</summary>
         public const double StartSpreadHours = 2.0;
 

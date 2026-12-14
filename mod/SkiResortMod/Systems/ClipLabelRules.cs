@@ -1,5 +1,5 @@
 // ClipLabelRules: the label of a vanilla AnimationClip buffer element, the part SkiStance's boarder relabel changes. Pure (no Game types:
-// the enums as ints), host-tested (tests/LiftBatch R123Tests, people/ST-LABEL).
+// the enums as ints), host-tested (tests/LiftBatch PeopleTests, people/ST-LABEL).
 // The element (Game.Prefabs.AnimationClip) mixes two kinds of fields:
 //   label     m_Type, m_Activity, m_VariationIndex / m_VariationCount, m_PropVariationIndex / m_PropVariationCount, m_Playback: what the
 //             passenger path's FindAnimationClip matches (ObjectInterpolateSystem.cs:4711-4748, decompile 1.7.0f1).

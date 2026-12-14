@@ -855,7 +855,7 @@ namespace SkiResortMod.Systems
                     into.Add(k);
             }
 
-            /// <summary>InsideRing(p, run's ring): the even-odd test over the edges whose row holds p.y (the same arithmetic per edge).</summary>
+            /// <summary>RingMath.Inside(run's ring, p): the even-odd test over the edges whose row holds p.y (the same arithmetic per edge).</summary>
             private bool InsideOf(int run, float2 p)
             {
                 float2[] ring = m_Outlines[run];
@@ -1088,9 +1088,9 @@ namespace SkiResortMod.Systems
                         into.Sort();
                 }
 
-                /// <summary>InsideRing(p, ring) over the edges in p's row from p's column (less Slack) to the east end. An edge that flips
+                /// <summary>RingMath.Inside(ring, p) over the edges in p's row from p's column (less Slack) to the east end. An edge that flips
                 /// the even-odd count spans p.y (it is in p's row) and crosses the ray east of p (it reaches a cell at or east of p's
-                /// column). Each edge is counted once, with InsideRing's own arithmetic (edge k is its pair i = k + 1, j = k).</summary>
+                /// column). Each edge is counted once, with RingMath.Inside's arithmetic (edge k is its pair i = k + 1, j = k).</summary>
                 internal bool Inside(float2 p, float2[] ring)
                 {
                     if (p.y < m_Box.y || p.y >= m_Box.w)

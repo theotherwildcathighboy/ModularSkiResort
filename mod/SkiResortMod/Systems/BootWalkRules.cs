@@ -4,7 +4,7 @@
 // a straight or gently bent line that keeps clear of buildings, towers, water and roadways (PlanRoute), built in budgeted steps (LegMemo).
 // Everything past a cap (MaxWalkers, WalkStartsPerPass, MaxVisibleWalkM, CullM) is the hidden walk: nothing is lost, only not drawn.
 // Engine notes: EngineNotes/BootWalkRules.md
-// Pure file: System and Unity.Mathematics only. Host tests: tests/LiftBatch BootWalkTests (BW-1..BW-15), R81Tests (BW81-*).
+// Pure file: System and Unity.Mathematics only. Host tests: tests/LiftBatch BootWalkTests (BW-1..BW-15), RouteMemoTests (BW81-*).
 
 using System;
 using System.Collections.Generic;
