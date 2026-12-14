@@ -173,7 +173,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Why each lift gets riders: a lodge feeds it (<paramref name="lodgeFed"/>), skiers reach it from a lodge's lift (top runs,
-        /// top transfers, Run exits, the lift at a run's end and its base area: SkiRunGraphRules.Reachable with nearBases), or not: no run
+        /// top transfers, Run and Split exits, the lift at a run's end and its base area: SkiRunGraphRules.Reachable with nearBases), or not: no run
         /// ends within reach of its base and no top transfer reaches it (NoWayIn), or only those of unfed lifts do (OnlyFromUnfed).</summary>
         public static LiftFeed[] Feed(RunGraph g, LiftGraph lg, IReadOnlyList<bool> lodgeFed)
         {

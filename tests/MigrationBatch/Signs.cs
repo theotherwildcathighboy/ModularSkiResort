@@ -30,6 +30,10 @@ namespace MigrationBatch
             Check(TrailSignRules.LooseJoinM == SkiRunGraphRules.JoinMarginM, W, "LooseJoinM == SkiRunGraphRules.JoinMarginM");
             Check(TrailSignRules.TopReachM == SkiCarrierRules.GlideMaxM, W, "TopReachM == SkiCarrierRules.GlideMaxM");
             Check(TrailSignRules.TopMinRunM == SkiCarrierRules.MinRunM, W, "TopMinRunM == SkiCarrierRules.MinRunM");
+            // a branch (Split) where the skiers fork: past ClusterM from either end of the host, the forks of one cluster one sign
+            Check(TrailSignRules.ClusterM == SkiRunGraphRules.ChainMinM && TrailSignRules.ClusterM == SkiRunGraphRules.ForkClusterM, W,
+                  "ClusterM == SkiRunGraphRules.ChainMinM == ForkClusterM");
+            SignsAgreeOnBranches();
             foreach (string set in new[] { "corwen-1.0.5", "torture-1.0.5" })
             {
                 string source = set.StartsWith("corwen") ? "corwen" : "torture";
@@ -92,6 +96,31 @@ namespace MigrationBatch
                 }
                 JunctionsOnConverted(set, trails, tops);
                 SignsRealistic(set, trails, tops);
+            }
+        }
+
+        /// <summary>MB-SG-SPLIT: a sign and the skiers agree on a branch: a trail whose start lies beside the middle of another, its walls
+        /// 0, 25 (TrailRules.CorridorMarginM) and 26 m apart: a signpost decision there with the branch as an exit exactly when the run graph has the Split
+        /// exit.</summary>
+        private static void SignsAgreeOnBranches()
+        {
+            const string W = "MB-SG-SPLIT";
+            foreach (float gap in new[] { 0f, 25f, 26f })
+            {
+                float off = 30f + gap;   // both 30 m wide: the spines 30 m + the gap apart
+                var shapes = new List<TrailShape>
+                {
+                    TrailRules.Line(new float2(0f, 0f), new float2(0f, 800f), 30f),
+                    TrailRules.Line(new float2(off, 400f), new float2(400f, 900f), 30f),
+                };
+                var trails = shapes.Select(s => new SignTrail { Shape = s, Kind = TrailRules.TrailGroomed, Band = 2, GradePct = 30f }).ToList();
+                var spots = new List<SignSpot>();
+                var report = new SignPlanOut();
+                TrailSignRules.Plan(trails, null, null, null, GradeScheme.NorthAmerican, spots, report, null);
+                bool sign = report.Decisions.Any(dp => !dp.Top && dp.Exits.Contains(1));
+                var runs = shapes.Select((s, i) => new GraphRun { Shape = s, EndY = 1000f - 100f * i, Band = 2, Group = i }).ToList();
+                bool split = SkiRunGraphRules.Build(runs, new List<GraphLift>()).First(0, RunExitKind.Split).Kind == RunExitKind.Split;
+                Check(sign == split && split == gap <= TrailRules.CorridorMarginM, W, $"walls {gap} m apart: a sign decision {sign}, a Split exit {split}");
             }
         }
 

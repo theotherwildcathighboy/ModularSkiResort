@@ -52,6 +52,9 @@ namespace SkiResortMod.Systems
         private const int SummaryEveryFrames = 4096;
 
         private const byte FlagNearEnd = 1, FlagAtEnd = 2, FlagLost = 4, FlagGone = 8;
+        // FlagFork: the job's signal that the skier reached ForkFlagS (decide the fork at ForkAt); FlagForkTurn: the path ends at a fork
+        // and PhaseChain takes the branch (the job never sets or reads it). SkiCarrierSystem.Graph.cs.
+        private const byte FlagFork = 64, FlagForkTurn = 128;
         // PhaseChain = at the end, onto the next run (NextSpine at NextEntry); PhaseHomeOut = a run-out to a base, released there.
         // PhaseTransfer = a top transfer: a straight glide from the unload point to another lift's line gate (Path.GlideFrom ->
         // Path.OutTo over Path.OutLen, s from 0), Base = that lift's base station (the carrier's m_Host), From = the top it left.
@@ -73,6 +76,8 @@ namespace SkiResortMod.Systems
             public int NextSpine;        // PhaseChain's next spine and its entry arc
             public float NextEntry;
             public byte Hops;            // runs chained since the lift (SkiRunGraphRules.MaxHops)
+            public float ForkAt;         // the next fork on this spine (its leave arc), decided at ForkFlagS; 0 = none. Never saved
+            public float ForkFlagS;
             public int GoneFrames;       // frames since its run left (waiting for a successor: a split, a conversion)
             public Entity From;          // a transfer's top station (Null after a load)
             public float CruiseMps;      // a transfer's cruise speed (SkiCarrierRules.TransferCruiseMps)
@@ -207,6 +212,8 @@ namespace SkiResortMod.Systems
                     }
                     if (c.Decided == 0 && s >= c.Path.SEnd - NearEnd)
                         c.Flags |= FlagNearEnd;
+                    if (c.ForkAt > 0f && c.Decided == 0 && s >= c.ForkFlagS)
+                        c.Flags |= FlagFork;
                     p = SkiCarrierRules.Pose(ref spine, c.Line, c.Path, s);
                     c.S = s;
                     ribbon = RibbonTarget(ref spine, slice, c, s, p.Position);
@@ -1121,8 +1128,11 @@ namespace SkiResortMod.Systems
                 c.Slice = m_SpineById.TryGetValue(c.SpineId, out Spine sp) ? sp.Slice : -1;
                 if (c.Phase == PhaseChain && !m_SpineById.ContainsKey(c.NextSpine))
                 {
-                    c.Phase = PhaseSki;   // the next run changed under it: decide again at the end
-                    c.Decided = 0;
+                    if ((c.Flags & FlagForkTurn) == 0 || !UndoForkTurn(ref c))
+                    {
+                        c.Phase = PhaseSki;   // the next run changed under it: decide again at the end
+                        c.Decided = 0;
+                    }
                 }
                 m_States[i] = c;
             }
@@ -1172,8 +1182,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>Puts a skier state on a spine at arc s, its line fitted to the run, the bottom decided again. A chain (<paramref name="chain"/>)
         /// enters there: the path starts at s with a glide from where the skier is (the lane eases in). A re-projection keeps its lane: the path
-        /// starts at the spine's top and the skier continues at s. The carrier's m_Host follows the run (a load adopts it there).</summary>
-        private void MoveOnto(ref CarrierState c, Spine sp, float s, bool chain)
+        /// starts at the spine's top and the skier continues at s. The carrier's m_Host follows the run (a load adopts it there). A branch
+        /// taken at a fork (<paramref name="fork"/>) is entered at speed. The next fork ahead is armed (ArmFork).</summary>
+        private void MoveOnto(ref CarrierState c, Spine sp, float s, bool chain, bool fork = false)
         {
             if (c.Run != sp.Run && Live(c.Carrier) && EntityManager.HasComponent<SkiCustodyVehicle>(c.Carrier))
                 EntityManager.SetComponentData(c.Carrier, EntityManager.GetComponentData<SkiCustodyVehicle>(c.Carrier).WithHost(sp.Run));
@@ -1183,7 +1194,7 @@ namespace SkiResortMod.Systems
             if (chain)
             {
                 sp.U.Sample(s, out float2 entry, out _, out _);
-                c.Path = new SkiPath { SStart = s, SEnd = sp.Length, GlideFrom = c.LastPos.xz, GlideLen = math.max(1f, math.distance(c.LastPos.xz, entry)) };
+                c.Path = SkiCarrierRules.EnterAt(s, sp.Length, c.LastPos.xz, entry, fork);
                 c.S = c.Path.Begin;
             }
             else
@@ -1196,6 +1207,7 @@ namespace SkiResortMod.Systems
             c.Decided = 0;
             c.Flags = 0;
             c.GoneFrames = 0;
+            ArmFork(ref c, sp, chain ? s : c.S, chain);
         }
 
         /// <summary>The run a skier skied left (deleted, converted, split): the spine it now stands on, preferring the trails made from its
@@ -1366,6 +1378,7 @@ namespace SkiResortMod.Systems
                     Prev1 = composed.m_Position.xz, Prev2 = composed.m_Position.xz,
                 };
                 NoteGlide(ref started, path.GlideFrom, entry, false);   // hidden over a glide that does not read
+                ArmFork(ref started, sp, TopForkFrom(sp, cand.SEntry, list), true);
                 m_States.Add(started);
                 NoteRun(creature, sp);
                 NoteTopPick(topStation, sp);
@@ -1641,6 +1654,11 @@ namespace SkiResortMod.Systems
                         hostReleased++;
                     Remove(i, c);
                     continue;
+                }
+                if ((c.Flags & FlagFork) != 0)
+                {
+                    DecideFork(ref c, sp);   // the one choice at this fork: stay, or leave the run there for a branch
+                    m_States[i] = c;
                 }
                 if ((c.Flags & (FlagNearEnd | FlagAtEnd)) != 0 && c.Decided == 0)
                 {
@@ -2022,13 +2040,15 @@ namespace SkiResortMod.Systems
             SkiLine line = SkiCarrierRules.FitToRun(SkiAbilityRules.LineOf(skill, hash), sp.UsableRef);
             if (em.HasComponent<RidePassengerAnimation>(body))
                 em.SetComponentData(body, new RidePassengerAnimation { m_Activity = (byte)SkiStance.ActivityFor(line.Board) });
-            m_States.Add(new CarrierState
+            var adopted = new CarrierState
             {
                 Carrier = v, Body = body, Run = sp.Run, Gear = CreateGear(t, line), Poles = CreatePoles(t, line), Slice = sp.Slice, SpineId = sp.Id, S = s,
                 Skill = skill,
                 Path = new SkiPath { SStart = 0f, SEnd = sp.Length, GlideFrom = t.m_Position.xz },
                 Line = line, LastPos = t.m_Position, LastUp = math.up(), Prev1 = t.m_Position.xz, Prev2 = t.m_Position.xz,
-            });
+            };
+            ArmFork(ref adopted, sp, s, false);   // the forks still ahead (the fork state is never saved)
+            m_States.Add(adopted);
             SetHidden(body, false);   // on its spine: shown (Unspawned is saved; a save taken mid-glide kept the hidden body)
             m_Riders.NoteAdoptedSkier(body);   // its day back in the books
             m_AdoptCount++;

@@ -10,7 +10,7 @@
 // - LS-1 weights: LineFactor (1 empty, 0.5 at a wait as long as the ride, the floor), LiftFactor's products, OptionWeight (a chain the band
 //        does not fit weighs 0), EntryWeight (1 next door, 0.5 at 150 m, 0 past it), Pick (proportional, deterministic, -1 with no weight).
 // - LS-2 the graph: NearBases (the LiftBase exit's lift first, then the base area), LeadLift, Reachable unchanged by default.
-// - LS-3 feed: A by a lodge, B and C by skiing, D only from unfed lifts, E no way in.
+// - LS-3 feed: A by a lodge, B and C by skiing, D only from unfed lifts, E no way in. LS-3S: a lift fed only through a branch (a Split).
 // - LS-4 a day on main (lodge -> nearest lift, lap the nearest base): every ride on A.
 // - LS-5 a day with the hill rules (r62 at the tops and the run ends): riders reach B and C, D and E stay empty, skiers ride more than one
 //        lift and move between lifts; greens keep to green runs and never reach C (no green way there).
@@ -195,7 +195,31 @@ namespace LiftBatch
             s_Check(none[B] == LiftFeed.OnlyFromUnfed && none[C] == LiftFeed.OnlyFromUnfed, W, $"no lodge: B {none[B]}, C {none[C]} (reached from unfed lifts)");
             s_Check(none[D] == LiftFeed.NoWayIn && none[E] == LiftFeed.NoWayIn, W, $"no lodge: D {none[D]}, E {none[E]} (islands)");
             Report.Add($"LS-3 feed: {string.Join(", ", Array.ConvertAll(new[] { A, B, C, D, E }, l => Names[l] + " " + f[l]))}");
+            Ls3Split();
             Ls3LodgeText();
+        }
+
+        /// <summary>LS-3S: a lift whose only way in is a trail that starts on another trail (a Split exit): A's top offers H only, the
+        /// branch starts beside H's middle and ends at C's base. C is reached by skiing; 1 m past the corridor rule it has no way in.</summary>
+        private static void Ls3Split()
+        {
+            const string W = "spread/LS-3S";
+            foreach (float off in new[] { 55f, 56f })
+            {
+                var runs = new List<GraphRun>
+                {
+                    R(0, 990, 0, 20, 1000, 1, 100),        // H: A's top to A's base
+                    R(off, 500, 700, -300, 905, 2, 101),   // the branch: beside H's middle to C's base
+                };
+                var lifts = new List<GraphLift> { L(0, 0, 1000, 0, 1000, 1400), L(720, -320, 900, 900, 600, 1300) };
+                RunGraph g = SkiRunGraphRules.Build(runs, lifts);
+                LiftGraph lg = SkiRunGraphRules.BuildLifts(lifts, new List<List<int>> { new List<int> { 0 }, new List<int>() }, g, runs);
+                LiftFeed[] f = SkiLiftSpreadRules.Feed(g, lg, new List<bool> { true, false });
+                if (off < 55.5f)
+                    s_Check(f[0] == LiftFeed.Lodge && f[1] == LiftFeed.Skiing && g.Splits == 1, W, $"C through the branch: {f[1]} ({g.Splits} splits)");
+                else
+                    s_Check(f[1] == LiftFeed.NoWayIn && g.Splits == 0, W, $"1 m past the corridor rule: C {f[1]}");
+            }
         }
 
         /// <summary>LS-3L: the "Skiers [lifts]" lodge phrase and its compare key (a distance wobble does not rewrite the line).</summary>
