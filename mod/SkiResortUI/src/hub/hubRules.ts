@@ -7,7 +7,7 @@
  */
 import type { Entity } from "cs2/utils";
 import {
-  BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_SERVICE, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, LODGE_SEASON, SKI_DAY_LIMIT, SKI_DAY_STATE,
+  BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_SERVICE, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, RUN_SNOW_GAP, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, LODGE_SEASON, SKI_DAY_LIMIT, SKI_DAY_STATE,
   TICKET_GATE, TRAIL_KIND, TRIP_PLANNER_UNKNOWN, CONVERT_PHASE, entityId, sameEntity,
 } from "../bindings";
 import type {
@@ -2834,6 +2834,20 @@ export function areaLifts(lifts: readonly LiftRow[], counts: ReadonlyArray<{ ent
   return todayLifts(lifts, closedLiftIds(counts), nightLiftIds(counts));
 }
 
+/** The share of a trail with enough snow that opens it (C# RunSnowRules.OpenAtShare 0.60; the "It opens at 60%" text). */
+export const TRAIL_OPEN_SHARE_PCT = 60;
+
+/** At night a trail's detail leads with the night reason; its snow line follows only when the snow would still keep the trail shut in the
+ *  morning: a patchy or estimated-closed trail, a gap in the snow (top-to-bottom rule), or a closed trail under the opening share. A
+ *  trail open by its snow, or closed at the opening share or more (it waits for the morning check), keeps no snow line. */
+export function nightSnowLineShown(live: Pick<RunLive, "openState" | "snowPct" | "snowGap" | "snowEstimated"> | null | undefined): boolean {
+  if (!live) return false;
+  if (live.openState === OPEN_STATE.Open || live.openState === OPEN_STATE.None) return false;
+  if (live.openState === OPEN_STATE.Partly) return true;
+  if (live.snowGap !== RUN_SNOW_GAP.None || live.snowEstimated) return true;
+  return live.snowPct < TRAIL_OPEN_SHARE_PCT;
+}
+
 /** The lift hours' first chair, minutes after midnight (C# SkiDayRules.LiftsOpenHour = 9.0; test-hub-rules ties the pair). */
 export const LIFTS_OPEN_MIN = 540;
 
@@ -3003,11 +3017,15 @@ export function sweepLine(count: number, total: number): "one" | "none" | "count
   return "count";
 }
 
-/** The card lists at most this many events (C# keeps the newest 3 per area, TODAY_EVENTS_MAX). */
-export const SKI_DAY_EVENTS_SHOWN = 3;
+/** The card lists every event C# sends: the newest 12 of the day (SkiResortDayRules.EventsMax), the older ones counted (moreEvents). */
+export const SKI_DAY_EVENTS_SHOWN = 12;
 
-/** The ledger's events as the card lists them: the known kinds, newest first, at most SKI_DAY_EVENTS_SHOWN, and the count of the rest
- *  (the rows cut here plus the ones C# dropped, SkiDayArea.moreEvents). */
+/** Events that fit under the Today rows on the card's first page. More than this and the Events part starts its own page (a page
+ *  break before its header), so no page holds a lone leftover row. */
+export const SKI_DAY_EVENTS_FIRST_PAGE = 3;
+
+/** The ledger's events as the card lists them: the known kinds, newest first, all of them (at most SKI_DAY_EVENTS_SHOWN), and the
+ *  count of the rest (the rows cut here plus the ones C# dropped, SkiDayArea.moreEvents). */
 export function todayEvents(a: SkiDayArea | null): { rows: SkiDayArea["events"]; more: number } {
   if (!a) return { rows: [], more: 0 };
   const all = (a.events ?? []).filter((e) => !!e && e.kind > 0);

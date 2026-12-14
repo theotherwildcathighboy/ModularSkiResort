@@ -347,8 +347,8 @@ namespace SkiResortMod.Systems
         public const int LevelCount = 4;
         /// <summary>The Advanced level (LocalUp).</summary>
         public const int LevelAdvanced = 2;
-        /// <summary>Events kept per area (design TODAY_EVENTS_MAX).</summary>
-        public const int EventsMax = 3;
+        /// <summary>Events kept per area and day: the card lists them all (the ledger is memory only, one day).</summary>
+        public const int EventsMax = 12;
         /// <summary>Different skiers remembered per area and day (memory bound; past it the count is a lower bound).</summary>
         public const int SkierSetCap = 50000;
         /// <summary>The missing line: a level whose skiers found no trail at their level from the lift top (design 1.4, estimates).</summary>

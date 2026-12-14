@@ -8,6 +8,7 @@
  * closed-season line names the old runs waiting for the conversion, hubRules.closedSeasonLine).
  * Engine notes: EngineNotes/StatusBlock.tsx.md
  */
+import { useEffect, useLayoutEffect, useState } from "react";
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
@@ -412,6 +413,40 @@ function ProblemSlot({ b, slot, more, factors, live, t, noneLine, popOpen }: {
   );
 }
 
+/** How many of the status line's lesser facts to drop so the sentence is never cut: 0 all, 1 without the condition word (Powder day),
+ *  2 without the snow pair too. The sentence is the line's answer and keeps its place. Measured two drawn frames after a render (Gameface
+ *  size reads lag one frame): a text box whose content is wider than the box (an ellipsis) takes the next level. A new `key` (the line's
+ *  texts) or a new line width (the text scale) measures again from 0; the level only grows between two of them, so it cannot flip back and forth. */
+function useStatusDrop(rowRef: RefObject<HTMLDivElement>, key: string): number {
+  const [width, setWidth] = useState(-1);
+  const sig = `${key}|${width}`;
+  const [state, setState] = useState({ sig, drop: 0 });
+  const drop = state.sig === sig ? state.drop : 0;
+  useEffect(() => {
+    const read = () => { const row = rowRef.current; if (row && Math.round(row.clientWidth) !== width) setWidth(Math.round(row.clientWidth)); };
+    read();
+    const id = window.setInterval(read, 500);
+    return () => window.clearInterval(id);
+  }, [width]);
+  useLayoutEffect(() => {
+    if (drop >= 2 || width < 0) return;
+    let live = true;
+    const measure = () => {
+      const row = rowRef.current;
+      if (!live || !row) return;
+      const boxes = row.querySelectorAll("[data-fit]");
+      for (let i = 0; i < boxes.length; i++) {
+        const b = boxes[i] as HTMLElement;
+        if (b.scrollWidth > b.clientWidth + 1) { setState({ sig, drop: drop + 1 }); return; }
+      }
+    };
+    let t = 0;
+    try { t = window.requestAnimationFrame(() => { t = window.requestAnimationFrame(measure); }); } catch { measure(); }
+    return () => { live = false; try { window.cancelAnimationFrame(t); } catch { /* the frame is gone */ } };
+  }, [sig, drop]);
+  return drop;
+}
+
 export function StatusBlock({ statusRef, problemsRef }: {
   statusRef: RefObject<HTMLDivElement>; problemsRef: RefObject<HTMLDivElement>;
 }): JSX.Element {
@@ -455,26 +490,29 @@ export function StatusBlock({ statusRef, problemsRef }: {
   const todayOk = todayAvailable(row, l);
   const view = useValue(view$);
   const todayOpen = todayOk && view === "history";
+  // The lesser facts give way before the sentence is cut (useStatusDrop): the key is everything the line draws
+  const drop = useStatusDrop(statusRef, [liftState.kind, limited, l ? l.runsOpen : "", l ? l.runsPartly : "", row ? row.runs : "", l ? l.status : "", condWord ? condWord[1] : "",
+    snow && l ? `${l.snowDepthCm}|${l.snowPct}|${l.snowEstimated}` : "", seasonHint ? seasonHint[1] : "", inches, waiting].join("|"));
   const statusInner = (
     <>
       <StatusMark row={row} live={l} liftsOff={liftsOff} />
       {/* on the lit (blue) button the warning word takes the button's text color (.statusButton.buttonOn .statusHintWarn) */}
-      <div className={cx(styles.statusText, limited && styles.statusHintWarn)}>
+      <div data-fit="1" className={cx(styles.statusText, limited && styles.statusHintWarn)}>
         <StatusSentence row={row} live={l} lifts={liftState} limited={limited} waiting={waiting} t={t} />
       </div>
       <div className={styles.statusSpacer} />
       {/* the condition word, its own place; on the lit (blue) button a warning reads in the button's text color (contrast) */}
-      {condWord && <div className={cx(styles.statusCond, warn && styles.statusHintWarn)}>{t(condWord)}</div>}
+      {condWord && drop < 1 && <div data-fit="1" className={cx(styles.statusCond, warn && styles.statusHintWarn)}>{t(condWord)}</div>}
       {/* hubui round 2: the snow pair's mark (the hub's snow icon as a glyph), so "64 cm · 88% covered" names itself */}
-      {snow && <Glyph src="Media/Game/Climate/Snow.svg" className={styles.statusSnowGlyph} />}
-      {snow && l.snowEstimated && <div className={styles.statusSnowMark}>{"≈"}</div>}
-      <div className={cx(styles.statusHint, snow && styles.statusHintOn)}>
+      {snow && drop < 2 && <Glyph src="Media/Game/Climate/Snow.svg" className={styles.statusSnowGlyph} />}
+      {snow && drop < 2 && l.snowEstimated && <div className={styles.statusSnowMark}>{"≈"}</div>}
+      {drop < 2 && <div data-fit="1" className={cx(styles.statusHint, snow && styles.statusHintOn)}>
         {snow
           ? (inches
             ? <LocText entry={HUB_FMT.statusSnowIn} args={{ DEPTH: numArg(depthValue(l.snowDepthCm, true), Unit.Integer), PCT: numArg(l.snowPct, Unit.Percentage) }} />
             : <LocText entry={HUB_FMT.statusSnow} args={{ DEPTH: numArg(l.snowDepthCm, Unit.Integer), PCT: numArg(l.snowPct, Unit.Percentage) }} />)
           : seasonHint ? t(seasonHint) : ""}
-      </div>
+      </div>}
     </>
   );
 

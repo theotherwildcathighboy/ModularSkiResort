@@ -490,6 +490,7 @@ export const HUB_LOC = {
   liftStraight: ["SkiResort.Hub.LIFT_STRAIGHT", "Stations straight (180°)"],
   liftTowerRemoved: ["SkiResort.Hub.LIFT_TOWER_REMOVED", "A tower was removed by another tool."],
   liftNameTip: ["SkiResort.Hub.LIFT_NAME_TIP", "The name is stored on the base station, or on the top station while there is no base."],
+  liftTramStorm: ["SkiResort.Hub.LIFT_TIP[TramStorm]", "Stops only in the strongest storms."],
   liftSignTip: ["SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station. A trail stays linked to the ski area it was drawn for."],
   // The picked lift's rider rows (LiftRiders.tsx). Riders are citizens in custody (SkiRiderSystem).
   // This text says what the player gets from Close lift: boarding stops, the chairs run empty, then stop.
@@ -883,6 +884,7 @@ export const HUB_LOC = {
   trailSignsBowl: ["SkiResort.Hub.TRAIL_SIGNS_TIP[Bowl]", "A bowl carries no signs."],
   // The picked trail's Closed check (FlagClosed); the word is also the trail row's tooltip line
   trailClosed: ["SkiResort.Hub.TRAIL_CLOSED", "Closed"],
+  trailClose: ["SkiResort.Hub.TRAIL_CLOSE", "Close trail"],
   trailClosedTip: ["SkiResort.Hub.TRAIL_CLOSED_TIP", "Skiers do not enter it. Saved with the city."],
   trailPropsSpacing: ["SkiResort.Hub.TRAIL_PROPS[Spacing]", "To change how many stand along the edges, set Guns and lights along trails in Options."],
   trailEdit: ["SkiResort.Hub.TRAIL_EDIT", "Edit"],

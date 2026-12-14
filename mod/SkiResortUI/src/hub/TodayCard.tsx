@@ -16,7 +16,7 @@ import type { LiftRow, LodgeSeatRow, ResortLive, RunRow, SkiDayArea, SkiDayEvent
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import type { LiftReason } from "./hubRules";
-import { DANGER_WORDS, DAY_SAMPLE_MIN_RIDES, bandRowsOf, bandRowsShown, liftReasons, liftsIdleNow, noEventsWord, closedLiftIds, closedSeasonLine, convertWaiting, dangerTone, groomTonight, liftsTile, lineLongerThanRide, liftsWithoutRiders, nightLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, rodeToday, runningLiftIds, skiDayOf, sweepLine, todayAvailable, todayClock, todayEvents, todayLifts, todayStoppedNoPower, todayNewSnowCm, todaySummer, seasonOpenMonth } from "./hubRules";
+import { DANGER_WORDS, DAY_SAMPLE_MIN_RIDES, SKI_DAY_EVENTS_FIRST_PAGE, bandRowsOf, bandRowsShown, liftReasons, liftsIdleNow, noEventsWord, closedLiftIds, closedSeasonLine, convertWaiting, dangerTone, groomTonight, liftsTile, lineLongerThanRide, liftsWithoutRiders, nightLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, rodeToday, runningLiftIds, skiDayOf, sweepLine, todayAvailable, todayClock, todayEvents, todayLifts, todayStoppedNoPower, todayNewSnowCm, todaySummer, seasonOpenMonth } from "./hubRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, twelveHour, useUnits } from "./parts";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
@@ -339,6 +339,8 @@ export function TodayCard(): JSX.Element {
           <DayRows a={a} l={l} lifts={lifts} lodges={seatRows ?? []} twelve={twelve} t={t} />
         </>
       )}
+      {/* more events than the first page holds: the Events part is page 2, with its own header (no lone leftover row) */}
+      {events.rows.length > SKI_DAY_EVENTS_FIRST_PAGE && <div className={styles.pageBreak} />}
       <PagePart name={t(HUB_LOC.pageTodayEvents)} />
       <Divider />
       <InfoLine header label={t(HUB_LOC.todayEvents)} />

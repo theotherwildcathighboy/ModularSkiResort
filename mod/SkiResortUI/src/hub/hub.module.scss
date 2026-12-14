@@ -1023,10 +1023,10 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // T131 (2026-10-20, DECISIONS 350): the Runs and Lifts views' full list (every row, no pager). Those two views may scroll.
-// The vanilla bar draws over the content (J8: no gutter), so the list keeps its own room for it on the right.
+// The vanilla bar draws over the content (J8: no gutter); the room for it is on the body (.bodyScrolls).
 // harness/layout-check.js reads this class: a view that holds it may overflow, every other view must fit.
 .listAll {
-  padding-right: 8rem;
+  padding-right: 0rem;
 }
 
 // Contract 3 (ch6 8.3): the Runs view's header row - piste-map toggle, then the Lift / Length / Drop
@@ -2727,6 +2727,15 @@ $tabH: calc(24rem * var(--fontScale));
   margin-right: 4rem;
 }
 
+// A value that is a name the player chose (the serving lift on a trail's detail): it shrinks with an ellipsis, the whole name is the row's tooltip.
+.infoValueName {
+  max-width: 170rem;
+  min-width: 0rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .markSlot {
   display: flex;
   flex-direction: row;
@@ -3310,14 +3319,16 @@ $tabH: calc(24rem * var(--fontScale));
   flex-wrap: wrap;
 }
 
-// The picked run's name line: the name, then (a cat track) its trash on the right.
+// The picked run's title: its band marker, the name in the area-name size and bold (one step above the rows below), then its Edit and
+// trash buttons on the right. The marker sizes against the title text (em).
 .quickLineRow {
   display: flex;
   flex-direction: row;
   align-items: center;
-  padding-top: 0;
-  padding-bottom: 0;
-  min-height: 1.9em;
+  padding-top: 4rem;
+  padding-bottom: 4rem;
+  min-height: 2.2em;
+  font-size: var(--fontSizeM);
 }
 
 .quickLineText {
@@ -3327,6 +3338,8 @@ $tabH: calc(24rem * var(--fontScale));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-weight: bold;
+  color: var(--normalTextColor);
 }
 
 .quickSpecies {
@@ -4762,6 +4775,12 @@ $tabH: calc(24rem * var(--fontScale));
 // subtree (no Portal, so no clipping or coordinate question in Gameface).
 .bodyAnchor {
   position: relative;
+}
+
+// The views that scroll as a whole (Runs, Lifts): the vanilla bar draws over the content's right edge, so every row of the view
+// (the status line, the tiles, the picked trail's rows and the list) keeps this much more room on the right. Row values then clear the bar.
+.bodyScrolls {
+  padding-right: 8rem;
 }
 
 // Header (HubHeader.tsx): "‹ [name ▾] › N / COUNT" - the name is a plain text button in the panel's own text color. The vanilla

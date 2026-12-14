@@ -13,12 +13,12 @@ import { NULL_ENTITY, PARK_PICKS, RUN_KIND, RUN_PAID, RUN_PROP_SPACING_OFF, TRAI
 import type { DrawRun, RunLive, RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { RUN_PROP_SPACING_STOPS } from "./hubRules";
+import { RUN_PROP_SPACING_STOPS, isCatTrackRow } from "./hubRules";
 import { HUB_FMT, HUB_LOC } from "./hubText";
-import { Act, Caption, LocText, TipLines, ToggleAct, TrashButton, cx, numArg } from "./parts";
+import { Act, BandMarker, Caption, LocText, Tip, TipLines, ToggleAct, TrashButton, cx, numArg } from "./parts";
 import { Slider } from "./Slider";
 import { reshapeRun$ } from "./hubState";
-import { TrailStats } from "./RunList";
+import { TrailStats, runTitle } from "./RunList";
 import styles from "./hub.module.scss";
 
 /** A spacing row: caption, slider, readout. Left to right: Off, 200 m ... 20 m (RUN_PROP_SPACING_STOPS), so right is more
@@ -115,7 +115,20 @@ function ParkRows({ row, editing, why }: { row: RunRow; editing: boolean; why: P
 type ParkWhy = "trailParkUncountedClosed" | "trailParkUncountedNoLift" | null;
 
 /** What the picked trail's stats read beside the row (RunsView passes them: the live row, the serving lift's name, snow gating). */
-interface StatsProps { live: RunLive | undefined; liftName: string | undefined; gating: boolean }
+interface StatsProps { live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: boolean }
+
+/* The picked run's title: band marker and name (area-name size, bold), the row's buttons at the right. The full name is the tooltip. */
+function DetailTitle({ row, children }: { row: RunRow; children?: ReactNode }): JSX.Element {
+  const t = useT();
+  const name = runTitle(row, t);
+  return (
+    <div className={cx(styles.quickLine, styles.quickLineRow)}>
+      <BandMarker band={row.band} gradePct={row.gradePct} catTrack={isCatTrackRow(row)} />
+      <Tip tip={name}><div className={styles.quickLineText}>{name}</div></Tip>
+      {children}
+    </div>
+  );
+}
 
 /* A picked trail's rows. */
 function TrailPropRows({ row, editing, draw, parkWhy, stats }: { row: RunRow; editing: boolean; draw: DrawRun; parkWhy: ParkWhy; stats: StatsProps }): JSX.Element {
@@ -129,8 +142,7 @@ function TrailPropRows({ row, editing, draw, parkWhy, stats }: { row: RunRow; ed
     : [t(HUB_LOC.trailDelete), t(HUB_LOC.trailDeleteTip), t(HUB_LOC.trailDeleteConfirm)];
   return (
     <>
-      <div className={cx(styles.quickLine, styles.quickLineRow)}>
-        <div className={styles.quickLineText}>{row.name}</div>
+      <DetailTitle row={row}>
         {/* No tooltip: Edit explains itself, and the drag readout shows the edit fee (TrailTooltipSystem) */}
         <Act label={t(HUB_LOC.trailEdit)} on={editing && !draw.park}
           onSelect={() => {
@@ -138,13 +150,13 @@ function TrailPropRows({ row, editing, draw, parkWhy, stats }: { row: RunRow; ed
             hubTriggers.editTrail(row.entity);
           }} />
         <TrashButton lines={del} armed={armed} setArmed={setArmed} onDelete={() => hubTriggers.deleteTrail(row.entity)} />
-      </div>
+      </DetailTitle>
       <div className={styles.quickRow}>
-        <ToggleAct label={t(HUB_LOC.trailClosed)} tip={t(HUB_LOC.trailClosedTip)} on={!!row.closed}
+        <ToggleAct label={t(HUB_LOC.trailClose)} tip={t(HUB_LOC.trailClosedTip)} on={!!row.closed}
           onSelect={() => hubTriggers.setTrailClosed(row.entity, !row.closed)} />
       </div>
       {/* The stats; Groomed / Snowmaking / Night lights are the row's toggles (RunList rowToggles) */}
-      <TrailStats row={row} live={stats.live} liftName={stats.liftName} gating={stats.gating} />
+      <TrailStats row={row} live={stats.live} liftName={stats.liftName} gating={stats.gating} night={stats.night} />
       <OnOffRow caption={t(HUB_LOC.trailSigns)} tip={bowl ? t(HUB_LOC.trailSignsBowl) : t(HUB_LOC.trailSignsTip)}
         on={bowl ? null : !row.signsOff} onSet={(on) => hubTriggers.setTrailSigns(row.entity, on)} />
       {kind === TRAIL_KIND.Groomed && <ParkRows row={row} editing={editing && draw.park} why={parkWhy} />}
@@ -161,14 +173,13 @@ function AreaPropRows({ row, stats }: { row: RunRow; stats: StatsProps }): JSX.E
   const catTrack = row.kind === RUN_KIND.CatTrack;
   return (
     <>
-      <div className={cx(styles.quickLine, styles.quickLineRow)}>
-        <div className={styles.quickLineText}>{row.name}</div>
+      <DetailTitle row={row}>
         {catTrack && (
           <TrashButton lines={[t(HUB_LOC.runDelete), t(HUB_LOC.runDeleteTip), t(HUB_LOC.runDeleteConfirm)]} armed={armed} setArmed={setArmed}
             onDelete={() => hubTriggers.deleteCatTrack(row.entity)} />
         )}
-      </div>
-      <TrailStats row={row} live={stats.live} liftName={stats.liftName} gating={stats.gating} />
+      </DetailTitle>
+      <TrailStats row={row} live={stats.live} liftName={stats.liftName} gating={stats.gating} night={stats.night} />
       <SpacingRow
         caption={t(HUB_LOC.runPropsGuns)}
         tip={guns < 0 ? t(HUB_LOC.runPropsNeedsGroomed) : spacingTip(t, "guns", catTrack, (row.paidSteps & RUN_PAID.Snowmaking) !== 0)}
@@ -186,9 +197,9 @@ function AreaPropRows({ row, stats }: { row: RunRow; stats: StatsProps }): JSX.E
 }
 
 /** The picked run's rows: a trail's or a 1.0.x run area's. `editing` = this trail's Edit opened the trail tool. */
-export function RunPropRows({ row, editing, draw, parkWhy = null, live, liftName, gating }: {
-  row: RunRow; editing: boolean; draw: DrawRun; parkWhy?: ParkWhy; live: RunLive | undefined; liftName: string | undefined; gating: boolean;
+export function RunPropRows({ row, editing, draw, parkWhy = null, live, liftName, gating, night }: {
+  row: RunRow; editing: boolean; draw: DrawRun; parkWhy?: ParkWhy; live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: boolean;
 }): JSX.Element {
-  const stats = { live, liftName, gating };
+  const stats = { live, liftName, gating, night };
   return row.trailKind > 0 ? <TrailPropRows row={row} editing={editing} draw={draw} parkWhy={parkWhy} stats={stats} /> : <AreaPropRows row={row} stats={stats} />;
 }

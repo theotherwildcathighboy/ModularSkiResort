@@ -1251,6 +1251,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TRAIL_SIGNS_TIP", "Junction signs, difficulty markers and a board at the bottom, plus edge poles on groomed trails and cat tracks." },
                 { "SkiResort.Hub.TRAIL_SIGNS_TIP[Bowl]", "A bowl carries no signs." },
                 { "SkiResort.Hub.TRAIL_CLOSED", "Closed" },
+                { "SkiResort.Hub.TRAIL_CLOSE", "Close trail" },
                 { "SkiResort.Hub.TRAIL_CLOSED_TIP", "Skiers do not enter it. Saved with the city." },
                 { "SkiResort.Hub.TRAIL_PROPS[Spacing]", "To change how many stand along the edges, set Guns and lights along trails in Options." },
                 { "SkiResort.Hub.TRAIL_EDIT", "Edit" },
@@ -1478,6 +1479,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_STRAIGHT", "Stations straight (180°)" },
                 // A lift without a base station stores its name on the top.
                 { "SkiResort.Hub.LIFT_NAME_TIP", "The name is stored on the base station, or on the top station while there is no base." },
+                { "SkiResort.Hub.LIFT_TIP[TramStorm]", "Stops only in the strongest storms." },
                 { "SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station. A trail stays linked to the ski area it was drawn for." },
                 // The picked lift's rider rows in the Lifts view (hubText.ts, LiftRiders.tsx).
                 { "SkiResort.Hub.LIFT_CLOSE", "Close lift" },

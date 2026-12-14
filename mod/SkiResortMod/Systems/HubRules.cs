@@ -435,6 +435,24 @@ namespace SkiResortMod.Systems
             return stateRunning ? RunGunWhy.TooWarm : RunGunWhy.DepthReached;
         }
 
+        /// <summary>A trail's snow-gun line from its own snow model (TrailSnowModel); the polygon runs' per-run gun state never covers a trail.
+        /// <paramref name="gunRun"/> = bound and the trail has snow guns. <paramref name="naturalKnown"/> = the model has read the natural snow
+        /// once this load (else Waiting). <paramref name="makingNow"/> = some segment's guns made snow in the last pass. <paramref name="coldNow"/> =
+        /// some segment is cold enough for the guns in season. Order: None, out of season, Waiting, Making, DepthReached (cold, but every
+        /// segment is at the stop depth or its state is stopped), TooWarm.</summary>
+        public static RunGunWhy TrailGunWhyOf(bool gunRun, bool gating, bool inSeason, bool naturalKnown, bool makingNow, bool coldNow)
+        {
+            if (!gunRun || !gating)
+                return RunGunWhy.None;
+            if (!inSeason)
+                return RunGunWhy.OutOfSeason;
+            if (!naturalKnown)
+                return RunGunWhy.Waiting;
+            if (makingNow)
+                return RunGunWhy.Making;
+            return coldNow ? RunGunWhy.DepthReached : RunGunWhy.TooWarm;
+        }
+
         /// <summary>A cat track's snow-gun line from its made-snow model (SkiSnowInjectionSystem.TryGetCatTrackModel): the guns follow
         /// the air at the track now, not the day mean (the day-mean rule said "too warm" on tracks whose guns were
         /// building, and "making" on tracks whose guns had stopped). <paramref name="gunRun"/> = bound and the gun switch on.

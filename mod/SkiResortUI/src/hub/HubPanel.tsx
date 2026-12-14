@@ -230,7 +230,8 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
       contentClassName={styles.panelContent}
     >
       <FitContext.Provider value={contentRef}>
-        <div ref={contentRef} className={cx(styles.body, styles.bodyAnchor)}>
+        {/* the two views that scroll as a whole keep a right gutter for the bar (it draws over the content, no gutter of its own) */}
+        <div ref={contentRef} className={cx(styles.body, styles.bodyAnchor, hasSign && !convertShown && (view === "runs" || view === "lifts") && styles.bodyScrolls)}>
           {convertLineShown(convert) && (
             <ErrorBoundary where="panel.convertLine" fallback={failed}>
               <ConvertLine state={convert} />

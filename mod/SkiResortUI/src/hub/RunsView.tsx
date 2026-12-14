@@ -4,7 +4,7 @@
  * The piste-map check box shows C#'s value (pisteMap$), never a guess: a click sends setPisteMap(!value), and C# pushes the answer.
  * RunLine sends hoverRun on enter (dedup); leaving the list and unmounting send Null once (HubPanel covers the area switch and unmount).
  * The joins (runLive by entityId, lift names by LiftRow.entity) are memoized, so a live push re-renders only the rows that moved.
- * Panel file: subscribes selectedResort$, runs$, runLive$, resortLive$, lifts$, pisteMap$, city$, quickRuns$ and drawRun$, and the
+ * Panel file: subscribes selectedResort$, runs$, runLive$, resortLive$, lifts$, liftRiders$, pisteMap$, city$, quickRuns$ and drawRun$, and the
  * locals focused$ and reshapeRun$.
  * Engine notes: EngineNotes/RunsView.tsx.md
  */
@@ -13,17 +13,17 @@ import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { NULL_ENTITY, city$, drawRun$, entityId, sameEntity, hubTriggers, lifts$, pisteMap$, quickRuns$, resortLive$, runLive$, runs$, selectedResort$ } from "../bindings";
+import { NULL_ENTITY, city$, drawRun$, entityId, sameEntity, hubTriggers, liftRiders$, lifts$, pisteMap$, quickRuns$, resortLive$, runLive$, runs$, selectedResort$ } from "../bindings";
 import type { RunRow } from "../bindings";
 import { useT } from "../l10n";
-import { liveOf, parkUncounted, runLiveMap, todaySummer, trailListOrder } from "./hubRules";
+import { areaLifts, liveOf, parkUncounted, runLiveMap, todaySummer, trailListOrder } from "./hubRules";
 import { focused$, reshapeRun$, sendHoverRun } from "./hubState";
 import { HUB_LOC } from "./hubText";
 import { CheckBox, Divider, Tip, cx, useFalling, useNumberSamples, useRowRename } from "./parts";
 import { RunHeader, RunLine, ToggleLegend } from "./RunList";
 import { LiftSheetRows, QuickRunsRows, sheetShows } from "./QuickRunsControls";
 import { RunPropRows } from "./RunPropControls";
-import { runsOf } from "./resortData";
+import { liftsOf, runsOf } from "./resortData";
 import styles from "./hub.module.scss";
 
 /** A run row's rename id. */
@@ -36,6 +36,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   const runs = useValue(runs$);
   const runLive = useValue(runLive$);
   const lifts = useValue(lifts$);
+  const riders = useValue(liftRiders$);
   const pisteMap = useValue(pisteMap$);
   const city = useValue(city$);
   const focused = useValue(focused$);
@@ -66,6 +67,8 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   const rows = useMemo(() => trailListOrder(runsOf(runs, selected)), [runs, selected]);   // Numbered trails by number
   const areaLive = useValue(resortLive$);
   const offSeason = todaySummer(liveOf(areaLive, selected));   // On toggles read on-but-idle off-season
+  // Every lift of the area is closed for the night (the status line's own state): the trail text leads with it. Not in the closed season
+  const night = !offSeason && areaLifts(liftsOf(lifts, selected), riders && riders.ready && sameEntity(riders.sign, selected) ? riders.lifts : null).kind === "night";
   const focusedId = focused.kind === "run" ? entityId(focused.entity) : "";
   const gating = city.snowGating;
 
@@ -78,7 +81,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   const focusedLive = focusedId ? liveMap.get(focusedId) : undefined;
   const focusedLift = focusedRow && focusedRow.served ? liftNames.get(entityId(focusedRow.servedBy)) : undefined;
   const toolRows = quick?.active ? <QuickRunsRows />
-    : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} />
+    : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={night} />
     : null;
   // The plan sheet's lifts stay with the planner closed, above whatever else the area holds (the open planner draws them itself).
   const contextRows = !quick?.active && sheetShows(quick) ? (toolRows ? <><LiftSheetRows /><Divider />{toolRows}</> : <LiftSheetRows />) : toolRows;
@@ -124,6 +127,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
                 renaming={id === renaming}
                 gating={gating}
                 offSeason={offSeason}
+                night={night}
                 onPick={onPick}
                 onPen={onPen}
                 onRename={onRename}

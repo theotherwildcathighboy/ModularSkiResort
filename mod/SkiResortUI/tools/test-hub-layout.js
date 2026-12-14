@@ -73,7 +73,7 @@ function defaultWorkers() {
   const n = Math.max(1, Math.min(DEFAULT_WORKERS, Math.floor((freeGb - FREE_GB_KEEP) / WORKER_GB)));
   return { n, why: n < DEFAULT_WORKERS ? `${freeGb.toFixed(1)} GB free RAM: ${n} workers (--workers=<n> overrides)` : "" };
 }
-const PLAYER_NAMES = new Set(["areaNameText", "rowName", "overlayItemName", "lodgeNameLabel", "todayName", "mapMoreDiscName"]);   // todayName: 1.1 Today card, a lift name; mapMoreDiscName: r17, a trail map number key row's trail name (one fixed line, the whole name in the row's tooltip)
+const PLAYER_NAMES = new Set(["infoValueName", "areaNameText", "rowName", "overlayItemName", "lodgeNameLabel", "todayName", "mapMoreDiscName"]);   // todayName: 1.1 Today card, a lift name; mapMoreDiscName: r17, a trail map number key row's trail name (one fixed line, the whole name in the row's tooltip)
 // Decided ellipsis classes whose line may hold a name the player chose (a lift or run name in a problem line). Its cut is allowed only
 // when the cut line holds a name of the scenario: the name's length is the player's, and the tooltip has the whole text. Round 624: the
 // harness used to wrap every LocText in a <span> (the game renders a bare text node, index.js@434221), and the span hid every cut of a
@@ -1422,6 +1422,25 @@ const R146 = [];
   );
 }
 
+// Hub shots: the picked trail's title, the night line and Close trail, the status line at 1.25, the Events page. `--list=r201` picks this
+// list; `--base=<harness url>` runs it against another build (the "before" set: a server on the parent build).
+const R201 = [];
+{
+  const NIGHT = "Ash Flat, no tool on (runs, lifts, problems), r122 night before the first chair";
+  R201.push(
+    ["r201-01-trail-night-1080", 1080, { scenario: NIGHT, view: 1, clickRun: "Trail 2" }],
+    ["r201-01b-area-night-1080", 1080, { scenario: NIGHT, view: 1, clickRun: "Trail 4" }],
+    ["r201-02-trail-day-1080", 1080, { scenario: PICK, view: 1, clickRun: "Trail 2" }],
+    ["r201-03-trail-night-fs125-1080", 1080, { scenario: NIGHT, view: 1, clickRun: "Trail 2", fs: 1.25 }],
+    ["r201-04-status-night-fs125-1080", 1080, { scenario: NIGHT, view: 1, fs: 1.25 }],
+    ["r201-05-status-day-fs125-1080", 1080, { scenario: PICK, view: 1, fs: 1.25 }],
+    ["r201-06-trail-day-fs125-2160", 2160, { scenario: PICK, view: 1, clickRun: "Trail 2", fs: 1.25 }],
+    ["r201-07-events-many-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), today many events", view: 0, tab: "trails", today: 1 }],
+    ["r201-08-events-many-page2-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), today many events", view: 0, tab: "trails", today: 1, page: 2 }],
+    ["r201-09-lifts-scroll-fs125-1080", 1080, { scenario: PICK, view: 2, fs: 1.25 }],
+  );
+}
+
 // r160: the closed winter's receipts and notice button (O1), a summer tram's rider rows and a closed tram's walkers (O2).
 // `--list=r160` picks this list.
 const R160 = [];
@@ -1716,6 +1735,7 @@ async function main() {
     browsers.push(await startBrowser());
     const b = browsers[0];
     // r33: its own line, so the long list chain below stays as it was (a sibling round adds its list there)
+    if (shotsArg && process.argv.includes("--list=r201")) { await shots(b, arg("base") || base, path.resolve(shotsArg), R201); return 0; }
     if (shotsArg && process.argv.includes("--list=r34")) { await shots(b, base, path.resolve(shotsArg), R34); return 0; }
     if (shotsArg && process.argv.includes("--list=r36")) { await shots(b, base, path.resolve(shotsArg), R36); return 0; }
     if (shotsArg && process.argv.includes("--list=r37")) { await shots(b, base, path.resolve(shotsArg), R37); return 0; }
