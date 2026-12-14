@@ -1,7 +1,7 @@
 // T355c (T355-DESIGN section 2): the terrain park rules (TerrainParkRules.cs) and the saved feature (SkiTrailFeature.cs). Cases:
 // - TB-PK1 placement: the grade window per size (S 8 %, M 14 %, L 20 % minimum, 45 % maximum), groomed only, on the trail, the width rule
 //          (footprint W + 2 x WallClearM), the gap between features, the cap, the lift station and lift line clearances
-// - TB-PK2 the halfpipe: 25-40 %, snow guns on the trail, a straight section, even ground
+// - TB-PK2 the halfpipe: 25-40 %, snow guns on the trail, a straight or gently curving section (radius 229 m and up), even ground
 // - TB-PK3 Auto line: deterministic, only the band's picks, never a halfpipe, every pick passes Check against the rest, kept features kept
 // - TB-PK4 Distribute (an edit's re-projection): an unchanged shape keeps every cm; a split sends each feature to its piece; a feature
 //          whose footprint no longer ends on the trail or lies far from it is dropped; one placed by hand keeps its plan place
@@ -64,6 +64,157 @@ namespace TrailBatch
             PkDormant();
             PkTrees();
             PkToolStart();
+            PkPipeCurve();
+            PkPlanKey();
+        }
+
+        // a trail from (0, 0) heading +y that curves toward +x on a circle of radius r (m), one spine point every 2 m
+        private static TrailShape PkArc(float radiusM, float lengthM, float widthM)
+        {
+            int n = (int)math.ceil(lengthM / 2f) + 1;
+            var a = new TrailShape(n);
+            for (int i = 0; i < n; i++)
+            {
+                float th = math.min(lengthM, i * 2f) / radiusM;
+                a.Pos[i] = new float2(radiusM - radiusM * math.cos(th), radiusM * math.sin(th));
+                a.Width[i] = widthM;
+            }
+            return a;
+        }
+
+        // a plane falling at pct percent along the chord of the footprint at [atM, atM + lengthM] (the bend rule alone decides)
+        private static Func<float2, float> PkChordPlane(TrailShape s, float atM, float lengthM, float pct)
+        {
+            float[] arc = TrailRules.Arc(s.Pos);
+            TerrainParkRules.Frame(s, arc, atM, 0f, lengthM, out float2 _, out float2 axis);
+            return p => -math.dot(p, axis) * pct / 100f;
+        }
+
+        /// <summary>TB-PK2f..h: a halfpipe on a gently curving trail. The rule: the heading, smoothed over PipeHeadingWindowM, within
+        /// PipeBendDeg (15) of the pipe's axis; on a centered arc that is L / 2R, so the 120 m pipe fits a radius of 229 m and up.</summary>
+        private static void PkPipeCurve()
+        {
+            int guns = TrailRules.FlagPark | TrailRules.FlagSnowmaking;
+            const float at = 100f, pipe = 120f;
+            // the limit: a 229.2 m radius reads 15 degrees at the ends (L / 2R), a 250 m one 13.75
+            float limitR = pipe / (2f * math.radians(TerrainParkRules.PipeBendDeg));
+            Check(math.abs(limitR - 229.2f) < 0.5f, "TB-PK2f", $"the limit radius is {limitR:F1} m");
+            foreach (float r in new[] { 250f, 400f, 1000f })
+            {
+                TrailShape a = PkArc(r, 400f, 80f);
+                float[] arc = TrailRules.Arc(a.Pos);
+                TerrainParkRules.Frame(a, arc, at, 0f, pipe, out float2 _, out float2 axis);
+                float bend = TerrainParkRules.MaxBendDeg(a, arc, at, pipe, axis);
+                float want = math.degrees(pipe / (2f * r));
+                Check(math.abs(bend - want) < 0.5f, "TB-PK2f", $"R {r} m: the bend reads {bend:F2} degrees, L / 2R = {want:F2}");
+                Check(PkCheck(a, TerrainParkRules.PickPipe, at, PkChordPlane(a, at, pipe, 30f), flags: guns) == ParkRefusal.None, "TB-PK2f",
+                      $"a halfpipe fits a gentle curve of radius {r} m");
+            }
+            foreach (float r in new[] { 200f, 120f })
+            {
+                TrailShape a = PkArc(r, 400f, 80f);
+                Check(PkCheck(a, TerrainParkRules.PickPipe, at, PkChordPlane(a, at, pipe, 30f), flags: guns) == ParkRefusal.PipeBend, "TB-PK2g",
+                      $"a curve of radius {r} m is too tight for the 120 m pipe");
+            }
+            // the shot's case: about 20 degrees of turn spread over the footprint (radius 344 m, 10 degrees at each end: the old limit) fits
+            TrailShape gentle = PkArc(344f, 400f, 80f);
+            Check(PkCheck(gentle, TerrainParkRules.PickPipe, at, PkChordPlane(gentle, at, pipe, 30f), flags: guns) == ParkRefusal.None, "TB-PK2g",
+                  "20 degrees of turn over the pipe's length fits");
+            // a drawn stroke's wiggle: the spine zigzags 0.5 m every 5 m (11 degrees a segment) on a straight trail
+            var zig = new TrailShape(81);
+            for (int i = 0; i < 81; i++)
+            {
+                zig.Pos[i] = new float2((i & 1) == 0 ? -0.5f : 0.5f, i * 5f);
+                zig.Width[i] = 60f;
+            }
+            Check(PkCheck(zig, TerrainParkRules.PickPipe, at, PkPlane(30f), flags: guns) == ParkRefusal.None, "TB-PK2h",
+                  "a stroke's wiggle is no bend (the heading is smoothed over 10 m)");
+            // the walls still hold the straight footprint: a 250 m curve on a 50 m trail leaves the 35.3 m pipe outside a wall
+            TrailShape tight = PkArc(250f, 400f, 50f);
+            Check(PkCheck(tight, TerrainParkRules.PickPipe, at, PkChordPlane(tight, at, pipe, 30f), flags: guns) == ParkRefusal.Narrow, "TB-PK2h",
+                  "on a curve the straight pipe still needs room between the walls");
+        }
+
+        /// <summary>TB-PK18: the prop plan key (TrailPropRules.PlanKey). A flag that changes no prop (park on / off without lights, open,
+        /// closed, signs) keeps every trail's key, so the park switch on one trail of 11 re-plans none; shape, kind, guns, lights, spacing,
+        /// density, terrain, a lit park's features, a neighbor's surface and a lift station move it; the shared key ignores the order.</summary>
+        private static void PkPlanKey()
+        {
+            const string W = "TB-PK18";
+            TrailShape s = PkLine(400f, 40f);
+            float[] heights = new float[s.Count];
+            for (int i = 0; i < s.Count; i++)
+                heights[i] = -s.Pos[i].y * 0.3f;
+            uint hk = TrailPropRules.HeightsHash(heights);
+            uint park = TrailPropRules.MixFeature(2166136261u, 0, 15000, TerrainParkRules.KindPipe, 0, 0);
+            var others = new List<TrailShape> { PkLine(300f, 30f), TrailRules.Line(new float2(100f, 0f), new float2(100f, 300f), 30f) };
+            uint shared = SharedOf(new[] { s, others[0], others[1] }, new[] { new float2(0f, -20f) });
+            int baseFlags = TrailRules.FlagSnowmaking;
+            Func<int, uint> key = flags => TrailPropRules.PlanKey(s, TrailRules.TrailGroomed, flags, 0, 0, 100, park, hk, shared);
+            uint k0 = key(baseFlags);
+            Check(key(baseFlags | TrailRules.FlagPark) == k0, W, "park on (no lights) keeps the key");
+            Check(key(baseFlags | TrailRules.FlagOpen) == k0 && key(baseFlags | TrailRules.FlagClosed) == k0 && key(baseFlags | TrailRules.FlagSignsOff) == k0,
+                  W, "open, closed and signs off keep the key");
+            int lit = baseFlags | TrailRules.FlagLights;
+            Check(key(lit) != k0, W, "lights on moves the key");
+            Check(key(lit | TrailRules.FlagPark) != key(lit), W, "a lit park's pipe masts move the key");
+            Check(TrailPropRules.PlanKey(s, TrailRules.TrailGroomed, lit | TrailRules.FlagPark, 0, 0, 100, park + 1u, hk, shared) !=
+                  key(lit | TrailRules.FlagPark), W, "a lit park's features move the key");
+            Check(TrailPropRules.PlanKey(s, TrailRules.TrailGroomed, baseFlags | TrailRules.FlagPark, 0, 0, 100, park + 1u, hk, shared) == k0,
+                  W, "an unlit park's features keep the key (no prop reads them)");
+            Check(key(0) != k0, W, "snow guns off moves the key");
+            Check(TrailPropRules.PlanKey(s, TrailRules.TrailGroomed, baseFlags, 90, 0, 100, park, hk, shared) != k0, W, "a carried gun spacing moves it");
+            Check(TrailPropRules.PlanKey(s, TrailRules.TrailGroomed, lit, 0, 60, 100, park, hk, shared) != key(lit), W, "a carried mast spacing moves it");
+            Check(TrailPropRules.PlanKey(s, TrailRules.TrailGroomed, baseFlags, 0, 0, 50, park, hk, shared) != k0, W, "the density moves it");
+            Check(TrailPropRules.PlanKey(s, TrailRules.TrailCatTrack, baseFlags, 0, 0, 100, park, hk, shared) != k0, W, "the kind moves it");
+            Check(TrailPropRules.PlanKey(PkLine(401f, 40f), TrailRules.TrailGroomed, baseFlags, 0, 0, 100, park, hk, shared) != k0, W, "the shape moves it");
+            heights[3] += 1f;
+            Check(TrailPropRules.PlanKey(s, TrailRules.TrailGroomed, baseFlags, 0, 0, 100, park, TrailPropRules.HeightsHash(heights), shared) != k0,
+                  W, "a terrain edit under the spine moves it");
+            uint moved = SharedOf(new[] { s, others[0], TrailRules.Line(new float2(100f, 0f), new float2(100f, 310f), 30f) }, new[] { new float2(0f, -20f) });
+            Check(moved != shared, W, "a neighbor's edit moves the shared key");
+            Check(SharedOf(new[] { s, others[0], others[1] }, new[] { new float2(0f, -21f) }) != shared, W, "a lift station move moves the shared key");
+            Check(SharedOf(new[] { others[1], s, others[0] }, new[] { new float2(0f, -20f) }) == shared, W, "the shared key does not depend on the order");
+            Check(TrailPropRules.LineHash(new float4(0f, 0f, 10f, 10f)) != TrailPropRules.LineHash(new float4(0f, 0f, 10f, 11f)), W, "a lift line chord hashes its ends");
+
+            // 11 trails, the park switch on one of them; count the trails whose key moved
+            var map = new List<TrailShape>();
+            for (int i = 0; i < 11; i++)
+                map.Add(TrailRules.Line(new float2(i * 60f, 0f), new float2(i * 60f + 10f, 500f), 40f));
+            uint sh = SharedOf(map.ToArray(), new float2[0]);
+            int replans = 0;
+            for (int i = 0; i < 11; i++)
+            {
+                int before = baseFlags, after = i == 4 ? baseFlags | TrailRules.FlagPark : baseFlags;
+                uint a = TrailPropRules.PlanKey(map[i], TrailRules.TrailGroomed, before, 0, 0, 100, 0u, 0u, sh);
+                uint b = TrailPropRules.PlanKey(map[i], TrailRules.TrailGroomed, after, 0, 0, 100, 0u, 0u, sh);
+                replans += a != b ? 1 : 0;
+            }
+            Check(replans == 0, W, $"the park switch on one of 11 trails re-plans {replans} trail(s), want 0 (11 before the key)");
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            uint sink = 0;
+            for (int rep = 0; rep < 100; rep++)
+            {
+                uint shk = SharedOf(map.ToArray(), new float2[0]);
+                for (int i = 0; i < 11; i++)
+                    sink ^= TrailPropRules.PlanKey(map[i], TrailRules.TrailGroomed, baseFlags, 0, 0, 100, 0u, 0u, shk);
+            }
+            sw.Stop();
+            Console.WriteLine($"INFO  TB-PK18 the keys of 11 trails: {sw.Elapsed.TotalMilliseconds / 100.0:F4} ms per trail version (sink {sink & 1})");
+        }
+
+        // the placer's shared key (SkiRunPropSystem.SharedPlanKey) without bowls and lift lines: the summed surfaces and stations
+        private static uint SharedOf(TrailShape[] trails, float2[] stationTops)
+        {
+            unchecked
+            {
+                uint sum = 0u;
+                foreach (TrailShape t in trails)
+                    sum += TrailPropRules.ShapeHash(t, TrailRules.TrailGroomed);
+                foreach (float2 p in stationTops)
+                    sum += TrailPropRules.PointHash(p) * 7u;
+                return sum;
+            }
         }
 
         // a straight trail from (0, 0) down +y: the top is the first point

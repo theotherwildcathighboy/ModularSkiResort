@@ -3,8 +3,8 @@
 //   Snowfall comes from the climate, not from depth changes. The weather is a pure function of the date and repeats every game year
 //   (ClimateSystem.cs:607-654, 1.6.2f1), so the snowfall of any past hour at any elevation follows from that hour's climate sample. An hour
 //   snows at an elevation when SkiDayRules.IsSnowHour holds (precipitation >= 0.1, SnowSystem.cs:487, and the lapsed air at or below
-//   freezing). It adds precipitation x CmPerPrecipHour. Melt and drift do not subtract: the report counts what fell, as a resort's does.
-//   Nothing is saved: a load rebuilds every total from the date.
+//   freezing). It adds precipitation x CmPerPrecipHour, the map's as-fallen add (the snow the depth row settles). Melt and drift do not
+//   subtract: the report counts what fell, as a resort's does. Nothing is saved: a load rebuilds every total from the date.
 //   Windows: the last 24 game hours (current hour included), and the season from the first hour of the ski season's first month
 //   (SkiClimateCalendar.SeasonFirstMonth, the season-pass season) up to now, wrapping over the year start. No "7 days": a game day
 //   advances the calendar by a month (12 days a year), so seven days outlast any winter.
@@ -16,11 +16,14 @@ namespace SkiResortMod.Systems
 {
     public static class SnowReportRules
     {
-        /// <summary>Snow depth added by one game hour at precipitation 1, in cm: vanilla's add constant read off the kernel's C# call site
-        /// (SnowSystem.cs:455-481, 1.6.2f1): _AddMultiplier 1e-5 x _Timestep 0.2 per dispatch, one dispatch per 4 sim frames
-        /// (GetUpdateInterval :226-229, SnowSimSpeed 1), 10,922.7 frames per game hour, kSnowHeightScale 8 m. 1e-5 x 0.2 x 2,730.67 x
-        /// 800 cm = 4.37 cm. UNVERIFIED: the HLSL is compiled.</summary>
-        public const float CmPerPrecipHour = 4.37f;
+        /// <summary>The snow map's as-fallen add in m per game hour at precipitation 1: the field calibration the natural snow's settling and
+        /// the season sims use (Corwen's map reaches 7-8 m by February on about 12.5 precipitation hours; tests/TrailBatch SnowSettle,
+        /// NaturalBar, OpenTruth). The kernel's add form is compiled HLSL, so its C# call site alone (_AddMultiplier 1e-5 x _Timestep 0.2 per
+        /// dispatch, SnowSystem.cs:455-481, 1.6.2f1) does not give the rate: read literally it gives 4.37 cm, 14 times under the field.</summary>
+        public const float MapAddPerPrecipHourM = 0.6f;
+
+        /// <summary>Snow added by one game hour at precipitation 1, in cm (MapAddPerPrecipHourM).</summary>
+        public const float CmPerPrecipHour = MapAddPerPrecipHourM * 100f;
 
         public const int HoursInWindow = 24;   // "last 24 hours"
         public const int MonthsPerYear = 12;
@@ -89,6 +92,17 @@ namespace SkiResortMod.Systems
             if (fallenCm < 0)
                 return -1;
             return depthCm < 0 ? fallenCm : Math.Min(fallenCm, depthCm);
+        }
+
+        /// <summary>The season snowfall the report shows: what fell since the season began (<paramref name="fallenCm"/>), never less than the
+        /// depth on the ground at the same node now (<paramref name="depthCm"/>, settled). A summit that kept snow from before the season's first
+        /// month holds more than this season brought; the report then counts that pack in, so the season row never reads under the depth row.
+        /// -1 (unknown) fallen stays -1; an unknown depth (-1) keeps the fallen value.</summary>
+        public static int SeasonShownCm(int fallenCm, int depthCm)
+        {
+            if (fallenCm < 0)
+                return -1;
+            return depthCm < 0 ? fallenCm : Math.Max(fallenCm, depthCm);
         }
 
         /// <summary>A depth in m (0..8, the snow map) as whole cm. Negative or not finite gives -1.</summary>

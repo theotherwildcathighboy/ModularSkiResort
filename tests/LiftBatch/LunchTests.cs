@@ -7,7 +7,7 @@
 //        entity index.
 // - LU-4 Links: 200 m flat, the climb limit (a lodge above by more than 25 m is out, any lodge below is in), several stations per
 //        lodge and lodges per station, ineligible (depot, merged, unknown tier) and unknown-area lodges out, other areas out.
-// - LU-5 stays 30-50 game minutes; a party's stay is its key's (every member gets the same); end frames wrap-safe (AtOrAfter); walk frames.
+// - LU-5 stays 45-75 game minutes; a party's stay is its key's (every member gets the same); end frames wrap-safe (AtOrAfter); walk frames.
 // - LU-6 EndRoute: top -> ski off; base -> that line; station not usable -> another lift's line, none -> home; past the deadline ->
 //        home; not a day rider -> release. SkiOutPoint 15 m toward the lodge.
 // - LU-7 the party memo: holds for MemoFrames (= SkiPartyRules.CacheFrames), wrap-safe; a member joins only with MinJoinFrames left.
@@ -572,8 +572,8 @@ namespace LiftBatch
                 hi = math.max(hi, m);
             }
             s_Check(lo == SkiLunchRules.StayMinMinutes && hi == SkiLunchRules.StayMaxMinutes, W, "stays " + lo + "-" + hi);
-            s_Check(SkiLunchRules.StayFrames(30) == 5461u && SkiLunchRules.StayFrames(50) == 9102u, W, "stay frames " + SkiLunchRules.StayFrames(30) +
-                    " / " + SkiLunchRules.StayFrames(50));
+            s_Check(lo == 45 && hi == 75 && SkiLunchRules.StayFrames(45) == 8192u && SkiLunchRules.StayFrames(75) == 13653u, W, "stay frames " + SkiLunchRules.StayFrames(45) +
+                    " / " + SkiLunchRules.StayFrames(75));
             // a party draws by its key (version -1): every member gets the same stay
             int partyKey = 123456;
             int s0 = SkiLunchRules.StayMinutes(partyKey, -1, 7);

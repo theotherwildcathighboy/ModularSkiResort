@@ -96,10 +96,16 @@ namespace SkiResortMod.Systems
         public const int StateCount = 5;
         public const int EventCount = 12;
 
-        /// <summary>Simulation frames the loop gate must read Hold, with the census armed and the row known, before riders are unloaded
-        /// (about 11 game minutes; 4 s of wall time at speed 8). A flicker shorter than this does nothing. LiftLoopHold.GateOf reads Run while
-        /// the row is unknown (a load reads Run, then Hold), so the window starts only once the row is known.</summary>
+        /// <summary>Simulation frames a lift must stand without power before it counts as held for want of power (about 11 game minutes; 4 s
+        /// of wall time at speed 8): its line leaves, it bills the held share (LiftClosedRule.NoPowerHoldFrames), a top block downloads its
+        /// riders (HazardRules.TopBlockDownloadFrames). A flicker shorter than this does nothing.</summary>
         public const uint PowerDebounceFrames = 2048;
+
+        /// <summary>Simulation frames the loop gate must read Hold, with the census armed and the row known, before the riders on its chairs
+        /// are evacuated (PowerDebounce): one game hour, the hold window. A stopped chair keeps its riders seated through a short cut, as a
+        /// real lift does while the crew restarts it. LiftLoopHold.GateOf reads Run while the row is unknown (a load reads Run, then Hold),
+        /// so the window starts only once the row is known.</summary>
+        public const uint PowerReleaseFrames = HoldWindowFrames;
 
         /// <summary>Simulation frames a rider waits on a holding anchor for a chair of its station (one game hour, 10,923 frames). Then it
         /// is released at the anchor: the lift was bulldozed, or its redo takes long. A paused game never times out.</summary>
@@ -663,7 +669,7 @@ namespace SkiResortMod.Systems
         private byte m_Holding;   // 1 = a Hold episode is running since m_HoldSince
         private byte m_Fired;     // 1 = this episode already unloaded
 
-        /// <summary>True exactly once per Hold episode: when the gate has read Hold for PowerDebounceFrames with the census armed and the
+        /// <summary>True exactly once per Hold episode: when the gate has read Hold for PowerReleaseFrames with the census armed and the
         /// row known. Run, an unarmed census or an unknown row end the episode (a load reads Run first, then Hold: the window starts there).</summary>
         public bool Step(LoopGate gate, bool censusArmed, bool rowKnown, uint frame)
         {
@@ -679,7 +685,7 @@ namespace SkiResortMod.Systems
                 m_HoldSince = frame;
                 return false;
             }
-            if (m_Fired != 0 || SkiCustodyRules.FramesSince(m_HoldSince, frame) < SkiCustodyRules.PowerDebounceFrames)
+            if (m_Fired != 0 || SkiCustodyRules.FramesSince(m_HoldSince, frame) < SkiCustodyRules.PowerReleaseFrames)
                 return false;
             m_Fired = 1;
             return true;

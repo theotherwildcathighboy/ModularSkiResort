@@ -26,7 +26,7 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
 - Station gone, or `Delete all`: the vanilla release in that frame at the composed pose.
 - A lift bulldozed section by section with its station standing is a run of carrier removals. The riders are held, then released at the
   station when the window ends.
-- Power cut: `SkiCustodyRules.PowerDebounce` per lift. After the window, the chair riders of that lift are released.
+- Power cut: `SkiCustodyRules.PowerDebounce` per lift. After `PowerReleaseFrames` (one game hour) on a stopped chair, the chair riders of that lift are released.
 - Closed (no open run, or Close lift by the player): the lift runs until it is empty, then holds (`LiftLoopHold.ClosedForGate` in
   `ChairPinSystem` and `TramShuttleSystem`).
 - The lift day (`SkiRiderSystem.Day.cs`, `SkiLiftDayRules.cs`): the arrival intercept, the hidden walk, the corral, laps and the end of the

@@ -710,7 +710,16 @@ namespace SkiResortMod.Systems
         public static bool IsPending(bool isRunArea, bool converted, bool deleted, bool temp, bool trailEra = false) =>
             isRunArea && !converted && !deleted && !temp && !trailEra;
 
-        /// <summary>A pending old run is frozen (out of service: no score, no snow, no upkeep) until the player chooses. A cat track is NOT
+        /// <summary>The snow injection runs on an old run area unless the conversion shadowed it (its trails snow themselves). A frozen run
+        /// keeps its snow look while the card waits (<see cref="LookOnly"/>).</summary>
+        public static bool InjectsSnow(bool shadowed, bool frozen) => !shadowed;
+
+        /// <summary>A frozen run's injection is its look alone: the made snow on the map, its guns' plumes. It is not measured into an open
+        /// state, books no made-snow ledger and bills no upkeep (SkiSnowInjectionSystem.PisteUpkeep reads 0); the score skips it
+        /// (IsOutOfService). Without the look, a waiting run on deep natural snow shows only the faint winter decal.</summary>
+        public static bool LookOnly(bool shadowed, bool frozen) => !shadowed && frozen;
+
+        /// <summary>A pending old run is frozen (out of service: no score, no upkeep, its snow look only) until the player chooses. A cat track is NOT
         /// frozen: it would leave the lodge supply reach (LodgeSupplyRule.Reach reads only runs in service), so every
         /// lodge off the road that its cat track supplied would go without supply while the card waits. It keeps working as in 1.0.x: no
         /// snow injection either way (RunKindRules.HasSnowInjection), its reduced score weight and its upkeep as before the update.</summary>

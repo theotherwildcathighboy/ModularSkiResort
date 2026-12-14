@@ -1,8 +1,12 @@
 // Tests for the snow report's pure rules (SnowReportRules.cs, T200). Oracles are hand values (worked with a calculator), never a second run
 // of the code. Not testable headless: the climate samples, the snow-map read (SkiSnowInjectionSystem.TrySampleDepthM), the run outline
-// extremes (SkiSnowReportSystem) and CmPerPrecipHour itself (the T200 in-game check measures it).
+// extremes (SkiSnowReportSystem) and the map's add rate itself (the T200 in-game check measures it). SR-SIM ties the season row to a
+// raw-map simulation of the measured Corwen year: the season total never reads under the settled depth.
 
 using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using SkiResortMod.Systems;
 using static ResortBatch.Tolerance;
 
@@ -20,6 +24,8 @@ namespace ResortBatch
             SectionSums();
             SectionRounding();
             SectionNewShown();
+            SectionSeasonShown();
+            SectionRawMapSeason();
             s_Check = null;
         }
 
@@ -35,6 +41,103 @@ namespace ResortBatch
             Check(SnowReportRules.NewShownCm(5, -1) == 5, w, "depth unknown keeps what fell");
             Check(SnowReportRules.NewShownCm(-1, 40) == -1, w, "unknown snowfall stays unknown");
             Check(SnowReportRules.NewShownCm(0, 40) == 0, w, "no snowfall: 0");
+        }
+
+        /// <summary>The season row never reads under the depth row (a pack older than the season's first month).</summary>
+        private static void SectionSeasonShown()
+        {
+            const string w = "SR-SEASON";
+            Check(SnowReportRules.SeasonShownCm(750, 215) == 750, w, "750 cm fell, 215 cm settled on the ground: 750");
+            Check(SnowReportRules.SeasonShownCm(20, 215) == 215, w, "20 cm fell since the season began on a 215 cm old pack: 215");
+            Check(SnowReportRules.SeasonShownCm(0, 0) == 0, w, "nothing fell, bare ground: 0");
+            Check(SnowReportRules.SeasonShownCm(40, -1) == 40, w, "depth unknown keeps what fell");
+            Check(SnowReportRules.SeasonShownCm(-1, 100) == -1, w, "unknown snowfall stays unknown");
+            Check(Near(SnowReportRules.MapAddPerPrecipHourM, 0.6, 1e-6) && Near(SnowReportRules.CmPerPrecipHour, 60.0, 1e-4), w,
+                  "the season adds the map's own as-fallen rate (0.6 m per precipitation hour), not the kernel call site's 4.37 cm");
+        }
+
+        /// <summary>A raw-map simulation of the measured Corwen year (fixtures/climate/CorwenMeasuredClimate.csv, 290 m over the climate's base:
+        /// the start zone): the map adds MapAddPerPrecipHourM x precipitation in every hour SkiDayRules.IsSnowHour holds (the report's own rule),
+        /// melts by RunSnowRules.PackMeltM above freezing and saturates at 8 m; the depth row settles it as SkiSnowReportSystem.Settle does.
+        /// Every hour of the season (from October 1) the season total is at least the map's rise since the season began, and the season row
+        /// never reads under the depth row. INFO: the February numbers on both bases.</summary>
+        private static void SectionRawMapSeason()
+        {
+            const string w = "SR-SIM";
+            string path = Path.Combine("tests", "ResortBatch", "fixtures", "climate", "CorwenMeasuredClimate.csv");
+            if (!Check(File.Exists(path), w, "fixture missing: " + path))
+                return;
+            var temp = new List<float>();
+            var precip = new List<float>();
+            foreach (string line in File.ReadAllLines(path))
+            {
+                string[] c = line.Split(',');
+                if (c.Length < 4 || !float.TryParse(c[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float t))
+                    continue;
+                temp.Add(t);
+                precip.Add(float.Parse(c[3], CultureInfo.InvariantCulture));
+            }
+            if (!Check(temp.Count == 288, w, $"the Corwen year has 288 game hours ({temp.Count})"))
+                return;
+            float[] p = precip.ToArray(), a = temp.ToArray();
+            const float elevation = 290f, baseHeight = 0f, lapse = 0.01f, freezing = 0f;
+            int seasonStart = SnowReportRules.MonthStartHour(9, 12);   // October 1
+            RunSnowRules.PackParams melt = RunSnowRules.PackParams.Default;
+            float raw = 0f, rawAtStart = float.NaN, settled = float.NaN, rawRef = float.NaN;
+            int hours = 0, under = 0, shownUnder = 0, febHour = SnowReportRules.MonthStartHour(1, 12) + 23;
+            int peakNew = 0, peakNewRaw = 0;
+            float worstGap = 0f, febRaw = 0f, febSettled = 0f, febFallen = 0f, febOld = 0f;
+            // a year of spin-up, then the season from October 1 of the second year to the end of March of the third
+            int first = 288 + seasonStart, last = first + SnowReportRules.MonthStartHour(6, 12);
+            for (int g = 0; g < last; g++)
+            {
+                int h = g % 288;
+                if (g == first)
+                    rawAtStart = raw;   // the ground before the season's first hour
+                // the hour's add, as the report counts it (the hour's own sample), then the hour's melt in four steps
+                if (SkiDayRules.IsSnowHour(p[h], a[h], elevation, baseHeight, lapse, freezing) && p[h] > 0f)
+                    raw = Math.Min(RunSnowRules.SnowHeightScaleM, raw + SnowReportRules.MapAddPerPrecipHourM * p[h]);
+                for (int sub = 0; sub < 4; sub++)
+                {
+                    float air = a[h] + (a[(h + 1) % 288] - a[h]) * sub / 4f - lapse * (elevation - baseHeight);
+                    if (air > freezing)
+                        raw = Math.Max(0f, raw - RunSnowRules.PackMeltM(melt, raw, air, 0.25f));
+                }
+                settled = float.IsNaN(settled) ? RunSnowRules.SettleStartM(raw) : RunSnowRules.SettleStepM(settled, rawRef, raw, 1f);
+                rawRef = float.IsNaN(rawRef) ? raw : RunSnowRules.SettleRawRef(rawRef, raw);
+                if (g < first)
+                    continue;
+                int season = SnowReportRules.SeasonHours(h, seasonStart, 288);
+                hours++;
+                float fallenCm = SnowReportRules.SnowfallCm(p, a, h, season, elevation, baseHeight, lapse, freezing);
+                float gap = (raw - rawAtStart) * 100f - fallenCm;
+                worstGap = Math.Max(worstGap, gap);
+                if (gap > 0.5f)
+                    under++;
+                int depthCm = SnowReportRules.DepthCm(settled);
+                if (SnowReportRules.SeasonShownCm(SnowReportRules.WholeCm(fallenCm), depthCm) < depthCm)
+                    shownUnder++;
+                int newRaw = SnowReportRules.WholeCm(SnowReportRules.SnowfallCm(p, a, h, SnowReportRules.HoursInWindow, elevation, baseHeight, lapse, freezing));
+                peakNewRaw = Math.Max(peakNewRaw, newRaw);
+                peakNew = Math.Max(peakNew, SnowReportRules.NewShownCm(newRaw, depthCm));
+                if (h == febHour)
+                {
+                    febRaw = raw;
+                    febSettled = settled;
+                    febFallen = fallenCm;
+                    febOld = fallenCm * 4.37f / SnowReportRules.CmPerPrecipHour;
+                }
+            }
+            Check(hours > 100, w, $"{hours} season hours simulated");
+            Check(under == 0, w, $"{under} hour(s) the season total read under the map's rise since October 1 (worst {worstGap:F1} cm)");
+            Check(shownUnder == 0, w, $"{shownUnder} hour(s) the season row read under the depth row");
+            Check(SnowReportRules.SeasonShownCm(SnowReportRules.WholeCm(febFallen), SnowReportRules.DepthCm(febSettled)) >= SnowReportRules.DepthCm(febSettled) &&
+                  febFallen >= (febRaw - rawAtStart) * 100f - 0.5f, w,
+                  $"February: season {febFallen:F0} cm against a settled {febSettled * 100f:F0} cm (map {febRaw * 100f:F0} cm)");
+            Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                "INFO  SR-SIM Corwen +{0:0} m, end of February: map {1:F2} m (October 1: {2:F2} m), depth row {3:F2} m settled, season row {4:F2} m " +
+                "({5:F0} in); the kernel call site's 4.37 cm would read {6:F2} m; the 24-hour row peaks at {7} cm shown ({8} cm fell)", elevation, febRaw,
+                rawAtStart, febSettled, febFallen / 100f, febFallen / 2.54f, febOld / 100f, peakNew, peakNewRaw));
         }
 
         private static void SectionSeason()
@@ -70,11 +173,11 @@ namespace ResortBatch
         {
             const string w = "SR-2 hour";
             // Base height 0, lapse 0.01 °C per m (vanilla snowTemperatureHeightScale), freezing 0 °C.
-            Check(Near(SnowReportRules.HourSnowCm(1f, -5f, 1000f, 0f, 0.01f, 0f), 4.37, 1e-5), w, "precip 1, -15 °C: 4.37 cm");
+            Check(Near(SnowReportRules.HourSnowCm(1f, -5f, 1000f, 0f, 0.01f, 0f), 60.0, 1e-4), w, "precip 1, -15 °C: 60 cm");
             Check(SnowReportRules.HourSnowCm(0.05f, -5f, 1000f, 0f, 0.01f, 0f) == 0f, w, "precip 0.05 is under 0.1: no snow");
             Check(SnowReportRules.HourSnowCm(1f, 5f, 0f, 0f, 0.01f, 0f) == 0f, w, "5 °C at the base height: rain, no snow");
             // The same hour snows 600 m higher (5 - 6 = -1 °C): the elevation decides.
-            Check(Near(SnowReportRules.HourSnowCm(0.5f, 5f, 600f, 0f, 0.01f, 0f), 2.185, 1e-5), w, "5 °C ambient, 600 m: -1 °C, 0.5 x 4.37 cm");
+            Check(Near(SnowReportRules.HourSnowCm(0.5f, 5f, 600f, 0f, 0.01f, 0f), 30.0, 1e-4), w, "5 °C ambient, 600 m: -1 °C, 0.5 x 60 cm");
             Check(SnowReportRules.HourSnowCm(float.NaN, -5f, 0f, 0f, 0.01f, 0f) == 0f, w, "NaN precipitation: no snow");
         }
 
@@ -88,17 +191,17 @@ namespace ResortBatch
                 precip[h] = h < 24 ? 0.5f : 0f;
                 ambient[h] = -2f;
             }
-            // Hours 0..23 snow 0.5 each: 24 x 0.5 x 4.37 = 52.44 cm.
-            Check(Near(SnowReportRules.SnowfallCm(precip, ambient, 23, 24, 0f, 0f, 0.01f, 0f), 52.44, 1e-3), w, "24 h at hour 23 != 52.44");
-            // At hour 5 the window is hours 5..0 and 287..270: 6 x 0.5 x 4.37 = 13.11 cm.
-            Check(Near(SnowReportRules.SnowfallCm(precip, ambient, 5, 24, 0f, 0f, 0.01f, 0f), 13.11, 1e-3), w, "24 h at hour 5 != 13.11 (wrap)");
+            // Hours 0..23 snow 0.5 each: 24 x 0.5 x 60 = 720 cm.
+            Check(Near(SnowReportRules.SnowfallCm(precip, ambient, 23, 24, 0f, 0f, 0.01f, 0f), 720.0, 1e-2), w, "24 h at hour 23 != 720");
+            // At hour 5 the window is hours 5..0 and 287..270: 6 x 0.5 x 60 = 180 cm.
+            Check(Near(SnowReportRules.SnowfallCm(precip, ambient, 5, 24, 0f, 0f, 0.01f, 0f), 180.0, 1e-2), w, "24 h at hour 5 != 180 (wrap)");
             // A window longer than the year counts each hour once.
-            Check(Near(SnowReportRules.SnowfallCm(precip, ambient, 100, 1000, 0f, 0f, 0.01f, 0f), 52.44, 1e-3), w, "an over-long window != one year");
+            Check(Near(SnowReportRules.SnowfallCm(precip, ambient, 100, 1000, 0f, 0f, 0.01f, 0f), 720.0, 1e-2), w, "an over-long window != one year");
             // Too warm at 0 m with ambient +3 °C, snowing above 300 m: the summit gets it, the base does not.
             for (int h = 0; h < 288; h++)
                 ambient[h] = 3f;
             Check(SnowReportRules.SnowfallCm(precip, ambient, 23, 24, 100f, 0f, 0.01f, 0f) == 0f, w, "base at 100 m (+2 °C) != 0");
-            Check(Near(SnowReportRules.SnowfallCm(precip, ambient, 23, 24, 2000f, 0f, 0.01f, 0f), 52.44, 1e-3), w, "summit at 2,000 m != 52.44");
+            Check(Near(SnowReportRules.SnowfallCm(precip, ambient, 23, 24, 2000f, 0f, 0.01f, 0f), 720.0, 1e-2), w, "summit at 2,000 m != 720");
             Check(SnowReportRules.SnowfallCm(precip, ambient, 23, 24, float.NaN, 0f, 0.01f, 0f) == -1f, w, "NaN elevation != -1");
             Check(SnowReportRules.SnowfallCm(precip, new float[10], 23, 24, 0f, 0f, 0.01f, 0f) == -1f, w, "mismatched arrays != -1");
             Check(SnowReportRules.SnowfallCm(null, ambient, 23, 24, 0f, 0f, 0.01f, 0f) == -1f, w, "no samples != -1");

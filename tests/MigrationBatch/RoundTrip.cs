@@ -388,7 +388,44 @@ namespace MigrationBatch
                   !TrailConvertRules.IsPending(false, false, false, false), W + "6", "pending = a live run area without the mark");
             Check(!TrailConvertRules.IsPending(true, false, false, false, true), W + "6", "an area painted under the trail rules is never pending");
 
+            WaitingRunLook();
             RoundTripMoneyTests();
+        }
+
+        /// <summary>MB-LOOK: an old run that waits for the conversion choice (frozen) keeps its snow look: the injection runs on it for the
+        /// look alone (no measured open state, no made-snow ledger, no upkeep), the score and the bill skip it; a converted (shadowed) area
+        /// is never injected. Over the 1.0.5 save: every pending area injects look-only before the apply, none after it. The wiring is a
+        /// source scan (the ECS half runs in game: an old save in winter before the choice shows its groomed runs white).</summary>
+        private static void WaitingRunLook()
+        {
+            const string W = "MB-LOOK";
+            Check(TrailConvertRules.InjectsSnow(false, true) && TrailConvertRules.LookOnly(false, true), W, "a frozen run injects, look only");
+            Check(TrailConvertRules.InjectsSnow(false, false) && !TrailConvertRules.LookOnly(false, false), W, "a run in service injects in full");
+            Check(!TrailConvertRules.InjectsSnow(true, false) && !TrailConvertRules.LookOnly(true, false) && !TrailConvertRules.InjectsSnow(true, true),
+                  W, "a converted area is never injected (its trails snow themselves)");
+            SimSave s = NewSave();
+            s.Load11(out _, out _, out _);
+            int lookOnly = s.Pending.Count(id => TrailConvertRules.LookOnly(s.Get(id).Converted, true));
+            Check(s.Pending.Count == 4 && lookOnly == 4, W, $"a 1.0.5 save waiting for the choice: {lookOnly} of {s.Pending.Count} old runs keep their look");
+            s.Prepare();
+            s.Apply();
+            int injected = s.Ents.Count(e => !e.Deleted && e.Area && TrailConvertRules.InjectsSnow(e.Converted, false));
+            Check(injected == 0, W, $"after the apply no hidden area is injected ({injected})");
+
+            string dir = System.IO.Path.Combine(s_Root, "mod", "SkiResortMod", "Systems");
+            string inj = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "SkiSnowInjectionSystem.cs"));
+            Check(inj.Contains("if (!TrailConvertRules.InjectsSnow(shadowed, frozen))") && inj.Contains("bool lookOnly = TrailConvertRules.LookOnly(shadowed, frozen);") &&
+                  !inj.Contains("m_Trails.IsOutOfService(entities[i])"), W, "the injection reads InjectsSnow / LookOnly, not IsOutOfService");
+            Check(inj.Contains("if (!lookOnly)\n                    m_RunSnowInputs.Add(") || inj.Contains("if (!lookOnly)\r\n                    m_RunSnowInputs.Add("),
+                  W, "a look-only run gets no measured open state");
+            Check(inj.Contains("if (!lookOnly)\n                    m_LedgerRuns.Add(") || inj.Contains("if (!lookOnly)\r\n                    m_LedgerRuns.Add("),
+                  W, "a look-only run books no made-snow ledger");
+            Check(inj.Contains("m_Trails.IsFrozenArea(run))\n                return default;") || inj.Contains("m_Trails.IsFrozenArea(run))\r\n                return default;"),
+                  W, "PisteUpkeep reads 0 for a frozen run (the hub's cost rows and the bill)");
+            string upkeep = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "SkiRunUpkeepSystem.cs"));
+            string score = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "SkiResortAttractivenessSystem.cs"));
+            Check(upkeep.Contains("if (IsFrozen(row.Entity))") && score.Contains("if (m_Trails.IsOutOfService(entities[i]))"), W,
+                  "the bill and the score still skip a frozen run");
         }
 
         /// <summary>MB-R7..R9: the money of Review edits and Undo; the bulldozer guard; the trail-era mark; the stale rule's source check.</summary>

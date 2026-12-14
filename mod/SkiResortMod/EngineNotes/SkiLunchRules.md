@@ -17,7 +17,7 @@ through the interface compiled at the first lunch decision (about 0.5 ms). On `L
 - **timing**:
   - `IsTaker`: 775 permille of the custody day skiers (600 for the clock outside custody), stable per citizen or party and day. The share
     keeps the number of lunches a day at its measured level (LT-7).
-  - `HungryMinute`: a triangular draw 11:15-13:15, mode 12:15. `LastStartMinute` 13:45. `StayFrames`: 30-50 game minutes, shorter when late.
+  - `HungryMinute`: a triangular draw 11:15-13:15, mode 12:15. `LastStartMinute` 13:45. `StayFrames`: 45-75 game minutes, shorter when late.
     `MayLunch` is the day guard: the lunch and one ride end by the deadline. Once a day.
   - `HungryAt` / `LeadMinutes` start a lunch at the decision point nearest the hungry minute, not the first one after it (LT-1..LT-4). A
     lunch starts at most half the gap to the next decision point of the rider early.

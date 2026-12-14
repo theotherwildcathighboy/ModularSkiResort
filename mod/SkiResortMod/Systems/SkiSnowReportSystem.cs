@@ -188,8 +188,9 @@ namespace SkiResortMod.Systems
                 // never more new snow than the ground holds at the node now (rain on a cold night's snow, a green summit in October)
                 r.BaseNew24Cm = SnowReportRules.NewShownCm(Whole(SnowReportRules.HoursInWindow, hourKey, x.BaseM, baseH, lapse, freezing), r.BaseDepthCm);
                 r.SummitNew24Cm = SnowReportRules.NewShownCm(Whole(SnowReportRules.HoursInWindow, hourKey, x.SummitM, baseH, lapse, freezing), r.SummitDepthCm);
-                r.BaseSeasonCm = Whole(seasonHours, hourKey, x.BaseM, baseH, lapse, freezing);
-                r.SummitSeasonCm = Whole(seasonHours, hourKey, x.SummitM, baseH, lapse, freezing);
+                // never less than the ground holds at the node now (a pack older than the season's first month)
+                r.BaseSeasonCm = SnowReportRules.SeasonShownCm(Whole(seasonHours, hourKey, x.BaseM, baseH, lapse, freezing), r.BaseDepthCm);
+                r.SummitSeasonCm = SnowReportRules.SeasonShownCm(Whole(seasonHours, hourKey, x.SummitM, baseH, lapse, freezing), r.SummitDepthCm);
             }
             return r;
         }

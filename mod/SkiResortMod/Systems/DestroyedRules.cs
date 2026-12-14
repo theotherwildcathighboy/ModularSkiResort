@@ -5,8 +5,8 @@
 // Pure file (System + the pure LiftServedRule enum), linked into
 // tests/ResortBatch (DB-1..DB-6, and DB-SRC: every reader still calls its rule).
 //   Lift      ONE rule: a destroyed base or top station is a power cut (LiftPowerOf -> NoPower). The carriers stop at once (a ruin
-//             does not run until empty); riders on a chair take the power-cut release after SkiCustodyRules.PowerDebounceFrames
-//             (2,048 frames), under the line; line and holding riders take the Close lift reroute (IsClosedForRiders). The runs read
+//             does not run until empty); riders on a chair take the power-cut release after SkiCustodyRules.PowerReleaseFrames
+//             (one game hour), under the line; line and holding riders take the Close lift reroute (IsClosedForRiders). The runs read
 //             Unserved, the lamp goes off, the hub shows no power. Gate: LiftBatch LD-H-6. Lift damage must fire only
 //             at 05:00 on an empty lift, so that a slide never triggers the mid-line release on purpose.
 //   Lodge     a destroyed lodge is no lunch target, no seat host, no day rider's "lodge stands", a venue that is off for claims.
