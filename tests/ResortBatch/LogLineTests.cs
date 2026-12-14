@@ -1,6 +1,7 @@
 // LL-1..LL-9: SkiLogLine (mod/SkiResortMod/Systems/SkiLogLine.cs), the counter-line builders. Compact keeps the head verbatim and drops
 // the tail's zero clauses (labels move on, emptied groups go, clock times and quoted names never count); WithoutEntityIds is the compare
-// key of the catalog's ARMED line; WaitForNames gates the "Skiers [lifts]" line; NotArmedLine folds the main menu's NOT ARMED lines.
+// key of the catalog's ARMED line; WaitForNames gates the "Skiers [lifts]" line; NotArmedLine folds the main menu's NOT ARMED lines;
+// Changed keeps a paused sim from repeating the "Skiers:" summary (LL-9).
 
 using System;
 
@@ -16,6 +17,7 @@ namespace ResortBatch
             RealLines(check);
             Helpers(check);
             NotArmed(check);
+            Repeats(check);
         }
 
         private static string Compact(string head, string tail) => SkiResortMod.Systems.SkiLogLine.Compact(head, tail);
@@ -136,6 +138,22 @@ namespace ResortBatch
             {
                 SkiResortMod.Systems.SkiLogLine.ResetForTests();
             }
+        }
+
+        private static void Repeats(Func<bool, string, string, bool> check)
+        {
+            string last = null;
+            const string Run1 = "Skiers: 12 on the runs, 0 walking; started 40, laps 31, home 9, at frame 90112";
+            const string Run2 = "Skiers: 12 on the runs, 0 walking; started 41, laps 33, home 9, at frame 94208";
+            check(SkiResortMod.Systems.SkiLogLine.Changed(Run1, ref last) && last == Run1, "LL-9a", "the first line goes out");
+            check(!SkiResortMod.Systems.SkiLogLine.Changed(Run1, ref last), "LL-9b", "paused: the same numbers and frame, no repeat");
+            check(SkiResortMod.Systems.SkiLogLine.Changed(Run2, ref last) && last == Run2, "LL-9c", "the sim ran: a new frame goes out");
+            check(!SkiResortMod.Systems.SkiLogLine.Changed(null, ref last) && last == Run2, "LL-9d", "no line: nothing, the last one stays");
+            string sys = System.IO.File.ReadAllText(CatalogGuardTests.RepoFile("mod/SkiResortMod/Systems/SkiCarrierSystem.cs"));
+            check(sys.Contains("if (SkiLogLine.Changed(line, ref m_SummaryLast))") && sys.Contains("m_SummaryLast = null;"), "LL-9e",
+                  "the \"Skiers:\" summary goes through Changed and forgets its last line on load");
+            string gear = System.IO.File.ReadAllText(CatalogGuardTests.RepoFile("mod/SkiResortMod/Systems/SkiRiderGearSystem.cs"));
+            check(gear.Contains("m_Simulation.frameIndex == m_LastLedgerFrame"), "LL-9f", "the \"Riders [gear]\" ledger skips a paused repeat");
         }
     }
 }

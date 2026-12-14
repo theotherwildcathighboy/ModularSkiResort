@@ -45,3 +45,4 @@ riders in two cases:
 - Only runs and transfers from unfed lifts reach it (`OnlyFromUnfed`).
 
 An empty unfed lift is correct.
+The mod writes the line again only when the text changes. A different distance to the nearest lodge is not a change.

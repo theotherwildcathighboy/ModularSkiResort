@@ -3,6 +3,7 @@
 //     "; " list; it is zero when it carries digits and all of them are 0 (a clock time "hh:mm" and double-quoted names do not count).
 //     A kept item keeps its own zeros; its parenthesized lists are compacted the same way, an emptied "( )" goes. A dropped item's label
 //     ("boot walks: ...") moves to the next kept item of its ", " list. Text without digits always stays.
+//   * Changed: a periodic line goes out only when its text changed (a paused sim repeats it word for word).
 //   * NotArmedLine: on the main menu the tools write one folded line per menu visit instead of one line each.
 // The test hosts link this file (tests/ResortBatch LogLineTests).
 
@@ -86,6 +87,16 @@ namespace SkiResortMod.Systems
         }
 
         private static bool IsWordish(char c) => char.IsLetterOrDigit(c) || c == '.' || c == ':' || c == '_';
+
+        /// <summary>Whether a periodic counter line goes out: only when it differs from the last one written (it then becomes
+        /// <paramref name="last"/>). A paused sim keeps every count and the "at frame N" clause, so a repeat says nothing new.</summary>
+        public static bool Changed(string line, ref string last)
+        {
+            if (line == null || line == last)
+                return false;
+            last = line;
+            return true;
+        }
 
         public enum NamedLine : byte { Skip, Wait, Write }
 
