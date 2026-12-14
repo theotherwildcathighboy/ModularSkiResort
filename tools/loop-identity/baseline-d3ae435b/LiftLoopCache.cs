@@ -36,7 +36,7 @@
 // MathUtils.ClampLength (Curve.m_Length for lanes, exact pi*r for arcs), so sampling
 // never runs past a segment end.
 //
-// ROUND L1 (2026-10-03, implementer I-2; docs/research/hub-u2-spec.md §2.1, §5.4) — data only,
+// ROUND L1 (implementer I-2; docs/research/hub-u2-spec.md §2.1, §5.4) — data only,
 // the chaining / pairing / closing algorithm is unchanged:
 //   * Loop.m_BaseStation / m_TopStation: the two station ENTITIES of a closed loop, from the
 //     pairing indices (stations[baseStation] / [topStation], Build below). "Base" here is still
@@ -46,7 +46,7 @@
 //     lane segments of one owner (edge) — OD-7 (a) restart seeding in ChairPinSystem: a chair
 //     parked on its own section starts riding from where it stands when the lift closes again.
 //
-// CATALOG PHASE B (2026-10-11, docs/research/art/assets-2026-10/code-round-2/round-2-contract.md §5.1 and its
+// CATALOG PHASE B (docs/research/art/assets-2026-10/code-round-2/round-2-contract.md §5.1 and its
 // orchestrator addendum 1, lift group) — the chaining, the terminal classification and the arcs are unchanged:
 //   * CableLane.m_TypeIndex = the SkiCatalog.Lifts index of the lane owner's line prefab (ChairPinSystem harvests the
 //     lanes of Loop-mover types only). Loop.m_TypeIndex = the common type of its member lanes, else −1 with a build

@@ -2,14 +2,14 @@
 .SYNOPSIS
   Step 9 of docs/RELEASE-CHECKLIST.md section 8: the annotated tag vX.Y.Z on the built commit, pushed, and the GitHub release with the
   changelog entry as its notes. DRY RUN by default. A real run needs -Execute: agents pass it only on the owner's go for this release
-  (T314; there is no typed prompt).
+  (there is no typed prompt).
 
 .DESCRIPTION
   It refuses (exit 2, in the dry run too) unless ALL of these hold:
     - the tag vX.Y.Z does not exist, locally or on origin;
     - -Commit (default HEAD) IS the checked-out HEAD, and the tracked tree is clean;
     - the commit is on origin/main (the integration branch is merged and pushed first, step 9);
-    - ModVersion in PublishConfiguration.xml = X.Y.Z (the csproj derives AssemblyVersion / FileVersion X.Y.Z.0 from it, T255);
+    - ModVersion in PublishConfiguration.xml = X.Y.Z (the csproj derives AssemblyVersion / FileVersion X.Y.Z.0 from it);
     - release/CHANGELOG.md at the built commit has "## X.Y.Z (PDX version N, <date>)" or the pre-upload placeholder
       "## X.Y.Z (PDX version N, unreleased)". The date comes from -Date, else from origin/main's dated heading (the commit after the
       upload), else from the built commit, else today; a -Date that disagrees with a dated heading is refused. The GitHub release notes
@@ -63,7 +63,7 @@ function Invoke-Git { $ErrorActionPreference = 'Continue'; $o = & git -C $Repo @
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { Write-Host "release-tag: -Version must look like 1.0.2"; exit 2 }
 if ($Execute -and $SkipReleaseCheck) { Write-Host 'release-tag: refused: -SkipReleaseCheck never goes with -Execute'; exit 2 }
 
-# The downloaded pack that is version X.Y.Z (T314). While an overlay is laid over a pack, its own DLL is the backed-up original.
+# The downloaded pack that is version X.Y.Z. While an overlay is laid over a pack, its own DLL is the backed-up original.
 function Find-PublishedPack {
     $packs = Join-Path $env:USERPROFILE 'AppData\LocalLow\Colossal Order\Cities Skylines II\.cache\Mods\pdx_mods'
     $dirs = @(Get-ChildItem $packs -Directory -Filter '167215_*' -ErrorAction SilentlyContinue |
@@ -107,7 +107,7 @@ Gate 'on-origin-main' ($anc.code -eq 0) "$(if ($anc.code -eq 0) { 'the commit is
 # 4. version numbers
 $csproj = Get-Content (Join-Path $Repo 'mod\SkiResortMod\SkiResortMod.csproj') -Raw -Encoding UTF8
 $pub = Get-Content (Join-Path $Repo 'mod\SkiResortMod\Properties\PublishConfiguration.xml') -Raw -Encoding UTF8
-# T255: the csproj derives AssemblyVersion / FileVersion from ModVersion; release-check "version" reads them from the built DLL.
+# The csproj derives AssemblyVersion / FileVersion from ModVersion; release-check "version" reads them from the built DLL.
 $derived = $csproj.Contains('<AssemblyVersion>$(ModVersion).0</AssemblyVersion>') -and $csproj.Contains('<FileVersion>$(ModVersion).0</FileVersion>')
 $mv = if ($pub -match '<ModVersion\s+Value="([\d.]+)"') { $Matches[1] } else { '?' }
 Gate 'version' ($derived -and $mv -eq $Version) "ModVersion $mv (wanted $Version)$(if (-not $derived) { '; the csproj no longer derives AssemblyVersion / FileVersion from ModVersion (T255)' })"

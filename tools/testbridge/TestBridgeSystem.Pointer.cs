@@ -1,4 +1,4 @@
-// Op "pointer": a game-side cursor for measurements without window focus (T253, 2026-11-20).
+// Op "pointer": a game-side cursor for measurements without window focus.
 //
 // Without OS focus the game reads no mouse: InputManager.mouseOnScreen is false (it returns m_HasFocus, InputManager.cs:467-477),
 // and mouseOverUI keeps its last value, often true. Both flags change only on events: OnFocusChanged (InputManager.cs:1551-1555,

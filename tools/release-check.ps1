@@ -29,10 +29,10 @@
 #   surface     node tools\game-surface-check.js --require-decompile passes. The code, the prefabs, the vanilla references and the
 #               tested-version strings all match tools\game-surface.lock. The lock matches the decompile of the game it names
 #               (docs/PIPELINE.md section 7). In a git worktree the decompile beside the main checkout is used; -DecompileDir names another
-#   version     one release number (T255): the built SkiResortMod.dll carries AssemblyVersion and FileVersion = ModVersion in
+#   version     one release number: the built SkiResortMod.dll carries AssemblyVersion and FileVersion = ModVersion in
 #               Properties/PublishConfiguration.xml plus ".0" (1.0.3 and 1.0.3.0). The csproj derives both from ModVersion; old saves
 #               resolve our types through the [FormerlySerializedAs] self-aliases (tests/SaveBatch SL-A), so the version may move
-#   ci          CI is green on this commit (DECISIONS 664): the "ci.yml" run for the HEAD commit finished with success (gh, read-only; needs
+#   ci          CI is green on this commit: the "ci.yml" run for the HEAD commit finished with success (gh, read-only; needs
 #               the commit pushed and a clean tracked tree: a dirty tree builds code CI never saw). -SkipCi leaves the check out for an
 #               offline dry run. Never skip it for a real upload
 
@@ -109,7 +109,7 @@ $missingLayouts = @($repoLayouts | Where-Object { $deployedLayouts -notcontains 
 if ($repoLayouts.Count -gt 0 -and $missingLayouts.Count -eq 0) { Add-Result "layouts" "PASS" ("K45_WE\layouts\ holds the repo's {0} Write Everywhere layout(s)" -f $repoLayouts.Count) }
 else { Add-Result "layouts" "FAIL" ("K45_WE\layouts\ lacks {0} of the repo's {1} layout(s): {2}" -f $missingLayouts.Count, $repoLayouts.Count, ($missingLayouts -join ", ")) }
 
-# junction (T325): the junction blade and lift board layouts ship in WriteEverywhere\layouts, never in K45_WE\layouts
+# junction: the junction blade and lift board layouts ship in WriteEverywhere\layouts, never in K45_WE\layouts
 $repoJunction = @(Get-ChildItem -LiteralPath (Join-Path $root "assets\we\junction\K45_WE\layouts") -File | Where-Object { $_.Name -like "*.wedefault.xml" } | ForEach-Object { $_.Name })
 $jDir = Join-Path $DeployDir "WriteEverywhere\layouts"
 $deployedJunction = @()
@@ -248,7 +248,7 @@ try {
     Add-Result "surface" "FAIL" ("node tools\game-surface-check.js did not run: {0}" -f $_.Exception.Message)
 }
 
-# version (T255): the DLL's AssemblyVersion and FileVersion == ModVersion + ".0"
+# version: the DLL's AssemblyVersion and FileVersion == ModVersion + ".0"
 try {
     $pubText = [System.IO.File]::ReadAllText((Join-Path $root "mod\SkiResortMod\Properties\PublishConfiguration.xml"))
     $modVer = [regex]::Match($pubText, '<ModVersion\s+Value="([^"]+)"').Groups[1].Value

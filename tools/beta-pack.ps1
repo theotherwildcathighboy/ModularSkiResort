@@ -6,7 +6,7 @@
 .DESCRIPTION
   The zip holds files\ (the deploy folder without .pdb) and BETA-README.txt. Testers copy files\ over the subscribed pack folder
   (.cache\Mods\pdx_mods\167215_<n>), the way tools\pack-overlay.ps1 does here: the prefab ids then stay the published ones, so existing
-  saves still resolve (T228). A folder under Mods\ would give other ids.
+  saves still resolve. A folder under Mods\ would give other ids.
 
   Gates: tools\release-check.ps1 on the deploy folder must pass (without -Publish its ci check is skipped). -Publish also needs the
   DLL's build stamp to name HEAD, HEAD on origin, and a free tag. Agents use -Publish only on the owner's go.

@@ -770,7 +770,7 @@ namespace SkiResortMod.Systems
         internal Entity ShownSign => m_SelectedResort;
 
         /// <summary>The run the mouse is over in the hub's run list (Null = none). Validated.</summary>
-        internal Entity HoveredRun => m_HoveredRun != Entity.Null ? m_HoveredRun : m_WorldHoverRun;   // a hub row hover first, then the world hover (r112)
+        internal Entity HoveredRun => m_HoveredRun != Entity.Null ? m_HoveredRun : m_WorldHoverRun;   // a hub row hover first, then the world hover
 
         /// <summary>Log text only (event time): the area's name, or "Not linked" for Null.</summary>
         internal string AreaLabel(Entity sign) => AreaName(sign);

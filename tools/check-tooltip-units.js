@@ -3,7 +3,7 @@
 //
 // Why: the game's fraction formatter ("value / max unit") knows only some units. Any other unit prints its raw key:
 // "2658641.75 / 9000000 <area>" (the planner region, 2026-11) and "Scanning 93 / 100 <percentage>" (the planner scan,
-// T155, DECISIONS 650). Vanilla uses ProgressTooltip only with "power" and "volume" (decompile 1.6.4f1:
+// T155). Vanilla uses ProgressTooltip only with "power" and "volume" (decompile 1.6.4f1:
 // RaycastElectricityTooltipSystem.cs:148-160, RaycastWaterTooltipSystem.cs:115-127,
 // TempRenewableElectricityProductionTooltipSystem.cs:78-83, TempWaterPumpingTooltipSystem.cs:358-363), plus its
 // default "integer". For a percentage, an area or a length use an IntTooltip with that unit, as the game does.

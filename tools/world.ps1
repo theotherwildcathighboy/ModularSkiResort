@@ -1,4 +1,4 @@
-# world.ps1 - one switch for the two test worlds (DECISIONS 664, T228). Wraps dev-mode.ps1 + the ImportedData parking + pack-overlay.ps1.
+# world.ps1 - one switch for the two test worlds. Wraps dev-mode.ps1 + the ImportedData parking + pack-overlay.ps1.
 #
 # Why: the game files a placed object under name + hash. The pack's prefabs hash the platform id 167215, the Editor-imported prefabs in
 # ImportedData hash their asset guid. So a save works only in the world it was built in:

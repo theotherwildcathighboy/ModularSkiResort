@@ -1,5 +1,5 @@
 /*
- * tools/check-manifest-args.js - every generator manifest records the arguments that built it (preflight MANIFESTARGS, T256).
+ * tools/check-manifest-args.js - every generator manifest records the arguments that built it (preflight MANIFESTARGS).
  *
  *   node tools/check-manifest-args.js              check every tracked or new (not ignored) assets/import/**\/*.manifest.json
  *   node tools/check-manifest-args.js --shrink     drop baseline entries that now record args or are gone (never adds one)
@@ -7,14 +7,14 @@
  *
  * Why: the shipped fixed-grip stations (letter O) were built with --thin-rope (both) and --no-hosted-tower (base), and no manifest
  * said so. A rebuild without the flags differs (base 7,950 tris against the shipped 8,166), and the flags' help text called "off"
- * the shipped station. Only the derived fields rope_r_m and nose_train showed it (r4 tex FG audit, 2026-11-19).
+ * the shipped station. Only the derived fields rope_r_m and nose_train showed it (r4 tex FG audit).
  *
  * The rule: a manifest has a top-level "args": an object (vars(args)) or a non-empty array (argv). The manifests written before this
  * gate are listed in tools/manifest-args-baseline.json. That list only shrinks: a new manifest without "args" fails, a rebuilt one
  * that now records args must leave the list (--shrink). The "known_flags" map of the baseline records what is known about the
  * build flags of a listed manifest. assets/import/archive/ is history and is not checked.
  *
- * Generators that wrote manifests without "args" at the time of the gate: lift_terminal.py (fixed in T256), lift_tower.py (T256),
+ * Generators that wrote manifests without "args" at the time of the gate: lift_terminal.py (fixed in T256), lift_tower.py,
  * lift_head.py, lift_terminal_detach.py, cs2_signset.py, groomer.py, tram_saddle.py. Their next export fails here until the
  * manifest writes "args": vars(args).
  */

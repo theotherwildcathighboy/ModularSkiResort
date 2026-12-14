@@ -88,7 +88,7 @@ namespace SkiTestBridge
                 string op = (string)args["op"] ?? "status";
                 JObject result = Run(op, args);
                 result["ok"] = true;
-                // T339: an op that holds the main thread for a frame's worth shows up in a perf window; say which and how long
+                // An op that holds the main thread for a frame's worth shows up in a perf window; say which and how long
                 double opMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
                 if (opMs > SlowOpMs)
                 {

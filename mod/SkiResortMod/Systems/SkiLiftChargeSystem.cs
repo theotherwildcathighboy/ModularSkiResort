@@ -119,7 +119,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>An order-free signature of the closed pairs (IsLiftClosed): it moves when a season hold starts or ends. The attraction
-        /// system mixes it into its state poll, so a lift's summer value follows its hold (r152). Main thread.</summary>
+        /// system mixes it into its state poll, so a lift's summer value follows its hold. Main thread.</summary>
         internal int ClosedSignature
         {
             get

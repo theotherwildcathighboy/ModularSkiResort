@@ -1,13 +1,13 @@
 // Gate: the run prop placer's rules a text check can hold (lessons of the 2026-11-01 placer round).
 //  R1 consumers read the tag: plume and night light select SkiRunPropMember and never Secondary.
 //     The reason: a placed prop has no owner, and an old corner prop is gone after the load sweep. Only the sweep may name Secondary.
-//  R2 features only. The sliders are the Snowmaking and Lights features (DECISIONS 577), so nothing that decides snow or upkeep reads a
+//  R2 features only. The sliders are the Snowmaking and Lights features, so nothing that decides snow or upkeep reads a
 //     spacing itself.
 //     Runs read features through SkiRunPropSystem.FeaturesOf (the one place a spacing becomes a feature).
-//     A cat track's switch is read through CatTrackGunsOn. Off bills nothing (DECISIONS 563) and makes no new snow (568).
+//     A cat track's switch is read through CatTrackGunsOn. Off bills nothing and makes no new snow (568).
 //     Made snow stays until it melts (572).
-//     A cat track bills through one rule, SkiRunUpkeepRates.TrackUpkeep (T187): its plan area only while its guns can run AND its
-//     switch is on (the TrackBilledHa rule), and every TrackUpkeep call passes CatTrackGunsOn. Since T222 (DECISIONS 667 / 671) its
+//     A cat track bills through one rule, SkiRunUpkeepRates.TrackUpkeep: its plan area only while its guns can run AND its
+//     switch is on (the TrackBilledHa rule), and every TrackUpkeep call passes CatTrackGunsOn. Since T222 its
 //     snowmaking bills that area times the making share (TrackMadeSnow.MakingShare, read through CatTrackGunsMakingShare only while the
 //     guns can run), as a piste bills the texels its guns raise.
 //     The injection reads it twice, for a cat track only: in GetRunSnow, and where
@@ -20,18 +20,18 @@
 //     - They bill at the snowmaking rate.
 //     - They stay out of injection (the prefab is named only in the measure-only set).
 //     - The run rule estimates them: one RunSnowRules.EstimatedRunShare call for an unmeasured run and one for GetRunSnow,
-//       both with the pass's gun season once known (DECISIONS 571).
-//     T222 (DECISIONS 667 / 671): a track's made snow is one call of RunSnowRules.StepTrackPack in StepTrack, with the live pack
+//       both with the pass's gun season once known.
+//     A track's made snow is one call of RunSnowRules.StepTrackPack in StepTrack, with the live pack
 //     parameters and the known season (its switch for the guns, switch on for the reach). StepTrackPack melts each cell with PackMeltM
 //     and builds it with PackStep at the mean rate, the same pack step a run texel takes (PackRaiseTexelM). It sets GunReach (the
 //     bill gate, T220 r1d) and MakingShare (the bill). The old TrackGunShare / TrackColdShare / StepTrackMadeSnow / TrackGunReach
-//     rules are gone. After a load (T223) the first refresh has dt 0 and the gun state starts Unknown, so it follows the saved depth.
+//     rules are gone. After a load the first refresh has dt 0 and the gun state starts Unknown, so it follows the saved depth.
 //  R8 house style: Game mode only, ARMED line, one-shot catch, [cost] line, and the tag is added in one place.
 //  R9 run types: the count of run kind names per mod file only goes down (systems move to RunFeatures in R2).
 //     One exception: the shim file EntityRef.cs rose in R2 for SnowKind.
 //     SnowKind is the features-to-kind bridge of the kind-keyed snow code
 //     (102 -> 95 names overall. R3 billed upkeep by feature: 89. T222, DECISIONS 671: 74).
-//  R10 cat track lights bill (DECISIONS 579): every place that bills a cat track (the charge, its per-area split, the hub's rows) adds
+//  R10 cat track lights bill: every place that bills a cat track (the charge, its per-area split, the hub's rows) adds
 //     SkiRunUpkeepRates.TrackLitHa at the lights rate: TrackUpkeep holds it, and all three read TrackUpkeep through TrackUpkeepOf.
 //     It has the same season gate its guns use (CatTrackGunsCanRun).
 //     The charge's monthly rate includes it.
@@ -88,7 +88,7 @@ for (const f of ["SkiRunUpkeepSystem.cs", "SkiSnowInjectionSystem.cs", "RunSnowR
 const featuresBody = body(placer, "internal RunFeatures FeaturesOf(") || "";
 need(featuresBody.includes("SkiRunPropSettings") && featuresBody.split("RunFeatures.FromSpacings(").length === 3,
      "R2 FeaturesOf: must read SkiRunPropSettings and turn the spacings into features with RunFeatures.FromSpacings (with the kind defaults)");
-// The one exception: a cat track bills through SkiRunUpkeepRates.TrackUpkeep (T187), whose billed area needs the guns able to run AND
+// The one exception: a cat track bills through SkiRunUpkeepRates.TrackUpkeep, whose billed area needs the guns able to run AND
 // the switch on, and every TrackUpkeep call passes the cat track gun switch (CatTrackGunsOn). CatTrackGunsOn reads the gun value only.
 const rates = code(read(systems, "SkiRunBindingRules.cs"));
 const trackRule = body(rates, "public static RunUpkeep TrackUpkeep(") || "";
@@ -178,13 +178,13 @@ need(!/Names\.RunCatTrack/.test(injection), "R7 SkiSnowInjectionSystem.cs names 
        /PrefabLookup\.ResolveInto\([^;]*\bCatTrackMeasureNames, m_TrackMeasurePrefabs,[^;]*\);/.test(injection),
        `R7 SkiSnowInjectionSystem.cs: the cat track name must be in CatTrackMeasureNames alone, resolved into m_TrackMeasurePrefabs (found in ${arrays.join(", ") || "none"})`);
 }
-// One estimate rule for runs and cat tracks (DECISIONS 571). The table's unmeasured run and GetRunSnow's estimate (every cat track) both
+// One estimate rule for runs and cat tracks. The table's unmeasured run and GetRunSnow's estimate (every cat track) both
 // call RunSnowRules.EstimatedRunShare with this pass's gun season. The injection has no other estimate.
 const estimates = injection.split("RunSnowRules.EstimatedRunShare(").slice(1).map((p) => p.slice(0, p.indexOf(";")));
 need(estimates.length === 2 && estimates.every((e) => e.includes("m_GunSeasonKnown && m_PassGunSeason")),
      `R7 SkiSnowInjectionSystem.cs: ${estimates.length} RunSnowRules.EstimatedRunShare call(s), expected 2, each with m_GunSeasonKnown && m_PassGunSeason (one estimate rule for runs and cat tracks; no guns credited before the season is known)`);
 const stepTrack = body(injection, "private float StepTrack(") || "";
-// T222 (DECISIONS 667 / 671): one pack step for runs and tracks.
+// One pack step for runs and tracks.
 need(injection.split("RunSnowRules.StepTrackPack(").length === 2 && stepTrack.includes("RunSnowRules.StepTrackPack(ref made, RunSnowRules.PackParams.For(freezing, margin),") &&
      stepTrack.includes("bool inSeason = m_GunSeasonKnown && m_PassGunSeason;") &&
      stepTrack.includes("RunSnowRules.GunsMakeSnow(RunKind.CatTrack, inSeason, input.GunsOn)") &&
@@ -221,14 +221,14 @@ need(placer.includes("Props [cost] placer:"), "R8 no [cost] line");
 const tagged = fs.readdirSync(systems).filter((f) => f.endsWith(".cs") && code(read(systems, f)).includes("new SkiRunPropMember("));
 need(tagged.length === 1 && tagged[0] === "SkiRunPropSystem.Placer.cs", `R8 the tag is added in ${tagged.join(", ") || "no file"}, expected SkiRunPropSystem.Placer.cs alone`);
 
-// R9 run types (DECISIONS 576): the per-kind rules are wrappers over RunFeatures.
+// R9 run types: the per-kind rules are wrappers over RunFeatures.
 // A system that still names a kind (RunKind.X or a KindX constant) moves to features in R2, where its behavior changes.
 // Until then no file may name kinds more often than KIND_READS says, and a file not listed may not name one at all.
 // Lower a count when a file drops reads (the gate prints it). Never raise one.
 // KIND_READS_PRINT=1 prints the current counts.
 const KIND_READS = {
   "Systems/CatTrackGradeToolSystem.cs": 1,
-  "Systems/EntityRef.cs": 10,   // RunFeatures.FromKind (the shim) and SnowKind (features -> the kind the snow code takes, R2, DECISIONS 577)
+  "Systems/EntityRef.cs": 10,   // RunFeatures.FromKind (the shim) and SnowKind (features -> the kind the snow code takes, R2)
   "Systems/PisteMapRules.cs": 1,
   "Systems/QuickRunsToolSystem.cs": 5,
   "Systems/QuickRunsToolSystem.Scan.cs": 1,

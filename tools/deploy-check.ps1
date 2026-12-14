@@ -1,4 +1,4 @@
-# deploy-check.ps1 - READ-ONLY gate (T108, DECISIONS 336): is what the game runs what the repo says?
+# deploy-check.ps1 - READ-ONLY gate: is what the game runs what the repo says?
 # Deploys nothing, builds nothing, writes nothing. Run it before judging ANY field test. Origin: the 2026-10-19
 # evening test ran the 10-18 DLL against 10-19 prefabs (docs/research/field/2026-10-19-evening/analysis.md).
 #
@@ -245,7 +245,7 @@ try {
     Add-Result "commit" "UNKNOWN" "[git] $($_.Exception.Message)"
 }
 
-# 9 + 10 bridge: the deployed test bridge (tools\testbridge, dev only, deploys to <Mods>\SkiTestBridge) vs its sources. r49 (2026-12-09)
+# 9 + 10 bridge: the deployed test bridge (tools\testbridge, dev only, deploys to <Mods>\SkiTestBridge) vs its sources. r49
 # ran a bridge built before r48: the r48 ops `labels` and `denyNames` were missing and nobody noticed until the ops failed. The bridge has
 # source stamp since r55 (the last commit that changed a compiled source, SkiTestBridge.csproj SkiBridgeStamp). A bridge built before
 # r55 has none: then file times and git decide, as check 5 does for the mod (a compiled source newer than the deployed DLL, or a commit
@@ -268,7 +268,7 @@ if (-not (Test-Path $bridgeDll)) {
         $bexpect = (git -C $root rev-list -1 HEAD -- "tools/testbridge/*.cs" "tools/testbridge/SkiTestBridge.csproj" 2>$null)
         if ($bexpect) { $bexpect = $bexpect.Trim() }
     } catch { $bcommit = $null; $bexpect = $null }
-    # The source stamp (SkiTestBridge.csproj target SkiBridgeStamp, r55): "ski-bridge-src:<commit>[+]" in the DLL bytes (UTF-16).
+    # The source stamp (SkiTestBridge.csproj target SkiBridgeStamp): "ski-bridge-src:<commit>[+]" in the DLL bytes (UTF-16).
     $btags = @()
     $bbytes = [System.IO.File]::ReadAllBytes($bridgeDll)
     foreach ($skip in 0, 1) {

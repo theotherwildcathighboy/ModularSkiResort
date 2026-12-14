@@ -245,12 +245,12 @@ window.__probeTip=async(ms=2000)=>{
   return out;
 };
 
-// Round 2 (T224): UI clicks by DOM events, from r1e (bridge-r1e/data/scripts/dom2.js). No OS input, so no window focus and no mouse: the
+// Round 2: UI clicks by DOM events, from r1e (bridge-r1e/data/scripts/dom2.js). No OS input, so no window focus and no mouse: the
 // game may sit behind other windows. Same technique as the README's "dead corner" fix: mouseenter, mouseover, mousedown, mouseup, click
 // dispatched on the element (Gameface has no Element.click and no PointerEvent). tools/loadcheck.ps1 uses these three: __dload, __dsave,
 // __dexit. The coordinate helpers above (__load, __save, __exitToDesktop) stay for tests that need real input.
 // The pause menu opens from the Gear button of the top-right group ([class*=pause-menu-layout]). `pause-menu-toggle` is the ADVISOR button,
-// not the pause menu: clicking it opens the wrong panel (r1e, 2026-11-15).
+// not the pause menu: clicking it opens the wrong panel.
 window.__dclkEl = (el) => { const r = el.getBoundingClientRect(); const o = { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0 }; el.dispatchEvent(new MouseEvent("mouseenter", o)); el.dispatchEvent(new MouseEvent("mouseover", o)); el.dispatchEvent(new MouseEvent("mousedown", o)); el.dispatchEvent(new MouseEvent("mouseup", o)); el.dispatchEvent(new MouseEvent("click", o)); return true; };
 window.__dclk = (x, y) => { const el = document.elementFromPoint(x, y); if (!el) return "no element"; __dclkEl(el); return el.tagName + " " + (el.getAttribute("class") || ""); };
 window.__dfind = (t, minx = 0) => [...document.querySelectorAll("*")].filter(e => e.children.length === 0 && e.textContent.trim() === t && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().left >= minx);
@@ -283,7 +283,7 @@ window.__danswerLoad = () => __dmissing() ? "missing" : (__dhas("unsaved progres
 // "no save <name>" = the game does not list that file (T205: stage it with the game closed, see tools/loadcheck.ps1 -StageOnly),
 // "stuck ..." = after 30 s the warning or dialog was still there (nothing was loaded).
 // Polls every 300 ms and keeps answering dialogs until the bridge counts a new load (status.preloads): in a second load of a session the
-// missing-content warning came AFTER the discard dialog's Yes, the helper had returned, and nothing loaded (T1, 2026-12-03). No new load
+// missing-content warning came AFTER the discard dialog's Yes, the helper had returned, and nothing loaded (T1). No new load
 // within 60 s throws "LOAD DID NOT START". The reply means the load STARTED; whether the requested city is the one that loaded is checked
 // after it by testbridge/wait-ready.ps1 -Load -Expect <name> (testbridge/load-save.ps1 does both).
 window.__preloads = async () => { try { return JSON.parse(await __cmd({ op: "status" })).preloads; } catch (e) { return undefined; } };
@@ -315,7 +315,7 @@ window.__dload = async (name) => {
   if (!started && before !== undefined) throw new Error("LOAD DID NOT START: " + name + " after 60 s (discard " + discard + ", missing-content answered " + missing + "x) | " + log.join(" | "));
   return "loading " + name + " yes " + discard + " missing " + missing + " started " + (started ? 1 : "unknown") + " | " + log.join(" | ");
 };
-// A vanilla save from before some unlocks queues dozens of "New Signature Building Available" panels after the load (45 in Royston, 2026-11-16).
+// A vanilla save from before some unlocks queues dozens of "New Signature Building Available" panels after the load (45 in Royston).
 // Each one pauses the simulation (TimeUISystem forced pause) until its OK is pressed, and only the React onClick prop dismisses it (DOM mouse
 // events and real clicks did nothing). Presses OK until none is left; replies the count. tools/loadcheck.ps1 calls it after every load.
 window.__dclearPopups = async () => {
@@ -348,7 +348,7 @@ window.__dbinding = (group, name) => new Promise(res => {
 });
 // Saves under a NEW name to the Local target (saveTarget is restored afterward). Replies "saved <name> resume <0|1> target <previous> | ...".
 // The name goes to the game with the panel's own trigger (menu.saveGame), not through the text field: the panel keeps the name in React
-// state, and a value set on the DOM input did not always reach it, so the save came out under the default (city) name (2026-12-03).
+// state, and a value set on the DOM input did not always reach it, so the save came out under the default (city) name.
 // The trigger needs the open save panel (it holds the preview texture; without it the game throws, README), so the panel opens first.
 // "saved" is replied only when the game's menu.lastSaveName reads the name (it updates after the file is written).
 // Stops without clicking when an overwrite "Yes" shows (an existing name), same rule as __save.

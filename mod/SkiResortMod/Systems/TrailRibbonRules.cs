@@ -141,7 +141,7 @@ namespace SkiResortMod.Systems
         public const float JoinInsetTaperM = 8f;         // the wall inset grows from 0 at a joined end over this
         public const float JoinWinM = 0.02f;             // a winning end rises this far over the neighbor's top in its corridor
         public const float JoinYieldLiftM = 0.04f;       // a yielding end sinks to this in the neighbor's corridor (under its edge lift)
-        // ---- unjoined ends (r110): the last EndFrayM dissolve into patches like thin snow (no round blob)
+        // ---- unjoined ends: the last EndFrayM dissolve into patches like thin snow (no round blob)
         public const float EndFrayM = 9f, EndFrayCoverMin = 0.3f, EndFrayNoiseScale = 2f;
         // ---- the skirt: an apron out and down, lit like the top
         public const float SkirtOutM = 1.0f;           // a 19 degree shoulder; under half a meter the fold reads as a curb
@@ -480,7 +480,7 @@ namespace SkiResortMod.Systems
         public static float IceNoise(float atM, float offM, uint seed) => TurnedNoise(atM, offM, -StateNoiseTurnRad, seed ^ 0x1CE5u);
 
         /// <summary>The thin-snow noise read on a lattice turned <paramref name="turnRad"/> against (along, across): the stretch above is
-        /// applied first, so a patch is long along the fall line but its sides follow no lattice row (r144).</summary>
+        /// applied first, so a patch is long along the fall line but its sides follow no lattice row.</summary>
         public static float TurnedNoise(float aM, float bM, float turnRad, uint seed)
         {
             math.sincos(turnRad, out float sn, out float cs);
@@ -1945,7 +1945,7 @@ namespace SkiResortMod.Systems
                 for (int x = 0; x < size; x++)
                 {
                     float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
-                    float pass = 1f + PassOf(u * TileM);   // two passes across the tile, soft steps and an overlap seam (r124)
+                    float pass = 1f + PassOf(u * TileM);   // two passes across the tile, soft steps and an overlap seam
                     float groove = 0.5f + 0.5f * math.sin(u * grooves * 2f * math.PI);
                     float g = 1f - 0.03f * (1f - groove);
                     float n = 1f + 0.01f * (math.sin(v * 2f * math.PI * 3f + u * 2f * math.PI) + math.sin(v * 2f * math.PI * 7f));   // whole cycles: tiles

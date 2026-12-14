@@ -7,8 +7,8 @@
 //           (wave 4, T317 tests): n DAY riders into that one lift's line, never ride-on: each walker or spawned resident is claimed (Leisure
 //           TravelPurpose, Target = the nearest lodge of ours, a Leisure component aimed at it ending in `hours` game hours when the citizen
 //           has none), then SkiRiderSystem.DevSeatDayInLine takes it in as the arrival intercept takes a day skier. They ride up, ski or
-//           transfer at the top (T317), and lap: a transfer test no longer depends on where the city's skiers go.
-//   groupline {lift | i (as dayline), n (3) families, minSize (3) members, at, radius (800), hours (6)} (T335): n walking families (a
+//           transfer at the top, and lap: a transfer test no longer depends on where the city's skiers go.
+//   groupline {lift | i (as dayline), n (3) families, minSize (3) members, at, radius (800), hours (6)}: n walking families (a
 //           group leader with at least minSize - 1 resident followers, nearest `at` first) into that lift's line as parties: each member is
 //           claimed as dayline claims a rider, then SkiRiderSystem.DevSeatPartyInLine dissolves the group and seats every member at once.
 //   parties {on (true)}: SkiRiderSystem.DevParties: off = the arrival intercept passes families over as before T335 (the A/B baseline).
@@ -21,11 +21,11 @@
 //   release releases every rider of ours through SkiRiderSystem.Release.
 //   hold    {on (true)}: SkiRiderSystem.DevHold: the loop with the most chair riders reads as held (no power or closed) in its PowerPass;
 //           the riders are released after the power debounce. on:false clears it.
-//   lunch   {mode (0)}: SkiRiderSystem.DevLunch (1.1 T351a): 0 = the lunch break follows its Option, 1 = forced on, 2 = forced off (kept
+//   lunch   {mode (0)}: SkiRiderSystem.DevLunch: 0 = the lunch break follows its Option, 1 = forced on, 2 = forced off (kept
 //           for the session). Replies the lunch read.
 //   lunchread SkiRiderSystem.DevLunchRead: the switch, the counters, the memos, the ends due, and per lodge its links, our lunchers, the
 //           present ones, lunches today and the seats the lunch job read.
-//   lunchseats (r102): SkiRiderSystem.DevLunchSeats: per lodge its deck seats, props, seats a town visitor can reach, our lunchers
+//   lunchseats: SkiRiderSystem.DevLunchSeats: per lodge its deck seats, props, seats a town visitor can reach, our lunchers
 //           seated now (drawn / notDrawn by the renderer) / inside now / walking in, seats held for families, lunches today,
 //           maxDrawnGapM (a drawn luncher's InterpolatedTransform vs its seat), anchorGapM / anchorBoundsGapM (the kind-7 anchor's
 //           InterpolatedTransform and culling bounds center vs its Transform), maxStaleSeatM + seatsGone (live prop pose vs the cached
@@ -118,17 +118,17 @@ namespace SkiTestBridge
                         return new JObject { ["holdBase"] = EntityId(b), ["frame"] = m_Simulation.frameIndex };
                     }
                 case "lunch":
-                    // 1.1 T351a: the lunch break seam: mode 0 follows the Option, 1 forces it on, 2 off (kept for the session); returns lunchread
+                    // The lunch break seam: mode 0 follows the Option, 1 forces it on, 2 off (kept for the session); returns lunchread
                     return new JObject { ["lunch"] = JObject.Parse((string)RiderCall("DevLunch", (int?)args["mode"] ?? 0)), ["frame"] = m_Simulation.frameIndex };
                 case "lunchthrow":
                     // 1.1 T351a (critique H2): the throw seam at a named lunch site; the lunch break must turn off and custody stay on
                     return new JObject { ["lunch"] = JObject.Parse((string)RiderCall("DevLunchThrow", (string)args["site"] ?? "")), ["frame"] = m_Simulation.frameIndex };
                 case "lunchseats":
-                    // r102: the visible deck lunch per lodge (seats, seated, inside, walking in) and the deck counters (DevLunchSeats)
+                    // The visible deck lunch per lodge (seats, seated, inside, walking in) and the deck counters (DevLunchSeats)
                     return new JObject { ["lunchSeats"] = JObject.Parse((string)RiderCall("DevLunchSeats")), ["frame"] = m_Simulation.frameIndex };
                 case "lunchlinks": return RiderLunchLinks();   // every station's lunch links with their meters (TestBridgeSystem.LunchLinks.cs)
                 case "lunchread":
-                    // 1.1 T351a: the lunch state: links, per lodge seats / ours / present / lunches today, the counters (DevLunchRead)
+                    // The lunch state: links, per lodge seats / ours / present / lunches today, the counters (DevLunchRead)
                     return new JObject { ["lunch"] = JObject.Parse((string)RiderCall("DevLunchRead")), ["frame"] = m_Simulation.frameIndex };
                 case "day":
                     // 1.1 L2: per base station its service (Open / Closing / Closed) and the day counts (line, carriers, on the way)
@@ -216,7 +216,7 @@ namespace SkiTestBridge
                 ["ms"] = watch.ElapsedMilliseconds, ["frame"] = now };
         }
 
-        /// <summary>rider groupline (header, T335): n walking families into one base station's line as parties.</summary>
+        /// <summary>rider groupline (header): n walking families into one base station's line as parties.</summary>
         private JObject RiderGroupLine(JObject args)
         {
             int n = (int?)args["n"] ?? 3;

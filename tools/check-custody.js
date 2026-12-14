@@ -13,11 +13,11 @@
 // Rule LANEBOUND (r8 perf): a NearestOnCubic call (a curve walk, ~80 curve points) has SkiCustodyRules.LowerBoundXZ on its line or the
 // 3 lines above (skip a lane whose bound already loses), or carries "// LANEBOUND-OK: <reason>". The release pick walked ~1,000 base-ring
 // lanes per release without it: the ~7 ms and ~28 ms skier spikes (WAVE1-MERGE 5.11).
-// Rule GROUPCUT (T335): see checkGroupCut below.
-// Rule LUNCHWRITE (1.1 T351a, T351-DESIGN section 5.1): SkiDayLunchShareSystem is the only writer of our lodges' LocationVisitor buffers.
+// Rule GROUPCUT: see checkGroupCut below.
+// Rule LUNCHWRITE (T351-DESIGN section 5.1): SkiDayLunchShareSystem is the only writer of our lodges' LocationVisitor buffers.
 // Anywhere else (mod and bridge) a writable LocationVisitor lookup, type handle or buffer, or a new entry, is a finding. A second writer
 // would race the lunch job (its own handle) and would break the one rule per entry (a mod-made entry is removed by the mod).
-// Rule HAZARDCUSTODY (1.1 T354a, T354-DESIGN section 8): the mountain hazard files (Hazard*.cs, SkiHazardSystem*.cs, SkiTrailHazard.cs,
+// Rule HAZARDCUSTODY (T354-DESIGN section 8): the mountain hazard files (Hazard*.cs, SkiHazardSystem*.cs, SkiTrailHazard.cs,
 // AvalancheRules.cs, PatrolCoverageRules.cs) call no custody API: no Release*/Board*/Seat* call, no CurrentVehicle write, no
 // AddComponent<Deleted> or DestroyEntity. A hazard closure is entry-only and reaches riders only through TrailRunSource Open and
 // IsLiftClosedForRiders (the Close lift path the custody core already owns).
@@ -126,7 +126,7 @@ function checkSeat(file, text) {
   return out;
 }
 
-// Rule GROUPCUT (T335, families ride: docs/research/1.1/T335-PLAN.md section 4.1 and risks 1-2): custody takes a family by dissolving its
+// Rule GROUPCUT (families ride: docs/research/1.1/T335-PLAN.md section 4.1 and risks 1-2): custody takes a family by dissolving its
 // vanilla walking group first, all or nothing, and only SkiRiderSystem.DissolveGroup writes vanilla group state. A write of GroupMember /
 // GroupCreature (RemoveComponent / AddComponent / AddBuffer of either, a `new GroupMember(` or `new GroupCreature(` value, a writable
 // `GetBuffer<GroupCreature>(x)` with one argument) outside a method named DissolveGroup is a finding. DissolveGroup clears the leader
@@ -370,7 +370,7 @@ if (process.argv.includes("--self-test")) {
     ["private bool TakeParty(Entity leader)\n{\n    if (DissolveGroup(leader, m_GroupMembers) != DissolveRefusal.None) return false;\n    foreach (Entity m in m_GroupMembers) { if (CanSeat(m)) Board(r, carrier, float3.zero, ActivityType.Standing); }\n}", 0],
     ["private static bool InGroup(EntityManager em, Entity c)\n{\n    return em.HasBuffer<GroupCreature>(c) && em.GetBuffer<GroupCreature>(c, true).Length > 0;\n}", 0],
     ["private void Reset(Entity leader)\n{\n    em.GetBuffer<GroupCreature>(leader).Clear();\n}", 1],
-    // r75: CutFromGroups only removes (GroupMember off, the leader's entry out), never adds and never removes the buffer
+    // CutFromGroups only removes (GroupMember off, the leader's entry out), never adds and never removes the buffer
     ["internal int CutFromGroups(List<GroupCut> cuts)\n{\n    em.RemoveComponent<GroupMember>(f);\n    DynamicBuffer<GroupCreature> g = em.GetBuffer<GroupCreature>(c.Leader);\n}", 0],
     ["internal int CutFromGroups(List<GroupCut> cuts)\n{\n    em.AddComponentData(c.Follower, new GroupMember(c.Leader));\n}", 1],
     ["internal int CutFromGroups(List<GroupCut> cuts)\n{\n    em.RemoveComponent<GroupCreature>(c.Leader);\n}", 1],

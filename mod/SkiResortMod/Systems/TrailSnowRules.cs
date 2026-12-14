@@ -64,7 +64,7 @@ namespace SkiResortMod.Systems
         public float MakingAreaM2, ColdAreaM2, IcyShare, BareShare;
         public int LookVersion;        // ++ when the ribbon would draw something else (depth quantum, ice, bare, groom, melt step)
         public float Warmth = float.NaN;   // runtime only: the air above freezing (C), area weighted, smoothed (TrailSnowRules.WarmthTauHours)
-        public float OpenHeldHours;        // runtime only (r125): game hours a closed trail has held the open bar (TrailSnowRules.GatedState)
+        public float OpenHeldHours;        // runtime only: game hours a closed trail has held the open bar (TrailSnowRules.GatedState)
         public float ThinBandDepthM = float.NaN;   // runtime only: the mean depth of the thinnest arc band (the melt look reads it)
         public float UnknownHours;         // runtime only: game hours a new trail has waited in Unknown for its first natural read
 

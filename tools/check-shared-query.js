@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Gate SHAREDQUERY (r76, field test r74 "609 regression": the merge overlay armed and scanned 0 buildings).
+// Gate SHAREDQUERY (field test r74 "609 regression": the merge overlay armed and scanned 0 buildings).
 //
 // The trap: GetEntityQuery returns the system's EXISTING query when a second description has the same component set
 // (SystemState.GetEntityQueryInternal, Unity.Entities.dll: it loops the system's EntityQueries and returns the first CompareQuery match).

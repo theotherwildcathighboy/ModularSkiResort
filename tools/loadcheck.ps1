@@ -5,11 +5,11 @@
 
 .DESCRIPTION
   Needs a running game with the test bridge READY (--developerMode --uiDeveloperMode, live reload off). It never builds, deploys or
-  starts the game. The world (DECISIONS 664, T228): the check runs in PLAYER, the published pack with the candidate build laid over
+  starts the game. The world: the check runs in PLAYER, the published pack with the candidate build laid over
   it (tools/world.ps1 -World Player -Build dev [-Cok]), ImportedData parked, playset "MSR Base Test". The script asks
   `world.ps1 -World Status -Json` first and stops (exit 2) in any other world; -AnyWorld runs anyway, with the world gate off (the
   result is then no release evidence). A save made on the pack alone resolves its prefabs through the pack; a dev-made save (Editor
-  ImportedData ids) shows as "Unknown prefab ID" lines and placeholder boxes. Gate 2 (T228) FAILs part (a) on any such line naming a
+  ImportedData ids) shows as "Unknown prefab ID" lines and placeholder boxes. Gate 2 FAILs part (a) on any such line naming a
   Ski prefab after the load click (lines before it come from the Load Game list: environment), and on a second copy of our prefabs beside the pack ("Duplicate prefab ID" naming Ski with an asset other than the pack's
   own .cok). The pack's own duplicate lines (about 160 per start, asset = pdx_mods/167215_N/ModularSkiResort.cok) are info.
 
@@ -67,7 +67,7 @@
 
 .PARAMETER StageOnly
   Copy the baseline save into the Saves folder with a fresh .cid and exit. Run it with the game closed, before the launch, so the game
-  lists the copy (T205). Needs no game, no bridge and no node.
+  lists the copy. Needs no game, no bridge and no node.
 
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File tools\loadcheck.ps1
@@ -133,14 +133,14 @@ function Invoke-Page([string]$expression, [int]$timeoutSec = 60) {
 }
 
 function Show-Game {
-    # T224: the load, the save and the quit are DOM mouse events on the page (helpers.js __dload / __dsave / __dexit), not OS input, so the
+    # The load, the save and the quit are DOM mouse events on the page (helpers.js __dload / __dsave / __dexit), not OS input, so the
     # game window needs no focus and the script never takes the mouse. This only reports the focus state (the old script forced the window
     # to the front with SetForegroundWindow, which fought the owner's own windows).
     $st = Invoke-Bridge @{ op = 'status' }
     Write-Output "  focus: $($st.focused) (DOM clicks, focus not needed)"
 }
 
-# T205: the game lists a save by its .cid (32 hex characters, the asset id) beside the .cok. A copy made without one was never listed,
+# The game lists a save by its .cid (32 hex characters, the asset id) beside the .cok. A copy made without one was never listed,
 # even after a restart, and a copy WITH the original's .cid would duplicate its asset id. So a staged copy gets its own fresh id.
 # Observed 2026-11-16: with a fresh .cid the ashflat copy listed (its original is not in Saves); the light copy did NOT, while the byte-identical
 # lightvale1.cok sat in Saves. So a duplicate of a listed save stays hidden (hypothesis: the embedded save id; the AssetDatabase source is not in
@@ -321,7 +321,7 @@ function Get-NewerPersistedTypes([string]$stem) {
     $changelog = Join-Path $Repo 'release\CHANGELOG.md'
     $typeOf = @{}
     foreach ($m in [regex]::Matches([IO.File]::ReadAllText($layoutsCs), 'new Layout\("(\w+)", "(\w+)"')) { $typeOf[$m.Groups[2].Value] = $m.Groups[1].Value }
-    # Released entries only ("## 1.0.3 (PDX version 4, 2026-11-19)"): the template has no PDX version, and a prepared entry
+    # Released entries only ("## 1.0.3 (PDX version 4)"): the template has no PDX version, and a prepared entry
     # ("## 1.0.4 (PDX version 5, unreleased)", the form sync-listing.js reads) is not released yet.
     $entries = @()
     $current = $null
@@ -362,7 +362,7 @@ if (-not (Get-Process Cities2 -ErrorAction SilentlyContinue)) {
     Stop-Check 2 'Cities2 is not running. Start it in the Player world with the bridge, --developerMode --uiDeveloperMode (tools/world.ps1 -World Player -Build dev -Cok; release/saves-by-release/README.md).'
 }
 
-# World gate (DECISIONS 664): the check is evidence only in a clean PLAYER world.
+# World gate: the check is evidence only in a clean PLAYER world.
 $worldScript = Join-Path $PSScriptRoot 'world.ps1'
 $world = $null
 try { $world = (& powershell -NoProfile -ExecutionPolicy Bypass -File $worldScript -World Status -Json) -join '' | ConvertFrom-Json } catch { }
@@ -433,7 +433,7 @@ try {
     $a = $report.parts.a
     $aPass = [bool]$a.pass
     $aDetail = "$($a.gatedHits) gated log hit(s), $($report.logs.gameErrorsOurs) game error(s) naming SkiResortMod"
-    # Gate 2 (T228) and the duplicate classification, from the bridge's exact counts (logs.prefabIds). An older deployed bridge has no such
+    # Gate 2 and the duplicate classification, from the bridge's exact counts (logs.prefabIds). An older deployed bridge has no such
     # field: then the capped hit list is read instead (a lower bound, said so).
     $ids = $report.logs.prefabIds
     $idSource = 'bridge counts'
@@ -576,7 +576,7 @@ try {
     $exitCode = 3
 } finally {
     # -NoLoad: the city that was open keeps the state it was found in. After a load, the found state belonged to the world before it (the main
-    # menu's), so the loaded city stays OFF: forcing it on wrote a stray autosave (2026-11-14, twice).
+    # menu's), so the loaded city stays OFF: forcing it on wrote a stray autosave (twice).
     try {
         $restore = if ($NoLoad) { $autosave } else { $false }
         Invoke-Bridge @{ op = 'autosave'; on = $restore } | Out-Null

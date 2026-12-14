@@ -1,4 +1,4 @@
-# pack-overlay.ps1 - lay a candidate build over the PUBLISHED pack folder, and put the pack back (T198, DECISIONS 664).
+# pack-overlay.ps1 - lay a candidate build over the PUBLISHED pack folder, and put the pack back.
 #
 # Why: a save made on the published pack resolves its prefab ids through the pack (platform id 167215), so an old-save or Player test must run
 # the pack folder itself (.cache\Mods\pdx_mods\167215_<n>) with the build under test laid over it. tools\world.ps1 -World Player calls this
@@ -47,7 +47,7 @@ function Get-PackDir {
 }
 
 # "1.0.1" for pack folder 167215_2: the launcher's cache lists userModVersion per installed version. That cache lags a download until
-# the game starts (2026-12-03), so then the pack's own DLL says it (FileVersion 1.0.5.0 -> 1.0.5): the backed-up original while an
+# the game starts, so then the pack's own DLL says it (FileVersion 1.0.5.0 -> 1.0.5): the backed-up original while an
 # overlay has replaced it. "v<n>" when neither answers.
 function Get-PackVersion([string]$packName) {
     $num = ($packName -split '_')[1]

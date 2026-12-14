@@ -15,7 +15,7 @@
 //   off     unsubscribes, RemoveUserImageData(texture), destroys it.
 // Engine surface: Colossal.UI (UIManager, UserImagesManager) and cohtml.Net (ResourceResponse.UserImageData). The bridge already
 // references both; tools/game-surface-check.js reads only mod/SkiResortMod and Game.dll, so these calls have no lock line. R3 shipped in
-// T328: the mod's copy is mod/SkiResortMod/Systems/TrailMapLiveImage.cs (image name SkiResortRelief, an extern lock row, PIPELINE section 7).
+// The mod's copy is mod/SkiResortMod/Systems/TrailMapLiveImage.cs (image name SkiResortRelief, an extern lock row, PIPELINE section 7).
 
 using System;
 using Colossal.UI;

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * tools/surface-retarget.js - point an imported .Surface at texture assets that already exist (r21 looks, 2026-12-07).
+ * tools/surface-retarget.js - point an imported .Surface at texture assets that already exist (r21 looks).
  * Written for this repo (all rights reserved, see LICENSE).
  *
  * Why: the Editor shares a texture set only inside ONE import action (PIPELINE section 5). A building imported later into a

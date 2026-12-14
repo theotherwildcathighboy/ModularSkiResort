@@ -457,7 +457,7 @@ namespace SkiResortMod.Systems
                         m_Ring.Add(nodes[k].m_Position);
                     n = room <= 0 ? 0 : PisteMapRules.SolidRing(m_Ring, room, m_PieceA, m_PieceB);
                 }
-                bool natural = PisteMapRules.IsDashed(row.Kind);   // counted for the log; drawn solid like the others (r133)
+                bool natural = PisteMapRules.IsDashed(row.Kind);   // counted for the log; drawn solid like the others
                 if (room <= 0 || n == room)
                     dropped++;   // the cap was reached (an exact fit also counts — harmless, the WARN is once per load)
                 if (n == 0)

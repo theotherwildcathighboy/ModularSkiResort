@@ -1734,7 +1734,7 @@ namespace SkiResortMod.Systems
         }
 
         private readonly List<double> m_SeedScratch = new List<double>();
-        private readonly List<double> m_SeedEven = new List<double>();   // EvenSeeded's scratch (r152)
+        private readonly List<double> m_SeedEven = new List<double>();   // EvenSeeded's scratch
 
         private enum SeedRefusalCause : byte { None, LoopTooShort, NoTransformOrOwner, NoLaneSegment, TooFar }
 

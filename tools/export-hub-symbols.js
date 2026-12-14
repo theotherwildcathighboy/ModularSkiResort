@@ -53,7 +53,7 @@ function build() {
   const icons = new Map();
   for (const m of tableBlock.matchAll(/^\s*(\w+): \{ src: ([^,]+), wide: (true|false), word: HUB_LOC\.(\w+)(?:, eu: (\w+)(?:, euWide: (?:true|false))?)? \},?\s*$/gm)) {
     const src = m[2].trim();
-    // eu: the European grading art of the same symbol (T162, display only), with its own optional euWide. The docs table shows the
+    // eu: the European grading art of the same symbol (display only), with its own optional euWide. The docs table shows the
     // North American art. The European file must still be an imported ./icons/*.svg.
     if (m[5] && !imports.has(m[5])) fail(`HUB_ICON.${m[1]}: eu ${m[5]} is not an imported ./icons/*.svg`);
     let file = null, game = null;

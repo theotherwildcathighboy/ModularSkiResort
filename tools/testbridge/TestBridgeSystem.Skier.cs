@@ -10,7 +10,7 @@
 //   graph    SkiCarrierSystem.DevGraph (1.1 S1b): the run graph's counts (ends to a lift, onto a run, by a run-out, nowhere), the lift
 //            share, the S1b counters (chained, deadEnd, runOutHome, runOutLap, rehosted, trafficPushes) and one row per spine with its
 //            exits (L lift base, O run-out, R run with the entry arc). The merge pass's "share of run ends that reach a lift" read.
-//   pose     the stance's dev override (DECISIONS 718, STANCE-SPIKE.md), SkiCarrierSystem.DevStance. Every field is optional and keeps
+//   pose     the stance's dev override (STANCE-SPIKE.md), SkiCarrierSystem.DevStance. Every field is optional and keeps
 //            the live value when absent: {reset (false: the production values first), on (true; false = everyone Standing, the old
 //            e-scooter stance), activity (the skiers' ActivityType name or "relabel"), t (the held frame as a fraction of the clip, -1 =
 //            loop), mix (blend clip name token), w (blend weight, 0 = none), relabel (the boarders' carrier clip token; reset puts the
@@ -21,7 +21,7 @@
 //   poseread {limit (8), activity (any)}: drawn ride passengers (RidePassengerAnimation) with their Animated state: Body0 / Body1 / Body0I
 //            clip names, m_Time.x, m_MovementSpeed.x, m_Interpolation; plus the compose pass's pin counts. Call twice a few seconds apart:
 //            a pinned skier shows the same time.
-//   ridergear (r115) SkiRiderGearSystem.DevRead: riders with gear on a chair, in a gondola cabin (r137) or in the line (fixedGrip,
+//   ridergear SkiRiderGearSystem.DevRead: riders with gear on a chair, in a gondola cabin or in the line (fixedGrip,
 //            detachable, gondola, line), gear entities held (skis, boards, poles), missing (a geared rider without its entity),
 //            made / deleted this load, leaked (made - deleted - held: must be 0), the pass's cost p50 / p95 / max ms, armed, disabled
 //            (an exception switched it off for the load).

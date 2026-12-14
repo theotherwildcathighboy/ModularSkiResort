@@ -1,4 +1,4 @@
-// Gate TILECULL (r17, test slot 11 FAIL 2): a code-placed digit tile must not vanish before the plate it is printed on.
+// Gate TILECULL (test slot 11 FAIL 2): a code-placed digit tile must not vanish before the plate it is printed on.
 // Slot 11 saw the trailhead's T5 digit tile vanish at about 36-40 m while its plate stayed. The cull distance of a single-LOD mesh comes
 // from its size and its LOD bias (decompile 1.7.0f1):
 //   - ObjectInitializeSystem: renderingSize = csum(clamped bounds size) / 3 (each axis at most max(min(other two) x 8, max(other two) x 4))

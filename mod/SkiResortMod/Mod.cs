@@ -237,7 +237,7 @@ namespace SkiResortMod
             // frame end). No anchor to a vanilla system.
             updateSystem.UpdateAt<TramLampBackfillSystem>(SystemUpdatePhase.Modification1);
 
-            // FG LV stub move (r142): once per load, moves an old FG base's LV stub, riser and wire ends to the prefab's new corner and
+            // FG LV stub move: once per load, moves an old FG base's LV stub, riser and wire ends to the prefab's new corner and
             // tags them Updated. Load-bearing slot: Modification1, BEFORE SubObjectSystem (2B), GeometrySystem and LaneSystem (4) in the
             // same frame (Updated is cleared at the frame end). No anchor to a vanilla system.
             updateSystem.UpdateAt<LvStubMoveSystem>(SystemUpdatePhase.Modification1);

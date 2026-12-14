@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// check-ste.js: the ASD-STE100 ratchet gate (DECISIONS 614).
+// check-ste.js: the ASD-STE100 ratchet gate.
 //
 // WHAT IT DOES. It runs the vendored structural linter (tools/ste-lint/ste-lint.py, MIT) over the player text and the agent-facing
 // docs. It counts the hard ("advisory-free") findings per target: semicolon, long sentence, phrasal verb, nominalization, marketing
@@ -78,7 +78,7 @@ function playerTextFile(tmpDir) {
   const j = JSON.parse(fs.readFileSync(path.join(repo, 'locale', 'en-US.json'), 'utf8'));
   const all = j.entries || j;
   const entries = Object.entries(all).filter(([, v]) => typeof v === 'string' && /[A-Za-z]/.test(v));
-  // Hub icon tags (DECISIONS 620) are linted in their word form, the text a player reads in "words" mode: <icon:NAME> becomes the
+  // Hub icon tags are linted in their word form, the text a player reads in "words" mode: <icon:NAME> becomes the
   // SkiResort.Hub.ICON[NAME] word, and <mark:NAME> goes away with the spaces after it (the row label repeats the state in words).
   const wordForm = (s) => s
     .replace(/<mark:[A-Za-z0-9_./-]+>\s*/g, '')
@@ -138,7 +138,7 @@ if (args.has('--write')) {
   process.exit(0);
 }
 // Fixed wording rule (glossary section 6): the game draws no tab for a one-tab mod, so an Options path never names "Main"
-// (verified in game, 2026-11-07). The only allowed form is "Options > Modular Ski Resort > <group>".
+// (verified in game). The only allowed form is "Options > Modular Ski Resort > <group>".
 const enUS = JSON.parse(fs.readFileSync(path.join(repo, 'locale', 'en-US.json'), 'utf8'));
 for (const [k, v] of Object.entries(enUS.entries || enUS)) {
   if (typeof v === 'string' && /Modular Ski Resort > Main\b/.test(v)) { fails++; console.log(`FAIL ${k}: Options path names "Main" (write Options > Modular Ski Resort > <group>)`); }

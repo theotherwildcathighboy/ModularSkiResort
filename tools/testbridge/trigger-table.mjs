@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// trigger-table.mjs (r48): the trigger guard's table in helpers.js, generated from the mod's C# trigger registrations.
+// trigger-table.mjs: the trigger guard's table in helpers.js, generated from the mod's C# trigger registrations.
 //
-// Why: r45 (2026-12-09) a bridge call engine.trigger("skiResort.focusLift", <one argument>) killed the game (UI.log "V8 fatal error:
+// Why: r45 a bridge call engine.trigger("skiResort.focusLift", <one argument>) killed the game (UI.log "V8 fatal error:
 // Empty MaybeLocal", exit 0x80000003). focusLift is TriggerBinding<Entity, Entity>. Colossal.UI.Binding's TriggerBinding<T1, T2>.Callback
 // reads each argument with a native cohtml call (JsonReader.Read* -> cohtmlNative.Read*(binder)); its try / catch sees managed exceptions
 // only, and a V8 fatal error in the native read ends the process. So the guard sits in the page, before the native call.
@@ -145,7 +145,7 @@ function selfTest() {
   const before = calls.length;
   check(throws(() => e.trigger('menu.saveGame', 'x')) === null && calls.length === before + 1, 'a vanilla trigger is not checked');
   check(throws(() => e.trigger('skiResort.notAThing', 1)) === null && w.__trigGuard.unknown >= 1, 'an unlisted skiResort trigger passes with a count (it cannot crash: no binding reads it)');
-  // r58: a value binding's subscribe / unsubscribe (the game's bindValue / bindMap, with or without a key) is not a mod trigger: it
+  // A value binding's subscribe / unsubscribe (the game's bindValue / bindMap, with or without a key) is not a mod trigger: it
   // passes, warns not and counts in bindings. Field Player.log 2026-12-09 had one "not in the table" line per subscribe.
   const unknown0 = w.__trigGuard.unknown, sent0 = calls.length;
   check(throws(() => e.trigger('skiResort.liftRiders.subscribe')) === null && throws(() => e.trigger('skiResort.liftRiders.unsubscribe')) === null

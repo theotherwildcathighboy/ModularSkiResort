@@ -26,11 +26,11 @@
 #                  NETNULL (no null m_Lane / m_Piece / m_Section), PROP (no gameplay components on scenery props), KEEP (SkiLiftTowerFG2 present), ARRLEN ($rlength /
 #                  $plength match the real array counts). Also in LANES: rope-lane m_Hanging <= its type's ceiling ($RopeSagCeiling, else 0.01).
 #  10. SHIPPED   - every (name, type, CID) of tools/shipped-prefabs.json (tools/freeze-shipped.ps1) is still an owned prefab
-#                  with that CID (FAIL otherwise). An owned non-RenderPrefab not in the list WARNs until re-frozen (T74).
+#                  with that CID (FAIL otherwise). An owned non-RenderPrefab not in the list WARNs until re-frozen.
 #  11b. MOVERLIGHT - the prop our code moves (GroomerRules.PrefabName) lights only through purpose 71 EffectSource, carries an
-#                  EffectSource row for it to follow, and its far surfaces carry the emissive map (SkiGroomerA, 2026-11-01).
-#                  Its owned light effects are owner-culled (m_DisableDistanceCulling false), so no pool outlives the mesh (2026-11-03).
-#  13. STUBNET   - every station stub marker net is wider than the widest lift line and has no lanes (T121 / T126).
+#                  EffectSource row for it to follow, and its far surfaces carry the emissive map (SkiGroomerA).
+#                  Its owned light effects are owner-culled (m_DisableDistanceCulling false), so no pool outlives the mesh.
+#  13. STUBNET   - every station stub marker net is wider than the widest lift line and has no lanes.
 #  14. POWERFLOW - every owned lift line (PowerLinePrefab, not a MarkerNet) carries ElectricityConnection Voltage High (1),
 #                  Direction Both (3), Capacity == the vanilla Low-voltage Line's 800000 (DECISIONS 369 / R-1).
 #  12d. ALIGN    - tools/check-lift-align.js: carriers pose by LiftMoverMath.CarrierDrop (rope point, not grip top).
@@ -41,17 +41,17 @@
 #                  (MeshColor, Stack, Skeleton, Momentum, PlaybackLayer, Emissive, Animated) its meshes did not need at a release
 #                  tag; old saves never get them (T256 F1). Bones on Ski prefabs are covered by BoneRetrofitSystem. Needs the tags.
 #  12c1b. TRIGGERS - tools/testbridge/trigger-table.mjs --check: the bridge's trigger guard table (helpers.js) matches the mod's
-#                  TriggerBinding registrations (r48; a short trigger call killed the game in r45).
+#                  TriggerBinding registrations (a short trigger call killed the game in r45).
 #  12c2. SPARERULE - tools/check-spare-rule.js: every `new SkiCustodyVehicle(` (a spare-rule type) carries `// SPARE-OK: <reason>`.
 #  12c3. STATIONLANES - tools/check-station-lanes.js: no walk lane in a station's ObjectSubLanes, no walk-path sub-net in its ObjectSubNets
-#                  (DECISIONS 742, PEDLANES-RESEARCH option A: island lanes switch the road-front fallback off; releases onto them vanish).
+#                  (PEDLANES-RESEARCH option A: island lanes switch the road-front fallback off; releases onto them vanish).
 #  12e. GAMESURFACE - tools/game-surface-check.js: the code, prefabs and vanilla references against tools/game-surface.lock.
 #                  It also checks the lock against the decompile of its game version, when that tree is beside the repo (patch readiness).
 #  12e2. LAYOUTGUARD - tools/layout-guard-gen.js --check: mod/SkiResortMod/Systems/GameLayoutTable.cs (the Burst-held vanilla structs the
 #                  layout guard sizes at load) matches tools/game-surface.lock. After a lock --write, run the script.
 #  15. LODGEPARK - every lodge tier and the Welcome Sign carry Game.Prefabs.Park (tools/check-lodge-park.ps1).
 #                  The stats query requires Game.Buildings.Park.
-#  16. VERSION   - ModVersion in PublishConfiguration.xml is MAJOR.MINOR.PATCH and the csproj derives AssemblyVersion / FileVersion from it (T255).
+#  16. VERSION   - ModVersion in PublishConfiguration.xml is MAJOR.MINOR.PATCH and the csproj derives AssemblyVersion / FileVersion from it.
 #
 # Ownership = directories named Ski* under ImportedData, Ski* prefabs inside the
 # Editor library folder (c030ee3ff256df91), plus legacy FixedGripChairLift (reported).
@@ -70,7 +70,7 @@ function Invoke-Node {
     $ErrorActionPreference = "Continue"
     try { & node @args 2>&1 | ForEach-Object { "$_" } } finally { $ErrorActionPreference = $prev }
 }
-# Player world (DECISIONS 664): ImportedData is parked (an empty folder, or none), so the prefab checks read the repo's
+# Player world: ImportedData is parked (an empty folder, or none), so the prefab checks read the repo's
 # gamedata-mirror\ImportedData, the backup of the same files (sync-gamedata.ps1). The result is the same in both worlds; the NOTE line
 # says which one was read. An explicit -ImportedData <path> is always honored as given.
 $MirrorRoot = Join-Path (Split-Path -Parent $PSScriptRoot) "gamedata-mirror\ImportedData"
@@ -159,7 +159,7 @@ $KnownVanilla = @{
     "96d63256a8b9f4942b1949c7067e6613" = "WallLightRandom01 placeholder (inferred: variants WallLight01/WallLight02/WallLight03/WallLight04 back-ref it; dump-verified subobj_bounds.json)"
     "cfc12fde01d9da24b86ddedd657eaae1" = "WallLightShortRangeRandom01 placeholder (inferred: variants WallLightShortRange01/WallLightShortRange02/WallLightShortRange03 back-ref it; dump-verified cs2_liftdress.SUBOBJ + subobj_bounds.json)"
     "6b6861547d4e1964aa977434af734126" = "WarningLightRandom01 placeholder (inferred: variants WarningLight01/WarningLight02 back-ref it; dump-verified cs2_liftdress.SUBOBJ + subobj_bounds.json)"
-    # Fittings v1 (2026-10-17, DECISIONS 263, docs/research/art/fittings-2026-10-17.md): roof vents / kitchen exhausts as rows on the lodges at the next import.
+    # Fittings v1 (docs/research/art/fittings-2026-10-17.md): roof vents / kitchen exhausts as rows on the lodges at the next import.
     "e334c9885e132684488e4fa21e06d975" = "ACVentRoofRandom01 placeholder (plumbing vents; dump-verified subobj_bounds.json)"
     "57d3607bc6f3c79408a27d4990e38565" = "CommercialACVentRoofRandom01 placeholder (kitchen exhausts; variants CommercialACVentRoof01-06; dump-verified subobj_bounds.json)"
     # Vanilla SPECIFIC variants (T101 round 3, DECISIONS 324, surgery Y 2026-10-19): one named variant per row instead of a Random
@@ -173,7 +173,7 @@ $KnownVanilla = @{
     "9941294ce11529c42a120ac622d61cbd" = "RoofLight03 (downlight; SkiLodgeGrand porte-cochere; PrefabsMap 2026-10-19)"
     "b916e77fd42bccf448ed1020e15673e4" = "EU_Chimney05 (chimney pot; SkiLodgeSummit, SkiLodgeGrand stacks; PrefabsMap 2026-10-19)"
     "64dc87161400b8b4eab7ef0b1f75fda2" = "WallLight04 (carriage lantern; registered by cs2_fittings VARIANT_GUIDS, placed on no prefab yet; PrefabsMap 2026-10-19)"
-    # T51 step 1 (2026-10-16, docs/research/field/2026-10-15/build/T51-markers-step1.md): the two vanilla rows on the A-frame's apron.
+    # T51 step 1 (docs/research/field/2026-10-15/build/T51-markers-step1.md): the two vanilla rows on the A-frame's apron.
     # Both come from the vanilla dump (%TEMP%\pltar\00_BaseGame\...\WaterTower01 Viewing Deck.Prefab: ObjectSubAreas row 0 and the
     # ObjectSubObjects row at (0, 0, 15.5)) and name2guid.json. Each is used by hundreds of vanilla prefabs (Hangaround Area: 1963 files).
     "eb0c6cfabb61428468ef54336829d021" = "Hangaround Area (vanilla area prefab, HangaroundArea + NavigationArea Pedestrian; T51 2026-10-16: SkiAFrameDayLodge ObjectSubAreas row; dump-verified WaterTower01 Viewing Deck)"
@@ -185,7 +185,7 @@ $KnownVanilla = @{
 # as m_GeometryAsset) - never a broken reference.
 $NullCid = "00000000000000000000000000000000"
 # Vanilla ASSET CIDs an owned prefab may reference (they live in the game's own databases, not ImportedData). The still rope
-# meshes (rope sag round, 2026-11-03) are the vanilla HV / LV cable lane mesh prefabs with swaying off: same geometry, same
+# meshes (rope sag round) are the vanilla HV / LV cable lane mesh prefabs with swaying off: same geometry, same
 # surface. Values read from the vanilla prefab dump (%TEMP%\pltar\dump.zip: "High-voltage Cable Lane Mesh",
 # "Low-voltage Cable Lane Mesh"). Field-verified 2026-11-03: the ropes draw. Add one only from the dump.
 $VanillaAssetCids = @{
@@ -410,11 +410,11 @@ else {
     }
 }
 
-# ---- 8. LANES: every rope/wire lane's mesh must be able to bend (DECISIONS 243, PIPELINE.md section 6) ------
+# ---- 8. LANES: every rope/wire lane's mesh must be able to bend (PIPELINE.md section 6) ------
 # A lift-line lane is bent into the lane curve by its mesh's CurveProperties (HangingSwaying / SubFlow). The
 # August 2026 custom chain (SkiLiftHaulRope / SkiLiftHaulRopeB -> "SkiLiftCable64 Mesh") has none, so a lane that
 # meshes with it draws as a rigid 64 m rod ~90 degrees across the line; the S1 round copied HaulRopeB for the DQ,
-# gondola and tram lanes and shipped exactly that (T01). The rule, per owned NetLaneGeometryPrefab, for each
+# gondola and tram lanes and shipped exactly that. The rule, per owned NetLaneGeometryPrefab, for each
 # m_Meshes[].m_Mesh: a UnityGUID must be a known vanilla CABLE-LANE MESH ($CableLaneMeshes below, dump-verified to
 # carry CurveProperties); a CID must resolve to a mesh prefab under ImportedData whose components include
 # CurveProperties. A lane that fails is a FAIL, unless it is one of the retained-but-superseded August lanes
@@ -499,7 +499,7 @@ if ($supersededCids.Count -gt 0) {
 }
 if ($laneCount -eq 0) { $rows.Add("WARN  LANES     no owned NetLaneGeometryPrefab found (check the ownership filter)"); $warnings++ }
 
-# ---- 9. IDIOMS: PIPELINE.md section 6 rules that a file check can catch (lessons that became gates, 2026-10-17) -------
+# ---- 9. IDIOMS: PIPELINE.md section 6 rules that a file check can catch (lessons that became gates) -------
 # Each row names the DECISIONS entry that paid for the rule; the idiom text lives in docs/PIPELINE.md section 6.
 #   HOSTED   hosted terminal towers (SkiLiftTerminalTower*) never carry PillarObject (entry 8 / PIPELINE section 6): the
 #            flag chain is an else-if and PillarData preempts the UtilityObject branch that grants IgnoreSecondaryCollision.
@@ -557,7 +557,7 @@ foreach ($p in $ownedPrefabs) {
     if (($rootName -match '^Ski(SnowGun|PisteFloodlight|HydrantBox|Beacon)') -and ($text -match '"\$type":\s*"0\|Game\.Prefabs\.StaticObjectPrefab, Game"')) {
         $forbidden = [regex]::Matches($text, 'Game\.Prefabs\.(UtilityObject|PillarObject|ObjectSubLanes|ObjectSubNets|PlaceableObject|UIObject|Unlockable|ServiceObject|CityServiceBuilding|ServiceUpkeepItem|Workplace|ServiceConsumption|Attraction|LeisureProvider|ServiceCoverage|BuildingTerraformOverride|StreetLightObject|WeatherObject|PlaceholderObject)\b') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
         if ($forbidden) { $rows.Add("FAIL  PROP       ${rel}: scenery prop carries $($forbidden -join ', ') (prop-integration-plan.md section 4; PIPELINE section 6)"); $failures++ }
-        # T46 (2026-10-17, snow-gun-plume-2026-10-17.md section 3): OUR EffectPrefab (Disaster + a lease) gates a prop VFX,
+        # T46 (snow-gun-plume-2026-10-17.md section 3): OUR EffectPrefab (Disaster + a lease) gates a prop VFX,
         # never a vanilla Operational-gated VFX. On a prop, that one is always on. The only per-instance switch for
         # Operational (Game.Buildings.Extension) is a Burst crash class on props (BuildingLotRenderSystem).
         $opVfx = [regex]::Matches($text, 'UnityGUID:(9c2a3524858d71648877eb2e25375199|1c3a42b06b7d07a478704b8ad0ad7a4e|99d95c6abfdb5114180ed7f75837c364|30b9f1f56fc96274bb7c0c76ca80df30|cd4b962b7ecd94a4a860b6686b251ba2|02a8e7da8dbccc04fb2dc98d62260cc2)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
@@ -604,7 +604,7 @@ if ($lib -and (Test-Path $lib)) {
     $fg2 = @(Get-ChildItem (Join-Path $lib "SkiLiftTowerFG2") -Filter "SkiLiftTowerFG2_*.Prefab" -File -ErrorAction SilentlyContinue)
     if ($fg2.Count -eq 0) { $rows.Add("FAIL  KEEP       c030ee3ff256df91\SkiLiftTowerFG2\SkiLiftTowerFG2_*.Prefab is missing (the 8 m FG tower family member; entry 173 'the FG2 trap')"); $failures++ }
     else { $rows.Add("OK    KEEP      SkiLiftTowerFG2 object prefab present") }
-    # CARRIERCOLOR (DECISIONS 601): every carrier body / grip mesh in catalog/carriers.json carries ColorProperties on LOD0. The grip round
+    # CARRIERCOLOR: every carrier body / grip mesh in catalog/carriers.json carries ColorProperties on LOD0. The grip round
     # (590) and B2 (592 m) imported new carrier letters without it. Every chair, cabin and tram rendered flat white in the owner's test.
     $carriersPath = Join-Path $PSScriptRoot "..\catalog\carriers.json"
     if (Test-Path $carriersPath) {
@@ -632,7 +632,7 @@ if ($lib -and (Test-Path $lib)) {
 }
 $rows.Add("OK    IDIOMS    $idiomRows hand-made prefab(s) scanned (HOSTED, SPAWN, WEATHER, NETNULL, PROP, ARRLEN; $arrSkipped skipped by ARRLEN: Odin Color literals)")
 
-# ---- 10. SHIPPED: the frozen shipped-prefab list (T74, 2026-10-19) -------------------------------------------------------
+# ---- 10. SHIPPED: the frozen shipped-prefab list -------------------------------------------------------
 # tools/shipped-prefabs.json (written by tools/freeze-shipped.ps1 from gamedata-mirror; its header has the rules) lists every
 # owned non-RenderPrefab as (name, type, cid). A save names a prefab by (type, name, hash) and our other prefabs by CID
 # (Game.Prefabs/PrefabID.cs:45-52; constraints doc section 0 mechanisms 1-4), so for every listed entry the live install
@@ -689,12 +689,12 @@ else {
     if ($unnamed.Count -eq 0) { $rows.Add("OK    SHIPPED   $($selectable.Count) selectable prefab(s) have a name in LocaleEN.cs") }
 }
 
-# ---- 11. EMISSIVE: no BuildingActive (72) light on an owned mesh prefab (DECISIONS 336) ------------
+# ---- 11. EMISSIVE: no BuildingActive (72) light on an owned mesh prefab ------------
 # EmissiveProperties.Purpose 72 = BuildingActive: ObjectInterpolateSystem.cs:1194-1198 drives it to 0 unless the entity
 # is a Building with BuildingOption.Inactive clear - dark on every ServiceUpgrade child and on stations. The engine's own
 # importer gives an emissive map 34 = DecorativeLight @ 5 (AssetImportPipeline.cs:2259), which only needs electricity.
 # 71 = EffectSource (the beacon lens, driven by the effect) is allowed.
-# BRIGHTNESS (T119): 33 / 34 have NO day / night gate on a static object (ObjectInterpolateSystem.cs:1089-1096; the night
+# BRIGHTNESS: 33 / 34 have NO day / night gate on a static object (ObjectInterpolateSystem.cs:1089-1096; the night
 # factor reaches only colossal_BuildingState, the `_Win` path, BatchDataSystem.cs:643-699 + :2644-2648), so a building mesh
 # glows by day at its intensity. Vanilla DecorativeLight meshes (dump scan 2026-10-20, field/2026-10-20/lights-round-2.md):
 # 44 of 64 at 0.05, 54 of 64 within 0.02-0.5; >= 1 only on colored accents (parking, airport, carousel) and garage signs (5,
@@ -737,7 +737,7 @@ foreach ($p in $ownedPrefabs) {
 }
 $rows.Add("OK    EMISSIVE  $emOk owned mesh prefab(s) with an emissive block, none on purpose 72; $emBright building mesh(es) at <= 1")
 
-# ---- 11b. MOVERLIGHT: a prop our code moves lights only through purpose 71 (SkiGroomerA, 2026-11-01) ------------------------
+# ---- 11b. MOVERLIGHT: a prop our code moves lights only through purpose 71 (SkiGroomerA) ------------------------
 # The groomer is a StaticObjectPrefab spawned without Static, Car or TransformFrame (EngineNotes/SkiGroomerSystem.md), so the vehicle
 # light purposes are forced to 0 (ObjectInterpolateSystem.cs:1097-1180) and 33 / 34 have no night gate (:1089-1096): the importer's
 # default 34 @ 5 glows day and night. The only night-only mesh light is 71 EffectSource, which follows the object's FIRST enabled
@@ -812,9 +812,9 @@ foreach ($mn in $mlNames) {
     }
 }
 
-# ---- 12. USENGLISH: US spelling in every player-facing text (T130, 2026-10-20; DECISIONS 350) --------------------------------
+# ---- 12. USENGLISH: US spelling in every player-facing text --------------------------------
 # tools/check-us-english.js (word list inside) scans the locale sources, the hub's locale tuples, the mod's log calls and the
-# docs-site prose, and (T130 part 2) the comments of every source file and the prose of docs/; any British spelling is a FAIL. Its --self-test proves the word list still catches its fixtures.
+# docs-site prose, and the comments of every source file and the prose of docs/; any British spelling is a FAIL. Its --self-test proves the word list still catches its fixtures.
 $usJs = Join-Path $PSScriptRoot "check-us-english.js"
 $usOut = @(Invoke-Node $usJs)
 $usExit = $LASTEXITCODE
@@ -829,7 +829,7 @@ if ($usExit -ne 0) {
     $rows.Add("OK    USENGLISH $(($usOut | Select-Object -Last 1)) | $(($usSelf | Select-Object -Last 1))")
 }
 
-# ---- 12a. STATSHASH: every hub stats row field feeds its change hash (2026-10-31; DECISIONS 494) ---------------------------------
+# ---- 12a. STATSHASH: every hub stats row field feeds its change hash ---------------------------------
 $shOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-stats-hash.js"))
 if ($LASTEXITCODE -ne 0) { $rows.Add("FAIL  STATSHASH $($shOut -join ' ')"); $failures++ } else { $rows.Add("OK    STATSHASH $(($shOut | Select-Object -Last 1))") }
 
@@ -850,7 +850,7 @@ if ($chExit -ne 0) {
     $rows.Add("OK    COMMENTHIST $(($chOut | Select-Object -Last 1)) | $(($chSelf | Select-Object -Last 1))")
 }
 
-# ---- 12b. USERPATHS: no absolute C:\Users paths in tracked or new files (release blocker 2026-10-22; DECISIONS 377) -----
+# ---- 12b. USERPATHS: no absolute C:\Users paths in tracked or new files (release blocker 2026-10-22) -----
 # Generators (cs2_bldg.py, welcome_sign.py, lodge.py, cs2_review.write_pack) still write absolute paths into new manifests:
 # this gate stops them reaching a commit. Use repo-relative paths or %USERPROFILE% / %TEMP% placeholders.
 $upOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-no-user-paths.js"))
@@ -861,7 +861,7 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    USERPATHS $(($upOut | Select-Object -Last 1))")
 }
 
-# ---- 12b2. MANIFESTARGS: every generator manifest records the arguments that built it (T256, 2026-11-19) -----------------------
+# ---- 12b2. MANIFESTARGS: every generator manifest records the arguments that built it -----------------------
 # The shipped fixed-grip stations O were built with --thin-rope / --no-hosted-tower and no manifest said so. Manifests from before
 # the gate are on tools/manifest-args-baseline.json, which only shrinks (check-manifest-args.js --shrink).
 $maOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-manifest-args.js"))
@@ -874,7 +874,7 @@ elseif (($maOut | Select-Object -Last 1) -notmatch 'PASS$') {
     $rows.Add("OK    MANIFESTARGS $(($maOut | Select-Object -Last 1)) | $(($maSelf | Select-Object -Last 1))")
 }
 
-# ---- 12b3. ARCHSWAP: a released prefab's mesh swap must not need archetype components old saves never get (T256 F1, 2026-11-20) ---
+# ---- 12b3. ARCHSWAP: a released prefab's mesh swap must not need archetype components old saves never get (T256 F1) ---
 # P1: the fixed-grip stations' new meshes had bones, but a loaded entity keeps the archetype of its save (no Skeleton, wheels
 # stood). Mesh components that add archetype components: ColorProperties, StackProperties, ProceduralAnimationProperties,
 # EmissiveProperties, an animated CharacterProperties (ObjectGeometryPrefab.cs:88-179). Bones on Ski prefabs: BoneRetrofitSystem.
@@ -944,7 +944,7 @@ if ($LASTEXITCODE -ne 0 -or -not $elSelfOk) {
     $rows.Add("OK    ERRORLATCH $(($elOut | Select-Object -Last 1)) | $(($elSelf | Select-Object -Last 1))")
 }
 
-# ---- 12c1b. TRAILTERRAIN: the trail tool never writes the terrain; no terrain tool / terraforming / brush type in Trail*.cs (1.1 T2a) -----
+# ---- 12c1b. TRAILTERRAIN: the trail tool never writes the terrain; no terrain tool / terraforming / brush type in Trail*.cs -----
 $ttSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-trail-terrain.js") --self-test)
 $ttSelfOk = ($LASTEXITCODE -eq 0)
 $ttOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-trail-terrain.js"))
@@ -967,7 +967,7 @@ if ($LASTEXITCODE -ne 0 -or -not $piSelfOk) {
     $rows.Add("OK    PREFABID $(($piOut | Select-Object -Last 1)) | $(($piSelf | Select-Object -Last 1))")
 }
 
-# ---- 12c. TOOLTIPUNITS: a ProgressTooltip only with a unit the game formats (raw "<percentage>" in the planner scan, T155) ------
+# ---- 12c. TOOLTIPUNITS: a ProgressTooltip only with a unit the game formats (raw "<percentage>" in the planner scan) ------
 $tuOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-tooltip-units.js"))
 if ($LASTEXITCODE -ne 0) {
     foreach ($l in $tuOut) { $rows.Add("FAIL  TOOLTIPUNITS $l"); $failures++ }
@@ -975,7 +975,7 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    TOOLTIPUNITS $(($tuOut | Select-Object -Last 1))")
 }
 
-# ---- 12c. RUNPROPS: the run prop placer's text rules (consumers on the tag, sliders look only, table = prefabs; 2026-11-01) ------
+# ---- 12c. RUNPROPS: the run prop placer's text rules (consumers on the tag, sliders look only, table = prefabs) ------
 $rpOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-run-props.js"))
 if ($LASTEXITCODE -ne 0) {
     foreach ($l in $rpOut) { $rows.Add("FAIL  RUNPROPS $l"); $failures++ }
@@ -983,7 +983,7 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    RUNPROPS $(($rpOut | Select-Object -Last 1))")
 }
 
-# ---- 12d. TILECULL: a digit tile never vanishes before the plate it is printed on (r17, test slot 11 FAIL 2; tools/check-tile-cull.js) ----
+# ---- 12d. TILECULL: a digit tile never vanishes before the plate it is printed on (test slot 11 FAIL 2; tools/check-tile-cull.js) ----
 $tcSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-tile-cull.js") --self-test)
 if ($LASTEXITCODE -ne 0) { foreach ($l in $tcSelf) { $rows.Add("FAIL  TILECULL self-test: $l"); $failures++ } }
 $tcOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-tile-cull.js") --root $ImportedData)
@@ -1017,7 +1017,7 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    ALIGN    $(($alOut | Select-Object -Last 1))")
 }
 
-# ---- 12c. JOBREAD: no main-thread access to components the city's jobs write (big-city pass 2026-11-01; DECISIONS 521) --------
+# ---- 12c. JOBREAD: no main-thread access to components the city's jobs write (big-city pass 2026-11-01) --------
 $jrOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-main-thread-jobs.js"))
 if ($LASTEXITCODE -ne 0) {
     foreach ($l in $jrOut) { $rows.Add("FAIL  JOBREAD $l"); $failures++ }
@@ -1059,7 +1059,7 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    SPARERULE $(($srOut | Select-Object -Last 1))")
 }
 
-# ---- 12c3. STATIONLANES: no walk lanes on lift stations (DECISIONS 742, docs/research/1.1/PEDLANES-RESEARCH.md option A) -----------
+# ---- 12c3. STATIONLANES: no walk lanes on lift stations (docs/research/1.1/PEDLANES-RESEARCH.md option A) -----------
 $slSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-station-lanes.js") --self-test)
 if ($LASTEXITCODE -ne 0) { foreach ($l in $slSelf) { $rows.Add("FAIL  STATIONLANES self-test: $l"); $failures++ } }
 $slOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-station-lanes.js") --imported $ImportedData)
@@ -1069,7 +1069,7 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    STATIONLANES $(($slOut | Select-Object -Last 1))")
 }
 
-# ---- 12e. GAMESURFACE: the mod's whole dependency on Game.dll against tools/game-surface.lock (patch readiness, 2026-11-03) ------
+# ---- 12e. GAMESURFACE: the mod's whole dependency on Game.dll against tools/game-surface.lock (patch readiness) ------
 # Types, field layouts, enum numbers, vanilla anchors, prefab fields, vanilla references and the tested-version strings. With no
 # decompile beside the repo it runs the code-against-lock half only. Patch-day steps: docs/PIPELINE.md section 7.
 $gsSelf = @(Invoke-Node (Join-Path $PSScriptRoot "game-surface-check.js") --self-test)
@@ -1103,7 +1103,7 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    LOCALE $(($locOut | Select-Object -Last 1))")
 }
 
-# ---- 12c1. CHIRPS: the chirp text matches the chirp catalog and its rules (1.1 T321) ---------------------------------------------
+# ---- 12c1. CHIRPS: the chirp text matches the chirp catalog and its rules ---------------------------------------------
 # tools/check-chirps.js reads LocaleEN.Chirps.cs and SkiChirpRules.cs: each kind has exactly SkiChirpRules.Variants variants, each text has
 # one {LINK_1}, no digit, no dash, at most 140 characters and no "run" noun; both accounts have a name. Its --self-test plants each fault.
 $chOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-chirps.js"))
@@ -1113,7 +1113,7 @@ if ($LASTEXITCODE -ne 0) { $rows.Add("FAIL  CHIRPS self-test: $(($chSelf | Selec
 elseif ($chCode -ne 0) { foreach ($l in $chOut) { $rows.Add("FAIL  CHIRPS $($l -replace '^FAIL\s+', '')") }; $failures++ }
 else { $rows.Add("OK    CHIRPS $(($chOut | Select-Object -Last 1) -replace '^PASS\s+', '')") }
 
-# ---- 12c1b. TRIGGERS: the test bridge's trigger guard table matches the mod's trigger registrations (r48) ----------------------------
+# ---- 12c1b. TRIGGERS: the test bridge's trigger guard table matches the mod's trigger registrations ----------------------------
 # tools/testbridge/trigger-table.mjs --check reads every new TriggerBinding<...>(Group, "name", ...) in mod/SkiResortMod and compares the
 # argument types with the table in tools/testbridge/helpers.js (the page guard that refuses a short trigger call: r45 killed the game).
 $trJs = Join-Path $PSScriptRoot "testbridge\trigger-table.mjs"
@@ -1155,7 +1155,7 @@ if ($nvSelfCode -ne 0) { $rows.Add("FAIL  NOVANILLAART self-test: $(($nvSelf | S
 elseif ("$($nvOut | Select-Object -Last 1)" -notmatch 'PASS|SKIP') { foreach ($l in $nvOut) { $rows.Add("FAIL  NOVANILLAART $l") }; $failures++ }
 else { $rows.Add("OK    NOVANILLAART $(($nvOut | Select-Object -Last 1))") }
 
-# ---- 12d. STE: ASD-STE100 ratchet on player text and docs (DECISIONS 614) ------------------------------------------------------
+# ---- 12d. STE: ASD-STE100 ratchet on player text and docs ------------------------------------------------------
 # tools/check-ste.js counts the hard structural STE findings per target (semicolon, long sentence, phrasal verb, synonym rotation...).
 # A count above tools/ste-lint/baseline.json fails. A lower count passes. Lower the baseline with --write after a cleanup.
 $steOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-ste.js"))
@@ -1179,11 +1179,11 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    EOL $(($eolOut | Select-Object -Last 1))")
 }
 
-# ---- 13. STUBNET: station stub marker nets (T121 / T126, 2026-10-20; research/art/station-stubs-2026-10-20.md) -----------
+# ---- 13. STUBNET: station stub marker nets (research/art/station-stubs-2026-10-20.md) -----------
 # A shared node takes the net prefab with the highest NetData.m_NodePriority (GenerateNodesSystem.cs:1690-1765, strict >),
 # which is the composition width (NetInitializeSystem.cs:135): a stub marker no wider than a line hands its tip node to the
-# line and the engine stands the line's pillar there (T126). A stub piece with lanes draws them as floating rope pieces
-# wherever the station has no anchor sub-lane of that same lane prefab (LaneSystem.cs:4049-4070 matches by prefab; T121).
+# line and the engine stands the line's pillar there. A stub piece with lanes draws them as floating rope pieces
+# wherever the station has no anchor sub-lane of that same lane prefab (LaneSystem.cs:4049-4070 matches by prefab).
 # FAIL: an owned MarkerNet power line whose width is <= the widest owned lift line, or whose pieces carry NetPieceLanes.
 $snByCid = @{}
 foreach ($p in $ownedPrefabs) {
@@ -1221,7 +1221,7 @@ foreach ($k in ($snMarkers.Keys | Sort-Object)) {
 }
 if ($snMarkers.Count -eq 0) { $rows.Add("WARN  STUBNET   no owned MarkerNet power line found (check the ownership filter)"); $warnings++ }
 
-# ---- 14. POWERFLOW: the lift lines' electricity connection (DECISIONS 369 / R-1, 2026-10-22) -------------------------------
+# ---- 14. POWERFLOW: the lift lines' electricity connection (DECISIONS 369 / R-1) -------------------------------
 # Lifts carry power up the mountain on purpose, at the vanilla Low-voltage Line's rating (dump 00_BaseGame/Game.Prefabs.PowerLinePrefab/
 # Low-voltage Line: m_Voltage 0, m_Direction 3, m_Capacity 800000; the High-voltage Line is 4000000). Voltage stays High (1): High is
 # what makes the lines snap to our station stubs (NetInitializeSystem.cs:2416-2425, layer PowerlineHigh). Capacity is the edge capacity
@@ -1258,8 +1258,8 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    LODGEPARK $(($lpOut | Select-Object -Last 1))")
 }
 
-# ---- 16. VERSION: one release number, ModVersion; the csproj derives AssemblyVersion / FileVersion = ModVersion + ".0" (T255) ----
-# The same rule as the release-check gate "version" (which also reads the built DLL). The 1.0.0.0 pin (T227) is retired: saves resolve
+# ---- 16. VERSION: one release number, ModVersion; the csproj derives AssemblyVersion / FileVersion = ModVersion + ".0" ----
+# The same rule as the release-check gate "version" (which also reads the built DLL). The 1.0.0.0 pin is retired: saves resolve
 # our types through the [FormerlySerializedAs] self-aliases (tests/SaveBatch SL-A), whatever the AssemblyVersion.
 $verRoot = Split-Path -Parent $PSScriptRoot
 $verCsproj = [IO.File]::ReadAllText((Join-Path $verRoot 'mod\SkiResortMod\SkiResortMod.csproj'))

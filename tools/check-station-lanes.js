@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Gate STATIONLANES (DECISIONS 742, docs/research/1.1/PEDLANES-RESEARCH.md option A; docs/PIPELINE.md "No pedestrian lanes on
+// Gate STATIONLANES (docs/research/1.1/PEDLANES-RESEARCH.md option A; docs/PIPELINE.md "No pedestrian lanes on
 // stations"). Our lift stations carry no walk lanes:
 //   - no pedestrian lane in a station's ObjectSubLanes (owner-scoped path nodes make it an island: no vanilla object has one), and
 //   - no walk-path sub-net (vanilla "Invisible Pedestrian Path", 934ebd9c..., or any own PathwayPrefab) in its ObjectSubNets until a

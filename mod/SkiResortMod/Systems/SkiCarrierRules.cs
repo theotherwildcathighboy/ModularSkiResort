@@ -624,7 +624,7 @@ namespace SkiResortMod.Systems
             return (uint)math.min(toBoard + math.max(0.0, ride - LapGraceFrames), 1e9);
         }
 
-        /// <summary>The decision at a run's end (r138): no deadline or a closed lift: home; else another lap when the time left before the
+        /// <summary>The decision at a run's end: no deadline or a closed lift: home; else another lap when the time left before the
         /// deadline covers <paramref name="budgetFrames"/> (LapBudgetFrames). Wrap-safe.</summary>
         public static BottomChoice LapFits(uint now, uint deadline, bool hasDeadline, uint budgetFrames, bool liftAccepts)
         {

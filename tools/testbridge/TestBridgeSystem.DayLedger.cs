@@ -8,7 +8,7 @@
 // reads that map after EnsureDay, so the NullReferenceException is thrown inside the hook's try. Nothing else is touched, nothing is
 // saved (the ledger is memory only), and the next load re-arms the ledger. Refused while the ledger is not ready.
 //
-// The `lodgeSeats` op (r9, test slot 3 H): SkiDayLunchShareSystem.DevRead, by reflection. The Lodge seats fold's numbers per lodge and
+// The `lodgeSeats` op (test slot 3 H): SkiDayLunchShareSystem.DevRead, by reflection. The Lodge seats fold's numbers per lodge and
 // their age: seatAgeFrames (since the lunch system read them: a job pass, or the paused read when `fresh`) and shownAgeFrames (since the
 // numbers the hub fold shows were read). Read-only, memory only.
 using System;

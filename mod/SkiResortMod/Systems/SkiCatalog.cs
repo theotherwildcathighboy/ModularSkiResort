@@ -963,7 +963,7 @@ namespace SkiResortMod.Systems
                         LineItemId = "liftGondola", CarrierPrefabs = new[] { Names.CarrierGondola },
                         Mover = MoverKind.Loop, SeatsPerCarrier = 8, SpeedMps = 5.5f,     // carriers.json gd8
                         GaugeHalfM = 3.0f, HangM = 4.5f, GripTopAboveRopeM = 0.08f,      // carriers.json gd8 (cabin lens)
-                        CarrierHalfWidthM = 1.28f,                                      // carriers.json gd8 bounds_lat_m [-1.05, 1.28]: the skis in the holders (r137)
+                        CarrierHalfWidthM = 1.28f,                                      // carriers.json gd8 bounds_lat_m [-1.05, 1.28]: the skis in the holders
                         AxleM = 10.0f,
                         RopeSeatM = 0.284f,                                             // SkiLiftTowerGD*Q manifests rope_on_crown.seat
                         AimHeightM = 11.0f,                                            // axle 10 / comm 11.2

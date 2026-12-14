@@ -1,4 +1,4 @@
-// Gate CHIRPS (1.1 T321, docs/research/1.1/DESIGN-HUB-LIFE.md section 3.4): the chirp text in mod/SkiResortMod/LocaleEN.Chirps.cs
+// Gate CHIRPS (docs/research/1.1/DESIGN-HUB-LIFE.md section 3.4): the chirp text in mod/SkiResortMod/LocaleEN.Chirps.cs
 // matches the chirp catalog in mod/SkiResortMod/Systems/SkiChirpRules.cs and follows the chirp text rules.
 //   Catalog  every SkiChirpKind has exactly the keys "SkiResort.Chirp[<Kind>]:0".."n-1", n = SkiChirpRules.Variants(kind), n >= 2;
 //            no chirp key for an unknown kind; every account but None has a non-empty "SkiResort.ChirpAccount[<Account>]" name.

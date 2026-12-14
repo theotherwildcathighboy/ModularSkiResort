@@ -17,7 +17,7 @@
 //   op      { "do":"op", "op": {"op":"tourism","action":"snapshot"}, "as":"snap", "expect": { "path": <check> ... }, "file":"snap.json" }
 //           Calls one bridge op. "as" keeps the reply for later ${as.path} / assert; "file" writes the reply into <out>.
 //   js      { "do":"js", "expr":"__optToggle('Measurement diagnostics')", "as":"r", "timeoutSec":60 }   one page expression (helpers.js is injected first)
-//   load    { "do":"load", "save":"<name in the game's Load Game list>", "discard": true }   loads by the pause menu (T224), waits for READY,
+//   load    { "do":"load", "save":"<name in the game's Load Game list>", "discard": true }   loads by the pause menu, waits for READY,
 //           re-injects helpers, switches autosave off. A copy staged by tools/loadcheck.ps1 -StageOnly is listed as loadcheck_<stem>.
 //   saveas  { "do":"saveas", "name":"SRM Test after-soak" }   saves under a NEW name through the pause menu (an existing name stops)
 //   soak    { "do":"soak", "days":2, "speed":8, "every":30, "sample":{"op":"tourism"}, "as":"series", "expect":{...on the last sample} }

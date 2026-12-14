@@ -14,7 +14,7 @@ namespace SkiTestBridge
         // length. For each route with a door it re-collects the obstacles around the straight line (CollectRouteObstacles, read only)
         // and names the building lots and tower circles that the straight line crosses. Water and grade are not re-sampled here (the
         // route's leg test is a closure): read the heights along door -> approach with the heights op. Read only: nothing is rebuilt.
-        // r20: each crossing names its entity and prefab (m_RouteBoxOwners / m_RouteCircleOwners), the row carries the route's refusal
+        // Each crossing names its entity and prefab (m_RouteBoxOwners / m_RouteCircleOwners), the row carries the route's refusal
         // (block, blockBy, why), and {"all": true} lists every obstacle collected, not only the ones the straight line crosses.
         // r22: "roads" / "crosswalks" (CollectRouteRoads), "legs" (the road rule per planned leg, the piece a leg breaks),
         // "straightRoadOk", "roadPieces" (the pieces a leg or the straight line breaks; all with {"all": true}), "crosswalkLines".
@@ -119,7 +119,7 @@ namespace SkiTestBridge
                     row["crossBoxes"] = crossB;
                     row["crossCircles"] = crossC;
                 }
-                // r22: the roads around the line (CollectRouteRoads, read only): each road piece the straight line or a planned leg
+                // The roads around the line (CollectRouteRoads, read only): each road piece the straight line or a planned leg
                 // touches, the marked crosswalks, and the road rule per planned leg (BootWalkRules.LegRoadsOk)
                 MethodInfo roadsM = m_CarrierType.GetMethod("CollectRouteRoads", all);
                 var roads = m_CarrierType.GetField("m_RouteRoads", all)?.GetValue(system) as Array;

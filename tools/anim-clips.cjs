@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // anim-clips.cjs - reads the game's human animation clips offline and measures the stance: foot spread, knee flex, pelvis
-// height, hands (the boarder stance research, 2026-12-04).
+// height, hands (the boarder stance research).
 //
 // Input: a folder of extracted `.Animation` files. The clips live in Content/Game/Blob_Didimo.cok (a ZIP). Extract the human
 // ones (no prop clips, whose names hold "%23") in PowerShell 5.1:

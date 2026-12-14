@@ -4,7 +4,7 @@
  *   node tools/export-locale.js           write locale/en-US.json
  *   node tools/export-locale.js --check   change nothing, exit 1 when a file on disk differs from what the sources produce
  *
- * It also writes locale/en-US.indexCounts.json: the variant count of each chirp text id (1.1 T321). A chirp has keys "<id>:0".."<id>:n-1",
+ * It also writes locale/en-US.indexCounts.json: the variant count of each chirp text id. A chirp has keys "<id>:0".."<id>:n-1",
  * and the game rolls one of them (RandomLocalization reads indexCounts[id]). A translation may have its own count per id.
  *
  * Sources: the IDictionarySource classes that Mod.OnLoad registers with AddSource. The script reads their dictionary initializers as
@@ -34,7 +34,7 @@ const OUT_DIR = path.join(ROOT, "locale");
 const SOURCES = {
   "LocaleEN": { file: path.join(MOD_DIR, "LocaleEN.cs"), settings: false },
   "SkiResortMod.Settings.LocaleEN": { file: path.join(MOD_DIR, "Settings", "LocaleEN.cs"), settings: true },
-  // 1.1 T321: the chirp text. Its ReadEntries calls Entries() and adds indexCounts, so the reader starts at Entries.
+  // The chirp text. Its ReadEntries calls Entries() and adds indexCounts, so the reader starts at Entries.
   "ChirpLocaleEN": { file: path.join(MOD_DIR, "LocaleEN.Chirps.cs"), settings: false, method: "Entries" },
 };
 
@@ -216,7 +216,7 @@ function readConsts(settingsClass) {
 
 // enum Name { A, B = 3, ... } -> Map<enum, Set<member>>. A member that shares a value with another prints as the first one
 // (Enum.ToString), so explicit values must stay distinct. Read from the settings class and from ENUM_CS (an option enum that pure code
-// shares, e.g. GradeSchemeOption in DisplayUnits.cs, T162). An optional base type (": byte") is allowed.
+// shares, e.g. GradeSchemeOption in DisplayUnits.cs). An optional base type (": byte") is allowed.
 function readEnums() {
   const enums = new Map();
   for (const file of [SETTINGS_CS, ...ENUM_CS]) {
