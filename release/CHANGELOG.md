@@ -25,6 +25,11 @@ Template (copy above the newest entry):
 Notes...
 ```
 
+<!-- TODO(lead): the 1.1.0 line "Trails do not load in older versions. A save made before Keep trails still loads in 1.0.5 with its old runs,
+but the glade trees of those runs lose their run" and the line "When a load in an older version removed trails, the hub says how many"
+are UNVERIFIED until the old-save round runs path D (a 1.1 save loaded in pack 1.0.5). Keep, fix or drop them from its result.
+The "Saves from a newer version" group was dropped: no release newer than 1.1 exists (DECISIONS 770.6). -->
+
 ## 1.1.0 (unreleased)
 
 - Save compatible with previous: yes
@@ -32,14 +37,20 @@ Notes...
 - Do not load in older versions: yes
 
 **Hub:**
-- The hub's build strip has eight fixed families: Chairlift, Detachable, Gondola, Tram, Trails, Lodges, Services and Hazards. A click on the open family closes the strip.
+- The hub's build strip has five fixed families: Lifts, Trails, Lodges, Services and Safety. A click on the open family closes the strip.
 - A running tool shows its options in the build strip as labeled rows. More options holds the rest. The strip keeps one height and never scrolls.
 - The status line shows the running tool's keys as set under Options, Keybindings. The Slope colors and Mergeable buildings toggles sit at its end.
 - In the trail tool's Park mode, click a groomed trail on the map to build its terrain park features.
-- Snow sheds are one tile in the Hazards family. Its Width row picks 8, 16 or 24 m.
-- The safety net fence is now in the hub's Trails family only. It left the Pathways menu of the game's toolbar. Fences already built stay.
+- Snow sheds are one tile in the Safety family. Its Width row picks 8, 16 or 24 m.
+- The safety net fence is now in the hub's Safety family only. It left the Pathways menu of the game's toolbar. Fences already built stay.
 - A problem row such as No power names the attraction the ski area reaches once the problem is fixed. Two lifts with the same problem share one row.
 - In the Resort Planner, a group's switched-on cat tracks count toward its green trails, as a green way home.
+- The header reads Open, Limited, Closed for the night or Closed for the season. A closed season names the month the ski area opens.
+- A lift shows how many people stand in line, never minutes. A line that grows too long becomes a problem row, and its lever says to add a lift beside it.
+- The Today page lists the day's events: power cuts, riders sent home, the evening sweep, danger changes, slides and storm stops.
+- A click on a trail or a skier opens it in the hub. A game object under the cursor comes first.
+- A trail that stops short of another trail shows a warning mark in the Trails list. Its Connect button joins the two for free, and a problem row names each loose end.
+- The Trails list is sorted by trail number. The Close trail button matches Close lift.
 **Trails:**
 - Trails are drawn with a brush stroke: drag along the slope, and Ctrl + mouse wheel sets the width.
 - The trail tool opens with Ctrl+Shift+T. Options, Keybindings sets another key.
@@ -47,11 +58,19 @@ Notes...
 - A right click deletes a trail, and Ctrl+Z undoes the last trail change.
 - Delete all ski resort content removes trails too.
 - A trail end snaps to a lift station or to another trail, and trails that meet form junctions.
+- A trail end snaps to a trail within 25 m of its edge. Skiers change trails wherever two trails meet, also in the middle of a trail.
+- A stroke that meets the end of a pending trail joins it, so one trail can be drawn in several strokes. Each stroke is one Ctrl+Z.
+- A new trail waits as a pending trail, with its handles and readout, until you click Create or press Enter. Esc discards it.
+- The trail tool joins loose ends within reach while you draw, and shows the joins in the preview.
+- The trail tool warns when a stroke crosses the lot of a resort building. It refuses a highway or major road. Small and medium roads, tunnels and raised bridges are fine, and crossings already in a save stay.
 - Drag a point of a trail to move it, or drag one side to widen or narrow that side. Shift + click splits a trail or joins two that meet. Shift + right click deletes one section.
 - Each finished trail shows its rating at once.
 - The cat track tool builds its cat tracks as trails.
 - Each trail keeps its own snow every 10 m: made snow, grooming, ice and bare spots. Its snow bill follows that snow.
 - Trails without snow guns open on 50 cm (20 in) of snow and stay open on 16 cm (6 in). Trails with snow guns still open at 91 cm (3 ft).
+- Snow gun beacons light only on a running gun after dark.
+- Natural trails show the game's own snow and nothing of ours. A groomed trail draws its snow after its first grooming pass.
+- Snowmaking on trails narrower than 42 m was billed for made snow it never got. Now a trail gets the snow it pays for.
 - Trails show their snow: corduroy where groomed, packed snow, an icy glaze, and the ground where the snow is gone.
 - Snow guns and light masts stand along the edges of trails with snowmaking or lights.
 - At night, snow groomers drive the groomed trails and cat tracks.
@@ -63,6 +82,12 @@ Notes...
 - Trail edges are smooth and gently curved, with round trail ends.
 - Trail names and outlines on the terrain grow and shrink with the zoom, like the game's own district names and borders.
 - Trail names stay inside narrow, curving trails.
+
+**Snow report:**
+- Today shows a snow report with a snow stake. It lists snow depth at the summit and base, new snow in 24 hours, season snowfall and the temperature.
+- The Welcome Sign card shows the same snow report.
+- New snow in 24 hours counts as settled snow. Season snowfall adds up what fell since the season began.
+- The report counts 0.33 m (13 in) of new snow for every hour it snows below freezing.
 
 **Trail map:**
 - A trail map shows the ski area from above: trails in their rating colors at their width, natural trails dashed, bowls, lifts, names and the shape of the terrain.
@@ -85,6 +110,7 @@ Notes...
 - Merge signs stand where trails join. Caution crosses stand where a cat track crosses a trail. Slow signs stand above a lift base where trails run together.
 - Each lift has a status board.
 - Options, Trail signs shows or hides all signs. With the Write Everywhere mod, signs show trail names.
+- Signs by hand: the Safety family has a Signs tile with kinds such as Caution, Slow, Merge and Rope line. They are saved with the city. Signs Off keeps them, and the automatic signs keep clear of them.
 
 **Terrain parks:**
 - Any groomed trail can be a terrain park. Turn it on in the trail's hub rows.
@@ -98,6 +124,7 @@ Notes...
 - The trail map marks each terrain park with an orange badge.
 - A terrain park has an entrance gate at its first feature.
 - A halfpipe has tall flags at its corners.
+- A halfpipe fits a gently curving trail. It still needs snow guns on its trail, even ground across and no kink.
 - Kickers, rails, boxes and the halfpipe clear the trees where they stand. The trees stay cleared when the features go.
 
 **Bowls:**
@@ -117,6 +144,8 @@ Notes...
 - Trails do not load in older versions. A save made before Keep trails still loads in 1.0.5 with its old runs, but the glade trees of those runs lose their run.
 - Runs painted in this version are never offered for conversion.
 - When a load in an older version removed trails, the hub says how many.
+- Old runs that wait for conversion take no skiers. The hub says Convert old runs, and a closed winter never reads as summer on such a save.
+- Converting a save joins the loose trail ends it finds within reach.
 
 **Lifts:**
 - Skiers line up at the lifts, ride the chairs, cabins and trams, and get off at the top.
@@ -130,6 +159,18 @@ Notes...
 - Tower and trailhead numbers stay visible as far as the tower or sign they are on.
 - Tram stations light their decks with the same floodlights as the other lift stations.
 - Tram stations from older saves switch to the new floodlights when the save loads.
+- The first chair runs at 09:00.
+- Fixed-grip chairs ride about 15 m apart (about 1,800 riders an hour), like a real lift. Older lifts re-space once when the save loads. The chairs of a new lift close up to an even gap.
+- On a power cut a lift stops where it is. Riders stay seated for one hour, then get off.
+- A tram never jumps. A tram closed mid-line finishes its run to the next station and parks. A reopened tram starts where it stands. Close lift unloads a cabin docked at its base.
+- A lift the player closed gives no summer sightseeing.
+- Building a lift fells the trees in its station footprints. Lifts from older saves clear their line of trees once when the save loads.
+- Gondola cabins have clear glass and a seated interior. Each door has a ski and board holder. Skis ride in the holders of a loaded cabin, and boards ride inside.
+- Station plates show a pictogram of the lift type. The fixed-grip base station's power pole stands clear of the loading deck, also on older saves.
+- Clock hands on the Grand Lodge tower and on the tram base follow the game clock. They stop with a power cut.
+- Tram stations use plain glass with no rooms behind it. The tram base is gray stone, and the tram top stays an open gantry.
+- New or refined models: the gondola cabin and grip, the gondola top station and the chairlift top terminal.
+- New or refined models: the Grand Lodge, the Ski School and the snow gun lance.
 
 **Skiing:**
 - Skiers ski from one trail onto the next where trails meet, all the way down to a lift.
@@ -150,13 +191,19 @@ Notes...
 - Skiers walk from their lodge to the lift line with their skis or board on the shoulder, and walk back to the lodge at the end of their day. Walks go around buildings, and a lodge's forecourt is walkable.
 - When no walkable way exists or it is too long, skiers go to the line out of sight.
 - Skiers carry their pair of skis together on one shoulder, base to base.
+- Riders keep their skis on their feet in the line and on the chair. The skis hang from the seat, and the poles stay in their hands.
 - Skiers walk back to their lodge however their day ends: at a lift base, at a lift top, or as a family.
 - Walks keep off the roads.
 - Families ride a lift together and ski as a group.
+- A typical skier rides 3 to 4 laps a day. Advanced skiers ski faster and ride more laps than beginners.
+- Skiers and snowboarders on the snow wear winter clothes from the game's own outfits: jackets or coats, long pants and boots. No shorts, skirts or sandals.
+- Skiers can take a trail that starts on the side of another trail, the same way they take the next trail at an end. One decision per fork, and a family decides together.
+- Skiers can walk through parking lots on the way to the lift.
+- In summer nobody carries skis or boards. Ski racks on the lodges stand empty, with pegs.
 - Skiers explore connected lifts, avoid long lines and still lap a favorite, instead of crowding the lift next to their lodge.
 - Local skiers come mostly in the morning, so more of them are on the hill by 11:00. Options, Early skiers turns that off.
 - Around midday, skiers stop for lunch at a lodge near a lift station, then ski on. They sit at the tables and benches on the lodge's deck and eat inside when the deck is full. Seats limit how many eat at once, and a family eats together.
-- Lunches start between 11:15 and 13:45. A skier who finds no seat by then skips lunch. The lodge rows in the hub show who eats there and how many lunches the day had.
+- Lunches start between 11:15 and 13:45. A lunch lasts 45 to 75 minutes. A skier who finds no seat by then skips lunch. The lodge rows in the hub show who eats there and how many lunches the day had.
 - On a powder day, more skiers come between 5 and 9 in the morning, and the lines at the lifts grow. The Today list notes it when 20 or more wait at a lift.
 
 **Ski patrol:**
@@ -178,6 +225,7 @@ Notes...
 - During lift hours, an open trail without patrol cover can slide too, though rarely. Skiers above its start zone make it more likely.
 - A slide that catches skiers can injure up to 2 of them, or 1 with a patrol building in the ski area. An ambulance takes them to a hospital.
 - Dense forest around the top of a trail lowers its danger.
+- An experts-only trail opens 2 hours later when the ski area's danger is Considerable, and stays closed at High.
 - A slide that reaches a road leaves debris on it. Cars drive at half speed until a road crew clears it, at the latest after 24 hours.
 - While debris blocks the road to a Welcome Sign or a base station, no new guests arrive at that ski area. The hub names the road.
 - A slide that reaches a railway or tram track halves the trains' speed there until a crew clears it, at the latest after 24 hours. Debris on a footpath does not slow walkers.
@@ -191,6 +239,13 @@ Notes...
 - Mountain Report and Ski Patrol post in Chirper about opening days, powder days, record days, new lifts and lifts without power. Locals post when they ski their first black trail. At most three posts come each day.
 - Each avalanche gets one post with its most serious news, at most 2 a day. After the evening sweep, Ski Patrol posts an all clear when it covered every open trail, and says how many it covered when it did not.
 
+
+**Seasons:**
+- Each ski area has one season state. The hub, the lifts, the bills and the skiers all follow it. Cat tracks alone do not keep an area open.
+- Trails open at the 07:00 check once they have the snow, from one month before the climate's winter. In spring the snow thaws over weeks and trails close one at a time.
+- In summer only the aerial tram runs, for sightseeing. A lodge within 400 m feeds it and stays open all summer.
+- A closed ski area adds nothing for its held lifts. In the off season a lodge counts a quarter of its winter value toward the attraction, and the hub says so.
+- Parasols, deck chairs, tables and heaters stay out on the lodge decks all year, so a winter deck is lively.
 **Options:**
 - The options "Runs need snow top to bottom" and "Moving parts for older lift stations" are gone. Both rules are always on.
 - The cold weather option is now a threshold slider, -10 to -40 °C. Your old setting carries over.
@@ -199,22 +254,24 @@ Notes...
 - New options: Mountain hazards, Hazard frequency (25 to 200 %), Avalanches and Storm holds, Lunch break, Powder-day rush, Early skiers, Trail signs, Trail numbers, and Chirps from ski areas. Hazard frequency sets how often hazards come. The others turn their feature on or off.
 - New option "Avalanches can injure people", on by default. Off, it also turns off the slides during lift hours.
 
+
+**Speed:**
+- Editing a trail re-plans only the trails next to it. Loading a city spreads its first work over several frames.
+
+**Uninstall:**
+- A save made without the mod loses its trails and their names. Use Delete all ski resort content in Options before you remove the mod, then save the city.
 **Money:**
 - Resort income now shows on the Park Fees line of the Budget instead of Public Transport Fees. Income booked before this version stays on the old line, so a year's chart splits between the two.
 - If a park district covers your ski area, guests who paid its entry fee skip the lift ticket.
+- A lift without power bills 25 % and has no line. A lift held for the season bills 25 %. A lift that runs while its area has no counted trail, such as the summer tram, bills in full.
 
 **Lodges:**
 - Off-road lodges no longer need a power line. They work without one and take power when a line reaches them.
-- The Grand Lodge has lit shop windows at night, and its entrance canopy roof is no longer black.
+- The Grand Lodge shows lit hotel-room windows at night. Its entrance canopy roof is no longer black, and its clock tower is walnut with brown trim.
 - The Swanky Summit Lodge, Chalet Lodge, A-Frame Day Lodge, Mountain Hut, Ski Patrol HQ and Ski Patrol Hut light their rooms at night. A lodge glows while it is open and its guests are inside, then keeps a few rooms lit after closing. Patrol buildings stay lit all night.
 
 **Glades:**
 - Glade trees stay off cat tracks.
-
-**Saves from a newer version:**
-- A save made with a newer version of the mod loads cleanly in this one. Citizens riding the lifts get off and go on with their day.
-- Lift parts that only the newer version knows are removed at load instead of showing as placeholder blocks.
-- Trees along a trail from the newer version stay part of that trail's glade when you save here and go back.
 
 ## 1.0.5 (PDX version 6, 2026-12-03)
 
