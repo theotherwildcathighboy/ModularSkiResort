@@ -115,8 +115,8 @@ jobs:
         run: node tools/check-station-lanes.js --self-test && node tools/check-station-lanes.js
       - name: Prefab-keyed lodge lookups reviewed for merged buildings
         run: node tools/check-lodge-identity.js
-      - name: Listing text matches DESCRIPTION.md
-        run: node tools/sync-listing.js --check
+      - name: Listing text matches DESCRIPTION.md, change log box fits (LISTING)
+        run: node tools/sync-listing.js --self-test && node tools/sync-listing.js --check
       - name: Translation template is current
         run: node tools/export-locale.js --check
       - name: Chirp text matches the chirp catalog (CHIRPS)
