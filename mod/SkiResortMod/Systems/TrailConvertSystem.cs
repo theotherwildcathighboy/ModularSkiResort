@@ -818,7 +818,7 @@ namespace SkiResortMod.Systems
                 }
                 if (plan.Class == ConvertClass.Lost)
                     lost++;
-                EntityManager.AddComponentData(area, SkiConverted.New(plan.Class, made.Count > 0 ? made[0] : Entity.Null));
+                EntityManager.AddComponentData(area, SkiConverted.New(plan.Class, made.Count > 0 ? made[0] : Entity.Null)); // SPARE-OK: once per area, guarded by HasComponent
                 EntityManager.AddComponent<Hidden>(area);
                 EntityManager.AddComponent<BatchesUpdated>(area);
                 m_RunProps.Replan(area);

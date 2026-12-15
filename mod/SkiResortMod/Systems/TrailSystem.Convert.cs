@@ -97,14 +97,14 @@ namespace SkiResortMod.Systems
             }
 
             Entity e = EntityManager.CreateEntity();
-            SkiTrail trail = SkiTrail.New(t.Kind, t.Flags | (open ? TrailRules.FlagOpen : 0), stepCm, t.Paid, day).WithSource(source)
+            SkiTrail trail = SkiTrail.New(t.Kind, t.Flags | (open ? TrailRules.FlagOpen : 0), stepCm, t.Paid, day).WithSource(source) // SPARE-OK: a new trail entity
                 .WithPropSpacing(t.GunSpacingM, t.LightSpacingM);   // the old run's spacing (0 = the trail's default)
             trail.m_Rating = t.Rating;   // the old run's band (FlagBandPinned is in t.Flags when it had one)
             EntityManager.AddComponentData(e, trail);
             DynamicBuffer<SkiTrailPoint> buf = EntityManager.AddBuffer<SkiTrailPoint>(e);
             buf.ResizeUninitialized(spine.Count);
             for (int i = 0; i < spine.Count; i++)
-                buf[i] = SkiTrailPoint.New(TrailRules.ToCm(spine.Pos[i].x), TrailRules.ToCm(spine.Pos[i].y), TrailRules.ToCm(spine.Width[i]), spine.Flags[i]);
+                buf[i] = SkiTrailPoint.New(TrailRules.ToCm(spine.Pos[i].x), TrailRules.ToCm(spine.Pos[i].y), TrailRules.ToCm(spine.Width[i]), spine.Flags[i]); // SPARE-OK: points of a new trail entity
             if (rows != null)
                 PutCoverage(e, rows);
 

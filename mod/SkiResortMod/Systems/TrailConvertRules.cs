@@ -660,7 +660,7 @@ namespace SkiResortMod.Systems
                 int d = 0;
                 if (arc != null && depthMmAt != null)
                     d = Math.Max(0, depthMmAt(TrailRules.PointAt(s.Pos, arc, len * (i + 0.5f) / n)));
-                o[i] = SkiTrailSnow.New(d);
+                o[i] = SkiTrailSnow.New(d); // SPARE-OK: a fresh seeded segment for a converted trail
             }
             return o;
         }

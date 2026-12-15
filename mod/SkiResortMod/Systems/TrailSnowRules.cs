@@ -269,7 +269,7 @@ namespace SkiResortMod.Systems
             if (old == null || old.Length == 0)
             {
                 for (int i = 0; i < n; i++)
-                    r[i] = SkiTrailSnow.New(0);
+                    r[i] = SkiTrailSnow.New(0); // SPARE-OK: a fresh segment of a new model
                 return r;
             }
             int m = old.Length;
@@ -294,7 +294,7 @@ namespace SkiResortMod.Systems
         {
             for (int i = 0; i < m.Count && i < into.Length; i++)
             {
-                SkiTrailSnow v = prev != null && i < prev.Length ? prev[i] : SkiTrailSnow.New(0);
+                SkiTrailSnow v = prev != null && i < prev.Length ? prev[i] : SkiTrailSnow.New(0); // SPARE-OK: starts from the element as read when there is one
                 v.m_DepthMm = RunSnowRules.PackDepthToMm(m.Made[i]);
                 v.m_Wear = (int)math.round(math.clamp(m.Wear[i], 0f, 1000f));
                 v.m_GroomFrame = m.GroomFrame[i];

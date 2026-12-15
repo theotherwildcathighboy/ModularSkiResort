@@ -42,8 +42,7 @@
 #                  tag; old saves never get them (T256 F1). Bones on Ski prefabs are covered by BoneRetrofitSystem. Needs the tags.
 #  12c1b. TRIGGERS - tools/testbridge/trigger-table.mjs --check: the bridge's trigger guard table (helpers.js) matches the mod's
 #                  TriggerBinding registrations (a short trigger call killed the game in r45).
-#  12c2. SPARERULE - tools/check-spare-rule.js: every `new SkiCustodyVehicle(` (a spare-rule type) carries `// SPARE-OK: <reason>`.
-#  12c3. STATIONLANES - tools/check-station-lanes.js: no walk lane in a station's ObjectSubLanes, no walk-path sub-net in its ObjectSubNets
+#  12c2. SPARERULE - tools/check-spare-rule.js: every `new T(` / `T.New(` of a spare-rule type (10 types) carries `// SPARE-OK: <reason>`.#  12c3. STATIONLANES - tools/check-station-lanes.js: no walk lane in a station's ObjectSubLanes, no walk-path sub-net in its ObjectSubNets
 #                  (PEDLANES-RESEARCH option A: island lanes switch the road-front fallback off; releases onto them vanish).
 #  12e. GAMESURFACE - tools/game-surface-check.js: the code, prefabs and vanilla references against tools/game-surface.lock.
 #                  It also checks the lock against the decompile of its game version, when that tree is beside the repo (patch readiness).
@@ -1057,6 +1056,21 @@ if ($LASTEXITCODE -ne 0) {
     foreach ($l in $srOut) { $rows.Add("FAIL  SPARERULE $l"); $failures++ }
 } else {
     $rows.Add("OK    SPARERULE $(($srOut | Select-Object -Last 1))")
+}
+
+# ---- 12c2b. CODEMADE: the code-made prefab names (saved by name) are still made by the source (layout freeze review F3) --------
+# tools/shipped-prefabs.json "codeMade" pins SkiSkierCarrierA, SkiLiftLineNeeded and the 18 chirp / account prefabs; the gate scans the
+# source for them. A pinned name the source no longer makes = FAIL; a made name that is not pinned yet = WARN (tools/freeze-shipped.ps1 adds it).
+$cmSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-code-made.js") --self-test)
+if ($LASTEXITCODE -ne 0) { foreach ($l in $cmSelf) { $rows.Add("FAIL  CODEMADE self-test: $l"); $failures++ } }
+$cmOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-code-made.js"))
+$cmCode = $LASTEXITCODE
+if ($cmCode -eq 1) {
+    foreach ($l in $cmOut) { if ("$l" -notlike "check-code-made:*") { $rows.Add("FAIL  CODEMADE $l"); $failures++ } }
+} elseif ($cmCode -eq 2) {
+    foreach ($l in $cmOut) { if ("$l" -notlike "check-code-made:*") { $rows.Add("WARN  CODEMADE $l"); $warnings++ } }
+} else {
+    $rows.Add("OK    CODEMADE $(($cmOut | Select-Object -Last 1))")
 }
 
 # ---- 12c4. ASSETPIN / COKDIFF: a new asset letter may not ship less than the shipped letter (tools/asset-pins.json) -------------

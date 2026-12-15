@@ -49,7 +49,7 @@ namespace SkiResortMod.Systems
                 uint hash = SkiCarrierRules.SkierHash(c.m_PseudoRandom, c.m_BirthDay);
                 byte age = (byte)c.GetAge();
                 bool has = em.HasComponent<SkiAbility>(citizen);
-                SkiAbility before = has ? em.GetComponentData<SkiAbility>(citizen) : SkiAbility.New();
+                SkiAbility before = has ? em.GetComponentData<SkiAbility>(citizen) : SkiAbility.New(); // SPARE-OK: New() only when the citizen has no SkiAbility yet
                 // the same start as SkiCarrierSystem.SkillOf (by origin); a child or teen learns faster (YouthLessonScale)
                 byte origin = SkiAbilityRules.OriginOf((c.m_State & CitizenFlags.Tourist) != 0, before.Local);
                 int start = SkiAbilityRules.StartSkill(hash, age, origin, before.m_Skill);   // the elderly nudge only without progress

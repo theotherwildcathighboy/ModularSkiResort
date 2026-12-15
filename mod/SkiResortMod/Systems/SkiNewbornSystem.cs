@@ -100,7 +100,7 @@ namespace SkiResortMod.Systems
                     }
                     Entity baby = entities[i];
                     bool has = em.HasComponent<SkiAbility>(baby);
-                    SkiAbility v = (has ? em.GetComponentData<SkiAbility>(baby) : SkiAbility.New()).WithLocal();
+                    SkiAbility v = (has ? em.GetComponentData<SkiAbility>(baby) : SkiAbility.New()).WithLocal(); // SPARE-OK: New() only when the baby has no SkiAbility yet
                     if (has)
                         em.SetComponentData(baby, v);
                     else

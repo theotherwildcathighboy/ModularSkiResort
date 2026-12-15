@@ -166,7 +166,7 @@ namespace SkiResortMod.Systems
                 uint hash = SkiCarrierRules.SkierHash(c.m_PseudoRandom, c.m_BirthDay);
                 byte age = (byte)c.GetAge();
                 bool has = em.HasComponent<SkiAbility>(citizen);
-                SkiAbility before = has ? em.GetComponentData<SkiAbility>(citizen) : SkiAbility.New();
+                SkiAbility before = has ? em.GetComponentData<SkiAbility>(citizen) : SkiAbility.New(); // SPARE-OK: New() only when the citizen has no SkiAbility yet
                 byte origin = SkiAbilityRules.OriginOf(false, before.Local);
                 int start = SkiAbilityRules.StartSkill(hash, age, origin, before.m_Skill);
                 int next = SkiAbilityRules.AfterPractice(start, before.m_Skill, before.m_Spare, season, age, out int spare);

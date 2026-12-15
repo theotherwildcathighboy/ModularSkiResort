@@ -280,7 +280,7 @@ namespace SkiResortMod.Systems
         public static SkiTrailFeature ToSaved(TrailShape s, float[] arc, ParkItem it)
         {
             float2 p = PlanAt(s, arc, it.AtM, (it.Flags & FeatureFlagLateral) != 0 ? it.LateralM : 0f);
-            return SkiTrailFeature.New(TrailRules.ToCm(p.x), TrailRules.ToCm(p.y), it.Kind, it.Size, it.Flags, it.Paid);
+            return SkiTrailFeature.New(TrailRules.ToCm(p.x), TrailRules.ToCm(p.y), it.Kind, it.Size, it.Flags, it.Paid); // SPARE-OK: a newly bought feature, never over a stored one
         }
 
         // ------------------------------------------------------------------------------------------------------------ validation
