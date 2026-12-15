@@ -1256,6 +1256,13 @@
     // the same night at 06:30 before any ride: "Opens 09:00" on the row, Today's clock row "Lifts open 09:00"
     S["Ash Flat, no tool on (runs, lifts, problems), r122 night before the first chair"] = Object.assign({},
       S["Ash Flat, no tool on (runs, lifts, problems), r122 night closed, a lift without power"], { skiDay: { ready: true, areas: [dayEmpty(SIGN), dayEmpty(SIGN2)] } });
+    // A winter night with every trail shut (a December night on Corwen, measured in game): no trail counts open, so the score sets its
+    // summer flag; seasonHint 4 (waiting for snow), out of hours. A picked trail reads "Closed for the night", never its snow line
+    // (hubRules.trailsNightClosed)
+    S["Ash Flat, no tool on (runs, lifts, problems), winter night, every trail shut"] = Object.assign({},
+      S["Ash Flat, no tool on (runs, lifts, problems), r122 night closed, a lift without power"], {
+        resortLive: [Object.assign({}, live, { outOfHours: true, summer: true, seasonHint: 4, lodgeSeason: 5, runsOpen: 0, liftsClosed: 3 }), live2],
+        runLive: runLive.map((r) => Object.assign({}, r, { openState: r.openState === -1 ? -1 : 0, openFactor: 0, snowPct: 100, snowGap: 0, snowEstimated: false })) });
     S["Ash Flat, no tool on (runs, lifts, problems), lift closing control"] = liftWhy({ service: 1, closedWhy: 5 }, { service: 2, closedWhy: 4 }, {});
     // T354e storm hold: the lift reads Closed: storm, and the ledger has the stop and the end of the storm.
     S["Ash Flat, no tool on (runs, lifts, problems), lift closed storm"] = Object.assign(liftWhy({ service: 2, closedWhy: 6, chair: 0, skiing: 0 }, {}, {}),

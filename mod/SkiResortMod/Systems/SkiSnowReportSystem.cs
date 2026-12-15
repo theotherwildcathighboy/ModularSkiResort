@@ -176,8 +176,12 @@ namespace SkiResortMod.Systems
             float baseRaw = float.NaN, baseSettled = float.NaN, summitRaw = float.NaN, summitSettled = float.NaN;
             if (m_Injection.TrySampleDepthM(x.BaseXZ, out baseRaw))
                 r.BaseDepthCm = SnowReportRules.DepthCm(baseSettled = Settle(m_BaseSettle, sign, x.BaseXZ, baseRaw));   // settled, as the trails read it
+            else if (LastRead(m_BaseSettle, sign, x.BaseXZ, out baseRaw, out baseSettled))
+                r.BaseDepthCm = SnowReportRules.DepthCm(baseSettled);
             if (m_Injection.TrySampleDepthM(x.SummitXZ, out summitRaw))
                 r.SummitDepthCm = SnowReportRules.DepthCm(summitSettled = Settle(m_SummitSettle, sign, x.SummitXZ, summitRaw));
+            else if (LastRead(m_SummitSettle, sign, x.SummitXZ, out summitRaw, out summitSettled))
+                r.SummitDepthCm = SnowReportRules.DepthCm(summitSettled);
             if (climate && RefreshYear())
             {
                 int days = Math.Max(1, m_Time.daysPerYear);
@@ -210,6 +214,19 @@ namespace SkiResortMod.Systems
                                 : RunSnowRules.SettleStartM(rawM);
             states[sign] = new PointSettle { XZ = xz, Raw = had ? RunSnowRules.SettleRawRef(p.Raw, rawM) : rawM, Settled = settled, Frame = frame };
             return settled;
+        }
+
+        /// <summary>The node's last read while the snow map has no usable snapshot (SnowReportRules.HoldsLastRead). The state is not
+        /// stepped, so the next real read settles from it as before.</summary>
+        private bool LastRead(Dictionary<Entity, PointSettle> states, Entity sign, float2 xz, out float raw, out float settled)
+        {
+            raw = settled = float.NaN;
+            if (!states.TryGetValue(sign, out PointSettle p) ||
+                !SnowReportRules.HoldsLastRead(true, math.distancesq(p.XZ, xz), m_Simulation.frameIndex - p.Frame))
+                return false;
+            raw = p.Raw;
+            settled = p.Settled;
+            return true;
         }
 
         private int Whole(int hours, int hourKey, float elevation, float baseH, float lapse, float freezing) =>

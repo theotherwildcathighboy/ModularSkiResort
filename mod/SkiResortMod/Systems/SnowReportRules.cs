@@ -127,6 +127,13 @@ namespace SkiResortMod.Systems
             return depthCm < 0 ? fallenCm : Math.Max(fallenCm, depthCm);
         }
 
+        /// <summary>The report keeps a node's last read when the snow map has no usable snapshot: a measure-only readback in flight leaves none
+        /// for about half a second every MeasureIntervalFrames (about 17 s at 1x), and the depth rows blinked to "not measured". It holds
+        /// only for a read of the same node (under 1 m away) at most MaxSnapshotAgeFrames sim frames old, so the first read of a load still
+        /// reads "not measured".</summary>
+        public static bool HoldsLastRead(bool hadRead, float distanceSq, uint ageFrames) =>
+            hadRead && distanceSq < 1f && ageFrames <= RunSnowRules.MaxSnapshotAgeFrames;
+
         /// <summary>A depth in m (0..8, the snow map) as whole cm. Negative or not finite gives -1.</summary>
         public static int DepthCm(float depthM) => IsBad(depthM) || depthM < 0f ? -1 : WholeCm(depthM * 100f);
 

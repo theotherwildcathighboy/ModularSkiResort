@@ -72,7 +72,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   // The area is closed for the night: the trail text leads with it. Not in the closed season
   // (hubRules.trailsNightClosed: the area's lift hours first, whatever the lifts do)
   const night = trailsNightClosed(liveOf(areaLive, selected),
-    areaLifts(liftsOf(lifts, selected), riders && riders.ready && sameEntity(riders.sign, selected) ? riders.lifts : null), offSeason);
+    areaLifts(liftsOf(lifts, selected), riders && riders.ready && sameEntity(riders.sign, selected) ? riders.lifts : null));
   const focusedId = focused.kind === "run" ? entityId(focused.entity) : "";
   const gating = city.snowGating;
 

@@ -17,7 +17,7 @@ import { Unit } from "cs2/l10n";
 import { useT } from "../l10n";
 import { hubTriggers } from "../bindings";
 import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
-import { PAGER_DOTS_MAX, anchoredPage, breakBeforeHeading, cssPx, nextPageTitleRow, rootFontPx } from "./hubRules";
+import { PAGER_DOTS_MAX, anchoredPage, breakBeforeHeading, cssPx, nextAnchorRow, nextPageTitleRow, rootFontPx } from "./hubRules";
 import { HUB_FMT, HUB_LOC } from "./hubText";
 import { Glyph, LocText, MarkSlot, Tip, cx, numArg } from "./parts";
 import styles from "./hub.module.scss";
@@ -469,7 +469,8 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
       }
       const n = p + 1;
       const anchor = anchorRef.current.key === keyRef.current ? anchorRef.current : null;
-      let shown = anchoredPage(pageOf, state.current.page, anchor && anchor.row ? rows.indexOf(anchor.row) : -1, anchor ? anchor.page : -1);
+      const anchorIdx = anchor && anchor.row ? rows.indexOf(anchor.row) : -1;
+      let shown = anchoredPage(pageOf, state.current.page, anchorIdx, anchor ? anchor.page : -1);
       // A fold was just toggled: show the page that holds its header (the open one, or after a close the header that was open)
       const openIdx = openRowClass ? rows.findIndex((r) => r.className.indexOf(openRowClass) >= 0) : -1;
       if (openIdx >= 0) lastOpenRow.current = rows[openIdx];
@@ -477,7 +478,7 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
         const target = openIdx >= 0 ? openIdx : lastOpenRow.current ? rows.indexOf(lastOpenRow.current) : -1;
         if (target >= 0 && pageOf[target] !== shown) shown = pageOf[target];
       }
-      if (isFresh) anchorRef.current = { row: rows[pageOf.indexOf(shown)] ?? null, page: shown, key: keyRef.current };
+      if (isFresh) anchorRef.current = { row: rows[nextAnchorRow(pageOf, anchorIdx, shown)] ?? null, page: shown, key: keyRef.current };
 
       rows.forEach((r, i) => setDisplay(r, pageOf[i] === shown ? "" : "none"));
       // name the next page by its first section (a hidden row keeps its text, so the title reads the same before it is shown); a page
