@@ -126,6 +126,33 @@ namespace SkiResortMod.Systems
             !(h >= ModerateAt) ? DangerLevel.Low : h < ConsiderableAt ? DangerLevel.Moderate : h < HighAt ? DangerLevel.Considerable
             : h < ExtremeAt ? DangerLevel.High : DangerLevel.Extreme;
 
+        /// <summary>The snow report's settled 24 hour new snow (cm, summit) that lifts the DISPLAYED area word to at least Considerable / High /
+        /// Extreme, so the word agrees with the report's new snow row. Display only: closures, slides and control read the trail's H.</summary>
+        public const int NewSnowConsiderableCm = 30, NewSnowHighCm = 60, NewSnowExtremeCm = 100;
+
+        /// <summary>The area word the hub and the ledger show: <paramref name="level"/> (0..4, -1 = no avalanche terrain or not read: stays -1)
+        /// raised to the new-snow floor. <paramref name="newSnow24Cm"/> below 0 = not measured: no floor.</summary>
+        public static int DisplayLevel(int level, int newSnow24Cm)
+        {
+            if (level < 0 || newSnow24Cm < 0)
+                return level;
+            int floor = newSnow24Cm >= NewSnowExtremeCm ? (int)DangerLevel.Extreme : newSnow24Cm >= NewSnowHighCm ? (int)DangerLevel.High
+                : newSnow24Cm >= NewSnowConsiderableCm ? (int)DangerLevel.Considerable : 0;
+            return Math.Max(level, floor);
+        }
+
+        /// <summary>The developer button's trail (Options > Diagnostics > Show a test avalanche): the open trail with a start zone and the highest
+        /// terrain term; the first of equal ones. -1 when none is eligible. <paramref name="eligible"/>[i] = the trail is open (no closure, no
+        /// debris) and has a start zone.</summary>
+        public static int PickTestTrail(System.Collections.Generic.IReadOnlyList<float> terrain, System.Collections.Generic.IReadOnlyList<bool> eligible)
+        {
+            int best = -1;
+            for (int i = 0; i < terrain.Count && i < eligible.Count; i++)
+                if (eligible[i] && terrain[i] > 0f && (best < 0 || terrain[i] > terrain[best]))
+                    best = i;
+            return best;
+        }
+
         /// <summary>The experts' hold (file header): an Experts-only trail opens this many hours after the control time of its area's danger.</summary>
         public const double ExpertsHoldHours = 2.0;
 

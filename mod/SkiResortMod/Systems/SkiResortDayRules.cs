@@ -584,6 +584,15 @@ namespace SkiResortMod.Systems
         /// <summary>A lift's flip to "not running" is a NoPower event in lift hours after it ran at least PowerRanHours.</summary>
         public static bool NoPowerEvent(bool inLiftHours, long ranFrames) => inLiftHours && ranFrames >= HoldFrames(PowerRanHours);
 
+        /// <summary>A storm hold (StormStop, held) or its release (StormOver) reaches the ledger only in the area's lift hours: a hold at night
+        /// changes nothing a player sees (the lifts are shut anyway). The release only for a lift whose hold was recorded today (StoppedToday),
+        /// so an "open again" never shows without its "closed".</summary>
+        public static bool StormEvent(bool inLiftHours, bool stoppedToday, bool held) => inLiftHours && (held || stoppedToday);
+
+        /// <summary>A trail's danger closure (closing) or its reopening reaches the ledger only in the area's lift hours (the NoPower and TrailThin
+        /// rule); a reopening also only for a trail stopped today.</summary>
+        public static bool TrailHazardEvent(bool inLiftHours, bool closing, bool stoppedToday) => inLiftHours && (closing || stoppedToday);
+
         /// <summary>A level step is LocalUp when a resident who grew up here crosses into Advanced.</summary>
         public static bool LocalUpEvent(bool local, int levelBefore, int levelAfter) =>
             local && levelBefore < LevelAdvanced && levelAfter >= LevelAdvanced;

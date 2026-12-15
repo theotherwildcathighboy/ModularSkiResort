@@ -29,7 +29,7 @@ import {
 } from "./hubRules";
 import type { BuildFamily, DockTool, NextVariant } from "./hubRules";
 import { buildOpen$, buildShown$, dockMore$, footerShape$, liftTypeLast$, shedLast$, signLast$ } from "./hubState";
-import { BUILD_FAMILY_NAME, BUILD_LABEL, HUB_FMT, HUB_LOC, NEXT_LINE1, sentKeyEntry, signKindEntry } from "./hubText";
+import { BUILD_FAMILY_NAME, BUILD_LABEL, HUB_FMT, HUB_LOC, NEXT_LINE1, sentKeyEntry } from "./hubText";
 import { AssetIcon, LocText, Tip, TipLines, cx, numArg, useResetAfter } from "./parts";
 import { MergeLegend } from "./MergedFold";
 import { currentResort, resortEntries } from "./resortData";
@@ -63,8 +63,8 @@ const CANCEL_GUARD_MS = 700;
 
 const TOOL_TILES: readonly string[] = ["trees", "planner", "merge", "signs"];
 const isToolTile = (x: string): x is ToolTileId => TOOL_TILES.indexOf(x) >= 0;
-/** Our tools: the status line shows their key hints (a vanilla tool shows its name and price). */
-const OUR_TOOLS: readonly DockTool[] = ["trail", "bowl", "park", "catTrack", "trees", "planner", "liftLine"];
+/** Tools whose status line shows key hints (a vanilla building tool shows its name and price). Signs: the object tool places them (cost in the sign tooltips). */
+const OUR_TOOLS: readonly DockTool[] = ["trail", "bowl", "park", "catTrack", "trees", "planner", "liftLine", "signs"];
 
 type Tile = OrderedBuildItem | ToolTileId;
 
@@ -358,11 +358,6 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
     line = <LocText entry={HUB_FMT.follow} args={{ NAME: info.followName }} />;
   } else if (hints.length > 0) {
     line = null;
-  } else if (tool === "signs" && signs) {
-    // the object tool's sign: its name and what one costs ("<name> · <cost>", as a vanilla tile's Line1)
-    const k = signs.kinds.indexOf(signs.active);
-    line = <LocText entry={HUB_FMT.buildLineCost} args={{ NAME: t(signKindEntry(signs.active)), COST: numArg(k >= 0 ? signs.costs[k] ?? -1 : -1, Unit.Money) }} />;
-    lineCls = styles.buildLineName;
   } else if (tool && activeEntry) {
     line = <Line1 id={activeEntry.id} item={activeEntry.item} t={t} />; lineCls = styles.buildLineName;
   } else if (lockedEntry) {

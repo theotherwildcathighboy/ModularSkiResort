@@ -169,6 +169,49 @@ namespace SkiResortMod.Systems
                 pile, moving ? "true" : "false", k.Dirty ? "true" : "false", m_ControlReleases, m_ControlWaits);
         }
 
+        private static volatile bool s_TestAvalancheRequested;
+
+        /// <summary>The Options > Diagnostics button "Show a test avalanche" (shown only with Measurement diagnostics on): queues one look-only
+        /// controlled release. The next update serves it (ServeTestAvalanche). Logs one line; refuses at once with the hazards off.</summary>
+        internal static void RequestTestAvalanche()
+        {
+            if (!SkiResortSettings.DiagnosticsOn)
+                return;
+            if (!Live)
+            {
+                Mod.Log.Info("Hazard [test] test avalanche refused: Mountain hazards are off (or the system is not running)");
+                return;
+            }
+            s_TestAvalancheRequested = true;
+        }
+
+        /// <summary>Serves the queued test avalanche: DebugControlRelease on the steepest open trail (the highest terrain term). A look only: no
+        /// damage, nothing saved. An occupied trail or one with debris refuses; the line says why.</summary>
+        private void ServeTestAvalanche()
+        {
+            s_TestAvalancheRequested = false;
+            var trails = new List<Entity>();
+            var terrain = new List<float>();
+            var eligible = new List<bool>();
+            foreach (KeyValuePair<Entity, TrailMemo> kv in m_Memo)
+            {
+                if (!EntityManager.Exists(kv.Key) || EntityManager.HasComponent<Game.Common.Deleted>(kv.Key))
+                    continue;
+                trails.Add(kv.Key);
+                terrain.Add(kv.Value.Terrain);
+                bool open = (m_Reason.TryGetValue(kv.Key, out HazardReason r) ? r : HazardReason.None) == HazardReason.None;
+                eligible.Add(open && kv.Value.HasRelease && kv.Value.Runout != null && kv.Value.Runout.Length > 0);
+            }
+            int at = AvalancheRules.PickTestTrail(terrain, eligible);
+            if (at < 0)
+            {
+                Mod.Log.Info("Hazard [test] test avalanche refused: no open trail with a start zone");
+                return;
+            }
+            string result = DebugControlRelease(trails[at]);
+            Mod.Log.Info($"Hazard [test] test avalanche on \"{NameOf(trails[at])}\" (terrain {terrain[at]:F2}): {result}");
+        }
+
         /// <summary>The dev bridge's forced controlled release (hazard look control=true; never player code): the release on
         /// <paramref name="trail"/> now, past the control flag and the hour, NOT past the occupancy read. Without a running control
         /// closure the look ends after 2 game hours. Replies what it did.</summary>

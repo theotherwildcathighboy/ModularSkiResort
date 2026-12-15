@@ -245,6 +245,8 @@ namespace SkiResortMod.Systems
                 }
                 if (!on)
                     return;
+                if (s_TestAvalancheRequested)
+                    ServeTestAvalanche();   // the developer button (Options > Diagnostics)
                 if (!m_Seeded)
                     SeedReasons(m_Simulation.frameIndex);   // saved closures read closed from the load
                 bool active = m_Attraction.IsActive;

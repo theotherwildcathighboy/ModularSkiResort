@@ -602,6 +602,19 @@ namespace SkiResortMod.Settings
             set { SkiDiagnostics.CopyToClipboard("options button"); }
         }
 
+        /// <summary>Developer button (shown only with Measurement diagnostics on): shows one avalanche on the steepest open trail, a look only
+        /// (no damage, nothing saved). The result and the reason it refused are one line in the mod log.</summary>
+        [SettingsUIButton]
+        [SettingsUIHideByCondition(typeof(SkiResortSettings), nameof(TestAvalancheHidden))]
+        [SettingsUISection(SectionMain, GroupDiagnostics)]
+        public bool ShowTestAvalanche
+        {
+            set { SkiHazardSystem.RequestTestAvalanche(); }
+        }
+
+        /// <summary>The test avalanche button's hide condition (a method with no parameters returning bool): hidden with Measurement diagnostics off.</summary>
+        public bool TestAvalancheHidden() => !DiagnosticMeasurements;
+
         // Key bindings must stay public get+set ProxyBinding (ModSetting.cs:32-34). Defaults come from the attribute via the base
         // constructor: never assign these in SetDefaults.
 

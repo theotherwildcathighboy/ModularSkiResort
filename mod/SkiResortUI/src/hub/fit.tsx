@@ -145,7 +145,7 @@ export function Pager({ fit }: { fit: FitPage }): JSX.Element {
           <LocText entry={HUB_FMT.pagePosition} args={{ N: numArg(fit.page + 1, Unit.Integer), COUNT: numArg(fit.pages, Unit.Integer) }} />
         </div>}
       <div className={cx(styles.pagerSide, styles.pagerSideEnd)} data-pager="next">
-        <Tip tip={t(HUB_LOC.pageNext)}>
+        <Tip tip={hasNext && !fit.nextTitle ? undefined : t(HUB_LOC.pageNext)}>
           {hasNext
             ? <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.pagerButton, styles.pagerButtonText) }}
               onSelect={() => { if (fit.page < fit.pages - 1) fit.setPage(fit.page + 1); }}>

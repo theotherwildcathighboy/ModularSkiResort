@@ -623,6 +623,15 @@ namespace SkiResortMod.Settings
                     "options you changed and the code mods loaded. It also has where the mod log is and its latest error lines. Paste it " +
                     "into your report. Your Windows user name is left out."
                 },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ShowTestAvalanche)),
+                    "Show a test avalanche"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowTestAvalanche)),
+                    "For testing. Shows one avalanche with its snow cloud on the steepest open trail. A look only: no damage and nothing is saved. " +
+                    "It does not run on a trail with skiers or debris. The result is one line in the mod log. Needs Measurement diagnostics on."
+                },
 
                 // --- Reset ---
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupReset), "Reset" },

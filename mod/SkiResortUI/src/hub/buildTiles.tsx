@@ -59,6 +59,7 @@ function hintEntry(id: BuildItemId): LocEntry | null {
     case "sign": return HUB_LOC.buildHintSign;
     case "fence": return HUB_LOC.buildHintFence;
     case "depot": return HUB_LOC.buildShortDepot;
+    case "shed": return HUB_LOC.buildShortShed;
     case "school": return HUB_LOC.buildShortSchool;
     case "patrol": return HUB_LOC.buildShortPatrol;
     default: return null;
