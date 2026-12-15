@@ -3,22 +3,15 @@
  *
  * release/DESCRIPTION.md is the source of the listing copy. mod/SkiResortMod/Properties/PublishConfiguration.xml carries the same text in
  * <ShortDescription Value="..."/> and <LongDescription>...</LongDescription>. If you copy by hand, the two drift, so this script copies it.
- * The script fills <ChangeLog> the same way from the newest entry of release/CHANGELOG.md. (It had drifted: no depot, an old layout version.)
- * The box takes at most 5,000 characters. An entry that is longer holds a short box text between the lines <!-- box --> and
- * <!-- /box --> (invisible on GitHub). With a box, the box text is the ChangeLog. Without one, the whole entry is (the old behavior).
- *   node tools/sync-listing.js            write the short and long description from DESCRIPTION.md into the XML (BOM and line endings kept)
- *   node tools/sync-listing.js --check    change nothing. Exit 1 when any of these is true:
- *                                         - the XML text differs from DESCRIPTION.md
+ * <ChangeLog> comes from the newest numbered entry of release/CHANGELOG.md: the text between <!-- box --> and <!-- /box --> when the entry
+ * has that block (the box takes 5,000 characters at most), else the whole entry. An "(unreleased)" heading is not synced.
+ *   node tools/sync-listing.js            write the short and long description and the change log into the XML (BOM and line endings kept)
+ *   node tools/sync-listing.js --check    change nothing. Exit 1 when the XML differs from the sources, or when any of these is true:
  *                                         - the text holds a character the XML or the Paradox Mods markdown subset cannot take (< > & `)
- *                                         - a line starts with a space or tab (the platform renders leading whitespace as a code block)
- *                                         - the short description is over 200 characters (the longest on any live listing)
- *                                         - the change log is over 5,000 characters, or a box marker is unbalanced (every
- *                                           numbered entry is checked, also an "(unreleased)" one that is not synced yet)
- *                                         The check also prints the unresolved link tokens ({{DOCS_URL}}, {{GITHUB_URL}}).
- *   node tools/sync-listing.js --self-test  run the built-in cases for the change log parsing (no file is read or written)
+ *                                         - a line starts with a space or tab, or the short description is over 200 characters
+ *                                         - a change log or box is over 5,000 characters, or a box marker is unbalanced (drafts too)
+ *   node tools/sync-listing.js --self-test  run the built-in change log cases (reads and writes no file)
  *   node tools/sync-listing.js --public   with --check: also FAIL while a {{token}} is left or AccessLevel is not Public (the flip gate).
- * Source text: everything between the 3rd and 4th "---" lines (the block after the "Long description" label). The short description is the
- * first non-empty line after the "**Short description**" label.
  */
 "use strict";
 const fs = require("fs");
