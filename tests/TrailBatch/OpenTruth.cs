@@ -78,7 +78,7 @@ namespace TrailBatch
                 Check(false, "TB-R132-2", $"the Corwen year has 288 game hours ({temp.Count})");
                 return;
             }
-            const float addPerPrecipHourM = RunSnowRules.MapAddPerPrecipHourM, dt = 0.25f;
+            const float dt = 0.25f;
             float ws = 11f / 12f, we = 14f / 12f;
             string[] names = { "low south", "south", "north", "high north", "cat track", "summit cat track" };
             TrailSnowModel[] t5 =
@@ -140,7 +140,7 @@ namespace TrailBatch
                             {
                                 float air = tBase - 0.01f * m.Elev[i];
                                 raw[k][i] = air <= 0f
-                                    ? math.min(RunSnowRules.SnowHeightScaleM, raw[k][i] + addPerPrecipHourM * precip[h] * dt)
+                                    ? math.min(RunSnowRules.SnowHeightScaleM, raw[k][i] + RunSnowRules.MapAddM(precip[h], dt))
                                     : math.max(0f, raw[k][i] - RunSnowRules.PackMeltM(p, raw[k][i], air, dt));
                             }
                             RunSnowState before = m.State;

@@ -4,7 +4,7 @@
 //               snowmaking on: the gun bar, whatever the guns do now); keep under open in the gun bar's proportion; the gun stop of a
 //               gun trail reads as before; a gun trail's share counts at 3 ft with its guns out of season; a natural trail opens on 0.6 m
 //   TB-NB2a..d  a mild map (fixtures/climate/ContinentalMountainVillageClimate.csv, the season rules, two snow-map add rates): a natural
-//               trail that never opened on the 3 ft bar now opens for part of the winter; never fewer open hours; every opening at a
+//               trail opens for part of the winter (at the flat add the 3 ft bar opens it too); never fewer open hours; every opening at a
 //               morning check in the open season; no NaN
 //   TB-NB3a..b  Corwen (CorwenMeasuredClimate.csv): a groomed snowmaking trail's state, share and gun stop are the old rules' at every
 //               pass (the 3 ft / 1 ft bars, the stop on SkiableDepthM)
@@ -127,8 +127,8 @@ namespace TrailBatch
             return temp.Count == 288;
         }
 
-        /// <summary>One year (after one warm-up year) of a trail on a climate with the season rules, the map's add (m per precipitation
-        /// hour) at or under freezing and the game's melt above it. Counts open hours on the trail's own bars and on the old bars.</summary>
+        /// <summary>One year (after one warm-up year) of a trail on a climate with the season rules, the map's add (m per snowing
+        /// hour, flat) at or under freezing and the game's melt above it. Counts open hours on the trail's own bars and on the old bars.</summary>
         private sealed class YearRun
         {
             public float OpenH, OpenOldH, PeakM;
@@ -137,7 +137,7 @@ namespace TrailBatch
         }
 
         private static YearRun R129Year(List<float> temp, List<float> precip, byte kind, int flags, float top, float drop, bool checkGunStop = false,
-            float addPerPrecipHourM = RunSnowRules.MapAddPerPrecipHourM)
+            float addPerSnowHourM = RunSnowRules.MapAddPerPrecipHourM)
         {
             const float dt = 0.25f;
             float ws = 11f / 12f, we = 14f / 12f;
@@ -158,7 +158,7 @@ namespace TrailBatch
                         {
                             float air = tBase - 0.01f * m.Elev[i];
                             raw[i] = air <= 0f
-                                ? math.min(RunSnowRules.SnowHeightScaleM, raw[i] + addPerPrecipHourM * precip[h] * dt)
+                                ? math.min(RunSnowRules.SnowHeightScaleM, raw[i] + (precip[h] >= RunSnowRules.MapAddPrecipMin ? addPerSnowHourM * dt : 0f))
                                 : math.max(0f, raw[i] - RunSnowRules.PackMeltM(p, raw[i], air, dt));
                         }
                         frame += (uint)(dt * RunSnowRules.FramesPerGameHour);
@@ -218,7 +218,7 @@ namespace TrailBatch
             }
             string Mon(int h) => h < 0 ? "never" : $"h {h} (month {h / 24 + 1})";
             // natural trails 1 km long with 200 m of drop at heights over the climate's base, at two snow-map add rates: the measured one
-            // (RunSnowRules.MapAddPerPrecipHourM, 0.35 m per precipitation hour) and 0.6, a wetter map's sensitivity
+            // (RunSnowRules.MapAddPerPrecipHourM, 0.333 m per snowing hour, flat in precipitation) and 0.6, a wetter map's sensitivity
             YearRun chosen = null;
             bool neverWorse = true, finite = true;
             int bad = 0;
@@ -226,7 +226,7 @@ namespace TrailBatch
                 foreach (float top in new[] { 300f, 500f, 700f, 900f })
                 {
                     YearRun y = R129Year(temp, precip, TrailRules.TrailNatural, 0, top, 200f, false, add);
-                    Console.WriteLine($"INFO  TB-NB2 ContinentalMountainVillage, add {add:F2} m per precipitation hour, natural trail +{top - 200f:0}..+{top:0} m: " +
+                    Console.WriteLine($"INFO  TB-NB2 ContinentalMountainVillage, add {add:F3} m per snowing hour, natural trail +{top - 200f:0}..+{top:0} m: " +
                                       $"peak {y.PeakM:F2} m settled, open {y.OpenH:F0} h on 20 in (3 ft: {y.OpenOldH:F0} h), first opening {Mon(y.FirstOpen)}");
                     if (add == RunSnowRules.MapAddPerPrecipHourM && top == 700f)
                         chosen = y;
@@ -234,9 +234,9 @@ namespace TrailBatch
                     finite &= y.Finite;
                     bad += y.BadOpenings;
                 }
-            Check(chosen != null && chosen.OpenOldH == 0f && chosen.OpenH >= 24f && chosen.PeakM < RunSnowRules.SkiableDepthM + 0.1f, "TB-NB2a",
-                $"the mild map's +500..+700 m natural trail (peak {chosen?.PeakM:F2} m settled): never open on 3 ft ({chosen?.OpenOldH:F0} h), " +
-                $"open {chosen?.OpenH:F0} h on 20 in");
+            Check(chosen != null && chosen.OpenH >= chosen.OpenOldH && chosen.OpenH >= 24f, "TB-NB2a",
+                $"the mild map's +500..+700 m natural trail (peak {chosen?.PeakM:F2} m settled): open {chosen?.OpenH:F0} h on 20 in, never fewer than on 3 ft " +
+                $"({chosen?.OpenOldH:F0} h; the measured flat add lifts this map over 3 ft, so the 20 in bar opens no more here than 3 ft does)");
             Check(chosen != null && chosen.OpenH <= 0.5f * 288f, "TB-NB2b", $"open for part of the winter, not all year ({chosen?.OpenH:F0} of 288 h)");
             Check(bad == 0 && neverWorse, "TB-NB2c", $"every opening at a morning check in the open season ({bad} not); never fewer open hours than on 3 ft");
             Check(finite, "TB-NB2d", "no NaN or infinity through the mild years");

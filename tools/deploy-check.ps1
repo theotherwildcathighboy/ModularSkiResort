@@ -44,6 +44,33 @@ $userData = $env:CSII_USERDATAPATH
 if (-not $userData) { $userData = Join-Path $env:USERPROFILE "AppData\LocalLow\Colossal Order\Cities Skylines II" }
 $modDir = Join-Path $userData "Mods\SkiResortMod"
 $dll = Join-Path $modDir "SkiResortMod.dll"
+# WHICH BUILD IS READ (r216). The dev mod folder (Mods\SkiResortMod) when its DLL is there: the ASSET world and any plain dev deploy. In the
+# PLAYER world (tools\world.ps1: the published pack 167215 + a candidate laid over it by tools\pack-overlay.ps1) the dev folder is parked, so
+# the script reads the overlay instead: <userData>\.cache\Mods\pdx_mods\167215_<highest n>\SkiResortMod.dll + .mjs. The overlay copies keep
+# the build's file times; the "log-time" check compares the game start with the later of the DLL file time and the moment the overlay was
+# laid (pack-overlay.ps1 -Do Status -Json, "laidAt"). The first output lines name the build read and the world (tools\world.ps1 -World Status).
+# A pack with no overlay reads the shipped DLL: its commit tag is the release's, so "commit" reads STALE, which is true.
+# The PLAYER world: the dev folder is parked, the game runs the pack folder (+ overlay): read that build instead.
+$buildSource = "dev mod folder"
+$laidAt = $null
+if (-not (Test-Path $dll)) {
+    $packDirs = @(Get-ChildItem (Join-Path $userData ".cache\Mods\pdx_mods") -Directory -Filter "167215_*" -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^167215_\d+$' } | Sort-Object { [int]($_.Name -split '_')[1] } -Descending)
+    if ($packDirs.Count -gt 0 -and (Test-Path (Join-Path $packDirs[0].FullName "SkiResortMod.dll"))) {
+        $modDir = $packDirs[0].FullName
+        $dll = Join-Path $modDir "SkiResortMod.dll"
+        $buildSource = "pack folder $($packDirs[0].Name)"
+        try {
+            $ov = (& (Join-Path $PSScriptRoot "pack-overlay.ps1") -Do Status -Json) -join '' | ConvertFrom-Json
+            if ($ov.overlay) {
+                $buildSource += ", overlay '$($ov.label)'"
+                if ($ov.laidAt) { $laidAt = [datetime]::Parse($ov.laidAt) }
+            } else {
+                $buildSource += ", NO overlay (the shipped build)"
+            }
+        } catch { $buildSource += ", overlay state unreadable" }
+    }
+}
 $mjs = Join-Path $modDir "SkiResortMod.mjs"
 $log = Join-Path $userData "Logs\SkiResortMod.Mod.log"
 $game = Join-Path $userData "ImportedData"
@@ -80,7 +107,10 @@ function Get-DllCommit([string]$Path) {
 }
 
 $gameRunning = [bool](Get-Process -Name "Cities2" -ErrorAction SilentlyContinue)
-Write-Host "deploy-check: HEAD $(git -C $root rev-parse --short HEAD), game running: $gameRunning, deployed folder: $modDir"
+Write-Host "deploy-check: HEAD $(git -C $root rev-parse --short HEAD), game running: $gameRunning, build read: $buildSource, folder: $modDir"
+$worldLine = ""
+try { $worldLine = ((& (Join-Path $PSScriptRoot "world.ps1") -World Status) -join ' ').Trim() } catch { $worldLine = "unreadable ($($_.Exception.Message))" }
+Write-Host "deploy-check: world: $worldLine"
 
 # 1 deploy
 $dllStamps = @(); $dllTime = $null; $mjsStamps = @()
@@ -127,12 +157,15 @@ if (-not (Test-Path $log)) {
     } else {
         Add-Result "log-stamp" "STALE" "[log line $idx vs dll] the game ran $logStamp, the deployed DLL is ${dllStamp}: restart the game before judging"
     }
-    if (-not $logStart -or -not $dllTime) {
+    # When the build reached the game: the DLL file time, or the later moment an overlay was laid (the copy keeps the build's file time).
+    $deployTime = $dllTime
+    if ($dllTime -and $laidAt -and $laidAt -gt $dllTime) { $deployTime = $laidAt }
+    if (-not $logStart -or -not $deployTime) {
         Add-Result "log-time" "UNKNOWN" "[log line 1 vs dll file time] unreadable"
-    } elseif ($logStart -ge $dllTime) {
-        Add-Result "log-time" "PASS" ("[log line 1 vs dll file time] game started {0:yyyy-MM-dd HH:mm}, after the deploy {1:yyyy-MM-dd HH:mm}" -f $logStart, $dllTime)
+    } elseif ($logStart -ge $deployTime) {
+        Add-Result "log-time" "PASS" ("[log line 1 vs dll file / overlay time] game started {0:yyyy-MM-dd HH:mm}, after the deploy {1:yyyy-MM-dd HH:mm}" -f $logStart, $deployTime)
     } else {
-        Add-Result "log-time" "STALE" ("[log line 1 vs dll file time] game started {0:yyyy-MM-dd HH:mm}, BEFORE the deploy {1:yyyy-MM-dd HH:mm}: the log is from an older DLL" -f $logStart, $dllTime)
+        Add-Result "log-time" "STALE" ("[log line 1 vs dll file / overlay time] game started {0:yyyy-MM-dd HH:mm}, BEFORE the deploy {1:yyyy-MM-dd HH:mm}: the log is from an older DLL" -f $logStart, $deployTime)
     }
 }
 

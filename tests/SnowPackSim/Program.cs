@@ -6,7 +6,7 @@
 // Model (every term is a stated assumption; the report lists them):
 // - Air: the climate's hourly curve at the map's base height (vanilla ClimatePrefab.m_Temperature, one key per game hour), linearly
 //   interpolated over 0.25 h substeps, lapsed by 0.01 C per meter (ClimateSystem.snowTemperatureHeightScale) at each cell's height.
-// - Vanilla snow on a cell: + AddPerPrecipHourM x precipitation per hour at or below 0 C (the add form is compiled HLSL; the rate is
+// - Vanilla snow on a cell: + AddPerPrecipHourM per hour at or below 0 C that has precipitation >= RunSnowRules.MapAddPrecipMin (flat, not scaled by it) (the add form is compiled HLSL; the rate is
 //   RunSnowRules.MapAddPerPrecipHourM, measured), - melt x (T - 0) per hour above 0 C (the melt form: linear per the bridge r1d forced melt, the rate is the argument).
 // - A surface is CELLS cells evenly from BottomM to TopM above the base height (a run's texels down its fall line, a track's vertical).
 // - Open state: RunSnowRules.MeasuredShare / NextState over the cells (the share of cells at the bar).
@@ -103,7 +103,7 @@ namespace SnowPackSim
             for (int i = 0; i < Cells; i++)
             {
                 float t = Local(tBase, CellY(i));
-                if (t <= 0f) d[i] += s_AddPerPrecipHourM * precip * Dt;
+                if (t <= 0f) d[i] += precip >= RunSnowRules.MapAddPrecipMin ? s_AddPerPrecipHourM * Dt : 0f;
                 else d[i] = Math.Max(0f, d[i] - VanillaMeltM(d[i], t));
             }
         }
@@ -368,7 +368,7 @@ namespace SnowPackSim
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
             if (args.Length < 2)
             {
-                Console.WriteLine("usage: SnowPackSim <climate csv dir> <out dir> [melt depth-term list (m^2/h/C), default 0.0425] [add m per precip-hour, default RunSnowRules.MapAddPerPrecipHourM]");
+                Console.WriteLine("usage: SnowPackSim <climate csv dir> <out dir> [melt depth-term list (m^2/h/C), default 0.0425] [add m per snowing hour, default RunSnowRules.MapAddPerPrecipHourM]");
                 return 2;
             }
             string dir = args[0], outDir = args[1];
@@ -377,7 +377,7 @@ namespace SnowPackSim
             s_AddPerPrecipHourM = args.Length > 3 ? float.Parse(args[3], CultureInfo.InvariantCulture) : RunSnowRules.MapAddPerPrecipHourM;
             var summary = new StringBuilder();
             summary.AppendLine("Cells " + Cells + " from " + BottomM + " to " + TopM + " m above the base height, add " + s_AddPerPrecipHourM
-                + " m per precipitation-hour at or below 0 C, step " + Dt + " h, season from the 0.6 rollover, second year recorded, snow map melt "
+                + " m per snowing hour (flat) at or below 0 C, step " + Dt + " h, season from the 0.6 rollover, second year recorded, snow map melt "
                 + (s_MeltQ ? "in whole R16 quanta per 4-frame update (SIM_MELT_Q)" : "by the continuous law") + ".");
             summary.AppendLine();
             foreach (var climate in new[] { "ContinentalMountainVillageClimate", "PolarTwinMountainClimate", "TemperateRiverDeltaClimate" })

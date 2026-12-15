@@ -25,22 +25,31 @@ The last 24 hours and the season come from `SnowReportRules` over one climate sa
 samples at the first read of a load and at a game year roll. A climate change or a new day count also refills them. That follows the `SkiDaySystem` powder-year
 rule: 24 x days `SampleClimate` calls.
 
-Each snowing hour adds precipitation x `SnowReportRules.CmPerPrecipHour`. That is the snow map's as-fallen add,
-`RunSnowRules.MapAddPerPrecipHourM`, the one rate every season simulation uses too. So the season total and the depth row read the
-same snow. The depth row is that snow settled, less the melt. The season row shows the snow as fallen and is never shown under the
-depth row (`SeasonShownCm`).
+Each snowing hour adds a FLAT `SnowReportRules.CmPerSnowHour` (33.3 cm), whatever the precipitation. An hour snows when
+`SkiDayRules.IsSnowHour` holds: precipitation >= 0.1 and the lapsed air at or below freezing. That is the snow map's as-fallen add,
+`RunSnowRules.MapAddPerPrecipHourM` (via `RunSnowRules.MapAddM`), the one rate every season simulation uses too. So the season total
+and the depth row read the same snow. The depth row is that snow settled, less the melt. The season row shows the snow as fallen and
+is never shown under the depth row (`SeasonShownCm`).
 
-The rate is measured with the test bridge on a winter save:
+The rate is measured with the test bridge on a winter save (r209, r213):
 - The map is read on a 25-point grid of open ground, more than 150 m from any trail.
-- The start is bare ground (the bridge's summer op). The climate is forced to -10 C and precipitation 1. The wind is forced to 0.
-- Sim speed 1: 0 to 0.354 m in 10,998 frames. That is 0.35 m per game hour (10,922.7 frames).
-- Sim speed 8: 0.354 to 5.61 m over 15 more hours. That is 0.333 m per hour, linear. It does not slow toward the 8 m cap.
+- The start is bare ground (the bridge's summer op). The climate is forced per hour. The wind is forced to 0.
+- r213, sim speed 1, one game hour = 10,922.7 frames, four hours run back to back: precipitation 0.5 at -10 C 0.3326 m, precipitation 1
+  at -2 C 0.3335 m, precipitation 1 at -10 C 0.3332 m, precipitation 0.15 at -10 C 0.3340 m. Mean 0.3333. The add does NOT scale with
+  precipitation and does not depend on the temperature below freezing: a flat add per hour that snows.
+- r209, precipitation 1, -10 C: sim speed 8 gave 0.333 m per game hour, linear from 0 to 5.6 m (no slowing toward the 8 m cap). Its
+  first hour at speed 1 read 0.352 m, and its later "hours" 0.349-0.353 each, but those samples are 11,400-11,540 frames apart (1.05
+  game hours, the dateTime stamps step 63 minutes): per game hour that is 0.333 as well. So the earlier "5 % between the speeds" was the
+  frame count of the sample, not the speed.
 
-The 5 % between the speeds is not explained. SnowSystem runs every 4 frames (SnowSystem.cs:226-229). Which dispatches 8x drops is
-unverified. The measurement does not pin two things:
-- The add's form in precipitation. Linear is assumed. The add is compiled HLSL. The C# call site passes `_Rain` =
-  `ClimateSystem.precipitation` (SnowSystem.cs:466).
-- Its temperature dependence. The measurement is at -10 C only.
+The constant is 0.333 m (r213's four reads span 0.3326-0.3340, 1/3 within 0.3 %).
+
+The threshold: SnowSystem.cs:487 (1.7.0f1) returns before the wind-transfer kernel when precipitation is under 0.1 or the air at the
+terrain base height is above freezing. That line gates `SnowTransfer`, not the add. `AddSnow` (SnowSystem.cs:455-481) has no C# gate, and
+the add kernel is compiled HLSL that is not in the decompile. So the add's own threshold (0.1) and freezing test are UNVERIFIED: the
+lowest precipitation measured is 0.15, and the temperatures are -2 and -10 C. The report keeps `IsSnowHour` (the powder rule's, with the
+lapsed local air) for both. Precipitation between 0.1 and 0.15, and air between -2 and 0 C, are the untested ground (a later bridge
+hour at precipitation 0.1 and at -0.5 C pins them).
 
 An earlier 0.6 m was a fit, not a measurement. A season simulation was tuned until its February map matched the hub's 278-315 in on
 Mt Corwen's trails. Those were trail nodes. There the run injection writes made snow into the same texels
