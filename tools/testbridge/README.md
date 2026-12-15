@@ -282,6 +282,13 @@ Do not call `engine.trigger("menu.saveGame", name)` by hand. If the save panel i
 throws a `NullReferenceException` and shows its error dialog (measured, see `MenuUISystem.cs:896-902` and `GameManager.cs:947`).
 `__dsave` calls it only with the panel open.
 
+### Test saves (r222)
+
+A game check first saves the loaded test city as a named bridge save (for the Corwen city: `bridgeCorwenBase`, a `bridge[A-Za-z0-9_-]*` name, see
+`__dsave` and `saveat`) and later loads only that save. The game's autosave rotation deletes old autosaves: r220 lost two test autosaves
+(09-00-25 and r217's 18-33-41) that way. The rotation prunes autosaves; a named bridge save is outside it (the rotation source is UNVERIFIED, the older bridge saves have stayed). Make the copy before any test edit, and check the save lists in
+Load Game (`__dload` replies `no save <name>` when it does not).
+
 ### Save at an instant (T327)
 
 `__dsave` takes seconds of menu clicks and the sim runs on meanwhile, so it cannot save "while 2 skiers are mid-transfer-glide" (T317 step 5,

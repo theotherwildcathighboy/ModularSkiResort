@@ -90,13 +90,6 @@ namespace SkiResortMod.Systems
         /// SkiDayRules.SnowPrecipMin (0.1), which tunes fresh snow and the storm rules and stays as it is.</summary>
         public const float MapAddPrecipMin = 0.02f;
 
-        /// <summary>How far above freezing the local air may be and the map still adds: 0.3 C. Measured with precipitation 0.5 at a grid whose
-        /// terrain height was not recorded: +0.1 C adds the full 0.333 m per hour, +0.5 C melts it (0.334 m per hour, also with no precipitation), so
-        /// the cut lies in (+0.1, +0.5] C of the override and 0.3 is its midpoint. The exact value, and its offset to the local air at the
-        /// grid (0.01 C per m from the climate's base height), is UNVERIFIED. The game switches add and melt on one cut, so the sims melt only
-        /// above it.</summary>
-        public const float MapAddFreezeSlackC = 0.3f;
-
         /// <summary>The map's as-fallen add (m) over <paramref name="hours"/> game hours at <paramref name="precipitation"/>: the flat
         /// MapAddPerPrecipHourM per hour once precipitation reaches MapAddPrecipMin, else 0. NaN adds nothing. The air test is the caller's
         /// (<see cref="MapAddHour"/> for a climate sample).</summary>
@@ -104,10 +97,12 @@ namespace SkiResortMod.Systems
             => precipitation >= MapAddPrecipMin ? MapAddPerPrecipHourM * hours : 0f;
 
         /// <summary>True when the map adds snow in an hour with this climate sample at <paramref name="elevationM"/>: precipitation at
-        /// MapAddPrecipMin and the lapsed air (ambient less the lapse over the height above the climate's base) at or under freezing plus
-        /// MapAddFreezeSlackC. NaN anywhere gives false.</summary>
+        /// MapAddPrecipMin and the lapsed air (ambient less the lapse over the height above the climate's base) at or under freezing.
+        /// The edge is measured at lapsed air about 0 C: -0.06 C adds a full 0.333 m per hour and +0.04 C adds nothing (bridge reads: 25-point grid
+        /// at 566.6 m, base height 530.75 m, lapse 0.01 C per m, precipitation 0.02), so there is no slack over freezing. The game switches
+        /// add and melt on one cut, so the sims melt only above it too. NaN anywhere gives false.</summary>
         public static bool MapAddHour(float precipitation, float ambientC, float elevationM, float baseHeightM, float lapsePerM, float freezingC)
-            => precipitation >= MapAddPrecipMin && ambientC - (elevationM - baseHeightM) * lapsePerM <= freezingC + MapAddFreezeSlackC;
+            => precipitation >= MapAddPrecipMin && ambientC - (elevationM - baseHeightM) * lapsePerM <= freezingC;
 
         public const float SkiableNorm = SkiableDepthM / SnowHeightScaleM; // 0.11375
         public const float ExpertNaturalSkiableNorm = ExpertNaturalSkiableDepthM / SnowHeightScaleM;

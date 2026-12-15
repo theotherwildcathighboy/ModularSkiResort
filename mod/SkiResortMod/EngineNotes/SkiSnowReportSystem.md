@@ -55,8 +55,14 @@ The add's own rule is therefore measured with the test bridge (bare ground, wind
 - Air -0.5 C. Precipitation 0.10 adds 0.335 m, 0.09 adds 0.333, 0.03 adds 0.333. 0.005 and 0 add nothing.
 - Precipitation 0.5. Air -0.1, 0 and +0.1 C add 0.334, 0.333 and 0.334 m. +0.5 C melts 0.334 m, the same melt with precipitation 0.
 So the add needs precipitation above a threshold in (0.005, 0.03]. The air test passes at +0.1 C and fails at +0.5 C.
-The code uses `RunSnowRules.MapAddPrecipMin` 0.02 and `MapAddFreezeSlackC` 0.3, the midpoints of the brackets. Both exact edges are UNVERIFIED.
-The offset between the forced air and the local air at the grid is UNVERIFIED too. The grid's terrain height was not recorded.
+The r217 reads fixed the precipitation edge to (0.005, 0.03]. The code uses `RunSnowRules.MapAddPrecipMin` 0.02, a value inside that bracket. The exact edge is UNVERIFIED.
+The air cut is measured at the local lapsed air, not at the forced climate temperature. r217 and r220 name the same 25-point grid. r217 did not record its height, so the same terrain is assumed.
+The mean terrain is 566.6 m, the climate base height 530.75 m and the lapse 0.01 C per m. So lapsed air = climate temperature - 0.358 C. r220 bare-ground hours at precipitation 0.02:
+- Climate -0.5 / +0.2 / +0.3 C (lapsed air -0.86 / -0.16 / -0.06 C) add the full 0.333 m per hour.
+- Climate +0.35 C (lapsed air -0.01 C) adds 0.240 m, a partial hour. The cause is UNVERIFIED: likely the air drifting across 0 C within the hour.
+- Climate +0.4 C (lapsed air +0.04 C) adds nothing.
+So the edge lies at lapsed air about 0 C, and r217's "+0.1 C adds, +0.5 C melts" fits it (lapsed -0.26 and +0.14 C).
+There is no slack: `RunSnowRules.MapAddHour` tests lapsed air at or under freezing (r219's 0.3 C slack was too generous and is gone).
 `RunSnowRules.MapAddHour` is the rule. The snow report and every season simulation use it.
 The sims melt only above the same cut, because add and melt switch on one cut.
 The powder, avalanche and storm rules keep `SkiDayRules.IsSnowHour` (0.1, freezing). They tune fresh snow and danger, not the map's depth.
