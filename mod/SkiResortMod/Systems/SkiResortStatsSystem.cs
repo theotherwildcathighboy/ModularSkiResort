@@ -396,11 +396,13 @@ namespace SkiResortMod.Systems
         private const string WhyCharge = "lift charge";
         private const string WhySkiDays = "ski days";   // appended after WhyHubOpened (counter indices kept)
         private const string WhyHazard = "hazards";    // appended after WhySkiDays
+        private const string WhyTrailEdit = "trail edit";   // appended after WhyHazard: TrailSystem.Version moved (StatsWarmRules.TrailEditNow)
         private static readonly string[] s_QuietReasons =
         {
             WhyHeartbeat, WhyCatalog, WhyCensus, WhyLoops, WhyAttract, WhyTexels, WhySnow, WhyGuests, WhyCharge, WhyHubOpened,
             WhySkiDays,
             WhyHazard,
+            WhyTrailEdit,
         };
 
         /// <summary>The shared-base lift label's separator ("&lt;name&gt; → &lt;top label&gt;"). The hub's rename strips a trailing
@@ -621,7 +623,7 @@ namespace SkiResortMod.Systems
         private int m_IndexBuildingCount = -1;
         private int m_SigCatalog = int.MinValue, m_SigCensus = int.MinValue, m_SigLoops = int.MinValue,
             m_SigAttract = int.MinValue, m_SigTexels = int.MinValue, m_SigSnow = int.MinValue, m_SigGuns = int.MinValue, m_SigGuests = int.MinValue,
-            m_SigCharge = int.MinValue, m_SigSkiDays = int.MinValue, m_SigHazard = int.MinValue;
+            m_SigCharge = int.MinValue, m_SigSkiDays = int.MinValue, m_SigHazard = int.MinValue, m_SigTrails = int.MinValue;
         // Both ski-day settings 0 (set once per rebuild in BuildResortRows, read by BuildProblems). The Efficiency row's hysteresis
         // state: the signs whose band showed the row on the last build (m_EffRowOn) and the ones of this build (m_EffRowOnNext, copied
         // after the loop: readonly, no swap).
@@ -879,7 +881,7 @@ namespace SkiResortMod.Systems
             m_IndexBuildingCount = -1;
             m_Index.Clear();
             m_SigCatalog = m_SigCensus = m_SigLoops = m_SigAttract = m_SigTexels = int.MinValue;
-            m_SigSnow = m_SigGuns = m_SigGuests = m_SigCharge = m_SigSkiDays = m_SigHazard = int.MinValue;
+            m_SigSnow = m_SigGuns = m_SigGuests = m_SigCharge = m_SigSkiDays = m_SigHazard = m_SigTrails = int.MinValue;
             // The ski-day systems of this world (null-safe) and a fresh efficiency-row state.
             m_SkiDays = World.GetExistingSystemManaged<SkiDaySystem>();
             m_LodgeParking = World.GetExistingSystemManaged<SkiLodgeParkingSystem>();
@@ -972,6 +974,10 @@ namespace SkiResortMod.Systems
                     why = WhyHubOpened;
                 m_WasDemanded = demand;
 
+                // A trail edit (park on / off, Close, signs, features, rename, draw, delete, undo: each one discrete TrailSystem.Version step)
+                // rebuilds at once, not at the heartbeat: the hub row shows what the click did (its park Edit appears) within a frame or two.
+                if (why == null && StatsWarmRules.TrailEditNow(m_FrozenTrails.Version, m_SigTrails, now, m_LastRebuildTime))
+                    why = WhyTrailEdit;
                 if (why == null)
                 {
                     // Change signature: field reads only. No allocation. No building count.
@@ -1202,6 +1208,7 @@ namespace SkiResortMod.Systems
             m_SigCharge = m_LiftCharge.Revision;
             m_SigSkiDays = m_SkiDays != null ? m_SkiDays.Revision : 0;
             m_SigHazard = SkiHazardSystem.HubVersion;
+            m_SigTrails = m_FrozenTrails.Version;
 
             RefreshTemplates();
             m_ResortsNext.Clear();

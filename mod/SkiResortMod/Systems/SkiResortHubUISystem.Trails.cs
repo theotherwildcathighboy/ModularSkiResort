@@ -13,6 +13,7 @@
 // lift type: its first step is the section redo, LiftLineToolSystem.Sections.cs), then the focusLift camera path (the gap while a section
 // is missing, else the whole lift). No second edit path. Closing it again is the UI's liftLineToggle.
 
+using System;
 using Unity.Entities;
 
 namespace SkiResortMod.Systems
@@ -87,6 +88,55 @@ namespace SkiResortMod.Systems
         /// <summary>The lift type the Edit opens the tool with: the row's type, or null (any) when the row is untyped or mixed.</summary>
         internal static LiftTypeDef EditToolType(byte type, bool mixed) => mixed || type == LiftCensus.NoType ? null : SkiCatalog.LiftByIndex(type);
 
+        /// <summary>"click +X ms, N frame(s)": from the trigger's arrival (Trigger stamps it) to now. A dev-tab request has no stamp.</summary>
+        private static string SinceClick(in Request r) =>
+            r.Frame <= 0 ? "no click stamp"
+                : FormattableString.Invariant($"click +{(UnityEngine.Time.realtimeSinceStartup - r.At) * 1000f:F1} ms, {UnityEngine.Time.frameCount - r.Frame} frame(s)");
+
+        // The park On / Off click is watched until the run row the hub pushes shows it (the row's Edit appears with park On). One line per
+        // click: the frames and ms the player waited and the stats rebuild that carried it (budget: StatsWarmRules.TrailEditNow).
+        private Entity m_ParkWatch = Entity.Null;
+        private bool m_ParkWatchOn;
+        private float m_ParkWatchAt;
+        private int m_ParkWatchFrame, m_ParkWatchRevision = int.MinValue;
+        private const float ParkWatchGiveUpS = 10f;
+
+        private void WatchParkRow(in Request r)
+        {
+            m_ParkWatch = r.Entity;
+            m_ParkWatchOn = r.Bool;
+            m_ParkWatchAt = r.Frame > 0 ? r.At : UnityEngine.Time.realtimeSinceStartup;
+            m_ParkWatchFrame = r.Frame > 0 ? r.Frame : UnityEngine.Time.frameCount;
+            m_ParkWatchRevision = int.MinValue;
+        }
+
+        /// <summary>PushPanelData, after the runs push: per new runs revision, the watched row's park flag (a scan of the rows, while watched only).</summary>
+        private void CheckParkWatch()
+        {
+            if (m_ParkWatch == Entity.Null || m_Stats.RunsRevision == m_ParkWatchRevision)
+                return;
+            m_ParkWatchRevision = m_Stats.RunsRevision;
+            float waited = UnityEngine.Time.realtimeSinceStartup - m_ParkWatchAt;
+            int frames = UnityEngine.Time.frameCount - m_ParkWatchFrame;
+            for (int i = 0; i < m_Stats.RunCount; i++)
+            {
+                RunStats row = m_Stats.GetRun(i);
+                if (row.Entity != m_ParkWatch || row.Park != m_ParkWatchOn)
+                    continue;
+                Mod.Log.Info(FormattableString.Invariant($"Hub [park] row shows park {(m_ParkWatchOn ? "On" : "Off")} on {SkiLog.Ent(m_ParkWatch)}: ") +
+                             FormattableString.Invariant($"click +{waited * 1000f:F1} ms, {frames} frame(s) (stats rebuild '{m_Stats.LastRebuildWhy}', runs push ") +
+                             $"{(m_Runs.active ? "sent" : "not observed")})");
+                m_ParkWatch = Entity.Null;
+                return;
+            }
+            if (waited > ParkWatchGiveUpS)
+            {
+                Mod.Log.Info(FormattableString.Invariant($"Hub [park] row still not park {(m_ParkWatchOn ? "On" : "Off")} on {SkiLog.Ent(m_ParkWatch)} ") +
+                             FormattableString.Invariant($"{waited:F1} s after the click (refused, or the row is gone): watch dropped"));
+                m_ParkWatch = Entity.Null;
+            }
+        }
+
         private void ApplyTrailRequest(Request r)
         {
             TrailSystem trails = Trails;
@@ -140,7 +190,9 @@ namespace SkiResortMod.Systems
                         : r.Kind == RequestKind.ParkClear ? TrailSystem.ParkAction.Clear
                         : r.Bool ? TrailSystem.ParkAction.On : TrailSystem.ParkAction.Off;
                     trails.RequestPark(r.Entity, action, source);
-                    Mod.Log.Info($"Hub [trail] park {action} on {SkiLog.Ent(r.Entity)}: queued ({r.Source})");
+                    Mod.Log.Info($"Hub [trail] park {action} on {SkiLog.Ent(r.Entity)}: queued ({r.Source}; {SinceClick(r)})");
+                    if (action == TrailSystem.ParkAction.On || action == TrailSystem.ParkAction.Off)
+                        WatchParkRow(r);
                     LastTriggerText = $"park {action} {SkiLog.Ent(r.Entity)}: queued";
                     break;
                 }
@@ -168,7 +220,7 @@ namespace SkiResortMod.Systems
                     string opened = tool.ActivatePark(r.Entity, "hub park" + SourceSuffix(r.Source));
                     m_DrawBowl = false;
                     ApplyFocusRun(r.Entity, r.Source);
-                    Mod.Log.Info($"Hub [trail] edit features {SkiLog.Ent(r.Entity)} -> {opened} ({r.Source})");
+                    Mod.Log.Info($"Hub [trail] edit features {SkiLog.Ent(r.Entity)} -> {opened} ({r.Source}; {SinceClick(r)})");
                     LastTriggerText = $"editParkFeatures {SkiLog.Ent(r.Entity)}: {opened}";
                     PushDrawRun();
                     break;
@@ -227,7 +279,7 @@ namespace SkiResortMod.Systems
                     string opened = bowl ? tool.ActivateArea(0f, why) : tool.ActivateStroke(why);
                     m_DrawBowl = bowl;
                     ApplyFocusRun(r.Entity, r.Source);   // fly to it: the handles show under the cursor
-                    Mod.Log.Info($"Hub [trail] edit {SkiLog.Ent(r.Entity)} -> {opened} ({r.Source})");
+                    Mod.Log.Info($"Hub [trail] edit {SkiLog.Ent(r.Entity)} -> {opened} ({r.Source}; {SinceClick(r)})");
                     LastTriggerText = $"editTrail {SkiLog.Ent(r.Entity)}: {opened}";
                     PushDrawRun();
                     break;
