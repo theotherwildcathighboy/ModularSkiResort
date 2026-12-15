@@ -323,6 +323,55 @@ namespace MigrationBatch
                               $"({scans / (float)n:F1} spine scans)");
             Check(bad == 0, W, $"{set}: the memo's graph differs from a plain build {bad} times");
             Check(scans < runs.Count * Math.Max(1, fullScans), W, $"{set}: an edit scans as much as a full build ({scans / (float)n:F1} vs {fullScans})");
+            ScanBits(set, runs);
+        }
+
+        /// <summary>MB-RG-SCAN: the memo's chunked scan (SpineDistanceMemo.Scan) against TrailRules.DistanceToSpine on every 2 m spine of the
+        /// layout: the distance, the arc and the width bit for bit at every other run's ends and start, at points along and across each
+        /// spine, far off and on a point exactly; the segments it reads against a full scan.</summary>
+        private static void ScanBits(string set, List<GraphRun> runs)
+        {
+            const string W = "MB-RG-SCAN";
+            var memo = new SpineDistanceMemo();
+            var rng = new System.Random(218);
+            int tests = 0, bad = 0;
+            long full = 0;
+            string first = null;
+            var points = new List<float2>();
+            foreach (GraphRun r in runs)
+            {
+                points.Add(r.Shape.Pos[0]);
+                points.Add(r.Shape.Pos[r.Shape.Count - 1]);
+            }
+            foreach (GraphRun r in runs)
+            {
+                TrailShape s = r.Shape;
+                var probe = new List<float2>(points);
+                for (int k = 0; k < 40; k++)
+                {
+                    int i = rng.Next(s.Count);
+                    probe.Add(s.Pos[i]);
+                    probe.Add(s.Pos[i] + new float2((float)(rng.NextDouble() * 120 - 60), (float)(rng.NextDouble() * 120 - 60)));
+                    probe.Add(s.Pos[i] + new float2((float)(rng.NextDouble() * 4000 - 2000), (float)(rng.NextDouble() * 4000 - 2000)));
+                }
+                foreach (float2 p in probe)
+                {
+                    float d0 = TrailRules.DistanceToSpine(s, p, out float at0, out float w0);
+                    float d1 = memo.Scan(s, p, out float at1, out float w1);
+                    tests++;
+                    full += s.Count - 1;
+                    if (BitConverter.SingleToInt32Bits(d0) != BitConverter.SingleToInt32Bits(d1) ||
+                        BitConverter.SingleToInt32Bits(at0) != BitConverter.SingleToInt32Bits(at1) ||
+                        BitConverter.SingleToInt32Bits(w0) != BitConverter.SingleToInt32Bits(w1))
+                    {
+                        bad++;
+                        first ??= $"({p.x:R}, {p.y:R}) on {s.Count} points: {d0:R}/{at0:R}/{w0:R} vs {d1:R}/{at1:R}/{w1:R}";
+                    }
+                }
+            }
+            Console.WriteLine($"  MB-RG-SCAN {set}: {tests} scans, {memo.Segments} segment(s) read of {full} ({100.0 * memo.Segments / Math.Max(1, full):F1} %)");
+            Check(bad == 0, W, $"{set}: {bad} of {tests} scans differ from DistanceToSpine; first {first}");
+            Check(memo.Segments * 2 < full, W, $"{set}: the chunked scan read {memo.Segments} of {full} segments (under half expected)");
         }
 
         // the shape resampled every 2 m along its arc (widths interpolated), the spine the carrier system packs

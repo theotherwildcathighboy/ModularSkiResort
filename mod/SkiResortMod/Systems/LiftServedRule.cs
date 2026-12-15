@@ -443,8 +443,9 @@ namespace SkiResortMod.Systems
         /// each link, its contacts (Contact). It is SELF-VALIDATING. The graph is kept and no pair is tested when two conditions hold.
         /// First, the per-run outline and height arrays are the very same objects as at the last Build (the catalog keeps one array per run
         /// until its outline moves or its nodes are re-snapped). Second, the area ids are equal. So the O(n^2 x nodes) pass runs only after
-        /// an outline, a height, a binding or the run set changed, not on every soft recompute. Allocation-free once grown. Main thread,
-        /// one instance per caller.</summary>
+        /// an outline, a height, a binding or the run set changed, not on every soft recompute. Then a pair whose two outline and height
+        /// arrays are the objects of a pair the Build before tested takes that answer (PairMemo): a trail edit tests only the pairs of the
+        /// edited trails. Main thread, one instance per caller.</summary>
         public sealed class RunLinks
         {
             private readonly List<float2[]> m_Outlines = new List<float2[]>(32);
@@ -496,6 +497,54 @@ namespace SkiResortMod.Systems
 
             /// <summary>How many Builds recomputed the graph / kept it (diagnostics, tests).</summary>
             public int Rebuilds, Reuses;
+
+            /// <summary>The last recomputing Build's run pairs within reach: answered from the pair memo (both runs' outline and height
+            /// arrays the very objects of a pair the Build before tested) / tested.</summary>
+            public int PairsReused, PairsTested;
+
+            /// <summary>One tested pair's answer: linked, and its contacts A -> B and B -> A as AddContacts appended them. A pair's answer is a
+            /// function of the two outlines and their heights alone (the boxes and grids come from them; contacts hold node indices, never run
+            /// indices), so a later Build appends the same contacts for the same arrays and the graph equals a fresh Build bit for bit.</summary>
+            private sealed class PairMemo
+            {
+                public bool Linked;
+                public Contact[] AB, BA;
+            }
+
+            /// <summary>A pair by its arrays (reference identity, in the order tested: i &lt; j).</summary>
+            private readonly struct PairKey : IEquatable<PairKey>
+            {
+                private readonly float2[] m_A, m_B;
+                private readonly float[] m_HA, m_HB;
+
+                public PairKey(float2[] a, float[] ha, float2[] b, float[] hb)
+                {
+                    m_A = a;
+                    m_HA = ha;
+                    m_B = b;
+                    m_HB = hb;
+                }
+
+                public bool Equals(PairKey o) =>
+                    ReferenceEquals(m_A, o.m_A) && ReferenceEquals(m_B, o.m_B) && ReferenceEquals(m_HA, o.m_HA) && ReferenceEquals(m_HB, o.m_HB);
+
+                public override bool Equals(object obj) => obj is PairKey k && Equals(k);
+
+                public override int GetHashCode()
+                {
+                    unchecked
+                    {
+                        int h = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(m_A);
+                        h = h * 397 ^ System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(m_B);
+                        h = h * 397 ^ (m_HA != null ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(m_HA) : 0);
+                        return h * 397 ^ (m_HB != null ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(m_HB) : 0);
+                    }
+                }
+            }
+
+            // the pairs the last recomputing Build tested or kept, and this Build's (swapped at its end; a pair no Build asks again drops)
+            private Dictionary<PairKey, PairMemo> m_PairLast = new Dictionary<PairKey, PairMemo>();
+            private Dictionary<PairKey, PairMemo> m_PairNext = new Dictionary<PairKey, PairMemo>();
 
             /// <summary>Tests only: every node pair and every edge pair is tested (no grid). The reference the pruned pass must equal bit for bit
             /// (MigrationBatch MB-LK, LiftBatch ServedLinkTests).</summary>
@@ -573,6 +622,8 @@ namespace SkiResortMod.Systems
                     return false;
                 }
                 Rebuilds++;
+                PairsReused = PairsTested = 0;
+                m_PairNext.Clear();
                 m_Outlines.Clear();
                 m_HeightsIn.Clear();
                 m_Heights.Clear();
@@ -637,14 +688,42 @@ namespace SkiResortMod.Systems
                         float4 bj = m_Box[j];
                         if (bi.z + margin < bj.x || bj.z + margin < bi.x || bi.w + margin < bj.y || bj.w + margin < bi.y)
                             continue;   // boxes (grown by LinkMeters) apart: no node pair is within reach and no edges cross
-                        if (Linked(i, j))
+                        var key = new PairKey(m_Outlines[i], m_Heights[i], m_Outlines[j], m_Heights[j]);
+                        if (m_PairLast.TryGetValue(key, out PairMemo kept) || m_PairNext.TryGetValue(key, out kept))
+                        {
+                            PairsReused++;
+                            m_PairNext[key] = kept;
+                            if (kept.Linked)
+                            {
+                                m_PairA.Add(i);
+                                m_PairB.Add(j);
+                                m_PairAB.Add(m_Contacts.Count);
+                                m_Contacts.AddRange(kept.AB);
+                                m_PairABn.Add(kept.AB.Length);
+                                m_PairBA.Add(m_Contacts.Count);
+                                m_Contacts.AddRange(kept.BA);
+                                m_PairBAn.Add(kept.BA.Length);
+                            }
+                            continue;
+                        }
+                        PairsTested++;
+                        var memo = new PairMemo { Linked = Linked(i, j) };
+                        if (memo.Linked)
                         {
                             m_PairA.Add(i);
                             m_PairB.Add(j);
                             AddContacts(i, j);
+                            int last = m_PairAB.Count - 1;
+                            memo.AB = m_Contacts.GetRange(m_PairAB[last], m_PairABn[last]).ToArray();
+                            memo.BA = m_Contacts.GetRange(m_PairBA[last], m_PairBAn[last]).ToArray();
                         }
+                        m_PairNext[key] = memo;
                     }
                 }
+                Dictionary<PairKey, PairMemo> swap = m_PairLast;
+                m_PairLast = m_PairNext;
+                m_PairNext = swap;
+                m_PairNext.Clear();
                 // CSR: counts, prefix sums, fill. The order of a run's neighbors is a function of the inputs alone.
                 m_Start.Clear();
                 m_Fill.Clear();

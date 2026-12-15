@@ -646,6 +646,7 @@ namespace SkiResortMod.Systems
                 RetireCarriers();
                 m_Sections.Lap(SecRetire);
                 m_SpineWork = false;   // set by BuildOneRun and UpdateGraph (the adoption hold)
+                m_BuiltRun = false;
                 SyncSpines();
                 UpdateGraph();
                 MaybeLogLiftFeed();   // "Skiers [lifts]" when the graph or the lodges seen changed
@@ -1052,6 +1053,8 @@ namespace SkiResortMod.Systems
 
         private void BuildRun(RunEntry run)
         {
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            m_BuiltRun = true;   // the graph waits for the next frame (UpdateGraph)
             run.Owed = false;
             foreach (Spine old in run.Spines)
                 m_SpineById.Remove(old.Id);
@@ -1109,6 +1112,7 @@ namespace SkiResortMod.Systems
             RelistSpines($"run \"{run.Name}\" ({run.Run.Index}:{run.Run.Version}) has new spines ({run.Spines.Count})");
             Reproject(run);
             m_SpineWork = true;   // the adoption waits a frame (SkiCarrierRules.AdoptHolds)
+            m_LastBuildRunMs = SkiFrameCost.Ms(t0);
         }
 
         /// <summary>The worker's spine of a run area (AreaReady said done). A worker that threw throws here, on the main thread, so the
@@ -2103,6 +2107,8 @@ namespace SkiResortMod.Systems
         private uint m_AdoptStartFrame;
         private double m_AdoptSnapMs, m_AdoptStepsMs, m_AdoptStepMaxMs;
         private bool m_SpineWork;      // this frame built a run's spines or ran the run graph (BuildOneRun, UpdateGraph)
+        private bool m_BuiltRun;       // this frame built a run's spines: the graph runs on the next frame
+        private double m_LastBuildRunMs;   // the last BuildRun (the "Skiers [rebuild]" line)
         private string m_LoadLine;     // the "Skiers [load]" line, written after the frame's timer (FlushLoadLine)
 
         private void ForgetAdopt()

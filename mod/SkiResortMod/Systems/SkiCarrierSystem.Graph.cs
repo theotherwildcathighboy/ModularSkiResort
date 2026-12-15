@@ -167,10 +167,11 @@ namespace SkiResortMod.Systems
         /// <summary>Once every owed spine is built and packed: the geometry when owed (spines; a lift list whose lifts or stations changed,
         /// SkiRunGraphRules.LiftsDiffer; the terrain under a spine end or a station, checked every GraphRefreshFrames), then the open pass
         /// when owed. a lift revision with the same lifts in the same places (ChairPinSystem's and TramShuttleSystem's watchdog rebuild
-        /// their loop caches every 4096 frames) and a quiet terrain rebuild nothing.</summary>
+        /// their loop caches every 4096 frames) and a quiet terrain rebuild nothing. A frame that built a run's spines leaves the graph to the
+        /// next frame (the two halves of an edit's cost in two frames; the graph is the same).</summary>
         private void UpdateGraph()
         {
-            if (m_AnyOwed || m_RepackOwed)
+            if (m_AnyOwed || m_RepackOwed || m_BuiltRun)
                 return;
             int rev = m_Riders.LiftsRevision;
             if (rev != m_GraphLiftsRev)
@@ -223,11 +224,13 @@ namespace SkiResortMod.Systems
                 return;
             string counts = $"{m_GraphSpines.Count} spines, {m_GraphLifts.Count} lifts, {m_Graph.ToRun} run ends onto another run, {m_GraphReachable} reachable";
             string tally = $"(geometry builds {m_GeoBuilds}, open passes {m_OpenPasses}, skips {m_GeoSkips} this load)";
-            string scans = $"; {m_GeoMemo.Scans} spine scan(s), {m_GeoMemo.Reused} reused";
+            string scans = $"; {m_GeoMemo.Scans} spine scan(s) ({m_GeoMemo.Segments} segment(s) read), {m_GeoMemo.Reused} reused";
             string geoText = geoMs.ToString("F2", CultureInfo.InvariantCulture), openText = openMs.ToString("F2", CultureInfo.InvariantCulture),
                    topText = m_LastTopMs.ToString("F2", CultureInfo.InvariantCulture);
+            string buildText = m_LastBuildRunMs.ToString("F2", CultureInfo.InvariantCulture);
             Mod.Log.Info(geoWhy != null
-                ? $"Skiers [rebuild] full graph: {geoWhy}; {counts}; {geoText} ms geometry{scans} + {openText} ms open pass ({topText} ms of it the lift tops) {tally}"
+                ? $"Skiers [rebuild] full graph: {geoWhy}; {counts}; {geoText} ms geometry{scans} + {openText} ms open pass ({topText} ms of it the lift tops); " +
+                  $"the last run spine build {buildText} ms (its own frame) {tally}"
                 : $"Skiers [rebuild] open pass only: {openWhy ?? "-"}; {counts}; {openText} ms ({topText} ms of it the lift tops) {tally}");
         }
 

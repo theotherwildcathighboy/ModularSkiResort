@@ -949,12 +949,19 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"{nameof(SkiResortAttractivenessSystem)} created");
         }
 
+        /// <summary>The first recompute of a process pays the first-use compile of the recompute's call tree (31.9 ms where the next ones
+        /// take 1 to 2 ms): it is compiled on a worker (SkiWarmUp) at the first Game-mode preload. The [warm] line needs diagnostics.</summary>
+        private static readonly WarmWalk s_Warm = new WarmWalk("Attractiveness [warm]: the recompute's call tree",
+            typeof(SkiResortAttractivenessSystem), typeof(SkiResortScore), typeof(LiftServedRule));
+
         /// <summary>A load (or leaving to the menu) writes the folded area lines of the city being left.
         /// Never throws: GameSystemBase.GamePreload DISABLES a system whose OnGamePreload throws
         /// (Game/GameSystemBase.cs:85-96, same in 1.6.2).</summary>
         protected override void OnGamePreload(Purpose purpose, GameMode mode)
         {
             base.OnGamePreload(purpose, mode);
+            if (mode == GameMode.Game)
+                s_Warm.Start();
             try
             {
                 FlushAllAreaLogs();
@@ -1142,6 +1149,8 @@ namespace SkiResortMod.Systems
                 WriteProviders();
                 m_SimTick = false;
                 FlushAreaLogs();
+                if (SkiResortSettings.DiagnosticsOn)
+                    s_Warm.Flush();   // once per process, after the recompute's timer
             }
             catch (Exception e)
             {
@@ -1278,6 +1287,7 @@ namespace SkiResortMod.Systems
 
         private void Recompute(string reason, bool structural)
         {
+            s_Warm.Note("recompute");
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             m_Recomputes++;
             m_LastReason = reason;

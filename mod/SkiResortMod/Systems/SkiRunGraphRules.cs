@@ -153,7 +153,8 @@ namespace SkiResortMod.Systems
     /// <summary>TrailRules.DistanceToSpine answers and TrailRules.Arc kept from one geometry build to the next, by shape (the object: a caller hands
     /// a new TrailShape for a changed spine and never changes one it handed) and point (its exact bits). A build asks
     /// the memo first and keeps what it asked; the rest is dropped. An edit of one run then scans only its own spine and the spines its ends
-    /// reach, and the graph is the one a build without the memo makes.</summary>
+    /// reach, and the graph is the one a build without the memo makes. A scan skips the chunks of ChunkSegments segments whose bounds lie
+    /// farther than a first guess (Scan): the same answer as DistanceToSpine bit for bit, at a fraction of the segment reads.</summary>
     public sealed class SpineDistanceMemo
     {
         private struct Answer
@@ -161,14 +162,25 @@ namespace SkiResortMod.Systems
             public float D, At, W;
         }
 
+        /// <summary>Segments per chunk of a scan.</summary>
+        public const int ChunkSegments = 8;
+        /// <summary>A chunk is skipped only when its bounds lie this much farther than the guess: above any float rounding of the distances
+        /// at map coordinates (an ulp at 8 km is 1 mm).</summary>
+        public const float SkipSlackM = 0.05f;
+
         private Dictionary<TrailShape, Dictionary<ulong, Answer>> m_Last = new Dictionary<TrailShape, Dictionary<ulong, Answer>>();
         private Dictionary<TrailShape, Dictionary<ulong, Answer>> m_Next = new Dictionary<TrailShape, Dictionary<ulong, Answer>>();
         private Dictionary<TrailShape, float[]> m_LastArc = new Dictionary<TrailShape, float[]>();
         private Dictionary<TrailShape, float[]> m_NextArc = new Dictionary<TrailShape, float[]>();
+        private Dictionary<TrailShape, float4[]> m_LastChunks = new Dictionary<TrailShape, float4[]>();
+        private Dictionary<TrailShape, float4[]> m_NextChunks = new Dictionary<TrailShape, float4[]>();
 
         /// <summary>The last build's spine scans (DistanceToSpine run) and answers reused.</summary>
         public int Scans { get; private set; }
         public int Reused { get; private set; }
+
+        /// <summary>Segment distances the last build's scans computed (a full scan reads every segment of the spine).</summary>
+        public int Segments { get; private set; }
 
         /// <summary>Forgets every answer (a new load).</summary>
         public void Clear()
@@ -177,14 +189,17 @@ namespace SkiResortMod.Systems
             m_Next.Clear();
             m_LastArc.Clear();
             m_NextArc.Clear();
-            Scans = Reused = 0;
+            m_LastChunks.Clear();
+            m_NextChunks.Clear();
+            Scans = Reused = Segments = 0;
         }
 
         internal void Begin()
         {
             m_Next.Clear();
             m_NextArc.Clear();
-            Scans = Reused = 0;
+            m_NextChunks.Clear();
+            Scans = Reused = Segments = 0;
         }
 
         internal void End()
@@ -197,6 +212,116 @@ namespace SkiResortMod.Systems
             m_LastArc = m_NextArc;
             m_NextArc = ta;
             m_NextArc.Clear();
+            Dictionary<TrailShape, float4[]> tc = m_LastChunks;
+            m_LastChunks = m_NextChunks;
+            m_NextChunks = tc;
+            m_NextChunks.Clear();
+        }
+
+        /// <summary>The chunk bounds of a shape (min x, min z, max x, max z of the points of each ChunkSegments segments), kept like the arc.</summary>
+        private float4[] ChunksOf(TrailShape s)
+        {
+            if (m_NextChunks.TryGetValue(s, out float4[] c))
+                return c;
+            if (!m_LastChunks.TryGetValue(s, out c))
+            {
+                int n = s.Count, chunks = (n - 1 + ChunkSegments - 1) / ChunkSegments;
+                c = new float4[chunks];
+                for (int k = 0; k < chunks; k++)
+                {
+                    int first = 1 + k * ChunkSegments, last = math.min(n - 1, first + ChunkSegments - 1);
+                    float2 lo = s.Pos[first - 1], hi = lo;
+                    for (int i = first; i <= last; i++)
+                    {
+                        lo = math.min(lo, s.Pos[i]);
+                        hi = math.max(hi, s.Pos[i]);
+                    }
+                    c[k] = new float4(lo, hi);
+                }
+            }
+            m_NextChunks[s] = c;
+            return c;
+        }
+
+        /// <summary>TrailRules.DistanceToSpine(s, p), the same three answers bit for bit. The chunk whose bounds lie nearest gives a guess;
+        /// then DistanceToSpine's own loop runs in segment order over the chunks whose bounds lie within the guess (plus SkipSlackM), each
+        /// starting from the arc before its first segment (TrailRules.Arc: the same sums in the same order as the loop's running length).
+        /// A skipped chunk holds no segment as near as the guess, so it can neither hold the minimum nor tie it (a tie keeps the first
+        /// segment).</summary>
+        internal float Scan(TrailShape s, float2 p, out float atM, out float widthM)
+        {
+            int n = s.Count;
+            if (n < 2 * ChunkSegments + 1)
+            {
+                Segments += n > 1 ? n - 1 : 0;
+                return TrailRules.DistanceToSpine(s, p, out atM, out widthM);
+            }
+            float[] arc = ArcOf(this, s);
+            float4[] c = ChunksOf(s);
+            int guessChunk = 0;
+            float guessLb = float.MaxValue;
+            for (int k = 0; k < c.Length; k++)
+            {
+                float lb = BoundsDistance(c[k], p);
+                if (lb < guessLb)
+                {
+                    guessLb = lb;
+                    guessChunk = k;
+                }
+            }
+            float guess = float.MaxValue;
+            ChunkMin(s, arc, guessChunk, p, ref guess, out _, out _);
+            float cut = guess + SkipSlackM;
+            float best = float.MaxValue;
+            atM = 0f;
+            widthM = 0f;
+            for (int k = 0; k < c.Length; k++)
+            {
+                if (BoundsDistance(c[k], p) > cut)
+                    continue;
+                if (ChunkMin(s, arc, k, p, ref best, out float at, out float w))
+                {
+                    atM = at;
+                    widthM = w;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>DistanceToSpine's loop over one chunk's segments from <paramref name="best"/>; true when a segment of it set a new best
+        /// (its arc and width out).</summary>
+        private bool ChunkMin(TrailShape s, float[] arc, int chunk, float2 p, ref float best, out float atM, out float widthM)
+        {
+            int n = s.Count, first = 1 + chunk * ChunkSegments, last = math.min(n - 1, first + ChunkSegments - 1);
+            atM = 0f;
+            widthM = 0f;
+            bool improved = false;
+            for (int i = first; i <= last; i++)
+            {
+                float2 a = s.Pos[i - 1], b = s.Pos[i];
+                float2 ab = b - a;
+                float len2 = math.lengthsq(ab);
+                float t = len2 > 1e-8f ? math.saturate(math.dot(p - a, ab) / len2) : 0f;
+                float d = math.distance(p, a + ab * t);
+                float seg = math.sqrt(len2);
+                if (d < best)
+                {
+                    best = d;
+                    atM = arc[i - 1] + seg * t;
+                    widthM = math.lerp(s.Width[i - 1], s.Width[i], t);
+                    improved = true;
+                }
+            }
+            Segments += last - first + 1;
+            return improved;
+        }
+
+        /// <summary>The plan distance from a point to a chunk's bounds (0 inside).</summary>
+        private static float BoundsDistance(float4 b, float2 p)
+        {
+            float dx = math.max(0f, math.max(b.x - p.x, p.x - b.z));
+            float dz = math.max(0f, math.max(b.y - p.y, p.y - b.w));
+            return math.sqrt(dx * dx + dz * dz);
         }
 
         /// <summary>TrailRules.Arc through the memo (none: computed).</summary>
@@ -230,7 +355,7 @@ namespace SkiResortMod.Systems
                     memo.Reused++;
                 else
                 {
-                    a.D = TrailRules.DistanceToSpine(s, p, out a.At, out a.W);
+                    a.D = memo.Scan(s, p, out a.At, out a.W);
                     memo.Scans++;
                 }
                 next[key] = a;
