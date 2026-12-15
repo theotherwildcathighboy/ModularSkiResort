@@ -3346,8 +3346,8 @@ function run(srcDir) {
           viewSrc.includes("trailsNightClosed(liveOf(areaLive, selected)") && viewSrc.includes('areaLifts(liftsOf(lifts, selected)') && viewSrc.includes("night={night}")],
         [true, true, true, true]);
     }
-    // r229 (owner, 22:26): a trail closed for the night reads "Closed for the night" whatever the lifts do. Every lift read "no open
-    // trail" (C# LiftClosedWhyOf ranks it over the night), so the lifts gave "closed" and the row fell back to "Closed: 100% ... morning check"
+    // A trail closed for the night reads "Closed for the night" whatever the lifts do. A lift whose trails all wait for the morning check
+    // reads "no open trail" (C# LiftClosedWhyOf ranks it over the night), so the lifts alone give "closed"
     {
       const lk = (kind) => (kind === "night" ? { kind, stopped: 0 } : kind === "closed" ? { kind, stopped: 0 } : { kind });
       eq("T-r229.1 trailsNightClosed: out of hours = night whatever the lifts (closed / all / none); in hours only a night lift state; never off-season; unknown live = the lifts",

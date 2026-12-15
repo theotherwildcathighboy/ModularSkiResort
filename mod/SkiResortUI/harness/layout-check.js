@@ -221,16 +221,16 @@
   function pagerText() { const p = q(cls("pagerRow")); return p ? `${p.getAttribute("data-page")} / ${p.getAttribute("data-pages")}` : ""; }
   function pagerButton(side) { const p = q(cls("pagerRow")); return p ? q(`[data-pager="${side}"] button`, p) : null; }
 
-  /** r229: the pager's own counters (fit.tsx PagerStats, window.__skiPager). {} before the hub's first pass. */
+  /** The pager's own counters (fit.tsx PagerStats, window.__skiPager). {} before the hub's first pass. */
   const PAGER_KEYS = ["passes", "fresh", "repages", "pagesSet", "pageSet", "rowShown", "rowHidden", "flips"];
   function pagerCounts() { const s = window.__skiPager || {}; const o = {}; for (const k of PAGER_KEYS) o[k] = s[k] || 0; return o; }
   function pagerDelta(a, b) { const o = {}; for (const k of PAGER_KEYS) o[k] = b[k] - a[k]; return o; }
   /** STEADY_ROUNDS x (every interval poll, then STEADY_FRAMES drawn frames): more than the fresh pass needs (two frames after a change). */
   const STEADY_ROUNDS = 4, STEADY_FRAMES = 3;
   /**
-   * r229 (pager oscillation gate): a settled static view must not re-page. After settle(), the polls and the fresh passes run
+   * The pager oscillation gate: a settled static view must not re-page. After settle(), the polls and the fresh passes run
    * STEADY_ROUNDS more times with nothing changed. Any page-count change, shown-page change or row display write in that time is the
-   * pager feeding on itself (its row in the footer changes the room it measured: 2026-11-09 divider, 2026-12-15 owner report). Returns
+   * pager feeding on itself (its row in the footer changes the room it measured). Returns
    * the counter delta, or null when the view did not move.
    */
   async function steady() {
@@ -241,7 +241,7 @@
   }
 
   /**
-   * r229: what the player sees during one action, sampled on every drawn frame for `ms`: the pager row (page / pages, "-" when not
+   * What the player sees during one action, sampled on every drawn frame for `ms`: the pager row (page / pages, "-" when not
    * drawn), whether the view slot is hidden (settling), drawn rows / all rows, the content's overflow (px), the footer's top (px: the
    * pager row is in the footer, so its top jumps when the row comes or goes) and the counters the pager kept meanwhile.
    */
@@ -268,7 +268,7 @@
   }
 
   /**
-   * r229: the steady gate's own fault fixture. A poll that grows and shrinks the view's first row by FIXTURE_PX on every call (a pager
+   * The steady gate's own fault fixture. A poll that grows and shrinks the view's first row by FIXTURE_PX on every call (a pager
    * fed by its own output) must make steady() report a move. Returns the move (null = the gate is blind).
    */
   const FIXTURE_PX = 400;
@@ -292,7 +292,7 @@
   }
 
   /**
-   * r229: the owner's path and its neighbors, traced (tools/test-hub-layout.js --pager-trace): every view from the one before, the
+   * The top row path and its neighbors, traced (tools/test-hub-layout.js --pager-trace): every view from the one before, the
    * status line (the top row: it opens the Today card, the History view's first page) and back, each fold open and shut, the problems list,
    * the build strip open and shut, page 2 and back.
    */
@@ -470,7 +470,7 @@
     };
     // Every page of the shown state must fit. The function returns the pager text of page 1.
     const allPages = async (v, state) => {
-      // r229: the settled state must stay still (no re-page with nothing changed: the pager oscillation gate)
+      // The settled state must stay still (no re-page with nothing changed: the pager oscillation gate)
       const moved = await steady();
       if (moved) fail(`pager oscillation: view ${v} ${state} re-paged after it settled (${JSON.stringify(moved)}, pager ${pagerText() || "none"})`);
       rec(v, state, measure());
