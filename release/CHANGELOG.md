@@ -25,11 +25,6 @@ Template (copy above the newest entry):
 Notes...
 ```
 
-<!-- TODO(lead): the 1.1.0 line "Trails do not load in older versions. A save made before Keep trails still loads in 1.0.5 with its old runs,
-but the glade trees of those runs lose their run" and the line "When a load in an older version removed trails, the hub says how many"
-are UNVERIFIED until the old-save round runs path D (a 1.1 save loaded in pack 1.0.5). Keep, fix or drop them from its result.
-The "Saves from a newer version" group was dropped: no release newer than 1.1 exists (DECISIONS 770.6). -->
-
 ## 1.1.0 (unreleased)
 
 - Save compatible with previous: yes
@@ -180,7 +175,7 @@ The "Saves from a newer version" group was dropped: no release newer than 1.1 ex
 - A run that cannot become a trail is removed at Keep trails, and everything it paid comes back.
 - Converted runs keep their names, ratings, paid fees, snow and glade trees. Cat tracks keep their graded ground.
 - Until you choose, the old runs earn nothing and draw no skiers.
-- Trails do not load in older versions. A save made before Keep trails still loads in 1.0.5 with its old runs, but the glade trees of those runs lose their run.
+- Trails do not load in older versions. A 1.1 save still loads in 1.0.5 without errors, but its trails are gone, and glade trees and snow guns lose their trail.
 - Runs painted in this version are never offered for conversion.
 - When a load in an older version removed trails, the hub says how many.
 - Old runs that wait for conversion take no skiers. The hub says Convert old runs, and a closed winter never reads as summer on such a save.
