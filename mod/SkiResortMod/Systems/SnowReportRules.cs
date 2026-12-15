@@ -1,8 +1,8 @@
 // The ski area snow report: the pure part. SkiSnowReportSystem reads the game and calls these.
 //   Snowfall comes from the climate, not from depth changes. The weather is a pure function of the date and repeats every game year
 //   (ClimateSystem.cs:607-654, 1.6.2f1), so the snowfall of any past hour at any elevation follows from that hour's climate sample. An hour
-//   snows at an elevation when SkiDayRules.IsSnowHour holds (precipitation >= 0.1, SnowSystem.cs:487, and the lapsed air at or below
-//   freezing). It adds CmPerSnowHour, a flat amount whatever the precipitation (the snow map's as-fallen add, the snow the depth row
+//   snows at an elevation when RunSnowRules.MapAddHour holds (the map's add: precipitation at MapAddPrecipMin and the lapsed air at or under
+//   freezing plus MapAddFreezeSlackC, both measured with the bridge). It adds CmPerSnowHour, a flat amount whatever the precipitation (the snow map's as-fallen add, the snow the depth row
 //   settles). Melt and drift do not subtract: the report counts what fell, as a resort's does. The 24-hour row shows that snow settled (SettledNewCm), the season row
 //   as fallen. Nothing is saved: a load rebuilds every total from the date.
 //   Windows: the last 24 game hours (current hour included), and the season from the first hour of the snow season's first month
@@ -57,10 +57,10 @@ namespace SkiResortMod.Systems
             return d + 1;
         }
 
-        /// <summary>One hour's snowfall in cm at an elevation: CmPerSnowHour when the hour snows there (SkiDayRules.IsSnowHour: precipitation
-        /// at the map's add threshold, air at or below freezing), else 0. A light hour counts as much as a heavy one, as the map adds it.</summary>
+        /// <summary>One hour's snowfall in cm at an elevation: CmPerSnowHour when the hour snows there (RunSnowRules.MapAddHour: precipitation
+        /// at the map's add threshold, air at or under the map's add cut), else 0. A light hour counts as much as a heavy one, as the map adds it.</summary>
         public static float HourSnowCm(float precipitation, float ambientC, float elevationM, float baseHeightM, float lapsePerM, float freezingC)
-            => SkiDayRules.IsSnowHour(precipitation, ambientC, elevationM, baseHeightM, lapsePerM, freezingC) ? CmPerSnowHour : 0f;
+            => RunSnowRules.MapAddHour(precipitation, ambientC, elevationM, baseHeightM, lapsePerM, freezingC) ? CmPerSnowHour : 0f;
 
         /// <summary>The snowfall in cm over the <paramref name="hours"/> hours ending at <paramref name="hourKey"/> (included), wrapping over
         /// the year start. The arrays hold one climate sample per hour of the year (index = hour key). -1 when they are missing or short.</summary>

@@ -234,7 +234,7 @@ namespace TrailSpikes
                             foreach (Cell c in m.Cells)
                             {
                                 float t = Local(tBase, c.Elev, yRef);
-                                if (t <= 0f) c.D += RunSnowRules.MapAddM(a.P, Dt);
+                                if (t <= RunSnowRules.MapAddFreezeSlackC) c.D += RunSnowRules.MapAddM(a.P, Dt);
                                 else c.D = Math.Max(0f, c.D - RunSnowRules.PackMeltM(pRun, c.D, t, Dt));
                                 if (c.TargetM > 0f && t <= threshold)
                                 {
