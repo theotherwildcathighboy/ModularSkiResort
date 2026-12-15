@@ -127,7 +127,7 @@ namespace TrailBatch
         }
 
         /// <summary>TB-PP4: the placer's frame (SkiRunPropSystem.StepQueue: the ops left from the last frame, then plans, then their ops) with
-        /// RunPropDensityRules.MayPlan / MayApply. The game's r213 burst: four plans of 2.4 ms, 15 ops each at 0.22 ms (a frame of
+        /// RunPropDensityRules.MayPlan / MayApply. A measured in-game burst: four plans of 2.4 ms, 15 ops each at 0.22 ms (a frame of
         /// 7.3 ms before); the same with the plans the slot index makes cheap; one plan over the budget alone.</summary>
         private static void PpBudget()
         {
