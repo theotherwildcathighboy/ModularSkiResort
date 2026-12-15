@@ -2227,6 +2227,15 @@ export function anchoredPage(pageOf: readonly number[], asked: number, anchorRow
   return Math.min(Math.max(0, asked), n - 1);
 }
 
+/** The pager's anchor row after a fresh pass (fit.tsx useViewPager): the kept anchor while it is still on the shown page, else the
+ *  shown page's first row (-1 = none). The anchor stays the row that was first when the page was shown. A row that a live update
+ *  pushes onto the page's top must not take its place: the History card's "not measured" note showed for half a second, pushed the
+ *  first card's last row onto page 2, and when the note went the page followed that row back to page 1. */
+export function nextAnchorRow(pageOf: readonly number[], anchorRow: number, shown: number): number {
+  if (anchorRow >= 0 && anchorRow < pageOf.length && pageOf[anchorRow] === shown) return anchorRow;
+  return pageOf.indexOf(shown);
+}
+
 /** Slider.tsx after a commit (a paused game echoes in 0.25-5.0 s, and a fixed 3 s would let the thumb snap back
  *  to the old value). The slider shows the asked value while this holds: C#'s value is still the one it had at the commit
  *  (`sentFrom`) and is not the asked one. Any echo ends it, the asked value or another (C# clamped or refused it), so a refusal shows at
@@ -2862,6 +2871,17 @@ export function liftsOpenNoRiders(lifts: readonly LiftRow[] | null | undefined,
  *  counts null (not ready, another area's snapshot): every complete Running lift reads running. */
 export function areaLifts(lifts: readonly LiftRow[], counts: ReadonlyArray<{ entity: Entity; closed: boolean; closedWhy: number } | null | undefined> | null | undefined): TodayLifts {
   return todayLifts(lifts, closedLiftIds(counts), nightLiftIds(counts));
+}
+
+/** The trail rows read the night close ("Closed for the night", then the snow line only when the snow would keep the trail shut in the
+ *  morning, nightSnowLineShown): the area is outside its lift hours (ResortLive.outOfHours, C# the lifts' own hours rule), or the lifts
+ *  say so (areaLifts kind night). Never in the closed season (seasonHint ClosedForSummer: the calendar's off-season, no snow). Not from
+ *  the lifts alone: at 22:26 every lift of an area whose trails all waited for the morning check read "no open trail" (C# LiftClosedWhyOf
+ *  ranks it over the night), so the trail fell back to its snow line. Not from ResortLive.summer either: the score sets it whenever no
+ *  trail counts open, so a winter night with every trail shut read as off-season (measured in game, a December night on Corwen). */
+export function trailsNightClosed(live: Pick<ResortLive, "outOfHours" | "seasonHint"> | null | undefined, lifts: TodayLifts): boolean {
+  if (live && live.seasonHint === SEASON_HINT.ClosedForSummer) return false;
+  return (!!live && live.outOfHours === true) || lifts.kind === "night";
 }
 
 /** The share of a trail with enough snow that opens it (C# RunSnowRules.OpenAtShare 0.60; the "It opens at 60%" text). */

@@ -29,10 +29,24 @@ namespace ResortBatch
             SectionSeasonShown();
             SectionRawMapSeason();
             SectionStorm();
+            SectionHoldLastRead();
             s_Check = null;
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, where, msg);
+
+        /// <summary>A gap in the snow map's snapshots keeps the node's last read, for the same node and up to MaxSnapshotAgeFrames.</summary>
+        private static void SectionHoldLastRead()
+        {
+            const string w = "SR-HOLD";
+            uint max = RunSnowRules.MaxSnapshotAgeFrames;
+            Check(SnowReportRules.HoldsLastRead(true, 0f, 0u), w, "a read this frame holds");
+            Check(SnowReportRules.HoldsLastRead(true, 0.5f, max), w, "a read MaxSnapshotAgeFrames old, 0.7 m away, holds");
+            Check(!SnowReportRules.HoldsLastRead(true, 0f, max + 1u), w, "a read one frame older does not hold");
+            Check(!SnowReportRules.HoldsLastRead(true, 1f, 0u), w, "a moved node (1 m) does not hold");
+            Check(!SnowReportRules.HoldsLastRead(false, 0f, 0u), w, "no read yet: not measured");
+            Check(!SnowReportRules.HoldsLastRead(true, 0f, unchecked(0u - 5u)), w, "a frame index behind the read (a new load) does not hold");
+        }
 
         /// <summary>The new snow never exceeds the depth on the ground (rain on a cold night's snow, a green summit).</summary>
         private static void SectionNewShown()

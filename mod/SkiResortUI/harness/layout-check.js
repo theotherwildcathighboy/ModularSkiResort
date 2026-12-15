@@ -221,6 +221,111 @@
   function pagerText() { const p = q(cls("pagerRow")); return p ? `${p.getAttribute("data-page")} / ${p.getAttribute("data-pages")}` : ""; }
   function pagerButton(side) { const p = q(cls("pagerRow")); return p ? q(`[data-pager="${side}"] button`, p) : null; }
 
+  /** The pager's own counters (fit.tsx PagerStats, window.__skiPager). {} before the hub's first pass. */
+  const PAGER_KEYS = ["passes", "fresh", "repages", "pagesSet", "pageSet", "rowShown", "rowHidden", "flips"];
+  function pagerCounts() { const s = window.__skiPager || {}; const o = {}; for (const k of PAGER_KEYS) o[k] = s[k] || 0; return o; }
+  function pagerDelta(a, b) { const o = {}; for (const k of PAGER_KEYS) o[k] = b[k] - a[k]; return o; }
+  /** STEADY_ROUNDS x (every interval poll, then STEADY_FRAMES drawn frames): more than the fresh pass needs (two frames after a change). */
+  const STEADY_ROUNDS = 4, STEADY_FRAMES = 3;
+  /**
+   * The pager oscillation gate: a settled static view must not re-page. After settle(), the polls and the fresh passes run
+   * STEADY_ROUNDS more times with nothing changed. Any page-count change, shown-page change or row display write in that time is the
+   * pager feeding on itself (its row in the footer changes the room it measured). Returns
+   * the counter delta, or null when the view did not move.
+   */
+  async function steady() {
+    const a = pagerCounts();
+    for (let i = 0; i < STEADY_ROUNDS; i++) { runPolls(); await frames(STEADY_FRAMES); }
+    const d = pagerDelta(a, pagerCounts());
+    return d.pagesSet || d.pageSet || d.repages ? d : null;
+  }
+
+  /**
+   * What the player sees during one action, sampled on every drawn frame for `ms`: the pager row (page / pages, "-" when not
+   * drawn), whether the view slot is hidden (settling), drawn rows / all rows, the content's overflow (px), the footer's top (px: the
+   * pager row is in the footer, so its top jumps when the row comes or goes) and the counters the pager kept meanwhile.
+   */
+  async function traceAction(label, act, ms) {
+    const slotOf = () => q(cls("viewSlot"), panel());
+    const sample = () => {
+      const row = q(cls("pagerRow")), slot = slotOf(), c = content(), foot = q(cls("footerSlot"));
+      return { pager: row ? `${row.getAttribute("data-page")}/${row.getAttribute("data-pages")}` : "-", hidden: !!slot && getComputedStyle(slot).visibility === "hidden",
+        rows: slot ? `${Array.from(slot.children).filter((x) => x.style.display !== "none").length}/${slot.children.length}` : "",
+        over: c ? Math.round(c.scrollHeight - c.clientHeight) : 0, footer: foot ? Math.round(foot.getBoundingClientRect().top) : 0 };
+    };
+    const a = pagerCounts(), t0 = performance.now(), seq = [];
+    const push = (x) => { const k = JSON.stringify(x); if (!seq.length || seq[seq.length - 1].k !== k) seq.push(Object.assign({ t: Math.round(performance.now() - t0), k }, x)); };
+    push(sample());
+    act();
+    await new Promise((res) => { const f = () => { push(sample()); if (performance.now() - t0 < ms) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+    const d = pagerDelta(a, pagerCounts());
+    const dedupe = (xs) => xs.filter((v, i) => i === 0 || v !== xs[i - 1]);
+    let hiddenMs = 0;
+    for (let i = 0; i < seq.length; i++) if (seq[i].hidden) hiddenMs += (i + 1 < seq.length ? seq[i + 1].t : ms) - seq[i].t;
+    const after = await steady();
+    return { action: label, pager: dedupe(seq.map((x) => x.pager)).join(">"), footer: dedupe(seq.map((x) => x.footer)).join(">"), hiddenMs: Math.round(hiddenMs),
+      rows: dedupe(seq.map((x) => x.rows)).length - 1, maxOver: Math.max(...seq.map((x) => x.over)), ...d, steady: after ? "MOVES " + JSON.stringify(after) : "ok" };
+  }
+
+  /**
+   * The steady gate's own fault fixture. A poll that grows and shrinks the view's first row by FIXTURE_PX on every call (a pager
+   * fed by its own output) must make steady() report a move. Returns the move (null = the gate is blind).
+   */
+  const FIXTURE_PX = 400;
+  async function pagerFixture(o) {
+    gameRem();
+    await applyScenario(o.scenario);
+    setScale(o.fs || 1);
+    await settle();
+    tiles()[0].click();
+    await settle();
+    const slot = q(cls("viewSlot"), panel()), row = slot && slot.children[0];
+    if (!row) return { blind: true, why: "no view row" };
+    let on = false;
+    const id = window.setInterval(() => { on = !on; row.style.paddingBottom = on ? FIXTURE_PX + "px" : ""; }, 400);
+    await frames(3);
+    const moved = await steady();
+    window.clearInterval(id);
+    row.style.paddingBottom = "";
+    await settle();
+    return { blind: !moved, moved };
+  }
+
+  /**
+   * The top row path and its neighbors, traced (tools/test-hub-layout.js --pager-trace): every view from the one before, the
+   * status line (the top row: it opens the Today card, the History view's first page) and back, each fold open and shut, the problems list,
+   * the build strip open and shut, page 2 and back.
+   */
+  async function pagerTrace(o) {
+    gameRem();
+    const name = o.scenario, fs = o.fs || 1, ms = o.ms || 1200, out = [];
+    await applyScenario(name);
+    setScale(fs);
+    await settle();
+    const T = async (label, act) => { out.push(await traceAction(label, act, ms)); await settle(); };
+    const n = tiles().length, statusBtn = () => q(cls("statusButton"), panel());
+    for (let v = 0; v < n; v++) {
+      await T(`view ${v}`, () => tiles()[v].click());
+      if (statusBtn()) { await T(`view ${v}: top row -> Today`, () => statusBtn().click()); await T("Today: top row -> back", () => statusBtn().click()); }
+      for (let i = 0; i < Math.min(folds().length, o.folds || 3); i++) {
+        await T(`view ${v}: fold ${i} open`, () => folds()[i].click());
+        const f = openFolds()[0];
+        if (f) await T(`view ${v}: fold ${i} shut`, () => f.click());
+      }
+      if (pagerButton("next")) { await T(`view ${v}: page 2`, () => pagerButton("next").click()); if (pagerButton("prev")) await T(`view ${v}: back to page 1`, () => pagerButton("prev").click()); }
+    }
+    if (statusBtn()) {
+      tiles()[0].click(); await settle();
+      await T("Overview: top row -> Today", () => statusBtn().click());
+      if (q(cls("problemMoreButton"))) { await T("Today: problems list open", () => q(cls("problemMoreButton")).click()); await T("Today: problems list shut", () => q(cls("problemMoreButton")).click()); }
+      const fam = familyButton("lifts") || buildTabs()[0];
+      if (fam) { await T("Today: build strip open", () => fam.click()); const on = chev(); if (on) await T("Today: build strip shut", () => on.click()); }
+      await T("Today: top row -> back", () => statusBtn().click());
+    }
+    if (!o.keepScale) setScale(1);
+    return { viewport: `${window.innerWidth}x${window.innerHeight}`, scenario: name, fs, trace: out };
+  }
+
 
   /**
    * r3/ui-history: the History view paged forward and back at several text scales. The game showed page 2 / 3 with the season block's header
@@ -365,6 +470,9 @@
     };
     // Every page of the shown state must fit. The function returns the pager text of page 1.
     const allPages = async (v, state) => {
+      // The settled state must stay still (no re-page with nothing changed: the pager oscillation gate)
+      const moved = await steady();
+      if (moved) fail(`pager oscillation: view ${v} ${state} re-paged after it settled (${JSON.stringify(moved)}, pager ${pagerText() || "none"})`);
       rec(v, state, measure());
       const pt = pagerText();
       const m = /(\d+)\s*\/\s*(\d+)/.exec(pt);
@@ -1345,5 +1453,5 @@
     }
   }
 
-  window.SkiLayout = { run, prime, checkScenarios, tipScenarios, edgeScenarios: () => EDGE_SCENARIOS.slice(), mapScenarios: () => MAP_SCENARIOS.slice(), TIP_SCALES, boot, shot, measure, setScale, stats };
+  window.SkiLayout = { run, prime, pagerTrace, pagerFixture, checkScenarios, tipScenarios, edgeScenarios: () => EDGE_SCENARIOS.slice(), mapScenarios: () => MAP_SCENARIOS.slice(), TIP_SCALES, boot, shot, measure, setScale, stats };
 })();

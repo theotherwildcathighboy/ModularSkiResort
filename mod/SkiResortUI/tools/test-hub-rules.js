@@ -1116,6 +1116,16 @@ function run(srcDir) {
     eq("PG.1 pager anchor: the player paged (asked != the anchor's page): the asked page", [R.anchoredPage(PG, 2, 3, 1), R.anchoredPage(PG, 0, 3, 1)], [2, 0]);
     eq("PG.1 pager anchor: an anchor row past the rows is ignored", R.anchoredPage(PG, 1, 9, 1), 1);
     eq("PG.1 fit.tsx pages by the anchor", /anchoredPage\(pageOf, state\.current\.page/.test(fs.readFileSync(path.join(srcDir, "hub", "fit.tsx"), "utf8")), true);
+    // PG.1b (the History blink, measured in game): page 2 shown, anchor = its first row Y (index 3). A note row comes on page 1 and pushes
+    // page 1's last row X onto page 2's top. When the note goes, X goes back to page 1. Re-anchoring to X made page 1 come back by itself.
+    {
+      const before = [0, 0, 0, 1, 1, 1, 2], withNote = [0, 0, 0, 1, 1, 1, 1, 2];   // the note is row 1: X is row 3, Y is row 4
+      const keep = R.nextAnchorRow(withNote, 4, R.anchoredPage(withNote, 1, 4, 1));
+      eq("PG.1b anchor: a pushed-in row never takes the anchor (Y stays, page 2 stays when the note goes)",
+        [keep, R.anchoredPage(before, 1, keep - 1, 1), R.nextAnchorRow(before, 3, 2), R.nextAnchorRow(before, -1, 1), R.nextAnchorRow([], -1, 0)],
+        [4, 1, 6, 3, -1]);
+      eq("PG.1b fit.tsx keeps the anchor by nextAnchorRow", /rows\[nextAnchorRow\(pageOf, anchorIdx, shown\)\]/.test(fs.readFileSync(path.join(srcDir, "hub", "fit.tsx"), "utf8")), true);
+    }
     // PG.2: row heights by margin-box tops, so a row's margin-top never counts in the row above it (a divider at a page's end flipped
     // between pages every two frames: the tooltip pass that never went quiet at 2160 x 1.5)
     // PG.3 (r8-testpass B1): Gameface's getComputedStyle returns "4rem" and a root font size of "0.0520833vw" (1 px of rem per 1920 px of
@@ -3341,10 +3351,39 @@ function run(srcDir) {
       [false, false, false, true, true, true, true, false, false, 60]);
     {
       const listSrc = fs.readFileSync(path.join(srcDir, "hub", "RunList.tsx"), "utf8"), viewSrc = fs.readFileSync(path.join(srcDir, "hub", "RunsView.tsx"), "utf8");
-      eq("T-r201.2 the night line is the status line's entry; the trail's state and tooltip take night; RunsView reads the lift state of the area",
+      eq("T-r201.2 the night line is the status line's entry; the trail's state and tooltip take night; RunsView reads the area's hours, then the lift state (r229)",
         [listSrc.includes("open: night ? nightLine : openLine"), listSrc.includes("HUB_FMT.statusLineNight"), listSrc.includes("trailState(p.row, p.live, p.gating, p.t, units, twelve, p.night)"),
-          viewSrc.includes('areaLifts(liftsOf(lifts, selected)') && viewSrc.includes('.kind === "night"') && viewSrc.includes("night={night}")],
+          viewSrc.includes("trailsNightClosed(liveOf(areaLive, selected)") && viewSrc.includes('areaLifts(liftsOf(lifts, selected)') && viewSrc.includes("night={night}")],
         [true, true, true, true]);
+    }
+    // A trail closed for the night reads "Closed for the night" whatever the lifts do. A lift whose trails all wait for the morning check
+    // reads "no open trail" (C# LiftClosedWhyOf ranks it over the night), so the lifts alone give "closed"
+    {
+      const lk = (kind) => (kind === "night" ? { kind, stopped: 0 } : kind === "closed" ? { kind, stopped: 0 } : { kind });
+      eq("T-r229.1 trailsNightClosed: out of hours = night whatever the lifts (closed / all / none); in hours only a night lift state; never in the closed season; unknown live = the lifts",
+        [R.trailsNightClosed({ outOfHours: true, seasonHint: 4 }, lk("closed")), R.trailsNightClosed({ outOfHours: true, seasonHint: 1 }, lk("all")),
+          R.trailsNightClosed({ outOfHours: true, seasonHint: 0 }, lk("none")), R.trailsNightClosed({ outOfHours: false, seasonHint: 4 }, lk("closed")),
+          R.trailsNightClosed({ outOfHours: false, seasonHint: 1 }, lk("night")), R.trailsNightClosed({ outOfHours: true, seasonHint: 7 }, lk("night")),
+          R.trailsNightClosed(null, lk("night")), R.trailsNightClosed(null, lk("closed")), R.trailsNightClosed({}, lk("all"))],
+        [true, true, true, false, true, false, true, false, false]);
+      // The game's December night on Corwen: every trail shut, so the score's summer flag is set (no counted run), seasonHint 4 WaitingForSnow,
+      // lodgeSeason 5 (a closed winter), out of hours. That is winter: the night line shows. Only ClosedForSummer (7) hides it
+      eq("T-r229.4 a winter night with every trail shut (summer flag set by no counted run) reads the night; ClosedForSummer does not; RunsView passes no off-season flag",
+        [R.trailsNightClosed({ outOfHours: true, seasonHint: 4, summer: true, lodgeSeason: 5 }, lk("closed")),
+          R.trailsNightClosed({ outOfHours: true, seasonHint: 7, summer: true, lodgeSeason: 1 }, lk("closed")),
+          /trailsNightClosed\([^;]*\), offSeason\)/.test(fs.readFileSync(path.join(srcDir, "hub", "RunsView.tsx"), "utf8"))],
+        [true, false, false]);
+      // The owner's row: closed at 100%, no gap, out of hours = the night line alone (no snow line: the check opens it, nightSnowLineShown)
+      eq("T-r229.2 the 22:26 row: closed 100% at the bar out of hours leads with the night and shows no snow line; a thin trail keeps its snow line under it",
+        [R.trailsNightClosed({ outOfHours: true, seasonHint: 4 }, lk("closed")) && !R.nightSnowLineShown(rl(0, 100, 0, false)),
+          R.trailsNightClosed({ outOfHours: true, seasonHint: 4 }, lk("closed")) && R.nightSnowLineShown(rl(0, 40, 0, false))],
+        [true, true]);
+      const cs = (f) => fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", f), "utf8");
+      const stats = cs("SkiResortStatsSystem.cs"), hub = cs("SkiResortHubUISystem.cs");
+      eq("T-r229.3 C# publishes outOfHours with the lifts' hours rule and the lift charge's night-run read; hashed; written on every path",
+        [stats.includes("live.OutOfHours = LiftHoursRules.OutOfHours(SkiResortDayRules.HourOf(m_TimeSystem.normalizedTime)") && stats.includes("!v.WriteHeld && r.NightRunsCounted > 0"),
+          stats.includes("h = Mix(h, r.OutOfHours ? 1u : 0u);"), hub.includes('writer.PropertyName("outOfHours");')],
+        [true, true, true]);
     }
     // A closed trail whose snow reaches the opening share is held by the morning check, not by the snow: its row must not say "It opens at 60%"
     eq("T-r228.1 closedWaitsForCheck: closed at 60%+ with no gap = the check holds it (71% read as a contradiction at night); under 60%, a gap, estimated, open or patchy = no",
@@ -3648,9 +3687,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 105, true]);
+      [true, 106, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

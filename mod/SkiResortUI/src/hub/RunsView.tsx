@@ -17,7 +17,7 @@ import { NULL_ENTITY, city$, drawRun$, entityId, isNullEntity, sameEntity, hubTr
 import type { Entity } from "cs2/utils";
 import type { RunRow } from "../bindings";
 import { useT } from "../l10n";
-import { areaLifts, liveOf, parkUncounted, runLiveMap, todaySummer, trailListOrder } from "./hubRules";
+import { areaLifts, liveOf, parkUncounted, runLiveMap, todaySummer, trailListOrder, trailsNightClosed } from "./hubRules";
 import { focused$, reshapeRun$, sendHoverRun } from "./hubState";
 import { HUB_LOC } from "./hubText";
 import { CheckBox, Divider, Tip, cx, useFalling, useNumberSamples, useRowRename } from "./parts";
@@ -69,8 +69,10 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   const rows = useMemo(() => trailListOrder(runsOf(runs, selected)), [runs, selected]);   // Numbered trails by number
   const areaLive = useValue(resortLive$);
   const offSeason = todaySummer(liveOf(areaLive, selected));   // On toggles read on-but-idle off-season
-  // Every lift of the area is closed for the night (the status line's own state): the trail text leads with it. Not in the closed season
-  const night = !offSeason && areaLifts(liftsOf(lifts, selected), riders && riders.ready && sameEntity(riders.sign, selected) ? riders.lifts : null).kind === "night";
+  // The area is closed for the night: the trail text leads with it. Not in the closed season
+  // (hubRules.trailsNightClosed: the area's lift hours first, whatever the lifts do)
+  const night = trailsNightClosed(liveOf(areaLive, selected),
+    areaLifts(liftsOf(lifts, selected), riders && riders.ready && sameEntity(riders.sign, selected) ? riders.lifts : null));
   const focusedId = focused.kind === "run" ? entityId(focused.entity) : "";
   const gating = city.snowGating;
 
