@@ -7,7 +7,6 @@ release/CHANGELOG.md 1.1.0 or carried over from the 1.0.5 page.*
 
 *Open before the publish:*
 - *Change log box: done. The 1.1.0 entry in release/CHANGELOG.md holds the box text (about 2,200 characters, limit 5,000) between the lines box and /box in HTML comments. tools/sync-listing.js copies that block into PublishConfiguration.xml once the heading has its PDX version, and --check holds it to the limit. Re-read the box against the entry when the entry changes.*
-- *Unverified, carried from the 1.0.5 page: "Northern and Southern Hemisphere maps both work". A search of the mod code and the docs site finds no hemisphere handling, so no 1.1 evidence backs it. Test a Southern Hemisphere map once or drop the sentence.*
 - *Unverified until the uninstall round: "A save made without the mod loses its trails and their names" (a trail is an entity with no prefab).*
 - *Videos: the two links are the 1.0 trailer and features video. The 1.1 videos come at the publish (DECISIONS 865, item 651).*
 - *Check in game: does bulldozing a Welcome Sign still delete its trails with a warning first (the 1.0 line said runs)? Can a cat track
