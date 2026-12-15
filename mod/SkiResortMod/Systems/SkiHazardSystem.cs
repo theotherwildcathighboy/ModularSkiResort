@@ -92,6 +92,7 @@ namespace SkiResortMod.Systems
             public float TopM, BottomM;   // The trail's highest and lowest height (the storm holds' area vertical)
             public float HalfWidthM;
             public float2 Release;     // The start zone's top on the spine (SteepFromM), where the powder cloud starts
+            public float ZoneFromM;    // The start zone's top as arc length (SteepFromM): the controlled cloud's path starts on the spine here
             public bool HasRelease;
             // The start zone's lower end on the spine (SteepToM) and its height (the skier trigger), the forest anchor zone's
             // half width, and the anchor factor on the terrain term (SkiHazardSystem.Forest.cs; memory only, 1 = no anchor)
@@ -389,6 +390,7 @@ namespace SkiResortMod.Systems
                     HalfWidthM = HazardSlideRules.CorridorHalfWidth(p.MaxWidthM),
                     Release = release,
                     HasRelease = hasRelease,
+                    ZoneFromM = hasRelease ? p.SteepFromM : 0f,
                     ZoneEnd = zoneEnd,
                     ZoneBottomY = zoneBottomY,
                     ZoneHalfWidthM = 0.5f * p.MaxWidthM + HazardWorldRules.AnchorEdgeM,

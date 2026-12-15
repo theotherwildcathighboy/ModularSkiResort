@@ -42,6 +42,7 @@ namespace ResortBatch
             OptionsOff();
             Budget();
             Source();
+            ControlPath();
             LookSource();
         }
 
@@ -243,6 +244,58 @@ namespace ResortBatch
             for (int i = text.IndexOf(what, StringComparison.Ordinal); i >= 0; i = text.IndexOf(what, i + what.Length, StringComparison.Ordinal))
                 n++;
             return n;
+        }
+
+        private static float2 SpineAt(float2[] pos, float d)
+        {
+            for (int k = 0; k + 1 < pos.Length; k++)
+            {
+                float len = math.length(pos[k + 1] - pos[k]);
+                if (d <= len || k + 2 == pos.Length)
+                    return math.lerp(pos[k], pos[k + 1], math.saturate(d / len));
+                d -= len;
+            }
+            return pos[pos.Length - 1];
+        }
+
+        /// <summary>AV-C11: the controlled cloud path runs ON the spine, downhill, for at least the runout; a path that starts at an off-spine point is rejected.</summary>
+        private static void ControlPath()
+        {
+            const string W = "AV-C11";
+            // A bent spine: 200 m south, then 250 m south-east; 450 m, falling 1 m per 3 m.
+            float2[] spine = { new float2(0f, 0f), new float2(0f, -200f), new float2(177f, -377f) };
+            float total = 200f + math.length(spine[2] - spine[1]);
+            float zoneFrom = 120f, from = 282f, to = from + 45f;
+            float[] arcs = AvalancheCloudRules.ControlPathArcs(zoneFrom, from, to, 20f);
+            var pts = new float2[arcs.Length];
+            var ys = new float[arcs.Length];
+            for (int i = 0; i < arcs.Length; i++)
+            {
+                pts[i] = SpineAt(spine, arcs[i]);
+                ys[i] = 900f - arcs[i] / 3f;
+            }
+            bool rising = true;
+            for (int i = 1; i < arcs.Length; i++)
+                rising &= arcs[i] > arcs[i - 1];
+            Check(arcs.Length >= 3 && arcs[0] == zoneFrom && arcs[arcs.Length - 1] == to && rising, W, "the arcs start at the zone's top, end at the runout end, rise");
+            Check(AvalancheCloudRules.PathFollowsSpine(pts, ys, spine, AvalancheCloudRules.ControlPathToleranceM, AvalancheCloudRules.ControlRiseToleranceM)
+                  && arcs[arcs.Length - 1] - arcs[0] >= 45f && total > to, W, "the new path is within 3 m of the spine, rising in arc, not rising in height, at least the runout long");
+            // Fault fixture: a start point 30 m off the spine, then the stretch (a sideways chord).
+            var old = new float2[3] { pts[0] + new float2(30f, 0f), SpineAt(spine, 282f), SpineAt(spine, 297f) };
+            var oldY = new[] { 900f - 40f, 900f - 94f, 900f - 99f };
+            Check(!AvalancheCloudRules.PathFollowsSpine(old, oldY, spine, AvalancheCloudRules.ControlPathToleranceM, AvalancheCloudRules.ControlRiseToleranceM), W,
+                "FAULT FIXTURE: the sideways path (start point off the spine) must be rejected");
+            // A path that climbs is cut before the rise; a zone below the stretch starts at the stretch.
+            Check(AvalancheCloudRules.KeepWhileDownhill(new[] { 10f, 9f, 8f, 12f, 7f }, 1f) == 3 && AvalancheCloudRules.KeepWhileDownhill(new[] { 10f, 14f, 8f }, 1f) == 2
+                  && AvalancheCloudRules.KeepWhileDownhill(new[] { 10f, 9.5f, 9.8f }, 1f) == 3, W, "a rising point ends the path (at least 2 points); noise under 1 m stays");
+            float[] below = AvalancheCloudRules.ControlPathArcs(300f, 282f, 297f, 20f);
+            Check(below.Length == 2 && below[0] == 282f && below[1] == 297f && AvalancheCloudRules.ControlPathArcs(100f, 50f, 50f, 20f).Length == 0, W,
+                "a zone top below the stretch starts at the stretch; an empty run gives no path");
+            // Source gate: the controlled path never reads m.Release again.
+            string look = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Look.cs"));
+            int at = look.IndexOf("private float3[] ControlPath(", StringComparison.Ordinal);
+            string body = at < 0 ? "" : look.Substring(at, Math.Min(1500, look.Length - at));
+            Check(body.Contains("ControlPathArcs") && !body.Contains("m.Release"), W, "source: ControlPath builds its points from ControlPathArcs on the spine, never from m.Release");
         }
     }
 }

@@ -165,5 +165,71 @@ namespace SkiResortMod.Systems
             }
             pos = path[path.Length - 1];
         }
+
+        // ---- the controlled release's path : the cloud follows the spine, never a chord to a stray point
+        public const float ControlPathToleranceM = 3f;   // every path point lies within this of the spine
+        public const float ControlRiseToleranceM = 1f;   // the path may rise at most this between two points (terrain noise)
+
+        /// <summary>The arc lengths (m) of a controlled release's cloud path: the start zone's top (<paramref name="zoneFromM"/>, clamped to
+        /// at most <paramref name="fromM"/>), then every <paramref name="stepM"/> down the spine, ending exactly at <paramref name="toM"/>.
+        /// Strictly increasing; read each point ON the spine (TrailRules.PointAt) so the cloud never runs along a chord to an off-spine point.</summary>
+        public static float[] ControlPathArcs(float zoneFromM, float fromM, float toM, float stepM)
+        {
+            var arcs = new System.Collections.Generic.List<float>();
+            if (!(toM > fromM) || !(stepM > 0f))
+                return arcs.ToArray();
+            float top = math.min(zoneFromM, fromM);
+            arcs.Add(top);
+            for (float at = top + stepM; at < toM - 0.5f * stepM; at += stepM)
+                if (at > top)
+                    arcs.Add(at);
+            arcs.Add(toM);
+            return arcs.ToArray();
+        }
+
+        /// <summary>How many leading path points to keep: the path ends before the first point that rises more than
+        /// <paramref name="tolM"/> above the one before it (at least 2 when there are 2).</summary>
+        public static int KeepWhileDownhill(float[] heights, float tolM)
+        {
+            if (heights == null || heights.Length < 3)
+                return heights == null ? 0 : heights.Length;
+            for (int i = 1; i < heights.Length; i++)
+                if (heights[i] - heights[i - 1] > tolM)
+                    return math.max(2, i);
+            return heights.Length;
+        }
+
+        /// <summary>Whether a cloud path is a valid run down a spine: every point within <paramref name="tolM"/> of the polyline
+        /// <paramref name="spine"/>, the points' distances along it rising, and the heights not rising by more than <paramref name="riseTolM"/>.
+        /// A start point off the spine fails it.</summary>
+        public static bool PathFollowsSpine(float2[] path, float[] heights, float2[] spine, float tolM, float riseTolM)
+        {
+            if (path == null || spine == null || spine.Length < 2 || path.Length < 2 || heights == null || heights.Length != path.Length)
+                return false;
+            float last = -1f;
+            for (int i = 0; i < path.Length; i++)
+            {
+                float best = float.MaxValue, along = 0f, acc = 0f;
+                for (int k = 0; k + 1 < spine.Length; k++)
+                {
+                    float2 a = spine[k], b = spine[k + 1], ab = b - a;
+                    float len = math.length(ab);
+                    float t = len > 1e-6f ? math.saturate(math.dot(path[i] - a, ab) / (len * len)) : 0f;
+                    float d = math.length(path[i] - (a + ab * t));
+                    if (d < best)
+                    {
+                        best = d;
+                        along = acc + t * len;
+                    }
+                    acc += len;
+                }
+                if (best > tolM || along <= last)
+                    return false;
+                if (i > 0 && heights[i] - heights[i - 1] > riseTolM)
+                    return false;
+                last = along;
+            }
+            return true;
+        }
     }
 }
