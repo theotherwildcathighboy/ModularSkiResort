@@ -1,0 +1,62 @@
+---
+title: Old Saves and Keep Trails
+description: What happens to runs painted in version 1.0 when a save loads in 1.1, the Convert, Keep trails and Undo conversion choices, and what carries over.
+---
+
+{/* src: TrailConvertRules.cs (classes, the 2,500 m2 floor, what carries over), TrailConvertSystem.cs (phases, backup, freeze), TrailConvertSystem.Backup.cs (backup name), the hub's CONVERT_* strings in LocaleEN.cs, TrailRules.cs (width range). */}
+
+import { Aside } from '@astrojs/starlight/components'
+import Shot from '../../../components/Shot.astro'
+
+Before 1.1 a ski run was a painted area. In 1.1 a run is a trail with a spine, or a bowl. A save made in 1.0.x holds painted runs, so the first 1.1 load of that save asks what to do with them. A new city never sees this.
+
+<Shot label="The hub's Runs from an older version card on the first load of a 1.0 save: the counts, the preview colors on the map, and the Convert, Decide later buttons." />
+
+## The Offer
+
+On the first load of a save with old runs, the hub opens on the card **Runs from an older version**. It plans every run first, then shows:
+
+- **One trail each:** runs that one trail fits.
+- **Trails with branches:** runs that become a trunk with branches. Each branch is its own trail.
+- **Bowls:** runs that become a bowl.
+- **Cannot convert:** runs that cannot become anything, with the money they pay back.
+- **Ratings kept:** runs whose rating stays as it was.
+- **A short list** of the runs that need your eye: a run that cannot convert, a bowl, a bowl that loses its snow guns and lights, a run whose new shape rates differently.
+
+On the map, each old run shows as the trails it becomes: green is one trail, blue is a trail with branches, violet is a bowl and red cannot convert. With **Ground colors** on, the trails show in their rating colors.
+
+- **Convert:** writes a backup save first, named *city name* **before trails** and the date and time. If the backup fails, nothing changes and the button reads **Convert without a backup**.
+- **Decide later:** closes the card and leaves a line at the top of the hub. Nothing changes until you press Convert.
+
+<Aside type="caution" title="Until you choose">
+The old runs earn nothing and draw no skiers. The ski area counts as closed: its lodges and Ski School close, and its lifts are held. The hub says why.
+</Aside>
+
+## How a Run Becomes Trails
+
+| The old run | It becomes |
+|---|---|
+| One trail matches its shape: area within **10 %** and the outline within **20 m** (or one mean width, if more) | **One trail** along its spine |
+| A trunk with branches matches (up to two levels of branches) | **Several trails**, one per spine |
+| Fits neither, groomed, at least **2,500 m²** | **One trail** down the fall line, as wide as the outline (at most **400 m**), keeping grooming, snow guns and lights |
+| Fits neither, natural, at least **2,500 m²**, or a groomed run whose wide trail is refused | A **bowl**. A bowl is natural snow, so a groomed run loses its snow guns and lights, and the preview says so |
+| Fits neither and is under **2,500 m²**, a cat track that fails, or a bowl the bowl rules refuse | **Cannot convert** |
+
+**What carries over:** the name, the rating, the fee it paid (nothing is charged again), the snow, the glade trees and its features. A converted cat track keeps the ground that was graded for it. A rating stays pinned until the first time you reshape that trail. Widths are held to the trail tool's range, **6 m** to **400 m**. Trails that end within reach of another trail join it ([Trail Joins](/guides/runs-and-snow/#trail-joins)).
+
+## Keep or Undo
+
+After **Convert** the trails are built and the card changes to its review. The old runs stay on the map, out of service, and the bulldozer cannot remove them.
+
+- **Keep trails:** deletes the old runs. A run that could not convert pays back everything it paid.
+- **Undo conversion:** deletes the new trails and brings the old runs back with what they paid. They stay out of service until they are converted. Money spent or refunded on trail edits since the conversion is settled both ways.
+
+**Decide later** also works in the review. The old runs then stay out of service until you choose.
+
+## Going Back to 1.0
+
+Trails do not load in older versions. Keep the backup save the conversion wrote: it is the way back to 1.0 with every run as it was.
+
+<Aside type="caution" title="To confirm">
+A save made before Keep trails should still load in 1.0.5 with its old runs, but the glade trees of those runs lose their run. When an older version drops trails from a save, the hub shows how many were lost the next time it loads in 1.1. This is still to be confirmed in the release check.
+</Aside>
