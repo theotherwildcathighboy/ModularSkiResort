@@ -446,6 +446,150 @@ namespace SkiResortMod.Systems
         }
     }
 
+    /// <summary>TrailRules.Hits (margin 0) of a point on a set of trails, the same answer bit for bit, for the plan's slot test: a point
+    /// outside a trail's surface box (grown by ReachSlackM) cannot hit it, and the nearest spine point is searched only in the chunks of
+    /// ChunkSegments segments whose bounds lie within the best distance found so far (plus SkipSlackM). The kept segments run the same
+    /// arithmetic in the same order as TrailRules.DistanceToSpine (strict less-than, so a tie keeps the first segment), so the nearest point
+    /// and its width match. Reused across plans (Clear, Add); main thread.</summary>
+    internal sealed class TrailSurfaceHits
+    {
+        /// <summary>Segments per chunk.</summary>
+        public const int ChunkSegments = 8;
+        /// <summary>A chunk is skipped only when its bounds lie this much farther than the best distance: above any float rounding of the
+        /// distances at map coordinates (an ulp at 8 km is 1 mm).</summary>
+        public const float SkipSlackM = 0.05f;
+
+        private readonly List<TrailShape> m_Shapes = new List<TrailShape>();
+        private readonly List<float4> m_Boxes = new List<float4>();
+        private readonly List<float4[]> m_Chunks = new List<float4[]>();
+        private readonly List<float4[]> m_Pool = new List<float4[]>();
+
+        public int Count => m_Shapes.Count;
+
+        /// <summary>Distance evaluations of single segments since the last Clear (the cost the plan line reports).</summary>
+        public int Segments { get; private set; }
+
+        public void Clear()
+        {
+            for (int i = 0; i < m_Chunks.Count; i++)
+                if (m_Chunks[i] != null)
+                    m_Pool.Add(m_Chunks[i]);
+            m_Shapes.Clear();
+            m_Boxes.Clear();
+            m_Chunks.Clear();
+            Segments = 0;
+        }
+
+        /// <summary>Adds a trail; returns its index for Hits.</summary>
+        public int Add(TrailShape s)
+        {
+            m_Shapes.Add(s);
+            int n = s == null ? 0 : s.Count;
+            if (n < 2)
+            {
+                m_Boxes.Add(TrailPropRules.NoBox);
+                m_Chunks.Add(null);
+                return m_Shapes.Count - 1;
+            }
+            m_Boxes.Add(TrailPropRules.Grow(TrailPropRules.SurfaceBox(s), TrailPropRules.ReachSlackM));
+            int chunks = (n - 1 + ChunkSegments - 1) / ChunkSegments;
+            float4[] c = Rent(chunks);
+            for (int k = 0; k < chunks; k++)
+            {
+                int first = 1 + k * ChunkSegments, last = math.min(n - 1, first + ChunkSegments - 1);
+                float2 lo = s.Pos[first - 1], hi = lo;
+                for (int i = first; i <= last; i++)
+                {
+                    lo = math.min(lo, s.Pos[i]);
+                    hi = math.max(hi, s.Pos[i]);
+                }
+                c[k] = new float4(lo, hi);
+            }
+            m_Chunks.Add(c);
+            return m_Shapes.Count - 1;
+        }
+
+        private float4[] Rent(int length)
+        {
+            for (int i = m_Pool.Count - 1; i >= 0; i--)
+                if (m_Pool[i].Length >= length)
+                {
+                    float4[] a = m_Pool[i];
+                    m_Pool.RemoveAt(i);
+                    return a;
+                }
+            return new float4[math.max(length, 16)];
+        }
+
+        /// <summary>TrailRules.Hits(shape <paramref name="index"/>, <paramref name="p"/>, 0, out _).</summary>
+        public bool Hits(int index, float2 p)
+        {
+            float4 b = m_Boxes[index];
+            if (p.x < b.x || p.y < b.y || p.x > b.z || p.y > b.w)
+                return false;
+            TrailShape s = m_Shapes[index];
+            float4[] c = m_Chunks[index];
+            int n = s.Count, chunks = (n - 1 + ChunkSegments - 1) / ChunkSegments;
+            // the chunk with the nearest bounds gives an upper bound of the nearest distance
+            int guessChunk = 0;
+            float guessLb = float.MaxValue;
+            for (int k = 0; k < chunks; k++)
+            {
+                float lb = BoundsDistance(c[k], p);
+                if (lb < guessLb)
+                {
+                    guessLb = lb;
+                    guessChunk = k;
+                }
+            }
+            float guess = ChunkMin(s, guessChunk, p, float.MaxValue, out _, out _);
+            float cut = guess + SkipSlackM;
+            // the walk in segment order, as DistanceToSpine, over the chunks that can hold a point no farther than the guess
+            float best = float.MaxValue, widthM = 0f;
+            for (int k = 0; k < chunks; k++)
+            {
+                if (BoundsDistance(c[k], p) > cut)
+                    continue;
+                best = ChunkMin(s, k, p, best, out float w, out bool improved);
+                if (improved)
+                    widthM = w;
+            }
+            return best <= widthM * 0.5f;
+        }
+
+        /// <summary>DistanceToSpine's loop over one chunk's segments, starting from <paramref name="best"/>: the new best and its width
+        /// (<paramref name="improved"/> when a segment of this chunk set it).</summary>
+        private float ChunkMin(TrailShape s, int chunk, float2 p, float best, out float widthM, out bool improved)
+        {
+            int n = s.Count, first = 1 + chunk * ChunkSegments, last = math.min(n - 1, first + ChunkSegments - 1);
+            widthM = 0f;
+            improved = false;
+            for (int i = first; i <= last; i++)
+            {
+                float2 a = s.Pos[i - 1], b = s.Pos[i];
+                float2 ab = b - a;
+                float len2 = math.lengthsq(ab);
+                float t = len2 > 1e-8f ? math.saturate(math.dot(p - a, ab) / len2) : 0f;
+                float d = math.distance(p, a + ab * t);
+                if (d < best)
+                {
+                    best = d;
+                    widthM = math.lerp(s.Width[i - 1], s.Width[i], t);
+                    improved = true;
+                }
+            }
+            Segments += last - first + 1;
+            return best;
+        }
+
+        private static float BoundsDistance(float4 box, float2 p)
+        {
+            float dx = math.max(math.max(box.x - p.x, p.x - box.z), 0f);
+            float dz = math.max(math.max(box.y - p.y, p.y - box.w), 0f);
+            return math.sqrt(dx * dx + dz * dz);
+        }
+    }
+
     /// <summary>The plan key each trail's standing props were planned on (the placer's memory, cleared on a load). Note marks a trail
     /// dirty when the key of its inputs moved; Planned stores the key of the inputs the plan itself read. The two can differ: at a load
     /// the first note runs before the lift census knows the stations, so a note-time key would make the next trail change re-plan

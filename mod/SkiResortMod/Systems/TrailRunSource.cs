@@ -131,8 +131,9 @@ namespace SkiResortMod.Systems
         bool TryGet(Entity run, out RunSourceView view);
     }
 
-    /// <summary>The trails as runs. Views are rebuilt on the main thread when TrailSystem.Version changes (the profile and the ring heights
-    /// sample the terrain: a terraform under a trail shows at the next trail change, and the catalog re-rates on its terrain epoch). The
+    /// <summary>The trails as runs. Views are rebuilt on the main thread when TrailSystem.Version changes. The profile and the ring heights
+    /// sample the terrain only for a trail whose spine changed or after TrailSystem.TerrainKey moved (TrailGeomCache), so a terraform
+    /// under a trail shows at that trail's next change or at the first trail change after a terrain tool; the catalog re-rates on the epoch. The
     /// Band here is the spine's steepest window (the trail tool's preview); the catalog's row band is the rater's on the ring, and that one
     /// counts. The ring and its height array are new objects only when the trail changed, so a consumer's reference test
     /// sees "unchanged".</summary>
@@ -144,16 +145,12 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, int> m_Index = new Dictionary<Entity, int>();
         private readonly HashSet<Entity> m_Sources = new HashSet<Entity>();
         private int m_Built = -1;
-        // each live trail's ring and ring heights of the last Refresh (kept when the values did not change); swapped per Refresh,
-        // so a deleted trail's arrays go with it
-        private Dictionary<Entity, Ring> m_Rings = new Dictionary<Entity, Ring>();
-        private Dictionary<Entity, Ring> m_RingsNext = new Dictionary<Entity, Ring>();
+        // each live trail's terrain-sampled geometry of the last Refresh: a trail with the same spine at the same terrain epoch keeps it
+        private readonly TrailGeomCache<Entity> m_Geom = new TrailGeomCache<Entity>();
 
-        private struct Ring
-        {
-            public float2[] XZ;
-            public float[] Y;
-        }
+        /// <summary>Trails sampled and trails kept by the last view rebuild (the catalog's rebuild line).</summary>
+        public int GeomBuilt => m_Geom.Built;
+        public int GeomReused => m_Geom.Reused;
 
         public TrailRunSource(TrailSystem trails)
         {
@@ -219,35 +216,24 @@ namespace SkiResortMod.Systems
             m_TrailFlags.Clear();
             m_Index.Clear();
             m_Sources.Clear();
-            m_RingsNext.Clear();
             IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
             EntityManager em = m_Trails.EntityManager;
+            int epoch = m_Trails.TerrainKey;
+            m_Geom.Begin();
             for (int i = 0; i < trails.Count; i++)
             {
                 TrailSystem.Entry e = trails[i];
                 if (e.Trail.m_Source != Entity.Null)
                     m_Sources.Add(e.Trail.m_Source);
-                TrailProfile p = m_Trails.ProfileOf(e.Shape);
                 em.TryGetComponent(e.Entity, out SkiRunBinding b);
-                // A bowl's ring is its mask's outer outline and its area the mask's (the spine is only its main fall line)
-                float2[] bowlRing = e.Trail.m_Kind == TrailRules.TrailBowl ? m_Trails.OuterOf(e.Entity) : null;
-                float2[] ring = bowlRing ?? RunSourceRules.TrailRing(e.Shape);
-                float[] ringY = m_Trails.HeightsAt(ring);
-                // an unchanged ring keeps its arrays (the consumers' reference tests: LiftServedRule.RunLinks)
-                if (m_Rings.TryGetValue(e.Entity, out Ring kept))
-                {
-                    ring = RunSourceRules.KeepSame(kept.XZ, ring);
-                    ringY = ReferenceEquals(ring, kept.XZ) ? RunSourceRules.KeepSame(kept.Y, ringY) : ringY;
-                }
-                m_RingsNext[e.Entity] = new Ring { XZ = ring, Y = ringY };
-                RunSourceRules.RingFacts(ring, ringY, out float _, out float _, out float ringTop, out float ringBottom, out ulong _, out ulong _,
-                    out float3 topNode);
-                if (bowlRing != null)
-                {
-                    p.AreaM2 = m_Trails.InfoOf(e.Entity).Facts.AreaM2;
-                    p.TopM = math.max(p.TopM, ringTop);
-                    p.BottomM = math.min(p.BottomM, ringBottom);
-                }
+                // A bowl's ring is its mask's outer outline and its area the mask's (the spine is only its main fall line): built every time
+                bool bowl = e.Trail.m_Kind == TrailRules.TrailBowl;
+                if (bowl || !m_Geom.TryReuse(e.Entity, e.Shape, epoch, out TrailGeom g))
+                    g = m_Geom.Store(e.Entity, e.Shape, epoch, BuildGeom(e, bowl));
+                TrailProfile p = g.Profile;
+                float2[] ring = g.Ring;
+                float[] ringY = g.RingY;
+                float3 topNode = g.TopNode;
                 m_Index[e.Entity] = m_Views.Count;
                 m_TrailFlags.Add(e.Trail.m_Flags);
                 m_Views.Add(new RunSourceView
@@ -275,9 +261,26 @@ namespace SkiResortMod.Systems
                     Open = (e.Trail.m_Flags & TrailRules.FlagClosed) == 0,
                 });
             }
-            Dictionary<Entity, Ring> swap = m_Rings;
-            m_Rings = m_RingsNext;
-            m_RingsNext = swap;
+            m_Geom.End();
+        }
+
+        /// <summary>The terrain-sampled part of one trail's view: the profile on today's terrain, the ring (a bowl's mask outline) and its
+        /// heights, and for a bowl the mask's area with the ring's top and bottom.</summary>
+        private TrailGeom BuildGeom(TrailSystem.Entry e, bool bowl)
+        {
+            TrailProfile p = m_Trails.ProfileOf(e.Shape);
+            float2[] bowlRing = bowl ? m_Trails.OuterOf(e.Entity) : null;
+            float2[] ring = bowlRing ?? RunSourceRules.TrailRing(e.Shape);
+            float[] ringY = m_Trails.HeightsAt(ring);
+            RunSourceRules.RingFacts(ring, ringY, out float _, out float _, out float ringTop, out float ringBottom, out ulong _, out ulong _,
+                out float3 topNode);
+            if (bowlRing != null)
+            {
+                p.AreaM2 = m_Trails.InfoOf(e.Entity).Facts.AreaM2;
+                p.TopM = math.max(p.TopM, ringTop);
+                p.BottomM = math.min(p.BottomM, ringBottom);
+            }
+            return new TrailGeom { Profile = p, Ring = ring, RingY = ringY, RingTop = ringTop, RingBottom = ringBottom, TopNode = topNode };
         }
     }
 }

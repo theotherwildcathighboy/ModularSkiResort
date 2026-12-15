@@ -992,6 +992,9 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"Catalog [rebuild] ({why}): {m_Rows.Count} run(s) — {bound} linked to a sign, " +
                              $"{unbound} not linked; {signText}; area {area:F0} m²; rated {rated}, " +
                              $"{RatingsPending} rating(s) queued; {ms:F2} ms; " +
+                             (SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn
+                                 ? $"trail views of the last view rebuild: {m_TrailSystem.RunSource.GeomBuilt} sampled, {m_TrailSystem.RunSource.GeomReused} kept; "
+                                 : "") +
                              $"revision {Revision} ({(changed ? "changed" : "unchanged")})" +
                              (ready ? "" : " — ownership prefab sets not ready (pre-import?): empty list") + suffix);
             }

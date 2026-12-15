@@ -58,6 +58,15 @@ namespace SkiResortMod.Systems
         /// at a base or a top (UnloadAtBase, UnloadAtTop: a lap, a lunch, a hand-off or a release).</summary>
         public static double ProximityWaitMs, ProximityBoardMs, ProximityUnloadMs;
         public static int ProximityBoards, ProximityUnloads;
+        /// <summary>The rider day section split (SkiRiderSystem.DayUpdate): the close requests with the carrier count, then the line pass
+        /// (DayPasses): its lunch pass, its line riders, the families going home with the line relays, the line layouts (DayLayouts, the
+        /// anchor pose reads inside them: a Transform read completes the jobs that write Transform) and the hourly line.</summary>
+        public static double DayCloseMs, DayLunchMs, DayRidersMs, DayPartyMs, DayLayoutMs, DayPoseMs, DayLogMs;
+        public static int DayPasses, DayLayouts;
+        /// <summary>The riders hidden or shown (Unspawned added or removed: structural writes that complete the running jobs), their time,
+        /// and the first one's alone.</summary>
+        public static double VisMs, VisFirstMs;
+        public static int Vis;
 
         public static void Reset()
         {
@@ -67,6 +76,8 @@ namespace SkiResortMod.Systems
             InterceptCandidates = InterceptSolos = InterceptGroups = Boards = InterceptCarried = 0;
             ProximityWaitMs = ProximityBoardMs = ProximityUnloadMs = 0.0;
             ProximityBoards = ProximityUnloads = 0;
+            DayCloseMs = DayLunchMs = DayRidersMs = DayPartyMs = DayLayoutMs = DayPoseMs = DayLogMs = VisMs = VisFirstMs = 0.0;
+            DayPasses = DayLayouts = Vis = 0;
             TreeWaits = LaneSearches = Releases = Decides = Finishes = Routes = RoutesDeferred = WalkStartAsks = WalkStarts = RouteSteps = 0;
             Array.Clear(LaneSearchByKind, 0, LaneSearchByKind.Length);
         }
@@ -98,6 +109,11 @@ namespace SkiResortMod.Systems
             Group(ProximityWaitMs >= 0.5 || ProximityBoardMs >= 0.5 || ProximityUnloadMs >= 0.5,
                   FormattableString.Invariant($"proximity: Transform job wait {ProximityWaitMs:F2} ms, {ProximityBoards} boarding check(s) ({ProximityBoardMs:F2} ms), ") +
                   FormattableString.Invariant($"{ProximityUnloads} unload(s) ({ProximityUnloadMs:F2} ms)"));
+            double day = DayCloseMs + DayLunchMs + DayRidersMs + DayPartyMs + DayLayoutMs + DayLogMs;
+            Group(day >= 0.5,
+                  FormattableString.Invariant($"day: close + count {DayCloseMs:F2} ms, {DayPasses} line pass(es): lunch {DayLunchMs:F2}, line riders {DayRidersMs:F2}, ") +
+                  FormattableString.Invariant($"families + relays {DayPartyMs:F2}, {DayLayouts} layout(s) {DayLayoutMs:F2} (anchor pose reads {DayPoseMs:F2}), hourly line {DayLogMs:F2}"));
+            Group(Vis > 0, FormattableString.Invariant($"hides / shows {Vis} ({VisMs:F2} ms, the first {VisFirstMs:F2})"));
             return sb.Length > 0 ? sb.ToString() : "no wait point";
         }
     }
@@ -115,6 +131,7 @@ namespace SkiResortMod.Systems
         private long m_Last;
         private int m_Spikes;
         private double m_Probe, m_ProbeMax;   // SkiWaitProbe.TreeWaitMs of the frame, the largest seen
+        private int m_Gc;   // GC.CollectionCount(0) at the frame's start: a collection inside the frame stalls whatever section runs
 
         public SkiFrameCost(string prefix, params string[] names)
         {
@@ -137,6 +154,7 @@ namespace SkiResortMod.Systems
         {
             Array.Clear(m_Frame, 0, m_Frame.Length);
             SkiWaitProbe.Reset();
+            m_Gc = GC.CollectionCount(0);
             m_Last = Stopwatch.GetTimestamp();
         }
 
@@ -166,7 +184,11 @@ namespace SkiResortMod.Systems
             sb.Append(m_Prefix).Append(" [cost] spike ").Append(totalMs.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)).Append(" ms:");
             for (int i = 0; i < m_Names.Length; i++)
                 sb.Append(' ').Append(m_Names[i]).Append(' ').Append(m_Frame[i].ToString("F2", System.Globalization.CultureInfo.InvariantCulture)).Append(i < m_Names.Length - 1 ? "," : ";");
-            sb.Append(' ').Append(SkiWaitProbe.Text()).Append("; spike ").Append(m_Spikes).Append(" at frame ").Append(frame);
+            sb.Append(' ').Append(SkiWaitProbe.Text());
+            int gc = GC.CollectionCount(0) - m_Gc;
+            if (gc > 0)
+                sb.Append("; ").Append(gc).Append(" garbage collection(s) in the frame");
+            sb.Append("; spike ").Append(m_Spikes).Append(" at frame ").Append(frame);
             Mod.Log.Info(sb.ToString());
         }
 

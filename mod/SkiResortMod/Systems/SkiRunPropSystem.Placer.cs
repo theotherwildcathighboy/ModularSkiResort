@@ -26,11 +26,13 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiRunPropSystem
     {
-        /// <summary>Budgets per frame: objects created or deleted, and runs planned. Each run plan is a ring walk (microseconds). A 2 km run at
-        /// the closest spacing is about 100 props. So a long run or a slider settle spreads over a few frames.</summary>
+        /// <summary>Budgets per frame: objects created or deleted, and runs planned. A 2 km run at the closest spacing is about 100 props, so a
+        /// long run or a slider settle spreads over a few frames.</summary>
         private const int MaxOpsPerFrame = 48;
         private const int MaxPlansPerFrame = 8;
-        /// <summary>A frame plans no further run once this much of it is spent (at least one plan per frame).</summary>
+        /// <summary>The frame's time for plans and ops: a further plan starts only when the time spent plus the burst's slowest plan so far
+        /// fits, and the ops after the plans stop at it. A frame with no op yet always plans one run, and a frame's first ops call always
+        /// applies one op, so the queue drains.</summary>
         private const double PlanBudgetMs = 2.5;
 
         private enum OpKind : byte { Delete, Create, Applied }
@@ -76,6 +78,9 @@ namespace SkiResortMod.Systems
         private bool m_BurstOn;
         private int m_BurstRuns, m_BurstCreated, m_BurstDeleted, m_BurstKept, m_BurstFrames;
         private long m_BurstTicks, m_BurstMaxTicks;
+        // the burst's slowest plan: its time, the walk inside it, its slot tests and the segments they read, the near trails indexed
+        private long m_BurstPlanMaxTicks, m_BurstPlanWalkTicks, m_PlanWalkTicks, m_BurstPlanTicks, m_BurstOpTicks;
+        private int m_BurstPlanTests, m_BurstPlanSegments, m_BurstPlanNear, m_BlockedTests;
 
         // Scratch (main thread, reused).
         private readonly List<PlacedProp> m_Plan = new List<PlacedProp>(128);
@@ -679,23 +684,25 @@ namespace SkiResortMod.Systems
                 m_BurstOn = true;
                 m_BurstRuns = m_BurstCreated = m_BurstDeleted = m_BurstKept = m_BurstFrames = 0;
                 m_BurstTicks = m_BurstMaxTicks = 0;
+                m_BurstPlanMaxTicks = m_BurstPlanWalkTicks = m_BurstPlanTicks = m_BurstOpTicks = 0;
+                m_BurstPlanTests = m_BurstPlanSegments = m_BurstPlanNear = 0;
             }
 
-            int ops = ApplyOps(0);
+            int ops = ApplyOps(0, t0, true);
             if (m_Ops.Count == 0 && m_PlanQueue.Count > 0)
             {
                 using (var members = m_MemberQuery.ToEntityArray(Allocator.Temp))
                 using (var tags = m_MemberQuery.ToComponentDataArray<SkiRunPropMember>(Allocator.Temp))
                 {
                     for (int plans = 0; plans < MaxPlansPerFrame && m_PlanQueue.Count > 0 && m_Ops.Count < MaxOpsPerFrame &&
-                                        (plans == 0 || SkiFrameCost.Ms(t0) < PlanBudgetMs); plans++)
+                                        RunPropDensityRules.MayPlan(plans, ops, SkiFrameCost.Ms(t0), SkiFrameCost.TicksMs(m_BurstPlanMaxTicks), PlanBudgetMs); plans++)
                     {
                         Entity run = m_PlanQueue.Dequeue();
                         m_PlanQueued.Remove(run);
                         PlanRun(run, members, tags);
                     }
                 }
-                ops = ApplyOps(ops);
+                ops = ApplyOps(ops, t0, false);
             }
 
             long ticks = Stopwatch.GetTimestamp() - t0;
@@ -707,7 +714,27 @@ namespace SkiResortMod.Systems
                 EndBurst();
         }
 
+        /// <summary>One plan, timed: the burst keeps its slowest plan (the walk, the slot tests) for the [cost] line, and that cost predicts
+        /// the next plan's for the frame budget.</summary>
         private void PlanRun(Entity run, NativeArray<Entity> members, NativeArray<SkiRunPropMember> tags)
+        {
+            long p0 = Stopwatch.GetTimestamp();
+            m_PlanWalkTicks = 0;
+            m_BlockedTests = 0;
+            m_NearHits.Clear();
+            PlanRunCore(run, members, tags);
+            long ticks = Stopwatch.GetTimestamp() - p0;
+            m_BurstPlanTicks += ticks;
+            if (ticks <= m_BurstPlanMaxTicks)
+                return;
+            m_BurstPlanMaxTicks = ticks;
+            m_BurstPlanWalkTicks = m_PlanWalkTicks;
+            m_BurstPlanTests = m_BlockedTests;
+            m_BurstPlanSegments = m_NearHits.Segments;
+            m_BurstPlanNear = m_NearHits.Count;
+        }
+
+        private void PlanRunCore(Entity run, NativeArray<Entity> members, NativeArray<SkiRunPropMember> tags)
         {
             if (EntityManager.Exists(run) && EntityManager.HasComponent<SkiTrail>(run))
             {
@@ -770,21 +797,35 @@ namespace SkiResortMod.Systems
         private readonly List<float4> m_ParkLines = new List<float4>();
         private LiftCensusSystem m_LiftCensus;
 
-        /// <summary>True when the point lies on a trail other than <paramref name="self"/> (Entity.Null: any trail). A bowl is its coverage
-        /// mask, not the strip around its main fall line.</summary>
-        private bool TrailDressBlocked(IReadOnlyList<TrailSystem.Entry> all, Entity self, float2 p)
+        // the near trails' slot test (TrailSurfaceHits: TrailRules.Hits, the same answers), parallel to m_Near: -1 for a bowl
+        private readonly TrailSurfaceHits m_NearHits = new TrailSurfaceHits();
+        private readonly List<int> m_NearHitIndex = new List<int>();
+
+        private void IndexNear()
         {
-            for (int i = 0; i < all.Count; i++)
+            m_NearHits.Clear();
+            m_NearHitIndex.Clear();
+            for (int i = 0; i < m_Near.Count; i++)
+                m_NearHitIndex.Add(m_Near[i].Trail.m_Kind == TrailRules.TrailBowl ? -1 : m_NearHits.Add(m_Near[i].Shape));
+        }
+
+        /// <summary>True when the point lies on a near trail other than <paramref name="self"/> (Entity.Null: any trail). A bowl is its
+        /// coverage mask, not the strip around its main fall line.</summary>
+        private bool TrailDressBlocked(Entity self, float2 p)
+        {
+            m_BlockedTests++;
+            for (int i = 0; i < m_Near.Count; i++)
             {
-                if (all[i].Entity == self)
+                if (m_Near[i].Entity == self)
                     continue;
-                if (all[i].Trail.m_Kind == TrailRules.TrailBowl)
+                int h = m_NearHitIndex[i];
+                if (h < 0)
                 {
-                    if (CoverageRules.Hits(m_Trails.InfoOf(all[i].Entity)?.Mask, p))
+                    if (CoverageRules.Hits(m_Trails.InfoOf(m_Near[i].Entity)?.Mask, p))
                         return true;
                     continue;
                 }
-                if (TrailRules.Hits(all[i].Shape, p, 0f, out _))
+                if (m_NearHits.Hits(h, p))
                     return true;
             }
             return false;
@@ -812,8 +853,8 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < all.Count; i++)
                 if (TrailPropRules.Touches(reach, m_Neighbors[i].Box))
                     m_Near.Add(all[i]);
-            List<TrailSystem.Entry> near = m_Near;
-            Func<float2, bool> blocked = p => TrailDressBlocked(near, Entity.Null, p);
+            IndexNear();
+            Func<float2, bool> blocked = p => TrailDressBlocked(Entity.Null, p);
             // a lit park's halfpipe masts replace the wall masts along the pipe (TerrainParkRules.PipeMastPoints)
             TerrainParkRules.PipeMastPoints(shape, m_Trails.FeaturesOf(trail), t.m_Flags, m_ParkMasts);
             if (m_ParkMasts.Count > 0)
@@ -824,12 +865,14 @@ namespace SkiResortMod.Systems
                 m_ParkStations.AddRange(m_StationTops);
                 m_ParkStations.AddRange(m_StationBottoms);
                 CopyLines(m_ParkLines);
-                Func<float2, bool> other = p => TrailDressBlocked(near, trail, p);
+                Func<float2, bool> other = p => TrailDressBlocked(trail, p);
                 TerrainParkRules.ClearPoints(m_ParkMasts, m_ParkStations, m_ParkLines, other);
             }
             float[] heights = m_Trails.HeightsAt(shape.Pos);
             int density = TrailDensityPct();
+            long w0 = Stopwatch.GetTimestamp();
             TrailPropRules.Plan(shape, heights, t.m_Kind, t.m_Flags, t.PropGunM, t.PropLightM, density, blocked, keep, m_ParkMasts, m_Plan);
+            m_PlanWalkTicks = Stopwatch.GetTimestamp() - w0;
             // the key of the inputs this plan read, so the next trail change compares against them (TrailPlanKeys)
             m_TrailPlanKey.Planned(trail, TrailKeyOf(trail, shape, t, density, heights));
             CollectStanding(trail, members, tags);
@@ -867,22 +910,23 @@ namespace SkiResortMod.Systems
             TrailPropsChanged++;
         }
 
-        private int ApplyOps(int done)
+        /// <summary>Applies queued ops until MaxOpsPerFrame objects are done or the frame (from <paramref name="t0"/>) has spent PlanBudgetMs.
+        /// The frame's first call (<paramref name="first"/>) applies at least one op, so the queue always drains; the call after the plans
+        /// applies none once the plans spent the budget (the next frame starts with them).</summary>
+        private int ApplyOps(int done, long t0, bool first)
         {
-            while (done < MaxOpsPerFrame && m_Ops.Count > 0)
+            long a0 = Stopwatch.GetTimestamp();
+            int start = done;
+            while (m_Ops.Count > 0 && RunPropDensityRules.MayApply(first, done - start, done, MaxOpsPerFrame, SkiFrameCost.Ms(t0), PlanBudgetMs))
             {
+                if (m_Ops.Peek().Kind == OpKind.Delete)
+                {
+                    done = DeleteBatch(done);
+                    continue;
+                }
                 Op op = m_Ops.Dequeue();
                 switch (op.Kind)
                 {
-                    case OpKind.Delete:
-                        if (EntityManager.Exists(op.Target) && !EntityManager.HasComponent<Deleted>(op.Target))
-                        {
-                            RunAreaEmit.DeleteLikeBulldozer(EntityManager, op.Target);
-                            m_BurstDeleted++;
-                            done++;
-                            NoteTrailProps(op.Run);
-                        }
-                        break;
                     case OpKind.Create:
                         if (RunAlive(op.Run) && CreateProp(op.Run, op.Prop))
                         {
@@ -901,7 +945,33 @@ namespace SkiResortMod.Systems
                         break;
                 }
             }
+            m_BurstOpTicks += Stopwatch.GetTimestamp() - a0;
             return done;
+        }
+
+        /// <summary>The queue's run of delete ops (up to the frame's object budget) in one batch: the vanilla delete shape
+        /// (RunAreaEmit.DeleteLikeOwnerCascade, the same tags as DeleteLikeBulldozer) with one structural change per tag for the batch.</summary>
+        private int DeleteBatch(int done)
+        {
+            var batch = new NativeList<Entity>(16, Allocator.Temp);
+            try
+            {
+                while (done + batch.Length < MaxOpsPerFrame && m_Ops.Count > 0 && m_Ops.Peek().Kind == OpKind.Delete)
+                {
+                    Op op = m_Ops.Dequeue();
+                    if (!EntityManager.Exists(op.Target) || EntityManager.HasComponent<Deleted>(op.Target) || batch.Contains(op.Target))
+                        continue;
+                    batch.Add(op.Target);
+                    m_BurstDeleted++;
+                    NoteTrailProps(op.Run);
+                }
+                RunAreaEmit.DeleteLikeOwnerCascade(EntityManager, batch);
+                return done + batch.Length;
+            }
+            finally
+            {
+                batch.Dispose();
+            }
         }
 
         private bool RunAlive(Entity run) => EntityManager.Exists(run) && !EntityManager.HasComponent<Deleted>(run);
@@ -961,12 +1031,22 @@ namespace SkiResortMod.Systems
 
         // --- Logs ----------------------------------------------------------------------------------------------------------------------
 
+        /// <summary>The burst's split for the [cost] line (Measurement diagnostics only): the plans and the ops, and the slowest plan.</summary>
+        private string BurstDetail()
+        {
+            if (!SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
+                return "";
+            return FormattableString.Invariant($"; plans {SkiFrameCost.TicksMs(m_BurstPlanTicks):F2} ms, ops {SkiFrameCost.TicksMs(m_BurstOpTicks):F2} ms; ") +
+                   FormattableString.Invariant($"slowest plan {SkiFrameCost.TicksMs(m_BurstPlanMaxTicks):F2} ms (walk {SkiFrameCost.TicksMs(m_BurstPlanWalkTicks):F2} ms, ") +
+                   FormattableString.Invariant($"{m_BurstPlanTests} slot test(s) on {m_BurstPlanNear} near trail(s), {m_BurstPlanSegments} segment(s) read)");
+        }
+
         private void EndBurst()
         {
             m_BurstOn = false;
             Mod.Log.Info($"Props [cost] placer: {m_BurstRuns} run(s) planned, {m_BurstCreated} created, {m_BurstDeleted} deleted, {m_BurstKept} kept over " +
                          $"{m_BurstFrames} frame(s): {SkiFrameCost.TicksMs(m_BurstTicks):F2} ms total, {SkiFrameCost.TicksMs(m_BurstMaxTicks):F2} ms in the worst frame " +
-                         $"(budget {MaxOpsPerFrame} objects per frame)");
+                         $"(budget {MaxOpsPerFrame} objects per frame)" + BurstDetail());
             LogCensus();
         }
 
