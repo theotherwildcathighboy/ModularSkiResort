@@ -2,7 +2,7 @@
 //   Snowfall comes from the climate, not from depth changes. The weather is a pure function of the date and repeats every game year
 //   (ClimateSystem.cs:607-654, 1.6.2f1), so the snowfall of any past hour at any elevation follows from that hour's climate sample. An hour
 //   snows at an elevation when RunSnowRules.MapAddHour holds (the map's add: precipitation at MapAddPrecipMin and the lapsed air at or under
-//   freezing plus MapAddFreezeSlackC, both measured with the bridge). It adds CmPerSnowHour, a flat amount whatever the precipitation (the snow map's as-fallen add, the snow the depth row
+//   freezing, both measured with the bridge). It adds CmPerSnowHour, a flat amount whatever the precipitation (the snow map's as-fallen add, the snow the depth row
 //   settles). Melt and drift do not subtract: the report counts what fell, as a resort's does. The 24-hour row shows that snow settled (SettledNewCm), the season row
 //   as fallen. Nothing is saved: a load rebuilds every total from the date.
 //   Windows: the last 24 game hours (current hour included), and the season from the first hour of the snow season's first month

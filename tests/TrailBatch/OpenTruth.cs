@@ -139,7 +139,7 @@ namespace TrailBatch
                             for (int i = 0; i < m.Count; i++)
                             {
                                 float air = tBase - 0.01f * m.Elev[i];
-                                raw[k][i] = air <= RunSnowRules.MapAddFreezeSlackC
+                                raw[k][i] = air <= 0f
                                     ? math.min(RunSnowRules.SnowHeightScaleM, raw[k][i] + RunSnowRules.MapAddM(precip[h], dt))
                                     : math.max(0f, raw[k][i] - RunSnowRules.PackMeltM(p, raw[k][i], air, dt));
                             }

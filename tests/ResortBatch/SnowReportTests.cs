@@ -124,7 +124,7 @@ namespace ResortBatch
                 for (int sub = 0; sub < 4; sub++)
                 {
                     float air = a[h] + (a[(h + 1) % 288] - a[h]) * sub / 4f - lapse * (elevation - baseHeight);
-                    if (air > freezing + RunSnowRules.MapAddFreezeSlackC)
+                    if (air > freezing)
                         raw = Math.Max(0f, raw - RunSnowRules.PackMeltM(melt, raw, air, 0.25f));
                 }
                 settled = float.IsNaN(settled) ? RunSnowRules.SettleStartM(raw) : RunSnowRules.SettleStepM(settled, rawRef, raw, 1f);
@@ -289,12 +289,16 @@ namespace ResortBatch
                   "the map's add threshold lies in the measured bracket (0.005, 0.03], under the powder rule's 0.1");
             Check(SnowReportRules.HourSnowCm(RunSnowRules.MapAddPrecipMin, -5f, 0f, 0f, 0.01f, 0f) == light &&
                   SnowReportRules.HourSnowCm(RunSnowRules.MapAddPrecipMin * 0.99f, -5f, 0f, 0f, 0.01f, 0f) == 0f, f, "the threshold is inclusive");
-            // The measured cut on the air (precipitation 0.5): -0.1 / 0 / +0.1 C add, +0.5 C melts (with no precipitation too).
-            Check(SnowReportRules.HourSnowCm(0.5f, -0.1f, 0f, 0f, 0.01f, 0f) == light && SnowReportRules.HourSnowCm(0.5f, 0f, 0f, 0f, 0.01f, 0f) == light &&
-                  SnowReportRules.HourSnowCm(0.5f, 0.1f, 0f, 0f, 0.01f, 0f) == light, f, "air -0.1 / 0 / +0.1 C add the full hour (measured)");
-            Check(SnowReportRules.HourSnowCm(0.5f, 0.5f, 0f, 0f, 0.01f, 0f) == 0f && SnowReportRules.HourSnowCm(1f, 0.5f, 0f, 0f, 0.01f, 0f) == 0f, f,
-                  "+0.5 C at the base: no snow however heavy (measured: it melts)");
-            Check(RunSnowRules.MapAddFreezeSlackC > 0.1f && RunSnowRules.MapAddFreezeSlackC <= 0.5f, f, "the add's air cut lies in the measured bracket (+0.1, +0.5] C over freezing");
+            // The measured cut on the lapsed air (bridge reads, precipitation 0.02, grid at 566.6 m, climate base height 530.75 m, lapse 0.01 C per m, so
+            // lapsed air = climate temperature - 0.3585 C): climate -0.5 / +0.2 / +0.3 C (lapsed -0.86 / -0.16 / -0.06) add, +0.4 C (lapsed +0.04) adds nothing.
+            // An earlier read at climate +0.1 C (lapsed -0.26) added and +0.5 C (lapsed +0.14) melted: both fit.
+            Check(SnowReportRules.HourSnowCm(0.02f, -0.5f, 566.6f, 530.75f, 0.01f, 0f) == light && SnowReportRules.HourSnowCm(0.02f, 0.2f, 566.6f, 530.75f, 0.01f, 0f) == light &&
+                  SnowReportRules.HourSnowCm(0.02f, 0.3f, 566.6f, 530.75f, 0.01f, 0f) == light && SnowReportRules.HourSnowCm(0.5f, 0.1f, 566.6f, 530.75f, 0.01f, 0f) == light,
+                  f, "climate -0.5 / +0.2 / +0.3 / +0.1 C at the measured grid (lapsed air under 0 C) add the full hour (measured)");
+            Check(SnowReportRules.HourSnowCm(0.02f, 0.4f, 566.6f, 530.75f, 0.01f, 0f) == 0f && SnowReportRules.HourSnowCm(0.5f, 0.5f, 566.6f, 530.75f, 0.01f, 0f) == 0f, f,
+                  "climate +0.4 / +0.5 C at the measured grid (lapsed air over 0 C): no snow (measured: it melts)");
+            Check(SnowReportRules.HourSnowCm(0.5f, 0f, 0f, 0f, 0.01f, 0f) == light && SnowReportRules.HourSnowCm(0.5f, 0.04f, 0f, 0f, 0.01f, 0f) == 0f, f,
+                  "at the base, air 0 C adds and +0.04 C does not: no slack over freezing");
             Check(!RunSnowRules.MapAddHour(float.NaN, -5f, 0f, 0f, 0.01f, 0f) && !RunSnowRules.MapAddHour(0.5f, float.NaN, 0f, 0f, 0.01f, 0f) &&
                   !RunSnowRules.MapAddHour(0.5f, -5f, float.NaN, 0f, 0.01f, 0f), f, "MapAddHour: NaN adds nothing");
             Check(RunSnowRules.MapAddM(0.15f, 0.25f) == RunSnowRules.MapAddM(1f, 0.25f) && Near(RunSnowRules.MapAddM(0.15f, 0.25f), 0.08325, 1e-6) &&
