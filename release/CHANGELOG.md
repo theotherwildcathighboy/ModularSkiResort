@@ -36,6 +36,45 @@ The "Saves from a newer version" group was dropped: no release newer than 1.1 ex
 - Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1
 - Do not load in older versions: yes
 
+<!-- box -->
+**Skiers:**
+- Skiers line up at the lifts, ride the chairs, cabins and trams, and ski from trail to trail back to a lift.
+- Each skier has an ability from beginner to expert. Experts ski fast, beginners slowly. Residents learn at the ski school.
+- Skiers dress for winter, eat lunch on the lodge decks and walk to the lift with their skis on the shoulder.
+- Gondola cabins carry skis in door holders.
+
+**Trails:**
+- Draw a trail with a brush stroke. Each trail has a rating, a number, signs and its own snow.
+- Trails join where they meet. A Connect button joins loose ends, and skiers change trails at every join.
+- Terrain parks with kickers, rails, boxes and a halfpipe. Bowls painted with a brush.
+- A trail map as a flat plan or a painted panorama, saved as a picture or a poster.
+- Natural trails show the game's own snow.
+
+**Mountain:**
+- Avalanche danger, slides that bury trails and roads, snow sheds and storm stops on the lifts.
+- After closing, the ski patrol sweeps the open trails. Ski patrol calls in staff from home when it needs them.
+- Floodlights at dusk and groomers at night.
+
+**Seasons and snow:**
+- The Today page has a snow report with a snow stake: depth, new snow, season snowfall and temperature.
+- Trails open with the first deep snow and close one at a time in spring. In summer only the aerial tram runs.
+
+**Lifts and looks:**
+- Fixed-grip chairs ride 15 m apart, like a real lift. A power cut holds the lift, and riders get off after one hour.
+- Clock hands on the Grand Lodge tower and the tram base follow the game clock.
+- New or refined models: gondola cabin, gondola top station, chairlift top terminal, Grand Lodge, Ski School, snow gun lance, tram stations.
+
+**Hub:**
+- People in line at each lift, a list of the day's events, and a problem row for every loose trail end.
+- The header says Open, Limited, Closed for the night or Closed for the season.
+
+**Older saves:**
+- The first load of an older save offers to turn its painted runs into trails and bowls, with a preview. The game writes a backup save first.
+
+**Before you uninstall:**
+- Use Delete all ski resort content in the mod's Options, then save the city. A save made without the mod loses its trails and their names.
+<!-- /box -->
+
 **Hub:**
 - The hub's build strip has five fixed families: Lifts, Trails, Lodges, Services and Safety. A click on the open family closes the strip.
 - A running tool shows its options in the build strip as labeled rows. More options holds the rest. The strip keeps one height and never scrolls.
