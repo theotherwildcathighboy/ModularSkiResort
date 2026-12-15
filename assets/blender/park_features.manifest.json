@@ -748,8 +748,8 @@
     "floor": "none (the trail's own snow)",
     "min_trail_width_m": 38.3,
     "grade_pct": [
-     25,
-     40
+     18,
+     45
     ],
     "footprint_note": "[L, W] m: W = the true width at grade (apron ends), no fixed lane width in the art",
     "min_trail_width_rule": "T355c: footprint W + 2 x 1.5 m wall clearance",

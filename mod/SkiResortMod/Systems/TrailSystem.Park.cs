@@ -117,9 +117,16 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Why a candidate cannot stand on the context's trail (None = it can). <paramref name="skip"/>: an existing feature left out.</summary>
-        internal static ParkRefusal CheckPark(ParkContext c, ParkItem cand, int skip) =>
-            c == null ? ParkRefusal.OffTrail
-                      : TerrainParkRules.Check(c.Shape, c.Arc, c.Value.m_Kind, c.Value.m_Flags, c.Height, c.Items, skip, cand, c.Stations, c.Lines);
+        internal static ParkRefusal CheckPark(ParkContext c, ParkItem cand, int skip) => CheckPark(c, cand, skip, out ParkMeasure _);
+
+        /// <summary>CheckPark with what the rules measured (the tool's readout and refusal log).</summary>
+        internal static ParkRefusal CheckPark(ParkContext c, ParkItem cand, int skip, out ParkMeasure m)
+        {
+            m = default;
+            return c == null ? ParkRefusal.OffTrail
+                             : TerrainParkRules.Check(c.Shape, c.Arc, c.Value.m_Kind, c.Value.m_Flags, c.Height, c.Items, skip, cand, c.Stations, c.Lines,
+                                 false, out m);
+        }
 
         /// <summary>The Auto line the trail would get now (the tool's preview equals the result: same inputs).</summary>
         internal List<ParkItem> AutoLineOf(ParkContext c)
@@ -203,11 +210,11 @@ namespace SkiResortMod.Systems
                         Kind = r.Kind, Size = (byte)r.Index, AtM = r.At, LateralM = r.Lateral, Flags = r.Flags, Index = -1,
                     };
                     ParkSpec spec = TerrainParkRules.SpecOf(cand.Kind, cand.Size);
-                    ParkRefusal why = CheckPark(c, cand, -1);
+                    ParkRefusal why = CheckPark(c, cand, -1, out ParkMeasure measure);
                     if (why != ParkRefusal.None)
                     {
                         Refuse("REFUSE_PARK_" + TerrainParkRules.RefusalKey(why), 0,
-                            $"[{what}] {SkiLog.Ent(e)} {spec?.Key ?? "kind " + cand.Kind} at {cand.AtM:F0} m ({cand.LateralM:+0;-0;0} m): {why}", r.Source);
+                            $"[{what}] {SkiLog.Ent(e)} {spec?.Key ?? "kind " + cand.Kind} at {cand.AtM:F0} m ({cand.LateralM:+0;-0;0} m): {why} ({measure.Describe()})", r.Source);
                         return;
                     }
                     cand.Paid = spec.Price;

@@ -1,7 +1,7 @@
 // T355c (T355-DESIGN section 2): the terrain park rules (TerrainParkRules.cs) and the saved feature (SkiTrailFeature.cs). Cases:
 // - TB-PK1 placement: the grade window per size (S 8 %, M 14 %, L 20 % minimum, 45 % maximum), groomed only, on the trail, the width rule
 //          (footprint W + 2 x WallClearM), the gap between features, the cap, the lift station and lift line clearances
-// - TB-PK2 the halfpipe: 25-40 %, snow guns on the trail, a straight or gently curving section (radius 229 m and up), even ground
+// - TB-PK2 the halfpipe: 18-45 %, snow guns on the trail, a straight or gently curving section (radius 229 m and up), even ground
 // - TB-PK3 Auto line: deterministic, only the band's picks, never a halfpipe, every pick passes Check against the rest, kept features kept
 // - TB-PK4 Distribute (an edit's re-projection): an unchanged shape keeps every cm; a split sends each feature to its piece; a feature
 //          whose footprint no longer ends on the trail or lies far from it is dropped; one placed by hand keeps its plan place
@@ -66,6 +66,7 @@ namespace TrailBatch
             PkToolStart();
             PkPipeCurve();
             PkPlanKey();
+            PkMeasure();
         }
 
         // a trail from (0, 0) heading +y that curves toward +x on a circle of radius r (m), one spine point every 2 m
@@ -466,8 +467,10 @@ namespace TrailBatch
             int guns = TrailRules.FlagPark | TrailRules.FlagSnowmaking;
             Check(PkCheck(s, TerrainParkRules.PickPipe, 100f, PkPlane(30f), flags: guns) == ParkRefusal.None, "TB-PK2a", "a halfpipe fits at 30 % with snow guns");
             Check(PkCheck(s, TerrainParkRules.PickPipe, 100f, PkPlane(30f)) == ParkRefusal.PipeGuns, "TB-PK2a", "a halfpipe needs snow guns on the trail");
-            Check(PkCheck(s, TerrainParkRules.PickPipe, 100f, PkPlane(20f), flags: guns) == ParkRefusal.Flat, "TB-PK2b", "a halfpipe at 20 % is too flat (25 %)");
-            Check(PkCheck(s, TerrainParkRules.PickPipe, 100f, PkPlane(42f), flags: guns) == ParkRefusal.Steep, "TB-PK2b", "a halfpipe at 42 % is too steep (40 %)");
+            Check(PkCheck(s, TerrainParkRules.PickPipe, 100f, PkPlane(15f), flags: guns) == ParkRefusal.Flat, "TB-PK2b", "a halfpipe at 15 % is too flat (18 %)");
+            Check(PkCheck(s, TerrainParkRules.PickPipe, 100f, PkPlane(20f), flags: guns) == ParkRefusal.None, "TB-PK2b", "a halfpipe at 20 % fits (r226: was refused at 25 %)");
+            Check(PkCheck(s, TerrainParkRules.PickPipe, 100f, PkPlane(44f), flags: guns) == ParkRefusal.None, "TB-PK2b", "a halfpipe at 44 % fits (r226: was refused at 40 %)");
+            Check(PkCheck(s, TerrainParkRules.PickPipe, 100f, PkPlane(47f), flags: guns) == ParkRefusal.Steep, "TB-PK2b", "a halfpipe at 47 % is too steep (45 %)");
             Check(PkCheck(PkLine(500f, 36f), TerrainParkRules.PickPipe, 100f, PkPlane(30f), flags: guns) == ParkRefusal.Narrow, "TB-PK2c",
                 "a 36 m trail is too narrow for the 35.3 m halfpipe plus walls");
             // a bend: two legs 30 degrees apart, the pipe across the corner
@@ -475,9 +478,74 @@ namespace TrailBatch
             float2 end = corner + 200f * new float2(math.sin(math.radians(30f)), math.cos(math.radians(30f)));
             TrailShape bent = Join(TrailRules.Line(new float2(0f, 0f), corner, 80f), TrailRules.Line(corner, end, 80f));
             Check(PkCheck(bent, TerrainParkRules.PickPipe, 150f, PkPlane(30f), flags: guns) == ParkRefusal.PipeBend, "TB-PK2d", "a halfpipe across a 30 degree bend");
-            // uneven ground: a 2 m bump across the middle
-            Func<float2, float> bumpy = p => -p.y * 0.3f + (math.abs(p.x) < 6f ? 2f : 0f);
-            Check(PkCheck(s, TerrainParkRules.PickPipe, 100f, bumpy, flags: guns) == ParkRefusal.PipeUneven, "TB-PK2e", "a 2 m ridge under the halfpipe");
+            // uneven ground: a ridge along the middle (the center third of the 9 x 3 samples): a 2 m ridge leaves 1.33 m off the fitted plane
+            // (fits within PipeEvenM 3 m), a 5 m ridge 3.33 m (refused)
+            Func<float2, float> Ridge(float h) => p => -p.y * 0.3f + (math.abs(p.x) < 6f ? h : 0f);
+            Check(PkCheck(s, TerrainParkRules.PickPipe, 100f, Ridge(2f), flags: guns) == ParkRefusal.None, "TB-PK2e", "a 2 m ridge under the halfpipe fits (PipeEvenM 3 m)");
+            Check(PkCheck(s, TerrainParkRules.PickPipe, 100f, Ridge(5f), flags: guns) == ParkRefusal.PipeUneven, "TB-PK2e", "a 5 m ridge under the halfpipe");
+        }
+
+        /// <summary>TB-PK19 the measure: Check reports the grade, the bend and the unevenness it measured (the readout's {PCT} / {DEG} / {D});
+        /// the refusal log key rounds the place to RefusalLogStepM (a wobble shares a key, a step does not; the rule, the pick and the trail
+        /// part it); the readout strings carry the measure and the limit, the tool logs hover and click refusals (source scan).</summary>
+        private static void PkMeasure()
+        {
+            const string W = "TB-PK19";
+            TrailShape s = PkLine(500f, 40f);
+            float[] arc = TrailRules.Arc(s.Pos);
+            int guns = TrailRules.FlagPark | TrailRules.FlagSnowmaking;
+            ParkRefusal Measure(TrailShape t, int pick, float at, Func<float2, float> h, out ParkMeasure m) =>
+                TerrainParkRules.Check(t, TrailRules.Arc(t.Pos), TrailRules.TrailGroomed, guns, h, null, -1, PkItem(pick, at), null, null, false, out m);
+
+            ParkRefusal r = Measure(s, TerrainParkRules.PickPipe, 100f, PkPlane(15f), out ParkMeasure flat);
+            Check(r == ParkRefusal.Flat && flat.HasGrade && Near(flat.GradePct, 15f, 0.05f) && !flat.HasUneven, W, $"a 15 % slope: {r}, {flat.Describe()}");
+            r = Measure(s, TerrainParkRules.PickKickerL, 100f, PkPlane(50f), out ParkMeasure steep);
+            Check(r == ParkRefusal.Steep && Near(steep.GradePct, 50f, 0.05f), W, $"a large kicker at 50 %: {r}, {steep.Describe()}");
+            r = Measure(s, TerrainParkRules.PickPipe, 100f, p => -p.y * 0.3f + (math.abs(p.x) < 6f ? 5f : 0f), out ParkMeasure ridge);
+            Check(r == ParkRefusal.PipeUneven && ridge.HasUneven && Near(ridge.UnevenM, 10f / 3f, 0.02f) && ridge.HasBend && ridge.BendDeg < 0.01f, W,
+                $"a 5 m ridge: {r}, {ridge.Describe()} (want 3.33 m off the plane)");
+            float2 corner = new float2(0f, 200f);
+            float2 end = corner + 200f * new float2(math.sin(math.radians(30f)), math.cos(math.radians(30f)));
+            TrailShape bent = Join(TrailRules.Line(new float2(0f, 0f), corner, 80f), TrailRules.Line(corner, end, 80f));
+            r = Measure(bent, TerrainParkRules.PickPipe, 150f, PkPlane(30f), out ParkMeasure bend);
+            Check(r == ParkRefusal.PipeBend && bend.HasBend && bend.BendDeg > TerrainParkRules.PipeBendDeg && !bend.HasUneven, W, $"a 30 degree corner: {r}, {bend.Describe()}");
+            r = Measure(s, TerrainParkRules.PickPipe, 100f, PkPlane(30f), out ParkMeasure ok);
+            Check(r == ParkRefusal.None && ok.HasGrade && ok.HasBend && ok.HasUneven && ok.UnevenM < 0.01f, W, $"a plane at 30 %: {r}, {ok.Describe()}");
+            Check(TerrainParkRules.Check(s, arc, TrailRules.TrailGroomed, guns, PkPlane(15f), null, -1, PkItem(TerrainParkRules.PickPipe, 100f), null, null) == ParkRefusal.Flat,
+                W, "the old overload gives the same verdict");
+
+            // the log key
+            long K(int trail, int pick, ParkRefusal why, float at, float lat) => TerrainParkRules.RefusalLogKey(trail, pick, why, at, lat);
+            long k0 = K(7, TerrainParkRules.PickPipe, ParkRefusal.PipeUneven, 100f, 0f);
+            Check(k0 == K(7, TerrainParkRules.PickPipe, ParkRefusal.PipeUneven, 102.4f, 2.4f), W, "a wobble under half a step makes a new key");
+            Check(k0 != K(7, TerrainParkRules.PickPipe, ParkRefusal.PipeUneven, 105f, 0f) && k0 != K(7, TerrainParkRules.PickPipe, ParkRefusal.PipeUneven, 100f, 5f),
+                W, "one step along or across shares the key");
+            Check(k0 != K(7, TerrainParkRules.PickPipe, ParkRefusal.Flat, 100f, 0f) && k0 != K(7, TerrainParkRules.PickKickerS, ParkRefusal.PipeUneven, 100f, 0f) &&
+                  k0 != K(8, TerrainParkRules.PickPipe, ParkRefusal.PipeUneven, 100f, 0f), W, "another rule, pick or trail shares the key");
+            Check(K(7, 0, ParkRefusal.Narrow, 4000f, -30f) != K(7, 0, ParkRefusal.Narrow, 4000f, 30f), W, "left and right of the lane share the key");
+            string lim = TerrainParkRules.LimitsOf(TerrainParkRules.Palette[TerrainParkRules.PickPipe]);
+            Check(lim.Contains("18-45 %") && lim.Contains("uneven 3.0 m") && lim.Contains("bend 15 deg"), W, $"the pipe's limits line: {lim}");
+
+            // the readouts carry the measure and the limit; the tool logs hover and click refusals (source scan)
+            string locale = FindUp(Path.Combine("mod", "SkiResortMod", "LocaleEN.cs"));
+            string tip = FindUp(Path.Combine("mod", "SkiResortMod", "Systems", "TrailTooltipSystem.Park.cs"));
+            string tool = FindUp(Path.Combine("mod", "SkiResortMod", "Systems", "TrailStrokeToolSystem.Park.cs"));
+            if (locale == null || tip == null || tool == null)
+            {
+                Check(false, W, "LocaleEN.cs / TrailTooltipSystem.Park.cs / TrailStrokeToolSystem.Park.cs not found");
+                return;
+            }
+            string[] loc = File.ReadAllLines(locale);
+            string Text(string key) => loc.FirstOrDefault(l => l.Contains("\"SkiResort.Trail.NOTICE_REFUSE_PARK_" + key + "\""));
+            Check(Text("FLAT")?.Contains("{PCT}") == true && Text("FLAT").Contains("{MIN}") && Text("STEEP")?.Contains("{PCT}") == true && Text("STEEP").Contains("{MAX}") &&
+                  Text("PIPE_UNEVEN")?.Contains("{D}") == true && Text("PIPE_UNEVEN").Contains("{MAXD}") &&
+                  Text("PIPE_BEND")?.Contains("{DEG}") == true && Text("PIPE_BEND").Contains("{MAXDEG}"), W, "a refusal text without its measure or limit");
+            string tipSrc = File.ReadAllText(tip);
+            Check(new[] { "(\"PCT\"", "(\"DEG\"", "(\"MAXDEG\"", "(\"D\"", "(\"MAXD\"" }.All(tipSrc.Contains) && tipSrc.Contains("live.Measure") &&
+                  tipSrc.Contains("ParkClickMeasure"), W, "ParkText does not pass the measure");
+            string toolSrc = File.ReadAllText(tool);
+            Check(toolSrc.Contains("ParkLogHover(") && toolSrc.Contains("ParkLogClick(") && toolSrc.Contains("out live.Measure"), W,
+                "UpdatePark does not log its refusals with the measure");
         }
 
         private static TrailShape Join(TrailShape a, TrailShape b)
@@ -620,7 +688,7 @@ namespace TrailBatch
                   TerrainParkRules.GatePrefab(3) == TrailSignRules.ParkGateOf(3) && TerrainParkRules.GatePrefab(0) == null, "TB-PK8c", "the gate prefabs differ from TrailSignRules'");
             Check(p[TerrainParkRules.PickKickerS].GradeMinPct == 8f && p[TerrainParkRules.PickKickerM].GradeMinPct == 14f && p[TerrainParkRules.PickKickerL].GradeMinPct == 20f &&
                   p.Where(x => x.Kind != TerrainParkRules.KindPipe).All(x => x.GradeMaxPct == 45f) &&
-                  p[TerrainParkRules.PickPipe].GradeMinPct == 25f && p[TerrainParkRules.PickPipe].GradeMaxPct == 40f, "TB-PK8d", "the grade windows (S 8, M 14, L 20, max 45; pipe 25-40)");
+                  p[TerrainParkRules.PickPipe].GradeMinPct == 18f && p[TerrainParkRules.PickPipe].GradeMaxPct == 45f, "TB-PK8d", "the grade windows (S 8, M 14, L 20, max 45; pipe 18-45)");
             string bindings = FindUp(Path.Combine("mod", "SkiResortUI", "src", "bindings.ts"));
             if (bindings == null)
             {

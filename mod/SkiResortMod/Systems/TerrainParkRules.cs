@@ -6,7 +6,7 @@
 //     grade_pct, prefab names), prices and upkeep;
 //   * placement validation: the footprint inside the trail with WallClearM to each wall (= the manifest's min trail width
 //     W + 2 x 1.5 m), GapM of snow between features (GapRailBoxM between rails and boxes), the per-size grade window, the halfpipe rules
-//     (a straight or gently curving section, 25-40 %, ground within PipeEvenM of a fitted plane, snow guns), StationClearM from a lift
+//     (a straight or gently curving section, PipeGradeMinPct-PipeGradeMaxPct, ground within PipeEvenM of a fitted plane, snow guns), StationClearM from a lift
 //     station and LineClearM from a lift line chord, at most MaxPerTrail features;
 //   * Auto line (deterministic from the spine, never a halfpipe), the re-projection after a section edit (Distribute: an untouched
 //     feature keeps its cm, one off the new corridor is dropped and refunded), the pose (pitched to a least-squares line through 5
@@ -67,6 +67,17 @@ namespace SkiResortMod.Systems
         None = 0, NotGroomed, Unknown, Cap, OffTrail, Narrow, Gap, Flat, Steep, PipeBend, PipeUneven, PipeGuns, Station, LiftLine,
     }
 
+    /// <summary>What Check measured on the way to its verdict (the readout and the refusal log): the fitted grade, the halfpipe's unevenness
+    /// and bend. Has* = the value was measured (a rule that never ran leaves it unset).</summary>
+    public struct ParkMeasure
+    {
+        public float GradePct, UnevenM, BendDeg;
+        public bool HasGrade, HasUneven, HasBend;
+
+        public string Describe() =>
+            (HasGrade ? $"grade {GradePct:F1} %" : "grade -") + (HasBend ? $", bend {BendDeg:F1} deg" : "") + (HasUneven ? $", uneven {UnevenM:F2} m" : "");
+    }
+
     /// <summary>A feature's derived pose: the prefab's origin and rotation, the downhill axis in plan and the fitted grade / roll.</summary>
     public struct ParkPose
     {
@@ -109,7 +120,13 @@ namespace SkiResortMod.Systems
         // straight footprint inside the walls.
         public const float PipeBendDeg = 15f;
         public const float PipeHeadingWindowM = 10f;
-        public const float PipeEvenM = 1.0f;            // ... ground within this of a plane fitted over the footprint
+        // The halfpipe's grade window over its 120 m. FIS superpipes are shaped to 15-18 degrees (27-32 %). The window is wider on purpose:
+        // 18 % (about 10 degrees) is a gentle mini-pipe pitch (unverified) that still carries a rider wall to wall, and 45 % is every
+        // feature's steepest (the kickers' max). A narrower window over 120 m of natural ground refuses ordinary trails.
+        public const float PipeGradeMinPct = 18f, PipeGradeMaxPct = 45f;
+        // ... ground within this of a plane fitted over the footprint (9 x 3 samples across all 35 m). A convex break-over alone leaves
+        // 1-2 m on natural ground; 3 m keeps out a ridge or a gully, not an ordinary slope.
+        public const float PipeEvenM = 3.0f;
         public const float PipeSnowM = 1.5f;            // ... and this much snow on its segments to stand
         public const float SampleStepM = 2f;            // the footprint check samples along its length
         public const float MaxRollRad = 0.35f;          // a feature rolls at most 20 degrees to the cross slope
@@ -152,7 +169,7 @@ namespace SkiResortMod.Systems
             new ParkSpec { Kind = KindRailKink, Size = 0, Prefab = "SkiParkRailKink", Key = "RAIL_KINK", LengthM = 12f, WidthM = 4.33f, GradeMinPct = 8f, GradeMaxPct = 45f, Price = 3500, Upkeep = 40, SizeClass = 2, GapM = GapRailBoxM },
             new ParkSpec { Kind = KindBox, Size = 0, Prefab = "SkiParkBox", Key = "BOX", LengthM = 8f, WidthM = 4.19f, GradeMinPct = 8f, GradeMaxPct = 45f, Price = 2000, Upkeep = 40, SizeClass = 1, GapM = GapRailBoxM },
             new ParkSpec { Kind = KindBoxWide, Size = 0, Prefab = "SkiParkBoxWide", Key = "BOX_WIDE", LengthM = 8f, WidthM = 4.94f, GradeMinPct = 8f, GradeMaxPct = 45f, Price = 2000, Upkeep = 40, SizeClass = 1, GapM = GapRailBoxM },
-            new ParkSpec { Kind = KindPipe, Size = 0, Prefab = "SkiParkPipe", Key = "PIPE", LengthM = 120f, WidthM = 35.29f, GradeMinPct = 25f, GradeMaxPct = 40f, Price = 40000, Upkeep = 1500, SizeClass = 3, GapM = GapM },
+            new ParkSpec { Kind = KindPipe, Size = 0, Prefab = "SkiParkPipe", Key = "PIPE", LengthM = 120f, WidthM = 35.29f, GradeMinPct = PipeGradeMinPct, GradeMaxPct = PipeGradeMaxPct, Price = 40000, Upkeep = 1500, SizeClass = 3, GapM = GapM },
         };
 
         /// <summary>Palette indices of the halfpipe and the kickers (the Auto line lists).</summary>
@@ -295,8 +312,14 @@ namespace SkiResortMod.Systems
 
         /// <summary>Check with <paramref name="kept"/>: the re-check of a feature already built (Revalidate) allows KeptSlackM and KeptSlackPct.</summary>
         public static ParkRefusal Check(TrailShape s, float[] arc, byte trailKind, int trailFlags, Func<float2, float> height, IList<ParkItem> others,
-            int skip, ParkItem cand, IList<float2> stations, IList<float4> lines, bool kept)
+            int skip, ParkItem cand, IList<float2> stations, IList<float4> lines, bool kept) =>
+            Check(s, arc, trailKind, trailFlags, height, others, skip, cand, stations, lines, kept, out ParkMeasure _);
+
+        /// <summary>Check with what it measured (<paramref name="m"/>: the readout's numbers and the refusal log's).</summary>
+        public static ParkRefusal Check(TrailShape s, float[] arc, byte trailKind, int trailFlags, Func<float2, float> height, IList<ParkItem> others,
+            int skip, ParkItem cand, IList<float2> stations, IList<float4> lines, bool kept, out ParkMeasure m)
         {
+            m = default;
             float slack = kept ? KeptSlackM : 0f, slackPct = kept ? KeptSlackPct : 0f;
             if (!ParkKind(trailKind))
                 return ParkRefusal.NotGroomed;
@@ -354,6 +377,8 @@ namespace SkiResortMod.Systems
             {
                 Fit(origin, axis, spec.LengthM, height, out float _, out float grade);
                 float pct = grade * 100f;
+                m.GradePct = pct;
+                m.HasGrade = true;
                 if (pct < spec.GradeMinPct - 0.01f - slackPct)
                     return ParkRefusal.Flat;
                 if (pct > spec.GradeMaxPct + 0.01f + slackPct)
@@ -361,10 +386,17 @@ namespace SkiResortMod.Systems
             }
             if (cand.Kind == KindPipe)
             {
-                if (MaxBendDeg(s, arc, cand.AtM, spec.LengthM, axis) > PipeBendDeg)
+                m.BendDeg = MaxBendDeg(s, arc, cand.AtM, spec.LengthM, axis);
+                m.HasBend = true;
+                if (m.BendDeg > PipeBendDeg)
                     return ParkRefusal.PipeBend;
-                if (height != null && Unevenness(origin, axis, spec.LengthM, spec.WidthM, height) > PipeEvenM + slack)
-                    return ParkRefusal.PipeUneven;
+                if (height != null)
+                {
+                    m.UnevenM = Unevenness(origin, axis, spec.LengthM, spec.WidthM, height);
+                    m.HasUneven = true;
+                    if (m.UnevenM > PipeEvenM + slack)
+                        return ParkRefusal.PipeUneven;
+                }
                 if ((trailFlags & TrailRules.FlagSnowmaking) == 0)
                     return ParkRefusal.PipeGuns;
             }
@@ -1062,6 +1094,23 @@ namespace SkiResortMod.Systems
                 }
             return any;
         }
+
+        // ---- the refusal log (TrailStrokeToolSystem.ParkLog): one hover line per key, a click always
+        public const float RefusalLogStepM = 5f;   // the takeoff and the lateral offset are rounded to this for the key
+        public const int RefusalLogCap = 512;      // keys of one park session before the set starts again
+
+        /// <summary>The hover refusal log key: the trail, the pick, the rule and the place rounded to RefusalLogStepM. Two hovers that
+        /// differ by less than the step (a cursor wobble) share a key; one step on is a new line.</summary>
+        public static long RefusalLogKey(int trailIndex, int pick, ParkRefusal r, float atM, float lateralM)
+        {
+            long at = (long)math.round(atM / RefusalLogStepM) & 0xFFFF, lat = (long)math.round(lateralM / RefusalLogStepM) & 0xFF;
+            return ((long)(uint)trailIndex << 32) | ((long)(pick & 0xF) << 28) | ((long)((byte)r & 0x1F) << 23) | (at << 8) | lat;
+        }
+
+        /// <summary>The limits of a feature, for a refusal line (the log names the rule's limit beside the measure).</summary>
+        public static string LimitsOf(ParkSpec spec) =>
+            $"limits grade {spec.GradeMinPct:F0}-{spec.GradeMaxPct:F0} %, width {spec.MinTrailWidthM:F1} m" +
+            (spec.Kind == KindPipe ? $", bend {PipeBendDeg:F0} deg, uneven {PipeEvenM:F1} m" : "");
 
         /// <summary>The refusal's string key suffix (LocaleEN "SkiResort.Park.REFUSE_" + this).</summary>
         public static string RefusalKey(ParkRefusal r)
