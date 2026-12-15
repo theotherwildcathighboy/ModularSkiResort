@@ -392,6 +392,8 @@ export const HUB_LOC = {
   runGroomedSeason: ["SkiResort.Hub.RUN_GROOMED[OutOfSeason]", "No grooming: out of season"],
   runOpenGating: ["SkiResort.Hub.RUN_OPEN_GATING", "Counts as open: Snow & season gating is off in Options."],
   runOpenNone: ["SkiResort.Hub.RUN_OPEN_NONE", "Not linked: no open or closed state."],
+  /* a closed trail in the calendar's closed season (seasonHint ClosedForSummer): no share or morning check applies (RunList trailState) */
+  runOpenSeason: ["SkiResort.Hub.RUN_OPEN_SEASON", "Closed: off-season"],
   runServedAnon: ["SkiResort.Hub.RUN_SERVED_ANON", "A running lift reaches its top."],
   runEndNowhere: ["SkiResort.Hub.RUN_END_NOWHERE", "Leads to no lift, even through other trails. Skiers who finish it go home."],
   runTypeNote: ["SkiResort.Hub.RUN_TYPE_NOTE", "To count this trail in full, groom it."],

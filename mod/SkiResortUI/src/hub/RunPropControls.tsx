@@ -129,7 +129,7 @@ function ParkRows({ row, editing, why }: { row: RunRow; editing: boolean; why: P
 type ParkWhy = "trailParkUncountedClosed" | "trailParkUncountedNoLift" | null;
 
 /** What the picked trail's stats read beside the row (RunsView passes them: the live row, the serving lift's name, snow gating). */
-interface StatsProps { live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: boolean }
+interface StatsProps { live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: boolean; closedSeason?: boolean }
 
 /** The names of the trails the picked trail's loose top / bottom stops short of (RunRow.joinTop / joinBottom), null = none. */
 export interface JoinNames { top: string | null; bottom: string | null }
@@ -182,7 +182,7 @@ function TrailPropRows({ row, editing, draw, parkWhy, stats, joins }: { row: Run
           onSelect={() => hubTriggers.setTrailClosed(row.entity, !row.closed)} />
       </div>
       {/* The stats; Groomed / Snowmaking / Night lights are the row's toggles (RunList rowToggles) */}
-      <TrailStats row={row} live={stats.live} liftName={stats.liftName} gating={stats.gating} night={stats.night} />
+      <TrailStats row={row} live={stats.live} liftName={stats.liftName} gating={stats.gating} night={stats.night} closedSeason={stats.closedSeason} />
       <OnOffRow caption={t(HUB_LOC.trailSigns)} tip={bowl ? t(HUB_LOC.trailSignsBowl) : t(HUB_LOC.trailSignsTip)}
         on={bowl ? null : !row.signsOff} onSet={(on) => hubTriggers.setTrailSigns(row.entity, on)} />
       {kind === TRAIL_KIND.Groomed && <ParkRows row={row} editing={editing && draw.park} why={parkWhy} />}
@@ -205,7 +205,7 @@ function AreaPropRows({ row, stats }: { row: RunRow; stats: StatsProps }): JSX.E
             onDelete={() => hubTriggers.deleteCatTrack(row.entity)} />
         )}
       </DetailTitle>
-      <TrailStats row={row} live={stats.live} liftName={stats.liftName} gating={stats.gating} night={stats.night} />
+      <TrailStats row={row} live={stats.live} liftName={stats.liftName} gating={stats.gating} night={stats.night} closedSeason={stats.closedSeason} />
       <SpacingRow
         caption={t(HUB_LOC.runPropsGuns)}
         tip={guns < 0 ? t(HUB_LOC.runPropsNeedsGroomed) : spacingTip(t, "guns", catTrack, (row.paidSteps & RUN_PAID.Snowmaking) !== 0)}
@@ -223,11 +223,11 @@ function AreaPropRows({ row, stats }: { row: RunRow; stats: StatsProps }): JSX.E
 }
 
 /** The picked run's rows: a trail's or a 1.0.x run area's. `editing` = this trail's Edit opened the trail tool. */
-export function RunPropRows({ row, editing, draw, parkWhy = null, live, liftName, gating, night, joins }: {
-  row: RunRow; editing: boolean; draw: DrawRun; parkWhy?: ParkWhy; live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: boolean;
+export function RunPropRows({ row, editing, draw, parkWhy = null, live, liftName, gating, night, closedSeason = false, joins }: {
+  row: RunRow; editing: boolean; draw: DrawRun; parkWhy?: ParkWhy; live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: boolean; closedSeason?: boolean;
   joins: JoinNames;
 }): JSX.Element {
-  const stats = { live, liftName, gating, night };
+  const stats = { live, liftName, gating, night, closedSeason };
   return row.trailKind > 0
     ? <TrailPropRows row={row} editing={editing} draw={draw} parkWhy={parkWhy} stats={stats} joins={joins} />
     : <AreaPropRows row={row} stats={stats} />;

@@ -13,7 +13,7 @@ import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { NULL_ENTITY, city$, drawRun$, entityId, isNullEntity, sameEntity, hubTriggers, liftRiders$, lifts$, pisteMap$, quickRuns$, resortLive$, runLive$, runs$, selectedResort$ } from "../bindings";
+import { NULL_ENTITY, SEASON_HINT, city$, drawRun$, entityId, isNullEntity, sameEntity, hubTriggers, liftRiders$, lifts$, pisteMap$, quickRuns$, resortLive$, runLive$, runs$, selectedResort$ } from "../bindings";
 import type { Entity } from "cs2/utils";
 import type { RunRow } from "../bindings";
 import { useT } from "../l10n";
@@ -73,6 +73,8 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   // (hubRules.trailsNightClosed: the area's lift hours first, whatever the lifts do)
   const night = trailsNightClosed(liveOf(areaLive, selected),
     areaLifts(liftsOf(lifts, selected), riders && riders.ready && sameEntity(riders.sign, selected) ? riders.lifts : null));
+  // The calendar's closed season (not ResortLive.summer, which only says no trail counts open): a closed trail reads off-season
+  const closedSeason = liveOf(areaLive, selected)?.seasonHint === SEASON_HINT.ClosedForSummer;
   const focusedId = focused.kind === "run" ? entityId(focused.entity) : "";
   const gating = city.snowGating;
 
@@ -92,7 +94,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   };
   const joins = focusedRow ? { top: joinName(focusedRow.joinTop), bottom: joinName(focusedRow.joinBottom) } : NO_JOINS;
   const toolRows = quick?.active ? <QuickRunsRows />
-    : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={night} joins={joins} />
+    : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={night} closedSeason={closedSeason} joins={joins} />
     : null;
   // The plan sheet's lifts stay with the planner closed, above whatever else the area holds (the open planner draws them itself).
   const contextRows = !quick?.active && sheetShows(quick) ? (toolRows ? <><LiftSheetRows /><Divider />{toolRows}</> : <LiftSheetRows />) : toolRows;
@@ -139,6 +141,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
                 gating={gating}
                 offSeason={offSeason}
                 night={night}
+                closedSeason={closedSeason}
                 joinTop={joinName(row.joinTop)}
                 joinBottom={joinName(row.joinBottom)}
                 onPick={onPick}

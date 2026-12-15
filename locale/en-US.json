@@ -1730,6 +1730,7 @@
   "SkiResort.Hub.RUN_GROOMED[OutOfSeason]": "No grooming: out of season",
   "SkiResort.Hub.RUN_OPEN_GATING": "Counts as open: Snow & season gating is off in Options.",
   "SkiResort.Hub.RUN_OPEN_NONE": "Not linked: no open or closed state.",
+  "SkiResort.Hub.RUN_OPEN_SEASON": "Closed: off-season",
   "SkiResort.Hub.RUN_SERVED_ANON": "A running lift reaches its top.",
   "SkiResort.Hub.RUN_END_NOWHERE": "Leads to no lift, even through other trails. Skiers who finish it go home.",
   "SkiResort.Hub.RUN_TYPE_NOTE": "To count this trail in full, groom it.",

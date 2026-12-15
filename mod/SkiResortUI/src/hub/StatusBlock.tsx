@@ -21,7 +21,7 @@ import type { LocEntry, Translate } from "../l10n";
 import {
   BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsShown, liftReasons, liftsIdleNow, liftsLimited, nightLiftIds, closedSeasonLine, convertWaiting, bandRowsOf, bandSlots, groupClick, groupCount, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
   problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, seasonOpenMonth, statusCondition, statusHint, statusSnowShown, statusVariant,
-  statusWord, todayAvailable, todaySummer,
+  statusWord, todayAvailable, todaySummer, trailsNightClosed,
 } from "./hubRules";
 import type { BandRow, ProblemClick, ProblemVariant, TodayLifts } from "./hubRules";
 import { focused$, historyBack$, problemsOpen$, reshapeRun$, view$ } from "./hubState";
@@ -42,6 +42,9 @@ function StatusSentence({ row, live, lifts, limited, waiting, t }: {
   if (v === "noRuns") return <>{t(HUB_LOC.statusNoRuns)}</>;
   if (v === "settling") return <>{t(HUB_LOC.statusSettling)}</>;
   if (v === "unknown" || !row || !live) return <>{"–"}</>;
+  // Closed for the night (the area's lift hours, whatever the lifts say) before the closed-season lines: ResortLive.summer is set
+  // whenever no trail counts open, so a winter night read plain "Closed" (r229). trailsNightClosed is never true in the closed season.
+  if (trailsNightClosed(live, lifts)) return <LocText entry={HUB_FMT.statusLineNight} args={{ TIME: clockText(LIFTS_OPEN_MIN, twelve) ?? "–" }} />;
   // Never "Closed" with "Closed for the summer" beside it: the summer says itself here, the hint slot stays empty (statusHint)
   // with the season's first month known it says when skiing returns (hubRules.seasonOpenMonth, the Today card's month)
   if (todaySummer(live)) {

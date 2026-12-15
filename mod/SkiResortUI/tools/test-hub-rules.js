@@ -1179,7 +1179,7 @@ function run(srcDir) {
   eq("T31.2 two clicks: the first arms (setArmed(true); return), the second calls onDelete",
     [/if \(!armed\) \{\s*setArmed\(true\);\s*return;/.test(trashSrc), /setArmed\(false\);\s*onDelete\(\);/.test(trashSrc)], [true, true]);
   eq("T31.3 the arm times out (4 s) and picking another run disarms (RunPropRows keyed by the focused run)",
-    [trashSrc.includes("useResetAfter(armed, () => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={night} joins={joins} />")], [true, true]);
+    [trashSrc.includes("useResetAfter(armed, () => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={night} closedSeason={closedSeason} joins={joins} />")], [true, true]);
   // T32 (contract 19, field test 2026-10-26b) the Runs tab's Delete cat tracks chip: the catTrackDeleteMode value (off by default, C#
   // owns it and follows the tool) and the setCatTrackDeleteMode(bool) trigger. The chip flips the C# value and is drawn on the ok panel
   // only, beside the Quick runs chip, always (nothing moves under the mouse).
@@ -1498,7 +1498,7 @@ function run(srcDir) {
   eq("T35.2 the rows send the two triggers, read C#'s value and are the context area's last choice (Quick runs, the reshaped trail, then the picked run; r25: the draw and tree rows are in the dock)",
     [propRows.includes("hubTriggers.setRunGunSpacing(row.entity, m)"), propRows.includes("hubTriggers.setRunLightSpacing(row.entity, m)"), propRows.includes("row.gunSpacingM"), propRows.includes("row.lightSpacingM"),
       // contract 33: the Run tile's option row takes their place while a run is drawn. T170: not while the picked run is reshaped.
-      /quick\?\.active \? <QuickRunsRows \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{reshaping\} draw=\{draw\} parkWhy=\{parkWhy\} live=\{focusedLive\} liftName=\{focusedLift\} gating=\{gating\} night=\{night\} joins=\{joins\} \/>/.test(runsView)],
+      /quick\?\.active \? <QuickRunsRows \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{reshaping\} draw=\{draw\} parkWhy=\{parkWhy\} live=\{focusedLive\} liftName=\{focusedLift\} gating=\{gating\} night=\{night\} closedSeason=\{closedSeason\} joins=\{joins\} \/>/.test(runsView)],
     [true, true, true, true, true]);
   // T170 -> 1.1 T6: a trail's Edit opens the trail tool at it (editTrail) and names it; a pick or the tool closing clears it. A 1.0.x run area
   // has no Reshape any more (no hub path paints an area run), and nothing launches the Run tile from a row.
@@ -3352,9 +3352,22 @@ function run(srcDir) {
     {
       const listSrc = fs.readFileSync(path.join(srcDir, "hub", "RunList.tsx"), "utf8"), viewSrc = fs.readFileSync(path.join(srcDir, "hub", "RunsView.tsx"), "utf8");
       eq("T-r201.2 the night line is the status line's entry; the trail's state and tooltip take night; RunsView reads the area's hours, then the lift state (r229)",
-        [listSrc.includes("open: night ? nightLine : openLine"), listSrc.includes("HUB_FMT.statusLineNight"), listSrc.includes("trailState(p.row, p.live, p.gating, p.t, units, twelve, p.night)"),
+        [listSrc.includes("open: night ? nightLine : openLine"), listSrc.includes("HUB_FMT.statusLineNight"), listSrc.includes("trailState(p.row, p.live, p.gating, p.t, units, twelve, p.night, p.closedSeason)"),
           viewSrc.includes("trailsNightClosed(liveOf(areaLive, selected)") && viewSrc.includes('areaLifts(liftsOf(lifts, selected)') && viewSrc.includes("night={night}")],
         [true, true, true, true]);
+    }
+    {
+      // The status line says the night before the closed-season lines (ResortLive.summer is set on any night with every trail shut), and a
+      // closed trail in the calendar's closed season reads "Closed: off-season", not a share or the morning check (both untrue off-season)
+      const statusSrc = fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8");
+      const listSrc = fs.readFileSync(path.join(srcDir, "hub", "RunList.tsx"), "utf8"), viewSrc = fs.readFileSync(path.join(srcDir, "hub", "RunsView.tsx"), "utf8");
+      const nightAt = statusSrc.indexOf("if (trailsNightClosed(live, lifts)) return"), summerAt = statusSrc.indexOf("if (todaySummer(live)) {");
+      eq("T-r230.1 status line: night before the closed season; off-season trail line; RunsView reads the calendar season, not summer",
+        [nightAt > 0 && summerAt > nightAt, listSrc.includes("live.openState === 0 && closedSeason ? t(HUB_LOC.runOpenSeason)"),
+          viewSrc.includes("liveOf(areaLive, selected)?.seasonHint === SEASON_HINT.ClosedForSummer") && viewSrc.includes("closedSeason={closedSeason}"),
+          R.trailsNightClosed({ outOfHours: true, seasonHint: R.SEASON_HINT ? R.SEASON_HINT.SnowSeason : 1 }, { kind: "closed" }),
+          R.trailsNightClosed({ outOfHours: true, seasonHint: 7 }, { kind: "night" })],
+        [true, true, true, true, false]);
     }
     // A trail closed for the night reads "Closed for the night" whatever the lifts do. A lift whose trails all wait for the morning check
     // reads "no open trail" (C# LiftClosedWhyOf ranks it over the night), so the lifts alone give "closed"

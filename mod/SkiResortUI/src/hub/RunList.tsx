@@ -42,6 +42,8 @@ export interface RunLineProps {
   offSeason: boolean;
   /** every lift of the area is closed for the night (hubRules.areaLifts kind night): the trail text leads with that. */
   night: boolean;
+  /** the calendar's closed season (seasonHint ClosedForSummer): a closed trail reads "Closed: off-season". */
+  closedSeason: boolean;
   /** The trail its loose top / bottom stops short of (RunRow.joinTop / joinBottom, named by RunsView), null = that end has none. */
   joinTop: string | null;
   joinBottom: string | null;
@@ -59,7 +61,7 @@ interface TrailState {
   depth: JSX.Element | null;
 }
 
-function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: Translate, units: DisplayUnits, twelve: boolean, night: boolean): TrailState {
+function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: Translate, units: DisplayUnits, twelve: boolean, night: boolean, closedSeason = false): TrailState {
   const imperial = units.depthImperial;   // snow depth in cm or inches (Options > Weather)
   let openLine: string | JSX.Element | null = null;
   // A trail a hazard keeps shut never reads "Open": its snow line says "Snow", and the hazard line below says why.
@@ -81,7 +83,8 @@ function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: 
     const depthArg = (cm: number) => imperial
       ? <LocText entry={HUB_FMT.snowDepthIn} args={{ DEPTH: numArg(depthValue(cm, true), Unit.Integer) }} />
       : <LocText entry={HUB_FMT.snowDepth} args={{ DEPTH: numArg(cm, Unit.Integer) }} />;
-    openLine = live.openState === 2
+    openLine = live.openState === 0 && closedSeason ? t(HUB_LOC.runOpenSeason)
+      : live.openState === 2
       ? (shut ? <LocText key="o" entry={HUB_FMT.runOpenSnow} args={{ PCT, KEEP: depthArg(bars.keep) }} />
         : <LocText key="o" entry={HUB_FMT.runOpenOpen} args={{ PCT }} />)
       : live.openState === 1 ? <LocText key="o" entry={HUB_FMT.runOpenPartly} args={{ PCT }} />
@@ -162,7 +165,7 @@ export function runTitle(row: RunRow, t: Translate): string {
 /** The row's tooltip is the name, the state and the problems. The stats live in the picked trail's detail
  *  (TrailStats). */
 function runTip(p: RunLineProps, name: string, units: DisplayUnits, twelve: boolean): JSX.Element {
-  const s = trailState(p.row, p.live, p.gating, p.t, units, twelve, p.night);
+  const s = trailState(p.row, p.live, p.gating, p.t, units, twelve, p.night, p.closedSeason);
   return (
     <TipLines
       lines={[
@@ -176,11 +179,11 @@ function runTip(p: RunLineProps, name: string, units: DisplayUnits, twelve: bool
 
 /** The picked trail's stats at the top of its detail (RunPropControls): type and band, the open / snow state
  *  and its problems (icy, thin, hazards, guns), snow depth, the lift that serves it, the pitches, area, upkeep. */
-export function TrailStats({ row, live, liftName, gating, night }: { row: RunRow; live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: boolean }): JSX.Element {
+export function TrailStats({ row, live, liftName, gating, night, closedSeason = false }: { row: RunRow; live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: boolean; closedSeason?: boolean }): JSX.Element {
   const t = useT();
   const units = useUnits();
   const twelve = useTwelveHour();
-  const s = trailState(row, live, gating, t, units, twelve, night);
+  const s = trailState(row, live, gating, t, units, twelve, night, closedSeason);
   const typeName = isRunKind(row.kind) ? t(runFeaturesEntry(row.kind, row.gunSpacingM, row.lightSpacingM)) : "";
   const rated = row.band >= 0;
   const notes = [s.open, ...s.lines].filter((l): l is string | JSX.Element => !!l);
