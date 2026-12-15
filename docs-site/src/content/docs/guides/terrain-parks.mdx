@@ -1,16 +1,20 @@
 ---
 title: Terrain Parks
-description: Kickers, rails, boxes and the halfpipe on a groomed trail, what each needs and costs, when features stand, and what a park adds to the attraction score.
+description: Kickers, rails, boxes and the halfpipe on a groomed trail. What each needs and costs, when features stand, and what a park adds to the attraction score.
 ---
 
-{/* src: TerrainParkRules.cs (feature table, prices, upkeep, grade windows, spacing, halfpipe rules, stand rule, Auto line picks), SkiResortScore.cs (ParkValueOf), the hub's TRAIL_PARK and RESORT strings in LocaleEN.cs. Grade windows are percent grade in the code: 8 % = 4.6 degrees, 14 % = 8.0, 20 % = 11.3, 25 % = 14.0, 40 % = 21.8, 45 % = 24.2. */}
+{/* src:
+TerrainParkRules.cs: feature table, prices, upkeep, grade windows, spacing, halfpipe rules, stand rule, Auto line picks.
+SkiResortScore.cs: ParkValueOf. LocaleEN.cs: the hub's TRAIL_PARK strings.
+Grade windows are percent grade in the code.
+8 % is 4.6 degrees, 14 % is 8.0, 20 % is 11.3, 25 % is 14.0, 40 % is 21.8, 45 % is 24.2. */}
 
 import { Aside } from '@astrojs/starlight/components'
 import Shot from '../../../components/Shot.astro'
 
 Any **groomed** trail can be a terrain park. A park is a set of features along the trail. It adds to the ski area's attraction while a lift serves its trail.
 
-<Shot label="A terrain park: the entrance gate above the first kicker, a line of kickers, boxes and rails down a groomed trail, and the halfpipe's flags and floodlights." />
+<Shot label="A terrain park. The entrance gate stands above the first kicker, with a line of kickers, boxes and rails down a groomed trail. The halfpipe has flags and floodlights." />
 
 ## Building a Park
 
@@ -23,7 +27,7 @@ Any **groomed** trail can be a terrain park. A park is a set of features along t
 
 ## Features
 
-Each feature needs the trail to be wider than its footprint by **1.5 m** of snow on each side, and a slope inside its window along its length. A refused feature says why in the tool's tooltip. Prices and upkeep are in game money.
+Each feature needs **1.5 m** of snow between its footprint and each trail wall, and a slope inside its window along its length. A refused feature says why in the tool's tooltip. Prices and upkeep are in game money.
 
 | Feature | Footprint (length × width) | Trail at least | Slope | Price | Upkeep a month | Size |
 |---|---|---|---|---|---|---|
@@ -38,7 +42,8 @@ Each feature needs the trail to be wider than its footprint by **1.5 m** of snow
 
 - **Spacing:** **12 m** of snow between one kicker's landing and the next feature's takeoff, **8 m** between rails and boxes. A trail holds at most **30** features.
 - **Keep clear:** a feature stays **20 m** from a lift station and **8 m** from a lift line.
-- **Halfpipe:** it is straight, on even ground across the trail (within **1 m** of a plane), and the trail's heading may bend by at most **15°** over its length: a 120 m pipe fits a bend of radius **229 m** or gentler. It needs **snow guns** on its trail and at least **1.5 m** of snow to stand. Lit, it gets floodlights along both walls, and flags stand at its four corners.
+- **Halfpipe:** it is straight, on even ground across the trail (within **1 m** of a plane). The trail's heading may bend by at most **15°** over the pipe's length. A 120 m pipe fits a bend of radius **229 m** or gentler.
+- **Halfpipe needs:** **snow guns** on its trail and at least **1.5 m** of snow to stand. Lit, it gets floodlights along both walls. Flags stand at its four corners.
 - **Trees:** features clear the trees where they stand. The trees stay cleared when the features go.
 
 ## When Features Stand

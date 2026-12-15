@@ -3,12 +3,19 @@ title: Hazards, Avalanches and Patrol
 description: Avalanche danger, patrol cover and morning control, slides and their debris, storm holds on lifts, snow sheds and the evening patrol sweep.
 ---
 
-{/* src: AvalancheRules.cs (danger scale, terrain term, control hour, close and reopen levels), HazardSlideRules.cs (gate, chance, runout, clear hours, buildings), HazardWorldRules.cs (day slides, injuries, road and track debris, bridges), PatrolCoverageRules.cs (12 and 24 ha, half share, 1 km), PatrolSweepRules.cs (laps, hours), StormRules.cs (storm classes and budget), SnowShedRules.cs, SkiResortSettings.cs and Settings/LocaleEN.cs (option names), the hub's TODAY and RUN_HAZARD strings in LocaleEN.cs. */}
+{/* src:
+AvalancheRules.cs: danger scale, terrain term, control hour, close and reopen levels.
+HazardSlideRules.cs: gate, chance, runout, clear hours, buildings.
+HazardWorldRules.cs: day slides, injuries, road and track debris, bridges.
+PatrolCoverageRules.cs: 12 and 24 ha, half share, 1 km.
+PatrolSweepRules.cs: laps, hours. StormRules.cs: storm classes and budget.
+SnowShedRules.cs. SkiResortSettings.cs and Settings/LocaleEN.cs: option names.
+LocaleEN.cs: the hub's TODAY and RUN_HAZARD strings. */}
 
 import { Aside } from '@astrojs/starlight/components'
 import Shot from '../../../components/Shot.astro'
 
-Snow can turn dangerous. A steep trail with fresh snow on it gets a danger, patrol decides whether it opens, and a bad slide can close lifts, block roads and destroy buildings. All of it sits under one switch (below), on by default.
+Snow can turn dangerous. A steep trail with fresh snow gets an avalanche danger. Patrol decides if it opens. A bad slide can close lifts, block roads and destroy buildings. One switch (below) controls all of it, and it is on by default.
 
 ## Options
 
@@ -40,7 +47,7 @@ A trail is **covered** when patrol buildings look after at least half of its are
 
 At 05:00 each trail gets one decision from its danger.
 
-- **Covered trail:** when its danger is about the middle of Moderate or higher, patrol closes it for **avalanche control** and opens it late, between about **10:30 and 12:00**. The higher the danger, the later. The hub gives the time: *Closed for avalanche control until 10:30*. The Today page counts the trails opened late.
+- **Covered trail:** when its danger is about the middle of Moderate or higher, patrol closes it for **avalanche control**. It opens late, between about **10:30 and 12:00**. The higher the danger, the later. The hub gives the time: *Closed for avalanche control until 10:30*. The Today page counts the trails opened late.
 - **Uncovered trail:** it closes when its danger reaches the middle of Considerable, and reopens once it falls back to Moderate. The hub says: *Closed for avalanche danger*.
 - **Skiers on it** ski out. A closure keeps new skiers off.
 - **Lifts:** a chairlift or gondola whose top serves only closed trails stops boarding. A tram never does. Riders in its line wait out a timed control closure.
@@ -48,7 +55,13 @@ At 05:00 each trail gets one decision from its danger.
 
 ## Slides
 
-An uncovered trail can slide in the early morning, when nobody is on it. The slide rolls once a day, between 05:00 and 07:00, and only when all of these hold: **Mountain hazards**, **Avalanches** and the city's **Natural disasters** are on, the trail has no patrol cover, no debris lies on it, and its danger is at least **Considerable**. The chance rises with danger, up to one in two a day at the top of the scale.
+An uncovered trail can slide in the early morning, when nobody is on it. The slide rolls once a day, between 05:00 and 07:00. It needs all of these:
+
+- **Mountain hazards**, **Avalanches** and the city's **Natural disasters** are on.
+- The trail has no patrol cover and no debris on it.
+- Its danger is at least **Considerable**.
+
+The chance rises with danger, up to one in two a day at the top of the scale.
 
 A slide never comes while skiers are on the trail, or while a guest sits in a building in its path. The roll waits, and skips the day at the 07:00 pass.
 
@@ -58,7 +71,7 @@ A slide never comes while skiers are on the trail, or while a guest sits in a bu
 
 ### What a Slide Does
 
-- **The trail:** a stretch below the start zone is buried, down to where the slope flattens below about **10°**: at least **30 m**, at most **300 m**. The trail stays closed until the debris is cleared: **12 hours** with a patrol building in the ski area, **36 hours** without.
+- **The trail:** a stretch below the start zone is buried, down to where the slope flattens below about **10°**. It is at least **30 m** and at most **300 m**. The trail stays closed until the debris is cleared. That takes **12 hours** with a patrol building in the ski area, **36 hours** without.
 - **Lifts:** a lift whose line crosses the debris closes for the same time, once its carriers are empty. The debris zone reaches **20 m** past the trail's edges.
 - **Buildings:** a slide destroys up to **3** buildings in that zone. The mod's buildings come first, then the nearest others, including houses and other city buildings. Welcome Signs and buildings the game's own weather damage skips are spared. A lift stops while its station is destroyed.
 - **Roads:** debris on a road halves traffic speed until a road crew clears it, **24 hours** at the latest. A road in a tunnel and a road more than **5 m** above the ground stay free.
@@ -74,7 +87,7 @@ A **snow shed** is a gallery with an earth roof that carries a road, railway or 
 
 ## Storms
 
-With **Storm holds** on, a storm stops lifts that stand high on the mountain. A lift is exposed when its top lies in the upper third of its ski area's vertical (the area needs at least **30 m** of it) and within **300 m** of a trail top.
+With **Storm holds** on, a storm stops lifts that stand high on the mountain. A lift is exposed when its top lies in the upper third of its ski area's vertical and within **300 m** of a trail top. The area needs at least **30 m** of vertical.
 
 Chairlifts stop in the most storms, gondolas in fewer, and an aerial tram only in the strongest.
 
@@ -89,7 +102,7 @@ After the last skier is off, the ski patrol skis the open trails, hardest first.
 
 - **One trail at a time:** a patroller claims a trail, skis it, and rides up again for the next, up to **4** trails a night.
 - **End:** a new lap starts only if it can finish within three hours of closing. The sweep ends at the latest five hours after closing.
-- **The Today page** says when the sweep is under way, how many trails it covers, how many patrollers were called in from home and, at the end, how many of the open trails were swept.
+- **The Today page** says when the sweep is under way and how many trails it covers. It counts the patrollers called in from home. At the end it says how many open trails were swept.
 - **Chirper:** when the sweep covered every open trail, Ski Patrol posts an all clear. Otherwise it says how many it covered.
 
 Patrol staff keep their jobs, homes and pay. Patrol buildings: [Ski Patrol](/guides/lodges-school-patrol/#ski-patrol).
