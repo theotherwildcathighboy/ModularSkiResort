@@ -1245,7 +1245,9 @@ function run(srcDir) {
     // whole-row sentences), "Limited", the neutral empty Events line and three day events, plus a margin. lifts 2750 holds "Open until
     // {TIME}" beside "Last ride", plus a margin. lifts 2750 -> 2790 for the tram row's storm fact ("Stops only in the strongest storms.", 35 over, plus a margin).
     // overview 19300 adds the folded loose-end line and the depth labels that name what they average. 19200 held the loose-end band row (two forms and its two-line tip) and the snow stake's units, plus a margin.
-    const HUB_TEXT_BUDGET = { overview: 19300, trails: 10500, lifts: 2790, guests: 5650, buildings: 307, money: 5250, history: 2250, build: 3300, tools: 12800 };
+    // tools 13200 holds the halfpipe earthworks notices (the bed depth, water, a building, another trail, the ground; the Earthworks line)
+    // and the measured value with its limit in the slope, bend and evenness notices: 362 characters over 12790, plus a margin.
+    const HUB_TEXT_BUDGET = { overview: 19300, trails: 10500, lifts: 2790, guests: 5650, buildings: 307, money: 5250, history: 2250, build: 3300, tools: 13200 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],

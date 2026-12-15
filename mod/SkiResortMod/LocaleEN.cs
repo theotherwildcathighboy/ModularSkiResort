@@ -514,7 +514,9 @@ namespace SkiResortMod
                 { "SkiResort.Trail.NOTICE_REFUSE_BOWL_FLAT", "Not done: no way down fits through this bowl" },
                 { "SkiResort.Trail.NOTICE_REFUSE_BOWL_EDIT", "A bowl changes with the bowl brush only" },
                 // Terrain parks (the trail tool's park mode; TrailTooltipSystem.Park.cs, TrailSystem.Park.cs). The REFUSE_PARK_*
-                // notices take the picked feature's numbers: {W} the trail width it needs, {MIN} / {MAX} its grade band, {N} the cap.
+                // notices take the picked feature's numbers: {W} the trail width it needs, {MIN} / {MAX} its grade band, {N} the cap; and what
+                // the rule measured here: {PCT} the slope, {DEG} / {MAXDEG} the halfpipe's turn and its limit, {D} / {MAXD} its uneven ground and limit,
+                // {DEPTH} / {MAXDEPTH} the cut or fill its bed would need and the limit (the halfpipe shapes its own bed, TrailSystem.PipeEarth.cs).
                 { "SkiResort.Park.KICKER_S", "Small kicker" },
                 { "SkiResort.Park.KICKER_M", "Medium kicker" },
                 { "SkiResort.Park.KICKER_L", "Large kicker" },
@@ -546,13 +548,20 @@ namespace SkiResortMod
                 { "SkiResort.Trail.NOTICE_REFUSE_PARK_OFF_TRAIL", "Not built: the feature must fit on the trail" },
                 { "SkiResort.Trail.NOTICE_REFUSE_PARK_NARROW", "Not built: the trail must be {W} wide here" },
                 { "SkiResort.Trail.NOTICE_REFUSE_PARK_GAP", "Not built: too close to another feature" },
-                { "SkiResort.Trail.NOTICE_REFUSE_PARK_FLAT", "Not built: the slope here must be at least {MIN}" },
-                { "SkiResort.Trail.NOTICE_REFUSE_PARK_STEEP", "Not built: the slope here must be at most {MAX}" },
-                { "SkiResort.Trail.NOTICE_REFUSE_PARK_PIPE_BEND", "Not built: the trail bends too much here for a halfpipe" },
-                { "SkiResort.Trail.NOTICE_REFUSE_PARK_PIPE_UNEVEN", "Not built: a halfpipe needs even ground across the trail" },
+                { "SkiResort.Trail.NOTICE_REFUSE_PARK_FLAT", "Not built: the slope here is {PCT}, at least {MIN} needed" },
+                { "SkiResort.Trail.NOTICE_REFUSE_PARK_STEEP", "Not built: the slope here is {PCT}, at most {MAX} allowed" },
+                { "SkiResort.Trail.NOTICE_REFUSE_PARK_PIPE_BEND", "Not built: the trail turns {DEG} here, at most {MAXDEG}" },
+                { "SkiResort.Trail.NOTICE_REFUSE_PARK_PIPE_UNEVEN", "Not built: the ground varies {D} across, at most {MAXD}" },
                 { "SkiResort.Trail.NOTICE_REFUSE_PARK_PIPE_GUNS", "Not built: a halfpipe needs snow guns on this trail" },
                 { "SkiResort.Trail.NOTICE_REFUSE_PARK_STATION", "Not built: too close to a lift station" },
                 { "SkiResort.Trail.NOTICE_REFUSE_PARK_LIFT_LINE", "Not built: too close to a lift line" },
+                { "SkiResort.Trail.NOTICE_REFUSE_PARK_PIPE_DEEP", "Not built: on this {PCT} slope the bed needs {DEPTH} of cut or fill, at most {MAXDEPTH}" },
+                { "SkiResort.Trail.NOTICE_REFUSE_PARK_PIPE_WATER", "Not built: the earthworks reach water" },
+                { "SkiResort.Trail.NOTICE_REFUSE_PARK_PIPE_BUILDING", "Not built: the earthworks reach a building" },
+                { "SkiResort.Trail.NOTICE_REFUSE_PARK_PIPE_GROUND", "Not built: the ground here cannot be shaped" },
+                { "SkiResort.Trail.NOTICE_REFUSE_PARK_PIPE_TRAIL", "Not built: the earthworks reach another trail" },
+                // {MONEY} the earth cost (in the feature fee), {VOL} the cut plus fill, {DEPTH} the deepest cut or fill
+                { "SkiResort.Trail.PARK_EARTH", "Earthworks {MONEY}: {VOL} moved, up to {DEPTH} deep. The ground stays if the halfpipe goes" },
                 { "SkiResort.Trail.NOTICE_REFUSE_PARK_AUTO_NONE", "Nothing built: no more features fit on this trail" },
 
                 // --- Display units ----------------------------------------------------------------------------

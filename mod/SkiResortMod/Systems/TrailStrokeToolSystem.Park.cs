@@ -21,6 +21,8 @@ namespace SkiResortMod.Systems
         {
             public ParkItem Cand;
             public ParkRefusal Refusal;
+            public ParkMeasure Measure;      // what the check measured (the readout's numbers, ParkLog)
+            public TrailSystem.PipeEarthPlan Earth;   // a halfpipe's planned bed (TrailStrokeToolSystem.PipeEarth.cs), null for none
             public int Price;
             public bool CanPay, HasCursor;
             public float2[] Box;
@@ -125,7 +127,7 @@ namespace SkiResortMod.Systems
                     Kind = spec.Kind, Size = spec.Size, AtM = take, LateralM = alt ? lat : 0f, Flags = alt ? TerrainParkRules.FeatureFlagLateral : 0,
                     Paid = spec.Price, Index = -1,
                 };
-                live.Refusal = TrailSystem.CheckPark(c, live.Cand, -1);
+                live.Refusal = TrailSystem.CheckPark(c, live.Cand, -1, out live.Measure);
                 live.Price = spec.Price;
                 live.CanPay = TrailRules.CanPay(m_Trails.CityMoney, spec.Price);
                 TerrainParkRules.Frame(c.Shape, c.Arc, live.Cand.AtM, live.Cand.LateralM, spec.LengthM, out float2 o, out float2 axis);
@@ -143,12 +145,17 @@ namespace SkiResortMod.Systems
                     }
                 }
             }
+            ParkEarthHover(c, live, spec);
             ParkCurrent = live;
+            ParkLogHover(c, live, spec);
 
             if (pressed && live.HasCursor && live.HoverFeature < 0)   // a click on a feature places nothing (right click removes it)
             {
                 if (live.Refusal != ParkRefusal.None)
+                {
+                    ParkLogClick(c, live, spec);
                     m_Trails.ToolNotice("REFUSE_PARK_" + TerrainParkRules.RefusalKey(live.Refusal));
+                }
                 else if (!live.CanPay)
                     m_Trails.ToolNotice("REFUSE_MONEY");
                 else
@@ -198,6 +205,7 @@ namespace SkiResortMod.Systems
             }
             if (live == null || !live.HasCursor || live.Box == null || live.HoverFeature >= 0)
                 return;
+            DrawParkEarth(buffer, ref hd, live);
             bool ok = live.Refusal == ParkRefusal.None && live.CanPay;
             DrawBox(buffer, ref hd, live.Box, ok ? new UnityEngine.Color(0.3f, 0.95f, 0.4f, 0.95f) : new UnityEngine.Color(1f, 0.3f, 0.25f, 0.95f), 1.4f);
         }
