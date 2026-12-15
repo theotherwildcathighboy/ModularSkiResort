@@ -306,6 +306,13 @@ namespace ResortBatch
             C(!R.InLiftHours(8.99, false) && R.InLiftHours(9.0, false) && R.InLiftHours(16.49, false) && !R.InLiftHours(16.5, false), W,
               "the lift hours are 09:00 to 16:30");
             C(R.InLiftHours(20.0, true) && !R.InLiftHours(21.0, true), W, "an open night run keeps them until 21:00");
+            C(R.StormEvent(true, false, true) && !R.StormEvent(false, false, true) && !R.StormEvent(false, true, true), W,
+              "r230: a storm hold (\"closed: storm\") only in lift hours, never at 01:00");
+            C(R.StormEvent(true, true, false) && !R.StormEvent(true, false, false) && !R.StormEvent(false, true, false), W,
+              "r230: \"open again\" only in lift hours and only after a closed was recorded that day");
+            C(R.TrailHazardEvent(true, true, false) && !R.TrailHazardEvent(false, true, false) && R.TrailHazardEvent(true, false, true)
+              && !R.TrailHazardEvent(true, false, false) && !R.TrailHazardEvent(false, false, true), W,
+              "r230: a danger closure / reopening of a trail only in lift hours, a reopening only after its closure today");
             C(R.ThinEvent(true, true) && !R.ThinEvent(true, false) && !R.ThinEvent(false, true), W,
               "r144: \"closed: thin snow\" only in lift hours of the open season (no July line for a summit cat track)");
             C(!R.InLiftHours(7.0, false), W, "r144: the patrol's morning check (07:00, TrailSnowRules.MorningCheckHour) is before the lift hours: a cat track closed there is no event");

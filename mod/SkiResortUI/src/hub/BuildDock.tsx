@@ -204,6 +204,7 @@ function parkCells(draw: DrawRun, t: Translate): DockCell[] {
  *  sends only the kinds it can place (signTool.kinds). */
 function signCells(s: SignToolState, t: Translate): DockCell[] {
   const marker = (id: string): boolean => SIGN_KIND_ART[id]?.mask === false;
+  const costOf = (id: string): number => { const k = (s.kinds ?? []).indexOf(id); return k >= 0 ? s.costs?.[k] ?? -1 : -1; };   // what the object tool charges for one
   const row = (key: string, label: string, ids: readonly string[]): DockCell | null => ids.length === 0 ? null : {
     key, label, wide: true,
     control: (
@@ -212,7 +213,7 @@ function signCells(s: SignToolState, t: Translate): DockCell[] {
           const on = s.active === id;
           const art = SIGN_KIND_ART[id];
           return (
-            <Tip key={id} tip={t(signKindEntry(id))}>
+            <Tip key={id} tip={<LocText entry={HUB_FMT.buildLineCost} args={{ NAME: t(signKindEntry(id)), COST: numArg(costOf(id), Unit.Money) }} />}>
               <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.dockGlyphButton, on && styles.dockGlyphButtonOn, i > 0 && styles.dockChipNext) }}
                 selected={on} onSelect={() => { if (!on) hubTriggers.placeSign(id); }}>
                 {!art ? t(signKindEntry(id))

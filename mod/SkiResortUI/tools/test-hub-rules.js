@@ -1616,18 +1616,21 @@ function run(srcDir) {
     eq("T40.1 color literals and legacy variables below the token block", [end > 0, scss.includes(":global(.legacy-interface) .tipLines {"), literals, legacy], [true, true, [], []]);
   }
 
-  // T283 (1.0.4) the pager names the next page: its first row when titled, else the titled row it continues, else its first titled row.
-  eq("T283.1 nextPageTitleRow: first row titled / continues a section / title later on the page / last page / no title",
+  // T283 (1.0.4) the pager names the next page: its first row when titled, else its first titled row, else -1. Never a part whose title is on the shown page.
+  eq("T283.1 nextPageTitleRow: first row titled / continued part is not named / title later on the page / last page / no title",
     [R.nextPageTitleRow([0, 0, 1, 1, 2], [true, false, true, false, false], 0), R.nextPageTitleRow([0, 0, 1, 1, 2], [true, false, true, false, false], 1),
       R.nextPageTitleRow([0, 0, 1, 1], [false, false, false, true], 0), R.nextPageTitleRow([0, 0, 1, 1, 2], [true, false, true, false, false], 2),
       R.nextPageTitleRow([0, 1], [false, false], 0)],
-    [2, 2, 3, -1, -1]);
+    [2, -1, 3, -1, -1]);
+  eq("T283.3 nextPageTitleRow: the continued part's title is on the shown page -> the next page's first title, else -1",
+    [R.nextPageTitleRow([0, 0, 1, 1, 1], [true, false, false, true, false], 0), R.nextPageTitleRow([0, 0, 1, 1, 1], [true, false, false, false, false], 0)],
+    [3, -1]);
   // Owner review (2026-11-21): the parts have fixed names (PagePart markers); a page that starts with a divider is named by its next row.
   eq("T283.2 nextPageTitleRow: a leading divider is skipped / not past the page / without skip",
     [R.nextPageTitleRow([0, 0, 1, 1, 1], [true, false, false, true, false], 0, [false, false, true, false, false]),
       R.nextPageTitleRow([0, 1], [true, false], 0, [false, true]),
       R.nextPageTitleRow([0, 0, 1, 1, 1], [true, false, false, true, false], 0)],
-    [3, 0, 0]);
+    [3, -1, 3]);
 
   // T46 the control scale (T202, DECISIONS 668, docs/DESIGN-SYSTEM.md section 2.1): every class a hub <Button> carries either declares a
   // height that stands in CONTROL_HEIGHT with exactly that value, or is a modifier / inherits its height (NO_OWN_HEIGHT). A text button is
@@ -2388,12 +2391,13 @@ function run(srcDir) {
         words(R.toolKeyHints("liftLine", K, { liftStep: "PickTop" })), words(R.toolKeyHints("liftLine", K, { liftStep: "Edit" })), R.toolKeyHints("vanilla", K), R.toolKeyHints(null, K)],
       [["LMB point", "RMB back", "Enter grade", "Ctrl+Shift+J skiWay"], ["LMB delete", "RMB back"], ["LMB apply", "Ctrl+Shift+N density", "Ctrl+Shift+M target"],
         ["LMB corner", "Enter scan", "RMB back"], ["LMB station", "Esc back"], ["LMB tower", "RMB towerOff", "Enter build", "Esc back"], [], []]);
+    eq("T246.17b key hints: signs place / rotate / back", words(R.toolKeyHints("signs", K)), ["LMB place", "RMB rotate", "Esc back"]);
     const UNBOUND = { build: "", catDelete: "", skiWay: "", gladeDensity: "", gladeTarget: "" };
     eq("T246.18 key hints: an unbound action has no hint (never a default)", [words(R.toolKeyHints("trees", UNBOUND)), words(R.toolKeyHints("catTrack", UNBOUND)),
       R.KEY_HINTS_MAX], [["LMB apply"], ["LMB point", "RMB back"], 4]);
     // every hint word has its hubText entry (one word after its key cap)
     const allWords = new Set();
-    for (const tool of ["trail", "bowl", "park", "catTrack", "trees", "planner", "liftLine"]) for (const o of [{}, { parkPicking: true }, { catDelete: true }, { liftStep: "Edit" }])
+    for (const tool of ["trail", "bowl", "park", "catTrack", "trees", "planner", "liftLine", "signs"]) for (const o of [{}, { parkPicking: true }, { catDelete: true }, { liftStep: "Edit" }])
       for (const h of R.toolKeyHints(tool, K, o)) allWords.add(h.word);
     const kwSrc = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
     eq("T246.19 every key hint word is a KEY_WORD entry", [...allWords].filter((w) => !kwSrc.includes(`  ${w}: ["SkiResort.Hub.KEY_WORD[`)), []);

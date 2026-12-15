@@ -415,6 +415,10 @@ namespace SkiResortMod.Systems
                     return;
                 }
                 long subject = KeyOf(trail);
+                m_SkiDays.TryNightRunOpen(sign, out bool night);
+                if (!SkiResortDayRules.TrailHazardEvent(SkiResortDayRules.InLiftHours(SkiResortDayRules.HourOf(m_Time.normalizedTime), night), closing,
+                                                        area.StoppedToday.Contains(subject)))
+                    return;   // a closure or reopening outside the lift hours changes nothing a player sees
                 if (closing)
                 {
                     AddEvent(sign, area, SkiDayEventKind.HazardClosed, MinuteNow, subject);
@@ -456,6 +460,19 @@ namespace SkiResortMod.Systems
                     return;
                 }
                 long key = KeyOf(subject);
+                if (kind == SkiDayEventKind.StormStop || kind == SkiDayEventKind.StormOver)
+                {
+                    // storm holds only in the lift hours (the lift is held at the opening minute by WatchLifts); an open again only after its closed
+                    m_SkiDays.TryNightRunOpen(sign, out bool night);
+                    bool held = kind == SkiDayEventKind.StormStop;
+                    if (!SkiResortDayRules.StormEvent(SkiResortDayRules.InLiftHours(SkiResortDayRules.HourOf(m_Time.normalizedTime), night),
+                                                      area.StoppedToday.Contains(key), held))
+                        return;
+                    if (held)
+                        area.StoppedToday.Add(key);
+                    else
+                        area.StoppedToday.Remove(key);
+                }
                 AddEvent(sign, area, kind, MinuteNow, key, count, 0, KeyOf(slide), cutOff ? 1 : 0);
                 if (kind == SkiDayEventKind.Avalanche)
                     area.StoppedToday.Add(key);
@@ -818,6 +835,17 @@ namespace SkiResortMod.Systems
                     else if (area.StoppedToday.Remove(subject))
                         AddEvent(v.Sign, area, SkiDayEventKind.PowerBack, at, subject);
                 }
+                // A lift the storm still holds when the lifts open gets one "closed: storm" at that minute (a hold at night was not recorded)
+                if (v.Complete && SkiHazardSystem.StormHeld(v.Base))
+                {
+                    long held = KeyOf(v.Base);
+                    m_SkiDays.TryNightRunOpen(v.Sign, out bool nightHold);
+                    if (!area.StoppedToday.Contains(held) && SkiResortDayRules.StormEvent(SkiResortDayRules.InLiftHours(hour, nightHold), false, true))
+                    {
+                        AddEvent(v.Sign, area, SkiDayEventKind.StormStop, minute, held);
+                        area.StoppedToday.Add(held);
+                    }
+                }
                 m_LiftWatch[key] = w;
                 m_SeenStations.Add(v.Base);
             }
@@ -962,6 +990,7 @@ namespace SkiResortMod.Systems
                 if (!m_Areas.TryGetValue(sign, out SkiDayArea area))
                     continue;
                 SkiHazardSystem.Current.AreaHub(sign, out int danger, out _);
+                danger = AvalancheRules.DisplayLevel(danger, area.NewSnowCm);   // the same word the hub shows
                 m_SkiDays.TryNightRunOpen(sign, out bool nightRun);
                 int was = area.DangerSeen;
                 if (SkiResortDayRules.DangerStep(ref area.DangerSeen, ref area.DangerPending, ref area.DangerPendingSince, danger,

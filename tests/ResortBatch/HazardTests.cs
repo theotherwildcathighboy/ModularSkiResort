@@ -63,6 +63,7 @@ namespace ResortBatch
             CorwenFieldYear();
             CorwenMeasuredYear();
             ExpertsHold();
+            DisplayFloor();
             Perf();
             Coverage();
             HazardsOff();
@@ -592,6 +593,23 @@ namespace ResortBatch
                 }
             }
             Check(worstC <= 2 && worstH <= 1, "AV-16", $"the hold stays rare: at most {worstC} held day(s) and {worstH} all-day closure(s) a season (want <= 2 and <= 1)");
+        }
+
+        /// <summary>The displayed area word is at least Considerable / High / Extreme at 30 / 60 / 100 cm of settled new snow.</summary>
+        private static void DisplayFloor()
+        {
+            const string W = "AV-17";
+            Check(AvalancheRules.DisplayLevel(0, 29) == 0 && AvalancheRules.DisplayLevel(0, 30) == (int)DangerLevel.Considerable
+                  && AvalancheRules.DisplayLevel(0, 59) == (int)DangerLevel.Considerable && AvalancheRules.DisplayLevel(0, 60) == (int)DangerLevel.High
+                  && AvalancheRules.DisplayLevel(1, 99) == (int)DangerLevel.High && AvalancheRules.DisplayLevel(0, 100) == (int)DangerLevel.Extreme, W,
+                "the floor steps at 30 / 60 / 100 cm");
+            Check(AvalancheRules.DisplayLevel(4, 40) == 4 && AvalancheRules.DisplayLevel(3, 30) == 3, W, "the floor never lowers the model's word");
+            Check(AvalancheRules.DisplayLevel(-1, 160) == -1 && AvalancheRules.DisplayLevel(2, -1) == 2 && AvalancheRules.DisplayLevel(1, 0) == 1, W,
+                "no avalanche terrain (-1) stays unread; an unmeasured snow report changes nothing");
+            Check(AvalancheRules.PickTestTrail(new[] { 0.4f, 0.9f, 0.9f, 1.0f }, new[] { true, true, true, false }) == 1
+                  && AvalancheRules.PickTestTrail(new[] { 0.4f, 0f }, new[] { false, true }) == -1
+                  && AvalancheRules.PickTestTrail(new float[0], new bool[0]) == -1, W,
+                "the developer button's trail: the steepest eligible one, the first of equals, none when nothing is open with a start zone");
         }
 
         /// <summary>Report only: the rules' share of one hourly pass (Weather + Danger + Step) over 200 trails on this host. The game's

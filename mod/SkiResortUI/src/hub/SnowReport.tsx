@@ -61,17 +61,18 @@ export function SnowStake({ depthCm, newCm }: { depthCm: number; newCm: number }
   );
 }
 
-/** The board and the stake beside it (the stake left of the rows: it stands for the mountain, the rows have Summit | Base columns). */
+/** The board and the stake beside it (the stake left of the rows: it stands for the mountain, the rows have Summit | Base columns).
+ *  One element: the pager pages slot children, so the notes must not become a row of their own and strand on the next page. */
 export function SnowReportBoard({ report: r }: { report: SnowReport }): JSX.Element {
   if (!r.known) return <SnowReportRows report={r} />;
   return (
-    <>
+    <div>
       <div className={styles.snowBoard}>
         <SnowStake depthCm={r.summitDepthCm} newCm={r.summitNew24Cm} />
         <div className={styles.snowBoardRows}><SnowReportRows report={r} notes={false} /></div>
       </div>
       <SnowReportNotes report={r} />
-    </>
+    </div>
   );
 }
 

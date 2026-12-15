@@ -2924,6 +2924,7 @@ namespace SkiResortMod.Systems
                 live.TopTempKnown = !float.IsNaN(topTemp);
                 live.TopTempC = live.TopTempKnown ? topTemp : 0f;
                 live.Snow = m_SnowReport.GetReport(sign);
+                live.DangerLevel = AvalancheRules.DisplayLevel(live.DangerLevel, live.Snow.Known ? live.Snow.SummitNew24Cm : -1);   // the word follows the report (display only)
                 live.SeasonHint = (int)HubRules.Season(gating, row.Runs, live.Summer ? 0 : live.RunsOpen + live.RunsPartly, work.AnyGunRun,
                     gunsLive, injectionOn && work.AnyGunOn, live.TopTempKnown, topTemp, freezing, margin, m_OffSeason.IsOffSeason(sign));
 
