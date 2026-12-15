@@ -1,7 +1,6 @@
 /*
  * src/hub/SnowReport.tsx - the ski area snow report: the board with its snow stake (SnowReportBoard), shown by the Welcome Sign card beside the
- * game's selected-info panel (always mounted at the "Game" hook, reads only snowCard$ and displayUnits$) and the hub's Today page; the status
- * tooltip's lines.
+ * game's selected-info panel (always mounted at the "Game" hook, reads only snowCard$ and displayUnits$) and the hub's Today page.
  * Base and summit are the lowest and highest run node. Depth is the snow map there. New snow and season snowfall come from the climate
  * (C# SkiSnowReportSystem, nothing saved). Units: Options > Weather (cm / in, °C / °F), elevations Options > Lengths. A section inside
  * the game's panel would need moduleRegistry.extend and an internal game-ui path, which the gate bans. The card never takes a click.
@@ -12,12 +11,10 @@ import { Unit } from "cs2/l10n";
 import { snowCard$ } from "../bindings";
 import type { SnowReport } from "../bindings";
 import { useT } from "../l10n";
-import type { Translate } from "../l10n";
 import styles from "./hub.module.scss";
 import { snowStake } from "./hubRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { LocText, cx, depthValue, numArg, useUnits } from "./parts";
-import type { TipLine } from "./parts";
 
 /** A depth or a snowfall in whole cm as one text node, cm or in. Unknown (negative) gives "–". */
 function snowArg(cm: number, inches: boolean): JSX.Element | string {
@@ -25,39 +22,6 @@ function snowArg(cm: number, inches: boolean): JSX.Element | string {
   return inches
     ? <LocText entry={HUB_FMT.snowDepthIn} args={{ DEPTH: numArg(depthValue(cm, true), Unit.Integer) }} />
     : <LocText entry={HUB_FMT.snowDepth} args={{ DEPTH: numArg(cm, Unit.Integer) }} />;
-}
-
-/** "{SUMMIT} summit, {BASE} base" for one quantity. */
-function pairText(summitCm: number, baseCm: number, inches: boolean): JSX.Element {
-  return <LocText entry={HUB_FMT.snowReportPair} args={{ SUMMIT: snowArg(summitCm, inches), BASE: snowArg(baseCm, inches) }} />;
-}
-
-/** One elevation's head line value: the depth and the temperature, or the temperature alone while the depth is not measured. */
-function atText(r: SnowReport, summit: boolean, inches: boolean): JSX.Element | string {
-  const cm = summit ? r.summitDepthCm : r.baseDepthCm;
-  const TEMP = r.tempKnown ? numArg(summit ? r.summitTempC : r.baseTempC, Unit.Temperature, false, false) : "–";
-  return cm >= 0
-    ? <LocText entry={HUB_FMT.snowReportAt} args={{ DEPTH: snowArg(cm, inches), TEMP }} />
-    : <LocText entry={HUB_FMT.snowReportAtNoDepth} args={{ TEMP }} />;
-}
-
-function headLabel(r: SnowReport, summit: boolean): JSX.Element {
-  const ELEV = numArg(summit ? r.summitM : r.baseM, Unit.Height, false, false);
-  return summit
-    ? <LocText entry={HUB_FMT.snowReportSummit} args={{ ELEV }} />
-    : <LocText entry={HUB_FMT.snowReportBase} args={{ ELEV }} />;
-}
-
-/** The status tooltip's snow report lines (StatusBlock statusTip). None without a run outline. */
-export function snowReportTipLines(r: SnowReport | undefined, t: Translate, inches: boolean): TipLine[] {
-  if (!r || !r.known) return [];
-  return [
-    t(HUB_LOC.snowReportTitle),
-    { label: headLabel(r, true), value: atText(r, true, inches) },
-    { label: headLabel(r, false), value: atText(r, false, inches) },
-    r.summitNew24Cm >= 0 && { label: t(HUB_LOC.snowReportNew24), value: pairText(r.summitNew24Cm, r.baseNew24Cm, inches) },
-    r.summitSeasonCm >= 0 && { label: t(HUB_LOC.snowReportSeason), value: pairText(r.summitSeasonCm, r.baseSeasonCm, inches) },
-  ];
 }
 
 /** One board row: a label, then the summit and base values in two fixed-width columns (Gameface has no grid: fixed boxes). */

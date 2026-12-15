@@ -131,12 +131,14 @@
   function clippedText(where, out) {
     const p = panel();
     if (!p) return;
-    const right = p.getBoundingClientRect().right;
+    const pr = p.getBoundingClientRect(), right = pr.right, left = pr.left;
     for (const e of qa("*", p)) {
       const text = (e.textContent || "").trim();
       if (!text || e.children.length > 0) continue;
       const cut = getComputedStyle(e).overflowX !== "visible" && e.scrollWidth > e.clientWidth + 1;
-      const past = e.getBoundingClientRect().right > right + 1;
+      const r = e.getBoundingClientRect();
+      // a label can leave the panel on either side (the Today stake's "120" at text scale 1.5 stood 3 px past the left edge); a box with no size is not drawn
+      const past = r.right > right + 1 || (r.width > 0 && r.height > 0 && r.left < left - 1);
       if (!cut && !past) continue;
       // The nearest classed ancestor clips an unclassed leaf (the <span> that a LocalizedString renders). So that class decides
       // whether the cut is allowed (a player name in a placeholder sentence, 2026-11-02).

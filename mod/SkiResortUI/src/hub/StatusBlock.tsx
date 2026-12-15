@@ -30,7 +30,6 @@ import { HUB_FMT, HUB_LOC, LODGE_BUILDING, SEASON_HINT_TEXT, SEASON_TIP_TEXT, ST
 import { Glyph, LocText, NotifIcon, Tip, TipLines, cx, depthValue, numArg, useTwelveHour, useUnits } from "./parts";
 import { clockText } from "./trailMapRules";
 import { IconText } from "./iconText";
-import { snowReportTipLines } from "./SnowReport";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
 import styles from "./hub.module.scss";
 
@@ -117,8 +116,6 @@ function statusTip(row: ResortRow | null, live: ResortLive | null, city: CitySta
         // The powder now (0-100, -1 unknown, 0 none: no line)
         live.skiDaysPowderPct > 0 && <LocText key="p" entry={HUB_FMT.statusTipPowder} args={{ PCT: numArg(live.skiDaysPowderPct, Unit.Percentage) }} />,
         city.snowVisualsOff && t(HUB_LOC.statusTipVisuals),
-        // The snow report, last (the Welcome Sign card shows the same).
-        ...snowReportTipLines(live.snowReport, t, inches),
       ]}
     />
   );

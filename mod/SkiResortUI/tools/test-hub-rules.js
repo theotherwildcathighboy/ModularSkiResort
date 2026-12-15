@@ -3355,6 +3355,17 @@ function run(srcDir) {
         [rd("HubPanel.tsx").includes('(view === "runs" || view === "lifts") && styles.bodyScrolls'), /\.bodyScrolls \{\s*padding-right: 8rem;/.test(scss), /\.listAll \{\s*padding-right: 0rem;/.test(scss),
           rd("RunList.tsx").includes("value={<div className={styles.infoValueName}>{liftName}</div>} tip={liftName}")],
         [true, true, true, true]);
+      eq("T-r214.1 a trail row with a loose end carries the caution Warning mark and names the host trail in its tooltip (RunsView passes both joins by name)",
+        [rd("RunList.tsx").includes('(p.joinTop !== null || p.joinBottom !== null) && <Glyph src="Media/Glyphs/Warning.svg" className={cx(styles.rowLooseMark, styles.glyphWarnTone)} />'),
+          rd("RunList.tsx").includes("HUB_FMT.trailJoinEndTop") && rd("RunList.tsx").includes("HUB_FMT.trailJoinEndBottom"),
+          rd("RunsView.tsx").includes("joinTop={joinName(row.joinTop)}") && rd("RunsView.tsx").includes("joinBottom={joinName(row.joinBottom)}"), /\.rowLooseMark \{/.test(scss)],
+        [true, true, true, true]);
+      eq("T-r214.2 the status tooltip holds the band's own facts only: the snow report lives on Today and the sign card",
+        [rd("StatusBlock.tsx").includes("snowReportTipLines"), rd("SnowReport.tsx").includes("snowReportTipLines"), rd("StatusBlock.tsx").includes("live.snowReport")],
+        [false, false, false]);
+      eq("T-r214.3 the stake's room and the lift name's room grow with the text scale",
+        [/\.stake \{[^}]*width: calc\(46rem \+ 46rem \* var\(--fontScaleChange\)\)/.test(scss), /\.infoValueName \{\s*max-width: calc\(170rem \+ 230rem \* var\(--fontScaleChange\)\)/.test(scss)],
+        [true, true]);
       eq("T-r201.5 the picked run has a title row (marker, name in the title size, Edit); Close trail is the check box's label; the Events part breaks to page 2 past 3 events",
         [rd("RunPropControls.tsx").includes("function DetailTitle("), /\.quickLineRow \{[^}]*font-size: var\(--fontSizeM\)/.test(scss), /\.quickLineText \{[^}]*font-weight: bold/.test(scss),
           rd("RunPropControls.tsx").includes("label={t(HUB_LOC.trailClose)}"), rd("TodayCard.tsx").includes("events.rows.length > SKI_DAY_EVENTS_FIRST_PAGE && <div className={styles.pageBreak} />")],

@@ -39,7 +39,7 @@
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
 *            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass)
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126 | --list=r133 | --list=r141 | --list=r143 | --list=r146 | --list=r210]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126 | --list=r133 | --list=r141 | --list=r143 | --list=r146 | --list=r210 | --list=r214]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -1446,6 +1446,27 @@ const R210 = [];
   R210.push(["r210-07-band-ten-loose-tip-1080", 1080, { scenario: TEN, view: 0, hoverSel: '.h-panel [class*="sr-problemSlotRow_"]', hoverIdx: 0 }]);
 }
 
+// The Trails list marks trails with a loose end, the status tooltip without the snow report, the stake labels and a long lift name at text
+// scale 1 / 1.25 / 1.5. `--list=r214` picks this list.
+const R214 = [];
+{
+  const TEN = "Ash Flat, no tool on (runs, lifts, problems), ten loose trail ends";
+  const LONG = "Ash Flat, no tool on (runs, lifts, problems), long lift name";
+  const STAKE = "Ash Flat (runs, lifts, problems), today stake 150 in";
+  const card = "Ash Flat, snow report card, stake 150 in";
+  for (const fs of [1, 1.25, 1.5]) {
+    const t = `fs${String(fs).replace(".", "")}`;
+    R214.push(
+      [`r214-01-trails-loose-marks-1080-${t}`, 1080, { scenario: TEN, view: 1, fs }],
+      [`r214-02-trail-row-tip-1080-${t}`, 1080, { scenario: TEN, view: 1, hover: "Trail 2", fs }],
+      [`r214-03-status-tip-1080-${t}`, 1080, { scenario: ASH, view: 0, hover: "Limited", fs }],
+      [`r214-04-stake-labels-1080-${t}`, 1080, { scenario: card, whole: 1, fs }],
+      [`r214-05-today-board-1080-${t}`, 1080, { scenario: STAKE, view: 0, tab: "trails", today: 1, page: 3, fs }],
+      [`r214-06-trail-detail-long-lift-1080-${t}`, 1080, { scenario: LONG, view: 1, clickRun: "1 Ash Flat Meadow", fs }],
+    );
+  }
+}
+
 // Hub shots: the picked trail's title, the night line and Close trail, the status line at 1.25, the Events page. `--list=r201` picks this
 // list; `--base=<harness url>` runs it against another build (the "before" set: a server on the parent build).
 const R201 = [];
@@ -1782,6 +1803,7 @@ async function main() {
     browsers.push(await startBrowser());
     const b = browsers[0];
     // r33: its own line, so the long list chain below stays as it was (a sibling round adds its list there)
+    if (shotsArg && process.argv.includes("--list=r214")) { await shots(b, base, path.resolve(shotsArg), R214); return 0; }
     if (shotsArg && process.argv.includes("--list=joins")) { await shots(b, base, path.resolve(shotsArg), JOINS); return 0; }
     if (shotsArg && process.argv.includes("--list=r201")) { await shots(b, arg("base") || base, path.resolve(shotsArg), R201); return 0; }
     if (shotsArg && process.argv.includes("--list=r34")) { await shots(b, base, path.resolve(shotsArg), R34); return 0; }
