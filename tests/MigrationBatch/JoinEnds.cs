@@ -1,6 +1,7 @@
 // The conversion joins a planned trail's loose end onto a trail its corridor touches (TrailConvertRules.JoinLooseEnds,
 // TrailEditRules.JoinLooseEnd). Cases MB-JE1..MB-JE4: the rule on synthetic plans, then the Corwen 1.0.5 save; MB-JE4: after the
-// conversion the hub's Connect button (TrailJoinRules.LooseEnds, one rule with it) finds nothing left to join.
+// conversion the hub's Connect button (TrailJoinRules.LooseEnds, one rule with it) finds nothing left to join. MB-JE5: the same trails with
+// both ends pulled back (every end loose): LooseEnds with the box skip equals the full scan bit for bit, and costs less.
 
 using System;
 using System.Collections.Generic;
@@ -155,6 +156,43 @@ namespace MigrationBatch
             foreach (LooseJoin l in left)
                 Console.WriteLine($"    left: trail {l.Trail} (group {groups[l.Trail]}) {(l.AtStart ? "top" : "bottom")} -> trail {l.Host} {l.Snap.DistanceM:F1} m");
             Check(left.Count == 0, "MB-JE4", $"after the conversion no joinable loose end is left ({left.Count} of {shapes.Count} trails' ends)");
+
+            // MB-JE5: both ends of every trail pulled back 4 points (about 40 m): ends loose, most within a corridor's reach of another trail
+            var pulled = new List<TrailShape>();
+            foreach (TrailShape t in shapes)
+            {
+                int cut = t.Count > 12 ? 4 : 0;
+                var p = new TrailShape(t.Count - 2 * cut);
+                Array.Copy(t.Pos, cut, p.Pos, 0, p.Count);
+                Array.Copy(t.Width, cut, p.Width, 0, p.Count);
+                Array.Copy(t.Flags, cut, p.Flags, 0, p.Count);
+                pulled.Add(p);
+            }
+            var none = new List<float2>();
+            List<LooseJoin> fast = TrailJoinRules.LooseEnds(pulled, kinds, groups, none, none);
+            List<LooseJoin> full = TrailJoinRules.LooseEnds(pulled, kinds, groups, none, none, prune: false);
+            double fastMs = double.MaxValue, fullMs = double.MaxValue;
+            for (int rep = 0; rep < 5; rep++)
+            {
+                var t0 = System.Diagnostics.Stopwatch.StartNew();
+                TrailJoinRules.LooseEnds(pulled, kinds, groups, none, none);
+                fastMs = Math.Min(fastMs, t0.Elapsed.TotalMilliseconds);
+                t0.Restart();
+                TrailJoinRules.LooseEnds(pulled, kinds, groups, none, none, prune: false);
+                fullMs = Math.Min(fullMs, t0.Elapsed.TotalMilliseconds);
+            }
+            bool same = fast.Count == full.Count;
+            for (int i = 0; same && i < fast.Count; i++)
+            {
+                LooseJoin a = fast[i], b = full[i];
+                same = a.Trail == b.Trail && a.AtStart == b.AtStart && a.Host == b.Host && a.Snap.Kind == b.Snap.Kind && a.Snap.Pos.Equals(b.Snap.Pos) &&
+                       a.Snap.DistanceM.Equals(b.Snap.DistanceM) && a.Snap.AtM.Equals(b.Snap.AtM) && a.Shape.Count == b.Shape.Count &&
+                       a.Shape.Pos.SequenceEqual(b.Shape.Pos) && a.Shape.Width.SequenceEqual(b.Shape.Width) && a.Shape.Flags.SequenceEqual(b.Shape.Flags);
+            }
+            Console.WriteLine($"  MB-JE5 corwen-1.0.5 ends pulled back: {fast.Count} loose end(s) joinable; LooseEnds {fastMs:F2} ms with the box skip, " +
+                              $"{fullMs:F2} ms scanning every trail (best of 5)");
+            Check(same && fast.Count > 0, "MB-JE5", $"the box skip equals the full scan ({fast.Count} vs {full.Count} joins, every field alike: {same})");
+            Check(fastMs <= fullMs, "MB-JE5", $"the box skip costs no more than the full scan ({fastMs:F2} vs {fullMs:F2} ms)");
         }
     }
 }

@@ -30,23 +30,25 @@ namespace SkiResortMod.Systems
         public static bool Hosts(byte kind) => kind != TrailRules.TrailBowl;
 
         /// <summary>Is an end held (not loose)? Within HoldM of any trail in <paramref name="trails"/> but <paramref name="self"/>, or
-        /// within SnapLiftM of a lift station of its role (<paramref name="liftTops"/> for a start, <paramref name="liftBottoms"/> for an end).</summary>
+        /// within SnapLiftM of a lift station of its role (<paramref name="liftTops"/> for a start, <paramref name="liftBottoms"/> for an end).
+        /// <paramref name="boxes"/>: TrailBox.Of(trails) or null (TrailEditRules.SnapToTrail).</summary>
         public static bool Held(float2 p, bool atStart, IReadOnlyList<float2> liftTops, IReadOnlyList<float2> liftBottoms,
-                                IReadOnlyList<TrailShape> trails, int self)
+                                IReadOnlyList<TrailShape> trails, int self, IReadOnlyList<TrailBox> boxes = null)
         {
             IReadOnlyList<float2> lifts = atStart ? liftTops : liftBottoms;
             int nl = lifts == null ? 0 : lifts.Count;
             for (int i = 0; i < nl; i++)
                 if (math.distance(p, lifts[i]) <= TrailEditRules.SnapLiftM)
                     return true;
-            return TrailEditRules.SnapToTrail(p, trails, self, true).Snapped;
+            return TrailEditRules.SnapToTrail(p, trails, self, true, -1f, boxes).Snapped;
         }
 
         /// <summary>The join of one loose end of <paramref name="s"/> onto <paramref name="hosts"/> (TrailEditRules.JoinLooseEnd), null when
-        /// nothing is in reach or the end already lies on a host. The caller checks Held first.</summary>
-        public static TrailShape JoinOnto(TrailShape s, bool atStart, IReadOnlyList<TrailShape> hosts, out SnapPoint snap)
+        /// nothing is in reach or the end already lies on a host. The caller checks Held first. <paramref name="boxes"/>: TrailBox.Of(hosts) or null.</summary>
+        public static TrailShape JoinOnto(TrailShape s, bool atStart, IReadOnlyList<TrailShape> hosts, out SnapPoint snap,
+                                          IReadOnlyList<TrailBox> boxes = null)
         {
-            TrailShape j = TrailEditRules.JoinLooseEnd(s, atStart, hosts, -1, out snap);
+            TrailShape j = TrailEditRules.JoinLooseEnd(s, atStart, hosts, -1, out snap, boxes);
             if (j == null || !snap.Snapped || snap.DistanceM <= TrailEditRules.HoldM)
                 return null;
             return j;
@@ -56,14 +58,16 @@ namespace SkiResortMod.Systems
         /// <paramref name="kinds"/>) that is loose (Held over the existing trails and the lift stations) and in reach of one of the new
         /// shapes (<paramref name="added"/>, the trail or the pending pieces) bends onto the nearest. A new bowl hosts nothing. Trails in
         /// order, one entry per trail: a trail whose two ends join gets one entry with both bends (Both; the bends are at most 45 % of the
-        /// trail each, so they never overlap).</summary>
+        /// trail each, so they never overlap). <paramref name="prune"/> false: every trail is scanned for every end (the reference the box
+        /// skip must equal, tests only).</summary>
         public static List<LooseJoin> JoinsOnto(IReadOnlyList<TrailShape> shapes, IReadOnlyList<byte> kinds, IReadOnlyList<TrailShape> added,
-                                                byte addedKind, IReadOnlyList<float2> liftTops, IReadOnlyList<float2> liftBottoms)
+                                                byte addedKind, IReadOnlyList<float2> liftTops, IReadOnlyList<float2> liftBottoms, bool prune = true)
         {
             var r = new List<LooseJoin>();
             int n = shapes == null ? 0 : shapes.Count;
             if (n == 0 || added == null || added.Count == 0 || !Hosts(addedKind))
                 return r;
+            List<TrailBox> boxes = prune ? TrailBox.Of(shapes) : null, addedBoxes = prune ? TrailBox.Of(added) : null;
             for (int i = 0; i < n; i++)
             {
                 TrailShape s = shapes[i];
@@ -71,10 +75,10 @@ namespace SkiResortMod.Systems
                     continue;
                 SnapPoint snapTop = default, snapBottom = default;
                 TrailShape top = null, both = null;
-                if (!Held(s.Pos[0], true, liftTops, liftBottoms, shapes, i))
-                    top = JoinOnto(s, true, added, out snapTop);
-                if (!Held(s.Pos[s.Count - 1], false, liftTops, liftBottoms, shapes, i))
-                    both = JoinOnto(top ?? s, false, added, out snapBottom);
+                if (!Held(s.Pos[0], true, liftTops, liftBottoms, shapes, i, boxes))
+                    top = JoinOnto(s, true, added, out snapTop, addedBoxes);
+                if (!Held(s.Pos[s.Count - 1], false, liftTops, liftBottoms, shapes, i, boxes))
+                    both = JoinOnto(top ?? s, false, added, out snapBottom, addedBoxes);
                 if (top != null)
                     r.Add(new LooseJoin { Trail = i, AtStart = true, Both = both != null, Host = snapTop.Target, Snap = snapTop, Shape = both ?? top });
                 else if (both != null)
@@ -84,38 +88,43 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Every loose end of the trails that a trail of another group could take (the hub's "Join loose end" and its band
-        /// row): LooseEndsOf for each trail. The host index is into <paramref name="shapes"/>.</summary>
+        /// row): LooseEndsOf for each trail. The host index is into <paramref name="shapes"/>. <paramref name="prune"/>: as in JoinsOnto.</summary>
         public static List<LooseJoin> LooseEnds(IReadOnlyList<TrailShape> shapes, IReadOnlyList<byte> kinds, IReadOnlyList<long> groups,
-                                                IReadOnlyList<float2> liftTops, IReadOnlyList<float2> liftBottoms)
+                                                IReadOnlyList<float2> liftTops, IReadOnlyList<float2> liftBottoms, bool prune = true)
         {
             var r = new List<LooseJoin>();
             int n = shapes == null ? 0 : shapes.Count;
             var hosts = new List<TrailShape>();
             var map = new List<int>();
+            List<TrailBox> boxes = prune ? TrailBox.Of(shapes) : null, hostBoxes = prune ? new List<TrailBox>(n) : null;
             for (int i = 0; i < n; i++)
-                LooseEndsOf(i, shapes, kinds, groups, liftTops, liftBottoms, hosts, map, r, false);
+                LooseEndsOf(i, shapes, kinds, groups, liftTops, liftBottoms, hosts, map, r, false, boxes, hostBoxes);
             return r;
         }
 
         /// <summary>The loose ends of trail <paramref name="i"/> added to <paramref name="into"/>: each end that is not Held (over all
         /// trails and the lift stations) and joins (JoinOnto) a trail of another group (<paramref name="groups"/>: one key per trail,
         /// equal keys = one old run's network) that may host. <paramref name="chain"/>: the end's join starts from the start's joined
-        /// shape (the hub applies both in one edit; the bends are at most 45 % of the trail each, so they never overlap). Returns how many.</summary>
+        /// shape (the hub applies both in one edit; the bends are at most 45 % of the trail each, so they never overlap). Returns how many.
+        /// <paramref name="boxes"/> (TrailBox.Of(shapes)) with <paramref name="hostBoxes"/> (a scratch list) skip the trails out of reach:
+        /// the same answer; null scans every trail.</summary>
         public static int LooseEndsOf(int i, IReadOnlyList<TrailShape> shapes, IReadOnlyList<byte> kinds, IReadOnlyList<long> groups,
                                       IReadOnlyList<float2> liftTops, IReadOnlyList<float2> liftBottoms, List<TrailShape> hosts, List<int> map,
-                                      List<LooseJoin> into, bool chain)
+                                      List<LooseJoin> into, bool chain, IReadOnlyList<TrailBox> boxes = null, List<TrailBox> hostBoxes = null)
         {
             TrailShape s = shapes[i];
             if (s == null || s.Count < 2 || !EndsMove(kinds[i]))
                 return 0;
-            HostsFor(i, shapes, kinds, groups, hosts, map);
+            if (boxes == null || boxes.Count != shapes.Count)
+                hostBoxes = null;
+            HostsFor(i, shapes, kinds, groups, hosts, map, boxes, hostBoxes);
             int found = 0;
             for (int e = 0; e < 2; e++)
             {
                 bool atStart = e == 0;
-                if (Held(atStart ? s.Pos[0] : s.Pos[s.Count - 1], atStart, liftTops, liftBottoms, shapes, i))
+                if (Held(atStart ? s.Pos[0] : s.Pos[s.Count - 1], atStart, liftTops, liftBottoms, shapes, i, hostBoxes != null ? boxes : null))
                     continue;
-                TrailShape j = JoinOnto(s, atStart, hosts, out SnapPoint snap);
+                TrailShape j = JoinOnto(s, atStart, hosts, out SnapPoint snap, hostBoxes);
                 if (j == null)
                     continue;
                 into.Add(new LooseJoin { Trail = i, AtStart = atStart, Host = map[snap.Target], Snap = snap, Shape = j });
@@ -137,12 +146,14 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The hosts of trail <paramref name="self"/>: every other trail that may host and is not of its group.</summary>
+        /// <summary>The hosts of trail <paramref name="self"/>: every other trail that may host and is not of its group (with their boxes
+        /// when <paramref name="hostBoxes"/> is given).</summary>
         private static void HostsFor(int self, IReadOnlyList<TrailShape> shapes, IReadOnlyList<byte> kinds, IReadOnlyList<long> groups,
-                                     List<TrailShape> hosts, List<int> map)
+                                     List<TrailShape> hosts, List<int> map, IReadOnlyList<TrailBox> boxes, List<TrailBox> hostBoxes)
         {
             hosts.Clear();
             map.Clear();
+            hostBoxes?.Clear();
             long g = groups != null && self < groups.Count ? groups[self] : self;
             for (int k = 0; k < shapes.Count; k++)
             {
@@ -152,6 +163,7 @@ namespace SkiResortMod.Systems
                     continue;
                 hosts.Add(shapes[k]);
                 map.Add(k);
+                hostBoxes?.Add(boxes[k]);
             }
         }
     }

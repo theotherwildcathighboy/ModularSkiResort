@@ -91,3 +91,9 @@ times the node's settle ratio now. That ratio is the depth row over the map's as
 (`NewShownCm`). It can read more than the depth row rose over the same 24 hours, because the old pack settles under the new snow. At the
 vanilla 12-day year, 24 game hours are a calendar month. The Corwen season sim (tests/ResortBatch SR-SIM) reads its storm day at 63 cm settled (181 cm fell).
 It peaks at 84 cm. At the end of February the map holds 4.15 m, the depth row 1.25 m and the season row 4.55 m (179 in).
+
+The two rows read the same number exactly when the window's snowfall reaches the map's as-fallen depth. Then every cm on the ground is
+new (the cap). Natural play gets there only on a first snow of the season. A test save gets there too when the bridge cleared its snow
+and forced hours filled it again. The 24-hour row reads the year table's own hours, sampled at load (climate overrides are not saved).
+Those hours fell more than the map holds. ResortBatch SR-STORM pins both cases. Such a storm reads equal rows. The same storm over an
+older pack reads 96 vs 175 cm.

@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using System.Threading.Tasks;
 using Colossal.Entities;
 using Colossal.Serialization.Entities;
 using Game;
@@ -867,6 +868,13 @@ namespace SkiResortMod.Systems
             m_WasDemanded = false;
             m_RebuildRequest = null;
             m_PendingWhy = null;
+            m_HeldWhy = null;
+            m_HeldRequested = false;
+            m_WarmStep = 0;
+            m_WarmLooseMs = m_WarmLinksMs = -1.0;
+            m_LinksWarmThisLoad = false;
+            m_WarmLinksTask = null;   // a worker of the last city finishes on its own graph; nothing reads it
+            m_WarmLinks = null;
             m_IndexBuilt = false;
             m_IndexBuildingCount = -1;
             m_Index.Clear();
@@ -940,7 +948,7 @@ namespace SkiResortMod.Systems
                 if (m_Disabled || !m_Armed)
                     return;
                 bool demand = Demand;
-                if (!demand && m_RebuildRequest == null)
+                if (!demand && m_RebuildRequest == null && m_HeldWhy == null)
                 {
                     if (m_WasDemanded) // the hub just closed: write what the rebuild log holds (once)
                         FlushRebuildLog(UnityEngine.Time.realtimeSinceStartup);
@@ -955,6 +963,11 @@ namespace SkiResortMod.Systems
                 string why = m_RebuildRequest;
                 bool requested = why != null;
                 m_RebuildRequest = null;
+                if (m_HeldWhy != null)
+                {
+                    why = m_HeldWhy;   // the held rebuild also answers a request made while it waited
+                    requested |= m_HeldRequested;
+                }
                 if (why == null && demand && !m_WasDemanded)
                     why = WhyHubOpened;
                 m_WasDemanded = demand;
@@ -1006,6 +1019,8 @@ namespace SkiResortMod.Systems
                 }
                 if (why == null)
                     return;
+                if (WarmStep(why, requested))
+                    return;
 
                 m_PendingWhy = null;
                 Rebuild(why, requested, now);
@@ -1016,6 +1031,151 @@ namespace SkiResortMod.Systems
             {
                 HandleException(e, "OnUpdate");
             }
+        }
+
+        // A rebuild held for its warm-up steps: its reason, whether it was requested, the next step, what the steps cost (ms, -1 = not run)
+        private string m_HeldWhy;
+        private bool m_HeldRequested;
+        private int m_WarmStep;
+        private double m_WarmLooseMs = -1.0, m_WarmLinksMs = -1.0, m_WarmLooseInputsMs, m_WarmLoosePassMs;
+        private int m_WarmLinksPairs, m_WarmLinksTaken, m_WarmLinksFrames;
+        private bool m_LinksWarmThisLoad;
+        // The run-link warm-up on a worker: the job (its own graph over the catalog's arrays) and its task
+        private WarmLinksJob m_WarmLinks;
+        private Task m_WarmLinksTask;
+        private double m_WarmLinksWorkerMs;
+        private bool m_WarmLinksFailLogged;
+
+        /// <summary>One worker's graph and its time on the worker (ms). Only that worker writes it until its task completes.</summary>
+        private sealed class WarmLinksJob
+        {
+            public readonly LiftServedRule.RunLinks Links = new LiftServedRule.RunLinks();
+            public double Ms;
+        }
+
+        /// <summary>Frames a held rebuild waits for the run-link worker at most; then it builds the graph itself (the same graph).</summary>
+        private const int WarmLinksMaxFrames = 30;
+
+        /// <summary>Spreads a cold rebuild over frames. The trails' loose ends (when the trails or the lift census moved since their last pass)
+        /// take a frame of their own; at the first rebuild of a load with runs, a worker tests the run-link pairs. The rebuild runs after both
+        /// and reads them from their caches. Same answers: TrailSystem.LooseEnds is keyed by the trails' Version and the census revision, a
+        /// run-link pair's memo by its arrays (RunLinks.Adopt). One pass of steps per rebuild, so a cache that moves meanwhile never holds it
+        /// twice. True: a step ran or the worker runs, and the rebuild waits.</summary>
+        private bool WarmStep(string why, bool requested)
+        {
+            Task task = m_WarmLinksTask;
+            bool wanted = !m_LinksWarmThisLoad && m_Catalog.RowCount > 0;
+            StatsWarmRules.Act act = StatsWarmRules.Next(ref m_WarmStep, !m_FrozenTrails.LooseEndsCurrent, wanted, task != null,
+                                                         task != null && task.IsCompleted, ref m_WarmLinksFrames, WarmLinksMaxFrames);
+            long t0 = Stopwatch.GetTimestamp();
+            switch (act)
+            {
+                case StatsWarmRules.Act.LooseEnds:
+                    m_FrozenTrails.LooseEnds();
+                    m_WarmLooseMs = SkiFrameCost.Ms(t0);
+                    m_WarmLooseInputsMs = m_FrozenTrails.LooseInputsMs;
+                    m_WarmLoosePassMs = m_FrozenTrails.LoosePassMs;
+                    return Hold(why, requested);
+                case StatsWarmRules.Act.StartLinks:
+                    m_LinksWarmThisLoad = true;
+                    StartWarmRunLinks();
+                    m_WarmLinksMs = SkiFrameCost.Ms(t0);
+                    return Hold(why, requested);
+                case StatsWarmRules.Act.WaitLinks:
+                    return Hold(why, requested);
+                case StatsWarmRules.Act.FinishLinks:
+                    FinishWarmRunLinks();
+                    m_WarmLinksMs += SkiFrameCost.Ms(t0);
+                    break;
+            }
+            m_HeldWhy = null;
+            m_HeldRequested = false;
+            return false;
+        }
+
+        private bool Hold(string why, bool requested)
+        {
+            m_HeldWhy = why;
+            m_HeldRequested = requested;
+            return true;
+        }
+
+        /// <summary>Starts a worker on a graph of its own over every catalog row's arrays as CollectRuns passes them (the catalog replaces a
+        /// row's arrays, never writes into them: the pair memo's premise), one area per Welcome Sign. The rebuild's areas are the bound signs,
+        /// so its pairs are among the worker's.</summary>
+        private void StartWarmRunLinks()
+        {
+            var outlines = new List<float2[]>(m_Catalog.RowCount);
+            var heights = new List<float[]>(m_Catalog.RowCount);
+            var areas = new List<int>(m_Catalog.RowCount);
+            var areaOf = new Dictionary<Entity, int>();
+            int count = m_Catalog.RowCount;
+            for (int i = 0; i < count; i++)
+            {
+                SkiRunCatalogSystem.RunRow row = m_Catalog.GetRow(i);
+                int area = -1;
+                if (row.Gate != Entity.Null && !areaOf.TryGetValue(row.Gate, out area))
+                {
+                    area = areaOf.Count;
+                    areaOf[row.Gate] = area;
+                }
+                outlines.Add(row.OutlineXZ);
+                heights.Add(row.OutlineY);
+                areas.Add(area);
+            }
+            var job = new WarmLinksJob();
+            m_WarmLinks = job;
+            m_WarmLinksTask = Task.Run(() =>
+            {
+                long t0 = Stopwatch.GetTimestamp();
+                job.Links.Build(outlines, heights, areas);
+                job.Ms = SkiFrameCost.Ms(t0);
+            });
+        }
+
+        /// <summary>The worker's pair answers into the rebuild's graph (RunLinks.Adopt). A worker still running or failed gives nothing: the
+        /// rebuild then tests the pairs itself.</summary>
+        private void FinishWarmRunLinks()
+        {
+            Task task = m_WarmLinksTask;
+            m_WarmLinksTask = null;
+            m_WarmLinksPairs = m_WarmLinksTaken = 0;
+            m_WarmLinksWorkerMs = -1.0;
+            if (task.Status == TaskStatus.RanToCompletion)
+            {
+                m_WarmLinksPairs = m_WarmLinks.Links.PairsTested;
+                m_WarmLinksWorkerMs = m_WarmLinks.Ms;
+                m_WarmLinksTaken = m_RunLinks.Adopt(m_WarmLinks.Links);
+            }
+            else if (task.IsFaulted && !m_WarmLinksFailLogged)
+            {
+                m_WarmLinksFailLogged = true;
+                Exception e = task.Exception?.GetBaseException();
+                Mod.Log.Warn($"Stats [warm-up]: the run-link worker failed ({e?.GetType().Name}: {e?.Message}); the rebuild tests the pairs itself (non-fatal)");
+            }
+            m_WarmLinks = null;
+        }
+
+        /// <summary>"; held N frame(s) for the warm-up: ..." for this rebuild's cost lines, empty when no step ran.</summary>
+        private string WarmText()
+        {
+            if (m_WarmLooseMs < 0.0 && m_WarmLinksMs < 0.0)
+                return string.Empty;
+            int frames = (m_WarmLooseMs >= 0.0 ? 1 : 0) + (m_WarmLinksMs >= 0.0 ? 1 + m_WarmLinksFrames : 0);
+            var sb = new StringBuilder(160);
+            sb.Append("; held ").Append(frames).Append(" frame(s) before it for the warm-up:");
+            if (m_WarmLooseMs >= 0.0)
+                sb.Append(FormattableString.Invariant($" loose ends {m_WarmLooseMs:F2} ms (trails + lift stations read {m_WarmLooseInputsMs:F2}, "))
+                  .Append(FormattableString.Invariant($"join rules {m_WarmLoosePassMs:F2} ms)"));
+            if (m_WarmLinksMs >= 0.0)
+            {
+                sb.Append(m_WarmLooseMs >= 0.0 ? "," : "").Append(FormattableString.Invariant($" run links {m_WarmLinksMs:F2} ms on the main thread ("));
+                sb.Append(m_WarmLinksWorkerMs >= 0.0
+                    ? FormattableString.Invariant($"{m_WarmLinksPairs} pair(s) tested on a worker in {m_WarmLinksWorkerMs:F2} ms, {m_WarmLinksTaken} answer(s) taken")
+                    : "the worker had no answer: the rebuild tested the pairs");
+                sb.Append(FormattableString.Invariant($", waited {m_WarmLinksFrames} frame(s))"));
+            }
+            return sb.ToString();
         }
 
         private void Rebuild(string why, bool requested, float now)
@@ -1419,14 +1579,15 @@ namespace SkiResortMod.Systems
                 // the first rebuild with an area of each load, by section (TEST-SLOT-2-REPORT FAIL 2: 44.85 ms first load, 8.84 ms next)
                 m_FirstCostLogged = true;
                 if (SkiResortSettings.DiagnosticsOn)
-                    Mod.Log.Info($"Stats [cost] first rebuild this load ('{why}'): {ms:F2} ms on the main thread = {SectionText()}");
+                    Mod.Log.Info($"Stats [cost] first rebuild this load ('{why}'): {ms:F2} ms on the main thread = {SectionText()}{WarmText()}");
             }
             if (ms > Tuning.SlowRebuildWarnMs && !m_SlowLogged && resorts > 0)
             {
                 m_SlowLogged = true;
                 Mod.Log.Warn($"Stats [cost]: one rebuild took {ms:F2} ms (> {Tuning.SlowRebuildWarnMs:0} ms) — {resorts} area(s), " +
-                             $"{m_Runs.Count} run(s), {m_Lifts.Count} lift row(s); reason '{why}' (once per load); sections: {SectionText()}");
+                             $"{m_Runs.Count} run(s), {m_Lifts.Count} lift row(s); reason '{why}' (once per load); sections: {SectionText()}{WarmText()}");
             }
+            m_WarmLooseMs = m_WarmLinksMs = -1.0;   // the next rebuild reports its own steps
         }
 
         /// <summary>m_Agg and m_Work hold resorts + 1 rows (the last = Not linked). m_Work is reset.</summary>

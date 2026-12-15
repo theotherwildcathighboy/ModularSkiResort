@@ -1,10 +1,9 @@
-// MB-LK (T339 item 1): the served rule's run-link graph (LiftServedRule.RunLinks) on the converted Corwen and torture 1.0.5 layouts, as
-// the hub's Stats rebuild and the attractiveness recompute build it from the trail rows (TrailRunSource: a corridor's ring =
-// RunSourceRules.TrailRing, a bowl's = its mask's outer outline; heights from the run's own terrain). Test slot 1 measured ~300 ms for
-// this Build on converted Corwen (11 trails) at every load and after every trail change (a rename too). Checks:
+// MB-LK: the served rule's run-link graph (LiftServedRule.RunLinks) on the converted Corwen and torture 1.0.5 layouts, as the hub's Stats
+// rebuild and the attractiveness recompute build it from the trail rows (TrailRunSource rings, heights from the run's own terrain). Checks:
 //   * the graph equals the brute-force reference bit for bit (links, every contact, the walk graph of every cat track);
-//   * a Build on the same arrays is a reuse (no pair tested), and on fresh copies of the same values too (TrailRunSource keeps its arrays
-//     when a trail's ring did not change, so a rename costs nothing);
+//   * a Build on the same arrays, or on fresh copies of the same values (RunSourceRules.KeepSame), is a reuse (no pair tested);
+//   * MB-LK-PEER / MB-LK-MEMO: answers from the peer's and the pair memo equal a fresh Build;
+//   * MB-LK-ADOPT: the Stats load warm-up. Answers a worker's graph hands over (RunLinks.Adopt) make the rebuild's Build test no pair, same graph;
 //   * the time of one Build (printed; the bound is loose, a host is not the game).
 
 using System;
@@ -221,6 +220,30 @@ namespace MigrationBatch
                       $"{set}: the hub's graph tested {hub.PairsTested} pair(s), took {hub.PairsFromPeer} of {hub.PairsReused} from the peer; " +
                       $"same as a fresh Build: {peerSame} {pdiff}{pwdiff}");
                 Console.WriteLine($"  MB-LK-PEER {set}: {hub.PairsFromPeer} pair(s) from the peer's memo, {hub.LinkCount} link(s), equal to a fresh Build");
+
+                // MB-LK-ADOPT: the worker's areas differ from the rebuild's (sign groups, the unbound row in one too): a superset of its pairs
+                var warmAreas = new List<int>();
+                for (int r = 0; r < hubOut.Count; r++)
+                    warmAreas.Add(0);
+                var warm = new LiftServedRule.RunLinks();
+                System.Threading.Tasks.Task.Run(() => warm.Build(hubOut, hubY, warmAreas)).Wait();
+                var stats = new LiftServedRule.RunLinks();
+                int taken = stats.Adopt(warm);
+                stats.Build(hubOut, hubY, hubAreas);
+                for (int t = 0; t < hubOut.Count; t++)
+                    if (hubTracks[t])
+                        stats.EnsureWalk(t);
+                string adiff = null, awdiff = null;
+                bool adoptSame = SameGraph(stats, hubFresh, hubOut.Count, out adiff) && SameWalks(stats, hubFresh, hubOut.Count, out awdiff);
+                Check(stats.PairsTested == 0 && stats.PairsReused > 0 && taken >= stats.PairsReused && adoptSame, "MB-LK-ADOPT",
+                      $"{set}: after taking {taken} answer(s) from the worker's graph the Build tested {stats.PairsTested} pair(s), answered " +
+                      $"{stats.PairsReused}; same as a fresh Build: {adoptSame} {adiff}{awdiff}");
+                // the Build kept the answers it asked; a second Adopt takes back only the ones it did not (the unbound row's pairs)
+                int again2 = stats.Adopt(warm);
+                Check(again2 == taken - stats.PairsReused && stats.Adopt(warm) == 0 && stats.Adopt(stats) == 0 && stats.Adopt(null) == 0, "MB-LK-ADOPT",
+                      $"{set}: a second Adopt takes the {taken - stats.PairsReused} answer(s) the Build did not ask ({again2}), a third, its own graph and none nothing");
+                Console.WriteLine($"  MB-LK-ADOPT {set}: the worker tested {warm.PairsTested} pair(s); the rebuild's graph took {taken}, tested " +
+                                  $"{stats.PairsTested}, answered {stats.PairsReused}, {stats.LinkCount} link(s), equal to a fresh Build");
                 Console.WriteLine($"  MB-LK-MEMO {set}: one trail moved, the Build with the pair memo {editMs / kept.Count:F2} ms (worst {editWorst:F2} ms, " +
                                   $"{editTested / (float)kept.Count:F1} of {fullTested} pair(s) tested) vs a fresh Build {freshMs / kept.Count:F2} ms");
                 Console.WriteLine($"  MB-LK {set}: {outlines.Count} trail ring(s) ({bowls} bowl(s), {tracks} cat track(s)), {nodes} nodes (largest {maxNodes}), " +

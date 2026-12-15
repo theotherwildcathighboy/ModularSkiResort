@@ -1,7 +1,8 @@
 // Loose trail ends join a new trail at build time and through the hub's Connect button (TrailJoinRules: JoinsOnto, LooseEnds, Same).
 // Cases TB-JL1..TB-JL9: the owner's cat track case both ways, the reach, held ends, kinds, the preview with no side effect, apply and
-// undo, the button rule, pending pieces, both ends.
+// undo, the button rule, pending pieces, both ends. TB-JL10: the box skip (TrailBox) gives the scan's answer bit for bit.
 
+using System;
 using System.Collections.Generic;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
@@ -19,6 +20,7 @@ namespace TrailBatch
             JlPreviewApplyUndo();
             JlButtonRule();
             JlPieces();
+            JlBoxSkip();
         }
 
         private const byte JlG = TrailRules.TrailGroomed, JlC = TrailRules.TrailCatTrack, JlB = TrailRules.TrailBowl;
@@ -215,6 +217,128 @@ namespace TrailBatch
                 if (j.Trail == 1) onP1 = j.Host;
             }
             Check(js.Count == 2 && onP0 == 0 && onP1 == 1, "TB-JL9", $"each end joins the piece beside it (hosts {onP0}, {onP1})");
+        }
+
+        // TB-JL10: LooseEnds and JoinsOnto with the box skip equal the full scan bit for bit (every field, every joined point) on seeded
+        // random layouts: bent trails of mixed widths, kinds and groups, ends near other trails, lift stations, pending pieces.
+        private static void JlBoxSkip()
+        {
+            var rng = new System.Random(224);
+            int layouts = 0, joins = 0, ends = 0, bad = 0;
+            var fastTime = new System.Diagnostics.Stopwatch();
+            var fullTime = new System.Diagnostics.Stopwatch();
+            for (int layout = 0; layout < 40; layout++)
+            {
+                var shapes = new List<TrailShape>();
+                var kinds = new List<byte>();
+                var groups = new List<long>();
+                int n = 6 + rng.Next(20);
+                for (int t = 0; t < n; t++)
+                {
+                    shapes.Add(JlBent(rng, t > 0 && rng.NextDouble() < 0.5 ? shapes[rng.Next(t)] : null));
+                    double k = rng.NextDouble();
+                    kinds.Add(k < 0.6 ? JlG : k < 0.75 ? TrailRules.TrailNatural : k < 0.92 ? JlC : JlB);
+                    groups.Add(rng.NextDouble() < 0.2 && t > 0 ? groups[rng.Next(t)] : t);
+                }
+                var tops = new List<float2>();
+                var bottoms = new List<float2>();
+                for (int l = 0; l < 3; l++)
+                {
+                    TrailShape s = shapes[rng.Next(n)];
+                    tops.Add(s.Pos[0] + new float2((float)rng.NextDouble() * 40f - 20f, (float)rng.NextDouble() * 40f - 20f));
+                    bottoms.Add(s.Pos[s.Count - 1] + new float2((float)rng.NextDouble() * 40f - 20f, (float)rng.NextDouble() * 40f - 20f));
+                }
+                fastTime.Start();
+                List<LooseJoin> fast = TrailJoinRules.LooseEnds(shapes, kinds, groups, tops, bottoms);
+                fastTime.Stop();
+                fullTime.Start();
+                List<LooseJoin> full = TrailJoinRules.LooseEnds(shapes, kinds, groups, tops, bottoms, prune: false);
+                fullTime.Stop();
+                if (!JlSameJoins(fast, full))
+                    bad++;
+                var added = new List<TrailShape> { JlBent(rng, shapes[rng.Next(n)]), JlBent(rng, null) };
+                List<LooseJoin> fastAdd = TrailJoinRules.JoinsOnto(shapes, kinds, added, JlC, tops, bottoms);
+                List<LooseJoin> fullAdd = TrailJoinRules.JoinsOnto(shapes, kinds, added, JlC, tops, bottoms, prune: false);
+                if (!JlSameJoins(fastAdd, fullAdd))
+                    bad++;
+                layouts++;
+                ends += 2 * n;
+                joins += full.Count + fullAdd.Count;
+            }
+            Console.WriteLine($"INFO  TB-JL10 LooseEnds over {layouts} layouts: {fastTime.Elapsed.TotalMilliseconds:F1} ms with the box skip, " +
+                              $"{fullTime.Elapsed.TotalMilliseconds:F1} ms scanning every trail; {joins} join(s)");
+            Check(bad == 0 && joins >= 40, "TB-JL10",
+                  $"the box skip equals the full scan on {layouts} random layouts ({ends} trail ends, {joins} joins found): {bad} differ");
+        }
+
+        /// <summary>A bent trail of 3-5 straight legs, 12-60 m wide, inside a 3 km square; near <paramref name="near"/> (its end within about
+        /// the touch reach of a point of it) when given.</summary>
+        private static TrailShape JlBent(System.Random rng, TrailShape near)
+        {
+            float2 start;
+            if (near != null)
+            {
+                float2 on = near.Pos[rng.Next(near.Count)];
+                float a = (float)(rng.NextDouble() * 2.0 * Math.PI), r = 20f + (float)rng.NextDouble() * 60f;
+                start = on + r * new float2(math.cos(a), math.sin(a));
+            }
+            else
+                start = new float2((float)rng.NextDouble() * 3000f, (float)rng.NextDouble() * 3000f);
+            float width = 12f + (float)rng.NextDouble() * 48f;
+            float heading = (float)(rng.NextDouble() * 2.0 * Math.PI);
+            var pos = new List<float2>();
+            var wid = new List<float>();
+            float2 p = start;
+            int legs = 3 + rng.Next(3);
+            for (int leg = 0; leg < legs; leg++)
+            {
+                heading += (float)(rng.NextDouble() - 0.5);
+                float2 q = p + (80f + (float)rng.NextDouble() * 200f) * new float2(math.cos(heading), math.sin(heading));
+                TrailShape line = TrailRules.Line(p, q, width);
+                for (int k = leg == 0 ? 0 : 1; k < line.Count; k++)
+                {
+                    pos.Add(line.Pos[k]);
+                    wid.Add(width * (0.8f + 0.4f * (float)rng.NextDouble()));
+                }
+                p = q;
+            }
+            var s = new TrailShape(pos.Count);
+            for (int k = 0; k < pos.Count; k++)
+            {
+                s.Pos[k] = pos[k];
+                s.Width[k] = wid[k];
+                s.Flags[k] = k == 0 || k == pos.Count - 1 ? TrailRules.PointControl : 0;
+            }
+            return s;
+        }
+
+        /// <summary>Two join lists alike in every field: trail, ends, host, the snap (kind, point, target, arc, distance, width) and every point,
+        /// width and flag of the joined shape (exact float equality).</summary>
+        private static bool JlSameJoins(List<LooseJoin> a, List<LooseJoin> b)
+        {
+            if (a.Count != b.Count)
+                return false;
+            for (int i = 0; i < a.Count; i++)
+            {
+                LooseJoin x = a[i], y = b[i];
+                if (x.Trail != y.Trail || x.AtStart != y.AtStart || x.Both != y.Both || x.Host != y.Host)
+                    return false;
+                SnapPoint u = x.Snap, v = y.Snap;
+                if (u.Kind != v.Kind || !u.Pos.Equals(v.Pos) || u.Target != v.Target || !u.AtM.Equals(v.AtM) || !u.DistanceM.Equals(v.DistanceM) ||
+                    !u.HostWidthM.Equals(v.HostWidthM))
+                    return false;
+                if ((x.Shape == null) != (y.Shape == null))
+                    return false;
+                if (x.Shape != null)
+                {
+                    if (x.Shape.Count != y.Shape.Count)
+                        return false;
+                    for (int k = 0; k < x.Shape.Count; k++)
+                        if (!x.Shape.Pos[k].Equals(y.Shape.Pos[k]) || !x.Shape.Width[k].Equals(y.Shape.Width[k]) || x.Shape.Flags[k] != y.Shape.Flags[k])
+                            return false;
+                }
+            }
+            return true;
         }
     }
 }
