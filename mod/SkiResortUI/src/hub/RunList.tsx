@@ -42,6 +42,9 @@ export interface RunLineProps {
   offSeason: boolean;
   /** every lift of the area is closed for the night (hubRules.areaLifts kind night): the trail text leads with that. */
   night: boolean;
+  /** The trail its loose top / bottom stops short of (RunRow.joinTop / joinBottom, named by RunsView), null = that end has none. */
+  joinTop: string | null;
+  joinBottom: string | null;
   onPick: (row: RunRow) => void;
   /** Toggle the rename field of this row (id = entityId(row.entity)). */
   onPen: (row: RunRow) => void;
@@ -157,7 +160,15 @@ export function runTitle(row: RunRow, t: Translate): string {
  *  (TrailStats). */
 function runTip(p: RunLineProps, name: string, units: DisplayUnits, twelve: boolean): JSX.Element {
   const s = trailState(p.row, p.live, p.gating, p.t, units, twelve, p.night);
-  return <TipLines lines={[name, s.open, !!p.row.closed && p.t(HUB_LOC.trailClosed), ...s.lines]} />;
+  return (
+    <TipLines
+      lines={[
+        name, s.open, !!p.row.closed && p.t(HUB_LOC.trailClosed), ...s.lines,
+        p.joinTop !== null && <LocText key="jt" entry={HUB_FMT.trailJoinEndTop} args={{ NAME: p.joinTop }} />,
+        p.joinBottom !== null && <LocText key="jb" entry={HUB_FMT.trailJoinEndBottom} args={{ NAME: p.joinBottom }} />,
+      ]}
+    />
+  );
 }
 
 /** The picked trail's stats at the top of its detail (RunPropControls): type and band, the open / snow state
@@ -320,6 +331,9 @@ function RunLineImpl(p: RunLineProps): JSX.Element {
           <RenameField key="rename" initial={row.name} onCommit={(text) => onRename(row, text)} onClose={onRenameClose} />
         ) : name}
       </div>
+      {/* A loose end (its tooltip names the trail it stops short of): the caution Warning glyph, drawn only on such rows. The name column
+          gives up its width, the number columns stay where they are. */}
+      {(p.joinTop !== null || p.joinBottom !== null) && <Glyph src="Media/Glyphs/Warning.svg" className={cx(styles.rowLooseMark, styles.glyphWarnTone)} />}
       <div className={styles.liftMarkSlot}>{row.served ? "↑" : ""}</div>
       <NumCell samples={samples} kind="length" fallbackClass={styles.numLength} className={cx(row.approx && styles.numApprox)}>
         <ColumnLength m={row.lengthM} />

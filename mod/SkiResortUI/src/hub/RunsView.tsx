@@ -137,6 +137,8 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
                 gating={gating}
                 offSeason={offSeason}
                 night={night}
+                joinTop={joinName(row.joinTop)}
+                joinBottom={joinName(row.joinBottom)}
                 onPick={onPick}
                 onPen={onPen}
                 onRename={onRename}
