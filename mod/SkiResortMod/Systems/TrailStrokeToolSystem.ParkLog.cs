@@ -1,7 +1,8 @@
-// The park mode's refusal log: silence must be impossible, and a hover must not spam. A hover refusal logs one line per
-// TerrainParkRules.RefusalLogKey (the trail, the pick, the rule, the takeoff and the lateral offset rounded to RefusalLogStepM); a click
-// refusal always logs. Each line carries what the rule measured (ParkMeasure) and the limit, so a test log says why a feature did
-// not fit. The keys of a park session are forgotten when the target changes, and at RefusalLogCap keys (one line says so).
+// The park mode's refusal log: silence must be impossible, and a hover must not spam. A hover refusal logs ONE line per
+// (trail, kind, rule) (TerrainParkRules.RefusalLogKey), again only when the rule changes (at most once a second) or after the refusal
+// was not seen for RefusalQuietS (the cursor left and came back); sweeping along a trail measures a new number at every step but is one
+// refusal (a sweep would log about 30 lines a second). A click refusal always logs. Each line carries what the rule measured
+// (ParkMeasure) and the limit, so a test log says why a feature did not fit.
 
 using System.Collections.Generic;
 using Unity.Entities;
@@ -10,8 +11,8 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class TrailStrokeToolSystem
     {
-        private readonly HashSet<long> m_ParkLogged = new HashSet<long>();
-        private Entity m_ParkLoggedTarget = Entity.Null;
+        private long m_ParkLastKey = -1;
+        private double m_ParkLastSeenS, m_ParkLastLoggedS;
 
         /// <summary>What the check measured at the last refused click (the click notice's numbers).</summary>
         internal ParkMeasure ParkClickMeasure { get; private set; }
@@ -23,18 +24,14 @@ namespace SkiResortMod.Systems
         {
             if (c == null || !live.HasCursor || live.HoverFeature >= 0 || live.Refusal == ParkRefusal.None)
                 return;
-            if (m_ParkLoggedTarget != ParkTarget)
-            {
-                m_ParkLogged.Clear();
-                m_ParkLoggedTarget = ParkTarget;
-            }
-            if (m_ParkLogged.Count >= TerrainParkRules.RefusalLogCap)
-            {
-                Mod.Log.Info($"{Tag} [park] {m_ParkLogged.Count} refusal keys logged on {SkiLog.Ent(ParkTarget)}: the key set starts again");
-                m_ParkLogged.Clear();
-            }
-            if (!m_ParkLogged.Add(TerrainParkRules.RefusalLogKey(ParkTarget.Index, ParkPick, live.Refusal, live.Cand.AtM, live.Cand.LateralM)))
+            double now = UnityEngine.Time.realtimeSinceStartupAsDouble;
+            long key = TerrainParkRules.RefusalLogKey(ParkTarget.Index, ParkPick, live.Refusal);
+            bool due = TerrainParkRules.RefusalLogDue(key, m_ParkLastKey, now, m_ParkLastSeenS, m_ParkLastLoggedS);
+            m_ParkLastSeenS = now;
+            if (!due)
                 return;
+            m_ParkLastKey = key;
+            m_ParkLastLoggedS = now;
             ParkRefusalLines++;
             Mod.Log.Info($"{Tag} [park] hover refused: {ParkRefusalLine(c, live, spec)}");
         }

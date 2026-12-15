@@ -9,13 +9,13 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Unit } from "cs2/l10n";
-import { NULL_ENTITY, PARK_PICKS, RUN_KIND, RUN_PAID, RUN_PROP_SPACING_OFF, TRAIL_KIND, hubTriggers } from "../bindings";
+import { NULL_ENTITY, PARK_PICKS, PARK_WAIT, RUN_KIND, RUN_PAID, RUN_PROP_SPACING_OFF, TRAIL_KIND, hubTriggers } from "../bindings";
 import type { DrawRun, RunLive, RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { RUN_PROP_SPACING_STOPS, isCatTrackRow } from "./hubRules";
 import { HUB_FMT, HUB_LOC } from "./hubText";
-import { Act, BandMarker, Caption, LocText, Tip, TipLines, ToggleAct, TrashButton, cx, numArg } from "./parts";
+import { Act, BandMarker, Caption, LocText, Tip, TipLines, ToggleAct, TrashButton, cx, depthValue, numArg, useUnits } from "./parts";
 import { Slider } from "./Slider";
 import { reshapeRun$ } from "./hubState";
 import { TrailStats, runTitle } from "./RunList";
@@ -75,6 +75,19 @@ export const PARK_FEATURE_TEXT: Readonly<Record<(typeof PARK_PICKS)[number], Loc
 function ParkRows({ row, editing, why }: { row: RunRow; editing: boolean; why: ParkWhy }): JSX.Element {
   const t = useT();
   const n = row.parkFeatures;
+  const imperial = useUnits().depthImperial;   // the snow depth in cm or inches (Options > Weather)
+  const depthArg = (cm: number) => imperial
+    ? <LocText entry={HUB_FMT.snowDepthIn} args={{ DEPTH: numArg(depthValue(cm, true), Unit.Integer) }} />
+    : <LocText entry={HUB_FMT.snowDepth} args={{ DEPTH: numArg(cm, Unit.Integer) }} />;
+  // why a built feature waits (RunRow.parkWait: 1 snow guns off, 2 snow; the snow under it and the depth it stands at)
+  const waitLine = n > 0 && row.parkStanding < n
+    ? row.parkWait === PARK_WAIT.Guns ? t(HUB_LOC.parkWaitGuns)
+      : row.parkWait === PARK_WAIT.Snow
+        ? (row.parkWaitNowCm >= 0
+          ? <LocText entry={HUB_FMT.parkWaitSnow} args={{ NOW: depthArg(row.parkWaitNowCm), NEED: depthArg(row.parkWaitNeedCm) }} />
+          : <LocText entry={HUB_FMT.parkWaitSnowNew} args={{ NEED: depthArg(row.parkWaitNeedCm) }} />)
+        : null
+    : null;
   return (
     <>
       <OnOffRow caption={t(HUB_LOC.trailPark)} tip={t(HUB_LOC.trailParkTip)} on={row.park}
@@ -92,6 +105,7 @@ function ParkRows({ row, editing, why }: { row: RunRow; editing: boolean; why: P
               : n === 1 ? <LocText entry={HUB_FMT.parkFactsOne} args={{ S: numArg(row.parkStanding, Unit.Integer), MONEY: numArg(row.parkUpkeep, Unit.Money) }} />
                 : <LocText entry={HUB_FMT.parkFacts} args={{ N: numArg(n, Unit.Integer), S: numArg(row.parkStanding, Unit.Integer), MONEY: numArg(row.parkUpkeep, Unit.Money) }} />}
           </div>
+          {waitLine && <div className={styles.dimLine}>{waitLine}</div>}
           {/* why it adds nothing to the Attraction (closed, or no lift serves the trail) */}
           {why && <div className={styles.dimLine}>{t(HUB_LOC[why])}</div>}
           <div className={styles.quickRow}>

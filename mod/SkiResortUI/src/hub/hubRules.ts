@@ -2878,6 +2878,14 @@ export function nightSnowLineShown(live: Pick<RunLive, "openState" | "snowPct" |
   return live.snowPct < TRAIL_OPEN_SHARE_PCT;
 }
 
+/** A closed trail whose snow already reaches the opening share (no gap in it) is not shut by its snow: it waits for the morning check (the
+ *  patrol's daily decision, C# TrailSnowRules.GatedState: it opens only then, after holding the bar for hours), or for the season. Its row
+ *  must not say "It opens at 60%" while 71% of it has the snow. */
+export function closedWaitsForCheck(live: Pick<RunLive, "openState" | "snowPct" | "snowGap" | "snowEstimated"> | null | undefined): boolean {
+  if (!live || live.openState !== OPEN_STATE.Closed || live.snowEstimated) return false;
+  return live.snowGap === RUN_SNOW_GAP.None && live.snowPct >= TRAIL_OPEN_SHARE_PCT;
+}
+
 /** The lift hours' first chair, minutes after midnight (C# SkiDayRules.LiftsOpenHour = 9.0; test-hub-rules ties the pair). */
 export const LIFTS_OPEN_MIN = 540;
 

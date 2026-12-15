@@ -24,9 +24,12 @@ namespace SkiResortMod.Systems
             AddMouseTooltip(m_Prompt);
             if (live == null || !live.HasCursor)
                 return;
-            // A feature under the cursor gets no line: right click to go back is standard.
+            // A feature under the cursor gets no price line (right click to go back is standard); one that waits says why
             if (live.HoverFeature >= 0)
+            {
+                ParkWaitLine(live.HoverFeature);
                 return;
+            }
             if (m_ParkFee == null)
                 m_ParkFee = new IntTooltip
                 {
@@ -60,10 +63,27 @@ namespace SkiResortMod.Systems
             }
             else
             {
-                m_Snow.value = LocalizedString.Id(Prefix + (spec.Kind == TerrainParkRules.KindPipe ? "PARK_SEASON_PIPE" : "PARK_SEASON"),
-                    ("D", DisplayText.Length(TerrainParkRules.PipeSnowM)));
+                m_Snow.value = LocalizedString.Id(Prefix + (spec.Kind == TerrainParkRules.KindPipe ? "PARK_SEASON_PIPE" : "PARK_SEASON"));
+                m_Snow.color = TooltipColor.Info;
                 AddMouseTooltip(m_Snow);
             }
+        }
+
+        /// <summary>The line over a placed feature that does not stand: why, with the snow under it now and the depth it waits for in the
+        /// player's depth unit (ParkFeatureSystem.WaitOf).</summary>
+        private void ParkWaitLine(int item)
+        {
+            ParkWaitInfo w = ParkFeatureSystem.Current?.WaitOf(m_Tool.ParkTarget, item) ?? default;
+            if (w.Why == ParkWait.None)
+                return;
+            if (w.Why == ParkWait.NoGuns)
+                m_Snow.value = LocalizedString.Id(Prefix + "PARK_WAIT_GUNS");
+            else if (w.NowM < 0f)
+                m_Snow.value = LocalizedString.Id(Prefix + "PARK_WAIT_SNOW_NEW", ("NEED", DisplayText.SnowDepth(w.NeedM)));
+            else
+                m_Snow.value = LocalizedString.Id(Prefix + "PARK_WAIT_SNOW", ("NOW", DisplayText.SnowDepth(w.NowM)), ("NEED", DisplayText.SnowDepth(w.NeedM)));
+            m_Snow.color = TooltipColor.Warning;
+            AddMouseTooltip(m_Snow);
         }
 
         /// <summary>NoticeLine for the park mode: the same notice with the picked feature's limits as arguments.</summary>

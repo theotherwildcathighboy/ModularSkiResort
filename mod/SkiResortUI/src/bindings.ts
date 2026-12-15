@@ -196,6 +196,9 @@ export const RUN_HAZARD = { None: 0, Control: 1, Danger: 2, Debris: 3 } as const
  *  building merged as a lodge. */
 export const BUILDING_KIND = { Lodge: 0, School: 1, Patrol: 2, Depot: 3, Merged: 4 } as const;
 
+/** Why a built park feature waits (C# ParkWait; RunRow.parkWait): the halfpipe's snow guns are off, or the snow under it is under the trail's open depth. */
+export const PARK_WAIT = { None: 0, Guns: 1, Snow: 2 } as const;
+
 /** BuildingRow.state. C# BuildingState (BuildingRowRules.cs). Closed = the resort closed it for the off-season, Off = the player
  *  deactivated it, NotCounted = a merged building that adds nothing now (BuildingRow.merge says why). */
 export const BUILDING_STATE = { Open: 0, Closed: 1, Off: 2, Destroyed: 3, NotCounted: 4 } as const;
@@ -1442,12 +1445,17 @@ export interface RunRow {
    *  for a run area. */
   closed: boolean;
   /** A terrain park (C# FlagPark); parkSize = its largest feature built (0 none, 1 S, 2 M, 3 L, all year);
-   *  parkFeatures = built; parkStanding = standing now (the season rule); parkUpkeep = the month's upkeep of what stands. */
+   *  parkFeatures = built; parkStanding = standing now (the trail has the snow for it); parkUpkeep = the month's upkeep of what stands;
+   *  parkWait = why a built feature waits (0 none, 1 snow guns off, 2 snow), parkWaitNowCm = the snow under it (-1 = not read yet),
+   *  parkWaitNeedCm = the depth it waits for (the trail's open depth). */
   park: boolean;
   parkSize: number;
   parkFeatures: number;
   parkStanding: number;
   parkUpkeep: number;
+  parkWait: number;
+  parkWaitNowCm: number;
+  parkWaitNeedCm: number;
   /** The trails its loose top / bottom stops short of (C# TrailSystem.LooseEndsOf: the corridors touch, nothing holds the end): the
    *  row's Join loose end (joinLooseEnd). Null when none. */
   joinTop: Entity;

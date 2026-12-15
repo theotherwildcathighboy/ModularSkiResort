@@ -4353,6 +4353,12 @@ namespace SkiResortMod.Systems
                 writer.Write(r.ParkStanding);
                 writer.PropertyName("parkUpkeep");
                 writer.Write(r.ParkUpkeep);
+                writer.PropertyName("parkWait");
+                writer.Write(r.ParkWait);
+                writer.PropertyName("parkWaitNowCm");
+                writer.Write(r.ParkWaitNowCm);
+                writer.PropertyName("parkWaitNeedCm");
+                writer.Write(r.ParkWaitNeedCm);
                 // the trails its loose top / bottom stops short of (the Connect button), Null when none
                 writer.PropertyName("joinTop");
                 UnityWriters.Write(writer, r.JoinTop);

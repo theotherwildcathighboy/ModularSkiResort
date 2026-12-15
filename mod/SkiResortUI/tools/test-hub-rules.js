@@ -1245,9 +1245,9 @@ function run(srcDir) {
     // whole-row sentences), "Limited", the neutral empty Events line and three day events, plus a margin. lifts 2750 holds "Open until
     // {TIME}" beside "Last ride", plus a margin. lifts 2750 -> 2790 for the tram row's storm fact ("Stops only in the strongest storms.", 35 over, plus a margin).
     // overview 19300 adds the folded loose-end line and the depth labels that name what they average. 19200 held the loose-end band row (two forms and its two-line tip) and the snow stake's units, plus a margin.
-    // tools 13200 holds the halfpipe earthworks notices (the bed depth, water, a building, another trail, the ground; the Earthworks line)
-    // and the measured value with its limit in the slope, bend and evenness notices: 362 characters over 12790, plus a margin.
-    const HUB_TEXT_BUDGET = { overview: 19300, trails: 10500, lifts: 2790, guests: 5650, buildings: 307, money: 5250, history: 2250, build: 3300, tools: 13200 };
+    // tools 13300: 13200 held the halfpipe earthworks notices (the bed depth, water, a building, another trail, the ground; the Earthworks line)
+    // and the measured value with its limit in the slope, bend and evenness notices; 13300 adds the park wait lines and the morning-check closed line.
+    const HUB_TEXT_BUDGET = { overview: 19300, trails: 10500, lifts: 2790, guests: 5650, buildings: 307, money: 5250, history: 2250, build: 3300, tools: 13300 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -3345,6 +3345,18 @@ function run(srcDir) {
         [listSrc.includes("open: night ? nightLine : openLine"), listSrc.includes("HUB_FMT.statusLineNight"), listSrc.includes("trailState(p.row, p.live, p.gating, p.t, units, twelve, p.night)"),
           viewSrc.includes('areaLifts(liftsOf(lifts, selected)') && viewSrc.includes('.kind === "night"') && viewSrc.includes("night={night}")],
         [true, true, true, true]);
+    }
+    // A closed trail whose snow reaches the opening share is held by the morning check, not by the snow: its row must not say "It opens at 60%"
+    eq("T-r228.1 closedWaitsForCheck: closed at 60%+ with no gap = the check holds it (71% read as a contradiction at night); under 60%, a gap, estimated, open or patchy = no",
+      [R.closedWaitsForCheck(undefined), R.closedWaitsForCheck(rl(0, 71, 0, false)), R.closedWaitsForCheck(rl(0, 60, 0, false)), R.closedWaitsForCheck(rl(0, 59, 0, false)),
+        R.closedWaitsForCheck(rl(0, 71, 1, false)), R.closedWaitsForCheck(rl(0, 71, 0, true)), R.closedWaitsForCheck(rl(2, 100, 0, false)), R.closedWaitsForCheck(rl(1, 70, 0, false))],
+      [false, true, true, false, false, false, false, false]);
+    {
+      const listSrc = fs.readFileSync(path.join(srcDir, "hub", "RunList.tsx"), "utf8"), parkSrc = fs.readFileSync(path.join(srcDir, "hub", "RunPropControls.tsx"), "utf8");
+      eq("T-r228.2 the closed row picks the check text when the snow reaches the share; the park row shows why a feature waits, in the player's depth unit",
+        [listSrc.includes("closedWaitsForCheck(live)") && listSrc.includes("HUB_FMT.runOpenClosedCheck"),
+          parkSrc.includes("row.parkWait === PARK_WAIT.Guns") && parkSrc.includes("HUB_FMT.parkWaitSnow") && parkSrc.includes("row.parkWaitNowCm") && parkSrc.includes("useUnits().depthImperial")],
+        [true, true]);
     }
     {
       const rd = (f) => fs.readFileSync(path.join(srcDir, "hub", f), "utf8");

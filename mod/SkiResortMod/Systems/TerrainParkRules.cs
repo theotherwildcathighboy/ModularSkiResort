@@ -61,6 +61,17 @@ namespace SkiResortMod.Systems
         public int Index;
     }
 
+    /// <summary>Why a known feature does not stand (TerrainParkRules.WaitOf).</summary>
+    public enum ParkWait : byte { None = 0, NoGuns = 1, NoSnow = 2 }
+
+    /// <summary>One feature's wait, for the hub row and the hover: why, the trail's snow under it now (m, -1 = not measured yet) and the
+    /// open depth it waits for (m).</summary>
+    public struct ParkWaitInfo
+    {
+        public ParkWait Why;
+        public float NowM, NeedM;
+    }
+
     /// <summary>A placement refusal (the tool's readout key: LocaleEN "SkiResort.Park.REFUSE_*").</summary>
     public enum ParkRefusal : byte
     {
@@ -142,7 +153,6 @@ namespace SkiResortMod.Systems
         // ... ground within this of a plane fitted over the footprint (9 x 3 samples across all 35 m). A convex break-over alone leaves
         // 1-2 m on natural ground; 3 m keeps out a ridge or a gully, not an ordinary slope.
         public const float PipeEvenM = 3.0f;
-        public const float PipeSnowM = 1.5f;            // ... and this much snow on its segments to stand
         public const float SampleStepM = 2f;            // the footprint check samples along its length
         public const float MaxRollRad = 0.35f;          // a feature rolls at most 20 degrees to the cross slope
 
@@ -780,19 +790,39 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------------------ standing
 
-        /// <summary>The seasonal stand rule: a park's features stand while its trail is open by its snow (FlagOpen; a closure
-        /// by the player keeps them); a halfpipe also needs snow guns on the trail and PipeSnowM of snow (<paramref name="pipeSnowOk"/>).</summary>
-        public static bool Stands(int trailFlags, byte kind, byte size, bool pipeSnowOk)
+        /// <summary>The stand rule: a park's features stand while the trail has the snow for them (<paramref name="snowOk"/>, SnowHolds),
+        /// open or not: the night close, the player's Close and a storm close keep them. A halfpipe also needs the trail's snow guns on
+        /// (FlagSnowmaking); it has no snow depth of its own to wait for.</summary>
+        public static bool Stands(int trailFlags, byte kind, byte size, bool snowOk)
         {
-            if ((trailFlags & TrailRules.FlagPark) == 0 || (trailFlags & TrailRules.FlagOpen) == 0 || SpecOf(kind, size) == null)
+            if ((trailFlags & TrailRules.FlagPark) == 0 || SpecOf(kind, size) == null || !snowOk)
                 return false;
-            return kind != KindPipe || ((trailFlags & TrailRules.FlagSnowmaking) != 0 && pipeSnowOk);
+            return kind != KindPipe || (trailFlags & TrailRules.FlagSnowmaking) != 0;
         }
 
+        /// <summary>Why a known feature does not stand: None = it stands (or the kind is unknown), NoGuns = a halfpipe on a trail without snow
+        /// guns, NoSnow = the trail's snow under it is under its open depth. The guns come first: a pipe without them waits for them even
+        /// in deep snow.</summary>
+        public static ParkWait WaitOf(int trailFlags, byte kind, byte size, bool snowOk)
+        {
+            if ((trailFlags & TrailRules.FlagPark) == 0 || SpecOf(kind, size) == null)
+                return ParkWait.None;
+            if (kind == KindPipe && (trailFlags & TrailRules.FlagSnowmaking) == 0)
+                return ParkWait.NoGuns;
+            return snowOk ? ParkWait.None : ParkWait.NoSnow;
+        }
+
+        /// <summary>The trail's snow under a feature: it comes once the mean depth over its segments reaches the trail's own open bar
+        /// (TrailSnowModel.OpenBarM: 3 ft with snow guns, 20 in without) and goes only when it falls under the trail's keep bar
+        /// (KeepBarM: 1 ft / 6 in), so a pack near the bar does not stand and pull the feature every day. <paramref name="held"/> = it
+        /// stood on the last pass.</summary>
+        public static bool SnowHolds(float meanDepthM, float openBarM, float keepBarM, bool held) =>
+            meanDepthM >= (held ? keepBarM : openBarM);
+
         /// <summary>The stand pass's key (ParkFeatureSystem): everything a park's props depend on but the terrain. <paramref name="liveFlags"/>
-        /// are the trail's flags read live (the trail cache keeps the flags of its last edit). <paramref name="pipeOk"/>[i] is
-        /// item i's halfpipe snow (ignored for other kinds).</summary>
-        public static ulong StandKey(int liveFlags, TrailShape shape, IList<SkiTrailFeature> saved, IList<ParkItem> items, IList<bool> pipeOk,
+        /// are the trail's flags read live (the trail cache keeps the flags of its last edit). <paramref name="snowOk"/>[i] is
+        /// whether the trail has the snow for item i (SnowHolds).</summary>
+        public static ulong StandKey(int liveFlags, TrailShape shape, IList<SkiTrailFeature> saved, IList<ParkItem> items, IList<bool> snowOk,
             bool lit, int prefabCount)
         {
             ulong h = 14695981039346656037UL;
@@ -801,7 +831,7 @@ namespace SkiResortMod.Systems
                 h ^= v;
                 h *= 1099511628211UL;
             }
-            U((uint)(liveFlags & (TrailRules.FlagPark | TrailRules.FlagOpen | TrailRules.FlagSnowmaking | TrailRules.FlagLights)));
+            U((uint)(liveFlags & (TrailRules.FlagPark | TrailRules.FlagSnowmaking | TrailRules.FlagLights)));   // not FlagOpen: the open state stands nothing
             int n = shape?.Count ?? 0;
             U((uint)n);
             for (int i = 0; i < n; i++)
@@ -818,8 +848,8 @@ namespace SkiResortMod.Systems
                 U((uint)saved[i].m_Z);
                 U((uint)(saved[i].m_Kind | (saved[i].m_Size << 8)));
                 U((uint)saved[i].m_Flags);
-                if (items != null && i < items.Count && items[i].Kind == KindPipe)
-                    U(pipeOk != null && i < pipeOk.Count && pipeOk[i] ? 1u : 0u);
+                if (items != null && i < items.Count)
+                    U(snowOk != null && i < snowOk.Count && snowOk[i] ? 1u : 0u);
             }
             U(lit ? 1u : 0u);
             U((uint)prefabCount);
@@ -827,8 +857,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The features that stand now (Stands on the live flags), in order; <paramref name="waiting"/> = known kinds that wait for
-        /// the season, <paramref name="unknown"/> = unknown kinds (kept, never stood).</summary>
-        public static void StandPlan(int liveFlags, IList<ParkItem> items, IList<bool> pipeOk, List<ParkItem> stood, out int waiting, out int unknown)
+        /// snow or guns, <paramref name="unknown"/> = unknown kinds (kept, never stood).</summary>
+        public static void StandPlan(int liveFlags, IList<ParkItem> items, IList<bool> snowOk, List<ParkItem> stood, out int waiting, out int unknown)
         {
             stood.Clear();
             waiting = unknown = 0;
@@ -842,7 +872,7 @@ namespace SkiResortMod.Systems
                     unknown++;
                     continue;
                 }
-                bool ok = it.Kind == KindPipe && pipeOk != null && i < pipeOk.Count && pipeOk[i];
+                bool ok = snowOk != null && i < snowOk.Count && snowOk[i];
                 if (Stands(liveFlags, it.Kind, it.Size, ok))
                     stood.Add(it);
                 else
@@ -1129,16 +1159,26 @@ namespace SkiResortMod.Systems
             return any;
         }
 
-        // ---- the refusal log (TrailStrokeToolSystem.ParkLog): one hover line per key, a click always
-        public const float RefusalLogStepM = 5f;   // the takeoff and the lateral offset are rounded to this for the key
-        public const int RefusalLogCap = 512;      // keys of one park session before the set starts again
+        // ---- the refusal log (TrailStrokeToolSystem.ParkLog): one hover line per (trail, kind, rule), a click always
+        public const double RefusalQuietS = 3.0;   // a refusal not seen for this long logs again
+        public const double RefusalMinGapS = 1.0;  // a rule change at the edge of two rules logs at most this often
 
-        /// <summary>The hover refusal log key: the trail, the pick, the rule and the place rounded to RefusalLogStepM. Two hovers that
-        /// differ by less than the step (a cursor wobble) share a key; one step on is a new line.</summary>
-        public static long RefusalLogKey(int trailIndex, int pick, ParkRefusal r, float atM, float lateralM)
+        /// <summary>The hover refusal log key: the trail, the pick and the rule. The place is not in it: a sweep along a trail measures a
+        /// new number at every step but is one refusal, so the log stays a line per rule, not per step.</summary>
+        public static long RefusalLogKey(int trailIndex, int pick, ParkRefusal r) =>
+            ((long)(uint)trailIndex << 32) | ((long)(pick & 0xFF) << 8) | (long)((byte)r & 0xFF);
+
+        /// <summary>Whether a hover refusal logs now: its key differs from the last one logged (the rule, the pick or the trail changed;
+        /// at most every RefusalMinGapS), or the last refusal of the same key was seen over RefusalQuietS ago (the cursor left and came
+        /// back). <paramref name="lastKey"/> < 0 = nothing logged yet. <paramref name="lastSeenS"/> = when the last refusal was seen,
+        /// <paramref name="lastLoggedS"/> = when a line was logged.</summary>
+        public static bool RefusalLogDue(long key, long lastKey, double nowS, double lastSeenS, double lastLoggedS)
         {
-            long at = (long)math.round(atM / RefusalLogStepM) & 0xFFFF, lat = (long)math.round(lateralM / RefusalLogStepM) & 0xFF;
-            return ((long)(uint)trailIndex << 32) | ((long)(pick & 0xF) << 28) | ((long)((byte)r & 0x1F) << 23) | (at << 8) | lat;
+            if (lastKey < 0)
+                return true;
+            if (key != lastKey)
+                return nowS - lastLoggedS >= RefusalMinGapS;
+            return nowS - lastSeenS >= RefusalQuietS;
         }
 
         /// <summary>The limits of a feature, for a refusal line (the log names the rule's limit beside the measure).</summary>

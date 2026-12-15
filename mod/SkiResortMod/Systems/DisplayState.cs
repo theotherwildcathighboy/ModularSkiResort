@@ -200,6 +200,14 @@ namespace SkiResortMod.Systems
             tip.value = pct ? DisplayUnits.GradePct(grade) : DisplayUnits.Deg1(grade);
         }
 
+        /// <summary>A snow depth in meters as inches or centimeters (Options > Weather): the hub's SNOW_DEPTH_IN / SNOW_DEPTH texts.</summary>
+        internal static ILocElement SnowDepth(float m)
+        {
+            bool imp = DisplayState.DepthImperial;
+            return LocalizedString.Id(imp ? "SkiResort.Hub.SNOW_DEPTH_IN" : "SkiResort.Hub.SNOW_DEPTH",
+                ("DEPTH", new LocalizedNumber<int>(DisplayUnits.Depth(m * 100f, imp), "integer")));
+        }
+
         /// <summary>Earthwork: "{N} m³" or "{N} yd³".</summary>
         internal static ILocElement Volume(float m3)
         {
