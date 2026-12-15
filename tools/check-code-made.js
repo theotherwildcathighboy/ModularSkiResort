@@ -1,22 +1,11 @@
 #!/usr/bin/env node
-// Gate CODEMADE (1.1 layout freeze review F3, release round 1f). Some prefabs have no file: the code builds them with
-// ScriptableObject.CreateInstance + PrefabSystem.AddPrefab (the carrier SkiSkierCarrierA, the lift-line icon SkiLiftLineNeeded, the chirp
-// and account prefabs). Their PREFAB ID is (type, name) with no hash, and a save stores that identity (saved carriers, anchors, chirps,
-// icons). A rename after a release turns every saved one into a missing-prefab placeholder (constraints doc, rule 1). tools/freeze-shipped.ps1
-// only reads gamedata-mirror, so these names live in tools/shipped-prefabs.json under "codeMade" (saved: pinned) and "codeMadeUnsaved"
-// (never saved: listed so that the inventory is complete, not pinned).
-//
-// This gate scans the SOURCE and derives every code-made (type, name):
-//   SkiSkierCarrier.PrefabName                      StaticObjectPrefab   (grip.Clone(PrefabName))
-//   LiftLineIconAsset.PrefabName                    NotificationIconPrefab
-//   SkiChirpRules.ChirpPrefix + each of Kinds       ChirpPrefab (account None) or ServiceChirpPrefab (SkiChirpRules.AccountOf)
-//   SkiChirpRules.AccountPrefix + each Account      ChirperAccount
-//   AvalancheCloudAsset names (never saved)         EffectPrefab / TransformPrefab
-// and compares with the JSON:
-//   a pinned (type, name) the source no longer makes     FAIL, exit 1 (a rename or removal: save identity broken)
-//   a derived saved name that is not pinned yet          NEW, exit 2 (append-only: run tools\freeze-shipped.ps1)
-//   a file with AddPrefab( that no entry names as maker  FAIL, exit 1 (a new code-made prefab nobody listed)
-// Usage: node tools/check-code-made.js [--self-test] [--emit] [--json <path>]   (--emit prints the derived list as JSON, for freeze-shipped.ps1)
+// Gate CODEMADE: prefabs the code builds (CreateInstance + AddPrefab) have a (type, name) identity with no hash, and saves store it;
+// a rename after a release turns saved ones into missing-prefab placeholders. The pinned names live in tools/shipped-prefabs.json
+// ("codeMade" saved and pinned, "codeMadeUnsaved" listed only). This gate derives every code-made (type, name) from the source
+// (SkiSkierCarrier, LiftLineIconAsset, SkiChirpRules chirps and accounts, AvalancheCloudAsset) and compares with the JSON:
+// a pinned name the source no longer makes = FAIL exit 1; a derived saved name not pinned yet = NEW exit 2 (run tools\freeze-shipped.ps1);
+// a file with AddPrefab( that no entry names as maker = FAIL exit 1.
+// Usage: node tools/check-code-made.js [--self-test] [--emit] [--json <path>]   (--emit prints the derived list as JSON)
 'use strict';
 const fs = require('fs');
 const path = require('path');
