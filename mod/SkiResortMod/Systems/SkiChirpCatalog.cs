@@ -1,7 +1,7 @@
 // The chirp catalog: two ChirperAccount prefabs ("Mountain Report", "Ski Patrol") and the 16 chirp prefabs,
 // made in code. SkiChirpSystem calls Register in OnGamePreload, before the save's prefab list is resolved (GameManager.cs:1021-1028, the
 // LiftLineIconAsset precedent), so a saved chirp finds its prefab by name on load. The names are SAVED (SkiChirpRules: "SkiChirp<Kind>",
-// "SkiChirpAccount<Account>"): never rename; they join tools/shipped-prefabs.json at the 1.1 freeze. Registered every session, also with the
+// "SkiChirpAccount<Account>"): never rename; they are pinned in tools/shipped-prefabs.json "codeMade" (tools/freeze-shipped.ps1, gate tools/check-code-made.js). Registered every session, also with the
 // Options toggle off, because saved chirps need them.
 //   Accounts  ChirperAccount + Localization (the name, SkiResort.ChirpAccount[...]) + UIObject (the avatar SVG, which wins over the infoview
 //             icon, ImageSystem.cs:61-68, ChirperUISystem.cs:318-345). m_InfoView MUST be set: a click on an account link reads it with no null

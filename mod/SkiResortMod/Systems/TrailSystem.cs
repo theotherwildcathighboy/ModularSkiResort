@@ -406,11 +406,11 @@ namespace SkiResortMod.Systems
             TrailRules.RatingShown(profile, ringRated, ringBand, ringGrade, out SlopeBand band, out float bandGrade);   // the grade behind the band: the European class name
             int day = SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear);
             Entity e = EntityManager.CreateEntity();
-            EntityManager.AddComponentData(e, SkiTrail.New(kind, flags, TrailRules.DefaultStepCm, fee, day));
+            EntityManager.AddComponentData(e, SkiTrail.New(kind, flags, TrailRules.DefaultStepCm, fee, day)); // SPARE-OK: a new trail entity
             DynamicBuffer<SkiTrailPoint> buf = EntityManager.AddBuffer<SkiTrailPoint>(e);
             buf.ResizeUninitialized(shape.Count);
             for (int i = 0; i < shape.Count; i++)
-                buf[i] = SkiTrailPoint.New(TrailRules.ToCm(shape.Pos[i].x), TrailRules.ToCm(shape.Pos[i].y), TrailRules.ToCm(shape.Width[i]), shape.Flags[i]);
+                buf[i] = SkiTrailPoint.New(TrailRules.ToCm(shape.Pos[i].x), TrailRules.ToCm(shape.Pos[i].y), TrailRules.ToCm(shape.Width[i]), shape.Flags[i]); // SPARE-OK: points of a new trail entity
             Entity gate = NearestGate(shape);
             byte bindFlags = (byte)(SkiRunBinding.FlagPaid | SkiRunBinding.FlagStepsKnown | TrailRules.PaidStepsOf(kind, flags));
             EntityManager.AddComponentData(e, new SkiRunBinding(gate, bindFlags, 0));

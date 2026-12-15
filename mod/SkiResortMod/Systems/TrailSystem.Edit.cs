@@ -471,7 +471,7 @@ namespace SkiResortMod.Systems
             buf.ResizeUninitialized(shape.Count);
             for (int i = 0; i < shape.Count; i++)
             {
-                SkiTrailPoint p = SkiTrailPoint.New(TrailRules.ToCm(shape.Pos[i].x), TrailRules.ToCm(shape.Pos[i].y), TrailRules.ToCm(shape.Width[i]), shape.Flags[i]);
+                SkiTrailPoint p = SkiTrailPoint.New(TrailRules.ToCm(shape.Pos[i].x), TrailRules.ToCm(shape.Pos[i].y), TrailRules.ToCm(shape.Width[i]), shape.Flags[i]); // SPARE-OK: WritePoints carries m_Aux of a point at the same cm position
                 if (aux.TryGetValue(Key(p.m_X, p.m_Z), out int a))
                     p.m_Aux = a;
                 buf[i] = p;

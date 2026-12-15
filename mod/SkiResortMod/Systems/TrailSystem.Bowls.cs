@@ -80,11 +80,11 @@ namespace SkiResortMod.Systems
             SlopeBand band = outer != null && RateRing(outer, out SlopeBand rb, out float _) ? rb : profile.Band;
             int day = SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear);
             Entity e = EntityManager.CreateEntity();
-            EntityManager.AddComponentData(e, SkiTrail.New(TrailRules.TrailBowl, flags, mask.StepCm, fee, day));
+            EntityManager.AddComponentData(e, SkiTrail.New(TrailRules.TrailBowl, flags, mask.StepCm, fee, day)); // SPARE-OK: a new trail entity
             DynamicBuffer<SkiTrailPoint> buf = EntityManager.AddBuffer<SkiTrailPoint>(e);
             buf.ResizeUninitialized(spine.Count);
             for (int i = 0; i < spine.Count; i++)
-                buf[i] = SkiTrailPoint.New(TrailRules.ToCm(spine.Pos[i].x), TrailRules.ToCm(spine.Pos[i].y), TrailRules.ToCm(spine.Width[i]), spine.Flags[i]);
+                buf[i] = SkiTrailPoint.New(TrailRules.ToCm(spine.Pos[i].x), TrailRules.ToCm(spine.Pos[i].y), TrailRules.ToCm(spine.Width[i]), spine.Flags[i]); // SPARE-OK: points of a new trail entity
             MaskRow[] rows = CoverageRules.ToRows(mask);
             PutCoverage(e, rows);
             Entity gate = NearestGate(spine);

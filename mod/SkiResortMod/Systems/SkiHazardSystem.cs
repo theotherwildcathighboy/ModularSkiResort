@@ -642,7 +642,7 @@ namespace SkiResortMod.Systems
                 if (!EntityManager.TryGetComponent(trail, out hz))
                 {
                     // The one structural change of the system: the first pass of a load on an old save and a new trail (PIPELINE)
-                    hz = SkiTrailHazard.New((int)now);
+                    hz = SkiTrailHazard.New((int)now); // SPARE-OK: New() only when the trail has no hazard yet
                     EntityManager.AddComponentData(trail, hz);
                     m_Added++;
                 }

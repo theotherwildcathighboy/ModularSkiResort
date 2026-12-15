@@ -166,7 +166,7 @@ namespace SkiResortMod.Systems
                 if (has)
                     EntityManager.SetComponentData(trail, old.WithNumber(sign, write.Number));
                 else
-                    EntityManager.AddComponentData(trail, new SkiTrailNumber(sign, write.Number));
+                    EntityManager.AddComponentData(trail, new SkiTrailNumber(sign, write.Number)); // SPARE-OK: only in the else of TryGetComponent: the trail has no number yet
                 m_Assigned++;
                 Mod.Log.Info($"TrailNumber [assign] {SkiLog.Ent(trail)}: number {write.Number} in the area of Welcome Sign {SkiLog.Ent(sign)} (" +
                              (!has ? "had none" : old.m_Sign != sign ? $"had {old.m_Number} in another area" : $"had {old.m_Number}, held by an older trail") + ")");
