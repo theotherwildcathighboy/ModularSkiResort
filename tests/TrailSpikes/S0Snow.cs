@@ -7,7 +7,7 @@
 //   capped at the plan area (PisteUpkeep, BilledHa).
 // 1-D model (T3 as planned): one cell per ~10 m of spine, width x length its area, every cell gets the full target; continuity over 8
 //   arc-length bands per spine, the worst spine decides; the bill is the cold cells' area while the guns run.
-// Both: the same climate year (T222 appendix CSVs), lapse 0.01 C/m, vanilla snowfall 0.35 m per precipitation-hour at or below 0 C,
+// Both: the same climate year (T222 appendix CSVs), lapse 0.01 C/m, vanilla snowfall 0.333 m per snowing hour (flat in precipitation) at or below 0 C,
 //   the game's melt (PackMeltM), the same pack step (RunSnowRules.PackStep, mean ramp rate), gun state (NextPackGun on the run's pack),
 //   the gun season and the open / keep bars with hysteresis (NextState, OpenShare). The only difference is the geometry: that is the test.
 using System;
@@ -32,7 +32,7 @@ namespace TrailSpikes
         private static readonly double BaseOffsetM = EnvD("S0_BASE_M", 500.0);
         private const float Dt = 0.25f;
         private const int HoursPerYear = 288;
-        private const float AddPerPrecipHourM = RunSnowRules.MapAddPerPrecipHourM;
+        
         private const float LapsePerM = 0.01f;
 
         private static double EnvD(string name, double dflt) =>
@@ -234,7 +234,7 @@ namespace TrailSpikes
                             foreach (Cell c in m.Cells)
                             {
                                 float t = Local(tBase, c.Elev, yRef);
-                                if (t <= 0f) c.D += AddPerPrecipHourM * a.P * Dt;
+                                if (t <= 0f) c.D += RunSnowRules.MapAddM(a.P, Dt);
                                 else c.D = Math.Max(0f, c.D - RunSnowRules.PackMeltM(pRun, c.D, t, Dt));
                                 if (c.TargetM > 0f && t <= threshold)
                                 {

@@ -7,8 +7,8 @@
 //   TB-ST3a..d  an old save: a trail on an 8 m pack loads settled, no NaN, stays open; a trail open on a thin pack stays open on the load
 //               and settles over the next hours; the groomer packs fresh snow; the gun stop reads the natural snow as fallen once it
 //               holds the open bar settled, else the guns run on (never closed with guns off)
-//   TB-ST4a..e  a season on Mt Corwen (fixtures/climate/CorwenMeasuredClimate.csv, the map's measured add per precipitation hour, the
-//               game's melt): the hub's peak depth is plausible (the as-fallen map 3-6.5 m, under the 8 m cap), the pack settles monotonically in dry
+//   TB-ST4a..e  a season on Mt Corwen (fixtures/climate/CorwenMeasuredClimate.csv, the map's measured flat add per snowing hour, the
+//               game's melt): the hub's peak depth is plausible (the as-fallen map 3 m to the 8 m cap: the flat add of 0.333 m per snowing hour fills it on Corwen), the pack settles monotonically in dry
 //               cold spells, the spring melt-out moves by at most a week (5.6 game hours at 12 days a year), no NaN
 
 using System;
@@ -193,7 +193,6 @@ namespace TrailBatch
             Check(temp.Count == 288, "TB-ST4", $"the Corwen year has 288 game hours ({temp.Count})");
             if (temp.Count != 288)
                 return;
-            const float addPerPrecipHourM = RunSnowRules.MapAddPerPrecipHourM;   // the map's measured add
             const float dt = 0.25f;
             // a natural trail from the climate base up 290 m (Corwen's start zone, CorwenAbove), 1 km
             TrailSnowModel m = SnowLine(1000f, 30f, TrailRules.TrailNatural, 0, 290f, 290f);
@@ -215,7 +214,7 @@ namespace TrailBatch
                             float air = tBase - 0.01f * m.Elev[i];
                             float before = raw[i];
                             if (air <= 0f)
-                                raw[i] = math.min(RunSnowRules.SnowHeightScaleM, raw[i] + addPerPrecipHourM * precip[h] * dt);
+                                raw[i] = math.min(RunSnowRules.SnowHeightScaleM, raw[i] + RunSnowRules.MapAddM(precip[h], dt));
                             else
                                 raw[i] = math.max(0f, raw[i] - RunSnowRules.PackMeltM(p, raw[i], air, dt));
                             changed |= raw[i] != before;
@@ -261,7 +260,7 @@ namespace TrailBatch
             Console.WriteLine($"INFO  TB-ST4 Corwen season (natural trail, base to +290 m): peak {peakNew:F2} m shown (the map {peakOld:F2} m), mid-February " +
                               $"{febNew:F2} m ({febNew / 0.0254f:F0} in; the map {febOld:F2} m, {febOld / 0.0254f:F0} in); open {openNew:F0} h (before {openOld:F0} h); " +
                               $"spring close at game hour {closeNew} (before {closeOld}: {(closeOld - closeNew) * 30f / 24f:F1} calendar days earlier)");
-            Check(peakOld >= 3f && peakOld <= 6.5f && peakNew >= 1f && peakNew <= 3.5f && febNew >= 1f && febNew <= 3f, "TB-ST4a",
+            Check(peakOld >= 3f && peakOld <= RunSnowRules.SnowHeightScaleM && peakNew >= 1f && peakNew <= 3.5f && febNew >= 1f && febNew <= 3f, "TB-ST4a",
                 $"the hub's peak depth is plausible: {peakNew:F2} m (February {febNew:F2} m) where the map holds {peakOld:F2} m");
             Check(settleMono, "TB-ST4b", "in dry cold spells the shown depth only settles (never grows without new snow)");
             Check(closeNew >= 0 && closeOld >= 0 && closeOld - closeNew >= 0 && closeOld - closeNew <= 5, "TB-ST4c",

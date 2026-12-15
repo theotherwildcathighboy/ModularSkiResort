@@ -76,10 +76,24 @@ namespace SkiResortMod.Systems
         public const float ExpertNaturalSkiableDepthM = SkiableDepthM;
         public const byte ExpertBandMin = 3;                               // = SkiResortScore.BandBlack (3 black, 4 double black)
         public const float SnowHeightScaleM = 8f;                          // = SnowSystem kSnowHeightScale
-        /// <summary>The snow map's as-fallen add in m per game hour at precipitation 1, at or below freezing. Measured on open ground far from
-        /// any trail (bare start, -10 C, no wind): 0.35 at sim speed 1, 0.33 at 8, linear to 5.6 m. The add form is compiled HLSL. The one
-        /// rate the snow report and every season simulation use (EngineNotes/SkiSnowReportSystem.md).</summary>
-        public const float MapAddPerPrecipHourM = 0.35f;
+        /// <summary>The snow map's as-fallen add in m per game hour that snows: a FLAT rate, the same at every precipitation from 0.15 to 1
+        /// and at -2 and -10 C (bridge reads: 0.3326 / 0.3335 / 0.3332 / 0.3340 m per hour at precipitation 0.5 / 1 / 1 / 0.15, mean 0.3333; 0.333 at
+        /// sim speed 8; EngineNotes/SkiSnowReportSystem.md). Measured on open ground far from any trail (bare
+        /// start, no wind), linear to 5.6 m. The add form is compiled HLSL (not in the decompile). Use <see cref="MapAddM"/>: an hour adds
+        /// this once precipitation reaches <see cref="MapAddPrecipMin"/>. The one rate the snow report and every season simulation use
+        /// (EngineNotes/SkiSnowReportSystem.md).</summary>
+        public const float MapAddPerPrecipHourM = 0.333f;
+
+        /// <summary>The precipitation from which the map adds snow, 0.1: SnowSystem.cs:487 (1.7.0f1) returns before the wind-transfer kernel
+        /// under it. That line gates SnowTransfer, not the add kernel (AddSnow, SnowSystem.cs:455-481, has no C# gate and the shader is not in
+        /// the decompile), so the add's own threshold is UNVERIFIED; the lowest precipitation measured is 0.15. Equals SkiDayRules.SnowPrecipMin
+        /// (that file links alone; a test pins the two).</summary>
+        public const float MapAddPrecipMin = 0.1f;
+
+        /// <summary>The map's as-fallen add (m) over <paramref name="hours"/> game hours at <paramref name="precipitation"/>: the flat
+        /// MapAddPerPrecipHourM per hour once precipitation reaches MapAddPrecipMin, else 0. NaN adds nothing. Freezing is the caller's test.</summary>
+        public static float MapAddM(float precipitation, float hours)
+            => precipitation >= MapAddPrecipMin ? MapAddPerPrecipHourM * hours : 0f;
         public const float SkiableNorm = SkiableDepthM / SnowHeightScaleM; // 0.11375
         public const float ExpertNaturalSkiableNorm = ExpertNaturalSkiableDepthM / SnowHeightScaleM;
         public const float HalfQuantum = 0.5f / 65535f;                    // = SkiSnowInjectionSystem.HalfQuantum
@@ -91,7 +105,7 @@ namespace SkiResortMod.Systems
         public const float KeepNorm = KeepDepthM / SnowHeightScaleM;
         // The natural bars of a TRAIL without snow guns (TrailOpenBarM / TrailKeepBarM): a natural trail, a bowl, a groomed trail or a
         // cat track with its snowmaking off. A trail reads its natural snow settled (see below), and about 1 m of snowfall settles to
-        // 0.33 m: on the 3 ft bar a natural trail on a mild map never opened. Real resorts open natural terrain on 18-24 in of settled
+        // 0.33 m: on the 3 ft bar a natural trail opens late and rarely (TB-NB2 at the measured flat add: 78 h on a mild map at +500 m). Real resorts open natural terrain on 18-24 in of settled
         // snow, so a no-gun trail opens at 20 in and keeps the gun bar's keep / open proportion (0.30 / 0.91 = 0.33) for its keep bar.
         // A gun trail keeps 3 ft and 1 ft: its guns build the open bar in a night. A 1.0.x run area keeps 3 ft and 1 ft on the map's
         // as-fallen depth (already about 0.33 m settled), so it is not touched. Derived only: nothing saved holds a bar.
@@ -130,7 +144,7 @@ namespace SkiResortMod.Systems
         // off (2.0 m as fallen is only 0.72 m settled). A 1.0.x run not yet converted keeps its 1.0.x rules on the map (the made snow its
         // guns inject is in the same texels) and shows LegacyShownDepthM. Nothing is saved: the first read of a load starts at
         // SettleStartM (an old 8 m pack shows 2.15 m at once; a pack up to LoadHoldM keeps its depth and settles over the next hours, so
-        // no open trail flips closed on the load itself). Season sims: tests/TrailBatch TB-ST* (Corwen: peak 1.5 m on a 4.4 m map, melt-out 1 game hour earlier).
+        // no open trail flips closed on the load itself). Season sims: tests/TrailBatch TB-ST* (Corwen at the flat add: peak 2.7 m shown on a map at the 8 m cap, melt-out as the map).
         public const float NewSnowDensity = 0.10f;      // water fraction of the map's as-fallen snow
         public const float SettledSnowDensity = 0.25f;  // the top of a settled pack
         public const float DeepPackDensity = 0.45f;     // under a deep load

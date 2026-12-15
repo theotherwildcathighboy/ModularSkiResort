@@ -2,8 +2,8 @@
 //   Snowfall comes from the climate, not from depth changes. The weather is a pure function of the date and repeats every game year
 //   (ClimateSystem.cs:607-654, 1.6.2f1), so the snowfall of any past hour at any elevation follows from that hour's climate sample. An hour
 //   snows at an elevation when SkiDayRules.IsSnowHour holds (precipitation >= 0.1, SnowSystem.cs:487, and the lapsed air at or below
-//   freezing). It adds precipitation x CmPerPrecipHour, the map's as-fallen add (the snow the depth row settles). Melt and drift do not
-//   subtract: the report counts what fell, as a resort's does. The 24-hour row shows that snow settled (SettledNewCm), the season row
+//   freezing). It adds CmPerSnowHour, a flat amount whatever the precipitation (the snow map's as-fallen add, the snow the depth row
+//   settles). Melt and drift do not subtract: the report counts what fell, as a resort's does. The 24-hour row shows that snow settled (SettledNewCm), the season row
 //   as fallen. Nothing is saved: a load rebuilds every total from the date.
 //   Windows: the last 24 game hours (current hour included), and the season from the first hour of the snow season's first month
 //   (SeasonFirstMonthOf: the gun season's) up to now, wrapping over the year start. No "7 days": a game day advances the calendar by a
@@ -16,10 +16,10 @@ namespace SkiResortMod.Systems
 {
     public static class SnowReportRules
     {
-        /// <summary>Snow added by one game hour at precipitation 1, in cm: the snow map's as-fallen add (RunSnowRules.MapAddPerPrecipHourM),
-        /// so the season row and the depth row read the same snow. The kernel's C# call site alone (_AddMultiplier 1e-5 x _Timestep 0.2 per
-        /// dispatch, SnowSystem.cs:455-481, 1.6.2f1) does not give the rate: the add form is compiled HLSL.</summary>
-        public const float CmPerPrecipHour = RunSnowRules.MapAddPerPrecipHourM * 100f;
+        /// <summary>Snow added by one game hour that snows, in cm, at any precipitation: the snow map's as-fallen add
+        /// (RunSnowRules.MapAddPerPrecipHourM), so the season row and the depth row read the same snow. The kernel's C# call site alone
+        /// (_AddMultiplier 1e-5 x _Timestep 0.2 per dispatch, SnowSystem.cs:455-481, 1.6.2f1) does not give the rate: the add form is compiled HLSL.</summary>
+        public const float CmPerSnowHour = RunSnowRules.MapAddPerPrecipHourM * 100f;
 
         public const int HoursInWindow = 24;   // "last 24 hours"
         public const int MonthsPerYear = 12;
@@ -57,10 +57,10 @@ namespace SkiResortMod.Systems
             return d + 1;
         }
 
-        /// <summary>One hour's snowfall in cm at an elevation: precipitation x CmPerPrecipHour when the hour snows there, else 0.</summary>
+        /// <summary>One hour's snowfall in cm at an elevation: CmPerSnowHour when the hour snows there (SkiDayRules.IsSnowHour: precipitation
+        /// at the map's add threshold, air at or below freezing), else 0. A light hour counts as much as a heavy one, as the map adds it.</summary>
         public static float HourSnowCm(float precipitation, float ambientC, float elevationM, float baseHeightM, float lapsePerM, float freezingC)
-            => SkiDayRules.IsSnowHour(precipitation, ambientC, elevationM, baseHeightM, lapsePerM, freezingC) && precipitation > 0f
-                ? precipitation * CmPerPrecipHour : 0f;
+            => SkiDayRules.IsSnowHour(precipitation, ambientC, elevationM, baseHeightM, lapsePerM, freezingC) ? CmPerSnowHour : 0f;
 
         /// <summary>The snowfall in cm over the <paramref name="hours"/> hours ending at <paramref name="hourKey"/> (included), wrapping over
         /// the year start. The arrays hold one climate sample per hour of the year (index = hour key). -1 when they are missing or short.</summary>
