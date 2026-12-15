@@ -14,7 +14,7 @@ Hub > **Trails** family > **Trail** tile. Hold the left mouse button and draw a 
 - **Controls:** left button draws. **Ctrl** + mouse wheel sets the width. Right click on a trail deletes it and refunds its fee. **Ctrl+Z** undoes the last stroke, create, delete or edit.
 - **Several strokes:** a stroke that starts or ends at the end of the preview continues the same trail. The tool fills the gap and blends the two widths over a short stretch. So you can draw a trail in parts, each with its own width. A stroke away from the preview is one more trail. **Enter** builds them all.
 - **Width:** **30 m** by default, from **6 m** to **400 m**. It also changes while you draw. A ring around the cursor shows it.
-- **Start and end:** the start snaps to a lift top station and the end to a lift bottom station. Either end also snaps to another trail or cat track up to **12 m** from its edge. It snaps onto its path (a junction), or to its start or end (a chain). A ring marks the snap target.
+- **Start and end:** the start snaps to a lift top station and the end to a lift bottom station. Either end also snaps to another trail or cat track whose edge is within **25 m** of the stroke's edge ([Trail Joins](#trail-joins)). It snaps onto its path (a junction), or to its start or end (a chain). A ring marks the snap target.
 - **Linking:** the trail links to the nearest Welcome Sign within the ski area radius (**5 km** by default), measured from the middle of the trail. It stays linked if the radius changes later. With no sign in range, the tooltip warns that the trail will not count. It links once you place a sign in range.
 - **Feedback:** each stretch of the stroke has the color of its slope, with a white line along each edge. The steepest **30 m** is marked on the trail with a thick bar. The tooltip shows the width, the rating with its steepest slope over **30 m**, length and drop. It also shows the one-time fee and the skiers a day the trail has room for. The rating changes as you draw. The built trail is rated as in Rating below.
 - **Colors:** the colors of the rating table below. North American: gray flat, green, blue, black, red for double black. European: gray flat, green, blue from 8.5°, red, black, orange for a ski route.
@@ -22,6 +22,22 @@ Hub > **Trails** family > **Trail** tile. Hold the left mouse button and draw a 
 - **Money:** the fee row turns red when the city cannot pay it, and the tooltip says so. The trail is not built then.
 
 <Shot src="run-draw.jpg" label="A trail being drawn: each stretch in the color of its slope, the steepest 30 m marked, and the tooltip." />
+
+## Trail Joins
+
+Skiers change trails only where trails meet. Two trails meet when their edges come within **25 m** of each other. That is half of both widths plus **25 m** between their center lines. One reach serves everywhere:
+
+- snapping a stroke end
+- building a trail
+- converting a 1.0 save ([Old Saves](/guides/migration/))
+- the Connect button
+- the junction signs and the paths skiers take
+
+- **Loose end:** a trail end that nothing holds. It is not at a lift station of its role, and not within **1 m** of another trail. A trail top belongs at a top station, a bottom at a base station.
+- **When you build:** a new trail or cat track bends the loose ends of existing trails that lie within reach of it onto itself. The preview shows each join before you build, and **Ctrl+Z** takes the trail and its joins back in one step. A join is free. The trail keeps what it paid and its rating.
+- **Where it shows:** a trail with a loose end shows a warning triangle in the Trails list. The hub's problem line counts *trail ends stop short of another trail*. Each row names the end (*top ends short of* or *bottom ends short of*) and the trail it could join.
+- **Connect:** on the selected trail, joins every loose end that has a trail in reach. It is free and one undo step, and it works on trails from older saves and after later edits.
+- **Never moved:** the ends of a cat track and of a bowl stay where they are. A bowl takes no joins. The trails of one converted run do not join each other.
 
 ## Rating
 
@@ -171,6 +187,23 @@ Snow is measured per trail from the game's snow simulation, as settled snow. Fre
 <Aside type="note" title="Snow Gating Off">
 Option **Snow & season gating** off: every trail counts as open all year. Upkeep is paid only while grooming or snow guns trail, so a warm map with gating off has **0** upkeep.
 </Aside>
+
+## Snow Report
+
+The snow report is a board with two columns, **Summit** and **Base**. They are the highest and the lowest point of the ski area's trails, with their elevations. Cat tracks do not count. The board shows on the Welcome Sign's card when you select the sign, and on the hub's **Today** page ([History](/guides/hub-panel/#history)). A snow stake stands beside the rows. A ski area with no trail yet shows *No trails yet.* Nothing is saved. The report is rebuilt from the date, the climate and the snow on the map.
+
+| Row | What it measures |
+|---|---|
+| **Temperature** | The air now at that elevation. Higher is colder. |
+| **Snow depth** | The snow on the ground at that point, as the trails read it: fresh snow packed down, not as it fell. After a load it reads *Snow depth is not measured yet.* until the first measurement. |
+| **New snow, 24 hours** | The snow that fell in the last 24 game hours at that elevation, shown as it lies now. It is never more than the depth row. It can exceed the day's rise in depth, because the older snow packs down under the new. |
+| **Season snowfall** | All the snow that fell since the first day of the ski season, as it fell: melt and packing do not reduce it. The note under the board names the day, for example *October 1*. It is never less than the depth row. |
+
+- **What counts as snowfall:** every game hour with precipitation and air at or below freezing at that elevation adds about **33 cm**, whatever the precipitation. A light snowfall adds as much as a heavy one, as the game's own snow map does. A warmer hour adds none.
+- **Season start:** two months before the climate's winter, the same day the snow guns' season starts: October 1 for a December winter.
+- **Snow stake:** a ruler at the summit. The snow up to the depth line is the depth row. The band on top is the last 24 hours' snow. The scale runs to **300 cm** (**120 in**). It switches to **800 cm** (**320 in**) when the snow is deeper, because the snow map holds at most **8 m**. Only the depth picks the scale, so a storm does not rescale the ruler.
+- **Units:** snow and temperature follow option **Weather**, elevations option **Lengths and elevation**.
+- **No estimates:** the report never guesses. Before the first measurement the depth rows read a dash.
 
 ## Lift Service
 

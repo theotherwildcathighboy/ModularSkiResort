@@ -94,6 +94,9 @@ export default defineConfig({
           items: [
             { slug: 'guides/lifts' },
             { slug: 'guides/runs-and-snow' },
+            { slug: 'guides/terrain-parks' },
+            { slug: 'guides/hazards' },
+            { slug: 'guides/migration' },
             { slug: 'guides/lodges-school-patrol' },
             { slug: 'guides/passes-and-lessons' },
             { slug: 'guides/hub-panel' },

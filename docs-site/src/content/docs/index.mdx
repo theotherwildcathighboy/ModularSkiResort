@@ -21,7 +21,7 @@ import ShotCarousel from '../../components/ShotCarousel.astro'
 
 <Shot src="hero.jpg" label="Two detachable chairlift base stations and the Swanky Summit Lodge on a bench above the town, with the mountain range beyond." />
 
-Draw chairlifts, gondolas and an aerial tram up your mountain, draw trails down it, and natural or artificial snow will open the trails. Guests ski (simulated, not visualized, yet), buy tickets and lessons, and the resort draws tourists to your city. No mods required, but Anarchy and Move It are highly recommended, along with Write Everywhere.
+Draw chairlifts, gondolas and an aerial tram up your mountain, draw trails down it, and natural or artificial snow will open the trails. Skiers line up at the lifts, ride the chairs and cabins, ski the trails and stop for lunch. They buy tickets and lessons, and the resort draws tourists to your city. No mods required, but Anarchy and Move It are highly recommended, along with Write Everywhere.
 
 ## Features
 
@@ -75,8 +75,8 @@ Draw chairlifts, gondolas and an aerial tram up your mountain, draw trails down 
 
 ## Known Limitations
 
-- **Riders:** chairs and cabins move empty. Skiers are counted, not simulated.
 - **Chair numbers:** towers are numbered. Chairs all show the same number.
+- **Old saves:** a save with 1.0 runs asks to convert them to trails on its first 1.1 load. Trails do not load in older versions. See [Old Saves and Keep Trails](/guides/migration/).
 - **Ground:** the Welcome Sign, the Bus Depot, the A-Frame and Grand lodges and the tram base level their ground, and most stations cut a level pad. The other lodges, the Ski School, both patrol buildings and the two top stations noted there keep the slope and are meant to be built into the hillside by hand. See [Ground and Slopes](/reference/buildings/#ground-and-slopes).
 - **Summer:** chairlifts and gondolas stop when no trail is open. The aerial tram keeps running as sightseeing.
 - **Power:** a lift needs a low-voltage line at its base station. The game refuses a city high-voltage line at a lift.
@@ -86,12 +86,20 @@ Draw chairlifts, gondolas and an aerial tram up your mountain, draw trails down 
 - **Trees:** a lift fells the trees along its whole corridor, also where the rope runs high above them.
 - **Far hills:** a hill far from the city's homes and hotels gets few ski-day guests. A [Ski Bus Depot](/guides/lodges-school-patrol/#ski-bus-depot) in town helps.
 - **Language:** English only for now.
-- **Uninstall:** first bulldoze all lifts and trails, or use **Delete all ski resort content** (Options > Modular Ski Resort > Reset), then save. Otherwise buildings and stations turn into checkered placeholder blocks. See [Uninstall](/guides/lifts/#uninstall).
+- **Uninstall:** first bulldoze all lifts and trails, or use **Delete all ski resort content** (Options > Modular Ski Resort > Reset), then save. Otherwise buildings and stations turn into checkered placeholder blocks, trails and their names are lost, and skiers aboard a lift are lost. See [Uninstall](/guides/lifts/#uninstall).
+- **Hazards:** a slide can destroy buildings in its path, including houses, and can injure skiers. One switch turns all hazards off (Options > Modular Ski Resort > Mountain hazards). See [Hazards](/guides/hazards/).
 - **Resort Planner:** its Undo covers trails only. On steep ground expect mostly black trails and few greens. See [Resort Planner](/guides/runs-and-snow/#resort-planner).
 
 ## Rough Roadmap
 
 *(Plans, not promises. The order can change.)*
+
+**In 1.1:**
+
+- Skiers who line up, ride the lifts, ski the trails you draw and stop for lunch.
+- Trails drawn with a brush, bowls, terrain parks, trail signs and a trail map. Runs from a 1.0 save convert to trails ([Old Saves](/guides/migration/)).
+- Mountain hazards: avalanche danger, patrol cover, slides and storm holds ([Hazards](/guides/hazards/)).
+- A snow report on the Today page and on the Welcome Sign ([Snow Report](/guides/runs-and-snow/#snow-report)).
 
 **In 1.0, the first release:**
 
@@ -113,8 +121,7 @@ Draw chairlifts, gondolas and an aerial tram up your mountain, draw trails down 
 
 - Summer activities, for example mountain biking and hiking trails.
 - More lift types, for example T-bars and eight-seat chairlifts.
-- Chair numbers, and riders on the chairs.
-- Possibly Cims that ski. The travel time down a trail is not solved.
+- Chair numbers.
 
 ## Next
 

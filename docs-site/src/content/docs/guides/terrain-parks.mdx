@@ -1,0 +1,63 @@
+---
+title: Terrain Parks
+description: Kickers, rails, boxes and the halfpipe on a groomed trail. What each needs and costs, when features stand, and what a park adds to the attraction score.
+---
+
+{/* src:
+TerrainParkRules.cs: feature table, prices, upkeep, grade windows, spacing, halfpipe rules, stand rule, Auto line picks.
+SkiResortScore.cs: ParkValueOf. LocaleEN.cs: the hub's TRAIL_PARK strings.
+Grade windows are percent grade in the code.
+8 % is 4.6 degrees, 14 % is 8.0, 20 % is 11.3, 25 % is 14.0, 40 % is 21.8, 45 % is 24.2. */}
+
+import { Aside } from '@astrojs/starlight/components'
+import Shot from '../../../components/Shot.astro'
+
+Any **groomed** trail can be a terrain park. A park is a set of features along the trail. It adds to the ski area's attraction while a lift serves its trail.
+
+<Shot label="A terrain park. The entrance gate stands above the first kicker, with a line of kickers, boxes and rails down a groomed trail. The halfpipe has flags and floodlights." />
+
+## Building a Park
+
+- **Turn it on:** in the trail's hub rows, **Terrain park**. Or the trail tool's **Mode** option set to **Park**, then a click on a groomed trail on the map. A natural trail, a bowl or a cat track cannot be a park.
+- **Edit features:** opens the trail tool on that trail. A click builds the chosen feature, a right click removes one. Features fit to the ground: each tilts to the slope under it.
+- **Auto line:** fills the trail from the top with features that fit its rating and slope, never a halfpipe. Green trails get small kickers, wide boxes and flat rails. Blue trails get small and medium kickers, rails and boxes. Black trails and steeper get medium and large kickers and kinked rails. The preview equals the result.
+- **Fees:** a feature's price is paid once, when it is built. **Remove all** and any single removal refund it in full.
+- **Turn it off:** the features stay in the trail's record, not built and not billed. Turn it on again and they are back. Features that no longer fit a trail you reshaped are removed and refunded.
+- **Entrance gate:** a gate stands **10 m** above the first feature.
+
+## Features
+
+Each feature needs **1.5 m** of snow between its footprint and each trail wall, and a slope inside its window along its length. A refused feature says why in the tool's tooltip. Prices and upkeep are in game money.
+
+| Feature | Footprint (length × width) | Trail at least | Slope | Price | Upkeep a month | Size |
+|---|---|---|---|---|---|---|
+| Small kicker | 18 × 7.2 m | 10.2 m wide | 4.6° to 24.2° | 1,500 | 60 | Small |
+| Medium kicker | 30 × 10.5 m | 13.5 m | 8.0° to 24.2° | 3,000 | 120 | Medium |
+| Large kicker | 45 × 14.7 m | 17.7 m | 11.3° to 24.2° | 6,000 | 240 | Large |
+| Rail | 10 × 4.1 m | 7.1 m | 4.6° to 24.2° | 2,500 | 40 | Small |
+| Kinked rail | 12 × 4.3 m | 7.3 m | 4.6° to 24.2° | 3,500 | 40 | Medium |
+| Box | 8 × 4.2 m | 7.2 m | 4.6° to 24.2° | 2,000 | 40 | Small |
+| Wide box | 8 × 4.9 m | 7.9 m | 4.6° to 24.2° | 2,000 | 40 | Small |
+| Halfpipe | 120 × 35.3 m | 38.3 m | 14.0° to 21.8° | 40,000 | 1,500 | Large |
+
+- **Spacing:** **12 m** of snow between one kicker's landing and the next feature's takeoff, **8 m** between rails and boxes. A trail holds at most **30** features.
+- **Keep clear:** a feature stays **20 m** from a lift station and **8 m** from a lift line.
+- **Halfpipe:** it is straight, on even ground across the trail (within **1 m** of a plane). The trail's heading may bend by at most **15°** over the pipe's length. A 120 m pipe fits a bend of radius **229 m** or gentler.
+- **Halfpipe needs:** **snow guns** on its trail and at least **1.5 m** of snow to stand. Lit, it gets floodlights along both walls. Flags stand at its four corners.
+- **Trees:** features clear the trees where they stand. The trees stay cleared when the features go.
+
+## When Features Stand
+
+Features stand while their trail is open by its snow. A trail you close yourself keeps its features. A halfpipe also needs its snow guns and **1.5 m** of snow. When the trail is shut for lack of snow, the features are taken down and stand again when it opens. The hub's park row says how many features stand and the monthly upkeep.
+
+## Attraction
+
+A park counts while its trail is open and a lift serves it. The hub's trail rows say *Not counted: no lift serves this trail* or *Not counted: the trail is closed* when it does not.
+
+| Part of the score | Value |
+|---|---|
+| Best park, by its biggest feature | **8** (small), **12** (medium) or **16** (large) |
+| Each other counted park | **4**, together at most **8** more |
+| Most a resort gets from parks | **24** |
+
+The park value is added with the trails, lifts and school before the variety and vertical factors ([Attraction Formula](/reference/attraction/)). To raise it, build a large kicker, a halfpipe or another park. The trail map marks each terrain park with an orange badge.
