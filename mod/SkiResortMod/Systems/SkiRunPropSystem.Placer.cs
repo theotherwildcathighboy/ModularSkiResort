@@ -188,6 +188,21 @@ namespace SkiResortMod.Systems
             });
         }
 
+        /// <summary>The first plan and the first creates and deletes of a process pay the first-use compile of the placer's code (the first
+        /// plan of a load ran 9 ms where the next ten ran 1 ms each): its call tree is compiled on a worker (SkiWarmUp) at the first Game-mode
+        /// preload. The [warm] line needs diagnostics.</summary>
+        private static readonly WarmWalk s_Warm = new WarmWalk("Props [warm]: the placer's call tree",
+            typeof(SkiRunPropSystem), typeof(RunPropPlacerRules), typeof(TrailPropRules), typeof(TrailSurfaceHits), typeof(RunPropDensityRules),
+            typeof(RunAreaEmit));
+
+        /// <summary>Never throws (GameSystemBase disables a system whose OnGamePreload throws; Start catches).</summary>
+        protected override void OnGamePreload(Purpose purpose, GameMode mode)
+        {
+            base.OnGamePreload(purpose, mode);
+            if (mode == GameMode.Game)
+                s_Warm.Start();
+        }
+
         /// <summary>Per-load setup (own try/catch). Non-Game load: the corner chances go back to the prefab values. The placer stays off.</summary>
         private void LoadPlacer(GameMode mode)
         {
@@ -261,6 +276,8 @@ namespace SkiResortMod.Systems
                 NoteTrails();
                 Settle();
                 StepQueue(t0);
+                if (SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
+                    s_Warm.Flush();   // once per process, after StepQueue's timer
             }
             catch (Exception e)
             {
@@ -718,6 +735,7 @@ namespace SkiResortMod.Systems
         /// the next plan's for the frame budget.</summary>
         private void PlanRun(Entity run, NativeArray<Entity> members, NativeArray<SkiRunPropMember> tags)
         {
+            s_Warm.Note("plan");
             long p0 = Stopwatch.GetTimestamp();
             m_PlanWalkTicks = 0;
             m_BlockedTests = 0;
@@ -915,6 +933,8 @@ namespace SkiResortMod.Systems
         /// applies none once the plans spent the budget (the next frame starts with them).</summary>
         private int ApplyOps(int done, long t0, bool first)
         {
+            if (m_Ops.Count > 0)
+                s_Warm.Note("create or delete");
             long a0 = Stopwatch.GetTimestamp();
             int start = done;
             while (m_Ops.Count > 0 && RunPropDensityRules.MayApply(first, done - start, done, MaxOpsPerFrame, SkiFrameCost.Ms(t0), PlanBudgetMs))

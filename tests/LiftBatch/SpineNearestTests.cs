@@ -230,6 +230,11 @@ namespace LiftBatch
                   sys.Contains("m_SpineWork = false;") && sys.Contains("m_SpineWork = true;") && graph.Contains("m_SpineWork = true;") &&
                   sys.Contains("|| !SeatedOn(body, v))") && sys.Contains("if (!Live(v) || !em.HasComponent<SkiCustodyVehicle>(v))"),
                   "r84/SRC84", "the adoption holds on spine work, steps under the cap, and checks each carrier again at its step (gone: skipped; nobody seated: deleted)");
+            // RG-DEFER: a frame that built a run's spines leaves the run graph to the next frame (the two halves of an edit in two frames)
+            Check(Regex.IsMatch(sys, @"m_SpineWork = false;[^\n]*\n\s*m_BuiltRun = false;\s*SyncSpines\(\);") &&
+                  Regex.IsMatch(sys, @"private void BuildRun\(RunEntry run\)\s*\{[^}]*m_BuiltRun = true;") &&
+                  graph.Contains("if (m_AnyOwed || m_RepackOwed || m_BuiltRun)\n                return;"), "RG-DEFER",
+                  "SyncSpines' frame clears the flag, BuildRun sets it, and UpdateGraph waits a frame after a spine build");
             int end = sys.IndexOf("m_Sections.End(ms, m_Simulation.frameIndex);", StringComparison.Ordinal);
             Check(end > 0 && sys.IndexOf("FlushLoadLine();", StringComparison.Ordinal) > end && !Regex.IsMatch(sys, @"Mod\.Log\.Info\(\$""Skiers \[load\]"),
                   "r84/SRC84", "the Skiers [load] line is written after the frame's timer (FlushLoadLine), never inside the adopt section");

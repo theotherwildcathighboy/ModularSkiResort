@@ -130,12 +130,57 @@ namespace MigrationBatch
                     shifted[k] += new float2(2f, 0f);
                 kept[moved] = RunSourceRules.KeepSame(outlines[moved], shifted);
                 Check(ReferenceEquals(kept[moved], shifted), W, $"{set}: a moved ring kept its old array");
+                int fullTested = links.PairsTested + links.PairsReused;
                 again = links.Build(kept, keptY, areas);
                 var reference2 = new LiftServedRule.RunLinks { BruteForce = true };
                 reference2.Build(kept, keptY, areas);
                 string mdiff = "not rebuilt";
                 Check(again && SameGraph(links, reference2, kept.Count, out mdiff), W,
                       $"{set}: after a moved trail the graph was not rebuilt or differs from the brute-force one: {mdiff}");
+                // MB-LK-MEMO: the pair memo. The moved trail's pairs are tested again, every other pair takes the last Build's answer, and
+                // the graph (links, every contact, the walks) equals a fresh Build's; each trail moved in turn, timed against a fresh Build.
+                Check(links.PairsReused > 0 && links.PairsTested < fullTested, "MB-LK-MEMO",
+                      $"{set}: one moved trail tested {links.PairsTested} pair(s) and reused {links.PairsReused} of {fullTested}");
+                double editMs = 0.0, editWorst = 0.0, freshMs = 0.0;
+                int editTested = 0, memoBad = 0;
+                for (int r = 0; r < kept.Count; r++)
+                {
+                    var nudged = (float2[])kept[r].Clone();
+                    for (int k = 0; k < nudged.Length; k++)
+                        nudged[k] += new float2(0f, 1.5f);
+                    kept[r] = nudged;
+                    sw.Restart();
+                    links.Build(kept, keptY, areas);
+                    double one = sw.Elapsed.TotalMilliseconds;
+                    editMs += one;
+                    editWorst = Math.Max(editWorst, one);
+                    editTested += links.PairsTested;
+                    var fresh = new LiftServedRule.RunLinks();
+                    sw.Restart();
+                    fresh.Build(kept, keptY, areas);
+                    freshMs += sw.Elapsed.TotalMilliseconds;
+                    if (!SameGraph(links, fresh, kept.Count, out string ediff))
+                    {
+                        memoBad++;
+                        Console.WriteLine($"  MB-LK-MEMO {set}: trail {r} moved: {ediff}");
+                        continue;
+                    }
+                    for (int t = 0; t < kept.Count; t++)
+                    {
+                        if (!trackRuns[t])
+                            continue;
+                        links.EnsureWalk(t);
+                        fresh.EnsureWalk(t);
+                    }
+                    if (!SameWalks(links, fresh, kept.Count, out string wd))
+                    {
+                        memoBad++;
+                        Console.WriteLine($"  MB-LK-MEMO {set}: trail {r} moved, walks: {wd}");
+                    }
+                }
+                Check(memoBad == 0, "MB-LK-MEMO", $"{set}: {memoBad} of {kept.Count} edit Build(s) differ from a fresh Build");
+                Console.WriteLine($"  MB-LK-MEMO {set}: one trail moved, the Build with the pair memo {editMs / kept.Count:F2} ms (worst {editWorst:F2} ms, " +
+                                  $"{editTested / (float)kept.Count:F1} of {fullTested} pair(s) tested) vs a fresh Build {freshMs / kept.Count:F2} ms");
                 Console.WriteLine($"  MB-LK {set}: {outlines.Count} trail ring(s) ({bowls} bowl(s), {tracks} cat track(s)), {nodes} nodes (largest {maxNodes}), " +
                                   $"{links.LinkCount} link(s); Build {ms:F1} ms (first {firstMs:F1} ms with the JIT), brute force {bruteMs:F1} ms");
                 // Ratio first: both timings scale with the machine. The 5 ms floor alone failed on a slow CI runner (torture: 5.7 vs brute

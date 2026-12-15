@@ -29,6 +29,7 @@ namespace ResortBatch
             RealCompile();
             Scope();
             Walks();
+            NewWalks();
             s_Check = null;
         }
 
@@ -155,6 +156,39 @@ namespace ResortBatch
             Check(!r.Order.Any(m => m.DeclaringType != null && m.DeclaringType.IsGenericTypeDefinition), "WU-6", "an open generic type is skipped");
             SkiWarmUp.Result none = SkiWarmUp.Run(null, null);
             Check(none.Stopped == null && none.Compiled == 0, "WU-6", "no roots: nothing compiled, no stop");
+        }
+
+        /// <summary>WU-10: the placer's and the attractiveness recompute's walks. The pure roots linked here walk to the end (a stopped
+        /// walk would leave the first plan and the first recompute cold); each system starts its walk at the Game-mode preload, notes its
+        /// first uses and writes its line after the timer.</summary>
+        private static void NewWalks()
+        {
+            SkiWarmUp.Result r = SkiWarmUp.Run(new[] { typeof(LiftServedRule), typeof(SkiResortScore), typeof(RunPropPlacerRules), typeof(RunPropDensityRules) }, null);
+            Check(r.Stopped == null && r.Compiled > 100, "WU-10", $"the pure roots of both walks compile to the end ({r.Text()})");
+            Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "INFO  WU-10 [cost] pure roots on .NET 8: {0}", r.Text()));
+            const string Dir = "mod/SkiResortMod/Systems/";
+            if (!Check(System.IO.File.Exists(Dir + "SkiRunPropSystem.Placer.cs"), "WU-10", "the sources are found from " + System.IO.Directory.GetCurrentDirectory()))
+                return;
+            string placer = System.IO.File.ReadAllText(Dir + "SkiRunPropSystem.Placer.cs").Replace("\r\n", "\n");
+            string attr = System.IO.File.ReadAllText(Dir + "SkiResortAttractivenessSystem.cs").Replace("\r\n", "\n");
+            Check(placer.Contains("new WarmWalk(\"Props [warm]: the placer's call tree\",") &&
+                  placer.Contains("typeof(SkiRunPropSystem), typeof(RunPropPlacerRules), typeof(TrailPropRules), typeof(TrailSurfaceHits)") &&
+                  attr.Contains("new WarmWalk(\"Attractiveness [warm]: the recompute's call tree\",") &&
+                  attr.Contains("typeof(SkiResortAttractivenessSystem), typeof(SkiResortScore), typeof(LiftServedRule)"), "WU-10",
+                  "the placer and the recompute walks root on the whole system and its rules");
+            Check(System.Text.RegularExpressions.Regex.IsMatch(placer, @"if \(mode == GameMode\.Game\)\s*s_Warm\.Start\(\);") &&
+                  System.Text.RegularExpressions.Regex.IsMatch(attr, @"if \(mode == GameMode\.Game\)\s*s_Warm\.Start\(\);"), "WU-10",
+                  "both walks start at the Game-mode preload");
+            int planTimer = placer.IndexOf("long p0 = Stopwatch.GetTimestamp();", StringComparison.Ordinal);
+            int step = placer.IndexOf("StepQueue(t0);", StringComparison.Ordinal);
+            int recTimer = attr.IndexOf("long t0 = System.Diagnostics.Stopwatch.GetTimestamp();\n            m_Recomputes++;", StringComparison.Ordinal);
+            int recCall = attr.IndexOf("Recompute(reason, structural);", StringComparison.Ordinal);
+            int np = placer.IndexOf("s_Warm.Note(\"plan\");", StringComparison.Ordinal);
+            int nr = attr.IndexOf("s_Warm.Note(\"recompute\");", StringComparison.Ordinal);
+            Check(np > 0 && np < planTimer && placer.Contains("s_Warm.Note(\"create or delete\");") &&
+                  placer.IndexOf("s_Warm.Flush();", StringComparison.Ordinal) > step &&
+                  nr > 0 && nr < recTimer && attr.IndexOf("s_Warm.Flush();", StringComparison.Ordinal) > recCall, "WU-10",
+                  "each walk notes its first uses and writes its line after the timed work");
         }
 
         /// <summary>WU-7: the real compile (PrepareMethod + GetFunctionPointer) on this runtime: the fixture compiles with no stop. Report
