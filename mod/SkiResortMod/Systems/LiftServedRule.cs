@@ -508,6 +508,25 @@ namespace SkiResortMod.Systems
             /// (MigrationBatch MB-LK-PEER). Main thread: the two never build at once.</summary>
             public RunLinks Peer { get; set; }
 
+            /// <summary>Takes the pair answers <paramref name="from"/>'s last recomputing Build kept into this graph's memo (an answer this memo
+            /// already holds stays). The next Build answers those pairs without a test and gives the same graph as a fresh Build (an answer is
+            /// a function of the four arrays alone: PairMemo, MigrationBatch MB-LK-ADOPT). <paramref name="from"/> must be idle (a worker that
+            /// built it has finished). Returns how many answers were taken.</summary>
+            public int Adopt(RunLinks from)
+            {
+                if (from == null || from == this)
+                    return 0;
+                int taken = 0;
+                foreach (KeyValuePair<PairKey, PairMemo> kv in from.m_PairLast)
+                {
+                    if (m_PairLast.ContainsKey(kv.Key))
+                        continue;
+                    m_PairLast[kv.Key] = kv.Value;
+                    taken++;
+                }
+                return taken;
+            }
+
             /// <summary>One tested pair's answer: linked, and its contacts A -> B and B -> A as AddContacts appended them. A pair's answer is a
             /// function of the two outlines and their heights alone (the boxes and grids come from them; contacts hold node indices, never run
             /// indices), so a later Build appends the same contacts for the same arrays and the graph equals a fresh Build bit for bit.</summary>

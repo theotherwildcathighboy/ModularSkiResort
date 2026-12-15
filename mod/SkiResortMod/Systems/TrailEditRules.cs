@@ -74,6 +74,41 @@ namespace SkiResortMod.Systems
         SharedEnd = 5,
     }
 
+    /// <summary>One trail's plan box (minX, minZ, maxX, maxZ of its points) and its widest point: the skip test of SnapToTrail. The spine
+    /// and both end points lie inside the box, so a box out of every reach from a point holds no snap for it. Unknown (a null or short
+    /// shape): MaxWidthM NaN, never skipped.</summary>
+    public struct TrailBox
+    {
+        public float4 Box;
+        public float MaxWidthM;
+
+        public static TrailBox Of(TrailShape s)
+        {
+            if (s == null || s.Count < 2)
+                return new TrailBox { MaxWidthM = float.NaN };
+            float4 b = new float4(s.Pos[0], s.Pos[0]);
+            float w = 0f;
+            for (int i = 0; i < s.Count; i++)
+            {
+                b.xy = math.min(b.xy, s.Pos[i]);
+                b.zw = math.max(b.zw, s.Pos[i]);
+                w = math.max(w, s.Width[i]);
+            }
+            return new TrailBox { Box = b, MaxWidthM = w };
+        }
+
+        /// <summary>The boxes of <paramref name="shapes"/>, one per entry, into <paramref name="into"/> (cleared first).</summary>
+        public static List<TrailBox> Of(IReadOnlyList<TrailShape> shapes, List<TrailBox> into = null)
+        {
+            into = into ?? new List<TrailBox>();
+            into.Clear();
+            int n = shapes == null ? 0 : shapes.Count;
+            for (int i = 0; i < n; i++)
+                into.Add(Of(shapes[i]));
+            return into;
+        }
+    }
+
     /// <summary>One junction between two trails (indices into the caller's shape list). Never saved.</summary>
     public struct TrailJunction
     {
@@ -455,17 +490,22 @@ namespace SkiResortMod.Systems
 
         /// <summary>The nearest other trail: its start or end point within SnapEndM (HoldM when holding) wins, else its spine within
         /// TouchReachM of it (<paramref name="selfWidthM"/> = the snapping end's width; negative: half its width + SnapTrailMarginM; HoldM
-        /// when holding). None when nothing is in reach.</summary>
-        public static SnapPoint SnapToTrail(float2 p, IReadOnlyList<TrailShape> trails, int self, bool hold, float selfWidthM = -1f)
+        /// when holding). None when nothing is in reach. <paramref name="boxes"/> (TrailBox.Of(trails)) skips the trails out of reach: the
+        /// same answer, fewer spine scans; null scans every trail.</summary>
+        public static SnapPoint SnapToTrail(float2 p, IReadOnlyList<TrailShape> trails, int self, bool hold, float selfWidthM = -1f,
+                                            IReadOnlyList<TrailBox> boxes = null)
         {
             SnapPoint best = SnapPoint.None(p);
             int nt = trails == null ? 0 : trails.Count;
             float endR = hold ? HoldM : SnapEndM;
+            bool skip = boxes != null && boxes.Count == nt;
             for (int j = 0; j < nt; j++)
             {
                 TrailShape s = trails[j];
                 if (j == self || s == null || s.Count < 2)
                     continue;
+                if (skip && OutOfReach(boxes[j], p, hold, endR, selfWidthM))
+                    continue;   // no end point and no spine point within any reach: the scan below would take nothing from it
                 float ds = math.distance(p, s.Pos[0]), de = math.distance(p, s.Pos[s.Count - 1]);
                 if (ds <= endR || de <= endR)
                 {
@@ -526,6 +566,23 @@ namespace SkiResortMod.Systems
         private static float Score(SnapPoint s, float endR) =>
             !s.Snapped ? float.MaxValue : s.Kind == SnapKind.TrailSpine ? s.DistanceM : s.DistanceM - endR;
 
+        /// <summary>The box's slack (m) in OutOfReach: a projected spine point can land outside the box by float rounding (millimeters on
+        /// a map's coordinates). A larger slack only costs time.</summary>
+        private const float BoxSlackM = 1f;
+
+        /// <summary>Is <paramref name="box"/> farther from <paramref name="p"/> than SnapToTrail's end radius and its widest spine reach
+        /// (TouchReachM grows with the host's width, so the widest point bounds it)? Then no point of that trail can snap.</summary>
+        private static bool OutOfReach(TrailBox box, float2 p, bool hold, float endR, float selfWidthM)
+        {
+            if (float.IsNaN(box.MaxWidthM))
+                return false;
+            float w = box.MaxWidthM;
+            float reach = hold ? HoldM : selfWidthM >= 0f ? TouchReachM(w, selfWidthM) : w * 0.5f + SnapTrailMarginM;
+            float r = (reach > endR ? reach : endR) + BoxSlackM;
+            float2 d = math.max(float2.zero, math.max(box.Box.xy - p, p - box.Box.zw));
+            return math.lengthsq(d) > r * r;
+        }
+
         /// <summary>A raw stroke with its ends snapped: the first sample moved onto <paramref name="start"/>, the last onto
         /// <paramref name="end"/> (when snapped), width kept. The samples near a moved end follow it with a smoothstep ramp over
         /// BendLengthM, so a gap up to the touch reach closes in a bend, not a hook. A new list.</summary>
@@ -585,17 +642,19 @@ namespace SkiResortMod.Systems
 
         /// <summary>A loose end of a saved or planned trail (held by nothing within HoldM) whose corridor touches another trail
         /// (SnapToTrail with its own width there): the end bent onto it (BendEnd), the join a stroke end makes while drawing. Null when
-        /// the end is held or nothing is in reach. <paramref name="self"/> = its index in <paramref name="trails"/> (skipped).</summary>
-        public static TrailShape JoinLooseEnd(TrailShape s, bool atStart, IReadOnlyList<TrailShape> trails, int self, out SnapPoint host)
+        /// the end is held or nothing is in reach. <paramref name="self"/> = its index in <paramref name="trails"/> (skipped).
+        /// <paramref name="boxes"/>: as in SnapToTrail.</summary>
+        public static TrailShape JoinLooseEnd(TrailShape s, bool atStart, IReadOnlyList<TrailShape> trails, int self, out SnapPoint host,
+                                              IReadOnlyList<TrailBox> boxes = null)
         {
             host = SnapPoint.None(float2.zero);
             if (s == null || s.Count < 2)
                 return null;
             int k = atStart ? 0 : s.Count - 1;
-            if (SnapToTrail(s.Pos[k], trails, self, true).Snapped)
+            if (SnapToTrail(s.Pos[k], trails, self, true, -1f, boxes).Snapped)
                 return null;
             EndOf(s, atStart, out float2 p, out float2 outward, out float w);
-            host = Ahead(SnapToTrail(p, trails, self, false, w), p, outward);
+            host = Ahead(SnapToTrail(p, trails, self, false, w, boxes), p, outward);
             return host.Snapped ? BendEnd(s, atStart, host.Pos) : null;
         }
 

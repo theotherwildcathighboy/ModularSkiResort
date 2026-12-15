@@ -38,6 +38,12 @@ Strings are built only in a rebuild, so there is no per-frame allocation. Cost: 
 `CopyServeLifts` (a power read per Complete row) + Assign + `CountInReach`, and one `GetServiceBudget` per service. `Stats [cost]` is written once per
 load.
 
+A cold rebuild is held for its warm-up (`WarmStep`, steps in `StatsWarmRules`, ResortBatch SW-*). When the trails or the lift census moved,
+`TrailSystem.LooseEnds` runs on a frame of its own. At the first rebuild of a load with runs, a worker builds a run-link graph over every
+catalog row (one area per sign). The rebuild's graph then takes its pair answers (`RunLinks.Adopt`, MigrationBatch MB-LK-ADOPT). The rebuild
+waits at most 30 frames for it, then tests the pairs itself. Both caches give the same answers a cold rebuild computes. The first
+`Stats [cost]` line names the held frames and the warm-up's times.
+
 ## Rules worth knowing
 - A lift row's `RunsServed` is `LiftServedRule.CountInReach`: run tops in the lift's reach, power ignored. A lift with no power or with
   power pending reads its runs, and its status word gives the reason it does not run. The power-gated served count stays for service.

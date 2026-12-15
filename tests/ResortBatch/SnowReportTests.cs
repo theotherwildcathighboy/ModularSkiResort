@@ -1,7 +1,9 @@
 // Tests for the snow report's pure rules (SnowReportRules.cs, T200). Oracles are hand values (worked with a calculator), never a second run
 // of the code. Not testable headless: the climate samples, the snow-map read (SkiSnowInjectionSystem.TrySampleDepthM), the run outline
 // extremes (SkiSnowReportSystem) and the map's add rate itself (the T200 in-game check measures it). SR-SIM ties the season row to a
-// raw-map simulation of the measured Corwen year: the season total never reads under the settled depth.
+// raw-map simulation of the measured Corwen year: the season total never reads under the settled depth. SR-STORM replays a bridge storm on the test save
+// (a 1.65 m map, 5.5 snowing hours adding 2.00 m): the 24-hour row equals the depth row exactly when what fell in the window reaches the
+// map's depth (all the snow on the ground is new), and reads under it over an older pack.
 
 using System;
 using System.Collections.Generic;
@@ -26,6 +28,7 @@ namespace ResortBatch
             SectionNewShown();
             SectionSeasonShown();
             SectionRawMapSeason();
+            SectionStorm();
             s_Check = null;
         }
 
@@ -60,6 +63,73 @@ namespace ResortBatch
             Check(asFallen == loadDepth && shown > 0 && shown < loadDepth, l,
                   $"first read after a load: depth row {loadDepth} cm; as fallen the 24-hour row read {asFallen} cm (= the depth row), settled {shown} cm");
             Console.WriteLine($"INFO  SR-LOAD first read after a load on a 5 m map, 311 cm fell: depth row {loadDepth} cm, 24-hour row {asFallen} cm as fallen, {shown} cm settled");
+        }
+
+        /// <summary>A bridge storm on the test save. The save's map was bare at 1 January about 11:30 (the bridge's summer op), the
+        /// forced hours laid 1.65 m by the save at 15:00, the load's first read starts the node there (SettleStartM), and 5.5 storm hours
+        /// add the measured 2.00 m with a read every game quarter hour. The 24-hour window (the Corwen year's own hours, at the probe's
+        /// +36 m) holds 15 snowing hours: 500 cm fell, more than the 365 cm the map holds, so every cm on the ground is new and the two
+        /// rows are equal (the cap, NewShownCm). The same storm on a 1.65 m pack older than the window (settled for two days) reads the
+        /// storm's 6 snowing hours: the 24-hour row is well under the depth row. INFO: both cards.</summary>
+        private static void SectionStorm()
+        {
+            const string w = "SR-STORM";
+            string path = Path.Combine("tests", "ResortBatch", "fixtures", "climate", "CorwenMeasuredClimate.csv");
+            if (!Check(File.Exists(path), w, "fixture missing: " + path))
+                return;
+            var temp = new List<float>();
+            var precip = new List<float>();
+            foreach (string line in File.ReadAllLines(path))
+            {
+                string[] c = line.Split(',');
+                if (c.Length < 4 || !float.TryParse(c[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float t))
+                    continue;
+                temp.Add(t);
+                precip.Add(float.Parse(c[3], CultureInfo.InvariantCulture));
+            }
+            float[] p = precip.ToArray(), a = temp.ToArray();
+            const float probe = 566.6f - 530.75f;   // the bridge's probe grid over the climate's base height
+            const float before = 1.65f, rise = 2.00f, stormHours = 5.5f;
+            const int readHour = 20;                // the load at climate hour 15, the card read 5.5 hours later
+            int fellNew = SnowReportRules.WholeCm(SnowReportRules.SnowfallCm(p, a, readHour, SnowReportRules.HoursInWindow, probe, 0f, 0.01f, 0f));
+
+            // as run: the pack fell inside the window; the load's first read is the node's first
+            float raw = before, settled = RunSnowRules.SettleStartM(raw), rawRef = raw;
+            const int steps = (int)(stormHours * 4f);
+            for (int k = 0; k < steps; k++)
+            {
+                float next = before + rise * (k + 1) / steps;
+                settled = RunSnowRules.SettleStepM(settled, rawRef, next, 0.25f);
+                rawRef = RunSnowRules.SettleRawRef(rawRef, next);
+                raw = next;
+            }
+            int depth = SnowReportRules.DepthCm(settled);
+            int new24 = SnowReportRules.NewShownCm(SnowReportRules.SettledNewCm(fellNew, settled, raw), depth);
+            Check(fellNew == 500 && fellNew >= Math.Round(raw * 100f) && new24 == depth, w,
+                  $"as run: {fellNew} cm fell in the window (15 snowing hours of 24), the map holds {raw * 100f:F0} cm: all of it is new, the 24-hour " +
+                  $"row {new24} cm = the depth row {depth} cm");
+
+            // an older pack: the same 1.65 m settled for 48 hours before the storm, and only the storm's hours snowed in the window
+            float oldSettled = RunSnowRules.SettleStartM(before), oldRef = before;
+            for (int h = 0; h < 48; h++)
+                oldSettled = RunSnowRules.SettleStepM(oldSettled, oldRef, before, 1f);
+            float oldRaw = before;
+            for (int k = 0; k < steps; k++)
+            {
+                float next = before + rise * (k + 1) / steps;
+                oldSettled = RunSnowRules.SettleStepM(oldSettled, oldRef, next, 0.25f);
+                oldRef = RunSnowRules.SettleRawRef(oldRef, next);
+                oldRaw = next;
+            }
+            int stormFell = SnowReportRules.WholeCm(6 * SnowReportRules.CmPerSnowHour);   // 5.5 hours over 6 hour keys
+            int oldDepth = SnowReportRules.DepthCm(oldSettled);
+            int oldNew = SnowReportRules.NewShownCm(SnowReportRules.SettledNewCm(stormFell, oldSettled, oldRaw), oldDepth);
+            Check(stormFell < Math.Round(oldRaw * 100f) && oldNew > 0 && oldNew < oldDepth && oldDepth - oldNew >= 30, w,
+                  $"over an older pack: {stormFell} cm fell on a {oldRaw * 100f:F0} cm map, the 24-hour row {oldNew} cm under the depth row {oldDepth} cm");
+            Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                "INFO  SR-STORM the bridge storm, as run: depth {0} cm ({1:F0} in), new 24 h {2} cm ({3:F0} in), {4} cm fell, map {5:F2} m; " +
+                "over an older pack: depth {6} cm ({7:F0} in), new 24 h {8} cm ({9:F0} in), {10} cm fell", depth, depth / 2.54f, new24, new24 / 2.54f,
+                fellNew, raw, oldDepth, oldDepth / 2.54f, oldNew, oldNew / 2.54f, stormFell));
         }
 
         /// <summary>The season row never reads under the depth row (a pack older than the season's first month).</summary>

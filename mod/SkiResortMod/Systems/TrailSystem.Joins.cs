@@ -69,14 +69,25 @@ namespace SkiResortMod.Systems
                 return m_Loose;
             m_LooseVersion = Version;
             m_LooseCensus = census;
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             JoinInputs();
+            long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
             m_Loose = TrailJoinRules.LooseEnds(m_JoinShapes, m_JoinKinds, m_JoinGroups, m_JoinTops, m_JoinBottoms);
+            LooseInputsMs = SkiFrameCost.TicksMs(t1 - t0);
+            LoosePassMs = SkiFrameCost.TicksMs(System.Diagnostics.Stopwatch.GetTimestamp() - t1);
             m_LooseFirst.Clear();
             IReadOnlyList<Entry> trails = Trails();
             for (int i = m_Loose.Count - 1; i >= 0; i--)
                 m_LooseFirst[trails[m_Loose[i].Trail].Entity] = i;
             return m_Loose;
         }
+
+        /// <summary>The last LooseEnds() pass that computed: reading its inputs (Trails(), the lift stations) and the join rules (ms).</summary>
+        internal double LooseInputsMs { get; private set; }
+        internal double LoosePassMs { get; private set; }
+
+        /// <summary>True when LooseEnds() would answer from its cache (no trail and no lift census change since its last pass).</summary>
+        internal bool LooseEndsCurrent => m_LooseVersion == Version && m_LooseCensus == LiftCensusRevision();
 
         /// <summary>The hosts of a trail's loose ends (Entity.Null where that end has none): what its "Join loose end" joins.</summary>
         internal void LooseEndsOf(Entity trail, out Entity topHost, out Entity bottomHost)
