@@ -178,7 +178,7 @@ export function TrailStats({ row, live, liftName, gating, night }: { row: RunRow
           {notes.map((l, i) => <div key={i} className={styles.note1}>{l}</div>)}
         </div>
       )}
-      {s.depth && <InfoLine label={t(HUB_LOC.mountainSnowDepth)} value={s.depth} />}
+      {s.depth && <InfoLine label={t(HUB_LOC.mountainRunSnowDepth)} value={s.depth} />}
       {row.served && liftName && <InfoLine label={t(HUB_LOC.colLift)} value={<div className={styles.infoValueName}>{liftName}</div>} tip={liftName} />}
       {(row.served && !liftName) || (!row.served && row.member) ? (
         <div className={styles.noteArea}>

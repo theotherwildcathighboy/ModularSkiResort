@@ -3401,7 +3401,7 @@ namespace SkiResortMod.Systems
                 SchoolFacts(notLinked ? Entity.Null : sign, out int schoolsHere, out Entity firstSchool,
                             out int schoolsNoRoad, out Entity firstSchoolNoRoad);
                 // the area's trail ends short of another trail (TrailSystem.Joins.cs); none on the Not linked entry
-                m_FrozenTrails.LooseEndsOfGate(notLinked ? Entity.Null : sign, TrailSystem.MaxLooseRows, m_PLoose);
+                m_FrozenTrails.LooseEndsOfGate(notLinked ? Entity.Null : sign, TrailSystem.MaxLooseRows, m_PLoose, out int looseTotal);
                 m_PLooseTops.Clear();
                 foreach (TrailSystem.LooseEndRow le in m_PLoose)
                     m_PLooseTops.Add(le.Top);
@@ -3451,7 +3451,7 @@ namespace SkiResortMod.Systems
                     // Road-less top-level schools join LodgeNoRoad. Unlinked ones get their Not linked row.
                     SchoolsNoRoad = notLinked ? 0 : schoolsNoRoad,
                     FreeSchools = notLinked ? schoolsHere : 0,
-                    LooseEnds = m_PLooseTops,
+                    LooseEnds = m_PLooseTops, LooseEndsTotal = looseTotal,
                 };
                 HubProblems.Build(in input, m_POut);
                 for (int i = 0; i < m_POut.Count; i++)

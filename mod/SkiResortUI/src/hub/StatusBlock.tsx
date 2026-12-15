@@ -19,7 +19,7 @@ import type { BuildItemId, CityStats, ProblemRow, ResortLive, ResortRow } from "
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import {
-  BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsShown, liftReasons, liftsIdleNow, liftsLimited, nightLiftIds, closedSeasonLine, convertWaiting, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
+  BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsShown, liftReasons, liftsIdleNow, liftsLimited, nightLiftIds, closedSeasonLine, convertWaiting, bandRowsOf, bandSlots, groupClick, groupCount, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
   problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, seasonOpenMonth, statusCondition, statusHint, statusSnowShown, statusVariant,
   statusWord, todayAvailable, todaySummer,
 } from "./hubRules";
@@ -238,10 +238,11 @@ function LooseEndProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Ele
     : <LocText entry={HUB_FMT.problemTrailLooseEndTop} args={args} />;
 }
 
-/** A folded band row's ONE text node ("3 lifts unfinished: Lift 3, 4, 5"). A plain row is ProblemText. */
+/** A folded band row's ONE text node ("3 lifts unfinished: Lift 3, 4, 5", "10 trail ends stop short of another trail"). A plain row is ProblemText. */
 function BandText({ b, t }: { b: BandRow; t: Translate }): JSX.Element {
   if (b.group.length < 2) return <ProblemText p={b.row} t={t} />;
-  const N = numArg(b.group.length, Unit.Integer);
+  const N = numArg(groupCount(b.group), Unit.Integer);
+  if (b.row.code === PROBLEM.TrailLooseEnd) return <LocText entry={HUB_FMT.problemGroupTrailLooseEnd} args={{ N }} />;
   const NAMES = liftNameList(b.group.map((p) => p.name));
   switch (b.row.code) {
     case PROBLEM.LiftUnfinished: return <LocText entry={HUB_FMT.problemGroupLiftUnfinished} args={{ N, NAMES }} />;
@@ -250,9 +251,9 @@ function BandText({ b, t }: { b: BandRow; t: Translate }): JSX.Element {
   }
 }
 
-/** A folded row opens the Lifts view (it names several lifts). A plain row clicks as before. */
+/** A folded row opens the view of what it names (hubRules.groupClick). A plain row clicks as before. */
 function bandClick(b: BandRow): ProblemClick {
-  return b.group.length >= 2 ? "liftsView" : problemClick(b.row);
+  return b.group.length >= 2 ? groupClick(b.row.code) : problemClick(b.row);
 }
 
 function runClick(click: ProblemClick, p: ProblemRow): void {
@@ -287,6 +288,9 @@ function bandTip(b: BandRow, factors: readonly ProblemRow[], live: ResortLive | 
       lines={[
         <BandText key="h" b={b} t={t} />,
         ...b.group.map((p, i) => <ProblemText key={i} p={p} t={t} />),
+        // the rows C# cut: the line says the whole count, the tip names the rest
+        groupCount(b.group) > b.group.length && <LocText key="m" entry={HUB_FMT.problemGroupTrailLooseEndMore} args={{ N: numArg(groupCount(b.group) - b.group.length, Unit.Integer) }} />,
+        b.row.code === PROBLEM.TrailLooseEnd && t(HUB_LOC.problemTipTrailLooseEndLever),
         all,
       ]}
     />

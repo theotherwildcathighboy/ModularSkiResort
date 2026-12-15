@@ -217,7 +217,22 @@ export function bandSlots<T>(rows: readonly T[]): { slots: Array<T | null>; more
 }
 
 
-export const FOLDED_PROBLEM_CODES: readonly number[] = [PROBLEM.LiftUnfinished, PROBLEM.LiftNoPower, PROBLEM.LiftSectionMissing];
+/** Codes whose rows fold into one band line. The lift codes list lift names; TrailLooseEnd (one row per trail end, each carrying the area's whole
+ *  count) reads "N trail ends stop short of another trail". */
+export const FOLDED_PROBLEM_CODES: readonly number[] = [PROBLEM.LiftUnfinished, PROBLEM.LiftNoPower, PROBLEM.LiftSectionMissing, PROBLEM.TrailLooseEnd];
+
+/** What a click on a folded line opens: the Lifts view for the lift codes, the Runs view (the Trails page, where each trail row has its
+ *  Connect button) for the loose trail ends. */
+export function groupClick(code: number): ProblemClick {
+  return code === PROBLEM.TrailLooseEnd ? "runsView" : "liftsView";
+}
+
+/** The number a folded line says: the rows it holds, or the area's whole count when C# cut the rows (TrailLooseEnd rows carry it as count). */
+export function groupCount(group: readonly ProblemRow[]): number {
+  let n = group.length;
+  if (group.length > 0 && group[0].code === PROBLEM.TrailLooseEnd) for (const p of group) if (p.count > n) n = p.count;
+  return n;
+}
 
 /** One band row as drawn. `row` is the first row of its code, so the rank is C#'s. `group` holds every row it stands for, in C#'s
  *  order (length 1 for a plain row). */
@@ -2612,6 +2627,18 @@ export function nextPageTitleRow(pageOf: readonly number[], titled: readonly boo
   for (let i = first - 1; i >= 0; i--) if (titled[i]) return i;
   for (let i = first + 1; i < pageOf.length && pageOf[i] === shown + 1; i++) if (titled[i]) return i;
   return -1;
+}
+
+/** Where the next page starts when the view pager breaks before row `i` (the first row that does not fit; `start` = the first row of the page
+ *  being filled). A section heading is never the last thing of a page: when row i-1 is a heading (`heading[k]`), the break moves up to it, and
+ *  past the headings that stand right before it and the markers that open its part (`marker[k]`: the divider and the PagePart row), so the part starts a page whole.
+ *  `heights` guards the page left behind: with no drawn row left on it (everything above was markers) the heading stays where it fell. */
+export function breakBeforeHeading(i: number, start: number, heading: readonly boolean[], marker: readonly boolean[], heights: readonly number[]): number {
+  if (!(i - 1 > start) || !heading[i - 1]) return i;
+  let from = i - 1;
+  while (from - 1 > start && (marker[from - 1] || heading[from - 1])) from--;
+  for (let k = start; k < from; k++) if (heights[k] > 0) return from;
+  return i;
 }
 
 /* ---- 1.1 hub life: skier levels (H-B), the Today card (H-C) -------------------------------------------------------------------- */

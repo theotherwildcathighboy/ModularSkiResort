@@ -345,6 +345,16 @@
       if (scrolls && q(cls("pagerRow"), panel())) fail(`pager drawn on a full-list view: view ${view} ${state}`, m);
       if (!scrolls && (!m || m.overPx > 1 || m.slackRem < MIN_SLACK_REM)) fail(`overflow: view ${view} ${state}`, m);
       if (m && !m.headerFits) fail(`header overflows: view ${view} ${state}`, m);
+      // A section heading (an InfoLine header that is not a fold) is never the last drawn row of a page that has a next page: the pager keeps it
+      // with its first row (a total line that ends the view is no heading)
+      const slot = q(cls("viewSlot"), panel());
+      if (slot && !scrolls) {
+        const kids = Array.from(slot.children).filter((c) => c.style.display !== "none");
+        const last = kids.slice().reverse().find((c) => c.getBoundingClientRect().height > 0);
+        const more = last && Array.from(slot.children).slice(Array.from(slot.children).indexOf(last) + 1).some((c) => c.style.display === "none");   // rows on the next page
+        if (last && more && String(last.className).includes("sr-infoHeader_") && !String(last.className).includes("sr-foldRow_"))
+          fail(`heading ends the page: "${(last.textContent || "").trim()}" view ${view} ${state}`, m);
+      }
       // T166 (post-release round 1): the planner's plan has no scroll box of its own. An inner box scrolled here but not in game (the
       // wheel moved nothing, lift rows past the fifth were out of reach). The view scrolls as a whole (listAll). The tree controls sit above
       // the plan, so a long plan cannot push them out of view.

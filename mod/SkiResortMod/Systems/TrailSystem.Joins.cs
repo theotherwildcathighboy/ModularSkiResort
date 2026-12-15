@@ -32,8 +32,9 @@ namespace SkiResortMod.Systems
             public bool Top;
         }
 
-        /// <summary>The most loose-end rows the band lists per ski area (the trail rows' button reaches every one).</summary>
-        internal const int MaxLooseRows = 3;
+        /// <summary>The most loose-end rows the band keeps per ski area: the rows of one folded code (HubRules.FoldedCodes) the band cut keeps,
+        /// which the folded line's tooltip names. The line's own count is the area's whole number (LooseEndsOfGate's total).</summary>
+        internal const int MaxLooseRows = HubRules.MaxBandRows;
 
         private readonly List<float2> m_JoinTops = new List<float2>(), m_JoinBottoms = new List<float2>();
         private readonly List<TrailShape> m_JoinShapes = new List<TrailShape>();
@@ -95,19 +96,21 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The loose ends of the trails linked to <paramref name="gate"/> (the band's rows), at most <paramref name="max"/>, in
-        /// Trails() order: the trail, its host and which end.</summary>
-        internal void LooseEndsOfGate(Entity gate, int max, List<LooseEndRow> into)
+        /// Trails() order: the trail, its host and which end. <paramref name="total"/> = every loose end of the area, past the cap too.</summary>
+        internal void LooseEndsOfGate(Entity gate, int max, List<LooseEndRow> into, out int total)
         {
             into.Clear();
+            total = 0;
             if (gate == Entity.Null)
                 return;
             IReadOnlyList<LooseJoin> ends = LooseEnds();
             IReadOnlyList<Entry> trails = Trails();
             foreach (LooseJoin j in ends)
             {
-                if (into.Count >= max)
-                    break;
-                if (trails[j.Trail].Gate == gate)
+                if (trails[j.Trail].Gate != gate)
+                    continue;
+                total++;
+                if (into.Count < max)
                     into.Add(new LooseEndRow { Trail = trails[j.Trail].Entity, Host = trails[j.Host].Entity, Top = j.AtStart });
             }
         }

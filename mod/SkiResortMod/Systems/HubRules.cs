@@ -69,7 +69,8 @@ namespace SkiResortMod.Systems
         // A running lift whose line held long (LiftRiderRules.LongLineStep). Detail = the people in line (LiftRiderRules.LineOver).
         LiftLongLine = 36,
         // A trail end that stops short of another trail its corridor touches (TrailJoinRules). Detail 0 = its top, 1 = its bottom. Subject =
-        // the trail, SubjectTop = the other trail. One row per end, at most TrailSystem.MaxLooseRows per area.
+        // the trail, SubjectTop = the other trail, Count = every loose end of the area. One row per end, at most TrailSystem.MaxLooseRows per
+        // area; the hub folds them into one line (FoldedCodes).
         TrailLooseEnd = 37,
     }
 
@@ -175,6 +176,8 @@ namespace SkiResortMod.Systems
         // The area's trail ends that stop short of another trail their corridor touches (row TrailLooseEnd, its Item = the index here):
         // true = a top, false = a bottom. May be null = none.
         public List<bool> LooseEnds;
+        // Every loose end of the area, past the rows LooseEnds lists: each row carries it as Count (the folded line says it)
+        public int LooseEndsTotal;
     }
 
     /// <summary>One problems row (band or Factor) before the stats system adds the area's entities.</summary>
@@ -345,7 +348,7 @@ namespace SkiResortMod.Systems
         /// <summary>The codes the hub folds into one band line when two or more rows share them. SortAndCut counts such a group as one of
         /// the MaxBandRows slots. Mirror of hubRules.ts FOLDED_PROBLEM_CODES (tools/test-hub-rules.js compares the two).</summary>
         public static readonly HubProblemCode[] FoldedCodes =
-            { HubProblemCode.LiftUnfinished, HubProblemCode.LiftNoPower, HubProblemCode.LiftSectionMissing };
+            { HubProblemCode.LiftUnfinished, HubProblemCode.LiftNoPower, HubProblemCode.LiftSectionMissing, HubProblemCode.TrailLooseEnd };
 
         public static bool IsFolded(HubProblemCode code) => System.Array.IndexOf(FoldedCodes, code) >= 0;
         public const int TicksPerDay = 262144;          // TimeSystem.kTicksPerDay (TimeSystem.cs:18)
@@ -1275,7 +1278,7 @@ namespace SkiResortMod.Systems
             // a trail end short of another trail: skiers change trails only where they meet. Dim (1), one row per end.
             if (input.LooseEnds != null)
                 for (int k = 0; k < input.LooseEnds.Count; k++)
-                    output.Add(Row(HubProblemCode.TrailLooseEnd, 1, detail: input.LooseEnds[k] ? 0 : 1, item: k));
+                    output.Add(Row(HubProblemCode.TrailLooseEnd, 1, count: Math.Max(input.LooseEndsTotal, input.LooseEnds.Count), detail: input.LooseEnds[k] ? 0 : 1, item: k));
 
             // 8b. The ski-day rows. The stats system sets the inputs only while ski days are
             // on and the area has a SkiDaySystem view. CannotReach and no parking are severity 2 (warning glyph). A door with 0 spaces got
