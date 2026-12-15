@@ -179,6 +179,48 @@ namespace MigrationBatch
                     }
                 }
                 Check(memoBad == 0, "MB-LK-MEMO", $"{set}: {memoBad} of {kept.Count} edit Build(s) differ from a fresh Build");
+
+                // MB-LK-PEER: the score's graph and the hub's graph read the same catalog arrays over other run sets, orders and area ids. The
+                // second graph (every run but the first under another area id, the first kept as an unbound row) tests no pair the peer's last
+                // Build answered, and equals a fresh Build bit for bit (links, contacts, the walks of the cat tracks).
+                var score = new LiftServedRule.RunLinks();
+                score.Build(kept, keptY, areas);
+                var hub = new LiftServedRule.RunLinks { Peer = score };
+                score.Peer = hub;
+                var hubOut = new List<float2[]>();
+                var hubY = new List<float[]>();
+                var hubAreas = new List<int>();
+                var hubTracks = new List<bool>();
+                for (int r = 1; r < kept.Count; r++)
+                {
+                    if (r == kept.Count / 2)
+                    {
+                        hubOut.Add(kept[0]);   // an unbound row: never linked, never tested
+                        hubY.Add(keptY[0]);
+                        hubAreas.Add(-1);
+                        hubTracks.Add(trackRuns[0]);
+                    }
+                    hubOut.Add(kept[r]);
+                    hubY.Add(keptY[r]);
+                    hubAreas.Add(7);
+                    hubTracks.Add(trackRuns[r]);
+                }
+                hub.Build(hubOut, hubY, hubAreas);
+                var hubFresh = new LiftServedRule.RunLinks();
+                hubFresh.Build(hubOut, hubY, hubAreas);
+                for (int t = 0; t < hubOut.Count; t++)
+                {
+                    if (!hubTracks[t])
+                        continue;
+                    hub.EnsureWalk(t);
+                    hubFresh.EnsureWalk(t);
+                }
+                string pdiff = null, pwdiff = null;
+                bool peerSame = SameGraph(hub, hubFresh, hubOut.Count, out pdiff) && SameWalks(hub, hubFresh, hubOut.Count, out pwdiff);
+                Check(hub.PairsTested == 0 && hub.PairsFromPeer > 0 && hub.PairsFromPeer == hub.PairsReused && peerSame, "MB-LK-PEER",
+                      $"{set}: the hub's graph tested {hub.PairsTested} pair(s), took {hub.PairsFromPeer} of {hub.PairsReused} from the peer; " +
+                      $"same as a fresh Build: {peerSame} {pdiff}{pwdiff}");
+                Console.WriteLine($"  MB-LK-PEER {set}: {hub.PairsFromPeer} pair(s) from the peer's memo, {hub.LinkCount} link(s), equal to a fresh Build");
                 Console.WriteLine($"  MB-LK-MEMO {set}: one trail moved, the Build with the pair memo {editMs / kept.Count:F2} ms (worst {editWorst:F2} ms, " +
                                   $"{editTested / (float)kept.Count:F1} of {fullTested} pair(s) tested) vs a fresh Build {freshMs / kept.Count:F2} ms");
                 Console.WriteLine($"  MB-LK {set}: {outlines.Count} trail ring(s) ({bowls} bowl(s), {tracks} cat track(s)), {nodes} nodes (largest {maxNodes}), " +

@@ -38,7 +38,7 @@ namespace SkiResortMod.Systems
         {
             public const float SnowLineWidthM = 3f;      // plan-view width at line scale 1 (× the piste map's line scale, VanillaOutline)
             public const float GunsLineWidthM = 2f;
-            public const float SlowBuildWarnMs = 3f;     // one cache build
+            public const float SlowBuildWarnMs = 3f;     // one frame of a cache build
             public const string WinterSeasonName = "SeasonWinter";   // ClimateSystem.SeasonInfo.name (the vanilla prefab name)
             public const float SurveyWetDepthM = 0.5f;   // a survey sample under deeper water is not dry ground
             public const int SurveyMinFrames = 6;        // at most one survey per this many frames while the cursor moves
@@ -89,6 +89,11 @@ namespace SkiResortMod.Systems
         private int m_SnowCount, m_GunsCount;
         private bool m_Built, m_WasActive, m_Dirty;
         private float m_BuiltX, m_BuiltZ;
+        // The build under way (SnowLineRules.BuildRowsPerFrame rows a frame): its pivot, origin, next row, time so far and worst frame.
+        private bool m_Staging, m_FirstBuildLogged;
+        private int m_StageRow, m_StageFrames;
+        private float m_StageX, m_StageZ, m_StageOX, m_StageOZ;
+        private double m_StageMs, m_StageWorstMs;
 
         // Per-load state.
         private bool m_Armed, m_Disabled, m_SlowBuildLogged, m_NoClimateLogged;
@@ -173,6 +178,8 @@ namespace SkiResortMod.Systems
             m_Built = false;
             m_WasActive = false;
             m_Dirty = true;
+            m_Staging = false;
+            m_FirstBuildLogged = false;
             m_SnowCount = m_GunsCount = 0;
             m_AreaPrefabRef = m_ObjectPrefabRef = null;
             m_AreaPrefabIsRun = m_ObjectPrefabIsGate = false;
@@ -238,8 +245,10 @@ namespace SkiResortMod.Systems
 
                 float3 pivot = CameraPoint();
                 float dx = pivot.x - m_BuiltX, dz = pivot.z - m_BuiltZ;
-                if (m_Dirty || !m_Built || dx * dx + dz * dz > SnowLineRules.RebuildMoveM * SnowLineRules.RebuildMoveM)
-                    Build(pivot);
+                if (m_Dirty || (!m_Staging && (!m_Built || dx * dx + dz * dz > SnowLineRules.RebuildMoveM * SnowLineRules.RebuildMoveM)))
+                    BeginBuild(pivot);   // a pivot that moves on during a build waits for it: the next frame after it checks again
+                if (m_Staging)
+                    BuildStep();
 
                 Draw();
                 Showing = true;
@@ -418,36 +427,76 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private void Build(float3 pivot)
+        /// <summary>Starts a grid build around the pivot. A dirty build (the tool changed, the guns margin moved) drops the lines drawn: they
+        /// may stand for another level or older terrain. A pivot move keeps them until the new ones are in.</summary>
+        private void BeginBuild(float3 pivot)
+        {
+            if (m_Dirty)
+            {
+                m_SnowCount = m_GunsCount = 0;
+                m_Built = false;
+            }
+            m_Dirty = false;
+            m_Staging = true;
+            m_StageRow = m_StageFrames = 0;
+            m_StageMs = m_StageWorstMs = 0.0;
+            m_StageX = pivot.x;
+            m_StageZ = pivot.z;
+            m_StageOX = SnowLineRules.Origin(pivot.x, SnowLineRules.GridSide, SnowLineRules.CellM);
+            m_StageOZ = SnowLineRules.Origin(pivot.z, SnowLineRules.GridSide, SnowLineRules.CellM);
+        }
+
+        /// <summary>The terrain under the grid (TerrainUtils.SampleHeight, the CPU heightmap).</summary>
+        private struct TerrainHeights : SnowLineRules.IHeightAt
+        {
+            public TerrainHeightData Data;
+
+            public float At(float x, float z) => TerrainUtils.SampleHeight(ref Data, new float3(x, 0f, z));
+        }
+
+        /// <summary>One frame of the build: the next BuildRowsPerFrame rows. After the last, the two contours replace the lines drawn. One
+        /// INFO line for the first build of a load (Measurement diagnostics), one WARN per load for a frame over SlowBuildWarnMs.</summary>
+        private void BuildStep()
         {
             long t0 = Stopwatch.GetTimestamp();
-            TerrainHeightData hd = m_Terrain.GetHeightData();                   // fresh, TerrainSystem.cs:2603
+            var heights = new TerrainHeights { Data = m_Terrain.GetHeightData() };   // fresh each frame, TerrainSystem.cs:2603
             int side = SnowLineRules.GridSide;
             float cell = SnowLineRules.CellM;
-            float ox = SnowLineRules.Origin(pivot.x, side, cell);
-            float oz = SnowLineRules.Origin(pivot.z, side, cell);
-            for (int j = 0; j < side; j++)
+            int to = Math.Min(side, m_StageRow + SnowLineRules.BuildRowsPerFrame);
+            SnowLineRules.SampleRows(m_Grid, side, m_StageOX, m_StageOZ, cell, m_StageRow, to, ref heights);
+            m_StageRow = to;
+            bool done = to >= side;
+            if (done)
             {
-                for (int i = 0; i < side; i++)
-                    m_Grid[j * side + i] = TerrainUtils.SampleHeight(ref hd, new float3(ox + i * cell, 0f, oz + j * cell));
+                m_SnowCount = SnowLineRules.MarchingSquares(m_Grid, side, m_StageOX, m_StageOZ, cell, m_SnowLineM, m_SnowSegments);
+                m_GunsCount = SnowLineRules.MarchingSquares(m_Grid, side, m_StageOX, m_StageOZ, cell, m_GunsLineM, m_GunsSegments);
+                m_Built = true;
+                m_Staging = false;
+                m_BuiltX = m_StageX;
+                m_BuiltZ = m_StageZ;
             }
-            m_SnowCount = SnowLineRules.MarchingSquares(m_Grid, side, ox, oz, cell, m_SnowLineM, m_SnowSegments);
-            m_GunsCount = SnowLineRules.MarchingSquares(m_Grid, side, ox, oz, cell, m_GunsLineM, m_GunsSegments);
-            m_Built = true;
-            m_Dirty = false;
-            m_BuiltX = pivot.x;
-            m_BuiltZ = pivot.z;
-            float ms = (float)SkiFrameCost.Ms(t0);
+            double ms = SkiFrameCost.Ms(t0);
+            m_StageMs += ms;
+            m_StageFrames++;
+            m_StageWorstMs = Math.Max(m_StageWorstMs, ms);
+            if (!done)
+                return;
             Builds++;
-            LastBuildMs = ms;
-            if (ms > MaxBuildMs)
-                MaxBuildMs = ms;
-            if (ms > Tuning.SlowBuildWarnMs && !m_SlowBuildLogged)
+            LastBuildMs = (float)m_StageMs;
+            if (LastBuildMs > MaxBuildMs)
+                MaxBuildMs = LastBuildMs;
+            var ci = CultureInfo.InvariantCulture;
+            string text = $"{side * side} samples over {m_StageFrames} frame(s): {m_StageMs.ToString("F2", ci)} ms, the worst frame " +
+                          $"{m_StageWorstMs.ToString("F2", ci)} ms; {m_SnowCount}+{m_GunsCount} segment(s)";
+            if (m_StageWorstMs > Tuning.SlowBuildWarnMs && !m_SlowBuildLogged)
             {
                 m_SlowBuildLogged = true;
-                Mod.Log.Warn($"SnowLine [cost]: one grid build took {ms:F2} ms (> {Tuning.SlowBuildWarnMs:0} ms) — " +
-                             $"{side * side} samples, {m_SnowCount}+{m_GunsCount} segment(s) (once per load)");
+                Mod.Log.Warn($"SnowLine [cost]: a grid build frame took {m_StageWorstMs.ToString("F2", ci)} ms (> {Tuning.SlowBuildWarnMs:0} ms) — " +
+                             text + " (once per load)");
             }
+            else if (!m_FirstBuildLogged && SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
+                Mod.Log.Info($"SnowLine [cost] grid: the first build this load, {text}");
+            m_FirstBuildLogged = true;
         }
 
         private void Draw()

@@ -748,6 +748,8 @@ namespace SkiResortMod.Systems
             m_RunProps = World.GetOrCreateSystemManaged<SkiRunPropSystem>();
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
+            m_RunLinks.Peer = m_Attractiveness.RunLinks;   // the same catalog arrays: a pair one graph tested, the other takes
+            m_Attractiveness.RunLinks.Peer = m_RunLinks;
             m_MountainJobs = World.GetOrCreateSystemManaged<MountainJobsSystem>();
             m_OffSeason = World.GetOrCreateSystemManaged<OffSeasonStaffSystem>();
             m_Injection = World.GetOrCreateSystemManaged<SkiSnowInjectionSystem>();
@@ -1023,7 +1025,10 @@ namespace SkiResortMod.Systems
             m_Timer.Start();
             long sec = Stopwatch.GetTimestamp();
             Array.Clear(m_SecTicks, 0, m_SecTicks.Length);
+            Array.Clear(m_RunPartTicks, 0, m_RunPartTicks.Length);
+            Array.Clear(m_ServePartTicks, 0, m_ServePartTicks.Length);
             m_WaitTicks = 0;
+            m_RebuildGc = SkiGcProbe.Begin(SkiResortSettings.DiagnosticsOn);
 
             // The signature this rebuild answers (read first, so a change during it re-runs).
             m_SigCatalog = m_Catalog.Revision;
@@ -1153,9 +1158,26 @@ namespace SkiResortMod.Systems
         private static readonly string[] s_SecNames =
             { "index", "providers", "lodges", "runs", "serve", "lifts", "aggregate", "city", "rows", "problems", "publish" };
         private readonly long[] m_SecTicks = new long[11];
+        // the runs and serve sections by part (one Stopwatch reading per part and run row), for the same two lines
+        private const int RunPartSnow = 0, RunPartScore = 1, RunPartTrail = 2, RunPartRows = 3, RunPartLoose = 4, RunPartHazard = 5, RunPartLive = 6;
+        private static readonly string[] s_RunPartNames =
+            { "row + snow + upkeep", "score view", "trail facts", "names + rows", "loose ends (with the join pass after a trail change)", "hazard", "live + gun state" };
+        private readonly long[] m_RunPartTicks = new long[7];
+        private const int ServePartCensus = 0, ServePartLinks = 1, ServePartAssign = 2, ServePartReach = 3;
+        private static readonly string[] s_ServePartNames = { "census copy", "run links", "assign", "reach count" };
+        private readonly long[] m_ServePartTicks = new long[4];
+        private SkiGcProbe m_RebuildGc;   // the collector at the rebuild's start
+        private bool m_LinksRebuilt;      // the last rebuild's run-link graph was recomputed (not kept)
         private long m_WaitTicks;   // CompleteDependency waits (BuildIndex, WalkProviders, PrepareUpkeep), inside the sections
         private bool m_FirstCostLogged;
         private string m_ProblemsLine;
+
+        private static void Part(long[] ticks, int index, ref long since)
+        {
+            long now = Stopwatch.GetTimestamp();
+            ticks[index] += now - since;
+            since = now;
+        }
 
         private void Section(int index, ref long since)
         {
@@ -1172,7 +1194,15 @@ namespace SkiResortMod.Systems
             m_WaitTicks += Stopwatch.GetTimestamp() - t0;
         }
 
-        /// <summary>"index 0.12, providers 0.30, ...; job waits 0.05 ms" (ms per section, the waits inside them).</summary>
+        private static void PartText(StringBuilder sb, string[] names, long[] ticks)
+        {
+            for (int i = 0; i < ticks.Length; i++)
+                sb.Append(i > 0 ? ", " : "").Append(names[i]).Append(' ').Append(SkiFrameCost.TicksMs(ticks[i]).ToString("F2", CultureInfo.InvariantCulture));
+            sb.Append(" ms");
+        }
+
+        /// <summary>"index 0.12, providers 0.30, ...; job waits 0.05 ms; runs by part: ...; serve by part: ... (the run-link graph's pairs); the
+        /// collector" (ms per section and part, the waits inside them).</summary>
         private string SectionText()
         {
             var sb = new StringBuilder(160);
@@ -1183,6 +1213,13 @@ namespace SkiResortMod.Systems
                 sb.Append(s_SecNames[i]).Append(' ').Append(SkiFrameCost.TicksMs(m_SecTicks[i]).ToString("F2", CultureInfo.InvariantCulture));
             }
             sb.Append(" ms; job waits in them ").Append(SkiFrameCost.TicksMs(m_WaitTicks).ToString("F2", CultureInfo.InvariantCulture)).Append(" ms");
+            sb.Append("; runs by part: ");
+            PartText(sb, s_RunPartNames, m_RunPartTicks);
+            sb.Append("; serve by part: ");
+            PartText(sb, s_ServePartNames, m_ServePartTicks);
+            sb.Append(" (run-link graph ").Append(m_LinksRebuilt ? "built" : "kept").Append(FormattableString.Invariant(
+                $": {m_RunLinks.PairsTested} pair(s) tested, {m_RunLinks.PairsReused} answered by a memo, {m_RunLinks.PairsFromPeer} of them by the score's graph)"));
+            sb.Append("; ").Append(m_RebuildGc.Text());
             return sb.ToString();
         }
 
@@ -1713,6 +1750,7 @@ namespace SkiResortMod.Systems
         private void CollectRuns(int resorts)
         {
             int count = m_Catalog.RowCount;
+            long tp = Stopwatch.GetTimestamp();
             for (int i = 0; i < count; i++)
             {
                 SkiRunCatalogSystem.RunRow row = m_Catalog.GetRow(i);
@@ -1787,6 +1825,7 @@ namespace SkiResortMod.Systems
                     if (row.Features.Snowmaking)
                         work.AnyGunRun = true;
                 }
+                Part(m_RunPartTicks, RunPartSnow, ref tp);
 
                 // Member: the score has a view of this run for its own bound sign (a stale view of a re-linked run is not a member of the new
                 // area). Members are always bound.
@@ -1807,6 +1846,7 @@ namespace SkiResortMod.Systems
                         work.RunsPartly++;
                     work.RunsValueFull += HubRules.RunValueFull(in part);
                 }
+                Part(m_RunPartTicks, RunPartScore, ref tp);
 
                 m_RunProps.TryGetSpacing(row.Entity, out int gunSpacing, out int lightSpacing);
                 // a trail's features are flags (on / off at the density's spacing), not a per-run spacing: the spacing in use, 0 = off,
@@ -1835,6 +1875,7 @@ namespace SkiResortMod.Systems
                         TrailMapRules.SnowMarks(tm.Flags, tm.Count, tm.StepM, TrailSnowRules.SegBare, TrailSnowRules.SegIcy, m_StretchScratch,
                             out thinM, out thinCount, out icyM);
                 }
+                Part(m_RunPartTicks, RunPartTrail, ref tp);
                 m_RunIn.Add(new SkiResortAggregate.RunIn
                 {
                     Resort = resort,
@@ -1856,8 +1897,10 @@ namespace SkiResortMod.Systems
                 bool defaultName = TrailNumberRule.NameHoldsNumber(row.IsTrail, row.NameIsOrdinal, row.CustomName, savedNumber,
                     Mod.Settings == null || Mod.Settings.ShowTrailNumbers);
                 Entity joinTop = Entity.Null, joinBottom = Entity.Null;
+                Part(m_RunPartTicks, RunPartRows, ref tp);
                 if (trailKind > 0)
                     m_FrozenTrails.LooseEndsOf(row.Entity, out joinTop, out joinBottom);
+                Part(m_RunPartTicks, RunPartLoose, ref tp);
                 m_RunsNext.Add(new RunStats
                 {
                     Entity = row.Entity,
@@ -1898,6 +1941,7 @@ namespace SkiResortMod.Systems
                     JoinTop = joinTop,
                     JoinBottom = joinBottom,
                 });
+                Part(m_RunPartTicks, RunPartRows, ref tp);
                 int hazard = 0, hazardUntil = -1, hazardLevel = -1;   // a trail only; a run area carries no hazard
                 if (trailKind > 0 && SkiHazardSystem.Current != null)
                     hazard = (int)SkiHazardSystem.Current.TrailHub(row.Entity, m_Simulation.frameIndex, SkiResortDayRules.MinuteOf(m_TimeSystem.normalizedTime),
@@ -1909,6 +1953,7 @@ namespace SkiResortMod.Systems
                 // a trail counted open by its snow that takes no skiers now (the player's Close or a hazard)
                 if (member && openNow >= 1.0 && trailKind > 0 && !HazardRules.TakesSkiers(trailFlags, SkiHazardSystem.Live, (HazardReason)hazard))
                     m_Work[resort].RunsClosed++;
+                Part(m_RunPartTicks, RunPartHazard, ref tp);
                 m_RunLiveNext.Add(new RunLiveStats
                 {
                     Entity = row.Entity,
@@ -1938,6 +1983,7 @@ namespace SkiResortMod.Systems
                 m_RunOutlines.Add(row.OutlineXZ); // the catalog row's arrays, by reference (the link graph keeps while they are unchanged)
                 m_RunHeights.Add(row.OutlineY);
                 m_RunAreas.Add(bound ? resort : -1);
+                Part(m_RunPartTicks, RunPartLive, ref tp);
             }
         }
 
@@ -1978,11 +2024,13 @@ namespace SkiResortMod.Systems
         /// lift's row id when the run view says served.</summary>
         private void AssignServedLifts()
         {
-            long t0 = Stopwatch.GetTimestamp();
+            long t0 = Stopwatch.GetTimestamp(), tp = t0;
             m_Census.CopyServeLifts(m_ServeLifts, m_Chords);
+            Part(m_ServePartTicks, ServePartCensus, ref tp);
             // The same rule call as the attraction path (a run skiers get onto downhill from a served run is served). Served itself
             // comes from the attraction's view. This call fills servedBy: a linked run shows the lift of the run it is served through.
-            m_RunLinks.Build(m_RunOutlines, m_RunHeights, m_RunAreas);
+            m_LinksRebuilt = m_RunLinks.Build(m_RunOutlines, m_RunHeights, m_RunAreas);
+            Part(m_ServePartTicks, ServePartLinks, ref tp);
             // Cat tracks carry service level or downhill along themselves (the track mask). So one that crosses a run below where
             // skiers get on serves it. One above them does not.
             m_TrackRuns.Clear();
@@ -1995,6 +2043,7 @@ namespace SkiResortMod.Systems
             }
             LiftServedRule.AssignLinked(m_RunTops, m_RunLinks, m_ServeLifts, m_Chords, m_ServingLift, m_ServingDistance,
                                         m_ServedCount, m_ServedRoot, m_ServedVia, anyTrack ? m_TrackRuns : null);
+            Part(m_ServePartTicks, ServePartAssign, ref tp);
             // The lift row's run count: reach alone, power ignored. A lift with no power or power pending shows the runs it would serve
             // (its status word says No power); the power-gated m_ServedCount stays for service only
             LiftServedRule.CountInReach(m_ReachTops, m_ServeLifts, m_Chords, m_InReachCount);   // frozen old runs left out
@@ -2009,6 +2058,7 @@ namespace SkiResortMod.Systems
                     r.ServedBy = ToEntity(m_ServeLifts[l].Id);
                 m_RunsNext[i] = r;
             }
+            Part(m_ServePartTicks, ServePartReach, ref tp);
             m_LastServeMs = SkiFrameCost.Ms(t0);
         }
 

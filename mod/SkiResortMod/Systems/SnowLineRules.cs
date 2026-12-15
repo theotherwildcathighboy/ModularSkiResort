@@ -127,6 +127,30 @@ namespace SkiResortMod.Systems
             return (float)(Math.Floor((centre - side * 0.5f * cell) / cell) * cell);
         }
 
+        /// <summary>A grid build samples BuildRowsPerFrame rows per frame over BuildFrames frames. The lines drawn stay the last complete
+        /// build's until the last rows are in.</summary>
+        public const int BuildFrames = 3;
+        public const int BuildRowsPerFrame = (GridSide + BuildFrames - 1) / BuildFrames;
+
+        /// <summary>A ground height at a world xz (the overlay's: the game terrain; a test's: a function).</summary>
+        public interface IHeightAt
+        {
+            float At(float x, float z);
+        }
+
+        /// <summary>Rows [<paramref name="from"/>, <paramref name="to"/>) of the side x side grid at the origin: index j * side + i holds the
+        /// height at (originX + i * cell, originZ + j * cell). The rows of one grid sampled over several calls equal one call's bit for bit
+        /// (ResortBatch SL-STAGE).</summary>
+        public static void SampleRows<T>(float[] grid, int side, float originX, float originZ, float cell, int from, int to, ref T heights)
+            where T : struct, IHeightAt
+        {
+            for (int j = Math.Max(0, from); j < to && j < side; j++)
+            {
+                for (int i = 0; i < side; i++)
+                    grid[j * side + i] = heights.At(originX + i * cell, originZ + j * cell);
+            }
+        }
+
         /// <summary>Marching squares over a side x side height grid (row-major, index j * side + i). Writes segments into
         /// <paramref name="output"/> and returns the count, stopping at its length. A corner is above when height >= level.</summary>
         public static int MarchingSquares(float[] heights, int side, float originX, float originZ, float cell,

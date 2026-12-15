@@ -499,8 +499,14 @@ namespace SkiResortMod.Systems
             public int Rebuilds, Reuses;
 
             /// <summary>The last recomputing Build's run pairs within reach: answered from the pair memo (both runs' outline and height
-            /// arrays the very objects of a pair the Build before tested) / tested.</summary>
-            public int PairsReused, PairsTested;
+            /// arrays the very objects of a pair the Build before tested) / tested. PairsFromPeer: of the answered, those the Peer's memo gave.</summary>
+            public int PairsReused, PairsTested, PairsFromPeer;
+
+            /// <summary>Another caller's graph over the same catalog arrays (the hub's rows and the attractiveness score build one each, over
+            /// other run sets, orders and area ids). A pair this graph's memo lacks takes the answer the peer's last recomputing Build kept
+            /// for the very same four arrays: an answer is a function of the arrays alone (PairMemo), so the graph is the same bit for bit
+            /// (MigrationBatch MB-LK-PEER). Main thread: the two never build at once.</summary>
+            public RunLinks Peer { get; set; }
 
             /// <summary>One tested pair's answer: linked, and its contacts A -> B and B -> A as AddContacts appended them. A pair's answer is a
             /// function of the two outlines and their heights alone (the boxes and grids come from them; contacts hold node indices, never run
@@ -622,7 +628,7 @@ namespace SkiResortMod.Systems
                     return false;
                 }
                 Rebuilds++;
-                PairsReused = PairsTested = 0;
+                PairsReused = PairsTested = PairsFromPeer = 0;
                 m_PairNext.Clear();
                 m_Outlines.Clear();
                 m_HeightsIn.Clear();
@@ -689,9 +695,12 @@ namespace SkiResortMod.Systems
                         if (bi.z + margin < bj.x || bj.z + margin < bi.x || bi.w + margin < bj.y || bj.w + margin < bi.y)
                             continue;   // boxes (grown by LinkMeters) apart: no node pair is within reach and no edges cross
                         var key = new PairKey(m_Outlines[i], m_Heights[i], m_Outlines[j], m_Heights[j]);
-                        if (m_PairLast.TryGetValue(key, out PairMemo kept) || m_PairNext.TryGetValue(key, out kept))
+                        bool own = m_PairLast.TryGetValue(key, out PairMemo kept) || m_PairNext.TryGetValue(key, out kept);
+                        if (own || (Peer != null && Peer != this && Peer.m_PairLast.TryGetValue(key, out kept)))
                         {
                             PairsReused++;
+                            if (!own)
+                                PairsFromPeer++;
                             m_PairNext[key] = kept;
                             if (kept.Linked)
                             {

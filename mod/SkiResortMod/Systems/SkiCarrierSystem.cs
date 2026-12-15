@@ -456,6 +456,8 @@ namespace SkiResortMod.Systems
         // the OnUpdate sections of the "Skiers [cost] spike" line and the "sections" of skier read (SkiFrameCost)
         private const int SecPrefab = 0, SecRetire = 1, SecSpines = 2, SecAdopt = 3, SecEvents = 4, SecSchedule = 5, SecLog = 6, SecRoutes = 7;
         private readonly SkiFrameCost m_Sections = new SkiFrameCost("Skiers", "prefab", "retire", "spines", "adopt", "events", "schedule", "log", "routes");
+        private readonly SkiSpineSplit m_SpineSplit = new SkiSpineSplit();   // the spines section's parts, for its spike line
+        private readonly List<string> m_FrameLines = new List<string>();     // lines owed by the timed region, written after the timer
         private string m_StanceLine = "-";
 
         // dev (bridge op "skier")
@@ -608,6 +610,7 @@ namespace SkiResortMod.Systems
             m_LastTimeS = -1.0;
             m_CostRing.Reset();
             m_Sections.Reset();
+            m_Sections.Detail = m_SpineSplit.Text;
             m_DevEndless = m_DevSyncTiming = false;
             m_JobMs = 0;
             m_Started = m_NoRun = m_Laps = m_Home = m_LineFail = m_Lost = m_Gone = m_Held = m_ReleasedEvent = m_HostLine = m_HostReleased = 0;
@@ -645,11 +648,18 @@ namespace SkiResortMod.Systems
                 m_Sections.Lap(SecPrefab);
                 RetireCarriers();
                 m_Sections.Lap(SecRetire);
+                m_SpineSplit.Clear();
+                long tSpines = System.Diagnostics.Stopwatch.GetTimestamp();
                 m_SpineWork = false;   // set by BuildOneRun and UpdateGraph (the adoption hold)
                 m_BuiltRun = false;
                 SyncSpines();
+                long tGraph = System.Diagnostics.Stopwatch.GetTimestamp();
+                m_SpineSplit.SyncMs = SkiFrameCost.TicksMs(tGraph - tSpines);
                 UpdateGraph();
+                long tFeed = System.Diagnostics.Stopwatch.GetTimestamp();
+                m_SpineSplit.GraphMs = SkiFrameCost.TicksMs(tFeed - tGraph);
                 MaybeLogLiftFeed();   // "Skiers [lifts]" when the graph or the lodges seen changed
+                m_SpineSplit.FeedMs = SkiFrameCost.Ms(tFeed);
                 m_Sections.Lap(SecSpines);
                 AdvanceRoute();   // a boot walk route build under way takes its next step (SkiCarrierSystem.BootWalk.cs)
                 m_Sections.Lap(SecRoutes);
@@ -954,9 +964,15 @@ namespace SkiResortMod.Systems
             for (int i = m_RunList.Count - 1; i >= 0; i--)
                 if (!Live(m_RunList[i].Run))
                     DropRun(i);
+            long tBuild = System.Diagnostics.Stopwatch.GetTimestamp();
             BuildOneRun();
+            long tRepack = System.Diagnostics.Stopwatch.GetTimestamp();
+            m_SpineSplit.RunBuildMs = SkiFrameCost.TicksMs(tRepack - tBuild);
             if (m_RepackOwed)
+            {
                 Repack();
+                m_SpineSplit.RepackMs = SkiFrameCost.Ms(tRepack);
+            }
         }
 
         /// <summary>The row's Open for the skier graph: the catalog's (the player's Close and a hazard) and, for a piste, its snow
@@ -1107,7 +1123,7 @@ namespace SkiResortMod.Systems
             if (run.Spines.Count == 0)
             {
                 m_SpineFails++;
-                Mod.Log.Info($"Skiers [spine]: run \"{run.Name}\" has no spine ({fail ?? "too short"}); no skiers on it until it changes");
+                LogAfterFrame($"Skiers [spine]: run \"{run.Name}\" has no spine ({fail ?? "too short"}); no skiers on it until it changes");
             }
             RelistSpines($"run \"{run.Name}\" ({run.Run.Index}:{run.Run.Version}) has new spines ({run.Spines.Count})");
             Reproject(run);
@@ -2122,8 +2138,16 @@ namespace SkiResortMod.Systems
             m_LoadLine = null;
         }
 
+        /// <summary>A line from the timed region, written after the frame's timer (FlushLoadLine) in the order owed. A log write is a
+        /// synchronous file write and Flush under the logger's lock (Colossal.Logging UnityLogger.Internal_WriteStream).</summary>
+        private void LogAfterFrame(string line) => m_FrameLines.Add(line);
+
+        /// <summary>The lines owed by the frame, then the summary, the frozen and the adoption lines.</summary>
         private void FlushLoadLine()
         {
+            for (int i = 0; i < m_FrameLines.Count; i++)
+                Mod.Log.Info(m_FrameLines[i]);
+            m_FrameLines.Clear();
             if (m_SummaryLine != null)
             {
                 Mod.Log.Info(m_SummaryLine);

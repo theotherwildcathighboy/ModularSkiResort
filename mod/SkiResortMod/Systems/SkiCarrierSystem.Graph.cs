@@ -189,7 +189,7 @@ namespace SkiResortMod.Systems
                     {
                         m_GeoSkips++;
                         if (SkiResortSettings.DiagnosticsOn)
-                            Mod.Log.Info($"Skiers [rebuild] skipped: lift revision {rev} with the same {m_GraphLifts.Count} lifts in the same places " +
+                            LogAfterFrame($"Skiers [rebuild] skipped: lift revision {rev} with the same {m_GraphLifts.Count} lifts in the same places " +
                                          $"(a loop cache rebuild, such as a lift watchdog); {m_GeoSkips} skips this load");
                     }
                 }
@@ -212,6 +212,7 @@ namespace SkiResortMod.Systems
                 BuildGeometry();
                 geoMs = SkiFrameCost.Ms(t0);
                 m_GeoMaxMs = Math.Max(m_GeoMaxMs, geoMs);
+                m_SpineSplit.GeometryMs = geoMs;
             }
             if (!m_OpenOwed)
                 return;
@@ -220,6 +221,7 @@ namespace SkiResortMod.Systems
             OpenPass();
             double openMs = SkiFrameCost.Ms(t1);
             m_OpenMaxMs = Math.Max(m_OpenMaxMs, openMs);
+            m_SpineSplit.OpenMs = openMs;
             if (!SkiResortSettings.DiagnosticsOn)
                 return;
             string counts = $"{m_GraphSpines.Count} spines, {m_GraphLifts.Count} lifts, {m_Graph.ToRun} run ends onto another run, {m_GraphReachable} reachable";
@@ -228,7 +230,7 @@ namespace SkiResortMod.Systems
             string geoText = geoMs.ToString("F2", CultureInfo.InvariantCulture), openText = openMs.ToString("F2", CultureInfo.InvariantCulture),
                    topText = m_LastTopMs.ToString("F2", CultureInfo.InvariantCulture);
             string buildText = m_LastBuildRunMs.ToString("F2", CultureInfo.InvariantCulture);
-            Mod.Log.Info(geoWhy != null
+            LogAfterFrame(geoWhy != null
                 ? $"Skiers [rebuild] full graph: {geoWhy}; {counts}; {geoText} ms geometry{scans} + {openText} ms open pass ({topText} ms of it the lift tops); " +
                   $"the last run spine build {buildText} ms (its own frame) {tally}"
                 : $"Skiers [rebuild] open pass only: {openWhy ?? "-"}; {counts}; {openText} ms ({topText} ms of it the lift tops) {tally}");
@@ -430,7 +432,7 @@ namespace SkiResortMod.Systems
             if (line == m_GraphLine)
                 return;
             m_GraphLine = line;
-            Mod.Log.Info($"Skiers [graph]: {line}");
+            LogAfterFrame($"Skiers [graph]: {line}");
         }
 
         /// <summary>Where a run's end leads, for the hub (RunLive.runEnd, RUN_END): Lift when one of its spines leads back to a lift,
