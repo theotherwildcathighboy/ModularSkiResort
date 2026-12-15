@@ -137,6 +137,18 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>Opens the trail tool's park mode on <paramref name="r"/>'s trail and frames it (the park Edit, and park On).</summary>
+        private void OpenParkTool(TrailStrokeToolSystem tool, in Request r, string why, string what)
+        {
+            ApplyDrawToTool();
+            string opened = tool.ActivatePark(r.Entity, why);
+            m_DrawBowl = false;
+            ApplyFocusRun(r.Entity, r.Source);
+            Mod.Log.Info($"Hub [trail] {what} {SkiLog.Ent(r.Entity)} -> {opened} ({r.Source}; {SinceClick(r)})");
+            LastTriggerText = $"{what} {SkiLog.Ent(r.Entity)}: {opened}";
+            PushDrawRun();
+        }
+
         private void ApplyTrailRequest(Request r)
         {
             TrailSystem trails = Trails;
@@ -194,6 +206,17 @@ namespace SkiResortMod.Systems
                     if (action == TrailSystem.ParkAction.On || action == TrailSystem.ParkAction.Off)
                         WatchParkRow(r);
                     LastTriggerText = $"park {action} {SkiLog.Ent(r.Entity)}: queued";
+                    // Park On opens the park tools on that trail at once (the player turns a park on to place features; no wait for the
+                    // row's Edit). Park Off closes them when they are open on that trail.
+                    TrailStrokeToolSystem parkTool = TrailTool;
+                    if (action == TrailSystem.ParkAction.On && parkTool != null && !(parkTool.Active && parkTool.ParkTarget == r.Entity))
+                        OpenParkTool(parkTool, r, "hub park on" + SourceSuffix(r.Source), "park on");
+                    else if (action == TrailSystem.ParkAction.Off && parkTool != null && parkTool.Active && parkTool.ParkTarget == r.Entity)
+                    {
+                        parkTool.Deactivate(source);
+                        Mod.Log.Info($"Hub [trail] park off {SkiLog.Ent(r.Entity)}: park tools closed ({r.Source})");
+                        PushDrawRun();
+                    }
                     break;
                 }
                 case RequestKind.EditParkFeatures:
@@ -216,13 +239,7 @@ namespace SkiResortMod.Systems
                         PushDrawRun();
                         return;
                     }
-                    ApplyDrawToTool();
-                    string opened = tool.ActivatePark(r.Entity, "hub park" + SourceSuffix(r.Source));
-                    m_DrawBowl = false;
-                    ApplyFocusRun(r.Entity, r.Source);
-                    Mod.Log.Info($"Hub [trail] edit features {SkiLog.Ent(r.Entity)} -> {opened} ({r.Source}; {SinceClick(r)})");
-                    LastTriggerText = $"editParkFeatures {SkiLog.Ent(r.Entity)}: {opened}";
-                    PushDrawRun();
+                    OpenParkTool(tool, r, "hub park" + SourceSuffix(r.Source), "edit features");
                     break;
                 }
                 case RequestKind.SetTrailClosed:

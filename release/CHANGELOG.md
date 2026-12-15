@@ -147,7 +147,7 @@ Notes...
 - Signs by hand: the Safety family has a Signs tile with kinds such as Caution, Slow, Merge and Rope line. They are saved with the city. Signs Off keeps them, and the automatic signs keep clear of them.
 
 **Terrain parks:**
-- Any groomed trail can be a terrain park. Turn it on in the trail's hub rows.
+- Any groomed trail can be a terrain park. Turn it on in the trail's hub rows: the trail tool opens on that trail to build features.
 - Build kickers in three sizes, straight and kinked rails, boxes and a halfpipe. Edit features opens the trail tool on that trail: click to build, right click to remove.
 - Auto line fills the trail with features that fit its slope and difficulty.
 - Each feature needs its own slope and enough trail width. When one does not fit, the tooltip says what it measured and the limit.
@@ -158,7 +158,7 @@ Notes...
 - The trail map marks each terrain park with an orange badge.
 - A terrain park has an entrance gate at its first feature.
 - A halfpipe has tall flags at its corners.
-- A halfpipe fits a gently curving trail and needs snow guns on its trail. It shapes its own bed into the slope, and the earthworks are added to its price. The ground stays shaped when the halfpipe goes.
+- A halfpipe fits a curving trail and needs snow guns on its trail. It shapes its own bed into the slope, and the earthworks are added to its price. The ground stays shaped when the halfpipe goes.
 - Kickers, rails, boxes and the halfpipe clear the trees where they stand. The trees stay cleared when the features go.
 
 **Bowls:**

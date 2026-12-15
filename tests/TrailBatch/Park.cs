@@ -92,15 +92,15 @@ namespace TrailBatch
         }
 
         /// <summary>TB-PK2f..h: a halfpipe on a gently curving trail. The rule: the heading, smoothed over PipeHeadingWindowM, within
-        /// PipeBendDeg (15) of the pipe's axis; on a centered arc that is L / 2R, so the 120 m pipe fits a radius of 229 m and up.</summary>
+        /// PipeBendDeg (25) of the pipe's axis; on a centered arc that is L / 2R, so the 120 m pipe fits a radius of 138 m and up.</summary>
         private static void PkPipeCurve()
         {
             int guns = TrailRules.FlagPark | TrailRules.FlagSnowmaking;
             const float at = 100f, pipe = 120f;
-            // the limit: a 229.2 m radius reads 15 degrees at the ends (L / 2R), a 250 m one 13.75
+            // the limit: a 137.5 m radius reads 25 degrees at the ends (L / 2R), a 150 m one 22.9
             float limitR = pipe / (2f * math.radians(TerrainParkRules.PipeBendDeg));
-            Check(math.abs(limitR - 229.2f) < 0.5f, "TB-PK2f", $"the limit radius is {limitR:F1} m");
-            foreach (float r in new[] { 250f, 400f, 1000f })
+            Check(math.abs(limitR - 137.5f) < 0.5f, "TB-PK2f", $"the limit radius is {limitR:F1} m");
+            foreach (float r in new[] { 150f, 200f, 250f, 400f, 1000f })
             {
                 TrailShape a = PkArc(r, 400f, 80f);
                 float[] arc = TrailRules.Arc(a.Pos);
@@ -111,7 +111,7 @@ namespace TrailBatch
                 Check(PkCheck(a, TerrainParkRules.PickPipe, at, PkChordPlane(a, at, pipe, 30f), flags: guns) == ParkRefusal.None, "TB-PK2f",
                       $"a halfpipe fits a gentle curve of radius {r} m");
             }
-            foreach (float r in new[] { 200f, 120f })
+            foreach (float r in new[] { 125f, 100f })
             {
                 TrailShape a = PkArc(r, 400f, 80f);
                 Check(PkCheck(a, TerrainParkRules.PickPipe, at, PkChordPlane(a, at, pipe, 30f), flags: guns) == ParkRefusal.PipeBend, "TB-PK2g",
@@ -473,11 +473,11 @@ namespace TrailBatch
             Check(PkCheck(s, TerrainParkRules.PickPipe, 100f, PkPlane(47f), flags: guns) == ParkRefusal.Steep, "TB-PK2b", "a halfpipe at 47 % is too steep (45 %)");
             Check(PkCheck(PkLine(500f, 36f), TerrainParkRules.PickPipe, 100f, PkPlane(30f), flags: guns) == ParkRefusal.Narrow, "TB-PK2c",
                 "a 36 m trail is too narrow for the 35.3 m halfpipe plus walls");
-            // a bend: two legs 30 degrees apart, the pipe across the corner
+            // a bend: two legs 50 degrees apart, the pipe across the corner (29 degrees off its chord; a 30 degree corner reads 17 and fits the 25 degree limit), a trail wide enough that the walls do not refuse first
             float2 corner = new float2(0f, 200f);
-            float2 end = corner + 200f * new float2(math.sin(math.radians(30f)), math.cos(math.radians(30f)));
-            TrailShape bent = Join(TrailRules.Line(new float2(0f, 0f), corner, 80f), TrailRules.Line(corner, end, 80f));
-            Check(PkCheck(bent, TerrainParkRules.PickPipe, 150f, PkPlane(30f), flags: guns) == ParkRefusal.PipeBend, "TB-PK2d", "a halfpipe across a 30 degree bend");
+            float2 end = corner + 200f * new float2(math.sin(math.radians(50f)), math.cos(math.radians(50f)));
+            TrailShape bent = Join(TrailRules.Line(new float2(0f, 0f), corner, 160f), TrailRules.Line(corner, end, 160f));
+            Check(PkCheck(bent, TerrainParkRules.PickPipe, 150f, PkPlane(30f), flags: guns) == ParkRefusal.PipeBend, "TB-PK2d", "a halfpipe across a 50 degree bend");
             // uneven ground: a ridge along the middle (the center third of the 9 x 3 samples): a 2 m ridge leaves 1.33 m off the fitted plane
             // (fits within PipeEvenM 3 m), a 5 m ridge 3.33 m (refused)
             Func<float2, float> Ridge(float h) => p => -p.y * 0.3f + (math.abs(p.x) < 6f ? h : 0f);
@@ -505,10 +505,10 @@ namespace TrailBatch
             Check(r == ParkRefusal.PipeUneven && ridge.HasUneven && Near(ridge.UnevenM, 10f / 3f, 0.02f) && ridge.HasBend && ridge.BendDeg < 0.01f, W,
                 $"a 5 m ridge: {r}, {ridge.Describe()} (want 3.33 m off the plane)");
             float2 corner = new float2(0f, 200f);
-            float2 end = corner + 200f * new float2(math.sin(math.radians(30f)), math.cos(math.radians(30f)));
-            TrailShape bent = Join(TrailRules.Line(new float2(0f, 0f), corner, 80f), TrailRules.Line(corner, end, 80f));
+            float2 end = corner + 200f * new float2(math.sin(math.radians(50f)), math.cos(math.radians(50f)));
+            TrailShape bent = Join(TrailRules.Line(new float2(0f, 0f), corner, 160f), TrailRules.Line(corner, end, 160f));
             r = Measure(bent, TerrainParkRules.PickPipe, 150f, PkPlane(30f), out ParkMeasure bend);
-            Check(r == ParkRefusal.PipeBend && bend.HasBend && bend.BendDeg > TerrainParkRules.PipeBendDeg && !bend.HasUneven, W, $"a 30 degree corner: {r}, {bend.Describe()}");
+            Check(r == ParkRefusal.PipeBend && bend.HasBend && bend.BendDeg > TerrainParkRules.PipeBendDeg && !bend.HasUneven, W, $"a 50 degree corner: {r}, {bend.Describe()}");
             r = Measure(s, TerrainParkRules.PickPipe, 100f, PkPlane(30f), out ParkMeasure ok);
             Check(r == ParkRefusal.None && ok.HasGrade && ok.HasBend && ok.HasUneven && ok.UnevenM < 0.01f, W, $"a plane at 30 %: {r}, {ok.Describe()}");
             Check(TerrainParkRules.Check(s, arc, TrailRules.TrailGroomed, guns, PkPlane(15f), null, -1, PkItem(TerrainParkRules.PickPipe, 100f), null, null) == ParkRefusal.Flat,
@@ -524,7 +524,7 @@ namespace TrailBatch
                   k0 != K(8, TerrainParkRules.PickPipe, ParkRefusal.PipeUneven, 100f, 0f), W, "another rule, pick or trail shares the key");
             Check(K(7, 0, ParkRefusal.Narrow, 4000f, -30f) != K(7, 0, ParkRefusal.Narrow, 4000f, 30f), W, "left and right of the lane share the key");
             string lim = TerrainParkRules.LimitsOf(TerrainParkRules.Palette[TerrainParkRules.PickPipe]);
-            Check(lim.Contains("18-45 %") && lim.Contains("uneven 3.0 m") && lim.Contains("bend 15 deg"), W, $"the pipe's limits line: {lim}");
+            Check(lim.Contains("18-45 %") && lim.Contains("uneven 3.0 m") && lim.Contains("bend 25 deg"), W, $"the pipe's limits line: {lim}");
 
             // the readouts carry the measure and the limit; the tool logs hover and click refusals (source scan)
             string locale = FindUp(Path.Combine("mod", "SkiResortMod", "LocaleEN.cs"));

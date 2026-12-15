@@ -129,11 +129,11 @@ namespace SkiResortMod.Systems
         public const float StationClearM = 20f;         // the gantry clearances (PIPELINE.md, junction signs)
         public const float LineClearM = 8f;
         // A halfpipe is straight; the trail around it may curve gently. The trail's heading, smoothed over PipeHeadingWindowM, stays
-        // within PipeBendDeg of the pipe's axis along its length. On a centered arc of radius R the ends turn L / 2R: 15 degrees on the
-        // 120 m pipe is a radius of 229 m (a gentle bend of a wide trail); a sharper curve or a kink turns visibly away from the pipe.
-        // Real pipes (120-180 m) sit on a constant pitch with the run's walls following them; the corridor rule (Narrow) still keeps the
+        // within PipeBendDeg of the pipe's axis along its length. On a centered arc of radius R the ends turn L / 2R: 25 degrees on the
+        // 120 m pipe is a radius of 138 m. The earthworks dig a straight bed whatever the trail does, so the limit only keeps the pipe
+        // reading as part of the trail; a sharper curve or a kink turns visibly away from it. The corridor rule (Narrow) still keeps the
         // straight footprint inside the walls.
-        public const float PipeBendDeg = 15f;
+        public const float PipeBendDeg = 25f;
         public const float PipeHeadingWindowM = 10f;
         // The halfpipe's grade window over its 120 m. FIS superpipes are shaped to 15-18 degrees (27-32 %). The window is wider on purpose:
         // 18 % (about 10 degrees) is a gentle mini-pipe pitch (unverified) that still carries a rider wall to wall, and 45 % is every
