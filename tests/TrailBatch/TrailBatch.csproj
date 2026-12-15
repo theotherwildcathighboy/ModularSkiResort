@@ -129,6 +129,7 @@
     <!-- StrokeJoin.cs, TB-SJ1..TB-SJ10: a trail drawn in several strokes joins into one; a stroke end snaps where the corridors touch -->
     <Compile Include="StrokeJoin.cs" />
     <Compile Include="LooseJoin.cs" />
+    <Compile Include="PropPlanCost.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailStrokeJoinRules.cs" Link="TrailStrokeJoinRules.cs" />
     <Compile Include="SchemeColors.cs" />
     <Compile Include="RatingNames.cs" />

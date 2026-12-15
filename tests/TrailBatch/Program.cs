@@ -120,6 +120,7 @@ namespace TrailBatch
             TrailLotTests();   // TB-LOT: the trail tool warns when a stroke crosses a resort building lot (TrailLot.cs)
             NaturalSnowTests();   // TB-NS, TB-NL8: natural trails show the game's snow, the first build after a load (NaturalSnow.cs)
             LooseJoinTests();   // TB-JL: loose trail ends join a new trail and the hub's Connect button (LooseJoin.cs)
+            PropPlanCostTests();   // TB-PP: the prop plan's slot test, the same plans for less work (PropPlanCost.cs)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

@@ -9,9 +9,10 @@
 //   * The ring facts: the catalog's area-run node metrics (length estimate, drop, top, bottom, rating keys, top node) over a float ring.
 //   * Shadowing: an old run area that a live trail names as SkiTrail.m_Source, or one carrying SkiConverted (the saved mark on a converted
 //     area), is invisible to every consumer, so a converted run never counts twice.
-// Pure file: System + Unity.Mathematics only (net48 mod and the net8 hosts, tests/TrailBatch parity tests). No ECS, no Unity engine types.
+// Pure file: System, System.Collections.Generic + Unity.Mathematics only (net48 mod and the net8 hosts, tests/TrailBatch parity tests). No ECS, no Unity engine types.
 
 using System;
+using System.Collections.Generic;
 using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
@@ -227,6 +228,98 @@ namespace SkiResortMod.Systems
                 best = math.min(best, math.distance(p, a + ab * t));
             }
             return best;
+        }
+    }
+
+    /// <summary>The terrain-sampled part of a trail's run view: the profile on the terrain, the outline ring and its heights, the ring's
+    /// top and bottom and its top node.</summary>
+    public struct TrailGeom
+    {
+        public TrailProfile Profile;
+        public float2[] Ring;
+        public float[] RingY;
+        public float RingTop, RingBottom;
+        public float3 TopNode;
+    }
+
+    /// <summary>TrailRunSource's memory of each trail's TrailGeom across view rebuilds. A trail whose spine points and widths are the same
+    /// values as at its last build, at the same terrain key (TrailSystem.TerrainKey: the load, the catalog's terrain epoch), keeps its geometry: the same values
+    /// a new build would sample, so a trail edit samples the terrain under that trail only. A new build keeps the old ring and heights
+    /// arrays when their values did not move (RunSourceRules.KeepSame: consumers test the references). One pass per rebuild: Begin, then
+    /// TryReuse or Store per trail, then End drops the trails the pass did not see.</summary>
+    public sealed class TrailGeomCache<T>
+    {
+        private sealed class Slot
+        {
+            public float2[] Pos;
+            public float[] Width;
+            public int Epoch;
+            public TrailGeom Geom;
+        }
+
+        private Dictionary<T, Slot> m_Slots = new Dictionary<T, Slot>();
+        private Dictionary<T, Slot> m_Next = new Dictionary<T, Slot>();
+
+        /// <summary>Trails built (sampled) in the current or last pass; Reused, the ones kept.</summary>
+        public int Built { get; private set; }
+        public int Reused { get; private set; }
+
+        public void Begin()
+        {
+            m_Next.Clear();
+            Built = Reused = 0;
+        }
+
+        /// <summary>The kept geometry of <paramref name="key"/> when its shape holds the same values at the same epoch.</summary>
+        public bool TryReuse(T key, TrailShape shape, int epoch, out TrailGeom geom)
+        {
+            if (m_Slots.TryGetValue(key, out Slot s) && s.Epoch == epoch && Same(s, shape))
+            {
+                m_Next[key] = s;
+                Reused++;
+                geom = s.Geom;
+                return true;
+            }
+            geom = default;
+            return false;
+        }
+
+        /// <summary>Keeps a new build of <paramref name="key"/> (its ring and heights arrays replaced by the old ones when equal); returns it.</summary>
+        public TrailGeom Store(T key, TrailShape shape, int epoch, TrailGeom fresh)
+        {
+            if (m_Slots.TryGetValue(key, out Slot old))
+            {
+                fresh.Ring = RunSourceRules.KeepSame(old.Geom.Ring, fresh.Ring);
+                fresh.RingY = ReferenceEquals(fresh.Ring, old.Geom.Ring) ? RunSourceRules.KeepSame(old.Geom.RingY, fresh.RingY) : fresh.RingY;
+            }
+            m_Next[key] = new Slot
+            {
+                Pos = shape?.Pos == null ? null : (float2[])shape.Pos.Clone(),
+                Width = shape?.Width == null ? null : (float[])shape.Width.Clone(),
+                Epoch = epoch,
+                Geom = fresh,
+            };
+            Built++;
+            return fresh;
+        }
+
+        public void End()
+        {
+            Dictionary<T, Slot> swap = m_Slots;
+            m_Slots = m_Next;
+            m_Next = swap;
+            m_Next.Clear();
+        }
+
+        private static bool Same(Slot s, TrailShape shape)
+        {
+            if (shape == null || s.Pos == null || shape.Pos == null || shape.Width == null || s.Pos.Length != shape.Pos.Length ||
+                s.Width.Length != shape.Width.Length)
+                return false;
+            for (int k = 0; k < s.Pos.Length; k++)
+                if (!(s.Pos[k].x == shape.Pos[k].x && s.Pos[k].y == shape.Pos[k].y && s.Width[k] == shape.Width[k]))
+                    return false;
+            return true;
         }
     }
 }

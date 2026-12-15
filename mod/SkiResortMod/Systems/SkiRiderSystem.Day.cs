@@ -355,8 +355,10 @@ namespace SkiResortMod.Systems
                 m_Charge = World.GetExistingSystemManaged<SkiLiftChargeSystem>();
                 m_SkiDays = World.GetExistingSystemManaged<SkiDaySystem>();
             }
+            long c0 = System.Diagnostics.Stopwatch.GetTimestamp();
             ApplyCloseRequests();
             CountCarrierRiders();
+            SkiWaitProbe.DayCloseMs += SkiFrameCost.Ms(c0);
             if ((m_Frame % DayEvery == 0 || m_LineBacklog) && m_Riders.Count > 0 && (m_DevDayOff & DayOffLinePass) == 0)
                 LinePass();
             else if (m_Riders.Count == 0)
@@ -505,8 +507,11 @@ namespace SkiResortMod.Systems
 
         private void LinePassBudgeted(uint now)
         {
+            SkiWaitProbe.DayPasses++;
+            long lap = System.Diagnostics.Stopwatch.GetTimestamp();
             m_RerouteMemo.Clear();
             LunchPass(now);   // lunch ends, the hide check, the Off drain (SkiRiderSystem.Lunch.cs), in this pass's budgets
+            SkiWaitProbe.DayLunchMs += LapMs(ref lap);
             m_DayScratch.Clear();
             foreach (Rider r in m_Riders.Values)
                 if (r.State == CustodyState.Line || r.State == CustodyState.Holding)
@@ -623,11 +628,14 @@ namespace SkiResortMod.Systems
                     PartyFollowsHome(r, now);   // the whole party leaves (PT-7)
                 }
             }
+            SkiWaitProbe.DayRidersMs += LapMs(ref lap);
             PartyHomePass(now);   // families going home leave the base together
             DueRelays(now);       // a line whose next stand ended moves up to its load gate (SkiRiderSystem.Gate.cs)
+            SkiWaitProbe.DayPartyMs += LapMs(ref lap);
             foreach (Entity b in m_DirtyLines)
                 LayOutLine(b, now);
             m_DirtyLines.Clear();
+            SkiWaitProbe.DayLayoutMs += LapMs(ref lap);
             // one summary line per game hour while the day runs (log discipline: silence must be impossible)
             if (m_Intercepted > 0 && (m_LastDayLog == 0 || now - m_LastDayLog >= SkiCustodyRules.HoldWindowFrames))
             {
@@ -652,6 +660,16 @@ namespace SkiResortMod.Systems
                 else
                     LogAfterFrame(DayLineShort(head, now));
             }
+            SkiWaitProbe.DayLogMs += LapMs(ref lap);
+        }
+
+        /// <summary>Milliseconds since <paramref name="lap"/>, which moves to now.</summary>
+        private static double LapMs(ref long lap)
+        {
+            long now = System.Diagnostics.Stopwatch.GetTimestamp();
+            double ms = SkiFrameCost.TicksMs(now - lap);
+            lap = now;
+            return ms;
         }
 
         /// <summary>The hourly line without Measurement diagnostics: the head, the latest deadline, and each other clause only when nonzero (the
@@ -792,6 +810,7 @@ namespace SkiResortMod.Systems
             if (!m_LineAnchors.TryGetValue(baseStation, out Anchor a) || !Live(a.Entity))
                 return;
             EntityManager em = EntityManager;
+            SkiWaitProbe.DayLayouts++;
             m_DayScratch.Clear();
             foreach (Rider r in m_Riders.Values)
             {
@@ -807,7 +826,9 @@ namespace SkiResortMod.Systems
             }
             PartyLineKeys(m_DayScratch);   // a family stands together in the corral
             m_DayScratch.Sort((x, y) => CompareLine(x, y, false));
+            long p0 = System.Diagnostics.Stopwatch.GetTimestamp();
             Transform pose = em.GetComponentData<Transform>(a.Entity);
+            SkiWaitProbe.DayPoseMs += SkiFrameCost.Ms(p0);
             float sideM = SkiLiftDayRules.LineSideM(null);
             if (m_BaseLoop.TryGetValue(baseStation, out int l))
             {
@@ -1609,8 +1630,10 @@ namespace SkiResortMod.Systems
                 m_LineBacklog = true;   // a line pass ran out: its line is laid out again next frame
                 return;
             }
+            long v0 = System.Diagnostics.Stopwatch.GetTimestamp();
             em.AddComponent<Unspawned>(r.Body);
             em.AddComponent<BatchesUpdated>(r.Body);
+            NoteVis(v0);
         }
 
         private void Show(Rider r)
@@ -1623,8 +1646,19 @@ namespace SkiResortMod.Systems
                 m_LineBacklog = true;
                 return;
             }
+            long v0 = System.Diagnostics.Stopwatch.GetTimestamp();
             em.RemoveComponent<Unspawned>(r.Body);
             em.AddComponent<BatchesUpdated>(r.Body);
+            NoteVis(v0);
+        }
+
+        /// <summary>One hide or show's structural writes for the [cost] spike line (SkiWaitProbe.Vis).</summary>
+        private static void NoteVis(long v0)
+        {
+            double ms = SkiFrameCost.Ms(v0);
+            if (SkiWaitProbe.Vis++ == 0)
+                SkiWaitProbe.VisFirstMs = ms;
+            SkiWaitProbe.VisMs += ms;
         }
 
         private float DistanceTo(Entity a, Entity b)

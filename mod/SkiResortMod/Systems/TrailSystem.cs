@@ -207,6 +207,7 @@ namespace SkiResortMod.Systems
             Created = DeletedCount = Undone = 0;
             LastCreated = Entity.Null;
             NoticeKey = null;
+            m_Loads++;
             Version++;
         }
 
@@ -975,6 +976,23 @@ namespace SkiResortMod.Systems
                 y[i] = TerrainUtils.SampleHeight(ref hd, new float3(pts[i].x, 0f, pts[i].y));
             return y;
         }
+
+        /// <summary>The terrain key of the trail views (TrailRunSource's TrailGeomCache): it moves with each load, with the catalog's
+        /// terrain epoch (after the player leaves a terrain tool or grades a cat track) and when the height data comes up. A value of
+        /// one load and epoch means the same ground, except for a terraform outside those tools (a building's lot).</summary>
+        internal int TerrainKey
+        {
+            get
+            {
+                if (m_Catalog == null)
+                    m_Catalog = World.GetExistingSystemManaged<SkiRunCatalogSystem>();
+                int epoch = m_Catalog != null ? m_Catalog.TerrainEpoch : 0;
+                bool ready = m_Terrain.GetHeightData(false).isCreated;
+                unchecked { return ((m_Loads * 397) ^ epoch) * 2 + (ready ? 1 : 0); }
+            }
+        }
+        private SkiRunCatalogSystem m_Catalog;
+        private int m_Loads;
 
         /// <summary>The ownership bound test (a live sign in SkiRunBinding.m_Gate).</summary>
         internal bool IsBound(Entity trail) => m_Ownership.IsBound(trail);

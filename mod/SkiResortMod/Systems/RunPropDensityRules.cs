@@ -20,6 +20,16 @@ namespace SkiResortMod.Systems
         private const string EmptyMarkerName = "SkiPropNone";
         private const string HydrantPrefix = "SkiHydrant";
 
+        /// <summary>The placer's frame starts another plan: a frame with no plan and no op yet always plans one (the queue drains), any
+        /// further plan only when the time spent plus the slowest plan of the burst so far fits the budget.</summary>
+        public static bool MayPlan(int plansThisFrame, int opsThisFrame, double spentMs, double slowestPlanMs, double budgetMs) =>
+            (plansThisFrame == 0 && opsThisFrame == 0) || spentMs + slowestPlanMs < budgetMs;
+
+        /// <summary>The placer applies one more op this frame: under the object cap, and within the time budget, except the first op of
+        /// the frame's first call (<paramref name="first"/>), which always goes.</summary>
+        public static bool MayApply(bool first, int doneThisCall, int doneThisFrame, int maxOps, double spentMs, double budgetMs) =>
+            doneThisFrame < maxOps && ((first && doneThisCall == 0) || spentMs < budgetMs);
+
         public static int NextStable(int stable, bool changed)
         {
             if (changed)
