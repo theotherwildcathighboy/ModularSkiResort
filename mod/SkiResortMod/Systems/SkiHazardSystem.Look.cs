@@ -40,6 +40,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, ControlLook> m_ControlLook = new Dictionary<Entity, ControlLook>();
         private int m_ControlReleases, m_ControlWaits;
         private const float ControlPathStepM = 20f;
+        private const int TestMinRunM = 30;   // the test avalanche prefers a trail with at least this much runout
         private const uint SilentFrames = 600u * AvalancheCloudRules.FramesPerSecond;   // a release noted "long ago": its motion is over
 
         private void ResetLook()
@@ -193,6 +194,7 @@ namespace SkiResortMod.Systems
             var trails = new List<Entity>();
             var terrain = new List<float>();
             var eligible = new List<bool>();
+            var longRun = new List<bool>();
             foreach (KeyValuePair<Entity, TrailMemo> kv in m_Memo)
             {
                 if (!EntityManager.Exists(kv.Key) || EntityManager.HasComponent<Game.Common.Deleted>(kv.Key))
@@ -201,8 +203,12 @@ namespace SkiResortMod.Systems
                 terrain.Add(kv.Value.Terrain);
                 bool open = (m_Reason.TryGetValue(kv.Key, out HazardReason r) ? r : HazardReason.None) == HazardReason.None;
                 eligible.Add(open && kv.Value.HasRelease && kv.Value.Runout != null && kv.Value.Runout.Length > 0);
+                longRun.Add(eligible[eligible.Count - 1] && kv.Value.DebrisToCm - kv.Value.DebrisFromCm >= TestMinRunM * 100);
             }
-            int at = AvalancheRules.PickTestTrail(terrain, eligible);
+            // Prefer a trail whose runout is long enough to read (a 15 m stub at a trail's end shows nothing), else any eligible one.
+            int at = AvalancheRules.PickTestTrail(terrain, longRun);
+            if (at < 0)
+                at = AvalancheRules.PickTestTrail(terrain, eligible);
             if (at < 0)
             {
                 Mod.Log.Info("Hazard [test] test avalanche refused: no open trail with a start zone");
@@ -235,23 +241,23 @@ namespace SkiResortMod.Systems
             return string.Format(System.Globalization.CultureInfo.InvariantCulture, "released {0:F0}-{1:F0} m (forced); cloud: {2}", fromM, toM, cloud);
         }
 
-        /// <summary>The controlled release's cloud path in 3D: the start zone's top, then the spine from the start zone's lower end down
-        /// to <paramref name="toM"/>, at terrain height.</summary>
+        /// <summary>The controlled release's cloud path in 3D: ON the spine from the start zone's top (ZoneFromM) down to
+        /// <paramref name="toM"/>, at terrain height, cut before the first point that rises (AvalancheCloudRules.ControlPathArcs). It never
+        /// starts at an off-spine point.</summary>
         private float3[] ControlPath(Entity trail, in TrailMemo m, float toM)
         {
             TrailShape shape = m_Trails.ShapeOf(trail);
             if (shape == null || shape.Count < 2)
                 return Array.Empty<float3>();
             float[] arc = TrailRules.Arc(shape.Pos);
-            float fromM = m.DebrisFromCm / 100f;
-            var xz = new List<float2> { m.Release };
-            for (float at = fromM; at < toM; at += ControlPathStepM)
-                xz.Add(TrailRules.PointAt(shape.Pos, arc, at));
-            xz.Add(TrailRules.PointAt(shape.Pos, arc, toM));
-            float2[] pts = xz.ToArray();
+            float[] at = AvalancheCloudRules.ControlPathArcs(m.ZoneFromM, m.DebrisFromCm / 100f, toM, ControlPathStepM);
+            var pts = new float2[at.Length];
+            for (int i = 0; i < at.Length; i++)
+                pts[i] = TrailRules.PointAt(shape.Pos, arc, at[i]);
             float[] y = m_Trails.HeightsAt(pts);
-            var path = new float3[pts.Length];
-            for (int i = 0; i < pts.Length; i++)
+            int n = AvalancheCloudRules.KeepWhileDownhill(y, AvalancheCloudRules.ControlRiseToleranceM);
+            var path = new float3[n];
+            for (int i = 0; i < n; i++)
                 path[i] = new float3(pts[i].x, y[i], pts[i].y);
             return path;
         }
