@@ -1247,6 +1247,23 @@ namespace ResortBatch
                   loose[1].Severity == 1 && loose[1].Detail == 1 && loose[1].Item == 1, "hub C",
                   $"P49d loose ends: {looseNone} row(s) without, then {Text(loose)}");
 
+            // P49e the folded loose-end line says the area's whole count: every row carries it as Count, past the rows the stats system lists
+            // (10 ends, 8 rows) and the band keeps at most MaxBandRows of them; without a total the count is the listed rows.
+            x.LooseEnds = new List<bool> { true, false, true, false, true, false, true, false };
+            x.LooseEndsTotal = 10;
+            HubProblems.Build(in x, o);
+            loose = o.FindAll(r => r.Code == HubProblemCode.TrailLooseEnd);
+            bool tenSay = loose.Count == 8 && loose.TrueForAll(r => r.Count == 10);
+            x.LooseEndsTotal = 0;
+            HubProblems.Build(in x, o);
+            loose = o.FindAll(r => r.Code == HubProblemCode.TrailLooseEnd);
+            x.LooseEnds = new List<bool>(new bool[12]);
+            x.LooseEndsTotal = 12;
+            HubProblems.Build(in x, o);
+            int cut = o.FindAll(r => r.Code == HubProblemCode.TrailLooseEnd).Count;
+            Check(tenSay && loose.Count == 8 && loose.TrueForAll(r => r.Count == 8) && cut == HubRules.MaxBandRows,
+                  "hub C", $"P49e loose ends fold: 10 ends in 8 rows say 10 ({tenSay}); no total says 8; 12 ends keep {cut} row(s)");
+
             // P50 band slots (DECISIONS 588 f): the hub draws the rows of a folded code (HubRules.FoldedCodes) as ONE line. So SortAndCut
             // counts them as one of the MaxBandRows slots and keeps every one of them. Eight slots in eleven rows (lodges off, four
             // "No power", a missing section, an unfinished line, chairs stopped, a bend, a train limit, a low span): all kept, the low span
@@ -1271,8 +1288,8 @@ namespace ResortBatch
                   o[o.Count - 1].Code == HubProblemCode.LiftLowSpan && o[o.Count - 1].LiftIndex == 7,
                   "hub C", $"P50 the ninth slot is cut, the folded rows stay: {o.Count} row(s): {Text(o)}");
             Check(HubRules.IsFolded(HubProblemCode.LiftNoPower) && HubRules.IsFolded(HubProblemCode.LiftUnfinished) &&
-                  HubRules.IsFolded(HubProblemCode.LiftSectionMissing) && !HubRules.IsFolded(HubProblemCode.LiftLowSpan) &&
-                  HubRules.FoldedCodes.Length == 3, "hub C", "P50 FoldedCodes = unfinished, no power, section missing");
+                  HubRules.IsFolded(HubProblemCode.LiftSectionMissing) && HubRules.IsFolded(HubProblemCode.TrailLooseEnd) && !HubRules.IsFolded(HubProblemCode.LiftLowSpan) &&
+                  HubRules.FoldedCodes.Length == 4, "hub C", "P50 FoldedCodes = unfinished, no power, section missing, loose trail end");
 
             // P17 reuse: P2 into the list, then P1 into the same list → exactly P1's rows.
             HubProblems.Build(in p2, o);

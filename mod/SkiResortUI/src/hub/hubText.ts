@@ -337,7 +337,9 @@ export const HUB_LOC = {
   area: ["SkiResort.Hub.AREA", "Skiable area"],
   areaTip: ["SkiResort.Hub.AREA_TIP", "The area of all trails, measured flat on the map, not along the slope."],
   // Snow is always two numbers: depth in cm and run coverage in %. "≈" marks an estimate. tools/test-hub-rules.js T18 guards it.
-  mountainSnowDepth: ["SkiResort.Hub.MOUNTAIN[SnowDepth]", "Snow depth"],
+  // the area row (and the status tooltip, History) is the mean over the trail area; the trail detail's is that trail's mean; the snow report's "Snow depth" is the map at the summit and base
+  mountainSnowDepth: ["SkiResort.Hub.MOUNTAIN[SnowDepth]", "Average trail depth"],
+  mountainRunSnowDepth: ["SkiResort.Hub.MOUNTAIN[RunSnowDepth]", "Average depth"],
   mountainSnowCover: ["SkiResort.Hub.MOUNTAIN[SnowCover]", "Trail coverage"],
   /* the Mountain fold's fact sheet (hubRules.mountainFacts) */
   mountainRuns: ["SkiResort.Hub.MOUNTAIN[Runs]", "Trails"],
@@ -1116,6 +1118,8 @@ export const HUB_FMT = {
   problemGroupLiftUnfinished: ["SkiResort.Hub.PROBLEM_GROUP[LiftUnfinished]", "Unfinished: {NAMES}"],
   problemGroupLiftNoPower: ["SkiResort.Hub.PROBLEM_GROUP[LiftNoPower]", "No power: {NAMES}"],
   problemGroupLiftSectionMissing: ["SkiResort.Hub.PROBLEM_GROUP[LiftSectionMissing]", "Section missing: {NAMES}"],
+  problemGroupTrailLooseEnd: ["SkiResort.Hub.PROBLEM_GROUP[TrailLooseEnd]", "{N} trail ends stop short of another trail"],
+  problemGroupTrailLooseEndMore: ["SkiResort.Hub.PROBLEM_GROUP[TrailLooseEndMore]", "{N} more trail ends"],
   tileTipPowered: ["SkiResort.Hub.TILE_TIP_POWERED", "Running with power: {N}"],
   // the Trails and Lifts tiles' closed count (a hazard, a storm hold, the player's Close)
   tileTipClosed: ["SkiResort.Hub.TILE_TIP_CLOSED", "Closed now: {N}"],

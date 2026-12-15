@@ -877,6 +877,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_GROUP[LiftUnfinished]", "Unfinished: {NAMES}" },
                 { "SkiResort.Hub.PROBLEM_GROUP[LiftNoPower]", "No power: {NAMES}" },
                 { "SkiResort.Hub.PROBLEM_GROUP[LiftSectionMissing]", "Section missing: {NAMES}" },
+                { "SkiResort.Hub.PROBLEM_GROUP[TrailLooseEnd]", "{N} trail ends stop short of another trail" },
+                { "SkiResort.Hub.PROBLEM_GROUP[TrailLooseEndMore]", "{N} more trail ends" },
                 { "SkiResort.Hub.TILE_TIP_POWERED", "Running with power: {N}" },
                 { "SkiResort.Hub.TILE_TIP_CLOSED", "Closed now: {N}" },   // the Trails and Lifts tiles' closed count
                 { "SkiResort.Hub.TILE_TIP_READY", "Snow to open: {N}" },  // the Trails tile while no lift takes riders
@@ -1750,7 +1752,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MOUNTAIN_TIP[Vertical]", "From the lowest trail bottom to the highest trail top, closed trails too." },
                 { "SkiResort.Hub.AREA_TIP", "The area of all trails, measured flat on the map, not along the slope." },
                 // Snow is always depth in cm + run coverage in %.
-                { "SkiResort.Hub.MOUNTAIN[SnowDepth]", "Snow depth" },
+                { "SkiResort.Hub.MOUNTAIN[SnowDepth]", "Average trail depth" },
+                { "SkiResort.Hub.MOUNTAIN[RunSnowDepth]", "Average depth" },
                 { "SkiResort.Hub.MOUNTAIN[SnowCover]", "Trail coverage" },
                 // The Mountain fold's fact sheet.
                 { "SkiResort.Hub.MOUNTAIN[Runs]", "Trails" },

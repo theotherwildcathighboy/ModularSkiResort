@@ -1224,6 +1224,11 @@
       problems: [
         { sign: SIGN, code: 37, severity: 1, subject: E(202), subjectTop: E(205), name: "", count: -1, pct: -1, factor: "", more: 0, detail: 1, ifFixed: -1, buildItem: "" },
       ] });
+    // Ten loose trail ends in one area (a converted Corwen save). C# sends at most MaxBandRows (8) rows and `count` = all ten on each: the band
+    // folds them into ONE row, "10 trail ends stop short of another trail".
+    S["Ash Flat, no tool on (runs, lifts, problems), ten loose trail ends"] = Object.assign({}, pick, {
+      problems: [201, 202, 203, 204, 205, 206, 201, 202].map((n, i) => ({ sign: SIGN, code: 37, severity: 1, subject: E(n), subjectTop: E(n === 205 ? 201 : 205),
+        name: "", count: 10, pct: -1, factor: "", more: 0, detail: i % 2, ifFixed: -1, buildItem: "" })) });
     // a running lift without riders is a band problem (code 35, detail = the feed) with its capacity on line 2 in the caution
     // tone; Meadow Quad's low span (a geometry fact, code 32) leaves the band for its row's tooltip
     S["Ash Flat, no tool on (runs, lifts, problems), r122 no riders problem"] = Object.assign(liftWhy({ feed: 3 }, {}, {}), {

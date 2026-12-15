@@ -1244,8 +1244,8 @@ function run(srcDir) {
     // overview 19000 holds the Lifts row's reasons ("2 of 7 running · 3 storm hold · 2 no power": six reason forms in place of five
     // whole-row sentences), "Limited", the neutral empty Events line and three day events, plus a margin. lifts 2750 holds "Open until
     // {TIME}" beside "Last ride", plus a margin. lifts 2750 -> 2790 for the tram row's storm fact ("Stops only in the strongest storms.", 35 over, plus a margin).
-    // overview 19200 holds the loose-end band row (two forms and its two-line tip) and the snow stake's units, plus a margin.
-    const HUB_TEXT_BUDGET = { overview: 19200, trails: 10500, lifts: 2790, guests: 5650, buildings: 307, money: 5250, history: 2250, build: 3300, tools: 12800 };
+    // overview 19300 adds the folded loose-end line and the depth labels that name what they average. 19200 held the loose-end band row (two forms and its two-line tip) and the snow stake's units, plus a margin.
+    const HUB_TEXT_BUDGET = { overview: 19300, trails: 10500, lifts: 2790, guests: 5650, buildings: 307, money: 5250, history: 2250, build: 3300, tools: 12800 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -1553,6 +1553,25 @@ function run(srcDir) {
     const band = R.foldBandRows(cut);
     eq("T39.2 the C# cut of 4 No power + 6 other rows + a low span folds to 8 band rows, No power one of them, the low span last",
       [band.length, band[1].group.length, band[band.length - 1].row.code, R.bandSlots(band).more], [8, 4, 32, 7]);
+  }
+  {
+    // Ten loose trail ends fold into ONE band line that says ten (C# keeps 8 rows, each with count 10), and it opens the Runs view
+    const loose = (n, total) => Array.from({ length: n }, (_, i) => P(A, 37, 1, { subject: E(100 + i), subjectTop: E(200), detail: i % 2, count: total }));
+    const folded = R.foldBandRows(loose(8, 10));
+    eq("T39.3 eight loose-end rows (count 10) fold to ONE band row that says 10 and clicks to the Runs view; one row stays plain",
+      [folded.length, folded[0].group.length, R.groupCount(folded[0].group), R.groupClick(37), R.bandSlots(folded).more,
+        R.foldBandRows(loose(1, 1)).length, R.groupCount(R.foldBandRows(loose(1, 1))[0].group), R.groupClick(5), R.groupCount(R.foldBandRows([P(A, 5, 2), P(A, 5, 2)])[0].group)],
+      [1, 8, 10, "runsView", 0, 1, 1, "liftsView", 2]);
+    eq("T39.4 two loose ends beside a No power row: two band lines, 1 more problem",
+      [R.foldBandRows(loose(2, 2).concat([P(A, 6, 2, { name: "Lift 1" })])).length, R.bandSlots(R.foldBandRows(loose(2, 2).concat([P(A, 6, 2, { name: "Lift 1" })]))).more], [2, 1]);
+    // The pager moves a section heading (with its divider and PagePart) to the next page with its board
+    // rows: 0 PagePart, 1 content, 2 PagePart, 3 divider, 4 heading, 5 board (does not fit). A heading at a page start stays.
+    const h = [false, false, false, false, true, false], m = [true, false, true, true, false, false], ht = [0, 40, 0, 9, 30, 200];
+    eq("T39.5 breakBeforeHeading: board over -> the break moves up to the part's first marker / not when row i-1 is no heading / not when the page would hold only markers / heading at the page start stays / two headings in a row move together",
+      [R.breakBeforeHeading(5, 0, h, m, ht), R.breakBeforeHeading(4, 0, h, m, ht), R.breakBeforeHeading(5, 2, h, m, ht), R.breakBeforeHeading(5, 4, h, m, ht),
+        R.breakBeforeHeading(5, 0, h, m, [0, 0, 0, 0, 30, 200]), R.breakBeforeHeading(5, 1, h, m, ht),
+        R.breakBeforeHeading(6, 0, [false, false, false, false, true, true, false], [true, false, true, true, false, false, false], [0, 40, 0, 9, 30, 30, 200])],
+      [2, 4, 5, 5, 5, 2, 2]);
   }
   {
     // 2026-11-02 small calls: a band row whose tooltip only repeated it has none. The CAR SPACES header names every lodge, its rows
