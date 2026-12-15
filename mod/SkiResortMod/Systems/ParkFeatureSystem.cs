@@ -4,14 +4,14 @@
 //     LivePath. The saver skips LivePath and ClearSystem destroys every PrefabRef entity on a load, so a save holds no feature prop and the
 //     first pass after a load stands them again from the lists. Not clickable, no bulldoze.
 //   * Pose: TerrainParkRules.Pose (the takeoff on the feature lane, pitched to a least-squares line through 5 terrain samples, rolled to the cross
-//     slope). Re-stood when a park's input changes (spine, the LIVE trail flags, features, the pipe's snow: TerrainParkRules.StandKey) and,
+//     slope). Re-stood when a park's input changes (spine, the LIVE trail flags, features, the snow under each: TerrainParkRules.StandKey) and,
 //     every HeightCheckS of real time, when the terrain under an anchor (each feature's takeoff, middle and end, each mast and flag) moved
 //     more than TerrainParkRules.HeightDriftM since the stand (a terrain edit; the anchors keep the terrain height, never the fitted one).
 //   * Live flags: TrailSystem.Trails() is a cache rebuilt on an edit; TrailSnowSystem flips FlagOpen with no edit. Every
 //     read of a trail's flags here goes through FlagsOf (TrailSignSystem.Closures' idiom), so a season flip stands or removes the features
 //     (and so the score term, the upkeep and the gate) within one pass. Gate: TrailBatch TB-PK9 (the pure half and a source scan).
-//   * Seasonal (TerrainParkRules.Stands): features stand while the trail is open by its snow; a closure by the player keeps them; a
-//     halfpipe also needs snow guns and TerrainParkRules.PipeSnowM of snow on its segments (TrailSnowSystem's model).
+//   * Snow (TerrainParkRules.Stands): a feature stands while the mean depth under it reaches the trail's open bar and stays over its keep
+//     bar (SnowHolds), open or not (a night, player or storm close keeps it); a halfpipe also needs the trail's snow guns on. WaitOf says why.
 //   * Halfpipe dressing (TerrainParkRules.PipeDress): on a lit trail SkiPisteFloodlightTall masts in pairs along both decks, aimed
 //     into the pipe with the lit-trail mast aim (MastAimRules); the vanilla flag (TerrainParkRules.FlagPrefabs, the first one loaded, with its
 //     cloth FlagCloth) at the pipe's four corners. Never saved. The dressing stands only with the pipe's own art (masts around an
@@ -70,6 +70,8 @@ namespace SkiResortMod.Systems
             public readonly List<float> AnchorY = new List<float>();
             public int Size, Upkeep, Features, Stood;
             public float GateAtM = -1f;
+            public readonly List<bool> SnowHeld = new List<bool>();          // per item: the snow held it on the last pass (SnowHolds' hysteresis)
+            public readonly List<ParkWaitInfo> Waits = new List<ParkWaitInfo>();   // per item, every pass
         }
 
         public static ParkFeatureSystem Current { get; private set; }
@@ -88,7 +90,9 @@ namespace SkiResortMod.Systems
         private readonly List<ParkDress> m_Dress = new List<ParkDress>();
         private string m_Flag, m_FlagCloth;
         private readonly List<ParkItem> m_Stood = new List<ParkItem>();
-        private readonly List<bool> m_PipeOk = new List<bool>();
+        private readonly List<bool> m_SnowOk = new List<bool>();
+        private readonly List<ParkWaitInfo> m_WaitNow = new List<ParkWaitInfo>();
+        private SnowLineSystem m_SnowLine;
         private readonly List<float2> m_Anchors = new List<float2>();
         // What the pipe dressing keeps clear of, read once per pass (ReadBlockers)
         private readonly List<float2> m_BlockTops = new List<float2>(), m_BlockBottoms = new List<float2>(), m_BlockStations = new List<float2>();
@@ -120,6 +124,7 @@ namespace SkiResortMod.Systems
             base.OnCreate();
             m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
             m_TrailSnow = World.GetOrCreateSystemManaged<TrailSnowSystem>();
+            m_SnowLine = World.GetOrCreateSystemManaged<SnowLineSystem>();
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Dark = World.GetOrCreateSystemManaged<SkiDarkSignalSystem>();
             m_Clock.Start();
@@ -168,20 +173,67 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>Whether the halfpipe at <paramref name="it"/> has TerrainParkRules.PipeSnowM of snow on every segment it covers (false before
-        /// the trail's first snow pass).</summary>
-        internal bool PipeSnowOk(Entity trail, ParkItem it)
+        /// <summary>The snow under each item of a trail (TerrainParkRules.SnowHolds), into <paramref name="ok"/> and <paramref name="waits"/>
+        /// (item order). Snow gating off: every feature stands. A trail whose snow is not read yet (a load: the natural snow is not saved)
+        /// keeps its saved open state, so a load does not pull the features. <paramref name="prev"/> = the last pass's result (the hysteresis).</summary>
+        private void SnowOf(Entity trail, int flags, List<ParkItem> items, Standing prev, List<bool> ok, List<ParkWaitInfo> waits)
         {
+            ok.Clear();
+            waits.Clear();
             TrailSnowModel m = m_TrailSnow?.ModelOf(trail);
-            ParkSpec spec = TerrainParkRules.SpecOf(it.Kind, it.Size);
-            if (m == null || m.Count == 0 || m.StepM <= 0f || spec == null)
-                return false;
-            int from = math.clamp((int)math.floor(it.AtM / m.StepM), 0, m.Count - 1);
-            int to = math.clamp((int)math.floor((it.AtM + spec.LengthM) / m.StepM), 0, m.Count - 1);
+            bool gating = m_SnowLine == null || m_SnowLine.IsSnowGatingEnabled();
+            bool read = m != null && m.Count > 0 && m.StepM > 0f && m.NaturalKnown;
+            bool savedOpen = (flags & TrailRules.FlagOpen) != 0;
+            for (int i = 0; i < items.Count; i++)
+            {
+                ParkItem it = items[i];
+                ParkSpec spec = TerrainParkRules.SpecOf(it.Kind, it.Size);
+                bool snow = true;
+                float now = -1f, need = m != null ? m.OpenBarM : -1f;
+                if (spec != null && gating)
+                {
+                    if (!read)
+                        snow = savedOpen;
+                    else
+                    {
+                        now = MeanDepth(m, it.AtM, it.AtM + spec.LengthM);
+                        bool held = prev != null && i < prev.SnowHeld.Count ? prev.SnowHeld[i] : savedOpen;
+                        snow = TerrainParkRules.SnowHolds(now, m.OpenBarM, m.KeepBarM, held);
+                    }
+                }
+                ok.Add(snow);
+                waits.Add(new ParkWaitInfo { Why = TerrainParkRules.WaitOf(flags, it.Kind, it.Size, snow), NowM = now, NeedM = need });
+            }
+        }
+
+        /// <summary>The mean effective depth (m) of the segments a stretch of the trail covers (TrailSnowModel.Depth).</summary>
+        private static float MeanDepth(TrailSnowModel m, float fromM, float toM)
+        {
+            int from = math.clamp((int)math.floor(fromM / m.StepM), 0, m.Count - 1);
+            int to = math.clamp((int)math.floor(toM / m.StepM), from, m.Count - 1);
+            float sum = 0f;
             for (int i = from; i <= to; i++)
-                if (m.WorkableDepth(i) < TerrainParkRules.PipeSnowM)   // the snow the pipe cutter shapes (TrailSnowModel.GunNatural)
-                    return false;
-            return true;
+                sum += m.Depth(i);
+            return sum / (to - from + 1);
+        }
+
+        /// <summary>Why the feature at item index <paramref name="item"/> of <paramref name="trail"/> waits (None = it stands, or nothing is
+        /// known yet), with the snow under it and the depth it waits for (m; the snow -1 = not read).</summary>
+        internal ParkWaitInfo WaitOf(Entity trail, int item) =>
+            m_Standing.TryGetValue(trail, out Standing s) && item >= 0 && item < s.Waits.Count ? s.Waits[item] : default;
+
+        /// <summary>The first waiting feature of the trail (the guns before the snow): the hub row's reason.</summary>
+        internal ParkWaitInfo WaitOfTrail(Entity trail)
+        {
+            if (!m_Standing.TryGetValue(trail, out Standing s))
+                return default;
+            ParkWaitInfo best = default;
+            foreach (ParkWaitInfo w in s.Waits)
+                if (w.Why == ParkWait.NoGuns)
+                    return w;
+                else if (w.Why == ParkWait.NoSnow && best.Why == ParkWait.None)
+                    best = w;
+            return best;
         }
 
         // ---------------------------------------------------------------------------------------------------------------- update
@@ -287,17 +339,19 @@ namespace SkiResortMod.Systems
                 m_Seen.Add(e.Entity);
                 bool lit = (flags & TrailRules.FlagLights) != 0;
                 List<ParkItem> items = TerrainParkRules.Items(e.Shape, saved);
-                m_PipeOk.Clear();
-                foreach (ParkItem it in items)
-                    m_PipeOk.Add(it.Kind == TerrainParkRules.KindPipe && PipeSnowOk(e.Entity, it));
-                ulong key = TerrainParkRules.StandKey(flags, e.Shape, saved, items, m_PipeOk, lit, m_PrefabByName.Count);
-                if (m_PipeOk.Contains(true))
+                m_Standing.TryGetValue(e.Entity, out Standing st);
+                SnowOf(e.Entity, flags, items, st, m_SnowOk, m_WaitNow);
+                ulong key = TerrainParkRules.StandKey(flags, e.Shape, saved, items, m_SnowOk, lit, m_PrefabByName.Count);
+                bool pipeStands = false;
+                for (int k = 0; k < items.Count; k++)
+                    if (items[k].Kind == TerrainParkRules.KindPipe && TerrainParkRules.Stands(flags, items[k].Kind, items[k].Size, m_SnowOk[k]))
+                        pipeStands = true;
+                if (pipeStands)
                 {
                     // A lift or a trail built next to the pipe later re-stands its masts and flags
                     ReadBlockers();
                     key = TerrainParkRules.BlockersKey(key, m_BlockStations, m_BlockLines, m_Trails.Version);
                 }
-                m_Standing.TryGetValue(e.Entity, out Standing st);
                 bool drift = false;
                 if (st != null && st.Key == key && heights)
                 {
@@ -315,6 +369,10 @@ namespace SkiResortMod.Systems
                         m_Standing[e.Entity] = st = new Standing();
                     Restand(e, flags, st, items, key, lit, height, drift);
                 }
+                st.SnowHeld.Clear();
+                st.SnowHeld.AddRange(m_SnowOk);
+                st.Waits.Clear();
+                st.Waits.AddRange(m_WaitNow);
                 if (st.Stood > 0)
                     parks++;
                 features += st.Stood;
@@ -346,7 +404,7 @@ namespace SkiResortMod.Systems
             Unstand(st);
             st.Key = key;
             float[] arc = TrailRules.Arc(e.Shape.Pos);
-            TerrainParkRules.StandPlan(flags, items, m_PipeOk, m_Stood, out int waiting, out int unknown);
+            TerrainParkRules.StandPlan(flags, items, m_SnowOk, m_Stood, out int waiting, out int unknown);
             var stood = new List<ParkItem>(m_Stood.Count);
             m_TreeBoxes.Clear();
             m_TreeDress.Clear();
@@ -411,8 +469,8 @@ namespace SkiResortMod.Systems
                 GateRevision++;
             Stands++;
             Mod.Log.Info($"{Tag} [plan] {SkiLog.Ent(e.Entity)}: {stood.Count} of {items.Count} feature(s) stand (size {"-SML"[st.Size]}, upkeep " +
-                         $"{st.Upkeep} a month), {st.Props.Count} prop(s) incl. {masts} mast(s) and {flagsStood} flag part(s); {waiting} wait for the season " +
-                         $"(open, or the halfpipe's guns and {TerrainParkRules.PipeSnowM:F1} m of snow), {skipped} without loaded art, {dressBlocked} dressing part(s) kept clear of lifts and other trails, {unknown} unknown kind(s); " +
+                         $"{st.Upkeep} a month), {st.Props.Count} prop(s) incl. {masts} mast(s) and {flagsStood} flag part(s); {waiting} wait " +
+                         $"(for snow at the trail's open depth, or the halfpipe for its snow guns), {skipped} without loaded art, {dressBlocked} dressing part(s) kept clear of lifts and other trails, {unknown} unknown kind(s); " +
                          $"{felled} tree(s) felled in {m_TreeBoxes.Count} footprint(s) (+{TerrainParkRules.TreeMarginM:F0} m) and {m_TreeDress.Count} mast / flag spot(s) " +
                          $"({TerrainParkRules.TreeDressM:F0} m){(fellCapped > 0 ? $", {fellCapped} over the cap of {TerrainParkRules.MaxFellPerStand} stay" : "")}" +
                          $"{(drift ? "; the terrain moved" : "")}");

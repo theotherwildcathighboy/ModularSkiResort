@@ -16,7 +16,7 @@ import type { RunLive, RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { isRunKind } from "./buildItems";
-import { DANGER_WORDS, LIFTS_OPEN_MIN, PATROL_RADIUS_M, hectares, isCatTrackRow, nightSnowLineShown, sameFields, snowBarsCm } from "./hubRules";
+import { DANGER_WORDS, LIFTS_OPEN_MIN, PATROL_RADIUS_M, hectares, isCatTrackRow, closedWaitsForCheck, nightSnowLineShown, sameFields, snowBarsCm } from "./hubRules";
 import { clockText } from "./trailMapRules";
 import { sendHoverRun } from "./hubState";
 import { HUB_FMT, HUB_LOC, bandEntry, runFeaturesEntry } from "./hubText";
@@ -89,7 +89,10 @@ function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: 
           // While the top-to-bottom rule keeps it shut, "It opens at 60 %" would be false: the gap line below says why
           ? (live.snowGap
             ? <LocText key="o" entry={HUB_FMT.runOpenClosedGap} args={{ PCT, OPEN: depthArg(bars.open) }} />
-            : <LocText key="o" entry={HUB_FMT.runOpenClosed} args={{ PCT, OPEN: depthArg(bars.open) }} />)
+            // the snow already reaches the opening share: the morning check holds it, so "It opens at 60%" would contradict the numbers
+            : closedWaitsForCheck(live)
+              ? <LocText key="o" entry={HUB_FMT.runOpenClosedCheck} args={{ PCT, OPEN: depthArg(bars.open) }} />
+              : <LocText key="o" entry={HUB_FMT.runOpenClosed} args={{ PCT, OPEN: depthArg(bars.open) }} />)
           : null;
   }
   // Where the snow is too thin for the run to open (the top-to-bottom rule), measured runs only

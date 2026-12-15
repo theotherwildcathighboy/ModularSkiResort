@@ -580,6 +580,8 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 105 (park wait): `RunRow` appends `parkWait` (0 none, 1 snow guns off, 2 snow), `parkWaitNowCm` (the snow under the waiting feature, -1 not read) and
+  `parkWaitNeedCm` (the trail's open depth): why a built park feature does not stand (ParkFeatureSystem.WaitOfTrail). Every path writes every field.
 - 104 (loose trail ends): `RunRow` appends `joinTop` and `joinBottom`: the trails the row's loose top / bottom stops short of
   (TrailSystem.LooseEndsOf, rule TrailJoinRules.LooseEnds), Entity.Null when none. New trigger `joinLooseEnd` (trail): the row's Join
   loose end (TrailSystem.RequestJoinLooseEnds, free, one undo step). Problem code 37 `TrailLooseEnd`: `detail` 0 top / 1 bottom,

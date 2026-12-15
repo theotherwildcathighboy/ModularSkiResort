@@ -208,8 +208,9 @@ namespace SkiResortMod.Systems
         public bool DefaultName;               // the name is the fallback "Trail {N}" with N = Number (no prefix: it already holds the number)
         public int Number;                     // the piste's saved number (TrailNumberSystem), 0 = none (a cat track, a bowl, an area run)
         // The terrain park. Park = FlagPark; ParkSize = the largest feature built (0-3, all year); ParkFeatures = built;
-        // ParkStanding = standing now (the season); ParkUpkeep = the month's upkeep of what stands.
-        public bool Park; public int ParkSize, ParkFeatures, ParkStanding, ParkUpkeep;
+        // ParkStanding = standing now (the trail's snow); ParkUpkeep = the month's upkeep of what stands. ParkWait = why a built feature
+        // waits (ParkWait: 0 none, 1 snow guns, 2 snow), ParkWaitNowCm = the snow under it (-1 = not read), ParkWaitNeedCm = the depth it waits for.
+        public bool Park; public int ParkSize, ParkFeatures, ParkStanding, ParkUpkeep, ParkWait, ParkWaitNowCm, ParkWaitNeedCm;
         // The trails its loose top / bottom stops short of (TrailSystem.LooseEndsOf; the row's Join loose end), Entity.Null when none.
         public Entity JoinTop, JoinBottom;
     }
@@ -2044,6 +2045,7 @@ namespace SkiResortMod.Systems
                             out thinM, out thinCount, out icyM);
                 }
                 Part(m_RunPartTicks, RunPartTrail, ref tp);
+                ParkWaitInfo pw = park ? ParkFeatureSystem.Current?.WaitOfTrail(row.Entity) ?? default : default;   // why a built feature waits
                 m_RunIn.Add(new SkiResortAggregate.RunIn
                 {
                     Resort = resort,
@@ -2106,6 +2108,9 @@ namespace SkiResortMod.Systems
                     ParkFeatures = parkFeatures,
                     ParkStanding = park ? ParkFeatureSystem.Current?.StandingFeatures(row.Entity) ?? 0 : 0,
                     ParkUpkeep = park ? ParkFeatureSystem.Current?.MonthlyUpkeep(row.Entity) ?? 0 : 0,
+                    ParkWait = (int)pw.Why,
+                    ParkWaitNowCm = (int)pw.Why == 2 && pw.NowM >= 0f ? (int)math.round(pw.NowM * 100f) : -1,
+                    ParkWaitNeedCm = (int)pw.Why == 2 ? (int)math.round(pw.NeedM * 100f) : 0,
                     JoinTop = joinTop,
                     JoinBottom = joinBottom,
                 });
@@ -4182,6 +4187,8 @@ namespace SkiResortMod.Systems
                 h = Mix(h, r.Closed ? 1u : 0u);
                 h = Mix(h, (r.Park ? 1u : 0u) | ((uint)r.ParkSize << 1) | ((uint)r.ParkFeatures << 3) | ((uint)r.ParkStanding << 9));
                 h = Mix(h, (uint)r.ParkUpkeep);
+                h = Mix(h, (uint)r.ParkWait | ((uint)(r.ParkWaitNowCm + 1) << 2));
+                h = Mix(h, (uint)r.ParkWaitNeedCm);
                 h = MixE(h, r.JoinTop);
                 h = MixE(h, r.JoinBottom);
                 h = Mix(h, (uint)r.Number | (shownNumbers ? 1u << 31 : 0u) | (r.DefaultName ? 1u << 30 : 0u));   // the number and the Options switch that shows it

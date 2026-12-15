@@ -6,13 +6,13 @@
 // - TB-PK4 Distribute (an edit's re-projection): an unchanged shape keeps every cm; a split sends each feature to its piece; a feature
 //          whose footprint no longer ends on the trail or lies far from it is dropped; one placed by hand keeps its plan place
 // - TB-PK5 money: PaidOf (negatives count 0), GeometryPaid, a removed feature's refund = what it paid
-// - TB-PK6 the season rule (Stands): a park flag and an open trail; a halfpipe also needs snow guns and its snow; unknown kinds never stand
+// - TB-PK6 the stand rule (Stands): a park flag and snow under the feature, open or not; a halfpipe also needs snow guns on; WaitOf, SnowHolds
 // - TB-PK7 park size, upkeep and the entrance gate's arc
 // - TB-PK8 the tables: palette keys unique, PickOf round trip, a refusal key per reason, the gate prefabs equal TrailSignRules', the hub's
 //          PARK_PICKS (bindings.ts) in palette order
 // Critique v1 (2026-12-06):
-// - TB-PK9  H1 the stand pass reads the LIVE flags: a season flip with no edit changes StandKey, stands nothing (no upkeep, no size) and
-//          back; ParkFeatureSystem reads a trail's flags only through FlagsOf (source scan)
+// - TB-PK9  H1 the stand pass reads the LIVE flags: the night close (FlagOpen off) keeps the key and the features; the snow going changes
+//          the key and stands nothing (no upkeep, no size) and back; ParkFeatureSystem reads a trail's flags only through FlagsOf (source scan)
 // - TB-PK10 H2 / L1 the height check: on a sagging slope the fitted height differs from the terrain for good, yet anchors taken from the
 //          terrain at stand time never drift over many passes; a real terrain edit under the far end does
 // - TB-PK11 M1 / L4 Revalidate: an untouched layout keeps everything; a narrowed trail drops the halfpipe; a slope edit drops a kicker out of
@@ -67,6 +67,7 @@ namespace TrailBatch
             PkPipeCurve();
             PkPlanKey();
             PkMeasure();
+            PkWaitText();
         }
 
         // a trail from (0, 0) heading +y that curves toward +x on a circle of radius r (m), one spine point every 2 m
@@ -514,15 +515,33 @@ namespace TrailBatch
             Check(TerrainParkRules.Check(s, arc, TrailRules.TrailGroomed, guns, PkPlane(15f), null, -1, PkItem(TerrainParkRules.PickPipe, 100f), null, null) == ParkRefusal.Flat,
                 W, "the old overload gives the same verdict");
 
-            // the log key
-            long K(int trail, int pick, ParkRefusal why, float at, float lat) => TerrainParkRules.RefusalLogKey(trail, pick, why, at, lat);
-            long k0 = K(7, TerrainParkRules.PickPipe, ParkRefusal.PipeUneven, 100f, 0f);
-            Check(k0 == K(7, TerrainParkRules.PickPipe, ParkRefusal.PipeUneven, 102.4f, 2.4f), W, "a wobble under half a step makes a new key");
-            Check(k0 != K(7, TerrainParkRules.PickPipe, ParkRefusal.PipeUneven, 105f, 0f) && k0 != K(7, TerrainParkRules.PickPipe, ParkRefusal.PipeUneven, 100f, 5f),
-                W, "one step along or across shares the key");
-            Check(k0 != K(7, TerrainParkRules.PickPipe, ParkRefusal.Flat, 100f, 0f) && k0 != K(7, TerrainParkRules.PickKickerS, ParkRefusal.PipeUneven, 100f, 0f) &&
-                  k0 != K(8, TerrainParkRules.PickPipe, ParkRefusal.PipeUneven, 100f, 0f), W, "another rule, pick or trail shares the key");
-            Check(K(7, 0, ParkRefusal.Narrow, 4000f, -30f) != K(7, 0, ParkRefusal.Narrow, 4000f, 30f), W, "left and right of the lane share the key");
+            // the log key: one per (trail, pick, rule); the place is not in it (a sweep is one refusal)
+            long K(int trail, int pick, ParkRefusal why) => TerrainParkRules.RefusalLogKey(trail, pick, why);
+            long k0 = K(7, TerrainParkRules.PickPipe, ParkRefusal.PipeUneven);
+            Check(k0 == K(7, TerrainParkRules.PickPipe, ParkRefusal.PipeUneven), W, "the same trail, pick and rule share the key");
+            Check(k0 != K(7, TerrainParkRules.PickPipe, ParkRefusal.Flat) && k0 != K(7, TerrainParkRules.PickKickerS, ParkRefusal.PipeUneven) &&
+                  k0 != K(8, TerrainParkRules.PickPipe, ParkRefusal.PipeUneven), W, "another rule, pick or trail has its own key");
+            // a sweep: 30 refusals a second for 10 s of the same rule log once; a rule change logs (at most once a second); a quiet gap logs again
+            long last = -1;
+            double seen = 0, logged = 0;
+            int lines = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                double now = 100.0 + i / 30.0;
+                if (TerrainParkRules.RefusalLogDue(k0, last, now, seen, logged))
+                {
+                    lines++;
+                    last = k0;
+                    logged = now;
+                }
+                seen = now;
+            }
+            Check(lines == 1, W, $"a 10 s sweep of one rule logs {lines} line(s), want 1");
+            long kFlat = K(7, TerrainParkRules.PickPipe, ParkRefusal.Flat);
+            Check(TerrainParkRules.RefusalLogDue(kFlat, k0, 112.0, seen, logged), W, "another rule logs");
+            Check(!TerrainParkRules.RefusalLogDue(kFlat, k0, logged + 0.2, seen, logged), W, "a rule flicker at a border logs at most once a second");
+            Check(!TerrainParkRules.RefusalLogDue(k0, k0, seen + 1.0, seen, logged), W, "the same rule seen a second ago stays silent");
+            Check(TerrainParkRules.RefusalLogDue(k0, k0, seen + TerrainParkRules.RefusalQuietS + 0.1, seen, logged), W, "after a quiet gap it logs again");
             string lim = TerrainParkRules.LimitsOf(TerrainParkRules.Palette[TerrainParkRules.PickPipe]);
             Check(lim.Contains("18-45 %") && lim.Contains("uneven 3.0 m") && lim.Contains("bend 25 deg"), W, $"the pipe's limits line: {lim}");
 
@@ -647,15 +666,37 @@ namespace TrailBatch
 
         private static void PkStands()
         {
-            int open = TrailRules.FlagPark | TrailRules.FlagOpen;
-            Check(TerrainParkRules.Stands(open, TerrainParkRules.KindKicker, 0, false), "TB-PK6a", "a kicker on an open park trail stands");
-            Check(!TerrainParkRules.Stands(TrailRules.FlagPark, TerrainParkRules.KindKicker, 0, true), "TB-PK6a", "a closed-by-snow trail stands nothing");
+            int park = TrailRules.FlagPark, open = TrailRules.FlagPark | TrailRules.FlagOpen;
+            Check(TerrainParkRules.Stands(open, TerrainParkRules.KindKicker, 0, true), "TB-PK6a", "a kicker with snow on an open park trail stands");
+            Check(TerrainParkRules.Stands(park, TerrainParkRules.KindKicker, 0, true), "TB-PK6a", "the night close (no FlagOpen) keeps a kicker that has snow");
+            Check(!TerrainParkRules.Stands(open, TerrainParkRules.KindKicker, 0, false), "TB-PK6a", "no snow under it: it waits, open or not");
             Check(!TerrainParkRules.Stands(TrailRules.FlagOpen, TerrainParkRules.KindKicker, 0, true), "TB-PK6a", "no park flag, no feature");
-            Check(TerrainParkRules.Stands(open | TrailRules.FlagClosed, TerrainParkRules.KindRailFlat, 0, false), "TB-PK6b", "the player's Close keeps the features");
+            Check(TerrainParkRules.Stands(park | TrailRules.FlagClosed, TerrainParkRules.KindRailFlat, 0, true), "TB-PK6b", "the player's Close keeps the features");
             Check(!TerrainParkRules.Stands(open, TerrainParkRules.KindPipe, 0, true), "TB-PK6c", "a halfpipe without snow guns");
-            Check(!TerrainParkRules.Stands(open | TrailRules.FlagSnowmaking, TerrainParkRules.KindPipe, 0, false), "TB-PK6c", "a halfpipe without its snow");
-            Check(TerrainParkRules.Stands(open | TrailRules.FlagSnowmaking, TerrainParkRules.KindPipe, 0, true), "TB-PK6c", "a halfpipe with guns and snow");
+            Check(TerrainParkRules.Stands(park | TrailRules.FlagSnowmaking, TerrainParkRules.KindPipe, 0, true), "TB-PK6c", "a halfpipe with guns and snow stands, closed for the night");
+            Check(!TerrainParkRules.Stands(open | TrailRules.FlagSnowmaking, TerrainParkRules.KindPipe, 0, false), "TB-PK6c", "a halfpipe whose trail has no snow");
             Check(!TerrainParkRules.Stands(open, 200, 0, true) && !TerrainParkRules.Stands(open, TerrainParkRules.KindKicker, 7, true), "TB-PK6d", "an unknown kind or size");
+            // the reasons a feature waits
+            Check(TerrainParkRules.WaitOf(park, TerrainParkRules.KindPipe, 0, true) == ParkWait.NoGuns, "TB-PK6e", "a pipe without guns waits for them, even in snow");
+            Check(TerrainParkRules.WaitOf(park, TerrainParkRules.KindPipe, 0, false) == ParkWait.NoGuns, "TB-PK6e", "a pipe without guns and snow: the guns come first");
+            Check(TerrainParkRules.WaitOf(park | TrailRules.FlagSnowmaking, TerrainParkRules.KindPipe, 0, false) == ParkWait.NoSnow, "TB-PK6e", "a gunned pipe on thin snow waits for snow");
+            Check(TerrainParkRules.WaitOf(park, TerrainParkRules.KindKicker, 0, false) == ParkWait.NoSnow, "TB-PK6e", "a kicker on thin snow waits for snow");
+            Check(TerrainParkRules.WaitOf(park, TerrainParkRules.KindKicker, 0, true) == ParkWait.None &&
+                  TerrainParkRules.WaitOf(park | TrailRules.FlagSnowmaking, TerrainParkRules.KindPipe, 0, true) == ParkWait.None, "TB-PK6e", "a standing feature waits for nothing");
+            Check(TerrainParkRules.WaitOf(open, 200, 0, false) == ParkWait.None && TerrainParkRules.WaitOf(TrailRules.FlagOpen, TerrainParkRules.KindKicker, 0, false) == ParkWait.None,
+                "TB-PK6e", "an unknown kind or a trail without the park flag waits for nothing");
+            bool consistent = true;
+            foreach (int f in new[] { park, open, park | TrailRules.FlagSnowmaking, open | TrailRules.FlagSnowmaking })
+                foreach (byte kind in new[] { TerrainParkRules.KindKicker, TerrainParkRules.KindPipe })
+                    foreach (bool snow in new[] { false, true })
+                        consistent &= TerrainParkRules.Stands(f, kind, 0, snow) == (TerrainParkRules.WaitOf(f, kind, 0, snow) == ParkWait.None);
+            Check(consistent, "TB-PK6e", "a known feature stands exactly when it waits for nothing");
+            // the snow: it comes at the trail's open bar and goes under its keep bar (a pack at the bar does not flicker)
+            Check(!TerrainParkRules.SnowHolds(0.9f, 0.91f, 0.30f, false) && TerrainParkRules.SnowHolds(0.91f, 0.91f, 0.30f, false), "TB-PK6f", "it comes at the open bar");
+            Check(TerrainParkRules.SnowHolds(0.50f, 0.91f, 0.30f, true) && !TerrainParkRules.SnowHolds(0.29f, 0.91f, 0.30f, true), "TB-PK6f", "it stays to the keep bar");
+            Check(!TerrainParkRules.SnowHolds(0.50f, 0.91f, 0.30f, false), "TB-PK6f", "between the bars a feature that was not standing stays down");
+            string tree = FindUp("mod/SkiResortMod/Systems/TerrainParkRules.cs");
+            Check(tree != null && !File.ReadAllText(tree).Contains("PipeSnowM"), "TB-PK6g", "PipeSnowM is retired (no depth wait of the pipe's own)");
         }
 
         private static void PkSize()
@@ -710,23 +751,29 @@ private static void PkLive()
                 TerrainParkRules.ToSaved(s, arc, PkItem(TerrainParkRules.PickRail, 150f)),
             };
             List<ParkItem> items = TerrainParkRules.Items(s, saved);
-            var pipe = new List<bool> { false, false };
+            var snow = new List<bool> { true, true };
+            var thin = new List<bool> { false, false };
             int cached = TrailRules.FlagPark | TrailRules.FlagOpen;   // what the trail cache holds from the last edit
-            int[] live = { cached, TrailRules.FlagPark, TrailRules.FlagPark, cached };   // the snow model closes, stays closed, opens again
+            int night = TrailRules.FlagPark;                          // the live flags after the night close (no FlagOpen)
             var stood = new List<ParkItem>();
-            ulong k0 = TerrainParkRules.StandKey(live[0], s, saved, items, pipe, false, 9);
-            TerrainParkRules.StandPlan(live[0], items, pipe, stood, out int w0, out _);
+            ulong k0 = TerrainParkRules.StandKey(cached, s, saved, items, snow, false, 9);
+            TerrainParkRules.StandPlan(cached, items, snow, stood, out int w0, out _);
             Check(stood.Count == 2 && w0 == 0 && TerrainParkRules.UpkeepOf(stood) > 0 && TerrainParkRules.SizeOf(stood) == 1, "TB-PK9a",
-                "open: both features stand, with upkeep and size S");
-            ulong k1 = TerrainParkRules.StandKey(live[1], s, saved, items, pipe, false, 9);
-            TerrainParkRules.StandPlan(live[1], items, pipe, stood, out int w1, out _);
-            Check(k1 != k0 && stood.Count == 0 && w1 == 2 && TerrainParkRules.UpkeepOf(stood) == 0 && TerrainParkRules.SizeOf(stood) == 0, "TB-PK9b",
-                "closed by snow (no edit): a new key, nothing stands, no upkeep, size 0 (the score term 0)");
-            ulong k2 = TerrainParkRules.StandKey(live[2], s, saved, items, pipe, false, 9);
-            Check(k2 == k1, "TB-PK9c", "still closed: the same key (no re-stand every pass)");
-            ulong k3 = TerrainParkRules.StandKey(live[3], s, saved, items, pipe, false, 9);
-            TerrainParkRules.StandPlan(live[3], items, pipe, stood, out _, out _);
-            Check(k3 == k0 && stood.Count == 2, "TB-PK9d", "open again: the first key, both stand");
+                "open with snow: both features stand, with upkeep and size S");
+            ulong k1 = TerrainParkRules.StandKey(night, s, saved, items, snow, false, 9);
+            TerrainParkRules.StandPlan(night, items, snow, stood, out int w1, out _);
+            Check(k1 == k0 && stood.Count == 2 && w1 == 0, "TB-PK9b",
+                "the night close (FlagOpen off, snow still there): the same key and both keep standing, nothing re-stands");
+            ulong k2 = TerrainParkRules.StandKey(night, s, saved, items, thin, false, 9);
+            TerrainParkRules.StandPlan(night, items, thin, stood, out int w2, out _);
+            Check(k2 != k0 && stood.Count == 0 && w2 == 2 && TerrainParkRules.UpkeepOf(stood) == 0 && TerrainParkRules.SizeOf(stood) == 0, "TB-PK9c",
+                "the snow gone: a new key, nothing stands, no upkeep, size 0");
+            ulong k3 = TerrainParkRules.StandKey(cached, s, saved, items, snow, false, 9);
+            TerrainParkRules.StandPlan(cached, items, snow, stood, out _, out _);
+            Check(k3 == k0 && stood.Count == 2, "TB-PK9d", "the snow back: the first key, both stand");
+            var mixed = new List<bool> { true, false };
+            Check(TerrainParkRules.StandKey(night, s, saved, items, mixed, false, 9) != k0 && TerrainParkRules.StandKey(night, s, saved, items, mixed, false, 9) != k2,
+                "TB-PK9d", "the snow under one feature changes the key");
             string sys = FindUp(Path.Combine("mod", "SkiResortMod", "Systems", "ParkFeatureSystem.cs"));
             if (sys == null)
             {
@@ -738,6 +785,31 @@ private static void PkLive()
             Check(cacheReads == 1 && src.Contains("int flags = FlagsOf(e);") && src.Contains("TerrainParkRules.StandKey(flags,") &&
                   src.Contains("TerrainParkRules.StandPlan(flags,"), "TB-PK9e",
                 $"ParkFeatureSystem must read trail flags live through FlagsOf only ({cacheReads} cache read(s) of .Trail.m_Flags, want 1: FlagsOf's fallback)");
+        }
+
+        /// <summary>TB-PK20 source scan: the pass measures the snow per item (SnowOf, hysteresis through SnowHeld) and keeps each item's wait;
+        /// the hub row and the hover carry the reason; the texts exist in LocaleEN and the hub mirror; the old pipe-depth wait is gone.</summary>
+        private static void PkWaitText()
+        {
+            const string W = "TB-PK20";
+            string Src(string rel) { string f = FindUp(rel); return f == null ? "" : File.ReadAllText(f); }
+            string sys = Src("mod/SkiResortMod/Systems/ParkFeatureSystem.cs"), tip = Src("mod/SkiResortMod/Systems/TrailTooltipSystem.Park.cs"),
+                loc = Src("mod/SkiResortMod/LocaleEN.cs"), hub = Src("mod/SkiResortUI/src/hub/hubText.ts"), stats = Src("mod/SkiResortMod/Systems/SkiResortStatsSystem.cs"),
+                row = Src("mod/SkiResortUI/src/hub/RunPropControls.tsx"), log = Src("mod/SkiResortMod/Systems/TrailStrokeToolSystem.ParkLog.cs");
+            Check(sys.Contains("SnowOf(e.Entity, flags, items, st, m_SnowOk, m_WaitNow)") && sys.Contains("TerrainParkRules.SnowHolds(") && sys.Contains("st.SnowHeld.AddRange(m_SnowOk)") &&
+                  sys.Contains("st.Waits.AddRange(m_WaitNow)") && !sys.Contains("PipeSnowOk") && !sys.Contains("PipeSnowM"), W,
+                "ParkFeatureSystem measures the snow per feature with the hysteresis, keeps each wait, and has no pipe depth wait");
+            Check(sys.Contains("m.OpenBarM, m.KeepBarM"), W, "the snow bars are the trail's own (TrailSnowModel.OpenBarM / KeepBarM)");
+            Check(sys.Contains("snow = savedOpen;"), W, "a trail whose snow is not read yet (a load) keeps its saved open state");
+            Check(tip.Contains("ParkWaitLine(live.HoverFeature)") && tip.Contains("PARK_WAIT_GUNS") && tip.Contains("PARK_WAIT_SNOW") && tip.Contains("DisplayText.SnowDepth("), W,
+                "the hover over a placed feature names why it waits, in the player's depth unit");
+            Check(stats.Contains("WaitOfTrail(row.Entity)") && stats.Contains("ParkWaitNowCm") && row.Contains("row.parkWait") && row.Contains("parkWaitNowCm"), W,
+                "the hub row carries and shows the reason");
+            foreach (string key in new[] { "SkiResort.Trail.PARK_WAIT_GUNS", "SkiResort.Trail.PARK_WAIT_SNOW", "SkiResort.Trail.PARK_WAIT_SNOW_NEW", "SkiResort.Hub.TRAIL_PARK_WAIT[Guns]",
+                    "SkiResort.Hub.TRAIL_PARK_FMT[WaitSnow]", "SkiResort.Hub.TRAIL_PARK_FMT[WaitSnowNew]", "SkiResort.Hub.RUN_OPEN[ClosedCheck]" })
+                Check(loc.Contains("\"" + key + "\"") && (!key.StartsWith("SkiResort.Hub.") || hub.Contains("\"" + key + "\"")), W, $"{key} exists in LocaleEN (and the hub mirror for hub keys)");
+            Check(!loc.Contains("PARK_SEASON_PIPE\", \"It stands while the trail is open") && !loc.Contains("keep {D} of snow"), W, "the old PARK_SEASON_PIPE text is gone");
+            Check(log.Contains("RefusalLogDue(") && !log.Contains("m_ParkLogged.Add"), W, "the hover log keys on (trail, kind, rule) with a quiet gap");
         }
 
         private static void PkDrift()
@@ -929,7 +1001,7 @@ private static void PkLive()
             float[] arc = TrailRules.Arc(s.Pos);
             var saved = new List<SkiTrailFeature> { TerrainParkRules.ToSaved(s, arc, PkItem(TerrainParkRules.PickPipe, 300f)) };
             List<ParkItem> items = TerrainParkRules.Items(s, saved);
-            var ok = items.Select(it => it.Kind == TerrainParkRules.KindPipe).ToList();
+            var ok = items.Select(it => true).ToList();
             int on = TrailRules.FlagPark | TrailRules.FlagOpen | TrailRules.FlagSnowmaking | TrailRules.FlagLights;
             var stood = new List<ParkItem>();
             TerrainParkRules.StandPlan(on, items, ok, stood, out _, out _);
