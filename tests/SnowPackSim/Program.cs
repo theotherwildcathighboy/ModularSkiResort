@@ -103,7 +103,7 @@ namespace SnowPackSim
             for (int i = 0; i < Cells; i++)
             {
                 float t = Local(tBase, CellY(i));
-                if (t <= 0f) d[i] += precip >= RunSnowRules.MapAddPrecipMin ? s_AddPerPrecipHourM * Dt : 0f;
+                if (t <= RunSnowRules.MapAddFreezeSlackC) d[i] += precip >= RunSnowRules.MapAddPrecipMin ? s_AddPerPrecipHourM * Dt : 0f;
                 else d[i] = Math.Max(0f, d[i] - VanillaMeltM(d[i], t));
             }
         }

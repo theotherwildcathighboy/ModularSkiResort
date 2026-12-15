@@ -84,16 +84,31 @@ namespace SkiResortMod.Systems
         /// (EngineNotes/SkiSnowReportSystem.md).</summary>
         public const float MapAddPerPrecipHourM = 0.333f;
 
-        /// <summary>The precipitation from which the map adds snow, 0.1: SnowSystem.cs:487 (1.7.0f1) returns before the wind-transfer kernel
-        /// under it. That line gates SnowTransfer, not the add kernel (AddSnow, SnowSystem.cs:455-481, has no C# gate and the shader is not in
-        /// the decompile), so the add's own threshold is UNVERIFIED; the lowest precipitation measured is 0.15. Equals SkiDayRules.SnowPrecipMin
-        /// (that file links alone; a test pins the two).</summary>
-        public const float MapAddPrecipMin = 0.1f;
+        /// <summary>The precipitation from which the map adds snow. Measured on bare ground at -0.5 C (per game hour): 0.10 / 0.09 / 0.03 add
+        /// the full 0.333 m, 0.005 and 0 add nothing, so the edge lies in (0.005, 0.03] and its exact value is UNVERIFIED (the add kernel is
+        /// compiled HLSL; SnowSystem.cs:487 gates only SnowTransfer, at 0.1). 0.02 is a value inside the bracket. It is under the powder rule's
+        /// SkiDayRules.SnowPrecipMin (0.1), which tunes fresh snow and the storm rules and stays as it is.</summary>
+        public const float MapAddPrecipMin = 0.02f;
+
+        /// <summary>How far above freezing the local air may be and the map still adds: 0.3 C. Measured with precipitation 0.5 at a grid whose
+        /// terrain height was not recorded: +0.1 C adds the full 0.333 m per hour, +0.5 C melts it (0.334 m per hour, also with no precipitation), so
+        /// the cut lies in (+0.1, +0.5] C of the override and 0.3 is its midpoint. The exact value, and its offset to the local air at the
+        /// grid (0.01 C per m from the climate's base height), is UNVERIFIED. The game switches add and melt on one cut, so the sims melt only
+        /// above it.</summary>
+        public const float MapAddFreezeSlackC = 0.3f;
 
         /// <summary>The map's as-fallen add (m) over <paramref name="hours"/> game hours at <paramref name="precipitation"/>: the flat
-        /// MapAddPerPrecipHourM per hour once precipitation reaches MapAddPrecipMin, else 0. NaN adds nothing. Freezing is the caller's test.</summary>
+        /// MapAddPerPrecipHourM per hour once precipitation reaches MapAddPrecipMin, else 0. NaN adds nothing. The air test is the caller's
+        /// (<see cref="MapAddHour"/> for a climate sample).</summary>
         public static float MapAddM(float precipitation, float hours)
             => precipitation >= MapAddPrecipMin ? MapAddPerPrecipHourM * hours : 0f;
+
+        /// <summary>True when the map adds snow in an hour with this climate sample at <paramref name="elevationM"/>: precipitation at
+        /// MapAddPrecipMin and the lapsed air (ambient less the lapse over the height above the climate's base) at or under freezing plus
+        /// MapAddFreezeSlackC. NaN anywhere gives false.</summary>
+        public static bool MapAddHour(float precipitation, float ambientC, float elevationM, float baseHeightM, float lapsePerM, float freezingC)
+            => precipitation >= MapAddPrecipMin && ambientC - (elevationM - baseHeightM) * lapsePerM <= freezingC + MapAddFreezeSlackC;
+
         public const float SkiableNorm = SkiableDepthM / SnowHeightScaleM; // 0.11375
         public const float ExpertNaturalSkiableNorm = ExpertNaturalSkiableDepthM / SnowHeightScaleM;
         public const float HalfQuantum = 0.5f / 65535f;                    // = SkiSnowInjectionSystem.HalfQuantum

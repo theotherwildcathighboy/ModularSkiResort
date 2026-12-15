@@ -26,7 +26,7 @@ samples at the first read of a load and at a game year roll. A climate change or
 rule: 24 x days `SampleClimate` calls.
 
 Each snowing hour adds a FLAT `SnowReportRules.CmPerSnowHour` (33.3 cm), whatever the precipitation. An hour snows when
-`SkiDayRules.IsSnowHour` holds: precipitation >= 0.1 and the lapsed air at or below freezing. That is the snow map's as-fallen add,
+`RunSnowRules.MapAddHour` holds: precipitation at the map's add threshold and the lapsed air at or under the map's add cut. That is the snow map's as-fallen add,
 `RunSnowRules.MapAddPerPrecipHourM` (via `RunSnowRules.MapAddM`), the one rate every season simulation uses too. So the season total
 and the depth row read the same snow. The depth row is that snow settled, less the melt. The season row shows the snow as fallen and
 is never shown under the depth row (`SeasonShownCm`).
@@ -46,14 +46,24 @@ The rate is measured with the test bridge on a winter save (r209, r213):
   So the earlier 5 % between the speeds was the frame count of the sample, not the speed.
 The constant is 0.333 m (r213's four reads span 0.3326-0.3340, 1/3 within 0.3 %).
 
-The threshold: SnowSystem.cs:487 (1.7.0f1) returns before the wind-transfer kernel in two cases.
+The threshold. SnowSystem.cs:487 (1.7.0f1) returns before the wind-transfer kernel (`SnowTransfer`) in two cases:
 - The precipitation is under 0.1.
 - The air at the terrain base height is above freezing.
 
-That line gates `SnowTransfer`, not the add. `AddSnow` (SnowSystem.cs:455-481) has no C# gate. The add kernel is compiled HLSL that is not in the decompile.
-So the add's own threshold (0.1) and freezing test are UNVERIFIED. The lowest precipitation measured is 0.15. The temperatures are -2 and -10 C.
-The report keeps `IsSnowHour` (the powder rule's, with the lapsed local air) for both. Precipitation between 0.1 and 0.15, and air between -2 and 0 C,
-are untested. A later bridge hour at precipitation 0.1 and at -0.5 C pins them.
+That line does not gate the add. `AddSnow` (SnowSystem.cs:455-481) has no C# gate, and the add kernel is compiled HLSL that is not in the decompile.
+The add's own rule is therefore measured with the test bridge (bare ground, wind 0, climate forced per hour, 25-point grid, per game hour):
+- Air -0.5 C. Precipitation 0.10 adds 0.335 m, 0.09 adds 0.333, 0.03 adds 0.333. 0.005 and 0 add nothing.
+- Precipitation 0.5. Air -0.1, 0 and +0.1 C add 0.334, 0.333 and 0.334 m. +0.5 C melts 0.334 m, the same melt with precipitation 0.
+So the add needs precipitation above a threshold in (0.005, 0.03]. The air test passes at +0.1 C and fails at +0.5 C.
+The code uses `RunSnowRules.MapAddPrecipMin` 0.02 and `MapAddFreezeSlackC` 0.3, the midpoints of the brackets. Both exact edges are UNVERIFIED.
+The offset between the forced air and the local air at the grid is UNVERIFIED too. The grid's terrain height was not recorded.
+`RunSnowRules.MapAddHour` is the rule. The snow report and every season simulation use it.
+The sims melt only above the same cut, because add and melt switch on one cut.
+The powder, avalanche and storm rules keep `SkiDayRules.IsSnowHour` (0.1, freezing). They tune fresh snow and danger, not the map's depth.
+On the Corwen year at +290 m, the light hours between 0.02 and 0.1 precipitation now count as snowfall.
+- The end-of-February season row reads 18.3 m instead of 14.7 m.
+- The storm day is 733 cm fell and 232 cm settled, instead of 599 and 179 (ResortBatch SR-SIM INFO lines).
+- The map still saturates at 8 m and the depth row at 2.15 m.
 An earlier 0.6 m was a fit, not a measurement. A season simulation was tuned until its February map matched the hub's 278-315 in on
 Mt Corwen's trails. Those were trail nodes. There the run injection writes made snow into the same texels
 (SkiSnowInjectionSystem.cs:1-2). So they read more than snowfall alone. The Corwen year at +290 m has about 13 snowing precipitation

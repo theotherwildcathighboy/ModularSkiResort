@@ -76,8 +76,8 @@ namespace ResortBatch
         }
 
         /// <summary>A raw-map simulation of the measured Corwen year (fixtures/climate/CorwenMeasuredClimate.csv, 290 m over the climate's base:
-        /// the start zone): the map adds RunSnowRules.MapAddM (a flat rate per hour) in every hour SkiDayRules.IsSnowHour holds (the report's own rule),
-        /// melts by RunSnowRules.PackMeltM above freezing and saturates at 8 m; the depth row settles it as SkiSnowReportSystem.Settle does.
+        /// the start zone): the map adds RunSnowRules.MapAddM (a flat rate per hour) in every hour RunSnowRules.MapAddHour holds (the report's own rule),
+        /// melts by RunSnowRules.PackMeltM above the add's cut and saturates at 8 m; the depth row settles it as SkiSnowReportSystem.Settle does.
         /// Every hour of the season (from October 1) the season total is at least the map's rise since the season began, and the season row
         /// never reads under the depth row. INFO: the February numbers on both bases.</summary>
         private static void SectionRawMapSeason()
@@ -116,7 +116,7 @@ namespace ResortBatch
                 if (g == first)
                     rawAtStart = raw;   // the ground before the season's first hour
                 // the hour's add, as the report counts it (the hour's own sample), then the hour's melt in four steps
-                bool snowHour = SkiDayRules.IsSnowHour(p[h], a[h], elevation, baseHeight, lapse, freezing);
+                bool snowHour = RunSnowRules.MapAddHour(p[h], a[h], elevation, baseHeight, lapse, freezing);
                 if (snowHour)
                     raw = Math.Min(RunSnowRules.SnowHeightScaleM, raw + RunSnowRules.MapAddM(p[h], 1f));
                 if (g >= first && snowHour)
@@ -124,7 +124,7 @@ namespace ResortBatch
                 for (int sub = 0; sub < 4; sub++)
                 {
                     float air = a[h] + (a[(h + 1) % 288] - a[h]) * sub / 4f - lapse * (elevation - baseHeight);
-                    if (air > freezing)
+                    if (air > freezing + RunSnowRules.MapAddFreezeSlackC)
                         raw = Math.Max(0f, raw - RunSnowRules.PackMeltM(melt, raw, air, 0.25f));
                 }
                 settled = float.IsNaN(settled) ? RunSnowRules.SettleStartM(raw) : RunSnowRules.SettleStepM(settled, rawRef, raw, 1f);
@@ -269,7 +269,7 @@ namespace ResortBatch
             const string w = "SR-2 hour";
             // Base height 0, lapse 0.01 °C per m (vanilla snowTemperatureHeightScale), freezing 0 °C.
             Check(Near(SnowReportRules.HourSnowCm(1f, -5f, 1000f, 0f, 0.01f, 0f), 33.3, 1e-4), w, "precip 1, -15 °C: 33.3 cm");
-            Check(SnowReportRules.HourSnowCm(0.05f, -5f, 1000f, 0f, 0.01f, 0f) == 0f, w, "precip 0.05 is under 0.1: no snow");
+            Check(SnowReportRules.HourSnowCm(0.005f, -5f, 1000f, 0f, 0.01f, 0f) == 0f, w, "precip 0.005 is under the map's add threshold: no snow");
             Check(SnowReportRules.HourSnowCm(1f, 5f, 0f, 0f, 0.01f, 0f) == 0f, w, "5 °C at the base height: rain, no snow");
             // The same hour snows 600 m higher (5 - 6 = -1 °C): the elevation decides.
             Check(Near(SnowReportRules.HourSnowCm(0.5f, 5f, 600f, 0f, 0.01f, 0f), 33.3, 1e-4), w, "5 °C ambient, 600 m: -1 °C, 33.3 cm");
@@ -280,12 +280,25 @@ namespace ResortBatch
             float light = SnowReportRules.HourSnowCm(0.15f, -10f, 0f, 0f, 0.01f, 0f);
             Check(light == SnowReportRules.HourSnowCm(0.5f, -10f, 0f, 0f, 0.01f, 0f) && light == SnowReportRules.HourSnowCm(1f, -2f, 0f, 0f, 0.01f, 0f) &&
                   Near(light, 33.3, 1e-4), f, $"precipitation 0.15 / 0.5 / 1 (-10 and -2 C) add the same {light} cm");
-            Check(SnowReportRules.HourSnowCm(0.1f, -5f, 0f, 0f, 0.01f, 0f) == light, f, "precipitation exactly 0.1 snows (the threshold is inclusive)");
-            Check(SnowReportRules.HourSnowCm(0.099f, -5f, 0f, 0f, 0.01f, 0f) == 0f, f, "precipitation 0.099 adds nothing");
-            Check(SnowReportRules.HourSnowCm(1f, 0.5f, 0f, 0f, 0.01f, 0f) == 0f, f, "+0.5 C at the base: no snow however heavy");
-            Check(RunSnowRules.MapAddPrecipMin == SkiDayRules.SnowPrecipMin, f, "the map's add threshold is the powder rule's snow threshold (SkiDayRules.SnowPrecipMin)");
+            // The measured add threshold (bare ground, -0.5 C, per game hour): 0.10 / 0.09 / 0.03 add, 0.005 and 0 add nothing.
+            Check(SnowReportRules.HourSnowCm(0.10f, -0.5f, 0f, 0f, 0.01f, 0f) == light && SnowReportRules.HourSnowCm(0.09f, -0.5f, 0f, 0f, 0.01f, 0f) == light &&
+                  SnowReportRules.HourSnowCm(0.03f, -0.5f, 0f, 0f, 0.01f, 0f) == light, f, "precipitation 0.10 / 0.09 / 0.03 each add the full hour (measured)");
+            Check(SnowReportRules.HourSnowCm(0.005f, -0.5f, 0f, 0f, 0.01f, 0f) == 0f && SnowReportRules.HourSnowCm(0f, -0.5f, 0f, 0f, 0.01f, 0f) == 0f, f,
+                  "precipitation 0.005 and 0 add nothing (measured)");
+            Check(RunSnowRules.MapAddPrecipMin > 0.005f && RunSnowRules.MapAddPrecipMin <= 0.03f && RunSnowRules.MapAddPrecipMin < SkiDayRules.SnowPrecipMin, f,
+                  "the map's add threshold lies in the measured bracket (0.005, 0.03], under the powder rule's 0.1");
+            Check(SnowReportRules.HourSnowCm(RunSnowRules.MapAddPrecipMin, -5f, 0f, 0f, 0.01f, 0f) == light &&
+                  SnowReportRules.HourSnowCm(RunSnowRules.MapAddPrecipMin * 0.99f, -5f, 0f, 0f, 0.01f, 0f) == 0f, f, "the threshold is inclusive");
+            // The measured cut on the air (precipitation 0.5): -0.1 / 0 / +0.1 C add, +0.5 C melts (with no precipitation too).
+            Check(SnowReportRules.HourSnowCm(0.5f, -0.1f, 0f, 0f, 0.01f, 0f) == light && SnowReportRules.HourSnowCm(0.5f, 0f, 0f, 0f, 0.01f, 0f) == light &&
+                  SnowReportRules.HourSnowCm(0.5f, 0.1f, 0f, 0f, 0.01f, 0f) == light, f, "air -0.1 / 0 / +0.1 C add the full hour (measured)");
+            Check(SnowReportRules.HourSnowCm(0.5f, 0.5f, 0f, 0f, 0.01f, 0f) == 0f && SnowReportRules.HourSnowCm(1f, 0.5f, 0f, 0f, 0.01f, 0f) == 0f, f,
+                  "+0.5 C at the base: no snow however heavy (measured: it melts)");
+            Check(RunSnowRules.MapAddFreezeSlackC > 0.1f && RunSnowRules.MapAddFreezeSlackC <= 0.5f, f, "the add's air cut lies in the measured bracket (+0.1, +0.5] C over freezing");
+            Check(!RunSnowRules.MapAddHour(float.NaN, -5f, 0f, 0f, 0.01f, 0f) && !RunSnowRules.MapAddHour(0.5f, float.NaN, 0f, 0f, 0.01f, 0f) &&
+                  !RunSnowRules.MapAddHour(0.5f, -5f, float.NaN, 0f, 0.01f, 0f), f, "MapAddHour: NaN adds nothing");
             Check(RunSnowRules.MapAddM(0.15f, 0.25f) == RunSnowRules.MapAddM(1f, 0.25f) && Near(RunSnowRules.MapAddM(0.15f, 0.25f), 0.08325, 1e-6) &&
-                  RunSnowRules.MapAddM(0.05f, 0.25f) == 0f && RunSnowRules.MapAddM(float.NaN, 0.25f) == 0f, f, "MapAddM: flat per hour, 0 under the threshold and for NaN");
+                  RunSnowRules.MapAddM(0.005f, 0.25f) == 0f && RunSnowRules.MapAddM(float.NaN, 0.25f) == 0f, f, "MapAddM: flat per hour, 0 under the threshold and for NaN");
             Check(Near(RunSnowRules.MapAddPerPrecipHourM, 0.333, 1e-6) && Near(SnowReportRules.CmPerSnowHour, 33.3, 1e-4), f,
                   "the one rate is the measured 0.333 m per snowing hour (the bridge mean, 0.3333)");
         }
