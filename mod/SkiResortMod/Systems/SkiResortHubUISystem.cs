@@ -570,6 +570,8 @@ namespace SkiResortMod.Systems
             public Entity Entity;
             public Entity Entity2;   // focusLift, editLift: the row's top station (may be Null)
             public string Source;    // "ui" or "dev tab"
+            public float At;         // wall clock (realtimeSinceStartup) and frame (Time.frameCount) the trigger arrived: SinceClick
+            public int Frame;
         }
 
         private readonly Request[] m_Queue = new Request[Tuning.QueueCapacity];
@@ -1359,6 +1361,8 @@ namespace SkiResortMod.Systems
             {
                 TriggerCount++;
                 request.Source = "ui";
+                request.At = UnityEngine.Time.realtimeSinceStartup;
+                request.Frame = UnityEngine.Time.frameCount;
                 if (!Enabled)
                 {
                     Mod.Log.Info($"Hub: trigger {name} ignored — the hub runs in a loaded city only " +
@@ -3345,6 +3349,7 @@ namespace SkiResortMod.Systems
             PushArray(m_ResortsPush, resortsActive, m_Stats.ResortsRevision, m_Stats.ResortCount);
             PushArray(m_ResortLivePush, resortLiveActive, m_Stats.ResortLiveRevision, m_Stats.ResortLiveCount);
             PushArray(m_RunsPush, runsActive, m_Stats.RunsRevision, m_Stats.RunCount);
+            CheckParkWatch();   // logs when the clicked park On / Off reaches the row (.Trails.cs)
             PushArray(m_RunLivePush, runLiveActive, m_Stats.RunLiveRevision, m_Stats.RunLiveCount);
             PushArray(m_LiftsPush, liftsActive, m_Stats.LiftsRevision, m_Stats.LiftCount);
             PushArray(m_ProblemsPush, problemsActive, m_Stats.ProblemsRevision, m_Stats.ProblemCount);

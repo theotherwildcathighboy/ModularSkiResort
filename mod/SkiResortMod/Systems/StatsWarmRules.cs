@@ -48,5 +48,15 @@ namespace SkiResortMod.Systems
             }
             return Act.FinishLinks;
         }
+
+        /// <summary>The shortest wall-clock gap (s) between two trail-edit rebuilds: a burst of edits (an undo chain, a planner build) costs at
+        /// most 10 rebuilds a second (one costs 1-3 ms); an edit inside the gap rebuilds when it ends.</summary>
+        public const float TrailEditMinIntervalS = 0.1f;
+
+        /// <summary>A due trail-edit rebuild: the trails' Version moved since the last rebuild and the last one is at least
+        /// <see cref="TrailEditMinIntervalS"/> old. No quiet wait and no heartbeat: a hub row must show a click's result (park on and its Edit,
+        /// Close, signs) at once: the heartbeat is up to 5 s away, long enough for a second click.</summary>
+        public static bool TrailEditNow(int trailsVersion, int sigTrails, float now, float lastRebuild) =>
+            trailsVersion != sigTrails && now - lastRebuild >= TrailEditMinIntervalS;
     }
 }

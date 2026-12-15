@@ -1,7 +1,9 @@
 // The hub Stats rebuild's warm-up steps (StatsWarmRules.Next): a cold rebuild takes the loose ends and the run-link worker on frames of
-// their own, each once, and waits a bounded time for the worker; a warm rebuild runs at once.
+// their own, each once, and waits a bounded time for the worker; a warm rebuild runs at once. SW-5..SW-9: a trail edit rebuilds at once.
 
 using System;
+using System.IO;
+using System.Text.RegularExpressions;
 using SkiResortMod.Systems;
 using Act = SkiResortMod.Systems.StatsWarmRules.Act;
 
@@ -47,6 +49,21 @@ namespace ResortBatch
             Act e3 = StatsWarmRules.Next(ref step, false, false, false, false, ref waited, Max);
             check(e1 == Act.LooseEnds && e2 == Act.Rebuild && e3 == Act.Rebuild, "SW-4",
                   $"after a trail change: {e1}, then {e2} (even if the cache moved again meanwhile); the next one {e3}");
+
+            // a trail edit rebuilds the hub rows at once (park on shows its Edit within a frame or two, not at the heartbeat)
+            const float gap = StatsWarmRules.TrailEditMinIntervalS;
+            check(StatsWarmRules.TrailEditNow(8, 7, 100.2f, 100f), "SW-5",
+                  "a trail edit 0.2 s after a heartbeat rebuild: rebuilt now (no quiet wait, no heartbeat)");
+            check(!StatsWarmRules.TrailEditNow(7, 7, 105f, 100f), "SW-6", "no trail edit since the last rebuild: no trail-edit rebuild");
+            check(!StatsWarmRules.TrailEditNow(9, 8, 100f + gap * 0.5f, 100f) && StatsWarmRules.TrailEditNow(9, 8, 100f + gap * 1.01f, 100f), "SW-7",
+                  $"an edit inside the {gap} s gap waits for its end, then rebuilds (a burst costs at most {1f / gap:F0} rebuilds a second)");
+            check(gap <= 0.2f, "SW-8", $"the gap {gap} s stays under the 200 ms a click may take to show");
+
+            // the system must call the rule with the trails' Version and remember the Version it rebuilt from
+            string src = Regex.Replace(File.ReadAllText(Path.Combine("mod", "SkiResortMod", "Systems", "SkiResortStatsSystem.cs")), @"\s+", " ");
+            check(src.Contains("StatsWarmRules.TrailEditNow(m_FrozenTrails.Version, m_SigTrails, now, m_LastRebuildTime)") &&
+                  src.Contains("m_SigTrails = m_FrozenTrails.Version;"), "SW-9",
+                  "SkiResortStatsSystem.OnUpdate asks TrailEditNow with TrailSystem.Version, and Rebuild stores m_SigTrails");
         }
     }
 }
