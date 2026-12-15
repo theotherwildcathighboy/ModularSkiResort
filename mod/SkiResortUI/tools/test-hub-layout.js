@@ -1835,6 +1835,42 @@ async function main() {
         process.argv.includes("--list=r210") ? R210 : process.argv.includes("--list=r163") ? R163 : process.argv.includes("--list=r160") ? R160 : process.argv.includes("--list=r151") ? R151 : process.argv.includes("--list=r146") ? R146 : process.argv.includes("--list=r143") ? R143 : process.argv.includes("--list=r141") ? R141 : process.argv.includes("--list=r133") ? R133 : process.argv.includes("--list=r126") ? R126 : process.argv.includes("--list=r122") ? R122 : process.argv.includes("--list=r32") ? R32 : process.argv.includes("--list=r31") ? R31 : process.argv.includes("--list=r30") ? R30 : process.argv.includes("--list=r29") ? R29 : process.argv.includes("--list=r27tips") ? R27TIPS : process.argv.includes("--list=r28families") ? R28FAMILIES : process.argv.includes("--list=r26hubtext") ? R26HUBTEXT : process.argv.includes("--list=r25dock") ? R25DOCK : process.argv.includes("--list=r23hub") ? R23HUB : process.argv.includes("--list=r15hz") ? R15HZ : process.argv.includes("--list=t354c") ? T354C : process.argv.includes("--list=t355c") ? T355C : process.argv.includes("--list=t352f") ? T352F : process.argv.includes("--list=r15b7") ? R15B7 : process.argv.includes("--list=r14") ? R14 : process.argv.includes("--list=r17") ? R17 : process.argv.includes("--list=r12s7") ? R12S7 : process.argv.includes("--list=t355a") ? T355A : process.argv.includes("--list=t353c") ? T353C : process.argv.includes("--list=s3map") ? S3MAP : process.argv.includes("--list=export") ? EXPORT : process.argv.includes("--list=seats") ? SEATS : process.argv.includes("--list=pano") ? PANO : process.argv.includes("--list=hubfix") ? HUBFIX : process.argv.includes("--list=hublife") ? HUBLIFE : process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
       return 0;
     }
+    // r229: --pager-trace traces the pager through the owner's path (the top row opens the Today card) and its neighbors
+    // (harness/layout-check.js pagerTrace): per action the pager row over time, the footer top, how long the view hid, the pager's own
+    // counters, and whether the settled state stays still. Default sizes 1080 and 2160, text scale 1 and 1.25; --trace-out=<file> writes JSON.
+    if (process.argv.includes("--pager-trace")) {
+      const traceSizes = height ? sizes : SIZES.filter(([, hh]) => hh === 1080 || hh === 2160);
+      const scales = arg("scales") ? String(arg("scales")).split(",").map(Number).filter((x) => x > 0) : [1, 1.25];
+      const scen = arg("scenario") || "Ash Flat \\(runs, lifts, problems\\)$";
+      const all = [];
+      let bad = 0;
+      for (const [w, h] of traceSizes) {
+        await open(b, base, w, h);
+        const names = await evalAsync(b, `Object.keys(window.SkiScenarios).filter((n) => new RegExp(${JSON.stringify(scen)}, "i").test(n))`, 10000);
+        if (!names.length) throw new Error(`--pager-trace: --scenario=${scen} matches no scenario`);
+        for (const fsv of scales) {
+          await open(b, base, w, h);
+          const r = await evalAsync(b, `window.SkiLayout.pagerTrace(${JSON.stringify({ scenario: names[0], fs: fsv })})`, 600000);
+          all.push(r);
+          console.log(`pager trace ${w}x${h} fs ${fsv} [${names[0]}]`);
+          for (const x of r.trace) {
+            const moves = x.steady !== "ok" || x.flips > 0;
+            if (moves) bad++;
+            console.log(`  ${moves ? "FAIL" : "    "} ${x.action.padEnd(32)} pager ${x.pager.padEnd(14)} footer ${String(x.footer).padEnd(9)} hid ${String(x.hiddenMs).padStart(4)} ms` +
+              ` | passes ${x.passes} fresh ${x.fresh} repages ${x.repages} pages ${x.pagesSet} page ${x.pageSet} row +${x.rowShown}/-${x.rowHidden} flips ${x.flips}` +
+              ` over ${x.maxOver} px | settled: ${x.steady}`);
+          }
+        }
+      }
+      if (arg("trace-out")) fs.writeFileSync(path.resolve(arg("trace-out")), JSON.stringify(all, null, 1));
+      // the steady gate's fault fixture (layout-check.js pagerFixture): a view row that grows and shrinks on every poll must be caught
+      await open(b, base, SIZES[0][0], SIZES[0][1]);
+      const fx = await evalAsync(b, `window.SkiLayout.pagerFixture(${JSON.stringify({ scenario: "Ash Flat (runs, lifts, problems)", fs: 1 })})`, 120000);
+      console.log(`  steady gate fixture (a row that grows on every poll): ${fx.blind ? "PASSED the fault: the gate is blind" : "FAILS as it must: " + JSON.stringify(fx.moved)}`);
+      if (fx.blind) bad++;
+      console.log(`test-hub-layout: pager trace ${bad === 0 ? "PASS" : "FAIL"} (${bad} action(s) that flip or move after they settle)`);
+      return bad === 0 ? 0 : 1;
+    }
     if (process.argv.includes("--map-fixtures")) {
       const bad = await runMapFixtures(b, base, SIZES[0][0], SIZES[0][1]);
       console.log(`test-hub-layout: map fixtures ${bad === 0 ? "PASS" : "FAIL"} (${MAP_FIXTURES.length - bad} of ${MAP_FIXTURES.length} fail as they must)`);

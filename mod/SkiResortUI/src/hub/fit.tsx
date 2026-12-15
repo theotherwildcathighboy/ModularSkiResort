@@ -15,6 +15,7 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import { useT } from "../l10n";
+import { hubTriggers } from "../bindings";
 import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
 import { PAGER_DOTS_MAX, anchoredPage, breakBeforeHeading, cssPx, nextPageTitleRow, rootFontPx } from "./hubRules";
 import { HUB_FMT, HUB_LOC } from "./hubText";
@@ -176,6 +177,63 @@ function rowTitle(r: HTMLElement, titleClasses: readonly string[], labelClasses:
 }
 
 
+/**
+ * r229: the pager's own counters, for the harness gate (layout-check.js "pager steady") and the game's live DOM (gameface eval
+ * `window.__skiPager`). passes = layout() calls, fresh = passes on fresh geometry, repages = passes that wrote a row's display,
+ * pagesSet = page-count changes, pageSet = shown-page changes the pager made itself, rowShown / rowHidden = the pager row drawn or
+ * dropped (the page count crossing 1), flips = a page count that went back to the value it had less than FLIP_MS before (A > B > A).
+ * `events` keeps the last EVENTS_MAX changes ({t: ms, kind, from, to, key}). A dev aid: it never throws and changes nothing it counts.
+ */
+export interface PagerStats {
+  passes: number; fresh: number; repages: number; pagesSet: number; pageSet: number; rowShown: number; rowHidden: number; flips: number;
+  logged: number; events: Array<{ t: number; kind: string; from: number; to: number; key: string }>;
+}
+const EVENTS_MAX = 60;
+/** A page count back to its value within this long is a flip (the 2026-11-09 divider flipped every two frames) */
+const FLIP_MS = 1500;
+/** More page-count changes than this within PAGER_BURST_MS is an oscillation (a view switch or a fold toggle makes at most two) */
+const PAGER_BURST_MAX = 4;
+const PAGER_BURST_MS = 1000;
+/** At most one `Hub [layout] pager` line per this long (C# caps the layout lines per load too) */
+const PAGER_LOG_GAP_MS = 10000;
+function pagerStats(): PagerStats {
+  const w = window as unknown as { __skiPager?: PagerStats };
+  if (!w.__skiPager) w.__skiPager = { passes: 0, fresh: 0, repages: 0, pagesSet: 0, pageSet: 0, rowShown: 0, rowHidden: 0, flips: 0, logged: 0, events: [] };
+  return w.__skiPager;
+}
+let lastPagerLog = -Infinity;
+/** Counts one page-count change; a flip or a burst sends one `Hub [layout] pager ...` line (the UI log, at most one per PAGER_LOG_GAP_MS). */
+function notePages(from: number, to: number, key: string): void {
+  try {
+    const s = pagerStats(), t = Date.now();
+    s.pagesSet++;
+    if (from <= 1 && to > 1) s.rowShown++;
+    if (from > 1 && to <= 1) s.rowHidden++;
+    const mine = s.events.filter((e) => e.kind === "pages" && e.key === key && t - e.t < Math.max(FLIP_MS, PAGER_BURST_MS));
+    const prev = mine.length ? mine[mine.length - 1] : null;
+    const flip = !!prev && prev.to === from && prev.from === to && t - prev.t < FLIP_MS;
+    if (flip) s.flips++;
+    s.events.push({ t, kind: "pages", from, to, key });
+    if (s.events.length > EVENTS_MAX) s.events.splice(0, s.events.length - EVENTS_MAX);
+    const burst = mine.filter((e) => t - e.t < PAGER_BURST_MS).length + 1;
+    if ((flip || burst > PAGER_BURST_MAX) && t - lastPagerLog >= PAGER_LOG_GAP_MS) {
+      lastPagerLog = t;
+      s.logged++;
+      const trail = mine.concat([{ t, kind: "pages", from, to, key }]).map((e) => e.to).join(">");
+      hubTriggers.uiLayout(`pager ${flip ? "flip" : "burst"} view=${key.split("|")[0]} pages=${mine.length ? mine[0].from : from}>${trail} in ${mine.length ? t - mine[0].t : 0} ms; ` +
+        `passes ${s.passes} repages ${s.repages} rows +${s.rowShown}/-${s.rowHidden}`);
+    }
+  } catch { /* a dev aid never breaks the panel */ }
+}
+function notePage(from: number, to: number, key: string): void {
+  try {
+    const s = pagerStats();
+    s.pageSet++;
+    s.events.push({ t: Date.now(), kind: "page", from, to, key });
+    if (s.events.length > EVENTS_MAX) s.events.splice(0, s.events.length - EVENTS_MAX);
+  } catch { /* a dev aid never breaks the panel */ }
+}
+
 /** How often the view pager re-checks while the panel is open (a leaf's data push can add a row without re-rendering the panel) */
 const VIEW_PAGER_POLL_MS = 400;
 /** How long after a fold toggle the pager keeps that fold's header on the shown page (until the player pages) */
@@ -217,7 +275,7 @@ const SETTLE_MS = 500;
 export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject<HTMLElement>, enabled: boolean, resetKey: string,
   foldRowClass: string, geometryKey = "", openRowClass = "", foldSeq = 0, keepTailClass = "",
   titleClasses: readonly string[] = [], labelClasses: readonly string[] = [], skipClass = "", settleKey = "", breakClass = "", headingClass = "", partClass = ""): FitPage {
-  const [pages, setPages] = useState(1);
+  const [pages, setPagesState] = useState(1);
   const [page, setPage] = useState(0);
   // the next page's title (nextPageTitleRow over the rows' titles) and the pager row, drawn in the footer by HubPanel
   const [nextTitle, setNextTitle] = useState("");
@@ -245,16 +303,27 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
   const nextTitleRef = useRef(nextTitle);
   const state = useRef({ page, pages, enabled });
   state.current = { page, pages, enabled };
+  // r229: every page-count / page change the pager makes goes through these two (the counters, window.__skiPager)
+  // the flip key is the view state and its geometry: a player who opens and shuts the problems list returns the count on purpose
+  const setPages = (n: number): void => { notePages(state.current.pages, n, keyRef.current + "|" + geometryRef.current); setPagesState(n); };
+  const setPageCounted = (p: number): void => { notePage(state.current.page, p, keyRef.current); setPage(p); };
   // Row heights from fresh frames where the row was drawn, and the room for the view rows from the last fresh measurement
   const heightOf = useRef(new WeakMap<HTMLElement, number>());
   const roomRef = useRef<number | null>(null);
+  // r229: the footer or the problems list changed while paged: the next fresh pass with the pager row drawn re-measures the room in place
+  // (see geometryKey below). And the pager row's own margin-box height from the last fresh pass that saw it drawn (null = never seen).
+  const remeasureRef = useRef(false);
+  const pagerRowH = useRef<number | null>(null);
   // The first row of the shown page at the last fresh pass, its page, and the view it belongs to (resetKey): see anchoredPage
   const anchorRef = useRef<{ row: HTMLElement | null; page: number; key: string }>({ row: null, page: -1, key: "" });
   const geometryRef = useRef(geometryKey);
   if (geometryRef.current !== geometryKey) {
-    // Another footer: re-measure, and keep an open fold in view (it was on screen before the switch)
+    // Another footer: re-measure, and keep an open fold in view (it was on screen before the switch).
+    // r229: no longer by dropping the room (roomRef = null showed every row and set one page for two frames: the pager row went away and
+    // came back, and the footer's buttons jumped twice: "1/6 > none > 1/8" on the problems list, the build strip shut). The stale passes
+    // keep the old split; the next fresh pass measures the new room as it is drawn (paged, pager row in place) or whole.
     geometryRef.current = geometryKey;
-    roomRef.current = null;
+    remeasureRef.current = true;
     focusUntil.current = Date.now() + FOLD_FOCUS_MS;
   }
   // Fresh = no DOM change since two animation frames ago (see the note above). Every change re-arms the wait
@@ -273,10 +342,11 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
       const slot = viewRef.current, body = bodyRef.current;
       const box = body ? body.parentElement : null;
       if (!slot || !body || !box) return;
+      try { const ps = pagerStats(); ps.passes++; if (fresh.current) ps.fresh++; } catch { /* dev aid */ }
       const rows = Array.prototype.slice.call(slot.children) as HTMLElement[];
       let wrote = false;
       const setDisplay = (r: HTMLElement, want: string): void => { if (r.style.display !== want) { r.style.display = want; wrote = true; } };
-      const finish = (): void => { if (wrote) markStale(); };
+      const finish = (): void => { if (wrote) { markStale(); try { pagerStats().repages++; } catch { /* dev aid */ } } };
       // hidden while settling. Shown again once a fresh pass wrote nothing (the paged state is what is drawn) or SETTLE_MS passed.
       const hide = (on: boolean): void => { const want = on ? "hidden" : ""; if (slot.style.visibility !== want) slot.style.visibility = want; };
       const settling = settleUntil.current > 0 && Date.now() < settleUntil.current;
@@ -320,20 +390,28 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
           const h = next === i + 1 ? tops[next] - tops[i] : next < 0 ? slotRect.bottom - tops[i] : rows[i].getBoundingClientRect().height + mt[i] + mb[i];
           heightOf.current.set(rows[i], Math.max(0, h));
         });
+        // r229: the pager row's margin box while it is drawn: what drawing it takes from the room (the footer grows by it)
+        const pagerEl = rowRef.current;
+        const pagerDrawn = pagerOn && pagerEl !== null && pagerEl.getBoundingClientRect().height > 0;
+        if (pagerDrawn && pagerEl) { const [pt, pb] = margin(pagerEl); pagerRowH.current = pagerEl.getBoundingClientRect().height + pt + pb; }
         if (drawn.length === rows.length) {
+          remeasureRef.current = false;
           // Every row drawn: the geometry is the view's own
           if (!pagerOn && bodyH <= inner + 0.5) { roomRef.current = null; if (state.current.pages !== 1) setPages(1); unhideIfDrawn(true); return; }
-          // Room for the view = the box minus everything in the body that is not the view (the pager row included once it is drawn)
-          room = inner - (bodyH - slotRect.height) - (pagerOn ? 0 : (heightOf.current.get(rows[0]) ?? 20));
+          // Room for the view = the box minus everything in the body that is not the view (the pager row included once it is drawn). Not
+          // drawn yet: less the pager row's own height when it was last seen (r229: the first row's height stood in for it, so the split
+          // moved a row once the row was drawn), else the first row's
+          room = inner - (bodyH - slotRect.height) - (pagerOn ? 0 : (pagerRowH.current ?? heightOf.current.get(rows[0]) ?? 20));
         } else {
           // Paged: the box may be shrunk to the shown page, so `inner` includes the free panel height. The room changes only while the body
           // is over it, with the pager drawn
           // the pager row sits in the footer, so the box (and `inner`) already lost its height once it is drawn
-          const pagerRow = rowRef.current;
-          const pagerDrawn = pagerOn && pagerRow !== null && pagerRow.getBoundingClientRect().height > 0;
           // scrollHeight and clientHeight are whole pixels, so a body under 1 px too tall reads "fits": compare the body itself too
           const over = bodyH - inner;
-          if (pagerDrawn && (over > 0.1 || (inner === innerHeight(box) && box.scrollHeight > box.clientHeight + 0.5))) {
+          // r229: after a footer / problems list change (remeasureRef) the room is measured here as drawn, grown or shrunk
+          const again = pagerDrawn && remeasureRef.current;
+          if (again) remeasureRef.current = false;
+          if (pagerDrawn && (again || over > 0.1 || (inner === innerHeight(box) && box.scrollHeight > box.clientHeight + 0.5))) {
             room = inner - (bodyH - slotRect.height);
             // The cached row heights can sum a hair under the slot's real height (margins), so the room above would not drop a row: the
             // shown rows must lose what the body is over (a body 0.7 px too tall was a 1 px scrollbar in the harness, Field case 1.25)
@@ -408,8 +486,11 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
         rows.map((r) => (!!skipClass && r.className.indexOf(skipClass) >= 0) || (!!breakClass && r.className.indexOf(breakClass) >= 0)));
       const title = ti >= 0 ? rowTitle(rows[ti], titleClasses, labelClasses) || "" : "";
       if (title !== nextTitleRef.current) { nextTitleRef.current = title; setNextTitle(title); }
-      if (n !== state.current.pages) setPages(n);
-      if (shown !== state.current.page) setPage(shown);
+      // r229: a stale pass with rows never measured (a new view's rows read 0 px) never lowers the page count: it dropped the pager row
+      // for two frames on a switch from a paged view ("1/4 > none > 1/2"). The fresh pass two frames on sets the real count
+      const unmeasured = !isFresh && rows.some((r) => !heightOf.current.has(r));
+      if (n !== state.current.pages && !(unmeasured && n < state.current.pages)) setPages(n);
+      if (shown !== state.current.page) setPageCounted(shown);
       unhideIfDrawn(isFresh);
       finish();
     } catch { /* paging is best effort */ }
