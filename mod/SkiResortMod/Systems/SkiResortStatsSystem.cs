@@ -183,6 +183,10 @@ namespace SkiResortMod.Systems
         // The lodge base's season (SkiResortScore.LodgeSeason: 0 full, 1 summer, 2 spring, 3 autumn, 4 summer without a
         // running lift, 5 a closed winter; 2-5 draw the off-season share). The receipt's label names it. -1 unknown.
         public int LodgeSeason;
+        // The area is outside its lift hours now (LiftHoursRules.OutOfHours at the area's close: 21:00 while a night run counts, else
+        // 16:30; the lifts' own rule, SkiLiftChargeSystem). The trail rows read "Closed for the night" by it, whatever the lifts do.
+        // false without a score result (the Not linked row too).
+        public bool OutOfHours;
 
         /// <summary>The terms NetMonth was computed from (-1 unknown).</summary>
         public HubMonthMoney NetTerms => new HubMonthMoney
@@ -2864,6 +2868,9 @@ namespace SkiResortMod.Systems
                     live.LiftsCounted = r.LiftsCounted;
                     live.LiftsHeld = r.LiftsHeld;
                     live.LodgeSeason = (int)r.LodgeSeason;
+                    // the lift hours as SkiLiftChargeSystem.AreaNightRun reads the close (a held score counts no night run)
+                    live.OutOfHours = LiftHoursRules.OutOfHours(SkiResortDayRules.HourOf(m_TimeSystem.normalizedTime),
+                        SkiDayRules.CloseHourOf(!v.WriteHeld && r.NightRunsCounted > 0));
                     live.VarietyMultiplier = (float)r.VarietyMultiplier;
                     live.VerticalMultiplier = (float)r.VerticalMultiplier;
                     live.ScoreVerticalM = (float)r.VerticalM;
@@ -4137,6 +4144,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.CutOffRoad.Index ^ ((uint)r.CutOffRoad.Version << 24));
                 h = Mix(h, (uint)(r.LiftsHeld + 1));
                 h = Mix(h, (uint)(r.LodgeSeason + 1));
+                h = Mix(h, r.OutOfHours ? 1u : 0u);
             }
             return Mix(h, (uint)rows.Count);
         }

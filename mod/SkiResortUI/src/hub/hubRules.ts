@@ -2864,6 +2864,15 @@ export function areaLifts(lifts: readonly LiftRow[], counts: ReadonlyArray<{ ent
   return todayLifts(lifts, closedLiftIds(counts), nightLiftIds(counts));
 }
 
+/** The trail rows read the night close ("Closed for the night", then the snow line only when the snow would keep the trail shut in the
+ *  morning, nightSnowLineShown): the area is outside its lift hours (ResortLive.outOfHours, C# the lifts' own hours rule), or the lifts
+ *  say so (areaLifts kind night). Never in the closed season. Not from the lifts alone: at 22:26 every lift of an area whose trails all
+ *  waited for the morning check read "no open trail" (C# LiftClosedWhyOf ranks it over the night), so the trail fell back to its snow line. */
+export function trailsNightClosed(live: Pick<ResortLive, "outOfHours"> | null | undefined, lifts: TodayLifts, offSeason: boolean): boolean {
+  if (offSeason) return false;
+  return (!!live && live.outOfHours === true) || lifts.kind === "night";
+}
+
 /** The share of a trail with enough snow that opens it (C# RunSnowRules.OpenAtShare 0.60; the "It opens at 60%" text). */
 export const TRAIL_OPEN_SHARE_PCT = 60;
 

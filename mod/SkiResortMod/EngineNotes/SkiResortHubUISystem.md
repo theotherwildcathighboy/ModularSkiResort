@@ -580,6 +580,9 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 106 (night hours): `ResortLive` appends `outOfHours`. It is true while the area is outside its lift hours. The rule is the lifts' own
+  (LiftHoursRules.OutOfHours). The close is 21:00 while a night run counts, else 16:30. The trail rows read "Closed for the night" by it.
+  The lifts do not decide it. It is false without a score result. Every path writes it.
 - 105 (park wait): `RunRow` appends `parkWait`, `parkWaitNowCm` and `parkWaitNeedCm`. They say why a built park feature does not stand
   (ParkFeatureSystem.WaitOfTrail). `parkWait` is 0 none, 1 snow guns off, 2 snow. `parkWaitNowCm` is the snow under the waiting feature
   (-1 not read). `parkWaitNeedCm` is the trail's open depth. Every path writes every field.

@@ -3341,10 +3341,32 @@ function run(srcDir) {
       [false, false, false, true, true, true, true, false, false, 60]);
     {
       const listSrc = fs.readFileSync(path.join(srcDir, "hub", "RunList.tsx"), "utf8"), viewSrc = fs.readFileSync(path.join(srcDir, "hub", "RunsView.tsx"), "utf8");
-      eq("T-r201.2 the night line is the status line's entry; the trail's state and tooltip take night; RunsView reads the lift state of the area",
+      eq("T-r201.2 the night line is the status line's entry; the trail's state and tooltip take night; RunsView reads the area's hours, then the lift state (r229)",
         [listSrc.includes("open: night ? nightLine : openLine"), listSrc.includes("HUB_FMT.statusLineNight"), listSrc.includes("trailState(p.row, p.live, p.gating, p.t, units, twelve, p.night)"),
-          viewSrc.includes('areaLifts(liftsOf(lifts, selected)') && viewSrc.includes('.kind === "night"') && viewSrc.includes("night={night}")],
+          viewSrc.includes("trailsNightClosed(liveOf(areaLive, selected)") && viewSrc.includes('areaLifts(liftsOf(lifts, selected)') && viewSrc.includes("night={night}")],
         [true, true, true, true]);
+    }
+    // r229 (owner, 22:26): a trail closed for the night reads "Closed for the night" whatever the lifts do. Every lift read "no open
+    // trail" (C# LiftClosedWhyOf ranks it over the night), so the lifts gave "closed" and the row fell back to "Closed: 100% ... morning check"
+    {
+      const lk = (kind) => (kind === "night" ? { kind, stopped: 0 } : kind === "closed" ? { kind, stopped: 0 } : { kind });
+      eq("T-r229.1 trailsNightClosed: out of hours = night whatever the lifts (closed / all / none); in hours only a night lift state; never off-season; unknown live = the lifts",
+        [R.trailsNightClosed({ outOfHours: true }, lk("closed"), false), R.trailsNightClosed({ outOfHours: true }, lk("all"), false),
+          R.trailsNightClosed({ outOfHours: true }, lk("none"), false), R.trailsNightClosed({ outOfHours: false }, lk("closed"), false),
+          R.trailsNightClosed({ outOfHours: false }, lk("night"), false), R.trailsNightClosed({ outOfHours: true }, lk("night"), true),
+          R.trailsNightClosed(null, lk("night"), false), R.trailsNightClosed(null, lk("closed"), false), R.trailsNightClosed({}, lk("all"), false)],
+        [true, true, true, false, true, false, true, false, false]);
+      // The owner's row: closed at 100%, no gap, out of hours = the night line alone (no snow line: the check opens it, nightSnowLineShown)
+      eq("T-r229.2 the 22:26 row: closed 100% at the bar out of hours leads with the night and shows no snow line; a thin trail keeps its snow line under it",
+        [R.trailsNightClosed({ outOfHours: true }, lk("closed"), false) && !R.nightSnowLineShown(rl(0, 100, 0, false)),
+          R.trailsNightClosed({ outOfHours: true }, lk("closed"), false) && R.nightSnowLineShown(rl(0, 40, 0, false))],
+        [true, true]);
+      const cs = (f) => fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", f), "utf8");
+      const stats = cs("SkiResortStatsSystem.cs"), hub = cs("SkiResortHubUISystem.cs");
+      eq("T-r229.3 C# publishes outOfHours with the lifts' hours rule and the lift charge's night-run read; hashed; written on every path",
+        [stats.includes("live.OutOfHours = LiftHoursRules.OutOfHours(SkiResortDayRules.HourOf(m_TimeSystem.normalizedTime)") && stats.includes("!v.WriteHeld && r.NightRunsCounted > 0"),
+          stats.includes("h = Mix(h, r.OutOfHours ? 1u : 0u);"), hub.includes('writer.PropertyName("outOfHours");')],
+        [true, true, true]);
     }
     // A closed trail whose snow reaches the opening share is held by the morning check, not by the snow: its row must not say "It opens at 60%"
     eq("T-r228.1 closedWaitsForCheck: closed at 60%+ with no gap = the check holds it (71% read as a contradiction at night); under 60%, a gap, estimated, open or patchy = no",
@@ -3648,9 +3670,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 105, true]);
+      [true, 106, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

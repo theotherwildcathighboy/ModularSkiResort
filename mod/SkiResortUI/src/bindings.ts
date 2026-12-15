@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 105;
+export const HUB_CONTRACT = 106;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1362,6 +1362,9 @@ export interface ResortLive {
   /** The lodge base's season (C# SkiResortScore.LodgeSeason, LODGE_SEASON): the receipt's label names it; spring,
    *  autumn, a quiet summer and a closed winter draw the off-season share of the winter base. -1 unknown. */
   lodgeSeason: number;
+  /** The area is outside its lift hours now (C# LiftHoursRules.OutOfHours at the area's close: 21:00 while a night run counts, else 16:30;
+   *  the lifts' own rule). The trail rows read "Closed for the night" by it, whatever the lifts do. false without a score result. */
+  outOfHours: boolean;
 }
 
 /** One factor row of the Welcome Sign's own efficiency, as the game's Efficiency section lists it. `factor` is the
