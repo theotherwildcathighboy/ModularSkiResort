@@ -3420,6 +3420,7 @@ namespace SkiResortMod.Systems
                 return;
             bool first = push.PushedRevision == int.MinValue;
             push.PushedRevision = revision;
+            SkiGcProbe gc = SkiGcProbe.Begin(true);   // two counter reads; the text only for a slow push
             m_PushTimer.Restart();
             push.Binding.Update();
             m_PushTimer.Stop();
@@ -3436,7 +3437,8 @@ namespace SkiResortMod.Systems
             if (ms > Tuning.SlowPushMs && !push.SlowLogged)
             {
                 push.SlowLogged = true;
-                Mod.Log.Warn($"Hub [push] {push.Name}: {ms:F2} ms for {rows} row(s) (> SlowPushMs {Tuning.SlowPushMs}) — " +
+                Mod.Log.Warn($"Hub [push] {push.Name}: {ms:F2} ms for {rows} row(s) (> SlowPushMs {Tuning.SlowPushMs}) — push " +
+                             $"{push.Pushes} of this array since the game started{(first ? ", the first after the panel subscribed" : "")}; {gc.Text()} during it; " +
                              "logged once per load");
             }
         }

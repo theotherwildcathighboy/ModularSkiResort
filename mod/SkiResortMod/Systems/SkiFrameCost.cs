@@ -131,7 +131,10 @@ namespace SkiResortMod.Systems
         private long m_Last;
         private int m_Spikes;
         private double m_Probe, m_ProbeMax;   // SkiWaitProbe.TreeWaitMs of the frame, the largest seen
-        private int m_Gc;   // GC.CollectionCount(0) at the frame's start: a collection inside the frame stalls whatever section runs
+        private SkiGcProbe m_Gc;   // the collector at the frame's start: a collection inside the frame stalls whatever section runs
+
+        /// <summary>The system's own split of a section, appended to the spike line (null = none). Called only for a spike line.</summary>
+        public Func<string> Detail;
 
         public SkiFrameCost(string prefix, params string[] names)
         {
@@ -154,7 +157,7 @@ namespace SkiResortMod.Systems
         {
             Array.Clear(m_Frame, 0, m_Frame.Length);
             SkiWaitProbe.Reset();
-            m_Gc = GC.CollectionCount(0);
+            m_Gc = SkiGcProbe.Begin(SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn);
             m_Last = Stopwatch.GetTimestamp();
         }
 
@@ -185,9 +188,10 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_Names.Length; i++)
                 sb.Append(' ').Append(m_Names[i]).Append(' ').Append(m_Frame[i].ToString("F2", System.Globalization.CultureInfo.InvariantCulture)).Append(i < m_Names.Length - 1 ? "," : ";");
             sb.Append(' ').Append(SkiWaitProbe.Text());
-            int gc = GC.CollectionCount(0) - m_Gc;
-            if (gc > 0)
-                sb.Append("; ").Append(gc).Append(" garbage collection(s) in the frame");
+            string detail = Detail?.Invoke();
+            if (!string.IsNullOrEmpty(detail))
+                sb.Append("; ").Append(detail);
+            sb.Append("; ").Append(m_Gc.Text());
             sb.Append("; spike ").Append(m_Spikes).Append(" at frame ").Append(frame);
             Mod.Log.Info(sb.ToString());
         }

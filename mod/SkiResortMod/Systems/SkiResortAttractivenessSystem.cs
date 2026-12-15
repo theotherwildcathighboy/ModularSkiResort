@@ -412,6 +412,9 @@ namespace SkiResortMod.Systems
         private readonly List<float[]> m_RunHeights = new List<float[]>(32);
         private readonly List<int> m_RunAreas = new List<int>(32);
         private readonly LiftServedRule.RunLinks m_RunLinks = new LiftServedRule.RunLinks();
+
+        /// <summary>The score's run-link graph: the hub's Stats rebuild takes it as its graph's Peer (one pair test serves both).</summary>
+        internal LiftServedRule.RunLinks RunLinks => m_RunLinks;
         private readonly List<int> m_ServedRoot = new List<int>(32);
         private readonly List<int> m_ServedVia = new List<int>(32);
         private readonly List<RunRef> m_RunRefs = new List<RunRef>(32);
@@ -473,6 +476,7 @@ namespace SkiResortMod.Systems
         private int m_CostCount, m_PollCount;
         private double m_CostSumMs, m_CostMaxMs, m_PollSumMs;
         private double m_FirstRecomputeMs = -1.0;   // the load's first recompute, kept out of mean / max / WARN (−1 = none yet)
+        private string m_FirstPairsText = "-";      // its run-link pairs: tested, from a memo, from the hub's graph
         private bool m_CostWarned;
         // The WARN's day (SkiDayRules.DoneDayOf: today when it fired at or after 12:00, else none, so it
         // re-arms today at noon). The clock of the cost max (month key SkiDayRules.NoMonth / minute −1 before any).
@@ -1029,6 +1033,7 @@ namespace SkiResortMod.Systems
             m_CostCount = m_PollCount = 0;
             m_CostSumMs = m_CostMaxMs = m_PollSumMs = 0.0;
             m_FirstRecomputeMs = -1.0;
+            m_FirstPairsText = "-";
             m_CostWarned = false;
             m_CostWarnDay = int.MinValue;
             m_CostMaxMonth = SkiDayRules.NoMonth;
@@ -1416,6 +1421,7 @@ namespace SkiResortMod.Systems
             if (m_Recomputes == 1)
             {
                 m_FirstRecomputeMs = ms;
+                m_FirstPairsText = Invariant($"run-link pairs {m_RunLinks.PairsTested} tested, {m_RunLinks.PairsReused} by a memo ({m_RunLinks.PairsFromPeer} from the hub's graph)");
                 return;
             }
             // Only recomputes with at least one area count toward the [cost] line and its WARN (an empty city's are trivial).
@@ -1453,7 +1459,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info(Invariant($"Attractiveness [cost]: {Tuning.CostReportRecomputes} recomputes with an area, mean {m_CostSumMs / m_CostCount:F3} ms, ") +
                              Invariant($"max {m_CostMaxMs:F3} ms (last: {m_Cur.SlotCount} area(s), {runs} run(s), {m_Cur.LiftCount} lift(s), ") +
                              Invariant($"{m_Cur.LiveLodges} lodge(s), {m_Cur.Chords} chord(s)); state poll mean {pollMean:F3} ms over {m_PollCount} poll(s); ") +
-                             Invariant($"first recompute after the load {m_FirstRecomputeMs:F3} ms (one-off costs, not in mean or max)"));
+                             Invariant($"first recompute after the load {m_FirstRecomputeMs:F3} ms (one-off costs, not in mean or max; {m_FirstPairsText})"));
             }
         }
 

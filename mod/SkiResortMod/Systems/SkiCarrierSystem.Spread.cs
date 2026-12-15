@@ -430,7 +430,7 @@ namespace SkiResortMod.Systems
             if (key == m_FeedKey)
                 return;
             m_FeedKey = key;
-            Mod.Log.Info($"Skiers [lifts]: {line}");
+            LogAfterFrame($"Skiers [lifts]: {line}");
         }
 
         private static string Names(List<string> names) => names.Count == 0 ? "none" : string.Join(", ", names);
