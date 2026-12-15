@@ -138,6 +138,8 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailTreeRules.cs" Link="TrailTreeRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftTreeCorridor.cs" Link="LiftTreeCorridor.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TerrainParkRules.cs" Link="TerrainParkRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\PipeEarthworks.cs" Link="PipeEarthworks.cs" />
+    <Compile Include="PipeEarth.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailFeature.cs" Link="SkiTrailFeature.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PlannerTrailRules.cs" Link="PlannerTrailRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMath.cs" Link="SkiMath.cs" />

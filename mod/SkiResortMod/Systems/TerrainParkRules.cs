@@ -65,6 +65,17 @@ namespace SkiResortMod.Systems
     public enum ParkRefusal : byte
     {
         None = 0, NotGroomed, Unknown, Cap, OffTrail, Narrow, Gap, Flat, Steep, PipeBend, PipeUneven, PipeGuns, Station, LiftLine,
+        // the halfpipe's earthworks (PipeEarthworks): the bed too deep, its skirt reaches water, a building or another trail, the ground
+        // could not be shaped
+        PipeDeep, PipeWater, PipeBuilding, PipeGround, PipeTrail,
+    }
+
+    /// <summary>How Check judges a halfpipe's ground. Earthworks: the pipe will shape its bed (PipeEarthworks), so only the bed's depth
+    /// counts (EarthMaxM). Natural: the ground as it is (the grade window and PipeEvenM): a kept pipe must still sit on its bed, and a map
+    /// whose heightmap the mod cannot write builds pipes on the natural ground.</summary>
+    public enum PipeMode : byte
+    {
+        Natural = 0, Earthworks,
     }
 
     /// <summary>What Check measured on the way to its verdict (the readout and the refusal log): the fitted grade, the halfpipe's unevenness
@@ -73,9 +84,13 @@ namespace SkiResortMod.Systems
     {
         public float GradePct, UnevenM, BendDeg;
         public bool HasGrade, HasUneven, HasBend;
+        /// <summary>The halfpipe's bed (PipeMode.Earthworks): its depth (the largest cut or fill) and pitch.</summary>
+        public float DepthM, PitchPct;
+        public bool HasDepth;
 
         public string Describe() =>
-            (HasGrade ? $"grade {GradePct:F1} %" : "grade -") + (HasBend ? $", bend {BendDeg:F1} deg" : "") + (HasUneven ? $", uneven {UnevenM:F2} m" : "");
+            (HasGrade ? $"grade {GradePct:F1} %" : "grade -") + (HasBend ? $", bend {BendDeg:F1} deg" : "") + (HasUneven ? $", uneven {UnevenM:F2} m" : "") +
+            (HasDepth ? $", bed depth {DepthM:F1} m at {PitchPct:F1} %" : "");
     }
 
     /// <summary>A feature's derived pose: the prefab's origin and rotation, the downhill axis in plan and the fitted grade / roll.</summary>
@@ -315,10 +330,17 @@ namespace SkiResortMod.Systems
             int skip, ParkItem cand, IList<float2> stations, IList<float4> lines, bool kept) =>
             Check(s, arc, trailKind, trailFlags, height, others, skip, cand, stations, lines, kept, out ParkMeasure _);
 
-        /// <summary>Check with what it measured (<paramref name="m"/>: the readout's numbers and the refusal log's).</summary>
+        /// <summary>Check with what it measured (<paramref name="m"/>: the readout's numbers and the refusal log's), the pipe's ground natural.</summary>
         public static ParkRefusal Check(TrailShape s, float[] arc, byte trailKind, int trailFlags, Func<float2, float> height, IList<ParkItem> others,
-            int skip, ParkItem cand, IList<float2> stations, IList<float4> lines, bool kept, out ParkMeasure m)
+            int skip, ParkItem cand, IList<float2> stations, IList<float4> lines, bool kept, out ParkMeasure m) =>
+            Check(s, arc, trailKind, trailFlags, height, others, skip, cand, stations, lines, kept, PipeMode.Natural, out m);
+
+        /// <summary>Check with the halfpipe's ground rule (<paramref name="pipe"/>; a kept feature is always judged Natural: it stands on
+        /// the bed it was built with).</summary>
+        public static ParkRefusal Check(TrailShape s, float[] arc, byte trailKind, int trailFlags, Func<float2, float> height, IList<ParkItem> others,
+            int skip, ParkItem cand, IList<float2> stations, IList<float4> lines, bool kept, PipeMode pipe, out ParkMeasure m)
         {
+            bool earth = cand.Kind == KindPipe && pipe == PipeMode.Earthworks && !kept;
             m = default;
             float slack = kept ? KeptSlackM : 0f, slackPct = kept ? KeptSlackPct : 0f;
             if (!ParkKind(trailKind))
@@ -372,8 +394,8 @@ namespace SkiResortMod.Systems
                         return ParkRefusal.Gap;
                 }
 
-            // the grade under the footprint (per size), the halfpipe's own rules
-            if (height != null)
+            // the grade under the footprint (per size), the halfpipe's own rules (the earthworks pitch the pipe's bed into its window)
+            if (height != null && !earth)
             {
                 Fit(origin, axis, spec.LengthM, height, out float _, out float grade);
                 float pct = grade * 100f;
@@ -390,7 +412,19 @@ namespace SkiResortMod.Systems
                 m.HasBend = true;
                 if (m.BendDeg > PipeBendDeg)
                     return ParkRefusal.PipeBend;
-                if (height != null)
+                if (height != null && earth)
+                {
+                    PipeBed bed = PipeEarthworks.Solve(origin, axis, spec.LengthM, spec.WidthM, spec.GradeMinPct, spec.GradeMaxPct, height);
+                    m.GradePct = bed.FitGradePct;
+                    m.HasGrade = true;
+                    m.DepthM = bed.DepthM;
+                    m.PitchPct = bed.PitchPct;
+                    m.HasDepth = true;
+                    // the readout names the depth and the slope: a flat or steep slope alone never refuses, only the bed it would need
+                    if (bed.DepthM > PipeEarthworks.EarthMaxM)
+                        return ParkRefusal.PipeDeep;
+                }
+                else if (height != null)
                 {
                     m.UnevenM = Unevenness(origin, axis, spec.LengthM, spec.WidthM, height);
                     m.HasUneven = true;
@@ -1130,6 +1164,11 @@ namespace SkiResortMod.Systems
                 case ParkRefusal.PipeGuns: return "PIPE_GUNS";
                 case ParkRefusal.Station: return "STATION";
                 case ParkRefusal.LiftLine: return "LIFT_LINE";
+                case ParkRefusal.PipeDeep: return "PIPE_DEEP";
+                case ParkRefusal.PipeWater: return "PIPE_WATER";
+                case ParkRefusal.PipeBuilding: return "PIPE_BUILDING";
+                case ParkRefusal.PipeGround: return "PIPE_GROUND";
+                case ParkRefusal.PipeTrail: return "PIPE_TRAIL";
             }
             return null;
         }

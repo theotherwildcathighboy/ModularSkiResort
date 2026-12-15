@@ -13,6 +13,7 @@ namespace SkiResortMod.Systems
     public sealed partial class TrailTooltipSystem
     {
         private IntTooltip m_ParkFee;
+        private StringTooltip m_ParkEarth;
 
         private void ParkLines()
         {
@@ -37,6 +38,16 @@ namespace SkiResortMod.Systems
             m_ParkFee.value = live.Price;
             m_ParkFee.color = live.CanPay ? TooltipColor.Info : TooltipColor.Error;
             AddMouseTooltip(m_ParkFee);
+            if (live.Earth?.Raster != null && live.Earth.Cost > 0)
+            {
+                // the halfpipe's bed (TrailStrokeToolSystem.PipeEarth.cs): the earth cost is in the fee above
+                if (m_ParkEarth == null)
+                    m_ParkEarth = new StringTooltip { path = "skiParkEarth", color = TooltipColor.Info };
+                PipeEarthRaster r = live.Earth.Raster;
+                m_ParkEarth.value = LocalizedString.Id(Prefix + "PARK_EARTH", ("MONEY", new LocalizedNumber<int>(live.Earth.Cost, "money")),
+                    ("VOL", DisplayText.Volume(r.CutM3 + r.FillM3)), ("DEPTH", DisplayText.Length(math.ceil(math.max(r.MaxCutM, r.MaxFillM) * 10f) / 10f)));
+                AddMouseTooltip(m_ParkEarth);
+            }
             if (live.Refusal != ParkRefusal.None)
             {
                 m_Warn.value = ParkText("NOTICE_REFUSE_PARK_" + TerrainParkRules.RefusalKey(live.Refusal), spec, 0, live.Measure);
@@ -75,6 +86,8 @@ namespace SkiResortMod.Systems
                 ("MAXDEG", DisplayText.Angle(TerrainParkRules.PipeBendDeg)),
                 ("D", DisplayText.Length(math.ceil(m.UnevenM * 10f) / 10f)),
                 ("MAXD", DisplayText.Length(TerrainParkRules.PipeEvenM)),
+                ("DEPTH", DisplayText.Length(math.ceil(m.DepthM * 10f) / 10f)),
+                ("MAXDEPTH", DisplayText.Length(PipeEarthworks.EarthMaxM)),
                 ("MONEY", new LocalizedNumber<int>(money, "money")),
                 ("W", DisplayText.Length(math.ceil(spec.MinTrailWidthM * 10f) / 10f)),   // rounded up (10.23 m reads 10.3 m, not 10.2)
                 ("MIN", DisplayText.Percent((int)spec.GradeMinPct)),

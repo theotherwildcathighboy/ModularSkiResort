@@ -4,7 +4,7 @@
 //   * Park on / off: the flag (groomed only). Off keeps the layout DORMANT: the buffer and its money stay, nothing stands or
 //     bills (TerrainParkRules.Stands needs the flag), On brings it back. Going natural does the same (TrailSystem.Edit.cs). Only Clear (the
 //     hub's Remove all) refunds every feature and empties the buffer; it keeps the flag.
-//   * Place: TerrainParkRules.Check (refusal = a REFUSE_PARK_* notice), the price, one element. Remove: the element's m_Paid back.
+//   * Place: TerrainParkRules.Check (refusal = a REFUSE_PARK_* notice), the price, one element (a pipe shapes its bed: PipeEarth.cs). Remove: m_Paid back.
 //   * Auto line: TerrainParkRules.AutoLine on the trail's band (the ring rater), the sum of the prices, one undo step.
 //   * MONEY: every feature's m_Paid is summed into SkiTrail.m_Paid too, so the trail's refund, the tool's hover refund, a delete and the
 //     QuickRuns / conversion undo stay right with no change. A geometry edit charges its fee delta on the geometry share only
@@ -39,6 +39,8 @@ namespace SkiResortMod.Systems
             public Func<float2, float> Height;
             public List<float2> Stations;
             public List<float4> Lines;
+            /// <summary>How a halfpipe's ground is judged (Earthworks when the heightmap can be written).</summary>
+            public PipeMode PipeMode;
         }
 
         private readonly List<float2> m_ParkTops = new List<float2>(), m_ParkBottoms = new List<float2>();
@@ -105,6 +107,7 @@ namespace SkiResortMod.Systems
                 Height = HeightFunc(),
                 Stations = new List<float2>(),
                 Lines = new List<float4>(),
+                PipeMode = PipeModeNow(),
             };
             c.Items = TerrainParkRules.Items(shape, c.Saved);
             LiftStations(m_ParkTops, m_ParkBottoms);
@@ -125,7 +128,7 @@ namespace SkiResortMod.Systems
             m = default;
             return c == null ? ParkRefusal.OffTrail
                              : TerrainParkRules.Check(c.Shape, c.Arc, c.Value.m_Kind, c.Value.m_Flags, c.Height, c.Items, skip, cand, c.Stations, c.Lines,
-                                 false, out m);
+                                 false, c.PipeMode, out m);
         }
 
         /// <summary>The Auto line the trail would get now (the tool's preview equals the result: same inputs).</summary>
@@ -218,9 +221,18 @@ namespace SkiResortMod.Systems
                         return;
                     }
                     cand.Paid = spec.Price;
-                    if (!TryPay(spec.Price, out long money))
+                    // a halfpipe shapes its bed first (refusals are sent there); the earth cost is spent, never in m_Paid or the undo's Charged
+                    int earth = 0;
+                    if (cand.Kind == TerrainParkRules.KindPipe && c.PipeMode == PipeMode.Earthworks)
                     {
-                        Refuse("REFUSE_MONEY", spec.Price, $"[{what}] {SkiLog.Ent(e)} {spec.Key}: costs {spec.Price}, the city has {money}", r.Source);
+                        earth = BuyPipeEarth(c, cand, spec.Price, what, r.Source);
+                        if (earth < 0)
+                            return;
+                    }
+                    if (!TryPay(spec.Price + earth, out long money))
+                    {
+                        Refuse("REFUSE_MONEY", spec.Price + earth, $"[{what}] {SkiLog.Ent(e)} {spec.Key}: costs {spec.Price} + earthworks {earth}, the city has {money}" +
+                            (earth > 0 ? " (the bed is already shaped: the ground stays)" : ""), r.Source);
                         return;
                     }
                     Snapshot snap = Take(e);
@@ -228,8 +240,8 @@ namespace SkiResortMod.Systems
                     WriteFeatures(e, list);
                     EntityManager.SetComponentData(e, t.WithPaid(t.m_Paid + spec.Price).WithFlags(TrailRules.FlagPark, TrailRules.FlagPark));
                     ParkStep(what, e, snap, spec.Price, 0, "PARK_PLACED",
-                        $"{spec.Key} at {cand.AtM:F0} m{(cand.LateralM != 0f ? $" ({cand.LateralM:+0;-0} m, by hand)" : "")}, paid {spec.Price}, " +
-                        $"{list.Count} feature(s) ({r.Source})");
+                        $"{spec.Key} at {cand.AtM:F0} m{(cand.LateralM != 0f ? $" ({cand.LateralM:+0;-0} m, by hand)" : "")}, paid {spec.Price}" +
+                        (earth > 0 ? $" + earthworks {earth} (spent)" : "") + $", {list.Count} feature(s) ({r.Source})", earth);
                     return;
                 }
                 case ParkAction.Remove:
@@ -283,13 +295,15 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private void ParkStep(string what, Entity e, Snapshot snap, int charge, int refund, string notice, string line)
+        /// <summary>One park undo step. <paramref name="spent"/>: money taken that the undo does not give back (a pipe's earthworks: the
+        /// ground stays); the notice names it with the charge.</summary>
+        private void ParkStep(string what, Entity e, Snapshot snap, int charge, int refund, string notice, string line, int spent = 0)
         {
             var step = new UndoStep { What = what, Charged = TrailRules.ChargedForCost(charge) + TrailRules.ChargedForRefund(refund) };
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
             PushUndo(step);
             Version++;
-            Notice(notice, charge > 0 ? charge : refund);
+            Notice(notice, charge > 0 ? charge + spent : refund);
             Mod.Log.Info($"{Tag} [{what}] {SkiLog.Ent(e)}: {line}");
         }
 

@@ -201,6 +201,7 @@ namespace SkiResortMod.Systems
             m_PlannedOut.Clear();   // a planner build never spans a load
             ForgetMajorRoads();      // The road cache is the city's (TrailSystem.Roads.cs)
             m_Undo.Clear();   // undo never crosses a load
+            PipeEarthOnLoad();      // pending beds never cross a load; the heightmap gate logs again (TrailSystem.PipeEarth.cs)
             m_Cache.Clear();
             m_CacheVersion = -1;
             m_CensusDone = false;

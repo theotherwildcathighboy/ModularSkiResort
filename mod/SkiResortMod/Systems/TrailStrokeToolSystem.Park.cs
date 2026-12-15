@@ -22,6 +22,7 @@ namespace SkiResortMod.Systems
             public ParkItem Cand;
             public ParkRefusal Refusal;
             public ParkMeasure Measure;      // what the check measured (the readout's numbers, ParkLog)
+            public TrailSystem.PipeEarthPlan Earth;   // a halfpipe's planned bed (TrailStrokeToolSystem.PipeEarth.cs), null for none
             public int Price;
             public bool CanPay, HasCursor;
             public float2[] Box;
@@ -144,6 +145,7 @@ namespace SkiResortMod.Systems
                     }
                 }
             }
+            ParkEarthHover(c, live, spec);
             ParkCurrent = live;
             ParkLogHover(c, live, spec);
 
@@ -203,6 +205,7 @@ namespace SkiResortMod.Systems
             }
             if (live == null || !live.HasCursor || live.Box == null || live.HoverFeature >= 0)
                 return;
+            DrawParkEarth(buffer, ref hd, live);
             bool ok = live.Refusal == ParkRefusal.None && live.CanPay;
             DrawBox(buffer, ref hd, live.Box, ok ? new UnityEngine.Color(0.3f, 0.95f, 0.4f, 0.95f) : new UnityEngine.Color(1f, 0.3f, 0.25f, 0.95f), 1.4f);
         }

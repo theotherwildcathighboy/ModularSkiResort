@@ -150,7 +150,7 @@ Notes...
 - Any groomed trail can be a terrain park. Turn it on in the trail's hub rows.
 - Build kickers in three sizes, straight and kinked rails, boxes and a halfpipe. Edit features opens the trail tool on that trail: click to build, right click to remove.
 - Auto line fills the trail with features that fit its slope and difficulty.
-- Each feature needs its own slope and enough trail width, and the tooltip says why one does not fit.
+- Each feature needs its own slope and enough trail width. When one does not fit, the tooltip says what it measured and the limit.
 - Features stand while the trail is open. A halfpipe also needs snow guns on its trail and deep snow. Lit halfpipes get floodlights along both walls.
 - Features follow their trail through edits. A feature that no longer fits is removed and refunded.
 - Turning a terrain park off keeps its features for later, unbuilt and unbilled. Remove all refunds them.
@@ -158,7 +158,7 @@ Notes...
 - The trail map marks each terrain park with an orange badge.
 - A terrain park has an entrance gate at its first feature.
 - A halfpipe has tall flags at its corners.
-- A halfpipe fits a gently curving trail. It still needs snow guns on its trail, even ground across and no kink.
+- A halfpipe fits a gently curving trail and needs snow guns on its trail. It shapes its own bed into the slope, and the earthworks are added to its price. The ground stays shaped when the halfpipe goes.
 - Kickers, rails, boxes and the halfpipe clear the trees where they stand. The trees stay cleared when the features go.
 
 **Bowls:**

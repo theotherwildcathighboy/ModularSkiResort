@@ -309,6 +309,8 @@ namespace SkiResortMod.Systems
                     height = height ?? m_Trails.HeightFunc();
                     if (height == null)
                         continue;   // no terrain yet: the next pass
+                    if (m_Trails.BedWaits(e.Entity, height))
+                        continue;   // a halfpipe bed we just wrote is not in the CPU heights yet: stand on it, not on the old ground
                     if (st == null)
                         m_Standing[e.Entity] = st = new Standing();
                     Restand(e, flags, st, items, key, lit, height, drift);

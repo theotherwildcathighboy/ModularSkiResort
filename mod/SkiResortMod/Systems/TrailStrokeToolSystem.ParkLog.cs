@@ -1,8 +1,7 @@
 // The park mode's refusal log: silence must be impossible, and a hover must not spam. A hover refusal logs one line per
 // TerrainParkRules.RefusalLogKey (the trail, the pick, the rule, the takeoff and the lateral offset rounded to RefusalLogStepM); a click
-// refusal always logs. Each line carries what the rule measured (ParkMeasure) and the limit, so a playtest log says why a feature did
-// not fit (the 2026-12-15 halfpipe refusals were silent). The keys of a park session are forgotten when the target changes, and at
-// RefusalLogCap keys (one line says so).
+// refusal always logs. Each line carries what the rule measured (ParkMeasure) and the limit, so a test log says why a feature did
+// not fit. The keys of a park session are forgotten when the target changes, and at RefusalLogCap keys (one line says so).
 
 using System.Collections.Generic;
 using Unity.Entities;

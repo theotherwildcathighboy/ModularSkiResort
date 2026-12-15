@@ -72,6 +72,8 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`PanoramaSystem.Export.md`](PanoramaSystem.Export.md) -> PanoramaSystem.Export: why the picture export runs on its own threads, its memory design, Burst warm-up and the process-memory guard
 - [`parts.tsx.md`](parts.tsx.md) -> parts.tsx: engine facts of the cs2/ui and cs2/l10n bundle that the shared hub building blocks rely on
 - [`PatrolSweepRules.md`](PatrolSweepRules.md) -> PatrolSweepRules: the rules of the ski patrol sweep at closing
+- [`TrailSystem.PipeEarth.md`](TrailSystem.PipeEarth.md) -> PipeBedWriter: the halfpipe bed's one door to the heightmap (see TrailSystem.PipeEarth)
+- [`PipeEarthworks.md`](PipeEarthworks.md) -> PipeEarthworks: the halfpipe's bed plane, skirt falloff, cut/fill raster and earth cost (pure)
 - [`PlacedSignRules.md`](PlacedSignRules.md) -> PlacedSignRules: the hand-placed sign kinds, prefab names as save data, the disc color pick and the cost
 - [`PowerBridgeSystem.md`](PowerBridgeSystem.md) -> PowerBridgeSystem: why station stubs need a valve bootstrap to join the electricity graph
 - [`QuickRunsControls.tsx.md`](QuickRunsControls.tsx.md) -> QuickRunsControls.tsx: the Quick runs chip and the Runs view's rows while the tool is open
@@ -213,6 +215,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`TrailStrokeToolSystem.Lots.md`](TrailStrokeToolSystem.Lots.md) -> TrailStrokeToolSystem.Lots: which building lots the trail tool reads, when it reads them, and what a readout pays
 - [`TrailStrokeToolSystem.md`](TrailStrokeToolSystem.md) -> TrailStrokeToolSystem: what the trail tool does (draw, snap, handles, sections, width, delete, undo, readout, overlay)
 - [`TrailStrokeToolSystem.Pending.md`](TrailStrokeToolSystem.Pending.md) -> TrailStrokeToolSystem.Pending: the pending trail's edits, readout, Create/Cancel, close and look
+- [`TrailSystem.PipeEarth.md`](TrailSystem.PipeEarth.md) -> TrailSystem.PipeEarth: how a halfpipe shapes its bed (mode, guards, write, money, the stand's wait)
 - [`TrailSystem.Trees.md`](TrailSystem.Trees.md) -> TrailSystem.Trees: which callers fell trees for a trail, the search and filter, and the bulldozer end state
 - [`TrailTooltipSystem.md`](TrailTooltipSystem.md) -> TrailTooltipSystem: the trail tool tooltip's lines and how the readout is laid out and flipped
 - [`TrailTreeRules.md`](TrailTreeRules.md) -> TrailTreeRules: which trees a trail fells (trunks, crowns, glade members, edits on new ground only), with no fee and no undo

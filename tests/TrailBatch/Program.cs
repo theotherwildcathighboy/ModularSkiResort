@@ -90,6 +90,7 @@ namespace TrailBatch
             DeterminismTests();
             DerivedTests();   // T355b
             ParkTests();   // T355c
+            PipeEarthTests();
             ClosedTests();   // r29 objectactions: the Closed check's writer (Closed.cs)
             PendingTests();   // the trail tool's pending trail (Pending.cs)
             StrokeJoinTests();   // a trail drawn in several strokes joins into one; corridor-touch snaps (StrokeJoin.cs)
