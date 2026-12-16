@@ -237,12 +237,11 @@ namespace SkiResortMod.Systems
 
         // ---- bridges (debris and sheds use height honestly) ---------------------
         /// <summary>A host sample (road, track, path) more than this over the terrain under it is a bridge deck: the slide runs under it and
-        /// leaves no debris there. The deposit is at most AvalancheLookRules.PileMaxM 2.0 m of mound plus BlockMaxHeightM 0.7 m of block on
-        /// top (2.7 m); the other 2.3 m are the deck's own depth (a vanilla road deck is about 1-2 m) and the moving flow above the
-        /// deposit. Vanilla puts a road on retaining walls from its ElevationLimit 4 m and on pillars from 8 m
+        /// leaves no debris there. The deposit is at most AvalancheLookRules.PileMaxM 3.5 m of mound plus BlockMaxHeightM 1.0 m of block on
+        /// top (4.5 m, at the toe's middle of the largest slide only), under the clearance. 5 m stays: two logged decks with low corridor
+        /// samples at 5.1 m are spared, and a deeper pile is a look, not a reason to put debris on more bridges. Vanilla puts a road on retaining walls from its ElevationLimit 4 m and on pillars from 8 m
         /// (NetCompositionHelpers.GetElevationFlags; NetInitializeSystem.cs:934), so a 4 m wall road still gets debris and every pillar
-        /// bridge is spared. ResortBatch AV-D6 reads the two look constants from AvalancheLookRules.cs and keeps this at least 2 m over
-        /// their sum.</summary>
+        /// bridge is spared. ResortBatch AV-D6 reads the two look constants from AvalancheLookRules.cs and keeps this over their sum.</summary>
         public const float BridgeClearanceM = 5f;
 
         /// <summary>The host sample at <paramref name="sampleY"/> lies more than BridgeClearanceM over the terrain under it

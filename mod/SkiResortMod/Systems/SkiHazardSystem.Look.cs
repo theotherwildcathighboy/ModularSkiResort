@@ -51,7 +51,6 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, CourseMemo> m_Course = new Dictionary<Entity, CourseMemo>();
         private const float CourseStepM = 2f, CourseGradientM = 12f, CourseMarginM = 12f;
         private int m_ControlReleases, m_ControlWaits;
-        private const float ControlPathStepM = 20f;
         private const int TestMinRunM = 30;   // the test avalanche prefers a trail with at least this much runout
         private const uint SilentFrames = 600u * AvalancheCloudRules.FramesPerSecond;   // a release noted "long ago": its motion is over
 
@@ -219,7 +218,7 @@ namespace SkiResortMod.Systems
                          "skiers this load");
             try
             {
-                SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), ControlPath(trail, m, toM));
+                SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CoursePath(trail, SlideLook.Of(fromM, toM, AvalancheLookRules.SlideControlled)));
             }
             catch (Exception ex)
             {
@@ -306,33 +305,24 @@ namespace SkiResortMod.Systems
             int until = AvalancheRules.FrameAfter(s.UntilFrame, now) ? s.UntilFrame : AvalancheRules.FrameIn(now, 2.0);
             float fromM = m.DebrisFromCm / 100f, toM = ControlToM(trail, m);
             m_ControlLook[trail] = new ControlLook { FromM = fromM, ToM = toM, Frame = now, UntilFrame = until };
-            string cloud = SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), ControlPath(trail, m, toM)) ?? "no cloud system";
+            string cloud = SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CoursePath(trail, SlideLook.Of(fromM, toM, AvalancheLookRules.SlideControlled))) ?? "no cloud system";
             return string.Format(System.Globalization.CultureInfo.InvariantCulture, "released {0:F0}-{1:F0} m (forced); cloud: {2}", fromM, toM, cloud);
         }
 
-        /// <summary>The controlled release's cloud path in 3D: the terrain's FALL LINE from the release point (the spine at the start zone's
-        /// top) for the stretch's length (AvalancheCloudRules.FallLine). A real slide follows the steepest descent, not the trail. Falls back to
-        /// the spine when the terrain is flat there or the height data is down.</summary>
-        private float3[] ControlPath(Entity trail, in TrailMemo m, float toM)
+        /// <summary>The cloud's path in 3D on the slide's course (AvalancheSlabRules.CloudCourse): from the crown down the slide's center
+        /// line (Course: the fall line inside the walls) to the toe, every CloudStepM, at terrain height, kept while it runs downhill. The cloud
+        /// and the slide share one course, for a natural slide and a controlled release alike.</summary>
+        private float3[] CoursePath(Entity trail, SlideLook look)
         {
             TrailShape shape = m_Trails.ShapeOf(trail);
-            if (shape == null || shape.Count < 2)
+            if (shape == null || shape.Count < 2 || !look.Any)
                 return Array.Empty<float3>();
-            float[] arc = TrailRules.Arc(shape.Pos);
-            float fromM = m.DebrisFromCm / 100f;
-            float top = math.min(m.ZoneFromM, fromM);
-            float2 start = TrailRules.PointAt(shape.Pos, arc, top);
-            System.Func<float2, float> h = m_Trails.HeightFunc();
-            if (h != null)
-            {
-                float2[] fall = AvalancheCloudRules.FallLine(start, h, toM - top, AvalancheCloudRules.FallStepM);
-                if (fall.Length >= 2)
-                    return AvalancheCloudRules.Lift(fall, h);
-            }
-            float[] at = AvalancheCloudRules.ControlPathArcs(m.ZoneFromM, fromM, toM, ControlPathStepM);
-            var pts = new float2[at.Length];
-            for (int i = 0; i < at.Length; i++)
-                pts[i] = TrailRules.PointAt(shape.Pos, arc, at[i]);
+            Course(trail, ref look);
+            var f = new SpineFrame(shape);
+            float2[] course = AvalancheSlabRules.CloudCourse(look.CrownM, look.ToM, AvalancheSlabRules.CloudStepM, look.Center, look.CenterFromM, look.CenterStepM);
+            var pts = new float2[course.Length];
+            for (int i = 0; i < course.Length; i++)
+                pts[i] = f.Point(course[i].x, course[i].y);
             float[] y = m_Trails.HeightsAt(pts);
             int n = AvalancheCloudRules.KeepWhileDownhill(y, AvalancheCloudRules.ControlRiseToleranceM);
             var path = new float3[n];

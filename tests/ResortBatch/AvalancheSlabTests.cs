@@ -1,15 +1,8 @@
 // tests/ResortBatch/AvalancheSlabTests.cs - a slide reads as a slide (AvalancheSlabRules, pure) and its source gates.
-//   AV-L1  Proportions: the slab and track at most 50 m and a third of the slide's length wide (never under 16 m), the deposit 1.2 x that;
-//          so every slide from 63 m (the shortest natural one) to 600 m long is at least MinAspect (2.5) times longer than its widest part.
-//   AV-L2  The fault fixture (Steep Gullies): a 278 m wide trail, the controlled release 282-297 m (crown 250.5 m, 46.5 m
-//          long), the slab 0.86 of the room, on a spine 34 degrees off the fall line. The old shape fails the gate on both counts
-//          (aspect and direction); the r234 shape passes.
-//   AV-L3  The course: on a plane whose fall line runs 34 degrees off a straight spine, the center line runs down the fall line (within
-//          MaxFallAngleDeg) while the room allows, starts centered, never leaves the room; flat ground or a spine running uphill
-//          give no drift; a narrow trail keeps the slide on the spine.
-//   AV-L4  Source gates: Edge caps with AvalancheSlabRules and reads the center line, Distance reads the offset from the center line,
-//          both look branches of SkiHazardSystem.Look.cs take the course, the controlled release's end is ControlToM (no longer cut
-//          at the natural runout's end), and the controlled run is long enough for ControlLengthM crown to toe.
+//   AV-L1 proportions (every slide at least MinAspect times longer than wide); AV-L2 the Steep Gullies fault fixture (the old band
+//   fails on aspect and direction); AV-L3 the course runs down the fall line inside the room; AV-L4 source gates (Edge, Distance, both
+//   look branches, ControlToM, the controlled run's length); AV-L5 the cloud on the slide's course (fault fixture: a cloud on the spine
+//   ran 35-58 m beside the slide on Steep Gullies and fails the gate; source: every cloud request goes through CoursePath).
 
 using System;
 using System.IO;
@@ -31,6 +24,7 @@ namespace ResortBatch
             Fixture();
             Course();
             Sources();
+            Cloud();
         }
 
         private static void Check(bool ok, string id, string what) => s_Check(ok, id, what);
@@ -79,13 +73,13 @@ namespace ResortBatch
 
         private static void Fixture()
         {
-            // the old shape (before r234): crown 250.5 m, toe 297 m, slab half 0.86 x (139 m - 4.5 m), along the spine (34 degrees off)
+            // the old shape (the band): crown 250.5 m, toe 297 m, slab half 0.86 x (139 m - 4.5 m), along the spine (34 degrees off)
             float oldLen = 297f - 250.5f, oldWidest = 2f * 0.86f * (139f - 4.5f);
             bool oldReads = AvalancheSlabRules.ReadsAsSlide(oldLen, oldWidest, 34f);
             Check(!oldReads && oldLen < AvalancheSlabRules.MinAspect * oldWidest && 34f > AvalancheSlabRules.MaxFallAngleDeg, "AV-L2",
                 $"fault fixture: the old Steep Gullies band ({oldLen:F0} m long, {oldWidest:F0} m wide, 34 degrees off the fall line) fails the gate on its " +
                 "aspect and its direction");
-            // the r234 shape: crown 241 m, toe 392 m (110 m past the start zone), capped width, the course down the fall line
+            // the capped shape: crown 241 m, toe 392 m (110 m past the start zone), capped width, the course down the fall line
             float len = 392f - 241f, widest = 2f * AvalancheSlabRules.DepositHalfCap(len);
             const float step = 2f;
             int n = (int)(len / step) + 1;
@@ -165,6 +159,59 @@ namespace ResortBatch
             return n;
         }
 
+        private static void Cloud()
+        {
+            const string W = "AV-L5";
+            // Steep Gullies as logged: crown 241 m, toe 392 m; the course 48 m across at the crown, -34 m at the toe, on a straight spine
+            // down +z (offset +x), the terrain falling 0.6 m per m
+            const float crown = 241f, toe = 392f, from = 229f, step = 2f;
+            var center = new float[(int)((toe + 12f - from) / step) + 1];
+            for (int i = 0; i < center.Length; i++)
+            {
+                float s = from + i * step, t = math.saturate((s - crown) / (toe - crown));
+                center[i] = math.lerp(48f, -34f, t) + 6f * math.sin(t * 6.3f);
+            }
+            var course = new System.Collections.Generic.List<float2>();
+            for (float s = crown; s <= toe + 0.01f; s += 2f)
+                course.Add(new float2(AvalancheSlabRules.CenterAt(center, from, step, s), s));
+            course.Add(new float2(AvalancheSlabRules.CenterAt(center, from, step, toe), toe));
+            float2[] line = course.ToArray();
+            float2[] ao = AvalancheSlabRules.CloudCourse(crown, toe, AvalancheSlabRules.CloudStepM, center, from, step);
+            var path = new float2[ao.Length];
+            var spine = new float2[ao.Length];
+            var y = new float[ao.Length];
+            for (int i = 0; i < ao.Length; i++)
+            {
+                path[i] = new float2(ao[i].y, ao[i].x);
+                spine[i] = new float2(0f, ao[i].x);
+                y[i] = 800f - 0.6f * ao[i].x;
+            }
+            float worst = 0f;
+            foreach (float2 p in path)
+            {
+                float best = float.MaxValue;
+                foreach (float2 q in line)
+                    best = math.min(best, math.distance(p, q));
+                worst = math.max(worst, best);
+            }
+            Check(ao.Length >= 8 && ao[0].x == crown && ao[ao.Length - 1].x == toe && worst <= 1f &&
+                  AvalancheCloudRules.PathFollowsSpine(path, y, line, 10f, AvalancheCloudRules.ControlRiseToleranceM), W,
+                $"the cloud's {ao.Length} points run on the slide's course from the crown to the toe (at most {worst:F1} m off it; the gate is 10 m)");
+            Check(!AvalancheCloudRules.PathFollowsSpine(spine, y, line, 10f, AvalancheCloudRules.ControlRiseToleranceM), W,
+                "FAULT FIXTURE: a cloud on the spine (48 m beside the slide at the crown) must fail the gate");
+            Check(AvalancheSlabRules.CloudCourse(100f, 100f, 20f, null, 0f, 0f).Length == 0 && AvalancheSlabRules.CloudCourse(100f, 160f, 20f, null, 0f, 0f)[3].Equals(new float2(160f, 0f)) &&
+                  AvalancheSlabRules.CenterAt(center, from, step, 0f) == center[0] && AvalancheSlabRules.CenterAt(center, from, step, 9999f) == center[center.Length - 1], W,
+                "no slide gives no path; without a course the cloud runs on the spine; the course holds at its ends");
+            string hz = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Look.cs")));
+            string sl = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Slide.cs")));
+            int at = hz.IndexOf("private float3[] CoursePath(", StringComparison.Ordinal);
+            string body = at >= 0 ? hz.Substring(at, Math.Min(1400, hz.Length - at)) : "";
+            Check(body.Contains("Course(trail, ref look);") && body.Contains("AvalancheSlabRules.CloudCourse(") && !body.Contains("FallLine") &&
+                  Count(hz, "Request(trail, NameOf(trail), CoursePath(") == 2 && Count(sl, "Request(trail, NameOf(trail), CoursePath(") == 1 &&
+                  !hz.Contains("ControlPath(") && !sl.Contains("CloudPath("), W,
+                "source: every cloud request (natural, controlled, the test button) takes CoursePath, which reads the slide's course, not a fall line of its own");
+        }
+
         private static void Sources()
         {
             string look = Code(File.ReadAllText(Path.Combine(SystemsDir, "AvalancheLookRules.cs")));
@@ -174,9 +221,9 @@ namespace ResortBatch
             string distBody = dist >= 0 ? look.Substring(dist, Math.Min(500, look.Length - dist)) : "";
             Check(edgeBody.Contains("AvalancheSlabRules.HalfCap(k.LengthM)") && edgeBody.Contains("k.CenterAt(atM)") && distBody.Contains("offM - k.CenterAt(atM)"),
                 "AV-L4", "source: Edge caps the slide's width (AvalancheSlabRules) around its center line, Distance reads the offset from that line");
-            Check(Count(hz, "Course(trail, ref look);") == 2 && hz.Contains("AvalancheSlabRules.CenterLine(") &&
+            Check(Count(hz, "Course(trail, ref look);") == 3 && hz.Contains("AvalancheSlabRules.CenterLine(") &&
                   !hz.Contains("math.min(m.DebrisToCm / 100f, fromM + AvalancheLookRules.ControlRun") && Count(hz, "ControlToM(trail, m)") == 2, "AV-L4",
-                "source: both look branches (natural slide, controlled release) take the fall-line course; both controlled releases end at ControlToM");
+                "source: both look branches (natural slide, controlled release) and the cloud's path take the fall-line course; both controlled releases end at ControlToM");
             Match mn = Regex.Match(look, @"ControlRunMinM\s*=\s*([0-9.]+)f"), sz = Regex.Match(look, @"StartZoneM\s*=\s*([0-9.]+)f"),
                   sh = Regex.Match(look, @"StartZoneSpanShare\s*=\s*([0-9.]+)f");
             float run = mn.Success ? float.Parse(mn.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : 0f;

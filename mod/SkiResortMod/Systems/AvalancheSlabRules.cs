@@ -1,23 +1,9 @@
-// The slide's proportions and its course across the trail. Pure: System + Unity.Mathematics, linked into tests/ResortBatch (AV-L1..L4)
-// and tests/TrailBatch (through AvalancheLookRules).
-//
-// Why: the look (AvalancheLookRules) lays a slide in the trail's spine frame. A slab that takes a share of the trail's room is, on a wide
-// natural trail (Steep Gullies: 278 m wide), a band about 230 m wide and 47 m long across the slope, and a track along a spine that
-// traverses the slope. A slide reads as one only when it is long and narrow and runs down the fall line.
-//
-//   Width     the slab and track at most WidthMaxM wide and at most 1 / LengthPerWidth of the slide's length (crown to toe); the deposit
-//             fans to DepositFan of that. Real proportions: human-triggered slab avalanches, median width 50 m, median overall length
-//             150 m, "roughly three times the width" (Schweizer and Luetschg, ISSW 2000, N = 611; quartiles of the width 29-100 m). So the
-//             widest part is at most 0.4 of the length (MinAspect 2.5 with the fan).
-//   Length    a controlled release runs at least ControlLengthM crown to toe when the trail allows (the median overall length above;
-//             EAWS size 2 "medium": 50-200 m). AvalancheLookRules.ControlRun gives the runout past the start zone for it.
-//   Course    the slide keeps the trail's frame (the ribbon splits on the look's field, so the look must live in that frame), but its
-//             center line leaves the spine: at each arc it drifts across by the fall line's slope in the spine frame (across / along of
-//             the terrain's downhill direction), so in plan the center line runs down the fall line. It starts where the whole course
-//             is centered on the trail and stays inside the walls (where it would leave, it runs along the wall). CenterLine is that rule
-//             on samples; the hazard system feeds it terrain gradients (SkiHazardSystem.Look.cs).
-// Why not a frame turned to the terrain gradient: the ribbon, the curb and the pile all read the slide in arc / offset; a center line in
-// that frame changes one function's input (Distance and Edge read the offset from the center), a second frame would change all three.
+// The slide's proportions, its course across the trail and the cloud's path on that course. Pure: System + Unity.Mathematics,
+// linked into tests/ResortBatch (AV-L1..L5) and tests/TrailBatch (through AvalancheLookRules).
+// A slide reads as one only when it is long and narrow and runs down the fall line: every width is capped (at most 50 m and a third
+// of the length; Schweizer and Luetschg, ISSW 2000), the center line leaves the spine down the fall line inside the walls (CenterLine),
+// and the powder cloud runs on that center line (CloudCourse). The look stays in the trail's spine frame: Distance and Edge read the
+// offset from the center line. The why, the sources and the rejected designs: EngineNotes/AvalancheSlabRules.md.
 
 using Unity.Mathematics;
 
@@ -36,6 +22,7 @@ namespace SkiResortMod.Systems
         public const float MaxDrift = 1.2f;          // the center line drifts at most this many m across per m along (50 degrees off the spine)
         public const float DriftSmoothM = 10f;       // the fall line's slope is averaged over +-this along the spine (terrain noise)
         public const float WallInsetM = 4.5f;        // = TrailRibbonRules.DebrisSideMaxInsetM: the center keeps the slide this far off the walls
+        public const float CloudStepM = 20f;         // the cloud path's points along the slide's course
 
         /// <summary>The slab's and the track's half width cap (m) on a slide <paramref name="lengthM"/> long (crown to toe).</summary>
         public static float HalfCap(float lengthM) =>
@@ -113,6 +100,35 @@ namespace SkiResortMod.Systems
         {
             float r = math.max(0f, room);
             return math.clamp(c, -r, r);
+        }
+
+        /// <summary>The center line's offset at arc <paramref name="atM"/>: <paramref name="center"/> sampled every <paramref name="stepM"/>
+        /// from <paramref name="fromM"/>, linear between, held at its ends; 0 without one (the spine).</summary>
+        public static float CenterAt(float[] center, float fromM, float stepM, float atM)
+        {
+            if (center == null || center.Length == 0 || !(stepM > 0f))
+                return 0f;
+            if (center.Length == 1)
+                return center[0];
+            float x = math.clamp((atM - fromM) / stepM, 0f, center.Length - 1);
+            int i = math.min((int)x, center.Length - 2);
+            return math.lerp(center[i], center[i + 1], x - i);
+        }
+
+        /// <summary>The cloud's path on the slide's course as (arc, offset) pairs: the crown, every <paramref name="stepM"/>, the toe last,
+        /// each on the center line (CenterAt). Empty for no slide.</summary>
+        public static float2[] CloudCourse(float crownM, float toM, float stepM, float[] center, float fromM, float centerStepM)
+        {
+            if (!(toM > crownM) || !(stepM > 0f))
+                return new float2[0];
+            int n = (int)math.ceil((toM - crownM) / stepM) + 1;
+            var pts = new float2[n];
+            for (int i = 0; i < n; i++)
+            {
+                float s = i == n - 1 ? toM : crownM + i * stepM;
+                pts[i] = new float2(s, CenterAt(center, fromM, centerStepM, s));
+            }
+            return pts;
         }
 
         /// <summary>The center line's room at an arc: the half width less the inset and the slide's half (the deposit's, the widest).</summary>

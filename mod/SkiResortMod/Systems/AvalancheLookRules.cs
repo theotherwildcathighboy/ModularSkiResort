@@ -22,10 +22,10 @@
 //               stitch); the face's foot ends under the bed. The lip sits FaceInsetM inside the line, so the ribbon's split line
 //               (points every 1-2.5 m) is always under the wedge.
 //   The pile    (Pile) the debris itself, at most ReliefVertexCap vertices a slide. Two parts in one mesh:
-//               the base, a grid (BaseCellM) over the deposit: a mound (higher toward the middle and the toe, a rounded steep
-//               front, furrows along the flow, a rough top). Where it is a film (the ragged upper edge) its vertices drop to
-//               HideLiftM under the ground and the bed shows; no hole is cut, the depth test draws the edge.
-//               the blocks, real rounded lumps (0.35-1.5 m, most of them small: the cube of a roll; an irregular outline of 5-7
+//               the base, a grid (BaseCellM) over the deposit: a solid mound (PileTop, side levees, lobes, a rounded steep front,
+//               furrows) on PileGround, at least PileFloorM thick below the head: the bed never shows through it (TrailBatch TB-AL7).
+//               Only the ragged film above the head drops to HideLiftM under the ground; no hole is cut, the depth test draws the edge.
+//               the blocks, real rounded lumps (0.35-1.5 m x BlockScale on a deep pile, most of them small: the cube of a roll; an irregular outline of 5-7
 //               sides, three rings and a center, smooth normals, 16-22 vertices each; small blocks, nothing that
 //               reads as a crate): on the mound, denser and larger toward the toe and the middle, single ones at the
 //               ragged edge, and along the track's sides as remnants standing on the bed. A block stands on the ground's plane at
@@ -63,14 +63,7 @@ namespace SkiResortMod.Systems
         public float LengthM => math.max(0f, ToM - CrownM);
 
         /// <summary>The center line's offset from the spine at arc <paramref name="atM"/> (0 without one; held at its ends).</summary>
-        public float CenterAt(float atM)
-        {
-            if (Center == null || Center.Length == 0 || !(CenterStepM > 0f))
-                return 0f;
-            float x = math.clamp((atM - CenterFromM) / CenterStepM, 0f, Center.Length - 1);
-            int i = math.min((int)x, Center.Length - 2);
-            return i < 0 ? Center[0] : math.lerp(Center[i], Center[i + 1], x - i);
-        }
+        public float CenterAt(float atM) => AvalancheSlabRules.CenterAt(Center, CenterFromM, CenterStepM, atM);
 
         /// <summary>The slide of a saved debris span.</summary>
         public static SlideLook Of(float fromM, float toM, byte kind = AvalancheLookRules.SlideNatural)
@@ -160,6 +153,8 @@ namespace SkiResortMod.Systems
         public int[][] Tri;        // AvalancheLookRules.ReliefSlab / ReliefFace / ReliefBlocks
         public float CellM;        // the pile's cell (0 for the curb)
         public float TopM;         // the highest lift (the pile's rise and sink travel)
+        public int BaseVertices;   // the pile's base grid: its first vertices (0 for the curb)
+        public float GroundChordM; // the drape's chord (AvalancheLookRules.PileGround; 0: the plain terrain)
         public int Vertices => Xz == null ? 0 : Xz.Length;
         public int Triangles => Tri == null ? 0 : (Tri[0].Length + Tri[1].Length + Tri[2].Length) / 3;
     }
@@ -185,7 +180,7 @@ namespace SkiResortMod.Systems
         public const float BedLiftM = 0.07f;           // the scoured bed and track over the terrain
         public const float BedBlendM = 2f;             // the ribbon's lift turns from snow to bed over this across the line
         // ---- the curb
-        public const float RimMinM = 0.5f, RimMaxM = 1.0f, RimControlledM = 0.35f;   // the crown face's height by the slide's size
+        public const float RimMinM = 0.6f, RimMaxM = 1.2f, RimControlledM = 0.6f;   // the crown face's height by the slide's size (a thinner face read as a drawn line)
         public const float RimLowShare = 0.45f;        // the flank's height at the start zone's lower end, as a share of the crown's
         public const float RimTailMaxM = 40f, RimTailShare = 0.4f, RimTailMinM = 4f;    // the flanks run out over this much of the track
         public const float RimWidthM = 5.5f;           // the wedge behind the lip
@@ -194,21 +189,31 @@ namespace SkiResortMod.Systems
         public const float CurbStepM = 0.75f;          // samples along the line
         public const float WallKeepM = 0.6f;           // no relief vertex nearer to the trail's wall
         // ---- the pile
-        public const float PileMinM = 0.8f, PileMaxM = 2.0f, PileControlledM = 0.5f;   // the mound's height at the toe's middle by size
+        // the mound's height at the toe's middle by size: natural PileMinM..PileMaxM, a controlled release PileControlledM..MaxM.
+        // UNVERIFIED as a depth: the avalanche size tables give volumes, not depths (EAWS: medium about 1,000 m3, large about
+        // 10,000 m3). Over our deposit's plan (about 2,500 m2 for a 150 m slide) that is 0.4 m to 4 m mean; the toe's middle is the deepest.
+        public const float PileMinM = 1.5f, PileMaxM = 3.5f, PileControlledM = 1.0f, PileControlledMaxM = 2.0f;
         public const float PileHeadShare = 0.30f;      // the mound at the deposit's head, as a share of the toe's
-        public const float PileSideDrop = 0.7f;        // the mound falls this share toward the sides
-        public const float FrontMinM = 1.2f, FrontRun = 1.2f;   // the mound's front: its height is reached this far inside the line (m, and per m of height)
+        public const float PileSideDrop = 0.45f;       // the mound falls this share toward the sides ...
+        public const float LeveeShare = 0.32f, LeveeAt = 0.8f, LeveeWide = 0.13f;   // ... then rises again to a levee along each side (across 0..1)
+        public const float PileFloorM = 0.35f, FloorRunM = 1.2f;   // below the head the debris is never thinner (reached this far inside the line)
+        public const float LobeShare = 0.14f, LobeWaveM = 17f;   // the deposit's sides bulge in lobes (a share of the capped width)
+        public const float ToeLobeM = 4f, ToeLobeWaveM = 9f;     // the toe's lobes: up to this far back from the toe line
+        public const float FrontMinM = 1.2f, FrontRun = 1.0f;   // the mound's front: its height is reached this far inside the line (m, and per m of height)
+        public const float GroundChordM = 3f;          // PileGround: the ribbon's triangles span up to about this (RowStepM rows, the diagonal)
         public const float FurrowShare = 0.2f, FurrowMinM = 5.5f, FurrowMaxM = 8f;
         public const float BlockLatticeM = 1.15f;       // one block per lattice cell at most
         public const float BlockDensity = 0.9f;       // the share of cells with a block where the debris is dense
-        public const float BlockMinM = 0.35f, BlockMaxM = 1.5f, BlockMaxHeightM = 0.7f;   // a block's long side; most are small (the cube of a roll: owner pick "more, smaller blocks")
+        public const float BlockMinM = 0.35f, BlockMaxM = 1.5f, BlockHeightM = 0.7f;   // a block's long side; most are small (the cube of a roll: owner pick "more, smaller blocks")
+        public const float BlockScaleRefM = 1.5f, BlockScaleMax = 1.4f;   // a deeper pile has larger blocks: x pile / BlockScaleRefM, 1 to BlockScaleMax
+        public const float BlockMaxHeightM = 1.0f;     // no block is taller over its base (HazardWorldRules.BridgeClearanceM reads it)
         public const float BlockEdgeM = 0.5f;          // no block's center nearer to the slide's line
         public const float BlockLodM = 0.8f;           // LOD 1 keeps the blocks from this size
         public const float BlockSinkM = 0.35f;         // a block's foot under the mound's surface
         public const int BlockSidesMin = 5, BlockSidesMax = 7;   // an irregular outline, never a square
         public const int BlockVertices = 19;           // three rings and a center at 6 sides (the cap's estimate; BlockVerticesMax is the bound)
         public const int BlockVerticesMax = 3 * BlockSidesMax + 1;
-        public const float ControlledBlockShare = 0.6f;
+        public const float ControlledBlockShare = 0.75f;
         public const int LeveeLanes = 4;
         public const float DenseM = 3.5f;              // full debris cover from this far inside the line
         public const float RaggedMaxM = 14f;           // the debris thins out this far above the deposit's head
@@ -242,6 +247,13 @@ namespace SkiResortMod.Systems
         public static float StartZone(float spanM) => StartZoneM + StartZoneSpanShare * math.max(0f, spanM);
 
         public static float Size(in SlideLook k) => math.saturate((k.ToM - k.CrownM - 60f) / 240f);
+
+        /// <summary>The mound's height at the toe's middle (m): PileMinM..PileMaxM by size, a controlled release PileControlledM..MaxM.</summary>
+        public static float PileTop(in SlideLook k) =>
+            k.Kind == SlideControlled ? math.lerp(PileControlledM, PileControlledMaxM, Size(k)) : math.lerp(PileMinM, PileMaxM, Size(k));
+
+        /// <summary>The blocks' size factor on a pile <paramref name="pileTopM"/> high: 1 up to BlockScaleRefM, at most BlockScaleMax.</summary>
+        public static float BlockScale(float pileTopM) => math.clamp(pileTopM / BlockScaleRefM, 1f, BlockScaleMax);
 
         private static float Smooth(float t) => t * t * (3f - 2f * t);
 
@@ -303,7 +315,9 @@ namespace SkiResortMod.Systems
             float ds = TrailRibbonRules.DebrisSide(atM, side, seed, halfM), dsMax = TrailRibbonRules.DebrisSideMaxInsetM * TrailRibbonRules.DebrisSideScale(halfM);
             float cap = AvalancheSlabRules.HalfCap(k.LengthM) * math.lerp(1f, AvalancheSlabRules.DepositFan, toDeposit) *
                         (1f - AvalancheSlabRules.CapWobble * math.saturate(ds / math.max(0.01f, dsMax)));
-            return math.min(room * math.min(1f, share), cap);
+            // the deposit's sides in lobes: the cap pulls in by up to LobeShare between them (never out: the caps hold)
+            float lobe = 1f - LobeShare * toDeposit * TrailRibbonRules.Noise1(atM / LobeWaveM + (side == 0 ? 3.1f : 7.9f), seed ^ 0x10BEu);
+            return math.min(room * math.min(1f, share), cap * lobe);
         }
 
         /// <summary>The half width (m) the slide's shares are read against: the trail's, or less on a wide trail (the slab's cap over
@@ -326,7 +340,9 @@ namespace SkiResortMod.Systems
         {
             TrailRibbonRules.DebrisSpan(offM - k.CenterAt(k.ToM), SlideHalf(halfM, k, AvalancheSlabRules.DepositFan), new float2(k.FromM, k.ToM), seed,
                 out _, out float to);
-            return to;
+            // the toe's lobes: stretches of the front lie back from the line by up to ToeLobeM (never past it)
+            float lobe = math.min(ToeLobeM, 0.1f * math.max(0f, k.ToM - k.HeadM));
+            return to - lobe * TrailRibbonRules.Noise1(offM / ToeLobeWaveM + 5.3f, seed ^ 0x70E1u);
         }
 
         /// <summary>The slide's field at (arc, offset): m inside the slid area (negative outside). Its zero is the line the ribbon
@@ -651,7 +667,10 @@ namespace SkiResortMod.Systems
             float toe = ToeAt(o, half, w, seed);
             float tToe = math.saturate((s - w.HeadM) / math.max(1f, toe - w.HeadM));
             float xn = math.abs(2f * (o - w.CenterAt(s) + eL) / math.max(1f, eL + eR) - 1f);   // across the slide (its center line)
-            float mound = (PileHeadShare + (1f - PileHeadShare) * Smooth(tToe)) * (1f - PileSideDrop * math.pow(math.saturate(xn), 2.2f));
+            xn = math.saturate(xn);
+            float levee = (xn - LeveeAt) / LeveeWide;
+            float across = 1f - PileSideDrop * xn * xn + LeveeShare * math.exp(-levee * levee);   // a dip inside each levee
+            float mound = (PileHeadShare + (1f - PileHeadShare) * Smooth(tToe)) * across;
             float full = pileTop * mound * up;
             float x = math.saturate(d / math.max(FrontMinM, FrontRun * full));
             float front = 1f - (1f - x) * (1f - x);   // steep at the line, rounding over to the top
@@ -663,7 +682,9 @@ namespace SkiResortMod.Systems
                           0.24f * (TrailRibbonRules.ValueNoise(s / 1.3f, o / 1.3f, seed ^ 0xC08u) - 0.5f);
             grow = mound * front * up;
             cover = math.saturate(d / DenseM + 0.5f * Smooth(tToe)) * up;   // the toe is blocky right up to its front
-            return math.max(0f, full * front * furrow + rough * math.saturate(full * front / 0.4f));
+            // the floor: below the deposit's head the debris never thins to a film (the ragged film above the head lets the bed show)
+            float floor = PileFloorM * Smooth(math.saturate(d / FloorRunM)) * up * up;
+            return math.max(floor, full * front * furrow + rough * math.saturate(full * front / 0.4f));
         }
 
         /// <summary>The sides of block <paramref name="id"/>'s outline (BlockSidesMin..Max); it has 3 x sides + 1 vertices.</summary>
@@ -689,7 +710,8 @@ namespace SkiResortMod.Systems
             SlideLook w = Whole(k);
             bool small = k.Kind == SlideControlled;
             float scale = small ? ControlledBlockShare : 1f;
-            float pileTop = small ? PileControlledM : math.lerp(PileMinM, PileMaxM, Size(k));
+            float pileTop = PileTop(k);
+            float bs = BlockScale(pileTop);   // a deeper pile has larger blocks
             float2 shift = new float2(TrailRibbonRules.Hash01(seed, 0xB10Cu, 1u), TrailRibbonRules.Hash01(seed, 0xB10Cu, 2u));
             float furrowM = math.lerp(FurrowMinM, FurrowMaxM, TrailRibbonRules.Hash01(seed, 0xF0u, 3u));
             float sTop = k.HeadM - math.clamp(0.5f * (k.HeadM - k.FromM), 3f, RaggedMaxM);
@@ -726,6 +748,7 @@ namespace SkiResortMod.Systems
                 }
             }
             b.Grid(rows, cols, xz, lift, uv, ReliefBlocks);
+            int baseVertices = rows * cols;
             // ---- the blocks: one per lattice cell at most, on the deposit ...
             var spots = new List<BlockSpot>();
             float lat = BlockLatticeM * (small ? 0.8f : 1f);
@@ -746,10 +769,10 @@ namespace SkiResortMod.Systems
                     float cluster = 0.55f + 0.9f * TrailRibbonRules.ValueNoise(s / 9f, o / 9f, seed ^ 0xC1u);   // blocks bunch up
                     if (!(R(3u) < BlockDensity * (0.12f + 0.88f * cover) * cluster))
                         continue;
-                    float a = math.lerp(BlockMinM, BlockMaxM, R(4u) * R(4u) * R(4u)) * (0.6f + 0.4f * grow) * scale;
+                    float a = math.lerp(BlockMinM, BlockMaxM, R(4u) * R(4u) * R(4u)) * (0.55f + 0.45f * grow) * scale * bs;
                     spots.Add(new BlockSpot
                     {
-                        S = s, O = o, A = a, B = a * math.lerp(0.6f, 1f, R(5u)), H = math.clamp(a * math.lerp(0.6f, 1f, R(5u)) * math.lerp(0.4f, 0.62f, R(6u)), 0.12f, BlockMaxHeightM),   // by the short side: no standing stones
+                        S = s, O = o, A = a, B = a * math.lerp(0.6f, 1f, R(5u)), H = math.clamp(a * math.lerp(0.6f, 1f, R(5u)) * math.lerp(0.4f, 0.62f, R(6u)), 0.12f, BlockHeightM * bs),   // by the short side: no standing stones
                         Rot = 2f * math.PI * R(7u), Tx = 0.45f * (R(8u) - 0.5f), Ty = 0.45f * (R(9u) - 0.5f), BaseLift = BedLiftM + h, Id = id,
                     });
                 }
@@ -779,7 +802,7 @@ namespace SkiResortMod.Systems
                             float a = math.lerp(BlockMinM, 0.7f * BlockMaxM, R(4u) * R(4u) * R(4u)) * scale;
                             spots.Add(new BlockSpot
                             {
-                                S = s, O = o, A = a, B = a * math.lerp(0.6f, 1f, R(5u)), H = math.clamp(a * math.lerp(0.6f, 1f, R(5u)) * math.lerp(0.4f, 0.62f, R(6u)), 0.12f, BlockMaxHeightM),   // by the short side: no standing stones
+                                S = s, O = o, A = a, B = a * math.lerp(0.6f, 1f, R(5u)), H = math.clamp(a * math.lerp(0.6f, 1f, R(5u)) * math.lerp(0.4f, 0.62f, R(6u)), 0.12f, BlockHeightM),   // by the short side: no standing stones
                                 Rot = 2f * math.PI * R(7u), Tx = 0.45f * (R(8u) - 0.5f), Ty = 0.45f * (R(9u) - 0.5f), BaseLift = BedLiftM, Id = id,
                             });
                         }
@@ -802,12 +825,36 @@ namespace SkiResortMod.Systems
                     continue;
                 b.Block(f, q, shift);
             }
-            return b.Finish(cell);
+            ReliefPlan plan = b.Finish(cell);
+            plan.BaseVertices = baseVertices;
+            plan.GroundChordM = GroundChordM;
+            return plan;
         }
 
         /// <summary>The draped normal of a relief vertex: the terrain's slope (its world normal) plus the relief's own slope (Rel, the
         /// normal over flat ground). Exact for a vertical lift over the terrain's tangent plane.</summary>
         public static float3 DrapedNormal(float3 terrainNormal, float3 rel) => TrailRibbonRules.DrapedNormal(terrainNormal, rel);
+
+        /// <summary>The ground a pile vertex stands on at plan point <paramref name="a"/> (the drape's anchor height; ReliefPlan.GroundChordM).
+        /// The ribbon under the pile is a coarser mesh (RowStepM rows) with its own sag raise (TrailRibbonRules.SagNeed): over a hollow
+        /// its chord lies above the terrain, beside a bump its corners rose. So the pile stands on the terrain raised by the most of: the
+        /// chords over the point (a hollow) and the bump over each chord from the point (a raised corner), in four directions at half
+        /// and full <paramref name="chordM"/>, at most TrailRibbonRules.SagMaxM. A plane gives 0; chord 0 is the plain terrain.</summary>
+        public static float PileGround<T>(ref T terrain, float2 a, float chordM) where T : struct, TrailRibbonRules.ITerrainHeight
+        {
+            float h0 = terrain.Height(a);
+            if (!(chordM > 0f))
+                return h0;
+            float r = 0.5f * chordM, need = 0f;
+            for (int k = 0; k < 4; k++)
+            {
+                float2 e = k == 0 ? new float2(1f, 0f) : k == 1 ? new float2(0f, 1f) : k == 2 ? new float2(0.70710678f, 0.70710678f) : new float2(0.70710678f, -0.70710678f);
+                float hp = terrain.Height(a + e * r), hm = terrain.Height(a - e * r), hp2 = terrain.Height(a + e * chordM), hm2 = terrain.Height(a - e * chordM);
+                need = math.max(need, math.max(0.5f * (hp + hm), 0.5f * (hp2 + hm2)) - h0);
+                need = math.max(need, math.max(hp - 0.5f * (h0 + hp2), hm - 0.5f * (h0 + hm2)));
+            }
+            return h0 + math.min(need, TrailRibbonRules.SagMaxM) + TrailRibbonRules.SagClearanceM * math.saturate(need / 0.05f);
+        }
 
         /// <summary>The draped height of a relief vertex <paramref name="offset"/> (plan m) from its anchor: the terrain's height at the
         /// anchor, the terrain's plane there (its world normal; at most 3 m of rise per m), plus the vertex's lift. A vertex that is its

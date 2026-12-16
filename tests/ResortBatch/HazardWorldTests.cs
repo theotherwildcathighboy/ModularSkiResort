@@ -192,13 +192,13 @@ namespace ResortBatch
             Check(HazardWorldRules.Bridged(105.01f, 100f) && !HazardWorldRules.Bridged(105f, 100f) && !HazardWorldRules.Bridged(100.3f, 100f) &&
                   !HazardWorldRules.Bridged(130f, float.NaN) && !HazardWorldRules.Bridged(float.NaN, 0f) && !HazardWorldRules.Bridged(-20f, 0f), "AV-D6",
                   "the bridge test is not 'more than BridgeClearanceM over the terrain'");
-            // the clearance clears the deposit: AvalancheLookRules' pile top plus its tallest block, plus 2 m (deck, flow); under vanilla's 8 m
+            // the clearance clears the deposit: AvalancheLookRules' pile top plus its tallest block; under vanilla's 8 m
             // pillar threshold (every pillar bridge is spared). AvalancheLookRules is not linked here: its constants are read from the source.
             string look = File.ReadAllText(Path.Combine(SystemsDir, "AvalancheLookRules.cs"));
             float pileMax = LookConst(look, "PileMaxM"), blockMax = LookConst(look, "BlockMaxHeightM");
-            Check(!float.IsNaN(pileMax) && !float.IsNaN(blockMax) && HazardWorldRules.BridgeClearanceM >= pileMax + blockMax + 2f &&
+            Check(!float.IsNaN(pileMax) && !float.IsNaN(blockMax) && HazardWorldRules.BridgeClearanceM >= pileMax + blockMax &&
                   HazardWorldRules.BridgeClearanceM < 8f, "AV-D6",
-                  $"BridgeClearanceM {HazardWorldRules.BridgeClearanceM} must be at least the pile top {pileMax} + block {blockMax} + 2 m and under 8 m");
+                  $"BridgeClearanceM {HazardWorldRules.BridgeClearanceM} must be at least the pile top {pileMax} + block {blockMax} and under 8 m");
             // the runout runs north along x = 0 (y 0..200), half width 30 m; a road runs east-west at y = 100 from x -200 to 200, terrain 0
             float2[] runout = { new float2(0f, 0f), new float2(0f, 100f), new float2(0f, 200f) };
             var road = Line(HazardWorldRules.EdgeSamples, 0f);

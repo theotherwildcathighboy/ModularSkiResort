@@ -446,13 +446,13 @@ namespace SkiResortMod.Systems
             return changed;
         }
 
-        /// <summary>Asks SkiAvalancheCloudSystem for this slide's powder cloud along the slide path (the start zone, then the
-        /// runout). A look only: an error here is logged and the slide goes on.</summary>
+        /// <summary>Asks SkiAvalancheCloudSystem for this slide's powder cloud on the slide's own course (CoursePath: from the crown down
+        /// its center line to the toe). A look only: an error here is logged and the slide goes on.</summary>
         private void Cloud(Entity trail, in TrailMemo m)
         {
             try
             {
-                SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CloudPath(m));
+                SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CoursePath(trail, SlideLook.Of(m.DebrisFromCm / 100f, m.DebrisToCm / 100f)));
             }
             catch (Exception ex)
             {
@@ -462,36 +462,6 @@ namespace SkiResortMod.Systems
 
         /// <summary>The slide cloud path in 3D: the terrain's fall line from the release point (or the runout's start) for the slide's length;
         /// the old release-to-runout polyline when the fall line is flat. Empty when the trail has no runout.</summary>
-        private float3[] CloudPath(in TrailMemo m)
-        {
-            int n = (m.HasRelease ? 1 : 0) + (m.Runout?.Length ?? 0);
-            if (n == 0)
-                return Array.Empty<float3>();
-            var xz = new float2[n];
-            int k = 0;
-            if (m.HasRelease)
-                xz[k++] = m.Release;
-            if (m.Runout != null)
-                foreach (float2 p in m.Runout)
-                    xz[k++] = p;
-            // The cloud runs down the terrain's fall line from the release point for the slide's length, not along the trail.
-            System.Func<float2, float> h = m_Trails.HeightFunc();
-            if (h != null)
-            {
-                float len = 0f;
-                for (int i = 1; i < n; i++)
-                    len += math.distance(xz[i - 1], xz[i]);
-                float2[] fall = AvalancheCloudRules.FallLine(xz[0], h, len, AvalancheCloudRules.FallStepM);
-                if (fall.Length >= 2)
-                    return AvalancheCloudRules.Lift(fall, h);
-            }
-            float[] y = m_Trails.HeightsAt(xz);
-            var path = new float3[n];
-            for (int i = 0; i < n; i++)
-                path[i] = new float3(xz[i].x, y[i], xz[i].y);
-            return path;
-        }
-
         private void CloseLiftForDebris(Entity baseStation, int until, double hours, Entity trail)
         {
             if (!EntityManager.Exists(baseStation) || EntityManager.HasComponent<Deleted>(baseStation))

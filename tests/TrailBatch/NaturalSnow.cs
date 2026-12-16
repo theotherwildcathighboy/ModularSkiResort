@@ -15,8 +15,9 @@ namespace TrailBatch
 {
     internal static partial class Program
     {
-        /// <summary>The groomed plan hash before the natural looks (TB-NS1).</summary>
-        private const ulong NsGroomedHashBefore = 0x37C43644886322DFUL;
+        /// <summary>The groomed plan hash before the natural looks (TB-NS1). One of its plans holds debris: a change to the slide's
+        /// outline (AvalancheLookRules: the deposit's lobes) moves it.</summary>
+        private const ulong NsGroomedHashBefore = 0x213C9C61C0AF493EUL;
 
         private static void NaturalSnowTests()
         {
