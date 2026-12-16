@@ -460,8 +460,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The slide path in 3D: the start zone's top (when the trail has a steep section) and the runout polyline, at terrain
-        /// height. Empty when the trail has no runout.</summary>
+        /// <summary>The slide cloud path in 3D: the terrain's fall line from the release point (or the runout's start) for the slide's length;
+        /// the old release-to-runout polyline when the fall line is flat. Empty when the trail has no runout.</summary>
         private float3[] CloudPath(in TrailMemo m)
         {
             int n = (m.HasRelease ? 1 : 0) + (m.Runout?.Length ?? 0);
@@ -474,6 +474,17 @@ namespace SkiResortMod.Systems
             if (m.Runout != null)
                 foreach (float2 p in m.Runout)
                     xz[k++] = p;
+            // The cloud runs down the terrain's fall line from the release point for the slide's length, not along the trail.
+            System.Func<float2, float> h = m_Trails.HeightFunc();
+            if (h != null)
+            {
+                float len = 0f;
+                for (int i = 1; i < n; i++)
+                    len += math.distance(xz[i - 1], xz[i]);
+                float2[] fall = AvalancheCloudRules.FallLine(xz[0], h, len, AvalancheCloudRules.FallStepM);
+                if (fall.Length >= 2)
+                    return AvalancheCloudRules.Lift(fall, h);
+            }
             float[] y = m_Trails.HeightsAt(xz);
             var path = new float3[n];
             for (int i = 0; i < n; i++)

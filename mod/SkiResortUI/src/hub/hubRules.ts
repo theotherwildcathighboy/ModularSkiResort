@@ -2927,8 +2927,15 @@ export function todayLastRide(lifts: readonly LiftRow[], ids?: ReadonlySet<strin
  *  stopped, closed for another reason, unfinished, or no time known). `why` = LiftRiderCount.closedWhy of its base station. */
 export type LiftClock = { kind: "closes" | "lastRide" | "opens"; min: number } | null;
 
-export function liftClock(row: LiftRow, why: number, rodeToday: boolean): LiftClock {
-  if (!row || row.status !== LIFT_STATUS.Running) return null;
+export function liftClock(row: LiftRow, why: number, rodeToday: boolean, areaNight = false): LiftClock {
+  if (!row) return null;
+  // Closed for the night: a lift held by "no open trail" (status Closed; C# LiftClosedWhyOf ranks NoTrail over Night, so its why is NoTrail)
+  // reads the same clock as the tram that kept Running. `areaNight` = the area is outside its lift hours (never in the closed summer).
+  if (row.status === LIFT_STATUS.Closed && (why === LIFT_CLOSED_WHY.Night || (areaNight && why === LIFT_CLOSED_WHY.NoTrail))) {
+    if (!rodeToday) return { kind: "opens", min: LIFTS_OPEN_MIN };
+    return row.lastRideMin >= 0 ? { kind: "lastRide", min: row.lastRideMin } : null;
+  }
+  if (row.status !== LIFT_STATUS.Running) return null;
   if (why === LIFT_CLOSED_WHY.Night) {
     if (!rodeToday) return { kind: "opens", min: LIFTS_OPEN_MIN };
     return row.lastRideMin >= 0 ? { kind: "lastRide", min: row.lastRideMin } : null;

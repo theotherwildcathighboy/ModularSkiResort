@@ -241,16 +241,26 @@ namespace SkiResortMod.Systems
             return string.Format(System.Globalization.CultureInfo.InvariantCulture, "released {0:F0}-{1:F0} m (forced); cloud: {2}", fromM, toM, cloud);
         }
 
-        /// <summary>The controlled release's cloud path in 3D: ON the spine from the start zone's top (ZoneFromM) down to
-        /// <paramref name="toM"/>, at terrain height, cut before the first point that rises (AvalancheCloudRules.ControlPathArcs). It never
-        /// starts at an off-spine point.</summary>
+        /// <summary>The controlled release's cloud path in 3D: the terrain's FALL LINE from the release point (the spine at the start zone's
+        /// top) for the stretch's length (AvalancheCloudRules.FallLine). A real slide follows the steepest descent, not the trail. Falls back to
+        /// the spine when the terrain is flat there or the height data is down.</summary>
         private float3[] ControlPath(Entity trail, in TrailMemo m, float toM)
         {
             TrailShape shape = m_Trails.ShapeOf(trail);
             if (shape == null || shape.Count < 2)
                 return Array.Empty<float3>();
             float[] arc = TrailRules.Arc(shape.Pos);
-            float[] at = AvalancheCloudRules.ControlPathArcs(m.ZoneFromM, m.DebrisFromCm / 100f, toM, ControlPathStepM);
+            float fromM = m.DebrisFromCm / 100f;
+            float top = math.min(m.ZoneFromM, fromM);
+            float2 start = TrailRules.PointAt(shape.Pos, arc, top);
+            System.Func<float2, float> h = m_Trails.HeightFunc();
+            if (h != null)
+            {
+                float2[] fall = AvalancheCloudRules.FallLine(start, h, toM - top, AvalancheCloudRules.FallStepM);
+                if (fall.Length >= 2)
+                    return AvalancheCloudRules.Lift(fall, h);
+            }
+            float[] at = AvalancheCloudRules.ControlPathArcs(m.ZoneFromM, fromM, toM, ControlPathStepM);
             var pts = new float2[at.Length];
             for (int i = 0; i < at.Length; i++)
                 pts[i] = TrailRules.PointAt(shape.Pos, arc, at[i]);
