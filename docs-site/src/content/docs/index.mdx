@@ -1,6 +1,6 @@
 ---
 title: Welcome
-description: "Ski resorts: lifts that fit your terrain, trails on natural or machine-made snow, lodges, ski school and patrol, a resort planner, resort economics, and merging your own buildings."
+description: "Ski resorts: lifts and trails that fit your terrain, skiers on the snow, lodges, ski school and patrol, avalanches, a trail map, resort economics, and merging your own buildings into the resort."
 template: splash
 hero:
   title: Modular Ski Resort
@@ -19,20 +19,27 @@ import FeatureCard from '../../components/FeatureCard.astro'
 import Shot from '../../components/Shot.astro'
 import ShotCarousel from '../../components/ShotCarousel.astro'
 
-<Shot src="hero.jpg" label="Two detachable chairlift base stations and the Swanky Summit Lodge on a bench above the town, with the mountain range beyond." />
+<Shot src="skiers-above-sea.jpg" label="Skiers and a snowboarder on a groomed trail below a chairlift, the sea and the islands beyond." />
 
-Draw chairlifts, gondolas and an aerial tram up your mountain, draw trails down it, and natural or artificial snow will open the trails. Skiers line up at the lifts, ride the chairs and cabins, ski the trails and stop for lunch. They buy tickets and lessons, and the resort draws tourists to your city. No mods required, but Anarchy and Move It are highly recommended, along with Write Everywhere.
+Draw chairlifts, gondolas and an aerial tram up your mountain and trails down it. Your citizens and tourists line up, ride the chairs, ski or snowboard the trails you drew and stop for lunch on the lodge decks. They buy tickets and lessons, and the resort draws tourists to your city. No mods required, but Anarchy and Move It are highly recommended, along with Write Everywhere.
 
 ## Features
 
 <CardGrid>
+  <FeatureCard title="Skiers" icon="building-school" alt="Ski School icon">
+    Cims ski or snowboard down the trails that fit their ability, ride the lifts and take lessons at the Ski School.
+    Families ski together, and everyone eats lunch on the decks of your lodges.
+  </FeatureCard>
   <FeatureCard title="Lifts" icon="lift-detachable" alt="Detachable lift icon">
     Fixed-grip and detachable chairlifts, gondolas and an aerial tram. Chairs and cabins ride the rope.
     Tower height follows the terrain and the rope sags under the carriers.
   </FeatureCard>
-  <FeatureCard title="Trails" icon="run-groomed" alt="Groomed trail icon">
-    Draw a trail. Its slope sets the rating, in North American or European grading. Snow comes from the game's own simulation.
-    Where it is cold enough, snow guns build a 2 m base that keeps a trail open through a thaw.
+  <FeatureCard title="Trails and Parks" icon="run-groomed" alt="Groomed trail icon">
+    Drag a trail down the slope with a brush. Its slope sets the rating, in North American or European grading, and each trail keeps its own snow.
+    Add bowls and terrain parks with kickers, rails, boxes and a halfpipe.
+  </FeatureCard>
+  <FeatureCard title="Mountain Hazards" icon="run-natural" alt="Natural snow trail icon">
+    Avalanche danger, slides that bury trails and roads, snow sheds and storm stops on the lifts. The ski patrol sweeps the trails after closing.
   </FeatureCard>
   <FeatureCard title="Lodges, Ski School, Patrol" icon="lodge-grand" alt="Swanky Grand Lodge icon">
     Five lodges, a Ski School and two patrol buildings. The Welcome Sign starts the ski area.
@@ -40,19 +47,22 @@ Draw chairlifts, gondolas and an aerial tram up your mountain, draw trails down 
   </FeatureCard>
   <FeatureCard title="Hub" icon="glyph-history" alt="Hub History button glyph">
     One panel with views for the attraction score, trails, lifts, guests, finances and history, plus every building tool.
+    Today has a snow report, and the trail map saves your mountain as a picture or a poster.
   </FeatureCard>
 </CardGrid>
 
 ## In Pictures
 
 <ShotCarousel>
+  <Shot src="halfpipe-skier.jpg" label="A skier at the top of a terrain park halfpipe, a lake and the forest below." />
+  <Shot src="gondola-skier.jpg" label="A rider in a gondola cabin passes a tower, with the base area and the town below." />
+  <Shot src="trail-map.jpg" label="The trail map of Mt Corwen: a painted panorama with the trails, lifts and lodges, the mountain stats and the lift table." />
+  <Shot src="hub-today.jpg" label="The hub's Today page at a mountain station: lift rides, lessons, lunches, the avalanche danger and the snow report. Trail signs in front." />
   <Shot src="tram.jpg" label="The aerial tram: a cabin passes the tower, with the valley and the town below." />
-  <Shot src="night-groomer.jpg" label="Night at the base: a groomer works the lit trail above the Ski School." />
   <Shot src="wide-mountains.jpg" label="Groomers spread across the slopes below the peaks, with a lift station in front." />
   <Shot src="gondola-snow.jpg" label="Gondola cabins climb past a tower in falling snow, below a rocky peak." />
   <Shot src="ski-bus-train.jpg" label="A ski bus on the valley road at night, a train passing behind it." />
   <Shot src="top-station.jpg" label="A detachable chairlift top station from below, a chair coming up the line." />
-  <Shot src="overview.jpg" label="The piste map on the mountain: the trails by difficulty and the cat tracks, with the base village at the upper left." />
   <Shot src="welcome-sign.jpg" label="The Welcome Sign with the ski area's name. The name on the board needs Write Everywhere." />
   <Shot src="lift-line.jpg" label="From a top station down the lift line to the valley, the river and the town." />
   <Shot src="summer.jpg" label="Summer: the aerial tram keeps running as sightseeing, above the green valley and the town." />
@@ -94,7 +104,7 @@ Draw chairlifts, gondolas and an aerial tram up your mountain, draw trails down 
 
 *(Plans, not promises. The order can change.)*
 
-**In 1.1:**
+**New in 1.1:**
 
 - Skiers who line up, ride the lifts, ski the trails you draw and stop for lunch.
 - Trails drawn with a brush, bowls, terrain parks, trail signs and a trail map. Runs from a 1.0 save convert to trails ([Old Saves](/guides/migration/)).
@@ -108,11 +118,17 @@ Draw chairlifts, gondolas and an aerial tram up your mountain, draw trails down 
 - The hub, the resort economy and the Resort Planner.
 - The [Changelog](/changelog/) has the full list.
 
+**Next, in 1.2:**
+
+- Lit trails that stay open into the evening, and unlit trails that close at sunset.
+- A grooming shed, and groomers that wait until the trails close and keep clear of the park features.
+- Avalanches on the whole map, in sizes, with sheds that follow a road onto a bridge.
+- Chair numbers.
+
 **Later, with no dates:**
 
 - Summer activities, for example mountain biking and hiking trails.
 - More lift types, for example T-bars and eight-seat chairlifts.
-- Chair numbers.
 
 ## Next
 
