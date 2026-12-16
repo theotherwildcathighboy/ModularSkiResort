@@ -25,6 +25,7 @@ namespace TrailBatch
         {
             AvaZones();
             AvaPiles();
+            AvaSolid();
             AvaRules();
             AvaFrames();
             AvaTextureTests();
@@ -88,7 +89,8 @@ namespace TrailBatch
                 var b0 = AvaBlocks(p0).ToList();
                 var b1 = AvaBlocks(p1).ToList();
                 var at0 = new HashSet<float2>(b0.Select(b => b.anchor));
-                int small = b0.Count(b => b.size < 1.0f), sides = b0.Count(b => b.count == 16 || b.count == 19 || b.count == 22);
+                float bs = AvalancheLookRules.BlockScale(AvalancheLookRules.PileTop(k));   // a deeper pile has larger blocks
+                int small = b0.Count(b => b.size < bs), sides = b0.Count(b => b.count == 16 || b.count == 19 || b.count == 22);
                 float tallest = b0.Count > 0 ? b0.Max(b => b.top - b.foot) : 0f, widest = b0.Count > 0 ? b0.Max(b => b.size) : 0f;
                 int outside = 0;
                 for (int i = 0; i < p0.Vertices; i++)
@@ -98,15 +100,15 @@ namespace TrailBatch
                     if (math.abs(curb.Xz[i].x) > half + 1e-3f)
                         outside++;
                 Console.WriteLine($"INFO  TB-AL {name}: curb {curb.Vertices} vertices; pile LOD 0 {p0.Vertices} vertices / {p0.Triangles} triangles, {b0.Count} blocks " +
-                                  $"({small} under 1 m, widest {widest:F2} m, tallest {tallest:F2} m), LOD 1 {p1.Vertices} / {p1.Triangles}, {b1.Count} blocks; layout {ms:F1} ms");
+                                  $"({small} under {bs:F2} m, widest {widest:F2} m, tallest {tallest:F2} m), LOD 1 {p1.Vertices} / {p1.Triangles}, {b1.Count} blocks; layout {ms:F1} ms");
                 Check(p0.Vertices > 0 && p0.Vertices <= AvalancheLookRules.ReliefVertexCap && p1.Vertices <= AvalancheLookRules.ReliefVertexCap && p0.Vertices < 65000 &&
                       curb.Vertices > 0 && curb.Vertices <= AvalancheLookRules.ReliefVertexCap / 4, "TB-AL2",
                     $"{name}: no relief over the cap of {AvalancheLookRules.ReliefVertexCap} vertices a slide (pile {p0.Vertices}, LOD 1 {p1.Vertices}, curb {curb.Vertices})");
                 Check(p1.Vertices * 3 <= p0.Vertices && b1.Count < b0.Count && b1.All(b => at0.Contains(b.anchor)), "TB-AL2",
                     $"{name}: LOD 1 is at most a third of LOD 0 ({p1.Vertices} of {p0.Vertices} vertices) and each of its {b1.Count} blocks is a LOD 0 block");
-                Check(b0.Count > 20 && sides == b0.Count && small * 10 >= b0.Count * 7 && widest <= AvalancheLookRules.BlockMaxM * 1.3f + 0.01f, "TB-AL3",
-                    $"{name}: {b0.Count} blocks, each a lump of 5-7 sides ({sides} with 16, 19 or 22 vertices), most of them small ({small} under 1 m, want 70 %), " +
-                    $"none wider than {AvalancheLookRules.BlockMaxM * 1.3f:F2} m ({widest:F2})");
+                Check(b0.Count > 20 && sides == b0.Count && small * 10 >= b0.Count * 7 && widest <= AvalancheLookRules.BlockMaxM * 1.3f * bs + 0.01f, "TB-AL3",
+                    $"{name}: {b0.Count} blocks, each a lump of 5-7 sides ({sides} with 16, 19 or 22 vertices), most of them small ({small} under {bs:F2} m, want 70 %), " +
+                    $"none wider than {AvalancheLookRules.BlockMaxM * 1.3f * bs:F2} m ({widest:F2})");
                 Check(tallest <= AvalancheLookRules.BlockMaxHeightM * 1.35f + AvalancheLookRules.BlockSinkM + 0.01f && outside == 0, "TB-AL3",
                     $"{name}: no block stands over {AvalancheLookRules.BlockMaxHeightM * 1.35f:F2} m (its tilted top's high corner) above its base (tallest with its sunk foot {tallest:F2} m); " +
                     $"{outside} relief vertices outside the trail's walls");

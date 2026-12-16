@@ -39,9 +39,9 @@ half is `SkiHazardSystem.Tracks.cs` (FateOf). It uses the same samples, terrain 
 
 ## The clearance
 
-`BridgeClearanceM` is 5 m. The deposit's top is AvalancheLookRules.PileMaxM (2.0 m of mound) + BlockMaxHeightM (0.7 m of block).
-The other 2.3 m are the deck's own depth and the moving flow above the deposit. ResortBatch AV-D6 reads the two look constants
-from the source. It keeps the clearance at least 2 m over their sum and under 8 m (every pillar bridge is spared).
+`BridgeClearanceM` is 5 m. The deposit's top is AvalancheLookRules.PileMaxM (3.5 m of mound) + BlockMaxHeightM (1.0 m of block),
+only at the toe's middle of the largest slide. 5 m stays: two logged decks with low samples at 5.1 m are spared (r58). ResortBatch
+AV-D6 reads the two look constants from the source. It keeps the clearance over their sum and under 8 m (every pillar bridge is spared).
 
 ## Logs
 

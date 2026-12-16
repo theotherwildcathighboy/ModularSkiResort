@@ -35,7 +35,8 @@ namespace SkiResortMod.Systems
     public sealed partial class TrailRibbonSystem
     {
         /// <summary>The relief's drape: the terrain at each vertex's anchor (height and world normal), the vertex on that plane plus its
-        /// lift, its normal the terrain's slope plus the relief's own (TrailRibbonRules.DrapedHeight / DrapedNormal).</summary>
+        /// lift, its normal the terrain's slope plus the relief's own (TrailRibbonRules.DrapedHeight / DrapedNormal). The pile's anchor
+        /// height is AvalancheLookRules.PileGround (Chord: ReliefPlan.GroundChordM; 0 for the curb: the plain terrain).</summary>
         [BurstCompile]
         private struct ReliefDrapeJob : IJobParallelFor
         {
@@ -45,11 +46,17 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<float3> Rel;
             [WriteOnly] public NativeArray<float3> Pos;
             [WriteOnly] public NativeArray<float3> Normal;
+            public float Chord;
 
             public void Execute(int i)
             {
                 float2 a = Anchor[i], q = Xz[i];
                 float h = TerrainUtils.SampleHeight(ref Height, new float3(a.x, 0f, a.y), out float3 n);
+                if (Chord > 0f)
+                {
+                    var th = new TerrainHeight { Data = Height };
+                    h = AvalancheLookRules.PileGround(ref th, a, Chord);
+                }
                 float3 wn = TrailRibbonRules.WorldNormal(n, Height.scale);
                 Pos[i] = new float3(q.x, TrailRibbonRules.DrapedHeight(h, wn, q - a, Lift[i]), q.y);
                 Normal[i] = TrailRibbonRules.DrapedNormal(wn, Rel[i]);
@@ -235,7 +242,7 @@ namespace SkiResortMod.Systems
                 Tan = new NativeArray<float4>(n, Allocator.Persistent, NativeArrayOptions.UninitializedMemory),
                 Bounds = new NativeArray<float3>(2, Allocator.Persistent),
             };
-            JobHandle drape = new ReliefDrapeJob { Height = hd, Xz = m.Xz, Anchor = m.Anchor, Lift = m.Lift, Rel = m.Rel, Pos = m.Pos, Normal = m.Nrm }.Schedule(n, 256);
+            JobHandle drape = new ReliefDrapeJob { Height = hd, Xz = m.Xz, Anchor = m.Anchor, Lift = m.Lift, Rel = m.Rel, Pos = m.Pos, Normal = m.Nrm, Chord = plan.GroundChordM }.Schedule(n, 256);
             m.Job = new MeshFrameJob { Pos = m.Pos, Nrm = m.Nrm, Uv = m.Uv, Tri = m.Idx, S = m.TanS, T = m.TanT, Tan = m.Tan, Bounds = m.Bounds, Vertices = n }.Schedule(drape);
             readers = JobHandle.CombineDependencies(readers, m.Job);
             return m;

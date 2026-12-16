@@ -457,10 +457,10 @@ namespace TrailBatch
                 Console.WriteLine($"INFO  TB-R12h {name}: {debrisPts.Count} debris line points, sides {minIn:F2}-{maxIn:F2} m inside the walls, " +
                                   $"{debrisOnWall} outline segment(s) in debris, {straight} of {windows} 10 m windows of a side within 10 cm (times the narrow-trail scale) of a straight line");
                 float sc = TrailRibbonRules.DebrisSideScale(half);
-                // on a wide trail the deposit's width cap (AvalancheSlabRules, wobbling in by CapWobble) sets the sides, not the walls
+                // on a wide trail the deposit's width cap (AvalancheSlabRules, wobbling in by CapWobble, its lobes in by LobeShare) sets the sides
                 float capD = AvalancheSlabRules.DepositHalfCap(lk.LengthM);
                 float inLo = math.min(TrailRibbonRules.DebrisSideMinM * sc, half - capD), inHi = math.max(TrailRibbonRules.DebrisSideMaxInsetM * sc,
-                    half - (1f - AvalancheSlabRules.CapWobble) * capD);
+                    half - (1f - AvalancheSlabRules.CapWobble) * (1f - AvalancheLookRules.LobeShare) * capD);
                 Check(debrisPts.Count > 20 && nearWall == 0 && debrisOnWall == 0 && minIn >= inLo - 0.3f &&
                       maxIn <= inHi + 0.3f && longest <= 0.1f, "TB-R12h",
                     $"{name}: the debris stays off the walls (sides {minIn:F2}-{maxIn:F2} m in, no debris on the drawn outline) and a side is rarely straight " +
