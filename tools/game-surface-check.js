@@ -69,7 +69,9 @@ const FATAL = 100;
 
 // Every file that holds the tested game version. The lock's `version` line is the one place to change it (--write). These must follow.
 const VERSION_SITES = [
-  { file: "mod/SkiResortMod/Properties/PublishConfiguration.xml", re: /<GameVersion Value="([^"]*)"/, what: "the Paradox Mods GameVersion label" },
+  // wildcard: the site holds MAJOR.MINOR.* of the lock version. The in-game mods panel matches GameVersion as an anchored pattern against the
+// full version string (with the build id), so an exact value always shows "made for an older version of the game" (DECISIONS 1066).
+  { file: "mod/SkiResortMod/Properties/PublishConfiguration.xml", re: /<GameVersion Value="([^"]*)"/, what: "the Paradox Mods GameVersion label", wildcard: true },
   { file: "release/DESCRIPTION.md", re: /tested on ([0-9][0-9a-z.]*)\)/, what: "the listing's Requirements line" },
   { file: "docs-site/src/content/docs/index.mdx", re: /\*\*Game version:\*\* Cities: Skylines II ([0-9][0-9a-z.]*)/, what: "the docs site's front page" },
 ];
@@ -844,7 +846,10 @@ function checkVersionSites(version) {
     }
     const m = site.re.exec(fs.readFileSync(p, "utf8"));
     if (!m) fails.push(`DRIFT    ${site.file}: no tested-version string found (${site.what})`);
-    else if (m[1] !== version) fails.push(`DRIFT    ${site.file} says ${m[1]}, the lock says ${version} (${site.what})`);
+    else {
+      const want = site.wildcard ? version.split(".").slice(0, 2).join(".") + ".*" : version;
+      if (m[1] !== want) fails.push(`DRIFT    ${site.file} says ${m[1]}, the lock (${version}) wants ${want} (${site.what})`);
+    }
   }
   return fails;
 }

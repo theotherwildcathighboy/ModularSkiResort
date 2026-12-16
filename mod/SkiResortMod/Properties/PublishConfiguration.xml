@@ -78,8 +78,8 @@ Open the Ski Resort hub (button at the top left). Its Start card lists the steps
 	<ForumLink Value="https://forum.paradoxplaza.com/forum/threads/modular-ski-resort.1949673/" />
 	<!--Version of the mod. Semver MAJOR.MINOR.PATCH (RELEASE-CHECKLIST section 0); first public upload = 1.0.0-->
 	<ModVersion Value="1.1.0" />
-	<!--Recommended version of the base game. A label shown on the mod page, not a gate: the publisher only checks that it is not empty and no game code compares it. Exact patch string, as 13 live CS2 mods use (for example 1.6.4f1); the wildcard form MAJOR.MINOR.* (1.6.* is what the in-game asset publisher writes and what 770 of 1426 cached mods use) is the alternative. Bump after each CS2 patch is checked; a metadata Update fixes it without a new version-->
-	<GameVersion Value="1.7.0f1" />
+	<!--Recommended version of the base game, as MAJOR.MINOR.* (what the in-game asset publisher writes). The in-game Paradox Mods panel matches it as an anchored pattern against the game's full version string, which includes the build id: an exact patch string such as 1.7.0f1 never matches and shows "made for an older version of the game" to every player. Not a load gate. tools/game-surface-check.js keeps it on the lock's MAJOR.MINOR. Bump after each CS2 minor patch is checked; a metadata Update fixes it without a new version-->
+	<GameVersion Value="1.7.*" />
 	<!--Dependency for the mod, can be set multiple times-->
 	<Dependency Id="" />
 	<!--Required DLC, can be set multiple times. Supported values are "Landmark Buildings", "San Fransisco Set", "Beach Properties", "Urban Promenades", "Modern Architecture"-->
