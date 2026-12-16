@@ -165,6 +165,9 @@
     <!-- 1.1 T357: the avalanche powder cloud (AV-C1..AV-C8; pure: Unity.Mathematics). -->
     <Compile Include="HazardCloudTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheCloudRules.cs" Link="AvalancheCloudRules.cs" />
+    <!-- r234: a slide reads as a slide (AV-L1..AV-L4; pure: Unity.Mathematics). -->
+    <Compile Include="AvalancheSlabTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheSlabRules.cs" Link="AvalancheSlabRules.cs" />
     <!-- 1.0.3 R3-B: the destination pass and the pass sale window (pure: Unity.Mathematics + SkiMoneyRules). -->
     <Compile Include="PassRulesTests.cs" />
     <Compile Include="DistrictCoverTests.cs" />

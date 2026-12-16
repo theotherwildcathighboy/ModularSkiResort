@@ -38,6 +38,18 @@ namespace SkiResortMod.Systems
         }
 
         private readonly Dictionary<Entity, ControlLook> m_ControlLook = new Dictionary<Entity, ControlLook>();
+
+        // the slide's course across the trail (AvalancheSlabRules.CenterLine) per trail, for one span on one shape and terrain
+        private struct CourseMemo
+        {
+            public float FromM, ToM;
+            public int Version, TerrainKey;
+            public float[] Center;
+            public float CenterFromM;
+        }
+
+        private readonly Dictionary<Entity, CourseMemo> m_Course = new Dictionary<Entity, CourseMemo>();
+        private const float CourseStepM = 2f, CourseGradientM = 12f, CourseMarginM = 12f;
         private int m_ControlReleases, m_ControlWaits;
         private const float ControlPathStepM = 20f;
         private const int TestMinRunM = 30;   // the test avalanche prefers a trail with at least this much runout
@@ -46,6 +58,7 @@ namespace SkiResortMod.Systems
         private void ResetLook()
         {
             m_ControlLook.Clear();
+            m_Course.Clear();
             m_ControlReleases = m_ControlWaits = 0;
         }
 
@@ -71,6 +84,7 @@ namespace SkiResortMod.Systems
                 if (!look.Any)
                     return false;
                 look.Dirty = known && AvalancheLookRules.Dirty(float.MaxValue, m.Anchor);
+                Course(trail, ref look);
                 bool patrol = known && m.Gate != Entity.Null && m_GatePatrols.TryGetValue(m.Gate, out List<PatrolCoverageRules.Patrol> pl) && pl.Count > 0;
                 pile = AvalancheLookRules.Sink(HoursLeft(until, now), AvalancheLookRules.SinkHours(look.Kind, patrol));
                 if (m_SlideFrame.TryGetValue(trail, out uint released))
@@ -83,11 +97,66 @@ namespace SkiResortMod.Systems
                 if (!look.Any)
                     return false;
                 look.Dirty = known && AvalancheLookRules.Dirty(float.MaxValue, m.Anchor);
+                Course(trail, ref look);
                 pile = AvalancheLookRules.Sink(HoursLeft(c.UntilFrame, now), AvalancheLookRules.SinkHours(look.Kind, true));
                 Stage(ref look, ref pile, ref moving, c.Frame, now);
                 return true;
             }
             return false;
+        }
+
+        /// <summary>The slide's course down the fall line across the trail (AvalancheSlabRules.CenterLine on the terrain's downhill
+        /// direction in the spine frame, sampled every CourseStepM from above the crown to below the toe), remembered per span, shape and
+        /// terrain. Without height data the slide stays on the spine (and tries again at the next read).</summary>
+        private void Course(Entity trail, ref SlideLook look)
+        {
+            int version = m_Trails.Version, terrain = m_Trails.TerrainKey;
+            if (m_Course.TryGetValue(trail, out CourseMemo c) && c.FromM == look.FromM && c.ToM == look.ToM && c.Version == version && c.TerrainKey == terrain)
+            {
+                look.Center = c.Center;
+                look.CenterFromM = c.CenterFromM;
+                look.CenterStepM = c.Center != null ? CourseStepM : 0f;
+                return;
+            }
+            System.Func<float2, float> h = m_Trails.HeightFunc();
+            TrailShape shape = m_Trails.ShapeOf(trail);
+            if (h == null || shape == null || shape.Count < 2)
+                return;
+            var f = new SpineFrame(shape);
+            float from = math.max(0f, look.CrownM - CourseMarginM), to = math.min(f.LengthM, look.ToM + CourseMarginM);
+            int n = math.max(2, (int)math.ceil((to - from) / CourseStepM) + 1);
+            var along = new float[n];
+            var across = new float[n];
+            var room = new float[n];
+            float len = look.LengthM;
+            for (int i = 0; i < n; i++)
+            {
+                float s = from + i * CourseStepM;
+                float2 t = f.Tangent(s), p = f.Point(s, 0f), e1 = new float2(CourseGradientM, 0f), e2 = new float2(0f, CourseGradientM);
+                float2 down = -new float2(h(p + e1) - h(p - e1), h(p + e2) - h(p - e2)) / (2f * CourseGradientM);
+                along[i] = math.dot(down, t);
+                across[i] = math.dot(down, new float2(t.y, -t.x));
+                room[i] = AvalancheSlabRules.Room(f.Half(s), len);
+            }
+            float[] center = AvalancheSlabRules.CenterLine(along, across, room, CourseStepM);
+            m_Course[trail] = new CourseMemo { FromM = look.FromM, ToM = look.ToM, Version = version, TerrainKey = terrain, Center = center, CenterFromM = from };
+            look.Center = center;
+            look.CenterFromM = from;
+            look.CenterStepM = center != null ? CourseStepM : 0f;
+            if (center != null)
+                Mod.Log.Info(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "Hazard [look] \"{0}\": slide {1:F0}-{2:F0} m along the trail, {3:F0} m wide at most, its course across the trail {4:F0} m at the crown, " +
+                    "{5:F0} m at the toe (down the fall line; walls at +-{6:F0} m)", NameOf(trail), look.CrownM, look.ToM, 2f * AvalancheSlabRules.DepositHalfCap(len),
+                    look.CenterAt(look.CrownM), look.CenterAt(look.ToM), f.Half(look.ToM)));
+        }
+
+        /// <summary>The controlled release's end (m along the spine): ControlRun past the start zone, never past the trail's end.</summary>
+        private float ControlToM(Entity trail, in TrailMemo m)
+        {
+            float fromM = m.DebrisFromCm / 100f;
+            TrailShape shape = m_Trails.ShapeOf(trail);
+            float end = shape != null && shape.Count >= 2 ? TrailRules.Arc(shape.Pos)[shape.Count - 1] - 2f : m.DebrisToCm / 100f;
+            return math.min(math.max(end, m.DebrisToCm / 100f), fromM + AvalancheLookRules.ControlRun(m.H));
         }
 
         private static float HoursLeft(int untilFrame, uint now) => (float)((int)((uint)untilFrame - now) / AvalancheRules.FramesPerHour);
@@ -137,7 +206,7 @@ namespace SkiResortMod.Systems
                 m_ControlWaits++;   // never with people: the next pass tries again
                 return;
             }
-            float fromM = m.DebrisFromCm / 100f, toM = math.min(m.DebrisToCm / 100f, fromM + AvalancheLookRules.ControlRun(m.H));
+            float fromM = m.DebrisFromCm / 100f, toM = ControlToM(trail, m);   // past the natural runout's end when the trail goes on
             if (!(toM - fromM >= 6f))
                 return;
             bool silent = m_Passes == 0;   // the first pass of a load inside the window: the look comes back, no cloud
@@ -235,7 +304,7 @@ namespace SkiResortMod.Systems
             uint now = m_Simulation.frameIndex;
             HazardState s = EntityManager.TryGetComponent(trail, out SkiTrailHazard hz) ? hz.State : default;
             int until = AvalancheRules.FrameAfter(s.UntilFrame, now) ? s.UntilFrame : AvalancheRules.FrameIn(now, 2.0);
-            float fromM = m.DebrisFromCm / 100f, toM = math.min(m.DebrisToCm / 100f, fromM + AvalancheLookRules.ControlRun(m.H));
+            float fromM = m.DebrisFromCm / 100f, toM = ControlToM(trail, m);
             m_ControlLook[trail] = new ControlLook { FromM = fromM, ToM = toM, Frame = now, UntilFrame = until };
             string cloud = SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), ControlPath(trail, m, toM)) ?? "no cloud system";
             return string.Format(System.Globalization.CultureInfo.InvariantCulture, "released {0:F0}-{1:F0} m (forced); cloud: {2}", fromM, toM, cloud);

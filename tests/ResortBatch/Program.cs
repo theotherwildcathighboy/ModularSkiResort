@@ -102,6 +102,7 @@ namespace ResortBatch
             HazardStormTests.Run(Check);   // 1.1 T354e: storm holds (AV-W)
             HazardSlideTests.Run(Check);   // 1.1 T354b: avalanche slides, the storm normalization, the destroy order (AV-S)
             HazardCloudTests.Run(Check);   // 1.1 T357: the avalanche powder cloud (AV-C)
+            AvalancheSlabTests.Run(Check);   // a slide reads as a slide: proportions, the fall-line course (AV-L)
             HazardWorldTests.Run(Check);   // 1.1 r21/avaworld: daytime slides, injuries, road debris, cut off (AV-D)
             SnowShedTests.Run(Check);      // 1.1 r24/snowshed: the shed net (SH-1..SH-9)
             PlanSheetAreaTests.Run(Check);   // r37: the plan sheet shows on its own area (PS-1..3)

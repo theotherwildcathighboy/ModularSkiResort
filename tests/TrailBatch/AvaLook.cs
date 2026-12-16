@@ -164,9 +164,9 @@ namespace TrailBatch
             Check(!AvalancheLookRules.Dirty(1f, 1f) && !AvalancheLookRules.Dirty(float.MaxValue, 1f) && AvalancheLookRules.Dirty(0.1f, 1f) && AvalancheLookRules.Dirty(1f, 0.8f), "TB-AL4",
                 "the dirt accent only where it fits: thin snow on the slide, or trees in the start zone; never on deep snow in the open");
             SlideLook c = SlideLook.Of(60f, 60f + AvalancheLookRules.ControlRun(0.4), AvalancheLookRules.SlideControlled), n = SlideLook.Of(60f, 300f);
-            Check(AvalancheLookRules.ControlRun(0.0) == 15f && AvalancheLookRules.ControlRun(1.0) == 45f && AvalancheLookRules.ControlRun(7.0) == 45f &&
+            Check(AvalancheLookRules.ControlRun(0.0) == 110f && AvalancheLookRules.ControlRun(1.0) == 200f && AvalancheLookRules.ControlRun(7.0) == 200f &&
                   Near(AvalancheLookRules.RimHeight(c.CrownM, c), AvalancheLookRules.RimControlledM, 1e-5f), "TB-AL4",
-                "a controlled release runs 15-45 m past the start zone by the danger, with a 0.35 m crown");
+                "a controlled release runs 110-200 m past the start zone by the danger (r234: 150 m crown to toe at least), with a 0.35 m crown");
             float rim = AvalancheLookRules.RimHeight(n.CrownM, n), rimSmall = AvalancheLookRules.RimHeight(SlideLook.Of(60f, 80f).CrownM, SlideLook.Of(60f, 80f));
             Check(rim <= AvalancheLookRules.RimMaxM + 1e-5f && rim > rimSmall && rimSmall >= AvalancheLookRules.RimMinM - 1e-5f, "TB-AL4",
                 $"the crown step stays 0.5-1.0 m by the slide's size (owner pick: small {rimSmall:F2} m, large {rim:F2} m)");
