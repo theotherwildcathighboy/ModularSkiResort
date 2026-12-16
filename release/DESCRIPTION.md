@@ -6,13 +6,13 @@
 
 ---
 
-**Short description** (200 characters is the longest on any live listing, 24 sit exactly at 200, none above: an observed cap, not a documented one; ours is 178):
+**Short description** (200 characters is the longest on any live listing, 24 sit exactly at 200, none above: an observed cap, not a documented one; ours is 194):
 
-Ski resorts: lifts that fit your terrain, runs on natural or machine-made snow, lodges, ski school and patrol, a resort planner, resort economics, and merging your own buildings.
+Ski resorts: lifts and trails that fit your terrain, skiers on the snow, lodges, ski school and patrol, avalanches, a trail map, resort economics, and merging your own buildings into the resort.
 
 ---
 
-**Long description** (4741 characters as XML text since the 1.0.2 cleanup; the 40 most subscribed code mods in the local cache have a median of 3,800, quartiles 2,200 to 5,900; asset packs 500 to 1,000):
+**Long description** (4982 characters as XML text since 1.1.0; the 40 most subscribed code mods in the local cache have a median of 3,800, quartiles 2,200 to 5,900; asset packs 500 to 1,000):
 
 ---
 
@@ -20,32 +20,36 @@ Ski resorts: lifts that fit your terrain, runs on natural or machine-made snow, 
 
 **Build a ski resort in Cities: Skylines II.**
 
-Draw lifts up your mountain and runs down it. Natural or machine-made snow opens the runs. Guests ski (counted, not shown, yet), buy tickets and lessons, and the resort draws tourists to your city. No mods required, but Anarchy and Move It are highly recommended, along with Write Everywhere.
+Draw lifts up your mountain and trails down it. Your citizens and tourists line up, ride the chairs, ski the trails you drew and stop for lunch on the lodge decks. The resort draws tourists to your city. No mods required, but Anarchy and Move It are highly recommended, along with Write Everywhere.
 
 ## Highlights
-- **Four lifts, one tool.** Fixed-grip triple chairlift, detachable quad chairlift, gondola and aerial tram. The tool plans numbered towers over your terrain, and you can move them. Chairs and cabins ride the rope.
-- **Runs on real snow.** Groomed or natural, with floodlights. Snow guns build a 2 m base that keeps a run open through a thaw. Each run is rated from its hardest pitch, in North American or European grading. It opens at 3 ft (91 cm) of snow on 60 % of the run.
-- **Night on the mountain.** Floodlights come on at dusk, like the street lights. Groomers work the cat tracks from dusk to dawn.
-- **Resort Planner.** Outline a mountainside and get a plan of linked runs, cat tracks and lifts.
-- **Seasons.** Snow melts in spring, runs close, and chairlifts and gondolas stop. Lodges and the school close off-season. The aerial tram keeps running for summer sightseeing. Northern and Southern Hemisphere maps both work.
-- **Lodges, Ski School, Ski Patrol and a Ski Bus Depot.** Five lodges, a school, two patrol buildings, and a coach stop in town for a hill too far away.
-- **Merge your own buildings.** A landmark, signature or recreation building near the runs can join the resort as a lodge.
-- **One hub.** Attraction, runs, lifts, guests, finances and history, with every problem and its cause.
-- **A resort economy.** Tickets, season passes, lessons and lodge spend against running costs. Set the ticket and season pass prices with sliders in the hub. To raise ticket tolerance, build better lodges. The resort tourism bonus raises the whole city's Tourist Appeal, as an airport does.
+- **Let's finally go skiing!** Cims now ski or snowboard down the trails based on their abilities, ride the chairlifts, gondolas and trams, and take lessons at the ski school. Families ski together, and everyone eats lunch on the decks of your lodges.
+- **Trails drawn with a brush.** Drag a trail down the slope, set its width, snap it to a lift or another trail. Each trail gets its rating, a number and its signs, and keeps its own snow: made snow, grooming, ice and bare spots.
+- **Terrain parks and bowls.** Kickers, rails, boxes and a halfpipe on any groomed trail, and open bowls painted with a brush.
+- **Mountain hazards.** Avalanche danger, slides that bury trails and roads, snow sheds, storm stops on the lifts. After closing, the ski patrol sweeps the open trails.
+- **A trail map.** A flat plan or a painted panorama of your mountain, saved as a picture or a poster.
+- **Four lifts, one tool.** Fixed-grip triple chairlift, detachable quad chairlift, gondola and aerial tram. The tool plans numbered towers over your terrain, and you can move them.
+- **Night on the mountain.** Floodlights at dusk, groomers on the trails at night, lit lodge windows. A lit trail keeps the resort open into the evening.
+- **Resort Planner.** Outline a mountainside and get a plan of linked trails, cat tracks and lifts.
+- **Seasons.** Snow melts in spring, trails close, and chairlifts and gondolas stop. The aerial tram keeps running for summer sightseeing. Northern and Southern Hemisphere maps both work.
+- **Lodges, Ski School, Ski Patrol and a Ski Bus Depot.** Five lodges, a school, two patrol buildings, and a coach stop in town for a hill too far away. A landmark, signature or recreation building near the trails can join the resort as a lodge.
+- **One hub.** Build, run and watch the resort from one window: attraction, trails, lifts, guests, finances and history, with every problem, its cause and what fixing it is worth. Today has a snow report.
+- **A resort economy.** Tickets, season passes, lessons and lodge spend against running costs. The resort tourism bonus raises the whole city's Tourist Appeal, as an airport does.
+
+## Updating from 1.0
+The first load of an older save offers to turn its painted runs into trails and bowls, with a preview, and writes a backup save first.
 
 ## Requirements
 Cities: Skylines II 1.7 (tested on 1.7.0f1). No DLC or other mod required.
 
 ## Getting started
-Open the Ski Resort hub (button at the top left). Its Start card lists the four steps to a first resort.
+Open the Ski Resort hub (button at the top left). Its Start card lists the steps to a first resort.
 
 ## Good to know
-- Skiers are counted, not visually simulated. Chairs and cabins move but carry no riders. (Post Park Adventures, I will try my best to at least get Cims on the chairlifts)
-- Lifts are built on the game's power-line network, so the game shows some power-line details for them, such as a Transformer section in station panels. Like a real lift, each base station needs low-voltage power. The game refuses a high-voltage line at a lift.
-- The Mountain Hut, Chalet and Summit lodges, both patrol buildings, the Ski School and the fixed-grip and tram top stations keep the slope they stand on. Build them into the hillside with the terrain tools or Move It.
-- Bulldozing a Welcome Sign deletes every run linked to it and refunds no run fee. A warning comes first.
-- Two lifts of the same type cannot cross. A cat track cannot pass under a lift that is already built, so build cat tracks first.
-- Before uninstalling, use "Delete all ski resort content" in the mod's Options, then save the city.
+- Lifts are built on the game's power-line network, so the game shows some power-line details for them. Like a real lift, each base station needs low-voltage power.
+- Some lodges, the patrol buildings, the Ski School and some top stations keep the slope they stand on. Build them into the hillside with the terrain tools or Move It.
+- Two lifts of the same type cannot cross.
+- Before uninstalling, use "Delete all ski resort content" in the mod's Options, then save the city. A save made without the mod loses its trails and their names.
 - Resorts cost money all year and earn in winter. Welcome to ski resort economics!
 
 ## Guides and details
