@@ -37,12 +37,12 @@ namespace SaveBatch
                 foreach (string l in System.IO.File.ReadAllLines(path))
                 {
                     if (l.StartsWith("## "))
-                        dated = l.Contains("unreleased") ? null : l;
+                        dated = l.Contains("unreleased") || l.StartsWith("## 1.1.0 ") ? null : l; // 1.1.0 is the release that adds the row
                     else if (dated != null && l.Contains("Layout versions:"))
-                        C(!l.Contains("TrailNumber"), "SL-TN1", "a dated release already names the trail number row: " + dated);
+                        C(!l.Contains("TrailNumber"), "SL-TN1", "a dated release before 1.1.0 already names the trail number row: " + dated);
                 }
             }
-            C(!LayoutTests.Shipped.Any(s => s.StartsWith("SkiTrailNumber")), "SL-TN1", "the trail number row is in LayoutTests.Shipped before 1.1 ships");
+            C(LayoutTests.Dated(root, "1.1.0") || !LayoutTests.Shipped.Any(s => s.StartsWith("SkiTrailNumber")), "SL-TN1", "the trail number row is in LayoutTests.Shipped before 1.1.0 is dated in the changelog");
 
             var src = new SkiTrailNumber { m_Sign = new Entity { Index = 4242, Version = 1 }, m_Number = 17, m_Spare = 0x5A5A1234, m_Version = SkiTrailNumber.CurrentVersion };
             var w = new ByteWriter();

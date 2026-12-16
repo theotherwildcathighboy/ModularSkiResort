@@ -86,22 +86,51 @@ Open the Ski Resort hub (button at the top left). Its Start card lists the steps
 	<RequiredDLC Value="" />
 	<!--Change log for new version. Single line or multi line. Supports minimal markdown subset. Source: the newest entry of release/CHANGELOG.md (tools/sync-listing.js copies it)-->
 	<ChangeLog>
-**Game version 1.7.0:**
-- The mod works on game version 1.7.0 (the Park Adventures update).
-- Build lifts in the Resort Planner works again.
-- Resort buildings run at full efficiency again. The game's new park maintenance does not apply to them, and they show no "Low maintenance", "No visitors" or "Too crowded" icons.
-- Ski days last as long as before, and tourists ski again.
-- The guest count counts skiers only.
-- Runs and cat tracks draw over the ground in the right order again, also in old saves.
-- The coach shows its livery again.
-- Safety fences span ridges and gullies again.
-- Runs open in Edit mode. The game's new Replace mode is not available for runs.
+**Top 5**
+- **Let's finally go skiing!** Cims now ski or snowboard down the trails based on their abilities, ride the chairlifts, gondolas and trams, and take lessons at the ski school. They even eat lunch on the decks of your lodges.
+- **Trails drawn with a brush.** Drag a trail down the slope and it gets a rating, a number, signs and its own snow. Trails join where they meet, and skiers change trails at every join.
+- **Terrain parks and bowls.** Kickers, rails, boxes and a halfpipe on any groomed trail. Open bowls painted with a brush.
+- **Avalanches and the ski patrol.** Avalanche danger from fresh snow, morning avalanche control, slides that bury trails and roads, and snow sheds to protect them. After closing, the patrol sweeps the open trails.
+- **Your own trail map.** A flat plan or a painted panorama of your mountain, saved as a picture or a poster.
 
-**Lodges and parking:**
-- Lodges have seats: A-frame 100, Hut 55, Mid 200, Summit 135, Grand 300. Town visitors and skiers on their lunch break share them.
-- Parking near a lodge limits how many skiers come by car. When the lots are full, the hub names parking as the limit. Skiers who walk or come by bus are not limited by parking.
-- Old resorts with little parking near their lodges may see fewer car skiers.
-- The bus depot no longer draws town visitors.
+**Skiing**
+- Skiers pick trails that suit their ability and lead back to a lift. Experts ski fast, beginners slowly, and residents get better with lessons.
+- Skiers dress for winter and walk to the lift with their skis on the shoulder. Gondola cabins carry skis in door holders.
+- At closing time every lift runs until the last skier is off.
+
+**Trails**
+- Ctrl + mouse wheel sets the width. A Connect button joins loose ends, and the hub lists every loose end as a problem.
+- Trailhead signs, edge poles and sign gantries at junctions that point to trails, lifts and lodges.
+- Natural trails show the game's own snow. Bowls grow when you paint over them, and Shift + drag cuts trees back out.
+
+**Mountain**
+- Storms stop exposed lifts. A trail without patrol cover closes while its danger is high.
+- Mountain Report and Ski Patrol post in Chirper about powder days, record days, new lifts and avalanches.
+
+**Seasons and snow**
+- A snow report with a snow stake: depth at the summit and base, new snow, season snowfall and temperature.
+- Each trail keeps its own snow: made snow, grooming, ice and bare spots. Trails close one at a time in spring.
+
+**Lifts and buildings**
+- Fixed-grip chairs ride 15 m apart, like a real lift. A power cut holds the lift.
+- New or refined gondola cabin, top stations, Grand Lodge, Ski School, snow guns and tram stations. Clocks follow the game clock.
+- Off-road lodges work without a power line. The Grand Lodge has lit hotel windows at night.
+
+**Hub**
+- A new build strip with five families: Lifts, Trails, Lodges, Services and Safety. Tool options show as rows.
+- Lift lines, the day's events and clearer open and closed status.
+
+**Money**
+- Resort income shows on the Park Fees line of the Budget. Guests who paid a park's entry fee skip the lift ticket.
+
+**And more**
+- Many fixes and speedups across lifts, skiers, the hub and loading. The full list is on the docs site.
+
+**Older saves**
+- The first load of an older save offers to turn its painted runs into trails and bowls, with a preview. The game writes a backup save first.
+
+**Before you uninstall**
+- Use Delete all ski resort content in the mod's Options, then save the city. A save made without the mod loses its trails and their names.
 	</ChangeLog>
 	<!--External link, can be set multiple times. supported types are "discord", "github", "youtube", "twitch", "x", "paypal", "patreon", "buymeacoffee", "kofi", "crowdin", "gitlab", "gofundme". PLACEHOLDER: the DISCORD_URL token stands for the Discord bug-report thread (the owner creates it). Put the thread URL in its place before the public flip, or delete this line if only the forum thread is used (the same gate and the same UNVERIFIED publisher behavior as ForumLink)-->
 	<ExternalLink Type="discord" Url="https://discord.com/channels/263634513861541888/1570379334672326736" />

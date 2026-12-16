@@ -91,7 +91,27 @@ namespace SaveBatch
             "SkiSeasonPassArea v1 6 m_Flags:u8 m_Sign:entity",
             // The custody vehicle marker (R1, downgrade insurance). Ships in 1.0.6, before 1.1 writes it.
             "SkiCustodyVehicle v1 14 m_Kind:u8 m_Flags:i32 m_Host:entity m_Aux:i32",
+            // The 1.1.0 rows (lift service, trails, coverage, conversion, ability, hazards, trail numbers and features). Ship in 1.1.0 (PDX 7).
+            "SkiLiftService v1 13 m_Flags:i32 m_Spare0:i32 m_Spare1:i32",
+            "SkiTrail v1 31 m_Kind:u8 m_Rating:u8 m_Flags:i32 m_StepCm:i32 m_Source:entity m_Link:entity m_Paid:i32 m_Created:i32 m_Spare:i32",
+            "SkiTrailPoint v1 21 m_X:i32 m_Z:i32 m_Width:i32 m_Flags:i32 m_Aux:i32",
+            "SkiTrailSnow v1 25 m_DepthMm:i32 m_Wear:i32 m_GroomFrame:i32 m_IceFrame:i32 m_Flags:i32 m_Aux:i32",
+            "SkiCoverageRow v1 69 m_Key:i32 m_C0:i64 m_C1:i64 m_C2:i64 m_C3:i64 m_C4:i64 m_C5:i64 m_C6:i64 m_C7:i64",
+            "SkiConverted v1 13 m_Flags:i32 m_Trail:entity m_Spare:i32",
+            "SkiAbility v1 14 m_Skill:i32 m_Flags:u8 m_SeasonKey:i32 m_Spare:i32",
+            "SkiTrailHazard v1 37 m_Flags:i32 m_ArmFrame:i32 m_UntilFrame:i32 m_DayKey:i32 m_DebrisFromCm:i32 m_DebrisToCm:i32 " +
+                "m_DebrisUntilFrame:i32 m_Spare:i32 m_Spare2:i32",
+            "SkiTrailNumber v1 13 m_Sign:entity m_Number:i32 m_Spare:i32",
+            "SkiTrailFeature v1 23 m_X:i32 m_Z:i32 m_Kind:u8 m_Size:u8 m_Flags:i32 m_Paid:i32 m_Aux:i32",
         };
+
+        /// <summary>True when release/CHANGELOG.md has a dated (not "unreleased") heading for this version. The 1.1 row guards
+        /// (SL-TR1, SL-TS1, SL-CR1, SL-HZ1, SL-TN1, SL-TF1) let their rows into Shipped and into that release's line from then on.</summary>
+        internal static bool Dated(string root, string version)
+        {
+            string path = Path.Combine(root, "release", "CHANGELOG.md");
+            return File.Exists(path) && File.ReadAllLines(path).Any(l => l.StartsWith("## " + version + " ") && !l.Contains("unreleased"));
+        }
 
         public static void Run(Func<bool, string, string, bool> check)
         {

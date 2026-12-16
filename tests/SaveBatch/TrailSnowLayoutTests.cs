@@ -42,12 +42,12 @@ namespace SaveBatch
                 foreach (string l in System.IO.File.ReadAllLines(path))
                 {
                     if (l.StartsWith("## "))
-                        dated = l.Contains("unreleased") ? null : l;
+                        dated = l.Contains("unreleased") || l.StartsWith("## 1.1.0 ") ? null : l; // 1.1.0 is the release that adds the row
                     else if (dated != null && l.Contains("Layout versions:"))
-                        C(!l.Contains("TrailSnow"), "SL-TS1", "a dated release already names the trail snow row: " + dated);
+                        C(!l.Contains("TrailSnow"), "SL-TS1", "a dated release before 1.1.0 already names the trail snow row: " + dated);
                 }
             }
-            C(!LayoutTests.Shipped.Any(x => x == "SkiTrailSnow"), "SL-TS1", "SkiTrailSnow is in LayoutTests.Shipped before 1.1 ships");
+            C(LayoutTests.Dated(root, "1.1.0") || !LayoutTests.Shipped.Any(x => x == "SkiTrailSnow"), "SL-TS1", "SkiTrailSnow is in LayoutTests.Shipped before 1.1.0 is dated in the changelog");
         }
 
         private static void Fields()
