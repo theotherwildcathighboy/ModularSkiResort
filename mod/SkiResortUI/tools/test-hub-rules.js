@@ -3613,6 +3613,11 @@ function run(srcDir) {
             R.liftClock(row(0, 975), W.Storm, true), R.liftClock(row(1, 975), W.None, true), R.liftClock(row(0, -1), W.None, true),
             R.liftClock(row(0, -1), W.Night, true), R.LIFTS_OPEN_MIN],
           [{ kind: "closes", min: 975 }, { kind: "lastRide", min: 1260 }, { kind: "opens", min: 540 }, null, null, null, null, 540]);
+        // the chairlifts held by "no open trail" at night (status Closed, why NoTrail) read the clock the tram does
+        eq("T-r232.1 liftClock: a Closed lift with why NoTrail reads Opens / Last ride when the area is in its night hours; none by day, none without areaNight",
+          [R.liftClock(row(5, 1260), W.NoTrail, false, true), R.liftClock(row(5, 1260), W.NoTrail, true, true), R.liftClock(row(5, 1260), W.NoTrail, false, false),
+            R.liftClock(row(5, 1260), W.None, true, true), R.liftClock(row(5, 1260), W.Night, false, false), R.liftClock(row(1, 1260), W.NoTrail, false, true)],
+          [{ kind: "opens", min: 540 }, { kind: "lastRide", min: 1260 }, null, null, { kind: "opens", min: 540 }, null]);
         const two = [{ entity: E(1), status: 0, lastRideMin: 975 }, { entity: E(2), status: 0, lastRideMin: 1260 }];
         const st = (cs) => R.areaLifts(two, cs);
         const run = (cs) => R.runningLiftIds(two, R.closedLiftIds(cs));

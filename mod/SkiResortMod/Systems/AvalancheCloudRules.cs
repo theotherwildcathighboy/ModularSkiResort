@@ -187,6 +187,79 @@ namespace SkiResortMod.Systems
             return arcs.ToArray();
         }
 
+        // ---- the fall line: a real avalanche runs down the steepest descent of the terrain, not along the trail
+        public const float FallStepM = 15f;            // one step of the descent
+        public const float FallProbeM = 4f;            // half-width of the central difference for the gradient
+        public const float FallMinSlopeDeg = 8f;       // the slope under which the cloud stops (the runout angle: it spreads and dies)
+
+        /// <summary>The steepest descent of the terrain from <paramref name="start"/>: a polyline (first point = start) of steps of
+        /// <paramref name="stepM"/> along the downhill direction of the height gradient, at most <paramref name="lengthM"/> of plan length. It stops
+        /// when the slope falls under <see cref="FallMinSlopeDeg"/>, or when the next point would rise more than <see cref="ControlRiseToleranceM"/>.</summary>
+        public static float2[] FallLine(float2 start, Func<float2, float> height, float lengthM, float stepM)
+        {
+            var pts = new System.Collections.Generic.List<float2> { start };
+            if (height == null || !(lengthM > 0f) || !(stepM > 0f))
+                return pts.ToArray();
+            float minSlope = math.tan(math.radians(FallMinSlopeDeg));
+            float2 p = start;
+            float run = 0f;
+            while (run < lengthM - 0.01f && pts.Count < 256)
+            {
+                if (!Gradient(p, height, out float2 down, out float slope) || slope < minSlope)
+                    break;
+                float step = math.min(stepM, lengthM - run);
+                float2 q = p + down * step;
+                if (height(q) - height(p) > ControlRiseToleranceM)
+                    break;
+                pts.Add(q);
+                p = q;
+                run += step;
+            }
+            return pts.ToArray();
+        }
+
+        /// <summary>The plan points at terrain height.</summary>
+        public static float3[] Lift(float2[] pts, Func<float2, float> height)
+        {
+            var r = new float3[pts.Length];
+            for (int i = 0; i < pts.Length; i++)
+                r[i] = new float3(pts[i].x, height(pts[i]), pts[i].y);
+            return r;
+        }
+
+        /// <summary>The unit plan direction of steepest descent at <paramref name="p"/> and the slope (rise over run). False on a flat or invalid read.</summary>
+        public static bool Gradient(float2 p, Func<float2, float> height, out float2 down, out float slope)
+        {
+            float e = FallProbeM;
+            float gx = (height(p + new float2(e, 0f)) - height(p - new float2(e, 0f))) / (2f * e);
+            float gz = (height(p + new float2(0f, e)) - height(p - new float2(0f, e))) / (2f * e);
+            slope = math.sqrt(gx * gx + gz * gz);
+            down = float2.zero;
+            if (!(slope > 1e-4f) || !math.isfinite(slope))
+                return false;
+            down = new float2(-gx, -gz) / slope;
+            return true;
+        }
+
+        /// <summary>Whether a cloud path follows the fall line: every segment's direction within <paramref name="tolDeg"/> of the descent
+        /// direction at its midpoint, and no segment rising. A path along a traversing trail fails it.</summary>
+        public static bool PathFollowsFallLine(float2[] path, Func<float2, float> height, float tolDeg)
+        {
+            if (path == null || path.Length < 2 || height == null)
+                return false;
+            float cos = math.cos(math.radians(tolDeg));
+            for (int i = 1; i < path.Length; i++)
+            {
+                float2 seg = path[i] - path[i - 1];
+                float len = math.length(seg);
+                if (!(len > 0f) || !Gradient(0.5f * (path[i] + path[i - 1]), height, out float2 down, out _))
+                    return false;
+                if (math.dot(seg / len, down) < cos || height(path[i]) - height(path[i - 1]) > ControlRiseToleranceM)
+                    return false;
+            }
+            return true;
+        }
+
         /// <summary>How many leading path points to keep: the path ends before the first point that rises more than
         /// <paramref name="tolM"/> above the one before it (at least 2 when there are 2).</summary>
         public static int KeepWhileDownhill(float[] heights, float tolM)

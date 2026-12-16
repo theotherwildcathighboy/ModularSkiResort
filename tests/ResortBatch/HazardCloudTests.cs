@@ -43,6 +43,7 @@ namespace ResortBatch
             Budget();
             Source();
             ControlPath();
+            FallLineCloud();
             LookSource();
         }
 
@@ -295,7 +296,47 @@ namespace ResortBatch
             string look = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Look.cs"));
             int at = look.IndexOf("private float3[] ControlPath(", StringComparison.Ordinal);
             string body = at < 0 ? "" : look.Substring(at, Math.Min(1500, look.Length - at));
-            Check(body.Contains("ControlPathArcs") && !body.Contains("m.Release"), W, "source: ControlPath builds its points from ControlPathArcs on the spine, never from m.Release");
+            Check(body.Contains("FallLine") && body.Contains("ControlPathArcs") && !body.Contains("m.Release"), W, "source: ControlPath starts on the spine and runs the fall line (spine only as the flat fallback), never from m.Release");
+            string slide = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Slide.cs"));
+            int cp = slide.IndexOf("private float3[] CloudPath(", StringComparison.Ordinal);
+            Check(cp >= 0 && slide.Substring(cp, Math.Min(1800, slide.Length - cp)).Contains("FallLine"), W, "source: the natural slide cloud runs the fall line too");
+        }
+
+        /// <summary>AV-C12: the cloud follows the terrain's fall line, not a traversing trail.</summary>
+        private static void FallLineCloud()
+        {
+            const string W = "AV-C12";
+            Check(HubRules.LiftRunsServedShown(false, 3) == 3 && HubRules.LiftRunsServedShown(true, 3) == 0 && HubRules.LiftRunsServedShown(false, -1) == 0, "HK-RS", "Trails it serves: the reach count by night or hold, 0 only in the closed summer");
+            // A tilted plane falling toward south-east: h = 1000 - 0.5 x(east) ... true descent direction (0.5, -0.3) -> normalized.
+            Func<float2, float> plane = p => 1000f - 0.5f * p.x + 0.3f * p.y;   // gradient (-0.5, 0.3): downhill = (+0.5, -0.3)
+            float2 trueDown = math.normalize(new float2(0.5f, -0.3f));
+            float2[] path = AvalancheCloudRules.FallLine(new float2(0f, 0f), plane, 150f, AvalancheCloudRules.FallStepM);
+            float2 dir = math.normalize(path[path.Length - 1] - path[0]);
+            float ang = math.degrees(math.acos(math.clamp(math.dot(dir, trueDown), -1f, 1f)));
+            bool nonInc = true;
+            for (int i = 1; i < path.Length; i++)
+                nonInc &= plane(path[i]) <= plane(path[i - 1]) + 1e-3f;
+            float len = math.distance(path[0], path[path.Length - 1]);
+            Check(path.Length >= 5 && ang < 15f && nonInc && len > 145f && len < 151f, W, "tilted plane: fall line within 15 degrees of the gradient, heights non-increasing, the stretch's length (" + ang.ToString("F1") + " deg, " + len.ToString("F0") + " m)");
+            Check(AvalancheCloudRules.PathFollowsFallLine(path, plane, 15f), W, "the fall line passes PathFollowsFallLine");
+            // A traversing trail spine: runs north-south (z) on a plane that falls toward the east (-x). Its own gradient is perpendicular.
+            Func<float2, float> eastFall = p => 1000f - 0.4f * p.x;
+            float2[] traverse = { new float2(0f, 0f), new float2(0f, -20f), new float2(0f, -40f), new float2(0f, -60f) };
+            Check(!AvalancheCloudRules.PathFollowsFallLine(traverse, eastFall, 15f), W, "FAULT FIXTURE: a trail spine that traverses the slope is not the fall line");
+            float2[] east = AvalancheCloudRules.FallLine(new float2(0f, 0f), eastFall, 100f, 15f);
+            Check(east.Length >= 2 && math.abs(east[east.Length - 1].y) < 1f && east[east.Length - 1].x > 99f, W, "on that slope the fall line runs straight across the traverse (east)");
+            // A valley: falls south and toward the axis x = 0 (V shaped, rim 50 m): from the flank the path runs into the axis.
+            Func<float2, float> valley = p => 1000f + 0.3f * p.y + 0.4f * math.abs(p.x);
+            float2[] vp = AvalancheCloudRules.FallLine(new float2(60f, 0f), valley, 240f, 15f);
+            bool vNon = true;
+            for (int i = 1; i < vp.Length; i++)
+                vNon &= valley(vp[i]) <= valley(vp[i - 1]) + 1e-3f;
+            Check(vp.Length >= 5 && vNon && math.abs(vp[vp.Length - 1].x) < 60f && vp[vp.Length - 1].y < -40f, W, "valley: heights non-increasing and the path runs toward the axis and down");
+            // Flat ground gives no path; a short slope stops where it flattens.
+            Check(AvalancheCloudRules.FallLine(float2.zero, p => 500f, 100f, 15f).Length == 1, W, "flat ground: only the start point (callers fall back to the spine)");
+            Func<float2, float> toFlat = p => p.y > -60f ? 1000f + 0.5f * p.y : 970f;   // steep for 60 m, then flat
+            float2[] sf = AvalancheCloudRules.FallLine(float2.zero, toFlat, 300f, 15f);
+            Check(sf.Length >= 3 && sf[sf.Length - 1].y > -90f, W, "the path stops where the slope flattens under the runout angle");
         }
     }
 }

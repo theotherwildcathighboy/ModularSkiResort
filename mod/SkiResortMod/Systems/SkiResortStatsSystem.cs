@@ -2450,8 +2450,9 @@ namespace SkiResortMod.Systems
                     Status = (int)HubRules.LiftStatusOf(state, powered, closed),
                     // Half the loop at the row type's speed. For a tram, the trip (the local rideTimeS above).
                     RideTimeS = rideTimeS,
-                    // off-season a lift serves no open trail (no "skiers/h · 3 trails" on the July tram)
-                    RunsServed = seasonClosed ? 0 : serveRow && k < m_InReachCount.Count ? m_InReachCount[k] : 0,
+                    // off-season (summer) a lift serves no open trail (no "skiers/h · 3 trails" on the July tram). A winter area that is only
+                    // closed now (the night, a hold) still serves the trails in its reach: "Trails it serves" read 0 on every closed lift.
+                    RunsServed = HubRules.LiftRunsServedShown(seasonClosed && resort >= 0 && SummerOf(m_SignEntities[resort]), serveRow && k < m_InReachCount.Count ? m_InReachCount[k] : 0),
                     SeasonClosed = seasonClosed,
                     CostMonth = costMonth,
                     BilledReduced = reduced,

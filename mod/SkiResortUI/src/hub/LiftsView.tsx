@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
-import { LIFT_FEED, LIFT_STATUS, NULL_ENTITY, entityId, hubTriggers, liftLine$, liftRiders$, lifts$, problems$, resortLive$, resorts$, selectedResort$, skiDay$ } from "../bindings";
+import { LIFT_FEED, LIFT_STATUS, NULL_ENTITY, SEASON_HINT, entityId, hubTriggers, liftLine$, liftRiders$, lifts$, problems$, resortLive$, resorts$, selectedResort$, skiDay$ } from "../bindings";
 import type { LiftRiderCount, LiftRidersState, LiftRow, ProblemRow } from "../bindings";
 import { useT } from "../l10n";
 import {
@@ -85,6 +85,8 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
   // A lift closed for the night reads "Last ride" after rides today, else "Opens" (the ledger day rolls at 05:00)
   const rode = rodeToday(skiDayOf(day, selected));
   const summer = todaySummer(liveOf(live, selected));
+  const liveNow = liveOf(live, selected);
+  const areaNight = !!liveNow && liveNow.outOfHours === true && liveNow.seasonHint !== SEASON_HINT.ClosedForSummer;
   // The lifts' geometry facts by row name (stable between renders while problems$ holds still, so the rows' memo holds)
   const factsByName = useMemo(() => {
     const m = new Map<string, ProblemRow[]>();
@@ -171,6 +173,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
                 typeWords={typeWords}
                 summer={summer}
                 rodeToday={rode}
+                areaNight={areaNight}
                 lineN={l.hasBase ? lineNOf.get(entityId(l.entity)) ?? 0 : 0}
                 facts={factsByName.get(l.name)}
                 focused={id === focusedId}

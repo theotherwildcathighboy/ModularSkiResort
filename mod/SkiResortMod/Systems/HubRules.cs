@@ -291,6 +291,10 @@ namespace SkiResortMod.Systems
         public static bool PlanSheetShown(bool plannerActive, bool queueRunning, EntityRef sheetArea, EntityRef shownArea) =>
             plannerActive || queueRunning || sheetArea == shownArea;
 
+        /// <summary>The lift row's "Trails it serves": the run tops in reach (power and the hour ignored), 0 only in the closed summer. A winter
+        /// area closed for the night or held for no open trail still serves its trails.</summary>
+        public static int LiftRunsServedShown(bool summerClosed, int inReach) => summerClosed ? 0 : inReach < 0 ? 0 : inReach;
+
         /// <summary>The reason word of a lift that takes no riders. The order: a ruin, a slide's debris close, the player's Close (its own check
         /// box says it), a timed morning control (the line waits), every trail at the top closed, then outside the lift hours
         /// (<paramref name="night"/>: Night, display only; boarding never reads it). None while it takes riders.</summary>
