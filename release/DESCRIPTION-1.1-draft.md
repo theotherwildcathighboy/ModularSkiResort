@@ -46,7 +46,7 @@ Draw lifts up your mountain and trails down it. Your citizens and tourists line 
 - **A resort economy.** Tickets, season passes, lessons and lodge spend against running costs. The resort tourism bonus raises the whole city's Tourist Appeal, as an airport does.
 
 ## Updating from 1.0
-The first load of an older save offers to turn its painted runs into trails and bowls, with a preview, and writes a backup save first.
+The first load of an older save offers to turn its painted runs into trails and bowls, with a preview. It writes a backup save first.
 
 ## Requirements
 Cities: Skylines II 1.7 (tested on 1.7.0f1). No DLC or other mod required.
