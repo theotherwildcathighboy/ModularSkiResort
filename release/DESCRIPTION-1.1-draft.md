@@ -32,13 +32,13 @@ Ski resorts: lifts and trails that fit your terrain, skiers on the snow, lodges,
 Draw lifts up your mountain and trails down it. Your citizens and tourists line up, ride the chairs, ski the trails you drew and stop for lunch on the lodge decks. The resort draws tourists to your city. No mods required, but Anarchy and Move It are highly recommended, along with Write Everywhere.
 
 ## Highlights
-- **Skiers on the snow.** Guests ride the chairs, cabins and trams and ski from trail to trail back to a lift. Each has an ability from beginner to expert, one in four rides a snowboard, and families ride and ski together. Residents get better with lessons at the ski school. Skiers dress for winter.
+- **Let's finally go skiing!** Cims now ski or snowboard down the trails based on their abilities, ride the chairlifts, gondolas and trams, and take lessons at the ski school. Families ski together, and everyone eats lunch on the decks of your lodges.
 - **Trails drawn with a brush.** Drag a trail down the slope, set its width, snap it to a lift or another trail. Each trail gets its rating, a number and its signs, and keeps its own snow: made snow, grooming, ice and bare spots.
-- **Four lifts, one tool.** Fixed-grip triple chairlift, detachable quad chairlift, gondola and aerial tram. The tool plans numbered towers over your terrain, and you can move them.
 - **Terrain parks and bowls.** Kickers, rails, boxes and a halfpipe on any groomed trail, and open bowls painted with a brush.
-- **A trail map.** A flat plan or a painted panorama of your mountain, saved as a picture or a poster.
 - **Mountain hazards.** Avalanche danger, slides that bury trails and roads, snow sheds, storm stops on the lifts. After closing, the ski patrol sweeps the open trails.
-- **Night on the mountain.** Floodlights at dusk, groomers on the trails at night, lit lodge windows.
+- **A trail map.** A flat plan or a painted panorama of your mountain, saved as a picture or a poster.
+- **Four lifts, one tool.** Fixed-grip triple chairlift, detachable quad chairlift, gondola and aerial tram. The tool plans numbered towers over your terrain, and you can move them.
+- **Night on the mountain.** Floodlights at dusk, groomers on the trails at night, lit lodge windows. A lit trail keeps the resort open into the evening.
 - **Resort Planner.** Outline a mountainside and get a plan of linked trails, cat tracks and lifts.
 - **Seasons.** Snow melts in spring, trails close, and chairlifts and gondolas stop. The aerial tram keeps running for summer sightseeing. Northern and Southern Hemisphere maps both work.
 - **Lodges, Ski School, Ski Patrol and a Ski Bus Depot.** Five lodges, a school, two patrol buildings, and a coach stop in town for a hill too far away. A landmark, signature or recreation building near the trails can join the resort as a lodge.
