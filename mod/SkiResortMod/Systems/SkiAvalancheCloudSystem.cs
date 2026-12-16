@@ -57,6 +57,7 @@ namespace SkiResortMod.Systems
         {
             public Entity Trail;
             public string Name;
+            public float3[] Path;   // the cloud's own wind blows down it (SkiAvalancheCloudWindSystem)
             public readonly List<Burn> Burns = new List<Burn>(8);
         }
 
@@ -69,6 +70,18 @@ namespace SkiResortMod.Systems
         private string m_RegisterReport = "not tried";
         private uint m_SetsFrame;
         private int m_SetsThisFrame, m_Clouds, m_Refused, m_PointsSpawned;
+
+        /// <summary>Changes whenever a cloud set starts or ends (SkiAvalancheCloudWindSystem rebuilds its field on a change).</summary>
+        internal int Revision { get; private set; }
+
+        /// <summary>The paths of the burning cloud sets (main thread).</summary>
+        internal void LivePaths(List<float3[]> into)
+        {
+            into.Clear();
+            foreach (CloudSet set in m_Sets)
+                if (set.Path != null)
+                    into.Add(set.Path);
+        }
 
         protected override void OnCreate()
         {
@@ -117,6 +130,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Sets.Clear();   // the load cleared every entity (ClearSystem); nothing of ours was saved
+            Revision++;
             m_Disabled = false;
             m_SetsThisFrame = m_Clouds = m_Refused = m_PointsSpawned = 0;
             m_Armed = mode == GameMode.Game;
@@ -187,7 +201,10 @@ namespace SkiResortMod.Systems
                     open |= !b.Done;
                 }
                 if (!open)
+                {
                     m_Sets.RemoveAt(s);
+                    Revision++;
+                }
             }
         }
 
@@ -226,6 +243,7 @@ namespace SkiResortMod.Systems
             if (m_Sets.Count > 0 && SkiResortSettings.DiagnosticsOn)
                 Mod.Log.Info($"Hazard [cloud] {m_Sets.Count} cloud(s) ended early ({n} point(s)): {why}");
             m_Sets.Clear();
+            Revision++;
         }
 
         private bool TrailLive(Entity trail)
@@ -263,7 +281,7 @@ namespace SkiResortMod.Systems
                 CloudPoint[] pts = AvalancheCloudRules.Plan(path);
                 Entity carrier = AvalancheCloudAsset.Carrier(m_Prefabs);
                 Entity rumble = RumbleOn ? AvalancheCloudAsset.RumbleCarrier(m_Prefabs) : Entity.Null;
-                var set = new CloudSet { Trail = trail, Name = name };
+                var set = new CloudSet { Trail = trail, Name = name, Path = (float3[])path.Clone() };
                 uint start = now + 1;
                 foreach (CloudPoint p in pts)
                 {
@@ -280,12 +298,22 @@ namespace SkiResortMod.Systems
                     }
                 }
                 m_Sets.Add(set);
+                Revision++;
                 m_SetsThisFrame++;
                 m_Clouds++;
                 float staggerS = AvalancheCloudRules.StaggerS(pathM), lifeS = AvalancheCloudRules.LifeS(pathM);
                 summary = $"\"{name}\": {pts.Length} points, effect {AvalancheCloudRules.Graph} (scale " +
                           $"{AvalancheCloudRules.BaseScale:F2}), stagger {staggerS:F1} s, life {AvalancheCloudRules.LifeTopS:F0}-{lifeS:F1} s (start zone to runout), path {pathM:F0} m, " +
                           $"rumble {(rumble != Entity.Null ? "on" : "off")}; {m_Sets.Count} cloud(s) burning";
+                if (SkiResortSettings.DiagnosticsOn)
+                {
+                    // where the points stand and which way the cloud's own wind blows (AvalancheCloudRules.WindField)
+                    float2 down = AvalancheCloudRules.DownhillDir(path);
+                    var sb = new System.Text.StringBuilder();
+                    foreach (CloudPoint p in pts)
+                        sb.Append(sb.Length > 0 ? " " : "").Append($"({p.Position.x:F0}, {p.Position.y:F0}, {p.Position.z:F0}) yaw {math.degrees(p.YawRad):F0}");
+                    Mod.Log.Info($"Hazard [cloud] \"{name}\" points {sb}; drift ({down.x:F2}, {down.y:F2}) x {AvalancheCloudRules.DriftWind:F1}");
+                }
             }
             LastSummary = summary;
             if (SkiResortSettings.DiagnosticsOn)

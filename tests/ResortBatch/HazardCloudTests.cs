@@ -44,6 +44,7 @@ namespace ResortBatch
             Source();
             ControlPath();
             FallLineCloud();
+            CloudWind();
             LookSource();
         }
 
@@ -303,6 +304,49 @@ namespace ResortBatch
         }
 
         /// <summary>AV-C12: the cloud follows the terrain's fall line, not a traversing trail.</summary>
+        // AV-C13 the cloud's own wind. The vanilla steam graph drifts with a wind texture; the city's wind blew the cloud across the slope
+        // whatever its path. WindField blows down each live cloud's path (DownhillDir) and is calm elsewhere, in the wind texture's layout;
+        // a cross-slope city wind fails DriftFollowsPath (fault fixture); a flat or rising path gets no drift. Source gate: the wind system
+        // puts the field on the cloud's graph after VFXSystem in Rendering.
+        private static void CloudWind()
+        {
+            const string W = "AV-C13";
+            // A cloud path down a fall line toward +z (the Steep Gullies case: 801 -> 769 -> 746 m over 55 m)
+            float3[] path = { new float3(-2179.6f, 801.2f, -2457.4f), new float3(-2180.0f, 768.8f, -2433.9f), new float3(-2186.3f, 745.8f, -2411.5f) };
+            float2 down = AvalancheCloudRules.DownhillDir(path);
+            Check(math.abs(math.length(down) - 1f) < 1e-4f && down.y > 0.98f, W, "DownhillDir of a +z fall line is not about (0, 1)");
+            float2[] field = AvalancheCloudRules.WindField(new[] { path }, AvalancheCloudRules.DriftWind);
+            Check(field.Length == AvalancheCloudRules.WindTextureSize * AvalancheCloudRules.WindTextureSize, W, "the field is not the wind texture's 64 x 64 cells");
+            Check(AvalancheCloudRules.DriftFollowsPath(field, path, 5f, AvalancheCloudRules.DriftWind), W, "the cloud's own wind does not blow down its path at every point");
+            float2 far = AvalancheCloudRules.SampleWind(field, new float2(3000f, 3000f));
+            Check(math.lengthsq(far) == 0f, W, "the field is not calm 5 km away from the cloud");
+            // the layout: cell (x, y) at index x + 64 y, as CellMapSystem.GetCell / WindTextureSystem (a cell is 224 m; the map's corner is -7168)
+            int2 c = AvalancheCloudRules.WindCell(new float2(-7168f + 224f * 10.5f, -7168f + 224f * 20.5f));
+            Check(c.x == 10 && c.y == 20, W, "WindCell does not follow CellMapSystem.GetCell (cell " + c.x + ", " + c.y + ")");
+            float2[] one = AvalancheCloudRules.WindField(new[] { new[] { new float3(-7168f + 224f * 10.5f, 100f, -7168f + 224f * 20.5f), new float3(-7168f + 224f * 10.5f, 50f, -7168f + 224f * 20.5f + 60f) } }, 1f);
+            Check(one[10 + 64 * 20].y > 0.99f && math.lengthsq(one[10 + 64 * 30]) == 0f && math.lengthsq(one[30 + 64 * 20]) == 0f, W, "the field does not sit at index x + 64 y");
+            // FAULT FIXTURE: the city's wind blowing across the slope (+x, the measured A/B direction) is not a drift down the path
+            var city = new float2[field.Length];
+            for (int i = 0; i < city.Length; i++)
+                city[i] = new float2(1f, 0f);
+            Check(!AvalancheCloudRules.DriftFollowsPath(city, path, 5f, AvalancheCloudRules.DriftWind), W, "FAULT FIXTURE: a cross-slope city wind passes DriftFollowsPath");
+            Check(!AvalancheCloudRules.DriftFollowsPath(new float2[field.Length], path, 5f, AvalancheCloudRules.DriftWind), W, "FAULT FIXTURE: a calm (or NaN-free zero) field passes DriftFollowsPath");
+            // a flat or rising path drifts nowhere; two clouds keep their own directions
+            float3[] rising = { new float3(0f, 100f, 0f), new float3(0f, 120f, 60f) };
+            Check(math.lengthsq(AvalancheCloudRules.DownhillDir(rising)) == 0f && math.lengthsq(AvalancheCloudRules.DownhillDir(new[] { path[0] })) == 0f, W, "a rising or one-point path gets a drift");
+            float3[] east = { new float3(3000f, 900f, 3000f), new float3(3080f, 850f, 3000f) };
+            float2[] two = AvalancheCloudRules.WindField(new[] { path, east }, AvalancheCloudRules.DriftWind);
+            Check(AvalancheCloudRules.DriftFollowsPath(two, path, 5f, AvalancheCloudRules.DriftWind) && AvalancheCloudRules.DriftFollowsPath(two, east, 5f, AvalancheCloudRules.DriftWind), W, "two clouds far apart do not each drift down their own path");
+            // source gate: the wind system swaps the texture on the cloud's graph, after VFXSystem in Rendering, from the live sets' paths
+            string wind = File.Exists(Path.Combine(SystemsDir, "SkiAvalancheCloudWindSystem.cs")) ? Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiAvalancheCloudWindSystem.cs"))) : "";
+            Check(wind.Contains("SetTexture(WindTextureId, m_Texture)") && wind.Contains("Shader.PropertyToID(\"WindTexture\")") && wind.Contains("AvalancheCloudRules.WindField(") && wind.Contains("AvalancheCloudAsset.EffectName"),
+                  W, "SkiAvalancheCloudWindSystem does not put WindField on the cloud's graph (WindTexture)");
+            string modCs = File.Exists("mod/SkiResortMod/Mod.cs") ? File.ReadAllText("mod/SkiResortMod/Mod.cs") : "";
+            Check(modCs.Contains("UpdateAfter<SkiAvalancheCloudWindSystem, Game.Effects.VFXSystem>(SystemUpdatePhase.Rendering)"), W, "the wind system is not registered after VFXSystem in Rendering");
+            string sys = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiAvalancheCloudSystem.cs")));
+            Check(sys.Contains("Path = (float3[])path.Clone()") && Count(sys, "Revision++") >= 4, W, "the cloud system does not keep each set's path or bump Revision on every set change");
+        }
+
         private static void FallLineCloud()
         {
             const string W = "AV-C12";

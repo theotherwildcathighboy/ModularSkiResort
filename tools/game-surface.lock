@@ -656,6 +656,7 @@ type Game.Rendering.TerrainMaterialSystem class 2b9fe03650
 type Game.Rendering.UndergroundPass class 2eaa51639c
 type Game.Rendering.UndergroundViewSystem class ef72630ff5
 type Game.Rendering.Viewer class 61c2e21eb0
+type Game.Rendering.WindTextureSystem class 36fe2c2ec2
 type Game.Routes.CarParking struct 10a21b7a4e burst:r:SkiLodgeParkingSystem
 type Game.Routes.Color struct 58f62b4d05 m_Color:Color32
 type Game.Routes.CurrentRoute struct b3541dadf4 burst:r:SkiDaySystem m_Route:Entity
@@ -965,6 +966,7 @@ anchor ResortParkRulesSystem after Game.Simulation.ParkAISystem GameSimulation i
 anchor ResortPlanMarksSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor ResortTourismBonusSystem after Game.Simulation.CityModifierUpdateSystem GameSimulation interval{return 256;}
 anchor SkiAreaRingOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering
+anchor SkiAvalancheCloudWindSystem after Game.Effects.VFXSystem Rendering
 anchor SkiBuildingLightsSystem after Game.Simulation.CitizenPresenceSystem GameSimulation interval{return 64;}
 anchor SkiCatTrackDeleteSystem before Game.Objects.SubElementDeleteSystem PostTool
 anchor SkiCoachLiverySystem after Game.Serialization.RequiredComponentSystem Deserialize

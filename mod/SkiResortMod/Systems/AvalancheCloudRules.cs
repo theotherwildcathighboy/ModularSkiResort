@@ -260,6 +260,89 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        // ---- the cloud's own wind: the vanilla steam graph drifts its particles with the wind texture VFXSystem hands every graph each
+        // frame (VFXSystem.cs:274, 1.7.0f1). With the city's wind the cloud blew across the slope whatever its path was (measured: wind
+        // (-1, 0) / (+1, 0) moved the cloud about 35 m to either side within 9 s; a city whose wind map is NaN showed no cloud at all). The
+        // cloud's graph gets this field instead: around each live cloud the wind blows down that cloud's path, elsewhere it is calm.
+        public const int WindTextureSize = 64;    // WindSystem.kTextureSize (WindSystem.cs:43): the wind map is 64 x 64 cells
+        public const int WindMapSize = 14336;     // CellMapSystem.kMapSize (CellMapSystem.cs:100): a cell is 224 m
+        public const int WindPadCells = 2;        // cells on each side of a path point's cell that carry its wind (the graph samples between cells)
+        public const float DriftWind = 1.5f;      // the field's strength in wind-map units (the city default (0.275, 0.275) is 0.39 long)
+
+        /// <summary>The unit plan direction from the path's first point to its last, or zero when that is under MinPathM or the end is higher
+        /// than the start (a cloud never drifts uphill).</summary>
+        public static float2 DownhillDir(float3[] path)
+        {
+            if (path == null || path.Length < 2)
+                return float2.zero;
+            float3 a = path[0], b = path[path.Length - 1];
+            float2 d = b.xz - a.xz;
+            float l = math.length(d);
+            if (!(l >= MinPathM) || !math.isfinite(l) || b.y > a.y + ControlRiseToleranceM)
+                return float2.zero;
+            return d / l;
+        }
+
+        /// <summary>The wind map cell of a plan point, clamped to the map (CellMapSystem.GetCell, CellMapSystem.cs:203-211).</summary>
+        public static int2 WindCell(float2 xz) =>
+            math.clamp((int2)math.floor((0.5f + xz / WindMapSize) * WindTextureSize), 0, WindTextureSize - 1);
+
+        /// <summary>The cloud graph's wind field: WindTextureSize x WindTextureSize cells in the wind texture's layout (index cell.x +
+        /// size x cell.y, WindTextureSystem.cs:23), calm (zero) everywhere but around each path's points, where it blows down that path at
+        /// <paramref name="strength"/>. A later path wins a shared cell. Non-finite points are skipped.</summary>
+        public static float2[] WindField(System.Collections.Generic.IReadOnlyList<float3[]> paths, float strength)
+        {
+            var field = new float2[WindTextureSize * WindTextureSize];
+            if (paths == null)
+                return field;
+            foreach (float3[] path in paths)
+            {
+                float2 w = DownhillDir(path) * strength;
+                if (path == null || math.lengthsq(w) <= 0f)
+                    continue;
+                foreach (float3 p in path)
+                {
+                    if (!math.all(math.isfinite(p.xz)))
+                        continue;
+                    int2 c = WindCell(p.xz);
+                    for (int y = math.max(0, c.y - WindPadCells); y <= math.min(WindTextureSize - 1, c.y + WindPadCells); y++)
+                        for (int x = math.max(0, c.x - WindPadCells); x <= math.min(WindTextureSize - 1, c.x + WindPadCells); x++)
+                            field[x + WindTextureSize * y] = w;
+                }
+            }
+            return field;
+        }
+
+        /// <summary>The field at a plan point, read as WindSystem.GetWind reads the city's map (WindSystem.cs:69-78: bilinear from the
+        /// point's cell toward the next one).</summary>
+        public static float2 SampleWind(float2[] field, float2 xz)
+        {
+            int n = WindTextureSize;
+            float2 cc = (0.5f + xz / WindMapSize) * n;
+            int2 c = math.clamp((int2)math.floor(cc), 0, n - 1);
+            int x1 = math.min(n - 1, c.x + 1), y1 = math.min(n - 1, c.y + 1);
+            float tx = cc.x - c.x, ty = cc.y - c.y;
+            return math.lerp(math.lerp(field[c.x + n * c.y], field[x1 + n * c.y], tx), math.lerp(field[c.x + n * y1], field[x1 + n * y1], tx), ty);
+        }
+
+        /// <summary>Whether the drift a field gives every point of a cloud path runs down that path: within <paramref name="tolDeg"/> of
+        /// DownhillDir and at least half of <paramref name="minStrength"/> long. A cross-slope city wind fails it.</summary>
+        public static bool DriftFollowsPath(float2[] field, float3[] path, float tolDeg, float minStrength)
+        {
+            float2 down = DownhillDir(path);
+            if (field == null || math.lengthsq(down) <= 0f)
+                return false;
+            float cos = math.cos(math.radians(tolDeg));
+            foreach (float3 p in path)
+            {
+                float2 w = SampleWind(field, p.xz);
+                float l = math.length(w);
+                if (!(l >= 0.5f * minStrength) || math.dot(w / l, down) < cos)
+                    return false;
+            }
+            return true;
+        }
+
         /// <summary>How many leading path points to keep: the path ends before the first point that rises more than
         /// <paramref name="tolM"/> above the one before it (at least 2 when there are 2).</summary>
         public static int KeepWhileDownhill(float[] heights, float tolM)
