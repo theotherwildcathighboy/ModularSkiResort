@@ -21,6 +21,7 @@ using Game.Common;
 using Game.Notifications;
 using Game.Prefabs;
 using Game.Tools;
+using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Jobs;
@@ -58,6 +59,7 @@ namespace SkiResortMod.Systems
         public override int GetUpdateInterval(SystemUpdatePhase phase) => 262144 / Game.Simulation.ParkAISystem.kUpdatesPerDay;
 
         /// <summary>P1 on our resort buildings: the full maintenance pool, the ParkMaintenance factor 1, the Low maintenance icon off.</summary>
+        [BurstCompile]
         private struct MaintenanceFixJob : IJob
         {
             [ReadOnly] public NativeArray<Entity> Buildings;

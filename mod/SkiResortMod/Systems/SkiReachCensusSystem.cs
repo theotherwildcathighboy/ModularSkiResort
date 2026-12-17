@@ -108,7 +108,7 @@ namespace SkiResortMod.Systems
             // The households barely move: a reading is re-read only when the household count shifted by 2 %, the targets or the reach changed,
             // or every PerfScaleRules.ReachCensusMaxPasses passes. Otherwise the last reading stands and no job is scheduled.
             int households = m_Query.CalculateEntityCount();
-            int km = (int)(SkiDayRules.DayTripM(inputs.Knobs.ReachKm) / 1000.0);
+            int km = PerfScaleRules.ReachKey(SkiDayRules.DayTripM(inputs.Knobs.ReachKm));   // the compare key (100 m steps, never 0), not the km shown
             long hash = 17;
             for (int k = 0; k < m_Targets.Length; k++)
                 hash = hash * 31 + math.asint(m_Targets[k].x) * 7L + math.asint(m_Targets[k].y);

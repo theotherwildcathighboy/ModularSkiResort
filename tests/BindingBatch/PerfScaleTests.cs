@@ -31,6 +31,9 @@ namespace BindingBatch
             check(PerfScaleRules.SaleSliceEnd(0, 3000, PerfScaleRules.SaleRowsPerTick) == 1024 && PerfScaleRules.SaleSliceEnd(2048, 3000, 1024) == 3000,
                 "perf sale slice", "slices stay 1024 rows per tick (the debit moved into the slice, the slicing did not change)");
 
+            check(PerfScaleRules.ReachKey(0.0) == 1 && PerfScaleRules.ReachKey(800.0) == 8 && PerfScaleRules.ReachKey(25000.0) == 250 && PerfScaleRules.ReachKey(99.0) == 1,
+                "perf reach key", "a reach under 1 km keys to a nonzero value, so the census can read as seen");
+
             // the crash guard is never switched off: its Burst jobs sit in fallback classes, not in a system the layout guard disables
             string root = HubTriggerTests.FindRoot();
             if (check(root != null, "perf layout", "no repo root above " + AppContext.BaseDirectory))

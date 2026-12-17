@@ -132,6 +132,10 @@ namespace SkiResortMod.Systems
         /// <summary>A reading is at most this many census passes old (68 s each at speed 1) before the job runs again.</summary>
         public const int ReachCensusMaxPasses = 8;
 
+        /// <summary>The census compares a reach as this key: 100 m steps, at least 1. A reach under 1 km no longer gives 0 (which made the
+        /// census read as never seen, so the job ran every pass).</summary>
+        public static int ReachKey(double dayTripM) => dayTripM >= 100.0 ? (int)(dayTripM / 100.0) : 1;
+
         /// <summary>The reach census job runs again when the household count moved 2 % or more (and at least 8 households) since the last
         /// read, the targets or the reach changed, or the last read is <see cref="ReachCensusMaxPasses"/> passes old.</summary>
         public static bool ReachCensusDue(int households, int lastHouseholds, bool sameTargets, bool sameReach, int passesSince)
