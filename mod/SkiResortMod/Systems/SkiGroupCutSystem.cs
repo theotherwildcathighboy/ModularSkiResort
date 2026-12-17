@@ -22,6 +22,10 @@
 // one full pass per load.
 // Phase: ModificationEnd (Mod.cs), LOAD-BEARING: it must run after Modification5 and before the frame's GameSimulation. Main thread,
 // EntityManager (a structural change only in a frame that cuts). Memory only: nothing saved.
+// Cost (r236, DECISIONS 1068): nothing runs while the city has no custody vehicle and no amusement ride cart (no vehicle a creature
+// can sit in without a Passenger buffer). Otherwise a Burst job reads the changed chunks (the crash's test, on lookups) and hands the
+// main thread only the followers to cut; it completes at once (the cut must land this frame). The first frame the gate opens is a
+// full pass (the change filter lost the frames in between).
 // LOG: "Riders [groupcut]" per frame that cuts (the first 20 of a load, then every 50th cut), totals included; one ARMED line per load.
 
 using System.Collections.Generic;
@@ -33,8 +37,11 @@ using Game.Creatures;
 using Game.Simulation;
 using Game.Tools;
 using Game.Vehicles;
+using Unity.Burst;
+using Unity.Burst.Intrinsics;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Purpose = Colossal.Serialization.Entities.Purpose;
 
 namespace SkiResortMod.Systems
@@ -49,6 +56,11 @@ namespace SkiResortMod.Systems
     public sealed partial class SkiGroupCutSystem : GameSystemBase
     {
         private EntityQuery m_Members;
+        private EntityQuery m_Custody;         // SkiCustodyVehicle: every vehicle of ours that seats a creature
+        private EntityQuery m_Carts;           // AmusementRideCart: our chairs (and vanilla ride carts) carry no Passenger buffer
+        private bool m_GatedLastFrame;
+        private NativeList<Entity> m_Candidates;   // (follower, leader) pairs, flat
+        private NativeArray<int> m_Read;           // members the job read
         private SkiRiderSystem m_Riders;
         private SimulationSystem m_Simulation;
         private bool m_InGame, m_FullPending;
@@ -67,7 +79,20 @@ namespace SkiResortMod.Systems
                 None = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
             });
             m_Members.SetChangedVersionFilter(ComponentType.ReadOnly<GroupMember>());
+            m_Custody = GetEntityQuery(ComponentType.ReadOnly<SkiCustodyVehicle>(), ComponentType.Exclude<Deleted>());
+            m_Carts = GetEntityQuery(ComponentType.ReadOnly<Game.Vehicles.AmusementRideCart>(), ComponentType.Exclude<Deleted>());
+            m_Candidates = new NativeList<Entity>(16, Allocator.Persistent);
+            m_Read = new NativeArray<int>(1, Allocator.Persistent);
             Mod.Log.Info($"{nameof(SkiGroupCutSystem)} created");
+        }
+
+        protected override void OnDestroy()
+        {
+            if (m_Candidates.IsCreated)
+                m_Candidates.Dispose();
+            if (m_Read.IsCreated)
+                m_Read.Dispose();
+            base.OnDestroy();
         }
 
         protected override void OnGamePreload(Purpose purpose, GameMode mode)
@@ -81,6 +106,7 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_InGame = mode == GameMode.Game;
             m_FullPending = m_InGame;
+            m_GatedLastFrame = false;
             m_Frames = m_CutTotal = m_LeaderSeated = m_FollowerSeated = m_Ours = m_Pets = m_Lines = 0;
             m_Scanned = 0;
             if (m_InGame)
@@ -90,9 +116,13 @@ namespace SkiResortMod.Systems
 
         protected override void OnUpdate()
         {
-            if (!m_InGame)
+            bool anyOurs = m_InGame && (!m_Custody.IsEmptyIgnoreFilter || !m_Carts.IsEmptyIgnoreFilter);
+            if (!PerfScaleRules.GroupCutRuns(m_InGame, anyOurs, m_GatedLastFrame, m_FullPending, out bool full))
+            {
+                m_GatedLastFrame = m_InGame;   // the change filter loses these frames: a full pass when the gate opens
                 return;
-            bool full = m_FullPending;
+            }
+            m_GatedLastFrame = false;
             m_FullPending = false;
             if (full)
                 m_Members.ResetFilter();
@@ -121,28 +151,80 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The followers to cut, from the changed chunks (or all, on the load's full pass) into m_Cuts.</summary>
+        /// <summary>The followers to cut, from the changed chunks (or all, on the load's full pass) into m_Cuts. The Burst job applies the
+        /// crash's test (CutJob.Unboardable = Unboardable below, on lookups); the main thread re-checks only its candidates.</summary>
         private void Collect()
         {
             m_Cuts.Clear();
-            EntityManager em = EntityManager;
-            using (NativeArray<Entity> bodies = m_Members.ToEntityArray(Allocator.Temp))
-            using (NativeArray<GroupMember> members = m_Members.ToComponentDataArray<GroupMember>(Allocator.Temp))
+            m_Candidates.Clear();
+            m_Read[0] = 0;
+            new CutJob
             {
-                m_Scanned += bodies.Length;
+                EntityType = GetEntityTypeHandle(),
+                MemberType = GetComponentTypeHandle<GroupMember>(true),
+                Vehicles = GetComponentLookup<CurrentVehicle>(true),
+                Passengers = GetBufferLookup<Passenger>(true),
+                Controllers = GetComponentLookup<Controller>(true),
+                Exists = GetEntityStorageInfoLookup(),
+                Candidates = m_Candidates,
+                Read = m_Read,
+            }.Schedule(m_Members, Dependency).Complete();   // the cut must land this frame
+            m_Scanned += m_Read[0];
+            EntityManager em = EntityManager;
+            for (int i = 0; i + 1 < m_Candidates.Length; i += 2)
+            {
+                Entity f = m_Candidates[i], l = m_Candidates[i + 1];
+                bool followerSeated = Unboardable(em, f, out bool fOurs);
+                bool leaderSeated = Unboardable(em, l, out bool lOurs);
+                if (!SkiPartyRules.CutsFollower(followerSeated, leaderSeated))
+                    continue;
+                m_Cuts.Add(new GroupCut { Follower = f, Leader = l, Seated = em.HasComponent<CurrentVehicle>(f) });
+                if (leaderSeated) m_LeaderSeated++;
+                if (followerSeated) m_FollowerSeated++;
+                if (fOurs || lOurs) m_Ours++;
+                if (!em.HasComponent<Game.Creatures.Resident>(f)) m_Pets++;
+            }
+        }
+
+        /// <summary>The worker part of Collect: every member of a changed chunk whose follower or leader sits in an unboardable vehicle
+        /// goes to Candidates as (follower, leader).</summary>
+        [BurstCompile]
+        private struct CutJob : IJobChunk
+        {
+            [ReadOnly] public EntityTypeHandle EntityType;
+            [ReadOnly] public ComponentTypeHandle<GroupMember> MemberType;
+            [ReadOnly] public ComponentLookup<CurrentVehicle> Vehicles;
+            [ReadOnly] public BufferLookup<Passenger> Passengers;
+            [ReadOnly] public ComponentLookup<Controller> Controllers;
+            [ReadOnly] public EntityStorageInfoLookup Exists;
+            public NativeList<Entity> Candidates;
+            public NativeArray<int> Read;
+
+            public void Execute(in ArchetypeChunk chunk, int unfilteredChunkIndex, bool useEnabledMask, in v128 chunkEnabledMask)
+            {
+                NativeArray<Entity> bodies = chunk.GetNativeArray(EntityType);
+                NativeArray<GroupMember> members = chunk.GetNativeArray(ref MemberType);
+                Read[0] += bodies.Length;
                 for (int i = 0; i < bodies.Length; i++)
                 {
                     Entity f = bodies[i], l = members[i].m_Leader;
-                    bool followerSeated = Unboardable(em, f, out bool fOurs);
-                    bool leaderSeated = Unboardable(em, l, out bool lOurs);
-                    if (!SkiPartyRules.CutsFollower(followerSeated, leaderSeated))
-                        continue;
-                    m_Cuts.Add(new GroupCut { Follower = f, Leader = l, Seated = em.HasComponent<CurrentVehicle>(f) });
-                    if (leaderSeated) m_LeaderSeated++;
-                    if (followerSeated) m_FollowerSeated++;
-                    if (fOurs || lOurs) m_Ours++;
-                    if (!em.HasComponent<Game.Creatures.Resident>(f)) m_Pets++;
+                    if (Unboardable(f) || Unboardable(l))   // = SkiPartyRules.CutsFollower
+                    {
+                        Candidates.Add(f);
+                        Candidates.Add(l);
+                    }
                 }
+            }
+
+            /// <summary>The managed Unboardable below on lookups (SkiPartyRules.Unboardable inlined: Burst calls no managed class).</summary>
+            private bool Unboardable(Entity creature)
+            {
+                if (creature == Entity.Null || !Exists.Exists(creature) || !Vehicles.TryGetComponent(creature, out CurrentVehicle cv) ||
+                    cv.m_Vehicle == Entity.Null || !Exists.Exists(cv.m_Vehicle))
+                    return false;
+                Entity v = cv.m_Vehicle;
+                bool controlled = Controllers.TryGetComponent(v, out Controller ctl) && ctl.m_Controller != Entity.Null && Exists.Exists(ctl.m_Controller);
+                return !Passengers.HasBuffer(v) || (controlled && !Passengers.HasBuffer(ctl.m_Controller));
             }
         }
 
