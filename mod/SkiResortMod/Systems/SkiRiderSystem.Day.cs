@@ -84,6 +84,7 @@ namespace SkiResortMod.Systems
         {
             if (m_Claimed.IsCreated)
                 m_Claimed.Dispose();
+            DisposeSeatScan();
             base.OnDestroy();
         }
 

@@ -25,11 +25,16 @@
 
 using System.Collections.Generic;
 using Colossal.Entities;
+using Game.Common;
 using Game.Creatures;
 using Game.Objects;
 using Game.Pathfind;
+using Game.Tools;
+using Unity.Burst;
+using Unity.Burst.Intrinsics;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 
 namespace SkiResortMod.Systems
 {
@@ -74,11 +79,16 @@ namespace SkiResortMod.Systems
             int skiers = 0;
             if (m_AdoptPending)
                 return;   // the save's riders are not in the table yet: the first scan runs in the frame they are adopted
-            if (released > 0 || !m_SeatsScanned || m_Frame % SeatedScanEvery == 0 || (m_DevDayOff & DayAssertEveryFrame) != 0)
+            bool due = released > 0 || !m_SeatsScanned || m_Frame % SeatedScanEvery == 0 || (m_DevDayOff & DayAssertEveryFrame) != 0;
+            PerfScaleRules.SeatScan action = PerfScaleRules.SeatScanAction(!CustodyQuery().IsEmptyIgnoreFilter, due, !m_SeatsScanned,
+                (m_DevDayOff & DayAssertEveryFrame) != 0);
+            if (action != PerfScaleRules.SeatScan.None)
             {
                 m_SeatsScanned = true;
-                skiers = ScanCustodySeats();
+                skiers = ScanCustodySeats(action);
             }
+            else if (due)
+                DropSeatScan();   // no custody vehicle left: a job in flight is stale
             if (released + skiers == 0)
                 return;
             m_GroupReleased += released + skiers;
@@ -93,19 +103,38 @@ namespace SkiResortMod.Systems
         /// never exits it (no ResidentFlags.Disembarking) and it keeps its Relative; a breach is logged once per creature with its group
         /// role (the silent exits: vanilla's exit put the follower into its leader's LaneObject buffer, then our release moved it
         /// away and left a stale entry); (2) guard on, a skier on a ski carrier that walks in a group is released through the carriers'
-        /// handback. Returns the skiers released.</summary>
-        private int ScanCustodySeats()
+        /// handback. Returns the skiers released.
+        /// Cost (r236, DECISIONS 1068): a Burst job walks the city's seated residents (Resident + CurrentVehicle) on a worker and keeps
+        /// only the few on a custody vehicle that need the main thread (Disembarking, no Relative, in a walking group). The scan acts
+        /// on the job of the previous scan (finished long ago: no wait) and schedules the next; the first scan of a load (and the dev
+        /// every-frame assert) completes at once. No custody vehicle in the city: nothing runs.</summary>
+        private int ScanCustodySeats(PerfScaleRules.SeatScan action)
         {
             EntityManager em = EntityManager;
             int released = 0;
             m_GroupSkiers.Clear();
-            using (NativeArray<Entity> bodies = m_Seated.ToEntityArray(Allocator.Temp))
-            using (NativeArray<CurrentVehicle> seats = m_Seated.ToComponentDataArray<CurrentVehicle>(Allocator.Temp))
+            if (action == PerfScaleRules.SeatScan.Now)
             {
-                for (int i = 0; i < bodies.Length; i++)
+                DropSeatScan();
+                ScheduleSeatScan();
+            }
+            if (m_SeatScanPending)
+            {
+                m_SeatScanJob.Complete();
+                m_SeatScanPending = false;
+                m_SeatHitsLive.Clear();
+                for (int i = 0; i + 1 < m_SeatHits.Length; i += 2)
+                    m_SeatHitsLive.Add((m_SeatHits[i], m_SeatHits[i + 1]));
+            }
+            if (action == PerfScaleRules.SeatScan.HarvestAndSchedule)
+                ScheduleSeatScan();
+            {
+                for (int i = 0; i < m_SeatHitsLive.Count; i++)
                 {
-                    Entity c = bodies[i], v = seats[i].m_Vehicle;
-                    if (!em.HasComponent<SkiCustodyVehicle>(v))
+                    (Entity c, Entity v) = m_SeatHitsLive[i];
+                    // the hit is one scan old: still on that custody vehicle?
+                    if (!Live(c) || !em.TryGetComponent(c, out CurrentVehicle seat) || seat.m_Vehicle != v || !em.HasComponent<SkiCustodyVehicle>(v) ||
+                        !em.HasComponent<Game.Creatures.Resident>(c))
                         continue;
                     Game.Creatures.Resident res = em.GetComponentData<Game.Creatures.Resident>(c);
                     if (m_GroupGuard && (res.m_Flags & ResidentFlags.Disembarking) != 0 && em.HasComponent<Relative>(c))
@@ -132,10 +161,104 @@ namespace SkiResortMod.Systems
                         m_GroupSkiers.Add((c, v));
                 }
             }
+            m_SeatHitsLive.Clear();
             foreach ((Entity c, Entity v) in m_GroupSkiers)
                 if (ReleaseFromCarrier(c, v, Entity.Null))
                     released++;
             return released;
+        }
+
+        // r236 seat scan job state. m_SeatHits: (body, vehicle) pairs, flat. Completed before every reuse; disposed in OnDestroy.
+        private EntityQuery m_CustodyQuery;
+        private bool m_CustodyQueryMade, m_SeatScanPending;
+        private JobHandle m_SeatScanJob;
+        private NativeList<Entity> m_SeatHits;
+        private readonly List<(Entity, Entity)> m_SeatHitsLive = new List<(Entity, Entity)>();
+
+        /// <summary>Every live custody vehicle (SkiCustodyVehicle). IsEmptyIgnoreFilter on it is the "no lift, no carrier" early-out.</summary>
+        internal EntityQuery CustodyQuery()
+        {
+            if (!m_CustodyQueryMade)
+            {
+                m_CustodyQuery = GetEntityQuery(ComponentType.ReadOnly<SkiCustodyVehicle>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>());
+                m_CustodyQueryMade = true;
+            }
+            return m_CustodyQuery;
+        }
+
+        private void ScheduleSeatScan()
+        {
+            if (!m_SeatHits.IsCreated)
+                m_SeatHits = new NativeList<Entity>(16, Allocator.Persistent);
+            m_SeatHits.Clear();
+            m_SeatScanJob = new SeatScanJob
+            {
+                EntityType = GetEntityTypeHandle(),
+                SeatType = GetComponentTypeHandle<CurrentVehicle>(true),
+                ResidentType = GetComponentTypeHandle<Game.Creatures.Resident>(true),
+                Custody = GetComponentLookup<SkiCustodyVehicle>(true),
+                Relatives = GetComponentLookup<Relative>(true),
+                Members = GetComponentLookup<GroupMember>(true),
+                Groups = GetBufferLookup<GroupCreature>(true),
+                Guard = m_GroupGuard,
+                Hits = m_SeatHits,
+            }.Schedule(m_Seated, Dependency);
+            Dependency = m_SeatScanJob;
+            m_SeatScanPending = true;
+        }
+
+        /// <summary>Completes and forgets a scan in flight (load, the custody vehicles gone, a scan that must run now).</summary>
+        private void DropSeatScan()
+        {
+            m_SeatScanJob.Complete();
+            m_SeatScanPending = false;
+            m_SeatHitsLive.Clear();
+        }
+
+        private void DisposeSeatScan()
+        {
+            m_SeatScanJob.Complete();
+            m_SeatScanPending = false;
+            if (m_SeatHits.IsCreated)
+                m_SeatHits.Dispose();
+        }
+
+        /// <summary>The seat scan's worker part: a seated resident on a custody vehicle that needs the main thread (Disembarking, no
+        /// Relative, or in a walking group while the guard is on) goes to Hits as (body, vehicle). Every other seated resident of the city
+        /// costs one lookup here and nothing on the main thread.</summary>
+        [BurstCompile]
+        private struct SeatScanJob : IJobChunk
+        {
+            [ReadOnly] public EntityTypeHandle EntityType;
+            [ReadOnly] public ComponentTypeHandle<CurrentVehicle> SeatType;
+            [ReadOnly] public ComponentTypeHandle<Game.Creatures.Resident> ResidentType;
+            [ReadOnly] public ComponentLookup<SkiCustodyVehicle> Custody;
+            [ReadOnly] public ComponentLookup<Relative> Relatives;
+            [ReadOnly] public ComponentLookup<GroupMember> Members;
+            [ReadOnly] public BufferLookup<GroupCreature> Groups;
+            public bool Guard;
+            public NativeList<Entity> Hits;
+
+            public void Execute(in ArchetypeChunk chunk, int unfilteredChunkIndex, bool useEnabledMask, in v128 chunkEnabledMask)
+            {
+                NativeArray<Entity> bodies = chunk.GetNativeArray(EntityType);
+                NativeArray<CurrentVehicle> seats = chunk.GetNativeArray(ref SeatType);
+                NativeArray<Game.Creatures.Resident> residents = chunk.GetNativeArray(ref ResidentType);
+                for (int i = 0; i < bodies.Length; i++)
+                {
+                    Entity v = seats[i].m_Vehicle;
+                    if (!Custody.HasComponent(v))
+                        continue;
+                    Entity c = bodies[i];
+                    bool disembarking = (residents[i].m_Flags & ResidentFlags.Disembarking) != 0;
+                    bool group = Members.HasComponent(c) || (Groups.TryGetBuffer(c, out DynamicBuffer<GroupCreature> g) && g.Length > 0);
+                    if (disembarking || !Relatives.HasComponent(c) || (group && Guard))
+                    {
+                        Hits.Add(c);
+                        Hits.Add(v);
+                    }
+                }
+            }
         }
 
         private readonly List<(Entity, Entity)> m_GroupSkiers = new List<(Entity, Entity)>();
@@ -183,6 +306,7 @@ namespace SkiResortMod.Systems
         {
             m_GroupSkipped = m_GroupReleased = m_AssertBreaches = m_DisembarkHealed = m_Dissolved = 0;
             m_SeatsScanned = false;
+            DropSeatScan();
             m_GroupLogged.Clear();
             ForgetCensus();
             m_AssertLogged.Clear();   // m_GroupGuard stays: the dev A/B sets it in the menu, before the load adopts a save's riders
