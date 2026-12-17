@@ -6,6 +6,9 @@
 // CitizenOnDistrictVisit (the guest is on the game's district visit, so the district's entry fee is already booked: DistrictCoverRule).
 // The count feeds the hub note (CityStats.ParkDistrictBuildings). Read-only: it never writes a component. Never creates a district prefab
 // (that would hand out paid content).
+// Cost (r236, DECISIONS 1068): with a district, a Burst job reads the PrefabRef / CurrentOverlayDistrict columns of the city's
+// districted buildings on a worker against a small map of our prefabs; the scan reads the job of the previous scan (no wait), so the
+// counts lag one scan (256 frames). The first scan of a load completes at once (its line).
 // Phase: GameSimulation, interval 256, not load-bearing. Logs: ARMED once per load, one first-scan line, one line per change (cap 8).
 // Engine notes: EngineNotes/LeisureDistrictCheckSystem.md
 
@@ -16,8 +19,11 @@ using Game;
 using Game.Common;
 using Game.Prefabs;
 using Game.Tools;
+using Unity.Burst;
+using Unity.Burst.Intrinsics;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 
 namespace SkiResortMod.Systems
 {
@@ -35,6 +41,11 @@ namespace SkiResortMod.Systems
         private int m_Districts, m_Inside, m_Signs, m_Lodges, m_Others, m_Lines, m_Scans;
         private int m_LastDistricts, m_LastInside;
         private int m_CoveredGuests;
+        // r236 count job: our prefabs -> kind (1 sign, 2 lodge, 3 other), counts [signs, lodges, others], the job in flight.
+        private NativeParallelHashMap<Entity, byte> m_Kinds;
+        private NativeArray<int> m_Counts;
+        private JobHandle m_CountJob;
+        private bool m_CountPending;
 
         /// <summary>At least one LeisureDistrict exists now (the last scan).</summary>
         internal bool DistrictInCity => m_Armed && m_Districts > 0;
@@ -79,9 +90,21 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"{nameof(LeisureDistrictCheckSystem)} created (a vanilla LeisureDistrict in the city, never DLC ownership)");
         }
 
+        protected override void OnDestroy()
+        {
+            m_CountJob.Complete();
+            if (m_Kinds.IsCreated)
+                m_Kinds.Dispose();
+            if (m_Counts.IsCreated)
+                m_Counts.Dispose();
+            base.OnDestroy();
+        }
+
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
+            m_CountJob.Complete();
+            m_CountPending = false;
             m_Armed = mode == GameMode.Game;
             m_FirstLogged = false;
             m_Districts = m_Inside = m_Signs = m_Lodges = m_Others = m_Lines = m_Scans = 0;
@@ -120,9 +143,14 @@ namespace SkiResortMod.Systems
             m_LastDistricts = m_Districts;
             m_LastInside = m_Inside;
             m_Districts = m_DistrictQuery.CalculateEntityCount();
-            m_Inside = m_Signs = m_Lodges = m_Others = 0;
             if (m_Districts > 0)
-                CountInside();
+                CountInside();   // sets m_Inside and the kinds from the job (one scan late after the first)
+            else
+            {
+                m_CountJob.Complete();
+                m_CountPending = false;
+                m_Inside = m_Signs = m_Lodges = m_Others = 0;
+            }
             if (!m_FirstLogged)
             {
                 m_FirstLogged = true;
@@ -139,33 +167,72 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>Our buildings inside a LeisureDistrict: the counts of the job scheduled last scan (finished long ago), then the next job.
+        /// The first scan of a load waits for its own job.</summary>
         private void CountInside()
         {
-            NativeArray<Entity> entities = m_InsideQuery.ToEntityArray(Allocator.Temp);
-            try
+            HarvestCount();
+            if (!m_Kinds.IsCreated)
+                m_Kinds = new NativeParallelHashMap<Entity, byte>(64, Allocator.Persistent);
+            if (!m_Counts.IsCreated)
+                m_Counts = new NativeArray<int>(3, Allocator.Persistent);
+            m_Kinds.Clear();
+            foreach (Entity p in m_Catalog.StationPrefabSet) m_Kinds.TryAdd(p, 3);
+            foreach (Entity p in m_Catalog.DepotPrefabSet) m_Kinds.TryAdd(p, 3);
+            foreach (Entity p in m_Catalog.SchoolPrefabSet) m_Kinds.TryAdd(p, 3);
+            foreach (Entity p in m_Catalog.PatrolPrefabSet) m_Kinds.TryAdd(p, 3);
+            foreach (Entity p in m_Catalog.LodgePrefabSet) { m_Kinds.Remove(p); m_Kinds.TryAdd(p, 2); }
+            foreach (Entity p in m_Catalog.SignPrefabSet) { m_Kinds.Remove(p); m_Kinds.TryAdd(p, 1); }   // the old order: sign, lodge, other
+            for (int i = 0; i < 3; i++)
+                m_Counts[i] = 0;
+            m_CountJob = new CountInsideJob
             {
-                for (int i = 0; i < entities.Length; i++)
+                PrefabType = GetComponentTypeHandle<PrefabRef>(true),
+                DistrictType = GetComponentTypeHandle<Game.Areas.CurrentOverlayDistrict>(true),
+                LeisureDistricts = GetComponentLookup<Game.Areas.LeisureDistrict>(true),
+                Kinds = m_Kinds,
+                Counts = m_Counts,
+            }.Schedule(m_InsideQuery, Dependency);
+            Dependency = m_CountJob;
+            m_CountPending = true;
+            if (!m_FirstLogged)
+                HarvestCount();   // the first scan's line counts this scan
+        }
+
+        private void HarvestCount()
+        {
+            if (!m_CountPending)
+                return;
+            m_CountJob.Complete();
+            m_CountPending = false;
+            m_Signs = m_Counts[0];
+            m_Lodges = m_Counts[1];
+            m_Others = m_Counts[2];
+            m_Inside = m_Signs + m_Lodges + m_Others;
+        }
+
+        [BurstCompile]
+        private struct CountInsideJob : IJobChunk
+        {
+            [ReadOnly] public ComponentTypeHandle<PrefabRef> PrefabType;
+            [ReadOnly] public ComponentTypeHandle<Game.Areas.CurrentOverlayDistrict> DistrictType;
+            [ReadOnly] public ComponentLookup<Game.Areas.LeisureDistrict> LeisureDistricts;
+            [ReadOnly] public NativeParallelHashMap<Entity, byte> Kinds;
+            public NativeArray<int> Counts;
+
+            public void Execute(in ArchetypeChunk chunk, int unfilteredChunkIndex, bool useEnabledMask, in v128 chunkEnabledMask)
+            {
+                NativeArray<PrefabRef> prefabs = chunk.GetNativeArray(ref PrefabType);
+                NativeArray<Game.Areas.CurrentOverlayDistrict> districts = chunk.GetNativeArray(ref DistrictType);
+                for (int i = 0; i < prefabs.Length; i++)
                 {
-                    Entity e = entities[i];
-                    Entity district = EntityManager.GetComponentData<Game.Areas.CurrentOverlayDistrict>(e).m_District;
-                    if (district == Entity.Null || !EntityManager.Exists(district) || !EntityManager.HasComponent<Game.Areas.LeisureDistrict>(district))
+                    if (!Kinds.TryGetValue(prefabs[i].m_Prefab, out byte kind))
                         continue;
-                    Entity prefab = EntityManager.GetComponentData<PrefabRef>(e).m_Prefab;
-                    if (m_Catalog.IsSign(prefab))
-                        m_Signs++;
-                    else if (m_Catalog.IsLodge(prefab))
-                        m_Lodges++;
-                    else if (m_Catalog.IsStation(prefab) || m_Catalog.DepotPrefabSet.Contains(prefab) || m_Catalog.SchoolPrefabSet.Contains(prefab) ||
-                             m_Catalog.PatrolPrefabSet.Contains(prefab))
-                        m_Others++;
-                    else
+                    Entity district = districts[i].m_District;
+                    if (district == Entity.Null || !LeisureDistricts.HasComponent(district))
                         continue;
-                    m_Inside++;
+                    Counts[kind - 1]++;
                 }
-            }
-            finally
-            {
-                entities.Dispose();
             }
         }
 
