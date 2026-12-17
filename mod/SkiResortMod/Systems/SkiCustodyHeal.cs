@@ -10,6 +10,9 @@
 // barrier (ModificationBarrier4B plays after every 4B system, SystemOrder.cs:83/:91). Game mode only. Burst IJobs over entity lists taken
 // once per pass (4 frames per load; nothing per frame otherwise), structural changes through the barrier's command buffer. The layout guard
 // (GameLayoutGuardSystem) switches the system off when a vanilla struct its jobs read changed size.
+// Cost (r236, DECISIONS 1068): a periodic pass is skipped while the city has no marked custody vehicle, no ride cart and no citizen
+// with EngagedInActivity (nothing it could release, delete or heal). Its jobs are not completed on the main thread (the barrier plays
+// them this frame; the pass line is written at the next update); the occupied set holds marked vehicles only, not every vehicle.
 // LOG DISCIPLINE: "Custody heal" lines: created, ARMED per load, one line per pass (zeros included), an EXCEPTION line that disables it
 // for the load.
 // Engine notes: EngineNotes/SkiCustodyHeal.md
@@ -231,7 +234,7 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < Occupants.Length; i++)
                 {
                     Entity v = CurrentVehicles[Occupants[i]].m_Vehicle;
-                    if (v != Entity.Null)
+                    if (v != Entity.Null && Markers.HasComponent(v))   // only marked vehicles are asked below (r236: not every vehicle)
                         Occupied.Add(v);
                 }
                 // 3. marked placeholders
@@ -294,6 +297,11 @@ namespace SkiResortMod.Systems
         private uint m_DueFrame;         // simulation frame the next Release step may run at
         private int m_TerrainWaits;
         private bool m_RidersOff, m_SkiersOff, m_PassNow;
+        private JobHandle m_PassJob;     // the last Release / Sweep job (not completed for a periodic pass)
+        private bool m_CompleteNow;      // this pass completes its jobs at once (the load passes, a pass asked for at once)
+        private int m_LogPass;           // the pass whose line is owed (0 = none)
+        private int m_Skipped;           // periodic passes skipped this load (nothing of ours in the city)
+        private readonly int[] m_StatsCopy = new int[SCount];
         private readonly HashSet<Entity> m_LunchStuck = new HashSet<Entity>();
 
         /// <summary>The release of lunch rider <paramref name="rider"/> threw after the lunch break switched itself off (a double
@@ -352,6 +360,7 @@ namespace SkiResortMod.Systems
 
         protected override void OnDestroy()
         {
+            m_PassJob.Complete();
             if (m_Stats.IsCreated)
                 m_Stats.Dispose();
             base.OnDestroy();
@@ -360,6 +369,9 @@ namespace SkiResortMod.Systems
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
+            m_PassJob.Complete();
+            m_LogPass = 0;
+            m_Skipped = 0;
             m_Step = Step.Idle;
             m_Pass = 0;
             m_TerrainWaits = 0;
@@ -381,8 +393,15 @@ namespace SkiResortMod.Systems
                 return;
             try
             {
+                if (m_LogPass != 0)
+                {
+                    m_PassJob.Complete();   // played by the barrier last frame: no wait
+                    LogPass(m_LogPass);
+                    m_LogPass = 0;
+                }
                 if (m_Step == Step.Release)
                 {
+                    bool asked = m_PassNow;
                     if (m_PassNow)
                     {
                         m_PassNow = false;
@@ -390,16 +409,28 @@ namespace SkiResortMod.Systems
                     }
                     if (m_Simulation.frameIndex < m_DueFrame)
                         return;
+                    if (!PerfScaleRules.HealPassRuns(m_Pass, asked, !m_Marked.IsEmptyIgnoreFilter, !m_Carts.IsEmptyIgnoreFilter,
+                            !m_Engaged.IsEmptyIgnoreFilter))
+                    {
+                        m_Skipped++;   // nothing of ours, no ride, no engaged citizen: no pass, no line
+                        m_DueFrame = m_Simulation.frameIndex + PeriodicFrames;
+                        m_Pass++;
+                        return;
+                    }
                     TerrainHeightData heights = m_Terrain.GetHeightData();
                     if (!heights.isCreated && m_TerrainWaits++ < TerrainWaitLimit)
                         return;
+                    m_CompleteNow = PerfScaleRules.HealCompletesAtOnce(m_Pass) || asked;
                     RunRelease(heights);
                     m_Step = Step.Sweep;
                 }
                 else
                 {
                     RunSweep();
-                    LogPass();
+                    if (m_CompleteNow)
+                        LogPass(m_Pass);
+                    else
+                        m_LogPass = m_Pass;   // written at the next update, after the barrier played the jobs
                     // 1.1: the load pass, the second pass 64 frames later, then a periodic pass every PeriodicFrames (cheap queries).
                     m_DueFrame = m_Simulation.frameIndex + (m_Pass == 1 ? SecondPassFrames : PeriodicFrames);
                     m_Pass++;
@@ -415,11 +446,13 @@ namespace SkiResortMod.Systems
 
         private void RunRelease(TerrainHeightData heights)
         {
+            m_PassJob.Complete();
             for (int i = 0; i < SCount; i++)
                 m_Stats[i] = 0;
             var carriers = new NativeParallelHashSet<Entity>(16, Allocator.TempJob);
             var stuck = new NativeParallelHashSet<Entity>(math.max(1, m_LunchStuck.Count), Allocator.TempJob);
             NativeArray<Entity> riders = m_Riders.ToEntityArray(Allocator.TempJob);
+            bool scheduled = false;
             try
             {
                 foreach (Entity p in m_Catalog.CarrierGripTops.Keys)
@@ -459,23 +492,35 @@ namespace SkiResortMod.Systems
                 if (heights.isCreated)
                     m_Terrain.AddCPUHeightReader(h);
                 m_Barrier.AddJobHandleForProducer(h);
-                h.Complete();   // twice per load: the counts go into the pass line
+                if (m_CompleteNow)
+                    h.Complete();   // the load passes: the counts go into the pass line
+                riders.Dispose(h);
+                carriers.Dispose(h);
+                stuck.Dispose(h);
+                scheduled = true;
+                Dependency = h;
+                m_PassJob = h;
             }
             finally
             {
-                riders.Dispose();
-                carriers.Dispose();
-                stuck.Dispose();
+                if (!scheduled)
+                {
+                    riders.Dispose();
+                    carriers.Dispose();
+                    stuck.Dispose();
+                }
             }
         }
 
         private void RunSweep()
         {
+            m_PassJob.Complete();   // the Release job, played by the barrier last frame
             NativeArray<Entity> occupants = m_Occupants.ToEntityArray(Allocator.TempJob);
             NativeArray<Entity> marked = m_Marked.ToEntityArray(Allocator.TempJob);
             NativeArray<Entity> carts = m_Carts.ToEntityArray(Allocator.TempJob);
             NativeArray<Entity> engaged = m_Engaged.ToEntityArray(Allocator.TempJob);
-            var occupied = new NativeParallelHashSet<Entity>(math.max(16, occupants.Length), Allocator.TempJob);
+            var occupied = new NativeParallelHashSet<Entity>(math.max(16, marked.Length), Allocator.TempJob);   // marked vehicles only
+            bool scheduled = false;
             try
             {
                 JobHandle h = new SweepJob
@@ -498,29 +543,45 @@ namespace SkiResortMod.Systems
                     Stats = m_Stats,
                 }.Schedule(Dependency);
                 m_Barrier.AddJobHandleForProducer(h);
-                h.Complete();
+                if (m_CompleteNow)
+                    h.Complete();
+                occupants.Dispose(h);
+                marked.Dispose(h);
+                carts.Dispose(h);
+                engaged.Dispose(h);
+                occupied.Dispose(h);
+                scheduled = true;
+                Dependency = h;
+                m_PassJob = h;
             }
             finally
             {
-                occupants.Dispose();
-                marked.Dispose();
-                carts.Dispose();
-                engaged.Dispose();
-                occupied.Dispose();
+                if (!scheduled)
+                {
+                    occupants.Dispose();
+                    marked.Dispose();
+                    carts.Dispose();
+                    engaged.Dispose();
+                    occupied.Dispose();
+                }
             }
         }
 
-        private void LogPass()
+        private void LogPass(int pass)
         {
-            int[] s = m_Stats.ToArray();
-            string when = m_Pass == 1 ? "load" : m_Pass == 2 ? $"+{SecondPassFrames}" : "periodic";
-            bool quiet = m_Pass > 2 && s[SReleased] == 0 && s[SDeleted] == 0 && s[SHealed] == 0 && s[SHeld] == 0 && s[SNoTerrain] == 0;
+            int[] s = m_StatsCopy;
+            m_Stats.CopyTo(s);
+            bool quiet = pass > 2 && s[SReleased] == 0 && s[SDeleted] == 0 && s[SHealed] == 0 && s[SHeld] == 0 && s[SNoTerrain] == 0;
+            if (quiet && LastLine != null)
+                return;   // a quiet periodic pass: no line, no string (the dev read keeps the last line)
+            string when = pass == 1 ? "load" : pass == 2 ? $"+{SecondPassFrames}" : "periodic";
             LastLine = $"Custody heal [{when}]: released {s[SReleased]}, deleted {s[SDeleted]} placeholders, healed {s[SHealed]} tags, " +
                        $"left alone {s[SForeign]} foreign riders (by marker {s[SByMarker]}, our chairs {s[SByChair]}, ownerless placeholder " +
                        $"carts {s[SByPlaceholder]}; placeholder riders {s[SPhRiders]}: marker {s[SPhRidersMarker]}, cart {s[SPhRidersCart]}; " +
                        $"marked vehicles {s[SMarked]}, placeholders {s[SMarkedPh]} (with cart {s[SMarkedPhCart]}), held {s[SHeld]}; " +
                        $"unmarked placeholder carts {s[SPhCartUnmarked]}; engaged citizens {s[SEngaged]}; no citizen {s[SNoCitizen]}; " +
-                       $"no terrain {s[SNoTerrain]}; kept {s[SKept]} riders SkiRiderSystem drives) at frame {m_Simulation.frameIndex}";
+                       $"no terrain {s[SNoTerrain]}; kept {s[SKept]} riders SkiRiderSystem drives) at frame {m_Simulation.frameIndex}" +
+                       (m_Skipped > 0 ? $"; [cost] {m_Skipped} periodic pass(es) skipped this load (nothing of ours)" : "");
             if (quiet)
                 return;   // a periodic pass with nothing to do: no line (every 4096 frames would spam at speed 8)
             if (s[SHeld] > 0 || s[SNoTerrain] > 0)
