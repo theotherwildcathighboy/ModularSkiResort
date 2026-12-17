@@ -717,7 +717,7 @@ namespace SkiResortMod.Systems
             m_MigrateFailures = 0;
 
             CollectGates();
-            CollectRuns(loadPass: true);
+            CollectRuns(owned: true);
 
             int migrated = 0, migratedDead = 0, foreign = 0, restored = 0, rebound = 0;
             int bound = 0, orphaned = 0, unbound = 0, entries = 0, buffers = 0, unexpected = 0;
@@ -929,7 +929,8 @@ namespace SkiResortMod.Systems
             // retry) and any city with a run always take the full path.
             // With a trusted sign cache the check is O(signs): skip unless the sign count changed since the last census.
             float t0 = UnityEngine.Time.realtimeSinceStartup;
-            if (why == TimerSweepWhy && m_LastRunCount == 0 && !AnyRunOfOurs())
+            bool ownedQuery = PerfScaleRules.RunQueryOwned(false, m_LoadPassFailed, m_LoadPassRetryPending);   // a failed load pass keeps the full query for every retry
+            if (why == TimerSweepWhy && m_LastRunCount == 0 && !AnyRunOfOurs(ownedQuery))
             {
                 if (!PerfScaleRules.MustWalkGates(m_GateCacheValid, m_GateWatchLive))
                 {
@@ -947,10 +948,10 @@ namespace SkiResortMod.Systems
             m_RunLines = 0;
             m_RunLinesSuppressed = 0;
             m_MigrateFailures = 0;
-            m_LoadPassRetryPending = false; // any sweep serves the post-failure retry
+            m_LoadPassRetryPending = false; // any sweep serves the post-failure retry (ownedQuery was captured above; m_LoadPassFailed keeps later sweeps on the full query)
 
             CollectGates();
-            CollectRuns(loadPass: false);
+            CollectRuns(ownedQuery);
 
             int bound = 0, unbound = 0, orphaned = 0, foreign = 0;
             int newBinds = 0, rebound = 0, newOrphans = 0, migrated = 0, refused = 0, unexpected = 0;
@@ -1160,13 +1161,14 @@ namespace SkiResortMod.Systems
 
         /// <summary>Any run of ours in the world. Empty query = no sync. Otherwise one chunk scan of the Surface areas (a handful in a
         /// vanilla city). Main thread.</summary>
-        private bool AnyRunOfOurs()
+        private bool AnyRunOfOurs(bool owned)
         {
-            if (m_RunAreaFreeQuery.IsEmptyIgnoreFilter)
+            EntityQuery query = owned ? m_RunAreaQuery : m_RunAreaFreeQuery;
+            if (query.IsEmptyIgnoreFilter)
                 return false;
-            m_RunAreaFreeQuery.CompleteDependency();
+            query.CompleteDependency();
             var prefabRefHandle = GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
-            using (var chunks = m_RunAreaFreeQuery.ToArchetypeChunkArray(Allocator.Temp))
+            using (var chunks = query.ToArchetypeChunkArray(Allocator.Temp))
             {
                 for (int c = 0; c < chunks.Length; c++)
                 {
@@ -1190,10 +1192,10 @@ namespace SkiResortMod.Systems
         /// <summary>Fills m_Plan with every live run of ours, its facts and its decision. Call CollectGates first (SignInTether reads
         /// m_Gates). Two loops: the chunk walk only copies (entity, prefab, center). The per-run EntityManager reads happen after the
         /// chunk arrays are released.</summary>
-        private void CollectRuns(bool loadPass)
+        private void CollectRuns(bool owned)
         {
             m_Plan.Clear();
-            EntityQuery runQuery = loadPass || m_LoadPassRetryPending ? m_RunAreaQuery : m_RunAreaFreeQuery;   // the load pass and its retry also migrate owned legacy runs
+            EntityQuery runQuery = owned ? m_RunAreaQuery : m_RunAreaFreeQuery;   // the load pass and its retry also migrate owned legacy runs
             if (runQuery.IsEmptyIgnoreFilter)
                 return;
 

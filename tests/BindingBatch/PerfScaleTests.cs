@@ -19,6 +19,11 @@ namespace BindingBatch
             check(PerfScaleRules.MustWalkGates(true, false), "perf gates", "no live watch (Editor, trigger off) walks on every read");
             check(PerfScaleRules.MustWalkGates(false, false), "perf gates", "invalid and unwatched walks");
 
+            check(!PerfScaleRules.RunQueryOwned(false, false, false), "perf runquery", "a normal sweep uses the free query");
+            check(PerfScaleRules.RunQueryOwned(true, false, false), "perf runquery", "the load pass uses the full query");
+            check(PerfScaleRules.RunQueryOwned(false, true, false), "perf runquery", "every sweep after a failed load pass keeps the full query (flag stays)");
+            check(PerfScaleRules.RunQueryOwned(false, false, true), "perf runquery", "a pending retry uses the full query");
+
             var pos = new List<float2> { new float2(100, 0), new float2(float.NaN, float.NaN), new float2(10, 0), new float2(10, 0) };
             int n = PerfScaleRules.NearestGate(pos, float2.zero, out float d);
             check(n == 2 && Math.Abs(d - 10f) < 1e-4f, "perf nearest", "nearest = index 2 at 10 m (NaN never wins, ties keep the first), got " + n + " at " + d);

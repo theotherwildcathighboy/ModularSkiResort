@@ -16,6 +16,10 @@ namespace SkiResortMod.Systems
         /// watcher reports events this load (Editor, or SkiRunBindTriggerSystem disabled by an exception), so every read walks.</summary>
         public static bool MustWalkGates(bool cacheValid, bool watchLive) => !cacheValid || !watchLive;
 
+        /// <summary>Which run query a sweep reads: the full one (runs still carrying Owner(sign), legacy) in the load pass and in every
+        /// sweep after a failed load pass (the flag stays for the load, so each retry sees and migrates them); else the free one.</summary>
+        public static bool RunQueryOwned(bool loadPass, bool loadPassFailed, bool retryPending) => loadPass || loadPassFailed || retryPending;
+
         /// <summary>Index of the nearest position to <paramref name="xz"/>, -1 when none. <paramref name="distance"/> = its distance or
         /// +inf. A NaN position (a sign without a Transform) never wins. Ties keep the first, like the old chunk walk.</summary>
         public static int NearestGate(List<float2> positions, float2 xz, out float distance)
