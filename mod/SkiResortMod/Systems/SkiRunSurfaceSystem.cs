@@ -85,6 +85,7 @@ namespace SkiResortMod.Systems
                 },
                 None = new[]
                 {
+                    ComponentType.ReadOnly<Game.Common.Owner>(),   // a building's sub-area surfaces carry Owner, ours never do (PerfScaleRules, run-area walks)
                     ComponentType.ReadOnly<Deleted>(),
                     ComponentType.ReadOnly<Temp>(),
                 },

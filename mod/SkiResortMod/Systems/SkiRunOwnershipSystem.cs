@@ -85,7 +85,8 @@ namespace SkiResortMod.Systems
         private CitySystem m_CitySystem;
         private SkiRunPropSystem m_RunProps;   // FeaturesOf: the fee and the paid steps
 
-        private EntityQuery m_RunAreaQuery;
+        private EntityQuery m_RunAreaQuery;      // every run area, owned ones too (the load pass)
+        private EntityQuery m_RunAreaFreeQuery;  // the un-owned ones (every sweep)
         private EntityQuery m_GateQuery;
         private EntityQuery m_PrefabScanQuery;
 
@@ -173,6 +174,25 @@ namespace SkiResortMod.Systems
                 {
                     ComponentType.ReadOnly<Deleted>(),
                     ComponentType.ReadOnly<Temp>(),
+                },
+            });
+            // The un-owned run areas: every sweep walks this one. A building's sub-area surfaces (grass, pavement; tens of thousands in a big
+            // city) carry Owner, and our runs never do. A legacy run still carrying Owner(sign) is seen by the load pass (m_RunAreaQuery) that
+            // migrates it, and by the retry sweep after a failed load pass.
+            m_RunAreaFreeQuery = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[]
+                {
+                    ComponentType.ReadOnly<Area>(),
+                    ComponentType.ReadOnly<Game.Areas.Surface>(),
+                    ComponentType.ReadOnly<Geometry>(),
+                    ComponentType.ReadOnly<PrefabRef>(),
+                },
+                None = new[]
+                {
+                    ComponentType.ReadOnly<Deleted>(),
+                    ComponentType.ReadOnly<Temp>(),
+                    ComponentType.ReadOnly<Game.Common.Owner>(),
                 },
             });
             m_GateQuery = GetEntityQuery(new EntityQueryDesc
@@ -1142,11 +1162,11 @@ namespace SkiResortMod.Systems
         /// vanilla city). Main thread.</summary>
         private bool AnyRunOfOurs()
         {
-            if (m_RunAreaQuery.IsEmptyIgnoreFilter)
+            if (m_RunAreaFreeQuery.IsEmptyIgnoreFilter)
                 return false;
-            m_RunAreaQuery.CompleteDependency();
+            m_RunAreaFreeQuery.CompleteDependency();
             var prefabRefHandle = GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
-            using (var chunks = m_RunAreaQuery.ToArchetypeChunkArray(Allocator.Temp))
+            using (var chunks = m_RunAreaFreeQuery.ToArchetypeChunkArray(Allocator.Temp))
             {
                 for (int c = 0; c < chunks.Length; c++)
                 {
@@ -1173,14 +1193,15 @@ namespace SkiResortMod.Systems
         private void CollectRuns(bool loadPass)
         {
             m_Plan.Clear();
-            if (m_RunAreaQuery.IsEmptyIgnoreFilter)
+            EntityQuery runQuery = loadPass || m_LoadPassRetryPending ? m_RunAreaQuery : m_RunAreaFreeQuery;   // the load pass and its retry also migrate owned legacy runs
+            if (runQuery.IsEmptyIgnoreFilter)
                 return;
 
-            m_RunAreaQuery.CompleteDependency();
+            runQuery.CompleteDependency();
             var entityHandle = GetEntityTypeHandle();
             var prefabRefHandle = GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
             var geometryHandle = GetComponentTypeHandle<Geometry>(isReadOnly: true);
-            using (var runChunks = m_RunAreaQuery.ToArchetypeChunkArray(Allocator.Temp))
+            using (var runChunks = runQuery.ToArchetypeChunkArray(Allocator.Temp))
             {
                 for (int c = 0; c < runChunks.Length; c++)
                 {

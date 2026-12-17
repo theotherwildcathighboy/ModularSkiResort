@@ -109,7 +109,7 @@ namespace SkiResortMod.Systems
                     ComponentType.ReadOnly<Area>(), ComponentType.ReadOnly<Surface>(), ComponentType.ReadOnly<Node>(),
                     ComponentType.ReadOnly<Geometry>(), ComponentType.ReadOnly<PrefabRef>(),
                 },
-                None = none,
+                None = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Game.Common.Owner>() },   // not a building's sub-area surfaces
             });
             m_Converted = GetEntityQuery(new EntityQueryDesc { All = new[] { ComponentType.ReadOnly<SkiConverted>() }, None = none });
             m_Husks = GetEntityQuery(new EntityQueryDesc
