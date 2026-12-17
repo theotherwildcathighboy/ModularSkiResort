@@ -42,8 +42,11 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_Signs = new List<Entity>(4);
         private readonly Dictionary<Entity, Reading> m_Readings = new Dictionary<Entity, Reading>();
         private readonly Dictionary<Entity, bool> m_Logged = new Dictionary<Entity, bool>();
+        // What each area's last job read: households, the targets' hash and the reach (PerfScaleRules.ReachCensusDue). Memory only.
+        private struct Seen { public int Households, Passes, Km; public long TargetsHash; }
+        private readonly Dictionary<Entity, Seen> m_Seen = new Dictionary<Entity, Seen>();
 
-        public override int GetUpdateInterval(SystemUpdatePhase phase) => 4096;   // about 20 game minutes
+        public override int GetUpdateInterval(SystemUpdatePhase phase) => 4096;   // 68 s at speed 1
 
         protected override void OnCreate()
         {
@@ -78,6 +81,7 @@ namespace SkiResortMod.Systems
             m_InFlight = false;
             m_Readings.Clear();
             m_Logged.Clear();
+            m_Seen.Clear();
         }
 
         /// <summary>This area's last reading. False until its first one is in.</summary>
@@ -101,6 +105,22 @@ namespace SkiResortMod.Systems
                 m_Readings.Remove(sign);   // no target lodge: nothing to say about guests
                 return;
             }
+            // The households barely move: a reading is re-read only when the household count shifted by 2 %, the targets or the reach changed,
+            // or every PerfScaleRules.ReachCensusMaxPasses passes. Otherwise the last reading stands and no job is scheduled.
+            int households = m_Query.CalculateEntityCount();
+            int km = (int)(SkiDayRules.DayTripM(inputs.Knobs.ReachKm) / 1000.0);
+            long hash = 17;
+            for (int k = 0; k < m_Targets.Length; k++)
+                hash = hash * 31 + math.asint(m_Targets[k].x) * 7L + math.asint(m_Targets[k].y);
+            m_Seen.TryGetValue(sign, out Seen seen);
+            bool have = m_Readings.ContainsKey(sign) && seen.Passes >= 0 && seen.Km != 0;
+            if (have && !PerfScaleRules.ReachCensusDue(households, seen.Households, hash == seen.TargetsHash, km == seen.Km, seen.Passes))
+            {
+                seen.Passes++;
+                m_Seen[sign] = seen;
+                return;
+            }
+            m_Seen[sign] = new Seen { Households = households, Passes = 0, Km = km, TargetsHash = hash };
             m_Result[0] = default;
             NativeList<ArchetypeChunk> chunks = m_Query.ToArchetypeChunkListAsync(Allocator.TempJob, out JobHandle chunksHandle);
             m_Handle = new ReachJob
