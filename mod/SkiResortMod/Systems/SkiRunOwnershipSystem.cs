@@ -97,9 +97,19 @@ namespace SkiResortMod.Systems
         private readonly HashSet<Entity> m_GatePrefabs = new HashSet<Entity>();
         private bool m_PrefabsResolved; // session cache, set only once both sets exist
 
-        // Scratch, reused (cleared) every pass: no managed allocation once warmed up.
+        // The sign cache (r236, DECISIONS 1068). m_Gates / m_GatePos hold every live sign of this load. The city-wide building walk
+        // (WalkGates) runs only when the cache is not trusted: at load, after SkiRunBindTriggerSystem saw a sign Created, or on every call
+        // while that watcher is not live (Editor, or the trigger disabled by an exception: the pre-r236 behavior). A sign stamped Updated
+        // (moved) only re-reads the cached signs' Transforms. A deleted sign drops out of the cache (Exists / Deleted, no sync). So a
+        // sweep costs O(signs), not O(buildings in the city).
         private readonly List<Entity> m_Gates = new List<Entity>();
         private readonly List<float2> m_GatePos = new List<float2>();
+        private bool m_GateCacheValid;   // false = the next EnsureGates walks every building once
+        private bool m_GatePosStale;     // true = the next EnsureGates re-reads the cached signs' Transforms
+        private bool m_GateWatchLive;    // SkiRunBindTriggerSystem reports sign events (written only by it)
+        /// <summary>City-wide sign walks this load (dev tab / census line): stays at 1 plus one per sign placement while the watch is live.</summary>
+        public int GateWalks;
+        private readonly Stopwatch m_SweepTimer = new Stopwatch();   // reused: no per-sweep allocation
         private readonly List<RunPlan> m_Plan = new List<RunPlan>();
         private readonly List<Entity> m_ScratchAreas = new List<Entity>();
         private readonly List<Entity> m_ScratchKeep = new List<Entity>();
@@ -169,8 +179,9 @@ namespace SkiResortMod.Systems
             {
                 All = new[]
                 {
+                    // No Transform here (r236): a Transform read syncs every vehicle / creature move job. The walk reads PrefabRef only; the
+                    // few signs found read their Transform afterwards (ReadGatePositions).
                     ComponentType.ReadOnly<Game.Buildings.Building>(),
-                    ComponentType.ReadOnly<Game.Objects.Transform>(),
                     ComponentType.ReadOnly<PrefabRef>(),
                 },
                 None = new[]
@@ -208,6 +219,11 @@ namespace SkiResortMod.Systems
             m_LastCensusLineAt = float.NegativeInfinity;
             m_LastRunCount = -1;
             m_LastGateWalkAt = float.NegativeInfinity;
+            m_GateCacheValid = false;   // a new city: the load pass walks once
+            m_Gates.Clear();
+            m_GatePos.Clear();
+            m_GatePosStale = false;
+            GateWalks = 0;
             ResortPresence.Reset(); // before this system counts (the census sets its lifts at its first build)
             LastBound = -1;
             LastUnbound = -1;
@@ -239,7 +255,7 @@ namespace SkiResortMod.Systems
                              $"groomed {SkiRunFees.GroomedBase} + {SkiRunFees.GroomedPerHa}/ha, snowmaking " +
                              $"{SkiRunFees.SnowmakingBase} + {SkiRunFees.SnowmakingPerHa}/ha, night " +
                              $"{SkiRunFees.NightBase} + {SkiRunFees.NightPerHa}/ha (area cap {SkiRunFees.MaxAreaHa:0} ha), once at bind; " +
-                             $"sweep every {Tuning.SweepIntervalFrames} sim frames, census heartbeat {Tuning.CensusHeartbeatS:0} s, " +
+                             $"sweep every {Tuning.SweepIntervalFrames} sim frames, census heartbeat {Tuning.CensusHeartbeatS:0} s, sign cache (the city-wide building walk only at load and when a sign is placed), " +
                              $"run lines capped at {Tuning.RunLinesPerPassMax} per pass; prefab sets: {m_GatePrefabs.Count} sign + {m_GroomedPrefabs.Count} " +
                              $"groomed / {m_SnowmakingPrefabs.Count} snowmaking / {m_NightPrefabs.Count} night / {m_NaturalPrefabs.Count} natural / " +
                              $"{m_CatTrackPrefabs.Count} cat track");
@@ -294,6 +310,9 @@ namespace SkiResortMod.Systems
         /// <summary>Sign set + at least one run set resolved this load (Game mode). Independent of m_Disabled.
         /// SkiRunGateCascadeSystem gates on this, so an exception in the sweep or the load pass never switches the cascade off.</summary>
         internal bool PrefabSetsReady => m_PrefabSetsReady;
+
+        /// <summary>The sign prefab set is resolved (the sign watch only scans Created buildings while it is).</summary>
+        internal bool HasGatePrefabs => m_GatePrefabs.Count > 0;
 
         /// <summary>A NEW run drawn now would be bound (and charged) by this load's sweep: armed, not disabled, load pass completed.
         /// False after any ownership exception this load. SkiRunDrawFeedbackSystem's new-run warning reads it.</summary>
@@ -401,8 +420,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Nearest live Ski Area Welcome Sign to <paramref name="xz"/>: returns true when it lies within Tuning.TetherM (the same
         /// `d &lt;= TetherM` test the bind uses). <paramref name="distance"/> is the nearest sign's distance, or float.PositiveInfinity
-        /// when there is none. A managed scan of m_GateQuery, which matches EVERY building (only the PrefabRef filter narrows it to
-        /// signs). Call it on recompute or transition only, never per frame. Main thread only. It never throws for a missing sign set
+        /// when there is none. Reads the sign cache (EnsureGates: O(signs); a city-wide walk only after a load or a placed sign). Main thread only. It never throws for a missing sign set
         /// (pre-import gives false).</summary>
         internal bool TryNearestGate(float2 xz, out float distance)
         {
@@ -415,37 +433,13 @@ namespace SkiResortMod.Systems
         {
             gate = Entity.Null;
             distance = float.PositiveInfinity;
-            if (m_GatePrefabs.Count == 0 || m_GateQuery.IsEmptyIgnoreFilter)
+            if (m_GatePrefabs.Count == 0)
                 return false;
 
-            // The chunk reads below do not wait for running jobs on their own (Entities semantics, unverified here): complete the writers
-            // first.
-            m_GateQuery.CompleteDependency();
-            var entityManager = EntityManager;
-            var entityHandle = GetEntityTypeHandle();
-            var prefabRefHandle = entityManager.GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
-            var transformHandle =
-                entityManager.GetComponentTypeHandle<Game.Objects.Transform>(isReadOnly: true);
-            using (var gateChunks = m_GateQuery.ToArchetypeChunkArray(Allocator.Temp))
-            {
-                for (int c = 0; c < gateChunks.Length; c++)
-                {
-                    var entities = gateChunks[c].GetNativeArray(entityHandle);
-                    var prefabRefs = gateChunks[c].GetNativeArray(ref prefabRefHandle);
-                    var transforms = gateChunks[c].GetNativeArray(ref transformHandle);
-                    for (int i = 0; i < prefabRefs.Length; i++)
-                    {
-                        if (!m_GatePrefabs.Contains(prefabRefs[i].m_Prefab))
-                            continue;
-                        float d = math.distance(xz, transforms[i].m_Position.xz);
-                        if (d < distance)
-                        {
-                            distance = d;
-                            gate = entities[i];
-                        }
-                    }
-                }
-            }
+            EnsureGates();
+            int nearest = PerfScaleRules.NearestGate(m_GatePos, xz, out distance);
+            if (nearest >= 0)
+                gate = m_Gates[nearest];
             return distance <= Tuning.TetherM;
         }
 
@@ -455,25 +449,102 @@ namespace SkiResortMod.Systems
         internal void CollectGatePositions(System.Collections.Generic.List<float2> into)
         {
             into.Clear();
-            if (m_GatePrefabs.Count == 0 || m_GateQuery.IsEmptyIgnoreFilter)
+            if (m_GatePrefabs.Count == 0)
                 return;
-            m_GateQuery.CompleteDependency();
-            var entityManager = EntityManager;
-            var prefabRefHandle = entityManager.GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
-            var transformHandle = entityManager.GetComponentTypeHandle<Game.Objects.Transform>(isReadOnly: true);
-            using (var gateChunks = m_GateQuery.ToArchetypeChunkArray(Allocator.Temp))
+            EnsureGates();
+            into.AddRange(m_GatePos);
+        }
+
+        /// <summary>SkiRunBindTriggerSystem (ModificationEnd, every frame, Game mode) owns the sign watch: true while it runs this load,
+        /// false when an exception disabled it. While false, every gate read walks the city (the pre-r236 behavior, always correct).</summary>
+        internal void SetGateWatch(bool live)
+        {
+            m_GateWatchLive = live;
+            if (!live)
+                m_GateCacheValid = false;
+        }
+
+        /// <summary>A Welcome Sign was Created this frame (the trigger's PrefabRef scan of Created buildings): the next gate read walks the
+        /// city once. Event-time only.</summary>
+        internal void NoteGatePlaced()
+        {
+            m_GateCacheValid = false;
+        }
+
+        /// <summary>Per frame from the trigger (ModificationEnd, before Cleanup strips the tags): a cached sign stamped Updated (moved,
+        /// upgraded, reconnected) marks the positions stale. O(cached signs), archetype checks only (no job sync).</summary>
+        internal void PollGateEvents()
+        {
+            if (m_GatePosStale)
+                return;
+            var em = EntityManager;
+            for (int g = 0; g < m_Gates.Count; g++)
             {
-                for (int c = 0; c < gateChunks.Length; c++)
+                Entity e = m_Gates[g];
+                if (em.Exists(e) && em.HasComponent<Updated>(e))
                 {
-                    var prefabRefs = gateChunks[c].GetNativeArray(ref prefabRefHandle);
-                    var transforms = gateChunks[c].GetNativeArray(ref transformHandle);
-                    for (int i = 0; i < prefabRefs.Length; i++)
-                    {
-                        if (m_GatePrefabs.Contains(prefabRefs[i].m_Prefab))
-                            into.Add(transforms[i].m_Position.xz);
-                    }
+                    m_GatePosStale = true;
+                    return;
                 }
             }
+        }
+
+        /// <summary>m_Gates / m_GatePos current. Trusted cache: drop dead signs (no sync) and re-read positions when stale. Otherwise the
+        /// city-wide walk (load, a placed sign, or no live watch).</summary>
+        private void EnsureGates()
+        {
+            if (!PerfScaleRules.MustWalkGates(m_GateCacheValid, m_GateWatchLive))
+            {
+                var em = EntityManager;
+                for (int g = m_Gates.Count - 1; g >= 0; g--)
+                {
+                    Entity e = m_Gates[g];
+                    if (!em.Exists(e) || em.HasComponent<Deleted>(e))
+                    {
+                        m_Gates.RemoveAt(g);
+                        m_GatePos.RemoveAt(g);
+                    }
+                }
+                if (m_GatePosStale)
+                    ReadGatePositions();
+                return;
+            }
+            WalkGates();
+            m_GateCacheValid = true;
+        }
+
+        /// <summary>The one city-wide walk: entities + PrefabRef of every building (ToComponentDataArray completes PrefabRef's writers
+        /// only, no Transform sync), filtered to the sign prefabs, then the found signs' Transforms.</summary>
+        private void WalkGates()
+        {
+            m_Gates.Clear();
+            m_GatePos.Clear();
+            GateWalks++;
+            if (m_GateQuery.IsEmptyIgnoreFilter)
+                return;
+            using (var entities = m_GateQuery.ToEntityArray(Allocator.Temp))
+            using (var prefabRefs = m_GateQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp))
+            {
+                for (int i = 0; i < prefabRefs.Length; i++)
+                {
+                    if (m_GatePrefabs.Contains(prefabRefs[i].m_Prefab))
+                        m_Gates.Add(entities[i]);
+                }
+            }
+            ReadGatePositions();
+        }
+
+        /// <summary>Plan positions of the cached signs. GetComponentData completes Transform's writers (a sync): event time only.</summary>
+        private void ReadGatePositions()
+        {
+            m_GatePos.Clear();
+            var em = EntityManager;
+            for (int g = 0; g < m_Gates.Count; g++)
+            {
+                Entity e = m_Gates[g];
+                m_GatePos.Add(em.TryGetComponent(e, out Game.Objects.Transform t) ? t.m_Position.xz : new float2(float.NaN, float.NaN));
+            }
+            m_GatePosStale = false;
         }
 
         /// <summary>The one-time fee of a run of this prefab and plan area (SkiRunFees.Fee). It is 0 for a prefab that is not one of our
@@ -836,12 +907,22 @@ namespace SkiResortMod.Systems
             // A timer sweep in a city with no run of ours and no known sign has nothing to bind, migrate or count. It only walks the
             // buildings (to keep the sign count honest) once per CensusHeartbeatS. Event sweeps (a drawn run, a placed sign, the load-pass
             // retry) and any city with a run always take the full path.
+            // r236: with a trusted sign cache the check is O(signs): skip unless the sign count changed since the last census.
             float t0 = UnityEngine.Time.realtimeSinceStartup;
-            if (why == TimerSweepWhy && m_LastRunCount == 0 && !AnyRunOfOurs() &&
-                t0 - m_LastGateWalkAt < Tuning.CensusHeartbeatS)
-                return;
+            if (why == TimerSweepWhy && m_LastRunCount == 0 && !AnyRunOfOurs())
+            {
+                if (!PerfScaleRules.MustWalkGates(m_GateCacheValid, m_GateWatchLive))
+                {
+                    EnsureGates();
+                    if (m_Gates.Count == LastGates)
+                        return;
+                }
+                else if (t0 - m_LastGateWalkAt < Tuning.CensusHeartbeatS)
+                    return;
+            }
             m_LastGateWalkAt = t0;
-            var sweepTimer = Stopwatch.StartNew();
+            var sweepTimer = m_SweepTimer;
+            sweepTimer.Restart();
 
             m_RunLines = 0;
             m_RunLinesSuppressed = 0;
@@ -1008,7 +1089,7 @@ namespace SkiResortMod.Systems
                                  ? " — paid orphans re-link free when a sign is placed within " +
                                    $"{Tuning.TetherM:F0} m"
                                  : "") +
-                             $" [{sweepTimer.Elapsed.TotalMilliseconds:F2} ms]");
+                             $" [{sweepTimer.Elapsed.TotalMilliseconds:F2} ms, sign walks this load {GateWalks}]");
             }
             LastBound = bound;
             LastUnbound = unbound;
@@ -1080,36 +1161,10 @@ namespace SkiResortMod.Systems
             return false;
         }
 
+        /// <summary>The sweep's sign list (m_Gates / m_GatePos, indexed by RunPlan.Nearest): the cache, current (EnsureGates).</summary>
         private void CollectGates()
         {
-            m_Gates.Clear();
-            m_GatePos.Clear();
-            if (m_GateQuery.IsEmptyIgnoreFilter)
-                return;
-
-            // Complete the writers of the query's components before the chunk reads below: they go through type handles and do not wait
-            // for running jobs (Entities semantics, not in Game.dll, unverified). Required when SweepNow runs at ModificationEnd with
-            // Modification jobs in flight.
-            m_GateQuery.CompleteDependency();
-            var entityHandle = GetEntityTypeHandle();
-            var prefabRefHandle = GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
-            var transformHandle = GetComponentTypeHandle<Game.Objects.Transform>(isReadOnly: true);
-            using (var gateChunks = m_GateQuery.ToArchetypeChunkArray(Allocator.Temp))
-            {
-                for (int c = 0; c < gateChunks.Length; c++)
-                {
-                    var entities = gateChunks[c].GetNativeArray(entityHandle);
-                    var prefabRefs = gateChunks[c].GetNativeArray(ref prefabRefHandle);
-                    var transforms = gateChunks[c].GetNativeArray(ref transformHandle);
-                    for (int i = 0; i < prefabRefs.Length; i++)
-                    {
-                        if (!m_GatePrefabs.Contains(prefabRefs[i].m_Prefab))
-                            continue;
-                        m_Gates.Add(entities[i]);
-                        m_GatePos.Add(transforms[i].m_Position.xz);
-                    }
-                }
-            }
+            EnsureGates();
         }
 
         /// <summary>Fills m_Plan with every live run of ours, its facts and its decision. Call CollectGates first (SignInTether reads

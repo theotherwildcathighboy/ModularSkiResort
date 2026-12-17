@@ -1634,7 +1634,7 @@ namespace SkiResortMod.Systems
             return s;
         }
 
-        /// <summary>The unbound / legacy sentence. One managed scan of every building (TryNearestGateEntity), on a state change only.
+        /// <summary>The unbound / legacy sentence. TryNearestGateEntity (the sign cache), on a state change only.
         /// Distance from the run's Geometry.m_CenterPosition.xz, the bind test's point.</summary>
         private string UnboundText(GladeHoverKind kind, Entity run, byte reason, out float distance)
         {

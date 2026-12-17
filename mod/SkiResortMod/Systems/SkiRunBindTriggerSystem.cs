@@ -154,6 +154,8 @@ namespace SkiResortMod.Systems
             LastReason = "none";
             Triggers = 0;
 
+            // r236: this system is the sign watch of SkiRunOwnershipSystem's sign cache (Game mode only; off = every gate read walks).
+            m_Ownership.SetGateWatch(mode == GameMode.Game);
             if (mode != GameMode.Game)
                 return;
 
@@ -174,6 +176,13 @@ namespace SkiResortMod.Systems
                 if (m_Disabled || !m_Armed)
                     return;
 
+                // r236 sign watch, before every other gate: a placed sign invalidates the ownership's sign cache (the next gate read walks
+                // the city once), a moved one (Updated) marks the cached positions stale. Created / Updated live only until Cleanup.
+                bool gatesCreated = !m_ChangedGates.IsEmptyIgnoreFilter && m_Ownership.HasGatePrefabs && AnyGatePrefab(m_ChangedGates);
+                if (gatesCreated)
+                    m_Ownership.NoteGatePlaced();
+                m_Ownership.PollGateEvents();
+
                 // Auto-name (engine notes "Sign auto-name") runs before the binding gates. Naming needs only the prefab sets. It does not need binding
                 // to be armed, and it does not need the bind-on-draw setting.
                 GameManager gmName = GameManager.instance;
@@ -189,7 +198,7 @@ namespace SkiResortMod.Systems
                                       "exception): new Welcome Signs stay unnamed this load (the hub shows its fallback label); " +
                                       "logged once per load");
                     }
-                    if (!m_NameDisabled && m_Ownership.PrefabSetsReady && !m_ChangedGates.IsEmptyIgnoreFilter)
+                    if (!m_NameDisabled && gatesCreated && m_Ownership.PrefabSetsReady)
                         AutoNameNewSigns();
                 }
 
@@ -222,7 +231,7 @@ namespace SkiResortMod.Systems
                 // Updated stamps of BuildingConstructionSystem.cs:225, BuildingUpkeepSystem.cs:485, ParkAISystem.cs:100 and others. On frames where
                 // a building is created, the managed PrefabRef scan runs, and its only sync is PrefabRef's writers (see AnyRunPrefab).
                 bool runs = !m_NewRuns.IsEmptyIgnoreFilter && AnyRunPrefab(m_NewRuns);
-                bool gates = !m_ChangedGates.IsEmptyIgnoreFilter && AnyGatePrefab(m_ChangedGates);
+                bool gates = gatesCreated;
                 if (!runs && !gates)
                     return;
 
@@ -241,6 +250,7 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
+                m_Ownership.SetGateWatch(false);   // no more sign events: the ownership walks on every gate read (pre-r236 behavior)
                 if (m_Error.Fail(nameof(SkiRunBindTriggerSystem), " — bind on draw disabled until the next game load (the 64-frame sweep " +
                                                                   "still binds)", e))
                     LastReason = "DISABLED by exception (see mod log)";
