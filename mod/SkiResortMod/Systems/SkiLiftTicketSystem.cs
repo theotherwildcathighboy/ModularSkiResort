@@ -273,7 +273,7 @@ namespace SkiResortMod.Systems
                 if (m_JobInFlight)
                     ApplyResults(quiet: false);
                 if (m_SaleInFlight)
-                    ApplySale(quiet: false);   // money already moved must reach the ledger and the households
+                    ApplySale(quiet: false, all: true);   // money already moved must reach the ledger and the households
                 FoldedLog.FlushAll(m_Logs);
                 FlushSaleDay();
             }

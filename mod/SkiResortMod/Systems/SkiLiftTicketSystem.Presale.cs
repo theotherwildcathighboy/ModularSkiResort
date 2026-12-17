@@ -7,7 +7,7 @@
 // at the price of the window's phase (the slider price, then +15 % from month 3). Every rated household gets a standing (Bought or
 // Declined), so the hours are idempotent with no new save state. The first-arrival sale in SkiLiftTicketSystem.cs covers households not in
 // the pool, and ends with the window.
-// Ordering: the main thread applies the standings as components at the next tick's step 1. So a tick that starts a sale does not
+// Ordering: the main thread applies the standings as components from the next tick's step 1, PerfScaleRules.SaleRowsPerTick rows per tick (the arrival drain waits until the last slice). So a tick that starts a sale does not
 // drain arrivals. They stay in the counter's pending list, and nothing is lost or repeated. The reason: a ticket job in the same window
 // could not see the standings and would sell the same household a pass again. The system schedules a sale only with no ticket job in flight.
 // Engine notes: EngineNotes/SkiLiftTicketSystem.Presale.md
@@ -59,6 +59,11 @@ namespace SkiResortMod.Systems
         private NativeArray<SaleResult> m_SaleResult; 
         private JobHandle m_SaleHandle;
         private bool m_SaleInFlight;
+        private bool m_SaleApplying;     // the job is harvested and the standings are applied in slices (ApplySale)
+        private int m_SaleApplyAt;
+        private double m_SaleApplyMsSum, m_SaleCurWaitMs;
+        private SaleResult m_SaleCur;
+        private int m_SaleCurDeclined;
         private Entity m_SaleSign;
         private int m_SaleSeasonKey, m_SalePassPrice;
         private double m_SaleScheduleMs;
@@ -131,6 +136,8 @@ namespace SkiResortMod.Systems
         {
             m_SaleHandle.Complete();
             m_SaleInFlight = false;
+            m_SaleApplying = false;
+            m_SaleApplyAt = 0;
             m_SaleWrites.Clear();
             m_SaleTargets.Clear();
             m_AllTargets.Clear();
@@ -155,6 +162,8 @@ namespace SkiResortMod.Systems
         /// this tick, engine notes Ordering). Nothing happens with passes off, no ticket price, outside the window, or a job in flight.</summary>
         private bool TryStartSale()
         {
+            if (m_SaleApplying)
+                return true;   // the standings are still being applied: hold the arrival drain (no ticket job before they are in)
             if (m_JobInFlight || m_SaleInFlight || PassShare <= 0)
                 return false;
             long hour = SaleHourKey();
@@ -286,47 +295,86 @@ namespace SkiResortMod.Systems
             m_SaleScheduleMs = SkiFrameCost.Ms(t0);
         }
 
-        /// <summary>Step 1b (main thread): completes the sale job. Writes a standing on every pool household (batch AddComponent for the
-        /// households without a SkiSeasonPass, then SetComponentData for all). Books the ledger (AddPasses preSeason) and the totals.
-        /// Writes the `Passes [season sale]` line. <paramref name="quiet"/> (teardown) only counts: no ECS access, no line.</summary>
-        private void ApplySale(bool quiet)
+        /// <summary>Step 1b (main thread): completes the sale job and books the ledger and totals once, then applies the standings in slices
+        /// of PerfScaleRules.SaleRowsPerTick rows per tick (a batch AddComponent for the households without a SkiSeasonPass, then
+        /// SetComponentData), so a big pool never lands on one frame. Writes the `Passes [season sale]` line with the last slice.
+        /// While slices remain the sale stays in flight and TryStartSale holds the arrival drain (no ticket job may run before the
+        /// standings are in). <paramref name="quiet"/> (teardown) only counts: no ECS access, no line. <paramref name="all"/> (a load)
+        /// applies every remaining row now. Returns true when the sale is finished.</summary>
+        private bool ApplySale(bool quiet, bool all = false)
         {
-            long tw = Stopwatch.GetTimestamp();
-            m_SaleHandle.Complete();
-            double waitMs = SkiFrameCost.Ms(tw);
-            m_SaleInFlight = false;
-            SaleResult r = m_SaleResult[0];
-            long ta = Stopwatch.GetTimestamp();
-            int declined = 0;
-            for (int i = 0; i < m_SaleWrites.Length; i++)
-            {
-                PassWrite w = m_SaleWrites[i];
-                if (w.Flags != 0 && w.CannotPay == 0)
-                    declined++;
-            }
-            m_Counter.Ledger.AddPasses(Ref(m_SaleSign), r.Bought, r.Income, 0, m_SaleSeasonKey, preSeason: true);
-            m_FeeBookedTotal += r.Booked;
-            m_PassesSold += r.Bought;
-            m_PassIncomeTotal += r.Income;
-            m_PassesDeclined += declined;
-            m_PassesCannotPay += r.CannotPay;
-            m_PassSeasonKey = m_SaleSeasonKey;
-            m_SalesRun++;
-            m_SalePoolTotal += r.Pool;
-            m_SaleBoughtTotal += r.Bought;
-            m_SaleCannotPayTotal += r.CannotPay;
-            m_SaleIncomeTotal += r.Income;
-            if (quiet)
+            if (quiet && m_SaleApplying)
             {
                 m_SaleWrites.Clear();
-                return;
+                m_SaleApplying = false;
+                m_SaleInFlight = false;
+                return true;
             }
-            // SkiSeasonPass and SkiSeasonPassArea in one archetype move for households with neither; a 1.0.3 household that holds
-            // SkiSeasonPass alone gets the area on its own.
-            var addBoth = new NativeList<Entity>(m_SaleWrites.Length, Allocator.Temp);
+            if (!m_SaleApplying)
+            {
+                long tw = Stopwatch.GetTimestamp();
+                m_SaleHandle.Complete();
+                m_SaleCurWaitMs = SkiFrameCost.Ms(tw);
+                SaleResult r = m_SaleResult[0];
+                m_SaleCur = r;
+                int declinedRows = 0;
+                for (int i = 0; i < m_SaleWrites.Length; i++)
+                {
+                    PassWrite w = m_SaleWrites[i];
+                    if (w.Flags != 0 && w.CannotPay == 0)
+                        declinedRows++;
+                }
+                m_SaleCurDeclined = declinedRows;
+                m_Counter.Ledger.AddPasses(Ref(m_SaleSign), r.Bought, r.Income, 0, m_SaleSeasonKey, preSeason: true);
+                m_FeeBookedTotal += r.Booked;
+                m_PassesSold += r.Bought;
+                m_PassIncomeTotal += r.Income;
+                m_PassesDeclined += declinedRows;
+                m_PassesCannotPay += r.CannotPay;
+                m_PassSeasonKey = m_SaleSeasonKey;
+                m_SalesRun++;
+                m_SalePoolTotal += r.Pool;
+                m_SaleBoughtTotal += r.Bought;
+                m_SaleCannotPayTotal += r.CannotPay;
+                m_SaleIncomeTotal += r.Income;
+                if (quiet)
+                {
+                    m_SaleWrites.Clear();
+                    m_SaleInFlight = false;
+                    return true;
+                }
+                m_SaleApplying = true;
+                m_SaleApplyAt = 0;
+                m_SaleApplyMsSum = 0.0;
+            }
+            long ta = Stopwatch.GetTimestamp();
+            int first = m_SaleApplyAt;
+            int end = all ? m_SaleWrites.Length : PerfScaleRules.SaleSliceEnd(first, m_SaleWrites.Length, PerfScaleRules.SaleRowsPerTick);
+            ApplySaleSlice(first, end);
+            m_SaleApplyAt = end;
+            m_SaleApplyMsSum += SkiFrameCost.Ms(ta);
+            if (end < m_SaleWrites.Length)
+                return false;
+            m_SaleWrites.Clear();
+            m_SaleApplyAt = 0;
+            m_SaleApplying = false;
+            m_SaleInFlight = false;
+            m_SaleLastScheduleMs = m_SaleScheduleMs;
+            m_SaleLastApplyMs = m_SaleApplyMsSum;
+            m_SaleLastWaitMs = m_SaleCurWaitMs;
+            m_SaleApplied[m_SaleSign] = (m_SaleSeasonKey, m_SaleWindowPos);
+            SaleLines(m_SaleCur, m_SaleCurDeclined, m_SaleApplyMsSum, m_SaleCurWaitMs);
+            return true;
+        }
+
+        /// <summary>Rows [first, end) of the sale's writes: SkiSeasonPass and SkiSeasonPassArea in one archetype move for households with
+        /// neither; a 1.0.3 household that holds SkiSeasonPass alone gets the area on its own. Then the values.</summary>
+        private void ApplySaleSlice(int first, int end)
+        {
+            var addBoth = new NativeList<Entity>(math.max(end - first, 1), Allocator.Temp);
             var addArea = new NativeList<Entity>(8, Allocator.Temp);
             var addPass = new NativeList<Entity>(8, Allocator.Temp);
-            for (int i = 0; i < m_SaleWrites.Length; i++)
+            for (int i = first; i < end; i++)
             {
                 Entity hh = m_SaleWrites[i].Household;
                 if (!EntityManager.Exists(hh))
@@ -348,7 +396,7 @@ namespace SkiResortMod.Systems
             addBoth.Dispose();
             addArea.Dispose();
             addPass.Dispose();
-            for (int i = 0; i < m_SaleWrites.Length; i++)
+            for (int i = first; i < end; i++)
             {
                 PassWrite w = m_SaleWrites[i];
                 if (EntityManager.Exists(w.Household) && EntityManager.HasComponent<SkiSeasonPass>(w.Household) &&
@@ -358,13 +406,6 @@ namespace SkiResortMod.Systems
                     EntityManager.SetComponentData(w.Household, new SkiSeasonPassArea(w.Sign, w.Pool));
                 }
             }
-            m_SaleWrites.Clear();
-            double applyMs = SkiFrameCost.Ms(ta);
-            m_SaleLastScheduleMs = m_SaleScheduleMs;
-            m_SaleLastApplyMs = applyMs;
-            m_SaleLastWaitMs = waitMs;
-            m_SaleApplied[m_SaleSign] = (m_SaleSeasonKey, m_SaleWindowPos);
-            SaleLines(r, declined, applyMs, waitMs);
         }
 
 
