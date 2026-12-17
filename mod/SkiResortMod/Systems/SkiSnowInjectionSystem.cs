@@ -1770,9 +1770,12 @@ namespace SkiResortMod.Systems
         // kernel has no sub-rect parameters), so a stale async snapshot would revert natural snowfall map-wide on upload. Same-frame
         // atomicity holds: GameSimulation systems run sequentially on the main thread and SnowSystem is the sole gameplay-time writer.
         // The "step N" comments below refer to the pass flow in EngineNotes/SkiSnowInjectionSystem.md (Near Topup).
+        private readonly System.Diagnostics.Stopwatch m_TopupTimer = new System.Diagnostics.Stopwatch();   // reused: no per-pass allocation (r236)
+
         private void Topup(uint frame, uint elapsedFrames, float now)
         {
-            var timer = System.Diagnostics.Stopwatch.StartNew();
+            var timer = m_TopupTimer;
+            timer.Restart();
             double tMask = 0, tReadback = 0, tMerge = 0;
             m_NoRunsSettled = false;
 
