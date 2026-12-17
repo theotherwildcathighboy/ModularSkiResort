@@ -1,4 +1,4 @@
-// PerfScaleRules: the pure early-out decisions of the r236 perf round (DECISIONS 1068). A system's per-frame or periodic cost must scale
+// PerfScaleRules: the pure early-out decisions of the perf rules. A system's per-frame or periodic cost must scale
 // with OUR entities (signs, runs, lifts, chairs, riders, lodges, coaches), never with the city's buildings / citizens / vehicles / lanes.
 // Each rule below decides when a system may skip its work, or when a cached list of ours must be rebuilt by one city-wide walk.
 // Pure: no ECS, no Game types. Test host: tests/BindingBatch (PerfScaleTests.cs).

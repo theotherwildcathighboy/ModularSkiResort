@@ -1,4 +1,4 @@
-// PerfScaleTests - PerfScaleRules (r236, DECISIONS 1068): the early-outs that keep the mod's per-frame and periodic cost on OUR entities,
+// PerfScaleTests - PerfScaleRules: the early-outs that keep the mod's per-frame and periodic cost on OUR entities,
 // never on the city's. Literal expectations (an oracle table, not the code's rules): a city with no sign / custody vehicle / depot route
 // / ride pays nothing; the sign cache walks the city only when it is invalid or unwatched.
 

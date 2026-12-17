@@ -6,9 +6,6 @@
 // CitizenOnDistrictVisit (the guest is on the game's district visit, so the district's entry fee is already booked: DistrictCoverRule).
 // The count feeds the hub note (CityStats.ParkDistrictBuildings). Read-only: it never writes a component. Never creates a district prefab
 // (that would hand out paid content).
-// Cost (r236, DECISIONS 1068): with a district, a Burst job reads the PrefabRef / CurrentOverlayDistrict columns of the city's
-// districted buildings on a worker against a small map of our prefabs; the scan reads the job of the previous scan (no wait), so the
-// counts lag one scan (256 frames). The first scan of a load completes at once (its line).
 // Phase: GameSimulation, interval 256, not load-bearing. Logs: ARMED once per load, one first-scan line, one line per change (cap 8).
 // Engine notes: EngineNotes/LeisureDistrictCheckSystem.md
 
@@ -29,6 +26,9 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class LeisureDistrictCheckSystem : GameSystemBase
     {
+        // Cost: with a district, a Burst job reads the PrefabRef / CurrentOverlayDistrict columns of the city's
+        // districted buildings on a worker against a small map of our prefabs; the scan reads the job of the previous scan (no wait), so the
+        // counts lag one scan (256 frames). The first scan of a load completes at once (its line).
         private const int ChangeLinesMax = 8;
         private const int UpdateIntervalFrames = 256;
 
@@ -41,7 +41,7 @@ namespace SkiResortMod.Systems
         private int m_Districts, m_Inside, m_Signs, m_Lodges, m_Others, m_Lines, m_Scans;
         private int m_LastDistricts, m_LastInside;
         private int m_CoveredGuests;
-        // r236 count job: our prefabs -> kind (1 sign, 2 lodge, 3 other), counts [signs, lodges, others], the job in flight.
+        // The count job: our prefabs -> kind (1 sign, 2 lodge, 3 other), counts [signs, lodges, others], the job in flight.
         private NativeParallelHashMap<Entity, byte> m_Kinds;
         private NativeArray<int> m_Counts;
         private JobHandle m_CountJob;

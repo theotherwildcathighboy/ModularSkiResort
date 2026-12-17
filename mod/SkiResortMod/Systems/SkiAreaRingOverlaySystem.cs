@@ -15,7 +15,7 @@
 // 1.6.2f1). So a chord drapes over a ridge between its ends and no terrain sampling is needed.
 // Game 1.7: the ring width is the piste map's line scale (VanillaOutline), one line family with the trail outlines and the 1.7
 // district borders: the bright ring is 5 / 3 of a district border wide (24 m from 4000 m out).
-// Sign positions: SkiRunOwnershipSystem.CollectGatePositions (its sign cache since r236: O(signs)) on activation and every RescanFrames.
+// Sign positions: SkiRunOwnershipSystem.CollectGatePositions (its sign cache: O(signs)) on activation and every RescanFrames.
 // Phase: Rendering, anchored UpdateBefore<SkiAreaRingOverlaySystem, Game.Rendering.OverlayRenderSystem> (Mod.cs, load-bearing like the snow
 // line's: the renderer uploads and clears its lists in the same frame).
 // Logs: one INFO line per load (ARMED). A one-shot `!!!` switches it off until the next load. Nothing per frame.

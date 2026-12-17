@@ -8,9 +8,6 @@
 // LeisureProvider, LocationVisitor and the vanilla Park component stay on the other buildings: the ski day (SkiDaySystem) and vanilla
 // leisure use them.
 // Anchor (Mod.cs): AFTER ParkAISystem with its interval (1024 frames), so this inherits its offset and runs in its frame.
-// Cost (r236, DECISIONS 1068): the pass reads only the PrefabRef column of the city's Park buildings (no job wait), keeps ours, and
-// fixes P1 in a job scheduled after ParkAISystem's (no main-thread wait on the Park / Efficiency writers: the old main-thread reads
-// cost 4.6 ms per pass on a 458k-household city). Only the first pass of a load completes at once (its counts go into the [fix] line).
 // Logs: "created", ARMED once per load with the prefab line, one "ParkRules [fix]" line per load with the first-pass counts, "!!!" once.
 // Engine notes: EngineNotes/ResortParkRulesSystem.md
 
@@ -32,6 +29,9 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class ResortParkRulesSystem : GameSystemBase
     {
+        // Cost: the pass reads only the PrefabRef column of the city's Park buildings (no job wait), keeps ours, and
+        // fixes P1 in a job scheduled after ParkAISystem's (no main-thread wait on the Park / Efficiency writers: the old main-thread reads
+        // cost 4.6 ms per pass on a 458k-household city). Only the first pass of a load completes at once (its counts go into the [fix] line).
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private IconCommandSystem m_IconCommands;
         private EntityQuery m_ParkQuery;

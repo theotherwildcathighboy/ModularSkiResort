@@ -97,7 +97,7 @@ namespace SkiResortMod.Systems
         private Entity m_BusPrefab, m_DepotPrefab;
         private bool m_Armed, m_Disabled, m_OffsetLogged, m_JobInFlight;
         private int m_EmptyTicks, m_Turns, m_Spawns;
-        private int m_CleanupLeft;   // r236: coach-job ticks left after the last route / slot (PerfScaleRules.CoachJobRuns)
+        private int m_CleanupLeft;   // coach-job ticks left after the last route / slot (PerfScaleRules.CoachJobRuns)
         private Unity.Mathematics.Random m_Random;
 
         // The job's data: written on the main thread only with no job in flight.
@@ -257,7 +257,7 @@ namespace SkiResortMod.Systems
                 if (end != Entity.Null)
                     m_LodgeOf[depot.Depot] = end;
             }
-            // r236 (DECISIONS 1068): m_VehicleQuery matches every bus of the city, so it never empties. The job runs while a depot has a route
+            // m_VehicleQuery matches every bus of the city, so it never empties. The job runs while a depot has a route
             // or a coach slot is known, and for CoachCleanupTicks ticks after (it deletes our coaches whose depot left; a load starts the
             // count, so the save's coaches are seen). A city with no depot route schedules nothing over its public transport.
             if (!PerfScaleRules.CoachJobRuns(m_LodgeOf.Count, m_Slots.Count, m_CleanupLeft, out m_CleanupLeft))

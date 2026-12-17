@@ -154,7 +154,7 @@ namespace SkiResortMod.Systems
             LastReason = "none";
             Triggers = 0;
 
-            // r236: this system is the sign watch of SkiRunOwnershipSystem's sign cache (Game mode only; off = every gate read walks).
+            // This system is the sign watch of SkiRunOwnershipSystem's sign cache (Game mode only; off = every gate read walks).
             m_Ownership.SetGateWatch(mode == GameMode.Game);
             if (mode != GameMode.Game)
                 return;
@@ -176,7 +176,7 @@ namespace SkiResortMod.Systems
                 if (m_Disabled || !m_Armed)
                     return;
 
-                // r236 sign watch, before every other gate: a placed sign invalidates the ownership's sign cache (the next gate read walks
+                // The sign watch, before every other gate: a placed sign invalidates the ownership's sign cache (the next gate read walks
                 // the city once), a moved one (Updated) marks the cached positions stale. Created / Updated live only until Cleanup.
                 bool gatesCreated = !m_ChangedGates.IsEmptyIgnoreFilter && m_Ownership.HasGatePrefabs && AnyGatePrefab(m_ChangedGates);
                 if (gatesCreated)
@@ -250,7 +250,7 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                m_Ownership.SetGateWatch(false);   // no more sign events: the ownership walks on every gate read (pre-r236 behavior)
+                m_Ownership.SetGateWatch(false);   // no more sign events: the ownership walks on every gate read (always correct, city-scale)
                 if (m_Error.Fail(nameof(SkiRunBindTriggerSystem), " — bind on draw disabled until the next game load (the 64-frame sweep " +
                                                                   "still binds)", e))
                     LastReason = "DISABLED by exception (see mod log)";

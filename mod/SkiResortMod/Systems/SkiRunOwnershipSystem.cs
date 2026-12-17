@@ -97,9 +97,9 @@ namespace SkiResortMod.Systems
         private readonly HashSet<Entity> m_GatePrefabs = new HashSet<Entity>();
         private bool m_PrefabsResolved; // session cache, set only once both sets exist
 
-        // The sign cache (r236, DECISIONS 1068). m_Gates / m_GatePos hold every live sign of this load. The city-wide building walk
+        // The sign cache. m_Gates / m_GatePos hold every live sign of this load. The city-wide building walk
         // (WalkGates) runs only when the cache is not trusted: at load, after SkiRunBindTriggerSystem saw a sign Created, or on every call
-        // while that watcher is not live (Editor, or the trigger disabled by an exception: the pre-r236 behavior). A sign stamped Updated
+        // while that watcher is not live (Editor, or the trigger disabled by an exception). A sign stamped Updated
         // (moved) only re-reads the cached signs' Transforms. A deleted sign drops out of the cache (Exists / Deleted, no sync). So a
         // sweep costs O(signs), not O(buildings in the city).
         private readonly List<Entity> m_Gates = new List<Entity>();
@@ -179,7 +179,7 @@ namespace SkiResortMod.Systems
             {
                 All = new[]
                 {
-                    // No Transform here (r236): a Transform read syncs every vehicle / creature move job. The walk reads PrefabRef only; the
+                    // No Transform here: a Transform read syncs every vehicle / creature move job. The walk reads PrefabRef only; the
                     // few signs found read their Transform afterwards (ReadGatePositions).
                     ComponentType.ReadOnly<Game.Buildings.Building>(),
                     ComponentType.ReadOnly<PrefabRef>(),
@@ -456,7 +456,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>SkiRunBindTriggerSystem (ModificationEnd, every frame, Game mode) owns the sign watch: true while it runs this load,
-        /// false when an exception disabled it. While false, every gate read walks the city (the pre-r236 behavior, always correct).</summary>
+        /// false when an exception disabled it. While false, every gate read walks the city (always correct, city-scale).</summary>
         internal void SetGateWatch(bool live)
         {
             m_GateWatchLive = live;
@@ -907,7 +907,7 @@ namespace SkiResortMod.Systems
             // A timer sweep in a city with no run of ours and no known sign has nothing to bind, migrate or count. It only walks the
             // buildings (to keep the sign count honest) once per CensusHeartbeatS. Event sweeps (a drawn run, a placed sign, the load-pass
             // retry) and any city with a run always take the full path.
-            // r236: with a trusted sign cache the check is O(signs): skip unless the sign count changed since the last census.
+            // With a trusted sign cache the check is O(signs): skip unless the sign count changed since the last census.
             float t0 = UnityEngine.Time.realtimeSinceStartup;
             if (why == TimerSweepWhy && m_LastRunCount == 0 && !AnyRunOfOurs())
             {

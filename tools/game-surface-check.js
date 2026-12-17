@@ -70,7 +70,7 @@ const FATAL = 100;
 // Every file that holds the tested game version. The lock's `version` line is the one place to change it (--write). These must follow.
 const VERSION_SITES = [
   // wildcard: the site holds MAJOR.MINOR.* of the lock version. The in-game mods panel matches GameVersion as an anchored pattern against the
-// full version string (with the build id), so an exact value always shows "made for an older version of the game" (DECISIONS 1066).
+// full version string (with the build id), so an exact value always shows "made for an older version of the game".
   { file: "mod/SkiResortMod/Properties/PublishConfiguration.xml", re: /<GameVersion Value="([^"]*)"/, what: "the Paradox Mods GameVersion label", wildcard: true },
   { file: "release/DESCRIPTION.md", re: /tested on ([0-9][0-9a-z.]*)\)/, what: "the listing's Requirements line" },
   { file: "docs-site/src/content/docs/index.mdx", re: /\*\*Game version:\*\* Cities: Skylines II ([0-9][0-9a-z.]*)/, what: "the docs site's front page" },

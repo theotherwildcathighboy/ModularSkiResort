@@ -104,7 +104,7 @@ namespace SkiResortMod.Systems
         /// role (the silent exits: vanilla's exit put the follower into its leader's LaneObject buffer, then our release moved it
         /// away and left a stale entry); (2) guard on, a skier on a ski carrier that walks in a group is released through the carriers'
         /// handback. Returns the skiers released.
-        /// Cost (r236, DECISIONS 1068): a Burst job walks the city's seated residents (Resident + CurrentVehicle) on a worker and keeps
+        /// Cost: a Burst job walks the city's seated residents (Resident + CurrentVehicle) on a worker and keeps
         /// only the few on a custody vehicle that need the main thread (Disembarking, no Relative, in a walking group). The scan acts
         /// on the job of the previous scan (finished long ago: no wait) and schedules the next; the first scan of a load (and the dev
         /// every-frame assert) completes at once. No custody vehicle in the city: nothing runs.</summary>
@@ -168,7 +168,7 @@ namespace SkiResortMod.Systems
             return released;
         }
 
-        // r236 seat scan job state. m_SeatHits: (body, vehicle) pairs, flat. Completed before every reuse; disposed in OnDestroy.
+        // Seat scan job state. m_SeatHits: (body, vehicle) pairs, flat. Completed before every reuse; disposed in OnDestroy.
         private EntityQuery m_CustodyQuery;
         private bool m_CustodyQueryMade, m_SeatScanPending;
         private JobHandle m_SeatScanJob;

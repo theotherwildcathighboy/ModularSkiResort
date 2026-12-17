@@ -10,9 +10,6 @@
 // barrier (ModificationBarrier4B plays after every 4B system, SystemOrder.cs:83/:91). Game mode only. Burst IJobs over entity lists taken
 // once per pass (4 frames per load; nothing per frame otherwise), structural changes through the barrier's command buffer. The layout guard
 // (GameLayoutGuardSystem) switches the system off when a vanilla struct its jobs read changed size.
-// Cost (r236, DECISIONS 1068): a periodic pass is skipped while the city has no marked custody vehicle, no ride cart and no citizen
-// with EngagedInActivity (nothing it could release, delete or heal). Its jobs are not completed on the main thread (the barrier plays
-// them this frame; the pass line is written at the next update); the occupied set holds marked vehicles only, not every vehicle.
 // LOG DISCIPLINE: "Custody heal" lines: created, ARMED per load, one line per pass (zeros included), an EXCEPTION line that disables it
 // for the load.
 // Engine notes: EngineNotes/SkiCustodyHeal.md
@@ -42,6 +39,9 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiCustodyHeal : GameSystemBase
     {
+        // Cost: a periodic pass is skipped while the city has no marked custody vehicle, no ride cart and no citizen
+        // with EngagedInActivity (nothing it could release, delete or heal). Its jobs are not completed on the main thread (the barrier plays
+        // them this frame; the pass line is written at the next update); the occupied set holds marked vehicles only, not every vehicle.
         /// <summary>Simulation frames between the load pass and the second pass.</summary>
         internal const uint SecondPassFrames = 64;
 
@@ -234,7 +234,7 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < Occupants.Length; i++)
                 {
                     Entity v = CurrentVehicles[Occupants[i]].m_Vehicle;
-                    if (v != Entity.Null && Markers.HasComponent(v))   // only marked vehicles are asked below (r236: not every vehicle)
+                    if (v != Entity.Null && Markers.HasComponent(v))   // only marked vehicles are asked below (not every vehicle of the city)
                         Occupied.Add(v);
                 }
                 // 3. marked placeholders

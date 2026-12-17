@@ -8,7 +8,6 @@
 // HubTriggerTests (r29): every hub trigger's argument types in C# and bindings.ts agree; the r29 triggers editLift and setTrailClosed.
 // BuildingRowTests (r30): BuildingRowRules, the hub's buildings rows: one shape for every row kind (own and merged), states, order, numbers.
 // LiftTypeTests (r31): LiftLineTypeRule (the lift tool's shown type) and the liftLine binding's one shape in C# and TS.
-// PerfScaleTests (r236): PerfScaleRules, the early-outs that keep the cost on our entities (DECISIONS 1068).
 // FeeTests: SkiRunFees (base + per hectare, half up to 10, area capped at 2,000 ha, -1 for an unknown kind) against a literal table.
 
 using System;
@@ -83,7 +82,7 @@ namespace BindingBatch
             ScenarioTests();
             FeeTests(); // SkiRunFees, the one-time run fee by plan area
             WriterGuardTests.Run(Check); // HubWriterGuard: no cut object after a writer failure (R15)
-            PerfScaleTests.Run(Check); // PerfScaleRules: cost scales with our entities, never the city (r236)
+            PerfScaleTests.Run(Check); // PerfScaleRules: cost scales with our entities, never the city
             KeyHintTests.Run(Check); // KeyHintRules: the hub key hints read the player's bindings (r25, contract 93)
             HubTriggerTests.Run(Check); // r29 (contract 94): the hub triggers' argument types agree in C# and TS; editLift, setTrailClosed
             BuildingRowTests.Run(Check); // r30 (contract 95): the buildings rows: one shape for every kind, state tables, order, numbers

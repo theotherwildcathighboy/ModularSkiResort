@@ -22,10 +22,6 @@
 // one full pass per load.
 // Phase: ModificationEnd (Mod.cs), LOAD-BEARING: it must run after Modification5 and before the frame's GameSimulation. Main thread,
 // EntityManager (a structural change only in a frame that cuts). Memory only: nothing saved.
-// Cost (r236, DECISIONS 1068): nothing runs while the city has no custody vehicle and no amusement ride cart (no vehicle a creature
-// can sit in without a Passenger buffer). Otherwise a Burst job reads the changed chunks (the crash's test, on lookups) and hands the
-// main thread only the followers to cut; it completes at once (the cut must land this frame). The first frame the gate opens is a
-// full pass (the change filter lost the frames in between).
 // LOG: "Riders [groupcut]" per frame that cuts (the first 20 of a load, then every 50th cut), totals included; one ARMED line per load.
 
 using System.Collections.Generic;
@@ -53,6 +49,10 @@ namespace SkiResortMod.Systems
         public bool Seated;
     }
 
+    // Cost: nothing runs while the city has no custody vehicle and no amusement ride cart (no vehicle a creature
+    // can sit in without a Passenger buffer). Otherwise a Burst job reads the changed chunks (the crash's test, on lookups) and hands the
+    // main thread only the followers to cut; it completes at once (the cut must land this frame). The first frame the gate opens is a
+    // full pass (the change filter lost the frames in between).
     public sealed partial class SkiGroupCutSystem : GameSystemBase
     {
         private EntityQuery m_Members;
