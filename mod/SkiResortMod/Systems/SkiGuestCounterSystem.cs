@@ -157,6 +157,7 @@ namespace SkiResortMod.Systems
         private ErrorLatch m_Error;
         private bool m_MeetingBaseline, m_LeisureBaseline;
         private bool m_MapValid;
+        private bool m_IdleByPresence;   // no resort of ours: the map was dropped once and is not rebuilt (PerfScaleRules.MapWalkAllowed)
         private int m_MapParkCount, m_MapGeneration, m_TicksSinceRebuild, m_Rebuilds;
         private int m_TargetSigns, m_TargetLodges, m_LodgesOff, m_LodgesFree;
         private string m_LastTargetsLine, m_IdleReason;
@@ -536,6 +537,7 @@ namespace SkiResortMod.Systems
             m_MeetingBaseline = true;
             m_LeisureBaseline = true;
             m_MapValid = false;
+            m_IdleByPresence = false;
             m_MapParkCount = -1;
             m_MapGeneration = 0;
             m_TicksSinceRebuild = 0;
@@ -1098,6 +1100,24 @@ namespace SkiResortMod.Systems
         private void MaybeRebuildMap()
         {
             m_TicksSinceRebuild++;
+            // No resort of ours in the city (no sign, run, trail, lift): no per-tick count and no park walk. One rebuild on the way in
+            // (the targets of a resort that just went away are dropped) and one when something of ours appears.
+            if (!PerfScaleRules.MapWalkAllowed(ResortPresence.Present))
+            {
+                if (!m_IdleByPresence)
+                {
+                    m_IdleByPresence = true;
+                    m_MapValid = false;
+                    m_MapParkCount = -1;
+                    RebuildMap();
+                }
+                return;
+            }
+            if (m_IdleByPresence)
+            {
+                m_IdleByPresence = false;
+                m_MapValid = false;
+            }
             int parkCount = m_TargetQuery.CalculateEntityCount();
             int generation = m_Attractiveness.Generation;
             if (m_MapValid && parkCount == m_MapParkCount && generation == m_MapGeneration &&
