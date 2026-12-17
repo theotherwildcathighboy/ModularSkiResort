@@ -113,12 +113,26 @@ namespace SkiResortMod.Systems
             EntityManager em = EntityManager;
             int released = 0;
             m_GroupSkiers.Clear();
-            if (action == PerfScaleRules.SeatScan.Now)
+            bool burstOk = GameLayoutGuardSystem.BurstOk(nameof(SkiSeatScanBurst));
+            if (!burstOk)
+            {
+                // a game patch resized a struct the Burst job reads: the old main-thread walk over every seated resident, same hits
+                DropSeatScan();
+                m_SeatHitsLive.Clear();
+                using (NativeArray<Entity> bodies = m_Seated.ToEntityArray(Allocator.Temp))
+                using (NativeArray<CurrentVehicle> seats = m_Seated.ToComponentDataArray<CurrentVehicle>(Allocator.Temp))
+                {
+                    for (int i = 0; i < bodies.Length; i++)
+                        if (em.HasComponent<SkiCustodyVehicle>(seats[i].m_Vehicle))
+                            m_SeatHitsLive.Add((bodies[i], seats[i].m_Vehicle));
+                }
+            }
+            if (burstOk && action == PerfScaleRules.SeatScan.Now)
             {
                 DropSeatScan();
                 ScheduleSeatScan();
             }
-            if (m_SeatScanPending)
+            if (burstOk && m_SeatScanPending)
             {
                 m_SeatScanJob.Complete();
                 m_SeatScanPending = false;
@@ -126,7 +140,7 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i + 1 < m_SeatHits.Length; i += 2)
                     m_SeatHitsLive.Add((m_SeatHits[i], m_SeatHits[i + 1]));
             }
-            if (action == PerfScaleRules.SeatScan.HarvestAndSchedule)
+            if (burstOk && action == PerfScaleRules.SeatScan.HarvestAndSchedule)
                 ScheduleSeatScan();
             {
                 for (int i = 0; i < m_SeatHitsLive.Count; i++)
@@ -180,7 +194,7 @@ namespace SkiResortMod.Systems
         {
             if (!m_CustodyQueryMade)
             {
-                m_CustodyQuery = GetEntityQuery(ComponentType.ReadOnly<SkiCustodyVehicle>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>());
+                m_CustodyQuery = GetEntityQuery(ComponentType.ReadOnly<SkiCustodyVehicle>(), ComponentType.Exclude<Temp>());   // Deleted ones count: the last-deleted frame still scans
                 m_CustodyQueryMade = true;
             }
             return m_CustodyQuery;
@@ -191,7 +205,7 @@ namespace SkiResortMod.Systems
             if (!m_SeatHits.IsCreated)
                 m_SeatHits = new NativeList<Entity>(16, Allocator.Persistent);
             m_SeatHits.Clear();
-            m_SeatScanJob = new SeatScanJob
+            m_SeatScanJob = new SkiSeatScanBurst.SeatScanJob
             {
                 EntityType = GetEntityTypeHandle(),
                 SeatType = GetComponentTypeHandle<CurrentVehicle>(true),
@@ -221,44 +235,6 @@ namespace SkiResortMod.Systems
             m_SeatScanPending = false;
             if (m_SeatHits.IsCreated)
                 m_SeatHits.Dispose();
-        }
-
-        /// <summary>The seat scan's worker part: a seated resident on a custody vehicle that needs the main thread (Disembarking, no
-        /// Relative, or in a walking group while the guard is on) goes to Hits as (body, vehicle). Every other seated resident of the city
-        /// costs one lookup here and nothing on the main thread.</summary>
-        [BurstCompile]
-        private struct SeatScanJob : IJobChunk
-        {
-            [ReadOnly] public EntityTypeHandle EntityType;
-            [ReadOnly] public ComponentTypeHandle<CurrentVehicle> SeatType;
-            [ReadOnly] public ComponentTypeHandle<Game.Creatures.Resident> ResidentType;
-            [ReadOnly] public ComponentLookup<SkiCustodyVehicle> Custody;
-            [ReadOnly] public ComponentLookup<Relative> Relatives;
-            [ReadOnly] public ComponentLookup<GroupMember> Members;
-            [ReadOnly] public BufferLookup<GroupCreature> Groups;
-            public bool Guard;
-            public NativeList<Entity> Hits;
-
-            public void Execute(in ArchetypeChunk chunk, int unfilteredChunkIndex, bool useEnabledMask, in v128 chunkEnabledMask)
-            {
-                NativeArray<Entity> bodies = chunk.GetNativeArray(EntityType);
-                NativeArray<CurrentVehicle> seats = chunk.GetNativeArray(ref SeatType);
-                NativeArray<Game.Creatures.Resident> residents = chunk.GetNativeArray(ref ResidentType);
-                for (int i = 0; i < bodies.Length; i++)
-                {
-                    Entity v = seats[i].m_Vehicle;
-                    if (!Custody.HasComponent(v))
-                        continue;
-                    Entity c = bodies[i];
-                    bool disembarking = (residents[i].m_Flags & ResidentFlags.Disembarking) != 0;
-                    bool group = Members.HasComponent(c) || (Groups.TryGetBuffer(c, out DynamicBuffer<GroupCreature> g) && g.Length > 0);
-                    if (disembarking || !Relatives.HasComponent(c) || (group && Guard))
-                    {
-                        Hits.Add(c);
-                        Hits.Add(v);
-                    }
-                }
-            }
         }
 
         private readonly List<(Entity, Entity)> m_GroupSkiers = new List<(Entity, Entity)>();
@@ -427,6 +403,50 @@ namespace SkiResortMod.Systems
                 : $"a leader of {em.GetBuffer<GroupCreature>(creature, true).Length}";
             Mod.Log.Warn($"Riders [group]: GUARD OFF - intercept takes {creature.Index}:{creature.Version}, {role}, into anchor {anchor.Index}:{anchor.Version} " +
                          $"(Passenger buffer: {em.HasBuffer<Game.Vehicles.Passenger>(anchor)}) at frame {m_Simulation.frameIndex}");
+        }
+    }
+
+    /// <summary>The Burst part of the custody seat scan, in a class of its own (not a system): the layout guard never switches it off.
+    /// When a game patch resized a struct the job reads (GameLayoutGuardSystem.BurstOk is false), SkiRiderSystem walks the seated
+    /// residents on the main thread instead.</summary>
+    internal static class SkiSeatScanBurst
+    {
+        /// <summary>The seat scan's worker part: a seated resident on a custody vehicle that needs the main thread (Disembarking, no
+        /// Relative, or in a walking group while the guard is on) goes to Hits as (body, vehicle). Every other seated resident of the city
+        /// costs one lookup here and nothing on the main thread.</summary>
+        [BurstCompile]
+        internal struct SeatScanJob : IJobChunk
+        {
+            [ReadOnly] public EntityTypeHandle EntityType;
+            [ReadOnly] public ComponentTypeHandle<CurrentVehicle> SeatType;
+            [ReadOnly] public ComponentTypeHandle<Game.Creatures.Resident> ResidentType;
+            [ReadOnly] public ComponentLookup<SkiCustodyVehicle> Custody;
+            [ReadOnly] public ComponentLookup<Relative> Relatives;
+            [ReadOnly] public ComponentLookup<GroupMember> Members;
+            [ReadOnly] public BufferLookup<GroupCreature> Groups;
+            public bool Guard;
+            public NativeList<Entity> Hits;
+
+            public void Execute(in ArchetypeChunk chunk, int unfilteredChunkIndex, bool useEnabledMask, in v128 chunkEnabledMask)
+            {
+                NativeArray<Entity> bodies = chunk.GetNativeArray(EntityType);
+                NativeArray<CurrentVehicle> seats = chunk.GetNativeArray(ref SeatType);
+                NativeArray<Game.Creatures.Resident> residents = chunk.GetNativeArray(ref ResidentType);
+                for (int i = 0; i < bodies.Length; i++)
+                {
+                    Entity v = seats[i].m_Vehicle;
+                    if (!Custody.HasComponent(v))
+                        continue;
+                    Entity c = bodies[i];
+                    bool disembarking = (residents[i].m_Flags & ResidentFlags.Disembarking) != 0;
+                    bool group = Members.HasComponent(c) || (Groups.TryGetBuffer(c, out DynamicBuffer<GroupCreature> g) && g.Length > 0);
+                    if (disembarking || !Relatives.HasComponent(c) || (group && Guard))
+                    {
+                        Hits.Add(c);
+                        Hits.Add(v);
+                    }
+                }
+            }
         }
     }
 }

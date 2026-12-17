@@ -79,8 +79,8 @@ namespace SkiResortMod.Systems
                 None = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
             });
             m_Members.SetChangedVersionFilter(ComponentType.ReadOnly<GroupMember>());
-            m_Custody = GetEntityQuery(ComponentType.ReadOnly<SkiCustodyVehicle>(), ComponentType.Exclude<Deleted>());
-            m_Carts = GetEntityQuery(ComponentType.ReadOnly<Game.Vehicles.AmusementRideCart>(), ComponentType.Exclude<Deleted>());
+            m_Custody = GetEntityQuery(ComponentType.ReadOnly<SkiCustodyVehicle>());   // Deleted ones count: the frame the last one is deleted still cuts
+            m_Carts = GetEntityQuery(ComponentType.ReadOnly<Game.Vehicles.AmusementRideCart>());   // Deleted ones count (see m_Custody)
             m_Candidates = new NativeList<Entity>(16, Allocator.Persistent);
             m_Read = new NativeArray<int>(1, Allocator.Persistent);
             Mod.Log.Info($"{nameof(SkiGroupCutSystem)} created");
@@ -158,7 +158,12 @@ namespace SkiResortMod.Systems
             m_Cuts.Clear();
             m_Candidates.Clear();
             m_Read[0] = 0;
-            new CutJob
+            if (!GameLayoutGuardSystem.BurstOk(nameof(SkiGroupCutBurst)))
+            {
+                CollectManaged();   // a game patch resized a struct the Burst job reads: the same test on the main thread
+                return;
+            }
+            new SkiGroupCutBurst.CutJob
             {
                 EntityType = GetEntityTypeHandle(),
                 MemberType = GetComponentTypeHandle<GroupMember>(true),
@@ -170,6 +175,31 @@ namespace SkiResortMod.Systems
                 Read = m_Read,
             }.Schedule(m_Members, Dependency).Complete();   // the cut must land this frame
             m_Scanned += m_Read[0];
+            ResolveCandidates();
+        }
+
+        /// <summary>The fallback of the Burst job: the same members, the same test (Unboardable on EntityManager), on the main thread.</summary>
+        private void CollectManaged()
+        {
+            EntityManager em = EntityManager;
+            using (NativeArray<Entity> bodies = m_Members.ToEntityArray(Allocator.Temp))
+            using (NativeArray<GroupMember> members = m_Members.ToComponentDataArray<GroupMember>(Allocator.Temp))
+            {
+                m_Scanned += bodies.Length;
+                for (int i = 0; i < bodies.Length; i++)
+                {
+                    if (Unboardable(em, bodies[i], out _) || Unboardable(em, members[i].m_Leader, out _))
+                    {
+                        m_Candidates.Add(bodies[i]);
+                        m_Candidates.Add(members[i].m_Leader);
+                    }
+                }
+            }
+            ResolveCandidates();
+        }
+
+        private void ResolveCandidates()
+        {
             EntityManager em = EntityManager;
             for (int i = 0; i + 1 < m_Candidates.Length; i += 2)
             {
@@ -186,10 +216,30 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>A creature that sits in a vehicle a follower cannot board: the vehicle, or its controller (the one vanilla boards),
+        /// has no Passenger buffer. Ours: the vehicle carries SkiCustodyVehicle or is an amusement ride cart (our chairs).</summary>
+        internal static bool Unboardable(EntityManager em, Entity creature, out bool ours)
+        {
+            ours = false;
+            if (creature == Entity.Null || !em.Exists(creature) || !em.TryGetComponent(creature, out CurrentVehicle cv) || cv.m_Vehicle == Entity.Null ||
+                !em.Exists(cv.m_Vehicle))
+                return false;
+            Entity v = cv.m_Vehicle;
+            ours = em.HasComponent<SkiCustodyVehicle>(v) || em.HasComponent<Game.Vehicles.AmusementRideCart>(v);
+            bool controlled = em.TryGetComponent(v, out Controller ctl) && ctl.m_Controller != Entity.Null && em.Exists(ctl.m_Controller);
+            return SkiPartyRules.Unboardable(true, em.HasBuffer<Passenger>(v), controlled, controlled && em.HasBuffer<Passenger>(ctl.m_Controller));
+        }
+    }
+
+    /// <summary>The Burst part of the group cut, in a class of its own (not a system): the layout guard never switches it off. When a
+    /// game patch resized a struct the job reads (GameLayoutGuardSystem.BurstOk is false), SkiGroupCutSystem walks the same members
+    /// on the main thread instead, so the crash guard keeps working.</summary>
+    internal static class SkiGroupCutBurst
+    {
         /// <summary>The worker part of Collect: every member of a changed chunk whose follower or leader sits in an unboardable vehicle
         /// goes to Candidates as (follower, leader).</summary>
         [BurstCompile]
-        private struct CutJob : IJobChunk
+        internal struct CutJob : IJobChunk
         {
             [ReadOnly] public EntityTypeHandle EntityType;
             [ReadOnly] public ComponentTypeHandle<GroupMember> MemberType;
@@ -226,20 +276,6 @@ namespace SkiResortMod.Systems
                 bool controlled = Controllers.TryGetComponent(v, out Controller ctl) && ctl.m_Controller != Entity.Null && Exists.Exists(ctl.m_Controller);
                 return !Passengers.HasBuffer(v) || (controlled && !Passengers.HasBuffer(ctl.m_Controller));
             }
-        }
-
-        /// <summary>A creature that sits in a vehicle a follower cannot board: the vehicle, or its controller (the one vanilla boards),
-        /// has no Passenger buffer. Ours: the vehicle carries SkiCustodyVehicle or is an amusement ride cart (our chairs).</summary>
-        internal static bool Unboardable(EntityManager em, Entity creature, out bool ours)
-        {
-            ours = false;
-            if (creature == Entity.Null || !em.Exists(creature) || !em.TryGetComponent(creature, out CurrentVehicle cv) || cv.m_Vehicle == Entity.Null ||
-                !em.Exists(cv.m_Vehicle))
-                return false;
-            Entity v = cv.m_Vehicle;
-            ours = em.HasComponent<SkiCustodyVehicle>(v) || em.HasComponent<Game.Vehicles.AmusementRideCart>(v);
-            bool controlled = em.TryGetComponent(v, out Controller ctl) && ctl.m_Controller != Entity.Null && em.Exists(ctl.m_Controller);
-            return SkiPartyRules.Unboardable(true, em.HasBuffer<Passenger>(v), controlled, controlled && em.HasBuffer<Passenger>(ctl.m_Controller));
         }
     }
 }

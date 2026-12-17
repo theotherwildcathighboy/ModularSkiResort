@@ -98,7 +98,7 @@ namespace BindingBatch
             }
         }
 
-        private static string FindRoot()
+        internal static string FindRoot()
         {
             for (DirectoryInfo d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
                 if (File.Exists(Path.Combine(d.FullName, "mod", "SkiResortUI", "src", "bindings.ts")))

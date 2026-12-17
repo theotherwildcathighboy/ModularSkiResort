@@ -4,6 +4,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
 
@@ -23,6 +25,23 @@ namespace BindingBatch
             check(PerfScaleRules.RunQueryOwned(true, false, false), "perf runquery", "the load pass uses the full query");
             check(PerfScaleRules.RunQueryOwned(false, true, false), "perf runquery", "every sweep after a failed load pass keeps the full query (flag stays)");
             check(PerfScaleRules.RunQueryOwned(false, false, true), "perf runquery", "a pending retry uses the full query");
+
+            // the crash guard is never switched off: its Burst jobs sit in fallback classes, not in a system the layout guard disables
+            string root = HubTriggerTests.FindRoot();
+            if (check(root != null, "perf layout", "no repo root above " + AppContext.BaseDirectory))
+            {
+                string table = File.ReadAllText(Path.Combine(root, "mod", "SkiResortMod", "Systems", "GameLayoutTable.cs"));
+                Match owners = Regex.Match(table, @"Owners =\s*\{(.*?)\};", RegexOptions.Singleline);
+                Match fallbacks = Regex.Match(table, @"Fallbacks =\s*\{(.*?)\};", RegexOptions.Singleline);
+                check(owners.Success && fallbacks.Success, "perf layout", "table has an Owners and a Fallbacks block");
+                if (owners.Success && fallbacks.Success)
+                {
+                    foreach (string n in new[] { "SkiGroupCutSystem", "SkiRiderSystem", "SkiGroupCutBurst", "SkiSeatScanBurst" })
+                        check(!owners.Groups[1].Value.Contains("\"" + n + "\""), "perf layout", n + " must never be in the switch-off list (riders seated and uncut = the BoardingJob crash)");
+                    foreach (string n in new[] { "SkiGroupCutBurst", "SkiSeatScanBurst" })
+                        check(fallbacks.Groups[1].Value.Contains("\"" + n + "\""), "perf layout", n + " is a fallback owner (managed path when its structs resize)");
+                }
+            }
 
             var pos = new List<float2> { new float2(100, 0), new float2(float.NaN, float.NaN), new float2(10, 0), new float2(10, 0) };
             int n = PerfScaleRules.NearestGate(pos, float2.zero, out float d);

@@ -4,7 +4,7 @@
 // (game 1.7.0f1: Leisure 12 -> 16 bytes, EconomyParameterData +12 bytes in the middle).
 // At creation this system runs GameLayoutTable.Sizes twice: inside a [BurstCompile] job (the sizes Burst baked at build time) and on the
 // main thread (the running game's). For every struct whose two sizes differ, the systems whose Burst jobs hold it are switched off
-// (Enabled = false) at every load, with one WARN line per load ("Game updated: ski days paused until the mod updates"). When Burst is off
+// (Enabled = false) at every load (except the crash guard: the group cut and the custody seat scan keep a managed fallback, BurstOk), with one WARN line per load ("Game updated: ski days paused until the mod updates"). When Burst is off
 // or its library did not load, both reads are the managed size and the guard passes (the managed job code reads the live layout).
 // The table is generated from tools/game-surface.lock (tools/layout-guard-gen.js, preflight LAYOUTGUARD). No per-frame work (Enabled = false).
 // The Editor too: a resized struct breaks our jobs there as well.
@@ -25,7 +25,13 @@ namespace SkiResortMod.Systems
     {
         /// <summary>Owners (GameLayoutTable.Owners) to switch off; empty when every size matched.</summary>
         private readonly List<string> m_Off = new List<string>();
+        /// <summary>Fallback owners (GameLayoutTable.Fallbacks) whose Burst job reads a resized struct: they run their managed path.</summary>
+        private static readonly HashSet<string> s_ManagedOnly = new HashSet<string>();
         private string m_Detail = "";
+
+        /// <summary>False when a game patch resized a struct the named Burst code reads: its caller must run the managed fallback. Crash-guard
+        /// code (the group cut, the custody seat scan) uses this instead of being switched off. True when the guard did not run.</summary>
+        internal static bool BurstOk(string fallbackOwner) => !s_ManagedOnly.Contains(fallbackOwner);
         private bool m_BurstRan;
 
         [BurstCompile]
@@ -74,7 +80,8 @@ namespace SkiResortMod.Systems
                 new ProbeJob { Sizes = baked, Burst = flag }.Schedule().Complete();
                 m_BurstRan = flag[0] == 1;
                 GameLayoutTable.Sizes(live);
-                uint mask = 0;
+                uint mask = 0, fallbackMask = 0;
+                s_ManagedOnly.Clear();
                 var sb = new StringBuilder();
                 int bad = 0;
                 for (int i = 0; i < n; i++)
@@ -82,6 +89,7 @@ namespace SkiResortMod.Systems
                     if (baked[i] == live[i])
                         continue;
                     mask |= GameLayoutTable.OwnerMask[i];
+                    fallbackMask |= GameLayoutTable.FallbackMask[i];
                     sb.Append(bad++ == 0 ? "" : ", ").Append(GameLayoutTable.Names[i]).Append(' ').Append(baked[i]).Append(" -> ").Append(live[i]).Append(" bytes");
                 }
                 for (int b = 0; b < GameLayoutTable.Owners.Length; b++)
@@ -89,13 +97,18 @@ namespace SkiResortMod.Systems
                     if ((mask & (1u << b)) != 0)
                         m_Off.Add(GameLayoutTable.Owners[b]);
                 }
+                for (int b = 0; b < GameLayoutTable.Fallbacks.Length; b++)
+                {
+                    if ((fallbackMask & (1u << b)) != 0)
+                        s_ManagedOnly.Add(GameLayoutTable.Fallbacks[b]);
+                }
                 m_Detail = sb.ToString();
                 if (bad == 0)
                     Mod.Log.Info($"Layout guard: {n} vanilla structs held by Burst jobs match the running game (table from lock " +
                                  $"{GameLayoutTable.LockVersion}; {(m_BurstRan ? "Burst code active" : "Burst off: managed jobs read the live layout")})");
                 else
                     Mod.Log.Warn($"Layout guard: {bad} vanilla struct(s) changed size since this build (lock {GameLayoutTable.LockVersion}): {m_Detail}; " +
-                                 $"switched off at each load: {string.Join(", ", m_Off)}");
+                                 $"switched off at each load: {string.Join(", ", m_Off)}; managed fallback instead of Burst: {string.Join(", ", s_ManagedOnly)}");
             }
             finally
             {
