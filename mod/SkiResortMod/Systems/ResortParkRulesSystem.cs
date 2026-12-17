@@ -8,6 +8,9 @@
 // LeisureProvider, LocationVisitor and the vanilla Park component stay on the other buildings: the ski day (SkiDaySystem) and vanilla
 // leisure use them.
 // Anchor (Mod.cs): AFTER ParkAISystem with its interval (1024 frames), so this inherits its offset and runs in its frame.
+// Cost (r236, DECISIONS 1068): the pass reads only the PrefabRef column of the city's Park buildings (no job wait), keeps ours, and
+// fixes P1 in a job scheduled after ParkAISystem's (no main-thread wait on the Park / Efficiency writers: the old main-thread reads
+// cost 4.6 ms per pass on a 458k-household city). Only the first pass of a load completes at once (its counts go into the [fix] line).
 // Logs: "created", ARMED once per load with the prefab line, one "ParkRules [fix]" line per load with the first-pass counts, "!!!" once.
 // Engine notes: EngineNotes/ResortParkRulesSystem.md
 
@@ -23,6 +26,7 @@ using Game.Prefabs;
 using Game.Tools;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 
 namespace SkiResortMod.Systems
 {
@@ -43,7 +47,69 @@ namespace SkiResortMod.Systems
         private int m_Passes, m_Buildings, m_Refilled, m_FactorsReset, m_LowMaintCleared, m_VisitorRemoved, m_CapacityRemoved, m_SeatsSet,
             m_DepotLeisureDataRemoved, m_DepotLeisureTagRemoved, m_CostsSet;
 
+        // The P1 job of the last pass and its counts (0 refilled, 1 factor reset, 2 Low maintenance cleared), added up at the next pass.
+        private JobHandle m_FixJob;
+        private bool m_FixPending;
+        private NativeArray<int> m_FixCounts;
+        private readonly List<Entity> m_Ours = new List<Entity>(16);
+        private readonly List<Entity> m_DropVisitor = new List<Entity>(8);
+        private readonly List<Entity> m_DropLeisure = new List<Entity>(2);
+
         public override int GetUpdateInterval(SystemUpdatePhase phase) => 262144 / Game.Simulation.ParkAISystem.kUpdatesPerDay;
+
+        /// <summary>P1 on our resort buildings: the full maintenance pool, the ParkMaintenance factor 1, the Low maintenance icon off.</summary>
+        private struct MaintenanceFixJob : IJob
+        {
+            [ReadOnly] public NativeArray<Entity> Buildings;
+            [ReadOnly] public ComponentLookup<PrefabRef> PrefabRefs;
+            [ReadOnly] public ComponentLookup<ParkData> ParkDatas;
+            public ComponentLookup<Game.Buildings.Park> Parks;
+            public BufferLookup<Efficiency> Efficiencies;
+            public ComponentLookup<ParkNotifications> Notifications;
+            public IconCommandBuffer Icons;
+            public bool HasParkParams;
+            public Entity LowMaintenanceIcon;
+            public NativeArray<int> Counts;
+
+            public void Execute()
+            {
+                for (int i = 0; i < Buildings.Length; i++)
+                {
+                    Entity b = Buildings[i];
+                    if (!PrefabRefs.TryGetComponent(b, out PrefabRef prefabRef) || !ParkDatas.TryGetComponent(prefabRef.m_Prefab, out ParkData parkData) ||
+                        !Parks.TryGetComponent(b, out Game.Buildings.Park park))
+                        continue;
+                    if (park.m_Maintenance < parkData.m_MaintenancePool)
+                    {
+                        park.m_Maintenance = parkData.m_MaintenancePool;
+                        Parks[b] = park;
+                        Counts[0]++;
+                    }
+                    if (Efficiencies.TryGetBuffer(b, out DynamicBuffer<Efficiency> factors) &&
+                        ParkRules.HasFactorBelowOne(factors, EfficiencyFactor.ParkMaintenance))
+                    {
+                        BuildingUtils.SetEfficiencyFactor(factors, EfficiencyFactor.ParkMaintenance, 1f);
+                        Counts[1]++;
+                    }
+                    if (Notifications.TryGetComponent(b, out ParkNotifications pn) && (pn.m_Flags & ParkNotificationFlags.LowMaintenance) != 0)
+                    {
+                        if (HasParkParams)
+                            Icons.Remove(b, LowMaintenanceIcon);
+                        pn.m_Flags &= ~ParkNotificationFlags.LowMaintenance;
+                        Notifications[b] = pn;
+                        Counts[2]++;
+                    }
+                }
+            }
+        }
+
+        protected override void OnDestroy()
+        {
+            m_FixJob.Complete();
+            if (m_FixCounts.IsCreated)
+                m_FixCounts.Dispose();
+            base.OnDestroy();
+        }
 
         protected override void OnCreate()
         {
@@ -78,6 +144,8 @@ namespace SkiResortMod.Systems
             m_DepotLeisureDataRemoved = m_DepotLeisureTagRemoved = m_CostsSet = 0;
             m_OurPrefabs.Clear();
             m_DepotPrefabs.Clear();
+            m_FixJob.Complete();
+            m_FixPending = false;
             if (!m_Armed)
                 return;
             try
@@ -221,95 +289,117 @@ namespace SkiResortMod.Systems
         private void Pass()
         {
             m_Passes++;
+            HarvestFix();
             bool hasParkParams = !m_ParkNotificationParamQuery.IsEmptyIgnoreFilter;
             bool hasVisitorParams = !m_VisitorNotificationParamQuery.IsEmptyIgnoreFilter;
             ParkNotificationParameterData parkParams = hasParkParams ? m_ParkNotificationParamQuery.GetSingleton<ParkNotificationParameterData>() : default;
             VisitorNotificationParameterData visitorParams =
                 hasVisitorParams ? m_VisitorNotificationParamQuery.GetSingleton<VisitorNotificationParameterData>() : default;
-            IconCommandBuffer icons = m_IconCommands.CreateCommandBuffer();
 
-            int buildings = 0;
-            List<Entity> dropVisitor = null;
-            List<Entity> dropLeisure = null;
+            // Ours among the city's parks: one copy of the entity and PrefabRef columns (ToComponentDataArray waits on PrefabRef writers
+            // only). Destroyed, VisitorNotifications and LeisureProvider are archetype checks (no wait).
+            EntityManager em = EntityManager;
+            m_Ours.Clear();
+            m_DropVisitor.Clear();
+            m_DropLeisure.Clear();
             using (NativeArray<Entity> parks = m_ParkQuery.ToEntityArray(Allocator.Temp))
+            using (NativeArray<PrefabRef> prefabs = m_ParkQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp))
             {
                 for (int i = 0; i < parks.Length; i++)
                 {
-                    Entity b = parks[i];
-                    Entity prefab = EntityManager.GetComponentData<PrefabRef>(b).m_Prefab;
-                    if (!m_OurPrefabs.Contains(prefab) || EntityManager.HasComponent<Destroyed>(b))
+                    Entity b = parks[i], prefab = prefabs[i].m_Prefab;
+                    if (!m_OurPrefabs.Contains(prefab) || em.HasComponent<Destroyed>(b))
                         continue;
-                    buildings++;
-
-                    // P4: the depot's leisure tag off.
-                    if (m_DepotPrefabs.Contains(prefab) && EntityManager.HasComponent<Game.Buildings.LeisureProvider>(b))
-                    {
-                        if (dropLeisure == null)
-                            dropLeisure = new List<Entity>(2);
-                        dropLeisure.Add(b);
-                    }
-
-                    // P1: the full pool, factor 1, the icon off.
-                    ParkData parkData = EntityManager.GetComponentData<ParkData>(prefab);
-                    Game.Buildings.Park park = EntityManager.GetComponentData<Game.Buildings.Park>(b);
-                    if (park.m_Maintenance < parkData.m_MaintenancePool)
-                    {
-                        park.m_Maintenance = parkData.m_MaintenancePool;
-                        EntityManager.SetComponentData(b, park);
-                        m_Refilled++;
-                    }
-                    if (EntityManager.TryGetBuffer(b, isReadOnly: false, out DynamicBuffer<Efficiency> factors) &&
-                        ParkRules.HasFactorBelowOne(factors, EfficiencyFactor.ParkMaintenance))
-                    {
-                        BuildingUtils.SetEfficiencyFactor(factors, EfficiencyFactor.ParkMaintenance, 1f);
-                        m_FactorsReset++;
-                    }
-                    if (EntityManager.HasComponent<ParkNotifications>(b))
-                    {
-                        ParkNotifications pn = EntityManager.GetComponentData<ParkNotifications>(b);
-                        if ((pn.m_Flags & ParkNotificationFlags.LowMaintenance) != 0)
-                        {
-                            if (hasParkParams)
-                                icons.Remove(b, parkParams.m_LowMaintenanceNotificationPrefab);
-                            pn.m_Flags &= ~ParkNotificationFlags.LowMaintenance;
-                            EntityManager.SetComponentData(b, pn);
-                            m_LowMaintCleared++;
-                        }
-                    }
-
-                    // P2: the visitor icons off, then the component.
-                    if (EntityManager.HasComponent<VisitorNotifications>(b))
-                    {
-                        VisitorNotifications vn = EntityManager.GetComponentData<VisitorNotifications>(b);
-                        if (hasVisitorParams && (vn.m_Flags & VisitorNotificationFlags.NoVisitors) != 0)
-                            icons.Remove(b, visitorParams.m_NoVisitorsNotificationPrefab);
-                        if (hasVisitorParams && (vn.m_Flags & VisitorNotificationFlags.Crowded) != 0)
-                            icons.Remove(b, visitorParams.m_CrowdedNotificationPrefab);
-                        if (dropVisitor == null)
-                            dropVisitor = new List<Entity>(8);
-                        dropVisitor.Add(b);
-                    }
+                    m_Ours.Add(b);
+                    if (m_DepotPrefabs.Contains(prefab) && em.HasComponent<Game.Buildings.LeisureProvider>(b))
+                        m_DropLeisure.Add(b);   // P4: the depot's leisure tag off
+                    if (em.HasComponent<VisitorNotifications>(b))
+                        m_DropVisitor.Add(b);   // P2: the game re-adds it at every load
                 }
             }
-            if (dropVisitor != null)
+            int buildings = m_Ours.Count;
+
+            // P2: the visitor icons off, then the component (after a load only: the reads wait on that component's writers).
+            if (m_DropVisitor.Count > 0)
             {
-                for (int i = 0; i < dropVisitor.Count; i++)
-                    EntityManager.RemoveComponent<VisitorNotifications>(dropVisitor[i]);
-                m_VisitorRemoved += dropVisitor.Count;
+                IconCommandBuffer visitorIcons = m_IconCommands.CreateCommandBuffer();
+                for (int i = 0; i < m_DropVisitor.Count; i++)
+                {
+                    Entity b = m_DropVisitor[i];
+                    VisitorNotifications vn = em.GetComponentData<VisitorNotifications>(b);
+                    if (hasVisitorParams && (vn.m_Flags & VisitorNotificationFlags.NoVisitors) != 0)
+                        visitorIcons.Remove(b, visitorParams.m_NoVisitorsNotificationPrefab);
+                    if (hasVisitorParams && (vn.m_Flags & VisitorNotificationFlags.Crowded) != 0)
+                        visitorIcons.Remove(b, visitorParams.m_CrowdedNotificationPrefab);
+                }
+                for (int i = 0; i < m_DropVisitor.Count; i++)
+                    em.RemoveComponent<VisitorNotifications>(m_DropVisitor[i]);
+                m_VisitorRemoved += m_DropVisitor.Count;
             }
-            if (dropLeisure != null)
-            {
-                for (int i = 0; i < dropLeisure.Count; i++)
-                    EntityManager.RemoveComponent<Game.Buildings.LeisureProvider>(dropLeisure[i]);
-                m_DepotLeisureTagRemoved += dropLeisure.Count;
-            }
+            for (int i = 0; i < m_DropLeisure.Count; i++)
+                em.RemoveComponent<Game.Buildings.LeisureProvider>(m_DropLeisure[i]);
+            m_DepotLeisureTagRemoved += m_DropLeisure.Count;
             m_Buildings = buildings;
+
+            // P1 in a job after ParkAISystem's (Dependency): no main-thread wait on the Park / Efficiency writers.
+            if (buildings > 0)
+            {
+                if (!m_FixCounts.IsCreated)
+                    m_FixCounts = new NativeArray<int>(3, Allocator.Persistent);
+                for (int i = 0; i < 3; i++)
+                    m_FixCounts[i] = 0;
+                var list = new NativeArray<Entity>(buildings, Allocator.TempJob);
+                for (int i = 0; i < buildings; i++)
+                    list[i] = m_Ours[i];
+                JobHandle h;
+                try
+                {
+                    h = new MaintenanceFixJob
+                    {
+                        Buildings = list,
+                        PrefabRefs = GetComponentLookup<PrefabRef>(true),
+                        ParkDatas = GetComponentLookup<ParkData>(true),
+                        Parks = GetComponentLookup<Game.Buildings.Park>(false),
+                        Efficiencies = GetBufferLookup<Efficiency>(false),
+                        Notifications = GetComponentLookup<ParkNotifications>(false),
+                        Icons = m_IconCommands.CreateCommandBuffer(),
+                        HasParkParams = hasParkParams,
+                        LowMaintenanceIcon = parkParams.m_LowMaintenanceNotificationPrefab,
+                        Counts = m_FixCounts,
+                    }.Schedule(Dependency);
+                }
+                catch
+                {
+                    list.Dispose();
+                    throw;
+                }
+                list.Dispose(h);
+                m_IconCommands.AddCommandBufferWriter(h);
+                Dependency = h;
+                m_FixJob = h;
+                m_FixPending = true;
+            }
+
             if (!m_FirstPassLogged)
             {
                 m_FirstPassLogged = true;
+                HarvestFix();   // once per load: the counts go into the line
                 Mod.Log.Info($"ParkRules [fix] first pass: {buildings} resort buildings; maintenance refilled {m_Refilled}, factor reset " +
-                             $"{m_FactorsReset}, Low maintenance cleared {m_LowMaintCleared}, visitor icons component removed {m_VisitorRemoved}, depot leisure tag removed {m_DepotLeisureTagRemoved}");
+                             $"{m_FactorsReset}, Low maintenance cleared {m_LowMaintCleared}, visitor icons component removed {m_VisitorRemoved}, depot leisure tag removed {m_DepotLeisureTagRemoved}" +
+                             " [cost] P1 in a job, no main-thread wait after this pass");
             }
+        }
+
+        /// <summary>Adds the last P1 job's counts (it finished long ago: one pass is 1024 frames; the first pass of a load waits).</summary>
+        private void HarvestFix()
+        {
+            if (!m_FixPending)
+                return;
+            m_FixJob.Complete();
+            m_FixPending = false;
+            m_Refilled += m_FixCounts[0];
+            m_FactorsReset += m_FixCounts[1];
+            m_LowMaintCleared += m_FixCounts[2];
         }
 
         /// <summary>DUMP line (Ctrl+Alt+G and the bridge).</summary>
