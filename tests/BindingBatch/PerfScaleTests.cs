@@ -62,6 +62,30 @@ namespace BindingBatch
             check(runs == PerfScaleRules.CoachCleanupTicks && left == 0, "perf coach",
                 "after the last route: exactly CoachCleanupTicks runs, then none (got " + runs + ")");
             check(PerfScaleRules.CoachCleanupTicks >= 2 && PerfScaleRules.CoachCleanupTicks <= 16, "perf coach", "cleanup ticks in 2..16");
+            // the pre-season sale: sliced apply
+            check(PerfScaleRules.SaleSliceEnd(0, 5000, PerfScaleRules.SaleRowsPerTick) == PerfScaleRules.SaleRowsPerTick, "perf sale", "a slice is the budget");
+            check(PerfScaleRules.SaleSliceEnd(4500, 5000, PerfScaleRules.SaleRowsPerTick) == 5000, "perf sale", "the last slice stops at the length");
+            check(PerfScaleRules.SaleSliceEnd(0, 0, PerfScaleRules.SaleRowsPerTick) == 0, "perf sale", "no rows: an empty slice");
+            check(PerfScaleRules.SaleSliceEnd(3, 10, 0) == 4 && PerfScaleRules.SaleSliceEnd(3, 10, -5) == 4, "perf sale", "a zero budget still moves one row (the sale finishes)");
+            check(PerfScaleRules.SaleSliceEnd(int.MaxValue - 1, int.MaxValue, 1024) == int.MaxValue, "perf sale", "no overflow near int.MaxValue");
+            int at = 0, slices = 0;
+            while (at < 5000) { at = PerfScaleRules.SaleSliceEnd(at, 5000, PerfScaleRules.SaleRowsPerTick); slices++; }
+            check(at == 5000 && slices == 5, "perf sale", "5000 rows apply in 5 slices of 1024 (got " + slices + ")");
+
+            // the guest counter's map: only with a resort of ours
+            check(!PerfScaleRules.MapWalkAllowed(false) && PerfScaleRules.MapWalkAllowed(true), "perf guests", "the target map walks only while something of ours exists");
+
+            // the reach census
+            int maxP = PerfScaleRules.ReachCensusMaxPasses;
+            check(!PerfScaleRules.ReachCensusDue(100000, 100000, true, true, 0), "perf reach", "nothing changed: no job");
+            check(!PerfScaleRules.ReachCensusDue(100500, 100000, true, true, 3), "perf reach", "0.5 % more households: no job");
+            check(PerfScaleRules.ReachCensusDue(102000, 100000, true, true, 3), "perf reach", "2 % more households: job");
+            check(PerfScaleRules.ReachCensusDue(98000, 100000, true, true, 3), "perf reach", "2 % fewer households: job");
+            check(!PerfScaleRules.ReachCensusDue(7, 0, true, true, 1), "perf reach", "under 8 households moved: no job");
+            check(PerfScaleRules.ReachCensusDue(8, 0, true, true, 1), "perf reach", "a city that grows from 0 reads again at 8");
+            check(PerfScaleRules.ReachCensusDue(100000, 100000, false, true, 0), "perf reach", "a target moved: job");
+            check(PerfScaleRules.ReachCensusDue(100000, 100000, true, false, 0), "perf reach", "the reach changed: job");
+            check(!PerfScaleRules.ReachCensusDue(100000, 100000, true, true, maxP - 1) && PerfScaleRules.ReachCensusDue(100000, 100000, true, true, maxP), "perf reach", "a reading ages out after ReachCensusMaxPasses");
         }
     }
 }

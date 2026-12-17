@@ -98,5 +98,40 @@ namespace SkiResortMod.Systems
             nextCleanupLeft = cleanupLeft > 0 ? cleanupLeft - 1 : 0;
             return cleanupLeft > 0;
         }
+
+        // ------------------------------------------------------------ SkiLiftTicketSystem.Presale
+
+        /// <summary>Rows of the pre-season sale applied per ticket tick (16 frames): a big pool of resident households never lands on one frame.</summary>
+        public const int SaleRowsPerTick = 1024;
+
+        /// <summary>End (exclusive) of the next slice of the sale rows: <paramref name="budget"/> rows from <paramref name="from"/>, at most
+        /// <paramref name="length"/>. A non-positive budget still moves one row, so the sale always finishes.</summary>
+        public static int SaleSliceEnd(int from, int length, int budget)
+        {
+            int step = budget < 1 ? 1 : budget;
+            long end = (long)from + step;
+            return end > length ? length : (int)end;
+        }
+
+        // ------------------------------------------------------------ SkiGuestCounterSystem
+
+        /// <summary>The guest counter's target map (a per-tick park count and a park-building walk) is kept only while something of ours
+        /// exists in the city (ResortPresence.Present, which fails open).</summary>
+        public static bool MapWalkAllowed(bool resortPresent) => resortPresent;
+
+        // ------------------------------------------------------------ SkiReachCensusSystem
+
+        /// <summary>A reading is at most this many census passes old (68 s each at speed 1) before the job runs again.</summary>
+        public const int ReachCensusMaxPasses = 8;
+
+        /// <summary>The reach census job runs again when the household count moved 2 % or more (and at least 8 households) since the last
+        /// read, the targets or the reach changed, or the last read is <see cref="ReachCensusMaxPasses"/> passes old.</summary>
+        public static bool ReachCensusDue(int households, int lastHouseholds, bool sameTargets, bool sameReach, int passesSince)
+        {
+            if (!sameTargets || !sameReach || passesSince >= ReachCensusMaxPasses)
+                return true;
+            int moved = households > lastHouseholds ? households - lastHouseholds : lastHouseholds - households;
+            return moved >= 8 && moved * 50L >= lastHouseholds;
+        }
     }
 }
