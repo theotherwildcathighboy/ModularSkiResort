@@ -117,6 +117,10 @@ namespace SkiResortMod.Systems
             return end > length ? length : (int)end;
         }
 
+        /// <summary>What a buyer pays when its row lands (ApplySaleSlice, the same frame as its standing): the price, never more than the
+        /// money it holds now (the sale job saw the money slices earlier), never below 0.</summary>
+        public static int SalePay(int price, int moneyNow) => System.Math.Min(price < 0 ? 0 : price, moneyNow < 0 ? 0 : moneyNow);
+
         // ------------------------------------------------------------ SkiGuestCounterSystem
 
         /// <summary>The guest counter's target map (a per-tick park count and a park-building walk) is kept only while something of ours

@@ -246,7 +246,6 @@ namespace SkiResortMod.Systems
 
         private void ScheduleSale(Entity sign, int season, int passPrice, int price, double demand, in SkiDayPresaleInputs inputs, long t0)
         {
-            m_ResourcesLookup.Update(this);
             m_PlayerMoneyLookup.Update(this);
             m_PassLookup.Update(this);
             var transforms = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);
@@ -254,7 +253,6 @@ namespace SkiResortMod.Systems
             m_SaleWrites.Clear();
             m_SaleResult[0] = default;
             NativeList<ArchetypeChunk> chunks = m_SaleQuery.ToArchetypeChunkListAsync(Allocator.TempJob, out JobHandle chunksHandle);
-            NativeQueue<ServiceFeeSystem.FeeEvent> feeQueue = m_ServiceFeeSystem.GetFeeQueue(out JobHandle feeDeps);
             var job = new SaleJob
             {
                 Chunks = chunks,
@@ -264,9 +262,8 @@ namespace SkiResortMod.Systems
                 Passes = m_PassLookup,
                 Transforms = transforms,
                 OwnedVehicles = owned,
-                HouseholdResources = m_ResourcesLookup,
+                HouseholdResources = GetBufferLookup<GameResources>(isReadOnly: true),
                 PlayerMoneys = m_PlayerMoneyLookup,
-                FeeQueue = feeQueue,
                 City = m_CitySystem.City,
                 Targets = m_SaleTargets.AsArray(),
                 AllTargets = m_AllTargets.AsArray(),
@@ -283,8 +280,7 @@ namespace SkiResortMod.Systems
                 PassFactor = demand,   // pass demand with value left (SkiPassPlanRules.Demand)
                 WindowPos = m_SaleWindowPos,
             };
-            JobHandle handle = job.Schedule(JobHandle.CombineDependencies(Dependency, chunksHandle, feeDeps));
-            m_ServiceFeeSystem.AddQueueWriter(handle);
+            JobHandle handle = job.Schedule(JobHandle.CombineDependencies(Dependency, chunksHandle));
             chunks.Dispose(handle);
             Dependency = handle;
             m_SaleHandle = handle;
@@ -325,8 +321,6 @@ namespace SkiResortMod.Systems
                         declinedRows++;
                 }
                 m_SaleCurDeclined = declinedRows;
-                m_Counter.Ledger.AddPasses(Ref(m_SaleSign), r.Bought, r.Income, 0, m_SaleSeasonKey, preSeason: true);
-                m_FeeBookedTotal += r.Booked;
                 m_PassesSold += r.Bought;
                 m_PassIncomeTotal += r.Income;
                 m_PassesDeclined += declinedRows;
@@ -350,7 +344,7 @@ namespace SkiResortMod.Systems
             long ta = Stopwatch.GetTimestamp();
             int first = m_SaleApplyAt;
             int end = all ? m_SaleWrites.Length : PerfScaleRules.SaleSliceEnd(first, m_SaleWrites.Length, PerfScaleRules.SaleRowsPerTick);
-            ApplySaleSlice(first, end);
+            ApplySaleSlice(first, end);   // debit, fee event, ledger and standing of each row in this same frame
             m_SaleApplyAt = end;
             m_SaleApplyMsSum += SkiFrameCost.Ms(ta);
             if (end < m_SaleWrites.Length)
@@ -396,6 +390,10 @@ namespace SkiResortMod.Systems
             addBoth.Dispose();
             addArea.Dispose();
             addPass.Dispose();
+            int sliceSold = 0;
+            long sliceIncome = 0;
+            NativeQueue<ServiceFeeSystem.FeeEvent> feeQueue = default;
+            bool feeReady = false;
             for (int i = first; i < end; i++)
             {
                 PassWrite w = m_SaleWrites[i];
@@ -404,7 +402,32 @@ namespace SkiResortMod.Systems
                 {
                     EntityManager.SetComponentData(w.Household, new SkiSeasonPass(w.SeasonKey, w.PricePaid, w.Flags));
                     EntityManager.SetComponentData(w.Household, new SkiSeasonPassArea(w.Sign, w.Pool));
+                    if (w.Flags != 0 || w.PricePaid <= 0 || !EntityManager.HasBuffer<GameResources>(w.Household))
+                        continue;
+                    // The debit lands with the standing, row by row, in this frame: a save between two slices holds both or neither of a
+                    // row, so a load can neither charge a household twice nor skip a charge. The money left can be below what the job saw
+                    // (it ran earlier): never below 0, the household pays what it has.
+                    DynamicBuffer<GameResources> money = EntityManager.GetBuffer<GameResources>(w.Household);
+                    int pay = PerfScaleRules.SalePay(w.PricePaid, EconomyUtils.GetResources(Resource.Money, money));
+                    if (pay > 0)
+                        EconomyUtils.AddResources(Resource.Money, -pay, money);
+                    sliceSold++;
+                    sliceIncome += pay;
+                    if (!feeReady)
+                    {
+                        feeQueue = m_ServiceFeeSystem.GetFeeQueue(out JobHandle feeDeps);
+                        feeDeps.Complete();   // other jobs write this queue too: wait for them, then enqueue here
+                        feeReady = true;
+                    }
+                    feeQueue.Enqueue(new ServiceFeeSystem.FeeEvent { m_Amount = 1f, m_Cost = pay, m_Resource = FeeLine, m_Outside = false });
                 }
+            }
+            if (feeReady)
+                m_ServiceFeeSystem.AddQueueWriter(default);
+            if (sliceSold > 0)
+            {
+                m_Counter.Ledger.AddPasses(Ref(m_SaleSign), sliceSold, sliceIncome, 0, m_SaleSeasonKey, preSeason: true);
+                m_FeeBookedTotal += sliceIncome;
             }
         }
 
@@ -450,8 +473,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>One pass over the resident households (m_SaleQuery's chunks). For each household it runs: the pool test, the household's
-        /// ski-day chance as a pass holder, SkiMoneyRules.PresaleDecision, and for a buyer the debit + booking like TicketJob.
-        /// Writes one PassWrite per pool household and the totals. Nothing structural.</summary>
+        /// ski-day chance as a pass holder, SkiMoneyRules.PresaleDecision. A buyer is only DECIDED here:
+        /// the debit, the fee event and the ledger booking happen with the household's standing in ApplySaleSlice. Writes one PassWrite per
+        /// pool household and the totals. Nothing structural.</summary>
         [BurstCompile]
         private struct SaleJob : IJob
         {
@@ -462,9 +486,8 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<SkiSeasonPass> Passes;
             [ReadOnly] public ComponentLookup<Game.Objects.Transform> Transforms;
             [ReadOnly] public BufferLookup<Game.Vehicles.OwnedVehicle> OwnedVehicles;
-            public BufferLookup<GameResources> HouseholdResources;
+            [ReadOnly] public BufferLookup<GameResources> HouseholdResources;   // read only: the debit is the main thread's (ApplySaleSlice), with the standing
             [ReadOnly] public ComponentLookup<PlayerMoney> PlayerMoneys;   // HasComponent(City) only
-            public NativeQueue<ServiceFeeSystem.FeeEvent> FeeQueue;
             public Entity City;
             [ReadOnly] public NativeArray<float2> Targets;
             [ReadOnly] public NativeArray<float2> AllTargets;        // every ready area's targets ...
@@ -523,30 +546,18 @@ namespace SkiResortMod.Systems
                         double p = SkiMoneyRules.PresaleProbability(PassShare, chance, PassFactor);
                         res.ChanceSum += p;
                         int money = 0;
-                        DynamicBuffer<GameResources> buffer = default;
-                        bool hasBuffer = HouseholdResources.HasBuffer(hh);
+                        bool hasBuffer = HouseholdResources.TryGetBuffer(hh, out DynamicBuffer<GameResources> buffer);
                         if (hasBuffer)
-                        {
-                            buffer = HouseholdResources[hh];
                             money = EconomyUtils.GetResources(Resource.Money, buffer);
-                        }
                         SkiMoneyRules.PassSaleResult sale = cityOk
                             ? SkiMoneyRules.PresaleDecision(hh.Index, SeasonKey, p, PassPrice, money)
                             : SkiMoneyRules.PassSaleResult.Declined;
                         if (sale == SkiMoneyRules.PassSaleResult.Bought && hasBuffer)
                         {
-                            EconomyUtils.AddResources(Resource.Money, -PassPrice, buffer);   // PassPrice <= money: never below 0
                             res.Offered++;
                             res.Bought++;
                             res.Income += PassPrice;
                             res.Booked += PassPrice;
-                            FeeQueue.Enqueue(new ServiceFeeSystem.FeeEvent
-                            {
-                                m_Amount = 1f,
-                                m_Cost = PassPrice,
-                                m_Resource = FeeLine,
-                                m_Outside = false,
-                            });
                             Writes.Add(new PassWrite { Household = hh, SeasonKey = SeasonKey, PricePaid = PassPrice, Sign = Sign, Pool = Pool });
                         }
                         else

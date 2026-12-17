@@ -26,6 +26,11 @@ namespace BindingBatch
             check(PerfScaleRules.RunQueryOwned(false, true, false), "perf runquery", "every sweep after a failed load pass keeps the full query (flag stays)");
             check(PerfScaleRules.RunQueryOwned(false, false, true), "perf runquery", "a pending retry uses the full query");
 
+            check(PerfScaleRules.SalePay(100, 500) == 100 && PerfScaleRules.SalePay(100, 40) == 40 && PerfScaleRules.SalePay(100, -5) == 0 && PerfScaleRules.SalePay(-3, 50) == 0,
+                "perf sale pay", "a buyer pays the price, at most what it holds now, never below 0");
+            check(PerfScaleRules.SaleSliceEnd(0, 3000, PerfScaleRules.SaleRowsPerTick) == 1024 && PerfScaleRules.SaleSliceEnd(2048, 3000, 1024) == 3000,
+                "perf sale slice", "slices stay 1024 rows per tick (the debit moved into the slice, the slicing did not change)");
+
             // the crash guard is never switched off: its Burst jobs sit in fallback classes, not in a system the layout guard disables
             string root = HubTriggerTests.FindRoot();
             if (check(root != null, "perf layout", "no repo root above " + AppContext.BaseDirectory))
