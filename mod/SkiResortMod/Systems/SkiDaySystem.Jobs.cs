@@ -369,7 +369,8 @@ namespace SkiResortMod.Systems
             public const int Chunks = 0, SkippedLeisure = 1, SkippedBehavior = 2, Walked = 3;
             public const int RejectBase = 4;   // + (int)SkiDayRules.Reject, 0..8 (4 = passed)
             public const int FreshLocals = 13, FreshTourists = 14, FreshWithCar = 15, ShoppingNeed = 16, LeavingToday = 17,
-                             Claimed = 18, CapReached = 19, WalkRan = 20;
+                             Claimed = 18, CapReached = 19, WalkRan = 20,
+                             OutOfReach = 21;   // citizens at home or in a hotel beyond every open area's reach: skipped before any household read (not in Walked)
             public const int Count = 24;
         }
 
@@ -1928,6 +1929,23 @@ namespace SkiResortMod.Systems
                     if (SkiDayTiming.IsLastSighting(s, Now, LeisureInterval, BehaviorInterval, BehaviorOffset))
                         lastMask |= 1u << (int)s;
                 }
+                // The reach prefilter: the positions every Open area could send a guest to (a superset of NearestTarget's targets). A citizen
+                // whose building lies beyond ReachKm of all of them fails the reach test of every area in Candidate, so it is skipped before the
+                // ten household reads. The walk then pays one chunk read and one Transform read per citizen, and the household work only for
+                // the citizens near our targets (the outcome is the same: no claim, no pool entry past the reach test).
+                var reachSites = new NativeList<float2>(16, Allocator.Temp);
+                for (int a = 0; a < areaCount; a++)
+                {
+                    if (Out[a].State != (byte)SkiDayRules.AreaState.Open)
+                        continue;
+                    AreaJob aj = Areas[a];
+                    int end = math.min(aj.LodgeStart + aj.LodgeCount, math.min(LodgeReject.Length, math.min(Sites.Length, Lodges.Length)));
+                    for (int li = math.max(0, aj.LodgeStart); li < end; li++)
+                    {
+                        if (LodgeReject[li] == (byte)SkiDayRules.LodgeReject.None && Lodges[li].NoRoadNeeded == 0 && Sites[li].HasPosition != 0)
+                            reachSites.Add(Sites[li].Xz);
+                    }
+                }
                 for (int c = 0; c < Chunks.Length; c++)
                 {
                     ArchetypeChunk chunk = Chunks[c];
@@ -1948,12 +1966,34 @@ namespace SkiResortMod.Systems
                     NativeArray<HouseholdMember> members = chunk.GetNativeArray(ref HouseholdMemberType);
                     for (int i = 0; i < entities.Length; i++)
                     {
+                        Entity here = buildings[i].m_CurrentBuilding;
+                        if (here != Entity.Null && Transforms.TryGetComponent(here, out Game.Objects.Transform at) && !NearAnySite(reachSites, at.m_Position.xz))
+                        {
+                            PassStats[Stat.OutOfReach]++;
+                            continue;
+                        }
                         PassStats[Stat.Walked]++;
                         if (Candidate(areaCount, active, promised, last, decisionFrame, entities[i], citizens[i], i, leisures,
-                                      trips[i], buildings[i].m_CurrentBuilding, members[i].m_Household))
+                                      trips[i], here, members[i].m_Household))
+                        {
+                            reachSites.Dispose();
                             return;   // ClaimsCap reached
+                        }
                     }
                 }
+                reachSites.Dispose();
+            }
+
+            /// <summary>True when <paramref name="origin"/> lies within ReachKm of one of the sites (the same distance and test as NearestTarget
+            /// and Candidate's reach check).</summary>
+            private bool NearAnySite(NativeList<float2> sites, float2 origin)
+            {
+                for (int k = 0; k < sites.Length; k++)
+                {
+                    if (SkiDayRules.WithinReach(SkiDayRules.DistanceXZ(origin, sites[k]), Knobs.ReachKm))
+                        return true;
+                }
+                return false;
             }
 
             /// <summary>One citizen. Returns true when ClaimsCap was reached (stop the walk).</summary>

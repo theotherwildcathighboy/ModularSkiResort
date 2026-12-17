@@ -4628,7 +4628,7 @@ namespace SkiResortMod.Systems
 
             int[] s = m_LastPassStats;
             sb.Append("  Ski days last pass (frame ").Append(m_LastPassKnown ? m_LastPassFrame.ToString(ic) : "-").Append("): chunks ").Append(s[Stat.Chunks])
-              .Append(" (skipped LS ").Append(s[Stat.SkippedLeisure]).Append(", CBS ").Append(s[Stat.SkippedBehavior]).Append("), walked ").Append(s[Stat.Walked])
+              .Append(" (skipped LS ").Append(s[Stat.SkippedLeisure]).Append(", CBS ").Append(s[Stat.SkippedBehavior]).Append("), walked ").Append(s[Stat.Walked]).Append(" (out of reach, skipped ").Append(s[Stat.OutOfReach]).Append(")")
               .Append("; rejects NotDeciding ").Append(s[Stat.RejectBase + 1]).Append(" Busy ").Append(s[Stat.RejectBase + 2])
               .Append(" Ill ").Append(s[Stat.RejectBase + 3]).Append(" TripsPending ").Append(s[Stat.RejectBase + 4])
               .Append(" NotInBuilding ").Append(s[Stat.RejectBase + 5]).Append(" HouseholdExcluded ").Append(s[Stat.RejectBase + 6])
