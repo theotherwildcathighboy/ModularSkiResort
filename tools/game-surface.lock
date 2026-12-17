@@ -14,14 +14,14 @@ type Game.Areas.AreaType enum 0bed7807c1 burst:r:SkiRunOutlineSystem None=-1 Lot
 type Game.Areas.AreaTypeMask enum a5df155c67 None=0 Lots=1 Districts=2 MapTiles=4 Spaces=8 Surfaces=16 OverlayDistricts=32
 type Game.Areas.AreaUtils class c66b172ed0
 type Game.Areas.Clear struct 9768c602ec
-type Game.Areas.CurrentOverlayDistrict struct bb565b984b m_District:Entity
+type Game.Areas.CurrentOverlayDistrict struct bb565b984b burst:r:LeisureDistrictCheckSystem m_District:Entity
 type Game.Areas.DistrictVisibilityMode enum edb4741f08 NameAndMarker=0 NameOnly=1 MarkerOnly=2
 type Game.Areas.DistrictVisibilityType enum 774494cc7d CityDistrict=0 LeisureDistrict=1
 type Game.Areas.Geometry struct a191a019a5 burst:r:SkiDaySystem m_Bounds:Bounds3 m_CenterPosition:float3 m_SurfaceArea:float
 type Game.Areas.GeometryFlags enum f1b9e4315c burst:r:SkiRunOutlineSystem PhysicalGeometry=1 CanOverrideObjects=2 ProtectedArea=4 ClearArea=8 ClipTerrain=16 ShiftTerrain=32 OnWaterSurface=64 PseudoRandom=128 RequireWater=256 HiddenIngame=512 SubAreaBatch=1024
 type Game.Areas.GeometrySystem class 62c5293e71
 type Game.Areas.HangaroundLocation struct ba08b02559
-type Game.Areas.LeisureDistrict struct 438841f10d m_TargetEvents:int m_EnterEvents:int m_LeaveEvents:int m_LeaveBeforeEnterEvents:int m_LeaveReason_Default:int m_LeaveReason_VisitComplete:int m_LeaveReason_Death:int m_LeaveReason_HealthProblems:int m_LeaveReason_LeaveCity:int m_LeaveReason_GoSleep:int m_LeaveReason_GoWork:int m_LeaveReason_GoSchool:int m_LeaveReason_GoShopping:int m_LeaveReason_VisitRevert:int m_LeaveReason_InvalidDestination:int m_LeaveReason_LeisureTimeUp:int m_LeaveReason_ProviderFailed:int m_LeaveReason_NothingLeftToVisit:int m_LeaveReason_AmenitiesNotFound:int m_LeaveReason_RoundTripTooLong:int m_LeaveReason_BuildingsFull:int m_LeaveBeforeEnterReason_Default:int m_LeaveBeforeEnterReason_Death:int m_LeaveBeforeEnterReason_HealthProblems:int m_LeaveBeforeEnterReason_LeaveCity:int m_LeaveBeforeEnterReason_GoSleep:int m_LeaveBeforeEnterReason_GoWork:int m_LeaveBeforeEnterReason_GoSchool:int m_LeaveBeforeEnterReason_GoShopping:int m_LeaveBeforeEnterReason_VisitRevert:int m_LeaveBeforeEnterReason_InvalidDestination:int m_LeaveBeforeEnterReason_LeisureTimeUp:int m_LeaveBeforeEnterReason_ProviderFailed:int m_LeaveBeforeEnterReason_NothingLeftToVisit:int m_LeaveBeforeEnterReason_RoundTripTooLong:int m_TotalEntryFees:int m_FirstVisitorFrame:uint m_FairPrice:float m_ProviderCount:int m_BaseLeisurePoints:int m_AppealPoints:float m_ZooBuildingCount:int m_AmusementBuildingCount:int m_NatureBuildingCount:int m_CityParkBuildingCount:int m_PointsPerVisit:float m_VisitLength:float m_OtherLeisurePoints:int
+type Game.Areas.LeisureDistrict struct 438841f10d burst:r:LeisureDistrictCheckSystem m_TargetEvents:int m_EnterEvents:int m_LeaveEvents:int m_LeaveBeforeEnterEvents:int m_LeaveReason_Default:int m_LeaveReason_VisitComplete:int m_LeaveReason_Death:int m_LeaveReason_HealthProblems:int m_LeaveReason_LeaveCity:int m_LeaveReason_GoSleep:int m_LeaveReason_GoWork:int m_LeaveReason_GoSchool:int m_LeaveReason_GoShopping:int m_LeaveReason_VisitRevert:int m_LeaveReason_InvalidDestination:int m_LeaveReason_LeisureTimeUp:int m_LeaveReason_ProviderFailed:int m_LeaveReason_NothingLeftToVisit:int m_LeaveReason_AmenitiesNotFound:int m_LeaveReason_RoundTripTooLong:int m_LeaveReason_BuildingsFull:int m_LeaveBeforeEnterReason_Default:int m_LeaveBeforeEnterReason_Death:int m_LeaveBeforeEnterReason_HealthProblems:int m_LeaveBeforeEnterReason_LeaveCity:int m_LeaveBeforeEnterReason_GoSleep:int m_LeaveBeforeEnterReason_GoWork:int m_LeaveBeforeEnterReason_GoSchool:int m_LeaveBeforeEnterReason_GoShopping:int m_LeaveBeforeEnterReason_VisitRevert:int m_LeaveBeforeEnterReason_InvalidDestination:int m_LeaveBeforeEnterReason_LeisureTimeUp:int m_LeaveBeforeEnterReason_ProviderFailed:int m_LeaveBeforeEnterReason_NothingLeftToVisit:int m_LeaveBeforeEnterReason_RoundTripTooLong:int m_TotalEntryFees:int m_FirstVisitorFrame:uint m_FairPrice:float m_ProviderCount:int m_BaseLeisurePoints:int m_AppealPoints:float m_ZooBuildingCount:int m_AmusementBuildingCount:int m_NatureBuildingCount:int m_CityParkBuildingCount:int m_PointsPerVisit:float m_VisitLength:float m_OtherLeisurePoints:int
 type Game.Areas.MapFeature enum 06a10c2e34 None=-1 Area=0 BuildableLand=1 FertileLand=2 Forest=3 Oil=4 Ore=5 SurfaceWater=6 GroundWater=7 Fish=8 Count=9
 type Game.Areas.MapTileSystem class ed58bc65e6
 type Game.Areas.Node struct fec35a2838 burst:r:SkiDaySystem,SkiRunOutlineSystem m_Position:float3 m_Elevation:float
@@ -191,10 +191,10 @@ type Game.Creatures.Creature struct 07c64a2b30 m_QueueEntity:Entity m_QueueArea:
 type Game.Creatures.CreatureLaneFlags enum 9770287c79 burst:r:SkiCustodyHeal EndOfPath=1 EndReached=2 TransformTarget=4 ParkingSpace=8 Obsolete=16 Transport=32 Connection=64 Taxi=128 Backward=256 WaitSignal=512 FindLane=1024 Stuck=2048 Area=4096 Hangaround=8192 Checked=16384 Action=32768 ActivityDone=65536 Swimming=131072 Flying=262144 WaitPosition=524288 Leader=1048576 EmergeUnspawned=2097152
 type Game.Creatures.CreatureUtils class de795a2742
 type Game.Creatures.CreatureVehicleFlags enum 6ed63c99fd burst:r:SkiDaySystem Ready=1 Leader=2 Driver=4 Entering=8 Exiting=16
-type Game.Creatures.CurrentVehicle struct 7c5c3c4d09 burst:r:SkiCarrierSystem,SkiCustodyHeal,SkiDaySystem,SkiOutingSnapSystem m_Vehicle:Entity m_Flags:CreatureVehicleFlags
+type Game.Creatures.CurrentVehicle struct 7c5c3c4d09 burst:r:SkiCarrierSystem,SkiCustodyHeal,SkiDaySystem,SkiGroupCutSystem,SkiOutingSnapSystem,SkiRiderSystem m_Vehicle:Entity m_Flags:CreatureVehicleFlags
 type Game.Creatures.Divert struct 5b0252a885 burst:r:SkiDaySystem m_Target:Entity m_Resource:Resource m_Data:int m_Purpose:Game.Citizens.Purpose
-type Game.Creatures.GroupCreature struct f177b9399a m_Creature:Entity
-type Game.Creatures.GroupMember struct a614cdf152 m_Leader:Entity
+type Game.Creatures.GroupCreature struct f177b9399a burst:r:SkiRiderSystem m_Creature:Entity
+type Game.Creatures.GroupMember struct a614cdf152 burst:r:SkiGroupCutSystem,SkiRiderSystem m_Leader:Entity
 type Game.Creatures.GroupSystem class 02db44eb68
 type Game.Creatures.Human struct b107a0cdd9 m_Flags:HumanFlags
 type Game.Creatures.HumanCurrentLane struct 9bd4d90b08 burst:w:SkiCustodyHeal m_Lane:Entity m_QueueEntity:Entity m_QueueArea:Sphere3 m_CurvePosition:float2 m_Flags:CreatureLaneFlags m_LanePosition:float
@@ -202,8 +202,8 @@ type Game.Creatures.HumanFlags enum b07125bea8 Run=1 Selfies=2 Emergency=4 Dead=
 type Game.Creatures.HumanNavigation struct fdcb0a3c50 m_TargetPosition:float3 m_TargetDirection:float2 m_MaxSpeed:float m_TransformState:TransformState m_LastActivity:byte m_TargetActivity:byte
 type Game.Creatures.InitializeSystem class b1196ada66
 type Game.Creatures.ReferencesSystem class d4786427cc
-type Game.Creatures.Resident struct d878f29278 burst:r:SkiCustodyHeal,SkiDaySystem m_Citizen:Entity m_Flags:ResidentFlags m_Timer:int
-type Game.Creatures.ResidentFlags enum e1225d3cf7 burst:r:SkiCustodyHeal None=0 Disembarking=1 ActivityDone=2 WaitingTransport=4 Arrived=8 Hangaround=16 InVehicle=32 PreferredLeader=64 NoLateDeparture=128 IgnoreTaxi=256 IgnoreTransport=512 IgnoreBenches=1024 IgnoreAreas=2048 CannotIgnore=4096 DummyTraffic=8192
+type Game.Creatures.Resident struct d878f29278 burst:r:SkiCustodyHeal,SkiDaySystem,SkiRiderSystem m_Citizen:Entity m_Flags:ResidentFlags m_Timer:int
+type Game.Creatures.ResidentFlags enum e1225d3cf7 burst:r:SkiCustodyHeal,SkiRiderSystem None=0 Disembarking=1 ActivityDone=2 WaitingTransport=4 Arrived=8 Hangaround=16 InVehicle=32 PreferredLeader=64 NoLateDeparture=128 IgnoreTaxi=256 IgnoreTransport=512 IgnoreBenches=1024 IgnoreAreas=2048 CannotIgnore=4096 DummyTraffic=8192
 type Game.Creatures.RidePassengerAnimation struct 4adf1684b5 burst:r:SkiCustodyHeal m_Activity:byte
 type Game.Creatures.TripResetSystem class b329f34837
 type Game.Debug.DebugSystem class 9709a5df3b
@@ -335,7 +335,7 @@ type Game.Objects.Placeholder struct f42bbd9dec
 type Game.Objects.PlaceholderSystem class 296694c426
 type Game.Objects.PlacementFlags enum 3d1d60b668 None=0 RoadSide=1 OnGround=2 OwnerSide=4 CanOverlap=8 Shoreline=16 Floating=32 Hovering=64 HasUndergroundElements=128 RoadNode=256 Unique=512 Wall=1024 Hanging=2048 NetObject=4096 RoadEdge=8192 Swaying=16384 HasProbability=32768 Underwater=65536 Waterway=131072 SubNetSnap=262144 Attached=524288 RequirePedestrian=1048576
 type Game.Objects.RaycastJobs class 4a67daafcf
-type Game.Objects.Relative struct 72af8227e0 burst:r:SkiCustodyHeal,SkiRiderGearSystem m_Position:float3 m_Rotation:quaternion m_BoneIndex:int3
+type Game.Objects.Relative struct 72af8227e0 burst:r:SkiCustodyHeal,SkiRiderGearSystem,SkiRiderSystem m_Position:float3 m_Rotation:quaternion m_BoneIndex:int3
 type Game.Objects.RotationSymmetry enum bdaac9b26c None=0 _180=2 _90=4 _45=8 Any=127
 type Game.Objects.SearchSystem class 87cd4e8991
 type Game.Objects.Secondary struct 3e7d5a3784
@@ -525,7 +525,7 @@ type Game.Prefabs.PowerLinePrefab class dc12fe4361
 type Game.Prefabs.PrefabBase class 5e8b147f2a
 type Game.Prefabs.PrefabData struct d85a0fd8be burst:r:SkiCustodyHeal m_Index:int
 type Game.Prefabs.PrefabID struct d53d67aee4 m_Type:string m_Name:string m_Hash:Hash128
-type Game.Prefabs.PrefabRef struct 5edb71bdbf burst:r:PanoramaSystem,SkiCarrierSystem,SkiCoachSystem,SkiCustodyHeal,SkiDayLunchShareSystem,SkiDaySystem,SkiLodgeParkingSystem,SkiOutingSnapSystem,SkiRunOutlineSystem,TrailRibbonSystem,TrailSignSystem m_Prefab:Entity
+type Game.Prefabs.PrefabRef struct 5edb71bdbf burst:r:LeisureDistrictCheckSystem,PanoramaSystem,SkiCarrierSystem,SkiCoachSystem,SkiCustodyHeal,SkiDayLunchShareSystem,SkiDaySystem,SkiLodgeParkingSystem,SkiOutingSnapSystem,SkiRunOutlineSystem,TrailRibbonSystem,TrailSignSystem m_Prefab:Entity
 type Game.Prefabs.PrefabSystem class abddc83176
 type Game.Prefabs.ProceduralAnimationProperties class a92e33d640
 type Game.Prefabs.ProceduralBone struct fd9b1bd3de m_Position:float3 m_ObjectPosition:float3 m_Rotation:quaternion m_ObjectRotation:quaternion m_Scale:float3 m_BindPose:float4x4 m_Type:BoneType m_ParentIndex:int m_BindIndex:int m_HierarchyDepth:int m_ConnectionID:int m_SourceIndex:int m_Speed:float m_Acceleration:float
@@ -926,14 +926,14 @@ type Game.Vehicles.BlockerType enum 45e6b6bca8 burst:r:SkiCustodyHeal None=0 Con
 type Game.Vehicles.CarCurrentLane struct 43b6e892b8 burst:w:SkiCoachSystem m_Lane:Entity m_ChangeLane:Entity m_CurvePosition:float3 m_LaneFlags:CarLaneFlags m_ChangeProgress:float m_Duration:float m_Distance:float m_LanePosition:float
 type Game.Vehicles.CarLaneFlags enum 437de119c6 burst:r:SkiCoachSystem EndOfPath=1 EndReached=2 UpdateOptimalLane=4 TransformTarget=8 ParkingSpace=16 EnteringRoad=32 Obsolete=64 Reserved=128 FixedLane=256 Waypoint=512 Checked=1024 GroupTarget=2048 Queue=4096 IgnoreBlocker=8192 IsBlocked=16384 QueueReached=32768 Validated=65536 Interruption=131072 TurnLeft=262144 TurnRight=524288 PushBlockers=1048576 HighBeams=2097152 RequestSpace=4194304 FixedStart=8388608 Connection=16777216 ResetSpeed=33554432 Area=67108864 Roundabout=134217728 CanReverse=268435456 ClearedForPathfind=536870912
 type Game.Vehicles.CarTypes enum 4f8c428622 None=0 PersonalCar=1 Taxi=2 PublicTransport=4 WorkCar=8 DeliveryTruck=16 Maintenance=32 Ambulance=64 Hearse=128 GarbageTruck=256 FireTruck=512 Police=1024 PostVan=2048
-type Game.Vehicles.Controller struct b6a63b64d4 burst:r:SkiDaySystem m_Controller:Entity
+type Game.Vehicles.Controller struct b6a63b64d4 burst:r:SkiDaySystem,SkiGroupCutSystem m_Controller:Entity
 type Game.Vehicles.EnergyTypes enum 6bf1d47c25 Fuel=1 Electricity=2 FuelAndElectricity=3 None=0
 type Game.Vehicles.FixParkingLocationSystem class 02b26c5d25
 type Game.Vehicles.InitializeSystem class bbe278b1a2
 type Game.Vehicles.OwnedVehicle struct a187e43e04 burst:r:SkiDaySystem,SkiLiftTicketSystem m_Vehicle:Entity
 type Game.Vehicles.ParkedCar struct 1479aacbd6 burst:r:SkiDaySystem,SkiLodgeParkingSystem m_Lane:Entity m_CurvePosition:float
 type Game.Vehicles.ParkedVehiclesSystem class 33ac58dc60
-type Game.Vehicles.Passenger struct 897a4b29b8 m_Passenger:Entity
+type Game.Vehicles.Passenger struct 897a4b29b8 burst:r:SkiGroupCutSystem m_Passenger:Entity
 type Game.Vehicles.PassengerTransport struct 2fe662e257
 type Game.Vehicles.PersonalCar struct 48c03308f8 burst:r:SkiDaySystem m_Keeper:Entity m_State:PersonalCarFlags
 type Game.Vehicles.PersonalCarFlags enum e9ebc4e385 burst:r:SkiDaySystem Transporting=1 Boarding=2 Disembarking=4 DummyTraffic=8 HomeTarget=16
@@ -1072,6 +1072,7 @@ guid UnityObjectsMap:a1b9ab64e2f648a4da17231062c1e066 m_Material
 burstsystem BullwheelBoneSystem
 burstsystem ChairPinSystem
 burstsystem GameLayoutGuardSystem
+burstsystem LeisureDistrictCheckSystem
 burstsystem PanoramaSystem
 burstsystem SkiCarrierSystem
 burstsystem SkiCoachSystem
@@ -1079,6 +1080,7 @@ burstsystem SkiCustodyHeal
 burstsystem SkiDayLunchShareSystem
 burstsystem SkiDaySystem
 burstsystem SkiGroomerSystem
+burstsystem SkiGroupCutSystem
 burstsystem SkiGuestCounterSystem
 burstsystem SkiLiftTicketSystem
 burstsystem SkiLodgeParkingSystem
@@ -1087,6 +1089,7 @@ burstsystem SkiPisteMapSystem
 burstsystem SkiReachCensusSystem
 burstsystem SkiResortAttractivenessSystem
 burstsystem SkiRiderGearSystem
+burstsystem SkiRiderSystem
 burstsystem SkiRunDrawFeedbackSystem
 burstsystem SkiRunOutlineSystem
 burstsystem SkiSlopeContourBuilder
