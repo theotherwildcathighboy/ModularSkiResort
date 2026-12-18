@@ -74,6 +74,8 @@ namespace SkiResortMod.Systems
         private readonly List<EdgeIn> m_EdgeScratch = new List<EdgeIn>();
         private bool m_ScopeValid;      // a city walk ran this load
         private bool m_CityWalkDue;     // a Created line edge / station since the last build
+        private int m_WatchdogBuilds;   // watchdog builds this load; every PerfScaleRules.CensusAuditEvery-th one walks the city (the audit)
+        private readonly HashSet<Entity> m_AuditKnown = new HashSet<Entity>();
         private ComponentLookup<Transform> m_TransformLookup;   // the scope walk: read-only, no main-thread wait
         private ComponentLookup<Curve> m_CurveLookup;
         /// <summary>Builds this load that walked the city / read only the scope (dev tab, [cost] line).</summary>
@@ -1032,7 +1034,7 @@ namespace SkiResortMod.Systems
                     if (m_CoalescePending && m_Frame - m_LastBuildFrame >= CoalesceFrames)
                         BuildCensus(why ?? m_RequestedWhy ?? "coalesced edits", baseline: false);
                     else if (m_Frame - m_LastBuildFrame >= WatchdogFrames && m_Census.Rows.Count > 0)
-                        BuildCensus("watchdog", baseline: false);
+                        BuildCensus("watchdog", baseline: false, audit: PerfScaleRules.CensusAuditDue(++m_WatchdogBuilds));
                 }
             }
             catch (Exception e)
@@ -1316,13 +1318,42 @@ namespace SkiResortMod.Systems
             m_ScopeValid = false;
             m_CityWalkDue = true;
             CityHarvests = ScopedHarvests = 0;
+            m_WatchdogBuilds = 0;
         }
 
-        private void BuildCensus(string why, bool baseline)
+        private void BuildCensus(string why, bool baseline, bool audit = false)
         {
             long t0 = Stopwatch.GetTimestamp();
             bool walkCity = PerfScaleRules.CensusWalksCity(baseline, m_CityWalkDue, m_ScopeValid);
+            // The audit: a city walk every Nth watchdog build. It finds a lift edge / station that came without a Created tag (another mod
+            // that instantiates entities directly). It waits on no job (the chunk reads of HarvestCity take no dependency).
+            bool auditWalk = audit && !walkCity;
+            m_AuditKnown.Clear();
+            if (auditWalk)
+            {
+                for (int i = 0; i < m_ScopeEdges.Count; i++)
+                    m_AuditKnown.Add(m_ScopeEdges[i]);
+                for (int i = 0; i < m_ScopeStations.Count; i++)
+                    m_AuditKnown.Add(m_ScopeStations[i]);
+                m_AuditKnown.UnionWith(m_ScopeEdgeAdds);
+                m_AuditKnown.UnionWith(m_ScopeStationAdds);
+                walkCity = true;
+            }
             Harvest(walkCity);
+            if (auditWalk)
+            {
+                int missed = 0;
+                for (int i = 0; i < m_Edges.Count; i++)
+                    if (!m_AuditKnown.Contains(Ent(m_Edges[i].Id)))
+                        missed++;
+                for (int i = 0; i < m_StationEntities.Count; i++)
+                    if (!m_AuditKnown.Contains(m_StationEntities[i]))
+                        missed++;
+                if (missed > 0)
+                    Mod.Log.Info($"Census [audit] the periodic city walk found {missed} lift edge(s) / station(s) the Created probes had missed " +
+                                 $"(watchdog build {m_WatchdogBuilds}); they are in the census now");
+                m_AuditKnown.Clear();
+            }
             long t1 = Stopwatch.GetTimestamp();
             m_Census.Build(m_Edges, m_Nodes, m_Stations, m_Events);
             m_LastBuildFrame = m_Frame;

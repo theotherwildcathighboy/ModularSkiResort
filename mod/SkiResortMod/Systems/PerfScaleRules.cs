@@ -42,10 +42,19 @@ namespace SkiResortMod.Systems
 
         /// <summary>A census build walks every building and every net edge of the city only for the load's baseline, after a Created lift
         /// edge / node / station (a new entity the scope does not hold yet), or while no city walk ran this load. Every other build
-        /// (an Updated-only edit, a requested build, a removal, the 4096-frame watchdog) re-reads the scope: the lift edges and stations
+        /// (an Updated-only edit, a requested build, a removal, the 4096-frame watchdog except every 16th: CensusAuditDue) re-reads the scope: the lift edges and stations
         /// of the last build plus the ones the probes saw since. ChairPinSystem and the tram read the same scope for their rebuilds.</summary>
         public static bool CensusWalksCity(bool baseline, bool createdSinceLastBuild, bool scopeValid) =>
             baseline || createdSinceLastBuild || !scopeValid;
+
+        /// <summary>Every Nth watchdog build is a city walk again (the audit). It finds a lift edge or station that came without a
+        /// Created tag the census saw (another mod that instantiates entities directly). One walk per N watchdog periods keeps the cost
+        /// invisible: 16 x 4096 frames is about 18 minutes of rendered time.</summary>
+        public const int CensusAuditEvery = 16;
+
+        /// <summary>True for the 16th, 32nd, ... watchdog build of this load (<paramref name="watchdogBuildNumber"/> counts from 1).</summary>
+        public static bool CensusAuditDue(int watchdogBuildNumber) =>
+            watchdogBuildNumber > 0 && watchdogBuildNumber % CensusAuditEvery == 0;
 
         // ------------------------------------------------------------ SkiRiderSystem: the custody seat scan
 

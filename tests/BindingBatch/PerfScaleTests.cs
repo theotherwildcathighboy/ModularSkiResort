@@ -39,6 +39,9 @@ namespace BindingBatch
             check(PerfScaleRules.CensusWalksCity(false, true, true), "perf census", "a Created lift edge / station walks the city");
             check(PerfScaleRules.CensusWalksCity(false, false, false), "perf census", "no scope yet walks the city");
             check(!PerfScaleRules.CensusWalksCity(false, false, true), "perf census", "an edit, a removal or the watchdog reads the scope only");
+            check(PerfScaleRules.CensusAuditEvery == 16 && !PerfScaleRules.CensusAuditDue(0) && !PerfScaleRules.CensusAuditDue(1) &&
+                  !PerfScaleRules.CensusAuditDue(15) && PerfScaleRules.CensusAuditDue(16) && !PerfScaleRules.CensusAuditDue(17) &&
+                  PerfScaleRules.CensusAuditDue(32), "perf census audit", "every 16th watchdog build walks the city again (finds a lift made without Created)");
 
             // the crash guard is never switched off: its Burst jobs sit in fallback classes, not in a system the layout guard disables
             string root = HubTriggerTests.FindRoot();
