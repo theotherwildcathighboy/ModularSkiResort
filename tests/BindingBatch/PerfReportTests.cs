@@ -3,6 +3,8 @@
 
 using System;
 using System.Diagnostics;
+using System.IO;
+using System.Text.RegularExpressions;
 using SkiResortMod.Systems;
 
 namespace BindingBatch
@@ -101,6 +103,29 @@ namespace BindingBatch
             string empty = w.Format(300.0, default, null);
             check(empty.Contains("Most per frame: none") && empty.Contains("Periodic passes by max: none ran") && empty.Contains("at unknown game time") &&
                   empty.Contains("Burst OFF (managed jobs)"), "perf reset", "an empty window still formats: " + empty);
+
+            // every system of ours is timed: each OnUpdate is the wrapper (Begin, OnUpdateBody, End with its own class name)
+            string root = HubTriggerTests.FindRoot();
+            if (!check(root != null, "perf wrap", "no repo root above " + AppContext.BaseDirectory))
+                return;
+            int wrapped = 0;
+            var wrapper = new Regex(@"protected override void OnUpdate\(\)\s*\{\s*long perfT0 = SkiPerfMeter\.Begin\(\);\s*OnUpdateBody\(\);\s*" +
+                                    @"SkiPerfMeter\.End\(ref m_PerfSlot, nameof\((\w+)\), perfT0\);\s*\}");
+            foreach (string file in Directory.GetFiles(Path.Combine(root, "mod", "SkiResortMod"), "*.cs", SearchOption.AllDirectories))
+            {
+                if (file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) || Path.GetFileName(file) == "SkiPerfReportSystem.cs")
+                    continue;
+                string text = File.ReadAllText(file);
+                int overrides = Regex.Matches(text, @"override void OnUpdate\(").Count;
+                MatchCollection found = wrapper.Matches(text);
+                bool namesOk = true;
+                foreach (Match m in found)
+                    namesOk &= Regex.IsMatch(text, @"\bclass " + m.Groups[1].Value + @"\b");
+                check(found.Count == overrides && namesOk, "perf wrap",
+                      Path.GetFileName(file) + ": every OnUpdate is the SkiPerfMeter wrapper around OnUpdateBody, named after its class");
+                wrapped += found.Count;
+            }
+            check(wrapped >= 150, "perf wrap", "the mod's systems are found and timed (" + wrapped + ")");
         }
     }
 }

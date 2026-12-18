@@ -436,7 +436,9 @@ for (const [name, re, why] of passRules) {
 // destroyed station with the line's end spans, their chairs and the next tower as Temps, validated against the chairs parked in the
 // station (slot 9 FAIL 5). LiftLineHotkeySystem.OnUpdate opens the carrier window for it.
 const hotkeyFile = path.join(systems, 'LiftLineHotkeySystem.cs');
-const hotkeyBody = fs.existsSync(hotkeyFile) ? methodBody(stripComments(fs.readFileSync(hotkeyFile, 'utf8')), 'OnUpdate') : null;
+// The update's body is OnUpdateBody (OnUpdate is the perf self-report's timing wrapper).
+const hotkeyText = fs.existsSync(hotkeyFile) ? stripComments(fs.readFileSync(hotkeyFile, 'utf8')) : null;
+const hotkeyBody = hotkeyText ? (methodBody(hotkeyText, 'OnUpdateBody') || methodBody(hotkeyText, 'OnUpdate')) : null;
 if (!hotkeyBody) fail('CARRIERPASS', 'LiftLineHotkeySystem.OnUpdate not found');
 else if (!/activeTool\s*==\s*m_UpgradeTool\s*&&\s*m_UpgradeTool\.prefab\s*==\s*null/.test(hotkeyBody) ||
          !/SetStationPlacing\([^;]*\brebuilding\b[^;]*\)/.test(hotkeyBody))

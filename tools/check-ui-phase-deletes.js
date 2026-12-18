@@ -39,7 +39,7 @@ const NAME_OK = /\/\/\s*NAMEPHASE-OK:\s*\S/;
 const NAME_PHASES = new Set(["UIUpdate"]);
 const ANY_PHASE = /Update(?:At|Before|After)<(\w+)(?:,\s*[\w.]+)?>\(\s*SystemUpdatePhase\.(\w+)\b/g;
 const DELETE_RULE = { banned: BANNED, ok: null, entry: () => true };
-const NAME_RULE = { banned: NAME_WRITE, ok: NAME_OK, entry: m => m === "OnUpdate" };
+const NAME_RULE = { banned: NAME_WRITE, ok: NAME_OK, entry: m => m === "OnUpdate" || m === "OnUpdateBody" };   // OnUpdateBody: the body under the perf timing wrapper
 
 /** Mod.cs text -> Map(system -> phase) of the systems registered in any phase other than UIUpdate (NAMEPHASE entry points). */
 function nonUiSystemsOf(modText) {
