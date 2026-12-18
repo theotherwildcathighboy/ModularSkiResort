@@ -182,8 +182,10 @@ Soft recomputes (ratings, snow, the state poll, up to every 256 frames in a snow
 walk whose signs no longer match the cached index reads anyway (a missed tag, counted, DUMP `fallback read(s)`).
 
 The reads themselves go through a read-only `ComponentLookup<Transform>` (`ReadTransform`), not EntityManager. So the main thread
-does not wait on the move systems' jobs, and the backstop costs what our buildings cost. Only tools on the main thread move signs,
-lodges and stations. The move jobs never write them. The census and ChairPinSystem read the same stations without a sync.
+does not wait on the move systems' jobs, and the backstop costs what our buildings cost. Tool applies move signs, lodges and
+stations on the main thread. The vehicle and citizen move jobs do not write them. GroundHeightSystem (Modification2) writes
+building Transforms from a job. That job is complete at ModificationBarrier2's playback. This is before Modification4B (census,
+ChairPin, tram) and before the simulation. So the building writers are done before our phases read. The census and ChairPinSystem read the same stations without a sync.
 
 ## Lodge ladder and catalog rows
 

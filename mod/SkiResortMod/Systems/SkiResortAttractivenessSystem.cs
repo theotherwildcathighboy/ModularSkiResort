@@ -1856,8 +1856,10 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A building's Transform (a sign, a lodge, a station) through the read-only lookup: no wait on the jobs that write
-        /// Transform (the vehicle and citizen move systems). Our buildings are moved only by the tools on the main thread, never by those
-        /// jobs, the same as the chunk reads of the census's and the chair system's station walks. False without one.</summary>
+        /// Transform (the vehicle and citizen move systems). Our buildings are not written by those jobs. Tool applies write them on the main
+        /// thread, and GroundHeightSystem (Modification2) writes object Transforms from a job that is complete at ModificationBarrier2's
+        /// playback, before Modification4B (census, ChairPin, tram) and before the simulation. So the read has no race. The chunk reads of
+        /// the census's and the chair system's station walks had the same exposure. False without one.</summary>
         private bool ReadTransform(Entity building, out Game.Objects.Transform transform)
         {
             m_TransformRO.Update(this);
