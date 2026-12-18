@@ -109,14 +109,16 @@ namespace BindingBatch
             if (!check(root != null, "perf wrap", "no repo root above " + AppContext.BaseDirectory))
                 return;
             int wrapped = 0;
-            var wrapper = new Regex(@"protected override void OnUpdate\(\)\s*\{\s*long perfT0 = SkiPerfMeter\.Begin\(\);\s*OnUpdateBody\(\);\s*" +
-                                    @"SkiPerfMeter\.End\(ref m_PerfSlot, nameof\((\w+)\), perfT0\);\s*\}");
+            // void OnUpdate() systems and the JobHandle OnUpdate(JobHandle) tool systems (ToolBaseSystem)
+            var wrapper = new Regex(@"protected override (?:void OnUpdate\(\)\s*\{\s*long perfT0 = SkiPerfMeter\.Begin\(\);\s*OnUpdateBody\(\);\s*" +
+                                    @"|JobHandle OnUpdate\(JobHandle inputDeps\)\s*\{\s*long perfT0 = SkiPerfMeter\.Begin\(\);\s*JobHandle perfDeps = OnUpdateBody\(inputDeps\);\s*" +
+                                    @")SkiPerfMeter\.End\(ref m_PerfSlot, nameof\((\w+)\), perfT0\);\s*(?:return perfDeps;\s*)?\}");
             foreach (string file in Directory.GetFiles(Path.Combine(root, "mod", "SkiResortMod"), "*.cs", SearchOption.AllDirectories))
             {
                 if (file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) || Path.GetFileName(file) == "SkiPerfReportSystem.cs")
                     continue;
                 string text = File.ReadAllText(file);
-                int overrides = Regex.Matches(text, @"override void OnUpdate\(").Count;
+                int overrides = Regex.Matches(text, @"override (?:void|JobHandle) OnUpdate\(").Count;
                 MatchCollection found = wrapper.Matches(text);
                 bool namesOk = true;
                 foreach (Match m in found)

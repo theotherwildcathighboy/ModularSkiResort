@@ -528,7 +528,17 @@ namespace SkiResortMod.Systems
             return base.GetAllowApply() && m_State == ToolState.Emitted;
         }
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override JobHandle OnUpdate(JobHandle inputDeps)
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            JobHandle perfDeps = OnUpdateBody(inputDeps);
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(LiftLineToolSystem), perfT0);
+            return perfDeps;
+        }
+
+        private JobHandle OnUpdateBody(JobHandle inputDeps)
         {
             m_Deps = inputDeps;
             try
