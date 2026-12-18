@@ -44,10 +44,10 @@ namespace BindingBatch
                 check(owners.Success && fallbacks.Success, "perf layout", "table has an Owners and a Fallbacks block");
                 if (owners.Success && fallbacks.Success)
                 {
-                    foreach (string n in new[] { "SkiGroupCutSystem", "SkiRiderSystem", "SkiGroupCutBurst", "SkiSeatScanBurst" })
-                        check(!owners.Groups[1].Value.Contains("\"" + n + "\""), "perf layout", n + " must never be in the switch-off list (riders seated and uncut = the BoardingJob crash)");
-                    foreach (string n in new[] { "SkiGroupCutBurst", "SkiSeatScanBurst" })
-                        check(fallbacks.Groups[1].Value.Contains("\"" + n + "\""), "perf layout", n + " is a fallback owner (managed path when its structs resize)");
+                    foreach (string nm in new[] { "SkiGroupCutSystem", "SkiRiderSystem", "SkiGroupCutBurst", "SkiSeatScanBurst" })
+                        check(!owners.Groups[1].Value.Contains("\"" + nm + "\""), "perf layout", nm + " must never be in the switch-off list (riders seated and uncut = the BoardingJob crash)");
+                    foreach (string nm in new[] { "SkiGroupCutBurst", "SkiSeatScanBurst" })
+                        check(fallbacks.Groups[1].Value.Contains("\"" + nm + "\""), "perf layout", nm + " is a fallback owner (managed path when its structs resize)");
                 }
             }
 
