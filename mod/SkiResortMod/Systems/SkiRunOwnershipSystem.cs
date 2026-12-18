@@ -463,6 +463,15 @@ namespace SkiResortMod.Systems
             return distance <= Tuning.TetherM;
         }
 
+        /// <summary>The number of live Ski Area Welcome Signs, from the sign cache (EnsureGates). 0 before the sign prefab resolves. Main thread.</summary>
+        internal int LiveGateCount()
+        {
+            if (m_GatePrefabs.Count == 0)
+                return 0;
+            EnsureGates();
+            return m_Gates.Count;
+        }
+
         /// <summary>The plan positions of every live Ski Area Welcome Sign, appended to <paramref name="into"/> (cleared first). Same managed
         /// scan as TryNearestGateEntity (every building, PrefabRef-filtered): call it on activation or every few dozen frames, never per
         /// frame. Main thread only. Used by SkiAreaRingOverlaySystem.</summary>

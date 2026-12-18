@@ -524,6 +524,7 @@ namespace SkiResortMod.Systems
                     ComponentType.ReadOnly<Deleted>(),
                 },
             });
+            // Not walked: CountSigns reads the ownership system's sign cache. Kept so the system's query set stays as it was.
             m_BuildingQuery = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[]
@@ -1081,30 +1082,10 @@ namespace SkiResortMod.Systems
             return SkiRunRatingRules.Mix(hash, (uint)rows.Count);
         }
 
-        /// <summary>Live Welcome Signs: a chunk walk of every building, PrefabRef checked against the ownership system's sign set (the
-        /// same test as SkiRunOwnershipSystem.CollectGates). Chunk reads through type handles do not wait for running jobs (Entities
-        /// semantics, unverified here), so the code completes the query's writers first.</summary>
-        private int CountSigns()
-        {
-            if (m_BuildingQuery.IsEmptyIgnoreFilter)
-                return 0;
-            m_BuildingQuery.CompleteDependency();
-            int count = 0;
-            var prefabRefHandle = GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
-            using (var chunks = m_BuildingQuery.ToArchetypeChunkArray(Allocator.Temp))
-            {
-                for (int c = 0; c < chunks.Length; c++)
-                {
-                    var prefabRefs = chunks[c].GetNativeArray(ref prefabRefHandle);
-                    for (int i = 0; i < prefabRefs.Length; i++)
-                    {
-                        if (m_Ownership.IsGatePrefab(prefabRefs[i].m_Prefab))
-                            count++;
-                    }
-                }
-            }
-            return count;
-        }
+        /// <summary>Live Welcome Signs, from the ownership system's sign cache (EnsureGates: O(signs); the city-wide building walk only
+        /// after a load, a placed sign or without a live sign watch). Never a walk over every building on a hub-open rebuild (one per
+        /// HeartbeatS = 2 real seconds): a rebuild costs what the signs cost.</summary>
+        private int CountSigns() => m_Ownership.LiveGateCount();
 
         /// <summary>Fills m_Scratch with every live run of ours. Two loops (the ownership pattern): the chunk walk copies entity, kind
         /// and geometry. The code reads the node buffers and the bound test after it releases the chunk array.</summary>
