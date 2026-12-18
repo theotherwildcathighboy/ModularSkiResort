@@ -284,7 +284,9 @@ namespace SkiResortMod.Systems
         /// once, entity order: the carriers (chairs, cabins, grips, carriages) without a walk over every static object of the city. The
         /// caller filters by prefab. <paramref name="into"/> is cleared first. Returns -1 (nothing copied) when the census is not armed or
         /// has not built this load: the caller walks the city. The SubObject buffers hold every chair (SubObjectReferencesSystem runs at
-        /// Modification3, before Modification4B). Exists / HasComponent wait on no job.</summary>
+        /// Modification3, before Modification4B). Exists / HasComponent wait on no job. The read-only SubObject buffer read completes the
+        /// writers of SubObject (SubObjectReferencesSystem at Modification3, the apply systems), which are not vehicle or citizen jobs: it
+        /// costs O(lifts), not a wait on the city's moving jobs.</summary>
         internal int CopyLiftSubObjects(List<Entity> into)
         {
             into.Clear();
