@@ -1227,7 +1227,7 @@ namespace SkiResortMod.Systems
             }
 
             for (int p = 0; p < m_Plan.Count; p++)
-                m_Plan[p] = PlanRun(m_Plan[p], loadPass);
+                m_Plan[p] = PlanRun(m_Plan[p], owned);
         }
 
         /// <summary>Builds one run's BindFacts (definitions: EngineNotes/SkiRunBindingRules.md) and decides. Read-only.</summary>
