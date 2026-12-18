@@ -4,13 +4,17 @@
 //     anchor) and rebuilds the same frame on a lift edge Created / Deleted. Updated-only edits do not change the edge set (curves are read live).
 //   FULL (fallback): the city-wide utility-lane scan (m_LaneQuery): census not registered, not armed (Editor) or not built yet.
 //   One "[cost] lane harvest" line per load names the path.
+// Stations and carriers follow the same rule (CollectStations, CollectCarriers: the census's stations and its SubObject buffers, else the
+// city-wide walks), so a watchdog rebuild costs what the lifts cost. Both paths list them in entity order.
 
 using System.Collections.Generic;
 using Colossal.Entities;
+using Game.Common;
 using Game.Net;
 using Game.Prefabs;
 using Unity.Collections;
 using Unity.Entities;
+using Transform = Game.Objects.Transform;
 
 namespace SkiResortMod.Systems
 {
@@ -21,6 +25,123 @@ namespace SkiResortMod.Systems
         private string m_DiagHarvestMode = "-";
         private int m_DiagHarvestOwners, m_DiagHarvestVisited;
         private double m_DiagHarvestMs;
+
+        private struct StationIn
+        {
+            public Entity Entity;
+            public StationDef Def;
+            public Transform Transform;
+        }
+
+        private readonly List<StationIn> m_StationScratch = new List<StationIn>();
+        private readonly List<Entity> m_ScopeScratch = new List<Entity>();
+        private ComponentLookup<Transform> m_StationTransformRO;   // OnCreate. The scoped station read: no main-thread wait
+        private string m_DiagScopeMode = "-";                      // dev tab: which path the last rebuild took
+        private double m_DiagLastRebuildMs;                        // dev tab: the last loop-cache rebuild, whole
+
+        private static readonly System.Comparison<StationIn> s_StationByEntity =
+            (a, b) => a.Entity.Index != b.Entity.Index ? a.Entity.Index.CompareTo(b.Entity.Index) : a.Entity.Version.CompareTo(b.Entity.Version);
+
+        /// <summary>The rebuild's stations into m_StationScratch, entity order. With the census built: its station list, each read live
+        /// (Exists, not Deleted, a station prefab, the Transform through a read-only lookup, as the city walk's chunk read: no wait on the
+        /// jobs that write Transform). Else every building of the city.</summary>
+        private void CollectStations(IReadOnlyDictionary<Entity, StationDef> stationDefs)
+        {
+            m_StationScratch.Clear();
+            LiftCensusSystem census = World.GetExistingSystemManaged<LiftCensusSystem>();
+            if (census != null && census.CopyStations(m_ScopeScratch))
+            {
+                m_DiagScopeMode = "scoped (census)";
+                m_StationTransformRO.Update(this);
+                EntityManager em = EntityManager;
+                for (int i = 0; i < m_ScopeScratch.Count; i++)
+                {
+                    Entity s = m_ScopeScratch[i];
+                    if (!em.Exists(s) || em.HasComponent<Deleted>(s) || em.HasComponent<Game.Tools.Temp>(s) ||
+                        !em.TryGetComponent(s, out PrefabRef prefab) || !stationDefs.TryGetValue(prefab.m_Prefab, out StationDef def) ||
+                        !m_StationTransformRO.TryGetComponent(s, out Transform t))
+                        continue;
+                    m_StationScratch.Add(new StationIn { Entity = s, Def = def, Transform = t });
+                }
+                m_ScopeScratch.Clear();
+            }
+            else
+            {
+                m_DiagScopeMode = census == null ? "city walk (census not registered)" : "city walk (census not armed or not built)";
+                var chunks = m_StationQuery.ToArchetypeChunkArray(Allocator.Temp);
+                try
+                {
+                    var entityHandle = GetEntityTypeHandle();
+                    var prefabRefHandle = GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
+                    var transformHandle = GetComponentTypeHandle<Transform>(isReadOnly: true);
+                    for (int c = 0; c < chunks.Length; c++)
+                    {
+                        var entities = chunks[c].GetNativeArray(entityHandle);
+                        var prefabRefs = chunks[c].GetNativeArray(ref prefabRefHandle);
+                        var transforms = chunks[c].GetNativeArray(ref transformHandle);
+                        for (int i = 0; i < entities.Length; i++)
+                        {
+                            if (stationDefs.TryGetValue(prefabRefs[i].m_Prefab, out StationDef def))
+                                m_StationScratch.Add(new StationIn { Entity = entities[i], Def = def, Transform = transforms[i] });
+                        }
+                    }
+                }
+                finally
+                {
+                    chunks.Dispose();
+                }
+            }
+            m_StationScratch.Sort(s_StationByEntity);
+        }
+
+        /// <summary>The rebuild's carriers into <paramref name="chairs"/> (pinnable ones), entity order; a carrier of ours that is not
+        /// pinnable (a tram cabin) counts in <paramref name="shuttleCarriers"/>. With the census built: the sub-objects of its lift edges,
+        /// nodes and stations (LiftCensusSystem.CopyLiftSubObjects). Else every static owned object of the city (m_AllChairQuery).</summary>
+        private void CollectCarriers(IReadOnlyDictionary<Entity, float> drops, IReadOnlyDictionary<Entity, LiftTypeDef> carrierTypes,
+                                     NativeList<Entity> chairs, ref int shuttleCarriers)
+        {
+            LiftCensusSystem census = World.GetExistingSystemManaged<LiftCensusSystem>();
+            if (census != null && census.CopyLiftSubObjects(m_ScopeScratch) >= 0)
+            {
+                EntityManager em = EntityManager;
+                for (int i = 0; i < m_ScopeScratch.Count; i++)
+                {
+                    Entity e = m_ScopeScratch[i];
+                    if (!em.TryGetComponent(e, out PrefabRef prefab) || !em.HasComponent<Game.Common.Owner>(e) || !em.HasComponent<Transform>(e))
+                        continue;   // m_AllChairQuery's filter (Static, live: CopyLiftSubObjects)
+                    if (IsPinnable(drops, carrierTypes, prefab.m_Prefab))
+                        chairs.Add(e);
+                    else if (drops.ContainsKey(prefab.m_Prefab))
+                        shuttleCarriers++;
+                }
+                m_ScopeScratch.Clear();
+                return;
+            }
+            var chunks = m_AllChairQuery.ToArchetypeChunkArray(Allocator.Temp);
+            try
+            {
+                var entityHandle = GetEntityTypeHandle();
+                var prefabRefHandle = GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
+                for (int c = 0; c < chunks.Length; c++)
+                {
+                    var entities = chunks[c].GetNativeArray(entityHandle);
+                    var prefabRefs = chunks[c].GetNativeArray(ref prefabRefHandle);
+                    for (int i = 0; i < entities.Length; i++)
+                    {
+                        Entity prefab = prefabRefs[i].m_Prefab;
+                        if (IsPinnable(drops, carrierTypes, prefab))
+                            chairs.Add(entities[i]);
+                        else if (drops.ContainsKey(prefab))
+                            shuttleCarriers++;
+                    }
+                }
+            }
+            finally
+            {
+                chunks.Dispose();
+            }
+            chairs.Sort();
+        }
 
         /// <summary>Per load (MoverReset).</summary>
         private void HarvestReset()

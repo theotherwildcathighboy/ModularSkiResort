@@ -369,6 +369,7 @@ namespace SkiResortMod.Systems
                 ComponentType.Exclude<Temp>());
 
             m_RenderingSystem = World.GetOrCreateSystemManaged<Game.Rendering.RenderingSystem>();
+            m_StationTransformRO = GetComponentLookup<Transform>(isReadOnly: true);   // the scoped station read (ChairPinSystem.Harvest.cs)
             MoverOnCreate();   // the Burst mover's lookups, flat arrays and the camera (ChairPinSystem.Mover.cs)
 
             Mod.Log.Info($"{nameof(ChairPinSystem)} created");
@@ -965,8 +966,10 @@ namespace SkiResortMod.Systems
                     m_DiagImmediateRebuilds++;
                 m_ImmediateRebuild = false;
                 m_RebuildCooldown = RebuildCooldownFrames;
+                long rebuild0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 BuildLoopCache();
                 NoteRideView();   // RiderRebuilds moves only when the ride view changed (a watchdog pass with nothing to repair moves nothing)
+                m_DiagLastRebuildMs = SkiFrameCost.Ms(rebuild0);   // the rebuild and its ride-view hash
                 ulong fingerprint = LoopFingerprint();
                 if (fingerprint != m_LoopFingerprint)
                 {
@@ -1153,50 +1156,38 @@ namespace SkiResortMod.Systems
 
             // 1. Station entities: the catalog's StationDefs view is the same station set PowerBridge serves (one source of truth for
             //    what counts as a station). It carries each station's wheel center. The code fetches it once before the chunk loop.
+            //    With the census built, its station list is the live set (LiftCensusSystem.CopyStations): no walk over every building of the
+            //    city. Without it (the Editor, census off) the city walk. Both list the stations in entity order (one result either way).
             IReadOnlyDictionary<Entity, StationDef> stationDefs = m_PrefabCatalog.StationDefs;
             var stations = new List<Entity>();
             var stationPositions = new List<float3>();
             var stationWheels = new List<float3>();
             var stationRoles = new List<sbyte>();
             m_DiagStationLines.Clear();
-            var chunks = m_StationQuery.ToArchetypeChunkArray(Allocator.Temp);
-            try
+            CollectStations(stationDefs);
+            for (int s = 0; s < m_StationScratch.Count; s++)
             {
-                var entityHandle = GetEntityTypeHandle();
-                var prefabRefHandle = GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
-                var transformHandle = GetComponentTypeHandle<Transform>(isReadOnly: true);
-                for (int c = 0; c < chunks.Length; c++)
-                {
-                    var entities = chunks[c].GetNativeArray(entityHandle);
-                    var prefabRefs = chunks[c].GetNativeArray(ref prefabRefHandle);
-                    var transforms = chunks[c].GetNativeArray(ref transformHandle);
-                    for (int i = 0; i < entities.Length; i++)
-                    {
-                        if (!stationDefs.TryGetValue(prefabRefs[i].m_Prefab, out StationDef stationDef))
-                            continue;
-                        stations.Add(entities[i]);
-                        stationPositions.Add(transforms[i].m_Position);
-                        stationRoles.Add((sbyte)stationDef.Role);
+                Entity station = m_StationScratch[s].Entity;
+                StationDef stationDef = m_StationScratch[s].Def;
+                Transform transform = m_StationScratch[s].Transform;
+                stations.Add(station);
+                stationPositions.Add(transform.m_Position);
+                stationRoles.Add((sbyte)stationDef.Role);
 
-                        // Bullwheel center: rope height over the wheel, in station-local space, from the terminal generator's invariant
-                        // wheel placement (lift_terminal.py: drive wheel_x/z 0.2/3.5, return 0/3.7, rope = wheel + 0.05. Authoring +X =
-                        // travel maps to prefab +Z). This is the catalog row's WheelLocal. Non-finite = unknown, which gives a plain
-                        // semicircle.
-                        float3 wheel = math.all(math.isfinite(stationDef.WheelLocal))
-                            ? ObjectUtils.LocalToWorld(transforms[i], stationDef.WheelLocal)
-                            : new float3(float.NaN);
-                        stationWheels.Add(wheel);
-                        m_DiagStationLines.Add(
-                            $"station {stations.Count - 1}: {stationDef.Prefab} {entities[i].Index}:{entities[i].Version} " +
-                            $"at ({transforms[i].m_Position.x:F1},{transforms[i].m_Position.y:F1},{transforms[i].m_Position.z:F1}) " +
-                            $"wheel {(math.all(math.isfinite(wheel)) ? $"({wheel.x:F1},{wheel.y:F1},{wheel.z:F1})" : "unknown")}");
-                    }
-                }
+                // Bullwheel center: rope height over the wheel, in station-local space, from the terminal generator's invariant
+                // wheel placement (lift_terminal.py: drive wheel_x/z 0.2/3.5, return 0/3.7, rope = wheel + 0.05. Authoring +X =
+                // travel maps to prefab +Z). This is the catalog row's WheelLocal. Non-finite = unknown, which gives a plain
+                // semicircle.
+                float3 wheel = math.all(math.isfinite(stationDef.WheelLocal))
+                    ? ObjectUtils.LocalToWorld(transform, stationDef.WheelLocal)
+                    : new float3(float.NaN);
+                stationWheels.Add(wheel);
+                m_DiagStationLines.Add(
+                    $"station {stations.Count - 1}: {stationDef.Prefab} {station.Index}:{station.Version} " +
+                    $"at ({transform.m_Position.x:F1},{transform.m_Position.y:F1},{transform.m_Position.z:F1}) " +
+                    $"wheel {(math.all(math.isfinite(wheel)) ? $"({wheel.x:F1},{wheel.y:F1},{wheel.z:F1})" : "unknown")}");
             }
-            finally
-            {
-                chunks.Dispose();
-            }
+            m_StationScratch.Clear();
 
             // 2. HV cable lanes owned by the chairlift net: edges and nodes both carry PrefabRef to the net prefab, so one owner-prefab
             //    check covers both. The UtilityLaneData HV flag skips the LV comm lane (same structural test as the static pin).
@@ -1281,24 +1272,11 @@ namespace SkiResortMod.Systems
             GripIndexClear();
             m_DiagGripsPaired = m_DiagGripsUnpaired = m_DiagGripEnrolled = 0;
             var chairs = new NativeList<Entity>(64, Allocator.Temp);
-            chunks = m_AllChairQuery.ToArchetypeChunkArray(Allocator.Temp);
             try
             {
-                var entityHandle = GetEntityTypeHandle();
-                var prefabRefHandle = GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
-                for (int c = 0; c < chunks.Length; c++)
-                {
-                    var entities = chunks[c].GetNativeArray(entityHandle);
-                    var prefabRefs = chunks[c].GetNativeArray(ref prefabRefHandle);
-                    for (int i = 0; i < entities.Length; i++)
-                    {
-                        Entity prefab = prefabRefs[i].m_Prefab;
-                        if (IsPinnable(drops, carrierTypes, prefab))
-                            chairs.Add(entities[i]);
-                        else if (drops.ContainsKey(prefab))
-                            shuttleCarriers++;
-                    }
-                }
+                // The carriers: the sub-objects of the census's lift edges, nodes and stations (LiftCensusSystem.CopyLiftSubObjects), or,
+                // without the census, the walk over every static object of the city. Entity order either way.
+                CollectCarriers(drops, carrierTypes, chairs, ref shuttleCarriers);
 
                 m_DiagChairsMatched = chairs.Length;
                 for (int i = 0; i < chairs.Length; i++)
@@ -1356,7 +1334,6 @@ namespace SkiResortMod.Systems
             }
             finally
             {
-                chunks.Dispose();
                 chairs.Dispose();
             }
             m_DiagEnrolled = enrolled;

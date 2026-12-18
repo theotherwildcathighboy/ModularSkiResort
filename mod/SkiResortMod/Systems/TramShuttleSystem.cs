@@ -235,7 +235,7 @@ namespace SkiResortMod.Systems
                   .Append(Inv($"carrierPrefabs={m_Carriers.Count} shuttles={m_Runs.Count} parkedCabins={m_ParkedCabins.Count} cabinsFound={m_DiagCabinsFound} "))
                   .Append(Inv($"rebuilds={m_DiagRebuilds} riderRevision={m_RiderRevision} sameRideView={m_DiagRideSkips} lastRebuild={m_DiagLastRebuildFrame} why=\"{m_DiagLastRebuildWhy}\" probeHits={m_DiagProbeHits} "))
                   .Append(Inv($"powerReads={m_DiagPowerReads} pausedSkips={m_DiagPausedSkips} lastPass moved={m_DiagLastMoved} inPlace={m_DiagLastInPlace} "))
-                  .Append(Inv($"missing={m_DiagLastMissing} passUs={m_DiagPassUs:F1}/{m_DiagPassUsMax:F1} rebuildMs={m_DiagRebuildMs:F2}/{m_DiagRebuildMsMax:F2} "))
+                  .Append(Inv($"missing={m_DiagLastMissing} passUs={m_DiagPassUs:F1}/{m_DiagPassUsMax:F1} rebuildMs={m_DiagRebuildMs:F2}/{m_DiagRebuildMsMax:F2} scope=\"{m_DiagScopeMode}\" "))
                   .Append(Inv($"timeS={m_LastTimeS:F2} lanes={m_DiagLanes} stations={m_StationList.Count} chains={m_Cache.m_ChainCount}/"))
                   .AppendLine(Inv($"{m_Cache.m_UnclosedChainCount} unclosed cabinBayMap={m_CabinBay.Count}"));
                 for (int r = 0; r < m_Runs.Count; r++)
@@ -292,6 +292,7 @@ namespace SkiResortMod.Systems
             // The prefab catalog (Enabled = false, load hooks only. GetOrCreate is safe whatever Mod.cs's order).
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_RenderingSystem = World.GetOrCreateSystemManaged<RenderingSystem>();
+            m_StationTransformRO = GetComponentLookup<Transform>(isReadOnly: true);   // the scoped station read (HarvestStations)
             CarriagesOnCreate();   // the wind map (TramShuttleSystem.Carriages.cs)
 
             // Hosted cabins keep Game.Objects.Static (engine notes VANILLA FACTS). The Shuttle prefab filter is in the passes.
@@ -1169,35 +1170,64 @@ namespace SkiResortMod.Systems
             m_StationTransforms.Clear();
             m_StationDefList.Clear();
             m_StationByOwnerIndex.Clear();
-            // Complete the writers of the query's components before the main-thread GetNativeArray reads below.
-            m_StationQuery.CompleteDependency();
-            var chunks = m_StationQuery.ToArchetypeChunkArray(Allocator.Temp);
-            try
+            // With the census built: its station list (LiftCensusSystem.CopyStations), each read live, the Transform through a read-only
+            // lookup (no wait on the jobs that write Transform). Without it (the Editor) every building of the city.
+            LiftCensusSystem census = World.GetExistingSystemManaged<LiftCensusSystem>();
+            if (census != null && census.CopyStations(m_ScopeScratch))
             {
-                var entityHandle = GetEntityTypeHandle();
-                var prefabRefHandle = GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
-                var transformHandle = GetComponentTypeHandle<Transform>(isReadOnly: true);
-                for (int c = 0; c < chunks.Length; c++)
+                m_DiagScopeMode = "scoped (census)";
+                m_StationTransformRO.Update(this);
+                EntityManager em = EntityManager;
+                for (int i = 0; i < m_ScopeScratch.Count; i++)
                 {
-                    var entities = chunks[c].GetNativeArray(entityHandle);
-                    var prefabRefs = chunks[c].GetNativeArray(ref prefabRefHandle);
-                    var transforms = chunks[c].GetNativeArray(ref transformHandle);
-                    for (int i = 0; i < entities.Length; i++)
+                    Entity station = m_ScopeScratch[i];
+                    if (!em.Exists(station) || em.HasComponent<Deleted>(station) || em.HasComponent<Temp>(station) ||
+                        !em.TryGetComponent(station, out PrefabRef prefab) ||
+                        !stationDefs.TryGetValue(prefab.m_Prefab, out StationDef def) || def == null ||
+                        !m_StationTransformRO.TryGetComponent(station, out Transform t))
+                        continue;
+                    LiftTypeDef type = SkiCatalog.LiftByIndex(def.LiftTypeIndex);
+                    if (type == null || type.Mover != MoverKind.Shuttle)
+                        continue;
+                    m_StationList.Add(station);
+                    m_StationTransforms.Add(t);
+                    m_StationDefList.Add(def);
+                }
+                m_ScopeScratch.Clear();
+            }
+            else
+            {
+                m_DiagScopeMode = census == null ? "city walk (census not registered)" : "city walk (census not armed or not built)";
+                // Complete the writers of the query's components before the main-thread GetNativeArray reads below.
+                m_StationQuery.CompleteDependency();
+                var chunks = m_StationQuery.ToArchetypeChunkArray(Allocator.Temp);
+                try
+                {
+                    var entityHandle = GetEntityTypeHandle();
+                    var prefabRefHandle = GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
+                    var transformHandle = GetComponentTypeHandle<Transform>(isReadOnly: true);
+                    for (int c = 0; c < chunks.Length; c++)
                     {
-                        if (!stationDefs.TryGetValue(prefabRefs[i].m_Prefab, out StationDef def) || def == null)
-                            continue;
-                        LiftTypeDef type = SkiCatalog.LiftByIndex(def.LiftTypeIndex);
-                        if (type == null || type.Mover != MoverKind.Shuttle)
-                            continue;
-                        m_StationList.Add(entities[i]);
-                        m_StationTransforms.Add(transforms[i]);
-                        m_StationDefList.Add(def);
+                        var entities = chunks[c].GetNativeArray(entityHandle);
+                        var prefabRefs = chunks[c].GetNativeArray(ref prefabRefHandle);
+                        var transforms = chunks[c].GetNativeArray(ref transformHandle);
+                        for (int i = 0; i < entities.Length; i++)
+                        {
+                            if (!stationDefs.TryGetValue(prefabRefs[i].m_Prefab, out StationDef def) || def == null)
+                                continue;
+                            LiftTypeDef type = SkiCatalog.LiftByIndex(def.LiftTypeIndex);
+                            if (type == null || type.Mover != MoverKind.Shuttle)
+                                continue;
+                            m_StationList.Add(entities[i]);
+                            m_StationTransforms.Add(transforms[i]);
+                            m_StationDefList.Add(def);
+                        }
                     }
                 }
-            }
-            finally
-            {
-                chunks.Dispose();
+                finally
+                {
+                    chunks.Dispose();
+                }
             }
 
             // Station list order = entity order (Index, then Version), not chunk order. The pair notes and the rebuild signature name
@@ -1365,6 +1395,27 @@ namespace SkiResortMod.Systems
             m_OwnerCabins.Clear();
             m_HostedCount.Clear();
             m_DiagCabinsFound = 0;
+            // With the census built: the sub-objects of its lift edges, nodes and stations (LiftCensusSystem.CopyLiftSubObjects; the cabins
+            // and carriages hang off the base station), no wait on the jobs that write Transform. Without it: every static owned object.
+            LiftCensusSystem census = World.GetExistingSystemManaged<LiftCensusSystem>();
+            m_CarrierScoped = census != null && census.CopyLiftSubObjects(m_CarrierScope) >= 0;
+            if (m_CarrierScoped)
+            {
+                EntityManager em = EntityManager;
+                for (int i = 0; i < m_CarrierScope.Count; i++)
+                {
+                    Entity e = m_CarrierScope[i];
+                    if (!em.TryGetComponent(e, out PrefabRef prefab) || !m_Carriers.ContainsKey(prefab.m_Prefab) ||
+                        !em.TryGetComponent(e, out Owner owner))
+                        continue;
+                    if (!m_OwnerCabins.TryGetValue(owner.m_Owner, out List<Entity> list))
+                        m_OwnerCabins[owner.m_Owner] = list = new List<Entity>(2);
+                    list.Add(e);
+                    m_DiagCabinsFound++;
+                }
+                SortCabinsAndCarriages();
+                return;
+            }
             // Complete the writers of the query's components before the main-thread GetNativeArray reads below.
             m_AllCabinQuery.CompleteDependency();
             var chunks = m_AllCabinQuery.ToArchetypeChunkArray(Allocator.Temp);
@@ -1394,6 +1445,12 @@ namespace SkiResortMod.Systems
             {
                 chunks.Dispose();
             }
+            SortCabinsAndCarriages();
+        }
+
+        /// <summary>HarvestCabins' end: each owner's cabins in entity order, the hosted counts, then the carriages.</summary>
+        private void SortCabinsAndCarriages()
+        {
             foreach (var kv in m_OwnerCabins)
             {
                 kv.Value.Sort(s_ByEntity);
@@ -1401,6 +1458,13 @@ namespace SkiResortMod.Systems
             }
             HarvestCarriages();   // the carrier grip: the carriages and their cabin pairing (TramShuttleSystem.Carriages.cs)
         }
+
+        // The scoped rebuild's scratch (HarvestStations, HarvestCabins, HarvestCarriages): grown once, reused.
+        private readonly List<Entity> m_ScopeScratch = new List<Entity>();
+        private readonly List<Entity> m_CarrierScope = new List<Entity>();
+        private bool m_CarrierScoped;                                   // HarvestCabins read the census scope this rebuild
+        private ComponentLookup<Transform> m_StationTransformRO;        // OnCreate
+        private string m_DiagScopeMode = "-";                           // dev tab: which path the last rebuild took
 
         private void BuildRuns(double timeS)
         {

@@ -34,6 +34,12 @@ namespace BindingBatch
             check(PerfScaleRules.ReachKey(0.0) == 1 && PerfScaleRules.ReachKey(800.0) == 8 && PerfScaleRules.ReachKey(25000.0) == 250 && PerfScaleRules.ReachKey(99.0) == 1,
                 "perf reach key", "a reach under 1 km keys to a nonzero value, so the census can read as seen");
 
+            // the census walks the city only for the baseline, after a Created lift entity, or without a scope
+            check(PerfScaleRules.CensusWalksCity(true, false, true), "perf census", "the load baseline walks the city");
+            check(PerfScaleRules.CensusWalksCity(false, true, true), "perf census", "a Created lift edge / station walks the city");
+            check(PerfScaleRules.CensusWalksCity(false, false, false), "perf census", "no scope yet walks the city");
+            check(!PerfScaleRules.CensusWalksCity(false, false, true), "perf census", "an edit, a removal or the watchdog reads the scope only");
+
             // the crash guard is never switched off: its Burst jobs sit in fallback classes, not in a system the layout guard disables
             string root = HubTriggerTests.FindRoot();
             if (check(root != null, "perf layout", "no repo root above " + AppContext.BaseDirectory))

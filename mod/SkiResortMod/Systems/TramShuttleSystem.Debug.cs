@@ -56,6 +56,7 @@ namespace SkiResortMod.Systems
                 $"{m_DiagLastMoved} / {m_DiagLastInPlace} / {m_DiagLastMissing}"));
             foldout.children.Add(TramVal("Pass µs last / max; rebuild ms last / max", () =>
                 Inv($"{m_DiagPassUs:F1} / {m_DiagPassUsMax:F1}; {m_DiagRebuildMs:F2} / {m_DiagRebuildMsMax:F2}")));
+            foldout.children.Add(TramVal("Rebuild stations + cabins: mode", () => m_DiagScopeMode));
             foldout.children.Add(new DebugUI.Button
             {
                 displayName = "Tram: toggle moving (kill switch; off parks every cabin)",

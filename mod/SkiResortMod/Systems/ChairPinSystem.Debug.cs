@@ -113,6 +113,7 @@ namespace SkiResortMod.Systems
             }));
             scale.children.Add(Val("Lane harvest: mode / owners / SubLane entries (full scan: city utility lanes) / ms", () =>
                 $"{m_DiagHarvestMode} / {m_DiagHarvestOwners} / {m_DiagHarvestVisited} / {m_DiagHarvestMs:F3}"));
+            scale.children.Add(Val("Rebuild stations + carriers: mode / last rebuild ms", () => $"{m_DiagScopeMode} / {m_DiagLastRebuildMs:F2}"));
             scale.children.Add(new DebugUI.Button
             {
                 displayName = s_MoverUseJob ? "Mover: switch to the MANAGED path (A/B)" : "Mover: switch to the BURST job",

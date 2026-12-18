@@ -72,6 +72,24 @@ namespace SkiResortMod.Systems
             m_DiagCarriagesFound = m_DiagCarriagesPaired = 0;
             if (m_PrefabCatalog.GripTypes.Count == 0)
                 return;
+            if (m_CarrierScoped)
+            {
+                // the census scope HarvestCabins read this rebuild (the carriages hang off the base station too)
+                EntityManager em = EntityManager;
+                for (int i = 0; i < m_CarrierScope.Count; i++)
+                {
+                    Entity e = m_CarrierScope[i];
+                    if (!em.TryGetComponent(e, out PrefabRef prefab) || !IsCarriagePrefab(prefab.m_Prefab, out _) ||
+                        !em.TryGetComponent(e, out Owner owner))
+                        continue;
+                    if (!m_OwnerCarriages.TryGetValue(owner.m_Owner, out List<Entity> list))
+                        m_OwnerCarriages[owner.m_Owner] = list = new List<Entity>(2);
+                    list.Add(e);
+                    m_DiagCarriagesFound++;
+                }
+                PairAllCarriages();
+                return;
+            }
             m_AllCabinQuery.CompleteDependency();
             var chunks = m_AllCabinQuery.ToArchetypeChunkArray(Allocator.Temp);
             try
@@ -100,6 +118,11 @@ namespace SkiResortMod.Systems
             {
                 chunks.Dispose();
             }
+            PairAllCarriages();
+        }
+
+        private void PairAllCarriages()
+        {
             foreach (var kv in m_OwnerCarriages)
             {
                 if (m_OwnerCabins.TryGetValue(kv.Key, out List<Entity> cabins))

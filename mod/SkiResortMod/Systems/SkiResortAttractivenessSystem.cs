@@ -4,7 +4,7 @@
 // UpdateAfter<..., AttractionSystem>(GameSimulation) with the same interval (anchored systems inherit the offset). So our write
 // lands in the same tick, right after, and wins. Nothing is serialized.
 // The system requests recomputes structurally (watcher, bindings, census, settings) or softly (ratings, snow, state poll), never per
-// frame. Transform reads (sign / station positions) happen only when due, to avoid a job sync point.
+// frame. Transform reads (sign / station positions) happen only when due, through a read-only lookup (ReadTransform): no job sync point.
 // Engine notes: EngineNotes/SkiResortAttractivenessSystem.md
 
 using System;
@@ -934,6 +934,7 @@ namespace SkiResortMod.Systems
                 },
             });
             // The bound-run query (only our runs carry SkiRunBinding).
+            m_TransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);   // ReadTransform
             m_RunQuery = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[]
@@ -1526,13 +1527,13 @@ namespace SkiResortMod.Systems
             }
             if (readPositions)
             {
-                // The one Transform sync of this recompute: EntityManager.GetComponentData completes the
-                // Transform writers (the move systems' jobs) on its first call. The rest are plain reads.
+                // Through the read-only lookup (ReadTransform): EntityManager.GetComponentData would complete every job that writes
+                // Transform (the move systems), a wait that grows with the city.
                 m_SignIndex.Clear();
                 for (int s = 0; s < next.SlotCount; s++)
                 {
                     Entity sign = next.Slots[s].Sign;
-                    float2 xz = EntityManager.TryGetComponent(sign, out Game.Objects.Transform t)
+                    float2 xz = ReadTransform(sign, out Game.Objects.Transform t)
                         ? t.m_Position.xz
                         : new float2(float.NaN, float.NaN);   // never resolves (SkiResortIndex: non-finite)
                     m_SignIndex.Add(LiftCensusSystem.Ref(sign), xz);
@@ -1844,13 +1845,24 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>A building's Transform (a sign, a lodge, a station) through the read-only lookup: no wait on the jobs that write
+        /// Transform (the vehicle and citizen move systems). Our buildings are moved only by the tools on the main thread, never by those
+        /// jobs, the same as the chunk reads of the census's and the chair system's station walks. False without one.</summary>
+        private bool ReadTransform(Entity building, out Game.Objects.Transform transform)
+        {
+            m_TransformRO.Update(this);
+            return m_TransformRO.TryGetComponent(building, out transform);
+        }
+
+        private ComponentLookup<Game.Objects.Transform> m_TransformRO;
+
         /// <summary>A building's lot rectangle in xz (BuildingUtils.CalculateCorners). A Grand lot is 80 x 72 m, so the 25 m rule measures from
         /// the lot, not the center. Cached like m_TopXz. Null without a Transform or BuildingData.</summary>
         private float2[] RingOf(Entity building)
         {
             if (m_RingCache.TryGetValue(building, out float2[] ring))
                 return ring;
-            if (!EntityManager.TryGetComponent(building, out Game.Objects.Transform transform) ||
+            if (!ReadTransform(building, out Game.Objects.Transform transform) ||
                 !EntityManager.TryGetComponent(building, out PrefabRef prefabRef) ||
                 !EntityManager.TryGetComponent(prefabRef.m_Prefab, out BuildingData buildingData))
                 return null;
@@ -2104,7 +2116,7 @@ namespace SkiResortMod.Systems
         {
             if (cache.TryGetValue(building, out xz))
                 return true;
-            if (!EntityManager.TryGetComponent(building, out Game.Objects.Transform transform))
+            if (!ReadTransform(building, out Game.Objects.Transform transform))
                 return false;
             xz = transform.m_Position.xz;
             cache[building] = xz;
@@ -2361,7 +2373,7 @@ namespace SkiResortMod.Systems
                     continue;
                 if (!m_BaseXz.TryGetValue(baseStation, out float2 baseXz))
                 {
-                    if (!EntityManager.TryGetComponent(baseStation, out Game.Objects.Transform transform))
+                    if (!ReadTransform(baseStation, out Game.Objects.Transform transform))
                         continue;
                     baseXz = transform.m_Position.xz;
                     m_BaseXz[baseStation] = baseXz;

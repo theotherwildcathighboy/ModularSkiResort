@@ -38,6 +38,15 @@ namespace SkiResortMod.Systems
             return best;
         }
 
+        // ------------------------------------------------------------ LiftCensusSystem: the build's harvest
+
+        /// <summary>A census build walks every building and every net edge of the city only for the load's baseline, after a Created lift
+        /// edge / node / station (a new entity the scope does not hold yet), or while no city walk ran this load. Every other build
+        /// (an Updated-only edit, a requested build, a removal, the 4096-frame watchdog) re-reads the scope: the lift edges and stations
+        /// of the last build plus the ones the probes saw since. ChairPinSystem and the tram read the same scope for their rebuilds.</summary>
+        public static bool CensusWalksCity(bool baseline, bool createdSinceLastBuild, bool scopeValid) =>
+            baseline || createdSinceLastBuild || !scopeValid;
+
         // ------------------------------------------------------------ SkiRiderSystem: the custody seat scan
 
         public enum SeatScan : byte

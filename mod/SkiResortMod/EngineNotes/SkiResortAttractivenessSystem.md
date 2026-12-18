@@ -181,6 +181,10 @@ AttractionSystem :552). So the system reads the sign positions (`SkiResortIndex`
 Soft recomputes (ratings, snow, the state poll, up to every 256 frames in a snow season) reuse them and pay no Transform sync. A
 walk whose signs no longer match the cached index reads anyway (a missed tag, counted, DUMP `fallback read(s)`).
 
+The reads themselves go through a read-only `ComponentLookup<Transform>` (`ReadTransform`), not EntityManager: no main-thread wait on
+the move systems' jobs at all, so the backstop costs what our buildings cost. Signs, lodges and stations are moved only by tools on the
+main thread, never by those jobs (the census's and ChairPinSystem's station walks read the same chunks without a sync).
+
 ## Lodge ladder and catalog rows
 
 The system reads the sign's ServiceUpgrades by catalog row:

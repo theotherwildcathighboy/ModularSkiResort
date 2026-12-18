@@ -63,6 +63,22 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, int> m_StationIndex = new Dictionary<Entity, int>();
         private readonly HashSet<Entity> m_NodeSeen = new HashSet<Entity>();
 
+        // The scope (Harvest): the lift edges and stations of the last build, plus the ones the probes saw Created / Updated since. A build
+        // re-reads only these unless a Created line edge / station or the load asks for the city walk (m_CityWalkDue, PerfScaleRules).
+        private readonly List<Entity> m_ScopeEdges = new List<Entity>();
+        private readonly List<Entity> m_ScopeStations = new List<Entity>();
+        private readonly HashSet<Entity> m_ScopeEdgeAdds = new HashSet<Entity>();
+        private readonly HashSet<Entity> m_ScopeStationAdds = new HashSet<Entity>();
+        private readonly HashSet<Entity> m_ScopeSeen = new HashSet<Entity>();
+        private readonly List<StationIn> m_StationScratch = new List<StationIn>();
+        private readonly List<EdgeIn> m_EdgeScratch = new List<EdgeIn>();
+        private bool m_ScopeValid;      // a city walk ran this load
+        private bool m_CityWalkDue;     // a Created line edge / station since the last build
+        private ComponentLookup<Transform> m_TransformLookup;   // the scope walk: read-only, no main-thread wait
+        private ComponentLookup<Curve> m_CurveLookup;
+        /// <summary>Builds this load that walked the city / read only the scope (dev tab, [cost] line).</summary>
+        public int CityHarvests, ScopedHarvests;
+
         private struct DeletedEdge
         {
             public Entity Edge, Start, End;
@@ -248,6 +264,61 @@ namespace SkiResortMod.Systems
 
         private readonly List<LiftLaneScope.LineEdge<Entity>> m_OwnerEdgeScratch = new List<LiftLaneScope.LineEdge<Entity>>();
         private readonly HashSet<Entity> m_OwnerSeen = new HashSet<Entity>();
+
+        /// <summary>The stations of the last build (entity order), for a rebuild that must not walk every building of the city
+        /// (ChairPinSystem, the tram). <paramref name="into"/> is cleared first. False (nothing copied) when the census is not armed or has
+        /// not built this load: the caller walks the city. A station placed or removed builds the census at once, before those readers
+        /// (Mod.cs: both run after the census in Modification4B), so the list is the live set.</summary>
+        internal bool CopyStations(List<Entity> into)
+        {
+            into.Clear();
+            if (!IsArmed || Builds == 0)
+                return false;
+            into.AddRange(m_StationEntities);
+            return true;
+        }
+
+        /// <summary>Every live static sub-object (not Deleted, not Temp) of the last build's lift edges, their end nodes and the stations, each
+        /// once, entity order: the carriers (chairs, cabins, grips, carriages) without a walk over every static object of the city. The
+        /// caller filters by prefab. <paramref name="into"/> is cleared first. Returns -1 (nothing copied) when the census is not armed or
+        /// has not built this load: the caller walks the city. The SubObject buffers hold every chair (SubObjectReferencesSystem runs at
+        /// Modification3, before Modification4B). Exists / HasComponent wait on no job.</summary>
+        internal int CopyLiftSubObjects(List<Entity> into)
+        {
+            into.Clear();
+            if (!IsArmed || Builds == 0)
+                return -1;
+            EntityManager em = EntityManager;
+            m_SubSeen.Clear();
+            for (int i = 0; i < m_Edges.Count; i++)
+            {
+                LiftCensus.Edge e = m_Edges[i];
+                AddSubObjects(em, Ent(e.Id), into);
+                AddSubObjects(em, Ent(e.Start), into);
+                AddSubObjects(em, Ent(e.End), into);
+            }
+            for (int i = 0; i < m_StationEntities.Count; i++)
+                AddSubObjects(em, m_StationEntities[i], into);
+            into.Sort(s_ByEntity);
+            return into.Count;
+        }
+
+        private void AddSubObjects(EntityManager em, Entity owner, List<Entity> into)
+        {
+            if (owner == Entity.Null || !em.Exists(owner) ||
+                !em.TryGetBuffer(owner, isReadOnly: true, out DynamicBuffer<Game.Objects.SubObject> subs))
+                return;
+            for (int k = 0; k < subs.Length; k++)
+            {
+                Entity sub = subs[k].m_SubObject;
+                if (!m_SubSeen.Add(sub) || !ScopeLive(em, sub) || !em.HasComponent<Game.Objects.Static>(sub))
+                    continue;
+                into.Add(sub);
+            }
+        }
+
+        private readonly HashSet<Entity> m_SubSeen = new HashSet<Entity>();
+        private static readonly Comparison<Entity> s_ByEntity = CompareEntity;
 
 
         /// <summary>Every census row (row order = CopyRows) as a served-rule lift. Its line chords (each lift-line edge's StartPos.xz ->
@@ -816,6 +887,8 @@ namespace SkiResortMod.Systems
                 ComponentType.ReadOnly<Transform>(),
                 ComponentType.Exclude<Deleted>(),
                 ComponentType.Exclude<Temp>());
+            m_TransformLookup = GetComponentLookup<Transform>(isReadOnly: true);
+            m_CurveLookup = GetComponentLookup<Curve>(isReadOnly: true);
 
             Mod.Log.Info($"{nameof(LiftCensusSystem)} created");
         }
@@ -847,6 +920,7 @@ namespace SkiResortMod.Systems
             LastBuildMs = MaxBuildMs = 0f;
             Builds = 0;
             m_CostLines = 0;
+            ClearScope();
             ClearSnapshot();
             // No power read of the previous city remains (the fold was flushed in OnGamePreload)
             m_ServeCounts.Clear();
@@ -992,6 +1066,11 @@ namespace SkiResortMod.Systems
                         Entity prefab = prefabs[i].m_Prefab;
                         if (lines.Contains(prefab))
                         {
+                            // The scope of the next build (Harvest): a new line entity makes it walk the city once
+                            if (created)
+                                m_CityWalkDue = true;
+                            if (isEdge && !deleted)
+                                m_ScopeEdgeAdds.Add(entities[i]);
                             if (created || deleted)
                             {
                                 immediate = true;
@@ -1076,8 +1155,10 @@ namespace SkiResortMod.Systems
                             continue;
                         }
                         Transform t = transforms[i];
+                        m_ScopeStationAdds.Add(station);   // the scope of the next build (Harvest)
                         if (created)
                         {
+                            m_CityWalkDue = true;
                             m_StationTransforms[station] = t;
                             immediate = true;
                             if (why == null) why = "station placed";
@@ -1216,10 +1297,23 @@ namespace SkiResortMod.Systems
         }
 
 
+        /// <summary>Per load: no scope yet (the load's baseline build walks the city).</summary>
+        private void ClearScope()
+        {
+            m_ScopeEdges.Clear();
+            m_ScopeStations.Clear();
+            m_ScopeEdgeAdds.Clear();
+            m_ScopeStationAdds.Clear();
+            m_ScopeValid = false;
+            m_CityWalkDue = true;
+            CityHarvests = ScopedHarvests = 0;
+        }
+
         private void BuildCensus(string why, bool baseline)
         {
             long t0 = Stopwatch.GetTimestamp();
-            Harvest();
+            bool walkCity = PerfScaleRules.CensusWalksCity(baseline, m_CityWalkDue, m_ScopeValid);
+            Harvest(walkCity);
             long t1 = Stopwatch.GetTimestamp();
             m_Census.Build(m_Edges, m_Nodes, m_Stations, m_Events);
             m_LastBuildFrame = m_Frame;
@@ -1234,8 +1328,9 @@ namespace SkiResortMod.Systems
             {
                 m_CostLines++;
                 double harvestMs = SkiFrameCost.TicksMs(t1 - t0);
-                Mod.Log.Info($"Census [cost] build {Builds} ({why}): {LastBuildMs:F2} ms, of it harvest {harvestMs:F2} ms over " +
-                             $"{m_EdgeQuery.CalculateEntityCount()} city net edge(s) for {m_Edges.Count} lift edge(s); max this load " +
+                Mod.Log.Info($"Census [cost] build {Builds} ({why}): {LastBuildMs:F2} ms, of it harvest {harvestMs:F2} ms " +
+                             (walkCity ? $"over {m_EdgeQuery.CalculateEntityCount()} city net edge(s)" : "over the lifts only (scope)") +
+                             $" for {m_Edges.Count} lift edge(s); {CityHarvests} city walk(s), {ScopedHarvests} scoped this load; max this load " +
                              $"{MaxBuildMs:F2} ms" + (m_CostLines == CostLinesMax ? " (last [cost] line this load)" : ""));
             }
 
@@ -1271,7 +1366,11 @@ namespace SkiResortMod.Systems
             m_Groomers?.OnCensusBuilt(m_Edges);
         }
 
-        private void Harvest()
+        /// <summary>The build's input. A load or a build after a Created line edge / station walks the city (HarvestCity: every building and
+        /// every net edge). Every other build (Updated-only edits, RequestBuild, removals, the watchdog) re-reads only the scope: the lift
+        /// edges and stations of the last build plus those the probes saw Created / Updated since (HarvestScoped, O(lifts)).
+        /// PerfScaleRules.CensusWalksCity decides. Both paths list stations and edges in entity order, so they give the same build.</summary>
+        private void Harvest(bool walkCity)
         {
             m_Edges.Clear();
             m_Nodes.Clear();
@@ -1279,11 +1378,42 @@ namespace SkiResortMod.Systems
             m_StationEntities.Clear();
             m_StationIndex.Clear();
             m_NodeSeen.Clear();
+            m_StationScratch.Clear();
+            m_EdgeScratch.Clear();
+            if (walkCity)
+            {
+                HarvestCity();
+                CityHarvests++;
+            }
+            else
+            {
+                HarvestScoped();
+                ScopedHarvests++;
+            }
+            m_StationScratch.Sort(s_ByStationEntity);
+            for (int i = 0; i < m_StationScratch.Count; i++)
+                AddStation(m_StationScratch[i]);
+            m_EdgeScratch.Sort(s_ByEdgeEntity);
+            for (int i = 0; i < m_EdgeScratch.Count; i++)
+                AddEdge(m_EdgeScratch[i]);
 
-            // 1. Stations. The catalog's StationDefs view, fetched ONCE before the chunk loop over every live building. Base or top is the
-            //    row's Role.
+            // The scope of the next build: what this one found. The probes add to it until then.
+            m_ScopeStations.Clear();
+            m_ScopeStations.AddRange(m_StationEntities);
+            m_ScopeEdges.Clear();
+            for (int i = 0; i < m_Edges.Count; i++)
+                m_ScopeEdges.Add(Ent(m_Edges[i].Id));
+            m_ScopeStationAdds.Clear();
+            m_ScopeEdgeAdds.Clear();
+            m_ScopeValid = true;
+            m_CityWalkDue = false;
+        }
+
+        /// <summary>The city-wide walk: the catalog's StationDefs view over every live building, the lift-line view over every net edge.
+        /// Each view is fetched ONCE before its chunk loop.</summary>
+        private void HarvestCity()
+        {
             IReadOnlyDictionary<Entity, StationDef> stationDefs = m_PrefabCatalog.StationDefs;
-            // Line prefab to lift type view
             IReadOnlyDictionary<Entity, LiftTypeDef> lineTypes = m_PrefabCatalog.LiftLineTypes;
             var chunks = m_StationQuery.ToArchetypeChunkArray(Allocator.Temp);
             try
@@ -1298,27 +1428,8 @@ namespace SkiResortMod.Systems
                     var transforms = chunks[c].GetNativeArray(ref transformHandle);
                     for (int i = 0; i < entities.Length; i++)
                     {
-                        if (!stationDefs.TryGetValue(prefabs[i].m_Prefab, out StationDef stationDef))
-                            continue;
-                        bool isBase = stationDef.Role == StationRole.Base;
-                        Transform t = transforms[i];
-                        // Seed the move detector, so the FIRST nudge after a load already counts as a move.
-                        if (!m_StationTransforms.ContainsKey(entities[i]))
-                            m_StationTransforms[entities[i]] = t;
-                        m_StationIndex[entities[i]] = m_Stations.Count;
-                        m_StationEntities.Add(entities[i]);
-                        m_Stations.Add(new LiftCensus.Station
-                        {
-                            Id = Ref(entities[i]),
-                            IsBase = isBase,
-                            Position = t.m_Position,
-                            // The row's own stub tip (-16 on DQ / gondola stations) and type, on its own line axis (StubTipLocalX +4.00 on the tram base's
-                            // 6 x 3 lot)
-                            StubTip = StationAlign.StubTip(t.m_Position, t.m_Rotation, stationDef.StubTipLocalZ,
-                                                           stationDef.StubTipLocalX),
-                            Axis = StationAlign.Axis(t.m_Rotation),
-                            Type = TypeByte(stationDef.LiftTypeIndex),
-                        });
+                        if (stationDefs.TryGetValue(prefabs[i].m_Prefab, out StationDef stationDef))
+                            m_StationScratch.Add(new StationIn { Entity = entities[i], Def = stationDef, Transform = transforms[i] });
                     }
                 }
             }
@@ -1327,7 +1438,6 @@ namespace SkiResortMod.Systems
                 chunks.Dispose();
             }
 
-            // 2. Line edges (+ their nodes).
             chunks = m_EdgeQuery.ToArchetypeChunkArray(Allocator.Temp);
             try
             {
@@ -1350,28 +1460,7 @@ namespace SkiResortMod.Systems
                     {
                         if (!lineTypes.TryGetValue(prefabs[i].m_Prefab, out LiftTypeDef lineDef) || lineDef == null)
                             continue;
-                        Game.Net.Edge topo = edges[i];
-                        Curve curve = curves[i];
-                        float3 a = EntityManager.TryGetComponent<Game.Net.Node>(topo.m_Start, out var na) ? na.m_Position : curve.m_Bezier.a;
-                        float3 b = EntityManager.TryGetComponent<Game.Net.Node>(topo.m_End, out var nb) ? nb.m_Position : curve.m_Bezier.d;
-                        LiftClearanceSystem.Low lowSpan = default;
-                        bool low = m_Clearance != null && m_Clearance.LowEdges.TryGetValue(entities[i], out lowSpan);
-                        m_Edges.Add(new LiftCensus.Edge
-                        {
-                            Id = Ref(entities[i]),
-                            Start = Ref(topo.m_Start),
-                            End = Ref(topo.m_End),
-                            StartPos = a,
-                            EndPos = b,
-                            LengthM = curve.m_Length,
-                            Chairs = CountChairs(entities[i]),
-                            Type = TypeByte(lineDef.Index),
-                            Low = low,
-                            LowClearM = lowSpan.ClearM,
-                            LowAt = lowSpan.At,
-                        });
-                        AddNode(topo.m_Start, a);
-                        AddNode(topo.m_End, b);
+                        m_EdgeScratch.Add(new EdgeIn { Entity = entities[i], Topo = edges[i], Curve = curves[i], Def = lineDef });
                     }
                 }
             }
@@ -1380,6 +1469,121 @@ namespace SkiResortMod.Systems
                 chunks.Dispose();
             }
         }
+
+        /// <summary>The scope walk: the stations and lift edges of the last build plus the probes' adds, each once. A gone, deleted or
+        /// Temp entity, or one whose prefab is no longer a station / lift line, drops out. Transform and Curve are read through read-only
+        /// lookups, like the city walk's chunk reads: no main-thread wait on the jobs that write them (vehicles, citizens).</summary>
+        private void HarvestScoped()
+        {
+            IReadOnlyDictionary<Entity, StationDef> stationDefs = m_PrefabCatalog.StationDefs;
+            IReadOnlyDictionary<Entity, LiftTypeDef> lineTypes = m_PrefabCatalog.LiftLineTypes;
+            m_TransformLookup.Update(this);
+            m_CurveLookup.Update(this);
+            EntityManager em = EntityManager;
+
+            m_ScopeSeen.Clear();
+            for (int i = 0; i < m_ScopeStations.Count; i++)
+                ScopeStation(m_ScopeStations[i]);
+            foreach (Entity added in m_ScopeStationAdds)
+                ScopeStation(added);
+            m_ScopeSeen.Clear();
+            for (int i = 0; i < m_ScopeEdges.Count; i++)
+                ScopeEdge(m_ScopeEdges[i]);
+            foreach (Entity added in m_ScopeEdgeAdds)
+                ScopeEdge(added);
+
+            void ScopeStation(Entity s)
+            {
+                if (!m_ScopeSeen.Add(s) || !ScopeLive(em, s) || !em.HasComponent<Game.Buildings.Building>(s) ||
+                    !em.TryGetComponent(s, out PrefabRef prefab) || !stationDefs.TryGetValue(prefab.m_Prefab, out StationDef def) ||
+                    !m_TransformLookup.TryGetComponent(s, out Transform t))
+                    return;
+                m_StationScratch.Add(new StationIn { Entity = s, Def = def, Transform = t });
+            }
+
+            void ScopeEdge(Entity e)
+            {
+                if (!m_ScopeSeen.Add(e) || !ScopeLive(em, e) ||
+                    !em.TryGetComponent(e, out PrefabRef prefab) || !lineTypes.TryGetValue(prefab.m_Prefab, out LiftTypeDef lineDef) ||
+                    lineDef == null || !em.TryGetComponent(e, out Game.Net.Edge topo) || !m_CurveLookup.TryGetComponent(e, out Curve curve))
+                    return;
+                m_EdgeScratch.Add(new EdgeIn { Entity = e, Topo = topo, Curve = curve, Def = lineDef });
+            }
+        }
+
+        /// <summary>Alive, not Deleted, not a tool preview (the city walk's queries exclude both). Exists / HasComponent wait on no job.</summary>
+        private static bool ScopeLive(EntityManager em, Entity e) =>
+            e != Entity.Null && em.Exists(e) && !em.HasComponent<Deleted>(e) && !em.HasComponent<Temp>(e);
+
+        private void AddStation(StationIn s)
+        {
+            Entity entity = s.Entity;
+            StationDef stationDef = s.Def;
+            Transform t = s.Transform;
+            bool isBase = stationDef.Role == StationRole.Base;
+            // Seed the move detector, so the FIRST nudge after a load already counts as a move.
+            if (!m_StationTransforms.ContainsKey(entity))
+                m_StationTransforms[entity] = t;
+            m_StationIndex[entity] = m_Stations.Count;
+            m_StationEntities.Add(entity);
+            m_Stations.Add(new LiftCensus.Station
+            {
+                Id = Ref(entity),
+                IsBase = isBase,
+                Position = t.m_Position,
+                // The row's own stub tip (-16 on DQ / gondola stations) and type, on its own line axis (StubTipLocalX +4.00 on the tram base's
+                // 6 x 3 lot)
+                StubTip = StationAlign.StubTip(t.m_Position, t.m_Rotation, stationDef.StubTipLocalZ,
+                                               stationDef.StubTipLocalX),
+                Axis = StationAlign.Axis(t.m_Rotation),
+                Type = TypeByte(stationDef.LiftTypeIndex),
+            });
+        }
+
+        private void AddEdge(EdgeIn e)
+        {
+            Game.Net.Edge topo = e.Topo;
+            Curve curve = e.Curve;
+            float3 a = EntityManager.TryGetComponent<Game.Net.Node>(topo.m_Start, out var na) ? na.m_Position : curve.m_Bezier.a;
+            float3 b = EntityManager.TryGetComponent<Game.Net.Node>(topo.m_End, out var nb) ? nb.m_Position : curve.m_Bezier.d;
+            LiftClearanceSystem.Low lowSpan = default;
+            bool low = m_Clearance != null && m_Clearance.LowEdges.TryGetValue(e.Entity, out lowSpan);
+            m_Edges.Add(new LiftCensus.Edge
+            {
+                Id = Ref(e.Entity),
+                Start = Ref(topo.m_Start),
+                End = Ref(topo.m_End),
+                StartPos = a,
+                EndPos = b,
+                LengthM = curve.m_Length,
+                Chairs = CountChairs(e.Entity),
+                Type = TypeByte(e.Def.Index),
+                Low = low,
+                LowClearM = lowSpan.ClearM,
+                LowAt = lowSpan.At,
+            });
+            AddNode(topo.m_Start, a);
+            AddNode(topo.m_End, b);
+        }
+
+        private struct StationIn
+        {
+            public Entity Entity;
+            public StationDef Def;
+            public Transform Transform;
+        }
+
+        private struct EdgeIn
+        {
+            public Entity Entity;
+            public Game.Net.Edge Topo;
+            public Curve Curve;
+            public LiftTypeDef Def;
+        }
+
+        private static int CompareEntity(Entity a, Entity b) => a.Index != b.Index ? a.Index.CompareTo(b.Index) : a.Version.CompareTo(b.Version);
+        private static readonly Comparison<StationIn> s_ByStationEntity = (a, b) => CompareEntity(a.Entity, b.Entity);
+        private static readonly Comparison<EdgeIn> s_ByEdgeEntity = (a, b) => CompareEntity(a.Entity, b.Entity);
 
         private void AddNode(Entity node, float3 position)
         {
