@@ -64,7 +64,16 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"{nameof(BoneRetrofitSystem)} created");
         }
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(BoneRetrofitSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
             m_Verify.Disarm();
             var targets = new NativeList<Entity>(RetrofitPrefabs.Length, Allocator.Temp);
@@ -260,7 +269,16 @@ namespace SkiResortMod.Systems
             Enabled = false;
         }
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(BoneRetrofitVerifySystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
             if (--m_Wait > 0)
                 return;

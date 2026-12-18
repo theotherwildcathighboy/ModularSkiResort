@@ -973,7 +973,16 @@ namespace SkiResortMod.Systems
             base.OnDestroy();
         }
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(LiftCensusSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
             try
             {
@@ -1321,6 +1330,7 @@ namespace SkiResortMod.Systems
             m_RequestedWhy = null;
             Builds++;
             LastBuildMs = (float)SkiFrameCost.Ms(t0);
+            SkiPerfMeter.Pass(PerfPass.CensusBuild, LastBuildMs);
             bool newMax = LastBuildMs > MaxBuildMs;
             if (newMax)
                 MaxBuildMs = LastBuildMs;
@@ -2305,7 +2315,16 @@ namespace SkiResortMod.Systems
                              "next Modification2B); queue owned by LiftCensusSystem");
         }
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(LiftParkSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
             try
             {

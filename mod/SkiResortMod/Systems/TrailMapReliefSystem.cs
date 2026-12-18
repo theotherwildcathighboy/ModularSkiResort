@@ -255,7 +255,16 @@ namespace SkiResortMod.Systems
             Mod.Log.Warn($"{Tag} off for this load: {why}. The trail map draws its terrain as cells.");
         }
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(TrailMapReliefSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
             if (m_Off)
                 return;

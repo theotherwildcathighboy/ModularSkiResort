@@ -23,6 +23,9 @@
     <Compile Include="KeyHintTests.cs" />
     <Compile Include="PerfScaleTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PerfScaleRules.cs" Link="PerfScaleRules.cs" />
+    <!-- The always-on perf self-report (pure: System only). -->
+    <Compile Include="PerfReportTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPerfReport.cs" Link="SkiPerfReport.cs" />
     <Compile Include="HubTriggerTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\KeyHintRules.cs" Link="KeyHintRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\HubWriterGuard.cs" Link="HubWriterGuard.cs" />

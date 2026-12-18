@@ -106,7 +106,16 @@ namespace SkiResortMod.Systems
                              $"bowls carry none (pass on a trail change, backstop every {PollFrames} frames)");
         }
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(TrailNumberSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
             if (!m_Armed || m_Disabled)
                 return;

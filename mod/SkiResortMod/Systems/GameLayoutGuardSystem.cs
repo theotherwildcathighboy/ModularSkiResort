@@ -33,6 +33,8 @@ namespace SkiResortMod.Systems
         /// code (the group cut, the custody seat scan) uses this instead of being switched off. True when the guard did not run.</summary>
         internal static bool BurstOk(string fallbackOwner) => !s_ManagedOnly.Contains(fallbackOwner);
         private bool m_BurstRan;
+        /// <summary>The probe job ran as Burst code at startup (the perf self-report says "Burst on" / "OFF"). False before the check.</summary>
+        internal static bool BurstActive { get; private set; }
 
         [BurstCompile]
         private struct ProbeJob : IJob
@@ -79,6 +81,7 @@ namespace SkiResortMod.Systems
             {
                 new ProbeJob { Sizes = baked, Burst = flag }.Schedule().Complete();
                 m_BurstRan = flag[0] == 1;
+                BurstActive = m_BurstRan;
                 GameLayoutTable.Sizes(live);
                 uint mask = 0, fallbackMask = 0;
                 s_ManagedOnly.Clear();
@@ -138,7 +141,16 @@ namespace SkiResortMod.Systems
                          (notSystems.Count > 0 ? $"; not systems, still running: {string.Join(", ", notSystems)}" : "") + ")");
         }
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(GameLayoutGuardSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
         }
     }

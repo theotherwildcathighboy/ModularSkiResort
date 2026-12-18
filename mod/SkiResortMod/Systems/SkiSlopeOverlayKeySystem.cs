@@ -30,7 +30,16 @@ namespace SkiResortMod.Systems
             m_Overlay = World.GetOrCreateSystemManaged<SkiSlopeOverlaySystem>();
         }
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(SkiSlopeOverlayKeySystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
             ProxyAction a = m_Overlay.ToggleAction;
             if (a == null)

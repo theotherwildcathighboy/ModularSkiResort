@@ -384,6 +384,10 @@ namespace SkiResortMod
             // active.
             updateSystem.UpdateAt<SkiGladeHotkeySystem>(SystemUpdatePhase.UIUpdate);
 
+            // The always-on perf self-report (SkiPerfReport.cs): closes every rendered frame and writes one line per 5 real minutes. UIUpdate
+            // is load-bearing for the same reason: every frame, paused or not, so the frame count and the worst frame cover every frame.
+            updateSystem.UpdateAt<SkiPerfReportSystem>(SystemUpdatePhase.UIUpdate);
+
             // Member tagging of planted trees. Anchor is load-bearing: the tag must land on the Temp trees BEFORE ApplyObjectsSystem makes
             // them permanent in ApplyTool (it keeps the entity, ApplyObjectsSystem.cs:670-689).
             updateSystem.UpdateBefore<SkiGladeTagSystem, Game.Tools.ApplyObjectsSystem>(

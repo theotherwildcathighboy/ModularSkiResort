@@ -62,7 +62,16 @@ namespace SkiResortMod.Systems
                              $"{SkiAbilityRules.MixLocal[0]:0.00}/{SkiAbilityRules.MixLocal[1]:0.00}/1 cumulative); read at creation ({Upstream})");
         }
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(SkiNewbornSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
             if (!m_Armed || m_Disabled)
                 return;

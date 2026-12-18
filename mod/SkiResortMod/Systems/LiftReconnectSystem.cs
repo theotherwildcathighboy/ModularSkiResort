@@ -126,7 +126,16 @@ namespace SkiResortMod.Systems
                          "frames one trailing poke + full chair pass + ONE log line; Modification4 before LaneSystem");
         }
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(LiftReconnectSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
             try
             {

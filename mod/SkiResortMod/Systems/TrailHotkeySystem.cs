@@ -50,7 +50,16 @@ namespace SkiResortMod.Systems
                 SkiLog.Armed(Tag + " [keys]", $"{Tag} [keys]: ARMED, {SkiResortSettings.ActToggleTrailTool} cycles the trail tool: open, bowl brush, closed (default Ctrl+Shift+T)");
         }
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(TrailHotkeySystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
             if (!m_State.Armed || m_State.Disabled)
                 return;

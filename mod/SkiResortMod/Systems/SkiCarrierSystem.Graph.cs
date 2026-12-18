@@ -211,6 +211,7 @@ namespace SkiResortMod.Systems
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 BuildGeometry();
                 geoMs = SkiFrameCost.Ms(t0);
+                SkiPerfMeter.Pass(PerfPass.SkierGraph, geoMs);
                 m_GeoMaxMs = Math.Max(m_GeoMaxMs, geoMs);
                 m_SpineSplit.GeometryMs = geoMs;
             }

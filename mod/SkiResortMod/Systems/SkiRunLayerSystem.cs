@@ -142,7 +142,16 @@ namespace SkiResortMod.Systems
                    (m_Disabled ? " (DISABLED after an exception)" : "");
         }
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(SkiRunLayerSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
             if (m_Disabled)
                 return;
@@ -277,7 +286,16 @@ namespace SkiResortMod.Systems
             });
         }
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(SkiRunLayerMigrationSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
             try
             {

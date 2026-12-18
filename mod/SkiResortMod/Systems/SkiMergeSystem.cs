@@ -117,7 +117,16 @@ namespace SkiResortMod.Systems
                              $"{ChargeIntervalFrames} sim frames by elapsed frames while counted and switched on; duplicate serials untagged (later entity)");
         }
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(SkiMergeSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
             try
             {

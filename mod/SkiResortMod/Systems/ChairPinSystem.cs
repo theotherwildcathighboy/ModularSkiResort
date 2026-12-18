@@ -508,7 +508,16 @@ namespace SkiResortMod.Systems
             base.OnDestroy();
         }
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(ChairPinSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
             m_DiagUpdateCalls++;
             m_DiagLastUpdateFrame = m_RenderingSystem.frameIndex;
@@ -970,6 +979,7 @@ namespace SkiResortMod.Systems
                 BuildLoopCache();
                 NoteRideView();   // RiderRebuilds moves only when the ride view changed (a watchdog pass with nothing to repair moves nothing)
                 m_DiagLastRebuildMs = SkiFrameCost.Ms(rebuild0);   // the rebuild and its ride-view hash
+                SkiPerfMeter.Pass(PerfPass.ChairRebuild, m_DiagLastRebuildMs);
                 ulong fingerprint = LoopFingerprint();
                 if (fingerprint != m_LoopFingerprint)
                 {

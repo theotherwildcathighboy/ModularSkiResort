@@ -39,6 +39,18 @@ namespace SkiResortMod.Systems
         private string m_DiagScopeMode = "-";                      // dev tab: which path the last rebuild took
         private double m_DiagLastRebuildMs;                        // dev tab: the last loop-cache rebuild, whole
 
+        /// <summary>The chairs on the loops of the last rebuild (the perf self-report). Main thread.</summary>
+        internal int RosterChairs
+        {
+            get
+            {
+                int n = 0;
+                for (int l = 0; l < m_LoopCache.m_Loops.Count; l++)
+                    n += m_LoopCache.m_Loops[l].m_Chairs.Count;
+                return n;
+            }
+        }
+
         private static readonly System.Comparison<StationIn> s_StationByEntity =
             (a, b) => a.Entity.Index != b.Entity.Index ? a.Entity.Index.CompareTo(b.Entity.Index) : a.Entity.Version.CompareTo(b.Entity.Version);
 

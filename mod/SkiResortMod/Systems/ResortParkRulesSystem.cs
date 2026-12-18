@@ -272,7 +272,16 @@ namespace SkiResortMod.Systems
             return line.ToString();
         }
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(ResortParkRulesSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
             if (!m_Armed || m_Disabled || m_OurPrefabs.Count == 0)
                 return;

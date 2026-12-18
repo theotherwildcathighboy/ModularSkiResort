@@ -83,6 +83,7 @@ namespace BindingBatch
             FeeTests(); // SkiRunFees, the one-time run fee by plan area
             WriterGuardTests.Run(Check); // HubWriterGuard: no cut object after a writer failure (R15)
             PerfScaleTests.Run(Check); // PerfScaleRules: cost scales with our entities, never the city
+            PerfReportTests.Run(Check); // the always-on perf self-report (SkiPerfReport.cs)
             KeyHintTests.Run(Check); // KeyHintRules: the hub key hints read the player's bindings (r25, contract 93)
             HubTriggerTests.Run(Check); // r29 (contract 94): the hub triggers' argument types agree in C# and TS; editLift, setTrailClosed
             BuildingRowTests.Run(Check); // r30 (contract 95): the buildings rows: one shape for every kind, state tables, order, numbers

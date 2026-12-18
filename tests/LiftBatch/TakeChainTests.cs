@@ -154,7 +154,7 @@ namespace LiftBatch
             string take = Body(party, "private bool TakeParty(");
             check(take.Contains("m_FirstPartyLine = ") && !take.Contains("Mod.Log.Info($\"Riders [party]: first family"), W,
                   "TakeParty keeps the first family's line for after the timer (the take's own cost holds no log write)");
-            string update = Body(rs, "protected override void OnUpdate()");
+            string update = Body(rs, "private void OnUpdateBody()");
             int end = update.IndexOf("m_Sections.End(", StringComparison.Ordinal), flush = update.IndexOf("FlushTakeLines()", StringComparison.Ordinal);
             check(end >= 0 && flush > end, W, "the first family's line is written after the frame's timer");
         }
@@ -166,7 +166,7 @@ namespace LiftBatch
             string sys = File.ReadAllText(Path.Combine(Dir, "SkiDaySystem.cs"));
             string preload = Body(sys, "protected override void OnGamePreload(Purpose purpose, GameMode mode)");
             check(preload.Contains("if (mode == GameMode.Game)") && preload.Contains("s_Warm.Start()"), W, "the walk starts at the Game-mode preload");
-            string update = Body(sys, "protected override void OnUpdate()");
+            string update = Body(sys, "private void OnUpdateBody()");
             int note = update.IndexOf("s_Warm.Note(", StringComparison.Ordinal), sched = update.IndexOf("Schedule(work, timed)", StringComparison.Ordinal);
             int record = update.IndexOf("RecordCost(", StringComparison.Ordinal), flush = update.IndexOf("s_Warm.Flush()", StringComparison.Ordinal);
             check(note >= 0 && sched > note, W, "noted before the first pass's schedule");

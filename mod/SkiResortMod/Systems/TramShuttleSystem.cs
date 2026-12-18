@@ -464,7 +464,16 @@ namespace SkiResortMod.Systems
         }
 
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(TramShuttleSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
             m_DiagUpdateCalls++;
             if (m_Disabled)
@@ -1156,6 +1165,7 @@ namespace SkiResortMod.Systems
 
             double ms = SkiFrameCost.Ms(t0);
             m_DiagRebuildMs = ms;
+            SkiPerfMeter.Pass(PerfPass.TramRebuild, ms);
             if (ms > m_DiagRebuildMsMax)
                 m_DiagRebuildMsMax = ms;
             LogRebuild(why, ms);

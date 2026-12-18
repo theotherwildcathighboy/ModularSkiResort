@@ -87,7 +87,16 @@ namespace SkiResortMod.Systems
         /// <summary>This area's last reading. False until its first one is in.</summary>
         internal bool TryGetReading(Entity sign, out Reading reading) => m_Readings.TryGetValue(sign, out reading);
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(SkiReachCensusSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
             if (m_InFlight)
             {

@@ -837,7 +837,16 @@ namespace SkiResortMod.Systems
 
         // ---- the frame -----------------------------------------------------------------------------------------------------------------
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(PanoramaSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
             ExportStep();   // Its own buffers and jobs, one step a frame (the shown panorama's state does not stop it)
             PlacesStep();   // The places scan (the Plan needs it too, so a panorama failure does not stop it)

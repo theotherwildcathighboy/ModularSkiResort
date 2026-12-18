@@ -346,7 +346,9 @@ namespace SkiResortMod.Systems
             int end = all ? m_SaleWrites.Length : PerfScaleRules.SaleSliceEnd(first, m_SaleWrites.Length, PerfScaleRules.SaleRowsPerTick);
             ApplySaleSlice(first, end);   // debit, fee event, ledger and standing of each row in this same frame
             m_SaleApplyAt = end;
-            m_SaleApplyMsSum += SkiFrameCost.Ms(ta);
+            double sliceMs = SkiFrameCost.Ms(ta);
+            m_SaleApplyMsSum += sliceMs;
+            SkiPerfMeter.Pass(PerfPass.PassSaleSlice, sliceMs);
             if (end < m_SaleWrites.Length)
                 return false;
             m_SaleWrites.Clear();

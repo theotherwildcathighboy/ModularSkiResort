@@ -136,7 +136,16 @@ namespace SkiResortMod.Systems
                          "tree filler (run Null, LayerFiller=" + SkiRunTreeMember.LayerFiller + ", region-level tags)");
         }
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(SkiGladeTagSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
             try
             {

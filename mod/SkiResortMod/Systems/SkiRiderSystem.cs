@@ -202,6 +202,8 @@ namespace SkiResortMod.Systems
         private EntityQuery m_DestroyedBuildings;   // any destroyed building (empty almost always: IsLiftClosedForRiders skips its reads)
 
         private readonly Dictionary<Entity, Rider> m_Riders = new Dictionary<Entity, Rider>();
+        /// <summary>Citizens in our custody now (the perf self-report). Main thread.</summary>
+        internal int RiderCount => m_Riders.Count;
         private readonly Dictionary<Entity, int> m_Load = new Dictionary<Entity, int>();
         private readonly Dictionary<Entity, Anchor> m_Anchors = new Dictionary<Entity, Anchor>();
         private readonly Dictionary<Entity, Anchor> m_LineAnchors = new Dictionary<Entity, Anchor>();   // base station -> anchor
@@ -378,7 +380,16 @@ namespace SkiResortMod.Systems
         private uint m_LoadLoopsFrame;   // the frame and ms of the load's loop build (the [load] line)
         private double m_LoadLoopsMs;
 
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
         protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(SkiRiderSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
         {
             if (!m_InGame || m_Disabled)
                 return;
