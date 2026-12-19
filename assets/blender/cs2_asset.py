@@ -1074,6 +1074,7 @@ def _keep_tagged_ids(obj, ids, keep):
 def make_lod_chain(obj, name, targets, delete_prefixes, tol=0.25, min_tris=60,
                    shade_angle=66.0, fixed=None):
     """
+
     Build LOD1..n as decimated copies of the finished `obj`. `targets` are ABSOLUTE triangle counts per level (wiki: LOD1 <
     50 % of LOD0, LOD2 <= 500 for buildings). `delete_prefixes` is one tuple of part-name prefixes per level, deleted
     outright before decimation. The function re-shades each level (decimate drops custom normals), and each level must land
@@ -1224,24 +1225,87 @@ def _part_sizes(obj):
     return out
 
 
-def lod_by_parts(obj, name, targets, shade_angle=66.0):
+def _kit_units(obj, kit):
+    """{unit: (area, tris, part ids, {color: area})}: parts grouped by kit.unit(name) (one ski = its pieces), each part's color
+    from kit.color(name) (None = no color, e.g. a frame bar). kit=None: every part is its own unit, no colors."""
+    table = json.loads(obj.data[PART_TABLE_PROP])
+    units = {}
+    for pid, (a, t) in _part_sizes(obj).items():
+        pname = table[pid - 1]
+        u = kit.unit(pname) if kit is not None else pname
+        c = kit.color(pname) if kit is not None else None
+        ua, ut, ids, cols = units.get(u, (0.0, 0, set(), {}))
+        ids.add(pid)
+        if c:
+            cols[c] = cols.get(c, 0.0) + a
+        units[u] = (ua + a, ut + t, ids, cols)
+    return units
+
+
+def _unit_tops(obj, kit):
+    """{unit: highest vertex z} (mesh space), units as in _kit_units."""
+    table = json.loads(obj.data[PART_TABLE_PROP])
+    attr = obj.data.attributes["part"].data
+    vs = obj.data.vertices
+    tops = {}
+    for p in obj.data.polygons:
+        name = table[attr[p.index].value - 1]
+        u = kit.unit(name) if kit is not None else name
+        z = max(vs[i].co.z for i in p.vertices)
+        tops[u] = max(tops.get(u, z), z)
+    return tops
+
+
+def _pick_units(units, target, rank=None, tops=None):
+    """The units a level keeps, at or under `target` tris. First one unit per color (colors by total area, largest first; for
+    each, the unit that shows most of it, best `rank` first: a rack's front items before its back items), so every color of
+    LOD0 stays while the budget allows. Then the units without a color (a rack's frame bars): with `tops`, the ones that reach
+    highest first (rail and legs before the ground rails), then by area. Then the rest by area. A unit that does not fit is
+    skipped."""
+    keep, used = [], 0
+    rank = rank or (lambda u: 0)
+    col_area = {}
+    for _u, (_a, _t, _ids, cols) in units.items():
+        for c, ca in cols.items():
+            col_area[c] = col_area.get(c, 0.0) + ca
+    by_area = sorted(units, key=lambda u: (-units[u][0], u))
+    for c in sorted(col_area, key=lambda c: (-col_area[c], c)):
+        if any(c in units[u][3] for u in keep):
+            continue
+        carriers = sorted((u for u in units if c in units[u][3]), key=lambda u: (rank(u), -units[u][3][c], u))
+        for u in carriers:
+            if used + units[u][1] <= target:
+                keep.append(u)
+                used += units[u][1]
+                break
+    plain_order = by_area if tops is None else sorted(units, key=lambda u: (-round(tops[u], 1), -units[u][0], u))
+    for plain in (True, False):
+        for u in (plain_order if plain else by_area):
+            if u not in keep and (not units[u][3]) >= plain and used + units[u][1] <= target:
+                keep.append(u)
+                used += units[u][1]
+    return set(keep)
+
+
+def lod_by_parts(obj, name, targets, shade_angle=66.0, kit=None):
     """
     LOD levels for a KIT of small closed parts (boxes of 8-12 tris: rack bars, skis, boards), where a collapse decimator can only
-    destroy whole parts at random (measured on the ski rack: it kept the frame and dropped every ski). Each level keeps the
-    parts with the largest surface area (what still covers pixels far away) and deletes the rest, smallest first, until the
-    level is at or under its target. No decimation: kept parts keep their exact shape and UVs. Returns the LOD objects.
+    destroy whole parts at random (measured on the ski rack: it kept the frame and dropped every ski). Each level keeps whole
+    units (kit.unit groups a ski's pieces; kit None = every part alone): one per color first, then by surface area (what still
+    covers pixels far away), at or under its target. No decimation: kept parts keep their exact shape and UVs.
+    Returns the LOD objects.
     """
     sizes = _part_sizes(obj)
-    order = sorted(sizes, key=lambda pid: (sizes[pid][0], pid))        # smallest area first
+    units = _kit_units(obj, kit)
+    tops = _unit_tops(obj, kit) if kit is not None else None
     total = sum(t for _a, t in sizes.values())
     lods = []
     for level, target in enumerate(targets, start=1):
-        kill, left = set(), total
-        for pid in order:
-            if left <= target:
-                break
-            kill.add(pid)
-            left -= sizes[pid][1]
+        kept = _pick_units(units, target, getattr(kit, "rank", None), tops)
+        kill = set()
+        for u, (_a, _t, ids, _c) in units.items():
+            if u not in kept:
+                kill |= ids
         lod = obj.copy()
         lod.data = obj.data.copy()
         lod.name = f"{name}_LOD{level}"
@@ -1261,10 +1325,35 @@ def lod_by_parts(obj, name, targets, shade_angle=66.0):
         if lod.data.has_custom_normals:
             bpy.ops.mesh.customdata_custom_splitnormals_clear()
         shade_by_angle(lod, shade_angle, weighted=False)
-        print(f"[lod] {lod.name}: kept {len(sizes) - len(kill)} of {len(sizes)} parts by area, {total} -> "
+        cols = sorted({c for u in kept for c in units[u][3]})
+        col_t = f", colors {''.join(cols)}" if cols else ""
+        print(f"[lod] {lod.name}: kept {len(sizes) - len(kill)} of {len(sizes)} parts" + col_t
+              + f", {total} -> "
               f"{tri_count(lod)} tris (target {target})")
         lods.append(lod)
     return lods
+
+
+def _tris_of(obj, table, pred):
+    attr = obj.data.attributes["part"].data
+    return sum(len(p.vertices) - 2 for p in obj.data.polygons if pred(table[attr[p.index].value - 1]))
+
+
+class _KeepWhole:
+    """make_lod_chain `fixed` hook for finish_with_lods(keep_whole=...): the named parts pass every level unchanged (no rebuild);
+    a level's delete prefixes still remove them."""
+
+    def __init__(self, prefixes):
+        self.prefixes = tuple(prefixes)
+
+    def parts(self, table):
+        return {i for i, n in enumerate(table, start=1) if n.startswith(self.prefixes)}
+
+    def apply(self, obj, table, level):
+        ids = self.parts(table)
+        attr = obj.data.attributes["part"].data
+        faces = [p for p in obj.data.polygons if attr[p.index].value in ids]
+        return len(faces), sum(len(p.vertices) - 2 for p in faces)
 
 
 def lod_chain_gate(tris):
@@ -1284,7 +1373,7 @@ def lod_chain_gate(tris):
 
 
 def finish_with_lods(obj, name, *, build=True, delete_prefixes=None, fixed=None, existing=0, ratios=None,
-                     tol=0.25, label=None, by_parts=False):
+                     tol=0.25, label=None, by_parts=False, keep_whole=()):
     """
     The shared last step of a generator before its FBX export: the LOD chain the policy table (tools/lod-policy.json) asks for,
     decimated from the FINISHED `obj` through make_lod_chain (UVs stay on the finished atlas; prop-lod-and-lighting.md section 5).
@@ -1299,7 +1388,10 @@ def finish_with_lods(obj, name, *, build=True, delete_prefixes=None, fixed=None,
     - `existing`: levels the generator already ships by hand (skier board LOD1): when they cover the band, nothing is built.
     - `build=False` (a generator's --lods off, the shipped output byte for byte): nothing is built; the line says what the band
       asks for, so a pending mesh stays visible in the build log.
-    - `by_parts`: a kit of small closed parts (lod_by_parts): keep the largest parts, delete the rest, no decimation.
+    - `by_parts`: a kit of small closed parts (lod_by_parts): keep whole units, one per color first, then the largest; no
+      decimation. True = every part its own unit; an object with unit(name) / color(name) groups them (dress_kit.RackKit).
+    - `keep_whole`: part-name prefixes never decimated (a lance pole that keeps its radius, a box lid that keeps its edges): split
+      off, the rest decimated to the target minus their tris, joined back. A level's delete prefixes still remove them.
     - Raises when a built level breaks the gate ceilings (LOD1 > 0.50 x LOD0, LOD2 > 0.32 x LOD0 or > 500, a level above the one
       before), so a chain that would fail LODCOVER never reaches an export.
     """
@@ -1331,7 +1423,15 @@ def finish_with_lods(obj, name, *, build=True, delete_prefixes=None, fixed=None,
     if by_parts:
         if PART_TABLE_PROP not in obj.data:
             raise RuntimeError(f"{tag}: by_parts needs the 'part' layer (tag_parts / store_part_table)")
-        lods = lod_by_parts(obj, name, targets)
+        lods = lod_by_parts(obj, name, targets, kit=None if by_parts is True else by_parts)
+    elif keep_whole:
+        if fixed is not None or PART_TABLE_PROP not in obj.data:
+            raise RuntimeError(f"{tag}: keep_whole needs the 'part' layer and excludes fixed")
+        table = json.loads(obj.data[PART_TABLE_PROP])
+        kw = tuple(keep_whole)
+        rest = [max(8, t - _tris_of(obj, table, lambda n, p=tuple(p): n.startswith(kw) and not n.startswith(p)))
+                for t, p in zip(targets, prefixes)]
+        lods = make_lod_chain(obj, name, rest, [tuple(p) for p in prefixes], tol=tol, min_tris=8, fixed=_KeepWhole(kw))
     else:
         lods = make_lod_chain(obj, name, targets, [tuple(p) for p in prefixes], tol=tol, min_tris=int(b["lod2_floor"]),
                               fixed=fixed)

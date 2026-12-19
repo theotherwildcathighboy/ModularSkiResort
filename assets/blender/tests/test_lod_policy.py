@@ -6,10 +6,12 @@ test_lod_policy.py - the LOD policy table (tools/lod-policy.json) in the build l
 LP1  lod_policy_levels: the bands (none under 300 tris, LOD1 from 300, LOD1 + LOD2 from 400).
 LP2  finish_with_lods on a 960-tri sphere: LOD1 + LOD2 at the build ratios, inside the gate; build=False builds nothing;
      a mesh under the band builds nothing; `existing` covering the band builds nothing.
-LP3  lod_by_parts on a kit of boxes: the largest parts stay whole, the smallest go first, at or under the target.
+LP3  lod_by_parts on a kit of boxes: the largest parts stay whole, the smallest go first, at or under the target. With a kit
+     that gives one small box a color, that box is kept first.
 LP4  lod_chain_gate: LOD1 over half, LOD2 over 0.32 x LOD0, LOD2 over 500 and a level above the one before are named.
 LP5  write_settings: a shared_from sharer with LODs still raises by default; sharer_lods=True points every LOD key at the
      owner's LOD0 map; the default output (no LODs, no sharer_lods) is unchanged.
+LP7  finish_with_lods(keep_whole=...): the named part keeps every triangle on every level, the rest decimates.
 LP6  cs2_validate: a 960-tri prop folder without a chain is an ERROR "lod-policy"; with lod_waiver an INFO; with its chain
      clean; a LOD2 over lod2_ratio_max x LOD0 is an ERROR "budget".
 
@@ -120,7 +122,46 @@ def lp3():
     check(t == [36, 12], f"LP3 tris {t}, want [36, 12] (12 per box)")
     big = max(lods[1].data.vertices, key=lambda v: v.co.z).co.z
     check(abs(big - 2.0) < 1e-4, f"LP3 LOD2 lost the largest box (top {big})")
-    print(f"[test] LP3 lod_by_parts: 72 -> {t}")
+    for lo in lods:
+        bpy.data.objects.remove(lo, do_unlink=True)
+
+    class Kit:
+        def unit(self, name):
+            return name
+
+        def color(self, name):
+            return "R" if name == "kit4" else None
+
+    lods = cs2_asset.lod_by_parts(obj, "SkiLodPolicyKitA", [36, 12], kit=Kit())
+    t2 = [cs2_asset.tri_count(lo) for lo in lods]
+    top = max(lods[1].data.vertices, key=lambda v: v.co.z).co.z
+    check(t2 == [36, 12] and abs(top - 0.12) < 1e-4, f"LP3 kit: tris {t2}, LOD2 top {top} (want the colored 0.12 box)")
+    print(f"[test] LP3 lod_by_parts: 72 -> {t}, kit {t2}")
+
+
+def lp7():
+    clear_scene()
+    body = sphere("lp7body")
+    bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.02, depth=2.0, location=(0.8, 0, 1.0))
+    pole = bpy.context.active_object
+    pole.name = "Lance"
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    table = cs2_asset.tag_parts([(body, "Body"), (pole, "Lance")])
+    bpy.ops.object.select_all(action="DESELECT")
+    body.select_set(True)
+    pole.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.join()
+    o = bpy.context.active_object
+    o.name = o.data.name = "SkiLodPolicyLanceA"
+    cs2_asset.store_part_table(o, table)
+    pole_t = cs2_asset._tris_of(o, table, lambda n: n == "Lance")
+    lods = cs2_asset.finish_with_lods(o, "SkiLodPolicyLanceA", keep_whole=("Lance",))
+    kept = [cs2_asset._tris_of(lo, table, lambda n: n == "Lance") for lo in lods]
+    tris = [cs2_asset.tri_count(o)] + [cs2_asset.tri_count(lo) for lo in lods]
+    check(pole_t > 0 and len(lods) == 2 and kept == [pole_t, pole_t], f"LP7 pole tris {kept}, want {pole_t} on both levels")
+    check(cs2_asset.lod_chain_gate(tris) == [], f"LP7 chain {tris} breaks the gate")
+    print(f"[test] LP7 keep_whole: {tris}, pole {pole_t} on every level")
 
 
 def lp4():
@@ -194,6 +235,7 @@ def run():
         lp4()
         lp5(tmp)
         lp6(tmp)
+        lp7()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print(f"PASS test_lod_policy: {CHECKS} checks")
