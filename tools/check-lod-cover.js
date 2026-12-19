@@ -1,20 +1,9 @@
-// Gate LODCOVER: every live mesh prefab carries the LOD chain the policy table asks for.
-// The table is tools/lod-policy.json (one source for this gate, cs2_asset.finish_with_lods and cs2_validate's expected_lods default).
-// What it reads (gamedata-mirror, or the game's ImportedData), modeled on check-tile-cull.js (TILECULL):
-//   - every RenderPrefab / NetPiecePrefab (mesh prefab) and its .Prefab.cid; tris = m_IndexCount / 3. The count covers every sub-mesh of the geometry
-//     (m_MeshCount: the body + _Win / _Gls), the same number the shipped .cok holds (LOD-AUDIT: Grand lodge LOD2 4,866 / 3 = 1,622).
-//   - LodProperties.m_LodMeshes of each mesh prefab: the chain (LOD1, LOD2, ...), each a RenderPrefab with its own m_IndexCount.
-//   - live = a mesh prefab CID that a non-mesh prefab references (object prefabs: m_Meshes), minus the meshes that are another
-//     mesh's LOD. The same join as the LOD audit (236 mesh dirs vs the .cok's 234 render roots).
-// Verdicts per live mesh:
-//   FAIL  the chain is shorter than the band asks (unless the mesh is in "pending" -> WARN, or "reviewed" -> OK with its reason)
-//   FAIL  LOD1 > lod1_ratio_max x LOD0; LODk > LOD(k-1); LOD2 > lod2_ratio_max x LOD0
-//   WARN  LOD2 (body + sub-meshes) > lod2_submesh_warn (the window sub-mesh of the big buildings, LOD-AUDIT section 5)
-//   WARN  a "pending" or "reviewed" line that names no live mesh, or a pending mesh that now has its chain (shrink the list)
-// Usage:
-//   node tools/check-lod-cover.js [--root <ImportedData>] [--list]   default root: gamedata-mirror/ImportedData
-//   node tools/check-lod-cover.js --self-test
-// Exit 0 = no FAIL (WARN lines may print; the last line is the summary), 1 = a FAIL, 2 = the mirror or the policy could not be read.
+// Gate LODCOVER: every live mesh prefab in gamedata-mirror carries the LOD chain the policy table tools/lod-policy.json asks for
+// (one source with cs2_asset.finish_with_lods and cs2_validate). Modeled on check-tile-cull.js (TILECULL).
+// FAIL: a chain shorter than the band asks (pending -> WARN, reviewed -> OK), LOD1 > lod1_ratio_max x LOD0, a level above the one
+// before, LOD2 > lod2_ratio_max x LOD0. WARN: LOD2 with sub-meshes > lod2_submesh_warn; a stale pending / reviewed line.
+// Usage: node tools/check-lod-cover.js [--root <ImportedData>] [--list] | --self-test
+// Exit 0 = no FAIL (the last line is the summary), 1 = a FAIL, 2 = the mirror or the policy could not be read.
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -58,6 +47,10 @@ const typeOf = (text) => { const m = text.match(/"\$type":\s*"0\|([^",]+)/); ret
 const nameOf = (text) => { const m = text.match(/"name":\s*"([^"]*)"/); return m ? m[1] : ""; };
 
 /** Parse the mirror: { meshes: Map(cid -> {name, tris, subs, lods: [cid]}), refs: Set(cid referenced by a non-mesh prefab) }. */
+// What readMirror reads: every RenderPrefab / NetPiecePrefab (mesh prefab) and its .Prefab.cid; tris = m_IndexCount / 3, which
+// covers every sub-mesh of the geometry (m_MeshCount: the body + _Win / _Gls), the number the shipped .cok holds (Grand lodge LOD2
+// 4,866 / 3 = 1,622). The chain is LodProperties.m_LodMeshes. Live = a mesh CID that a non-mesh prefab references, minus the
+// meshes that are another mesh's LOD.
 function readMirror(root) {
   const idx = cidIndex(root);
   const meshes = new Map();

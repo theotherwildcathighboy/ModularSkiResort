@@ -1173,12 +1173,194 @@ def make_lod_chain(obj, name, targets, delete_prefixes, tol=0.25, min_tris=60,
     return lods
 
 
+# --------------------------------------------------------------------------------------
+# LOD policy: which meshes ship a chain, and how deep (tools/lod-policy.json)
+# --------------------------------------------------------------------------------------
+
+LOD_POLICY_PATH = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools",
+                                                "lod-policy.json"))
+_LOD_POLICY = None
+
+
+def load_lod_policy():
+    """tools/lod-policy.json (cached): bands keyed by LOD0 tris, the build targets, the gate ceilings, the pending lists. The same
+    file drives cs2_validate's lod-policy check and the preflight gate LODCOVER (tools/check-lod-cover.js)."""
+    global _LOD_POLICY
+    if _LOD_POLICY is None:
+        with open(LOD_POLICY_PATH, "r", encoding="utf-8") as fh:
+            p = json.load(fh)
+        p["bands"] = sorted(p["bands"], key=lambda b: b["min"])
+        _LOD_POLICY = p
+    return _LOD_POLICY
+
+
+def lod_policy_levels(tris):
+    """The LOD levels (e.g. (1, 2)) the policy band of a LOD0 with `tris` triangles asks for (sub-meshes counted in, as the game
+    counts them)."""
+    levels = ()
+    for band in load_lod_policy()["bands"]:
+        if tris >= band["min"]:
+            levels = tuple(band["levels"])
+    return levels
+
+
+def _tris_left(obj, table, prefixes):
+    """Triangles of `obj` outside the parts whose name starts with one of `prefixes` (the 'part' face attribute)."""
+    if not prefixes:
+        return tri_count(obj)
+    attr = obj.data.attributes["part"].data
+    return sum(len(p.vertices) - 2 for p in obj.data.polygons
+               if not table[attr[p.index].value - 1].startswith(tuple(prefixes)))
+
+
+def _part_sizes(obj):
+    """{part id: (surface area m2, tris)} from the 'part' face attribute."""
+    attr = obj.data.attributes["part"].data
+    out = {}
+    for p in obj.data.polygons:
+        pid = attr[p.index].value
+        a, t = out.get(pid, (0.0, 0))
+        out[pid] = (a + p.area, t + len(p.vertices) - 2)
+    return out
+
+
+def lod_by_parts(obj, name, targets, shade_angle=66.0):
+    """
+    LOD levels for a KIT of small closed parts (boxes of 8-12 tris: rack bars, skis, boards), where a collapse decimator can only
+    destroy whole parts at random (measured on the ski rack: it kept the frame and dropped every ski). Each level keeps the
+    parts with the largest surface area (what still covers pixels far away) and deletes the rest, smallest first, until the
+    level is at or under its target. No decimation: kept parts keep their exact shape and UVs. Returns the LOD objects.
+    """
+    sizes = _part_sizes(obj)
+    order = sorted(sizes, key=lambda pid: (sizes[pid][0], pid))        # smallest area first
+    total = sum(t for _a, t in sizes.values())
+    lods = []
+    for level, target in enumerate(targets, start=1):
+        kill, left = set(), total
+        for pid in order:
+            if left <= target:
+                break
+            kill.add(pid)
+            left -= sizes[pid][1]
+        lod = obj.copy()
+        lod.data = obj.data.copy()
+        lod.name = f"{name}_LOD{level}"
+        lod.data.name = lod.name
+        bpy.context.collection.objects.link(lod)
+        _keep_tagged_ids(lod, kill, keep=False)
+        bm = bmesh.new()
+        bm.from_mesh(lod.data)
+        loose = [v for v in bm.verts if not v.link_faces]
+        if loose:
+            bmesh.ops.delete(bm, geom=loose, context="VERTS")
+        bm.to_mesh(lod.data)
+        bm.free()
+        bpy.ops.object.select_all(action="DESELECT")
+        lod.select_set(True)
+        bpy.context.view_layer.objects.active = lod
+        if lod.data.has_custom_normals:
+            bpy.ops.mesh.customdata_custom_splitnormals_clear()
+        shade_by_angle(lod, shade_angle, weighted=False)
+        print(f"[lod] {lod.name}: kept {len(sizes) - len(kill)} of {len(sizes)} parts by area, {total} -> "
+              f"{tri_count(lod)} tris (target {target})")
+        lods.append(lod)
+    return lods
+
+
+def lod_chain_gate(tris):
+    """[LOD0, LOD1, ...] tris -> the gate ceilings it breaks (tools/lod-policy.json gate; the same rules as check-lod-cover.js)."""
+    g = load_lod_policy()["gate"]
+    t0 = tris[0]
+    bad = []
+    if len(tris) > 1 and tris[1] > g["lod1_ratio_max"] * t0:
+        bad.append(f"LOD1 {tris[1]} > {g['lod1_ratio_max']} x LOD0 {t0}")
+    if len(tris) > 2:
+        if tris[2] > g["lod2_ratio_max"] * t0:
+            bad.append(f"LOD2 {tris[2]} > {g['lod2_ratio_max']} x LOD0 {t0}")
+        if tris[2] > g["lod2_abs_max"]:
+            bad.append(f"LOD2 {tris[2]} > {g['lod2_abs_max']}")
+    bad += [f"LOD{k} {tris[k]} > LOD{k - 1} {tris[k - 1]}" for k in range(1, len(tris)) if tris[k] > tris[k - 1]]
+    return bad
+
+
+def finish_with_lods(obj, name, *, build=True, delete_prefixes=None, fixed=None, existing=0, ratios=None,
+                     tol=0.25, label=None, by_parts=False):
+    """
+    The shared last step of a generator before its FBX export: the LOD chain the policy table (tools/lod-policy.json) asks for,
+    decimated from the FINISHED `obj` through make_lod_chain (UVs stay on the finished atlas; prop-lod-and-lighting.md section 5).
+    Returns the LOD objects (LOD1, LOD2, ...): the caller exports them as `<name>_LOD<k>.fbx`, passes
+    `supplied_lods=tuple(range(1, len(lods) + 1))` to write_settings and removes them.
+
+    - The band of LOD0's triangle count sets the levels: none under 300 tris, LOD1 from 300, LOD1 + LOD2 from 400.
+    - Targets: LOD1 = build.lod1_ratio x LOD0, LOD2 = max(build.lod2_floor, build.lod2_ratio x LOD0); `ratios` = (r1, r2) overrides.
+      A level whose deleted parts already leave fewer tris than the target takes what is left (no decimation).
+    - `delete_prefixes`: one tuple of part-name prefixes per level, deleted before decimation (needs the 'part' layer of
+      tag_parts / store_part_table). None = decimate only. `fixed`: make_lod_chain's never-decimate parts (sheave wheels).
+    - `existing`: levels the generator already ships by hand (skier board LOD1): when they cover the band, nothing is built.
+    - `build=False` (a generator's --lods off, the shipped output byte for byte): nothing is built; the line says what the band
+      asks for, so a pending mesh stays visible in the build log.
+    - `by_parts`: a kit of small closed parts (lod_by_parts): keep the largest parts, delete the rest, no decimation.
+    - Raises when a built level breaks the gate ceilings (LOD1 > 0.50 x LOD0, LOD2 > 0.32 x LOD0 or > 500, a level above the one
+      before), so a chain that would fail LODCOVER never reaches an export.
+    """
+    pol = load_lod_policy()
+    t0 = tri_count(obj)
+    need = lod_policy_levels(t0)
+    tag = label or name
+    if not need or existing >= max(need):
+        print(f"[lod-policy] {tag}: LOD0 {t0} tris, band asks {'LOD' + '+LOD'.join(map(str, need)) if need else 'no chain'}"
+              + (f", {existing} hand level(s) ship" if existing else "") + " - nothing to build")
+        return []
+    if not build:
+        print(f"[lod-policy] {tag}: LOD0 {t0} tris, band asks LOD{'+LOD'.join(map(str, need))} - NOT built (--lods off)")
+        return []
+    b = pol["build"]
+    r1, r2 = ratios if ratios is not None else (b["lod1_ratio"], b["lod2_ratio"])
+    wanted = [int(round(r1 * t0)), max(int(b["lod2_floor"]), int(round(r2 * t0)))][:max(need)]
+    prefixes = list(delete_prefixes) if delete_prefixes is not None else [()] * len(wanted)
+    prefixes = (prefixes + [prefixes[-1] if prefixes else ()] * len(wanted))[:len(wanted)]
+    if PART_TABLE_PROP in obj.data and any(prefixes):
+        table = json.loads(obj.data[PART_TABLE_PROP])
+        targets = [min(t, _tris_left(obj, table, p)) for t, p in zip(wanted, prefixes)]
+    else:
+        if any(prefixes):
+            raise RuntimeError(f"{tag}: delete_prefixes need the 'part' layer (tag_parts / store_part_table)")
+        if PART_TABLE_PROP not in obj.data:
+            _tag_whole(obj)
+        targets = wanted
+    if by_parts:
+        if PART_TABLE_PROP not in obj.data:
+            raise RuntimeError(f"{tag}: by_parts needs the 'part' layer (tag_parts / store_part_table)")
+        lods = lod_by_parts(obj, name, targets)
+    else:
+        lods = make_lod_chain(obj, name, targets, [tuple(p) for p in prefixes], tol=tol, min_tris=int(b["lod2_floor"]),
+                              fixed=fixed)
+    tris = [t0] + [tri_count(lo) for lo in lods]
+    bad = lod_chain_gate(tris)
+    if bad:
+        for lo in lods:
+            bpy.data.objects.remove(lo, do_unlink=True)
+        raise RuntimeError(f"{tag}: LOD chain breaks the policy gate: {'; '.join(bad)} (tools/lod-policy.json)")
+    print(f"[lod-policy] {tag}: LOD0 {t0} tris -> " + " / ".join(f"LOD{k} {t}" for k, t in enumerate(tris) if k)
+          + f" ({', '.join(f'{100.0 * t / t0:.0f} %' for t in tris[1:])})")
+    return lods
+
+
+def _tag_whole(obj):
+    """Give an untagged mesh one 'part' (id 1, "body") so make_lod_chain can read its part table."""
+    me = obj.data
+    if "part" not in me.attributes:
+        me.attributes.new("part", "INT", "FACE")
+    me.attributes["part"].data.foreach_set("value", [1] * len(me.polygons))
+    store_part_table(obj, ["body"])
+
+
 SHARED_MAPS = ("BaseColor", "ControlMask", "MaskMap", "Normal")
 
 
 def write_settings(out_dir, name, supplied_lods=(), dedicated_texture_lods=(), *,
                    shared_from=None, shared_maps=SHARED_MAPS, surface=None,
-                   procedural_animation=False):
+                   procedural_animation=False, sharer_lods=False):
     """
     Write settings.json.
 
@@ -1219,13 +1401,18 @@ def write_settings(out_dir, name, supplied_lods=(), dedicated_texture_lods=(), *
     JSONImporter.cs:58). Settings.GetDefault already sets it true (Settings.cs:585), and AssetImportPipeline.ImportSettings
     starts from that default (1.6.0f1 AssetImportPipeline.cs:355, :403-406). So the key is explicit, not required. A
     settings.json with false turns it off.
+
+    `sharer_lods` (the LOD policy, default False = the raise above unchanged): a sharer that ships a chain. Each LOD key points at
+    the same cross-asset target as the LOD0 key (`<name>_LOD1_BaseColor.png` -> `<shared_from>_BaseColor.png`). The importer
+    resolves every sharedAssets target the same way (AssetImportPipeline.cs:502-509), so this is the LOD0 path; that a LOD key
+    resolves through it is unverified until the first import of such a sharer.
     """
     if surface is not None and (not isinstance(surface, dict) or not surface):
         raise ValueError(f"write_settings {name}: surface must be a non-empty dict, got {surface!r}")
     settings = {}
     shared = {}
     if shared_from is not None:
-        if supplied_lods:
+        if supplied_lods and not sharer_lods:
             raise ValueError(f"write_settings {name}: a shared_from sharer ships LOD0 only")
         prefix = str(shared_from).replace("\\", "/")
         if not prefix or prefix.endswith((".png", "/")):
@@ -1237,7 +1424,10 @@ def write_settings(out_dir, name, supplied_lods=(), dedicated_texture_lods=(), *
     for lod in supplied_lods:
         for m in ("BaseColor", "ControlMask", "MaskMap", "Normal"):
             key = f"{name}_LOD{lod}_{m}.png"
-            shared[key] = key if lod in dedicated else f"{name}_{m}.png"
+            if shared_from is not None:
+                shared[key] = shared[f"{name}_{m}.png"] if m in shared_maps else f"{name}_{m}.png"
+            else:
+                shared[key] = key if lod in dedicated else f"{name}_{m}.png"
         settings[f"LOD{lod}"] = {"mode": "Skip"}
 
     if shared:

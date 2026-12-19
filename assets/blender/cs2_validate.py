@@ -41,7 +41,9 @@ carrying the list), and only after every check has run, so one run reports every
 - lod1_ratio (0.5)
 - lod2_cap (500)
 - extent_m ((x, y, z) Blender meters, 2 % tolerance)
-- expected_lods (tuple)
+- expected_lods (tuple). Independent of it, the LOD policy (tools/lod-policy.json) asks for the chain the band
+  of LOD0 tris names: lod-policy ERROR when it is missing (WARN for a folder in the policy pending list).
+- lod_waiver (str): the reason an asset ships without the chain its band asks for (lod-policy INFO instead of ERROR).
 - expected_submeshes (tuple of suffixes)
 
 Command line (used by tools\\assets-check.ps1):
@@ -89,7 +91,7 @@ RAW_UNITS_PER_M = cs2_asset.CS2_UNIT_SCALE
 DEFAULT_SPEC = {
     "kind": None, "cutout": False, "min_texture": 512, "max_texture": 4096, "hero": False,
     "lod0_cap": None, "lod1_ratio": 0.5, "lod2_cap": 500, "extent_m": None,
-    "expected_lods": None, "expected_submeshes": None,
+    "expected_lods": None, "expected_submeshes": None, "lod_waiver": None,
 }
 _EMISSIVE_RE = re.compile(r"^Emissive(?:ID)?\d*$")
 
@@ -1216,6 +1218,28 @@ def validate_asset_folder_ex(asset_dir, name, spec=None):
                         rep.warn("budget-submesh", f"LOD{lvl} body {tris[lvl]} + sub-meshes {sub_t} = "
                                                    f"{tris[lvl] + sub_t} tris > cap {spec['lod2_cap']} "
                                                    f"(drop or merge the far glass, PIPELINE section 1 LODs)")
+            # LOD policy: the band of LOD0's tris (body + sub-meshes, as the game counts) asks for a chain
+            # (tools/lod-policy.json, cs2_asset.finish_with_lods). Applies whatever expected_lods says: an explicit (0,) does
+            # not opt a 600-tri prop out. A folder in the policy's pending list WARNs (the generator builds its chain behind an opt-in
+            # flag); spec "lod_waiver" = "<reason>" is the per-asset waiver (INFO).
+            t0_all = t0 + sum(cs2_asset.tri_count(v["obj"]) for k, v in imported.items() if k[0] == "sub" and k[1] == 0)
+            need = cs2_asset.lod_policy_levels(t0_all)
+            short = [lvl for lvl in need if lvl not in tris]
+            if short:
+                pend = (cs2_asset.load_lod_policy().get("pending") or {}).get("folders") or {}
+                msg = (f"LOD0 {t0_all} tris: the policy band asks for LOD{'+LOD'.join(map(str, need))}, "
+                       f"LOD{', LOD'.join(map(str, short))} missing (cs2_asset.finish_with_lods)")
+                if spec.get("lod_waiver"):
+                    rep.info("lod-policy", f"{msg}; waived: {spec['lod_waiver']}")
+                elif name in pend:
+                    rep.warn("lod-policy", f"{msg}; pending: {pend[name]}")
+                else:
+                    rep.error("lod-policy", msg)
+            elif need:
+                rep.info("lod-policy", f"LOD0 {t0_all} tris: chain LOD{'+LOD'.join(map(str, need))} present")
+            g = cs2_asset.load_lod_policy()["gate"]
+            if 2 in tris and tris[2] > g["lod2_ratio_max"] * t0:
+                rep.error("budget", f"LOD2 {tris[2]} tris > {g['lod2_ratio_max']} x LOD0 {t0} (tools/lod-policy.json)")
             main0 = imported.get(("lod", 0))
             for lvl in sorted(tris):
                 if lvl == 0 or main0 is None:

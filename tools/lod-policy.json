@@ -43,7 +43,7 @@
     "why": "LOD1 <= 0.50 x LOD0 (cs2_validate ERROR since DECISIONS 254). LOD2 <= 0.32 x LOD0 = the highest vanilla band median (shipped floodlights 0.31, Welcome sign 0.27). LOD2 <= 500 tris (vanilla buildings converge there). A LOD2 body + sub-meshes over 1.5 x 500 is a WARN (LOD-AUDIT section 5: windows)."
   },
   "pending": {
-    "about": "Live meshes that miss the chain the bands ask for, built in round lod1 (previews awaiting the owner's verdict, docs/research/field/2026-12-19/lod1/PREVIEWS.md). LODCOVER reports them as WARN, not FAIL. Remove a line when its chain is imported; the list only shrinks.",
+    "about": "meshes: live meshes (gamedata-mirror) that miss the chain the bands ask for; LODCOVER reports them as WARN, not FAIL. folders: generator output folders that cs2_validate reports as lod-policy WARN, not ERROR, while the generator's --lods flag is off. Both lists are the lod1 round (previews awaiting the owner's verdict, docs/research/field/2026-12-19/lod1/PREVIEWS.md). Remove a line when its chain is imported (meshes) or its generator builds the chain by default (folders); the lists only shrink.",
     "meshes": {
       "SkiSnowGunLanceC": "snow_props.py --lods v1 (lod1 previews, awaiting the owner's verdict + import)",
       "SkiSnowGunLanceTallB": "snow_props.py --lods v1 (lod1 previews, awaiting the owner's verdict + import)",
@@ -70,7 +70,25 @@
       "SkiDressSkiRackWallV2_Orange": "color variant of SkiDressSkiRackWallV2B: dress_kit.py --lods v1 + variant surgery (lod1 previews, awaiting the owner's verdict + import)",
       "SkiDressSkiRackWallV2_Yellow": "color variant of SkiDressSkiRackWallV2B: dress_kit.py --lods v1 + variant surgery (lod1 previews, awaiting the owner's verdict + import)"
     },
-    "folders": {}
+    "folders": {
+      "SkiSnowGunLanceB": "snow_props.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiSnowGunLanceC": "snow_props.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiSnowGunLanceTallB": "snow_props.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiSnowGunLanceTallC": "snow_props.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiHydrantBoxB": "snow_props.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiDressSkiRackB": "dress_kit.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiDressSkiRackV2B": "dress_kit.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiDressSkiRackV3B": "dress_kit.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiDressSkiRackWallB": "dress_kit.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiDressSkiRackWallV2B": "dress_kit.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiParkKickerLA": "park_features.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiParkKickerMA": "park_features.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiParkPipeA": "park_features.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiClosureRope30C": "trail_signs.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiSnowShed08PieceB": "snow_shed_net.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiSnowShed16PieceB": "snow_shed_net.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiSnowShed24PieceB": "snow_shed_net.py --lods off: the shipped output (lod1 previews await the owner's verdict)"
+    }
   },
   "reviewed": {
     "about": "Live meshes that miss the chain on purpose. LODCOVER reports them as OK with the reason.",
