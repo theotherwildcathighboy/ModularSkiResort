@@ -521,4 +521,5 @@ function main() {
 if (require.main === module)
     main();
 
-module.exports = { walk, ownTypes, classRanges, stripStrings, methodOf, classAliasMap, receiversOf, structRegex, tailRegex, RE_ALLOW, EXEMPT_METHOD };
+module.exports = { walk, ownTypes, classRanges, classesOf, stripStrings, methodOf, classAliasMap, receiversOf, structRegex, tailRegex, RE_ALLOW,
+    EXEMPT_METHOD };

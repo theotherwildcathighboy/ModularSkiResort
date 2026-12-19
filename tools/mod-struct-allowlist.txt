@@ -24,6 +24,8 @@ TramShuttleSystem.Carriages.cs EnrollCarriages 2 | carriage mover enrollment whe
 LodgeSupplySystem.cs Tick 4 | Updated tags and mail / crime adds on a lodge whose supply mode changed or whose consumers are missing (edits, old saves)
 LodgeSupplySystem.cs Remove 1 | the generic remove of a supply component, same events as Tick
 ParkFeatureSystem.cs Unstand 1 | a park feature's props deleted when the feature goes (edit)
+ParkFeatureSystem.cs Spawn 1 | a park feature's props made in one change with the live prop archetype when a feature stands (load, edit); kept in lists at once
+ParkFeatureSystem.cs FellTrees 1 | trees under a new park feature bulldozed when it stands (edit)
 ParkFeatureSystem.cs Lights 1 | EffectsUpdated on the halfpipe masts at a day / night switch (twice a game day)
 PlacedSignSystem.cs MakePlaceable 1 | the placeable data on a sign prefab, once per prefab per load
 PlacedSignSystem.cs StampPreviewColors 1 | a preview sign's color variation while the player places one (tool use)
@@ -38,11 +40,13 @@ SkiRulesStampSystem.cs StampNew 1 | a rules stamp on a new entity (edit)
 SkiRulesStampSystem.cs UnstampMerged 1 | a rules stamp removed from an unmerged building (edit)
 SkiRunNameSystem.cs OnUpdateBody 1 | a run's name component, once per new run (edit)
 SkiRunPropSystem.Placer.cs CreateProp 3 | run props (snow guns, poles) made when a run is placed or edited; the props are kept in lists at once
-SkiRunPropSystem.Placer.cs LoadSweep 1 | a run's prop settings added at the load sweep (old saves, once)
+SkiRunPropSystem.Placer.cs LoadSweep 2 | a run's prop settings added and orphan props deleted at the load sweep (old saves, once)
+SkiRunPropSystem.Placer.cs DeleteMembersWhere 1 | run props deleted when the player clears or redoes a run's props (edit)
+SkiRunPropSystem.Placer.cs DeleteBatch 1 | one batched owner-cascade delete of the props a run edit removed (edit)
 SkiRunPropSystem.Placer.cs NoteFreshRuns 1 | a new run's prop settings (edit)
 SkiRunPropSystem.Placer.cs SeedSpacing 1 | a run's prop spacing seeded (edit, old saves)
 SkiRunPropSystem.cs OnUpdateBody 4 | the SubObject buffer of a run area that gets props (edit)
-SkiRunReemitSystem.cs Reemit 5 | a run area re-emitted after an edit: the area entity and its parts are used at once
+SkiRunReemitSystem.cs Reemit 6 | a run area re-emitted after an edit: the area entity and its parts are used at once
 SkiSeasonDressSystem.cs AddRequirement 1 | object requirement buffer on a prefab, once per prefab per load
 SkiSeasonDressSystem.cs AddSelfRequirement 1 | object requirement buffer on a building prefab, once per prefab per load
 SnowShedSystem.cs DeletePortals 1 | the shed portal props deleted before a rebuild (edit, load)
@@ -52,8 +56,8 @@ TrailSignSystem.Junctions.cs CheckLamps 1 | a junction lamp deleted when its boa
 
 # Skiers in custody (SkiCarrierSystem, SkiRiderSystem, SkiRiderGearSystem): the entity is used at once (seated, released, posed in the
 # same update), so these stay direct (r243, r244). All recurring while skiers ride; a batched per-frame pass is the candidate.
-SkiCarrierSystem.cs CreateCarrier 7 | recurring: a carrier made in one change with the carrier archetype (r244); six more only on the fallback path
-SkiCarrierSystem.cs CreateGearOf 4 | recurring: gear made in one change with the live gear archetype; three more only on the fallback path
+SkiCarrierSystem.cs CreateCarrier 10 | recurring: a carrier made in one change with the carrier archetype; six more only on the fallback path, three Set calls that add nothing (the archetype has PrefabRef, Transform, InterpolatedTransform)
+SkiCarrierSystem.cs CreateGearOf 8 | recurring: gear made in one change with the live gear archetype; three more only on the fallback path, four Set calls that add nothing (the archetype has them)
 SkiCarrierSystem.cs OnCarrierGone 2 | recurring: the gear of a finished carrier deleted (custody end)
 SkiCarrierSystem.cs OnTopHandoff 1 | recurring: an empty carrier deleted at a lift top handoff (custody)
 SkiCarrierSystem.cs RetireCarriers 3 | recurring: carriers retired at a custody end, the seat is freed this update
@@ -66,9 +70,9 @@ SkiCarrierSystem.BootWalk.cs WalkEvents 3 | recurring: a walker's body hidden an
 SkiCarrierSystem.Glide.cs SetHidden 3 | recurring: a gliding body hidden or shown (custody); the render reads it this frame
 SkiCarrierSystem.Graph.cs StartTransfer 1 | recurring: an empty carrier deleted when a transfer seated nobody (custody)
 SkiCarrierSystem.Patrol.cs StartPatrol 1 | recurring: an empty patrol carrier deleted when nobody was seated (custody)
-SkiRiderGearSystem.cs CreateGearOf 4 | recurring: rider gear made in one change with the live gear archetype; three more only on the fallback path
+SkiRiderGearSystem.cs CreateGearOf 8 | recurring: rider gear made in one change with the live gear archetype; three more only on the fallback path, four Set calls that add nothing (the archetype has them)
 SkiRiderGearSystem.cs DeleteGear 1 | recurring: rider gear deleted at a custody end
-SkiRiderSystem.cs AnchorAt 7 | recurring: a rider anchor made and tagged; the custody core seats the rider on it in the same update
+SkiRiderSystem.cs AnchorAt 10 | recurring: a rider anchor made and tagged; the custody core seats the rider on it in the same update
 SkiRiderSystem.cs Board 3 | recurring: a boarding rider's grounded and lane components swapped (custody core, read at once)
 SkiRiderSystem.cs EnsureTagged 2 | recurring: a lift vehicle's custody marker added once per vehicle (custody core)
 SkiRiderSystem.cs ReleaseWrites 9 | recurring: a release restores the citizen's components (custody core, gate CUSTODYRESET)
@@ -82,3 +86,11 @@ SkiRiderSystem.Group.cs CutFromGroups 1 | recurring: one batched group-member cu
 SkiRiderSystem.Group.cs DissolveGroup 1 | recurring: a group dissolved at a release (custody)
 SkiRiderSystem.Outfits.cs DressBody 1 | recurring: BatchesUpdated on a body whose outfit changed (custody)
 SkiPatrolSweepSystem.cs SendOut 1 | a patrol citizen's travel purpose removed at a sweep start (twice a game day)
+
+# Structural helpers (followed one level since the review of r244: PrefabLookup.SpawnLiveProp, RunAreaEmit deletes, SubObjectRebuild.Ask on the EntityManager)
+SkiGroomerSystem.cs Spawn 1 | a groomer prop made in one change with the live prop archetype when a cat track gets one (load, edit); kept at once
+SnowShedSystem.cs Spawn 1 | a shed portal made in one change with the live prop archetype at a shed rebuild (load, edit); kept in a list at once
+SkiGladeCleanupSystem.cs Cascade 1 | one batched owner-cascade delete of the orphaned glade areas after a glade edit
+SkiRunGateCascadeSystem.cs Cascade 1 | one batched owner-cascade delete of the runs of a deleted sign (edit)
+SkiSyncSystem.cs Apply 1 | a patrol building's sub-object rebuild event, one per sync step (old saves, rare)
+SubObjectRetrofitSystem.cs Pass 1 | a sub-object rebuild event per building that misses rows (load retrofit, once per building)
