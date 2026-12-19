@@ -42,9 +42,11 @@ namespace SkiResortMod.Systems
             return a.Valid ? new GearPrefab { Prefab = e, Archetype = a, Live = LiveGearArchetype(em, a) } : default;
         }
 
-        /// <summary>The prefab archetype minus Static, plus Stopped and LivePath (SkiCarrierRules.SwapTypes); default on any failure.</summary>
+        /// <summary>The prefab archetype minus Static, plus Stopped, InterpolatedTransform and LivePath (SkiCarrierRules.SwapTypes); default on
+        /// any failure. CreateGearOf sets InterpolatedTransform right after the create: in the archetype, that set is no second structural
+        /// change (a gear prop's prefab archetype has none).</summary>
         private static EntityArchetype LiveGearArchetype(EntityManager em, EntityArchetype prefab) =>
-            SwappedArchetype(em, prefab, new[] { ComponentType.ReadWrite<Stopped>() });
+            SwappedArchetype(em, prefab, new[] { ComponentType.ReadWrite<Stopped>(), ComponentType.ReadWrite<InterpolatedTransform>() });
 
         /// <summary>The never-saved prop archetype of a prefab archetype (the TrailSignSystem.SignArchetypeOf idiom): minus Static, plus
         /// Stopped (the culling query takes Moving or Stopped), InterpolatedTransform (the render copy) and LivePath (the saver's skip).

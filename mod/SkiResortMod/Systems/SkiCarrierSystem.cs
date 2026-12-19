@@ -1619,8 +1619,8 @@ namespace SkiResortMod.Systems
         private EntityArchetype m_CarrierArchetype;   // CarrierArchetype (default: CreateCarrier takes seven structural changes)
         private bool m_CarrierArchetypeTried;          // made once per load (CreateArchetype waits for the jobs in flight like a change)
 
-        /// <summary>The carrier archetype: the prefab's minus Static and Owner, plus Stopped, Unspawned, AmusementRideCart and
-        /// SkiCustodyVehicle, so CreateCarrier makes a carrier in one structural change instead of seven (every one of them waited for the
+        /// <summary>The carrier archetype: the prefab's minus Static and Owner, plus Stopped, Unspawned, AmusementRideCart, SkiCustodyVehicle
+        /// and InterpolatedTransform (CreateCarrier sets it: in the archetype that set is no extra change), so CreateCarrier makes a carrier in one structural change instead of seven (every one of them waited for the
         /// jobs scheduled since the last). Made at the first carrier of a load; default on any failure (the old path then runs).</summary>
         private EntityArchetype CarrierArchetype(EntityManager em)
         {
@@ -1643,7 +1643,7 @@ namespace SkiResortMod.Systems
                             list.Add(t);   // ownerless: no Owner component at all
                     List<ComponentType> swapped = SkiCarrierRules.SwapTypes(list, t => t.TypeIndex, ComponentType.ReadWrite<Static>(), // SAVED-OK: a carrier holds its rider, vanilla saves both (NEVERSAVED)
                         new[] { ComponentType.ReadWrite<Stopped>(), ComponentType.ReadWrite<Unspawned>(), ComponentType.ReadWrite<AmusementRideCart>(),
-                            ComponentType.ReadWrite<SkiCustodyVehicle>() });
+                            ComponentType.ReadWrite<SkiCustodyVehicle>(), ComponentType.ReadWrite<InterpolatedTransform>() });
                     using (var native = new NativeArray<ComponentType>(swapped.ToArray(), Allocator.Temp))
                         m_CarrierArchetype = (EntityArchetype)create.Invoke(em, new object[] { native });
                 }
