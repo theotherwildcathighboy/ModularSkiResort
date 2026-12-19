@@ -23,7 +23,8 @@
 //    SurfaceLayerData, before any culling. SurfaceLayerData is vanilla's own serialized component: no SaveLayouts entry, no new data.
 //    A save written with this build loads the same; a save loaded without the mod drops the runs with their prefabs anyway.
 // The vanilla area tool still shows its Above / Below toggle for our runs; the layer is forced to Above either way.
-// Log discipline: "RunLayer [priority]" once per load (or a WARN when the batch did not take the value), "RunLayer [migrate]" once per
+// Log discipline: "RunLayer [priority]" once per load (or a WARN when the batch still did not take the value after VerifyTries updates: a
+// batch the game is still building reads wrong for a few frames, as at the main menu), "RunLayer [migrate]" once per
 // load, "RunLayer [set]" first SetLogMax per load plus the per-load count in Describe(). An exception disables the system until the next
 // load with one "!!!" line.
 // Mod.cs: UpdateBefore<SkiRunLayerSystem, AreaBatchSystem>(PreCulling); UpdateAfter<SkiRunLayerMigrationSystem,
@@ -106,6 +107,8 @@ namespace SkiResortMod.Systems
         private bool m_Verified;
         private bool m_Disabled;
         private int m_SetLogs;
+        private int m_VerifyTries;
+        private const int VerifyTries = 120;   // updates (frames) a wrong read is checked again before the WARN
 
         /// <summary>Areas set to Above by the per-frame path since the load (bridge / tests).</summary>
         internal int SetThisLoad { get; private set; }
@@ -132,6 +135,7 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Disabled = false;
             m_Verified = false;
+            m_VerifyTries = 0;
             m_SetLogs = 0;
             SetThisLoad = 0;
         }
@@ -252,11 +256,15 @@ namespace SkiResortMod.Systems
                 sb.Append(sb.Length > 0 ? ", " : "").Append($"{SkiRunLayerRules.Order[i].Name} {priority}" +
                                                             (separate ? "" : " (NO Above batch)"));
             }
+            // A wrong read right after the write is often a batch the game is still building (the main menu, r239 G0: NaturalA "NO Above
+            // batch", right 0.5 s later). Check again for VerifyTries updates; WARN only when it stays wrong.
+            if (bad && ++m_VerifyTries < VerifyTries)
+                return;
             m_Verified = true;
             PriorityState = (bad ? "WRONG: " : "ok: ") + sb;
             if (bad)
-                Mod.Log.Warn($"RunLayer [priority]: the Above batches did not take the run order ({sb}); runs keep the game's clamped " +
-                             "order this session (the batches were built before the write)");
+                Mod.Log.Warn($"RunLayer [priority]: the Above batches did not take the run order after {m_VerifyTries} check(s) ({sb}); runs " +
+                             "keep the game's clamped order this session (the batches were built before the write)");
             else
                 Mod.Log.Info($"RunLayer [priority]: Above batches {sb} (cat track over night over snowmaking over groomed, all over " +
                              "vanilla surfaces)");
