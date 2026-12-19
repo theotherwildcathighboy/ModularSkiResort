@@ -1,5 +1,5 @@
 // The tests cover the pure arithmetic of LiftMoverMath.cs (far-loop pace, bounds cadence, cost percentiles). They also cover
-// LiftLaneScope (the owners of the scoped lane harvest, and CompareHarvests). Where-tags `loop-pace/...`, MP-1..MP-10.
+// LiftLaneScope (the owners of the scoped lane harvest, and CompareHarvests). Where-tags `loop-pace/...`, MP-1..MP-11.
 // The tests pin these facts:
 // - LoopPosition equals the mover's managed expression and the Burst job's expression, bit for bit.
 // - StrideFor never lets k x v x dt exceed the allowed step (unless k is the cap).
@@ -34,6 +34,7 @@ namespace LiftBatch
             Mp8Percentiles();
             Mp9Owners();
             Mp10Harvest();
+            Mp11Piggyback();
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, where, msg);
@@ -452,6 +453,82 @@ namespace LiftBatch
             scoped = Scoped(census, l => l.Hv && liftOwners.Contains(l.Owner));
             LiftLaneScope.CompareHarvests(full, scoped, missed, extra);
             Check(extra.Count == 1 && !byId[extra[0]].Live, W, $"drifted filter: extra {extra.Count} (want the 1 dead lane)");
+        }
+        // ── MP-11 ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+        /// <summary>The piggyback rule. Twelve near loops at three speeds with different seeds, 6000 passes at 60 fps. With the rule,
+        /// fewer passes carry a tag (one structural change each), no loop is ever staler than without it (2 m + one pass), and a loop that
+        /// rides along has traveled at least half its refresh distance.</summary>
+        private static void Mp11Piggyback()
+        {
+            const string W = "loop-pace/MP-11";
+            const double dt = 1.0 / 60.0;
+            const int loops = 12;
+            int Simulate(bool piggy, out int stale, out int shortGap)
+            {
+                var paces = new LiftMoverMath.LoopPace[loops];
+                var last = new double[loops];
+                var speeds = new double[loops];
+                for (int l = 0; l < loops; l++)
+                {
+                    speeds[l] = s_Speeds[l % s_Speeds.Length];
+                    double seed = -0.07 * l;   // different phases: the loops would tag on different passes
+                    paces[l] = LiftMoverMath.Seed(0, 8, seed);
+                    last[l] = seed;
+                }
+                stale = shortGap = 0;
+                int tagPasses = 0;
+                double t = 0.0;
+                var written = new List<int>(loops);
+                for (int pass = 1; pass <= 6000; pass++)
+                {
+                    t += dt;
+                    bool any = false;
+                    written.Clear();
+                    for (int l = 0; l < loops; l++)
+                    {
+                        LiftMoverMath.Decide(ref paces[l], 1, t, speeds[l], out bool write, out bool tag);
+                        if (tag)
+                        {
+                            any = true;
+                            last[l] = t;
+                        }
+                        else if (write)
+                            written.Add(l);
+                    }
+                    if (any && piggy)
+                    {
+                        foreach (int l in written)
+                        {
+                            double travel = (t - last[l]) * speeds[l];
+                            if (LiftMoverMath.Piggyback(ref paces[l], t, speeds[l]))
+                            {
+                                if (travel < LiftMoverMath.BoundsRefreshMeters * LiftMoverMath.PiggybackFraction - 1e-9)
+                                    shortGap++;
+                                last[l] = t;
+                            }
+                        }
+                    }
+                    if (any)
+                        tagPasses++;
+                    for (int l = 0; l < loops; l++)
+                    {
+                        if ((t - last[l]) * speeds[l] >= LiftMoverMath.BoundsRefreshMeters + speeds[l] * dt + 1e-9)
+                            stale++;
+                    }
+                }
+                return tagPasses;
+            }
+            int plain = Simulate(false, out int stalePlain, out _);
+            int shared = Simulate(true, out int staleShared, out int shortGap);
+            Check(stalePlain == 0 && staleShared == 0, W, $"stale bounds: {stalePlain} without, {staleShared} with the rule");
+            Check(shortGap == 0, W, $"{shortGap} ride-along tag(s) under half the refresh distance");
+            Check(shared < plain, W, $"tag passes: {shared} with the rule, {plain} without (want fewer)");
+            var p = LiftMoverMath.Seed(0, 8, 0.0);
+            p.Stride = 1;
+            Check(!LiftMoverMath.Piggyback(ref p, 0.1, 0.0), W, "a held loop (speed 0) never rides along");
+            Check(!LiftMoverMath.Piggyback(ref p, 0.3, 2.5) && LiftMoverMath.Piggyback(ref p, 0.4, 2.5) && p.LastBoundsTimeS == 0.4, W,
+                  "2.5 m/s: 0.75 m at 0.3 s stays, 1.0 m at 0.4 s rides along and moves the clock");
+            Console.WriteLine($"INFO  {W}: {loops} loops, 6000 passes: {plain} tag passes without the rule, {shared} with it");
         }
     }
 }

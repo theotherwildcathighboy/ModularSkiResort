@@ -224,3 +224,15 @@ in this section refer to the 1.6.2f1 decompile.
     show about +0.02 us, +0.04 ms per 2,000 carriers on one JIT thread.
   - The B-5 budget line is load-noisy. It failed on the base commit too (0.70 / 0.71 ms in 2 of 3 rounds). It read 0.46 to 0.58 ms when
     the machine was quieter.
+
+## Bounds tags share their pass (r239)
+
+A bounds tag pass is one `EntityManager.AddComponent<Updated>` in Modification4B. This is a structural change. It completes every job
+that still runs. This includes the simulation jobs of the last LateUpdate (up to 50 ms on a huge 4-core city, perf-r238).
+We do not move the tags past Modification. SubObjectSystem (M2B) and AlignSystem (M4) must see the Updated chairs in the same frame.
+Also, an EndFrameBarrier buffer across Cleanup can add a component to a destroyed chair.
+Instead, the loops share the tag passes. When one loop tags in a pass, other loops can ride along (`LiftMoverMath.Piggyback`, step 2b
+of `RunMovePass`). A loop rides along when the pass wrote it and it has traveled half of its own refresh distance
+(`LiftMoverMath.PiggybackFraction`). Its bounds refresh earlier, never later.
+LiftBatch MP-11 pins the rule: fewer tag passes, no stale bounds, no ride-along under half the distance.
+The dev tab and the `[cost] chair mover` line count the ride-along tags.

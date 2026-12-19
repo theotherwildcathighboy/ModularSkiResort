@@ -123,6 +123,24 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The fraction of a loop's own refresh travel (BoundsRefreshMeters x stride) at which it rides along on another loop's tag pass.</summary>
+        public const double PiggybackFraction = 0.5;
+
+        /// <summary>Engine notes item 2b: a bounds tag is a structural change, and a structural change in Modification4B waits for every
+        /// simulation job still running from the last sim step (up to 50 ms on a 4-core huge city). When one loop tags this pass, a loop that was
+        /// written this pass but not tagged rides along once it has traveled PiggybackFraction of its own refresh distance. Its bounds are
+        /// then refreshed earlier, never later, and many loops share one structural change instead of one each. True = tag it now (its
+        /// LastBoundsTimeS moves to <paramref name="timeS"/>).</summary>
+        public static bool Piggyback(ref LoopPace pace, double timeS, double speedMps)
+        {
+            int stride = pace.Stride < 1 ? 1 : pace.Stride;
+            double travel = Math.Abs(timeS - pace.LastBoundsTimeS) * speedMps;
+            if (!(speedMps > 0.0) || travel < BoundsRefreshMeters * stride * PiggybackFraction)
+                return false;
+            pace.LastBoundsTimeS = timeS;
+            return true;
+        }
+
         /// <summary>Engine notes item 3: nearest-rank percentile (p in [0, 1]) of the first <paramref name="count"/> values, on a sorted
         /// copy in <paramref name="scratch"/>. The copy is sorted once per call, and callers ask for p50 / p95 / max together through
         /// Percentiles. 0 for an empty sample.</summary>

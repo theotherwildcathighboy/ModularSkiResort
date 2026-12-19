@@ -271,6 +271,10 @@ namespace SkiResortMod.Systems
             GripsOnCreate();   // the wind map (ChairPinSystem.Grips.cs)
         }
 
+        // The running loops written this pass without their own tag (2b), and the loops that rode along since the load (dev tab).
+        private readonly List<int> m_RideAlong = new List<int>(16);
+        private int m_RideAlongTags;
+
         /// <summary>Completes the mover job if one is in flight and takes its counts. Never throws.</summary>
         private void MoverCompleteJob()
         {
@@ -318,6 +322,7 @@ namespace SkiResortMod.Systems
             m_CostCount = m_CostNext = 0;
             m_TagTotal = 0;
             m_TagPasses = 0;
+            m_RideAlongTags = 0;
             m_TagWindowStart = -1f;
             m_WrittenTotal = 0;
             m_SampledPasses = 0;
@@ -438,6 +443,7 @@ namespace SkiResortMod.Systems
             }
 
             var tagChairs = new NativeList<Entity>(64, Allocator.Temp);
+            m_RideAlong.Clear();
             try
             {
                 for (int l = 0; l < m_LoopCache.m_Loops.Count; l++)
@@ -580,6 +586,8 @@ namespace SkiResortMod.Systems
                     else
                     {
                         LiftMoverMath.Decide(ref loop.m_Pace, stride, timeS, loop.m_SpeedMps, out write, out tag);
+                        if (write && !tag)
+                            m_RideAlong.Add(l);   // may ride along on another loop's tag pass (2b below)
                     }
                     if (stride > 1) far++;
                     else near++;
@@ -651,6 +659,31 @@ namespace SkiResortMod.Systems
                     }
                     if (l < m_JobLoops.Length)
                         m_JobLoops[l] = jl;
+                }
+
+                // 2b. a tag pass is a structural change: it waits for every simulation job still running (up to 50 ms on a 4-core huge
+                // city). When one loop tags, the loops written this pass that are half way to their own tag ride along (LiftMoverMath.Piggyback),
+                // so the loops of a resort share their structural changes. Their bounds refresh earlier, never later.
+                if (tagChairs.Length > 0)
+                {
+                    for (int r = 0; r < m_RideAlong.Count; r++)
+                    {
+                        LiftLoopCache.Loop loop = m_LoopCache.m_Loops[m_RideAlong[r]];
+                        if (!LiftMoverMath.Piggyback(ref loop.m_Pace, timeS, loop.m_SpeedMps))
+                            continue;
+                        long c0 = Stopwatch.GetTimestamp();
+                        int before = tagChairs.Length;
+                        CollectChairsToTag(loop, tagChairs);
+                        if (loop.m_GripCount > 0)
+                        {
+                            int beforeGrips = tagChairs.Length;
+                            CollectGripsToTag(loop, tagChairs);
+                            gripTags += tagChairs.Length - beforeGrips;
+                        }
+                        tags += tagChairs.Length - before;
+                        m_RideAlongTags++;
+                        boundsTicks += Stopwatch.GetTimestamp() - c0;
+                    }
                 }
 
                 // 3. the bounds tags: ONE structural change, BEFORE the job (EngineNotes/ChairPinSystem.Mover.md, "Threading").
@@ -833,7 +866,8 @@ namespace SkiResortMod.Systems
             return string.Format(CultureInfo.InvariantCulture,
                 "{0} [cost] chair mover ({1}; {2}{3}): main thread p50 {4:F3} / p95 {5:F3} / max {6:F3} ms per pass (mean {7:F3}, " +
                 "{8} sample(s)) over {9} chair(s) in {10} loop(s); last pass {11} near / {12} far loop(s), {13:F0} chair(s) written " +
-                "per pass on average; bounds refresh: {14} tag pass(es), mean {15:F3} ms each (collect + one batched AddComponent), " +
+                "per pass on average; bounds refresh: {14} tag pass(es), mean {15:F3} ms each (collect + one batched AddComponent; " +
+                m_RideAlongTags.ToString(CultureInfo.InvariantCulture) + " loop tag(s) rode along on another loop's pass since the load), " +
                 "{16} Updated tag(s) in {17:F1} s = {18:F0} per second; far-loop pace {19}; grips (the carrier grip round, counted " +
                 "apart): {20} paired, {21:F0} written per pass on average, {22} of the Updated tags; animated {23}; held loops " +
                 "swinging (stopped lift sway, counted in the written chairs): last pass {24} ({25} far), {26:F0} chair(s) written per pass " +

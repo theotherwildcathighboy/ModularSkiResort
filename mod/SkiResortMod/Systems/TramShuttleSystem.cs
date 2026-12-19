@@ -601,7 +601,7 @@ namespace SkiResortMod.Systems
                 m_LastTimeS = timeS;
 
                 // 6-7. Move / hold / park, bounds refresh. Timed alone: the rebuild has its own figure in [rebuild],
-                // and the power poll's ReadLiftPower is a sync point on the electricity jobs, not mover work.
+                // and the power poll (ReadLiftPower: the census power prefetch) is not mover work.
                 long moveStart = Stopwatch.GetTimestamp();
                 MovePass(timeS);
                 TrailStateLogs();

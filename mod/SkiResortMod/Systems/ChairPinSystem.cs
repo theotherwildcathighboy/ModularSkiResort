@@ -1013,8 +1013,8 @@ namespace SkiResortMod.Systems
             double timeS = TimeS();
 
             // The power hold per station pair, polled every HoldPollFrames render frames and at each rebuild. A census read, not a pure
-            // one: ReadLiftPower updates the flicker-guard state, may write a Lift [power] line and completes the electricity dispatch job
-            // (a sync point). A transition re-bases or freezes the loop's offsets.
+            // one: ReadLiftPower updates the flicker-guard state, may write a Lift [power] line; it reads the census power prefetch (LiftPowerReadBurst),
+            // a sync point only for a station the prefetch has not read yet. A transition re-bases or freezes the loop's offsets.
             bool holdChanged = PollHolds(timeS, rebuilt);
 
             // A hold change is never skipped (it can only happen while paused through a rebuild, which passes anyway).

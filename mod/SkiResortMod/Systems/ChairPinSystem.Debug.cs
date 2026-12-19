@@ -13,6 +13,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using Colossal.Entities; // EntityManager.TryGetComponent extension
 using Game.Common;
@@ -111,6 +112,7 @@ namespace SkiResortMod.Systems
                 float seconds = m_TagWindowStart >= 0f ? UnityEngine.Time.realtimeSinceStartup - m_TagWindowStart : 0f;
                 return seconds > 0f ? $"{m_TagTotal / seconds:F0} ({m_TagTotal} in {seconds:F1} s)" : "-";
             }));
+            scale.children.Add(Val("Loop tags that rode along on another loop's pass (since the load)", () => m_RideAlongTags.ToString(CultureInfo.InvariantCulture)));
             scale.children.Add(Val("Lane harvest: mode / owners / SubLane entries (full scan: city utility lanes) / ms", () =>
                 $"{m_DiagHarvestMode} / {m_DiagHarvestOwners} / {m_DiagHarvestVisited} / {m_DiagHarvestMs:F3}"));
             scale.children.Add(Val("Rebuild stations + carriers: mode / last rebuild ms", () => $"{m_DiagScopeMode} / {m_DiagLastRebuildMs:F2}"));
