@@ -57,8 +57,8 @@ COLOR (ControlMask R = slot 1 structural dark paint, G = slot 2 safety orange: P
     Blue, Green, Red, the hub tokens). Snow, dye, plastic, bare steel, timber: painted, never tinted.
 
 LODs: the LOD policy (tools/lod-policy.json, cs2_asset.finish_with_lods) asks a chain of the kickers L / M (484 / 404 tris) and
-the pipe (1,852); --lods v1 builds it, decimated from the finished mesh (the snow UVs are per-face world maps; the lod1 previews show how the collapse treats the
-corduroy and the dye lines). Off (default) = the shipped single-LOD output byte for byte.
+the pipe (1,852); --lods v1 builds it, decimated from the finished mesh (PIPE_LOD_RATIOS for the pipe).
+Off (default) = the shipped single-LOD output byte for byte.
 Deterministic: explicit vertices, fixed UV layouts, numpy maps from fixed seeds. No top-level side effects.
 """
 
@@ -164,6 +164,26 @@ PIPE = dict(L=120.0, half_flat=3.0, R=6.4, vert=0.3, dye=0.35, deck=1.5, bevel=(
             arc_segs=6, apron_in=1.0, toe_apron=1.0, row=5.0, end_row=3.0, end_round=0.55, cap=2000)
 PIPE_TAPER = ((0.0, 0.05), (6.0, 0.45), (12.0, 0.90), (15.0, 1.0), (105.0, 1.0), (108.0, 0.90), (114.0, 0.45),
               (120.0, 0.05))
+# --lods v1: the pipe's LOD2 stops at 26 % of LOD0, under the 500 cap. A rebuild with fewer rows does not work: one face
+# cannot span more than one UV period (5.12 m along, 4.48 m across). LOD2 drops the dye lines (undye).
+PIPE_LOD_RATIOS = (0.45, 0.26)
+
+
+def undye(lod):
+    """The pipe's LOD2 without its dye lines: each UV corner in the pipe_dye strip moves to one snow texel. At 20-26 % the
+    collapse merges dye, lip and end-cap vertices where the end taper squeezes the lip to a few cm; a triangle that then spans
+    the dye strip and the snow drew a blue streak. The 0.35 m line is 0.1 px at the LOD2 switch (1,192 m)."""
+    A = SHEETS["snow"]["A"]
+    x0, y0, w, h = region("snow", "pipe_dye")
+    sx, sy, sw, sh = region("snow", "snow")
+    to = ((sx + sw / 2.0) / A, (sy + sh / 2.0) / A)
+    moved = 0
+    for d in lod.data.uv_layers[0].data:
+        u, v = d.uv[0] * A, d.uv[1] * A
+        if x0 - 1.0 <= u <= x0 + w + 1.0 and y0 - 1.0 <= v <= y0 + h + 1.0:
+            d.uv = to
+            moved += 1
+    print(f"[park_features] {lod.name}: {moved} dye UV corners moved to snow")
 PIPE_GRADE = (25, 40)               # design 2.2: the pipe's spine grade range (%)
 
 GATE = dict(px=1.07, r=0.13, sink=0.75, beam_z=3.10, beam_r=0.12, over=0.25, plate_a=0.475, plate_b=0.33,
@@ -1531,7 +1551,10 @@ def export_one(prefab, out_root, views_dir=None, args=None):
             os.remove(pth)
     obj, info = build_asset(prefab)
     held = contracts(prefab, obj, info)
-    lods = cs2_asset.finish_with_lods(obj, name, build=LODS_V1, label=f"[park_features] {name}")
+    lods = cs2_asset.finish_with_lods(obj, name, build=LODS_V1, label=f"[park_features] {name}",
+                                      ratios=PIPE_LOD_RATIOS if ASSETS[prefab]["kind"] == "pipe" else None)
+    if ASSETS[prefab]["kind"] == "pipe" and len(lods) > 1:
+        undye(lods[1])
     sup = tuple(range(1, len(lods) + 1))
     sheet = sheet_of(prefab)
     if sheet is None and prefab == GATE_OWNER:
