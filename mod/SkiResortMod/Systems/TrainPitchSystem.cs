@@ -100,6 +100,7 @@ namespace SkiResortMod.Systems
         }
 
         private PrefabSystem m_PrefabSystem;
+        private ModificationBarrier4B m_Barrier;   // r244 B: a tower's first TrainPitch + TrainBonePose (Pass)
         private EntityQuery m_UpdatedEdges;
         private bool m_Armed, m_Disabled;
         private readonly CensusTrigger m_Trigger = new CensusTrigger();
@@ -133,6 +134,7 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
+            m_Barrier = World.GetOrCreateSystemManaged<ModificationBarrier4B>();
             m_Census = World.GetOrCreateSystemManaged<LiftCensusSystem>();
             m_UpdatedEdges = GetEntityQuery(new EntityQueryDesc
             {
@@ -259,14 +261,24 @@ namespace SkiResortMod.Systems
                 maxWorldDeg = st.MaxWorldDeg;
 
             int added = 0;
+            // r244 B: a tower's first pose (TrainPitch is never saved: every rigged tower of the city at the load's first pass) is a
+            // ModificationBarrier4B command, played back at the end of this Modification4B. Readers: TrainBoneSystem (Rendering, after the
+            // playback), TowerNumberTileSystem (its head read waits SettleFrames after OnHeadsChanged), this system's next pass.
+            EntityCommandBuffer commands = default;
+            bool haveCommands = false;
             for (int i = 0; i < m_Pending.Count; i++)
             {
                 Pending p = m_Pending[i];
                 DynamicBuffer<TrainBonePose> poses;
                 if (p.Add)
                 {
-                    EntityManager.AddComponentData(p.Tower, p.Pitch);
-                    poses = EntityManager.AddBuffer<TrainBonePose>(p.Tower);
+                    if (!haveCommands)
+                    {
+                        commands = m_Barrier.CreateCommandBuffer();
+                        haveCommands = true;
+                    }
+                    commands.AddComponent(p.Tower, p.Pitch);
+                    poses = commands.AddBuffer<TrainBonePose>(p.Tower);
                     added++;
                 }
                 else

@@ -686,11 +686,13 @@ namespace SkiResortMod.Systems
                     }
                 }
 
-                // 3. the bounds tags: ONE structural change, BEFORE the job (EngineNotes/ChairPinSystem.Mover.md, "Threading").
+                // 3. the bounds tags: one ModificationBarrier4B command, played back at the end of this Modification4B (r244 B: the direct
+                // structural change waited here for every job in flight, the 24-31 ms ChairPin spikes of r243; EngineNotes/ChairPinSystem.Mover.md,
+                // "Threading"). The command copies the array.
                 if (tagChairs.Length > 0)
                 {
                     long b0 = Stopwatch.GetTimestamp();
-                    EntityManager.AddComponent<Updated>(tagChairs.AsArray());
+                    TagBuffer().AddComponent<Updated>(tagChairs.AsArray());
                     boundsTicks += Stopwatch.GetTimestamp() - b0;
                 }
             }

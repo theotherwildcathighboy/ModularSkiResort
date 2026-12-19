@@ -304,10 +304,33 @@ namespace SkiResortMod.Systems
             return m_WatchdogCountdown <= 0;
         }
 
+        // r244 B: the bounds tags (Updated) and the mover enrollments (InterpolatedTransform) go through ModificationBarrier4B. It plays back
+        // at the end of this Modification4B (SystemOrder.cs:83, :91): the same frame, before Modification5's UpdateCollect / SearchSystem and
+        // PreCulling, the tags' readers. The 4B systems between this one and the barrier do not read chairs: vanilla SecondaryObjectSystem and
+        // SecondaryLaneSystem need SubObject / SubLane (chairs have neither), and our TramShuttle / PlacedSign / TowerNumberTile queries keep
+        // their own prefabs. The mover job writes Transform only; a managed write that finds no InterpolatedTransform yet skips it, and the
+        // render copy (ObjectInterpolateSystem) refreshes it from Transform the same frame. The barrier's playback still waits for the jobs
+        // in flight then; this system no longer stalls on them in the middle of its pass.
+        private ModificationBarrier4B m_TagBarrier;
+        private EntityCommandBuffer m_TagBuffer;
+        private bool m_TagBufferMade;   // reset at the top of every update: a buffer lives for one Modification4B only
+
+        /// <summary>This update's ModificationBarrier4B buffer, made at its first use. Only OnUpdateBody's flow calls it.</summary>
+        private EntityCommandBuffer TagBuffer()
+        {
+            if (!m_TagBufferMade)
+            {
+                m_TagBuffer = m_TagBarrier.CreateCommandBuffer();
+                m_TagBufferMade = true;
+            }
+            return m_TagBuffer;
+        }
+
         protected override void OnCreate()
         {
             base.OnCreate();
             m_WatchdogSim = World.GetOrCreateSystemManaged<Game.Simulation.SimulationSystem>();
+            m_TagBarrier = World.GetOrCreateSystemManaged<ModificationBarrier4B>();
             // The prefab catalog (disabled system, load hooks only). Creating it here is safe whatever Mod.cs's order.
             // UpdateSystem.cs:158-160 uses GetOrCreateSystemManaged too.
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
@@ -534,6 +557,7 @@ namespace SkiResortMod.Systems
         {
             m_DiagUpdateCalls++;
             m_DiagLastUpdateFrame = m_RenderingSystem.frameIndex;
+            m_TagBufferMade = false;
             try
             {
                 // The code completes last frame's mover job before anything below reads or writes the flat arrays or a chair's Transform on
@@ -930,7 +954,7 @@ namespace SkiResortMod.Systems
             // Load-pass (and moving-mode) chairs carry no Updated tag. Add it so PreCulling and SearchSystem refresh this entity.
             // CleanUpSystem removes it at end of frame.
             if (tagUpdated && !EntityManager.HasComponent<Updated>(chair))
-                EntityManager.AddComponent<Updated>(chair);
+                TagBuffer().AddComponent<Updated>(chair);   // ModificationBarrier4B, this frame (m_TagBarrier)
 
             return PinResult.Pinned;
         }
@@ -1348,7 +1372,7 @@ namespace SkiResortMod.Systems
                     if (!EntityManager.HasComponent<InterpolatedTransform>(chair))
                     {
                         var transform = EntityManager.GetComponentData<Transform>(chair);
-                        EntityManager.AddComponentData(chair, new InterpolatedTransform(transform));
+                        TagBuffer().AddComponent(chair, new InterpolatedTransform(transform));   // ModificationBarrier4B (m_TagBarrier)
                         enrolled++;
                         m_RebuildFresh.Add(chair);
                     }
@@ -1519,7 +1543,7 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < m_RebuildFresh.Count; i++)
                     AddBoundsTag(ref tags, m_RebuildFresh[i]);
                 if (tags.Length > 0)
-                    EntityManager.AddComponent<Updated>(tags.AsArray());
+                    TagBuffer().AddComponent<Updated>(tags.AsArray());   // ModificationBarrier4B, this frame (m_TagBarrier)
                 boundsTagged = tags.Length;
             }
             finally

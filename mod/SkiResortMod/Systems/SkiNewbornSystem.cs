@@ -10,7 +10,10 @@
 // So this system runs in Modification5 right BEFORE CitizenInitializeSystem (anchor in Mod.cs): it sees each new citizen (Created, removed
 // at Cleanup) with the creator's m_BirthDay, and marks those with 0 and no tourist / commuter flag.
 // Only while ResortPresence.Counted (born after the resort opened; a fail-open guess never writes a saved fact), Game mode only.
-// Cost: an empty-query test per frame. A structural change (AddComponentData) only in the frames that hold a newborn.
+// Cost: an empty-query test per frame. A newborn's SkiAbility is a ModificationBarrier5 command (r244 B): the barrier plays back at the
+// end of this Modification5 anyway in every frame that holds a new citizen (CitizenInitializeSystem adds each new citizen's PrefabRef
+// through it, CitizenInitializeSystem.cs:159, :330, :372), so the mark adds no wait of its own. The readers of SkiAbility run after it
+// (the ski day, the school and the coach in the simulation phases); nothing in Modification5 reads it.
 // Saved: SkiAbility (row 22, 14 B) on each marked citizen. A 1.0.x or mod-less load drops it (G-U); a citizen that loses it starts at the
 // mix of someone who moved here. Existing citizens of an older save are never marked: their children count as moved here.
 // Log discipline: one ARMED line per load, one "Newborn [local] first" line per load; the counts are properties (no per-frame log).
@@ -31,6 +34,7 @@ namespace SkiResortMod.Systems
         private static readonly string Upstream = nameof(Game.Simulation.BirthSystem) + " -> " + nameof(Game.Citizens.CitizenInitializeSystem);
 
         private EntityQuery m_NewCitizens;
+        private ModificationBarrier5 m_Barrier;
         private bool m_Armed, m_Disabled, m_FirstLogged;
         private ErrorLatch m_Error;
 
@@ -42,6 +46,7 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
+            m_Barrier = World.GetOrCreateSystemManaged<ModificationBarrier5>();
             m_NewCitizens = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<Citizen>(), ComponentType.ReadOnly<HouseholdMember>(), ComponentType.ReadOnly<Created>() },
@@ -94,6 +99,8 @@ namespace SkiResortMod.Systems
             using (NativeArray<Citizen> citizens = m_NewCitizens.ToComponentDataArray<Citizen>(Allocator.Temp))
             {
                 bool resort = ResortPresence.Counted;
+                EntityCommandBuffer commands = default;
+                bool haveCommands = false;
                 for (int i = 0; i < entities.Length; i++)
                 {
                     Citizen c = citizens[i];
@@ -113,7 +120,14 @@ namespace SkiResortMod.Systems
                     if (has)
                         em.SetComponentData(baby, v);
                     else
-                        em.AddComponentData(baby, v);
+                    {
+                        if (!haveCommands)
+                        {
+                            commands = m_Barrier.CreateCommandBuffer();
+                            haveCommands = true;
+                        }
+                        commands.AddComponent(baby, v);   // ModificationBarrier5, this frame
+                    }
                     Marked++;
                     if (!m_FirstLogged)
                     {

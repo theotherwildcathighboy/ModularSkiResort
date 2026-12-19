@@ -63,6 +63,7 @@ namespace SkiResortMod.Systems
         }
 
         private PrefabSystem m_PrefabSystem;
+        private ModificationBarrier4B m_Barrier;   // r244 B: a new BullwheelBone buffer (WriteBones)
         private ChairPinSystem m_ChairPin;
         private BullwheelBoneSystem m_BoneSystem;
         private bool m_Armed, m_Disabled;
@@ -84,6 +85,7 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
+            m_Barrier = World.GetOrCreateSystemManaged<ModificationBarrier4B>();
             m_ChairPin = World.GetOrCreateSystemManaged<ChairPinSystem>();
             m_BoneSystem = World.GetOrCreateSystemManaged<BullwheelBoneSystem>();
             m_Angles = new NativeArray<float>(0, Allocator.Persistent);
@@ -166,6 +168,8 @@ namespace SkiResortMod.Systems
             m_DrivenNow.Clear();
             m_ChairPin.CollectWheelDrives(m_Drives, out int unmatched);
             int bare = 0;
+            EntityCommandBuffer commands = default;
+            bool haveCommands = false;
             for (int i = 0; i < m_Drives.Count; i++)
             {
                 ChairPinSystem.WheelDrive d = m_Drives[i];
@@ -186,7 +190,7 @@ namespace SkiResortMod.Systems
                     Station = d.Station, Loop = d.Loop, RadiusM = d.RadiusM, Sign = d.Sign,
                     Angle = m_AngleByStation.TryGetValue(d.Station, out double a) ? a : 0.0,
                 });
-                WriteBones(d.Station, rig, slot);
+                WriteBones(d.Station, rig, slot, ref commands, ref haveCommands);
             }
             // A station that left every loop (its line was removed): its bones are no longer driven
             foreach (Entity station in m_Driven)
@@ -220,11 +224,23 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private void WriteBones(Entity station, List<RigBone> rig, int slot)
+        /// <summary>The station's wheel bones. A station without the buffer gets it from a ModificationBarrier4B command (r244 B: no
+        /// structural change in this system's update). It plays back at the end of this Modification4B, before the only reader,
+        /// BullwheelBoneSystem (Rendering); the angle slots it indexes are written in the same update.</summary>
+        private void WriteBones(Entity station, List<RigBone> rig, int slot, ref EntityCommandBuffer commands, ref bool haveCommands)
         {
-            DynamicBuffer<BullwheelBone> bones = EntityManager.HasBuffer<BullwheelBone>(station)
-                ? EntityManager.GetBuffer<BullwheelBone>(station)
-                : EntityManager.AddBuffer<BullwheelBone>(station);
+            DynamicBuffer<BullwheelBone> bones;
+            if (EntityManager.HasBuffer<BullwheelBone>(station))
+                bones = EntityManager.GetBuffer<BullwheelBone>(station);
+            else
+            {
+                if (!haveCommands)
+                {
+                    commands = m_Barrier.CreateCommandBuffer();
+                    haveCommands = true;
+                }
+                bones = commands.AddBuffer<BullwheelBone>(station);
+            }
             bones.Clear();
             for (int k = 0; k < rig.Count; k++)
                 bones.Add(new BullwheelBone { m_Rest = rig[k].Rest, m_SubMesh = rig[k].SubMesh, m_Bone = rig[k].Bone, m_Slot = slot });

@@ -222,7 +222,7 @@ namespace SkiResortMod.Systems
             m_DiagGripsPaired++;
             if (!EntityManager.HasComponent<InterpolatedTransform>(grip))
             {
-                EntityManager.AddComponentData(grip, new InterpolatedTransform(EntityManager.GetComponentData<Transform>(grip)));
+                TagBuffer().AddComponent(grip, new InterpolatedTransform(EntityManager.GetComponentData<Transform>(grip)));   // ModificationBarrier4B
                 m_DiagGripEnrolled++;
                 m_RebuildFresh.Add(grip);
             }
@@ -369,7 +369,7 @@ namespace SkiResortMod.Systems
                 EntityManager.SetComponentData(grip, interp);
             }
             if (tagUpdated && !EntityManager.HasComponent<Updated>(grip) && !EntityManager.HasComponent<Created>(grip))
-                EntityManager.AddComponent<Updated>(grip);
+                TagBuffer().AddComponent<Updated>(grip);   // ModificationBarrier4B, this frame (m_TagBarrier)
             return true;
         }
 
