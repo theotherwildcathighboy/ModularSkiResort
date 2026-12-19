@@ -202,7 +202,10 @@ function model(files) {
       const parClose = matchClose(t, parOpen);
       let j = parClose + 1;
       while (j < r.close && /\s/.test(t[j])) j++;
-      if (t[j] === ":") { const b = t.indexOf("{", j); if (b < 0 || b > r.close) continue; j = b; }   // constructor initializer
+      if (t[j] === ":") {   // constructor initializer (": base(" / ": this("); else the ":" of a ternary "? X.M(a) : b" in a member body
+        if (!/^:\s*(?:base|this)\s*\(/.test(t.slice(j, j + 40))) { k = parClose; continue; }
+        const b = t.indexOf("{", j); if (b < 0 || b > r.close) continue; j = b;
+      }
       if (t.startsWith("where", j)) { const b = t.slice(j, r.close).search(/\{|=>/); if (b < 0) continue; j += b; }
       let start, end;
       if (t[j] === "{") { start = j; end = matchClose(t, j); }
