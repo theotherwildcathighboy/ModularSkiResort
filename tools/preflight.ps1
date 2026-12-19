@@ -899,6 +899,19 @@ if ($ldCode -ne 0 -or $LASTEXITCODE -ne 0) {
     $rows.Add("OK    LATEDELETE $(($ldOut | Select-Object -Last 1)) | $(($ldSelf | Select-Object -Last 1))")
 }
 
+# ---- 12c0. BARRIERPHASE: no command buffer from a game barrier that is closed in the system's phase (the third field hit of this pitfall) -----
+# EndFrameBarrier throws from the start of MainLoop until after ModificationSystem; ModificationBarrierN is open only in ModificationN.
+$bpSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-barrier-phase.js") --self-test)
+$bpSelfOk = ($LASTEXITCODE -eq 0)
+$bpOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-barrier-phase.js"))
+if ($LASTEXITCODE -ne 0 -or -not $bpSelfOk) {
+    $bpFails = @(($bpOut + $bpSelf) | Where-Object { "$_" -match 'FAIL|closed in' })
+    if ($bpFails.Count -eq 0) { $bpFails = @("non-zero exit: $($bpOut + $bpSelf -join ' ')") }
+    foreach ($l in $bpFails) { $rows.Add("FAIL  BARRIERPHASE $l"); $failures++ }
+} else {
+    $rows.Add("OK    BARRIERPHASE $(($bpOut | Select-Object -Last 1)) | $(($bpSelf | Select-Object -Last 1))")
+}
+
 # ---- 12c1. CUSTODY: no creature delete outside the custody core / heal (1.1 L1, PIPELINE "custody") -----
 $cuOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-custody.js"))
 $cuCode = $LASTEXITCODE

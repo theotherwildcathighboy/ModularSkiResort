@@ -253,9 +253,10 @@ function analyze(files, lateSystems, rule = DELETE_RULE) {
       for (const d of defs) {
         const t = d.file.stripped;
         const body = t.slice(d.start, d.end + 1);
-        if (!direct.has(k)) {
+        const banned = rule.bannedFor ? rule.bannedFor(cname, c) : rule.banned;   // bannedFor: a per-class pattern (check-barrier-phase.js)
+        if (banned && !direct.has(k)) {
           const lines = d.file.text.split(/\r?\n/);
-          for (const hit of body.matchAll(new RegExp(rule.banned.source, "g"))) {
+          for (const hit of body.matchAll(new RegExp(banned.source, "g"))) {
             const ln = lineOf(t, d.start + hit.index);
             if (rule.ok && rule.ok.test(lines[ln - 1] || "")) continue;   // a reasoned exception on the line itself
             direct.set(k, `${d.file.name}:${ln}: ${(lines[ln - 1] || "").trim()}`);
@@ -509,7 +510,11 @@ function selfTest() {
 
 // ---------------------------------------------------------------------------------------------------------------- main
 
-if (process.argv.includes("--self-test")) {
+module.exports = { strip, analyze, walk };   // check-barrier-phase.js reuses the lexer and the reach
+
+if (require.main !== module) {
+  // required as a library: no run
+} else if (process.argv.includes("--self-test")) {
   selfTest();
 } else {
   const arg = process.argv.find(a => a.startsWith("--root="));
