@@ -632,7 +632,7 @@ namespace SkiResortMod.Systems
             var pts = new float2[s.Length];
             for (int i = 0; i < s.Length; i++)
                 pts[i] = TrailRules.PointAt(shape.Pos, arc, s[i]);
-            // No wait (RebuildFacts is the only caller): the r243 game check timed this read at 103 ms after a load with the wait.
+            // No wait: RebuildFacts is the only caller (see its summary). The wait cost about 100 ms in the first pass after a load.
             float end = HazardSlideRules.RunoutEnd(p.SteepToM, p.LengthM, m_Trails.HeightsAt(pts, waitForPending: false));
             var line = new List<float2>(s.Length + 1);
             for (int i = 0; i < s.Length && s[i] < end; i++)
