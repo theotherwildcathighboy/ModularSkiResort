@@ -222,22 +222,6 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"{Tag} [idle]: {reason} — nothing billed; re-evaluated every {IntervalFrames} sim frames");
         }
 
-        [BurstCompile]
-        private struct DebitJob : IJob
-        {
-            public Entity City;
-            public int Amount;
-            public ComponentLookup<PlayerMoney> Money;
-
-            public void Execute()
-            {
-                if (!Money.TryGetComponent(City, out PlayerMoney m))
-                    return;
-                m.Subtract(Amount);   // PlayerMoney.Subtract clamps
-                Money[City] = m;
-            }
-        }
-
         /// <summary>Subtracts <paramref name="debit"/> from the City's PlayerMoney in a Burst job on <paramref name="dependency"/> (r238: on the
         /// main thread GetComponentData / SetComponentData completed every vanilla job that reads or writes the city's money). The caller
         /// assigns <paramref name="handle"/> to its Dependency and passes a lookup it updated this frame. False when the City has none: the debit
@@ -253,7 +237,17 @@ namespace SkiResortMod.Systems
                     Mod.Log.Warn($"{Tag} [charge]: City entity has no PlayerMoney — charges accrue but cannot be billed (warned once per load)");
                 return false;
             }
-            handle = new DebitJob { City = city, Amount = debit, Money = money }.Schedule(dependency);
+            if (GameLayoutGuardSystem.BurstOk(nameof(AccrualDebitBurst)))
+            {
+                handle = new AccrualDebitBurst.DebitJob { City = city, Amount = debit, Money = money }.Schedule(dependency);
+            }
+            else
+            {
+                // A game patch resized PlayerMoney or City since this build: the pre-r238 main-thread write (it waits for the money's jobs)
+                PlayerMoney m = em.GetComponentData<PlayerMoney>(city);
+                m.Subtract(debit);
+                em.SetComponentData(city, m);
+            }
             Paid(debit);
             return true;
         }
@@ -281,6 +275,27 @@ namespace SkiResortMod.Systems
         public void Flush()
         {
             ChargeLog.Flush();
+        }
+    }
+
+    /// <summary>The Burst debit of AccrualMeter.Debit, in a class of its own (not a system): when a game patch resizes a struct it holds
+    /// (GameLayoutGuardSystem.BurstOk is false), the debit runs on the main thread instead, so the charges never stop.</summary>
+    internal static class AccrualDebitBurst
+    {
+        [BurstCompile]
+        internal struct DebitJob : IJob
+        {
+            public Entity City;
+            public int Amount;
+            public ComponentLookup<PlayerMoney> Money;
+
+            public void Execute()
+            {
+                if (!Money.TryGetComponent(City, out PlayerMoney m))
+                    return;
+                m.Subtract(Amount);   // PlayerMoney.Subtract clamps
+                Money[City] = m;
+            }
         }
     }
 #endif

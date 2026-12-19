@@ -22,7 +22,7 @@ const outPath = path.join(root, "mod", "SkiResortMod", "Systems", "GameLayoutTab
 
 /** Burst owners that are NEVER switched off (crash-guard code): a size mismatch only makes them run their managed fallback
  *  (GameLayoutGuardSystem.BurstOk). They get their own bit set (FallbackMask), so they take no bit of the 32 switch-off owners. */
-const FALLBACK_OWNERS = ["SkiGroupCutBurst", "SkiSeatScanBurst"];
+const FALLBACK_OWNERS = ["AccrualDebitBurst", "SkiGroupCutBurst", "SkiSeatScanBurst"];
 /** Systems that must never be an Owners entry: the crash guard and custody (a switched-off one leaves riders seated and uncut). */
 const NEVER_OFF = ["SkiGroupCutSystem", "SkiRiderSystem"];
 
@@ -124,7 +124,11 @@ function render({ version, rows }) {
 function main() {
   const check = process.argv.includes("--check");
   const model = readLock(fs.readFileSync(lockPath, "utf8"));
-  if (new Set(model.rows.flatMap((r) => r.owners)).size > 32) throw new Error("more than 32 owners: OwnerMask is a uint");
+  // OwnerMask and FallbackMask are uints: at most 32 switch-off owners and 32 fallback owners (r238: the old check counted both together)
+  const all = new Set(model.rows.flatMap((r) => r.owners));
+  const fallbacks = [...all].filter((o) => FALLBACK_OWNERS.includes(o)).length;
+  if (all.size - fallbacks > 32) throw new Error("more than 32 switch-off owners: OwnerMask is a uint");
+  if (FALLBACK_OWNERS.length > 32) throw new Error("more than 32 fallback owners: FallbackMask is a uint");
   const text = render(model);
   if (check) {
     const cur = fs.existsSync(outPath) ? fs.readFileSync(outPath, "utf8").replace(/\r\n/g, "\n") : "";

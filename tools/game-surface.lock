@@ -41,22 +41,22 @@ type Game.AutoSaveSystem class bcc115c693
 type Game.Buildings.Abandoned struct 9d2d4b103e m_AbandonmentTime:uint
 type Game.Buildings.AmusementRideBuilding struct a826f35f20 burst:r:SkiCustodyHeal m_Flags:AmusementRideFlags m_StateStartFrame:uint m_MaxPassengers:int
 type Game.Buildings.AttractivenessProvider struct 568ad4de58 burst:w:SkiOutingSnapSystem,SkiResortAttractivenessSystem m_Attractiveness:int
-type Game.Buildings.Building struct b3fbf6e6b8 burst:r:PanoramaSystem,SkiCarrierSystem,SkiDaySystem,SkiGuestCounterSystem,SkiLodgeParkingSystem,SkiOutingSnapSystem,TrailRibbonSystem,TrailSignSystem m_RoadEdge:Entity m_CurvePosition:float m_OptionMask:uint m_Flags:BuildingFlags
-type Game.Buildings.BuildingFlags enum d7d6876bd2 burst:r:PanoramaSystem,SkiCarrierSystem,SkiDaySystem,SkiGuestCounterSystem,SkiLodgeParkingSystem,SkiOutingSnapSystem,TrailRibbonSystem,TrailSignSystem None=0 HighRentWarning=1 StreetLightsOff=2 LowEfficiency=4 Illuminated=8 Historical=16
-type Game.Buildings.BuildingOption enum 408911754c burst:r:SkiDaySystem,SkiLodgeParkingSystem PaidParking=0 Inactive=1 Empty=2 IgnoreOverlayDistrictRequirement=3
+type Game.Buildings.Building struct b3fbf6e6b8 burst:r:PanoramaSystem,SkiBuildingLightsSystem,SkiCarrierSystem,SkiDaySystem,SkiGuestCounterSystem,SkiLodgeParkingSystem,SkiOutingSnapSystem,SkiResortAttractivenessSystem,TrailRibbonSystem,TrailSignSystem m_RoadEdge:Entity m_CurvePosition:float m_OptionMask:uint m_Flags:BuildingFlags
+type Game.Buildings.BuildingFlags enum d7d6876bd2 burst:r:PanoramaSystem,SkiBuildingLightsSystem,SkiCarrierSystem,SkiDaySystem,SkiGuestCounterSystem,SkiLodgeParkingSystem,SkiOutingSnapSystem,SkiResortAttractivenessSystem,TrailRibbonSystem,TrailSignSystem None=0 HighRentWarning=1 StreetLightsOff=2 LowEfficiency=4 Illuminated=8 Historical=16
+type Game.Buildings.BuildingOption enum 408911754c burst:r:SkiBuildingLightsSystem,SkiDaySystem,SkiLodgeParkingSystem PaidParking=0 Inactive=1 Empty=2 IgnoreOverlayDistrictRequirement=3
 type Game.Buildings.BuildingPoliciesSystem class 3474b71b92
 type Game.Buildings.BuildingUtils class c2c2bd0fcb
 type Game.Buildings.CarParkingFacility struct f7f55cbab0 burst:r:SkiLodgeParkingSystem
-type Game.Buildings.CitizenPresence struct 2a7416a28e m_Delta:sbyte m_Presence:byte
+type Game.Buildings.CitizenPresence struct 2a7416a28e burst:w:SkiBuildingLightsSystem m_Delta:sbyte m_Presence:byte
 type Game.Buildings.CityServiceEfficiencySystem class 434da529c7
 type Game.Buildings.CityServiceWorkplaceInitializeSystem class ce10748843
 type Game.Buildings.Condemned struct c03067256b
 type Game.Buildings.CrimeProducer struct c1c14b101f m_PatrolRequest:Entity m_Crime:float m_DispatchIndex:byte
 type Game.Buildings.EarlyDisasterWarningDuration struct 90ecd8a797 m_EndFrame:uint
-type Game.Buildings.Efficiency struct 6d9a0f5ef5 burst:w:ResortParkRulesSystem,SkiDaySystem,SkiLiftTicketSystem m_Factor:EfficiencyFactor m_Efficiency:float
+type Game.Buildings.Efficiency struct 6d9a0f5ef5 burst:w:ResortParkRulesSystem,SkiDaySystem,SkiLiftTicketSystem,SkiResortAttractivenessSystem m_Factor:EfficiencyFactor m_Efficiency:float
 type Game.Buildings.EfficiencyFactor enum e28354ff9c burst:r:ResortParkRulesSystem Destroyed=0 Abandoned=1 Disabled=2 Fire=3 ServiceBudget=4 NotEnoughEmployees=5 SickEmployees=6 EmployeeHappiness=7 ElectricitySupply=8 ElectricityFee=9 WaterSupply=10 DirtyWater=11 SewageHandling=12 WaterFee=13 Garbage=14 Telecom=15 Mail=16 MaterialSupply=17 WindSpeed=18 WaterDepth=19 SunIntensity=20 NaturalResources=21 CityModifierSoftware=22 CityModifierElectronics=23 CityModifierIndustrialEfficiency=24 CityModifierOfficeEfficiency=25 CityModifierHospitalEfficiency=26 SpecializationBonus=27 CityModifierFishInput=28 CityModifierFishHub=29 LackResources=30 GateBypass=31 MaintenanceBudget=32 StaffBudget=33 ParkMaintenance=34 NoisePollution=35 AirPollution=36 GroundPollution=37 OverlayDistrictRequirement=38 Count=39
-type Game.Buildings.ElectricityConsumer struct 26c6e15dcf m_WantedConsumption:int m_FulfilledConsumption:int m_CooldownCounter:short m_Flags:ElectricityConsumerFlags
-type Game.Buildings.ElectricityConsumerFlags enum 648edf3b36 None=0 Connected=1 NoElectricityWarning=2 BottleneckWarning=4
+type Game.Buildings.ElectricityConsumer struct 26c6e15dcf burst:r:LiftCensusSystem m_WantedConsumption:int m_FulfilledConsumption:int m_CooldownCounter:short m_Flags:ElectricityConsumerFlags
+type Game.Buildings.ElectricityConsumerFlags enum 648edf3b36 burst:r:LiftCensusSystem None=0 Connected=1 NoElectricityWarning=2 BottleneckWarning=4
 type Game.Buildings.Extension struct dcab697e0c burst:r:SkiCarrierSystem,TrailRibbonSystem m_Flags:ExtensionFlags
 type Game.Buildings.ExtensionFlags enum 7197959467 burst:r:SkiCarrierSystem,TrailRibbonSystem None=0 Disabled=1
 type Game.Buildings.ExtractorFacility struct 6e49de2a8b m_Flags:ExtractorFlags m_Timer:byte m_MainBuildingFlags:BuildingFlags
@@ -137,14 +137,14 @@ type Game.Citizens.TouristHousehold struct 7060dcd170 burst:r:SkiDaySystem,SkiGu
 type Game.Citizens.TravelPurpose struct 700f718d1f burst:r:SkiDaySystem m_Purpose:Purpose m_Data:int m_Resource:Resource
 type Game.Citizens.TripNeeded struct 4d161e7a8c burst:w:SkiDaySystem m_TargetAgent:Entity m_Purpose:Purpose m_Data:int m_Resource:Resource m_Priority:byte
 type Game.Citizens.Worker struct 9c4d868a67 burst:r:SkiDaySystem m_Workplace:Entity m_LastCommuteTime:float m_Level:byte m_Shift:Workshift
-type Game.City.City struct 23fe2e9631 burst:r:SkiLiftTicketSystem m_OptionMask:uint
+type Game.City.City struct 23fe2e9631 burst:r:AccrualDebitBurst,ResortTourismBonusSystem,SkiLiftTicketSystem m_OptionMask:uint
 type Game.City.CityConfigurationSystem class e4637213c4
-type Game.City.CityModifier struct 34a69c9611 m_Delta:float2
-type Game.City.CityModifierType enum 1ce7792da6 Attractiveness=0 CrimeAccumulation=1 DisasterWarningTime=3 DisasterDamageRate=4 DiseaseProbability=5 ParkEntertainment=6 CriminalMonitorProbability=7 IndustrialAirPollution=8 IndustrialGroundPollution=9 IndustrialGarbage=10 RecoveryFailChange=11 OreResourceAmount=12 OilResourceAmount=13 UniversityInterest=14 OfficeSoftwareDemand=15 IndustrialElectronicsDemand=16 OfficeSoftwareEfficiency=17 IndustrialElectronicsEfficiency=18 TelecomCapacity=19 Entertainment=20 HighwayTrafficSafety=21 PrisonTime=22 CrimeProbability=23 CollegeGraduation=24 UniversityGraduation=25 ImportCost=26 LoanInterest=27 BuildingLevelingCost=28 ExportCost=29 TaxiStartingFee=30 IndustrialEfficiency=31 OfficeEfficiency=32 PollutionHealthAffect=33 HospitalEfficiency=34 IndustrialFishInputEfficiency=35 IndustrialFishHubEfficiency=36 CityServiceImportCost=37 CityServiceBuildingBaseUpkeepCost=38 CrimeResponseTime=39 TaxHappiness=40 ParkPride=41 MaintenanceEfficiency=42
+type Game.City.CityModifier struct 34a69c9611 burst:w:ResortTourismBonusSystem m_Delta:float2
+type Game.City.CityModifierType enum 1ce7792da6 burst:r:ResortTourismBonusSystem Attractiveness=0 CrimeAccumulation=1 DisasterWarningTime=3 DisasterDamageRate=4 DiseaseProbability=5 ParkEntertainment=6 CriminalMonitorProbability=7 IndustrialAirPollution=8 IndustrialGroundPollution=9 IndustrialGarbage=10 RecoveryFailChange=11 OreResourceAmount=12 OilResourceAmount=13 UniversityInterest=14 OfficeSoftwareDemand=15 IndustrialElectronicsDemand=16 OfficeSoftwareEfficiency=17 IndustrialElectronicsEfficiency=18 TelecomCapacity=19 Entertainment=20 HighwayTrafficSafety=21 PrisonTime=22 CrimeProbability=23 CollegeGraduation=24 UniversityGraduation=25 ImportCost=26 LoanInterest=27 BuildingLevelingCost=28 ExportCost=29 TaxiStartingFee=30 IndustrialEfficiency=31 OfficeEfficiency=32 PollutionHealthAffect=33 HospitalEfficiency=34 IndustrialFishInputEfficiency=35 IndustrialFishHubEfficiency=36 CityServiceImportCost=37 CityServiceBuildingBaseUpkeepCost=38 CrimeResponseTime=39 TaxHappiness=40 ParkPride=41 MaintenanceEfficiency=42
 type Game.City.CityServiceUpkeep struct 7b842a4d6a
 type Game.City.CityUtils class 0347fe3494
 type Game.City.DistrictVisibilitySetting struct ddc8e6713d m_Type:DistrictVisibilityType m_Mode:DistrictVisibilityMode m_AreaVisible:bool m_NameScale:float m_MarkerScale:float
-type Game.City.PlayerMoney struct 8512188490 burst:r:SkiLiftTicketSystem m_Money:int m_Unlimited:bool
+type Game.City.PlayerMoney struct 8512188490 burst:w:AccrualDebitBurst,SkiLiftTicketSystem m_Money:int m_Unlimited:bool
 type Game.City.PlayerResource enum 68fa8a35f1 Electricity=0 Healthcare=1 BasicEducation=2 SecondaryEducation=3 HigherEducation=4 Garbage=5 Water=6 Mail=7 PublicTransport=8 FireResponse=9 Police=10 Sewage=11 Parking=12 Leisure=13 Count=14
 type Game.City.Population struct 44f43669fb burst:r:SkiDaySystem m_Population:int m_PopulationWithMoveIn:int m_AverageHappiness:int m_AverageHealth:int
 type Game.City.StatisticType enum 9e2d610c2b Invalid=-1 Population=0 Money=1 Income=2 Expense=3 Trade=4 HouseholdWealth=5 HouseholdCount=6 ServiceWealth=7 ServiceCount=8 ServiceWorkers=9 ServiceMaxWorkers=10 ProcessingWealth=11 ProcessingCount=12 ProcessingWorkers=13 ProcessingMaxWorkers=14 Wellbeing=15 Health=16 WorkerCount=17 Unemployed=18 EducationCount=19 TouristCount=20 TouristIncome=21 LodgingUsed=22 LodgingTotal=23 DeathRate=24 CollectedMail=25 DeliveredMail=26 BirthRate=27 CitizensMovedIn=28 CitizensMovedAway=29 PassengerCountBus=30 PassengerCountSubway=31 PassengerCountTram=32 PassengerCountTrain=33 PassengerCountTaxi=34 PassengerCountAirplane=35 PassengerCountShip=36 CrimeRate=37 CityServiceWorkers=38 CityServiceMaxWorkers=39 OfficeWealth=40 OfficeCount=41 OfficeWorkers=42 OfficeMaxWorkers=43 ResidentialTaxableIncome=44 CommercialTaxableIncome=45 IndustrialTaxableIncome=46 OfficeTaxableIncome=47 CargoCountTruck=48 CargoCountTrain=49 CargoCountShip=50 CargoCountAirplane=51 SeniorWorkerInDemandPercentage=52 CrimeCount=53 EscapedArrestCount=54 AdultsCount=55 Age=56 WellbeingLevel=57 HealthLevel=58 HomelessCount=59 PassengerCountFerry=60 MovedAwayReason=61 Count=62
@@ -414,7 +414,7 @@ type Game.Prefabs.BoneType enum 690e486481 None=0 LookAtDirection=1 WindTurbineR
 type Game.Prefabs.BuildingConfigurationData struct fa10c776ef m_BuildingConditionIncrement:int3 m_BuildingConditionDecrement:int m_AbandonedBuildingLocalEffects:Entity m_AbandonedCollapsedBuildingLocalEffects:Entity m_AbandonedCollapsedNotification:Entity m_AbandonedNotification:Entity m_CondemnedNotification:Entity m_LevelUpNotification:Entity m_TurnedOffNotification:Entity m_ElectricityConnectionLane:Entity m_SewageConnectionLane:Entity m_WaterConnectionLane:Entity m_AbandonedDestroyDelay:uint m_HighRentNotification:Entity m_DefaultRenterBrand:Entity m_ConstructionSurface:Entity m_ConstructionBorder:Entity m_ConstructionObject:Entity m_CollapsedObject:Entity m_CollapseVFX:Entity m_CollapseSFX:Entity m_CollapseSFXDensity:float m_CollapsedSurface:Entity m_FireLoopSFX:Entity m_FireSpotSFX:Entity m_LevelingBuildingNotificationPrefab:Entity
 type Game.Prefabs.BuildingData struct 4dc7a131fc burst:r:TrailRibbonSystem m_LotSize:int2 m_Flags:BuildingFlags
 type Game.Prefabs.BuildingEfficiencyParameterData struct ab5b7879a5 m_ServiceBudgetEfficiencyFactor:AnimationCurve1 m_LowEfficiencyThreshold:float m_ElectricityPenalty:float m_ElectricityPenaltyDelay:float m_ElectricityFeeFactor:AnimationCurve1 m_WaterPenalty:float m_WaterPenaltyDelay:float m_WaterPollutionPenalty:float m_SewagePenalty:float m_SewagePenaltyDelay:float m_WaterFeeFactor:AnimationCurve1 m_GarbagePenalty:float m_NegligibleMail:int m_MailEfficiencyPenalty:float m_TelecomBaseline:float m_MissingEmployeesEfficiencyPenalty:float m_MissingEmployeesEfficiencyDelay:float m_ServiceBuildingEfficiencyGracePeriod:short m_SickEmployeesEfficiencyPenalty:float m_StaffBudgetEfficiencyFactor:AnimationCurve1 m_MaintenanceBudgetDecayFactor:AnimationCurve1 m_MaintenanceBudgetRequestThreshold:AnimationCurve1 m_ParkMaintenanceEfficiencyFactor:AnimationCurve1
-type Game.Prefabs.BuildingFlags enum 7d9e7da549 burst:r:PanoramaSystem,SkiCarrierSystem,SkiDaySystem,SkiGuestCounterSystem,SkiLodgeParkingSystem,SkiOutingSnapSystem,TrailRibbonSystem,TrailSignSystem RequireRoad=1 NoRoadConnection=2 LeftAccess=4 RightAccess=8 BackAccess=16 RestrictedPedestrian=32 RestrictedCar=64 ColorizeLot=128 HasLowVoltageNode=256 HasWaterNode=512 HasSewageNode=1024 HasInsideRoom=2048 RestrictedParking=4096 RestrictedTrack=8192 CanBeOnRoad=16384 CanBeOnRoadArea=32768 RequireAccess=65536 CanBeRoadSide=131072 HasResourceNode=262144 OptionalElectricity=524288
+type Game.Prefabs.BuildingFlags enum 7d9e7da549 burst:r:PanoramaSystem,SkiBuildingLightsSystem,SkiCarrierSystem,SkiDaySystem,SkiGuestCounterSystem,SkiLodgeParkingSystem,SkiOutingSnapSystem,SkiResortAttractivenessSystem,TrailRibbonSystem,TrailSignSystem RequireRoad=1 NoRoadConnection=2 LeftAccess=4 RightAccess=8 BackAccess=16 RestrictedPedestrian=32 RestrictedCar=64 ColorizeLot=128 HasLowVoltageNode=256 HasWaterNode=512 HasSewageNode=1024 HasInsideRoom=2048 RestrictedParking=4096 RestrictedTrack=8192 CanBeOnRoad=16384 CanBeOnRoadArea=32768 RequireAccess=65536 CanBeRoadSide=131072 HasResourceNode=262144 OptionalElectricity=524288
 type Game.Prefabs.BuildingInitializeSystem class 319994944a
 type Game.Prefabs.BuildingOptionData struct a312038522 m_OptionMask:uint
 type Game.Prefabs.BuildingPrefab class 0bf2c36db0
@@ -1069,12 +1069,16 @@ guid UnityGUID:fb4247f7a6f75b1478d9dd01ac88ce86 m_Object
 guid UnityGUID:fc058a3d03b337e4794c432a84170316 m_Object
 guid UnityObjectsMap:0f7db8761506813468a9bb7b91f145be m_Effect
 guid UnityObjectsMap:a1b9ab64e2f648a4da17231062c1e066 m_Material
+burstsystem AccrualDebitBurst
 burstsystem BullwheelBoneSystem
 burstsystem ChairPinSystem
 burstsystem GameLayoutGuardSystem
 burstsystem LeisureDistrictCheckSystem
+burstsystem LiftCensusSystem
 burstsystem PanoramaSystem
 burstsystem ResortParkRulesSystem
+burstsystem ResortTourismBonusSystem
+burstsystem SkiBuildingLightsSystem
 burstsystem SkiCarrierSystem
 burstsystem SkiCoachSystem
 burstsystem SkiCustodyHeal
