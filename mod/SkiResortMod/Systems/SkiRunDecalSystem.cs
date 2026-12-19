@@ -143,6 +143,7 @@ namespace SkiResortMod.Systems
             public bool Applied;
             public bool GivenUp;
             public bool RebuildWarned;
+            public bool MissingAtScan;         // the last scan did not find its rebuilt batch (the scan back-off counts these only)
             public bool BasePairSet;
             public bool SnowPairSet;
             public readonly List<(int id, string name, Texture tex)> AppliedTextures =
@@ -166,6 +167,7 @@ namespace SkiResortMod.Systems
                 Applied = false;
                 GivenUp = false;
                 RebuildWarned = false;
+                MissingAtScan = false;
                 BasePairSet = false;
                 SnowPairSet = false;
                 AppliedTextures.Clear();
@@ -206,6 +208,8 @@ namespace SkiResortMod.Systems
         private int m_AppliedCount;
         private int m_FramesUntilGiveUp;
         private int m_FramesUntilReassert;
+        private SkiRunOwnershipSystem m_Ownership;   // BindGeneration: a run bound or unbound resets the scan back-off
+        private int m_SeenBindGeneration;
         private readonly HashSet<int> m_ProbedInstances = new HashSet<int>();
         private readonly List<string> m_LastScanBatchNames = new List<string>();
         // Property writes since the last count line (reset at load, before and after a season re-dress, and after the activation
@@ -225,6 +229,7 @@ namespace SkiResortMod.Systems
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_SnowLineSystem = World.GetOrCreateSystemManaged<SnowLineSystem>();
             m_SnowInjectionSystem = World.GetOrCreateSystemManaged<SkiSnowInjectionSystem>();
+            m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_PrefabScanQuery = GetEntityQuery(ComponentType.ReadOnly<PrefabData>());
             m_Targets = new[]
             {
@@ -314,6 +319,7 @@ namespace SkiResortMod.Systems
                 m_FramesUntilGiveUp = Tuning.BatchFindDeadlineFrames;
                 m_FramesUntilReassert = Tuning.ReassertCheckFrames;
                 m_ReassertMissStreak = 0;
+                m_ScanSkipsLeft = 0;
                 m_FramesUntilSeasonCheck = Tuning.SeasonCheckFrames;
                 m_WinterLook = EvaluateWinterLook();
                 Mod.Log.Info($"Decal [season]: initial dress {(m_WinterLook ? "WINTER (wear/corduroy)" : "SUMMER (green mowed-grass)")}" +
@@ -357,6 +363,14 @@ namespace SkiResortMod.Systems
                 else if (m_AppliedCount > 0 && --m_FramesUntilReassert <= 0)
                 {
                     m_FramesUntilReassert = Tuning.ReassertCheckFrames;
+                    int bindGeneration = m_Ownership.BindGeneration;
+                    if (bindGeneration != m_SeenBindGeneration)
+                    {
+                        // A run was painted or deleted: the game may rebuild a batch now, so the next scan is not backed off
+                        m_SeenBindGeneration = bindGeneration;
+                        m_ReassertMissStreak = 0;
+                        m_ScanSkipsLeft = 0;
+                    }
                     Reassert();
                 }
 
@@ -638,6 +652,16 @@ namespace SkiResortMod.Systems
         {
             Material[] scan = null;
             bool missing = false;
+            // The scan of every loaded material is backed off while the same batch stays missing. A batch destroyed since the last scan
+            // is looked for at once.
+            bool scanNow = m_ScanSkipsLeft <= 0;
+            foreach (Target target in m_Targets)
+            {
+                if (target.Applied && target.Material == null && !target.MissingAtScan)
+                    scanNow = true;
+            }
+            if (!scanNow)
+                m_ScanSkipsLeft--;
             foreach (Target target in m_Targets)
             {
                 if (!target.Applied)
@@ -645,6 +669,8 @@ namespace SkiResortMod.Systems
 
                 if (target.Material == null) // Unity-destroyed: the batch was rebuilt
                 {
+                    if (!scanNow)
+                        continue;
                     if (scan == null)
                         scan = Resources.FindObjectsOfTypeAll<Material>();
                     Material found = null;
@@ -656,6 +682,7 @@ namespace SkiResortMod.Systems
                             break;
                         }
                     }
+                    target.MissingAtScan = found == null;
                     if (found == null)
                     {
                         missing = true;
@@ -692,12 +719,18 @@ namespace SkiResortMod.Systems
                 }
             }
             // A destroyed batch that is not rebuilt (its last run of that kind deleted) makes every check scan every loaded material
-            // (FindObjectsOfTypeAll plus one name string each). While one stays missing, the check interval doubles, up to 64 x (about a minute at 60 fps); a find or no missing target resets it.
-            m_ReassertMissStreak = missing ? Math.Min(m_ReassertMissStreak + 1, 6) : 0;
-            m_FramesUntilReassert = Tuning.ReassertCheckFrames << m_ReassertMissStreak;
+            // (FindObjectsOfTypeAll plus one name string each). While it stays missing, the scans grow apart: 2, 4, ... up to 64 checks
+            // (64 x 256 = 16,384 frames: about 4.6 min at 60 fps, 13.7 min at 20 fps). The drift check and the re-apply of a found batch
+            // stay every 256 frames. A run painted or deleted (BindGeneration), a newly destroyed batch or a load resets the back-off.
+            if (scan != null)
+            {
+                m_ReassertMissStreak = missing ? Math.Min(m_ReassertMissStreak + 1, 6) : 0;
+                m_ScanSkipsLeft = (1 << m_ReassertMissStreak) - 1;
+            }
         }
 
-        private int m_ReassertMissStreak;
+        private int m_ReassertMissStreak;   // scans in a row that found a destroyed batch still missing
+        private int m_ScanSkipsLeft;        // re-assert checks that skip the scan before the next one
 
         /// <summary>A human-readable description of the first applied value the live material no longer carries, or null when
         /// everything still stands</summary>

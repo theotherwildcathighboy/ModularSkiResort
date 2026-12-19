@@ -47,6 +47,9 @@ different value). Every write still happens, and the system records it for the s
 ## Reassert back-off (r238)
 
 The reassert check scans every loaded material: FindObjectsOfTypeAll, plus one name string for each material.
-This scan runs while a batch material stays destroyed. Each miss doubles the interval, up to 64 x ReassertCheckFrames.
-A find resets the interval. When no target is missing, the interval is reset too.
+This scan runs while a batch material stays destroyed. Each miss doubles the gap between two scans, up to 64 checks.
+That is 16,384 frames: about 4.6 min at 60 fps and 13.7 min at 20 fps.
+Only the scan backs off. The check itself still runs every 256 frames, so a drift is re-applied as before.
+These events reset the back-off: a find, a batch destroyed since the last scan, a run painted or deleted (BindGeneration), and a load.
+So a newly painted run gets its values back within 256 frames.
 Before, a destroyed batch that the game never rebuilt made the check scan every 256 frames, also while paused.
