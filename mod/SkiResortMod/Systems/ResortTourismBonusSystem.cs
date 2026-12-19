@@ -228,7 +228,7 @@ namespace SkiResortMod.Systems
         {
             if (!m_ApplyLive || !m_ApplyJob.IsCompleted)
                 return;
-            m_ApplyJob.Complete();   // finished: this only releases the handle
+            m_ApplyJob.Complete();   // perf-sync-ok: the job is finished (IsCompleted), this only releases the handle
             m_ApplyLive = false;
             ApplyState s = m_ApplyState[0];
             m_AppliedPct = s.AppliedPct;

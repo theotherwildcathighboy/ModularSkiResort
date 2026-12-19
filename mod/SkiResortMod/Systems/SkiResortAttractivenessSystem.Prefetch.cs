@@ -113,7 +113,7 @@ namespace SkiResortMod.Systems
 
         private void ResetPrefetch()
         {
-            m_PrefetchJob.Complete();
+            m_PrefetchJob.Complete();   // perf-sync-ok: on load only, our own read job (it waits for nothing else)
             m_PrefetchLive = false;
             m_PrefetchRows.Clear();
             m_PrefetchFactors.Clear();
@@ -123,7 +123,7 @@ namespace SkiResortMod.Systems
 
         private void DisposePrefetch()
         {
-            m_PrefetchJob.Complete();
+            m_PrefetchJob.Complete();   // perf-sync-ok: on destroy only, before the lists are freed
             m_PrefetchLive = false;
             if (m_PrefetchAsk.IsCreated)
             {
@@ -144,7 +144,7 @@ namespace SkiResortMod.Systems
             {
                 if (!m_PrefetchJob.IsCompleted)
                     return;
-                m_PrefetchJob.Complete();   // finished: this only releases the handle
+                m_PrefetchJob.Complete();   // perf-sync-ok: the job is finished (IsCompleted), this only releases the handle
                 m_PrefetchLive = false;
                 m_PrefetchRows.Clear();
                 m_PrefetchFactors.Clear();

@@ -177,7 +177,7 @@ namespace SkiResortMod.Systems
                 return true;
             if (!m_Job.IsCompleted)
                 return false;
-            m_Job.Complete();   // finished: this only releases the handle
+            m_Job.Complete();   // perf-sync-ok: the job is finished (IsCompleted), this only releases the handle
             m_JobLive = false;
             m_Writes = m_JobWrites[0];
             for (int i = 0; i < m_Rows.Count && i < m_Out.Length; i++)

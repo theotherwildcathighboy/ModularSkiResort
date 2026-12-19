@@ -448,7 +448,7 @@ namespace SkiResortMod.Systems
             int open = m.State == RunSnowState.Open ? TrailRules.FlagOpen : 0;
             if ((trail.m_Flags & TrailRules.FlagOpen) != open)
             {
-                EntityManager.SetComponentData(e, trail.WithFlags(TrailRules.FlagOpen, open));
+                EntityManager.SetComponentData<SkiTrail>(e, trail.WithFlags(TrailRules.FlagOpen, open));   // our own component
                 s_OpenVersion++;   // The skier graph re-reads the snow-open bit (SkiCarrierSystem.SyncSpines)
             }
         }

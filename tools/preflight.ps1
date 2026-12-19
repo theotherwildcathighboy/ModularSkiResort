@@ -1024,6 +1024,16 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    JOBREAD $(($jrOut | Select-Object -Last 1))")
 }
 
+# ---- 12c. SIMSYNC: no new main-thread wait in a GameSimulation system's update code (r238: 30-150 ms spikes on a 4-core huge city) ----
+$ssOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-sim-sync.js"))
+$ssCode = $LASTEXITCODE
+$ssSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-sim-sync.js") --self-test)
+if ($ssCode -ne 0 -or $LASTEXITCODE -ne 0) {
+    foreach ($l in ($ssOut + $ssSelf)) { if ("$l" -like "*FAIL*") { $rows.Add("FAIL  SIMSYNC $($l -replace '^(self-test )?FAIL:?\s+', '')"); $failures++ } }
+} else {
+    $rows.Add("OK    SIMSYNC $(($ssOut | Select-Object -Last 1)) | $(($ssSelf | Select-Object -Last 1))")
+}
+
 # ---- 12c. SHAREDQUERY: no persistent filter on a query whose component set another query of the class shares (r74 609: "0 building(s) scanned") ----
 $sqOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-shared-query.js"))
 $sqCode = $LASTEXITCODE
