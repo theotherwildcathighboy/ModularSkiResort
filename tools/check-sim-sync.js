@@ -2,8 +2,9 @@
 // Gate SIMSYNC (PIPELINE "No new main-thread wait in a simulation system"): in a GameSimulation system's members, .Complete(),
 // CompleteDependency*, an EntityManager call (RE_EM, through any alias: local, parameter, field of any partial file; not Has* / Exists), a
 // SystemAPI read (SYSAPI_CALLS) and a non-Async query read (RE_QUERY) are sync points. A split receiver line is joined; nested types are
-// scanned under their own names, a nested IJob* struct is not. Not flagged: our own components, prefab *Data (QUIET), lifecycle and dump
-// methods (EXEMPT_METHOD). A remaining line carries "perf-sync-ok: <reason>" (or "main-thread ok: <reason>") or its method sits in
+// scanned under their own names, a nested IJob* struct is not. Not flagged: our own components and prefab *Data (QUIET), but never in a
+// structural change (STRUCT_CALLS: it completes every job); lifecycle and dump methods (EXEMPT_METHOD). A remaining line carries
+// "perf-sync-ok: <reason>" (or "main-thread ok: <reason>") or its method sits in
 // tools/sim-sync-allowlist.txt with an exact count. Limits: a call into another class is not followed unless the callee is a GameSimulation
 // system; SystemAPI.Query<RefRO<T>> is always flagged. Usage: node tools/check-sim-sync.js [--list] [--self-test] (exit 1 on a problem)
 'use strict';
@@ -36,6 +37,10 @@ const RE_ALIAS = /\bvar\s+(\w+)\s*=\s*(?:[\w.]+\.)?EntityManager\s*;|\bEntityMan
 const RE_TYPE_HEAD = new RegExp('^\\s*(?:\\[[^\\]]*\\]\\s*)*(?:(?:public|private|protected|internal|static|sealed|unsafe|new|partial|abstract|readonly|ref)\\s+)*' +
     '(?:class|struct|interface|record(?:\\s+(?:class|struct))?)\\s+(\\w+)');
 const RE_COMPLETE = /\.\s*Complete\s*\(\s*\)/;
+// An EntityManager structural change: EntityDataAccess.BeforeStructuralChange -> CompleteAllJobsAndInvalidateArrays (the game's
+// Unity.Entities.dll, 1.7.0f1). It waits for every job of the city, so our own types and prefab *Data types are no exception.
+const STRUCT_CALLS = 'AddComponent\\w*|AddBuffer|RemoveComponent|DestroyEntity|CreateEntity|Instantiate|SetSharedComponent\\w*|AddSharedComponent\\w*|SetArchetype';
+const structRegex = (names) => new RegExp(`\\b(?:${names.join('|')})\\s*\\.\\s*(?:${STRUCT_CALLS})\\s*[<(]`);
 // CompleteDependency*, EntityManager.CompleteAllTrackedJobs, JobHandle.CompleteAll and an EntityCommandBuffer played back on the main
 // thread (Playback(EntityManager): structural, it completes every job) wait whatever the type
 const RE_COMPLETE_DEP = /\bCompleteDependency\w*\s*[<(]|\bCompleteAll\w*\s*\(|\.\s*Playback\s*\(/;
@@ -200,7 +205,9 @@ function typeOf(code, reEm) {
 }
 
 /** True when the call touches a type no city job writes: one of ours (only our jobs write it) or a quiet prefab type. */
-function quietCall(code, own, reEm) {
+function quietCall(code, own, reEm, reStruct) {
+    if (reStruct && reStruct.test(code))
+        return false;   // a structural change completes every job of the city, whatever its type
     const type = typeOf(code, reEm);
     if (type !== null)
         return own.has(type) || QUIET.test(type);
@@ -255,6 +262,7 @@ function scan(fileText, simClasses, own, aliasMap) {
     const receivers = receiversOf(fileText, aliasMap);
     const reEm = emRegex(receivers);
     const reTail = tailRegex(receivers);
+    const reStruct = structRegex(receivers);
     const codes = lines.map((l) => stripStrings(l).replace(/\/\/.*$/, ''));
     const hits = [];
     for (const [start, end] of classRanges(lines, simClasses)) {
@@ -277,7 +285,7 @@ function scan(fileText, simClasses, own, aliasMap) {
                 continue;
             if (owner[i] === null || EXEMPT_METHOD.test(owner[i]))
                 continue;
-            if (call && !complete && quietCall(code, own, reEm))
+            if (call && !complete && quietCall(code, own, reEm, reStruct))
                 continue;
             const allow = RE_ALLOW.exec(allowRaw);
             hits.push({ line: i + 1, method: owner[i], text: raw.trim(), allowed: !!allow, reason: allow ? allow[1].trim() : null });
@@ -382,6 +390,15 @@ function selfTest() {
         '    {',
         '        get { return EntityManager.GetComponentData<Building>(m_List[i]); }',
         '    }',
+        // a structural change counts whatever its type (our own included); a command buffer's does not
+        '    private void Structural()',
+        '    {',
+        '        EntityManager.AddComponent<SkiTrail>(e);',
+        '        EntityManager.RemoveComponent<SkiTrail>(e);',
+        '        m_Ecb.AddComponent<SkiTrail>(e);',
+        '        var c = commands.CreateEntity(EntityManager.GetComponentData<SkiTrail>(p).m_A);',
+        '        EntityManager.AddComponentData(e, new SkiTrail());',
+        '    }',
         '}',
         'public sealed partial class B : GameSystemBase',
         '{',
@@ -408,14 +425,15 @@ function selfTest() {
     // own buffer, 56 a lookup, 57 Has, 70 a worker IJob struct. Second file: 3 the field alias of the partial class, not 4 (own type).
     // Second review: 75 CompleteAllTrackedJobs, 76 JobHandle.CompleteAll, 77 Playback, 78 SetEnabled, 79 GetAllEntities, 80 a non-Async
     // CopyFromComponentDataArray, 82 IsComponentEnabled, 85 a one-line indexer, 88 an indexer getter. Not: 81 Async, 83 own type.
-    const want = [9, 12, 13, 15, 22, 25, 28, 31, 32, 34, 39, 44, 46, 52, 53, 64, 66, 72, 75, 76, 77, 78, 79, 80, 82, 85, 88];
+    // Structural: 92, 93, 96 structural changes of an own type. Not: 94 a command buffer, 95 an own-type read inside a command buffer's create.
+    const want = [9, 12, 13, 15, 22, 25, 28, 31, 32, 34, 39, 44, 46, 52, 53, 64, 66, 72, 75, 76, 77, 78, 79, 80, 82, 85, 88, 92, 93, 96];
     const wantMethods = { 46: 'FieldAlias', 64: 'Inner', 66: 'Prop', 72: 'After', 75: 'Waits', 85: 'this', 88: 'this' };
     const methodsOk = Object.entries(wantMethods).every(([l, m]) => hits.some((h) => h.line === +l && h.method === m));
     const ok2 = JSON.stringify(hits2.map((h) => [h.line, h.method])) === JSON.stringify([[3, 'Other']]);
     const ok = JSON.stringify(bad) === JSON.stringify(want) && hits.filter((h) => h.allowed).length === 2 && methodsOk && ok2;
     console.log(ok ? `self-test OK (${want.length} unexplained + 1 in a second partial file, 2 allowed: lifecycle / own type / Has / comments / ` +
         'strings / dump / Async / *Data singleton / lookup / worker job / other class skipped; getter, => body, query reads, local and ' +
-        'field aliases, split receiver, SystemAPI, nested members, whole-world waits, playback, enable bits and indexers caught)'
+        'field aliases, split receiver, SystemAPI, nested members, whole-world waits, playback, enable bits, indexers and own-type structural changes caught)'
         : `self-test FAIL: unexplained lines ${JSON.stringify(bad)}, expected ${JSON.stringify(want)}; ` +
           `allowed ${hits.filter((h) => h.allowed).map((h) => h.line)}; nested methods ${methodsOk ? 'OK' : 'WRONG ' +
           JSON.stringify(hits.map((h) => [h.line, h.method]))}; second file ${JSON.stringify(hits2.map((h) => [h.line, h.method]))}`);
