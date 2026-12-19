@@ -758,7 +758,7 @@ namespace SkiResortMod.Systems
         /// <summary>This lodge has no road edge now and its chain holds: its own jobs ride on the carrier (LodgeSupplyRule.JobsLeave).</summary>
         internal bool IsOffRoadSupplied(Entity lodge)
         {
-            return IsSupplied(lodge) && EntityManager.TryGetComponent(lodge, out Building data) && data.m_RoadEdge == Entity.Null;
+            return IsSupplied(lodge) && ReadBuilding(lodge, out Building data) && data.m_RoadEdge == Entity.Null;
         }
 
         /// <summary>Who carries the area's mountain jobs: the nearest active road lodge to the sign, else <paramref name="sign"/>.</summary>
@@ -935,6 +935,7 @@ namespace SkiResortMod.Systems
             });
             // The bound-run query (only our runs carry SkiRunBinding).
             m_TransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);   // ReadTransform
+            CreatePrefetch();
             m_RunQuery = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[]
@@ -990,6 +991,7 @@ namespace SkiResortMod.Systems
             {
                 // nothing left to report to
             }
+            DisposePrefetch();
             base.OnDestroy();
         }
 
@@ -998,6 +1000,7 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
 
             // Every per-load map starts empty, whatever the mode (nothing of the previous city survives).
+            ResetPrefetch();
             m_Disabled = false;
             m_Cur.Clear();
             m_Next.Clear();
@@ -1140,6 +1143,7 @@ namespace SkiResortMod.Systems
                     m_RunAliases.Apply(m_MoveRunState);
 
                 m_Tick++;
+                StepPrefetch();   // r238: last tick's reads become the copy; this tick's job is scheduled before WriteProvidersJob
                 CompareCounters();
                 if (m_Tick % Tuning.StatePollTicks == 0)
                     PollState();
@@ -1588,9 +1592,10 @@ namespace SkiResortMod.Systems
 
             int count = 0, noStaffCount = 0;
             float staffing = 1f;
-            if (EntityManager.TryGetBuffer(sign, isReadOnly: true, out DynamicBuffer<Efficiency> factors))
+            List<Efficiency> factors = m_FactorScratch;
+            if (ReadFactors(sign, factors))   // r238: the prefetch copy (no wait on the Efficiency writers)
             {
-                count = factors.Length;
+                count = factors.Count;
                 if (m_FactorValues.Length < count)
                     m_FactorValues = new float[count];
                 if (m_NoStaffValues.Length < count)
@@ -1673,7 +1678,7 @@ namespace SkiResortMod.Systems
                 byte kind = m_TopKind[i];
                 bool live = IsLiveUpgrade(building);   // the poll walks the last recompute's list: a removed building reads not live
                 Building data = default;
-                bool hasData = live && EntityManager.TryGetComponent(building, out data);
+                bool hasData = live && ReadBuilding(building, out data);
                 bool switchedOn = hasData && !BuildingUtils.CheckOption(data, BuildingOption.Inactive);
                 // A destroyed patrol hut, school, depot or lodge is not active (DestroyedRules.Active). A merged
                 // lodge keeps its own Destroyed state (MergedCandidate.Destroyed, MergeRules.State.Destroyed), so it reads switchedOn below.
@@ -1966,7 +1971,7 @@ namespace SkiResortMod.Systems
                 Entity lodge = m_SupplyWatch[i];
                 if (!EntityManager.Exists(lodge))
                     continue;
-                bool hasRoad = EntityManager.TryGetComponent(lodge, out Building data) && data.m_RoadEdge != Entity.Null;
+                bool hasRoad = ReadBuilding(lodge, out Building data) && data.m_RoadEdge != Entity.Null;
                 bool saved = !EntityManager.HasComponent<WaterConsumer>(lodge);   // the power consumer may stay off-grid, water never does
                 m_SupplyStates.TryGetValue(lodge, out LodgeSupplyState s);
                 if (hasRoad)
@@ -1986,9 +1991,10 @@ namespace SkiResortMod.Systems
         private float StaffingOf(Entity building)
         {
             float staffing = 1f;
-            if (!EntityManager.TryGetBuffer(building, isReadOnly: true, out DynamicBuffer<Efficiency> factors))
+            List<Efficiency> factors = m_FactorScratch;
+            if (!ReadFactors(building, factors))
                 return staffing;
-            for (int i = 0; i < factors.Length; i++)
+            for (int i = 0; i < factors.Count; i++)
             {
                 Efficiency factor = factors[i];
                 if (factor.m_Factor == EfficiencyFactor.NotEnoughEmployees || factor.m_Factor == EfficiencyFactor.SickEmployees ||
@@ -2015,9 +2021,10 @@ namespace SkiResortMod.Systems
         /// building's LackResources reads as 1 (MergeRules.OwnFactor: the off-season 0 % / 99 % flap).</summary>
         private float ReadLodgeEfficiency(Entity lodge, AreaSlot slot, bool merged)
         {
-            if (!EntityManager.TryGetBuffer(lodge, isReadOnly: true, out DynamicBuffer<Efficiency> factors))
+            List<Efficiency> factors = m_FactorScratch;
+            if (!ReadFactors(lodge, factors))
                 return 1f;
-            int count = factors.Length;
+            int count = factors.Count;
             if (m_LodgeFactorValues.Length < count)
                 m_LodgeFactorValues = new float[count];
             for (int i = 0; i < count; i++)
@@ -3114,7 +3121,8 @@ namespace SkiResortMod.Systems
         /// one line per lodge per load. Vanilla's own slice write of 0 hits one tick in 16 and resets the run.</summary>
         private void CheckDamping(Entity lodge, int written)
         {
-            int current = EntityManager.GetComponentData<AttractivenessProvider>(lodge).m_Attractiveness;
+            if (!ReadProvider(lodge, out int current))   // r238: the value the last tick's prefetch read before our write
+                return;
             if (current < written - Math.Max(1, written / 10))
             {
                 m_DampedTicks.TryGetValue(lodge, out int ticks);
@@ -3165,7 +3173,8 @@ namespace SkiResortMod.Systems
                   .Append(" ms, apart), poll mean ").Append(pollMean.ToString("F3", CultureInfo.InvariantCulture))
                   .Append(" ms, positions read ").Append(m_PositionReads).Append(" time(s) (structural or backstop; ")
                   .Append(m_PositionFallbacks).Append(" fallback read(s) on a soft recompute)")
-                  .Append(", efficiency-only area lines skipped ").Append(m_EfficiencyLinesSkipped).Append('\n');
+                  .Append(", efficiency-only area lines skipped ").Append(m_EfficiencyLinesSkipped)
+                  .Append(", prefetch reads ").Append(PrefetchHits).Append(" from the copy, ").Append(PrefetchMisses).Append(" through EntityManager").Append('\n');
                 sb.Append("  B5b no-power gains: ").Append(WhatIfCostText()).Append('\n');
                 // The top-level resort buildings (lodges, the school, patrol huts) and their published links.
                 sb.Append("  top-level buildings: ").Append(m_TopLinks.Count);
