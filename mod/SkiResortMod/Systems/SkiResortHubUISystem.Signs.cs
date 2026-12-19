@@ -87,11 +87,30 @@ namespace SkiResortMod.Systems
             if (signs == null || m_ToolSystem.activeTool != m_ObjectTool || m_ObjectTool.prefab == null ||
                 m_ObjectTool.actualMode != ObjectToolSystem.Mode.Create)
                 return -1;
-            string name = m_ObjectTool.prefab.name;
-            if (!signs.Loaded(name))
-                return -1;
-            return PlacedSignRules.ActiveKind(name, m_ObjectTool.colorVariationNumber);
+            // r238: prefab.name makes a new string on every call; the answer is cached per prefab object and color variation
+            PrefabBase prefab = m_ObjectTool.prefab;
+            int variation = m_ObjectTool.colorVariationNumber;
+            if (ReferenceEquals(prefab, m_SignKindPrefab) && variation == m_SignKindVariation && signs.LoadGeneration == m_SignKindGeneration)
+                return m_SignKindCached;
+            string name = prefab.name;
+            int kind = signs.Loaded(name) ? PlacedSignRules.ActiveKind(name, variation) : -1;
+            m_SignKindPrefab = prefab;
+            m_SignKindVariation = variation;
+            m_SignKindGeneration = signs.LoadGeneration;
+            m_SignKindCached = kind;
+            return kind;
         }
+
+        private PrefabBase m_SignKindPrefab;
+        private int m_SignKindVariation, m_SignKindGeneration = -1, m_SignKindCached = -1;
+
+        // The dock's kind and cost arrays, rebuilt only when the scheme or the load changed (r238: they were new arrays every frame the
+        // hub was open).
+        private string[] m_SignDockKinds = Array.Empty<string>();
+        private int[] m_SignDockCosts = Array.Empty<int>();
+        private GradeScheme m_SignDockScheme;
+        private PlacedSignSystem m_SignDockOwner;
+        private int m_SignDockGeneration = -1;
 
         /// <summary>The kinds offered now (PlacedSignRules.OfferedKinds under the scheme in use, prefab placeable this load).</summary>
         private List<int> OfferedSignKinds()
@@ -117,14 +136,24 @@ namespace SkiResortMod.Systems
         {
             if (m_SignToolBinding == null || !m_SignToolBinding.active)
                 return;
-            List<int> offered = OfferedSignKinds();
-            var kinds = new string[offered.Count];
-            var costs = new int[offered.Count];
-            for (int i = 0; i < offered.Count; i++)
+            PlacedSignSystem signs = PlacedSignSystem.Current;
+            int generation = signs != null ? signs.LoadGeneration : -1;
+            if (!ReferenceEquals(signs, m_SignDockOwner) || generation != m_SignDockGeneration || DisplayState.Scheme != m_SignDockScheme)
             {
-                kinds[i] = PlacedSignRules.Kinds[offered[i]].Id;
-                costs[i] = SignCost(offered[i]);
+                m_SignDockOwner = signs;
+                m_SignDockGeneration = generation;
+                m_SignDockScheme = DisplayState.Scheme;
+                List<int> offered = OfferedSignKinds();
+                m_SignDockKinds = new string[offered.Count];
+                m_SignDockCosts = new int[offered.Count];
+                for (int i = 0; i < offered.Count; i++)
+                {
+                    m_SignDockKinds[i] = PlacedSignRules.Kinds[offered[i]].Id;
+                    m_SignDockCosts[i] = SignCost(offered[i]);
+                }
             }
+            string[] kinds = m_SignDockKinds;
+            int[] costs = m_SignDockCosts;
             int active = ActiveSignKind();
             m_SignToolBinding.Update(new HubSignTool
             {

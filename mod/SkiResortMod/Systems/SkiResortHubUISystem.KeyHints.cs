@@ -83,6 +83,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The first set keyboard binding of our action, as text ("" when unbound or not registered).</summary>
+        private static readonly List<string> s_ChordMods = new List<string>(3);
+
         private static string ChordOf(string action)
         {
             ProxyAction a;
@@ -96,7 +98,7 @@ namespace SkiResortMod.Systems
             }
             if (a == null)
                 return "";
-            var mods = new List<string>(3);
+            List<string> mods = s_ChordMods;   // r238: one scratch list (main thread only), not a new one per action every 30 frames
             foreach (ProxyBinding b in a.bindings)
             {
                 if (!b.isSet)

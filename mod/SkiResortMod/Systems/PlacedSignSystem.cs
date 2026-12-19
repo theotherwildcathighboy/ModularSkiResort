@@ -98,6 +98,7 @@ namespace SkiResortMod.Systems
             {
                 MakePlaceable();
                 m_Armed = true;
+                LoadGeneration++;
             }
             catch (Exception ex)
             {
@@ -146,6 +147,9 @@ namespace SkiResortMod.Systems
         internal Entity PrefabOf(string name) => name != null && m_PrefabByName.TryGetValue(name, out Entity e) ? e : Entity.Null;
 
         /// <summary>Is the prefab loaded and made placeable this load?</summary>
+        /// <summary>Moves once per load after the kinds' prefabs resolved (the hub caches its sign dock lists on it, r238).</summary>
+        internal int LoadGeneration { get; private set; }
+
         internal bool Loaded(string name) => m_Armed && !m_Failed && m_PrefabByName.ContainsKey(name);
 
         private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)

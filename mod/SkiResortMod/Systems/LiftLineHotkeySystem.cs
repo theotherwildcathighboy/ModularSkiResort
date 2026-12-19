@@ -74,6 +74,22 @@ namespace SkiResortMod.Systems
             }
         }
 
+        // r238: PrefabBase.name makes a new string on every call (every frame while any object is placed); the answer is cached per prefab.
+        private Game.Prefabs.PrefabBase m_LastPrefab;
+        private bool m_LastIsStation;
+
+        private bool IsStationPrefab(Game.Prefabs.PrefabBase prefab)
+        {
+            if (prefab == null)
+                return false;
+            if (!ReferenceEquals(prefab, m_LastPrefab))
+            {
+                m_LastPrefab = prefab;
+                m_LastIsStation = SkiCatalog.StationByPrefab(prefab.name) != null;
+            }
+            return m_LastIsStation;
+        }
+
         private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
 
         protected override void OnUpdate()
@@ -99,8 +115,7 @@ namespace SkiResortMod.Systems
                 // ValidationHelpers checks them against the permanent chairs parked in the station (OverlapExisting, Error on 16 chairs).
                 // The window is set here in UIUpdate; the tool emits its Temps no sooner than the frame after the toggle (ToolSystem
                 // RequireFullUpdate, UpgradeToolSystem.cs:187), so the first validation already sees passable carriers.
-                bool stationPlacing = m_ToolSystem.activeTool == m_ObjectTool && m_ObjectTool.prefab != null &&
-                                      SkiCatalog.StationByPrefab(m_ObjectTool.prefab.name) != null;
+                bool stationPlacing = m_ToolSystem.activeTool == m_ObjectTool && IsStationPrefab(m_ObjectTool.prefab);
                 bool rebuilding = m_ToolSystem.activeTool == m_UpgradeTool && m_UpgradeTool.prefab == null;
                 m_Tool.SetStationPlacing(stationPlacing || rebuilding);
                 bool buildLive = active || m_Grade.IsActive || m_QuickRuns.IsActive || (m_Trail.Active && m_Trail.HasPending);

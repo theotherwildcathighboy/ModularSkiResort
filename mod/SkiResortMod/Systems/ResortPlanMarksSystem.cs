@@ -116,10 +116,23 @@ namespace SkiResortMod.Systems
                 return null;
             if (active == m_LiftTool || active == m_Placer)
                 return active.toolID;
-            if (active == m_ObjectTool && m_ObjectTool.prefab != null && SkiCatalog.StationByPrefab(m_ObjectTool.prefab.name) != null)
-                return active.toolID + " (" + m_ObjectTool.prefab.name + ")";
+            if (active == m_ObjectTool && m_ObjectTool.prefab != null)
+            {
+                // r238: PrefabBase.name and the id text were new strings every frame; cached per prefab object
+                Game.Prefabs.PrefabBase prefab = m_ObjectTool.prefab;
+                if (!ReferenceEquals(prefab, m_LastToolPrefab))
+                {
+                    m_LastToolPrefab = prefab;
+                    string name = prefab.name;
+                    m_LastToolText = SkiCatalog.StationByPrefab(name) != null ? active.toolID + " (" + name + ")" : null;
+                }
+                return m_LastToolText;
+            }
             return null;
         }
+
+        private Game.Prefabs.PrefabBase m_LastToolPrefab;
+        private string m_LastToolText;
 
         private void Draw(ResortPlanSheet sheet)
         {
@@ -133,8 +146,10 @@ namespace SkiResortMod.Systems
             var round = new float2(1f, 1f);
             var ring = new float2(0f, 1f);
             float[] hds = PlanGeometry.StationHalfDiagonalM;
-            foreach (ResortPlanSheet.Row r in sheet.Rows)
+            System.Collections.Generic.IReadOnlyList<ResortPlanSheet.Row> rows = sheet.Rows;
+            for (int ri = 0; ri < rows.Count; ri++)   // r238: an index loop (foreach over the interface boxed its enumerator every frame)
             {
+                ResortPlanSheet.Row r = rows[ri];
                 if (r.State == SheetLiftState.Built || !Finite(r.Bottom.xz) || !Finite(r.Top.xz))
                     continue;
                 UnityEngine.Color c = r.State == SheetLiftState.Refused ? RefusedColor
