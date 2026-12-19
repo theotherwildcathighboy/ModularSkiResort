@@ -59,6 +59,10 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_Ours = new List<Entity>(16);
         private readonly List<Entity> m_DropVisitor = new List<Entity>(8);
         private readonly List<Entity> m_DropLeisure = new List<Entity>(2);
+        // The buildings whose VisitorNotifications the last pass queued for removal. The component stays until the buffer plays back
+        // (the next frame), so VisitLocationNotificationSystem (interval 64) may still set a visitor icon on them in that frame. This
+        // pass takes both visitor icons off them once more (a Remove of an absent icon does nothing, IconCommandSystem.ProcessCommands).
+        private readonly List<Entity> m_DroppedLastPass = new List<Entity>(8);
 
         public override int GetUpdateInterval(SystemUpdatePhase phase) => 262144 / Game.Simulation.ParkAISystem.kUpdatesPerDay;
 
@@ -71,6 +75,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<Entity> Buildings;
             [ReadOnly] public NativeArray<Entity> DropVisitor;
             [ReadOnly] public NativeArray<Entity> DropLeisure;
+            [ReadOnly] public NativeArray<Entity> RecheckIcons;
             [ReadOnly] public ComponentLookup<VisitorNotifications> VisitorNotes;
             public bool HasVisitorParams;
             public Entity NoVisitorsIcon, CrowdedIcon;
@@ -128,6 +133,14 @@ namespace SkiResortMod.Systems
                 }
                 for (int i = 0; i < DropLeisure.Length; i++)
                     Commands.RemoveComponent<Game.Buildings.LeisureProvider>(DropLeisure[i]);
+                for (int i = 0; i < RecheckIcons.Length && HasVisitorParams; i++)
+                {
+                    Entity b = RecheckIcons[i];
+                    if (!PrefabRefs.HasComponent(b) || VisitorNotes.HasComponent(b))
+                        continue;   // gone, or the game added the component back (this pass's drop list has it then)
+                    Icons.Remove(b, NoVisitorsIcon);
+                    Icons.Remove(b, CrowdedIcon);
+                }
             }
         }
 
@@ -180,6 +193,7 @@ namespace SkiResortMod.Systems
             m_DepotLeisureDataRemoved = m_DepotLeisureTagRemoved = m_CostsSet = 0;
             m_OurPrefabs.Clear();
             m_DepotPrefabs.Clear();
+            m_DroppedLastPass.Clear();
             m_FixJob.Complete();
             m_FixPending = false;
             if (!m_Armed)
@@ -391,6 +405,9 @@ namespace SkiResortMod.Systems
                 var dropLeisure = new NativeArray<Entity>(m_DropLeisure.Count, Allocator.TempJob);
                 for (int i = 0; i < m_DropLeisure.Count; i++)
                     dropLeisure[i] = m_DropLeisure[i];
+                var recheck = new NativeArray<Entity>(m_DroppedLastPass.Count, Allocator.TempJob);
+                for (int i = 0; i < m_DroppedLastPass.Count; i++)
+                    recheck[i] = m_DroppedLastPass[i];
                 JobHandle h;
                 try
                 {
@@ -399,6 +416,7 @@ namespace SkiResortMod.Systems
                         Buildings = list,
                         DropVisitor = dropVisitor,
                         DropLeisure = dropLeisure,
+                        RecheckIcons = recheck,
                         VisitorNotes = GetComponentLookup<VisitorNotifications>(true),
                         HasVisitorParams = hasVisitorParams,
                         NoVisitorsIcon = visitorParams.m_NoVisitorsNotificationPrefab,
@@ -420,15 +438,19 @@ namespace SkiResortMod.Systems
                     list.Dispose();
                     dropVisitor.Dispose();
                     dropLeisure.Dispose();
+                    recheck.Dispose();
                     throw;
                 }
                 list.Dispose(h);
                 dropVisitor.Dispose(h);
                 dropLeisure.Dispose(h);
+                recheck.Dispose(h);
                 m_IconCommands.AddCommandBufferWriter(h);
                 m_EndFrameBarrier.AddJobHandleForProducer(h);
                 m_VisitorRemoved += m_DropVisitor.Count;
                 m_DepotLeisureTagRemoved += m_DropLeisure.Count;
+                m_DroppedLastPass.Clear();
+                m_DroppedLastPass.AddRange(m_DropVisitor);
                 Dependency = h;
                 m_FixJob = h;
                 m_FixPending = true;
