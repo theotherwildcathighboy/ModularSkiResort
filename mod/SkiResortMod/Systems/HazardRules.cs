@@ -15,7 +15,6 @@
 //                        destroyed station stops them through the power read (DestroyedRules.LiftPowerOf). The hub's Close button and its
 //                        state keep IsPlayerClosed; the hub's "no open trail at the top" state is the hub's own.
 //   ReadyToPass          the hazard pass runs only once the patrol lists exist.
-//   DeferForTree         an update due to count the trees skips while the static search tree's writer runs, at most TreeDeferCap in a row.
 //   Hazard-driven closures:
 //   LiftDebrisClosed     a slide's debris closed the lift (SkiLiftService bit 1 + m_Spare0 = until frame, on the base station), read only
 //                        while "Mountain hazards" is on and before the until frame. It is a Close lift: a boarding input AND a loop input
