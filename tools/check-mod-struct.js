@@ -4,9 +4,7 @@
 // Playback) completes every job of the city (EntityDataAccess.BeforeStructuralChange, Unity.Entities.dll of game 1.7.0f1). Fix: the
 // phase's ModificationBarrierN buffer (same frame) or ONE batched call per frame when a reader needs the entity at once. A line that
 // must stay carries "// perf-sync-ok: <reason>" or its method sits in tools/mod-struct-allowlist.txt with an exact count.
-// Not flagged: OnCreate, load hooks, Dump* / Dev* (SIMSYNC's EXEMPT_METHOD), command buffer calls. Followed one level: a call of a static
-// helper of another class that takes the EntityManager and makes a structural change, and the EntityManager extensions that do
-// (structuralHelpers). Not followed: deeper chains, or a helper that gets the EntityManager from elsewhere.
+// Not flagged: OnCreate, load hooks, Dump* / Dev*, command buffer calls. Followed one level: structural helpers (structuralHelpers).
 // Usage: node tools/check-mod-struct.js [--list] [--self-test] (exit 1 on a problem)
 'use strict';
 const fs = require('fs');
