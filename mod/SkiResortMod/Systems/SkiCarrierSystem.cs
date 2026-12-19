@@ -476,6 +476,16 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
+            TakeBootWalkTypes();   // FIRSTSYNC: SkiCarrierSystem.BootWalk.cs
+            // FIRSTSYNC (tools/check-first-sync.js): take here each type that an update takes later. The first take of a type in an update
+            // completes every job of every type this system uses (SystemState.AddReaderWriter), once per game.
+            GetComponentLookup<Transform>(isReadOnly: false);
+            GetComponentLookup<InterpolatedTransform>(isReadOnly: false);
+            GetComponentLookup<CullingInfo>(isReadOnly: false);
+            GetComponentLookup<PrefabData>(isReadOnly: true);
+            GetComponentLookup<HumanData>(isReadOnly: true);
+            GetBufferLookup<CharacterElement>(isReadOnly: true);
+            GetComponentLookup<ObjectData>(isReadOnly: true);
             m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_Rendering = World.GetOrCreateSystemManaged<RenderingSystem>();
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();

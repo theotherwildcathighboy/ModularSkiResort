@@ -241,6 +241,15 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
+            // FIRSTSYNC (tools/check-first-sync.js): take here each type that an update takes later. The first take of a type in an update
+            // completes every job of every type this system uses (SystemState.AddReaderWriter), once per game.
+            GetComponentLookup<Relative>(isReadOnly: true);
+            GetComponentLookup<CullingInfo>(isReadOnly: true);
+            GetComponentLookup<InterpolatedTransform>(isReadOnly: false);
+            GetComponentLookup<RidePassengerAnimation>(isReadOnly: true);
+            GetComponentLookup<PrefabRef>(isReadOnly: true);
+            GetBufferLookup<MeshGroup>(isReadOnly: true);
+            GetBufferLookup<Animated>(isReadOnly: false);
             m_RiderSystem = World.GetOrCreateSystemManaged<SkiRiderSystem>();
             m_CarrierSystem = World.GetOrCreateSystemManaged<SkiCarrierSystem>();
             m_Bodies = new NativeList<Entity>(512, Allocator.Persistent);

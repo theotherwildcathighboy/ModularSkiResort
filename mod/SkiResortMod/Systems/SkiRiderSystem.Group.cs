@@ -404,6 +404,14 @@ namespace SkiResortMod.Systems
             Mod.Log.Warn($"Riders [group]: GUARD OFF - intercept takes {creature.Index}:{creature.Version}, {role}, into anchor {anchor.Index}:{anchor.Version} " +
                          $"(Passenger buffer: {em.HasBuffer<Game.Vehicles.Passenger>(anchor)}) at frame {m_Simulation.frameIndex}");
         }
+
+        /// <summary>FIRSTSYNC: the types that this file's updates take, taken once from OnCreate (tools/check-first-sync.js).</summary>
+        private void TakeGroupTypes()
+        {
+            GetComponentLookup<Relative>(isReadOnly: true);
+            GetComponentLookup<GroupMember>(isReadOnly: true);
+            GetBufferLookup<GroupCreature>(isReadOnly: true);
+        }
     }
 
     /// <summary>The Burst part of the custody seat scan, in a class of its own (not a system): the layout guard never switches it off.

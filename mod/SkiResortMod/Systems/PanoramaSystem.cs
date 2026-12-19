@@ -615,6 +615,18 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
+            TakePlacesTypes();   // FIRSTSYNC: PanoramaSystem.Places.cs
+            // FIRSTSYNC (tools/check-first-sync.js): take here each type that an update takes later. The first take of a type in an update
+            // completes every job of every type this system uses (SystemState.AddReaderWriter), once per game.
+            GetComponentLookup<Game.Objects.Tree>(isReadOnly: true);
+            GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);
+            GetComponentLookup<Game.Buildings.Building>(isReadOnly: true);
+            GetComponentLookup<ObjectGeometryData>(isReadOnly: true);
+            GetComponentLookup<Game.Net.Curve>(isReadOnly: true);
+            GetComponentLookup<Game.Net.Road>(isReadOnly: true);
+            GetComponentLookup<RoadData>(isReadOnly: true);
+            GetComponentLookup<NetGeometryData>(isReadOnly: true);
+            GetComponentLookup<Game.Net.Aggregated>(isReadOnly: true);
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_Water = World.GetOrCreateSystemManaged<WaterSystem>();
             m_ObjectSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();

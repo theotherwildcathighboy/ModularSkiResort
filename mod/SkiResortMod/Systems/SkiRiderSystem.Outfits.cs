@@ -442,5 +442,14 @@ namespace SkiResortMod.Systems
         }
 
         private static string Esc(string s) => s == null ? "" : s.Replace("\\", "\\\\").Replace("\"", "\\\"");
+
+        /// <summary>FIRSTSYNC: the types that this file's updates take, taken once from OnCreate (tools/check-first-sync.js).</summary>
+        private void TakeOutfitsTypes()
+        {
+            GetComponentLookup<PrefabData>(isReadOnly: true);
+            GetComponentLookup<HumanData>(isReadOnly: true);
+            GetBufferLookup<CharacterElement>(isReadOnly: true);
+            GetBufferLookup<SubMeshGroup>(isReadOnly: true);
+        }
     }
 }

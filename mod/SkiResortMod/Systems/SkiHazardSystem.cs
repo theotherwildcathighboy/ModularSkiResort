@@ -149,6 +149,7 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
+            TakeTracksTypes();   // FIRSTSYNC: SkiHazardSystem.Tracks.cs
             m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
             m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();

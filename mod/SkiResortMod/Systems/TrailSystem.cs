@@ -168,6 +168,8 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
+            TakeEditTypes();   // FIRSTSYNC: TrailSystem.Edit.cs
+            TakeRoadsTypes();   // FIRSTSYNC: TrailSystem.Roads.cs
             m_City = World.GetOrCreateSystemManaged<CitySystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();

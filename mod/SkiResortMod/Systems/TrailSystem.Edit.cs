@@ -708,5 +708,12 @@ namespace SkiResortMod.Systems
             ratingGrade = m_RateResult.RatingGrade;
             return true;
         }
+
+        /// <summary>FIRSTSYNC: the types that this file's updates take, taken once from OnCreate (tools/check-first-sync.js).</summary>
+        private void TakeEditTypes()
+        {
+            GetComponentLookup<SkiRunTreeMember>(isReadOnly: true);
+            GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);
+        }
     }
 }

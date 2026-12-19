@@ -187,6 +187,7 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
+            TakePresaleTypes();   // FIRSTSYNC: SkiLiftTicketSystem.Presale.cs
             m_Logs = new[] { m_GateLog, m_PassLog, m_LessonLog, m_DestLog };
             m_SimulationSystem = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_TimeSystem = World.GetOrCreateSystemManaged<TimeSystem>();

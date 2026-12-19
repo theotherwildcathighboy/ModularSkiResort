@@ -353,5 +353,14 @@ namespace SkiResortMod.Systems
                 }
             }
         }
+
+        /// <summary>FIRSTSYNC: the types that this file's updates take, taken once from OnCreate (tools/check-first-sync.js).</summary>
+        private void TakePlacesTypes()
+        {
+            GetComponentLookup<Game.Buildings.Hospital>(isReadOnly: true);
+            GetBufferLookup<Game.Buildings.Renter>(isReadOnly: true);
+            GetComponentLookup<Game.Companies.LodgingProvider>(isReadOnly: true);
+            GetComponentLookup<TransportStopData>(isReadOnly: true);
+        }
     }
 }

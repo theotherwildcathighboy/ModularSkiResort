@@ -327,6 +327,20 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
+            // FIRSTSYNC (tools/check-first-sync.js): take here each type that an update takes later. The first take of a type in an update
+            // completes every job of every type this system uses (SystemState.AddReaderWriter), once per game.
+            GetComponentLookup<Relative>(isReadOnly: true);
+            GetComponentLookup<Game.Pathfind.PathOwner>(isReadOnly: true);
+            GetBufferLookup<Game.Pathfind.PathElement>(isReadOnly: true);
+            GetComponentLookup<Blocker>(isReadOnly: true);
+            GetComponentLookup<Transform>(isReadOnly: true);
+            GetComponentLookup<PrefabRef>(isReadOnly: true);
+            GetComponentLookup<PrefabData>(isReadOnly: true);
+            GetComponentLookup<Owner>(isReadOnly: true);
+            GetComponentLookup<PropertyRenter>(isReadOnly: true);
+            GetComponentLookup<Game.Buildings.AmusementRideBuilding>(isReadOnly: true);
+            GetComponentLookup<CurrentTransport>(isReadOnly: true);
+            GetComponentLookup<ExpectedRidePassenger>(isReadOnly: true);
             m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_Catalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();

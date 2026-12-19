@@ -436,5 +436,13 @@ namespace SkiResortMod.Systems
             $"tracks: edges hit {m_TracksHit} (tunnels {m_TracksTunnel}, sheds {m_TracksShed}, bridges {m_TracksBridge}), tram roads {m_TramRoads}, cleared by the fallback " +
             $"{m_TracksFallback} ({m_TracksVanilla} with a lane rebuilt meanwhile), under debris now {m_TrackDebris.Count}, swept at load {m_Swept} ({(m_SweepEdges < 0 ? "managed walk" : $"Burst walk over {m_SweepEdges} edge(s)")}); " +
             $"paths: hit {m_PathsHit}, under a shed {m_PathsShed}, bridges {m_PathsBridge}";
+
+        /// <summary>FIRSTSYNC: the types that this file's updates take, taken once from OnCreate (tools/check-first-sync.js).</summary>
+        private void TakeTracksTypes()
+        {
+            GetComponentLookup<TrackComposition>(isReadOnly: true);
+            GetComponentLookup<RoadComposition>(isReadOnly: true);
+            GetComponentLookup<TrackLane>(isReadOnly: true);
+        }
     }
 }

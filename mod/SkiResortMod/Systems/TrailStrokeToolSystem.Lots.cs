@@ -154,5 +154,13 @@ namespace SkiResortMod.Systems
             live.LotCustomName = hit ? m_LotCustomNames[k] : null;
             live.LotSign = hit && m_LotSigns[k];
         }
+
+        /// <summary>FIRSTSYNC: the types that this file's updates take, taken once from OnCreate (tools/check-first-sync.js).</summary>
+        private void TakeLotsTypes()
+        {
+            GetComponentLookup<Game.Buildings.Building>(isReadOnly: true);
+            GetComponentLookup<PrefabRef>(isReadOnly: true);
+            GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);
+        }
     }
 }

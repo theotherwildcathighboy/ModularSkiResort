@@ -155,6 +155,7 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
+            TakeLotsTypes();   // FIRSTSYNC: TrailStrokeToolSystem.Lots.cs
             m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
             m_TerrainSystem = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();

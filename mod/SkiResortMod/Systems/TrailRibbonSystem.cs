@@ -321,6 +321,7 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
+            TakeApronTypes();   // FIRSTSYNC: TrailRibbonSystem.Apron.cs
             m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
             m_Snow = World.GetOrCreateSystemManaged<TrailSnowSystem>();
             m_Placer = World.GetOrCreateSystemManaged<SkiRunPropSystem>();

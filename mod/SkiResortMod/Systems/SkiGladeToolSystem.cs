@@ -462,6 +462,9 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate(); // registers the tool, creates the proxies, Enabled=false (ToolBaseSystem.cs:292-316)
+            // FIRSTSYNC (tools/check-first-sync.js): take here each type that an update takes later. The first take of a type in an update
+            // completes every job of every type this system uses (SystemState.AddReaderWriter), once per game.
+            GetComponentTypeHandle<Game.Objects.Transform>(isReadOnly: true);
             m_Barrier = World.GetOrCreateSystemManaged<ToolOutputBarrier>();
             m_TerrainSystem = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_ObjectSearchSystem = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();

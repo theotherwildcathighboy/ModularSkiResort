@@ -654,5 +654,16 @@ namespace SkiResortMod.Systems
             m_ObstaclesPending = true;
             job.ScheduledAt = Stopwatch.GetTimestamp();
         }
+
+        /// <summary>FIRSTSYNC: the types that this file's updates take, taken once from OnCreate (tools/check-first-sync.js).</summary>
+        private void TakePlanTypes()
+        {
+            GetComponentLookup<Building>(isReadOnly: true);
+            GetComponentLookup<LivePath>(isReadOnly: true);
+            GetComponentLookup<Game.Net.Edge>(isReadOnly: true);
+            GetComponentLookup<Game.Net.Curve>(isReadOnly: true);
+            GetComponentLookup<NetGeometryData>(isReadOnly: true);
+            GetComponentLookup<PowerLineData>(isReadOnly: true);
+        }
     }
 }

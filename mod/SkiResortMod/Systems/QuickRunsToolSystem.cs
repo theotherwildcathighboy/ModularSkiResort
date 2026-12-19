@@ -139,6 +139,8 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
+            TakeScanTypes();   // FIRSTSYNC: QuickRunsToolSystem.Scan.cs
+            TakeTreesTypes();   // FIRSTSYNC: QuickRunsToolSystem.Trees.cs
             m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
             m_TerrainSystem = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_WaterSystem = World.GetOrCreateSystemManaged<WaterSystem>();

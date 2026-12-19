@@ -1257,5 +1257,11 @@ namespace SkiResortMod.Systems
                 m_TreeCache = new GladePlanCache(SkiGladeToolSystem.Tuning.PlanCacheEntries);   // a worker may still hold the old one
             }
         }
+
+        /// <summary>FIRSTSYNC: the types that this file's updates take, taken once from OnCreate (tools/check-first-sync.js).</summary>
+        private void TakeTreesTypes()
+        {
+            GetComponentLookup<Game.Objects.Tree>(isReadOnly: true);
+        }
     }
 }

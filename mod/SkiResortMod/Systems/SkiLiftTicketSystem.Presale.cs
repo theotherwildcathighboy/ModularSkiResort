@@ -660,5 +660,12 @@ namespace SkiResortMod.Systems
                 return c != 0 ? c : a.Household.Version.CompareTo(b.Household.Version);
             }
         }
+
+        /// <summary>FIRSTSYNC: the types that this file's updates take, taken once from OnCreate (tools/check-first-sync.js).</summary>
+        private void TakePresaleTypes()
+        {
+            GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);
+            GetBufferLookup<Game.Vehicles.OwnedVehicle>(isReadOnly: true);
+        }
     }
 }

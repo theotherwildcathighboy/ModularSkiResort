@@ -100,5 +100,14 @@ namespace SkiResortMod.Systems
             m_RoadsFrame = int.MinValue;
             m_RoadsLogged = -1;
         }
+
+        /// <summary>FIRSTSYNC: the types that this file's updates take, taken once from OnCreate (tools/check-first-sync.js).</summary>
+        private void TakeRoadsTypes()
+        {
+            GetComponentLookup<Edge>(isReadOnly: true);
+            GetComponentLookup<Curve>(isReadOnly: true);
+            GetComponentLookup<Road>(isReadOnly: true);
+            GetComponentLookup<PrefabRef>(isReadOnly: true);
+        }
     }
 }

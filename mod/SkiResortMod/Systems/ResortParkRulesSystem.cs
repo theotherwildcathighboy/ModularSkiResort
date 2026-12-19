@@ -116,6 +116,12 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
+            // FIRSTSYNC (tools/check-first-sync.js): take here each type that an update takes later. The first take of a type in an update
+            // completes every job of every type this system uses (SystemState.AddReaderWriter), once per game.
+            GetComponentLookup<ParkData>(isReadOnly: true);
+            GetComponentLookup<Game.Buildings.Park>(isReadOnly: false);
+            GetBufferLookup<Efficiency>(isReadOnly: false);
+            GetComponentLookup<ParkNotifications>(isReadOnly: false);
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_IconCommands = World.GetOrCreateSystemManaged<IconCommandSystem>();
             m_ParkQuery = GetEntityQuery(new EntityQueryDesc

@@ -1333,5 +1333,18 @@ namespace SkiResortMod.Systems
             $"{m_WalkRouteStepsMax} the most for one build; leg tests {m_WalkRouteLegs} run, {m_WalkRouteLegHits} answered from the build's memo); " +
             $"{m_WalkStaggered} starts waited for the door" +
             (m_WalkGearDropped + m_WalkGearGiven > 0 ? $"; carried gear to the station's season: {m_WalkGearDropped} dropped, {m_WalkGearGiven} given" : "");
+
+        /// <summary>FIRSTSYNC: the types that this file's updates take, taken once from OnCreate (tools/check-first-sync.js).</summary>
+        private void TakeBootWalkTypes()
+        {
+            GetComponentLookup<Temp>(isReadOnly: true);
+            GetComponentLookup<PrefabRef>(isReadOnly: true);
+            GetComponentLookup<Game.Buildings.Building>(isReadOnly: true);
+            GetComponentLookup<Game.Buildings.Extension>(isReadOnly: true);
+            GetComponentLookup<Owner>(isReadOnly: true);
+            GetComponentLookup<Game.Net.Node>(isReadOnly: true);
+            GetComponentLookup<ObjectGeometryData>(isReadOnly: true);
+            GetComponentLookup<Transform>(isReadOnly: true);
+        }
     }
 }

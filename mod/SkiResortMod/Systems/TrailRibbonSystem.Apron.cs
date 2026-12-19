@@ -677,5 +677,20 @@ namespace SkiResortMod.Systems
             m_ApronSeenTrails = -1;
             m_ApronsLogged = -1;
         }
+
+        /// <summary>FIRSTSYNC: the types that this file's updates take, taken once from OnCreate (tools/check-first-sync.js).</summary>
+        private void TakeApronTypes()
+        {
+            GetComponentLookup<PrefabRef>(isReadOnly: true);
+            GetComponentLookup<Game.Buildings.Building>(isReadOnly: true);
+            GetComponentLookup<Game.Buildings.Extension>(isReadOnly: true);
+            GetComponentLookup<BuildingData>(isReadOnly: true);
+            GetComponentLookup<ObjectGeometryData>(isReadOnly: true);
+            GetComponentLookup<Game.Objects.Tree>(isReadOnly: true);
+            GetComponentLookup<Game.Net.Road>(isReadOnly: true);
+            GetComponentLookup<Game.Net.Curve>(isReadOnly: true);
+            GetComponentLookup<Game.Net.Composition>(isReadOnly: true);
+            GetComponentLookup<NetCompositionData>(isReadOnly: true);
+        }
     }
 }

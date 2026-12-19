@@ -886,6 +886,11 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
+            // FIRSTSYNC (tools/check-first-sync.js): take here each type that an update takes later. The first take of a type in an update
+            // completes every job of every type this system uses (SystemState.AddReaderWriter), once per game.
+            GetComponentTypeHandle<Owner>(isReadOnly: true);
+            GetComponentLookup<AttractivenessProvider>(isReadOnly: false);
+            GetComponentLookup<SkiMergedVanillaAttraction>(isReadOnly: false);
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             // PowerBridgeSystem is still CREATED here: this system is registered first (Mod.cs, before PowerBridge),
             // and creation order is load-hook subscription order (GameSystemBase.cs:27-29). The order is kept identical.

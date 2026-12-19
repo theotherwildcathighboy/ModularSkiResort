@@ -52,6 +52,11 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
+            // FIRSTSYNC (tools/check-first-sync.js): take here each type that an update takes later. The first take of a type in an update
+            // completes every job of every type this system uses (SystemState.AddReaderWriter), once per game.
+            GetComponentTypeHandle<PropertyRenter>(isReadOnly: true);
+            GetComponentTypeHandle<TouristHousehold>(isReadOnly: true);
+            GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);
             m_SkiDay = World.GetOrCreateSystemManaged<SkiDaySystem>();
             m_Targets = new NativeList<float2>(16, Allocator.Persistent);
             m_Result = new NativeArray<Result>(1, Allocator.Persistent);

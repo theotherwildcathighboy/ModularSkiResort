@@ -615,5 +615,12 @@ namespace SkiResortMod.Systems
                 return NoticeKey(cl.PodBand == SlopeBand.Green ? "POD[Beginner]" : "POD[MidStation]");
             return NoticeKey("CLUSTER");
         }
+
+        /// <summary>FIRSTSYNC: the types that this file's updates take, taken once from OnCreate (tools/check-first-sync.js).</summary>
+        private void TakeScanTypes()
+        {
+            GetComponentLookup<NotificationIconData>(isReadOnly: true);
+            GetComponentLookup<ToolErrorData>(isReadOnly: true);
+        }
     }
 }
