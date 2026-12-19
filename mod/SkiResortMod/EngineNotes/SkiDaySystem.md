@@ -63,9 +63,10 @@ pull.
 
 ## Cost
 
-The system measures `[cost]` once per load over `Tuning.CostPasses` passes that scheduled `ClaimJob`. Then it completes one pass at once.
-It completes the vanilla inputs of that pass first and times them apart, so they are never in our number. It re-arms the measurement daily
-at midday. The `[cost]` number is NOT in any main-thread figure. Our one dependency handle covers `ResolveJob`, `ClaimJob` and `CensusJob`
+The system measures `[cost]` once per load over `Tuning.CostPasses` passes that scheduled `ClaimJob`. With Options > Diagnostics it
+then completes one pass at once. It completes the vanilla inputs of that pass first and times them apart, so they are never in our number.
+Without Diagnostics (r240) the line is written on that pass with no synchronous figure: the wait for the vanilla inputs was 36.6 ms in one
+update on a huge 4-core city (r239). With Diagnostics it re-arms the measurement daily at midday. The `[cost]` number is NOT in any main-thread figure. Our one dependency handle covers `ResolveJob`, `ClaimJob` and `CensusJob`
 together. Those jobs read about 20 types that the game's movement and AI jobs write. So on a pass frame, those writers wait for the whole
 chain.
 

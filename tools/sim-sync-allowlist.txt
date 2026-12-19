@@ -99,7 +99,7 @@ SkiDaySystem.cs OnUpdateBody 2 | the leisure interval: completes our pass schedu
 SkiDaySystem.cs CopyClaimedCitizens 1 | a reader between passes: completes our pass job (done one interval ago)
 SkiDaySystem.cs SignOfLodge 1 | a reader between passes: completes our pass job (done one interval ago)
 SkiDaySystem.cs TryCopyPresaleInputs 1 | the season sale and the reach census: completes our own pass job (inactive lodge positions through the read-only lookup)
-SkiDaySystem.cs Schedule 3 | the leisure interval: Dependency and our own reserve job before the pass (candidate: chain on Dependency)
+SkiDaySystem.cs Schedule 3 | Options > Diagnostics only (r240): the [cost] pass completes Dependency, our reserve job and the pass, timed
 SkiDaySystem.cs TripSystemsTick 1 | the leisure interval: completes our pass job (done one interval ago) before a trip-system change
 SkiDaySystem.cs PublishDepots 1 | a pass that changed the depots: one Building read per hill lodge (a handful)
 SkiDaySystem.cs ScheduleNear 1 | the leisure interval: our two walk jobs, scheduled in this pass (candidate)
@@ -108,7 +108,7 @@ SkiLiftTicketSystem.cs OnUpdateBody 1 | interval 16: completes our ticket job of
 SkiLiftTicketSystem.cs ApplyResults 1 | interval 16: completes our ticket job of the last tick
 SkiLodgeParkingSystem.cs OnUpdateBody 2 | interval 16: completes our census job of the last measurement; the lane and facility counts have no change filter or enableable type (no job wait)
 SkiLodgeParkingSystem.cs ApplyCensus 1 | after a measurement (load, then daily): our census job
-SkiLodgeParkingSystem.cs Schedule 2 | after the load, then daily: the lane search tree reader before the census job
+SkiLodgeParkingSystem.cs Schedule 2 | Options > Diagnostics only (r240): the [cost] census completes its inputs and the job, timed
 SkiReachCensusSystem.cs OnUpdateBody 2 | interval 4096 (68 s at 1x): completes our census job of the last pass; the household count has no change filter or enableable type (no job wait)
 SkiSnowInjectionSystem.cs AccumulateLedger 2 | a snow pass: our own merge chain, timed in the snow [cost] line
 SkiSnowInjectionSystem.cs MeasureNaturalRuns 3 | only when a natural-run measurement is due: our own chain, run by run

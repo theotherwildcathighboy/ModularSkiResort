@@ -1446,7 +1446,10 @@ namespace SkiResortMod.Systems
                     ClearIdle();
                 }
                 MaybeRearmCost(); // daily at midday (this pass is then left out)
-                bool timed = work && CostTimedDue();
+                // The [cost] pass: its synchronous measurement (a main-thread wait for the vanilla jobs, 36.6 ms on a huge 4-core city, r239)
+                // only with Options > Diagnostics; without it the line is written on the due pass with no synchronous figure.
+                bool costDue = work && CostTimedDue();
+                bool timed = costDue && SkiResortSettings.DiagnosticsOn;
                 if (timed)
                     m_CensusDue = m_NearDue = true; // the timed pass carries every worker job (and the scan)
                 if (work)
@@ -1456,7 +1459,7 @@ namespace SkiResortMod.Systems
                 long tEnd = Stopwatch.GetTimestamp();
                 double ms = SkiFrameCost.TicksMs(tEnd - t0);
                 m_StepAt[5] = tEnd;
-                RecordCost(ms, work, timed, jobsMs, t0);     // 9.
+                RecordCost(ms, work, costDue, timed, jobsMs, t0);     // 9.
                 FlushLogs(all: false);
                 s_Warm.Flush();   // once per process, after the timer
             }
@@ -4243,8 +4246,10 @@ namespace SkiResortMod.Systems
 
         /// <summary>`SkiDays [cost]`, once per load and once per midday re-arm (MaybeRearmCost). Only passes that scheduled ClaimJob count.
         /// The first is left out of mean and max (one-off Mono JIT of Schedule, the rebuild that found the area, 24 climate samples after a
-        /// load). On the timed pass Schedule completed the jobs at once and returned <paramref name="jobsMs"/>.</summary>
-        private void RecordCost(double ms, bool work, bool timed, double jobsMs, long t0)
+        /// load). On the timed pass Schedule completed the jobs at once and returned <paramref name="jobsMs"/>. <paramref name="costDue"/>
+        /// without <paramref name="timed"/> (Options > Diagnostics off): the line is written with no synchronous figure, and the pass counts
+        /// as a normal one in the running day cost.</summary>
+        private void RecordCost(double ms, bool work, bool costDue, bool timed, double jobsMs, long t0)
         {
             if (work && !timed)
             {
@@ -4260,7 +4265,7 @@ namespace SkiResortMod.Systems
             }
             if (m_CostLogged || !work)
                 return;
-            if (!timed)
+            if (!costDue)
             {
                 if (!m_CostFirstSkipped)
                 {
@@ -4292,8 +4297,10 @@ namespace SkiResortMod.Systems
                          Invariant($"max {m_RebuildMaxMs:F3} ms); ") + SlowestStepsText() +
                          Invariant($"; last pass: {m_PassStats[Stat.Chunks]} chunks, {m_PassStats[Stat.Walked]} citizens walked, ") +
                          Invariant($"{m_PassStats[Stat.FreshLocals] + m_PassStats[Stat.FreshTourists]} fresh decisions, {m_Claims.Length} ski days tracked; ") +
-                         Invariant($"one synchronous pass (schedule to complete; also about the longest a game job that writes a type we read waits ") +
-                         Invariant($"on a pass frame): {jobsMs:F3} ms; waited first for vanilla jobs {m_CostWaitMs:F3} ms (not ours); ") +
+                         (timed
+                             ? Invariant($"one synchronous pass (schedule to complete; also about the longest a game job that writes a type we read waits ") +
+                               Invariant($"on a pass frame): {jobsMs:F3} ms; waited first for vanilla jobs {m_CostWaitMs:F3} ms (not ours); ")
+                             : "synchronous pass not timed (Options > Diagnostics); ") +
                          Invariant($"measurement {m_CostMeasurements} this load, {MonthText(SkiMoneyRules.MonthKey(m_Time.year, m_Time.normalizedDate))} at ") +
                          ClockText(SkiDayTiming.MinuteOfDay(t)));
         }

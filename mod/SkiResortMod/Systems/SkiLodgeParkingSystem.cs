@@ -518,10 +518,14 @@ namespace SkiResortMod.Systems
                 }
                 SetIdle(false);
 
-                // 4. Schedule (the CostCensuses-th census with lodges after the load or a midday re-arm is completed
-                // synchronously and timed).
-                bool timed = !m_CostLogged && m_CostCensuses == Tuning.CostCensuses - 1;
+                // 4. Schedule (the CostCensuses-th census with lodges after the load or a midday re-arm writes the [cost] line; with
+                // Options > Diagnostics it is completed synchronously and timed: a main-thread wait for the vanilla jobs, 36-40 ms on a
+                // huge 4-core city in r239).
+                bool costDue = !m_CostLogged && m_CostCensuses == Tuning.CostCensuses - 1;
+                bool timed = costDue && SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn;
                 Schedule(timed, t0);
+                if (costDue && !timed)
+                    LogCostUntimed();
             }
             catch (Exception e)
             {
@@ -657,6 +661,21 @@ namespace SkiResortMod.Systems
                          Invariant($"{m_LastFacilitiesInReach} parking building(s) in reach, job {SkiFrameCost.TicksMs(tDone - tRun):F3} ms; ") +
                          Invariant($"one synchronous census (schedule to complete): {SkiFrameCost.TicksMs(tDone - tDeps):F3} ms; ") +
                          Invariant($"waited first for vanilla jobs {SkiFrameCost.TicksMs(tRun - tDeps):F3} ms (not ours)") +
+                         SkiGuestCounterSystem.CostSuffix(m_CostMeasurements, m_TimeSystem));
+        }
+
+        /// <summary>The `Parking [cost]` line with Options > Diagnostics off: the main-thread figures, and the last APPLIED census's counts
+        /// (the one just scheduled is still running). No synchronous figure: no wait for the vanilla jobs.</summary>
+        private void LogCostUntimed()
+        {
+            m_CostLogged = true;
+            m_CostMeasurements++;
+            if (m_TimeSystem.normalizedTime >= 0.5f)   //a line written at or after 12:00 is today's (as SkiDaySystem)
+                m_CostArmDay = SkiDayRules.DayKey(m_TimeSystem.year, m_TimeSystem.normalizedDate, m_TimeSystem.daysPerYear);
+            Mod.Log.Info(Invariant($"Parking [cost] main thread per census tick: mean {m_CostSumMs / Math.Max(1, m_CostCensuses):F3} ms, ") +
+                         Invariant($"max {m_CostMaxMs:F3} ms over {m_CostCensuses} census(es); last applied census: {m_LastLodges} lodge(s), ") +
+                         Invariant($"{m_LastLanesVisited} lane(s) visited ({m_LastMaxHits} at most for one lodge), ") +
+                         Invariant($"{m_LastFacilitiesInReach} parking building(s) in reach; synchronous census not timed (Options > Diagnostics)") +
                          SkiGuestCounterSystem.CostSuffix(m_CostMeasurements, m_TimeSystem));
         }
 

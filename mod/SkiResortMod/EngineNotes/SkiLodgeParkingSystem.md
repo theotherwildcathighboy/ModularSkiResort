@@ -154,7 +154,10 @@ These are estimates. The [cost] line measures.
 - Worker = every lane of a 1,200 x 1,200 m box per lodge (4x the box of the 300 m radius, thousands in town, unverified) + every
   parking facility.
 
-The line measures the CostCensuses-th census with lodges after each load. That census completes synchronously, in this order:
+The line is written on the CostCensuses-th census with lodges after each load. Only with Options > Diagnostics (r240) that census
+completes synchronously; without it the line has the main-thread figures and the last applied census's counts, and says "synchronous
+census not timed" (the synchronous census waited 36-40 ms for the vanilla jobs on a huge 4-core city, r239). With Diagnostics, in this
+order:
 
 1. Its dependencies first (the vanilla writers of the types of the lookups, the one main-thread sync of a measurement).
 2. Schedule + complete (the own time of the job, "job". A Stopwatch cannot run inside a Burst job).
