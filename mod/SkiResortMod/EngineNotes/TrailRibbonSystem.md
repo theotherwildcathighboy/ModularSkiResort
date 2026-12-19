@@ -98,3 +98,6 @@ Doing all of it inside the first mesh stage costs one very long frame. The `[mat
 ## Keep-clear
 Ribbons keep clear of lift stations (`LiftStations`: `StationClearM`). They also keep clear of the trail's own props
 (`SkiRunPropMember`: guns, masts, `PropClearM`). So no ribbon buries a pedestal or shows a bright sliver at a station.
+
+Poll stagger (r239): the look poll never runs in the frame of the terrain check. It runs one frame later.
+Before, both polls ran in the first unpaused frame after a pause.

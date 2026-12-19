@@ -419,10 +419,12 @@ namespace SkiResortMod.Systems
         {
             float now = UnityEngine.Time.realtimeSinceStartup;
             bool paused = m_Simulation != null && m_Simulation.selectedSpeed == 0f;
+            bool terrainRan = false;
             if (!paused && now - m_LastTerrainCheck >= TerrainCheckS)
             {
                 m_LastTerrainCheck = now;
                 CheckTerrain(now);
+                terrainRan = true;
             }
             if (now - m_LastDebrisPoll >= DebrisPollS)
             {
@@ -430,7 +432,8 @@ namespace SkiResortMod.Systems
                 PollDebris();
                 PollShow();   // a piste closed for lack of snow dissolves (TrailRibbonSystem.Show.cs)
             }
-            bool lookPoll = !paused && now - m_LastLookPoll >= LookPollS;
+            // Never on the terrain check's frame (both fell due on the first unpaused frame after a pause): the look poll runs a frame later
+            bool lookPoll = !paused && !terrainRan && now - m_LastLookPoll >= LookPollS;
             if (lookPoll)
                 m_LastLookPoll = now;
             if (!lookPoll && m_SeenTrails == m_Trails.Version && m_SeenLook == m_Snow.LookVersion && m_SeenProps == m_Placer.TrailPropsChanged)
