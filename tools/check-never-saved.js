@@ -4,6 +4,8 @@
 // the one the system rebuilds: every load would add a set of signs.
 // Rule: a code line `RemoveComponent<Static>(x)` must be followed within LookAheadLines code lines by `AddComponent<LivePath>(x)` for
 // the same x. An object vanilla must save (a carrier that holds a citizen) carries the marker "SAVED-OK: <reason>" on that line.
+// Second form (r240): an archetype made without Static (`SwapTypes(..., ComponentType.ReadWrite<Static>(), new[] { ... })`, the gear and
+// trail sign idiom) must name `<LivePath>()` in its add list, on the same code line or within the next 2.
 // Usage: node tools/check-never-saved.js [--self-test]
 "use strict";
 const fs = require("fs");
@@ -12,6 +14,8 @@ const path = require("path");
 const root = path.join(__dirname, "..", "mod", "SkiResortMod");
 const LookAheadLines = 12;
 const removeStatic = /RemoveComponent<Static>\s*\(\s*([A-Za-z_][\w.]*)\s*\)/;
+const swapStatic = /SwapTypes\s*\(.*<Static>\s*\(\s*\)/;
+const SwapLookAhead = 2;
 
 function walk(dir, out) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -40,6 +44,18 @@ function scan(name, text) {
   const out = [];
   let sites = 0;
   lines.forEach((l, i) => {
+    if (swapStatic.test(l)) {
+      sites++;
+      if (raw[i].includes("SAVED-OK:")) return;
+      let ok = /<LivePath>\s*\(\s*\)/.test(l);
+      for (let k = i + 1, seen = 0; !ok && k < lines.length && seen < SwapLookAhead; k++) {
+        if (!lines[k].trim()) continue;
+        seen++;
+        ok = /<LivePath>\s*\(\s*\)/.test(lines[k]);
+      }
+      if (!ok) out.push(`${name}:${i + 1}: ${raw[i].trim()}`);
+      return;
+    }
     const m = removeStatic.exec(l);
     if (!m) return;
     sites++;
@@ -62,13 +78,16 @@ if (process.argv.includes("--self-test")) {
   const ok1 = "em.RemoveComponent<Static>(gear);\nem.AddComponent<Stopped>(gear);\nem.AddComponent<LivePath>(gear);\n";
   const ok2 = "em.RemoveComponent<Static>(carrier);   // SAVED-OK: vanilla saves it with its rider\n";
   const ok3 = "// em.RemoveComponent<Static>(x);\n";
+  const badSwap = "var s = SkiCarrierRules.SwapTypes(list, t => t.TypeIndex, ComponentType.ReadWrite<Static>(),\n    new[] { ComponentType.ReadWrite<Stopped>() });\nint x = 1;\nint y = 2;\nvar z = ComponentType.ReadWrite<LivePath>();\n";
+  const okSwap = "var s = SkiCarrierRules.SwapTypes(list, t => t.TypeIndex, ComponentType.ReadWrite<Static>(),\n    new[] { ComponentType.ReadWrite<Stopped>(), ComponentType.ReadWrite<LivePath>() });\n";
   const r = [scan("bad", bad).out.length === 1, scan("other", other).out.length === 1, scan("ok1", ok1).out.length === 0,
-             scan("ok2", ok2).out.length === 0, scan("ok3", ok3).out.length === 0];
+             scan("ok2", ok2).out.length === 0, scan("ok3", ok3).out.length === 0, scan("badSwap", badSwap).out.length === 1,
+             scan("okSwap", okSwap).out.length === 0];
   if (r.some((x) => !x)) {
     console.error("check-never-saved: SELF-TEST FAIL " + JSON.stringify(r));
     process.exit(1);
   }
-  console.log("check-never-saved: self-test PASS (2 planted faults caught, 3 clean cases pass)");
+  console.log("check-never-saved: self-test PASS (3 planted faults caught, 4 clean cases pass)");
   process.exit(0);
 }
 

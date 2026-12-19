@@ -10,6 +10,8 @@
 //     re-plans every trail on a worker thread and re-stands only the trails whose spots moved (TrailSignRules.Key per trail).
 //     TrailSignSystem.Plan.cs holds the settle rule, the worker and the obstacles (buildings, props, trees).
 //   * Work is spread: at most MaxCreatesPerFrame signs stood and MaxDeletesPerFrame removed per frame.
+//   * Structural changes (r240): a sign is one CreateEntity with its sign archetype (made once per load), a frame's removals one batched
+//     AddComponent<Deleted>. The lodge doors of the input hash (every 30 frames) are read through read-only lookups, not EntityManager.
 //   * Terrain: a sign stands on the terrain height at its spot. Every HeightCheckS of real time the standing signs are compared with the
 //     terrain; a trail with a sign off by more than HeightDriftM is stood again.
 //   * Prefabs (TrailSignRules.AllPrefabs) are resolved once per load by name (PIPELINE PREFABID: the name-only PrefabID, else the name
@@ -60,6 +62,9 @@ namespace SkiResortMod.Systems
         {
             public Entity Prefab;
             public EntityArchetype Archetype;
+            /// <summary>The prefab's archetype minus Static, plus Stopped, InterpolatedTransform and LivePath (the file header's changes),
+            /// made once per load: a sign is one structural change (CreateEntity), not five. Invalid = the old path (Spawn).</summary>
+            public EntityArchetype SignArchetype;
         }
 
         private sealed class Standing
@@ -135,6 +140,7 @@ namespace SkiResortMod.Systems
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Clock.Start();
             InitObstacleJob();   // The obstacle job's reflection data before its first Schedule (the first gather paid it)
+            CreateLodgeLookups();   // TrailSignSystem.Closures.cs
             Current = this;
         }
 
@@ -337,7 +343,10 @@ namespace SkiResortMod.Systems
             {
                 Entity e = found[n];
                 if (e != Entity.Null && EntityManager.HasComponent<ObjectData>(e) && EntityManager.GetComponentData<ObjectData>(e).m_Archetype.Valid)
-                    m_PrefabByName[names[n]] = new PrefabInfo { Prefab = e, Archetype = EntityManager.GetComponentData<ObjectData>(e).m_Archetype };
+                {
+                    EntityArchetype archetype = EntityManager.GetComponentData<ObjectData>(e).m_Archetype;
+                    m_PrefabByName[names[n]] = new PrefabInfo { Prefab = e, Archetype = archetype, SignArchetype = SignArchetypeOf(archetype) };
+                }
                 else
                     missing.Add(names[n]);
             }
@@ -346,6 +355,36 @@ namespace SkiResortMod.Systems
                          $"{JunctionSignRules.AllPrefabs.Length}, derived {TrailSignRules.DerivedPrefabs.Length}); derived kinds on: {m_DerivedOn}" +
                          (missing.Count > 0 ? $"; not loaded (their signs are skipped): {string.Join(", ", missing)}" : ""));
         }
+
+        /// <summary>The sign archetype of a prefab archetype (PrefabInfo.SignArchetype): minus Static, plus Stopped, InterpolatedTransform and
+        /// LivePath (SkiCarrierRules.SwapTypes, the gear idiom of PrefabLookup.FindGear). Default (invalid) on any failure: Spawn then takes
+        /// the old path.</summary>
+        private EntityArchetype SignArchetypeOf(EntityArchetype prefabArchetype)
+        {
+            try
+            {
+                if (m_CreateArchetype == null)
+                    m_CreateArchetype = SkiCarrierSystem.NativeArchetypeOverload();
+                if (m_CreateArchetype == null)
+                    return default;
+                using (NativeArray<ComponentType> types = prefabArchetype.GetComponentTypes(Allocator.Temp))
+                {
+                    var list = new List<ComponentType>(types.Length);
+                    foreach (ComponentType t in types)
+                        list.Add(t);
+                    List<ComponentType> swapped = SkiCarrierRules.SwapTypes(list, t => t.TypeIndex, ComponentType.ReadWrite<Static>(),
+                        new[] { ComponentType.ReadWrite<Stopped>(), ComponentType.ReadWrite<InterpolatedTransform>(), ComponentType.ReadWrite<LivePath>() });
+                    using (var native = new NativeArray<ComponentType>(swapped.ToArray(), Allocator.Temp))
+                        return (EntityArchetype)m_CreateArchetype.Invoke(EntityManager, new object[] { native });
+                }
+            }
+            catch (Exception)
+            {
+                return default;
+            }
+        }
+
+        private System.Reflection.MethodInfo m_CreateArchetype;
 
         // ---------------------------------------------------------------------------------------------------------------- plan
 
@@ -486,19 +525,30 @@ namespace SkiResortMod.Systems
 
         // ---------------------------------------------------------------------------------------------------------------- stand / remove
 
+        /// <summary>At most MaxDeletesPerFrame removals: one batched AddComponent&lt;Deleted&gt; for the frame (one structural change, not one per sign).</summary>
         private void DrainDeletes()
         {
             int take = Math.Min(MaxDeletesPerFrame, m_Deletes.Count);
-            for (int i = 0; i < take; i++)
+            if (take == 0)
+                return;
+            using (var tag = new NativeList<Entity>(take, Allocator.Temp))
             {
-                Entity e = m_Deletes[i];
-                if (EntityManager.Exists(e) && !EntityManager.HasComponent<Deleted>(e))
-                    EntityManager.AddComponent<Deleted>(e);
-                StandingCount = Math.Max(0, StandingCount - 1);
-                m_BurstDeleted++;
+                for (int i = 0; i < take; i++)
+                {
+                    Entity e = m_Deletes[i];
+                    if (EntityManager.Exists(e) && !EntityManager.HasComponent<Deleted>(e) && m_DeleteSeen.Add(e))
+                        tag.Add(e);
+                    StandingCount = Math.Max(0, StandingCount - 1);
+                    m_BurstDeleted++;
+                }
+                if (tag.Length > 0)
+                    EntityManager.AddComponent<Deleted>(tag.AsArray());
             }
+            m_DeleteSeen.Clear();
             m_Deletes.RemoveRange(0, take);
         }
+
+        private readonly HashSet<Entity> m_DeleteSeen = new HashSet<Entity>();
 
         private void DrainCreates()
         {

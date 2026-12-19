@@ -295,6 +295,9 @@ namespace SkiResortMod.Systems
             JunctionSystems();
             if (m_Attract == null)
                 return;
+            m_LodgeTransformRO.Update(this);
+            m_LodgePrefabRO.Update(this);
+            m_LodgeGeometryRO.Update(this);
             m_Attract.CopySigns(m_LodgeSigns);
             foreach (Entity sign in m_LodgeSigns)
             {
@@ -327,14 +330,28 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The lodge's door: its footprint center (the PlaceOf rule of SkiResortHubUISystem.TrailMapPlaces.cs).</summary>
+        // The lodge reads (the RO lookup idiom: our static buildings, never moved by a job). This runs every input check (30 frames) through
+        // LodgeRevision; EntityManager's read of Transform waited for every move job of the city (r240).
+        private ComponentLookup<Transform> m_LodgeTransformRO;
+        private ComponentLookup<PrefabRef> m_LodgePrefabRO;
+        private ComponentLookup<ObjectGeometryData> m_LodgeGeometryRO;
+
+        private void CreateLodgeLookups()
+        {
+            m_LodgeTransformRO = GetComponentLookup<Transform>(isReadOnly: true);
+            m_LodgePrefabRO = GetComponentLookup<PrefabRef>(isReadOnly: true);
+            m_LodgeGeometryRO = GetComponentLookup<ObjectGeometryData>(isReadOnly: true);
+        }
+
+        /// <summary>The lodge's door: its footprint center (the PlaceOf rule of SkiResortHubUISystem.TrailMapPlaces.cs). The lookups are
+        /// updated by GatherLodges.</summary>
         private bool DoorOf(Entity building, out float2 door)
         {
             door = float2.zero;
-            if (!EntityManager.Exists(building) || !EntityManager.TryGetComponent(building, out Transform tf))
+            if (!EntityManager.Exists(building) || !m_LodgeTransformRO.TryGetComponent(building, out Transform tf))
                 return false;
             door = tf.m_Position.xz;
-            if (EntityManager.TryGetComponent(building, out PrefabRef pr) && EntityManager.TryGetComponent(pr.m_Prefab, out ObjectGeometryData g))
+            if (m_LodgePrefabRO.TryGetComponent(building, out PrefabRef pr) && m_LodgeGeometryRO.TryGetComponent(pr.m_Prefab, out ObjectGeometryData g))
             {
                 float3 bc = Colossal.Mathematics.MathUtils.Center(g.m_Bounds);
                 door = (tf.m_Position + math.rotate(tf.m_Rotation, new float3(bc.x, 0f, bc.z))).xz;

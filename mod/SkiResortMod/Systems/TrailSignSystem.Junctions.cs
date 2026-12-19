@@ -507,20 +507,25 @@ namespace SkiResortMod.Systems
             return Spawn(info, lamp.Pos, lamp.Rot, SeedAt(lamp.Pos, (int)lamp.Role, -1, 0));
         }
 
-        /// <summary>One never-saved prop (the trail sign archetype changes, TrailSignSystem.Stand).</summary>
+        /// <summary>One never-saved prop (the trail sign archetype changes, TrailSignSystem.Stand). With the sign archetype (made once per
+        /// load) it is one structural change; the old path (five) stays for a prefab whose archetype could not be made.</summary>
         private Entity Spawn(PrefabInfo info, float3 pos, quaternion rot, ushort seed)
         {
             Entity prop;
+            bool made = info.SignArchetype.Valid;
             using (var one = new NativeArray<Entity>(1, Allocator.Temp))
             {
-                EntityManager.CreateEntity(info.Archetype, one);
+                EntityManager.CreateEntity(made ? info.SignArchetype : info.Archetype, one);
                 prop = one[0];
             }
             var transform = new Transform(pos, rot);
-            EntityManager.RemoveComponent<Static>(prop);
-            EntityManager.AddComponent<Stopped>(prop);
-            EntityManager.AddComponent<InterpolatedTransform>(prop);
-            EntityManager.AddComponent<LivePath>(prop);
+            if (!made)
+            {
+                EntityManager.RemoveComponent<Static>(prop);
+                EntityManager.AddComponent<Stopped>(prop);
+                EntityManager.AddComponent<InterpolatedTransform>(prop);
+                EntityManager.AddComponent<LivePath>(prop);
+            }
             EntityManager.SetComponentData(prop, new PrefabRef(info.Prefab));
             EntityManager.SetComponentData(prop, transform);
             EntityManager.SetComponentData(prop, new InterpolatedTransform(transform));
