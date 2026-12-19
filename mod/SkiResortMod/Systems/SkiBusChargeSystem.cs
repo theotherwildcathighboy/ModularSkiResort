@@ -155,7 +155,7 @@ namespace SkiResortMod.Systems
             string body = $"-{debit} this pass (carry {m_Meter.Carry:F2}) — rate {rateBucket}/month = {billed} depot(s) billed " +
                           $"({SkiBusRules.BillFixedPerMonth:F0} + {SkiBusRules.BillPerKmPerMonth:F0} per straight-line km to the area's " +
                           $"nearest hill lodge, per depot), {m_Depots.Count - billed} not working; " +
-                          $"balance {AccrualMeter.Balance(m_MoneyRW, m_CitySystem.City)}";
+                          $"balance before this debit {AccrualMeter.Balance(m_MoneyRW, m_CitySystem.City)}";
             m_Meter.Offer(body, force, debit, rateBucket);
         }
     }

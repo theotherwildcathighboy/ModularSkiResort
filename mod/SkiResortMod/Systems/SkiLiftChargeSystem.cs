@@ -980,7 +980,7 @@ namespace SkiResortMod.Systems
                 : "";
             string body = $"-{debit} this pass (carry {m_Meter.Carry:F2}) — rate {rateBucket}/month = " +
                           (full.Length > 0 && reduced.Length > 0 ? full + " + " + reduced : full + reduced) +
-                          $"; by type: {ByType()}; by ski area: {ByArea()}; balance {AccrualMeter.Balance(m_MoneyRW, m_CitySystem.City)}";
+                          $"; by type: {ByType()}; by ski area: {ByArea()}; balance before this debit {AccrualMeter.Balance(m_MoneyRW, m_CitySystem.City)}";
             m_Meter.Offer(body, force, debit, rateBucket);
         }
 

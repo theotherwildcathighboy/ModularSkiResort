@@ -34,10 +34,10 @@ namespace SkiResortMod.Systems
             m_AnchorMaxMs = 0.0;
         }
 
+        private ComponentLookup<Game.Objects.Transform> m_TreeTransformRO;   // created in OnCreate: trees are static (no move job writes them)
+
         /// <summary>Counts the trees in every steep trail's start zone and sets its Anchor. Logs a line when an anchor moves by 0.05 or
         /// more.</summary>
-        private ComponentLookup<Game.Objects.Transform> m_TreeTransformRO;
-
         private void RefreshAnchors()
         {
             long t0 = Stopwatch.GetTimestamp();
@@ -46,7 +46,7 @@ namespace SkiResortMod.Systems
                 m_ObjectSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
             NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle deps);
             deps.Complete();   // perf-sync-ok: the static search tree's writer (Modification phase), once a game day or on a trail edit
-            m_TreeTransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);   // trees are static (no move job writes them)
+            m_TreeTransformRO.Update(this);
             var results = new NativeList<Entity>(256, Allocator.Temp);
             int scanned = 0;
             try

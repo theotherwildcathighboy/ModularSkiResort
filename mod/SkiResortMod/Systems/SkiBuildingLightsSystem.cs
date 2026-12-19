@@ -347,8 +347,11 @@ namespace SkiResortMod.Systems
         /// the target. Dev only, read-only.</summary>
         internal string DevRead()
         {
+            // The pass's job writes before / target / switched off into the rows when it is settled. A job that already finished is settled
+            // here (no wait), so the rows show the pass, not the open target with before = -1. "settled": false while it still runs.
+            bool settled = SettleJob();
             var sb = new StringBuilder(512);
-            sb.Append("{\"armed\":").Append(m_Armed ? "true" : "false").Append(",\"disabled\":").Append(m_Disabled ? "true" : "false")
+            sb.Append("{\"armed\":").Append(m_Armed ? "true" : "false").Append(",\"settled\":").Append(settled ? "true" : "false").Append(",\"disabled\":").Append(m_Disabled ? "true" : "false")
               .Append(",\"hour\":").Append(SkiDayRules.HourOf(m_Time.normalizedTime).ToString("0.000", CultureInfo.InvariantCulture))
               .Append(",\"passes\":").Append(m_Passes).Append(",\"writes\":").Append(m_Writes)
               .Append(",\"seatKnown\":").Append(m_SeatKnown).Append(",\"seatUnknown\":").Append(m_SeatUnknown).Append(",\"rows\":[");

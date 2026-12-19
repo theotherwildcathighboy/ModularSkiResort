@@ -157,6 +157,7 @@ namespace SkiResortMod.Systems
             m_SkiDays = World.GetOrCreateSystemManaged<SkiDaySystem>();
             m_CityConfig = World.GetOrCreateSystemManaged<CityConfigurationSystem>();
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
+            m_TreeTransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);   // RefreshAnchors (SkiHazardSystem.Forest.cs)
             CreateSlides();
             Current = this;
             Mod.Log.Info($"{nameof(SkiHazardSystem)} created — mountain hazards: avalanche danger, patrol coverage, morning control and " +

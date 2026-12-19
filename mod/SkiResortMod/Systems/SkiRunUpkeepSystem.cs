@@ -212,7 +212,7 @@ namespace SkiResortMod.Systems
                           $"{SkiRunUpkeepRates.SnowmakingStepPerHaMonth} + lights {runs.LitHa:F1} ha + {tracks.LitHa:F1} ha of cat track × " +
                           $"{SkiRunUpkeepRates.LightsStepPerHaMonth} + cat tracks: grooming {tracks.GroomedHa:F1} ha × " +
                           $"{SkiRunUpkeepRates.GroomedPerHaMonth}, snowmaking {tracks.SnowmakingHa:F1} ha × " +
-                          $"{SkiRunUpkeepRates.SnowmakingStepPerHaMonth}, balance {AccrualMeter.Balance(m_MoneyRW, m_CitySystem.City)}" +
+                          $"{SkiRunUpkeepRates.SnowmakingStepPerHaMonth}, balance before this debit {AccrualMeter.Balance(m_MoneyRW, m_CitySystem.City)}" +
                           (debit > 0 ? $"; booked to {m_LastSplitAreas} ski area(s)" + (m_LastSplitNotLinked > 0 ? $" + Not linked {m_LastSplitNotLinked}" : "") : "");
             m_Meter.Offer(body, force, debit, rateBucket);
         }
