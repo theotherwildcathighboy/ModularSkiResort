@@ -208,8 +208,9 @@ namespace SkiResortMod.Systems
         private int m_AppliedCount;
         private int m_FramesUntilGiveUp;
         private int m_FramesUntilReassert;
-        private SkiRunOwnershipSystem m_Ownership;   // BindGeneration: a run bound or unbound resets the scan back-off
+        private SkiRunOwnershipSystem m_Ownership;   // BindGeneration: a new binding state resets the scan back-off
         private int m_SeenBindGeneration;
+        private int m_SeenRunCount;                  // ResortPresence.Runs at the last re-assert check: a changed run count resets it too
         private readonly HashSet<int> m_ProbedInstances = new HashSet<int>();
         private readonly List<string> m_LastScanBatchNames = new List<string>();
         // Property writes since the last count line (reset at load, before and after a season re-dress, and after the activation
@@ -363,11 +364,15 @@ namespace SkiResortMod.Systems
                 else if (m_AppliedCount > 0 && --m_FramesUntilReassert <= 0)
                 {
                     m_FramesUntilReassert = Tuning.ReassertCheckFrames;
+                    // A run was bound, re-linked or orphaned (BindGeneration), or the count of our runs changed (ResortPresence.Runs, set
+                    // by every ownership sweep: the only signal of a run painted outside every sign's area, which binds nothing). The game
+                    // may rebuild a batch now, so the next scan is not backed off. Two int reads per check.
                     int bindGeneration = m_Ownership.BindGeneration;
-                    if (bindGeneration != m_SeenBindGeneration)
+                    int runCount = ResortPresence.Runs;
+                    if (bindGeneration != m_SeenBindGeneration || runCount != m_SeenRunCount)
                     {
-                        // A run was painted or deleted: the game may rebuild a batch now, so the next scan is not backed off
                         m_SeenBindGeneration = bindGeneration;
+                        m_SeenRunCount = runCount;
                         m_ReassertMissStreak = 0;
                         m_ScanSkipsLeft = 0;
                     }
@@ -653,14 +658,23 @@ namespace SkiResortMod.Systems
             Material[] scan = null;
             bool missing = false;
             // The scan of every loaded material is backed off while the same batch stays missing. A batch destroyed since the last scan
-            // is looked for at once.
+            // is looked for at once. With no destroyed batch left the back-off starts over, so a later miss backs off from the bottom.
             bool scanNow = m_ScanSkipsLeft <= 0;
+            bool anyDestroyed = false;
             foreach (Target target in m_Targets)
             {
-                if (target.Applied && target.Material == null && !target.MissingAtScan)
+                if (!target.Applied || target.Material != null)
+                    continue;
+                anyDestroyed = true;
+                if (!target.MissingAtScan)
                     scanNow = true;
             }
-            if (!scanNow)
+            if (!anyDestroyed)
+            {
+                m_ReassertMissStreak = 0;
+                m_ScanSkipsLeft = 0;
+            }
+            else if (!scanNow)
                 m_ScanSkipsLeft--;
             foreach (Target target in m_Targets)
             {
@@ -721,7 +735,9 @@ namespace SkiResortMod.Systems
             // A destroyed batch that is not rebuilt (its last run of that kind deleted) makes every check scan every loaded material
             // (FindObjectsOfTypeAll plus one name string each). While it stays missing, the scans grow apart: 2, 4, ... up to 64 checks
             // (64 x 256 = 16,384 frames: about 4.6 min at 60 fps, 13.7 min at 20 fps). The drift check and the re-apply of a found batch
-            // stay every 256 frames. A run painted or deleted (BindGeneration), a newly destroyed batch or a load resets the back-off.
+            // stay every 256 frames. Resets: a new BindGeneration (a run bound, re-linked or orphaned, or a fee step paid), a changed run
+            // count (ResortPresence.Runs: a run painted outside every sign's area or deleted, which BindGeneration does not see), a newly
+            // destroyed batch (scanned at once), a check with no destroyed batch left, and a load.
             if (scan != null)
             {
                 m_ReassertMissStreak = missing ? Math.Min(m_ReassertMissStreak + 1, 6) : 0;
