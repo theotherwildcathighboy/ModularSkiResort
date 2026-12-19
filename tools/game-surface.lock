@@ -160,6 +160,7 @@ type Game.Common.EffectsUpdated struct b8c8135b48
 type Game.Common.Event struct 35af92b227
 type Game.Common.ModificationBarrier1 class 4ec93ce183
 type Game.Common.ModificationBarrier4B class aadbb9d82a
+type Game.Common.ModificationBarrier5 class 5f8d8a9c46
 type Game.Common.ModificationSystem class ea0a74a3b5
 type Game.Common.Native struct 65437664f7
 type Game.Common.NativeSystem class eb04ec5947
