@@ -168,6 +168,20 @@ namespace SkiResortMod.Systems
         /// money it holds now (the sale job saw the money slices earlier), never below 0.</summary>
         public static int SalePay(int price, int moneyNow) => System.Math.Min(price < 0 ? 0 : price, moneyNow < 0 ? 0 : moneyNow);
 
+        // ------------------------------------------------------------ a main-thread pass in a MainLoop phase (SkiSeasonDressSystem)
+
+        /// <summary>A periodic main-thread pass in a Modification phase runs every frame of the MainLoop, while the last simulation step's
+        /// jobs may still run. Its EntityManager reads and writes of a city-written type wait for them. So the pass may start up to
+        /// <paramref name="early"/> frames before it is due, on the first frame on which the jobs on its types are done
+        /// (<paramref name="quiet"/>: the system's Dependency IsCompleted, no wait). At <paramref name="due"/> frames it runs anyway (a busy
+        /// frame waits, as before). The longest gap between two passes stays <paramref name="due"/> frames, so a bound sized for it holds.</summary>
+        public static bool QuietPassNow(int framesSincePass, bool quiet, int due, int early)
+        {
+            if (framesSincePass >= due)
+                return true;
+            return quiet && framesSincePass >= due - (early < 0 ? 0 : early);
+        }
+
         // ------------------------------------------------------------ SkiGuestCounterSystem
 
         /// <summary>The guest counter's target map (a per-tick park count and a park-building walk) is kept only while something of ours
@@ -183,8 +197,6 @@ namespace SkiResortMod.Systems
         /// census read as never seen, so the job ran every pass).</summary>
         public static int ReachKey(double dayTripM) => dayTripM >= 100.0 ? (int)(dayTripM / 100.0) : 1;
 
-        /// <summary>The reach census job runs again when the household count moved 2 % or more (and at least 8 households) since the last
-        /// read, the targets or the reach changed, or the last read is <see cref="ReachCensusMaxPasses"/> passes old.</summary>
         /// <summary>The reach census waits for a busy ski-days pass job at most once in a row (MaxReachWaitSkips). The pass job is rescheduled
         /// every 64 frames and the census runs every 4096: with aligned offsets the job would be busy at every census update, and an
         /// unbounded skip would never read. After the skip the census completes the job and reads.</summary>
@@ -192,6 +204,8 @@ namespace SkiResortMod.Systems
 
         public static bool ReachCensusSkips(bool passJobDone, int skipsInRow) => !passJobDone && skipsInRow < MaxReachWaitSkips;
 
+        /// <summary>The reach census job runs again when the household count moved 2 % or more (and at least 8 households) since the last
+        /// read, the targets or the reach changed, or the last read is <see cref="ReachCensusMaxPasses"/> passes old.</summary>
         public static bool ReachCensusDue(int households, int lastHouseholds, bool sameTargets, bool sameReach, int passesSince)
         {
             if (!sameTargets || !sameReach || passesSince >= ReachCensusMaxPasses)

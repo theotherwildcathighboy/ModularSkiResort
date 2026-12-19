@@ -198,6 +198,36 @@ namespace BindingBatch
             }
             check(reads == 50, "perf reach", $"a pass job busy at every update still reads every second update (got {reads} of 100)");
             check(!PerfScaleRules.ReachCensusDue(100000, 100000, true, true, maxP - 1) && PerfScaleRules.ReachCensusDue(100000, 100000, true, true, maxP), "perf reach", "a reading ages out after ReachCensusMaxPasses");
+
+            // a main-thread pass in a MainLoop phase (SkiSeasonDressSystem: due 32, early 8)
+            check(!PerfScaleRules.QuietPassNow(23, true, 32, 8), "perf quiet pass", "a quiet frame before the early window: no pass");
+            check(PerfScaleRules.QuietPassNow(24, true, 32, 8), "perf quiet pass", "a quiet frame in the early window: pass");
+            check(!PerfScaleRules.QuietPassNow(31, false, 32, 8), "perf quiet pass", "a busy frame before due: no pass");
+            check(PerfScaleRules.QuietPassNow(32, false, 32, 8), "perf quiet pass", "due on a busy frame: pass anyway (no starving)");
+            check(PerfScaleRules.QuietPassNow(32, true, 32, 0) && !PerfScaleRules.QuietPassNow(31, true, 32, 0), "perf quiet pass", "no early window: the fixed cadence");
+            int since = 0, passes = 0, maxGap = 0;
+            for (int f = 0; f < 3200; f++)   // jobs busy on 9 frames of every 10: the gap never exceeds due
+            {
+                since++;
+                if (PerfScaleRules.QuietPassNow(since, f % 10 == 0, 32, 8))
+                {
+                    maxGap = Math.Max(maxGap, since);
+                    since = 0;
+                    passes++;
+                }
+            }
+            check(maxGap <= 32 && passes >= 100, "perf quiet pass", $"the longest gap stays at most 32 frames (got {maxGap}, {passes} passes)");
+            since = 0;
+            passes = 0;
+            for (int f = 0; f < 3200; f++)   // always busy: the old cadence exactly
+            {
+                if (PerfScaleRules.QuietPassNow(++since, false, 32, 8))
+                {
+                    since = 0;
+                    passes++;
+                }
+            }
+            check(passes == 100, "perf quiet pass", $"always busy: one pass every 32 frames (got {passes} in 3200)");
         }
     }
 }

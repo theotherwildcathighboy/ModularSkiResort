@@ -63,6 +63,21 @@ A building gets one `SubObjectsUpdated` event when its Snow flag turns on with t
 the current flag would not place. Examples are a loaded rack in summer, or a parasol from a warm day. The event uses the idiom of
 WetnessSystem.cs:91-95. The system sends it once per flag state (`SeasonDressRules.AskAgain`), so it cannot loop.
 
+The event is an EndFrameBarrier command, as in WetnessSystem. SubObjectSystem takes it the next frame. The held snow is written in the pass,
+so the roof still holds it then (one frame holds at most one WetnessSystem tick).
+
+## Cost (r240)
+
+The pass runs on the main thread in Modification1, every frame of the MainLoop, while the last simulation step's jobs may still run. Its
+EntityManager reads and writes of Surface, PrefabRef and SubObject wait for every job on those types. Before r240 the event was made with
+EntityManager.CreateEntity, a structural change that waits for every job in the world (one update took 54.3 ms in the r239 self-report,
+right after a load, when 2 buildings got their rebuild).
+
+- The pass is due every 32 frames. From frame 24 on it starts on the first quiet frame: the jobs on its types are done
+  (`Dependency.IsCompleted`, no wait; `PerfScaleRules.QuietPassNow`). At frame 32 it runs anyway. The longest gap stays 32 frames, so
+  `HoldSnow` keeps its bound.
+- The [season] line counts the passes on a quiet frame and on a busy one.
+
 ## Logs
 
 Each load writes two [prefab] lines (the rack patch and the patio patch) and one ARMED line. A [season] line follows when a pass asked for a

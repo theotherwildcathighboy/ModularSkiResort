@@ -3,7 +3,13 @@
 // and never re-creates what it would not place. Out of season the weather decides again (WetnessSystem moves the roof snow).
 // Patio furniture stays out all year on purpose: guests eat lunch on the decks in winter; an empty deck looks dead.
 // Never delete or hide a snow-gated prop: the game re-creates a deleted one, and SubObjectHiddenSystem strips Hidden from it.
-// Phase (load-bearing): Modification1, before SubObjectSystem (Modification2B), so the held snow and the rebuild event arrive together.
+// Phase (load-bearing): Modification1, before SubObjectSystem (Modification2B): the held snow is in place before the game's sub-object pass.
+// A rebuild event goes through the EndFrameBarrier (WetnessSystem's own idiom, WetnessSystem.cs:91-95, 1.7.0f1), so SubObjectSystem takes it
+// the next frame, with the snow still held (one frame holds at most one WetnessSystem tick).
+// Perf (r240): a Modification phase runs every frame, while the last simulation step's jobs may still run. The pass reads and writes Surface,
+// PrefabRef and SubObject through EntityManager, which waits for every job on those types, and a structural change waits for every job.
+// So the pass starts early on the first quiet frame (PerfScaleRules.QuietPassNow: Dependency.IsCompleted, no wait), runs anyway when due,
+// and makes no structural change (the event is an EndFrameBarrier command). Self-report r239: 54.3 ms in one update.
 // Game mode only. Nothing is saved; an Editor or menu load takes the prefab patches back. A "!!!" catch turns it off until the next load.
 // Engine notes: EngineNotes/SkiSeasonDressSystem.md
 
@@ -18,6 +24,7 @@ using Game.Prefabs;
 using Game.Tools;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Mathematics;
 using SubObject = Game.Objects.SubObject;
 
@@ -27,11 +34,13 @@ namespace SkiResortMod.Systems
     {
         private const string Tag = "SeasonDress";
         private const int CheckEveryFrames = 32;   // SeasonDressRules.HoldSnow is sized for this (one WetnessSystem tick between passes)
+        private const int QuietEarlyFrames = 8;    // a pass may start this many frames early on a quiet frame (never later than CheckEveryFrames)
 
         private SkiResortAttractivenessSystem m_Attractiveness;
         private OffSeasonStaffSystem m_OffSeason;
         private PrefabSystem m_Prefabs;
         private Game.Simulation.SimulationSystem m_Simulation;   // frameIndex (SimulationSystem.cs:68): the wait counts only simulated passes
+        private EndFrameBarrier m_EndFrameBarrier;   // the rebuild events (no structural change in this phase)
         private EntityArchetype m_EventArchetype;
         private EntityQuery m_ObjectPrefabs, m_BuildingPrefabs;
 
@@ -58,6 +67,9 @@ namespace SkiResortMod.Systems
         public int AskedThisLoad { get; private set; }
         public int TwinRows { get; private set; }
         public int PatioRestored { get; private set; }
+        /// <summary>Passes this load that started early on a quiet frame, and passes that ran when due on a busy frame (they waited).</summary>
+        public int QuietPasses { get; private set; }
+        public int BusyPasses { get; private set; }
 
         protected override void OnCreate()
         {
@@ -67,6 +79,11 @@ namespace SkiResortMod.Systems
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Simulation = World.GetOrCreateSystemManaged<Game.Simulation.SimulationSystem>();
             m_EventArchetype = SubObjectRebuild.Archetype(EntityManager);
+            m_EndFrameBarrier = World.GetOrCreateSystemManaged<EndFrameBarrier>();
+            // Registered only so that Dependency names the running jobs on the types the pass reads and writes (Quiet). No job reads them.
+            GetComponentLookup<Surface>(isReadOnly: false);
+            GetComponentLookup<PrefabRef>(isReadOnly: true);
+            GetBufferLookup<SubObject>(isReadOnly: true);
             m_ObjectPrefabs = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>());
             m_BuildingPrefabs = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<BuildingData>(),
                                                ComponentType.ReadOnly<Game.Prefabs.SubObject>());
@@ -83,6 +100,7 @@ namespace SkiResortMod.Systems
             m_HaveSimFrame = false;
             m_AskedFlag.Clear();
             HeldNow = RaisedThisLoad = AskedThisLoad = PatioRestored = 0;
+            QuietPasses = BusyPasses = 0;
             m_PatioAsked.Clear();
             try
             {
@@ -122,8 +140,16 @@ namespace SkiResortMod.Systems
                 return;
             try
             {
-                if (++m_Frame < CheckEveryFrames)
+                ++m_Frame;
+                if (m_Frame < CheckEveryFrames - QuietEarlyFrames)
                     return;
+                bool quiet = Quiet();
+                if (!PerfScaleRules.QuietPassNow(m_Frame, quiet, CheckEveryFrames, QuietEarlyFrames))
+                    return;
+                if (quiet)
+                    QuietPasses++;
+                else
+                    BusyPasses++;
                 m_Frame = 0;
                 if (!m_Armed)
                 {
@@ -138,6 +164,17 @@ namespace SkiResortMod.Systems
             {
                 Fail(e);
             }
+        }
+
+        /// <summary>The jobs on Surface (read and write), PrefabRef and SubObject are done: the pass's EntityManager calls wait for nothing.
+        /// Dependency here is a combine of those jobs' fences (no wait). It is set back to default: nothing is scheduled, so AfterOnUpdate
+        /// registers nothing and the next BeforeOnUpdate completes nothing.</summary>
+        private bool Quiet()
+        {
+            JobHandle running = Dependency;
+            bool quiet = running.IsCompleted;
+            Dependency = default;
+            return quiet;
         }
 
         private void Fail(Exception e)
@@ -191,6 +228,8 @@ namespace SkiResortMod.Systems
                              "their buildings follow the weather from now on");
 
             int held = 0, raised = 0, asked = 0, left = 0, waiting = 0, restored = 0;
+            EntityCommandBuffer events = default;
+            bool haveEvents = false;
             foreach (KeyValuePair<Entity, Entity> kv in m_SignOf)
             {
                 Entity b = kv.Key, sign = kv.Value;
@@ -221,7 +260,8 @@ namespace SkiResortMod.Systems
                 if (SeasonDressRules.PatioRestore(m_PatioBuildings.Contains(pr.m_Prefab), PatioProps(b), m_PatioAsked.Contains(b)))
                 {
                     m_PatioAsked.Add(b);   // an old save's deck, bare since a snowy rebuild: the rows place the furniture again
-                    SubObjectRebuild.Ask(EntityManager, m_EventArchetype, b);
+                    Events(ref events, ref haveEvents);
+                    SubObjectRebuild.Ask(events, m_EventArchetype, b);
                     m_AskedFlag[b] = flag;
                     asked++;
                     restored++;
@@ -235,7 +275,8 @@ namespace SkiResortMod.Systems
                 bool before = m_AskedFlag.TryGetValue(b, out bool flagThen);
                 if (SeasonDressRules.AskAgain(before, flagThen, flag))
                 {
-                    SubObjectRebuild.Ask(EntityManager, m_EventArchetype, b);
+                    Events(ref events, ref haveEvents);
+                    SubObjectRebuild.Ask(events, m_EventArchetype, b);
                     m_AskedFlag[b] = flag;
                     asked++;
                 }
@@ -258,8 +299,18 @@ namespace SkiResortMod.Systems
                              (asked > 0 ? $", {asked} rebuilt to follow their Snow flag" : string.Empty) +
                              (restored > 0 ? $" ({restored} of them for their patio furniture)" : string.Empty) +
                              (left > 0 ? $", {left} still show a prop their flag would not place (asked once, not again)" : string.Empty) +
-                             $" ({inSeason} of {m_Signs.Count} ski area(s) in season" + (unknown > 0 ? $", {unknown} not known yet" : string.Empty) + $"; {AskedThisLoad} rebuilt, {RaisedThisLoad} roof raise(s) this load)");
+                             $" ({inSeason} of {m_Signs.Count} ski area(s) in season" + (unknown > 0 ? $", {unknown} not known yet" : string.Empty) + $"; {AskedThisLoad} rebuilt, {RaisedThisLoad} roof raise(s) this load; " +
+                             $"passes {QuietPasses} on a quiet frame, {BusyPasses} on a busy one)");
             }
+        }
+
+        /// <summary>The pass's one EndFrameBarrier buffer, made at the first rebuild event (a main-thread buffer: no producer handle).</summary>
+        private void Events(ref EntityCommandBuffer events, ref bool have)
+        {
+            if (have)
+                return;
+            events = m_EndFrameBarrier.CreateCommandBuffer();
+            have = true;
         }
 
         private void Link(Entity building, Entity sign)
