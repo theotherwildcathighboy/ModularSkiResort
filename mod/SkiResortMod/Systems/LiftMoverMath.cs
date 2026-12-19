@@ -126,8 +126,8 @@ namespace SkiResortMod.Systems
         /// <summary>The fraction of a loop's own refresh travel (BoundsRefreshMeters x stride) at which it rides along on another loop's tag pass.</summary>
         public const double PiggybackFraction = 0.5;
 
-        /// <summary>Engine notes item 2b: a bounds tag is a structural change, and a structural change in Modification4B waits for every
-        /// simulation job still running from the last sim step (up to 50 ms on a 4-core huge city). When one loop tags this pass, a loop that was
+        /// <summary>A bounds tag is a structural change in Modification4B: it waits for every simulation job still running from the last sim
+        /// step (EngineNotes/ChairPinSystem.Mover.md, "Bounds tags share their pass"). When one loop tags this pass, a loop that was
         /// written this pass but not tagged rides along once it has traveled PiggybackFraction of its own refresh distance. Its bounds are
         /// then refreshed earlier, never later, and many loops share one structural change instead of one each. True = tag it now (its
         /// LastBoundsTimeS moves to <paramref name="timeS"/>).</summary>

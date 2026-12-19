@@ -271,7 +271,7 @@ namespace SkiResortMod.Systems
             GripsOnCreate();   // the wind map (ChairPinSystem.Grips.cs)
         }
 
-        // The running loops written this pass without their own tag (2b), and the loops that rode along since the load (dev tab).
+        // The running loops written this pass without their own tag (2c), and the loops that rode along since the load (dev tab).
         private readonly List<int> m_RideAlong = new List<int>(16);
         private int m_RideAlongTags;
 
@@ -587,7 +587,7 @@ namespace SkiResortMod.Systems
                     {
                         LiftMoverMath.Decide(ref loop.m_Pace, stride, timeS, loop.m_SpeedMps, out write, out tag);
                         if (write && !tag)
-                            m_RideAlong.Add(l);   // may ride along on another loop's tag pass (2b below)
+                            m_RideAlong.Add(l);   // may ride along on another loop's tag pass (2c below)
                     }
                     if (stride > 1) far++;
                     else near++;
@@ -661,7 +661,7 @@ namespace SkiResortMod.Systems
                         m_JobLoops[l] = jl;
                 }
 
-                // 2b. a tag pass is a structural change: it waits for every simulation job still running (up to 50 ms on a 4-core huge
+                // 2c. a tag pass is a structural change: it waits for every simulation job still running (up to 50 ms on a 4-core huge
                 // city). When one loop tags, the loops written this pass that are half way to their own tag ride along (LiftMoverMath.Piggyback),
                 // so the loops of a resort share their structural changes. Their bounds refresh earlier, never later.
                 if (tagChairs.Length > 0)

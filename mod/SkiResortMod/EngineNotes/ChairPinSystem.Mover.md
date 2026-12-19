@@ -231,7 +231,7 @@ A bounds tag pass is one `EntityManager.AddComponent<Updated>` in Modification4B
 that still runs. This includes the simulation jobs of the last LateUpdate (up to 50 ms on a huge 4-core city, perf-r238).
 We do not move the tags past Modification. SubObjectSystem (M2B) and AlignSystem (M4) must see the Updated chairs in the same frame.
 Also, an EndFrameBarrier buffer across Cleanup can add a component to a destroyed chair.
-Instead, the loops share the tag passes. When one loop tags in a pass, other loops can ride along (`LiftMoverMath.Piggyback`, step 2b
+Instead, the loops share the tag passes. When one loop tags in a pass, other loops can ride along (`LiftMoverMath.Piggyback`, step 2c
 of `RunMovePass`). A loop rides along when the pass wrote it and it has traveled half of its own refresh distance
 (`LiftMoverMath.PiggybackFraction`). Its bounds refresh earlier, never later.
 LiftBatch MP-11 pins the rule: fewer tag passes, no stale bounds, no ride-along under half the distance.
