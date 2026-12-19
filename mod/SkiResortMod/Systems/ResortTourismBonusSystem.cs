@@ -16,6 +16,10 @@
 // Idempotent re-apply: this system runs every simulation frame right after CityModifierUpdateSystem and writes only when the buffer no
 // longer holds the value it wrote last (vanilla rebuilt it) or the bonus changed. A rebuild is followed within the same frame, so
 // TourismSystem never reads the buffer without the bonus (bridge A/B: 8 game days, no drift, tourism-lab 2.3).
+// The write is a Burst job on the system's Dependency (r238): EntityManager.GetBuffer<CityModifier> read-write completed every vanilla job
+// that reads the city's modifiers, a 62-148 ms main-thread wait in a huge city on 4 cores. The job is scheduled in the frame vanilla
+// rebuilt the buffer (CityModifierUpdateSystem's LastSystemVersion moved) or the target changed, so it still lands in the rebuild's frame,
+// ahead of any later reader in the job graph. The main thread reads the job's state back once the job has finished (never a wait).
 // Nothing is saved: the buffer is serialized with the city, but vanilla rebuilds it 256 frames after a load, and this system writes
 // nothing for the first SettleFrames after a load (so a save's stacked value is never stacked again). An uninstall is clean.
 // Cost while off (option 0, or no ski area): one setting read and a frame compare. The tourist sample is every 4,096 frames.
@@ -29,7 +33,10 @@ using Game;
 using Game.City;
 using Game.Simulation;
 using SkiResortMod.Settings;
+using Unity.Burst;
+using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
@@ -52,6 +59,55 @@ namespace SkiResortMod.Systems
         private SimulationSystem m_Simulation;
         private SkiResortAttractivenessSystem m_Attract;
         private CountHouseholdDataSystem m_Households;
+        private CityModifierUpdateSystem m_ModifierUpdate;   // LastSystemVersion moves when vanilla rebuilt the buffer (every 256 frames)
+        private uint m_ModifierVersionSeen;
+
+        /// <summary>The write's state, owned by ApplyJob between schedules.</summary>
+        private struct ApplyState
+        {
+            public float2 Vanilla, Written;
+            public double AppliedPct;
+            public byte HaveWritten;
+        }
+
+        [BurstCompile]
+        private struct ApplyJob : IJob
+        {
+            public Entity City;
+            public double TargetPct;
+            public BufferLookup<CityModifier> Modifiers;
+            public NativeArray<ApplyState> State;
+
+            public void Execute()
+            {
+                if (!Modifiers.TryGetBuffer(City, out DynamicBuffer<CityModifier> mods))
+                    return;
+                const int type = (int)CityModifierType.Attractiveness;
+                ApplyState s = State[0];
+                float2 now = mods.Length > type ? mods[type].m_Delta : float2.zero;
+                bool rebuilt = s.HaveWritten == 0 || math.any(now != s.Written);
+                if (!rebuilt && TargetPct == s.AppliedPct)
+                    return;
+                if (rebuilt)
+                    s.Vanilla = now;
+                float2 value = s.Vanilla;
+                if (TargetPct > 0.0)
+                    value.y = TourismBonusRules.StackRelative(s.Vanilla.y, (float)(TargetPct / 100.0));
+                while (mods.Length <= type)
+                    mods.Add(default);
+                mods[type] = new CityModifier { m_Delta = value };
+                s.Written = value;
+                s.AppliedPct = TargetPct;
+                s.HaveWritten = TargetPct > 0.0 ? (byte)1 : (byte)0;
+                State[0] = s;
+            }
+        }
+
+        private BufferLookup<CityModifier> m_ModifierLookup;
+        private NativeArray<ApplyState> m_ApplyState;
+        private JobHandle m_ApplyJob;
+        private bool m_ApplyLive;
+        private double m_ScheduledPct = double.NaN;
 
         private readonly List<Entity> m_Signs = new List<Entity>(4);
         private readonly List<SkiResortAttractivenessSystem.LodgeInfo> m_Lodges = new List<SkiResortAttractivenessSystem.LodgeInfo>(8);
@@ -64,8 +120,7 @@ namespace SkiResortMod.Systems
         private double m_SumPct, m_TargetPct, m_LoggedPct;
         private bool m_LoggedOnce;
 
-        // The write: the vanilla value seen at the last rebuild, the value written, and the bonus it carried.
-        private float2 m_Vanilla, m_Written;
+        // The write's last state read back from ApplyJob: the bonus it carried, and whether it wrote.
         private double m_AppliedPct;
         private bool m_HaveWritten;
 
@@ -90,6 +145,9 @@ namespace SkiResortMod.Systems
             m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_Attract = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_Households = World.GetOrCreateSystemManaged<CountHouseholdDataSystem>();
+            m_ModifierUpdate = World.GetOrCreateSystemManaged<CityModifierUpdateSystem>();
+            m_ModifierLookup = GetBufferLookup<CityModifier>();
+            m_ApplyState = new NativeArray<ApplyState>(1, Allocator.Persistent);
             CreateCold();
             Mod.Log.Info($"{nameof(ResortTourismBonusSystem)} created");
         }
@@ -103,7 +161,11 @@ namespace SkiResortMod.Systems
             m_CapPct = -1;
             m_SumPct = m_TargetPct = m_LoggedPct = 0.0;
             m_LoggedOnce = false;
-            m_Vanilla = m_Written = float2.zero;
+            m_ApplyJob.Complete();
+            m_ApplyLive = false;
+            m_ApplyState[0] = default;
+            m_ScheduledPct = double.NaN;
+            m_ModifierVersionSeen = m_ModifierUpdate.LastSystemVersion;
             m_AppliedPct = 0.0;
             m_HaveWritten = false;
             m_Areas.Clear();
@@ -142,11 +204,35 @@ namespace SkiResortMod.Systems
                 Recompute(cap);
             StepCold();
 
-            if (m_TargetPct <= 0.0 && !m_HaveWritten)
+            SettleApply();
+            bool rebuilt = m_ModifierUpdate.LastSystemVersion != m_ModifierVersionSeen;
+            m_ModifierVersionSeen = m_ModifierUpdate.LastSystemVersion;
+            if (m_TargetPct <= 0.0 && !m_HaveWritten && !m_ApplyLive)
                 return;
             if (!EntityManager.HasBuffer<CityModifier>(city))
                 return;
-            Apply(city);
+            if (rebuilt || m_TargetPct != m_ScheduledPct)
+                ScheduleApply(city);
+        }
+
+        protected override void OnDestroy()
+        {
+            m_ApplyJob.Complete();
+            if (m_ApplyState.IsCreated)
+                m_ApplyState.Dispose();
+            base.OnDestroy();
+        }
+
+        /// <summary>A finished ApplyJob's state into the fields the hub reads (AppliedPct). A job still running is left alone.</summary>
+        private void SettleApply()
+        {
+            if (!m_ApplyLive || !m_ApplyJob.IsCompleted)
+                return;
+            m_ApplyJob.Complete();   // finished: this only releases the handle
+            m_ApplyLive = false;
+            ApplyState s = m_ApplyState[0];
+            m_AppliedPct = s.AppliedPct;
+            m_HaveWritten = s.HaveWritten != 0;
         }
 
         /// <summary>The areas' parts and the city target from the attractiveness system's last recompute.</summary>
@@ -200,28 +286,20 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The write (see the header). Main thread.</summary>
-        private void Apply(Entity city)
+        /// <summary>The write (see the header): ApplyJob on the system's Dependency, chained after the last one (same lookup).</summary>
+        private void ScheduleApply(Entity city)
         {
-            const int type = (int)CityModifierType.Attractiveness;
-            DynamicBuffer<CityModifier> mods = EntityManager.GetBuffer<CityModifier>(city, true);   // read-only until a write is due
-            float2 now = mods.Length > type ? mods[type].m_Delta : float2.zero;
-            bool rebuilt = !m_HaveWritten || math.any(now != m_Written);
-            if (!rebuilt && m_TargetPct == m_AppliedPct)
-                return;
-            if (rebuilt)
-                m_Vanilla = now;
-
-            float2 value = m_Vanilla;
-            if (m_TargetPct > 0.0)
-                value.y = TourismBonusRules.StackRelative(m_Vanilla.y, (float)(m_TargetPct / 100.0));
-            mods = EntityManager.GetBuffer<CityModifier>(city);
-            while (mods.Length <= type)
-                mods.Add(default);
-            mods[type] = new CityModifier { m_Delta = value };
-            m_Written = value;
-            m_AppliedPct = m_TargetPct;
-            m_HaveWritten = m_TargetPct > 0.0;
+            m_ModifierLookup.Update(this);
+            m_ApplyJob = new ApplyJob
+            {
+                City = city,
+                TargetPct = m_TargetPct,
+                Modifiers = m_ModifierLookup,
+                State = m_ApplyState,
+            }.Schedule(Dependency);
+            Dependency = m_ApplyJob;
+            m_ApplyLive = true;
+            m_ScheduledPct = m_TargetPct;
         }
     }
 }
