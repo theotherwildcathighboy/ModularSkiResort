@@ -74,7 +74,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        // r238: PrefabBase.name makes a new string on every call (every frame while any object is placed); the answer is cached per prefab.
+        // PrefabBase.name makes a new string on every call (every frame while any object is placed); the answer is cached per prefab.
         private Game.Prefabs.PrefabBase m_LastPrefab;
         private bool m_LastIsStation;
 

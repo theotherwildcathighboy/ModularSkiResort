@@ -43,3 +43,9 @@ The system runs in PreCulling, anchored after `AreaBatchSystem` (clones build la
 so the retry countdown and the re-assert sentinel tick. Logging and the defensive contract are the ChairPinSystem pattern. The system logs a property
 write only when it changes the slot (texture: not the object already bound, by `UnityEngine.Object`'s `!=`; float: a
 different value). Every write still happens, and the system records it for the sentinel. The system finds clones by name and retries until it finds them.
+
+## Reassert back-off (r238)
+
+The reassert check scans every loaded material (FindObjectsOfTypeAll, one name string each) while a batch material stays destroyed. A
+miss doubles the interval, up to 64 x ReassertCheckFrames; a find, or no missing target, resets it. Before, a destroyed batch that is
+never rebuilt made the check scan every 256 frames, paused or not.

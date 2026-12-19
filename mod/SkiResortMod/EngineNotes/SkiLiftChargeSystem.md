@@ -106,3 +106,10 @@ The system flushes folds in these places:
 - In OnDestroy (LogWindow.cs header).
 
 Per-load reset in OnGameLoadingComplete (Game mode only).
+
+## Sync points (r238)
+
+The debit is `AccrualDebitBurst.DebitJob` on `Dependency` (AccrualMeter.Debit), shared with the run upkeep and bus charges; the balance in
+a charge line reads the caller's lookup without a wait. When a game patch resizes PlayerMoney or City, the layout guard turns the job off
+and the debit writes on the main thread (a fallback owner, never a switch-off). The sign index copies the ownership engine's gate list
+(`SkiRunOwnershipSystem.CopyGates`) instead of its own query and Transform reads.

@@ -812,7 +812,7 @@ namespace SkiResortMod.Systems
                 return WhyTrailsChanged;
             if (m_NamesGeneration != m_SigNames)
                 return "language";
-            // r238: paused, the closed backstop has nothing new to see (edits raise the signature above): no heartbeat rebuild every 10 s.
+            // Paused, the closed backstop has nothing new to see (edits raise the signature above): no heartbeat rebuild every 10 s.
             return now >= m_NextHeartbeat && m_CatalogSim.frameIndex != m_RebuildSimFrame ? WhyHeartbeat : null;
         }
 

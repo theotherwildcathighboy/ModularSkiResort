@@ -56,7 +56,7 @@ namespace SkiResortMod.Systems
         public static bool CensusAuditDue(int watchdogBuildNumber) =>
             watchdogBuildNumber > 0 && watchdogBuildNumber % CensusAuditEvery == 0;
 
-        // ------------------------------------------------------------ Watchdogs and polls while paused (r238)
+        // ------------------------------------------------------------ Watchdogs and polls while paused
 
         /// <summary>A render-frame watchdog or poll counts only frames in which the simulation advanced (the sim frame moved since the
         /// system's last update). Paused, nothing of the city changes but our own tool edits, which the event probes catch, so a paused

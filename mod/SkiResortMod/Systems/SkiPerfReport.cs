@@ -33,7 +33,7 @@ namespace SkiResortMod.Systems
         public int Signs, Runs, Trails, Lifts, Chairs, Riders;
         public bool BurstOn;
         public int Gen0, Gen1, Gen2;   // garbage collections in the window, per generation (a gen2 collection counts in gen0 and gen1 too)
-        /// <summary>GC.GetTotalMemory(false) at the window's start and at the write, MB (0 = unknown, then left out of the line). r238: with the
+        /// <summary>GC.GetTotalMemory(false) at the window's start and at the write, MB (0 = unknown, then left out of the line). With the
         /// collection counts it shows a player's GC rate and how large the stop-the-world mark is.</summary>
         public double HeapStartMb, HeapEndMb;
     }
@@ -96,7 +96,7 @@ namespace SkiResortMod.Systems
         public double ModMaxMs { get; private set; }
         public double FrameSumMs { get; private set; }
         public double WorstFrameMs { get; private set; }
-        /// <summary>The worst frame came while paused (r238: a player's freeze while paused shows as such).</summary>
+        /// <summary>The worst frame came while paused (a player's freeze while paused shows as such).</summary>
         public bool WorstPaused { get; private set; }
         /// <summary>Frames over HitchMs in the window, and how many of them were paused.</summary>
         public int Hitches { get; private set; }

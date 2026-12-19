@@ -58,3 +58,8 @@ stamps. Cost: only on a flip, its 8 settle passes and the first pass after a loa
 The stations come from `LiftCensusSystem.StationArrays`, its last build. When that build is not current, the system falls back to a
 building query. The station floods share the masts' effect and gate. Without the stamp, they keep the state they loaded with. So a
 station loaded in daylight stays dark at 19:04 while its lift runs.
+
+## Sync points (r238)
+
+The EffectsUpdated stamp goes through an EndFrameBarrier command buffer (`StampLater`), not EntityManager.AddComponent: that structural
+change completed every running job (115.9 ms single update on 4 cores).

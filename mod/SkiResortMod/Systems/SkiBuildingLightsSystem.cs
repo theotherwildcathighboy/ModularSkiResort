@@ -2,12 +2,7 @@
 // Every 64 sim frames, right after vanilla CitizenPresenceSystem (UpdateAfter, same interval: Mod.cs), it writes CitizenPresence.m_Presence
 // of our lodges, school, patrol buildings and lift stations to BuildingLightRules.TargetPresence; a write in that frame shows at once.
 // Only buildings whose prefab is ours (BuildingLightRules.KindOf) are touched; m_Delta (vanilla's pending arrivals) is left alone.
-// Nothing of ours is saved: vanilla's saved m_Presence is recomputed every pass. Presence feeds only the renderer, not the simulation.
-// Paused: GameSimulation does not run, so the value holds. Destroyed / abandoned buildings are skipped (vanilla's y is 0 there).
-// Sync points (r238): the presence read and write and the building's on/off option run in a Burst job on the system's Dependency, right
-// after CitizenPresenceSystem's job in the same frame. Through EntityManager the main thread waited for that job (and the citizen jobs it
-// waits on) on every pass: 0.35-1.1 ms per frame and 42 ms single passes on a 4-core huge city. The main thread computes each building's
-// target from our own state; the job picks the switched-off target when the building is Inactive. DevRead shows the last finished job.
+// The write is a Burst job on Dependency (sync points, saves, paused frames: the engine notes).
 // Logs: "created", ARMED once per load, one "Lights [first pass]" line per load, "!!!" once on a throw (then off until the next load).
 // Engine notes: EngineNotes/SkiBuildingLightsSystem.md
 
@@ -239,7 +234,7 @@ namespace SkiResortMod.Systems
                     EntityManager.HasComponent<Destroyed>(b) || EntityManager.HasComponent<Abandoned>(b))
                     continue;
                 if (!m_PrefabRO.TryGetComponent(b, out PrefabRef pr) || !EntityManager.HasComponent<CitizenPresence>(b))
-                    continue;   // r238: our building's PrefabRef through the read-only lookup (no job writes it); presence in the job
+                    continue;   // our building's PrefabRef through the read-only lookup (no job writes it); presence in the job
                 string name = lodges.TryGetValue(pr.m_Prefab, out LodgeDef ld) ? ld.Prefab
                             : patrols.TryGetValue(pr.m_Prefab, out PatrolDef pd) ? pd.Prefab
                             : schools.Contains(pr.m_Prefab) ? SkiCatalog.Names.School : null;

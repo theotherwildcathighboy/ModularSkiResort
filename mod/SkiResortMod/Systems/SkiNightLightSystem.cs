@@ -188,9 +188,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>EffectsUpdated onto <paramref name="entities"/> through an EndFrameBarrier command buffer (r238). The direct
-        /// EntityManager.AddComponent was a structural change in a simulation frame: it completed every running job of the city (a 116 ms single
-        /// update on a 4-core huge city). The barrier plays it back at the end of this frame with its other structural changes.</summary>
+        /// <summary>EffectsUpdated onto <paramref name="entities"/> through an EndFrameBarrier command buffer. A direct
+        /// EntityManager.AddComponent is a structural change in a simulation frame: it completes every running job of the city. The barrier plays it back at the end of this frame with its other structural changes.</summary>
         private void StampLater(NativeArray<Entity> entities)
         {
             if (entities.Length == 0)

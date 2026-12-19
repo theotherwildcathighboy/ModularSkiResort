@@ -1024,7 +1024,7 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    JOBREAD $(($jrOut | Select-Object -Last 1))")
 }
 
-# ---- 12c. SIMSYNC: no new main-thread wait in a GameSimulation system's update code (r238: 30-150 ms spikes on a 4-core huge city) ----
+# ---- 12c. SIMSYNC: no new main-thread wait in a GameSimulation system's update code (30-150 ms spikes on a 4-core huge city) ----
 $ssOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-sim-sync.js"))
 $ssCode = $LASTEXITCODE
 $ssSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-sim-sync.js") --self-test)

@@ -691,9 +691,8 @@ namespace SkiResortMod.Systems
                     m_ReassertQuiet = false;
                 }
             }
-            // r238: a destroyed batch that is not rebuilt (its last run of that kind deleted) made every check scan every loaded material
-            // (FindObjectsOfTypeAll plus one name string each: megabytes of garbage a minute in a big playset). While one stays missing, the
-            // check interval doubles, up to 64 x (about a minute at 60 fps); a find or no missing target resets it.
+            // A destroyed batch that is not rebuilt (its last run of that kind deleted) makes every check scan every loaded material
+            // (FindObjectsOfTypeAll plus one name string each). While one stays missing, the check interval doubles, up to 64 x (about a minute at 60 fps); a find or no missing target resets it.
             m_ReassertMissStreak = missing ? Math.Min(m_ReassertMissStreak + 1, 6) : 0;
             m_FramesUntilReassert = Tuning.ReassertCheckFrames << m_ReassertMissStreak;
         }

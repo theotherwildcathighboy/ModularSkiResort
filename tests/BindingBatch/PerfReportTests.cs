@@ -50,7 +50,7 @@ namespace BindingBatch
             check(w.WorstMonthKey == 2027 * 12 + 1 && w.WorstMinute == 480 && Math.Abs(w.WorstFrameMs - 33.0) < 1e-9,
                 "perf window", "the worst frame keeps its game time");
 
-            // r238: a frame over 250 ms counts as a hitch; a paused one is counted apart, and a paused worst frame says so
+            // a frame over 250 ms counts as a hitch; a paused one is counted apart, and a paused worst frame says so
             var hitch = new SkiPerfWindow(2);
             hitch.AddFrame(0.1, 300.0, 1);
             hitch.AddFrame(0.1, 600.0, 0);

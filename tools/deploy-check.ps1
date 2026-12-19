@@ -22,11 +22,7 @@
 #   1 deploy      the deployed DLL + bundle exist and carry a stamp
 #   2 log-stamp   log line 3 stamp == deployed DLL stamp (else the game ran an older deploy: restart it)
 #   3 log-time    the log's first line is newer than the deployed DLL's file time (game started after the deploy)
-#   4 bundle      bundle stamp == DLL stamp (a mismatched pair blanks the hub)
-#   4b ui-source  the last session registered ONE SkiResortMod UI module, from the folder read (Logs\Modding.log, "Registered UI Module").
-#                 r238: every registered copy is a host location of the one coui host "ui-mods" (ModManager.InitializeUIModules,
-#                 1.7.0f1), so with the dev folder AND the pack enabled the hub ran the pack's 1.1.0 bundle against a dev DLL. Fix:
-#                 one world (tools\world.ps1 -World Status), e.g. the PLAYER world with -Build dev, or the ASSET playset (pack off).
+#   4 bundle      bundle stamp == DLL stamp (a mismatched pair blanks the hub); 4b ui-source: ONE UI module registered, from the folder read
 #   5 sources     no mod/ source file is newer than the deployed DLL (else: rebuild + deploy. The owner decides)
 #   6 git         no uncommitted changes under mod/ (else the deploy cannot be tied to HEAD)
 #   7 prefabs     game ImportedData == gamedata-mirror\ (same ownership + include rules as tools\sync-gamedata.ps1, compared by file hashes).
@@ -184,7 +180,10 @@ if (-not $dllStamp) {
     Add-Result "bundle" "STALE" "[mjs vs dll] bundle has '$($mjsStamps -join ', ')', DLL has $dllStamp"
 }
 
-# 4b ui-source: which copies of the UI module the last session registered
+# 4b ui-source: which copies of the UI module the last session registered (Logs\Modding.log, "Registered UI Module"). Every registered copy
+# is a host location of the one coui host "ui-mods" (ModManager.InitializeUIModules, 1.7.0f1): with the dev folder AND the pack enabled,
+# the game may serve the pack's bundle to a dev DLL. Fix: one world (tools\world.ps1 -World Status), e.g. PLAYER with -Build dev, or the
+# ASSET playset (pack off).
 $modding = Join-Path $userData "Logs\Modding.log"
 if (-not (Test-Path $modding)) {
     Add-Result "ui-source" "UNKNOWN" "[Modding.log] not found"

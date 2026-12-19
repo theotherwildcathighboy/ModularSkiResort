@@ -4,12 +4,8 @@
 // At most PlumeMaxCount plumes show; the guns nearest the camera keep theirs (re-chosen every pass), so the cap never drops guns in view.
 // Only guns tagged SkiRunPropMember; FanIdle, hydrants and the folded lance carry no plume entry and are never touched. Game mode only.
 // Cadence: every PlumeIntervalFrames (64) sim frames, after the injection (Mod.cs). Not load-bearing: it reads per-run flags.
-// Sync points (r238): the guns' PrefabRef, Transform and lease are read through read-only lookups (our own static objects: no vanilla job
-// moves them; GroundHeightSystem's Modification2 job is complete at ModificationBarrier2). The lease writes and the EffectsUpdated tags go
-// through an EndFrameBarrier command buffer. Before, GetComponentData<Transform> completed every vehicle and citizen move job and
-// SetComponentData on the lease completed the effect jobs: 0.6-1.5 ms per frame and 56-110 ms single passes on a 4-core huge city.
-// Logs: ARMED / inert and the look line per load, per-run start / stop, a census on change, a [cap] line once per load, a one-shot "!!!".
-// Engine notes: EngineNotes/SkiSnowGunPlumeSystem.md
+// Gun reads go through read-only lookups, lease writes and EffectsUpdated through an EndFrameBarrier buffer (engine notes, Sync points).
+// Engine notes (and the logs): EngineNotes/SkiSnowGunPlumeSystem.md
 
 using System;
 using System.Collections.Generic;
@@ -50,7 +46,7 @@ namespace SkiResortMod.Systems
         private SkiRunCatalogSystem m_Catalog;
         private EntityQuery m_MemberQuery;
         private EntityQuery m_PrefabScanQuery;
-        private ComponentLookup<PrefabRef> m_PrefabRO;                                         // r238: no wait (see the header)
+        private ComponentLookup<PrefabRef> m_PrefabRO;                                         // no wait (see the header)
         private ComponentLookup<Game.Objects.Transform> m_TransformRO;
         private ComponentLookup<Game.Buildings.EarlyDisasterWarningDuration> m_LeaseRO;
         private EndFrameBarrier m_EndFrameBarrier;
@@ -313,7 +309,7 @@ namespace SkiResortMod.Systems
             }
 
             // Mutate after collecting (structural changes invalidate the chunks).
-            // Through an EndFrameBarrier command buffer (r238): applied at the end of this frame, no wait on the effect jobs.
+            // Through an EndFrameBarrier command buffer: applied at the end of this frame, no wait on the effect jobs.
             int flips = 0;
             EntityCommandBuffer ecb = default;
             bool haveEcb = false;

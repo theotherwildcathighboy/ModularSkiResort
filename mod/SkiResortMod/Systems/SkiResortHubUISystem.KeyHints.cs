@@ -98,7 +98,7 @@ namespace SkiResortMod.Systems
             }
             if (a == null)
                 return "";
-            List<string> mods = s_ChordMods;   // r238: one scratch list (main thread only), not a new one per action every 30 frames
+            List<string> mods = s_ChordMods;   // one scratch list (main thread only), not a new one per action
             foreach (ProxyBinding b in a.bindings)
             {
                 if (!b.isSet)

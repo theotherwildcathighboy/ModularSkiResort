@@ -1146,7 +1146,7 @@ namespace SkiResortMod.Systems
 
                 m_Tick++;
                 m_PrefabRO.Update(this);
-                StepPrefetch();   // r238: last tick's reads become the copy; this tick's job is scheduled before WriteProvidersJob
+                StepPrefetch();   // last tick's reads become the copy; this tick's job is scheduled before WriteProvidersJob
                 CompareCounters();
                 if (m_Tick % Tuning.StatePollTicks == 0)
                     PollState();
@@ -1286,8 +1286,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The words PollState mixes in after the power signature. The recompute stores its hash with the same tail: before r238 it
-        /// stopped at the power signature, so every poll read a different hash and asked for a recompute (62-81 a 5 min window in the huge city).</summary>
+        /// <summary>The words PollState mixes in after the power signature. The recompute stores its hash with the same tail, so a
+        /// poll right after a recompute reads the same hash and asks for none.</summary>
         private void MixPollTail(ref ulong hash)
         {
             hash = SkiRunRatingRules.Mix(hash, unchecked((uint)m_LiftCharge.ClosedSignature));
@@ -1413,7 +1413,7 @@ namespace SkiResortMod.Systems
             PlaceMerged(next);
             FoldLodgeEfficiency(next);
             stateHash = SkiRunRatingRules.Mix(stateHash, unchecked((uint)m_Census.ComputePowerSignature()));
-            MixPollTail(ref stateHash);   // r238: the same words as PollState, so the next poll matches (it flapped: every poll recomputed)
+            MixPollTail(ref stateHash);   // the same words as PollState, so the next poll matches
 
             // 5. Score each area, holds, write lists, views, area logs.
             ScoreAreas(next, k, backcountry, gating, reason);
@@ -1596,7 +1596,7 @@ namespace SkiResortMod.Systems
             int count = 0, noStaffCount = 0;
             float staffing = 1f;
             List<Efficiency> factors = m_FactorScratch;
-            if (ReadFactors(sign, factors))   // r238: the prefetch copy (no wait on the Efficiency writers)
+            if (ReadFactors(sign, factors))   // the prefetch copy (no wait on the Efficiency writers)
             {
                 count = factors.Count;
                 if (m_FactorValues.Length < count)
@@ -3124,7 +3124,7 @@ namespace SkiResortMod.Systems
         /// one line per lodge per load. Vanilla's own slice write of 0 hits one tick in 16 and resets the run.</summary>
         private void CheckDamping(Entity lodge, int written)
         {
-            if (!ReadProvider(lodge, out int current))   // r238: the value the last tick's prefetch read before our write
+            if (!ReadProvider(lodge, out int current))   // the value the last tick's prefetch read before our write
                 return;
             if (current < written - Math.Max(1, written / 10))
             {

@@ -1,11 +1,8 @@
-// LiftCensusSystem, the power prefetch (r238). ReadLiftPower used to read each base station's ElectricityConsumer through
-// EntityManager.TryGetComponent, which completes every job that writes the component (DispatchElectricitySystem and the flow jobs it
-// waits on). On a 4-core huge city that wait was the largest part of the attractiveness poll (10 ms mean) and of its 139 ms recompute spikes.
-// Now a small Burst job reads the consumers of the Complete rows' base stations through a read-only lookup on the system's Dependency,
+// LiftCensusSystem, the power prefetch. EntityManager.TryGetComponent of ElectricityConsumer would complete every job that writes it
+// (DispatchElectricitySystem and the flow jobs it waits on). A small Burst job reads the consumers of the Complete rows' base stations through a read-only lookup on the system's Dependency,
 // every PowerPrefetchEveryFrames frames. The main thread copies the results when the job has finished (IsCompleted: never a wait) and
-// ReadLiftPower reads that copy. A station not in the copy yet (a lift built since the last job) is read the old way once (counted, DUMP).
-// The guard (hysteresis, pending window, flicker streaks) is unchanged and still runs on the main thread: the values are the same, read at
-// most a few frames later.
+// ReadLiftPower reads that copy. A station not in the copy yet (a lift built since the last job) is read through EntityManager once (counted,
+// DUMP). The guard (hysteresis, pending window, flicker streaks) runs on the main thread on the same values, read a few frames later.
 
 using System.Collections.Generic;
 using Colossal.Entities;

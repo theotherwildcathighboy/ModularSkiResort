@@ -100,7 +100,7 @@ namespace SkiResortMod.Systems
 
         public override int GetUpdateInterval(SystemUpdatePhase phase) => 512;
 
-        private ComponentLookup<Game.Objects.Transform> m_StationTransformRO;   // r238: the base rise (no wait on the move jobs)
+        private ComponentLookup<Game.Objects.Transform> m_StationTransformRO;   // the base rise (no wait on the move jobs)
 
         protected override void OnCreate()
         {
@@ -775,8 +775,8 @@ namespace SkiResortMod.Systems
                     m_StationSign[v.Base] = v.Sign;
                 if (v.Top != Entity.Null)
                     m_StationSign[v.Top] = v.Sign;
-                // r238: the stations' Transforms through a read-only lookup (EntityManager completed every vehicle and citizen move job; our
-                // stations move only by tools on the main thread: the r237 ReadTransform idiom).
+                // the stations' Transforms through a read-only lookup (EntityManager would complete every vehicle and citizen move job; our
+                // stations move only by tools on the main thread: the ReadTransform idiom).
                 if (v.Base != Entity.Null && v.Top != Entity.Null && m_StationTransformRO.TryGetComponent(v.Base, out Game.Objects.Transform baseT)
                     && m_StationTransformRO.TryGetComponent(v.Top, out Game.Objects.Transform topT))
                 {

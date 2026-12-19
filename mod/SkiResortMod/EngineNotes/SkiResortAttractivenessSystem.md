@@ -168,6 +168,13 @@ The per-tick provider writes go through `WriteProvidersJob` on `Dependency`. `En
 touching `AttractivenessProvider`: 1.45 ms per tick in a city of 355,000 (docs/research/field/2026-11-01/PERF-BIG-CITY.md). Only
 `CheckDamping`, with Tourism Overhaul present, still reads on the main thread.
 
+r238 (a 4-core huge city: one recompute 139 ms): the input hash no longer flaps. PollState and Recompute both end with `MixPollTail`
+(lift closures, rider service revision, calendar), so a poll after a recompute matches it; before, every poll recomputed. The recompute's
+Building, Efficiency and AttractivenessProvider reads come from a prefetch copy (`SkiResortAttractivenessSystem.Prefetch.cs`): a Burst
+job on `Dependency` reads every entity asked in the last 300 ticks, and the next tick takes its rows only when `IsCompleted`. A row not
+in the copy (a new lodge) is read through EntityManager once, counted in the DUMP ("prefetch reads N from the copy, M through
+EntityManager"), and joins the next job. PrefabRef reads use the read-only lookup idiom below. CheckDamping reads the copy too.
+
 The park walk syncs only PrefabRef's writers (`EntityManager.CompleteDependencyBeforeRO`, ParkedVehiclesSystem.cs:1732). The query
 has no Transform. Reading a Transform through EntityManager completes every job that writes Transform. These jobs include CarMoveSystem,
 HumanMoveSystem and the other move systems, which run earlier in the same GameSimulation pass (SystemOrder.cs 1.6.2 :338-356,

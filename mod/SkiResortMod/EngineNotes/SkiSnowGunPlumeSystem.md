@@ -95,3 +95,9 @@ The plume's look (scale, intensity, and a pitch toward the gun's aim) is written
 The effect shows at most `PlumeMaxCount` instances. When more guns want a plume, the guns nearest the camera keep it and the rest wait.
 The choice is made again every pass, so the cap never drops the guns in view. A [cap] line is written once per load when the guns exceed
 the effect's `m_MaxCount`.
+
+## Sync points (r238)
+
+Gun PrefabRef, Transform and our lease are read through read-only lookups updated in the pass. Lease writes and the EffectsUpdated tag go
+through an EndFrameBarrier command buffer, so the pass makes no structural change on the main thread. The prefab EffectData lines stay on
+EntityManager (prefab data, marked "perf-sync-ok"). Before: 66-110 ms single updates on 4 cores.

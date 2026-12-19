@@ -1,21 +1,10 @@
 #!/usr/bin/env node
-// Gate SIMSYNC (r238, PIPELINE "Sync points in the simulation"). A system of ours that runs in the GameSimulation phase must not make
-// the main thread wait for the city's jobs. In such a system's update code, each of these is a sync point:
-//   - JobHandle.Complete() / x.Complete()
-//   - CompleteDependency(), CompleteDependencyBeforeRO<T>() / ...RW<T>()
-//   - an EntityManager read, write or structural change: GetComponentData, GetBuffer, TryGetComponent, TryGetBuffer, SetComponentData,
-//     SetBuffer, AddComponent*, RemoveComponent, DestroyEntity, CreateEntity, Instantiate, Get/SetSharedComponent*, GetComponentObject
-//     (HasComponent, HasBuffer and Exists do not wait and are not flagged)
-// Each completes the jobs that touch that type (a structural change completes every job). On a 4-core huge city one such read cost
-// 30-150 ms (docs/research/field/2026-12-18/perf-r238/R238-FIXES.md). Use a Burst job on Dependency, a read-only lookup for our own
-// static objects, an EndFrameBarrier command buffer, or data our own systems own.
-// Not flagged:
-//   - calls on our own components (a struct of the mod's own IComponentData / IBufferElementData: only our jobs write them)
-//   - lifecycle and developer methods (OnCreate, OnDestroy, OnGameLoadingComplete, OnGamePreload, Dump*/Dev* and *Dump / *DevRead)
-// A remaining line is allowed in one of two ways:
-//   - "perf-sync-ok: <reason>" (or the JOBREAD gate's "main-thread ok: <reason>"; 3 words or more) on the same line;
-//   - its method in tools/sim-sync-allowlist.txt with an exact count and a reason (the sync points r238 found and left, seeded there).
-//     More sync points in a listed method than its count fail (a new one), and so do fewer (lower the count: the list only shrinks).
+// Gate SIMSYNC (PIPELINE "No new main-thread wait in a simulation system"): in the update code of a GameSimulation-phase system, every
+// .Complete(), CompleteDependency* and EntityManager read / write / structural change (RE_EM; not Has* / Exists) is a sync point: it
+// completes the jobs on that type, 30-150 ms on a 4-core huge city. Not flagged: our own components, prefab *Data types (QUIET),
+// lifecycle and dump methods (EXEMPT_METHOD). A remaining line carries "perf-sync-ok: <reason>" (or JOBREAD's "main-thread ok: <reason>",
+// 3 words or more), or its method sits in tools/sim-sync-allowlist.txt with an exact count and a reason: more fails (a new one), fewer
+// fails too (lower the count: the list only shrinks).
 // Usage: node tools/check-sim-sync.js [--list] [--self-test]   (exit 1 + one line per unexplained sync point or stale entry)
 'use strict';
 const fs = require('fs');

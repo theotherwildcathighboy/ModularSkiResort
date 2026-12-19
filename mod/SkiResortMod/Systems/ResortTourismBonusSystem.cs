@@ -16,13 +16,9 @@
 // Idempotent re-apply: this system runs every simulation frame right after CityModifierUpdateSystem and writes only when the buffer no
 // longer holds the value it wrote last (vanilla rebuilt it) or the bonus changed. A rebuild is followed within the same frame, so
 // TourismSystem never reads the buffer without the bonus (bridge A/B: 8 game days, no drift, tourism-lab 2.3).
-// The write is a Burst job on the system's Dependency (r238): EntityManager.GetBuffer<CityModifier> read-write completed every vanilla job
-// that reads the city's modifiers, a 62-148 ms main-thread wait in a huge city on 4 cores. The job is scheduled in the frame vanilla
-// rebuilt the buffer (CityModifierUpdateSystem's LastSystemVersion moved) or the target changed, so it still lands in the rebuild's frame,
-// ahead of any later reader in the job graph. The main thread reads the job's state back once the job has finished (never a wait).
 // Nothing is saved: the buffer is serialized with the city, but vanilla rebuilds it 256 frames after a load, and this system writes
 // nothing for the first SettleFrames after a load (so a save's stacked value is never stacked again). An uninstall is clean.
-// Cost while off (option 0, or no ski area): one setting read and a frame compare. The tourist sample is every 4,096 frames.
+// The write is a Burst job on Dependency (EngineNotes/SkiResortTourism.md, Sync points). Off (option 0, no ski area): a setting read.
 // Log: one line per load with the option, then a line only when the applied bonus moved TourismBonusRules.LogStepPct or turned on / off.
 
 using System;

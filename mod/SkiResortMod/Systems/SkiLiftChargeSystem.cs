@@ -263,7 +263,7 @@ namespace SkiResortMod.Systems
         // The per-lift state lines (the charge lines fold in m_Meter).
         private readonly FoldedLog m_StateLog = new FoldedLog("Lifts [state] ", "lift change(s)", Tuning.LogWindowS);
 
-        private ComponentLookup<Game.City.PlayerMoney> m_MoneyRW;   // r238: the debit job and the log balance
+        private ComponentLookup<Game.City.PlayerMoney> m_MoneyRW;   // the debit job and the log balance
 
         protected override void OnCreate()
         {
@@ -922,8 +922,8 @@ namespace SkiResortMod.Systems
             return new float2(float.NaN, float.NaN);
         }
 
-        /// <summary>Live signs (Destroyed included) into the index, from the ownership system's sign cache (r238: O(signs); it was a walk over
-        /// every Park building of the city with a sync on the Building, Park, PrefabRef and Transform writers).</summary>
+        /// <summary>Live signs (Destroyed included) into the index, from the ownership system's sign cache: O(signs), no
+        /// walk over the city's Park buildings and no sync on their writers.</summary>
         private void BuildSignIndex()
         {
             m_Index.Clear();
@@ -968,7 +968,7 @@ namespace SkiResortMod.Systems
 
             m_MoneyRW.Update(this);
             bool debited = m_Meter.Debit(EntityManager, m_CitySystem.City, debit, m_MoneyRW, Dependency, out JobHandle debitJob);
-            Dependency = debitJob;   // r238: the debit is a job, no main-thread wait on the city's money
+            Dependency = debitJob;   // the debit is a job, no main-thread wait on the city's money
             if (!debited)
                 return;
             if (!m_Meter.Billed(total, out int rateBucket, out bool force))

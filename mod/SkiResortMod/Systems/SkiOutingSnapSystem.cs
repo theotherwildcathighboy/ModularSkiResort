@@ -176,7 +176,7 @@ namespace SkiResortMod.Systems
                     Mod.Log.Info($"Riders [outings]: first meeting snapshot of this load ({m_FrontByCitizen.Count()} attendees, {m_FrontHeading.Length} on " +
                                  "their way), read in a job on the system's dependency");
             }
-            // r238: paused, the city's meetings do not change: no snapshot job over every meeting chunk (PerfScaleRules.SimAdvanced).
+            // Paused, the city's meetings do not change: no snapshot job over every meeting chunk (PerfScaleRules.SimAdvanced).
             if (!PerfScaleRules.SimAdvanced(m_SnapSim.frameIndex, ref m_SnapSimFrame) || m_Frame % SnapEvery != 0)
                 return;
             FillProbe();

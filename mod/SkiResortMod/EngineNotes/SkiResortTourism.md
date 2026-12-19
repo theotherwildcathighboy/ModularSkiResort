@@ -23,3 +23,11 @@ No per-building tourism exists (`TourismSystem` writes one city value), so the p
 except at a .5 tie. RoundToInt is `(int)Math.Round((double)f)`, banker's rounding, same as `UnityEngine.Mathf.RoundToInt`. The modifier
 is applied before rounding (`:104-107`). `targetTourists` is passed in (the system passes `TourismSystem.GetTargetTourists`, `:171-180`)
 so the file needs no Game types.
+
+## ResortTourismBonusSystem: sync points
+
+The CityModifier write is a Burst `ApplyJob` on `Dependency`. A main-thread `EntityManager.GetBuffer<CityModifier>` read-write completes
+every vanilla job that reads the city's modifiers (62-148 ms single updates on a 4-core huge city). The job is scheduled only in the frame
+`CityModifierUpdateSystem` ran (its `LastSystemVersion` moved) or when the target changed, so it still lands in the rebuild's frame, ahead
+of any later reader in the job graph. The main thread reads the job's state (`AppliedPct`) back once the job has finished, never waiting.
+A foreign mod that rewrites the buffer between two vanilla rebuilds is corrected at the next rebuild, not in the same frame.

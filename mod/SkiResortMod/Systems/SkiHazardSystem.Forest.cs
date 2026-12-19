@@ -46,7 +46,7 @@ namespace SkiResortMod.Systems
                 m_ObjectSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
             NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle deps);
             deps.Complete();   // perf-sync-ok: the static search tree's writer (Modification phase), once a game day or on a trail edit
-            m_TreeTransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);   // r238: trees are static (no move job writes them)
+            m_TreeTransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);   // trees are static (no move job writes them)
             var results = new NativeList<Entity>(256, Allocator.Temp);
             int scanned = 0;
             try

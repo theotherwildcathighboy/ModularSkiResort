@@ -77,7 +77,7 @@ namespace SkiResortMod.Systems
         private int m_LastSplitAreas;
         private long m_LastSplitNotLinked;
 
-        private ComponentLookup<Game.City.PlayerMoney> m_MoneyRW;   // r238: the debit job and the log balance
+        private ComponentLookup<Game.City.PlayerMoney> m_MoneyRW;   // the debit job and the log balance
 
         protected override void OnCreate()
         {
@@ -199,7 +199,7 @@ namespace SkiResortMod.Systems
             int debit = m_Meter.Accrue(monthlyRate, elapsedFrames, m_TimeSystem.daysPerYear);
             m_MoneyRW.Update(this);
             bool debited = m_Meter.Debit(EntityManager, m_CitySystem.City, debit, m_MoneyRW, Dependency, out JobHandle debitJob);
-            Dependency = debitJob;   // r238: the debit is a job, no main-thread wait on the city's money
+            Dependency = debitJob;   // the debit is a job, no main-thread wait on the city's money
             if (!debited)
                 return;
             if (debit > 0)

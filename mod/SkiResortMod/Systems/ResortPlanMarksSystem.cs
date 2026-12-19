@@ -118,7 +118,7 @@ namespace SkiResortMod.Systems
                 return active.toolID;
             if (active == m_ObjectTool && m_ObjectTool.prefab != null)
             {
-                // r238: PrefabBase.name and the id text were new strings every frame; cached per prefab object
+                // PrefabBase.name and the id text make new strings: cached per prefab object
                 Game.Prefabs.PrefabBase prefab = m_ObjectTool.prefab;
                 if (!ReferenceEquals(prefab, m_LastToolPrefab))
                 {
@@ -147,7 +147,7 @@ namespace SkiResortMod.Systems
             var ring = new float2(0f, 1f);
             float[] hds = PlanGeometry.StationHalfDiagonalM;
             System.Collections.Generic.IReadOnlyList<ResortPlanSheet.Row> rows = sheet.Rows;
-            for (int ri = 0; ri < rows.Count; ri++)   // r238: an index loop (foreach over the interface boxed its enumerator every frame)
+            for (int ri = 0; ri < rows.Count; ri++)   // an index loop (foreach over the interface boxes its enumerator)
             {
                 ResortPlanSheet.Row r = rows[ri];
                 if (r.State == SheetLiftState.Built || !Finite(r.Bottom.xz) || !Finite(r.Top.xz))

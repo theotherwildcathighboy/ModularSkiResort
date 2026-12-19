@@ -87,7 +87,7 @@ namespace SkiResortMod.Systems
             if (signs == null || m_ToolSystem.activeTool != m_ObjectTool || m_ObjectTool.prefab == null ||
                 m_ObjectTool.actualMode != ObjectToolSystem.Mode.Create)
                 return -1;
-            // r238: prefab.name makes a new string on every call; the answer is cached per prefab object and color variation
+            // prefab.name makes a new string on every call; the answer is cached per prefab object and color variation
             PrefabBase prefab = m_ObjectTool.prefab;
             int variation = m_ObjectTool.colorVariationNumber;
             if (ReferenceEquals(prefab, m_SignKindPrefab) && variation == m_SignKindVariation && signs.LoadGeneration == m_SignKindGeneration)
@@ -104,8 +104,8 @@ namespace SkiResortMod.Systems
         private PrefabBase m_SignKindPrefab;
         private int m_SignKindVariation, m_SignKindGeneration = -1, m_SignKindCached = -1;
 
-        // The dock's kind and cost arrays, rebuilt only when the scheme or the load changed (r238: they were new arrays every frame the
-        // hub was open).
+        // The dock's kind and cost arrays, rebuilt only when the scheme or the load changed (not per frame while
+        // the hub is open).
         private string[] m_SignDockKinds = Array.Empty<string>();
         private int[] m_SignDockCosts = Array.Empty<int>();
         private GradeScheme m_SignDockScheme;

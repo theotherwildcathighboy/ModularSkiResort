@@ -51,3 +51,13 @@ are touched, and `m_Delta` (vanilla's pending arrivals) is left alone.
 Nothing of ours is saved. `CitizenPresence` is vanilla saved data, and this system recomputes it every pass. So an old save gets the
 curve at the first pass, and a save loaded without the mod resumes vanilla's count from the last byte. Presence feeds only the renderer,
 so nothing in the simulation changes.
+
+## Sync points (r238)
+
+The presence write runs in `WritePresenceJob` (Burst, on `Dependency`): it reads `Building.m_OptionMask` (Inactive) and writes
+CitizenPresence, the same target as before. A pass takes the last job's results only when it finished, and skips itself while it still
+runs (no wait). PrefabRef comes from a read-only lookup. Before: EntityManager reads and writes completed the vanilla presence jobs
+(41.8 ms single updates on 4 cores).
+Nothing of ours is saved: vanilla's saved m_Presence is recomputed every pass, and presence feeds only the renderer. Paused, GameSimulation
+does not run, so the value holds. Destroyed and abandoned buildings are skipped (vanilla's value is 0 there). DevRead shows the last
+finished job.

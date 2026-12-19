@@ -194,3 +194,10 @@ Rules of the power reader:
   "power guard: none".
 - A census exception (the one-shot `!!!`) leaves IsArmed false. The hold of ChairPinSystem and the tram then fail open (the chairs move,
   the tram runs). So the "chairs keep moving" text of the `!!!` line stays true.
+
+## Sync points and paused frames (r238)
+
+Power: `ReadConsumersJob` (Burst) reads ElectricityConsumer of the Complete rows' base stations every 8 frames; ReadLiftPower takes the
+cached row (`TryReadConsumer`) and falls back to one EntityManager read only for a station not yet in the copy. The 4096-frame watchdog
+counts only frames where the sim advanced (`PerfScaleRules.SimAdvanced`), so a paused game never runs it and an unpause does not owe it.
+ChairPinSystem and TramShuttleSystem watchdogs follow the same rule (`WatchdogDue`).

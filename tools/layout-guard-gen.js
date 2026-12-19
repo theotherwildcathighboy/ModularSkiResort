@@ -124,7 +124,7 @@ function render({ version, rows }) {
 function main() {
   const check = process.argv.includes("--check");
   const model = readLock(fs.readFileSync(lockPath, "utf8"));
-  // OwnerMask and FallbackMask are uints: at most 32 switch-off owners and 32 fallback owners (r238: the old check counted both together)
+  // OwnerMask and FallbackMask are uints: at most 32 switch-off owners and 32 fallback owners
   const all = new Set(model.rows.flatMap((r) => r.owners));
   const fallbacks = [...all].filter((o) => FALLBACK_OWNERS.includes(o)).length;
   if (all.size - fallbacks > 32) throw new Error("more than 32 switch-off owners: OwnerMask is a uint");

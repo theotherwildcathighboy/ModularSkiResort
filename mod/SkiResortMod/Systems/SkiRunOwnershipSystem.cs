@@ -495,7 +495,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Every live sign of the cache (Destroyed included, as the cache holds them) with its plan position, appended to the two lists
-        /// (cleared first). O(signs) after the first walk of a load (EnsureGates). Main thread. SkiLiftChargeSystem's sign index (r238).</summary>
+        /// (cleared first). O(signs) after the first walk of a load (EnsureGates). Main thread. SkiLiftChargeSystem's sign index.</summary>
         internal void CopyGates(System.Collections.Generic.List<Entity> gates, System.Collections.Generic.List<float2> positions)
         {
             gates.Clear();
@@ -543,7 +543,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>m_Gates / m_GatePos current. Trusted cache: drop dead signs (no sync) and re-read positions when stale. Otherwise the
         /// city-wide walk (load, a placed sign, or no live watch).</summary>
-        private ComponentLookup<Game.Objects.Transform> m_GateTransformRO;   // ReadGatePositions (r238)
+        private ComponentLookup<Game.Objects.Transform> m_GateTransformRO;   // ReadGatePositions
 
         private void EnsureGates()
         {
@@ -592,8 +592,8 @@ namespace SkiResortMod.Systems
         private void ReadGatePositions()
         {
             m_GatePos.Clear();
-            // r238: through a read-only lookup. EntityManager would complete every Transform writer (the vehicle and citizen move jobs); a
-            // sign is moved only by tools on the main thread (the r237 ReadTransform idiom, EngineNotes/SkiResortAttractivenessSystem.md).
+            // Through a read-only lookup. EntityManager would complete every Transform writer (the vehicle and citizen move jobs); a
+            // sign is moved only by tools on the main thread (the ReadTransform idiom, EngineNotes/SkiResortAttractivenessSystem.md).
             m_GateTransformRO.Update(this);
             for (int g = 0; g < m_Gates.Count; g++)
             {

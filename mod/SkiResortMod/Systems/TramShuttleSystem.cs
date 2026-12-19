@@ -286,7 +286,7 @@ namespace SkiResortMod.Systems
         }
 
 
-        // r238: the watchdog counts only frames in which the simulation advanced. Paused, it neither rebuilds nor piles up a rebuild for the
+        // The watchdog counts only frames in which the simulation advanced. Paused, it neither rebuilds nor piles up a rebuild for the
         // first frame after the unpause (PerfScaleRules.SimAdvanced). Edits made while paused still mark the cache dirty through the probes.
         private Game.Simulation.SimulationSystem m_WatchdogSim;
         private uint m_WatchdogSimFrame;

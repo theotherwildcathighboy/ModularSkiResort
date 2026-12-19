@@ -3312,7 +3312,7 @@ namespace SkiResortMod.Systems
             if (!EntityManager.Exists(depot) || EntityManager.HasComponent<Deleted>(depot))
                 return default;
             m_SkiDays.CopyDepots(m_BusCardViews);
-            int at = -1;   // an index loop: the FindIndex lambda captured the depot (a closure every 30 frames, r238)
+            int at = -1;   // an index loop: a FindIndex lambda would capture the depot (a closure per call)
             for (int i = 0; i < m_BusCardViews.Count; i++)
             {
                 if (m_BusCardViews[i].Depot == depot)

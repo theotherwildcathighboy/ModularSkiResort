@@ -31,7 +31,7 @@ namespace SkiResortMod.Systems
     {
         /// <summary>Coalesced (Updated-only) triggers build at most once per this many frames, plus a trailing build.</summary>
         internal const int CoalesceFrames = 10;
-        /// <summary>A watchdog build runs when this many frames IN WHICH THE SIM ADVANCED passed since the last build while any lift exists (paused frames do not count, r238).</summary>
+        /// <summary>A watchdog build runs when this many frames IN WHICH THE SIM ADVANCED passed since the last build while any lift exists (paused frames do not count).</summary>
         internal const int WatchdogFrames = 4096;
         /// <summary>Frames after the park events are created when the re-seat is checked.</summary>
         internal const int ParkCheckFrames = 2;
@@ -100,7 +100,7 @@ namespace SkiResortMod.Systems
 
         private long m_Frame;
         private long m_LastBuildFrame;
-        private long m_RunFramesSinceBuild;   // frames with a sim step since the last build (the watchdog's clock, r238)
+        private long m_RunFramesSinceBuild;   // frames with a sim step since the last build (the watchdog's clock)
         private uint m_LastSimFrame;
         private bool m_InitialBuild;
         private bool m_CoalescePending;
@@ -440,7 +440,7 @@ namespace SkiResortMod.Systems
                     return DestroyedRules.LiftPowerOf(LiftPower.Unknown, baseDestroyed, topDestroyed);
                 }
             }
-            if (!TryReadConsumer(baseStation, out Game.Buildings.ElectricityConsumer consumer))   // r238: the prefetch copy, no wait on the dispatch job
+            if (!TryReadConsumer(baseStation, out Game.Buildings.ElectricityConsumer consumer))   // the prefetch copy, no wait on the dispatch job
             {
                 if (m_NoConsumerWarned.Add(baseStation))
                     Mod.Log.Info($"LiftCensus [power] base station {SkiLog.Ent(baseStation)} has no ElectricityConsumer — its lift " +
@@ -1005,7 +1005,7 @@ namespace SkiResortMod.Systems
                 SettlePowerPrefetch();
                 bool simAdvanced = PerfScaleRules.SimAdvanced(m_Simulation.frameIndex, ref m_LastSimFrame);
                 if (simAdvanced)
-                    m_RunFramesSinceBuild++;   // the watchdog's clock: frames in which the sim advanced (r238: no paused watchdog builds)
+                    m_RunFramesSinceBuild++;   // the watchdog's clock: frames in which the sim advanced (no paused watchdog builds)
                 // No lift line of the catalog resolved this load. The line names SkiCatalog.Lifts[*].LinePrefab
                 if (m_PrefabCatalog.LiftLinePrefabSet.Count == 0)
                 {

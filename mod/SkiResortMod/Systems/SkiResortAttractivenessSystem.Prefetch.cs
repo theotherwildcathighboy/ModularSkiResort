@@ -1,13 +1,8 @@
-// SkiResortAttractivenessSystem, the read prefetch (r238). The state poll (every 256 frames) and the recompute read three component
-// types that vanilla simulation jobs write every frame:
-//   - Efficiency (the signs' and top-level lodges' buffers: ~25 vanilla systems write it, WorkProviderSystem, the dispatch systems, ...),
-//   - Building (option mask and road edge of the top-level buildings: StreetLightSystem, BuildingUpkeepSystem, RentAdjustSystem, ...),
-//   - AttractivenessProvider (CheckDamping with Tourism Overhaul: vanilla AttractionSystem writes it right before us).
-// Through EntityManager each read completed those jobs on the main thread: the poll's 10 ms mean and the recompute's 30-139 ms single
-// updates on a 4-core huge city. Now one Burst job per tick reads every entity the poll and the recompute asked for, through read-only
-// lookups on the system's Dependency. The next tick copies its results when the job has finished (IsCompleted: never a wait), and
-// the reads go to that copy. The values are the same ones, read one tick (16 sim frames) earlier. An entity the copy does not hold yet
-// (a sign or lodge placed since) is read the old way once (counted: DUMP "prefetch").
+// SkiResortAttractivenessSystem, the read prefetch. The poll and the recompute read Efficiency, Building and AttractivenessProvider,
+// which vanilla simulation jobs write every frame; through EntityManager each read would complete those jobs on the main thread.
+// One Burst job per tick reads every entity asked for in the last PrefetchKeepTicks, through read-only lookups on Dependency. The next
+// tick copies its results when the job has finished (IsCompleted: never a wait) and the reads go to that copy: the same values, one tick
+// (16 sim frames) earlier. An entity the copy does not hold yet is read through EntityManager once (counted: DUMP "prefetch").
 // The job is scheduled at the START of the update, before WriteProvidersJob: CheckDamping sees what Tourism Overhaul left, not our write.
 
 using System.Collections.Generic;
