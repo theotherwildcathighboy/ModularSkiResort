@@ -68,6 +68,7 @@ namespace SkiResortMod.Systems
         // the obstacle job in flight
         private bool m_ObstaclesPending;
         private JobHandle m_ObstacleHandle;
+        private int m_ObstacleFrame = -1;   // m_Frame of the update that scheduled the obstacle job (no structural change in that update)
         private NativeList<SignObstacle> m_ObstacleOut;
         private NativeArray<float3> m_ObstacleMarks;
         private NativeArray<byte> m_ObstacleMask;
@@ -644,7 +645,12 @@ namespace SkiResortMod.Systems
             m_ObjectSearch.AddStaticSearchTreeReader(handle);
             m_NetSearch.AddNetSearchTreeReader(handle);
             m_Terrain.AddCPUHeightReader(handle);
+            // The job reads ten component types through lookups: the system's handle must carry it, so a writer of Edge, Curve or
+            // Transform and every structural change wait for it (the vanilla idiom). The registration happens after OnUpdate, so this
+            // update makes no structural change after the schedule (OnUpdateBody skips the drains on m_ObstacleFrame).
+            Dependency = JobHandle.CombineDependencies(Dependency, handle);
             m_ObstacleHandle = handle;
+            m_ObstacleFrame = m_Frame;
             m_ObstaclesPending = true;
             job.ScheduledAt = Stopwatch.GetTimestamp();
         }

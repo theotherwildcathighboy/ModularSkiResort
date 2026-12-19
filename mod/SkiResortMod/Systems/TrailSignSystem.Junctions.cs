@@ -513,6 +513,10 @@ namespace SkiResortMod.Systems
         {
             Entity prop;
             bool made = info.SignArchetype.Valid;
+            if (made)
+                m_OneOpSpawns++;
+            else
+                m_FiveOpSpawns++;
             using (var one = new NativeArray<Entity>(1, Allocator.Temp))
             {
                 EntityManager.CreateEntity(made ? info.SignArchetype : info.Archetype, one);

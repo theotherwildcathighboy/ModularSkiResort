@@ -181,6 +181,8 @@ namespace SkiResortMod.Systems
             m_Armed = mode == GameMode.Game;
             m_Failed = false;
             m_Resolved = false;
+            m_OneOpSpawns = m_FiveOpSpawns = 0;
+            m_SpawnPathLogged = false;
             Plans = 0;
             if (m_Armed)
                 SkiLog.Armed("TrailSigns", "TrailSigns ARMED: signposts, boards, difficulty markers and edge poles derived from the trails, never saved " +
@@ -231,6 +233,8 @@ namespace SkiResortMod.Systems
                     ApplyPlan();   // The worker's plan
                 if (++m_Frame % CheckEveryFrames == 0)
                     CheckInputs();
+                if (m_ObstaclesPending && m_ObstacleFrame == m_Frame)
+                    return;   // the obstacle job was scheduled in this update: no structural change until it is registered (next update)
                 if (m_Deletes.Count == 0 && m_Queue.Count == 0 && !JunctionBusy)
                 {
                     if (m_BurstOn)
@@ -349,8 +353,13 @@ namespace SkiResortMod.Systems
                     missing.Add(names[n]);
             }
             m_DerivedOn = TrailSignRules.KindsLoaded(m_PrefabByName.ContainsKey);   // A kind whose art is not loaded plans nothing
+            int signArchetypes = 0;
+            foreach (PrefabInfo info in m_PrefabByName.Values)
+                if (info.SignArchetype.Valid)
+                    signArchetypes++;
             Mod.Log.Info($"TrailSigns [prefab]: {m_PrefabByName.Count} of {AllSignPrefabs.Length} found (signposts {TrailSignRules.AllPrefabs.Length}, junction " +
-                         $"{JunctionSignRules.AllPrefabs.Length}, derived {TrailSignRules.DerivedPrefabs.Length}); derived kinds on: {m_DerivedOn}" +
+                         $"{JunctionSignRules.AllPrefabs.Length}, derived {TrailSignRules.DerivedPrefabs.Length}); derived kinds on: {m_DerivedOn}; " +
+                         $"sign archetypes {signArchetypes} of {m_PrefabByName.Count} (one structural change per sign; the others take five)" +
                          (missing.Count > 0 ? $"; not loaded (their signs are skipped): {string.Join(", ", missing)}" : ""));
         }
 
@@ -383,6 +392,8 @@ namespace SkiResortMod.Systems
         }
 
         private System.Reflection.MethodInfo m_CreateArchetype;
+        private int m_OneOpSpawns, m_FiveOpSpawns;   // Spawn paths this load (the [cost] line, once)
+        private bool m_SpawnPathLogged;
 
         // ---------------------------------------------------------------------------------------------------------------- plan
 
@@ -668,9 +679,16 @@ namespace SkiResortMod.Systems
         private void EndBurst()
         {
             m_BurstOn = false;
+            // Once per load, on the first burst that stood a prop: which spawn path ran (proof in the field that the one-op path is used)
+            string path = "";
+            if (!m_SpawnPathLogged && m_OneOpSpawns + m_FiveOpSpawns > 0)
+            {
+                m_SpawnPathLogged = true;
+                path = $"; spawn path this load so far: {m_OneOpSpawns} prop(s) in one structural change, {m_FiveOpSpawns} in five";
+            }
             Mod.Log.Info($"TrailSigns [cost]: {m_BurstCreated} stood, {m_BurstDeleted} removed, {m_BurstSkipped} skipped (prefab not loaded) over " +
                          $"{m_BurstFrames} frame(s): {SkiFrameCost.TicksMs(m_BurstTicks):F2} ms total, {SkiFrameCost.TicksMs(m_BurstMaxTicks):F2} ms in the worst frame; " +
-                         $"{StandingCount} standing ({GantryCount} gantr(ies), {BoardCount} board(s))");
+                         $"{StandingCount} standing ({GantryCount} gantr(ies), {BoardCount} board(s))" + path);
             m_BurstCreated = m_BurstDeleted = m_BurstSkipped = m_BurstFrames = 0;
             m_BurstTicks = m_BurstMaxTicks = 0;
         }
