@@ -73,6 +73,9 @@ namespace SkiResortMod.Systems
             public int Provider;                   // int.MinValue = none
         }
 
+        // Our buildings' PrefabRef through a read-only lookup: no job writes theirs, but CountVehicleDataSystem and others declare PrefabRef
+        // read-write, so EntityManager would wait for their jobs.
+        private ComponentLookup<Game.Prefabs.PrefabRef> m_PrefabRO;
         private ComponentLookup<Building> m_PrefetchBuildings;
         private BufferLookup<Efficiency> m_PrefetchEfficiencies;
         private ComponentLookup<AttractivenessProvider> m_PrefetchProviders;

@@ -562,6 +562,7 @@ namespace SkiResortMod.Systems
                 if (m_PausedRecomputes++ == 0)
                     Mod.Log.Info($"Attractiveness [watch]: recompute while paused ({reason}) — first this load; links and " +
                                  "scores follow a placement without unpausing; later ones are counted (hub DUMP)");
+                m_PrefabRO.Update(this);
                 Recompute(reason, true);
                 WriteProviders();
                 FlushAreaLogs();
@@ -936,6 +937,7 @@ namespace SkiResortMod.Systems
             // The bound-run query (only our runs carry SkiRunBinding).
             m_TransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);   // ReadTransform
             CreatePrefetch();
+            m_PrefabRO = GetComponentLookup<PrefabRef>(isReadOnly: true);
             m_RunQuery = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[]
@@ -1143,6 +1145,7 @@ namespace SkiResortMod.Systems
                     m_RunAliases.Apply(m_MoveRunState);
 
                 m_Tick++;
+                m_PrefabRO.Update(this);
                 StepPrefetch();   // r238: last tick's reads become the copy; this tick's job is scheduled before WriteProvidersJob
                 CompareCounters();
                 if (m_Tick % Tuning.StatePollTicks == 0)
@@ -1695,7 +1698,7 @@ namespace SkiResortMod.Systems
                     hash = SkiRunRatingRules.Mix(hash, hasRoad ? 1u : 0u);
                 else if (kind == SchoolLinkRules.KindLodge)
                 {
-                    if (live && EntityManager.TryGetComponent(building, out PrefabRef topRef))
+                    if (live && m_PrefabRO.TryGetComponent(building, out PrefabRef topRef))
                         lodgeDefs.TryGetValue(topRef.m_Prefab, out topDef);
                     if (topDef == null && live)
                     {
@@ -1756,7 +1759,7 @@ namespace SkiResortMod.Systems
                 }
                 else if (m_LiveLodges.Contains(building) && m_LodgeClaimed.Add(building))
                 {
-                    Entity prefab = EntityManager.TryGetComponent(building, out PrefabRef prefabRef) ? prefabRef.m_Prefab : Entity.Null;
+                    Entity prefab = m_PrefabRO.TryGetComponent(building, out PrefabRef prefabRef) ? prefabRef.m_Prefab : Entity.Null;
                     LodgeDef def = null;
                     bool known = prefab != Entity.Null && lodgeDefs.TryGetValue(prefab, out def);
                     if (!active)
@@ -1888,7 +1891,7 @@ namespace SkiResortMod.Systems
             if (m_RingCache.TryGetValue(building, out float2[] ring))
                 return ring;
             if (!ReadTransform(building, out Game.Objects.Transform transform) ||
-                !EntityManager.TryGetComponent(building, out PrefabRef prefabRef) ||
+                !m_PrefabRO.TryGetComponent(building, out PrefabRef prefabRef) ||
                 !EntityManager.TryGetComponent(prefabRef.m_Prefab, out BuildingData buildingData))
                 return null;
             Colossal.Mathematics.Quad3 corners = BuildingUtils.CalculateCorners(transform, buildingData.m_LotSize);
