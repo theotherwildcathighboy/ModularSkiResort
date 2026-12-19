@@ -239,7 +239,7 @@ namespace SkiResortMod.Systems
             }
             if (GameLayoutGuardSystem.BurstOk(nameof(AccrualDebitBurst)))
             {
-                handle = new AccrualDebitBurst.DebitJob { City = city, Amount = debit, Money = money }.Schedule(dependency);
+                handle = new AccrualDebitBurst.DebitJob { CityEntity = city, Amount = debit, Money = money }.Schedule(dependency);
             }
             else
             {
@@ -252,8 +252,9 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The City's balance for a charge line ("n/a" without PlayerMoney), through the caller's lookup without a wait: a log value,
-        /// it may not include this pass's debit yet.</summary>
+        /// <summary>The City's balance for a charge line ("n/a" without PlayerMoney), through the caller's lookup without a wait: a log value.
+        /// The debit job of this pass has usually not run yet, so the line says "balance before this debit". An unsynchronized read: no
+        /// problem in the shipped player, which has no job safety checks.</summary>
         public static string Balance(ComponentLookup<PlayerMoney> money, Entity city)
         {
             return city != Entity.Null && money.TryGetComponent(city, out PlayerMoney m) ? m.money.ToString() : "n/a";
@@ -285,16 +286,16 @@ namespace SkiResortMod.Systems
         [BurstCompile]
         internal struct DebitJob : IJob
         {
-            public Entity City;
+            public Entity CityEntity;   // not "City": the lock tool would read the name as Game.City.City
             public int Amount;
             public ComponentLookup<PlayerMoney> Money;
 
             public void Execute()
             {
-                if (!Money.TryGetComponent(City, out PlayerMoney m))
+                if (!Money.TryGetComponent(CityEntity, out PlayerMoney m))
                     return;
                 m.Subtract(Amount);   // PlayerMoney.Subtract clamps
-                Money[City] = m;
+                Money[CityEntity] = m;
             }
         }
     }

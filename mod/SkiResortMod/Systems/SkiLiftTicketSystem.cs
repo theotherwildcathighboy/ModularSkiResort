@@ -697,7 +697,7 @@ namespace SkiResortMod.Systems
                 LessonShare = LessonShare,
                 LessonDay = JobDayKeyNow(),
                 FeeQueue = feeQueue,
-                City = m_CitySystem.City,
+                CityEntity = m_CitySystem.City,
                 Results = m_Results.AsArray(),
                 SlotGate = m_SlotGate.AsArray(),
             };
@@ -1238,7 +1238,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<TicketSlot> Slots;
             [ReadOnly] public BufferLookup<Efficiency> Efficiencies;
             public BufferLookup<GameResources> HouseholdResources;
-            [ReadOnly] public ComponentLookup<PlayerMoney> PlayerMoneys;   // HasComponent(City) only
+            [ReadOnly] public ComponentLookup<PlayerMoney> PlayerMoneys;   // HasComponent(CityEntity) only
             [ReadOnly] public ComponentLookup<SkiSeasonPass> Passes;   // the household's standing (read only)
             [ReadOnly] public ComponentLookup<SkiSeasonPassArea> PassAreas;   // The standing's area (absent = good at every area)
             public NativeList<PassWrite> PassWrites;                   // appended here, applied on the main thread
@@ -1247,7 +1247,7 @@ namespace SkiResortMod.Systems
             public int LessonShare;                                    // clamped setting (0 = no lessons)
             public int LessonDay;                                      // SkiDayRules.DayKey at the schedule (the roll's day)
             public NativeQueue<ServiceFeeSystem.FeeEvent> FeeQueue;   // always valid (ScheduleJob)
-            public Entity City;
+            public Entity CityEntity;   // not "City": the lock tool would read the name as Game.City.City
             // The ticket, lesson price, pass price, pass demand and sale window are per slot (TicketSlot, the area's own prices).
             public NativeArray<TicketResult> Results;              // Requests.Length
             public NativeArray<byte> SlotGate;                     // Slots.Length
@@ -1261,7 +1261,7 @@ namespace SkiResortMod.Systems
                     // RunStateKnown already excludes the load hold.
                     SlotGate[s] = (byte)SkiMoneyRules.TicketGateOf(slot.Ticket, efficiency, slot.RunStateKnown != 0, slot.OpenRuns);
                 }
-                bool cityOk = City != Entity.Null && PlayerMoneys.HasComponent(City);
+                bool cityOk = CityEntity != Entity.Null && PlayerMoneys.HasComponent(CityEntity);
                 // Households decided earlier in THIS batch, with the deciding area. So a second arrival record of the same household
                 // in one drain does not wait for the components to exist, and a pass bought at one area is judged at the next one.
                 var decided = new NativeHashMap<Entity, Decided>(8, Allocator.Temp);

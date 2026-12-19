@@ -264,7 +264,7 @@ namespace SkiResortMod.Systems
                 OwnedVehicles = owned,
                 HouseholdResources = GetBufferLookup<GameResources>(isReadOnly: true),
                 PlayerMoneys = m_PlayerMoneyLookup,
-                City = m_CitySystem.City,
+                CityEntity = m_CitySystem.City,
                 Targets = m_SaleTargets.AsArray(),
                 AllTargets = m_AllTargets.AsArray(),
                 AllTargetSigns = m_AllTargetSigns.AsArray(),
@@ -489,8 +489,8 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<Game.Objects.Transform> Transforms;
             [ReadOnly] public BufferLookup<Game.Vehicles.OwnedVehicle> OwnedVehicles;
             [ReadOnly] public BufferLookup<GameResources> HouseholdResources;   // read only: the debit is the main thread's (ApplySaleSlice), with the standing
-            [ReadOnly] public ComponentLookup<PlayerMoney> PlayerMoneys;   // HasComponent(City) only
-            public Entity City;
+            [ReadOnly] public ComponentLookup<PlayerMoney> PlayerMoneys;   // HasComponent(CityEntity) only
+            public Entity CityEntity;   // not "City": the lock tool would read the name as Game.City.City
             [ReadOnly] public NativeArray<float2> Targets;
             [ReadOnly] public NativeArray<float2> AllTargets;        // every ready area's targets ...
             [ReadOnly] public NativeArray<Entity> AllTargetSigns;    // ... and their sign (aligned)
@@ -506,7 +506,7 @@ namespace SkiResortMod.Systems
             public void Execute()
             {
                 SaleResult res = default;
-                bool cityOk = City != Entity.Null && PlayerMoneys.HasComponent(City);
+                bool cityOk = CityEntity != Entity.Null && PlayerMoneys.HasComponent(CityEntity);
                 for (int c = 0; c < Chunks.Length; c++)
                 {
                     ArchetypeChunk chunk = Chunks[c];

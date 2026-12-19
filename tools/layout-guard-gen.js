@@ -22,7 +22,7 @@ const outPath = path.join(root, "mod", "SkiResortMod", "Systems", "GameLayoutTab
 
 /** Burst owners that are NEVER switched off (crash-guard code): a size mismatch only makes them run their managed fallback
  *  (GameLayoutGuardSystem.BurstOk). They get their own bit set (FallbackMask), so they take no bit of the 32 switch-off owners. */
-const FALLBACK_OWNERS = ["AccrualDebitBurst", "SkiGroupCutBurst", "SkiSeatScanBurst"];
+const FALLBACK_OWNERS = ["AccrualDebitBurst", "LiftPowerReadBurst", "SkiGroupCutBurst", "SkiSeatScanBurst"];
 /** Systems that must never be an Owners entry: the crash guard and custody (a switched-off one leaves riders seated and uncut). */
 const NEVER_OFF = ["SkiGroupCutSystem", "SkiRiderSystem"];
 

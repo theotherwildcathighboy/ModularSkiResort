@@ -3,6 +3,8 @@
 // every PowerPrefetchEveryFrames frames. The main thread copies the results when the job has finished (IsCompleted: never a wait) and
 // ReadLiftPower reads that copy. A station not in the copy yet (a lift built since the last job) is read through EntityManager once (counted,
 // DUMP). The guard (hysteresis, pending window, flicker streaks) runs on the main thread on the same values, read a few frames later.
+// The job sits in LiftPowerReadBurst, a fallback class: when a game patch resizes ElectricityConsumer, no job runs and every read goes
+// through EntityManager (the census itself stays on).
 
 using System.Collections.Generic;
 using Colossal.Entities;
@@ -23,33 +25,6 @@ namespace SkiResortMod.Systems
         {
             public bool Has;
             public ElectricityConsumer Consumer;
-        }
-
-        [BurstCompile]
-        private struct ReadConsumersJob : IJob
-        {
-            [ReadOnly] public NativeArray<Entity> Stations;
-            [ReadOnly] public ComponentLookup<ElectricityConsumer> Consumers;
-            public int Count;
-            public NativeArray<ElectricityConsumer> Out;
-            public NativeArray<byte> Has;
-
-            public void Execute()
-            {
-                for (int i = 0; i < Count; i++)
-                {
-                    if (Consumers.TryGetComponent(Stations[i], out ElectricityConsumer c))
-                    {
-                        Out[i] = c;
-                        Has[i] = 1;
-                    }
-                    else
-                    {
-                        Out[i] = default;
-                        Has[i] = 0;
-                    }
-                }
-            }
         }
 
         private ComponentLookup<ElectricityConsumer> m_ConsumerLookup;
@@ -112,6 +87,8 @@ namespace SkiResortMod.Systems
         {
             if (m_PowerJobLive || m_Frame - m_PowerPrefetchFrame < PowerPrefetchEveryFrames)
                 return;
+            if (!GameLayoutGuardSystem.BurstOk(nameof(LiftPowerReadBurst)))
+                return;   // a game patch resized ElectricityConsumer: TryReadConsumer reads through EntityManager
             var rows = m_Census.Rows;
             int n = 0;
             for (int r = 0; r < rows.Count; r++)
@@ -143,7 +120,7 @@ namespace SkiResortMod.Systems
             }
             m_PowerAskCount = k;
             m_ConsumerLookup.Update(this);
-            m_PowerJob = new ReadConsumersJob
+            m_PowerJob = new LiftPowerReadBurst.ReadConsumersJob
             {
                 Stations = m_PowerAsk,
                 Consumers = m_ConsumerLookup,
@@ -167,7 +144,40 @@ namespace SkiResortMod.Systems
             }
             PowerSyncReads++;
             m_PowerPrefetchFrame = long.MinValue / 2;
-            return EntityManager.TryGetComponent(baseStation, out consumer);   // perf-sync-ok: a station the prefetch has not read yet (a new lift), once
+            return EntityManager.TryGetComponent(baseStation, out consumer);   // perf-sync-ok: a station the prefetch has not read yet (a new lift, or no Burst job after a patch)
+        }
+    }
+
+    /// <summary>The Burst power read of LiftCensusSystem, in a class of its own (not a system): when a game patch resizes
+    /// ElectricityConsumer (GameLayoutGuardSystem.BurstOk is false), the census reads the power through EntityManager instead, so the
+    /// census, the lift charges and the served rule keep running.</summary>
+    internal static class LiftPowerReadBurst
+    {
+        [BurstCompile]
+        internal struct ReadConsumersJob : IJob
+        {
+            [ReadOnly] public NativeArray<Entity> Stations;
+            [ReadOnly] public ComponentLookup<ElectricityConsumer> Consumers;
+            public int Count;
+            public NativeArray<ElectricityConsumer> Out;
+            public NativeArray<byte> Has;
+
+            public void Execute()
+            {
+                for (int i = 0; i < Count; i++)
+                {
+                    if (Consumers.TryGetComponent(Stations[i], out ElectricityConsumer c))
+                    {
+                        Out[i] = c;
+                        Has[i] = 1;
+                    }
+                    else
+                    {
+                        Out[i] = default;
+                        Has[i] = 0;
+                    }
+                }
+            }
         }
     }
 }

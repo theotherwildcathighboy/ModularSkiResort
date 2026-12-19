@@ -197,8 +197,12 @@ Rules of the power reader:
 
 ## Sync points and paused frames (r238)
 
-Power: the Burst job `ReadConsumersJob` reads ElectricityConsumer of the base stations of the Complete rows. It runs every 8 frames.
+Power: the Burst job `LiftPowerReadBurst.ReadConsumersJob` reads ElectricityConsumer of the base stations of the Complete rows. It runs every 8 frames.
 ReadLiftPower reads the cached row (`TryReadConsumer`). A station that is not in the cache yet gets one EntityManager read.
-The 4096-frame watchdog counts only the frames in which the sim advanced (`PerfScaleRules.SimAdvanced`).
-So a paused game never runs it, and an unpause does not owe one.
+LiftPowerReadBurst is a fallback class of the layout guard, not a switch-off owner.
+After a game patch that resizes ElectricityConsumer, no job runs and every power read goes through EntityManager.
+The census, the lift charges and the served rule keep running.
+The 4096-frame watchdog counts sim frames (`PerfScaleRules.SimFramesAdvanced`), so it fires after about 68 s at 1x at any frame rate.
+A paused game never runs it, and an unpause does not owe one.
+At 3x speed it fires 3 times as often in real time.
 The watchdogs of ChairPinSystem and TramShuttleSystem use the same rule (`WatchdogDue`).

@@ -57,6 +57,9 @@ namespace SkiResortMod.Systems
         private CountHouseholdDataSystem m_Households;
         private CityModifierUpdateSystem m_ModifierUpdate;   // LastSystemVersion moves when vanilla rebuilt the buffer (every 256 frames)
         private uint m_ModifierVersionSeen;
+        // LastSystemVersion moves when a policy event rebuilt the buffer (ModifiedSystem.cs:369-375 and RequireForUpdate :506, 1.7.0f1)
+        private Game.Policies.ModifiedSystem m_PolicyModified;
+        private uint m_PolicyVersionSeen;
 
         /// <summary>The write's state, owned by ApplyJob between schedules.</summary>
         private struct ApplyState
@@ -69,14 +72,14 @@ namespace SkiResortMod.Systems
         [BurstCompile]
         private struct ApplyJob : IJob
         {
-            public Entity City;
+            public Entity CityEntity;   // not "City": the lock tool would read the name as Game.City.City
             public double TargetPct;
             public BufferLookup<CityModifier> Modifiers;
             public NativeArray<ApplyState> State;
 
             public void Execute()
             {
-                if (!Modifiers.TryGetBuffer(City, out DynamicBuffer<CityModifier> mods))
+                if (!Modifiers.TryGetBuffer(CityEntity, out DynamicBuffer<CityModifier> mods))
                     return;
                 const int type = (int)CityModifierType.Attractiveness;
                 ApplyState s = State[0];
@@ -142,6 +145,7 @@ namespace SkiResortMod.Systems
             m_Attract = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_Households = World.GetOrCreateSystemManaged<CountHouseholdDataSystem>();
             m_ModifierUpdate = World.GetOrCreateSystemManaged<CityModifierUpdateSystem>();
+            m_PolicyModified = World.GetOrCreateSystemManaged<Game.Policies.ModifiedSystem>();
             m_ModifierLookup = GetBufferLookup<CityModifier>();
             m_ApplyState = new NativeArray<ApplyState>(1, Allocator.Persistent);
             CreateCold();
@@ -162,6 +166,7 @@ namespace SkiResortMod.Systems
             m_ApplyState[0] = default;
             m_ScheduledPct = double.NaN;
             m_ModifierVersionSeen = m_ModifierUpdate.LastSystemVersion;
+            m_PolicyVersionSeen = m_PolicyModified.LastSystemVersion;
             m_AppliedPct = 0.0;
             m_HaveWritten = false;
             m_Areas.Clear();
@@ -201,8 +206,10 @@ namespace SkiResortMod.Systems
             StepCold();
 
             SettleApply();
-            bool rebuilt = m_ModifierUpdate.LastSystemVersion != m_ModifierVersionSeen;
+            // Vanilla rebuilt the buffer: the 256-frame update, or a city policy toggle (ModifiedSystem, Modification4)
+            bool rebuilt = m_ModifierUpdate.LastSystemVersion != m_ModifierVersionSeen || m_PolicyModified.LastSystemVersion != m_PolicyVersionSeen;
             m_ModifierVersionSeen = m_ModifierUpdate.LastSystemVersion;
+            m_PolicyVersionSeen = m_PolicyModified.LastSystemVersion;
             if (m_TargetPct <= 0.0 && !m_HaveWritten && !m_ApplyLive)
                 return;
             if (!EntityManager.HasBuffer<CityModifier>(city))
@@ -288,7 +295,7 @@ namespace SkiResortMod.Systems
             m_ModifierLookup.Update(this);
             m_ApplyJob = new ApplyJob
             {
-                City = city,
+                CityEntity = city,
                 TargetPct = m_TargetPct,
                 Modifiers = m_ModifierLookup,
                 State = m_ApplyState,
