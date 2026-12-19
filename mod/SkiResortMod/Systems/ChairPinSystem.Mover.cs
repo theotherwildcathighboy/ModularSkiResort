@@ -686,8 +686,8 @@ namespace SkiResortMod.Systems
                     }
                 }
 
-                // 3. the bounds tags: one ModificationBarrier4B command, played back at the end of this Modification4B (r244 B: the direct
-                // structural change waited here for every job in flight, the 24-31 ms ChairPin spikes of r243; EngineNotes/ChairPinSystem.Mover.md,
+                // 3. the bounds tags: one ModificationBarrier4B command, played back at the end of this Modification4B. A direct
+                // structural change here waits for every job in flight (24-31 ms on a huge city; EngineNotes/ChairPinSystem.Mover.md,
                 // "Threading"). The command copies the array.
                 if (tagChairs.Length > 0)
                 {

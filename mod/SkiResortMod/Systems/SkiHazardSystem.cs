@@ -195,7 +195,7 @@ namespace SkiResortMod.Systems
         }
 
         // The game loads of this process (the [clock] line): Mono compiles a method at its first call, once per process. A step that is
-        // slow on load 1 and fast on load 2 of the same session paid compilation, not a wait (r244 A).
+        // slow on load 1 and fast on load 2 of the same session paid compilation, not a wait.
         private static int s_GameLoads;
 
         private void Reset()
@@ -245,7 +245,7 @@ namespace SkiResortMod.Systems
         {
             if (!m_Armed || m_Disabled)
                 return;
-            long tStart = Stopwatch.GetTimestamp();   // the [clock] line's step times (r244 A): a few timestamps per update
+            long tStart = Stopwatch.GetTimestamp();   // the [clock] line's step times: a few timestamps per update
             try
             {
                 if (!m_TrackSwept)
@@ -342,8 +342,8 @@ namespace SkiResortMod.Systems
                     RefreshAnchors();   // The forest anchor, at a trail edit and once a game day (SkiHazardSystem.Forest.cs)
                     anchorsMs = SkiFrameCost.Ms(ta);
                 }
-                // The [clock] line: written at the end of this update with every step's time (r244 A: facts and forest were 3.5 ms of a
-                // 24 ms first pass; the rest is timed here, so a wait or a first-call compile shows where it is)
+                // The [clock] line: written at the end of this update with every step's time, so a wait or a first-call compile shows
+                // where it is
                 bool clock = m_ClockPending && anchorsDue;
                 if (clock)
                     m_ClockPending = false;

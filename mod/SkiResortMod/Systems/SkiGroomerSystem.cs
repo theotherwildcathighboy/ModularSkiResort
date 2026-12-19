@@ -766,8 +766,8 @@ namespace SkiResortMod.Systems
             // - Plus Stopped (the culling query takes Moving or Stopped, PreCullingSystem.cs:2859-2896).
             // - Plus InterpolatedTransform (the per-frame copy to the render, ObjectInterpolateSystem.cs:248-263).
             // - Plus LivePath (the saver's skip, SerializerSystem.cs:171-209).
-            // One structural change with the live archetype made at the prefab's resolution (r244 B: the load's groomers came out in five
-            // each, every one a wait for the jobs in flight after a Modification4B job schedule).
+            // One structural change with the live archetype made at the prefab's resolution (five would each wait for the jobs
+            // scheduled since the last one).
             track.Prop = PrefabLookup.SpawnLiveProp(EntityManager, m_Prefab, m_LiveArchetype, m_Archetype, transform,
                 (ushort)math.max(1u, math.hash(new int2(track.Run.Index, track.Run.Version)) & 0xFFFFu));
             track.LastWriteS = timeS;

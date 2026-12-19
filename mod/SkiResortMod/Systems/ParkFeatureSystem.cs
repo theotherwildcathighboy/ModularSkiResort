@@ -580,7 +580,7 @@ namespace SkiResortMod.Systems
 
         // ---------------------------------------------------------------------------------------------------------------- props
 
-        /// <summary>One never-saved prop (TrailSignSystem.Spawn's idiom): one structural change with the live archetype (r244 B).</summary>
+        /// <summary>One never-saved prop (TrailSignSystem.Spawn's idiom): one structural change with the live archetype.</summary>
         private Entity Spawn(PrefabInfo info, float3 pos, quaternion rot, ushort seed) =>
             PrefabLookup.SpawnLiveProp(EntityManager, info.Prefab, info.Live, info.Archetype, new Transform(pos, rot), seed);
 

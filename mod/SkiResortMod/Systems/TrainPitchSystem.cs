@@ -100,7 +100,7 @@ namespace SkiResortMod.Systems
         }
 
         private PrefabSystem m_PrefabSystem;
-        private ModificationBarrier4B m_Barrier;   // r244 B: a tower's first TrainPitch + TrainBonePose (Pass)
+        private ModificationBarrier4B m_Barrier;   // a tower's first TrainPitch + TrainBonePose (Pass)
         private EntityQuery m_UpdatedEdges;
         private bool m_Armed, m_Disabled;
         private readonly CensusTrigger m_Trigger = new CensusTrigger();
@@ -261,7 +261,7 @@ namespace SkiResortMod.Systems
                 maxWorldDeg = st.MaxWorldDeg;
 
             int added = 0;
-            // r244 B: a tower's first pose (TrainPitch is never saved: every rigged tower of the city at the load's first pass) is a
+            // A tower's first pose (TrainPitch is never saved: every rigged tower of the city at the load's first pass) is a
             // ModificationBarrier4B command, played back at the end of this Modification4B. Readers: TrainBoneSystem (Rendering, after the
             // playback), TowerNumberTileSystem (its head read waits SettleFrames after OnHeadsChanged), this system's next pass.
             EntityCommandBuffer commands = default;

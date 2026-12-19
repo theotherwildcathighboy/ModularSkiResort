@@ -10,10 +10,7 @@
 // So this system runs in Modification5 right BEFORE CitizenInitializeSystem (anchor in Mod.cs): it sees each new citizen (Created, removed
 // at Cleanup) with the creator's m_BirthDay, and marks those with 0 and no tourist / commuter flag.
 // Only while ResortPresence.Counted (born after the resort opened; a fail-open guess never writes a saved fact), Game mode only.
-// Cost: an empty-query test per frame. A newborn's SkiAbility is a ModificationBarrier5 command (r244 B): the barrier plays back at the
-// end of this Modification5 anyway in every frame that holds a new citizen (CitizenInitializeSystem adds each new citizen's PrefabRef
-// through it, CitizenInitializeSystem.cs:159, :330, :372), so the mark adds no wait of its own. The readers of SkiAbility run after it
-// (the ski day, the school and the coach in the simulation phases); nothing in Modification5 reads it.
+// Cost: an empty-query test per frame. The mark is a ModificationBarrier5 command (Mark: why it adds no wait).
 // Saved: SkiAbility (row 22, 14 B) on each marked citizen. A 1.0.x or mod-less load drops it (G-U); a citizen that loses it starts at the
 // mix of someone who moved here. Existing citizens of an older save are never marked: their children count as moved here.
 // Log discipline: one ARMED line per load, one "Newborn [local] first" line per load; the counts are properties (no per-frame log).
@@ -92,6 +89,10 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>A newborn's SkiAbility is a ModificationBarrier5 command: the barrier plays back at the end of this Modification5 anyway
+        /// in every frame that holds a new citizen (CitizenInitializeSystem adds each new citizen's PrefabRef through it,
+        /// CitizenInitializeSystem.cs:159, :330, :372), so the mark adds no wait of its own. The readers of SkiAbility run after it (the
+        /// ski day, the school and the coach in the simulation phases); nothing in Modification5 reads it.</summary>
         private void Mark()
         {
             EntityManager em = EntityManager;

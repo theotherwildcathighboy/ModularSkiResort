@@ -1064,7 +1064,7 @@ if ($ssCode -ne 0 -or $ssSelfCode -ne 0) {
     $rows.Add("OK    SIMSYNC $(($ssOut | Select-Object -Last 1)) | $(($ssSelf | Select-Object -Last 1))")
 }
 
-# ---- 12c. MODSTRUCT: no new EntityManager structural change in a Modification-phase system's update code (r244: each completes every job in flight) ----
+# ---- 12c. MODSTRUCT: no new EntityManager structural change in a Modification-phase system's update code (each completes every job in flight) ----
 $msOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-mod-struct.js"))
 $msCode = $LASTEXITCODE
 $msSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-mod-struct.js") --self-test)

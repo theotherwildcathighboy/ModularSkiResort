@@ -413,7 +413,7 @@ namespace SkiResortMod.Systems
                 OffSeasonRules.CloseAction action = OffSeasonRules.CloseActionOf(enabled, linked, known, off, linked && m_CloseDue.Contains(sign),
                     inactive, ours, tram);
                 // A lodge's close waits for the lift charge's tram lodges: before them every lodge reads "no tram", and the tram's own
-                // lodges were closed at load and opened again seconds later (r244 D)
+                // lodges would close at load and open again seconds later
                 if (OffSeasonRules.HoldsCloseForTram(action, name != "school", TramLodgesKnown()))
                 {
                     if (m_CloseHeld.Add(sign) && m_TramHolds++ == 0)

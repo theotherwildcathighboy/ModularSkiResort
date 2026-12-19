@@ -26,7 +26,7 @@ cost that grows with the city. Engine citations are `File.cs:line` against the G
        (`LiftMoverMath.Decide`: write this pass? tag bounds?).
   3. The code adds the bounds tags of this pass in one batched `AddComponent<Updated>` command on a ModificationBarrier4B buffer (r244).
      The tags are the loops that reached their refresh travel, plus the entry tags of held loops. The barrier plays back at the end of
-     this Modification4B, after the job is scheduled; its playback completes the job and every other running job.
+     this Modification4B, after the job is scheduled. Its playback completes the job and every other running job.
   4. `MoveChairsJob` is scheduled (IJobParallelFor, batch 64, Burst) over all rostered chairs. A chair of a loop that is not written this
      pass returns at once. `SumResultsJob` (IJob, Burst) folds the per-chair results into four ints.
 - Worker threads: `MoveChairsJob` does these steps per chair:
@@ -228,14 +228,15 @@ in this section refer to the 1.6.2f1 decompile.
 
 ## Bounds tags share their pass (r239)
 
-A bounds tag pass is one `AddComponent<Updated>` in Modification4B. Until r244 it was a direct EntityManager call: a structural change
-that completed every job still running, including the simulation jobs of the last LateUpdate (up to 50 ms on a huge 4-core city,
-perf-r238; the 24-31 ms ChairPin spikes of perf-r243). Since r244 it is a ModificationBarrier4B command. The barrier plays back at the
-end of the same Modification4B, so the readers are the same (Modification5 UpdateCollect / SearchSystem, PreCulling) and the tags are
-stripped at Cleanup the same frame. The 4B systems between ChairPin and the barrier do not read chairs (SecondaryObjectSystem and
-SecondaryLaneSystem need SubObject / SubLane; TramShuttle, PlacedSign and TowerNumberTile keep their own prefabs). The playback still
-waits for the jobs in flight then: the wait moves out of ChairPin's update (and its perf meter) into the barrier, shortened by whatever
-finished meanwhile. Measure frame time, not only the ChairPin row.
+A bounds tag pass is one `AddComponent<Updated>` in Modification4B. Until r244 it was a direct EntityManager call.
+That structural change completed every job still running. This included the simulation jobs of the last LateUpdate.
+They took up to 50 ms on a huge 4-core city (perf-r238) and caused the 24-31 ms ChairPin spikes of perf-r243.
+Since r244 it is a ModificationBarrier4B command. The barrier plays back at the end of the same Modification4B.
+So the readers are the same (Modification5 UpdateCollect / SearchSystem, PreCulling). Cleanup strips the tags in the same frame.
+The 4B systems between ChairPin and the barrier do not read chairs. SecondaryObjectSystem and SecondaryLaneSystem need SubObject /
+SubLane. TramShuttle, PlacedSign and TowerNumberTile keep their own prefabs.
+The playback still waits for the jobs in flight. The wait moves out of ChairPin's update (and its perf meter) into the barrier.
+It is shorter by the jobs that finished meanwhile. Measure frame time, not only the ChairPin row.
 We do not move the tags past Modification. SubObjectSystem (M2B) and AlignSystem (M4) must not see the Updated chairs in the next frame.
 Also, an EndFrameBarrier buffer across Cleanup can add a component to a destroyed chair.
 Instead, the loops share the tag passes. When one loop tags in a pass, other loops can ride along (`LiftMoverMath.Piggyback`, step 2c

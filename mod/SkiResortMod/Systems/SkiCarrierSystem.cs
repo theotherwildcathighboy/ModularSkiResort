@@ -1599,7 +1599,7 @@ namespace SkiResortMod.Systems
             // SPARE-OK: a new carrier, a new marker
             var marker = new SkiCustodyVehicle(SkiCustodyRules.KindSkiCarrier, run).WithAux(math.clamp(skill, 0, SkiAbilityRules.SkillMax) + 1);
             if (live.Valid)
-                em.SetComponentData(carrier, marker);   // one structural change (r244 B): the archetype has every change below
+                em.SetComponentData(carrier, marker);   // one structural change: the archetype has every change below
             else
             {
                 em.RemoveComponent<Static>(carrier);   // SAVED-OK: a carrier holds its rider, vanilla saves both (NEVERSAVED)
@@ -1619,7 +1619,7 @@ namespace SkiResortMod.Systems
         private EntityArchetype m_CarrierArchetype;   // CarrierArchetype (default: CreateCarrier takes seven structural changes)
         private bool m_CarrierArchetypeTried;          // made once per load (CreateArchetype waits for the jobs in flight like a change)
 
-        /// <summary>The carrier archetype (r244 B): the prefab's minus Static and Owner, plus Stopped, Unspawned, AmusementRideCart and
+        /// <summary>The carrier archetype: the prefab's minus Static and Owner, plus Stopped, Unspawned, AmusementRideCart and
         /// SkiCustodyVehicle, so CreateCarrier makes a carrier in one structural change instead of seven (every one of them waited for the
         /// jobs scheduled since the last). Made at the first carrier of a load; default on any failure (the old path then runs).</summary>
         private EntityArchetype CarrierArchetype(EntityManager em)

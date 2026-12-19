@@ -304,7 +304,7 @@ namespace SkiResortMod.Systems
             return m_WatchdogCountdown <= 0;
         }
 
-        // r244 B: the bounds tags (Updated) and the mover enrollments (InterpolatedTransform) go through ModificationBarrier4B. It plays back
+        // The bounds tags (Updated) and the mover enrollments (InterpolatedTransform) go through ModificationBarrier4B. It plays back
         // at the end of this Modification4B (SystemOrder.cs:83, :91): the same frame, before Modification5's UpdateCollect / SearchSystem and
         // PreCulling, the tags' readers. The 4B systems between this one and the barrier do not read chairs: vanilla SecondaryObjectSystem and
         // SecondaryLaneSystem need SubObject / SubLane (chairs have neither), and our TramShuttle / PlacedSign / TowerNumberTile queries keep

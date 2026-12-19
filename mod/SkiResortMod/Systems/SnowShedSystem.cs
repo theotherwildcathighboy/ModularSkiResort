@@ -404,7 +404,7 @@ namespace SkiResortMod.Systems
             EntityManager.TryGetComponent(comp.m_Edge, out NetCompositionData data) &&
             (data.m_Flags.m_General & CompositionFlags.General.Invert) != 0;
 
-        /// <summary>One never-saved portal prop: one structural change with the live archetype (r244 B, PrefabLookup.SpawnLiveProp).</summary>
+        /// <summary>One never-saved portal prop: one structural change with the live archetype (PrefabLookup.SpawnLiveProp).</summary>
         private Entity Spawn(Entity prefab, EntityArchetype live, EntityArchetype archetype, float3 pos, quaternion rot, ushort seed) =>
             PrefabLookup.SpawnLiveProp(EntityManager, prefab, live, archetype, new Transform(pos, rot), seed);
 

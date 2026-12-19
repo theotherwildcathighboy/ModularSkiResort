@@ -1,14 +1,10 @@
 #!/usr/bin/env node
-// Gate MODSTRUCT (PIPELINE "first pass after a load", r244): in a system that Mod.cs registers in a Modification phase (Modification1 ..
-// ModificationEnd), an EntityManager structural change in update code (Add / Remove component, Create / Destroy / Instantiate entity,
-// AddBuffer, shared components, SetArchetype, through any alias; an EntityCommandBuffer played back on the main thread) completes every
-// job of the city (EntityDataAccess.BeforeStructuralChange / CompleteForAdditiveStructuralChanges, the game's Unity.Entities.dll 1.7.0f1).
-// In a Modification phase that is the last simulation step's jobs plus every job the phase scheduled before it. The fix is the phase's
-// ModificationBarrierN buffer (it plays back at the end of the same phase, one wait shared with vanilla's commands: BARRIERPHASE) or ONE
-// batched call per frame (CreateEntity(archetype, NativeArray), AddComponent(NativeArray)) when a reader needs the entity at once.
-// A line that must stay carries "// perf-sync-ok: <reason>" or its method sits in tools/mod-struct-allowlist.txt with an exact count.
-// Not flagged: lifecycle and dump methods (EXEMPT_METHOD of SIMSYNC: OnCreate, load hooks, Dump*, Dev*), a command buffer's own calls.
-// Limits (as SIMSYNC): a call into another class is not followed unless that class is itself a Modification-phase system.
+// Gate MODSTRUCT (PIPELINE "first pass after a load"): in a system Mod.cs registers in a Modification phase, an EntityManager
+// structural change in update code (Add / Remove / Create / Destroy / Instantiate / AddBuffer / SetArchetype, any alias; a main-thread
+// Playback) completes every job of the city (EntityDataAccess.BeforeStructuralChange, Unity.Entities.dll of game 1.7.0f1). Fix: the
+// phase's ModificationBarrierN buffer (same frame) or ONE batched call per frame when a reader needs the entity at once. A line that
+// must stay carries "// perf-sync-ok: <reason>" or its method sits in tools/mod-struct-allowlist.txt with an exact count.
+// Not flagged: OnCreate, load hooks, Dump* / Dev* (SIMSYNC's EXEMPT_METHOD), command buffer calls. Not followed: calls into other classes.
 // Usage: node tools/check-mod-struct.js [--list] [--self-test] (exit 1 on a problem)
 'use strict';
 const fs = require('fs');

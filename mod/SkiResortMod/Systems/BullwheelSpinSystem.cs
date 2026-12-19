@@ -63,7 +63,7 @@ namespace SkiResortMod.Systems
         }
 
         private PrefabSystem m_PrefabSystem;
-        private ModificationBarrier4B m_Barrier;   // r244 B: a new BullwheelBone buffer (WriteBones)
+        private ModificationBarrier4B m_Barrier;   // a new BullwheelBone buffer (WriteBones)
         private ChairPinSystem m_ChairPin;
         private BullwheelBoneSystem m_BoneSystem;
         private bool m_Armed, m_Disabled;
@@ -224,7 +224,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The station's wheel bones. A station without the buffer gets it from a ModificationBarrier4B command (r244 B: no
+        /// <summary>The station's wheel bones. A station without the buffer gets it from a ModificationBarrier4B command (no
         /// structural change in this system's update). It plays back at the end of this Modification4B, before the only reader,
         /// BullwheelBoneSystem (Rendering); the angle slots it indexes are written in the same update.</summary>
         private void WriteBones(Entity station, List<RigBone> rig, int slot, ref EntityCommandBuffer commands, ref bool haveCommands)

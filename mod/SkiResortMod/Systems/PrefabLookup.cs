@@ -4,17 +4,15 @@
 // (runs, lodges, carriers) and every prefab on a dev world miss it, so each miss falls back to a name scan over a caller's query.
 // The scan takes ONE snapshot of that query per call and walks it once for every missed name (first match in query order wins),
 // as SkiRunLayerRules.Resolve did. Callers keep their own cache / retry rule (some cache forever, some retry while nothing resolved).
-// FindGear: the gear prefabs the ski carrier and the rider gear systems both create live entities of.
-// LivePropArchetype / SpawnLiveProp (r244 B): the never-saved props of the groomers, the snow shed portals and the park features in one
-// structural change each (it was five: create, minus Static, plus Stopped, InterpolatedTransform, LivePath).
+// FindGear: the gear prefabs the ski carrier and the rider gear systems both create live entities of. SpawnLiveProp: never-saved props.
 
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using Game.Common;   // PseudoRandomSeed
+using Game.Common;
 using Game.Objects;
 using Game.Prefabs;
-using Game.Rendering;   // InterpolatedTransform
+using Game.Rendering;
 using Game.Routes;   // LivePath
 using Unity.Collections;
 using Unity.Entities;

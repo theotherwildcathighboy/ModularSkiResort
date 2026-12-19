@@ -135,7 +135,7 @@ namespace BuildingBatch
             string staffSrc = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "Systems", "OffSeasonStaffSystem.cs"));
             check(staffSrc.Contains("OffSeasonRules.SameActionNow(action,") && staffSrc.Contains("InactiveNow(b), oursNow = ClosedByResortNow(b)"),
                   "OS9k", "SyncClosing re-reads the flags right before a close or an open");
-            // OS9m (r244 D): a lodge's close waits for the tram lodges; the school's does not, and an open never waits
+            // OS9m: a lodge's close waits for the tram lodges; the school's does not, and an open never waits
             check(OffSeasonRules.HoldsCloseForTram(Close, true, false) && !OffSeasonRules.HoldsCloseForTram(Close, true, true) &&
                   !OffSeasonRules.HoldsCloseForTram(Close, false, false) && !OffSeasonRules.HoldsCloseForTram(Open, true, false) &&
                   !OffSeasonRules.HoldsCloseForTram(None, true, false), "OS9m",
