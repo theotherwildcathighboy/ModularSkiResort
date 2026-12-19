@@ -38,7 +38,7 @@ The mask covers `ObstacleBandM` outside every trail wall along its whole length.
 - Net edges (fences, roads, paths): strips of their width along the curve. The power-line class is skipped, so a lift line is no obstacle.
 - Overridden (hidden) objects and our own never-saved props (`LivePath`) are skipped.
 
-The job's handle goes into `Dependency` (since r240; before, only the search trees and the terrain reader had it). So another system's
-writer of Edge, Curve or Transform, and every structural change, wait for the job. The registration happens only after OnUpdate, so the
-update that schedules the job makes no structural change: it returns before the sign drains and the lamp, closure and height checks.
+Since r240 the job's handle goes into `Dependency`. Before, only the search trees and the terrain reader had it. So now another
+system's writer of Edge, Curve or Transform waits for the job, and every structural change waits for it too. The registration happens only after OnUpdate.
+So the update that schedules the job makes no structural change. It returns before the sign drains and the other checks.
 The next update's BeforeOnUpdate completes the job if it still runs (a main-thread wait outside the perf meter, normally none).
