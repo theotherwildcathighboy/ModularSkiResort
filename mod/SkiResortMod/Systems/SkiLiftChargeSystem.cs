@@ -172,6 +172,11 @@ namespace SkiResortMod.Systems
         /// open for the sightseers (OffSeasonStaffSystem). False before the first snapshot. Main thread.</summary>
         internal bool ServesTram(Entity lodge) => lodge != Entity.Null && m_TramLodges.Contains(lodge);
 
+        /// <summary>This load's tram lodges are known (ServesTram can be trusted): a snapshot ran with the lift census built and the
+        /// attractiveness links ready (its first recompute: the lodge spots come from them). True once disabled or not armed (nothing is
+        /// held for a system that does not run). OffSeasonStaffSystem holds a lodge's off-season close until then. Main thread.</summary>
+        internal bool TramLodgesKnown => m_Disabled || !m_Meter.Armed || m_TramKnown;
+
         /// <summary><paramref name="lodge"/> stands within TramReachM of a complete tram that carries sightseers now
         /// (SkiMoneyRules.TramSellsRides: powered, inside its lift hours, not closed by the player): a guest arriving there while no
         /// trail is open pays the sightseeing fare (SkiMoneyRules.SightseeingFare). False before the first snapshot. Main thread.</summary>
@@ -238,6 +243,7 @@ namespace SkiResortMod.Systems
         private readonly List<(Entity Lodge, float2 Xz)> m_LodgeSpots = new List<(Entity, float2)>();
         private readonly List<Entity> m_LinkScratch = new List<Entity>(), m_LinkSignScratch = new List<Entity>();
         private bool m_LodgeSpotsBuilt;
+        private bool m_TramKnown;   // TramLodgesKnown: the last snapshot had the lift census and the attractiveness links
         private OffSeasonStaffSystem m_OffSeason;   // lazily (IsClosedByResort: a lodge the resort closed still counts for a tram)
         private readonly SkiResortIndex m_Index = new SkiResortIndex();
         private float m_TotalRate, m_TotalFullKm, m_TotalReducedKm;
@@ -468,6 +474,7 @@ namespace SkiResortMod.Systems
             m_TramLodgesNext.Clear();
             m_SightseeingLodgesNext.Clear();
             m_LodgeSpotsBuilt = false;
+            bool tramKnown = m_Census.IsArmed && m_Census.Builds > 0 && m_Attractiveness.HasSnapshot;   // read before the lodge spots
             double hour = SkiDayRules.HourOf(m_TimeSystem.normalizedTime);   // The lift hours of this snapshot
             float total = 0f, fullKm = 0f, reducedKm = 0f;
             int full = 0, reduced = 0, noOpenRun = 0;
@@ -618,6 +625,7 @@ namespace SkiResortMod.Systems
             Swap(ref m_UnpoweredSince, ref m_UnpoweredSinceNext);
             Swap(ref m_TramLodges, ref m_TramLodgesNext);
             Swap(ref m_SightseeingLodges, ref m_SightseeingLodgesNext);
+            m_TramKnown = tramKnown;
             m_TotalRate = total;
             m_TotalFull = full;
             m_TotalReduced = reduced;
@@ -822,6 +830,7 @@ namespace SkiResortMod.Systems
             m_SightseeingLodges.Clear();
             m_SightseeingLodgesNext.Clear();
             m_LodgeSpots.Clear();
+            m_TramKnown = false;
             m_ResortOrder.Clear();
             m_Rows.Clear();
             m_TotalRate = m_TotalFullKm = m_TotalReducedKm = 0f;

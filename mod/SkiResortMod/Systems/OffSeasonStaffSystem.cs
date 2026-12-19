@@ -61,6 +61,8 @@ namespace SkiResortMod.Systems
         private int m_Frame, m_Writes, m_Polls, m_Closes, m_Opens;
         private Entity m_InactivePolicy;
         private readonly HashSet<Entity> m_CloseDue = new HashSet<Entity>();   // areas whose off-season edge this poll closes
+        private readonly HashSet<Entity> m_CloseHeld = new HashSet<Entity>();  // areas with a lodge close held for the tram lodges (next poll)
+        private int m_TramHolds;   // lodge closes held this load until the tram lodges were known (OffSeasonRules.HoldsCloseForTram)
 
         private readonly Dictionary<Entity, OffSeasonState> m_Areas = new Dictionary<Entity, OffSeasonState>();
         private readonly List<Entity> m_Buildings = new List<Entity>(16);
@@ -169,6 +171,8 @@ namespace SkiResortMod.Systems
             m_ResortClosedKnown = false;
             m_Areas.Clear();
             m_CloseDue.Clear();
+            m_CloseHeld.Clear();
+            m_TramHolds = 0;
             m_IconCleared.Clear();
             m_InactivePolicy = Entity.Null;
             m_PolicyLogged = false;
@@ -315,6 +319,10 @@ namespace SkiResortMod.Systems
             if (policyKnown)
                 SyncClosing(m_PollCloseEnabled);
             m_CloseDue.Clear();
+            // A close held for the tram lodges stays due for the next poll (the area's off-season edge is not taken twice)
+            foreach (Entity held in m_CloseHeld)
+                m_CloseDue.Add(held);
+            m_CloseHeld.Clear();
 
             if (!m_MountainJobs.TargetsReady)
                 return;   // a carrier's sum is not known yet this load: writing its own target alone would lay the carried staff off
@@ -404,6 +412,16 @@ namespace SkiResortMod.Systems
                 bool tram = name != "school" && TramLodge(b);
                 OffSeasonRules.CloseAction action = OffSeasonRules.CloseActionOf(enabled, linked, known, off, linked && m_CloseDue.Contains(sign),
                     inactive, ours, tram);
+                // A lodge's close waits for the lift charge's tram lodges: before them every lodge reads "no tram", and the tram's own
+                // lodges were closed at load and opened again seconds later (r244 D)
+                if (OffSeasonRules.HoldsCloseForTram(action, name != "school", TramLodgesKnown()))
+                {
+                    if (m_CloseHeld.Add(sign) && m_TramHolds++ == 0)
+                        Mod.Log.Info($"OffSeason [close] ski area {SkiLog.Ent(sign)}: lodge closes held, the lodges a tram serves are not " +
+                                     "known yet this load (the lift charge's first snapshot with the lift census and the resort links); a " +
+                                     "later poll closes them");
+                    continue;
+                }
                 if (action == OffSeasonRules.CloseAction.None)
                 {
                     if (ours && inactive)
@@ -463,6 +481,14 @@ namespace SkiResortMod.Systems
             if (icon != Entity.Null)
                 m_IconCommands.CreateCommandBuffer().Remove(b, icon);
             m_IconCleared.Add(b);
+        }
+
+        /// <summary>The lift charge knows this load's tram lodges (SkiLiftChargeSystem.TramLodgesKnown). True without the system.</summary>
+        private bool TramLodgesKnown()
+        {
+            if (m_Charge == null)
+                m_Charge = World.GetExistingSystemManaged<SkiLiftChargeSystem>();
+            return m_Charge == null || m_Charge.TramLodgesKnown;
         }
 
         /// <summary>The lodge stands within SkiLiftSpreadRules.TramReachM of a complete tram base (the lift charge snapshot).</summary>

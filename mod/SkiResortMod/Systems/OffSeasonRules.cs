@@ -142,5 +142,13 @@ namespace SkiResortMod.Systems
                 return closedByResort ? CloseAction.Open : CloseAction.None;
             return CloseActionOf(enabled, linked, areaKnown, areaOff, closeDue, inactive, closedByResort);
         }
+
+        /// <summary>A Close of a building that may serve a tram (<paramref name="mayServeTram"/>: a lodge, not the school) waits while the
+        /// tram lodges are not known yet (<paramref name="tramKnown"/>: the lift charge's first snapshot of the load with the lift census
+        /// built and the resort links ready, SkiLiftChargeSystem.TramLodgesKnown). Before that servesTram reads false for every lodge, so
+        /// the first poll after a load closed the tram's own lodges and the next snapshot opened them again (r244 D: on every load the
+        /// attraction provider left 2 lodges and came back seconds later). The held close stays due for the next poll.</summary>
+        public static bool HoldsCloseForTram(CloseAction action, bool mayServeTram, bool tramKnown) =>
+            action == CloseAction.Close && mayServeTram && !tramKnown;
     }
 }
