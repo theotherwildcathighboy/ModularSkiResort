@@ -23,6 +23,10 @@
 #   2 log-stamp   log line 3 stamp == deployed DLL stamp (else the game ran an older deploy: restart it)
 #   3 log-time    the log's first line is newer than the deployed DLL's file time (game started after the deploy)
 #   4 bundle      bundle stamp == DLL stamp (a mismatched pair blanks the hub)
+#   4b ui-source  the last session registered ONE SkiResortMod UI module, from the folder read (Logs\Modding.log, "Registered UI Module").
+#                 r238: every registered copy is a host location of the one coui host "ui-mods" (ModManager.InitializeUIModules,
+#                 1.7.0f1), so with the dev folder AND the pack enabled the hub ran the pack's 1.1.0 bundle against a dev DLL. Fix:
+#                 one world (tools\world.ps1 -World Status), e.g. the PLAYER world with -Build dev, or the ASSET playset (pack off).
 #   5 sources     no mod/ source file is newer than the deployed DLL (else: rebuild + deploy. The owner decides)
 #   6 git         no uncommitted changes under mod/ (else the deploy cannot be tied to HEAD)
 #   7 prefabs     game ImportedData == gamedata-mirror\ (same ownership + include rules as tools\sync-gamedata.ps1, compared by file hashes).
@@ -178,6 +182,25 @@ if (-not $dllStamp) {
     Add-Result "bundle" "PASS" "[mjs vs dll] both $dllStamp"
 } else {
     Add-Result "bundle" "STALE" "[mjs vs dll] bundle has '$($mjsStamps -join ', ')', DLL has $dllStamp"
+}
+
+# 4b ui-source: which copies of the UI module the last session registered
+$modding = Join-Path $userData "Logs\Modding.log"
+if (-not (Test-Path $modding)) {
+    Add-Result "ui-source" "UNKNOWN" "[Modding.log] not found"
+} else {
+    $uiPaths = @(Select-String -Path $modding -Pattern 'Registered UI Module \{"m_ModuleId":"SkiResortMod".*\[assetdb://([^\]]+)/SkiResortMod\.mjs\]' -ErrorAction SilentlyContinue |
+        ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique)
+    $readTail = (($modDir -replace '\\', '/').TrimEnd('/') -split '/' | Select-Object -Last 2) -join '/'   # Mods/SkiResortMod or pdx_mods/167215_<n>
+    if ($uiPaths.Count -eq 0) {
+        Add-Result "ui-source" "UNKNOWN" "[Modding.log] no 'Registered UI Module' line for SkiResortMod (the mod did not load, or the log was cleared)"
+    } elseif ($uiPaths.Count -gt 1) {
+        Add-Result "ui-source" "STALE" "[Modding.log] the last session registered $($uiPaths.Count) copies of the UI module ($($uiPaths -join ', ')): the game serves ONE bundle for both, maybe not the build read. Use one world: tools\world.ps1 -World Status"
+    } elseif ($uiPaths[0] -like "*$readTail") {
+        Add-Result "ui-source" "PASS" "[Modding.log] one UI module, from $($uiPaths[0]) (the folder read)"
+    } else {
+        Add-Result "ui-source" "STALE" "[Modding.log] the UI module came from $($uiPaths[0]), not from the folder read ($readTail)"
+    }
 }
 
 # 5 sources newer than the deployed DLL
