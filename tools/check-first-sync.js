@@ -20,7 +20,7 @@ const { strip, walk, graphOf, matchClose } = require("./check-ui-phase-deletes.j
 // Not checked: EntityManager.GetComponentLookup (no system receiver, it registers nothing), a take through another class or a SystemState
 // parameter. A query from a desc variable outside OnCreate fails (the gate cannot read its types).
 
-const TAKE = /(?<![.\w])(?:(?:this|base)\s*\.\s*)?(GetComponentLookup|GetBufferLookup|GetComponentTypeHandle|GetBufferTypeHandle)\s*<\s*([\w.]+)\s*>\s*\(([^()]*)\)/g;
+const TAKE = /(?<![.\w])(?:(?:this|base)\s*\.\s*)?(GetComponentLookup|GetBufferLookup|GetComponentTypeHandle|GetBufferTypeHandle|GetBuffer)\s*<\s*([\w.]+)\s*>\s*\(([^()]*)\)/g;
 const QUERY = /(?<![.\w])(?:(?:this|base)\s*\.\s*)?GetEntityQuery\s*\(/g;
 const OK = /\/\/\s*FIRSTSYNC-OK:\s*\S/;
 const CREATE_ROOTS = ["OnCreate", "OnCreateForCompiler"];
@@ -32,7 +32,8 @@ const short = t => t.replace(/^.*\./, "");   // Game.Net.SubLane and SubLane are
 
 /** The access of a Get*(args) take: "r" for isReadOnly true, else "w" (the default is read-write). */
 function accessOf(args) {
-  const a = args.replace(/isReadOnly\s*:/, "").trim();
+  const parts = args.split(",");   // GetBuffer<T>(entity, isReadOnly): the flag is the last argument
+  const a = parts[parts.length - 1].replace(/isReadOnly\s*:/, "").trim();
   return a === "true" ? "r" : "w";
 }
 
@@ -180,6 +181,12 @@ function selfTest() {
       protected override void OnCreate() { }
       protected override void OnUpdate() { var l = GetComponentLookup<Building>(true); // FIRSTSYNC-OK: test reason
       }`) },
+    { name: "a system GetBuffer<T>(e, true) of a new type in an update fails (SystemBase.GetBuffer takes the type too)", expect: true, files: sys(`
+      protected override void OnCreate() { }
+      protected override void OnUpdate() { var b = GetBuffer<Renter>(m_E, true); }`) },
+    { name: "a system GetBuffer<T>(e) covered by a read-write take in OnCreate passes", expect: false, files: sys(`
+      protected override void OnCreate() { GetBufferLookup<Renter>(isReadOnly: false); }
+      protected override void OnUpdate() { var b = GetBuffer<Renter>(m_E); var c = EntityManager.GetBuffer<Renter>(m_E); }`) },
     { name: "a take in a comment or a string passes", expect: false, files: sys(`
       protected override void OnCreate() { }
       protected override void OnUpdate() { // GetComponentLookup<Building>(true)
