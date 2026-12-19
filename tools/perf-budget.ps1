@@ -1,24 +1,25 @@
 # perf-budget.ps1: the release perf gate (RELEASE-CHECKLIST section 8). The mod's cost per simulation step on the 1M-citizen test city:
-# mod in, then mod truly out (another playset) in the same sitting, affinity 0x55, steps per frame pinned by the Performance preference
-# "Simulation speed" (cost per step = mean frame ms / N). Needs a PLAYER world with the build under test laid over the pack, game closed;
-# it starts, loads and quits the game, and restores Settings.coc and the playset. About 25 minutes; nothing is saved.
-# Exit 0 PASS, 1 FAIL (over -BudgetMs per step), 2 refused (game runs, not PLAYER, Settings.coc), 3 no valid measurement (not a verdict).
-# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File tools\perf-budget.ps1 -Label "<branch> <sha>"  [-BudgetMs 2.0] [-WhatIf]
+# mod in and mod truly out (another playset) in one sitting, order in-out-out-in, affinity 0x55, steps per frame pinned by the Performance
+# preference "Simulation speed" (cost per step = mean frame ms / N). Needs a PLAYER world with the build under test laid over the pack and
+# deploy-check clean, game closed; it starts, loads and quits the game, and restores Settings.coc, Diagnostics and the playset. About 45 min.
+# Exit 0 PASS, 1 FAIL (over -BudgetMs per step), 2 refused (game runs, not PLAYER, deploy-check, mod sets differ, Settings.coc), 3 no valid
+# measurement (not a verdict). Usage: powershell -NoProfile -ExecutionPolicy Bypass -File tools\perf-budget.ps1 [-BudgetMs 2.0] [-WhatIf]
 # Recipe, checks and evidence: tools/testbridge/README.md "Perf budget gate".
 param(
     [string]$Save = 'SRM Huge City Test Case',
     [string]$PlaysetIn = 'MSR Base Test',
     [string]$PlaysetOut = 'SRM Test MSR Base Test no ski',
+    [string]$Order = 'in,out,out,in',    # sittings; each pair (k-th in, k-th out) is reported on its own
     [double]$BudgetMs = 2.0,             # ms per step
     [int64]$Affinity = 0x55,
     [int]$SettleSec = 120,
     [int]$WindowSec = 120,
-    [int]$Windows = 2,                   # valid speed-3 windows per side
+    [int]$Windows = 2,                   # valid speed-3 windows per sitting
     [int]$Retakes = 2,                   # extra tries per window
     [double]$ExpectN = 6.0,              # steps per frame at speed 3 with the preference pinned
     [double]$NTolerance = 0.35,
     [string]$Camera = '{"op":"camera","wx":-4583,"wz":5498,"zoom":300,"yaw":123.8,"tilt":35}',
-    [string]$Label = 'perf budget',
+    [string]$Note = '',                  # free text for result.json; the build is named by deploy-check (stamp, commit)
     [string]$Out,
     [switch]$WhatIf
 )
@@ -30,6 +31,9 @@ $bridge = Join-Path $PSScriptRoot 'testbridge'
 $call = Join-Path $bridge 'bridge-call.mjs'
 $userData = Join-Path $env:USERPROFILE 'AppData\LocalLow\Colossal Order\Cities Skylines II'
 $settings = Join-Path $userData 'Settings.coc'
+$sittings = @($Order -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
+# deploy-check rows that need a game start of the build (the log of the current start): not refused while the game is closed
+$needsStart = @('log-stamp', 'log-time', 'ui-source', 'bridge-log')
 
 # The main checkout's docs/ (git-ignored: a linked worktree has none), as tools/docs-root.js resolves it.
 function Get-DocsRoot {
@@ -49,13 +53,23 @@ if (-not $Out) {
     $Out = Join-Path (Get-DocsRoot) ("research\field\{0}\perf-budget-{1}" -f (Get-Date -Format 'yyyy-MM-dd'), (Get-Date -Format 'HHmmss'))
 }
 
+$badOrder = @($sittings | Where-Object { $_ -ne 'in' -and $_ -ne 'out' })
+$nIn = @($sittings | Where-Object { $_ -eq 'in' }).Count
+$nOut = @($sittings | Where-Object { $_ -eq 'out' }).Count
+if ($badOrder.Count -gt 0 -or $nIn -lt 1 -or $nOut -lt 1 -or $sittings[0] -ne 'in') {
+    Write-Output "perf-budget: -Order '$Order' must name in and out sittings only, start with in, and have at least one of each"
+    exit 2
+}
+
 if ($WhatIf) {
     @(
-        "WOULD check: Cities2 not running; world.ps1 -World Status reads PLAYER"
+        "WOULD check: Cities2 not running; world.ps1 -World Status reads PLAYER; deploy-check.ps1 has no FAIL and no STALE but $($needsStart -join ' / ')"
         "WOULD back up $settings and set performancePreference SimulationSpeed (restored at the end)"
         "WOULD watch affinity 0x$('{0:X}' -f $Affinity) on Cities2"
-        "WOULD measure mod in ('$PlaysetIn') then mod out ('$PlaysetOut') on '$Save': settle $SettleSec s, $Windows x $WindowSec s at speed 3"
-        "WOULD FAIL when (in - out) ms per step > $BudgetMs; output to $Out"
+        "WOULD run the sittings $($sittings -join ' > ') (in = '$PlaysetIn', out = '$PlaysetOut') on '$Save': settle $SettleSec s, $Windows x $WindowSec s at speed 3 each"
+        "WOULD after the first READY: deploy-check ALL PASS, the same stamp and commit; every sitting: autosave off (checked), the mod set against the first in sitting"
+        "WOULD FAIL when mean(in) - mean(out) ms per step > $BudgetMs (each pair reported); output to $Out"
+        "WOULD at the end: Diagnostics as it was, the playset that was active before, Settings.coc byte-identical; report any new save file"
     ) | ForEach-Object { Write-Output $_ }
     exit 0
 }
@@ -81,10 +95,25 @@ function Invoke-BridgeJs([string]$expr, [int]$timeoutS = 90) {
 }
 function Save-Reply([string]$file, $reply) { $reply | ConvertTo-Json -Depth 6 -Compress | Add-Content -LiteralPath (Join-Path $Out $file) }
 
+# deploy-check.ps1, its output kept. Returns rows (status, name), the summary line, the deployed stamp and commit, the exit code.
+function Invoke-DeployCheck([string]$file) {
+    $lines = @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'deploy-check.ps1'))
+    $code = $LASTEXITCODE
+    $lines | Out-File -LiteralPath (Join-Path $Out $file)
+    $rows = @()
+    $stamp = ''; $commit = ''; $summary = ''
+    foreach ($l in $lines) {
+        if ("$l" -match '^(PASS|STALE|UNKNOWN|FAIL)\s+(\S+)') { $rows += [pscustomobject]@{ status = $Matches[1]; name = $Matches[2] } }
+        if ("$l" -match '^\S+\s+deploy\s.*stamp (\S+), commit ([0-9a-f+]+|nogit)') { $stamp = $Matches[1]; $commit = $Matches[2] }
+        if ("$l" -like 'SUMMARY*') { $summary = "$l" }
+    }
+    return [pscustomobject]@{ code = $code; rows = $rows; summary = $summary; stamp = $stamp; commit = $commit }
+}
+
 # Sets the sim speed and reads it back (a switch can be lost to a port that did not answer).
-function Set-Speed([double]$speed, [string]$side) {
+function Set-Speed([double]$speed, [string]$tag) {
     for ($t = 1; $t -le 6; $t++) {
-        Save-Reply "$side-speed.json" (Invoke-Bridge "{`"op`":`"sim`",`"speed`":$speed}")
+        Save-Reply "$tag-speed.json" (Invoke-Bridge "{`"op`":`"sim`",`"speed`":$speed}")
         $now = Invoke-Bridge '{"op":"sim"}'
         if ($now.ok -and [math]::Abs([double]$now.speed - $speed) -lt 0.01) { return $true }
         Write-Log "speed $speed not taken (read $($now.speed)), try $t"
@@ -101,16 +130,16 @@ function Get-GameAffinity {
 }
 
 # The game, quit through its own menu (helpers.js __dexit), then waited for. Last resort after 3 minutes: the process is stopped.
-function Stop-Game([string]$side) {
+function Stop-Game([string]$tag) {
     $p = Get-Process Cities2 -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $p) { return }
-    Save-Reply "$side-quit.json" (Invoke-BridgeJs '__dexit(5)' 90)
-    & node (Join-Path $bridge 'game-exit.mjs') --pid $p.Id --wait 60 | Out-File -Append -LiteralPath (Join-Path $Out "$side-quit.txt")
+    Save-Reply "$tag-quit.json" (Invoke-BridgeJs '__dexit(5)' 90)
+    & node (Join-Path $bridge 'game-exit.mjs') --pid $p.Id --wait 60 | Out-File -Append -LiteralPath (Join-Path $Out "$tag-quit.txt")
     for ($i = 0; $i -lt 60; $i++) {
         if (-not (Get-Process Cities2 -ErrorAction SilentlyContinue)) { return }
         Start-Sleep -Seconds 2
     }
-    Write-Log "$side : the game did not quit in 3 minutes; stopping the process"
+    Write-Log "$tag : the game did not quit in 3 minutes; stopping the process"
     Get-Process Cities2 -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep -Seconds 10
 }
@@ -129,40 +158,111 @@ function Set-PinnedPreference {
     return ([IO.File]::ReadAllText($settings) -match '"performancePreference":\s*"SimulationSpeed"')
 }
 
-# One side: start on the playset, load, prove the mod in or out, settle, the windows. Returns the valid windows (or $null).
-function Measure-Side([string]$side, [string]$playset, [bool]$modIn) {
-    if (-not (Set-PinnedPreference)) { Write-Log "$side : Settings.coc has no autoSaveCount line to put the preference after"; return $null }
-    $sideStart = Get-Date
-    Write-Log "$side : start on playset '$playset'"
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'start-game.ps1') -Label "$Label $side" -Playset $playset |
-        Out-File -LiteralPath (Join-Path $Out "$side-start.txt")
-    if ($LASTEXITCODE -ne 0) { Write-Log "$side : start-game exit $LASTEXITCODE"; return $null }
-    Write-Log "$side : load '$Save'"
+# The mod set of this sitting: the code mods the game loaded (Modding.log "Loaded <name>, Version="), the UI modules ("Registered UI
+# Module ... from <name>") and the bridge's READY counts (code = loaded code mods; enabled = loaded code mods + UI module assets,
+# ModManager.ListModsEnabled). Asset-only mods show in neither: they are not compared (they run no systems).
+function Get-ModSet {
+    $names = @(); $ui = @()
+    $modding = Join-Path $userData 'Logs\Modding.log'
+    if (Test-Path $modding) {
+        foreach ($l in [IO.File]::ReadAllLines($modding)) {
+            if ($l -match '\]\s+Loaded ([^,\s]+), Version=') { $names += $Matches[1] }
+            if ($l -match 'Registered UI Module .* from (\S+) \(UIModuleAsset') { $ui += $Matches[1] }
+        }
+    }
+    $st = Invoke-Bridge '{"op":"status"}'
+    $mods = $null
+    if ($st.ok -ne $false -and $st.ready -and $st.ready.parts) { $mods = $st.ready.parts.mods }
+    return [pscustomobject]@{ names = @($names | Sort-Object -Unique); ui = @($ui | Sort-Object -Unique); enabled = $(if ($mods) { [int]$mods.enabled } else { -1 }); code = $(if ($mods) { [int]$mods.code } else { -1 }) }
+}
+
+# Names in one list and not the other: '<=name' missing here, '=>name' extra here (empty lists allowed, unlike Compare-Object).
+function Get-SetDiff($want, $have) {
+    $w = @($want | Where-Object { $_ }); $h = @($have | Where-Object { $_ })
+    $d = @($w | Where-Object { $h -notcontains $_ } | ForEach-Object { "<=$_" }) + @($h | Where-Object { $w -notcontains $_ } | ForEach-Object { "=>$_" })
+    return , $d
+}
+
+# The first in sitting's mod set is the reference: an in sitting must equal it, an out sitting must be it minus SkiResortMod (its code
+# mod and its UI module).
+function Test-ModSet($set, [bool]$modIn) {
+    $ref = $script:refSet
+    if (-not $ref) { return '' }
+    if (@($set.names).Count -eq 0) { return 'no code mod read from Modding.log' }
+    $wantNames = if ($modIn) { $ref.names } else { @($ref.names | Where-Object { $_ -ne 'SkiResortMod' }) }
+    $wantUi = if ($modIn) { $ref.ui } else { @($ref.ui | Where-Object { $_ -ne 'SkiResortMod' }) }
+    $dCode = 0; $dEnabled = 0
+    if (-not $modIn) { $dCode = 1; $dEnabled = 1; if (@($ref.ui) -contains 'SkiResortMod') { $dEnabled = 2 } }
+    $why = @()
+    $diff = Get-SetDiff $wantNames $set.names
+    if ($diff.Count -gt 0) { $why += "code mods differ ($($diff -join ' '); <= missing here, => extra here)" }
+    $uiDiff = Get-SetDiff $wantUi $set.ui
+    if ($uiDiff.Count -gt 0) { $why += "UI modules differ ($($uiDiff -join ' '))" }
+    if ($set.code -ne $ref.code - $dCode) { $why += "code mods (bridge) $($set.code), want $($ref.code - $dCode)" }
+    if ($set.enabled -ne $ref.enabled - $dEnabled) { $why += "enabled (code + UI modules) $($set.enabled), want $($ref.enabled - $dEnabled)" }
+    return ($why -join '; ')
+}
+
+# One sitting: start on the playset, check the build (first READY) and the mod set, load, autosave off, prove the mod in or out, settle,
+# the windows. Returns the valid windows, or $null ($script:refusal set when the run must not count at all).
+function Measure-Sitting([string]$tag, [bool]$modIn) {
+    $playset = if ($modIn) { $PlaysetIn } else { $PlaysetOut }
+    if (-not (Set-PinnedPreference)) { $script:refusal = 'Settings.coc has no autoSaveCount line to put the preference after'; return $null }
+    $sittingStart = Get-Date
+    Write-Log "$tag : start on playset '$playset'"
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'start-game.ps1') -Label "perf budget $tag" -Playset $playset |
+        Out-File -LiteralPath (Join-Path $Out "$tag-start.txt")
+    if ($LASTEXITCODE -ne 0) { Write-Log "$tag : start-game exit $LASTEXITCODE"; return $null }
+    $script:lastPlayset = $playset
+    if (-not $script:buildChecked) {
+        $dc = Invoke-DeployCheck "$tag-deploy-check.txt"
+        Write-Log "$tag : deploy-check exit $($dc.code): $($dc.summary)"
+        if ($dc.code -ne 0) { $script:refusal = "deploy-check after the first start is not ALL PASS: $($dc.summary)"; return $null }
+        if ($dc.stamp -ne $script:build.stamp -or $dc.commit -ne $script:build.commit) {
+            $script:refusal = "the running build ($($dc.stamp), $($dc.commit)) is not the one checked before the start ($($script:build.stamp), $($script:build.commit))"
+            return $null
+        }
+        $script:buildChecked = $true
+    }
+    $set = Get-ModSet
+    Save-Reply "$tag-modset.json" $set
+    if (-not $script:refSet) {
+        if ($set.names -notcontains 'SkiResortMod' -or $set.enabled -lt 1) { $script:refusal = "the first in sitting did not load SkiResortMod ($($set.names -join ', '))"; return $null }
+        $script:refSet = $set
+    } else {
+        $why = Test-ModSet $set $modIn
+        if ($why) { $script:refusal = "$tag : the mod set is not the in set$(if (-not $modIn) { ' minus the ski mod' }): $why"; return $null }
+    }
+    Write-Log "$tag : load '$Save'"
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $bridge 'load-save.ps1') -Name $Save |
-        Out-File -LiteralPath (Join-Path $Out "$side-load.txt")
-    if ($LASTEXITCODE -ne 0) { Write-Log "$side : load-save exit $LASTEXITCODE"; return $null }
-    Save-Reply "$side-pre.json" (Invoke-BridgeJs '(async()=>await __dclearPopups())()' 90)
-    Save-Reply "$side-pre.json" (Invoke-Bridge '{"op":"autosave","on":false}')
+        Out-File -LiteralPath (Join-Path $Out "$tag-load.txt")
+    if ($LASTEXITCODE -ne 0) { Write-Log "$tag : load-save exit $LASTEXITCODE"; return $null }
+    Save-Reply "$tag-pre.json" (Invoke-BridgeJs '(async()=>await __dclearPopups())()' 90)
+    # Autosave off for this run of the game, checked: an autosave of the test city would prune the player's real autosaves.
+    $as = Invoke-Bridge '{"op":"autosave","on":false}'
+    Save-Reply "$tag-pre.json" $as
+    if (-not $as.ok -or $as.enabled -ne $false) { Write-Log "$tag : autosave not confirmed off ($($as.error)); sitting abandoned"; Stop-Game $tag; return $null }
     $diag = Invoke-Bridge '{"op":"modsetting","name":"DiagnosticMeasurements","value":false}'
-    Save-Reply "$side-pre.json" $diag
-    if ($modIn -and -not $diag.ok) { Write-Log "$side : the mod does not answer ($($diag.error)): not a mod-in sitting"; return $null }
+    Save-Reply "$tag-pre.json" $diag
+    if ($modIn -and -not $diag.ok) { Write-Log "$tag : the mod does not answer ($($diag.error)): not a mod-in sitting"; return $null }
     if (-not $modIn -and ($diag.ok -or "$($diag.error)" -notmatch 'is not loaded')) {
-        Write-Log "$side : the mod is loaded (or the bridge did not say it is not): not a mod-out sitting ($($diag.error))"
+        Write-Log "$tag : the mod is loaded (or the bridge did not say it is not): not a mod-out sitting ($($diag.error))"
         return $null
     }
-    Save-Reply "$side-pre.json" (Invoke-Bridge $Camera)
-    if (-not (Set-Speed 3 $side)) { Write-Log "$side : speed 3 not taken"; return $null }
-    Write-Log "$side : settle $SettleSec s"
+    if ($modIn -and $null -eq $script:diagBefore) { $script:diagBefore = [bool]$diag.before }
+    Save-Reply "$tag-pre.json" (Invoke-Bridge $Camera)
+    if (-not (Set-Speed 3 $tag)) { Write-Log "$tag : speed 3 not taken"; return $null }
+    Write-Log "$tag : settle $SettleSec s"
     Start-Sleep -Seconds $SettleSec
 
     $valid = @()
     for ($w = 1; $w -le $Windows; $w++) {
         $ok = $false
         for ($try = 0; $try -le $Retakes -and -not $ok; $try++) {
-            $tag = "$side-w$w" + $(if ($try -gt 0) { "-retake$try" } else { '' })
+            $wt = "$tag-w$w" + $(if ($try -gt 0) { "-retake$try" } else { '' })
             $affBefore = Get-GameAffinity
-            if (-not (Set-Speed 3 $side)) { Write-Log "$tag : speed 3 not taken"; continue }
-            Save-Reply "$tag-start.json" (Invoke-Bridge "{`"op`":`"perf`",`"action`":`"start`",`"label`":`"$tag`"}")
+            if (-not (Set-Speed 3 $wt)) { Write-Log "$wt : speed 3 not taken"; continue }
+            Save-Reply "$wt-start.json" (Invoke-Bridge "{`"op`":`"perf`",`"action`":`"start`",`"label`":`"$wt`"}")
             $steady = $true
             $t0 = Get-Date
             while (((Get-Date) - $t0).TotalSeconds -lt $WindowSec) {
@@ -171,35 +271,52 @@ function Measure-Side([string]$side, [string]$playset, [bool]$modIn) {
                 if (-not $s.ok -or [math]::Abs([double]$s.speed - 3) -ge 0.01) { $steady = $false }
             }
             $r = Invoke-Bridge '{"op":"perf","action":"read"}'
-            Save-Reply "$tag.json" $r
+            Save-Reply "$wt.json" $r
             $affAfter = Get-GameAffinity
             $why = @()
-            if (-not $r.ok -or $r.label -ne $tag) { $why += 'no window reply' }
+            $n = 0
+            if (-not $r.ok -or $r.label -ne $wt) { $why += 'no window reply' }
             else {
-                $n = if ([double]$r.fps -gt 0) { [double]$r.simFramesPerSecond / [double]$r.fps } else { 0 }
+                if ([double]$r.fps -gt 0) { $n = [double]$r.simFramesPerSecond / [double]$r.fps }
                 if ([double]$r.seconds -lt 0.9 * $WindowSec -or [double]$r.seconds -gt 1.25 * $WindowSec) { $why += "ran $($r.seconds) s" }
                 if ([math]::Abs([double]$r.simSpeed - 3) -ge 0.01) { $why += "speed $($r.simSpeed)" }
                 if ([math]::Abs($n - $ExpectN) -gt $NTolerance) { $why += ("N {0:F2} (not pinned at {1})" -f $n, $ExpectN) }
             }
             if (-not $steady) { $why += 'the speed was not 3 the whole window' }
             if ($affBefore -ne $Affinity -or $affAfter -ne $Affinity) { $why += ('affinity {0:X} / {1:X}' -f $affBefore, $affAfter) }
-            if ($why.Count -gt 0) { Write-Log "$tag : INVALID ($($why -join '; '))"; continue }
+            if ($why.Count -gt 0) { Write-Log "$wt : INVALID ($($why -join '; '))"; continue }
             $msStep = [double]$r.meanMs / $n
-            Write-Log ("{0} : mean {1:F1} ms, N {2:F2}, {3:F2} ms per step" -f $tag, [double]$r.meanMs, $n, $msStep)
-            $valid += [pscustomobject]@{ window = $tag; meanMs = [double]$r.meanMs; n = [math]::Round($n, 3); msPerStep = [math]::Round($msStep, 3); seconds = [double]$r.seconds }
+            Write-Log ("{0} : mean {1:F1} ms, N {2:F2}, {3:F2} ms per step" -f $wt, [double]$r.meanMs, $n, $msStep)
+            $valid += [pscustomobject]@{ window = $wt; meanMs = [double]$r.meanMs; n = [math]::Round($n, 3); msPerStep = [math]::Round($msStep, 3); seconds = [double]$r.seconds }
             $ok = $true
         }
-        if (-not $ok) { Write-Log "$side : window $w has no valid take"; return $null }
+        if (-not $ok) { Write-Log "$tag : window $w has no valid take"; return $null }
     }
+    # Diagnostics as it was (the op applies the setting for this run; whether the game writes it to the mod's settings file is unverified)
+    if ($modIn -and $script:diagBefore) { Save-Reply "$tag-post.json" (Invoke-Bridge '{"op":"modsetting","name":"DiagnosticMeasurements","value":true}') }
     foreach ($f in @('Logs\SkiResortMod.Mod.log', 'Logs\Modding.log', 'Player.log')) {
         $src = Join-Path $userData $f
-        if (Test-Path $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $Out ("$side-" + (Split-Path $f -Leaf))) }
+        if (Test-Path $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $Out ("$tag-" + (Split-Path $f -Leaf))) }
     }
     # The mod's own log is written only when the mod loads: a second proof of in / out.
     $modLog = Join-Path $userData 'Logs\SkiResortMod.Mod.log'
-    $wrote = (Test-Path $modLog) -and ((Get-Item $modLog).LastWriteTime -gt $sideStart)
-    if ($wrote -ne $modIn) { Write-Log "$side : SkiResortMod.Mod.log $(if ($wrote) { 'was' } else { 'was not' }) written in this sitting"; return $null }
+    $wrote = (Test-Path $modLog) -and ((Get-Item $modLog).LastWriteTime -gt $sittingStart)
+    if ($wrote -ne $modIn) { Write-Log "$tag : SkiResortMod.Mod.log $(if ($wrote) { 'was' } else { 'was not' }) written in this sitting"; return $null }
     return , $valid
+}
+
+# Save files (*.cok) written after $since: the game's Saves folder and the Steam Cloud folder of the game (app 949230).
+function Get-NewSaves([datetime]$since) {
+    $roots = @(Join-Path $userData 'Saves')
+    $steam = Join-Path ${env:ProgramFiles(x86)} 'Steam\userdata'
+    if (Test-Path $steam) { $roots += @(Get-ChildItem -LiteralPath $steam -Directory -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName '949230\remote' }) }
+    $found = @()
+    foreach ($root in $roots) {
+        if (-not (Test-Path $root)) { continue }
+        $found += @(Get-ChildItem -LiteralPath $root -Recurse -File -Filter '*.cok' -ErrorAction SilentlyContinue |
+            Where-Object { $_.LastWriteTime -gt $since } | ForEach-Object { "$($_.Name) ($($_.LastWriteTime.ToString('s')))" })
+    }
+    return , $found
 }
 
 # ---- checks before anything changes ----
@@ -213,6 +330,16 @@ if (-not $w -or $w.world -ne 'PLAYER') {
 }
 if (-not (Test-Path $settings)) { Write-Log "REFUSED: no Settings.coc at the game's user data folder"; exit 2 }
 Write-Log "world: $($w.line)"
+$dc0 = Invoke-DeployCheck 'deploy-check-before.txt'
+$bad = @($dc0.rows | Where-Object { $_.status -ne 'PASS' -and ($_.status -eq 'FAIL' -or $needsStart -notcontains $_.name) })
+if ($bad.Count -gt 0 -or -not $dc0.stamp) {
+    Write-Log "REFUSED: deploy-check: $(($bad | ForEach-Object { "$($_.status) $($_.name)" }) -join ', ')$(if (-not $dc0.stamp) { ' (no deployed stamp read)' }) (deploy-check-before.txt)"
+    exit 2
+}
+$script:build = [pscustomobject]@{ stamp = $dc0.stamp; commit = $dc0.commit }
+Write-Log "build under test: stamp $($dc0.stamp), commit $($dc0.commit) (deploy-check exit $($dc0.code), game closed: $(@($dc0.rows | Where-Object { $_.status -ne 'PASS' } | ForEach-Object { "$($_.status) $($_.name)" }) -join ', '))"
+$originalPlayset = $w.playset
+$runStart = Get-Date
 
 $backup = Join-Path $Out 'Settings.coc.backup'
 Copy-Item -LiteralPath $settings -Destination $backup -ErrorAction Stop
@@ -233,49 +360,76 @@ $watcher = Start-Job -ArgumentList $Affinity, (Join-Path $Out 'affinity.log') -S
 }
 
 $exit = 3
-$switched = $false
-$result = [ordered]@{ label = $Label; save = $Save; budgetMsPerStep = $BudgetMs; affinity = ('0x{0:X}' -f $Affinity); world = $w.line }
+$script:refusal = ''
+$script:buildChecked = $false
+$script:refSet = $null
+$script:diagBefore = $null
+$script:lastPlayset = $originalPlayset
+$result = [ordered]@{
+    build = "stamp $($dc0.stamp), commit $($dc0.commit)"; note = $Note; save = $Save; order = ($sittings -join ','); budgetMsPerStep = $BudgetMs
+    affinity = ('0x{0:X}' -f $Affinity); world = $w.line; playsetBefore = $originalPlayset
+}
 try {
-    $in = Measure-Side 'in' $PlaysetIn $true
-    Stop-Game 'in'
-    if ($in) {
-        $switched = $true
-        $outSide = Measure-Side 'out' $PlaysetOut $false
-        Stop-Game 'out'
-        if ($outSide) {
-            $inStep = ($in | Measure-Object -Property msPerStep -Average).Average
-            $outStep = ($outSide | Measure-Object -Property msPerStep -Average).Average
-            $delta = $inStep - $outStep
-            $result.inWindows = $in
-            $result.outWindows = $outSide
-            $result.inMsPerStep = [math]::Round($inStep, 3)
-            $result.outMsPerStep = [math]::Round($outStep, 3)
-            $result.costMsPerStep = [math]::Round($delta, 3)
-            $result.costPercent = [math]::Round(100 * $delta / $outStep, 2)
-            $verdict = if ($delta -le $BudgetMs) { 'PASS' } else { 'FAIL' }
-            $result.verdict = $verdict
-            $exit = if ($verdict -eq 'PASS') { 0 } else { 1 }
-            Write-Log ("perf-budget: {0} | mod in {1:F2} ms per step, mod out {2:F2}, cost {3:+0.00;-0.00} ms per step ({4:+0.0;-0.0} %), budget {5:F1}" -f
-                $verdict, $inStep, $outStep, $delta, (100 * $delta / $outStep), $BudgetMs)
+    $ins = @(); $outs = @(); $all = $true
+    for ($i = 0; $i -lt $sittings.Count -and $all; $i++) {
+        $modIn = $sittings[$i] -eq 'in'
+        $k = if ($modIn) { $ins.Count + 1 } else { $outs.Count + 1 }
+        $tag = "$($sittings[$i])$k"
+        $win = Measure-Sitting $tag $modIn
+        Stop-Game $tag
+        if (-not $win) { $all = $false; break }
+        $entry = [pscustomobject]@{ sitting = $tag; msPerStep = [math]::Round(($win | Measure-Object -Property msPerStep -Average).Average, 3); windows = $win }
+        if ($modIn) { $ins += $entry } else { $outs += $entry }
+    }
+    if ($script:refusal) {
+        $exit = 2
+        $result.verdict = 'REFUSED'
+        $result.refusal = $script:refusal
+        Write-Log "perf-budget: REFUSED: $($script:refusal)"
+    } elseif ($all) {
+        $inStep = (@($ins | ForEach-Object { $_.windows } | ForEach-Object { $_ }) | Measure-Object -Property msPerStep -Average).Average
+        $outStep = (@($outs | ForEach-Object { $_.windows } | ForEach-Object { $_ }) | Measure-Object -Property msPerStep -Average).Average
+        $delta = $inStep - $outStep
+        $pairs = @()
+        for ($p = 0; $p -lt [math]::Min($ins.Count, $outs.Count); $p++) {
+            $pairs += [pscustomobject]@{ pair = "$($ins[$p].sitting) - $($outs[$p].sitting)"; costMsPerStep = [math]::Round($ins[$p].msPerStep - $outs[$p].msPerStep, 3) }
         }
+        $result.sittings = @($ins) + @($outs)
+        $result.pairs = $pairs
+        $result.inMsPerStep = [math]::Round($inStep, 3)
+        $result.outMsPerStep = [math]::Round($outStep, 3)
+        $result.costMsPerStep = [math]::Round($delta, 3)
+        $result.costPercent = [math]::Round(100 * $delta / $outStep, 2)
+        $verdict = if ($delta -le $BudgetMs) { 'PASS' } else { 'FAIL' }
+        $result.verdict = $verdict
+        $exit = if ($verdict -eq 'PASS') { 0 } else { 1 }
+        foreach ($pr in $pairs) { Write-Log ("pair {0}: {1:+0.00;-0.00} ms per step" -f $pr.pair, $pr.costMsPerStep) }
+        Write-Log ("perf-budget: {0} | build {1} | mod in {2:F2} ms per step, mod out {3:F2}, cost {4:+0.00;-0.00} ms per step ({5:+0.0;-0.0} %), budget {6:F1}" -f
+            $verdict, $result.build, $inStep, $outStep, $delta, (100 * $delta / $outStep), $BudgetMs)
     }
     if ($exit -eq 3) { $result.verdict = 'NO MEASUREMENT'; Write-Log 'perf-budget: NO MEASUREMENT (see the lines above); not a verdict, run it again' }
 } finally {
     if (Get-Process Cities2 -ErrorAction SilentlyContinue) { Stop-Game 'cleanup' }
-    if ($switched) {
-        Write-Log "back to playset '$PlaysetIn' (the game boots into the last active one)"
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'start-game.ps1') -Label "$Label restore playset" -Playset $PlaysetIn |
+    if ($originalPlayset -and $script:lastPlayset -ne $originalPlayset) {
+        Write-Log "back to playset '$originalPlayset' (active before the run; the game boots into the last active one)"
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'start-game.ps1') -Label 'perf budget restore playset' -Playset $originalPlayset |
             Out-File -LiteralPath (Join-Path $Out 'restore-start.txt')
         $result.playsetRestored = ($LASTEXITCODE -eq 0)
-        if ($LASTEXITCODE -ne 0) { Write-Log "start-game -Playset '$PlaysetIn' exit ${LASTEXITCODE}: pick '$PlaysetIn' by hand" }
+        if ($LASTEXITCODE -ne 0) { Write-Log "start-game -Playset '$originalPlayset' exit ${LASTEXITCODE}: pick '$originalPlayset' by hand" }
         Stop-Game 'restore'
+    } else {
+        $result.playsetRestored = $true
     }
+    $result.diagnosticsBefore = $script:diagBefore
     Stop-Job $watcher -ErrorAction SilentlyContinue
     Remove-Job $watcher -Force -ErrorAction SilentlyContinue
     Copy-Item -LiteralPath $backup -Destination $settings -Force
     $hashAfter = (Get-FileHash -LiteralPath $settings -Algorithm SHA256).Hash
     $result.settingsRestored = ($hashAfter -eq $hashBefore)
     Write-Log "Settings.coc restored: $(if ($hashAfter -eq $hashBefore) { 'byte-identical' } else { 'HASH DIFFERS, check it' })"
+    $newSaves = Get-NewSaves $runStart
+    $result.newSaveFiles = $newSaves
+    if ($newSaves.Count -gt 0) { Write-Log "NEW SAVE FILE(S) during the run (an autosave?): $($newSaves -join ', ')" } else { Write-Log 'no save file was written during the run' }
     $result | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $Out 'result.json') -Encoding utf8
     Write-Log "evidence: $Out"
 }

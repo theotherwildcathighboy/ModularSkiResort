@@ -768,18 +768,34 @@ Sign has no such key and the month cannot turn there.
 
 ## Perf budget gate
 
-`tools/perf-budget.ps1` (r240) measures what the mod costs per simulation step on "SRM Huge City Test Case" at affinity 0x55 (4 cores):
-mod in (playset "MSR Base Test"), then mod truly out (playset "SRM Test MSR Base Test no ski"), in the same sitting, with the game's
-Performance preference set to "Simulation speed" so the steps per frame are pinned (N = 6 at speed 3). Cost per step = mean frame ms / N,
-mod in minus mod out. It FAILs (exit 1) over `-BudgetMs` (default 2.0; r237 +2.8, r238 +1.9, r239 +1.1). It needs a PLAYER world with the
-build under test laid over the pack (it refuses otherwise, exit 2) and the game closed; it starts, loads and quits the game itself, sets
-and restores Settings.coc, and puts the playset back to "MSR Base Test" at the end. A window that did not run its length at speed 3, at
-0x55 and at the pinned N is taken again; with no valid windows the exit is 3 (no verdict). Mod in and out are proven twice: the
-bridge reply to the Diagnostics setting ("SkiResortMod.Mod is not loaded" on the out side) and whether SkiResortMod.Mod.log was written
-in that sitting. A background job sets 0x55 on every Cities2 process within 250 ms of its start (before the job system sizes its
-workers); the affinity is read back before and after every window. Sim speed sets go through `bridge-call --retry` and are read back. About 25 minutes. Evidence (every reply, the
-window JSON, the logs of both sittings, result.json) goes to `docs/research/field/<date>/perf-budget-<time>/` in the main checkout.
-Release step: docs/RELEASE-CHECKLIST.md section 8, step 5. The method behind it: docs/research/field/2026-12-18/perf-huge-4core/BISECT.md.
+`tools/perf-budget.ps1` measures what the mod costs per simulation step on "SRM Huge City Test Case" at affinity 0x55 (4 cores). It runs
+four sittings in one session, in the order mod in, mod out, mod out, mod in (`-Order`). Mod in is the playset "MSR Base Test". Mod out
+is the playset "SRM Test MSR Base Test no ski". The game's Performance preference is set to "Simulation speed", so the steps per frame
+are pinned (N = 6 at speed 3). Cost per step = mean frame ms / N, mod in minus mod out, over all windows. Each pair (in1 - out1,
+in2 - out2) is reported on its own: a large difference between the pairs shows an order or warm-up bias. It FAILs (exit 1) over
+`-BudgetMs` (default 2.0; r237 +2.8, r238 +1.9, r239 +1.1). About 45 minutes.
+
+What it refuses (exit 2), before any measurement time where it can:
+- Cities2 runs, or `world.ps1 -World Status` is not PLAYER (in another world a dev copy in Mods loads with the no-ski playset too).
+- `deploy-check.ps1` with the game closed has a FAIL, or a STALE other than the rows that need a game start (log-stamp, log-time,
+  ui-source, bridge-log). After the first start it must read ALL PASS with the same stamp and commit. The result names the build by that
+  stamp and commit, not by free text (`-Note` adds a remark).
+- A mod set that drifted. The first mod-in sitting is the reference: the code mods the game loaded (Modding.log "Loaded <name>,
+  Version="), the UI modules ("Registered UI Module ... from <name>") and the bridge's READY counts. Every in sitting must equal it.
+  Every out sitting must equal it minus SkiResortMod (its code mod and its UI module). Asset-only mods show in neither and are not compared.
+
+What it checks in each sitting: autosave off through the bridge, confirmed by the reply (`enabled` false), else the sitting is abandoned
+(an autosave of the test city would prune the player's real autosaves). Mod in or out, proven twice: the bridge reply to the
+Diagnostics setting ("SkiResortMod.Mod is not loaded" on the out side) and whether SkiResortMod.Mod.log was written in that sitting.
+A window counts when it ran its length at speed 3 (polled), at 0x55 (read back before and after) and at the pinned N; else it is taken
+again. With no valid windows the exit is 3 (no verdict). A background job sets 0x55 on every Cities2 process within 250 ms of its start
+(before the job system sizes its workers). Sim speed sets go through `bridge-call --retry` and are read back.
+
+What it puts back: Settings.coc (byte-identical, hash checked), the Diagnostics option (its value before the first in sitting, set back at
+the end of each in sitting), and the playset that was active before the run (`world.ps1` reads it). It reports any save file (`*.cok`
+in the game's Saves folder or the game's Steam Cloud folder) written during the run. Evidence (every reply, the window JSON, the logs of
+every sitting, deploy-check output, result.json) goes to `docs/research/field/<date>/perf-budget-<time>/` in the main checkout.
+Release step: docs/RELEASE-CHECKLIST.md section 8, step 5.4. The method behind it: docs/research/field/2026-12-18/perf-huge-4core/BISECT.md.
 
 ## Custody riders (seat and fixture)
 
