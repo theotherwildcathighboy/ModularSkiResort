@@ -1155,6 +1155,16 @@ function main() {
     for (const s of m.burstSystems) {
       if (!lock.burstSystems.includes(s)) fails.push("DRIFT    " + s + " has a [BurstCompile] job and no burstsystem row in the lock (--write)");
     }
+    // A Burst job that starts (or stops) holding a type the lock already lists: the burst mark and its owners are what the layout guard
+    // (GameLayoutTable.cs) is built from, so a stale mark leaves the new owner unguarded after a game patch.
+    for (const [t, row] of lock.types) {
+      if (!m.layouts.has(t)) continue;
+      const mark = m.burst.has(t) ? m.burst.get(t) : null;
+      const owners = mark ? [...(m.burstOwners.get(t) || [])].sort().join(",") : "";
+      const lockOwners = row.burst ? [...(row.owners || [])].sort().join(",") : "";
+      if (mark !== row.burst || owners !== lockOwners)
+        fails.push(`DRIFT    ${t}: Burst use ${mark ? `burst:${mark}:${owners || "-"}` : "none"} in the code, ${row.burst ? `burst:${row.burst}:${lockOwners || "-"}` : "none"} in the lock (--write in the same round as the code)`);
+    }
     for (const a of m.anchors) {
       if (!lock.anchors.some((x) => x.ours === a.ours && x.anchor === a.anchor && x.phase === a.phase)) fails.push(`DRIFT    anchor ${a.ours} -> ${a.anchor} at ${a.phase} is not in the lock`);
     }
