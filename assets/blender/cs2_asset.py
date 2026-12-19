@@ -1256,34 +1256,49 @@ def _unit_tops(obj, kit):
     return tops
 
 
-def _pick_units(units, target, rank=None, tops=None):
-    """The units a level keeps, at or under `target` tris. First one unit per color (colors by total area, largest first; for
-    each, the unit that shows most of it, best `rank` first: a rack's front items before its back items), so every color of
-    LOD0 stays while the budget allows. Then the units without a color (a rack's frame bars): with `tops`, the ones that reach
-    highest first (rail and legs before the ground rails), then by area. Then the rest by area. A unit that does not fit is
-    skipped."""
+def _pick_units(units, target, kit=None, tops=None, level=1):
+    """The units a level keeps, at or under `target` tris.
+    1. kit.force(unit, level) True: always kept (a rack's frame); False: never (an A-frame's lattice at LOD2).
+    2. One unit per color (colors by total area, largest first; for each, the cheapest unit that carries it, best kit.rank
+       first, then the one that shows most of it), so every color of LOD0 stays and the budget still holds more units.
+    3. The units without a color: with `tops`, the ones that reach highest first, then by area.
+    4. The rest by kit.rank, then the cheapest first (more units fit), then kit.order (a rack spreads its items along the
+       rail), then by area. A unit that does not fit is skipped."""
+    force = getattr(kit, "force", None) or (lambda u, lv: None)
+    rank = getattr(kit, "rank", None) or (lambda u: 0)
     keep, used = [], 0
-    rank = rank or (lambda u: 0)
+    banned = set()
+    for u in sorted(units):
+        f = force(u, level)
+        if f is True:
+            keep.append(u)
+            used += units[u][1]
+        elif f is False:
+            banned.add(u)
+    if used > target:
+        raise RuntimeError(f"LOD{level}: the forced units alone are {used} tris, over the target {target}")
+    free = [u for u in units if u not in banned]
     col_area = {}
-    for _u, (_a, _t, _ids, cols) in units.items():
-        for c, ca in cols.items():
+    for u in free:
+        for c, ca in units[u][3].items():
             col_area[c] = col_area.get(c, 0.0) + ca
-    by_area = sorted(units, key=lambda u: (-units[u][0], u))
     for c in sorted(col_area, key=lambda c: (-col_area[c], c)):
         if any(c in units[u][3] for u in keep):
             continue
-        carriers = sorted((u for u in units if c in units[u][3]), key=lambda u: (rank(u), -units[u][3][c], u))
+        carriers = sorted((u for u in free if c in units[u][3]), key=lambda u: (rank(u), units[u][1], -units[u][3][c], u))
         for u in carriers:
             if used + units[u][1] <= target:
                 keep.append(u)
                 used += units[u][1]
                 break
-    plain_order = by_area if tops is None else sorted(units, key=lambda u: (-round(tops[u], 1), -units[u][0], u))
-    for plain in (True, False):
-        for u in (plain_order if plain else by_area):
-            if u not in keep and (not units[u][3]) >= plain and used + units[u][1] <= target:
-                keep.append(u)
-                used += units[u][1]
+    plain = sorted((u for u in free if not units[u][3]),
+                   key=lambda u: ((-round(tops[u], 1)) if tops else 0.0, -units[u][0], u))
+    order = getattr(kit, "order", None) or (lambda u: 0)
+    rest = sorted((u for u in free if units[u][3]), key=lambda u: (rank(u), units[u][1], order(u), -units[u][0], u))
+    for u in plain + rest:
+        if u not in keep and used + units[u][1] <= target:
+            keep.append(u)
+            used += units[u][1]
     return set(keep)
 
 
@@ -1291,8 +1306,8 @@ def lod_by_parts(obj, name, targets, shade_angle=66.0, kit=None):
     """
     LOD levels for a KIT of small closed parts (boxes of 8-12 tris: rack bars, skis, boards), where a collapse decimator can only
     destroy whole parts at random (measured on the ski rack: it kept the frame and dropped every ski). Each level keeps whole
-    units (kit.unit groups a ski's pieces; kit None = every part alone): one per color first, then by surface area (what still
-    covers pixels far away), at or under its target. No decimation: kept parts keep their exact shape and UVs.
+    units (kit.unit groups a ski's pieces; kit None = every part alone), at or under its target: the kit's forced units, one
+    per color, then by surface area (what still covers pixels far away); see _pick_units. No decimation: kept parts keep their exact shape and UVs.
     Returns the LOD objects.
     """
     sizes = _part_sizes(obj)
@@ -1301,7 +1316,7 @@ def lod_by_parts(obj, name, targets, shade_angle=66.0, kit=None):
     total = sum(t for _a, t in sizes.values())
     lods = []
     for level, target in enumerate(targets, start=1):
-        kept = _pick_units(units, target, getattr(kit, "rank", None), tops)
+        kept = _pick_units(units, target, kit, tops, level)
         kill = set()
         for u, (_a, _t, ids, _c) in units.items():
             if u not in kept:
