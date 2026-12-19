@@ -69,7 +69,7 @@ MainLoop until AllowBarrier<EndFrameBarrier>, which runs after ModificationSyste
 
 ModificationBarrier1 is open in Modification1: AllowBarrier<ModificationBarrier1> runs before the phase (SystemOrder.cs:78). It plays back
 after the phase (SystemOrder.cs:86), before Modification2B. So SubObjectSystem (SystemOrder.cs:132) takes the event in the same frame,
-as with the old EntityManager.CreateEntity. The cleanup removes the event at the end of that frame (SystemOrder.cs:50, :54). No
+as with the old EntityManager.CreateEntity. The event lives until the cleanup at the end of that frame (SystemOrder.cs:50, :54). No
 simulation step runs between the pass and the rebuild. So the roof still holds the snow that the pass wrote.
 
 ## Cost (r240)
@@ -80,7 +80,7 @@ EntityManager.CreateEntity. That is a structural change, and it waits for every 
 54.3 ms, right after a load, when 2 buildings got their rebuild.
 
 The barrier playback is a structural change too. On a frame with a rebuild event it can wait for the running jobs at the end of
-Modification1. It moves that wait out of the pass, but it does not remove it. A rebuild comes once per Snow flag change of a building.
+Modification1. The wait moves out of the pass, but it still occurs. A rebuild comes once per Snow flag change of a building.
 
 - The pass is due every 32 frames. From frame 24 on it starts on the first quiet frame: the jobs on its types are done
   (`Dependency.IsCompleted`, no wait, `PerfScaleRules.QuietPassNow`). At frame 32 it runs anyway. The longest gap stays 32 frames, so
