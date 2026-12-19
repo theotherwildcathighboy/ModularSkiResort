@@ -3,7 +3,7 @@
 # preference "Simulation speed" (cost per step = mean frame ms / N). Needs a PLAYER world with the build under test laid over the pack and
 # deploy-check clean, game closed; it starts, loads and quits the game, and restores Settings.coc, Diagnostics and the playset. About 45 min.
 # Exit 0 PASS, 1 FAIL (over -BudgetMs per step), 2 refused (game runs, not PLAYER, deploy-check, mod sets differ, Settings.coc), 3 no valid
-# measurement (not a verdict). Usage: powershell -NoProfile -ExecutionPolicy Bypass -File tools\perf-budget.ps1 [-BudgetMs 2.0] [-WhatIf]
+# measurement (not a verdict). Usage: powershell -NoProfile -ExecutionPolicy Bypass -File tools\perf-budget.ps1 [-BudgetMs 2.0] [-WhatIf|-SelfTest]
 # Recipe, checks and evidence: tools/testbridge/README.md "Perf budget gate".
 param(
     [string]$Save = 'SRM Huge City Test Case',
@@ -21,7 +21,8 @@ param(
     [string]$Camera = '{"op":"camera","wx":-4583,"wz":5498,"zoom":300,"yaw":123.8,"tilt":35}',
     [string]$Note = '',                  # free text for result.json; the build is named by deploy-check (stamp, commit)
     [string]$Out,
-    [switch]$WhatIf
+    [switch]$WhatIf,
+    [switch]$SelfTest                    # offline: the playset-restore rule and the mod-set compare on planted cases; no game, no files
 )
 # Continue, not Stop: in PowerShell 5.1 a native command's stderr line (bridge-call's retry note) turns into a terminating error under
 # Stop. Every step checks its own result instead.
@@ -63,7 +64,7 @@ if ($badOrder.Count -gt 0 -or $nIn -lt 1 -or $nOut -lt 1 -or $sittings[0] -ne 'i
 
 if ($WhatIf) {
     @(
-        "WOULD check: Cities2 not running; world.ps1 -World Status reads PLAYER; deploy-check.ps1 has no FAIL and no STALE but $($needsStart -join ' / ')"
+        "WOULD check: Cities2 not running; world.ps1 -World Status reads PLAYER, playset OK, bridge on; deploy-check.ps1 has no FAIL and no STALE but $($needsStart -join ' / ')"
         "WOULD back up $settings and set performancePreference SimulationSpeed (restored at the end)"
         "WOULD watch affinity 0x$('{0:X}' -f $Affinity) on Cities2"
         "WOULD run the sittings $($sittings -join ' > ') (in = '$PlaysetIn', out = '$PlaysetOut') on '$Save': settle $SettleSec s, $Windows x $WindowSec s at speed 3 each"
@@ -74,7 +75,6 @@ if ($WhatIf) {
     exit 0
 }
 
-New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $logFile = Join-Path $Out 'perf-budget.log'
 function Write-Log([string]$text) {
     $line = "$(Get-Date -Format 'HH:mm:ss') $text"
@@ -210,10 +210,11 @@ function Measure-Sitting([string]$tag, [bool]$modIn) {
     if (-not (Set-PinnedPreference)) { $script:refusal = 'Settings.coc has no autoSaveCount line to put the preference after'; return $null }
     $sittingStart = Get-Date
     Write-Log "$tag : start on playset '$playset'"
+    # Before the call: start-game can switch the playset and still fail (exit 4, 5, 6); the restore in finally must know.
+    $script:lastPlayset = $playset
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'start-game.ps1') -Label "perf budget $tag" -Playset $playset |
         Out-File -LiteralPath (Join-Path $Out "$tag-start.txt")
     if ($LASTEXITCODE -ne 0) { Write-Log "$tag : start-game exit $LASTEXITCODE"; return $null }
-    $script:lastPlayset = $playset
     if (-not $script:buildChecked) {
         $dc = Invoke-DeployCheck "$tag-deploy-check.txt"
         Write-Log "$tag : deploy-check exit $($dc.code): $($dc.summary)"
@@ -305,6 +306,24 @@ function Measure-Sitting([string]$tag, [bool]$modIn) {
     return , $valid
 }
 
+# The playset to put back at the end, or '': the original when the active one (world.ps1, read from the files) differs from it. When
+# the active one cannot be read, the last playset a start asked for decides.
+function Get-PlaysetToRestore([string]$original, [string]$lastStarted, [string]$activeNow) {
+    if (-not $original) { return '' }
+    if ($activeNow) {
+        if ($activeNow -ne $original) { return $original }
+        return ''
+    }
+    if ($lastStarted -and $lastStarted -ne $original) { return $original }
+    return ''
+}
+
+# The active playset as world.ps1 reads it ('' when it cannot be read).
+function Get-ActivePlayset {
+    $raw = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'world.ps1') -World Status -Json) -join ''
+    try { return "$(($raw | ConvertFrom-Json).playset)" } catch { return '' }
+}
+
 # Save files (*.cok) written after $since: the game's Saves folder and the Steam Cloud folder of the game (app 949230).
 function Get-NewSaves([datetime]$since) {
     $roots = @(Join-Path $userData 'Saves')
@@ -319,13 +338,38 @@ function Get-NewSaves([datetime]$since) {
     return , $found
 }
 
+if ($SelfTest) {
+    $fails = 0
+    function Test-Case([string]$name, [bool]$ok) { if ($ok) { Write-Output "PASS  $name" } else { Write-Output "FAIL  $name"; $script:fails++ } }
+    $base = 'MSR Base Test'; $noSki = 'SRM Test MSR Base Test no ski'
+    Test-Case 'restore: a switch to the out set that failed after it took (start-game exit 5)' ((Get-PlaysetToRestore $base $noSki $noSki) -eq $base)
+    Test-Case 'restore: the switch took although the last start asked for the in set' ((Get-PlaysetToRestore $base $base $noSki) -eq $base)
+    Test-Case 'restore: nothing when the original is active' ((Get-PlaysetToRestore $base $noSki $base) -eq '')
+    Test-Case 'restore: active unreadable, the last start was the out set' ((Get-PlaysetToRestore $base $noSki '') -eq $base)
+    Test-Case 'restore: active unreadable, the last start was the in set' ((Get-PlaysetToRestore $base $base '') -eq '')
+    Test-Case 'restore: no original recorded' ((Get-PlaysetToRestore '' $noSki $noSki) -eq '')
+    $script:refSet = [pscustomobject]@{ names = @('0Harmony', 'MoveIt', 'SkiResortMod', 'SkiTestBridge'); ui = @('MoveIt', 'SkiResortMod'); code = 4; enabled = 6 }
+    Test-Case 'mod set: in equals the reference' ((Test-ModSet $script:refSet $true) -eq '')
+    Test-Case 'mod set: out = in minus the ski mod (code -1, enabled -2)' ((Test-ModSet ([pscustomobject]@{ names = @('0Harmony', 'MoveIt', 'SkiTestBridge'); ui = @('MoveIt'); code = 3; enabled = 4 }) $false) -eq '')
+    Test-Case 'mod set: an out set that also lost MoveIt is caught' ((Test-ModSet ([pscustomobject]@{ names = @('0Harmony', 'SkiTestBridge'); ui = @(); code = 2; enabled = 2 }) $false) -ne '')
+    Test-Case 'mod set: an out set that still loads the ski mod is caught' ((Test-ModSet $script:refSet $false) -ne '')
+    Test-Case 'mod set: no Modding.log names is caught' ((Test-ModSet ([pscustomobject]@{ names = @(); ui = @(); code = 3; enabled = 4 }) $false) -ne '')
+    Write-Output "perf-budget self-test: $(if ($fails -eq 0) { 'PASS' } else { "FAIL ($fails)" })"
+    exit $(if ($fails -eq 0) { 0 } else { 1 })
+}
+
 # ---- checks before anything changes ----
+New-Item -ItemType Directory -Force -Path $Out | Out-Null
 if (Get-Process Cities2 -ErrorAction SilentlyContinue) { Write-Log 'REFUSED: Cities2 runs (this gate starts and quits the game itself)'; exit 2 }
 $world = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'world.ps1') -World Status -Json) -join ''
 Set-Content -LiteralPath (Join-Path $Out 'world-before.json') -Value $world -Encoding utf8
 try { $w = $world | ConvertFrom-Json } catch { $w = $null }
 if (-not $w -or $w.world -ne 'PLAYER') {
     Write-Log "REFUSED: world.ps1 -World Status is not PLAYER ($(if ($w) { $w.line } else { $world })). Run tools\world.ps1 -World Player -Build dev first."
+    exit 2
+}
+if (-not $w.playsetOk -or -not $w.bridge) {
+    Write-Log "REFUSED: the active playset is not the PLAYER test set with the bridge ($($w.line)): the run could not put it back through the bridge"
     exit 2
 }
 if (-not (Test-Path $settings)) { Write-Log "REFUSED: no Settings.coc at the game's user data folder"; exit 2 }
@@ -410,13 +454,18 @@ try {
     if ($exit -eq 3) { $result.verdict = 'NO MEASUREMENT'; Write-Log 'perf-budget: NO MEASUREMENT (see the lines above); not a verdict, run it again' }
 } finally {
     if (Get-Process Cities2 -ErrorAction SilentlyContinue) { Stop-Game 'cleanup' }
-    if ($originalPlayset -and $script:lastPlayset -ne $originalPlayset) {
-        Write-Log "back to playset '$originalPlayset' (active before the run; the game boots into the last active one)"
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'start-game.ps1') -Label 'perf budget restore playset' -Playset $originalPlayset |
+    $activeNow = Get-ActivePlayset
+    $restoreTo = Get-PlaysetToRestore $originalPlayset $script:lastPlayset $activeNow
+    $result.playsetAfterRun = $activeNow
+    if ($restoreTo) {
+        Write-Log "back to playset '$restoreTo' (active before the run; now '$activeNow'; the game boots into the last active one)"
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'start-game.ps1') -Label 'perf budget restore playset' -Playset $restoreTo |
             Out-File -LiteralPath (Join-Path $Out 'restore-start.txt')
-        $result.playsetRestored = ($LASTEXITCODE -eq 0)
-        if ($LASTEXITCODE -ne 0) { Write-Log "start-game -Playset '$originalPlayset' exit ${LASTEXITCODE}: pick '$originalPlayset' by hand" }
+        $restoreExit = $LASTEXITCODE
         Stop-Game 'restore'
+        $after = Get-ActivePlayset
+        $result.playsetRestored = ($after -eq $restoreTo)
+        Write-Log "playset after the restore: '$after' (start-game exit $restoreExit)$(if ($after -ne $restoreTo) { ": pick '$restoreTo' by hand" })"
     } else {
         $result.playsetRestored = $true
     }

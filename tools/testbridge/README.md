@@ -776,7 +776,8 @@ in2 - out2) is reported on its own: a large difference between the pairs shows a
 `-BudgetMs` (default 2.0; r237 +2.8, r238 +1.9, r239 +1.1). About 45 minutes.
 
 What it refuses (exit 2), before any measurement time where it can:
-- Cities2 runs, or `world.ps1 -World Status` is not PLAYER (in another world a dev copy in Mods loads with the no-ski playset too).
+- Cities2 runs, or `world.ps1 -World Status` is not PLAYER (in another world a dev copy in Mods loads with the no-ski playset too), or
+  its playset is not OK or the bridge is off (the run could not put the playset back through the bridge).
 - `deploy-check.ps1` with the game closed has a FAIL, or a STALE other than the rows that need a game start (log-stamp, log-time,
   ui-source, bridge-log). After the first start it must read ALL PASS with the same stamp and commit. The result names the build by that
   stamp and commit, not by free text (`-Note` adds a remark).
@@ -792,10 +793,12 @@ again. With no valid windows the exit is 3 (no verdict). A background job sets 0
 (before the job system sizes its workers). Sim speed sets go through `bridge-call --retry` and are read back.
 
 What it puts back: Settings.coc (byte-identical, hash checked), the Diagnostics option (its value before the first in sitting, set back at
-the end of each in sitting), and the playset that was active before the run (`world.ps1` reads it). It reports any save file (`*.cok`
+the end of each in sitting), and the playset that was active before the run: at the end it reads the active playset from `world.ps1` again and restores the
+original when they differ (a start that switched the playset and then failed is covered). It reports any save file (`*.cok`
 in the game's Saves folder or the game's Steam Cloud folder) written during the run. Evidence (every reply, the window JSON, the logs of
 every sitting, deploy-check output, result.json) goes to `docs/research/field/<date>/perf-budget-<time>/` in the main checkout.
-Release step: docs/RELEASE-CHECKLIST.md section 8, step 5.4. The method behind it: docs/research/field/2026-12-18/perf-huge-4core/BISECT.md.
+`-SelfTest` checks the restore rule and the mod-set compare on planted cases (no game, no files). Release step:
+docs/RELEASE-CHECKLIST.md section 8, step 5.4. The method behind it: docs/research/field/2026-12-18/perf-huge-4core/BISECT.md.
 
 ## Custody riders (seat and fixture)
 

@@ -41,4 +41,6 @@ The mask covers `ObstacleBandM` outside every trail wall along its whole length.
 Since r240 the job's handle goes into `Dependency`. Before, only the search trees and the terrain reader had it. So now another
 system's writer of Edge, Curve or Transform waits for the job, and every structural change waits for it too. The registration happens only after OnUpdate.
 So the update that schedules the job makes no structural change. It returns before the sign drains and the other checks.
-The next update's BeforeOnUpdate completes the job if it still runs (a main-thread wait outside the perf meter, normally none).
+The job can now cost main-thread time once per plan. The next barrier playback that has commands completes it if it still runs
+(ModificationBarrier4B right after this system, then 5 and the end barrier). The next update's BeforeOnUpdate completes it at the latest.
+That wait is the job's remaining run time, outside the perf meter. It is the price of no race. Not yet measured on the huge city.
