@@ -1,5 +1,6 @@
 // The hub Stats rebuild's warm-up steps (StatsWarmRules.Next): a cold rebuild takes the loose ends and the run-link worker on frames of
-// their own, each once, and waits a bounded time for the worker; a warm rebuild runs at once. SW-5..SW-9: a trail edit rebuilds at once.
+// their own, each once, and waits a bounded time for the worker; a warm rebuild runs at once. SW-5..SW-9: a trail edit rebuilds at once. SW-10:
+// paused with nothing moved, the heartbeat skips its rebuild.
 
 using System;
 using System.IO;
@@ -64,6 +65,13 @@ namespace ResortBatch
             check(src.Contains("StatsWarmRules.TrailEditNow(m_FrozenTrails.Version, m_SigTrails, now, m_LastRebuildTime)") &&
                   src.Contains("m_SigTrails = m_FrozenTrails.Version;"), "SW-9",
                   "SkiResortStatsSystem.OnUpdate asks TrailEditNow with TrailSystem.Version, and Rebuild stores m_SigTrails");
+
+            // SW-10: paused with nothing moved, the heartbeat does not rebuild; a move or the running game does
+            check(StatsWarmRules.HeartbeatRebuilds(false, 5, 5), "SW-10", "running: every due heartbeat rebuilds");
+            check(!StatsWarmRules.HeartbeatRebuilds(true, 5, 5), "SW-10", "paused, the world signature unchanged: no rebuild");
+            check(StatsWarmRules.HeartbeatRebuilds(true, 6, 5), "SW-10", "paused, a placement / road / rename moved the signature: rebuild");
+            check(src.Contains("StatsWarmRules.HeartbeatRebuilds(") && src.Contains("m_WorldSigAtRebuild = "), "SW-10",
+                  "SkiResortStatsSystem asks HeartbeatRebuilds and stores the signature at each rebuild");
         }
     }
 }

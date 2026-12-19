@@ -1035,7 +1035,16 @@ namespace SkiResortMod.Systems
                     if (m_PendingWhy != null && quiet && now - m_LastRebuildTime >= Tuning.MinRebuildIntervalS)
                         why = m_PendingWhy;
                     else if (now >= m_NextHeartbeat)
-                        why = WhyHeartbeat;
+                    {
+                        // Paused with nothing moved, the heartbeat skips its rebuild (it walked every park and provider of the city)
+                        if (StatsWarmRules.HeartbeatRebuilds(m_Simulation.selectedSpeed == 0f, WorldSig(), m_WorldSigAtRebuild))
+                            why = WhyHeartbeat;
+                        else
+                        {
+                            m_NextHeartbeat = now + Tuning.HeartbeatS;
+                            m_PausedHeartbeatsSkipped++;
+                        }
+                    }
                 }
                 if (why == null)
                     return;
@@ -1043,6 +1052,7 @@ namespace SkiResortMod.Systems
                     return;
 
                 m_PendingWhy = null;
+                m_WorldSigAtRebuild = WorldSig();   // before the rebuild: a move during it shows at the next heartbeat
                 Rebuild(why, requested, now);
                 m_LastRebuildTime = now;
                 m_NextHeartbeat = now + Tuning.HeartbeatS;
@@ -1050,6 +1060,22 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 HandleException(e, "OnUpdate");
+            }
+        }
+
+        // The paused heartbeat's world signature (StatsWarmRules.HeartbeatRebuilds) and the heartbeats it skipped (DUMP)
+        private ulong m_WorldSigAtRebuild;
+        private int m_PausedHeartbeatsSkipped;
+
+        /// <summary>The order versions of Building, AttractivenessProvider and CustomName: any placement, removal, Updated tag (a road
+        /// connection) or rename moves one. A read of three counters, no sync point.</summary>
+        private ulong WorldSig()
+        {
+            unchecked
+            {
+                ulong h = (uint)EntityManager.GetComponentOrderVersion<Building>();
+                h = h * 1000003UL + (uint)EntityManager.GetComponentOrderVersion<AttractivenessProvider>();
+                return h * 1000003UL + (uint)EntityManager.GetComponentOrderVersion<Game.UI.CustomName>();
             }
         }
 
@@ -4349,7 +4375,7 @@ namespace SkiResortMod.Systems
             {
                 CityStats c = City;
                 sb.Append("  stats: armed ").Append(m_Armed).Append(", disabled ").Append(m_Disabled).Append(", demand ").Append(Demand)
-                  .Append(", rebuilds ").Append(Rebuilds).Append(", last '").Append(LastRebuildWhy).Append("' ")
+                  .Append(", rebuilds ").Append(Rebuilds).Append(" (paused heartbeats skipped ").Append(m_PausedHeartbeatsSkipped).Append(")").Append(", last '").Append(LastRebuildWhy).Append("' ")
                   .Append(F(LastRebuildMs, "F2")).Append(" ms (max ").Append(F(MaxRebuildMs, "F2")).Append("), revisions ")
                   .Append(ResortsRevision).Append('/').Append(ResortLiveRevision).Append('/').Append(RunsRevision).Append('/')
                   .Append(RunLiveRevision).Append('/').Append(LiftsRevision).Append('/').Append(ProblemsRevision)

@@ -114,3 +114,11 @@ money that tourist households brought in (HouseholdInitializeSystem.cs:240-244) 
 (HouseholdMoveAwaySystem.cs:173). The game samples it `kUpdatesPerDay` = 32 times a game day (CityStatisticsSystem.cs:363).
 BudgetSystem.cs:172-174, 280 reads it the same way. -1 means unknown, no share, or Tourism Overhaul detected (the UI hides the row
 then). It is an estimate: the window of the statistic (cumulative / daily) is prefab data, not in the decompile.
+
+## Paused heartbeat (r239)
+
+The 5 s heartbeat rebuild walks every park building and every attractiveness provider of the city.
+While the game is paused, a heartbeat rebuilds only when the world signature moved (`StatsWarmRules.HeartbeatRebuilds`).
+The signature is the order versions of Building, AttractivenessProvider and CustomName.
+A placement, the Updated tag of a road connection or a rename moves one of them.
+While the game runs, every heartbeat rebuilds as before. The DUMP counts the skipped heartbeats.

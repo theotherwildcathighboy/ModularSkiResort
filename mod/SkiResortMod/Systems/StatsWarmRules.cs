@@ -58,5 +58,12 @@ namespace SkiResortMod.Systems
         /// Close, signs) at once: the heartbeat is up to 5 s away, long enough for a second click.</summary>
         public static bool TrailEditNow(int trailsVersion, int sigTrails, float now, float lastRebuild) =>
             trailsVersion != sigTrails && now - lastRebuild >= TrailEditMinIntervalS;
+
+        /// <summary>A due heartbeat rebuilds unless the game is paused and the world signature (the building and provider queries'
+        /// order versions, CustomName's: a placement, a road connection's Updated tag, a rename) has not moved since the last rebuild. Paused,
+        /// nothing the heartbeat covers (efficiency, budget, attractiveness) moves; a heartbeat would walk every park and provider of the city
+        /// for the same rows every 5 s. Unpaused, every due heartbeat rebuilds as before.</summary>
+        public static bool HeartbeatRebuilds(bool paused, ulong worldSig, ulong sigAtLastRebuild) =>
+            !paused || worldSig != sigAtLastRebuild;
     }
 }
