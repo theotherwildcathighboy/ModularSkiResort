@@ -225,9 +225,12 @@ namespace ResortBatch
                   "the forge must replace both masks (the Fence bit goes) and set merge None");
             Check(!sys.Contains("ISerializable") && !sys.Contains("SaveLayouts") && !sys.Contains("IDefaultSerializable"), "SH-9",
                   "the shed system must save nothing");
-            int stat = sys.IndexOf("RemoveComponent<Static>(prop)", StringComparison.Ordinal);
-            int live = sys.IndexOf("AddComponent<LivePath>(prop)", StringComparison.Ordinal);
-            Check(stat > 0 && live > stat, "SH-9", "the portals must be never-saved props (LivePath)");
+            // the portals come from PrefabLookup.SpawnLiveProp: the live archetype carries LivePath, the fallback path adds it
+            string lookup = File.ReadAllText("mod/SkiResortMod/Systems/PrefabLookup.cs");
+            int stat = lookup.IndexOf("em.RemoveComponent<Static>(prop)", StringComparison.Ordinal);
+            int live = lookup.IndexOf("em.AddComponent<LivePath>(prop)", StringComparison.Ordinal);
+            Check(sys.Contains("PrefabLookup.SpawnLiveProp(") && sys.Contains("PrefabLookup.LivePropArchetype(") && stat > 0 && live > stat &&
+                  lookup.Contains("Plus(added, ComponentType.ReadWrite<LivePath>())"), "SH-9", "the portals must be never-saved props (LivePath)");
             string mod = File.ReadAllText("mod/SkiResortMod/Mod.cs");
             Check(mod.Contains("updateSystem.UpdateAt<SnowShedSystem>(SystemUpdatePhase.Modification4B);"), "SH-9", "Mod.cs must register SnowShedSystem at Modification4B");
         }
