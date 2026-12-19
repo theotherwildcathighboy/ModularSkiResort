@@ -934,6 +934,21 @@ function lockHasNamespaceMember(q, lock) {
   return lock.types.has(`Game.${parts[1]}`);
 }
 
+/** A Burst job that starts (or stops) holding a type the lock already lists: the burst mark and its owners are what the layout guard
+ *  (GameLayoutTable.cs) is built from, so a stale mark leaves the new owner unguarded after a game patch. One DRIFT line per type. */
+function compareBurstMarks(lockTypes, m) {
+  const fails = [];
+  for (const [t, row] of lockTypes) {
+    if (!m.layouts.has(t)) continue;
+    const mark = m.burst.has(t) ? m.burst.get(t) : null;
+    const owners = mark ? [...(m.burstOwners.get(t) || [])].sort().join(",") : "";
+    const lockOwners = row.burst ? [...(row.owners || [])].sort().join(",") : "";
+    if (mark !== row.burst || owners !== lockOwners)
+      fails.push(`DRIFT    ${t}: Burst use ${mark ? `burst:${mark}:${owners || "-"}` : "none"} in the code, ${row.burst ? `burst:${row.burst}:${lockOwners || "-"}` : "none"} in the lock (--write in the same round as the code)`);
+  }
+  return fails;
+}
+
 // ---- self-test -----------------------------------------------------------------------------------------------------------------------------
 
 function selfTest() {
@@ -1064,7 +1079,19 @@ public struct Curve : IComponentData, ISerializable
   check("extern: changed, new and gone files each fail once", xf.length === 3 && xf.some((x) => x.includes("A.cs: its")) && xf.some((x) => x.includes("New.cs calls")) && xf.some((x) => x.includes("Gone.cs: on the lock")));
   check("extern: equal rows pass", compareExterns(xl.externs, new Map(xl.externs)).length === 0);
 
-  if (fails === 0) console.log("game-surface-check --self-test: PASS (parser, prefab scan, burst scan, the nine patch mutations, vanilla references, the 1.6.2 retro fixture, extern rows)");
+  // burst-mark drift (r243): a new owner, a new mark, a dropped mark and a changed mode each fail once; equal rows and types the code does
+  // not use pass.
+  const bl = parseLock("version 1.7.0f1\ntype G.A struct 0000000000 burst:r:SysA\ntype G.B struct 0000000000\ntype G.C struct 0000000000 burst:r:SysC\n" +
+    "type G.D struct 0000000000 burst:r:SysD\ntype G.E struct 0000000000 burst:r:SysE\ntype G.Gone struct 0000000000 burst:r:SysX\n").types;
+  const bm = (burst, owners) => ({ layouts: new Map(["G.A", "G.B", "G.C", "G.D", "G.E"].map((t) => [t, {}])), burst: new Map(burst),
+    burstOwners: new Map(Object.entries(owners).map(([t, o]) => [t, new Set(o)])) });
+  const bOk = compareBurstMarks(bl, bm([["G.A", "r"], ["G.C", "r"], ["G.D", "r"], ["G.E", "r"]], { "G.A": ["SysA"], "G.C": ["SysC"], "G.D": ["SysD"], "G.E": ["SysE"] }));
+  check("burst drift: equal marks and an unused locked type pass", bOk.length === 0);
+  const bBad = compareBurstMarks(bl, bm([["G.A", "r"], ["G.B", "r"], ["G.D", "r"], ["G.E", "w"]], { "G.A": ["SysA", "SysNew"], "G.B": ["SysB"], "G.D": ["SysD"], "G.E": ["SysE"] }));
+  check("burst drift: new owner, new mark, dropped mark, changed mode each fail", bBad.length === 4 &&
+    ["G.A:", "G.B:", "G.C:", "G.E:"].every((t) => bBad.some((f) => f.includes(t))) && !bBad.some((f) => f.includes("G.D:") || f.includes("G.Gone")));
+
+  if (fails === 0) console.log("game-surface-check --self-test: PASS (parser, prefab scan, burst scan, the nine patch mutations, vanilla references, the 1.6.2 retro fixture, extern rows, burst-mark drift)");
   return fails;
 }
 
@@ -1155,16 +1182,7 @@ function main() {
     for (const s of m.burstSystems) {
       if (!lock.burstSystems.includes(s)) fails.push("DRIFT    " + s + " has a [BurstCompile] job and no burstsystem row in the lock (--write)");
     }
-    // A Burst job that starts (or stops) holding a type the lock already lists: the burst mark and its owners are what the layout guard
-    // (GameLayoutTable.cs) is built from, so a stale mark leaves the new owner unguarded after a game patch.
-    for (const [t, row] of lock.types) {
-      if (!m.layouts.has(t)) continue;
-      const mark = m.burst.has(t) ? m.burst.get(t) : null;
-      const owners = mark ? [...(m.burstOwners.get(t) || [])].sort().join(",") : "";
-      const lockOwners = row.burst ? [...(row.owners || [])].sort().join(",") : "";
-      if (mark !== row.burst || owners !== lockOwners)
-        fails.push(`DRIFT    ${t}: Burst use ${mark ? `burst:${mark}:${owners || "-"}` : "none"} in the code, ${row.burst ? `burst:${row.burst}:${lockOwners || "-"}` : "none"} in the lock (--write in the same round as the code)`);
-    }
+    fails.push(...compareBurstMarks(lock.types, m));
     for (const a of m.anchors) {
       if (!lock.anchors.some((x) => x.ours === a.ours && x.anchor === a.anchor && x.phase === a.phase)) fails.push(`DRIFT    anchor ${a.ours} -> ${a.anchor} at ${a.phase} is not in the lock`);
     }
