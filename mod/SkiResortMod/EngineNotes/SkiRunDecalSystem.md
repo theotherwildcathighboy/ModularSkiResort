@@ -46,6 +46,7 @@ different value). Every write still happens, and the system records it for the s
 
 ## Reassert back-off (r238)
 
-The reassert check scans every loaded material (FindObjectsOfTypeAll, one name string each) while a batch material stays destroyed. A
-miss doubles the interval, up to 64 x ReassertCheckFrames; a find, or no missing target, resets it. Before, a destroyed batch that is
-never rebuilt made the check scan every 256 frames, paused or not.
+The reassert check scans every loaded material: FindObjectsOfTypeAll, plus one name string for each material.
+This scan runs while a batch material stays destroyed. Each miss doubles the interval, up to 64 x ReassertCheckFrames.
+A find resets the interval. When no target is missing, the interval is reset too.
+Before, a destroyed batch that the game never rebuilt made the check scan every 256 frames, also while paused.

@@ -98,6 +98,7 @@ the effect's `m_MaxCount`.
 
 ## Sync points (r238)
 
-Gun PrefabRef, Transform and our lease are read through read-only lookups updated in the pass. Lease writes and the EffectsUpdated tag go
-through an EndFrameBarrier command buffer, so the pass makes no structural change on the main thread. The prefab EffectData lines stay on
-EntityManager (prefab data, marked "perf-sync-ok"). Before: 66-110 ms single updates on 4 cores.
+The system reads the PrefabRef, Transform and lease of a gun through read-only lookups. It updates the lookups in each pass.
+Lease writes and EffectsUpdated tags go through an EndFrameBarrier command buffer. So the pass makes no structural change on the main thread.
+The EffectData lines of the prefab stay on EntityManager. They read prefab data and carry "perf-sync-ok".
+Before, single updates took 66-110 ms on 4 cores.

@@ -61,5 +61,5 @@ station loaded in daylight stays dark at 19:04 while its lift runs.
 
 ## Sync points (r238)
 
-The EffectsUpdated stamp goes through an EndFrameBarrier command buffer (`StampLater`), not EntityManager.AddComponent: that structural
-change completed every running job (115.9 ms single update on 4 cores).
+The EffectsUpdated stamp goes through an EndFrameBarrier command buffer (`StampLater`).
+EntityManager.AddComponent is a structural change. It completed every running job (a single update of 115.9 ms on 4 cores).

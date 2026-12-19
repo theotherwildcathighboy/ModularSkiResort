@@ -109,7 +109,8 @@ Per-load reset in OnGameLoadingComplete (Game mode only).
 
 ## Sync points (r238)
 
-The debit is `AccrualDebitBurst.DebitJob` on `Dependency` (AccrualMeter.Debit), shared with the run upkeep and bus charges; the balance in
-a charge line reads the caller's lookup without a wait. When a game patch resizes PlayerMoney or City, the layout guard turns the job off
-and the debit writes on the main thread (a fallback owner, never a switch-off). The sign index copies the ownership engine's gate list
-(`SkiRunOwnershipSystem.CopyGates`) instead of its own query and Transform reads.
+The debit is `AccrualDebitBurst.DebitJob` on `Dependency` (AccrualMeter.Debit). The run upkeep and bus charges use it too.
+The balance in a charge line reads the lookup of the caller without a wait.
+A game patch can change the size of PlayerMoney or City. Then the layout guard stops the job, and the debit writes on the main thread.
+AccrualDebitBurst is a fallback owner, so the guard never switches the charge systems off.
+The sign index copies the gate list of the ownership engine (`SkiRunOwnershipSystem.CopyGates`). It has no query and no Transform reads.

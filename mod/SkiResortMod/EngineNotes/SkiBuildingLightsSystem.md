@@ -54,10 +54,11 @@ so nothing in the simulation changes.
 
 ## Sync points (r238)
 
-The presence write runs in `WritePresenceJob` (Burst, on `Dependency`): it reads `Building.m_OptionMask` (Inactive) and writes
-CitizenPresence, the same target as before. A pass takes the last job's results only when it finished, and skips itself while it still
-runs (no wait). PrefabRef comes from a read-only lookup. Before: EntityManager reads and writes completed the vanilla presence jobs
-(41.8 ms single updates on 4 cores).
-Nothing of ours is saved: vanilla's saved m_Presence is recomputed every pass, and presence feeds only the renderer. Paused, GameSimulation
-does not run, so the value holds. Destroyed and abandoned buildings are skipped (vanilla's value is 0 there). DevRead shows the last
-finished job.
+The Burst job `WritePresenceJob` writes CitizenPresence on `Dependency`. The target is the same as before.
+The job also reads `Building.m_OptionMask` for the Inactive option.
+A pass takes the results of the last job only when that job is finished. While the job still runs, the pass does not run (no wait).
+PrefabRef comes from a read-only lookup.
+Before, EntityManager reads and writes waited for the vanilla presence jobs (single updates of 41.8 ms on 4 cores).
+Nothing of ours is saved. Vanilla recomputes the saved m_Presence every pass, and presence feeds only the renderer.
+While the game is paused, GameSimulation does not run, so the value holds.
+The system skips destroyed and abandoned buildings (vanilla's value is 0 there). DevRead shows the last finished job.

@@ -26,8 +26,11 @@ so the file needs no Game types.
 
 ## ResortTourismBonusSystem: sync points
 
-The CityModifier write is a Burst `ApplyJob` on `Dependency`. A main-thread `EntityManager.GetBuffer<CityModifier>` read-write completes
-every vanilla job that reads the city's modifiers (62-148 ms single updates on a 4-core huge city). The job is scheduled only in the frame
-`CityModifierUpdateSystem` ran (its `LastSystemVersion` moved) or when the target changed, so it still lands in the rebuild's frame, ahead
-of any later reader in the job graph. The main thread reads the job's state (`AppliedPct`) back once the job has finished, never waiting.
-A foreign mod that rewrites the buffer between two vanilla rebuilds is corrected at the next rebuild, not in the same frame.
+The CityModifier write is the Burst job `ApplyJob` on `Dependency`.
+A main-thread `EntityManager.GetBuffer<CityModifier>` read-write completes every vanilla job that reads the modifiers of the city.
+That wait was 62-148 ms for one update on a 4-core huge city.
+The system schedules the job only in a frame in which `CityModifierUpdateSystem` ran, or when the target changed.
+`LastSystemVersion` of `CityModifierUpdateSystem` shows that it ran.
+So the job writes in the same frame as the vanilla rebuild, before any later reader in the job graph.
+The main thread reads the state of the job (`AppliedPct`) only when the job is finished. It never waits.
+Another mod can write the buffer between two vanilla rebuilds. The next rebuild corrects that write, not the same frame.
