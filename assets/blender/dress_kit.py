@@ -151,23 +151,41 @@ LODS_V1 = False             # --lods v1: the LOD policy chain on the racks (cs2_
 
 
 class RackKit:
-    """cs2_asset.lod_by_parts kit of the racks: a gear item ("R1_gf2K0" = rack R1, front side, item 2, color K, piece 0) is one
-    unit with its color letter; a frame bar, leg or rail is a unit alone, no color. A LOD level keeps one item per color first."""
+    """cs2_asset.lod_by_parts kit of the racks. A gear item ("R1_gf2K0" = rack R1, front side, item 2, color K, piece 0) splits
+    into two units: its visible half and the half that faces the rack (GEAR_BACK, the hidden ski of a pair, suffix "~").
+    A frame bar, leg or rail is a unit alone, no color.
+    - The frame stays whole on every level. Only the A-frame's lattice (bars fr07-fr20, 7 per side) goes at LOD2, both sides.
+    - Then one item of each color, then the visible halves (front side first, spread along the rack), then the hidden halves."""
     GEAR = re.compile(r"^(.*_g[a-z]\d+)([A-Z])\d+$")
+    LATTICE = range(7, 21)
 
     def unit(self, name):
         m = self.GEAR.match(name)
-        return m.group(1) if m else name
+        return (m.group(1) + ("~" if name in GEAR_BACK else "")) if m else name
 
     def color(self, name):
         m = self.GEAR.match(name)
-        return m.group(2) if m else None
+        return m.group(2) if m and m.group(2) != "G" else None     # galv pole tips: gray like the frame, no color
 
     def rank(self, unit):
-        return 1 if "_gb" in unit else 0           # an A-frame's back items after the front ones
+        return 2 * ("~" in unit) + ("_gb" in unit)
+
+    def order(self, unit):
+        m = re.search(r"_g[a-z](\d+)", unit)
+        i = int(m.group(1)) if m else 0
+        return int(f"{i:04b}"[::-1], 2)          # slots 0, 8, 4, 2, 6, 1, ...: kept items spread along the rack
+
+    def force(self, unit, level):
+        if self.GEAR.match(unit + "X0") or unit.endswith("~"):
+            return None
+        m = re.match(r"^.*_fr(\d+)$", unit)
+        if m and int(m.group(1)) in self.LATTICE and level >= 2:
+            return False
+        return True
 
 
-RACK_LOD_RATIOS = (0.45, 0.31)   # LOD2 at 31 % (gate 32 %): room for one item of each color and the frame's main bars
+RACK_LOD_RATIOS = (0.45, 0.31)   # LOD2 at 31 % (gate 32 %): the A-frame without its lattice, then 5-8 visible item halves
+WALL_LOD_RATIOS = (0.50, 0.31)   # the wall racks ship LOD1 only: the frame (56 tris) and as many visible halves as fit
 MAPS = ("BaseColor", "ControlMask", "MaskMap", "Normal")
 STAGING = os.path.join(REPO, "assets", "staging", "prefabs", "props", LETTER)
 SUBOBJ_JSON = os.path.join(HERE, "subobj_bounds.json")
@@ -252,6 +270,7 @@ GEAR = {
     "B2": ("board", ("ski_blue", "trim_white"), 1.48),
     "P1": ("poles", "accent", 1.38),
 }
+GEAR_BACK = set()          # names of the gear parts that face the rack (RackKit: the hidden half of a ski pair)
 GEAR_BACK_W = 0.5           # density weight of gear faces that face the rack (back ski, board base)
 FRAME_W = 1.0               # galvanized rack bars: visible, full weight
 #: A-frame: 8 slots per side. Side +1 = front = prefab +Z. None = empty slot. Boards never sit next to a board on one
@@ -1055,6 +1074,8 @@ class GearBuilder:
                 self.lib.adopt(key, sub, _smart_uv)
                 tris += cs2_asset.tri_count(sub)
                 parts_out.append(Part(sub, mat, code, role, key=key, w=GEAR_BACK_W if back else 1.0))
+                if back:
+                    GEAR_BACK.add(f"{code}_{role}")
             _remove(o)
         self.tris[gkey] = tris
         if gkey not in self.hi_local:
@@ -3618,7 +3639,7 @@ def export(out_root, preview_dir=None, review=False, staging=True, subobj=True, 
         # for LOD1. Built with --lods v1 only; off = the shipped files byte for byte. by_parts: the kit is boxes of 8-12 tris
         # (a collapse dropped every ski and kept the frame), so a level keeps whole items, one per color first (RackKit).
         lods = cs2_asset.finish_with_lods(obj, name, build=LODS_V1, label=f"[dress_kit] {name}", by_parts=RackKit(),
-                                          ratios=RACK_LOD_RATIOS)
+                                          ratios=WALL_LOD_RATIOS if "Wall" in name else RACK_LOD_RATIOS)
         lod_tris = []
         for k, lo in enumerate(lods, start=1):
             lod_tris.append(cs2_asset.tri_count(lo))
