@@ -1,11 +1,7 @@
-// StaffBurst: the Burst read and write of the staff systems (OffSeasonStaffSystem, MountainJobsSystem), in a class of its own (a layout-
-// guard fallback owner, not a system). Through EntityManager, a read of WorkProvider, the Employee buffer, Building or the Policy buffer
-// completes every simulation job that writes that type (hiring, upkeep, efficiency: 30-140 ms on a 4-core huge city), and a write of
-// WorkProvider completes its readers too. Here one job per poll reads the rows on the system's Dependency, and the main thread takes them
-// at the system's next update (SystemBase completes the last Dependency before every update; the job finished long before). A write job
-// sets m_MaxWorkers (and the hiring grace) in place on Dependency.
-// When a game patch resizes one of these structs (GameLayoutGuardSystem.BurstOk is false), the callers read and write through EntityManager
-// (the managed path), so off-season staff and the sign jobs keep working.
+// StaffBurst: the Burst read and write of OffSeasonStaffSystem and MountainJobsSystem, in a class of its own (a layout-guard fallback
+// owner). One job per poll reads WorkProvider, Employee, Building and Policy on the system's Dependency; the main thread takes the rows at
+// the next update. A write job sets m_MaxWorkers on Dependency. When the layout guard trips, the callers use EntityManager instead.
+// Why: EngineNotes/OffSeasonStaffSystem.md, "Waits".
 
 using Colossal.Entities;
 using Game.Buildings;
