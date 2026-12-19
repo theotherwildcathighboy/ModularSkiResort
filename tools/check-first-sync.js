@@ -1,24 +1,24 @@
 // Gate FIRSTSYNC: a system takes every component type it uses in OnCreate, never for the first time in an update.
-// Unity.Entities (the game's DLL, SystemState.cs AddReaderWriter): GetComponentLookup, GetBufferLookup, GetComponentTypeHandle,
-// GetBufferTypeHandle and GetEntityQuery on a system add the type to the system's reader / writer lists. When the type is new to the
-// lists (or a read-only type becomes read-write), the call runs CompleteDependencyInternal: it completes every job of the city that
-// reads or writes ANY type the system already lists. The lists live as long as the system, so this happens once per game process, at
-// the first update that takes the type. A query made outside OnCreate counts the same: its All types enter the lists
-// (SystemState.GetEntityQueryInternal -> AddReaderWriters); an identical query made before is returned without a change. On the 1M city at 4 cores that one update cost 191-195 ms (SkiCoachSystem, first coach job)
-// and 60-133 ms (SkiHazardSystem, first track sweep job): perf-r242/R242-FIXES.md. Vanilla never pays it: its systems assign every
-// handle in OnCreateForCompiler.
-// The rule: every (type, access) that a method outside OnCreate takes through those calls is already taken in OnCreate (or in a method
-// that OnCreate calls, same class), with the same access or read-write. A query outside OnCreate whose types the gate cannot read fails. Read-write in
-// OnCreate covers a read-only take later; a read-only take in OnCreate does not cover a read-write take (the upgrade completes too).
-// Registered from queries: ComponentType.ReadOnly<T>() / ReadWrite<T>() / typeof(T) in the params form and in All = { ... }; Any and
-// None do not register (EntityQueryManager.CalculateRequiredComponentsFromQuery: All, Disabled, Present, enableable None).
-// An EntityManager.GetComponentLookup (no system receiver) registers nothing and is not checked here.
-// A line that must stay carries "// FIRSTSYNC-OK: <reason>". Options: --root=<dir>, --self-test, --list (every failure, not only the first per class),
-// --json (with --list: the failures as rows for a fix script).
+// The first take of a type in an update (Get*Lookup, Get*TypeHandle, GetEntityQuery) completes every job of the city on every type the
+// system lists (SystemState.AddReaderWriter), once per game process: 191-195 ms in SkiCoachSystem, 60-133 ms in SkiHazardSystem on the
+// 1M city at 4 cores (perf-r242/R242-FIXES.md). Vanilla systems assign every handle in OnCreateForCompiler and never pay it.
+// Rule: OnCreate, or a same-class method it calls, takes each type with the same access or read-write. "// FIRSTSYNC-OK: <reason>" on
+// the line keeps a take. Options: --root=<dir>, --self-test, --list (every failure, not only the first per class), --json (with --list).
+// Engine details and the known limits: the block below the requires.
 "use strict";
 const fs = require("fs");
 const path = require("path");
 const { strip, walk, graphOf, matchClose } = require("./check-ui-phase-deletes.js");
+
+// Engine (the game's Unity.Entities.dll, ilspycmd): AddReaderWriter runs CompleteDependencyInternal when CalculateReaderWriterDependency.Add
+// returns true: the type is new to the lists, or a read-only type is now taken read-write. CompleteDependencyInternal completes the writers
+// of every read type and the readers and writers of every written type. The lists live as long as the system. A query made outside
+// OnCreate counts the same (GetEntityQueryInternal -> AddReaderWriters); an identical query made before is returned without a change.
+// Query types that register: ComponentType.ReadOnly<T>() / ReadWrite<T>() / typeof(T) in the params form and in All = { ... }. Any and None
+// count as not taken (EntityQueryManager.CalculateRequiredComponentsFromQuery: All, Disabled, Present, enableable None).
+// Read-write in OnCreate covers a read-only take later. A read-only take in OnCreate does not cover a read-write take (the upgrade completes).
+// Not checked: EntityManager.GetComponentLookup (no system receiver, it registers nothing), a take through another class or a SystemState
+// parameter. A query from a desc variable outside OnCreate fails (the gate cannot read its types).
 
 const TAKE = /(?<![.\w])(?:(?:this|base)\s*\.\s*)?(GetComponentLookup|GetBufferLookup|GetComponentTypeHandle|GetBufferTypeHandle)\s*<\s*([\w.]+)\s*>\s*\(([^()]*)\)/g;
 const QUERY = /(?<![.\w])(?:(?:this|base)\s*\.\s*)?GetEntityQuery\s*\(/g;
