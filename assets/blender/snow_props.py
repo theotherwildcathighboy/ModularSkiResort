@@ -154,17 +154,100 @@ LOD_POLICY_DELETE = {
     "lance":   (("FootNut", "Pin", "HoseClamp", "ValveStem", "ValveHandle", "Coupling", "Marker", "WeldCollar"),
                 ("FootNut", "Pin", "HoseClamp", "ValveStem", "ValveHandle", "Coupling", "Marker", "WeldCollar",
                  "Hose", "SensorBox", "Stub", "Cheek", "Rest", "NucHead", "CompIntake", "CompEnd", "ColFoot", "Skid")),
-    "hydrant": (("HoseClamp", "Hinge", "Handle", "Outlet", "HoseLead", "PipeFoot", "Coil1"),
-                ("HoseClamp", "Hinge", "Handle", "Outlet", "HoseLead", "PipeFoot", "Coil1", "NumberPlate")),
+    "hydrant": (("HoseClamp", "Hinge", "Handle", "Outlet", "HoseLead0", "PipeFoot"),
+                ("HoseClamp", "Hinge", "Handle", "Outlet", "HoseLead", "PipeFoot", "Coil1", "Wheel")),
 }
-# keep_whole: parts never decimated, so they keep their silhouette (the lance pole its radius and shade; the hydrant box, lid and
-# riser their edges). The hydrant's LOD1 only deletes parts (one hose coil stays whole); its LOD2 decimates the coil to a low
-# ring and the hand wheel to a low disc. The hose coil is the darkest shape on the prop. The hydrant's ratios sit above the
-# build default to afford the whole box.
+# keep_whole: parts never decimated, so they keep their silhouette (the lance pole its radius and shade).
 LOD_POLICY_OPTS = {
     "lance":   dict(keep_whole=("Lance",)),
-    "hydrant": dict(keep_whole=("Body", "Lid", "Pipe"), ratios=(0.50, 0.31)),
 }
+# The hydrant decimates nothing (hydrant_lods): every level deletes parts and thins the hose coils. A coil (11 segments x 3
+# sides) keeps 6 of its 11 cross-sections and loses its underside (it lies on the snow), so it stays a clean ring. LOD1 keeps
+# both coils and the hose's two lower segments, so the coils still hang on the hose; LOD2 keeps the lower coil and the dark
+# number plate on the riser. The box, lid and riser are whole on every level.
+HYDRANT_RING = {1: ("Coil0", "Coil1"), 2: ("Coil0",)}
+RING_SEGMENTS = 6
+
+
+def _thin_ring(lod, table, part):
+    """Coil `part` of `lod` to RING_SEGMENTS cross-sections (each other one welded onto the kept one before it) without its
+    downward faces."""
+    ids = {i for i, n in enumerate(table, start=1) if n == part}
+    bm = bmesh.new()
+    bm.from_mesh(lod.data)
+    layer = bm.faces.layers.int.get("part")
+    faces = [f for f in bm.faces if f[layer] in ids]
+    verts = {v for f in faces for v in f.verts}
+    c = sum((v.co for v in verts), mathutils.Vector()) / len(verts)
+    loops = {}
+    for v in verts:
+        a = math.atan2(v.co.y - c.y, v.co.x - c.x)
+        k = min(loops, key=lambda q: abs(math.remainder(q - a, 2.0 * math.pi)), default=None)
+        if k is None or abs(math.remainder(k - a, 2.0 * math.pi)) > 0.1:
+            loops[a] = [v]
+        else:
+            loops[k].append(v)
+    order = sorted(loops)
+    n = len(order)
+    keep = {int(round(j * n / RING_SEGMENTS)) % n for j in range(RING_SEGMENTS)}
+    def rz(v):
+        return ((v.co.x - c.x) ** 2 + (v.co.y - c.y) ** 2) ** 0.5, v.co.z
+
+    weld = {}
+    for i, a in enumerate(order):
+        if i in keep:
+            continue
+        j = i
+        while j not in keep:
+            j = (j - 1) % n
+        for v in loops[a]:
+            r, z = rz(v)
+            weld[v] = min(loops[order[j]], key=lambda u: abs(rz(u)[0] - r) + abs(rz(u)[1] - z))
+    bmesh.ops.weld_verts(bm, targetmap=weld)
+    bm.normal_update()
+    down = [f for f in bm.faces if f[layer] in ids and f.normal.z < -0.5]
+    bmesh.ops.delete(bm, geom=down, context="FACES")
+    bm.to_mesh(lod.data)
+    bm.free()
+    lod.data.update()
+    return n
+
+
+def hydrant_lods(obj, name):
+    """The hydrant's policy chain without decimation: LOD_POLICY_DELETE prefixes, then the HYDRANT_RING coils thinned."""
+    import json
+    table = json.loads(obj.data[cs2_asset.PART_TABLE_PROP])
+    t0 = tri_count(obj)
+    lods = []
+    for level, prefixes in enumerate(LOD_POLICY_DELETE["hydrant"], start=1):
+        lod = obj.copy()
+        lod.data = obj.data.copy()
+        lod.name = lod.data.name = f"{name}_LOD{level}"
+        bpy.context.collection.objects.link(lod)
+        ids = {i for i, n in enumerate(table, start=1) if n.startswith(prefixes)}
+        cs2_asset._keep_tagged_ids(lod, ids, keep=False)
+        for part in HYDRANT_RING[level]:
+            _thin_ring(lod, table, part)
+        bm = bmesh.new()
+        bm.from_mesh(lod.data)
+        loose = [v for v in bm.verts if not v.link_faces]
+        bmesh.ops.delete(bm, geom=loose, context="VERTS")
+        bm.to_mesh(lod.data)
+        bm.free()
+        bpy.ops.object.select_all(action="DESELECT")
+        lod.select_set(True)
+        bpy.context.view_layer.objects.active = lod
+        if lod.data.has_custom_normals:
+            bpy.ops.mesh.customdata_custom_splitnormals_clear()
+        cs2_asset.shade_by_angle(lod, 66.0, weighted=False)
+        lods.append(lod)
+    tris = [t0] + [tri_count(lo) for lo in lods]
+    bad = cs2_asset.lod_chain_gate(tris)
+    if bad:
+        raise RuntimeError(f"[hydrant] {name}: LOD chain breaks the policy gate: {'; '.join(bad)}")
+    print(f"[lod-policy] [hydrant] {name}: LOD0 {t0} tris -> " + " / ".join(f"LOD{k} {t}" for k, t in enumerate(tris) if k)
+          + f" ({', '.join(f'{100.0 * t / t0:.0f} %' for t in tris[1:])}), no decimation")
+    return lods
 
 
 def make_lods(key, obj, name):
@@ -176,6 +259,8 @@ def make_lods(key, obj, name):
     """
     ratios = LOD_CHAIN.get(key, ())
     if not ratios:
+        if key == "hydrant" and LODS_V1:
+            return hydrant_lods(obj, name)
         if key in LOD_POLICY_DELETE:
             return cs2_asset.finish_with_lods(obj, name, build=LODS_V1, delete_prefixes=LOD_POLICY_DELETE[key],
                                               label=f"[{key}] {name}", **LOD_POLICY_OPTS.get(key, {}))
