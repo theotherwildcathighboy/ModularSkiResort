@@ -11,6 +11,9 @@
 //   --inject <file>        evaluates the file (tools/testbridge/helpers.js) unless window.__st already exists (--force: always); prints {"ok":true,"injected":bool}.
 //   --timeout <s>          how long to wait for a promise (default 60).
 //   --host, --port         default localhost:9444 (GAMEFACE_HOST / GAMEFACE_PORT).
+//   --retry <n>            when the debug port does not answer, try to connect again up to n more times, 5 s apart (default 0). Safe for
+//                          any op: nothing reached the game yet. A busy frame on a huge city can hold the port past the 5 s fetch timeout
+//                          (perf-r239 GAMECHECK: a missed speed switch, twice); runners pass --retry for the calls a measurement needs.
 // Exit: 0 ok, 1 the call failed or timed out, 2 the game's debug port does not answer (the reply then carries gameExit: the newest
 // Steam exit line of the game, see game-exit.mjs; it describes the LAST process, so it is only the cause when that process is the one you used).
 import fs from 'node:fs';
@@ -22,6 +25,7 @@ const b64 = (s) => (s == null ? null : Buffer.from(s, 'base64').toString('utf8')
 const host = opt('host', process.env.GAMEFACE_HOST || 'localhost');
 const port = opt('port', process.env.GAMEFACE_PORT || '9444');
 const timeoutMs = 1000 * Number(opt('timeout', '60'));
+const retries = Math.max(0, Number(opt('retry', '0')) || 0);
 
 function out(obj, code) {
   process.stdout.write((typeof obj === 'string' ? obj : JSON.stringify(obj)) + '\n');
@@ -30,13 +34,22 @@ function out(obj, code) {
 
 async function connect() {
   let list;
-  try {
-    const res = await fetch(`http://${host}:${port}/json/list`, { signal: AbortSignal.timeout(5000) });
-    list = await res.json();
-  } catch (e) {
-    // R15: say how the game process ended when it is gone (Steam's exit code; a native fault 0xC0000005 is shouted).
-    const gx = lastExit();
-    out({ ok: false, error: `game debug port ${host}:${port} does not answer: ${e.message}`, gameExit: exitLine(gx), gameExitKind: gx ? gx.kind : null }, 2);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(`http://${host}:${port}/json/list`, { signal: AbortSignal.timeout(5000) });
+      list = await res.json();
+      break;
+    } catch (e) {
+      if (attempt < retries) {
+        process.stderr.write(`bridge-call: debug port ${host}:${port} does not answer (${e.message}); retry ${attempt + 1} of ${retries} in 5 s\n`);
+        await new Promise((r) => setTimeout(r, 5000));
+        continue;
+      }
+      // R15: say how the game process ended when it is gone (Steam's exit code; a native fault 0xC0000005 is shouted).
+      const gx = lastExit();
+      out({ ok: false, error: `game debug port ${host}:${port} does not answer: ${e.message}` + (retries ? ` (after ${retries} retries)` : ''),
+        gameExit: exitLine(gx), gameExitKind: gx ? gx.kind : null }, 2);
+    }
   }
   // Build the socket URL ourselves: Gameface returns webSocketDebuggerUrl relative to the request path (the gameface MCP, src/cdp.ts).
   const page = (Array.isArray(list) ? list : []).find((t) => t && t.type === 'page' && t.id != null);

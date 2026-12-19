@@ -714,6 +714,9 @@ The op `loadcheck` and its runner `tools/loadcheck.ps1` turn the machine-checkab
 into one command (DECISIONS 658). The runner reaches the bridge through `bridge-call.mjs`, a small CDP client on the same port and call
 as the gameface MCP's `game_eval` (`node bridge-call.mjs --op <base64 json>`, `--js <base64 expression>`, `--inject helpers.js`; base64
 because PowerShell 5.1 strips the quotes of a JSON argument to a native command). Any script can use it.
+`--retry <n>` connects again up to n times, 5 s apart, when the debug port does not answer (a busy frame on a huge city can hold it past
+the 5 s timeout; perf-r239 lost two speed switches that way). Nothing reached the game before a retry, so it is safe for any op. A
+measurement runner passes it for the calls it needs and reads the state back (tools/perf-budget.ps1 sets the sim speed that way).
 
 1. `begin` notes the byte length of Player.log, SceneFlow.log, Modding.log and SkiResortMod.Mod.log, and the game error serial.
 2. The load goes through `__dload` (helpers.js), the pause menu by DOM events (no focus needed). Then `wait-ready.ps1 -Load -Since <time of the load>`.
