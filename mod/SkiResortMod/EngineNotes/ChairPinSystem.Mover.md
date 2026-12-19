@@ -24,9 +24,9 @@ cost that grows with the city. Engine citations are `File.cs:line` against the G
        rebuild. It also writes it once when the swing stops (the toggle went off during the hold, `LoopHold.Swayed`).
      - A running loop gets its camera distance (box), its stride (`LiftMoverMath.StrideFor`) and the pace decision
        (`LiftMoverMath.Decide`: write this pass? tag bounds?).
-  3. The code adds the bounds tags of this pass in one batched `EntityManager.AddComponent<Updated>`. The tags are the loops that reached
-     their refresh travel, plus the entry tags of held loops. This is a structural change, so it runs before the job is scheduled.
-     A structural change completes every running job.
+  3. The code adds the bounds tags of this pass in one batched `AddComponent<Updated>` command on a ModificationBarrier4B buffer (r244).
+     The tags are the loops that reached their refresh travel, plus the entry tags of held loops. The barrier plays back at the end of
+     this Modification4B, after the job is scheduled; its playback completes the job and every other running job.
   4. `MoveChairsJob` is scheduled (IJobParallelFor, batch 64, Burst) over all rostered chairs. A chair of a loop that is not written this
      pass returns at once. `SumResultsJob` (IJob, Burst) folds the per-chair results into four ints.
 - Worker threads: `MoveChairsJob` does these steps per chair:
@@ -52,7 +52,8 @@ cost that grows with the city. Engine citations are `File.cs:line` against the G
   Our job is done by the time PreCulling / Rendering read the Transforms.
 - The job reads our own native arrays. Only the main thread writes them, after `MoverCompleteJob`, never while the job can run.
   The dev tab and the dump read the managed loop cache, never these arrays.
-- The code refreshes the lookups (`Update(this)`) right before the schedule, after the structural change of this pass.
+- The code refreshes the lookups (`Update(this)`) right before the schedule. Since r244 the pass makes no structural change of its own:
+  the tags and the enrollments are ModificationBarrier4B commands.
 - Held loops that do not swing, Temp-chair previews, the static flow and the roster of `BuildLoopCache` stay managed (rare events).
   A held loop that swings is a job loop (step 2).
 
@@ -227,9 +228,15 @@ in this section refer to the 1.6.2f1 decompile.
 
 ## Bounds tags share their pass (r239)
 
-A bounds tag pass is one `EntityManager.AddComponent<Updated>` in Modification4B. This is a structural change. It completes every job
-that still runs. This includes the simulation jobs of the last LateUpdate (up to 50 ms on a huge 4-core city, perf-r238).
-We do not move the tags past Modification. SubObjectSystem (M2B) and AlignSystem (M4) must see the Updated chairs in the same frame.
+A bounds tag pass is one `AddComponent<Updated>` in Modification4B. Until r244 it was a direct EntityManager call: a structural change
+that completed every job still running, including the simulation jobs of the last LateUpdate (up to 50 ms on a huge 4-core city,
+perf-r238; the 24-31 ms ChairPin spikes of perf-r243). Since r244 it is a ModificationBarrier4B command. The barrier plays back at the
+end of the same Modification4B, so the readers are the same (Modification5 UpdateCollect / SearchSystem, PreCulling) and the tags are
+stripped at Cleanup the same frame. The 4B systems between ChairPin and the barrier do not read chairs (SecondaryObjectSystem and
+SecondaryLaneSystem need SubObject / SubLane; TramShuttle, PlacedSign and TowerNumberTile keep their own prefabs). The playback still
+waits for the jobs in flight then: the wait moves out of ChairPin's update (and its perf meter) into the barrier, shortened by whatever
+finished meanwhile. Measure frame time, not only the ChairPin row.
+We do not move the tags past Modification. SubObjectSystem (M2B) and AlignSystem (M4) must not see the Updated chairs in the next frame.
 Also, an EndFrameBarrier buffer across Cleanup can add a component to a destroyed chair.
 Instead, the loops share the tag passes. When one loop tags in a pass, other loops can ride along (`LiftMoverMath.Piggyback`, step 2c
 of `RunMovePass`). A loop rides along when the pass wrote it and it has traveled half of its own refresh distance
