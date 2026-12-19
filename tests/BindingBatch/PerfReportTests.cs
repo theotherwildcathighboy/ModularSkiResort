@@ -50,6 +50,14 @@ namespace BindingBatch
             check(w.WorstMonthKey == 2027 * 12 + 1 && w.WorstMinute == 480 && Math.Abs(w.WorstFrameMs - 33.0) < 1e-9,
                 "perf window", "the worst frame keeps its game time");
 
+            // r238: a frame over 250 ms counts as a hitch; a paused one is counted apart, and a paused worst frame says so
+            var hitch = new SkiPerfWindow(2);
+            hitch.AddFrame(0.1, 300.0, 1);
+            hitch.AddFrame(0.1, 600.0, 0);
+            hitch.AddFrame(0.1, 250.0, 0);
+            check(hitch.Hitches == 2 && hitch.HitchesPaused == 1 && hitch.WorstPaused, "perf window", "hitches over 250 ms, paused apart, worst paused");
+            check(hitch.Format(60.0, default, null).Contains("game time (paused); frames over 250 ms: 2 (1 paused)"), "perf window", "paused hitch words");
+
             // a p99 never above the max (one frame of 0.123 ms: bucket edge 0.13, max 0.123)
             var one = new SkiPerfWindow(2);
             one.AddFrame(0.123, 16.0, 1);
@@ -76,7 +84,7 @@ namespace BindingBatch
             var counts = new PerfCounts
             {
                 Entities = 4850000, Signs = 1, Runs = 11, Trails = 9, Lifts = 3, Chairs = 200, Riders = 73,
-                BurstOn = true, Gen0 = 3, Gen1 = 1, Gen2 = 0,
+                BurstOn = true, Gen0 = 3, Gen1 = 1, Gen2 = 0, HeapStartMb = 3007.74, HeapEndMb = 3012.31,
             };
             string line = w.Format(300.0, counts, null);
             check(line.StartsWith("Perf [self-report] 300 s, 100 frames", StringComparison.Ordinal), "perf line", "head: " + line);
@@ -91,7 +99,11 @@ namespace BindingBatch
             check(line.Contains("Speed: paused 1 %, 1x 98 %, 2x 1 %, 3x 0 %"), "perf line", "speed shares");
             check(line.Contains("Entities 4,850,000; ours: 1 sign(s), 11 run(s), 9 trail(s), 3 lift(s), 200 chair(s), 73 rider(s)"),
                 "perf line", "counts");
-            check(line.Contains("Garbage collections: gen0 3, gen1 1, gen2 0. Burst on."), "perf line", "GC and Burst");
+            check(line.Contains("Garbage collections: gen0 3, gen1 1, gen2 0 (managed heap 3007.7 -> 3012.3 MB). Burst on."), "perf line", "GC, heap and Burst");
+            check(line.Contains("game time; frames over 250 ms: 0 (0 paused)"), "perf line", "hitch count: " + line);
+            var noHeap = counts;
+            noHeap.HeapStartMb = 0.0;
+            check(w.Format(300.0, noHeap, null).Contains("gen2 0. Burst on."), "perf line", "an unknown heap is left out");
             check(line.IndexOf('\n') < 0 && line.IndexOf('—') < 0, "perf line", "one line, no em dash");
 
             string partial = w.Format(75.4, counts, "the city was left");

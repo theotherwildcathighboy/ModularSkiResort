@@ -33,6 +33,9 @@ namespace SkiResortMod.Systems
         public int Signs, Runs, Trails, Lifts, Chairs, Riders;
         public bool BurstOn;
         public int Gen0, Gen1, Gen2;   // garbage collections in the window, per generation (a gen2 collection counts in gen0 and gen1 too)
+        /// <summary>GC.GetTotalMemory(false) at the window's start and at the write, MB (0 = unknown, then left out of the line). r238: with the
+        /// collection counts it shows a player's GC rate and how large the stop-the-world mark is.</summary>
+        public double HeapStartMb, HeapEndMb;
     }
 
     public static class SkiPerfMeter
@@ -93,6 +96,12 @@ namespace SkiResortMod.Systems
         public double ModMaxMs { get; private set; }
         public double FrameSumMs { get; private set; }
         public double WorstFrameMs { get; private set; }
+        /// <summary>The worst frame came while paused (r238: a player's freeze while paused shows as such).</summary>
+        public bool WorstPaused { get; private set; }
+        /// <summary>Frames over HitchMs in the window, and how many of them were paused.</summary>
+        public int Hitches { get; private set; }
+        public int HitchesPaused { get; private set; }
+        public const double HitchMs = 250.0;
         public int WorstMonthKey { get; private set; } = -1;
         public int WorstMinute { get; private set; } = -1;
 
@@ -130,6 +139,8 @@ namespace SkiResortMod.Systems
             Array.Clear(m_SpeedFrames, 0, m_SpeedFrames.Length);
             Frames = 0;
             ModSumMs = ModMaxMs = FrameSumMs = WorstFrameMs = 0.0;
+            WorstPaused = false;
+            Hitches = HitchesPaused = 0;
             WorstMonthKey = WorstMinute = -1;
         }
 
@@ -167,9 +178,16 @@ namespace SkiResortMod.Systems
             m_Hist[BucketOf(modMs)]++;
             FrameSumMs += frameMs;
             m_SpeedFrames[speedBucket < 0 ? 0 : speedBucket > 3 ? 3 : speedBucket]++;
+            if (frameMs > HitchMs)
+            {
+                Hitches++;
+                if (speedBucket <= 0)
+                    HitchesPaused++;
+            }
             if (frameMs <= WorstFrameMs)
                 return false;
             WorstFrameMs = frameMs;
+            WorstPaused = speedBucket <= 0;
             return true;
         }
 
@@ -252,13 +270,16 @@ namespace SkiResortMod.Systems
             AppendTopPasses(sb, inv);
 
             sb.Append(". Worst frame (the whole game) ").Append(WorstFrameMs.ToString("F1", inv)).Append(" ms at ")
-              .Append(GameTimeText(WorstMonthKey, WorstMinute)).Append(" game time");
+              .Append(GameTimeText(WorstMonthKey, WorstMinute)).Append(" game time").Append(WorstPaused ? " (paused)" : "")
+              .Append("; frames over ").Append(HitchMs.ToString("F0", inv)).Append(" ms: ").Append(Hitches).Append(" (").Append(HitchesPaused).Append(" paused)");
             sb.Append(". Speed: paused ").Append(Percent(m_SpeedFrames[0], inv)).Append(", 1x ").Append(Percent(m_SpeedFrames[1], inv))
               .Append(", 2x ").Append(Percent(m_SpeedFrames[2], inv)).Append(", 3x ").Append(Percent(m_SpeedFrames[3], inv));
             sb.Append(". Entities ").Append(c.Entities.ToString("N0", inv)).Append("; ours: ")
               .Append(c.Signs).Append(" sign(s), ").Append(c.Runs).Append(" run(s), ").Append(c.Trails).Append(" trail(s), ")
               .Append(c.Lifts).Append(" lift(s), ").Append(c.Chairs).Append(" chair(s), ").Append(c.Riders).Append(" rider(s)");
             sb.Append(". Garbage collections: gen0 ").Append(c.Gen0).Append(", gen1 ").Append(c.Gen1).Append(", gen2 ").Append(c.Gen2);
+            if (c.HeapStartMb > 0.0 && c.HeapEndMb > 0.0)
+                sb.Append(" (managed heap ").Append(c.HeapStartMb.ToString("F1", inv)).Append(" -> ").Append(c.HeapEndMb.ToString("F1", inv)).Append(" MB)");
             sb.Append(". Burst ").Append(c.BurstOn ? "on" : "OFF (managed jobs)").Append('.');
             return sb.ToString();
         }

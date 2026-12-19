@@ -27,6 +27,7 @@ namespace SkiResortMod.Systems
         private bool m_InGame, m_WindowOpen;
         private long m_LoadedAt, m_WindowStart;
         private int m_Gc0, m_Gc1, m_Gc2;
+        private double m_HeapStartMb;
         private ErrorLatch m_Error;
         private bool m_Disabled;
 
@@ -111,6 +112,7 @@ namespace SkiResortMod.Systems
             m_Gc0 = GC.CollectionCount(0);
             m_Gc1 = GC.CollectionCount(1);
             m_Gc2 = GC.CollectionCount(2);
+            m_HeapStartMb = GC.GetTotalMemory(false) / (1024.0 * 1024.0);   // no collection forced: a read of the GC's counter
         }
 
         private void WritePartial(string why)
@@ -146,6 +148,8 @@ namespace SkiResortMod.Systems
                 Gen0 = GC.CollectionCount(0) - m_Gc0,
                 Gen1 = GC.CollectionCount(1) - m_Gc1,
                 Gen2 = GC.CollectionCount(2) - m_Gc2,
+                HeapStartMb = m_HeapStartMb,
+                HeapEndMb = GC.GetTotalMemory(false) / (1024.0 * 1024.0),
             };
         }
 
