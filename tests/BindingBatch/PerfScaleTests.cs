@@ -44,8 +44,60 @@ namespace BindingBatch
                   PerfScaleRules.CensusAuditDue(32), "perf census audit", "every 16th watchdog build walks the city again (finds a lift made without Created)");
 
             uint lastSim = 7;
-            check(!PerfScaleRules.SimAdvanced(7, ref lastSim) && PerfScaleRules.SimAdvanced(8, ref lastSim) && lastSim == 8 &&
-                  !PerfScaleRules.SimAdvanced(8, ref lastSim), "perf paused", "a watchdog counts a frame only when the sim frame moved (paused frames do not count)");
+            check(PerfScaleRules.SimFramesAdvanced(7, ref lastSim) == 0 && PerfScaleRules.SimFramesAdvanced(8, ref lastSim) == 1 && lastSim == 8 &&
+                  PerfScaleRules.SimFramesAdvanced(8, ref lastSim) == 0 && PerfScaleRules.SimFramesAdvanced(11, ref lastSim) == 3,
+                  "perf paused", "a watchdog clock counts sim frames (paused: 0, three steps in one frame: 3)");
+            lastSim = 1000;
+            check(PerfScaleRules.SimFramesAdvanced(10, ref lastSim) == 0 && lastSim == 10 &&
+                  PerfScaleRules.SimFramesAdvanced(5_000_000, ref lastSim) == PerfScaleRules.MaxSimFramesPerCall,
+                  "perf paused", "a load (a step back or a jump) does not fire a watchdog at once");
+
+            // a watchdog keeps its real-time pace at any frame rate: 4096 sim frames at 1x is 4096 / 60 s, at 60, 144 or 240 fps
+            foreach (int fps in new[] { 30, 60, 144, 240 })
+            {
+                uint sim = 0, last = 0;
+                long clock = 0;
+                double timer = 0;
+                int frames = 0;
+                while (clock < 4096 && frames < 1_000_000)
+                {
+                    frames++;
+                    timer += 60.0 / fps;                   // SimulationSystem: floor(m_Timer * 60) steps, the rest carried over
+                    int steps = (int)Math.Floor(timer);
+                    timer -= steps;
+                    sim += (uint)steps;
+                    clock += PerfScaleRules.SimFramesAdvanced(sim, ref last);
+                }
+                double seconds = frames / (double)fps;
+                check(Math.Abs(seconds - 4096 / 60.0) < 0.5, "perf paused",
+                      $"the 4096 watchdog fires after {seconds:F1} s at {fps} fps (expected {4096 / 60.0:F1} s)");
+            }
+
+            // the outing snapshot cadence cannot phase-lock: at 240 fps (1 step per 4 frames) it runs once per 32 sim frames
+            {
+                uint sim = 0, lastRun = unchecked(0u - 32u);
+                int snaps = 0, frames = 0, longestGap = 0, sinceRun = 0;
+                for (frames = 0; frames < 240 * 60; frames++)
+                {
+                    if (frames % 4 == 0)
+                        sim++;
+                    sinceRun++;
+                    if (PerfScaleRules.SimDue(sim, ref lastRun, 32))
+                    {
+                        snaps++;
+                        longestGap = Math.Max(longestGap, sinceRun);
+                        sinceRun = 0;
+                    }
+                }
+                // 60 s at 1x = 3600 sim frames = 112.5 periods; the first run is the load's
+                check(snaps >= 112 && snaps <= 114 && longestGap <= 32 * 4, "perf snapshot",
+                      $"240 fps: {snaps} snapshots in 60 s (expected about 113), longest gap {longestGap} frames (expected 128 at most)");
+                uint paused = 500, lastPaused = 500 - 32;
+                check(PerfScaleRules.SimDue(paused, ref lastPaused, 32) && !PerfScaleRules.SimDue(paused, ref lastPaused, 32) &&
+                      !PerfScaleRules.SimDue(paused, ref lastPaused, 32), "perf snapshot", "paused, a snapshot runs at most once");
+                uint back = 100, lastBack = 9000;
+                check(PerfScaleRules.SimDue(back, ref lastBack, 32) && lastBack == 100, "perf snapshot", "a load to an earlier frame runs at once");
+            }
 
             // the crash guard is never switched off: its Burst jobs sit in fallback classes, not in a system the layout guard disables
             string root = HubTriggerTests.FindRoot();

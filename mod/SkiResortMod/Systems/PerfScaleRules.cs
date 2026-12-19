@@ -58,15 +58,31 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------ Watchdogs and polls while paused
 
-        /// <summary>A render-frame watchdog or poll counts only frames in which the simulation advanced (the sim frame moved since the
-        /// system's last update). Paused, nothing of the city changes but our own tool edits, which the event probes catch, so a paused
-        /// watchdog repeats work for nothing. Its clock also stops, so the backlog does not fire on the first frame after an unpause.
-        /// <paramref name=lastSimFrame/> is the system's own record; it is updated here.</summary>
-        public static bool SimAdvanced(uint simFrame, ref uint lastSimFrame)
+        /// <summary>The most sim frames one call counts. Vanilla steps at most 8 per main loop frame (SimulationSystem.cs:255-256,
+        /// 1.7.0f1). The cap stops a load, which moves the frame index by any amount, from firing a watchdog at once.</summary>
+        public const uint MaxSimFramesPerCall = 64;
+
+        /// <summary>A watchdog or poll clock counts sim frames, not main loop frames: the frame index delta since the system's last
+        /// call. Paused, it is 0, so a paused watchdog does no work and piles up no backlog for the first frame after an unpause. At a
+        /// high frame rate the clock keeps its real-time pace (1x: 60 sim frames per second at any fps). A step back (a load) counts 0,
+        /// and one call counts at most <see cref="MaxSimFramesPerCall"/>. <paramref name="lastSimFrame"/> is the system's own record.
+        /// It is updated here.</summary>
+        public static uint SimFramesAdvanced(uint simFrame, ref uint lastSimFrame)
         {
-            bool advanced = simFrame != lastSimFrame;
+            uint delta = simFrame > lastSimFrame ? simFrame - lastSimFrame : 0u;
             lastSimFrame = simFrame;
-            return advanced;
+            return delta < MaxSimFramesPerCall ? delta : MaxSimFramesPerCall;
+        }
+
+        /// <summary>True when at least <paramref name="period"/> sim frames passed since the last run
+        /// (<paramref name="lastRunSimFrame"/>, set here on a true). A step back (a load) runs at once. A cadence on the sim frame
+        /// cannot phase-lock with the frame rate, as a test "frame % N and the sim stepped this frame" can.</summary>
+        public static bool SimDue(uint simFrame, ref uint lastRunSimFrame, uint period)
+        {
+            if (simFrame >= lastRunSimFrame && simFrame - lastRunSimFrame < period)
+                return false;
+            lastRunSimFrame = simFrame;
+            return true;
         }
 
         // ------------------------------------------------------------ SkiRiderSystem: the custody seat scan

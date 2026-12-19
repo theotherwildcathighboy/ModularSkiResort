@@ -31,7 +31,7 @@ namespace SkiResortMod.Systems
     {
         /// <summary>Coalesced (Updated-only) triggers build at most once per this many frames, plus a trailing build.</summary>
         internal const int CoalesceFrames = 10;
-        /// <summary>A watchdog build runs when this many frames IN WHICH THE SIM ADVANCED passed since the last build while any lift exists (paused frames do not count).</summary>
+        /// <summary>A watchdog build runs when this many SIM frames passed since the last build while any lift exists (about 68 s at 1x, none while paused).</summary>
         internal const int WatchdogFrames = 4096;
         /// <summary>Frames after the park events are created when the re-seat is checked.</summary>
         internal const int ParkCheckFrames = 2;
@@ -100,7 +100,7 @@ namespace SkiResortMod.Systems
 
         private long m_Frame;
         private long m_LastBuildFrame;
-        private long m_RunFramesSinceBuild;   // frames with a sim step since the last build (the watchdog's clock)
+        private long m_RunFramesSinceBuild;   // sim frames since the last build (the watchdog's clock)
         private uint m_LastSimFrame;
         private bool m_InitialBuild;
         private bool m_CoalescePending;
@@ -1003,9 +1003,8 @@ namespace SkiResortMod.Systems
                     return;
                 m_Frame++;
                 SettlePowerPrefetch();
-                bool simAdvanced = PerfScaleRules.SimAdvanced(m_Simulation.frameIndex, ref m_LastSimFrame);
-                if (simAdvanced)
-                    m_RunFramesSinceBuild++;   // the watchdog's clock: frames in which the sim advanced (no paused watchdog builds)
+                // The watchdog's clock counts sim frames: no paused watchdog builds, and the same real-time pace at any frame rate
+                m_RunFramesSinceBuild += PerfScaleRules.SimFramesAdvanced(m_Simulation.frameIndex, ref m_LastSimFrame);
                 // No lift line of the catalog resolved this load. The line names SkiCatalog.Lifts[*].LinePrefab
                 if (m_PrefabCatalog.LiftLinePrefabSet.Count == 0)
                 {

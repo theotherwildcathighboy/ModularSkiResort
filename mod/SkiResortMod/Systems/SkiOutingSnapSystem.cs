@@ -1,6 +1,6 @@
 // (L4, sightseeing tourists ski): the vanilla outing meetings as SkiRiderSystem's outing scan reads them, taken in a Burst job on the
 // system's Dependency so the main thread never waits for MeetingSystem's jobs (a main-thread read of CoordinatedMeeting would complete
-// them). Every SnapEvery frames (main loop frames) one job reads every CoordinatedMeeting (vanilla MeetingSystem's own query, calendar
+// them). Every SnapEvery sim frames one job reads every CoordinatedMeeting (vanilla MeetingSystem's own query, calendar
 // events excluded) into the BACK buffers: citizen -> its meeting's row, and the rows of the attendees of meetings on their way (Waiting /
 // Traveling with a target). A later frame harvests the job once it is complete (IsCompleted: no wait) and swaps the buffers, so the readers
 // (SkiRiderSystem.Outings.cs) only ever touch the FRONT buffers, which no job writes. A snapshot is at most about two SnapEvery periods
@@ -64,7 +64,7 @@ namespace SkiResortMod.Systems
 
     public sealed partial class SkiOutingSnapSystem : GameSystemBase
     {
-        private const int SnapEvery = 32;   // main loop frames between snapshots (the outing scan runs every 64)
+        private const uint SnapEvery = 32;   // sim frames between snapshots (the outing scan runs every 64 main loop frames)
 
         private EntityQuery m_Meetings;
         private NativeParallelHashMap<Entity, OutingMeetingRow> m_FrontByCitizen, m_BackByCitizen;
@@ -76,7 +76,6 @@ namespace SkiResortMod.Systems
         private readonly List<bool> m_ProbeMerged = new List<bool>(8);
         private JobHandle m_Handle;
         private bool m_InFlight, m_InGame;
-        private int m_Frame;
         private long m_Snaps;
 
         /// <summary>A snapshot was harvested since the load.</summary>
@@ -86,7 +85,7 @@ namespace SkiResortMod.Systems
         internal long Serial => m_Snaps;
 
         private Game.Simulation.SimulationSystem m_SnapSim;
-        private uint m_SnapSimFrame;
+        private uint m_SnapSimFrame;   // the sim frame of the last snapshot (PerfScaleRules.SimDue)
 
         protected override void OnCreate()
         {
@@ -131,6 +130,7 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             Forget();
             m_InGame = mode == GameMode.Game;
+            m_SnapSimFrame = unchecked(m_SnapSim.frameIndex - SnapEvery);   // the load's first snapshot runs on the first frame
         }
 
         private void Forget()
@@ -144,7 +144,6 @@ namespace SkiResortMod.Systems
             m_BackHeading.Clear();
             m_FrontProbe.Clear();
             m_BackProbe.Clear();
-            m_Frame = 0;
             m_Snaps = 0;   // the "first meeting snapshot of this load" line prints once per load (before, once per game run)
         }
 
@@ -161,7 +160,6 @@ namespace SkiResortMod.Systems
         {
             if (!m_InGame)
                 return;
-            m_Frame++;
             if (m_InFlight)
             {
                 if (!m_Handle.IsCompleted)
@@ -176,8 +174,9 @@ namespace SkiResortMod.Systems
                     Mod.Log.Info($"Riders [outings]: first meeting snapshot of this load ({m_FrontByCitizen.Count()} attendees, {m_FrontHeading.Length} on " +
                                  "their way), read in a job on the system's dependency");
             }
-            // Paused, the city's meetings do not change: no snapshot job over every meeting chunk (PerfScaleRules.SimAdvanced).
-            if (!PerfScaleRules.SimAdvanced(m_SnapSim.frameIndex, ref m_SnapSimFrame) || m_Frame % SnapEvery != 0)
+            // The cadence is on the sim frame, so it cannot phase-lock with a high frame rate. Paused, the city's meetings do not change:
+            // no snapshot job over every meeting chunk.
+            if (!PerfScaleRules.SimDue(m_SnapSim.frameIndex, ref m_SnapSimFrame, SnapEvery))
                 return;
             FillProbe();
             NativeList<ArchetypeChunk> chunks = m_Meetings.ToArchetypeChunkListAsync(Allocator.TempJob, out JobHandle chunksHandle);
@@ -226,7 +225,7 @@ namespace SkiResortMod.Systems
         internal NativeList<OutingProbeRow> Probe => m_FrontProbe;
 
         /// <summary>The back probe rows from the lodges SkiResortAttractivenessSystem writes now (no job holds the back lists here: a
-        /// snapshot is scheduled only when none is in flight). A copy of a handful of entries every SnapEvery frames.</summary>
+        /// snapshot is scheduled only when none is in flight). A copy of a handful of entries every SnapEvery sim frames.</summary>
         private void FillProbe()
         {
             m_BackProbe.Clear();

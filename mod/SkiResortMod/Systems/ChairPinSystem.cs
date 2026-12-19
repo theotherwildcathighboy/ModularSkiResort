@@ -292,16 +292,16 @@ namespace SkiResortMod.Systems
         private double m_DiagHoldPollMs;
         private string m_HoldLastChange = "-";
 
-        // The watchdog counts only frames in which the simulation advanced. Paused, it neither rebuilds nor piles up a rebuild for the
-        // first frame after the unpause (PerfScaleRules.SimAdvanced). Edits made while paused still mark the cache dirty through the probes.
+        // The watchdog counts sim frames (PerfScaleRules.SimFramesAdvanced): about 68 s at 1x at any frame rate. Paused, it neither
+        // rebuilds nor piles up a rebuild for the first frame after the unpause. Edits made while paused still mark the cache dirty
+        // through the probes.
         private Game.Simulation.SimulationSystem m_WatchdogSim;
         private uint m_WatchdogSimFrame;
 
         private bool WatchdogDue()
         {
-            if (!PerfScaleRules.SimAdvanced(m_WatchdogSim.frameIndex, ref m_WatchdogSimFrame))
-                return false;
-            return --m_WatchdogCountdown <= 0;
+            m_WatchdogCountdown -= (int)PerfScaleRules.SimFramesAdvanced(m_WatchdogSim.frameIndex, ref m_WatchdogSimFrame);
+            return m_WatchdogCountdown <= 0;
         }
 
         protected override void OnCreate()
