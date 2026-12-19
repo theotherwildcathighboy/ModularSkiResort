@@ -10,10 +10,7 @@
 //   --js <b64 expression>  evaluates the expression (a value or a promise); prints {"ok":true,"value":...} or {"ok":false,"error":...}.
 //   --inject <file>        evaluates the file (tools/testbridge/helpers.js) unless window.__st already exists (--force: always); prints {"ok":true,"injected":bool}.
 //   --timeout <s>          how long to wait for a promise (default 60).
-//   --host, --port         default localhost:9444 (GAMEFACE_HOST / GAMEFACE_PORT).
-//   --retry <n>            when the debug port does not answer, try to connect again up to n more times, 5 s apart (default 0). Safe for
-//                          any op: nothing reached the game yet. A busy frame on a huge city can hold the port past the 5 s fetch timeout
-//                          (perf-r239 GAMECHECK: a missed speed switch, twice); runners pass --retry for the calls a measurement needs.
+//   --host, --port         default localhost:9444 (GAMEFACE_HOST / GAMEFACE_PORT). --retry <n>: connect again n times, 5 s apart.
 // Exit: 0 ok, 1 the call failed or timed out, 2 the game's debug port does not answer (the reply then carries gameExit: the newest
 // Steam exit line of the game, see game-exit.mjs; it describes the LAST process, so it is only the cause when that process is the one you used).
 import fs from 'node:fs';

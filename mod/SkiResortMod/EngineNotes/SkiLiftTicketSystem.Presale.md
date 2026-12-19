@@ -54,13 +54,13 @@ The system schedules a sale only with no ticket job in flight (right after step 
 One job per ski area per season, O(resident households) in Burst over a chunk list. The system times the main-thread schedule and apply,
 and writes them once in the `Passes [season sale]` line. Unverified in game.
 
-r240: every hourly run walks every resident household of the city (the buy-hour hash first, then the pool test for the households whose
-hour has come and that have no standing). So the cost scales with the city, and the first run after an install late in the window rates
-most of them. The sale is now an IJobChunk with ScheduleParallel (one total per chunk, the rows through a NativeQueue), then one small
-IJob that sums the totals in chunk order and lists the rows by household index. Each household is decided by its own index and hashes,
-so the split changes no decision. With Options > Diagnostics, the first run of a load completes the vanilla jobs it reads and then the
-sale at once, both timed (`Passes [sale] job` line). Without it nothing waits: SystemBase completes the job at the next update (16 frames
-later) in BeforeOnUpdate, outside the perf meter.
+r240: every hourly run walks every resident household of the city. It tests the buy-hour hash first. Then it rates the households whose
+hour has come and that have no standing. So the cost scales with the city, and the first run after an install late in the window rates
+most of them. The sale is now an IJobChunk with ScheduleParallel: one total per chunk, the rows through a NativeQueue. Then one small
+IJob sums the totals in chunk order and lists the rows by household index. Each household is decided by its own index and hashes,
+so the split changes no decision. With Options > Diagnostics, the first run of a load completes the vanilla jobs it reads. Then it
+completes the sale at once. Both are timed (`Passes [sale] job` line). Without the option nothing waits. SystemBase completes the job
+at the next update (16 frames later) in BeforeOnUpdate, outside the perf meter.
 
 Logs: `Passes [season sale]` once per area per season (also says when an area had no target lodge), ARMED clause (PassArmedText), DUMP.
 Known limits:

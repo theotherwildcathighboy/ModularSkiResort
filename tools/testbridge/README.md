@@ -715,7 +715,7 @@ into one command (DECISIONS 658). The runner reaches the bridge through `bridge-
 as the gameface MCP's `game_eval` (`node bridge-call.mjs --op <base64 json>`, `--js <base64 expression>`, `--inject helpers.js`; base64
 because PowerShell 5.1 strips the quotes of a JSON argument to a native command). Any script can use it.
 `--retry <n>` connects again up to n times, 5 s apart, when the debug port does not answer (a busy frame on a huge city can hold it past
-the 5 s timeout; perf-r239 lost two speed switches that way). Nothing reached the game before a retry, so it is safe for any op. A
+the 5 s timeout; two speed switches of a measurement were lost that way). Nothing reached the game before a retry, so it is safe for any op. A
 measurement runner passes it for the calls it needs and reads the state back (tools/perf-budget.ps1 sets the sim speed that way).
 
 1. `begin` notes the byte length of Player.log, SceneFlow.log, Modding.log and SkiResortMod.Mod.log, and the game error serial.
@@ -774,7 +774,10 @@ Performance preference set to "Simulation speed" so the steps per frame are pinn
 mod in minus mod out. It FAILs (exit 1) over `-BudgetMs` (default 2.0; r237 +2.8, r238 +1.9, r239 +1.1). It needs a PLAYER world with the
 build under test laid over the pack (it refuses otherwise, exit 2) and the game closed; it starts, loads and quits the game itself, sets
 and restores Settings.coc, and puts the playset back to "MSR Base Test" at the end. A window that did not run its length at speed 3, at
-0x55 and at the pinned N is taken again; with no valid windows the exit is 3 (no verdict). About 25 minutes. Evidence (every reply, the
+0x55 and at the pinned N is taken again; with no valid windows the exit is 3 (no verdict). Mod in and out are proven twice: the
+bridge reply to the Diagnostics setting ("SkiResortMod.Mod is not loaded" on the out side) and whether SkiResortMod.Mod.log was written
+in that sitting. A background job sets 0x55 on every Cities2 process within 250 ms of its start (before the job system sizes its
+workers); the affinity is read back before and after every window. Sim speed sets go through `bridge-call --retry` and are read back. About 25 minutes. Evidence (every reply, the
 window JSON, the logs of both sittings, result.json) goes to `docs/research/field/<date>/perf-budget-<time>/` in the main checkout.
 Release step: docs/RELEASE-CHECKLIST.md section 8, step 5. The method behind it: docs/research/field/2026-12-18/perf-huge-4core/BISECT.md.
 

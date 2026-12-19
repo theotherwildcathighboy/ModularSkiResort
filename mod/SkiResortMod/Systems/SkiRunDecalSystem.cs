@@ -959,7 +959,7 @@ namespace SkiResortMod.Systems
             DropCpuCopy(m_SummerNormalTex);
 
             // Files on disk vs textures in memory: the run targets share one texture per (file, color space, winter fade), so 8 files are
-            // fewer textures (r239: 4 groomed targets on 2 shared textures).
+            // fewer textures (4 groomed targets share 2 textures).
             var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { SnowBaseColorFile, SnowNormalFile, SummerBaseColorFile, SummerNormalFile };
             foreach (Target target in m_Targets)
             {

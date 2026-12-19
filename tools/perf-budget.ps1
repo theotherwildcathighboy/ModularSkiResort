@@ -1,47 +1,15 @@
-<#
-.SYNOPSIS
-  Perf budget gate (release step, RELEASE-CHECKLIST section 8): the mod's cost per simulation step on the 1M-citizen test city, mod in
-  against mod truly out, same sitting, with the step count pinned. FAIL when the cost per step is over the budget.
-
-.DESCRIPTION
-  Why this number: under the game's default Performance preference ("Balanced") the frame is N steps times the cost of one step, and
-  the governor's N moves between sessions (3.0 to 4.3 at speed 3 on the same save), so frame ms cannot show a few ms of mod cost. With
-  the preference "Simulation speed" N is pinned (6.00 at speed 3), and the cost per step is mean frame ms / N
-  (docs/research/field/2026-12-18/perf-huge-4core/BISECT.md, reading 7; perf-r239/GAMECHECK.md section 2: r237 +2.8, r238 +1.9,
-  r239 +1.1 ms per step). Affinity 0x55 (4 cores, no SMT siblings) stands in for a lesser CPU.
-
-  Recipe (the r239 game check, scripted):
-  1. Refuses while Cities2 runs, and unless `world.ps1 -World Status` reads PLAYER (the pack + the build under test laid over it). In
-     any other world a dev copy in Mods would load with the "no ski" playset too, and "mod out" would not be out.
-  2. Backs up Settings.coc and sets "performancePreference": "SimulationSpeed" (General Settings). The backup is restored at the end,
-     whatever happens, and its hash is checked.
-  3. A background watcher sets affinity 0x55 on every Cities2 process within 250 ms of its start (before the job system sizes its
-     workers), and the affinity is read back before and after every window.
-  4. Mod in: start-game.ps1 -Playset "MSR Base Test", load the save, popups cleared, autosave off, Options > Diagnostics off (the
-     reply proves the mod is loaded), the resort camera, speed 3 (retried and read back), settle, windows of the bridge `perf` op.
-  5. Quit, then mod out: the same with the playset "SRM Test MSR Base Test no ski" (the reply "SkiResortMod.Mod is not loaded"
-     proves the mod is out). Then one more start on -PlaysetIn and a quit: the game boots into the last active playset, and the test
-     set must stay "MSR Base Test".
-  6. A window counts when it ran its length at speed 3 the whole time and N is within -NTolerance of -ExpectN. Else it is taken
-     again (up to -Retakes times).
-  7. Cost per step = mean over the in windows of meanMs / N minus the same for the out windows. PASS when it is at or below -BudgetMs.
-
-  It takes about 25 minutes (two game starts, two loads of the 1M save, 2 x (settle + windows)). It writes nothing to the save
-  (autosave off, no save op). Every reply, the window JSON, the logs of both sittings and result.json go to -Out.
-
-  Exit 0 = PASS. 1 = FAIL: over the budget. 2 = refused (Cities2 runs, not a PLAYER world, Settings.coc not editable). 3 = no valid
-  measurement (a start, a load, the mod-in or mod-out proof, or the windows failed): not a verdict, look at the log and run it again.
-
-.EXAMPLE
-  powershell -NoProfile -ExecutionPolicy Bypass -File tools\perf-budget.ps1 -Label "r241/integration abc1234"
-.EXAMPLE
-  powershell -NoProfile -ExecutionPolicy Bypass -File tools\perf-budget.ps1 -BudgetMs 2.0 -Windows 3 -WhatIf
-#>
+# perf-budget.ps1: the release perf gate (RELEASE-CHECKLIST section 8). The mod's cost per simulation step on the 1M-citizen test city:
+# mod in, then mod truly out (another playset) in the same sitting, affinity 0x55, steps per frame pinned by the Performance preference
+# "Simulation speed" (cost per step = mean frame ms / N). Needs a PLAYER world with the build under test laid over the pack, game closed;
+# it starts, loads and quits the game, and restores Settings.coc and the playset. About 25 minutes; nothing is saved.
+# Exit 0 PASS, 1 FAIL (over -BudgetMs per step), 2 refused (game runs, not PLAYER, Settings.coc), 3 no valid measurement (not a verdict).
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File tools\perf-budget.ps1 -Label "<branch> <sha>"  [-BudgetMs 2.0] [-WhatIf]
+# Recipe, checks and evidence: tools/testbridge/README.md "Perf budget gate".
 param(
     [string]$Save = 'SRM Huge City Test Case',
     [string]$PlaysetIn = 'MSR Base Test',
     [string]$PlaysetOut = 'SRM Test MSR Base Test no ski',
-    [double]$BudgetMs = 2.0,             # proposed budget per step (r239 measured +1.1)
+    [double]$BudgetMs = 2.0,             # ms per step
     [int64]$Affinity = 0x55,
     [int]$SettleSec = 120,
     [int]$WindowSec = 120,
@@ -113,7 +81,7 @@ function Invoke-BridgeJs([string]$expr, [int]$timeoutS = 90) {
 }
 function Save-Reply([string]$file, $reply) { $reply | ConvertTo-Json -Depth 6 -Compress | Add-Content -LiteralPath (Join-Path $Out $file) }
 
-# Sets the sim speed and reads it back: r239 lost two speed switches to a port that did not answer.
+# Sets the sim speed and reads it back (a switch can be lost to a port that did not answer).
 function Set-Speed([double]$speed, [string]$side) {
     for ($t = 1; $t -le 6; $t++) {
         Save-Reply "$side-speed.json" (Invoke-Bridge "{`"op`":`"sim`",`"speed`":$speed}")

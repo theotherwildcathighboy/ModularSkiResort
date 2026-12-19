@@ -23,8 +23,7 @@
 //    SurfaceLayerData, before any culling. SurfaceLayerData is vanilla's own serialized component: no SaveLayouts entry, no new data.
 //    A save written with this build loads the same; a save loaded without the mod drops the runs with their prefabs anyway.
 // The vanilla area tool still shows its Above / Below toggle for our runs; the layer is forced to Above either way.
-// Log discipline: "RunLayer [priority]" once per load (or a WARN when the batch still did not take the value after VerifyTries updates: a
-// batch the game is still building reads wrong for a few frames, as at the main menu), "RunLayer [migrate]" once per
+// Log discipline: "RunLayer [priority]" once per load (a WARN when it reads wrong VerifyTries times), "RunLayer [migrate]" once per
 // load, "RunLayer [set]" first SetLogMax per load plus the per-load count in Describe(). An exception disables the system until the next
 // load with one "!!!" line.
 // Mod.cs: UpdateBefore<SkiRunLayerSystem, AreaBatchSystem>(PreCulling); UpdateAfter<SkiRunLayerMigrationSystem,
@@ -256,7 +255,7 @@ namespace SkiResortMod.Systems
                 sb.Append(sb.Length > 0 ? ", " : "").Append($"{SkiRunLayerRules.Order[i].Name} {priority}" +
                                                             (separate ? "" : " (NO Above batch)"));
             }
-            // A wrong read right after the write is often a batch the game is still building (the main menu, r239 G0: NaturalA "NO Above
+            // A wrong read right after the write is often a batch the game is still building (at the main menu NaturalA read "NO Above
             // batch", right 0.5 s later). Check again for VerifyTries updates; WARN only when it stays wrong.
             if (bad && ++m_VerifyTries < VerifyTries)
                 return;

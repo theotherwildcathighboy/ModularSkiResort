@@ -520,7 +520,7 @@ namespace SkiResortMod.Systems
 
                 // 4. Schedule (the CostCensuses-th census with lodges after the load or a midday re-arm writes the [cost] line; with
                 // Options > Diagnostics it is completed synchronously and timed: a main-thread wait for the vanilla jobs, 36-40 ms on a
-                // huge 4-core city in r239).
+                // huge 4-core city).
                 bool costDue = !m_CostLogged && m_CostCensuses == Tuning.CostCensuses - 1;
                 bool timed = costDue && SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn;
                 Schedule(timed, t0);

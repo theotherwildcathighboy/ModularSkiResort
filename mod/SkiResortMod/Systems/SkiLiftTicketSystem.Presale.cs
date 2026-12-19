@@ -10,11 +10,6 @@
 // Ordering: the main thread applies the standings as components from the next tick's step 1, PerfScaleRules.SaleRowsPerTick rows per tick (the arrival drain waits until the last slice). So a tick that starts a sale does not
 // drain arrivals. They stay in the counter's pending list, and nothing is lost or repeated. The reason: a ticket job in the same window
 // could not see the standings and would sell the same household a pass again. The system schedules a sale only with no ticket job in flight.
-// Perf (r240): the sale is one IJobChunk over the household chunks, ScheduleParallel (per-chunk totals, the rows through a queue), then
-// one small IJob that sums the totals in chunk order and lists the rows by household index (a fixed order: a run is reproducible). The
-// serial IJob walked every resident household of the city on one worker. It sat in the chain of every writer of the types it reads
-// (Resources, Household, PropertyRenter, Transform) and, when it outlasted the 16 frames to the next update, BeforeOnUpdate waited for
-// it out of sight of the perf meter (R239-FIXES H8). With Options > Diagnostics the first run of a load is completed at once and timed.
 // Engine notes: EngineNotes/SkiLiftTicketSystem.Presale.md
 
 using System;
@@ -291,7 +286,7 @@ namespace SkiResortMod.Systems
                 PassFactor = demand,   // pass demand with value left (SkiPassPlanRules.Demand)
                 WindowPos = m_SaleWindowPos,
             };
-            // Options > Diagnostics, the first run of a load: the vanilla jobs it reads first, then the sale at once, each timed (H8: does a
+            // Options > Diagnostics, the first run of a load: the vanilla jobs it reads first, then the sale at once, each timed (does a
             // run outlast the 16 frames to the next update, where SystemBase completes it out of sight?). Never without the option.
             bool timeJob = !m_SaleJobTimed && SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn;
             JobHandle deps = Dependency;

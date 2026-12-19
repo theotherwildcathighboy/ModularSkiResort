@@ -1446,7 +1446,7 @@ namespace SkiResortMod.Systems
                     ClearIdle();
                 }
                 MaybeRearmCost(); // daily at midday (this pass is then left out)
-                // The [cost] pass: its synchronous measurement (a main-thread wait for the vanilla jobs, 36.6 ms on a huge 4-core city, r239)
+                // The [cost] pass: its synchronous measurement (a main-thread wait for the vanilla jobs, 36.6 ms on a huge 4-core city)
                 // only with Options > Diagnostics; without it the line is written on the due pass with no synchronous figure.
                 bool costDue = work && CostTimedDue();
                 bool timed = costDue && SkiResortSettings.DiagnosticsOn;

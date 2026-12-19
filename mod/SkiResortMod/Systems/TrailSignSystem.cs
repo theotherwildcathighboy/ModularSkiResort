@@ -10,8 +10,6 @@
 //     re-plans every trail on a worker thread and re-stands only the trails whose spots moved (TrailSignRules.Key per trail).
 //     TrailSignSystem.Plan.cs holds the settle rule, the worker and the obstacles (buildings, props, trees).
 //   * Work is spread: at most MaxCreatesPerFrame signs stood and MaxDeletesPerFrame removed per frame.
-//   * Structural changes (r240): a sign is one CreateEntity with its sign archetype (made once per load), a frame's removals one batched
-//     AddComponent<Deleted>. The lodge doors of the input hash (every 30 frames) are read through read-only lookups, not EntityManager.
 //   * Terrain: a sign stands on the terrain height at its spot. Every HeightCheckS of real time the standing signs are compared with the
 //     terrain; a trail with a sign off by more than HeightDriftM is stood again.
 //   * Prefabs (TrailSignRules.AllPrefabs) are resolved once per load by name (PIPELINE PREFABID: the name-only PrefabID, else the name

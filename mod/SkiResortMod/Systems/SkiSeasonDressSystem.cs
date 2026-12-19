@@ -3,14 +3,7 @@
 // and never re-creates what it would not place. Out of season the weather decides again (WetnessSystem moves the roof snow).
 // Patio furniture stays out all year on purpose: guests eat lunch on the decks in winter; an empty deck looks dead.
 // Never delete or hide a snow-gated prop: the game re-creates a deleted one, and SubObjectHiddenSystem strips Hidden from it.
-// Phase (load-bearing): Modification1, before SubObjectSystem (Modification2B): the held snow is in place before the game's sub-object pass.
-// A rebuild event goes through the EndFrameBarrier (WetnessSystem's own idiom, WetnessSystem.cs:91-95, 1.7.0f1), so SubObjectSystem takes it
-// the next frame, with the snow still held (one frame holds at most one WetnessSystem tick).
-// Perf (r240): a Modification phase runs every frame, while the last simulation step's jobs may still run. The pass reads and writes Surface,
-// PrefabRef and SubObject through EntityManager, which waits for every job on those types, and a structural change waits for every job.
-// So the pass starts early on the first quiet frame (PerfScaleRules.QuietPassNow: Dependency.IsCompleted, no wait), runs anyway when due,
-// and makes no structural change (the event is an EndFrameBarrier command). Self-report r239: 54.3 ms in one update.
-// Game mode only. Nothing is saved; an Editor or menu load takes the prefab patches back. A "!!!" catch turns it off until the next load.
+// Phase (load-bearing): Modification1, before SubObjectSystem (Modification2B). Events via EndFrameBarrier; engine notes "Cost". Game mode only. Nothing is saved; an Editor or menu load takes the prefab patches back. A "!!!" catch turns it off until the next load.
 // Engine notes: EngineNotes/SkiSeasonDressSystem.md
 
 using System;

@@ -2,10 +2,8 @@
 // without Static (a prop we place and keep up ourselves: groomers, skier gear, trail signs) must carry LivePath, the component the saver
 // skips (SerializerSystem.cs:200-211, 1.7.0f1). Without it the object is written into the save, and a load stands a second copy beside
 // the one the system rebuilds: every load would add a set of signs.
-// Rule: a code line `RemoveComponent<Static>(x)` must be followed within LookAheadLines code lines by `AddComponent<LivePath>(x)` for
-// the same x. An object vanilla must save (a carrier that holds a citizen) carries the marker "SAVED-OK: <reason>" on that line.
-// Second form (r240): an archetype made without Static (`SwapTypes(..., ComponentType.ReadWrite<Static>(), new[] { ... })`, the gear and
-// trail sign idiom) must name `<LivePath>()` in its add list, on the same code line or within the next 2.
+// Rule: `RemoveComponent<Static>(x)` needs `AddComponent<LivePath>(x)` within LookAheadLines code lines; `SwapTypes(... <Static>() ...)`
+// needs `<LivePath>()` within SwapLookAhead lines. An object vanilla must save carries the marker "SAVED-OK: <reason>" on that line.
 // Usage: node tools/check-never-saved.js [--self-test]
 "use strict";
 const fs = require("fs");

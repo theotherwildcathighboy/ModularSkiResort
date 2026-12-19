@@ -155,9 +155,9 @@ These are estimates. The [cost] line measures.
   parking facility.
 
 The line is written on the CostCensuses-th census with lodges after each load. Only with Options > Diagnostics (r240) that census
-completes synchronously; without it the line has the main-thread figures and the last applied census's counts, and says "synchronous
-census not timed" (the synchronous census waited 36-40 ms for the vanilla jobs on a huge 4-core city, r239). With Diagnostics, in this
-order:
+completes synchronously. Without the option the line has the main-thread figures and the last applied census's counts. It then says
+"synchronous census not timed". The reason: on a huge 4-core city the synchronous census waited 36-40 ms for the vanilla jobs (r239).
+With Diagnostics, in this order:
 
 1. Its dependencies first (the vanilla writers of the types of the lookups, the one main-thread sync of a measurement).
 2. Schedule + complete (the own time of the job, "job". A Stopwatch cannot run inside a Burst job).

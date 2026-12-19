@@ -331,7 +331,7 @@ namespace SkiResortMod.Systems
         }
 
         // The lodge reads (the RO lookup idiom: our static buildings, never moved by a job). This runs every input check (30 frames) through
-        // LodgeRevision; EntityManager's read of Transform waited for every move job of the city (r240).
+        // LodgeRevision; EntityManager's read of Transform waited for every move job of the city.
         private ComponentLookup<Transform> m_LodgeTransformRO;
         private ComponentLookup<PrefabRef> m_LodgePrefabRO;
         private ComponentLookup<ObjectGeometryData> m_LodgeGeometryRO;
