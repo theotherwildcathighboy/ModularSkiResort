@@ -912,6 +912,19 @@ if ($LASTEXITCODE -ne 0 -or -not $bpSelfOk) {
     $rows.Add("OK    BARRIERPHASE $(($bpOut | Select-Object -Last 1)) | $(($bpSelf | Select-Object -Last 1))")
 }
 
+# ---- 12c0b. FIRSTSYNC: a system takes every component type in OnCreate, never for the first time in an update -----
+# The first take of a type in an update completes every job of every type the system uses (SystemState.AddReaderWriter): 191 ms once per game.
+$fsSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-first-sync.js") --self-test)
+$fsSelfOk = ($LASTEXITCODE -eq 0)
+$fsOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-first-sync.js"))
+if ($LASTEXITCODE -ne 0 -or -not $fsSelfOk) {
+    $fsFails = @(($fsOut + $fsSelf) | Where-Object { "$_" -match 'FAIL|first taken' })
+    if ($fsFails.Count -eq 0) { $fsFails = @("non-zero exit: $($fsOut + $fsSelf -join ' ')") }
+    foreach ($l in $fsFails) { $rows.Add("FAIL  FIRSTSYNC $l"); $failures++ }
+} else {
+    $rows.Add("OK    FIRSTSYNC $(($fsOut | Select-Object -Last 1)) | $(($fsSelf | Select-Object -Last 1))")
+}
+
 # ---- 12c1. CUSTODY: no creature delete outside the custody core / heal (1.1 L1, PIPELINE "custody") -----
 $cuOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-custody.js"))
 $cuCode = $LASTEXITCODE

@@ -529,7 +529,7 @@ function selfTest() {
 
 // ---------------------------------------------------------------------------------------------------------------- main
 
-module.exports = { strip, analyze, walk };   // check-barrier-phase.js reuses the lexer and the reach
+module.exports = { strip, analyze, walk, graphOf, matchClose };   // check-barrier-phase.js and check-first-sync.js reuse the lexer, model and reach
 
 if (require.main !== module) {
   // required as a library: no run
