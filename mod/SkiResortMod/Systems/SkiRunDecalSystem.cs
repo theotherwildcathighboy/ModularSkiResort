@@ -181,6 +181,9 @@ namespace SkiResortMod.Systems
 
         // Session-cached
         private bool m_PrefabsResolved;
+        // One instance per distinct decal texture (file, color space, winter alpha scale): the four groomed targets share one pair
+        // (EngineNotes/SkiRunDecalSystem.md, "Shared textures").
+        private readonly Dictionary<string, Texture2D> m_SharedTex = new Dictionary<string, Texture2D>();
         private Texture2D m_SnowBaseColorTex;
         private Texture2D m_SnowNormalTex;
         private Texture2D m_SummerBaseColorTex;
@@ -897,7 +900,7 @@ namespace SkiResortMod.Systems
             return props;
         }
 
-        // Textures: PNG files -> readable Texture2Ds, session-cached. Loader settings: Repeat wrap (the
+        // Textures: PNG files -> Texture2Ds, session-cached (readable only until their asset registration). Loader settings: Repeat wrap (the
         // decal UV tiles world-XZ via colossal_UVScale, and Clamp would smear the last texel row), trilinear, aniso 8. BaseColor is
         // sRGB. Normals are linear data. Plain-RGB PNG normals decode correctly through HDRP's RGorAG unpack because their alpha is
         // opaque. No TextureAssets here: live-material SetTexture needs only the Texture2D.
@@ -916,25 +919,12 @@ namespace SkiResortMod.Systems
             var missing = new List<string>();
             foreach (Target target in m_Targets)
             {
+                // Targets with the same file and the same winter fade share one instance, and so one user-db asset (RegisterTextureAsset
+                // keys it on texture.name, unique per instance below): the drift sentinel sees the same instance on both sides.
                 if (target.BaseColorTex == null)
-                {
-                    target.BaseColorTex = LoadPng(dir, target.BaseColorFileName, linear: false, missing);
-                    // Winter fade per type, once, before asset registration pins the texture (same ordering rule as the summer set below)
-                    if (target.BaseColorTex != null && target.WinterAlphaScale < 1f)
-                        ScaleColors(target.BaseColorTex, 1f, target.WinterAlphaScale);
-                    // Two targets may load the same file (night wears snowmaking's dress). RegisterTextureAsset keys the user-db entry on
-                    // texture.name, which comes from the filename. Without a per-target prefix the second target's asset would resolve to
-                    // the first target's texture instance. The drift sentinel would then re-apply forever (its own instance vs the shared
-                    // asset's). Names are runtime-only, never saved.
-                    if (target.BaseColorTex != null)
-                        target.BaseColorTex.name = target.PrefabName + target.BaseColorTex.name;
-                }
+                    target.BaseColorTex = SharedPng(dir, target.BaseColorFileName, linear: false, target.WinterAlphaScale, missing);
                 if (target.NormalTex == null)
-                {
-                    target.NormalTex = LoadPng(dir, target.NormalFileName, linear: true, missing);
-                    if (target.NormalTex != null)
-                        target.NormalTex.name = target.PrefabName + target.NormalTex.name;
-                }
+                    target.NormalTex = SharedPng(dir, target.NormalFileName, linear: true, 1f, missing);
 
                 // Wrap the same textures as user-db TextureAssets (in-memory index entry only, never Saved) so the prefab's texture references can point at them (ApplyToMaterial)
                 if (target.BaseColorAsset == null && target.BaseColorTex != null)
@@ -942,10 +932,11 @@ namespace SkiResortMod.Systems
                 if (target.NormalAsset == null && target.NormalTex != null)
                     target.NormalAsset = RegisterTextureAsset(target.NormalTex);
             }
+            // The snow pair is never registered as an asset: no CPU copy needed after the upload
             if (m_SnowBaseColorTex == null)
-                m_SnowBaseColorTex = LoadPng(dir, SnowBaseColorFile, linear: false, missing);
+                m_SnowBaseColorTex = LoadPng(dir, SnowBaseColorFile, linear: false, missing, readable: false);
             if (m_SnowNormalTex == null)
-                m_SnowNormalTex = LoadPng(dir, SnowNormalFile, linear: true, missing);
+                m_SnowNormalTex = LoadPng(dir, SnowNormalFile, linear: true, missing, readable: false);
             if (m_SummerBaseColorTex == null)
             {
                 m_SummerBaseColorTex = LoadPng(dir, SummerBaseColorFile, linear: false, missing);
@@ -959,6 +950,13 @@ namespace SkiResortMod.Systems
                 m_SummerBaseColorAsset = RegisterTextureAsset(m_SummerBaseColorTex);
             if (m_SummerNormalAsset == null && m_SummerNormalTex != null)
                 m_SummerNormalAsset = RegisterTextureAsset(m_SummerNormalTex);
+
+            // Registered now (TextureAsset.SetData copied the pixels and needs a readable texture, so it comes first): drop Unity's CPU
+            // copy of every registered texture. Nothing reads their pixels later (ScaleColors ran before the registration).
+            foreach (Texture2D t in m_SharedTex.Values)
+                DropCpuCopy(t);
+            DropCpuCopy(m_SummerBaseColorTex);
+            DropCpuCopy(m_SummerNormalTex);
 
             if (missing.Count > 0)
                 Mod.Log.Warn($"Decal: {missing.Count} of 8 texture file(s) unavailable under " +
@@ -1007,8 +1005,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>In-place RGB/alpha scale (summer set only). LoadImage textures stay CPU-readable. Apply(true) regenerates mips and
-        /// keeps readable, so a future pass could re-scale.</summary>
+        /// <summary>In-place RGB/alpha scale. Apply(true) regenerates the mips and keeps the texture readable: the asset registration
+        /// that follows needs it (LoadTextures drops the CPU copy after it).</summary>
         private static void ScaleColors(Texture2D texture, float rgbScale, float alphaScale)
         {
             Color32[] pixels = texture.GetPixels32();
@@ -1033,10 +1031,43 @@ namespace SkiResortMod.Systems
             AssetDataPath assetPath = AssetDataPath.Create(nameof(SkiResortMod), texture.name);
             if (db.Exists(assetPath, out TextureAsset existing) && existing != null)
                 return existing;
+            if (!texture.isReadable)
+            {
+                // TextureAsset.SetData throws on a non-readable texture. The registration runs before DropCpuCopy, so this means the user-db
+                // entry went away after the first load: the prefab references keep their originals, the live material still gets the texture.
+                Mod.Log.Warn($"Decal: texture '{texture.name}' is no longer readable and has no user-db asset: prefab reference not swapped");
+                return null;
+            }
             return db.AddAsset<TextureAsset, Texture>(assetPath, texture);
         }
 
-        private static Texture2D LoadPng(string dir, string fileName, bool linear, List<string> missing)
+        /// <summary>The shared instance of one decal texture: loaded once, faded once (WinterAlphaScale), named once per key. Not cached
+        /// when the file is missing (each caller adds it to the missing list, as before).</summary>
+        private Texture2D SharedPng(string dir, string fileName, bool linear, float alphaScale, List<string> missing)
+        {
+            string key = fileName + (linear ? "|linear|" : "|srgb|") + alphaScale.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            if (m_SharedTex.TryGetValue(key, out Texture2D have) && have != null)
+                return have;
+            Texture2D tex = LoadPng(dir, fileName, linear, missing);
+            if (tex == null)
+                return null;
+            // The winter fade, once, before the asset registration pins the texture (the same order as the summer set)
+            if (alphaScale < 1f)
+                ScaleColors(tex, 1f, alphaScale);
+            // Runtime-only, never saved: unique per shared instance (a different fade is a different instance and a different asset)
+            tex.name = "SkiDecal " + tex.name + (alphaScale < 1f ? " a" + alphaScale.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : "");
+            m_SharedTex[key] = tex;
+            return tex;
+        }
+
+        /// <summary>Frees the CPU copy of a texture whose pixels nobody reads again (one re-upload, mips kept as they are).</summary>
+        private static void DropCpuCopy(Texture2D texture)
+        {
+            if (texture != null && texture.isReadable)
+                texture.Apply(updateMipmaps: false, makeNoLongerReadable: true);
+        }
+
+        private static Texture2D LoadPng(string dir, string fileName, bool linear, List<string> missing, bool readable = true)
         {
             string path = Path.Combine(dir, fileName);
             if (!File.Exists(path))
@@ -1049,7 +1080,7 @@ namespace SkiResortMod.Systems
             {
                 name = Path.GetFileNameWithoutExtension(fileName),
             };
-            if (!ImageConversion.LoadImage(texture, bytes))
+            if (!ImageConversion.LoadImage(texture, bytes, markNonReadable: !readable))
             {
                 UnityEngine.Object.Destroy(texture);
                 missing.Add(fileName + " (decode FAILED)");

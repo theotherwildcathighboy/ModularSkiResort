@@ -53,3 +53,17 @@ Only the scan backs off. The check itself still runs every 256 frames, so a drif
 These events reset the back-off: a find, a batch destroyed since the last scan, a run painted or deleted (BindGeneration), and a load.
 So a newly painted run gets its values back within 256 frames.
 Before, a destroyed batch that the game never rebuilt made the check scan every 256 frames, also while paused.
+
+## Shared textures (r239)
+
+The four groomed targets (groomed, snowmaking, night, cat track) load the same two PNGs with the same winter alpha scale.
+Before, each target loaded its own copy: 8 textures, 42.7 MiB of VRAM (perf-vram/VRAM.md).
+Now `SharedPng` keeps one instance per file, color space and winter alpha scale. Targets with a different scale get their own instance.
+Each shared instance has one unique name, so it has one user-db asset. The drift sentinel sees the same instance on both sides.
+Expected: 2 textures instead of 8 (about -32 MiB VRAM and -32 MB RAM). Check the night, snowmaking and cat track looks in game.
+
+CPU copies: `TextureAsset.SetData` needs a readable texture and copies its pixels (Colossal.IO.AssetDatabase TextureAsset.cs:137, 1.6.2f1
+decompile, not checked on 1.7). So the registration runs first. Then `DropCpuCopy` frees the Unity CPU copy of every registered texture.
+The asset keeps its own pixel copy (m_RawData), so the RAM saving is about half of the readable size.
+The snow pair is never registered: it loads non-readable at once. ScaleColors is the only pixel reader, and it runs before the registration.
+The texture formats stay RGBA32 (a compressed format changes the look).
