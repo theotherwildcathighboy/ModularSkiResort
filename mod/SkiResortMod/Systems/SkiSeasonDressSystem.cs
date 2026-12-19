@@ -3,7 +3,7 @@
 // and never re-creates what it would not place. Out of season the weather decides again (WetnessSystem moves the roof snow).
 // Patio furniture stays out all year on purpose: guests eat lunch on the decks in winter; an empty deck looks dead.
 // Never delete or hide a snow-gated prop: the game re-creates a deleted one, and SubObjectHiddenSystem strips Hidden from it.
-// Phase (load-bearing): Modification1, before SubObjectSystem (Modification2B). Events via EndFrameBarrier; engine notes "Cost". Game mode only. Nothing is saved; an Editor or menu load takes the prefab patches back. A "!!!" catch turns it off until the next load.
+// Phase (load-bearing): Modification1, before SubObjectSystem (Modification2B). Events via ModificationBarrier1, never EndFrameBarrier (it throws here). Game mode only. Nothing is saved; an Editor or menu load takes the prefab patches back. A "!!!" catch turns it off until the next load.
 // Engine notes: EngineNotes/SkiSeasonDressSystem.md
 
 using System;
@@ -33,7 +33,7 @@ namespace SkiResortMod.Systems
         private OffSeasonStaffSystem m_OffSeason;
         private PrefabSystem m_Prefabs;
         private Game.Simulation.SimulationSystem m_Simulation;   // frameIndex (SimulationSystem.cs:68): the wait counts only simulated passes
-        private EndFrameBarrier m_EndFrameBarrier;   // the rebuild events (no structural change in this phase)
+        private ModificationBarrier1 m_EventBarrier;   // the rebuild events: open in Modification1, plays back before Modification2B
         private EntityArchetype m_EventArchetype;
         private EntityQuery m_ObjectPrefabs, m_BuildingPrefabs;
 
@@ -72,7 +72,7 @@ namespace SkiResortMod.Systems
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Simulation = World.GetOrCreateSystemManaged<Game.Simulation.SimulationSystem>();
             m_EventArchetype = SubObjectRebuild.Archetype(EntityManager);
-            m_EndFrameBarrier = World.GetOrCreateSystemManaged<EndFrameBarrier>();
+            m_EventBarrier = World.GetOrCreateSystemManaged<ModificationBarrier1>();
             // Registered only so that Dependency names the running jobs on the types the pass reads and writes (Quiet). No job reads them.
             GetComponentLookup<Surface>(isReadOnly: false);
             GetComponentLookup<PrefabRef>(isReadOnly: true);
@@ -297,12 +297,12 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The pass's one EndFrameBarrier buffer, made at the first rebuild event (a main-thread buffer: no producer handle).</summary>
+        /// <summary>The pass's one ModificationBarrier1 buffer, made at the first rebuild event (a main-thread buffer: no producer handle).</summary>
         private void Events(ref EntityCommandBuffer events, ref bool have)
         {
             if (have)
                 return;
-            events = m_EndFrameBarrier.CreateCommandBuffer();
+            events = m_EventBarrier.CreateCommandBuffer();
             have = true;
         }
 

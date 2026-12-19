@@ -63,8 +63,14 @@ A building gets one `SubObjectsUpdated` event when its Snow flag turns on with t
 the current flag would not place. Examples are a loaded rack in summer, or a parasol from a warm day. The event uses the idiom of
 WetnessSystem.cs:91-95. The system sends it once per flag state (`SeasonDressRules.AskAgain`), so it cannot loop.
 
-The event is an EndFrameBarrier command, as in WetnessSystem. SubObjectSystem takes it the next frame. The held snow is written in the pass,
-so the roof still holds it then (one frame holds at most one WetnessSystem tick).
+The event is a ModificationBarrier1 command. Never use EndFrameBarrier here. EndFrameBarrier refuses a buffer from the start of the
+MainLoop until AllowBarrier<EndFrameBarrier>, which runs after ModificationSystem (SystemOrder.cs:49, :60, :62, 1.7.0f1). The call throws
+"Trying to create EntityCommandBuffer when it's not allowed!" (field test 2026-12-19). The gate check-barrier-phase.js catches it.
+
+ModificationBarrier1 is open in Modification1: AllowBarrier<ModificationBarrier1> runs before the phase (SystemOrder.cs:78). It plays back
+after the phase (SystemOrder.cs:86), before Modification2B. So SubObjectSystem (SystemOrder.cs:132) takes the event in the same frame,
+as with the old EntityManager.CreateEntity. The cleanup removes the event at the end of that frame (SystemOrder.cs:50, :54). No
+simulation step runs between the pass and the rebuild. So the roof still holds the snow that the pass wrote.
 
 ## Cost (r240)
 
@@ -72,6 +78,9 @@ The pass runs on the main thread in Modification1, every frame of the MainLoop, 
 EntityManager reads and writes of Surface, PrefabRef and SubObject wait for every job on those types. Before r240 the event was made with
 EntityManager.CreateEntity. That is a structural change, and it waits for every job in the world. In the r239 self-report one update took
 54.3 ms, right after a load, when 2 buildings got their rebuild.
+
+The barrier playback is a structural change too. On a frame with a rebuild event it can wait for the running jobs at the end of
+Modification1. It moves that wait out of the pass, but it does not remove it. A rebuild comes once per Snow flag change of a building.
 
 - The pass is due every 32 frames. From frame 24 on it starts on the first quiet frame: the jobs on its types are done
   (`Dependency.IsCompleted`, no wait, `PerfScaleRules.QuietPassNow`). At frame 32 it runs anyway. The longest gap stays 32 frames, so
