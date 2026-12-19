@@ -115,6 +115,11 @@ namespace SkiResortMod.Systems
         ///   off-season, the first observation after a load read off-season, or the setting just turned on), and the building is active.
         ///   Closing only on that edge leaves a building the player opens off-season open, and a lodge built off-season too.
         /// - Else None. A building the player closed is never opened.</summary>
+        /// <summary>A close or an open decided on rows one poll old goes ahead only when the state read right before the write asks for the
+        /// same action. A player's own switch-off in that window then never gets the resort's marker (and so is never opened in season), and
+        /// a lodge the player opened again is not closed or opened by the resort a second time.</summary>
+        public static bool SameActionNow(CloseAction fromRows, CloseAction now) => fromRows != CloseAction.None && fromRows == now;
+
         public static CloseAction CloseActionOf(bool enabled, bool linked, bool areaKnown, bool areaOff, bool closeDue, bool inactive,
             bool closedByResort)
         {

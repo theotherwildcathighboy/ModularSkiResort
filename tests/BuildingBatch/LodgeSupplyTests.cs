@@ -247,6 +247,9 @@ namespace BuildingBatch
             check(!MountainJobsRules.CanDropProvider(true, 0, 3), "LC5b", "0 workplaces, staff still listed: wait for the tick (no orphaned Worker rows)");
             check(MountainJobsRules.CanDropProvider(true, 0, 0), "LC5c", "0 workplaces, no staff: the component goes");
             check(!MountainJobsRules.CanDropProvider(false, 0, 0), "LC5d", "a lodge at a road off-season at 0 keeps it");
+            check(!MountainJobsRules.CanDropProvider(true, 0, 0, 12), "LC5e", "rows one poll old, the read still offered 12 workplaces: write 0 first (a hire may be in flight)");
+            check(MountainJobsRules.CanDropProvider(true, 0, 0, 0), "LC5f", "the read showed 0 workplaces and 0 staff: the component goes");
+            check(!MountainJobsRules.CanDropProvider(true, 0, 1, 0), "LC5g", "0 read workplaces, staff still listed: wait");
 
             // LC6: a depot-only chain has no lodge carrier, so the off-road lodge's jobs stay on the sign (the sum rule keys by sign).
             var rows = new Dictionary<EntityRef, int>();

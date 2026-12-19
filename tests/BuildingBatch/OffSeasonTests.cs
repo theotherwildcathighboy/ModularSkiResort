@@ -120,6 +120,21 @@ namespace BuildingBatch
             check(OffSeasonRules.ClosedByResort(true, OffSeasonRules.CloseMarker) && !OffSeasonRules.ClosedByResort(true, 0f) &&
                   !OffSeasonRules.ClosedByResort(false, OffSeasonRules.CloseMarker), "OS9b",
                   "only an active Inactive entry with the marker is the resort's; the player's (0) and an inactive entry are not");
+            // OS9h: a close decided on rows one poll old, the player switched the lodge off in that window: the fresh state asks for
+            // nothing, so the resort's marker is never written (and the lodge is never opened in season)
+            OffSeasonRules.CloseAction rowClose = OffSeasonRules.CloseActionOf(true, true, true, true, true, false, false);
+            OffSeasonRules.CloseAction freshClose = OffSeasonRules.CloseActionOf(true, true, true, true, true, true, false);
+            check(rowClose == Close && !OffSeasonRules.SameActionNow(rowClose, freshClose), "OS9h",
+                  "the player's own close in the poll window is not stamped as the resort's");
+            OffSeasonRules.CloseAction rowOpen = OffSeasonRules.CloseActionOf(true, true, true, false, false, true, true);
+            OffSeasonRules.CloseAction freshOpen = OffSeasonRules.CloseActionOf(true, true, true, false, false, true, false);
+            check(rowOpen == Open && !OffSeasonRules.SameActionNow(rowOpen, freshOpen), "OS9i",
+                  "the player's own close replaced the resort's in the window: the in-season open leaves it closed");
+            check(OffSeasonRules.SameActionNow(Close, Close) && OffSeasonRules.SameActionNow(Open, Open) &&
+                  !OffSeasonRules.SameActionNow(None, None), "OS9j", "an unchanged state acts as decided; nothing to do stays nothing");
+            string staffSrc = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "Systems", "OffSeasonStaffSystem.cs"));
+            check(staffSrc.Contains("OffSeasonRules.SameActionNow(action,") && staffSrc.Contains("InactiveNow(b), oursNow = ClosedByResortNow(b)"),
+                  "OS9k", "SyncClosing re-reads the flags right before a close or an open");
             check(OffSeasonRules.CloseActionOf(true, true, true, true, true, false, false) == Close, "OS9c",
                   "on, linked, off-season edge, active building: close");
             check(OffSeasonRules.CloseActionOf(true, true, true, true, false, false, false) == None, "OS9d",

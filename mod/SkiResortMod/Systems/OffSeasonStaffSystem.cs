@@ -346,7 +346,7 @@ namespace SkiResortMod.Systems
                 }
                 int staff = row.Staff;
                 WorkProvider wp = row.Provider;
-                bool drop = MountainJobsRules.CanDropProvider(moved, target, staff);
+                bool drop = MountainJobsRules.CanDropProvider(moved, target, staff, wp.m_MaxWorkers);   // rows are one poll old: write 0 first
                 if (wp.m_MaxWorkers != target)
                 {
                     int before = wp.m_MaxWorkers;
@@ -410,6 +410,18 @@ namespace SkiResortMod.Systems
                         ClearTurnedOffIcon(b);
                     continue;
                 }
+                // The rows are one poll old. A player's own switch in that window must win, so the two flags are read again now (a close or
+                // an open: a few per season). The resort acts only when the fresh state asks for the same action.
+                bool inactiveNow = InactiveNow(b), oursNow = ClosedByResortNow(b);
+                if (!OffSeasonRules.SameActionNow(action, OffSeasonRules.CloseActionOf(enabled, linked, known, off,
+                        linked && m_CloseDue.Contains(sign), inactiveNow, oursNow, tram)))
+                {
+                    if (oursNow)
+                        m_ResortClosed.Add(b);
+                    else
+                        m_ResortClosed.Remove(b);
+                    continue;
+                }
                 m_IconCleared.Remove(b);
                 bool close = action == OffSeasonRules.CloseAction.Close;
                 // The panel's event through an EndFrameBarrier buffer: it plays back at the start of the next frame, and ModifiedSystem
@@ -466,8 +478,12 @@ namespace SkiResortMod.Systems
         internal bool IsClosedByResort(Entity b) =>
             m_Armed && !m_Disabled && m_InactivePolicy != Entity.Null && (m_ResortClosedKnown ? m_ResortClosed.Contains(b) : ClosedByResortNow(b));
 
-        /// <summary>The Inactive policy entry this mod wrote (OffSeasonRules.ClosedByResort on the building's Policy buffer). Only before the
-        /// first rows of a load (a few seconds): later reads come from the rows.</summary>
+        /// <summary>The Inactive policy entry this mod wrote (OffSeasonRules.ClosedByResort on the building's Policy buffer). Before the
+        /// first rows of a load (a few seconds), and once more right before a close or an open (SyncClosing): other reads come from the rows.</summary>
+        /// <summary>Building.m_OptionMask has BuildingOption.Inactive now. Read right before a close or an open only (SyncClosing).</summary>
+        private bool InactiveNow(Entity b) =>
+            EntityManager.TryGetComponent(b, out Building building) && (building.m_OptionMask & (1u << (int)BuildingOption.Inactive)) != 0;
+
         private bool ClosedByResortNow(Entity b)
         {
             if (!EntityManager.TryGetBuffer(b, isReadOnly: true, out DynamicBuffer<Policy> policies))

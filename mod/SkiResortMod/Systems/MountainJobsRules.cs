@@ -99,6 +99,14 @@ namespace SkiResortMod.Systems
             return jobsLeft && maxWorkers <= 0 && staff == 0;
         }
 
+        /// <summary>The drop on rows read one poll earlier: the read's own workplace count must be 0 too. A hire lands only while the
+        /// provider offers a workplace, so 0 read workplaces with 0 staff leave no hire in flight. A provider still above 0 is written to 0
+        /// first and dropped at the next poll.</summary>
+        public static bool CanDropProvider(bool jobsLeft, int target, int staff, int readMaxWorkers)
+        {
+            return CanDropProvider(jobsLeft, target, staff) && readMaxWorkers <= 0;
+        }
+
         /// <summary>The sign carries jobs once this load's split is known (<paramref name="ready"/>) and its target &gt; 0 (no active road
         /// lodge in the area and at least one switched-on carried building). Before that, it carries the workplaces the save holds (a
         /// WorkProvider with m_MaxWorkers &gt; 0).</summary>

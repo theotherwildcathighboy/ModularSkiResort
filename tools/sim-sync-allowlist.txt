@@ -149,7 +149,8 @@ LeisureDistrictCheckSystem.cs CitizenOnDistrictVisit 1 | every 256 frames: one A
 #
 # Periodic waits on city-written types (candidates for the next perf round)
 OffSeasonStaffSystem.cs DropProvider 3 | a season change: structural change on one building
-OffSeasonStaffSystem.cs ClosedByResortNow 1 | IsClosedByResort before the first rows of a load (a few seconds): one Policy buffer read; later reads come from the rows
+OffSeasonStaffSystem.cs ClosedByResortNow 1 | IsClosedByResort before the first rows of a load (a few seconds), and right before a season close or open: one Policy buffer read; other reads come from the rows
+OffSeasonStaffSystem.cs InactiveNow 1 | right before a season close or open (a few per season): one Building read, so a player switch in the poll window wins
 ResortParkRulesSystem.cs Pass 5 | the park interval: the park list and its PrefabRef copy (PrefabRef writers); removes vanilla components from our lodges only when one came back
 ResortParkRulesSystem.cs HarvestFix 1 | the park interval: completes our fix job of the last pass (1024 frames ago)
 SkiRunSurfaceSystem.cs OnUpdateBody 4 | every 256 frames: PrefabRef sync before a chunk read, and Surface of our run areas (candidate)

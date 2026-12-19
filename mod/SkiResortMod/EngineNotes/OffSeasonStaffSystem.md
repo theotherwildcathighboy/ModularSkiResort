@@ -47,5 +47,10 @@ Its own jobs leave (`LodgeSupplyRule.JobsLeave`, read through `SkiResortAttracti
 - The `m_MaxWorkers` writes are `StaffBurst.WriteJob` on `Dependency`. A WorkProvider add stays on the main thread (rare, structural).
 - The Close policy event goes through an EndFrameBarrier command buffer.
 - `IsClosedByResort` reads the set from the rows. Before the first rows of a load, it reads one Policy buffer.
+- The rows are one poll old. Right before a close or an open, `SyncClosing` reads the Inactive bit and the Policy entry again.
+  It acts only when the fresh state asks for the same action (`OffSeasonRules.SameActionNow`).
+  So a player's own switch-off in the poll window never gets the resort's marker, and the resort never opens it in season.
+- A lodge drops its WorkProvider only when the read showed 0 workplaces and 0 staff (`MountainJobsRules.CanDropProvider`, four values).
+  A provider still above 0 is written to 0 first and dropped at the next poll. So no hire is in flight when the component goes.
 - `StaffBurst` is a layout-guard fallback owner. When a game patch resizes one of its structs, the managed read and write run.
   The system stays on.
