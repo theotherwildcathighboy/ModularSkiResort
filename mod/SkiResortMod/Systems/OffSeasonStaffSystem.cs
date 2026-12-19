@@ -478,12 +478,12 @@ namespace SkiResortMod.Systems
         internal bool IsClosedByResort(Entity b) =>
             m_Armed && !m_Disabled && m_InactivePolicy != Entity.Null && (m_ResortClosedKnown ? m_ResortClosed.Contains(b) : ClosedByResortNow(b));
 
-        /// <summary>The Inactive policy entry this mod wrote (OffSeasonRules.ClosedByResort on the building's Policy buffer). Before the
-        /// first rows of a load (a few seconds), and once more right before a close or an open (SyncClosing): other reads come from the rows.</summary>
         /// <summary>Building.m_OptionMask has BuildingOption.Inactive now. Read right before a close or an open only (SyncClosing).</summary>
         private bool InactiveNow(Entity b) =>
             EntityManager.TryGetComponent(b, out Building building) && (building.m_OptionMask & (1u << (int)BuildingOption.Inactive)) != 0;
 
+        /// <summary>The Inactive policy entry this mod wrote (OffSeasonRules.ClosedByResort on the building's Policy buffer). Before the
+        /// first rows of a load (a few seconds), and once more right before a close or an open (SyncClosing): other reads come from the rows.</summary>
         private bool ClosedByResortNow(Entity b)
         {
             if (!EntityManager.TryGetBuffer(b, isReadOnly: true, out DynamicBuffer<Policy> policies))

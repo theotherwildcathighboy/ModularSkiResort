@@ -107,6 +107,11 @@ namespace SkiResortMod.Systems
         /// <summary>The marker test, exact: the mod writes CloseMarker itself.</summary>
         public static bool ClosedByResort(bool inactivePolicyActive, float adjustment) => inactivePolicyActive && adjustment == CloseMarker;
 
+        /// <summary>A close or an open decided on rows one poll old goes ahead only when the state read right before the write asks for the
+        /// same action. A player's own switch-off in that window then never gets the resort's marker (and so is never opened in season), and
+        /// a lodge the player opened again is not closed or opened by the resort a second time.</summary>
+        public static bool SameActionNow(CloseAction fromRows, CloseAction now) => fromRows != CloseAction.None && fromRows == now;
+
         /// <summary>What to do with one seasonal building on a poll.
         /// - Open: a building this mod closed (<paramref name="closedByResort"/>) while the setting is off, its area is in season, or it is
         ///   not linked to an area. Its area's first observation after a load must have been taken (<paramref name="areaKnown"/>), unless it is
@@ -115,11 +120,6 @@ namespace SkiResortMod.Systems
         ///   off-season, the first observation after a load read off-season, or the setting just turned on), and the building is active.
         ///   Closing only on that edge leaves a building the player opens off-season open, and a lodge built off-season too.
         /// - Else None. A building the player closed is never opened.</summary>
-        /// <summary>A close or an open decided on rows one poll old goes ahead only when the state read right before the write asks for the
-        /// same action. A player's own switch-off in that window then never gets the resort's marker (and so is never opened in season), and
-        /// a lodge the player opened again is not closed or opened by the resort a second time.</summary>
-        public static bool SameActionNow(CloseAction fromRows, CloseAction now) => fromRows != CloseAction.None && fromRows == now;
-
         public static CloseAction CloseActionOf(bool enabled, bool linked, bool areaKnown, bool areaOff, bool closeDue, bool inactive,
             bool closedByResort)
         {
