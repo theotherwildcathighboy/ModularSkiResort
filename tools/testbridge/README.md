@@ -766,6 +766,18 @@ counts as `logs.prefabIds` (`unknownSki`, `unknownSkiPreLoad`, `dupSkiPack`, `du
 The month detector (T196) follows the mod's own month key (`SkiGuestCounterSystem.Ledger.MonthKey`, since 1bee2e9f); a city with no Welcome
 Sign has no such key and the month cannot turn there.
 
+## Perf budget gate
+
+`tools/perf-budget.ps1` (r240) measures what the mod costs per simulation step on "SRM Huge City Test Case" at affinity 0x55 (4 cores):
+mod in (playset "MSR Base Test"), then mod truly out (playset "SRM Test MSR Base Test no ski"), in the same sitting, with the game's
+Performance preference set to "Simulation speed" so the steps per frame are pinned (N = 6 at speed 3). Cost per step = mean frame ms / N,
+mod in minus mod out. It FAILs (exit 1) over `-BudgetMs` (default 2.0; r237 +2.8, r238 +1.9, r239 +1.1). It needs a PLAYER world with the
+build under test laid over the pack (it refuses otherwise, exit 2) and the game closed; it starts, loads and quits the game itself, sets
+and restores Settings.coc, and puts the playset back to "MSR Base Test" at the end. A window that did not run its length at speed 3, at
+0x55 and at the pinned N is taken again; with no valid windows the exit is 3 (no verdict). About 25 minutes. Evidence (every reply, the
+window JSON, the logs of both sittings, result.json) goes to `docs/research/field/<date>/perf-budget-<time>/` in the main checkout.
+Release step: docs/RELEASE-CHECKLIST.md section 8, step 5. The method behind it: docs/research/field/2026-12-18/perf-huge-4core/BISECT.md.
+
 ## Custody riders (seat and fixture)
 
 `TestBridgeSystem.Seat.cs` (ported from the skier ride spike). Riders are outdoor walkers first, then residents made for citizens who are
