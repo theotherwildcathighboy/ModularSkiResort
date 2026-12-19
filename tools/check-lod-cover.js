@@ -1,7 +1,7 @@
 // Gate LODCOVER: every live mesh prefab in gamedata-mirror carries the LOD chain the policy table tools/lod-policy.json asks for
 // (one source with cs2_asset.finish_with_lods and cs2_validate). Modeled on check-tile-cull.js (TILECULL).
 // FAIL: a chain shorter than the band asks (pending -> WARN, reviewed -> OK), LOD1 > lod1_ratio_max x LOD0, a level above the one
-// before, LOD2 > lod2_ratio_max x LOD0. WARN: LOD2 with sub-meshes > lod2_submesh_warn; a stale pending / reviewed line.
+// before, LOD2 > lod2_ratio_max x LOD0. WARN: LOD2 with sub-meshes > lod2_submesh_warn (not when reviewed); a stale line.
 // Usage: node tools/check-lod-cover.js [--root <ImportedData>] [--list] | --self-test
 // Exit 0 = no FAIL (the last line is the summary), 1 = a FAIL, 2 = the mirror or the policy could not be read.
 "use strict";
@@ -118,7 +118,7 @@ function judge(policy, live) {
     for (let k = 1; k <= have; k++) if (t[k] > t[k - 1]) r.fails.push(`${m.name}: LOD${k} ${t[k]} > LOD${k - 1} ${t[k - 1]}`);
     if (have >= 2) {
       if (t[2] > g.lod2_ratio_max * t[0]) r.fails.push(`${m.name}: LOD2 ${t[2]} > ${g.lod2_ratio_max} x LOD0 ${t[0]}`);
-      if (t[2] > g.lod2_submesh_warn) r.warns.push(`${m.name}: LOD2 ${t[2]} tris with its ${m.subs - 1} sub-mesh(es) > ${g.lod2_submesh_warn} (cap ${g.lod2_abs_max}; drop the window sub-mesh at LOD2)`);
+      if (t[2] > g.lod2_submesh_warn && policy.reviewed[m.name] === undefined) r.warns.push(`${m.name}: LOD2 ${t[2]} tris with its ${m.subs - 1} sub-mesh(es) > ${g.lod2_submesh_warn} (cap ${g.lod2_abs_max}; drop the window sub-mesh at LOD2)`);
     }
   }
   for (const n of Object.keys(policy.pending)) if (!r.pendingSeen.has(n)) r.warns.push(`pending ${n} names no live mesh (stale line)`);
@@ -150,6 +150,8 @@ function selfTest() {
   expect("reviewed rope -> OK", one([{ name: "RopeReviewed", tris: [372], subs: 1 }, { name: "LancePending", tris: [586], subs: 1 }], withLists), 0, 1);
   expect("stale pending + reviewed lines", one([{ name: "Sign", tris: [30], subs: 1 }], withLists), 0, 2);
   expect("Grand lodge LOD2 with windows -> WARN", one([{ name: "Grand", tris: [34797, 11533, 1622], subs: 2 }]), 0, 1);
+  expect("reviewed Grand lodge windows -> OK", one([{ name: "Grand", tris: [34797, 11533, 1622], subs: 2 }],
+    { ...policy, pending: {}, reviewed: { Grand: "windows keep the switch" } }), 0, 0);
   // the mirror reader on a planted mesh chain (two RenderPrefabs, one object prefab)
   const os = require("os");
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "lodcover-"));
@@ -175,7 +177,7 @@ function selfTest() {
   if (requiredLevels(real, 299).length !== 0 || requiredLevels(real, 300).join() !== "1" || requiredLevels(real, 586).join() !== "1,2")
     fails.push(`lod-policy.json bands moved: 299 -> ${requiredLevels(real, 299)}, 300 -> ${requiredLevels(real, 300)}, 586 -> ${requiredLevels(real, 586)}`);
   if (fails.length) { for (const f of fails) console.log("FAIL self-test: " + f); return 1; }
-  console.log("self-test PASS (17 cases: bands, ratios, LOD order, pending / reviewed / stale lines, the window WARN, a planted mirror chain, the policy file)");
+  console.log("self-test PASS (18 cases: bands, ratios, LOD order, pending / reviewed / stale lines, the window WARN, a planted mirror chain, the policy file)");
   return 0;
 }
 
@@ -195,7 +197,7 @@ function main(argv) {
   const chained = live.filter((m) => m.tris.length > 1).length;
   const where = root.includes("gamedata-mirror") ? "gamedata-mirror" : root;
   console.log(`LODCOVER ${live.length} live meshes in ${where} (${chained} with a chain): ${r.fails.length} FAIL, ${r.warns.length} WARN, ` +
-    `${r.pendingSeen.size} pending import, ${r.oks.length} reviewed - ${r.fails.length ? "FAIL" : r.warns.length ? "WARN" : "PASS"}`);
+    `${r.pendingSeen.size} pending import, ${r.reviewedSeen.size} reviewed - ${r.fails.length ? "FAIL" : r.warns.length ? "WARN" : "PASS"}`);
   return r.fails.length ? 1 : 0;
 }
 

@@ -91,7 +91,10 @@
     }
   },
   "reviewed": {
-    "about": "Live meshes that miss the chain on purpose. LODCOVER reports them as OK with the reason.",
-    "meshes": {}
+    "about": "Live meshes reviewed on purpose: a missing chain or the LOD2 window WARN is reported as OK with the reason.",
+    "meshes": {
+      "SkiLodgeSwankyBottomResidentialLowP": "LOD2 keeps its window sub-mesh on purpose: the engine takes the LOD2 switch from LOD2's own tri count, so a LOD2 without windows switches later and LOD1 draws longer (Grand lodge: 964 m -> 1,778 m with LOD1 at 11.5k tris); the lit windows stay at night (lod1 round, field/2026-12-19/lod1/PREVIEWS.md)",
+      "SkiTramBaseStationH": "LOD2 keeps its window sub-mesh on purpose: the engine takes the LOD2 switch from LOD2's own tri count, so a LOD2 without windows switches later and LOD1 draws longer (Grand lodge: 964 m -> 1,778 m with LOD1 at 11.5k tris); the lit windows stay at night (lod1 round, field/2026-12-19/lod1/PREVIEWS.md)"
+    }
   }
 }
