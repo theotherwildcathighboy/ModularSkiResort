@@ -19,9 +19,23 @@ const { strip, walk, graphOf, matchClose } = require("./check-ui-phase-deletes.j
 // Read-write in OnCreate covers a read-only take later. A read-only take in OnCreate does not cover a read-write take (the upgrade completes).
 // Not checked: EntityManager.GetComponentLookup (no system receiver, it registers nothing), a take through another class or a SystemState
 // parameter. A query from a desc variable outside OnCreate fails (the gate cannot read its types).
+// Also takes: GetDynamicComponentTypeHandle(ComponentType.X<T>()) (SystemState.GetDynamicComponentTypeHandle), RequireForUpdate<T>()
+// (GetEntityQueryInternal, read-only), the system singleton calls GetSingleton<T>() and the rest (GetSingletonEntityQueryInternal ->
+// AddReaderWriters; GetSingletonRW / SetSingleton read-write), the receivers CheckedStateRef. and SystemAPI. (counted like the bare call),
+// and an EntityQueryBuilder .Build(this) outside OnCreate (fails: the gate does not read its types). Not takes: GetSharedComponentTypeHandle,
+// GetEntityTypeHandle, EntityQuery.GetSingleton (the query exists), EntityManager.* and SystemBase.GetComponent / HasComponent (EntityManager).
+// A class whose OnCreate the parser cannot find fails (it would be skipped).
 
-const TAKE = /(?<![.\w])(?:(?:this|base)\s*\.\s*)?(GetComponentLookup|GetBufferLookup|GetComponentTypeHandle|GetBufferTypeHandle|GetBuffer)\s*<\s*([\w.]+)\s*>\s*\(([^()]*)\)/g;
-const QUERY = /(?<![.\w])(?:(?:this|base)\s*\.\s*)?GetEntityQuery\s*\(/g;
+const RECV = String.raw`(?<![.\w])(?:(?:this|base|CheckedStateRef|SystemAPI)\s*\.\s*)?`;
+const ARGS = String.raw`\(((?:[^()]|\([^()]*\))*)\)`;   // one level of nested parentheses in the arguments
+const TAKE = new RegExp(RECV + String.raw`(GetComponentLookup|GetBufferLookup|GetComponentTypeHandle|GetBufferTypeHandle|GetBuffer)\s*<\s*([\w.]+)\s*>\s*` + ARGS, "g");
+const DYN = new RegExp(RECV + String.raw`(GetDynamicComponentTypeHandle)\s*\(\s*(?:ComponentType\s*\.\s*(ReadOnly|ReadWrite)\s*<\s*([\w.]+)\s*>\s*\(\s*\)|typeof\s*\(\s*([\w.]+)\s*\))\s*\)`, "g");
+const SINGLE = new RegExp(RECV + String.raw`(RequireForUpdate|GetSingleton|GetSingletonRW|GetSingletonBuffer|GetSingletonEntity|SetSingleton|HasSingleton|TryGetSingleton|TryGetSingletonBuffer|TryGetSingletonEntity)\s*<\s*([\w.]+)\s*>\s*\(`, "g");
+const SINGLE_RW = new Set(["GetSingletonRW", "SetSingleton"]);
+const SINGLE_INFERRED = new RegExp(RECV + String.raw`(?:SetSingleton|TryGetSingleton\w*|GetSingleton\w*)\s*\(`, "g");   // the type inferred from the argument: unread
+const BUILD = /\.\s*Build\s*\(\s*(?:this|ref\s+CheckedStateRef)\s*\)/g;
+const BUILDER_TYPES = /\.\s*With(All|Present|Disabled)(RW)?\s*<([^<>()]*)>\s*\(/g;
+const QUERY = /(?<![.\w])(?:(?:this|base|CheckedStateRef)\s*\.\s*)?GetEntityQuery\s*\(/g;
 const OK = /\/\/\s*FIRSTSYNC-OK:\s*\S/;
 const CREATE_ROOTS = ["OnCreate", "OnCreateForCompiler"];
 // Empty vanilla tags (no field, not enableable: Game.Common/Deleted.cs, Created.cs, Updated.cs, Game.Tools/Hidden.cs, 1.7.0f1) never enter
@@ -61,7 +75,12 @@ function check(files, listAll) {
   const failures = [], rows = [];
   let systems = 0, takes = 0;
   for (const [cname, c] of classes) {
-    if (!CREATE_ROOTS.some(r => c.methods.has(r))) continue;
+    if (!CREATE_ROOTS.some(r => c.methods.has(r))) {
+      // An OnCreate the parser did not read as a method (a member-level ternary "? X.M(a) : b" once hid one): never skip it silently
+      const hidden = c.bodies.find(b => /\boverride\s+void\s+OnCreate\s*\(/.test(b.file.stripped.slice(b.open, b.close)));
+      if (hidden) failures.push(`${cname}: the gate cannot find OnCreate as a method (${hidden.file.name}); fix the parser in check-ui-phase-deletes.js`);
+      continue;
+    }
     // OnCreate and the same-class methods it calls
     const create = new Set();
     const stack = CREATE_ROOTS.filter(r => c.methods.has(r)).map(r => key(cname, r));
@@ -91,6 +110,31 @@ function check(files, listAll) {
           const type = short(m[2]), access = accessOf(m[3]);
           if (inCreate) add(type, access);
           else sites.push({ type, access, idx: m.index, where, method: mname, call: m[1], text: m[2] });
+        }
+        for (const m of body.matchAll(DYN)) {
+          any = true;
+          const text = m[3] || m[4], type = short(text), access = m[2] === "ReadOnly" ? "r" : "w";
+          if (inCreate) add(type, access);
+          else sites.push({ type, access, idx: m.index, where, method: mname, call: m[1], text });
+        }
+        for (const m of body.matchAll(SINGLE)) {
+          any = true;
+          const type = short(m[2]), access = SINGLE_RW.has(m[1]) ? "w" : "r";
+          if (inCreate) add(type, access);
+          else sites.push({ type, access, idx: m.index, where, method: mname, call: m[1], text: m[2] });
+        }
+        if (!inCreate) for (const m of body.matchAll(SINGLE_INFERRED)) {
+          any = true;
+          sites.push({ type: "(a singleton call whose type the gate cannot read; write it as Call<T>(...))", access: "q", idx: m.index, where, method: mname });
+        }
+        if (inCreate) {
+          for (const m of body.matchAll(BUILDER_TYPES))
+            for (const ty of m[3].split(",").map(s => s.trim()).filter(Boolean)) add(short(ty), m[2] ? "w" : "r");
+        } else {
+          for (const m of body.matchAll(BUILD)) {
+            any = true;
+            sites.push({ type: "(an EntityQueryBuilder query whose types the gate does not read)", access: "q", idx: m.index, where, method: mname });
+          }
         }
         for (const m of body.matchAll(QUERY)) {
           any = true;
@@ -187,6 +231,50 @@ function selfTest() {
     { name: "a system GetBuffer<T>(e) covered by a read-write take in OnCreate passes", expect: false, files: sys(`
       protected override void OnCreate() { GetBufferLookup<Renter>(isReadOnly: false); }
       protected override void OnUpdate() { var b = GetBuffer<Renter>(m_E); var c = EntityManager.GetBuffer<Renter>(m_E); }`) },
+    { name: "review: a member-level ternary before OnCreate does not hide the class (the take in OnUpdate fails)", expect: true, files: sys(`
+      internal int MinuteNow => Ready ? Rules.MinuteOf(m_Time.normalizedTime) : -1;
+      protected override void OnCreate() { m_L = GetComponentLookup<Transform>(true); }
+      protected override void OnUpdate() { var l = GetComponentLookup<Building>(true); }`) },
+    { name: "review: GetDynamicComponentTypeHandle of a new type in an update fails", expect: true, files: sys(`
+      protected override void OnCreate() { }
+      protected override void OnUpdate() { var h = GetDynamicComponentTypeHandle(ComponentType.ReadOnly<Building>()); }`) },
+    { name: "review: RequireForUpdate<T>() in an update fails (GetEntityQueryInternal)", expect: true, files: sys(`
+      protected override void OnCreate() { }
+      protected override void OnUpdate() { RequireForUpdate<Building>(); }`) },
+    { name: "review: RequireForUpdate<T>() in OnCreate covers a read-only lookup later", expect: false, files: sys(`
+      protected override void OnCreate() { RequireForUpdate<Building>(); }
+      protected override void OnUpdate() { var l = GetComponentLookup<Building>(true); }`) },
+    { name: "review: a system GetSingleton<T>() of a new type in an update fails", expect: true, files: sys(`
+      protected override void OnCreate() { }
+      protected override void OnUpdate() { var d = GetSingleton<EconomyParameterData>(); }`) },
+    { name: "review: SetSingleton<T> after a read-only OnCreate query fails (the upgrade)", expect: true, files: sys(`
+      protected override void OnCreate() { m_Q = GetEntityQuery(ComponentType.ReadOnly<EconomyParameterData>()); }
+      protected override void OnUpdate() { SetSingleton<EconomyParameterData>(d); }`) },
+    { name: "review: a singleton call with an inferred type in an update fails (the gate cannot read the type)", expect: true, files: sys(`
+      protected override void OnCreate() { m_Q = GetEntityQuery(ComponentType.ReadWrite<EconomyParameterData>()); }
+      protected override void OnUpdate() { SetSingleton(new EconomyParameterData()); }`) },
+    { name: "review: EntityQuery.GetSingleton<T>() is not a take (passes)", expect: false, files: sys(`
+      protected override void OnCreate() { }
+      protected override void OnUpdate() { var d = m_EconomyQuery.GetSingleton<EconomyParameterData>(); }`) },
+    { name: "review: a CheckedStateRef lookup of a new type in an update fails", expect: true, files: sys(`
+      protected override void OnCreate() { }
+      protected override void OnUpdate() { var l = CheckedStateRef.GetComponentLookup<Building>(true); }`) },
+    { name: "review: a SystemAPI lookup of a new type in an update fails (counted like the bare call)", expect: true, files: sys(`
+      protected override void OnCreate() { }
+      protected override void OnUpdate() { var l = SystemAPI.GetComponentLookup<Building>(true); }`) },
+    { name: "review: GetSharedComponentTypeHandle, GetEntityTypeHandle, EntityManager.GetComponentData and GetComponent<T>(e) pass", expect: false, files: sys(`
+      protected override void OnCreate() { }
+      protected override void OnUpdate() { var s = GetSharedComponentTypeHandle<UpdateFrame>(); var e = GetEntityTypeHandle();
+        var b = EntityManager.GetComponentData<Building>(m_E); var c = GetComponent<Building>(m_E); }`) },
+    { name: "review: an EntityQueryBuilder .Build(this) in an update fails", expect: true, files: sys(`
+      protected override void OnCreate() { }
+      protected override void OnUpdate() { m_Q = new EntityQueryBuilder(Allocator.Temp).WithAll<Building>().Build(this); }`) },
+    { name: "review: EntityQueryBuilder WithAll / WithAllRW in OnCreate cover later takes", expect: false, files: sys(`
+      protected override void OnCreate() { m_Q = new EntityQueryBuilder(Allocator.Temp).WithAll<Building, Game.Objects.Transform>().WithAllRW<Target>().Build(this); }
+      protected override void OnUpdate() { var l = GetComponentLookup<Building>(true); var t = GetComponentLookup<Transform>(true); var g = GetComponentLookup<Target>(false); }`) },
+    { name: "review: nested parentheses in the arguments still read as a take (fails)", expect: true, files: sys(`
+      protected override void OnCreate() { }
+      protected override void OnUpdate() { var l = GetComponentLookup<Building>(isReadOnly: ReadOnlyFor(m_Mode)); }`) },
     { name: "a take in a comment or a string passes", expect: false, files: sys(`
       protected override void OnCreate() { }
       protected override void OnUpdate() { // GetComponentLookup<Building>(true)
