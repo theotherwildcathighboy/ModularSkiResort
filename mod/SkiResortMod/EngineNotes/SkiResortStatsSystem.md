@@ -119,6 +119,11 @@ then). It is an estimate: the window of the statistic (cumulative / daily) is pr
 
 The 5 s heartbeat rebuild walks every park building and every attractiveness provider of the city.
 While the game is paused, a heartbeat rebuilds only when the world signature moved (`StatsWarmRules.HeartbeatRebuilds`).
-The signature is the order versions of Building, AttractivenessProvider and CustomName.
+The signature is the order versions of Building, AttractivenessProvider and CustomName (`StatsWarmRules.PausedWorldSig`).
 A placement, the Updated tag of a road connection or a rename moves one of them.
+The signature also holds two counters. `SkiResortSettings.AppliedCount` moves on each Apply of the settings.
+An Options edit and the default ticket and pass prices of the Money view go through Apply.
+`SkiLiftTicketSystem.AreaEditCount` moves on each hub area edit: a price, a pass plan or "Use default".
+A SkiPassPlan write moves no order version, and the ticket system does not run while paused.
+Without the counters, these paused edits showed only at unpause.
 While the game runs, every heartbeat rebuilds as before. The DUMP counts the skipped heartbeats.

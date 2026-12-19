@@ -735,6 +735,16 @@ namespace SkiResortMod.Settings
         /// <summary>The Delete all button's disable condition (AutomaticSettings.TryGetAction: a method with no parameters returning bool).</summary>
         public bool DeleteAllUnavailable() => SkiDeleteAllSystem.Unavailable();
 
+        /// <summary>Moves on every Apply: an Options page edit and a hub edit that writes an Options value (both go through ApplyAndSave).
+        /// The stats' paused heartbeat reads it.</summary>
+        internal static int AppliedCount { get; private set; }
+
+        public override void Apply()
+        {
+            base.Apply();
+            AppliedCount++;
+        }
+
         public override void SetDefaults()
         {
             SkiAreaRadiusKm = SkiAreaRadiusRules.DefaultKm;

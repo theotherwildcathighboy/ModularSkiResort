@@ -448,7 +448,7 @@ namespace SkiResortMod.Systems
         private SkiMergeSystem m_Merge;                    // the merged buildings' monthly fee (BuildingsCost)
         private LeisureDistrictCheckSystem m_DistrictCheck;   // the hub note
         private ResortTourismBonusSystem m_Bonus;   // the bonus parts and the tourist day mean
-        private SkiLiftTicketSystem m_LiftTicket;            // DUMP only
+        private SkiLiftTicketSystem m_LiftTicket;            // DUMP and the paused heartbeat's signature (AreaEditCount)
         private CityServiceBudgetSystem m_CityServiceBudget;
         private SimulationSystem m_Simulation;
         // Resolved at each load with GetExistingSystemManaged, so the creation order stays Mod.cs's (a GetOrCreate in OnCreate could
@@ -1067,17 +1067,13 @@ namespace SkiResortMod.Systems
         private ulong m_WorldSigAtRebuild;
         private int m_PausedHeartbeatsSkipped;
 
-        /// <summary>The order versions of Building, AttractivenessProvider and CustomName: any placement, removal, Updated tag (a road
-        /// connection) or rename moves one. A read of three counters, no sync point.</summary>
-        private ulong WorldSig()
-        {
-            unchecked
-            {
-                ulong h = (uint)EntityManager.GetComponentOrderVersion<Building>();
-                h = h * 1000003UL + (uint)EntityManager.GetComponentOrderVersion<AttractivenessProvider>();
-                return h * 1000003UL + (uint)EntityManager.GetComponentOrderVersion<Game.UI.CustomName>();
-            }
-        }
+        /// <summary>The order versions of Building, AttractivenessProvider and CustomName (any placement, removal, Updated tag of a road
+        /// connection, rename), the settings apply count and the hub area price edits. Reads of counters, no sync point.</summary>
+        private ulong WorldSig() =>
+            StatsWarmRules.PausedWorldSig((uint)EntityManager.GetComponentOrderVersion<Building>(),
+                                          (uint)EntityManager.GetComponentOrderVersion<AttractivenessProvider>(),
+                                          (uint)EntityManager.GetComponentOrderVersion<Game.UI.CustomName>(),
+                                          SkiResortSettings.AppliedCount, m_LiftTicket != null ? m_LiftTicket.AreaEditCount : 0);
 
         // A rebuild held for its warm-up steps: its reason, whether it was requested, the next step, what the steps cost (ms, -1 = not run)
         private string m_HeldWhy;

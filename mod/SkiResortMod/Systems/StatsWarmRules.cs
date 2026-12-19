@@ -65,5 +65,20 @@ namespace SkiResortMod.Systems
         /// for the same rows every 5 s. Unpaused, every due heartbeat rebuilds as before.</summary>
         public static bool HeartbeatRebuilds(bool paused, ulong worldSig, ulong sigAtLastRebuild) =>
             !paused || worldSig != sigAtLastRebuild;
+
+        /// <summary>The paused heartbeat's world signature. The three order versions cover placements, road connections and renames. The
+        /// settings apply count covers every Options edit and the Money view's default prices (they save the options). The area edit count
+        /// covers a hub area price, pass plan or "Use default" edit (a SkiPassPlan write moves no order version).</summary>
+        public static ulong PausedWorldSig(uint buildingOrder, uint attractOrder, uint nameOrder, int settingsApplied, int areaPriceEdits)
+        {
+            unchecked
+            {
+                ulong h = buildingOrder;
+                h = h * 1000003UL + attractOrder;
+                h = h * 1000003UL + nameOrder;
+                h = h * 1000003UL + (uint)settingsApplied;
+                return h * 1000003UL + (uint)areaPriceEdits;
+            }
+        }
     }
 }

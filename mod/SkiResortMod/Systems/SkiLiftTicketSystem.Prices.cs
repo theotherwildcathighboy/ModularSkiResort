@@ -43,6 +43,10 @@ namespace SkiResortMod.Systems
         /// a lock, a season rollover). SkiDaySystem's snapshot key.</summary>
         internal int PriceRevision { get; private set; }
 
+        /// <summary>Moves on every hub area price edit (EditArea). The stats' paused heartbeat reads it: the ticket system does not run
+        /// while paused, so PriceRevision moves only at unpause.</summary>
+        internal int AreaEditCount { get; private set; }
+
         private void PricesOnLoad()
         {
             m_AreaPrices.Clear();
@@ -234,6 +238,7 @@ namespace SkiResortMod.Systems
             SkiPassPlanRules.Resolved now = SkiPassPlanRules.Resolve(true, c.m_Flags, c.m_TicketPrice, c.Own, c.m_LockSeason, c.LockedPlan, season,
                                                                      optTicket, optPass);
             m_AreaPrices[sign] = Compose(now, season, pos, firstMonth, ws, we);
+            AreaEditCount++;
             string when = now.Locked != 0 && edit != AreaEdit.Ticket && edit != AreaEdit.TicketDefault
                 ? $"; this season keeps {PlanText(now.Plan)} (its sale started), the edit applies from the next season"
                 : "";

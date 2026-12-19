@@ -1,6 +1,6 @@
 // The hub Stats rebuild's warm-up steps (StatsWarmRules.Next): a cold rebuild takes the loose ends and the run-link worker on frames of
 // their own, each once, and waits a bounded time for the worker; a warm rebuild runs at once. SW-5..SW-9: a trail edit rebuilds at once. SW-10:
-// paused with nothing moved, the heartbeat skips its rebuild.
+// paused, the heartbeat skips its rebuild unless the world, an Options value or an area price moved (SW-11).
 
 using System;
 using System.IO;
@@ -72,6 +72,22 @@ namespace ResortBatch
             check(StatsWarmRules.HeartbeatRebuilds(true, 6, 5), "SW-10", "paused, a placement / road / rename moved the signature: rebuild");
             check(src.Contains("StatsWarmRules.HeartbeatRebuilds(") && src.Contains("m_WorldSigAtRebuild = "), "SW-10",
                   "SkiResortStatsSystem asks HeartbeatRebuilds and stores the signature at each rebuild");
+            // SW-11: paused, an Options edit, a default price or a hub area price / pass plan / "Use default" edit moves the signature
+            ulong sig0 = StatsWarmRules.PausedWorldSig(7, 8, 9, 3, 4);
+            check(sig0 == StatsWarmRules.PausedWorldSig(7, 8, 9, 3, 4), "SW-11", "the same counters: the same signature (no rebuild)");
+            check(StatsWarmRules.HeartbeatRebuilds(true, StatsWarmRules.PausedWorldSig(7, 8, 9, 4, 4), sig0), "SW-11",
+                  "paused, an Options edit or a Money view default price (settings applied): rebuild");
+            check(StatsWarmRules.HeartbeatRebuilds(true, StatsWarmRules.PausedWorldSig(7, 8, 9, 3, 5), sig0), "SW-11",
+                  "paused, a hub area price / pass plan / Use default edit: rebuild");
+            check(StatsWarmRules.HeartbeatRebuilds(true, StatsWarmRules.PausedWorldSig(8, 8, 9, 3, 4), sig0), "SW-11",
+                  "paused, a placement still moves it");
+            check(src.Contains("SkiResortSettings.AppliedCount") && src.Contains("m_LiftTicket.AreaEditCount"), "SW-11",
+                  "the stats' WorldSig reads the settings apply count and the area edit count");
+            string set = Regex.Replace(File.ReadAllText(Path.Combine("mod", "SkiResortMod", "Settings", "SkiResortSettings.cs")), @"\s+", " ");
+            check(set.Contains("public override void Apply() { base.Apply(); AppliedCount++; }"), "SW-11", "SkiResortSettings.Apply bumps AppliedCount");
+            string prices = File.ReadAllText(Path.Combine("mod", "SkiResortMod", "Systems", "SkiLiftTicketSystem.Prices.cs"));
+            int edit = prices.IndexOf("internal string EditArea(", StringComparison.Ordinal);
+            check(edit > 0 && prices.IndexOf("AreaEditCount++;", edit, StringComparison.Ordinal) > edit, "SW-11", "EditArea bumps AreaEditCount");
         }
     }
 }
