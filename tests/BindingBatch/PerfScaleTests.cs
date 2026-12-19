@@ -43,6 +43,10 @@ namespace BindingBatch
                   !PerfScaleRules.CensusAuditDue(15) && PerfScaleRules.CensusAuditDue(16) && !PerfScaleRules.CensusAuditDue(17) &&
                   PerfScaleRules.CensusAuditDue(32), "perf census audit", "every 16th watchdog build walks the city again (finds a lift made without Created)");
 
+            uint lastSim = 7;
+            check(!PerfScaleRules.SimAdvanced(7, ref lastSim) && PerfScaleRules.SimAdvanced(8, ref lastSim) && lastSim == 8 &&
+                  !PerfScaleRules.SimAdvanced(8, ref lastSim), "perf paused", "a watchdog counts a frame only when the sim frame moved (paused frames do not count)");
+
             // the crash guard is never switched off: its Burst jobs sit in fallback classes, not in a system the layout guard disables
             string root = HubTriggerTests.FindRoot();
             if (check(root != null, "perf layout", "no repo root above " + AppContext.BaseDirectory))

@@ -56,6 +56,19 @@ namespace SkiResortMod.Systems
         public static bool CensusAuditDue(int watchdogBuildNumber) =>
             watchdogBuildNumber > 0 && watchdogBuildNumber % CensusAuditEvery == 0;
 
+        // ------------------------------------------------------------ Watchdogs and polls while paused (r238)
+
+        /// <summary>A render-frame watchdog or poll counts only frames in which the simulation advanced (the sim frame moved since the
+        /// system's last update). Paused, nothing of the city changes but our own tool edits, which the event probes catch, so a paused
+        /// watchdog repeats work for nothing. Its clock also stops, so the backlog does not fire on the first frame after an unpause.
+        /// <paramref name=lastSimFrame/> is the system's own record; it is updated here.</summary>
+        public static bool SimAdvanced(uint simFrame, ref uint lastSimFrame)
+        {
+            bool advanced = simFrame != lastSimFrame;
+            lastSimFrame = simFrame;
+            return advanced;
+        }
+
         // ------------------------------------------------------------ SkiRiderSystem: the custody seat scan
 
         public enum SeatScan : byte

@@ -292,9 +292,22 @@ namespace SkiResortMod.Systems
         private double m_DiagHoldPollMs;
         private string m_HoldLastChange = "-";
 
+        // r238: the watchdog counts only frames in which the simulation advanced. Paused, it neither rebuilds nor piles up a rebuild for the
+        // first frame after the unpause (PerfScaleRules.SimAdvanced). Edits made while paused still mark the cache dirty through the probes.
+        private Game.Simulation.SimulationSystem m_WatchdogSim;
+        private uint m_WatchdogSimFrame;
+
+        private bool WatchdogDue()
+        {
+            if (!PerfScaleRules.SimAdvanced(m_WatchdogSim.frameIndex, ref m_WatchdogSimFrame))
+                return false;
+            return --m_WatchdogCountdown <= 0;
+        }
+
         protected override void OnCreate()
         {
             base.OnCreate();
+            m_WatchdogSim = World.GetOrCreateSystemManaged<Game.Simulation.SimulationSystem>();
             // The prefab catalog (disabled system, load hooks only). Creating it here is safe whatever Mod.cs's order.
             // UpdateSystem.cs:158-160 uses GetOrCreateSystemManaged too.
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
@@ -602,7 +615,7 @@ namespace SkiResortMod.Systems
 
                 // Watchdog, silence-proofing of last resort: a full idempotent pass on a slow cadence. The event path missed anything it
                 // pins, so self-heal and say so loudly. In steady state it pins nothing and logs nothing.
-                if (--m_WatchdogCountdown <= 0)
+                if (WatchdogDue())
                 {
                     m_WatchdogCountdown = WatchdogIntervalFrames;
                     int processed = PinChairs(m_AllChairQuery, 0f, tagUpdated: true,
@@ -956,7 +969,7 @@ namespace SkiResortMod.Systems
             // Watchdog (silence-proofing of last resort): a slow-cadence forced rebuild that self-heals missed invalidation (e.g. a
             // lane-curve rebuild that never reseated chairs). It fires only when the last rebuild actually saw lift infrastructure. On
             // lift-free maps the mod does zero steady-state work, and the rebuild log is drift-gated besides.
-            if (--m_WatchdogCountdown <= 0)
+            if (WatchdogDue())
             {
                 m_WatchdogCountdown = WatchdogIntervalFrames;
                 if (m_LastBuildHadLanes || m_LoopCache.m_Loops.Count > 0)

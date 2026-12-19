@@ -31,7 +31,7 @@ namespace SkiResortMod.Systems
     {
         /// <summary>Coalesced (Updated-only) triggers build at most once per this many frames, plus a trailing build.</summary>
         internal const int CoalesceFrames = 10;
-        /// <summary>A watchdog build runs when this many frames passed since the last build while any lift exists.</summary>
+        /// <summary>A watchdog build runs when this many frames IN WHICH THE SIM ADVANCED passed since the last build while any lift exists (paused frames do not count, r238).</summary>
         internal const int WatchdogFrames = 4096;
         /// <summary>Frames after the park events are created when the re-seat is checked.</summary>
         internal const int ParkCheckFrames = 2;
@@ -100,6 +100,8 @@ namespace SkiResortMod.Systems
 
         private long m_Frame;
         private long m_LastBuildFrame;
+        private long m_RunFramesSinceBuild;   // frames with a sim step since the last build (the watchdog's clock, r238)
+        private uint m_LastSimFrame;
         private bool m_InitialBuild;
         private bool m_CoalescePending;
         private string m_RequestedWhy;   // RequestBuild's reason, for the next coalesced build
@@ -438,7 +440,7 @@ namespace SkiResortMod.Systems
                     return DestroyedRules.LiftPowerOf(LiftPower.Unknown, baseDestroyed, topDestroyed);
                 }
             }
-            if (!EntityManager.TryGetComponent(baseStation, out Game.Buildings.ElectricityConsumer consumer))
+            if (!TryReadConsumer(baseStation, out Game.Buildings.ElectricityConsumer consumer))   // r238: the prefetch copy, no wait on the dispatch job
             {
                 if (m_NoConsumerWarned.Add(baseStation))
                     Mod.Log.Info($"LiftCensus [power] base station {SkiLog.Ent(baseStation)} has no ElectricityConsumer — its lift " +
@@ -893,6 +895,7 @@ namespace SkiResortMod.Systems
                 ComponentType.Exclude<Temp>());
             m_TransformLookup = GetComponentLookup<Transform>(isReadOnly: true);
             m_CurveLookup = GetComponentLookup<Curve>(isReadOnly: true);
+            CreatePowerPrefetch();
 
             Mod.Log.Info($"{nameof(LiftCensusSystem)} created");
         }
@@ -906,6 +909,7 @@ namespace SkiResortMod.Systems
             m_Census.Reset();
             m_Frame = 0;
             m_LastBuildFrame = 0;
+            m_RunFramesSinceBuild = 0;
             m_CoalescePending = false;
             m_InitialBuild = false;
             m_StationTransforms.Clear();
@@ -929,6 +933,7 @@ namespace SkiResortMod.Systems
             // No power read of the previous city remains (the fold was flushed in OnGamePreload)
             m_ServeCounts.Clear();
             m_LastPower.Clear();
+            ResetPowerPrefetch();
             // The guard's state is transient: nothing survives a load
             m_BackSince.Clear();
             m_StreakReadFrame.Clear();
@@ -974,6 +979,7 @@ namespace SkiResortMod.Systems
             {
                 // nothing left to report to
             }
+            DisposePowerPrefetch();
             base.OnDestroy();
         }
 
@@ -996,6 +1002,10 @@ namespace SkiResortMod.Systems
                 if (!m_Armed || m_Disabled)
                     return;
                 m_Frame++;
+                SettlePowerPrefetch();
+                bool simAdvanced = PerfScaleRules.SimAdvanced(m_Simulation.frameIndex, ref m_LastSimFrame);
+                if (simAdvanced)
+                    m_RunFramesSinceBuild++;   // the watchdog's clock: frames in which the sim advanced (r238: no paused watchdog builds)
                 // No lift line of the catalog resolved this load. The line names SkiCatalog.Lifts[*].LinePrefab
                 if (m_PrefabCatalog.LiftLinePrefabSet.Count == 0)
                 {
@@ -1035,9 +1045,10 @@ namespace SkiResortMod.Systems
                         m_CoalescePending = true;
                     if (m_CoalescePending && m_Frame - m_LastBuildFrame >= CoalesceFrames)
                         BuildCensus(why ?? m_RequestedWhy ?? "coalesced edits", baseline: false);
-                    else if (m_Frame - m_LastBuildFrame >= WatchdogFrames && m_Census.Rows.Count > 0)
+                    else if (m_RunFramesSinceBuild >= WatchdogFrames && m_Census.Rows.Count > 0)
                         BuildCensus("watchdog", baseline: false, audit: PerfScaleRules.CensusAuditDue(++m_WatchdogBuilds));
                 }
+                SchedulePowerPrefetch();
             }
             catch (Exception e)
             {
@@ -1359,6 +1370,7 @@ namespace SkiResortMod.Systems
             long t1 = Stopwatch.GetTimestamp();
             m_Census.Build(m_Edges, m_Nodes, m_Stations, m_Events);
             m_LastBuildFrame = m_Frame;
+            m_RunFramesSinceBuild = 0;
             m_CoalescePending = false;
             m_RequestedWhy = null;
             Builds++;
@@ -2247,7 +2259,8 @@ namespace SkiResortMod.Systems
             sb.AppendLine($"LiftCensus [dump: {reason}] armed={m_Armed} disabled={m_Disabled} revision={Revision} builds={Builds} " +
                           $"last {LastBuildMs:F2} ms max {MaxBuildMs:F2} ms; last event \"{LastEvent}\"; update {m_Frame}, last build {m_LastBuildFrame}; " +
                           $"{m_Edges.Count} section(s), {m_Nodes.Count} node(s), {m_Stations.Count} station(s); parked {m_Parked.Count}, " +
-                          $"queue {m_ParkQueue.Count}; last moved {SkiLog.Ent(LastMovedStation)} at frame {LastMovedFrame}");
+                          $"queue {m_ParkQueue.Count}; last moved {SkiLog.Ent(LastMovedStation)} at frame {LastMovedFrame}; " +
+                          $"power reads: {PowerCachedReads} from the prefetch, {PowerSyncReads} through EntityManager (a station not prefetched yet)");
             var rows = m_Census.Rows;
             for (int r = 0; r < rows.Count; r++)
             {

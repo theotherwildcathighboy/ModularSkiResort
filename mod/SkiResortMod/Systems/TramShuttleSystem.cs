@@ -286,9 +286,22 @@ namespace SkiResortMod.Systems
         }
 
 
+        // r238: the watchdog counts only frames in which the simulation advanced. Paused, it neither rebuilds nor piles up a rebuild for the
+        // first frame after the unpause (PerfScaleRules.SimAdvanced). Edits made while paused still mark the cache dirty through the probes.
+        private Game.Simulation.SimulationSystem m_WatchdogSim;
+        private uint m_WatchdogSimFrame;
+
+        private bool WatchdogDue()
+        {
+            if (!PerfScaleRules.SimAdvanced(m_WatchdogSim.frameIndex, ref m_WatchdogSimFrame))
+                return false;
+            return --m_WatchdogCountdown <= 0;
+        }
+
         protected override void OnCreate()
         {
             base.OnCreate();
+            m_WatchdogSim = World.GetOrCreateSystemManaged<Game.Simulation.SimulationSystem>();
             // The prefab catalog (Enabled = false, load hooks only. GetOrCreate is safe whatever Mod.cs's order).
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_RenderingSystem = World.GetOrCreateSystemManaged<RenderingSystem>();
@@ -552,7 +565,7 @@ namespace SkiResortMod.Systems
                     if (m_LastBuildStations > 0 || m_Runs.Count > 0 || m_ParkedCabins.Count > 0 || AnyShuttleRow())
                         MarkDirty("census revision", immediate: true);
                 }
-                if (--m_WatchdogCountdown <= 0)
+                if (WatchdogDue())
                 {
                     m_WatchdogCountdown = WatchdogIntervalFrames;
                     if (m_LastBuildStations > 0 || m_Runs.Count > 0 || m_ParkedCabins.Count > 0)
