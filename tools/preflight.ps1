@@ -1028,8 +1028,12 @@ if ($LASTEXITCODE -ne 0) {
 $ssOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-sim-sync.js"))
 $ssCode = $LASTEXITCODE
 $ssSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-sim-sync.js") --self-test)
-if ($ssCode -ne 0 -or $LASTEXITCODE -ne 0) {
-    foreach ($l in ($ssOut + $ssSelf)) { if ("$l" -like "*FAIL*") { $rows.Add("FAIL  SIMSYNC $($l -replace '^(self-test )?FAIL:?\s+', '')"); $failures++ } }
+$ssSelfCode = $LASTEXITCODE
+if ($ssCode -ne 0 -or $ssSelfCode -ne 0) {
+    $ssFails = 0
+    foreach ($l in ($ssOut + $ssSelf)) { if ("$l" -like "*FAIL*") { $rows.Add("FAIL  SIMSYNC $($l -replace '^(self-test )?FAIL:?\s+', '')"); $failures++; $ssFails++ } }
+    # A crash (a node exception) prints no FAIL line: the gate still fails
+    if ($ssFails -eq 0) { $rows.Add("FAIL  SIMSYNC check-sim-sync.js exited $ssCode (self-test $ssSelfCode) with no FAIL line: $(($ssOut + $ssSelf | Select-Object -Last 1))"); $failures++ }
 } else {
     $rows.Add("OK    SIMSYNC $(($ssOut | Select-Object -Last 1)) | $(($ssSelf | Select-Object -Last 1))")
 }

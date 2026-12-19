@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Gate SIMSYNC (PIPELINE "No new main-thread wait in a simulation system"): in the update code of a GameSimulation-phase system, every
-// .Complete(), CompleteDependency* and EntityManager read / write / structural change (RE_EM; not Has* / Exists) is a sync point: it
-// completes the jobs on that type, 30-150 ms on a 4-core huge city. Not flagged: our own components, prefab *Data types (QUIET),
-// lifecycle and dump methods (EXEMPT_METHOD). A remaining line carries "perf-sync-ok: <reason>" (or JOBREAD's "main-thread ok: <reason>",
-// 3 words or more), or its method sits in tools/sim-sync-allowlist.txt with an exact count and a reason: more fails (a new one), fewer
-// fails too (lower the count: the list only shrinks).
-// Usage: node tools/check-sim-sync.js [--list] [--self-test]   (exit 1 + one line per unexplained sync point or stale entry)
+// Gate SIMSYNC (PIPELINE "No new main-thread wait in a simulation system"): in the methods, accessors and => members of a GameSimulation
+// system, .Complete(), CompleteDependency*, an EntityManager call (RE_EM, also through a local alias; not Has* / Exists) and a non-Async
+// query read (RE_QUERY: ToComponentDataArray, ToEntityArray, CalculateEntityCount, GetSingleton*) is a sync point. Not flagged: our own
+// components, prefab *Data types (QUIET), lifecycle and dump methods (EXEMPT_METHOD). A remaining line carries "perf-sync-ok: <reason>"
+// (or "main-thread ok: <reason>", 3 words or more), or its method sits in tools/sim-sync-allowlist.txt with an exact count. Known limit:
+// a call into another class (SkiRunOwnershipSystem.CopyGates from a charge system) is not followed; the callee is scanned only when it is
+// itself a GameSimulation system. Usage: node tools/check-sim-sync.js [--list] [--self-test] (exit 1 + one line per problem)
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -15,7 +15,15 @@ const modDir = path.join(repo, 'mod', 'SkiResortMod');
 
 const EM_CALLS = 'GetComponentData|GetComponentDataRW|GetBuffer|TryGetComponent|TryGetBuffer|SetComponentData|SetBuffer|AddComponent\\w*|AddBuffer|' +
     'RemoveComponent|DestroyEntity|CreateEntity|Instantiate|GetSharedComponent\\w*|SetSharedComponent\\w*|GetComponentObject|SetComponentEnabled';
-const RE_EM = new RegExp(`\\b(?:EntityManager|em|entityManager|m_EntityManager)\\s*\\.\\s*(?:${EM_CALLS})\\b`);
+const EM_NAMES = ['EntityManager', 'em', 'entityManager', 'm_EntityManager'];
+const emRegex = (names) => new RegExp(`\\b(?:${names.join('|')})\\s*\\.\\s*(?:${EM_CALLS})\\b`);
+const RE_EM = emRegex(EM_NAMES);
+// Query reads that are not Async (EntityQueryImpl, the game's Unity.Entities.dll). ToComponentDataArray<T> and GetSingletonBuffer<T>
+// complete the jobs that write T. The entity list, the count and GetSingleton / GetSingletonEntity complete the jobs on the query's
+// change-filter and enableable types only (SyncFilterTypes; enableable: PrefabData, Locked, CurrentVisit and a few citizen tags).
+const RE_QUERY = /\.\s*(?:ToComponentDataArray|ToComponentDataList|ToEntityArray|ToEntityList|CalculateEntityCount|CalculateChunkCount|GetSingleton\w*|TryGetSingleton\w*|SetSingleton\w*)\b/;
+// A local or a parameter that holds the EntityManager: "var mgr = EntityManager;", "EntityManager mgr = World.EntityManager;", "(EntityManager mgr)".
+const RE_ALIAS = /\b(?:var|EntityManager)\s+(\w+)\s*=\s*(?:[\w.]+\.)?EntityManager\s*;|\bEntityManager\s+(\w+)\s*[,)]/g;
 const RE_COMPLETE = /\.\s*Complete\s*\(\s*\)/;
 const RE_COMPLETE_DEP = /\bCompleteDependency\w*\s*[<(]/;
 const RE_ALLOW = /(?:perf-sync-ok|main-thread ok):\s*(\S+\s+\S+\s+\S+.*)$/;
@@ -23,6 +31,11 @@ const RE_ALLOW = /(?:perf-sync-ok|main-thread ok):\s*(\S+\s+\S+\s+\S+.*)$/;
 // convention (*Data, the prefab buffers); a vanilla job that writes one of them in the simulation would be a gap of this rule.
 const QUIET = /^(?:\w+Data|Effect|SubMesh|SubObject|ServiceUpgradeBuilding|BuildingUpgradeElement|UpdateFrame|PrefabData)$/;
 const EXEMPT_METHOD = /^(OnCreate|OnDestroy|OnGameLoadingComplete|OnGamePreload|OnGameLoaded|OnStartRunning|OnStopRunning|OnCreateForCompiler|Dump\w*|Dev\w*|\w*Dump|\w*DevRead)$/;
+const RE_MEMBER_MODS = '^\\s*(?:\\[[^\\]]*\\]\\s*)*(?:(?:public|private|protected|internal|static|override|virtual|sealed|unsafe|new|async|extern|partial|abstract|readonly)\\s+)+';
+const RE_METHOD_HEAD = new RegExp(RE_MEMBER_MODS + '[\\w<>\\[\\],.?\\s]+?\\b(\\w+)\\s*(?:<[^>]*>)?\\s*\\(');
+// A property or indexer head: a type and a name, then "{", "=>" or the end of the line. Never a type declaration or a field.
+const RE_PROPERTY_HEAD = new RegExp('^(?!.*\\b(?:class|struct|enum|interface|record|delegate|event|const)\\b)' + RE_MEMBER_MODS.slice(1) +
+    '[\\w<>\\[\\],.?\\s]+?\\b(\\w+)\\s*(?:\\{.*|=>.*)?$');
 
 function walk(dir) {
     return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -82,15 +95,21 @@ function stripStrings(line) {
     return line.replace(/@?\$?"(?:[^"\\]|\\.)*"/g, '""').replace(/'(?:[^'\\]|\\.)'/g, "''");
 }
 
-/** The name of the member method that holds each line (null outside a method), by brace depth inside the class. */
+/** The name of the member (method, property accessor, => member) that holds each line, null outside one, by brace depth in the class. */
 function methodOf(lines, start, end) {
     const owner = new Array(lines.length).fill(null);
-    let depth = 0, current = null, currentDepth = -1, pending = null;
+    let depth = 0, current = null, currentDepth = -1, pending = null, arrow = null;
     for (let i = start; i <= end; i++) {
         const code = stripStrings(lines[i]).replace(/\/\/.*$/, '');
-        if (current === null) {
-            const h = /^\s*(?:\[[^\]]*\]\s*)*(?:(?:public|private|protected|internal|static|override|virtual|sealed|unsafe|new|async|extern|partial)\s+)+[\w<>\[\],.?\s]+?\b(\w+)\s*(?:<[^>]*>)?\s*\(/.exec(code);
-            if (h && depth === 1)
+        if (arrow !== null) {
+            owner[i] = arrow;   // the body of a multi-line => member runs to its ";"
+            if (/;\s*$/.test(code))
+                arrow = null;
+            continue;
+        }
+        if (current === null && depth === 1) {
+            const h = RE_METHOD_HEAD.exec(code) || RE_PROPERTY_HEAD.exec(code);
+            if (h)
                 pending = h[1];
         }
         for (const ch of code) {
@@ -111,10 +130,12 @@ function methodOf(lines, start, end) {
         }
         if (current !== null)
             owner[i] = current;
-        if (pending !== null && /;\s*$/.test(code) && current === null)
+        if (pending !== null && /;\s*$/.test(code) && current === null && !/=>/.test(code))
             pending = null;   // an abstract / expression-free declaration, or a field initializer
         if (pending !== null && /=>/.test(code) && current === null) {
-            owner[i] = pending;   // an expression-bodied member on one line
+            owner[i] = pending;   // an expression-bodied member; a body without its ";" on this line goes on over the next lines
+            if (!/;\s*$/.test(code))
+                arrow = pending;
             pending = null;
         }
     }
@@ -122,9 +143,15 @@ function methodOf(lines, start, end) {
 }
 
 /** The component type a call names: its generic argument, else its out variable's type, else a new value's type (null when none). */
-function typeOf(code) {
-    const at = code.search(RE_EM);
-    const rest = at >= 0 ? code.slice(at) : code;
+function typeOf(code, reEm) {
+    const at = code.search(reEm);
+    if (at < 0) {
+        const q = RE_QUERY.exec(code);   // a query read: its generic argument or out type (none on an entity list or a count)
+        const rest = q ? code.slice(q.index) : '';
+        const g = /^\.\s*\w+\s*<\s*(?:[\w.]+\.)?(\w+)\s*>/.exec(rest) || /^\.\s*\w+\s*\(\s*out\s+(?:[\w.]+\.)?(\w+)/.exec(rest);
+        return g ? g[1] : null;
+    }
+    const rest = code.slice(at);
     const g = /^[\w.\s]*?\.\s*\w+\s*<\s*(?:[\w.]+\.)?(\w+)\s*>/.exec(rest);
     if (g)
         return g[1];
@@ -136,8 +163,8 @@ function typeOf(code) {
 }
 
 /** True when the call touches a type no city job writes: one of ours (only our jobs write it) or a quiet prefab type. */
-function quietCall(code, own) {
-    const type = typeOf(code);
+function quietCall(code, own, reEm) {
+    const type = typeOf(code, reEm);
     if (type !== null)
         return own.has(type) || QUIET.test(type);
     // no type on the line (SetComponentData(e, value)): one of ours named on it counts
@@ -147,19 +174,31 @@ function quietCall(code, own) {
     return false;
 }
 
+/** The EntityManager receivers of a file: the usual names plus its local aliases and EntityManager parameters. */
+function emOf(fileText) {
+    const names = new Set(EM_NAMES);
+    const code = fileText.split(/\r?\n/).map((l) => stripStrings(l).replace(/\/\/.*$/, '')).join('\n');
+    for (const a of code.matchAll(RE_ALIAS))
+        names.add(a[1] || a[2]);
+    return emRegex([...names]);
+}
+
 function scan(fileText, simClasses, own) {
     const lines = fileText.split(/\r?\n/);
+    const reEm = emOf(fileText);
     const hits = [];
     for (const [start, end] of classRanges(lines, simClasses)) {
         const owner = methodOf(lines, start, end);
         for (let i = start; i <= end; i++) {
             const raw = lines[i];
             const code = stripStrings(raw).replace(/\/\/.*$/, '');
-            if (!(RE_EM.test(code) || RE_COMPLETE.test(code) || RE_COMPLETE_DEP.test(code)))
+            const call = reEm.test(code) || RE_QUERY.test(code);
+            const complete = RE_COMPLETE.test(code) || RE_COMPLETE_DEP.test(code);
+            if (!call && !complete)
                 continue;
             if (owner[i] === null || EXEMPT_METHOD.test(owner[i]))
                 continue;
-            if (RE_EM.test(code) && !RE_COMPLETE.test(code) && !RE_COMPLETE_DEP.test(code) && quietCall(code, own))
+            if (call && !complete && quietCall(code, own, reEm))
                 continue;
             const allow = RE_ALLOW.exec(raw);
             hits.push({ line: i + 1, method: owner[i], text: raw.trim(), allowed: !!allow, reason: allow ? allow[1].trim() : null });
@@ -191,6 +230,28 @@ function selfTest() {
         '        string x = "EntityManager.GetBuffer<Y>(e)";',
         '    }',
         '    internal string DumpState() { return EntityManager.GetComponentData<Transform>(e).ToString(); }',
+        // the forms a review planted in a scratch copy, which the first version of this gate missed
+        '    private Transform Getter',
+        '    {',
+        '        get { return EntityManager.GetComponentData<Transform>(m_E); }',
+        '    }',
+        '    private Transform Arrow(Entity e) =>',
+        '        EntityManager.GetComponentData<Transform>(e);',
+        '    private void Queries()',
+        '    {',
+        '        var a = m_Query.ToComponentDataArray<Transform>(Allocator.Temp);',
+        '        var b = m_Query.ToComponentDataArrayAsync<Transform>(Allocator.TempJob, out JobHandle h);',
+        '        var c = m_Query.GetSingleton<TimeSettingsData>();',
+        '        var d = m_Query.GetSingleton<Building>();',
+        '        int n = m_Query.CalculateEntityCount();',
+        '        var mgr = EntityManager;',
+        '        var t = mgr.GetComponentData<Transform>(e);',
+        '        var s = mgr.GetComponentData<SkiTrail>(e);',
+        '    }',
+        '    internal bool Ready { get; private set; }',
+        '    private int m_Field = 3;',
+        '    private int Expr => EntityManager.GetComponentData<Building>(e).m_X;',
+        '    private void Quiet() { bool ok = m_Query.TryGetSingleton(out TimeData td); }',
         '}',
         'public sealed partial class B : GameSystemBase',
         '{',
@@ -199,9 +260,12 @@ function selfTest() {
     ].join('\n');
     const hits = scan(src, sim, own);
     const bad = hits.filter((h) => !h.allowed).map((h) => h.line);
-    const want = [9, 12, 13, 15];
+    // 9 Get, 12 Complete, 13 CompleteDependency, 15 short reason, 22 getter, 25 => body, 28 ToComponentDataArray, 31 GetSingleton of a
+    // city type, 32 CalculateEntityCount, 34 alias read, 39 one-line => member. Not: 29 Async, 30 and 40 a *Data singleton, 35 an own type.
+    const want = [9, 12, 13, 15, 22, 25, 28, 31, 32, 34, 39];
     const ok = JSON.stringify(bad) === JSON.stringify(want) && hits.filter((h) => h.allowed).length === 1;
-    console.log(ok ? 'self-test OK (4 unexplained, 1 allowed, lifecycle / own type / Has / comments / strings / dump / other class skipped)'
+    console.log(ok ? `self-test OK (${want.length} unexplained, 1 allowed: lifecycle / own type / Has / comments / strings / dump / Async / ` +
+        '*Data singleton / other class skipped; getter, => body, query reads and the alias caught)'
         : `self-test FAIL: unexplained lines ${JSON.stringify(bad)}, expected ${JSON.stringify(want)}`);
     return ok;
 }
