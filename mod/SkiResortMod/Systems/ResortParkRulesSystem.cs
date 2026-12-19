@@ -32,16 +32,20 @@ namespace SkiResortMod.Systems
     {
         // Cost: the pass reads only the PrefabRef column of the city's Park buildings (no job wait), keeps ours, and
         // fixes P1 in a job scheduled after ParkAISystem's (no main-thread wait on the Park / Efficiency writers: the old main-thread reads
-        // cost 4.6 ms per pass on a 458k-household city). Only the first pass of a load completes at once (its counts go into the [fix] line).
+        // cost 4.6 ms per pass on a 458k-household city). P2 / P4 ride in the same job: the icons off through the IconCommandBuffer, the
+        // components off through an EndFrameBarrier buffer. A main-thread RemoveComponent is a structural change: it completed every job
+        // of the city (EntityDataAccess.BeforeStructuralChange), 32 ms in the first pass after a load on a 1M-population city.
+        // No pass completes its own job: the next pass harvests the counts (1024 frames later), so the [fix] line comes at the second pass.
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private IconCommandSystem m_IconCommands;
+        private EndFrameBarrier m_EndFrameBarrier;   // P2 / P4 removals (open in GameSimulation: BARRIERPHASE)
         private EntityQuery m_ParkQuery;
         private EntityQuery m_ParkNotificationParamQuery;
         private EntityQuery m_VisitorNotificationParamQuery;
 
         private readonly HashSet<Entity> m_OurPrefabs = new HashSet<Entity>();
         private readonly HashSet<Entity> m_DepotPrefabs = new HashSet<Entity>();
-        private bool m_Armed, m_Disabled, m_FirstPassLogged;
+        private bool m_Armed, m_Disabled, m_FirstPassDone, m_FirstPassLinePending;
         private ErrorLatch m_Error;
 
         // Counts for the DUMP / the first-pass line (this load).
@@ -58,11 +62,19 @@ namespace SkiResortMod.Systems
 
         public override int GetUpdateInterval(SystemUpdatePhase phase) => 262144 / Game.Simulation.ParkAISystem.kUpdatesPerDay;
 
-        /// <summary>P1 on our resort buildings: the full maintenance pool, the ParkMaintenance factor 1, the Low maintenance icon off.</summary>
+        /// <summary>P1 on our resort buildings: the full maintenance pool, the ParkMaintenance factor 1, the Low maintenance icon off.
+        /// P2: the visitor icons off and VisitorNotifications removed (DropVisitor). P4: the depot's LeisureProvider tag removed (DropLeisure).
+        /// The removals go into an EndFrameBarrier buffer: no structural change on the main thread.</summary>
         [BurstCompile]
         private struct MaintenanceFixJob : IJob
         {
             [ReadOnly] public NativeArray<Entity> Buildings;
+            [ReadOnly] public NativeArray<Entity> DropVisitor;
+            [ReadOnly] public NativeArray<Entity> DropLeisure;
+            [ReadOnly] public ComponentLookup<VisitorNotifications> VisitorNotes;
+            public bool HasVisitorParams;
+            public Entity NoVisitorsIcon, CrowdedIcon;
+            public EntityCommandBuffer Commands;
             [ReadOnly] public ComponentLookup<PrefabRef> PrefabRefs;
             [ReadOnly] public ComponentLookup<ParkData> ParkDatas;
             public ComponentLookup<Game.Buildings.Park> Parks;
@@ -102,6 +114,20 @@ namespace SkiResortMod.Systems
                         Counts[2]++;
                     }
                 }
+                for (int i = 0; i < DropVisitor.Length; i++)
+                {
+                    Entity b = DropVisitor[i];
+                    if (HasVisitorParams && VisitorNotes.TryGetComponent(b, out VisitorNotifications vn))
+                    {
+                        if ((vn.m_Flags & VisitorNotificationFlags.NoVisitors) != 0)
+                            Icons.Remove(b, NoVisitorsIcon);
+                        if ((vn.m_Flags & VisitorNotificationFlags.Crowded) != 0)
+                            Icons.Remove(b, CrowdedIcon);
+                    }
+                    Commands.RemoveComponent<VisitorNotifications>(b);
+                }
+                for (int i = 0; i < DropLeisure.Length; i++)
+                    Commands.RemoveComponent<Game.Buildings.LeisureProvider>(DropLeisure[i]);
             }
         }
 
@@ -122,8 +148,10 @@ namespace SkiResortMod.Systems
             GetComponentLookup<Game.Buildings.Park>(isReadOnly: false);
             GetBufferLookup<Efficiency>(isReadOnly: false);
             GetComponentLookup<ParkNotifications>(isReadOnly: false);
+            GetComponentLookup<VisitorNotifications>(isReadOnly: true);
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_IconCommands = World.GetOrCreateSystemManaged<IconCommandSystem>();
+            m_EndFrameBarrier = World.GetOrCreateSystemManaged<EndFrameBarrier>();
             m_ParkQuery = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[]
@@ -147,7 +175,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
-            m_Disabled = m_FirstPassLogged = false;
+            m_Disabled = m_FirstPassDone = m_FirstPassLinePending = false;
             m_Passes = m_Buildings = m_Refilled = m_FactorsReset = m_LowMaintCleared = m_VisitorRemoved = m_CapacityRemoved = m_SeatsSet = 0;
             m_DepotLeisureDataRemoved = m_DepotLeisureTagRemoved = m_CostsSet = 0;
             m_OurPrefabs.Clear();
@@ -307,6 +335,14 @@ namespace SkiResortMod.Systems
         {
             m_Passes++;
             HarvestFix();
+            if (m_FirstPassLinePending)
+            {
+                // The first pass's counts: its job and its buffer finished long ago (one pass is 1024 frames), so this waits for nothing.
+                m_FirstPassLinePending = false;
+                Mod.Log.Info($"ParkRules [fix] first pass: {m_Buildings} resort buildings; maintenance refilled {m_Refilled}, factor reset " +
+                             $"{m_FactorsReset}, Low maintenance cleared {m_LowMaintCleared}, visitor icons component removed {m_VisitorRemoved}, depot leisure tag removed {m_DepotLeisureTagRemoved}" +
+                             " [cost] P1 / P2 / P4 in a job, no main-thread wait; the counts at the second pass");
+            }
             bool hasParkParams = !m_ParkNotificationParamQuery.IsEmptyIgnoreFilter;
             bool hasVisitorParams = !m_VisitorNotificationParamQuery.IsEmptyIgnoreFilter;
             ParkNotificationParameterData parkParams = hasParkParams ? m_ParkNotificationParamQuery.GetSingleton<ParkNotificationParameterData>() : default;
@@ -314,7 +350,8 @@ namespace SkiResortMod.Systems
                 hasVisitorParams ? m_VisitorNotificationParamQuery.GetSingleton<VisitorNotificationParameterData>() : default;
 
             // Ours among the city's parks: one copy of the entity and PrefabRef columns (ToComponentDataArray waits on PrefabRef writers
-            // only). Destroyed, VisitorNotifications and LeisureProvider are archetype checks (no wait).
+            // only). Destroyed, VisitorNotifications and LeisureProvider are archetype checks (no wait). A building queued for a removal
+            // still has the component until the buffer plays back (the next frame); the next pass is 1024 frames later.
             EntityManager em = EntityManager;
             m_Ours.Clear();
             m_DropVisitor.Clear();
@@ -335,30 +372,10 @@ namespace SkiResortMod.Systems
                 }
             }
             int buildings = m_Ours.Count;
-
-            // P2: the visitor icons off, then the component (after a load only: the reads wait on that component's writers).
-            if (m_DropVisitor.Count > 0)
-            {
-                IconCommandBuffer visitorIcons = m_IconCommands.CreateCommandBuffer();
-                for (int i = 0; i < m_DropVisitor.Count; i++)
-                {
-                    Entity b = m_DropVisitor[i];
-                    VisitorNotifications vn = em.GetComponentData<VisitorNotifications>(b);
-                    if (hasVisitorParams && (vn.m_Flags & VisitorNotificationFlags.NoVisitors) != 0)
-                        visitorIcons.Remove(b, visitorParams.m_NoVisitorsNotificationPrefab);
-                    if (hasVisitorParams && (vn.m_Flags & VisitorNotificationFlags.Crowded) != 0)
-                        visitorIcons.Remove(b, visitorParams.m_CrowdedNotificationPrefab);
-                }
-                for (int i = 0; i < m_DropVisitor.Count; i++)
-                    em.RemoveComponent<VisitorNotifications>(m_DropVisitor[i]);
-                m_VisitorRemoved += m_DropVisitor.Count;
-            }
-            for (int i = 0; i < m_DropLeisure.Count; i++)
-                em.RemoveComponent<Game.Buildings.LeisureProvider>(m_DropLeisure[i]);
-            m_DepotLeisureTagRemoved += m_DropLeisure.Count;
             m_Buildings = buildings;
 
-            // P1 in a job after ParkAISystem's (Dependency): no main-thread wait on the Park / Efficiency writers.
+            // P1, P2 and P4 in a job after ParkAISystem's (Dependency): no main-thread wait on the Park / Efficiency / VisitorNotifications
+            // writers, and the removals go through the EndFrameBarrier buffer (no structural change here). The drops are subsets of ours.
             if (buildings > 0)
             {
                 if (!m_FixCounts.IsCreated)
@@ -368,12 +385,25 @@ namespace SkiResortMod.Systems
                 var list = new NativeArray<Entity>(buildings, Allocator.TempJob);
                 for (int i = 0; i < buildings; i++)
                     list[i] = m_Ours[i];
+                var dropVisitor = new NativeArray<Entity>(m_DropVisitor.Count, Allocator.TempJob);
+                for (int i = 0; i < m_DropVisitor.Count; i++)
+                    dropVisitor[i] = m_DropVisitor[i];
+                var dropLeisure = new NativeArray<Entity>(m_DropLeisure.Count, Allocator.TempJob);
+                for (int i = 0; i < m_DropLeisure.Count; i++)
+                    dropLeisure[i] = m_DropLeisure[i];
                 JobHandle h;
                 try
                 {
                     h = new MaintenanceFixJob
                     {
                         Buildings = list,
+                        DropVisitor = dropVisitor,
+                        DropLeisure = dropLeisure,
+                        VisitorNotes = GetComponentLookup<VisitorNotifications>(true),
+                        HasVisitorParams = hasVisitorParams,
+                        NoVisitorsIcon = visitorParams.m_NoVisitorsNotificationPrefab,
+                        CrowdedIcon = visitorParams.m_CrowdedNotificationPrefab,
+                        Commands = m_EndFrameBarrier.CreateCommandBuffer(),
                         PrefabRefs = GetComponentLookup<PrefabRef>(true),
                         ParkDatas = GetComponentLookup<ParkData>(true),
                         Parks = GetComponentLookup<Game.Buildings.Park>(false),
@@ -388,26 +418,31 @@ namespace SkiResortMod.Systems
                 catch
                 {
                     list.Dispose();
+                    dropVisitor.Dispose();
+                    dropLeisure.Dispose();
                     throw;
                 }
                 list.Dispose(h);
+                dropVisitor.Dispose(h);
+                dropLeisure.Dispose(h);
                 m_IconCommands.AddCommandBufferWriter(h);
+                m_EndFrameBarrier.AddJobHandleForProducer(h);
+                m_VisitorRemoved += m_DropVisitor.Count;
+                m_DepotLeisureTagRemoved += m_DropLeisure.Count;
                 Dependency = h;
                 m_FixJob = h;
                 m_FixPending = true;
             }
 
-            if (!m_FirstPassLogged)
+            if (!m_FirstPassDone)
             {
-                m_FirstPassLogged = true;
-                HarvestFix();   // once per load: the counts go into the line
-                Mod.Log.Info($"ParkRules [fix] first pass: {buildings} resort buildings; maintenance refilled {m_Refilled}, factor reset " +
-                             $"{m_FactorsReset}, Low maintenance cleared {m_LowMaintCleared}, visitor icons component removed {m_VisitorRemoved}, depot leisure tag removed {m_DepotLeisureTagRemoved}" +
-                             " [cost] P1 in a job, no main-thread wait after this pass");
+                m_FirstPassDone = true;
+                m_FirstPassLinePending = true;   // the [fix] line at the next pass, with this pass's job counts
             }
         }
 
-        /// <summary>Adds the last P1 job's counts (it finished long ago: one pass is 1024 frames; the first pass of a load waits).</summary>
+        /// <summary>Adds the last P1 job's counts (it finished long ago: one pass is 1024 frames; SystemBase completed it with the last
+        /// Dependency before this update).</summary>
         private void HarvestFix()
         {
             if (!m_FixPending)

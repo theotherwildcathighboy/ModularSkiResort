@@ -69,7 +69,7 @@ type Game.Buildings.HospitalFlags enum 6da1112aff burst:r:PanoramaSystem HasAvai
 type Game.Buildings.IndustrialProperty struct 5b72f65ddd m_Resources:Resource
 type Game.Buildings.InitializeSystem class ffb44dbd08
 type Game.Buildings.InstalledUpgrade struct 5d1a6d280e burst:r:SkiDayLunchShareSystem m_Upgrade:Entity m_OptionMask:uint
-type Game.Buildings.LeisureProvider struct 57433bc5a2 burst:r:SkiDaySystem,SkiLodgeParkingSystem
+type Game.Buildings.LeisureProvider struct 57433bc5a2 burst:r:ResortParkRulesSystem,SkiDaySystem,SkiLodgeParkingSystem
 type Game.Buildings.LocationVisitor struct 8380083817 burst:w:SkiDayLunchShareSystem m_Visitor:Entity
 type Game.Buildings.Lot struct 158f58fe20 m_FrontHeights:float3 m_RightHeights:float3 m_BackHeights:float3 m_LeftHeights:float3
 type Game.Buildings.LotHeightSystem class a6e50b59ff
@@ -94,8 +94,8 @@ type Game.Buildings.SpawnLocationType enum cb2beab215 None=0 SpawnLocation=1 Han
 type Game.Buildings.StorageProperty struct 2e8c83d9aa
 type Game.Buildings.Transformer struct 9e04ab252d
 type Game.Buildings.ValidationHelpers class 0412a1cdc1
-type Game.Buildings.VisitorNotificationFlags enum 491ea38cdb None=0 Crowded=1 NoVisitors=2
-type Game.Buildings.VisitorNotifications struct d5c00009d5 m_Flags:VisitorNotificationFlags m_CrowdedOccupancy:short m_EmptyCounter:short
+type Game.Buildings.VisitorNotificationFlags enum 491ea38cdb burst:r:ResortParkRulesSystem None=0 Crowded=1 NoVisitors=2
+type Game.Buildings.VisitorNotifications struct d5c00009d5 burst:r:ResortParkRulesSystem m_Flags:VisitorNotificationFlags m_CrowdedOccupancy:short m_EmptyCounter:short
 type Game.Buildings.WaterConsumer struct 798d24324d m_Pollution:float m_WantedConsumption:int m_FulfilledFresh:int m_FulfilledSewage:int m_FreshCooldownCounter:byte m_SewageCooldownCounter:byte m_Flags:WaterConsumerFlags
 type Game.Buildings.WaterConsumerFlags enum 8fc6712ac1 None=0 WaterConnected=1 SewageConnected=2
 type Game.Buildings.ZoneCheckSystem class 28898a0a16
