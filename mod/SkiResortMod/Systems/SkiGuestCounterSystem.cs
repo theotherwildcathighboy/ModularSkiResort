@@ -78,6 +78,9 @@ namespace SkiResortMod.Systems
         private ComponentTypeHandle<HouseholdMember> m_HouseholdMemberType;
         private ComponentLookup<HouseholdMember> m_HouseholdMemberLookup;
         private ComponentLookup<TouristHousehold> m_TouristHouseholdLookup;
+        // RebuildMap's lodge and depot reads (the RO lookup idiom: our own static buildings, no wait for the vanilla jobs that write Building)
+        private ComponentLookup<PrefabRef> m_LodgePrefabRO;
+        private ComponentLookup<Building> m_LodgeBuildingRO;
 
         private NativeParallelHashMap<Entity, Entity> m_TargetSign;
         private NativeParallelHashSet<Entity> m_AttendingBefore, m_AttendingNow;
@@ -429,6 +432,8 @@ namespace SkiResortMod.Systems
             m_HouseholdMemberType = GetComponentTypeHandle<HouseholdMember>(isReadOnly: true);
             m_HouseholdMemberLookup = GetComponentLookup<HouseholdMember>(isReadOnly: true);
             m_TouristHouseholdLookup = GetComponentLookup<TouristHousehold>(isReadOnly: true);
+            m_LodgePrefabRO = GetComponentLookup<PrefabRef>(isReadOnly: true);
+            m_LodgeBuildingRO = GetComponentLookup<Building>(isReadOnly: true);
 
             m_TargetSign = new NativeParallelHashMap<Entity, Entity>(16, Allocator.Persistent);
             m_AttendingBefore = new NativeParallelHashSet<Entity>(16, Allocator.Persistent);
@@ -1201,19 +1206,21 @@ namespace SkiResortMod.Systems
             // the score's own membership, rebuilt on its Generation like the rest of this map. Active = the lodge's own Building.m_OptionMask.
             // m_ListedScratch counts each lodge once.
             m_Attractiveness.CopyTopLevelLinks(m_TopScratch, m_TopSignScratch);
+            m_LodgePrefabRO.Update(this);
+            m_LodgeBuildingRO.Update(this);
             for (int t = 0; t < m_TopScratch.Count; t++)
             {
                 Entity lodge = m_TopScratch[t];
                 Entity sign = m_TopSignScratch[t];
                 if (sign == Entity.Null || !m_LiveSigns.Contains(Ref(sign)) || !EntityManager.Exists(lodge) ||
-                    EntityManager.HasComponent<Deleted>(lodge) || !EntityManager.TryGetComponent(lodge, out PrefabRef pr))
+                    EntityManager.HasComponent<Deleted>(lodge) || !m_LodgePrefabRO.TryGetComponent(lodge, out PrefabRef pr))
                     continue;
                 // A bus depot counts its arrivals as the area's guests. These are the ski days it was claimed for and, with its leisure tag, the vanilla
                 // leisure visitors who pick it. Outside the lodge counts below.
                 if (depotPrefabs.Contains(pr.m_Prefab))
                 {
                     // a destroyed depot counts no arrivals (DestroyedRules.VenueOff, as a switched-off one)
-                    if (EntityManager.TryGetComponent(lodge, out Building depotBuilding) &&
+                    if (m_LodgeBuildingRO.TryGetComponent(lodge, out Building depotBuilding) &&
                         !DestroyedRules.VenueOff(BuildingUtils.CheckOption(depotBuilding, BuildingOption.Inactive), EntityManager.HasComponent<Destroyed>(lodge)) &&
                         m_TargetSign.TryAdd(lodge, sign))
                     {
@@ -1225,7 +1232,7 @@ namespace SkiResortMod.Systems
                 if (!lodgePrefabs.Contains(pr.m_Prefab) || !m_ListedScratch.Add(lodge))
                     continue;
                 // a destroyed lodge counts as off (DestroyedRules.VenueOff): no guests, no baseline
-                if (!EntityManager.TryGetComponent(lodge, out Building building) ||
+                if (!m_LodgeBuildingRO.TryGetComponent(lodge, out Building building) ||
                     DestroyedRules.VenueOff(BuildingUtils.CheckOption(building, BuildingOption.Inactive), EntityManager.HasComponent<Destroyed>(lodge)))
                 {
                     m_LodgesOff++;
@@ -1440,11 +1447,17 @@ namespace SkiResortMod.Systems
             }
             if (!leisureScheduled)
                 return;   // wait for the first leisure tick from CostTicks on that scheduled both scans
-            // Complete this tick's scans at once, timed: schedule-to-complete on the main thread. The results are applied next tick as on any
-            // other tick (nothing counted twice).
-            long t0 = Stopwatch.GetTimestamp();
-            m_ScanHandle.Complete();
-            double w = SkiFrameCost.Ms(t0);
+            // Options > Diagnostics only: complete this tick's scans at once, timed: schedule-to-complete on the main thread. The results
+            // are applied next tick as on any other tick (nothing counted twice). Off (every player by default), the job finishes on its own:
+            // the timed Complete waited for the vanilla jobs the scans depend on, 26 to 31 ms once per load on a huge 4-core city.
+            bool timeScan = SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn;
+            double w = 0.0;
+            if (timeScan)
+            {
+                long t0 = Stopwatch.GetTimestamp();
+                m_ScanHandle.Complete();   // perf-sync-ok: Options > Diagnostics only, once after the load and at the midday re-arm
+                w = SkiFrameCost.Ms(t0);
+            }
             m_CostLogged = true;
             m_CostMeasurements++;
             if (m_TimeSystem.normalizedTime >= 0.5f)   // a line written at or after 12:00 is today's (as SkiDaySystem)
@@ -1453,8 +1466,9 @@ namespace SkiResortMod.Systems
             // (their schedule joins Dependency). It is not split here.
             Mod.Log.Info($"Guests [cost] main thread per tick: mean {m_CostSumMs / Math.Max(1, m_CostTicks):F3} ms, max {m_CostMaxMs:F3} ms " +
                          $"over {m_CostTicks} ticks with scans; last scans: {m_Stats[0]} meetings, {m_Stats[2]} leisure citizens; targets " +
-                         $"{m_TargetSigns} signs + {m_TargetLodges} lodges; one synchronous scan (schedule to complete): " +
-                         $"meetings + leisure {w:F3} ms (includes any wait for vanilla jobs)" + CostSuffix(m_CostMeasurements, m_TimeSystem));
+                         $"{m_TargetSigns} signs + {m_TargetLodges} lodges; " +
+                         (timeScan ? $"one synchronous scan (schedule to complete): meetings + leisure {w:F3} ms (includes any wait for vanilla jobs)"
+                                   : "synchronous scan not timed (Options > Diagnostics)") + CostSuffix(m_CostMeasurements, m_TimeSystem));
         }
 
 

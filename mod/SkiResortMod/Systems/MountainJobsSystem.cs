@@ -30,6 +30,9 @@ namespace SkiResortMod.Systems
     public sealed partial class MountainJobsSystem : GameSystemBase
     {
         internal const int PollFrames = 64;
+        /// <summary>The update interval: the write job of a poll is complete by the next update (SystemBase completes the last Dependency
+        /// first), UpdateFrames sim frames later, long after the jobs it waited for.</summary>
+        internal const int UpdateFrames = 16;
 
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private SkiResortAttractivenessSystem m_Attractiveness;
@@ -53,6 +56,10 @@ namespace SkiResortMod.Systems
         private readonly List<EntityRef> m_CarrierRefs = new List<EntityRef>(16);
         private readonly List<int> m_CarrierJobs = new List<int>(16);
         private readonly Dictionary<EntityRef, int> m_LodgeTargets = new Dictionary<EntityRef, int>();
+        private ComponentLookup<PrefabRef> m_PrefabRO;
+        private ComponentLookup<Building> m_BuildingRO;
+        private ComponentLookup<WorkProvider> m_ProviderRO, m_ProviderRW;
+        private readonly List<StaffBurst.Write> m_StaffWrites = new List<StaffBurst.Write>(4);
 
         /// <summary>The jobs <paramref name="lodge"/> carries for its area (0 when it carries none). OffSeasonStaffSystem adds them to its own.</summary>
         internal int CarriedBy(Entity lodge)
@@ -69,7 +76,8 @@ namespace SkiResortMod.Systems
         internal bool SignCarriesJobs(Entity sign)
         {
             m_Targets.TryGetValue(LiftCensusSystem.Ref(sign), out int target);
-            bool has = EntityManager.TryGetComponent(sign, out WorkProvider wp);
+            m_ProviderRO.Update(this);
+            bool has = m_ProviderRO.TryGetComponent(sign, out WorkProvider wp);   // m_MaxWorkers: written by this mod only (EngineNotes/MountainJobsSystem.md, "Waits")
             return MountainJobsRules.SignCarriesJobs(TargetsReady, target, has, has ? wp.m_MaxWorkers : 0);
         }
 
@@ -90,6 +98,10 @@ namespace SkiResortMod.Systems
                 All = new[] { ComponentType.ReadOnly<BuildingEfficiencyParameterData>() },
                 Options = EntityQueryOptions.IncludeSystems,
             });
+            m_PrefabRO = GetComponentLookup<PrefabRef>(isReadOnly: true);
+            m_BuildingRO = GetComponentLookup<Building>(isReadOnly: true);
+            m_ProviderRO = GetComponentLookup<WorkProvider>(isReadOnly: true);
+            m_ProviderRW = GetComponentLookup<WorkProvider>(isReadOnly: false);
             Mod.Log.Info($"{nameof(MountainJobsSystem)} created (the roadless mountain buildings' jobs on their area's carrier: a road lodge, else the Welcome Sign)");
         }
 
@@ -107,6 +119,8 @@ namespace SkiResortMod.Systems
                              $"(poll every {PollFrames} frames; a sign changes only when its sum does; lodges are written by OffSeason)");
         }
 
+        public override int GetUpdateInterval(SystemUpdatePhase phase) => UpdateFrames;
+
         private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
 
         protected override void OnUpdate()
@@ -120,7 +134,8 @@ namespace SkiResortMod.Systems
         {
             if (!m_Armed || m_Disabled)
                 return;
-            if (++m_Frame % PollFrames != 0)
+            m_Frame += UpdateFrames;
+            if (m_Frame % PollFrames != 0)
                 return;
             try
             {
@@ -139,15 +154,18 @@ namespace SkiResortMod.Systems
             if (!m_PrefabCatalog.IsResolved || !m_Attractiveness.HasSnapshot)
                 return;   // no recompute yet this load: no links, no carrier
             m_Polls++;
+            m_PrefabRO.Update(this);
+            m_BuildingRO.Update(this);
+            m_ProviderRO.Update(this);
             if (!m_LoadScanDone)
             {
                 m_LoadScanDone = true;
+                // the entity list waits for no job (no change filter, no enableable type); the prefab through the read-only lookup
                 using (NativeArray<Entity> entities = m_SignProviderQuery.ToEntityArray(Allocator.Temp))
-                using (NativeArray<PrefabRef> prefabs = m_SignProviderQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp))
                 {
                     for (int i = 0; i < entities.Length; i++)
                     {
-                        if (m_PrefabCatalog.IsSign(prefabs[i].m_Prefab))
+                        if (m_PrefabRO.TryGetComponent(entities[i], out PrefabRef pr) && m_PrefabCatalog.IsSign(pr.m_Prefab))
                             m_Carriers.Add(entities[i]);
                     }
                 }
@@ -158,6 +176,7 @@ namespace SkiResortMod.Systems
                 m_Carriers.Add(LiftCensusSystem.Ent(kv.Key));
 
             m_Gone.Clear();
+            m_StaffWrites.Clear();
             foreach (Entity sign in m_Carriers)
             {
                 if (!EntityManager.Exists(sign) || EntityManager.HasComponent<Deleted>(sign) || EntityManager.HasComponent<Temp>(sign))
@@ -168,7 +187,7 @@ namespace SkiResortMod.Systems
                 if (m_OffSeason.AwaitsFirstObservation(sign))
                     continue;   // its area's off-season state after this load is not known yet: keep the saved staff
                 m_Targets.TryGetValue(LiftCensusSystem.Ref(sign), out int target);
-                bool has = EntityManager.TryGetComponent(sign, out WorkProvider wp);
+                bool has = m_ProviderRO.TryGetComponent(sign, out WorkProvider wp);   // m_MaxWorkers: written by this mod only (EngineNotes/MountainJobsSystem.md, "Waits")
                 int current = has ? wp.m_MaxWorkers : 0;
                 if (!MountainJobsRules.NeedsWrite(has, current, target))
                     continue;
@@ -180,10 +199,10 @@ namespace SkiResortMod.Systems
                 }
                 else
                 {
-                    wp.m_MaxWorkers = target;
-                    if (grace)
-                        wp.m_EfficiencyCooldown = (short)(-graceValue);
-                    EntityManager.SetComponentData(sign, wp);
+                    m_StaffWrites.Add(new StaffBurst.Write
+                    {
+                        Building = sign, Target = target, Cooldown = (short)(-graceValue), SetCooldown = (byte)(grace ? 1 : 0),
+                    });
                 }
                 m_Writes++;
                 Mod.Log.Info($"MountainJobs [sign] Welcome Sign {SkiLog.Ent(sign)} workplaces {current} -> {target} ({BreakdownOf(sign)}" +
@@ -193,6 +212,12 @@ namespace SkiResortMod.Systems
             }
             for (int i = 0; i < m_Gone.Count; i++)
                 m_Carriers.Remove(m_Gone[i]);
+            if (m_StaffWrites.Count > 0)
+            {
+                m_ProviderRW.Update(this);
+                Dependency = StaffRows.ScheduleWrites(m_StaffWrites, GameLayoutGuardSystem.BurstOk(nameof(StaffBurst)), EntityManager,
+                    m_ProviderRW, Dependency);
+            }
         }
 
         /// <summary>The published top-level links become per-sign targets and per-carrier-lodge sums (MountainJobsRules.SumBySign). A
@@ -233,7 +258,7 @@ namespace SkiResortMod.Systems
         private int SignJobsOf(Entity building, out string name)
         {
             name = null;
-            if (!EntityManager.TryGetComponent(building, out PrefabRef pr))
+            if (!m_PrefabRO.TryGetComponent(building, out PrefabRef pr))
                 return 0;
             if (m_PrefabCatalog.LodgeDefs.TryGetValue(pr.m_Prefab, out LodgeDef lodge))
             {
@@ -267,8 +292,8 @@ namespace SkiResortMod.Systems
             int full = SignJobsOf(building, out name);
             if (full <= 0)
                 return 0;
-            bool inactive = EntityManager.TryGetComponent(building, out Building bld) && BuildingUtils.CheckOption(bld, BuildingOption.Inactive);
-            bool lodge = EntityManager.TryGetComponent(building, out PrefabRef pr) && m_PrefabCatalog.LodgeDefs.ContainsKey(pr.m_Prefab) ||
+            bool inactive = m_BuildingRO.TryGetComponent(building, out Building bld) && BuildingUtils.CheckOption(bld, BuildingOption.Inactive);
+            bool lodge = m_PrefabRO.TryGetComponent(building, out PrefabRef pr) && m_PrefabCatalog.LodgeDefs.ContainsKey(pr.m_Prefab) ||
                          EntityManager.HasComponent<SkiMergedLodge>(building);   // a merged lodge halves off-season like ours
             bool half = lodge && m_OffSeason.IsHalf(sign);
             int jobs = MountainJobsRules.SignJobsFor(full, inactive, lodge, half);
@@ -305,6 +330,8 @@ namespace SkiResortMod.Systems
         {
             sb.Append("  mountain jobs: armed ").Append(m_Armed).Append(", disabled ").Append(m_Disabled)
               .Append(", polls ").Append(m_Polls).Append(", writes ").Append(m_Writes).Append(';');
+            m_PrefabRO.Update(this);   // BreakdownOf reads through the lookups
+            m_BuildingRO.Update(this);
             if (m_Carriers.Count == 0)
                 sb.Append(" no sign carries mountain jobs");
             foreach (Entity sign in m_Carriers)

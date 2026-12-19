@@ -269,6 +269,11 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();
             m_MoneyRW = GetComponentLookup<Game.City.PlayerMoney>(isReadOnly: false);   // AccrualMeter.Debit
+            m_TransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);
+            m_PrefabRO = GetComponentLookup<PrefabRef>(isReadOnly: true);
+            m_BuildingRO = GetComponentLookup<Building>(isReadOnly: true);
+            m_EdgeRO = GetComponentLookup<Game.Net.Edge>(isReadOnly: true);
+            m_NodeRO = GetComponentLookup<Game.Net.Node>(isReadOnly: true);
             m_SimulationSystem = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_CitySystem = World.GetOrCreateSystemManaged<CitySystem>();
             m_TimeSystem = World.GetOrCreateSystemManaged<TimeSystem>();
@@ -361,12 +366,25 @@ namespace SkiResortMod.Systems
             SkiPerfMeter.End(ref m_PerfSlot, nameof(SkiLiftChargeSystem), perfT0);
         }
 
+        // The snapshot's reads of our stations, lodges and lift edges (the RO lookup idiom: static objects and nets, never moved by a
+        // job). EntityManager's read of Transform waited for every move job of the city (up to 32 ms on a huge 4-core city).
+        private ComponentLookup<Game.Objects.Transform> m_TransformRO;
+        private ComponentLookup<PrefabRef> m_PrefabRO;
+        private ComponentLookup<Building> m_BuildingRO;
+        private ComponentLookup<Game.Net.Edge> m_EdgeRO;
+        private ComponentLookup<Game.Net.Node> m_NodeRO;
+
         private void OnUpdateBody()
         {
             try
             {
                 if (m_Disabled || !m_Meter.Armed)
                     return;
+                m_TransformRO.Update(this);
+                m_PrefabRO.Update(this);
+                m_BuildingRO.Update(this);
+                m_EdgeRO.Update(this);
+                m_NodeRO.Update(this);
 
                 uint frame = m_SimulationSystem.frameIndex;
                 AccrualMeter.Step step = m_Meter.Advance(frame, out uint elapsed);
@@ -711,7 +729,7 @@ namespace SkiResortMod.Systems
                 m_LodgeSpotsBuilt = true;
                 BuildLodgeSpots();
             }
-            if (baseStation == Entity.Null || !EntityManager.Exists(baseStation) || !EntityManager.TryGetComponent(baseStation, out Game.Objects.Transform t))
+            if (baseStation == Entity.Null || !EntityManager.Exists(baseStation) || !m_TransformRO.TryGetComponent(baseStation, out Game.Objects.Transform t))
                 return false;
             bool any = false;
             for (int i = 0; i < m_LodgeSpots.Count; i++)
@@ -748,7 +766,7 @@ namespace SkiResortMod.Systems
         /// The spots are built: TramLodgeNear ran for this base first.</summary>
         private void AddSightseeingLodges(Entity baseStation)
         {
-            if (baseStation == Entity.Null || !EntityManager.TryGetComponent(baseStation, out Game.Objects.Transform t))
+            if (baseStation == Entity.Null || !m_TransformRO.TryGetComponent(baseStation, out Game.Objects.Transform t))
                 return;
             for (int i = 0; i < m_LodgeSpots.Count; i++)
                 if (math.distance(m_LodgeSpots[i].Xz, t.m_Position.xz) <= SkiLiftSpreadRules.TramReachM)
@@ -767,12 +785,12 @@ namespace SkiResortMod.Systems
                 Entity b = m_LinkScratch[i];
                 if (b == Entity.Null || !em.Exists(b) || em.HasComponent<Deleted>(b) || em.HasComponent<Temp>(b) || em.HasComponent<Destroyed>(b))
                     continue;
-                if (!em.TryGetComponent(b, out PrefabRef pr) || !m_Attractiveness.IsLodgePrefab(pr.m_Prefab))
+                if (!m_PrefabRO.TryGetComponent(b, out PrefabRef pr) || !m_Attractiveness.IsLodgePrefab(pr.m_Prefab))
                     continue;
-                if (em.TryGetComponent(b, out Building building) && BuildingUtils.CheckOption(building, BuildingOption.Inactive) &&
+                if (m_BuildingRO.TryGetComponent(b, out Building building) && BuildingUtils.CheckOption(building, BuildingOption.Inactive) &&
                     !(m_OffSeason != null && m_OffSeason.IsClosedByResort(b)))
                     continue;   // the player switched it off: no sightseers come from it
-                if (em.TryGetComponent(b, out Game.Objects.Transform t))
+                if (m_TransformRO.TryGetComponent(b, out Game.Objects.Transform t))
                     m_LodgeSpots.Add((b, t.m_Position.xz));
             }
         }
@@ -906,7 +924,7 @@ namespace SkiResortMod.Systems
         {
             xz = new float2(float.NaN, float.NaN);
             if (e == Entity.Null || !EntityManager.Exists(e) || EntityManager.HasComponent<Deleted>(e) ||
-                !EntityManager.TryGetComponent(e, out Game.Objects.Transform t))
+                !m_TransformRO.TryGetComponent(e, out Game.Objects.Transform t))
                 return false;
             xz = t.m_Position.xz;
             return true;
@@ -916,8 +934,8 @@ namespace SkiResortMod.Systems
         /// The stats system's AnchorEdgeStart rule.</summary>
         private float2 AnchorEdgeStart(Entity edge)
         {
-            if (edge != Entity.Null && EntityManager.TryGetComponent(edge, out Game.Net.Edge e) &&
-                EntityManager.TryGetComponent(e.m_Start, out Game.Net.Node n))
+            if (edge != Entity.Null && m_EdgeRO.TryGetComponent(edge, out Game.Net.Edge e) &&
+                m_NodeRO.TryGetComponent(e.m_Start, out Game.Net.Node n))
                 return n.m_Position.xz;
             return new float2(float.NaN, float.NaN);
         }

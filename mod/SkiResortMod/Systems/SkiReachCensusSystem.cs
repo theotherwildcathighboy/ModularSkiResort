@@ -107,6 +107,8 @@ namespace SkiResortMod.Systems
             m_SkiDay.CopyAreaSigns(m_Signs);
             if (m_Signs.Count == 0)
                 return;
+            if (!m_SkiDay.PassJobDone)
+                return;   // No wait for the ski days' pass job (the first update of a load can wait for it); this sign is read next update
             m_Next = m_Next >= m_Signs.Count ? 0 : m_Next;
             Entity sign = m_Signs[m_Next++];
             if (m_SkiDay.TryCopyPresaleInputs(sign, m_Targets, out SkiDayPresaleInputs inputs) != PresaleCopy.Ready)

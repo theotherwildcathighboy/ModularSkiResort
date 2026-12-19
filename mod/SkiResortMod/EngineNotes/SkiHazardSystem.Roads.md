@@ -54,3 +54,11 @@ AV-D6 reads the two look constants from the source. It keeps the clearance over 
 - Is the CPU heightmap under a long span current right after the bridge is built? The cascade readback is asynchronous. A slide
   comes hours after a build, so this should not matter.
 - The debris look (the pile mesh) still lies on the terrain under a bridge. That is the intended picture: debris below, deck clear.
+
+## Load sweep as a job (r239)
+
+The track sweep of a load (SkiHazardSystem.Tracks.cs) walks every road, train and tram edge of the city.
+Through EntityManager, each read was a sync point (35 to 46 ms in the first update of a huge 4-core city load, perf-r238).
+Now `TrackSweepBurst.Job` walks the edges on `Dependency`. The next update writes the lanes that the job listed (none on almost every load).
+TrackSweepBurst is a fallback owner. When a game patch resizes one of its structs, the managed walk runs.
+The `Hazard [cost]` line names the walk.

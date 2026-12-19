@@ -103,3 +103,8 @@ and LiveSigns. SkiDaySystem reads the leisure scan's phase (LastLeisureScanFrame
 The system resets and re-arms per load in OnGameLoadingComplete (Game mode only). OnGamePreload completes jobs, books the finished scan and
 the ticket system's batch in flight, and writes the month in progress. It is try/caught, because GameSystemBase.cs:85-96 disables a
 system whose OnGamePreload throws. A one-shot "!!!" disables the system for the load.
+
+Timed scan (r239): the `Guests [cost]` line can time one synchronous scan (schedule to complete).
+That Complete cost 26 to 31 ms once per load on a huge 4-core city (perf-r238).
+It now runs only with Options > Diagnostics on. With the option off, the line says "synchronous scan not timed".
+RebuildMap reads the PrefabRef and Building of lodges and depots through read-only lookups. One PrefabRef sync of the chunk walk stays.

@@ -26,6 +26,7 @@ namespace SkiResortMod.Systems
         internal const int PollFrames = 256;
 
         private SkiPrefabCatalogSystem m_PrefabCatalog;
+        private ComponentLookup<PrefabRef> m_PrefabRO;   // The RO lookup idiom (a lodge's prefab never changes while it lives)
         private SkiResortAttractivenessSystem m_Attractiveness;
 
         private bool m_Armed, m_Disabled;
@@ -55,6 +56,7 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
+            m_PrefabRO = GetComponentLookup<PrefabRef>(isReadOnly: true);
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             Mod.Log.Info($"{nameof(LodgeNumberSystem)} created (same-tier lodges numbered per ski area, persisted on the lodge)");
         }
@@ -111,11 +113,12 @@ namespace SkiResortMod.Systems
             m_Attractiveness.CopyTopLevelLinks(m_Buildings, m_Signs);
             m_Lodges.Clear();
             m_Entries.Clear();
+            m_PrefabRO.Update(this);
             for (int i = 0; i < m_Buildings.Count; i++)
             {
                 Entity b = m_Buildings[i];
                 if (!EntityManager.Exists(b) || EntityManager.HasComponent<Deleted>(b) || EntityManager.HasComponent<Temp>(b) ||
-                    !EntityManager.TryGetComponent(b, out PrefabRef pr) || !m_PrefabCatalog.LodgeDefs.TryGetValue(pr.m_Prefab, out LodgeDef def))
+                    !m_PrefabRO.TryGetComponent(b, out PrefabRef pr) || !m_PrefabCatalog.LodgeDefs.TryGetValue(pr.m_Prefab, out LodgeDef def))
                     continue;
                 bool has = EntityManager.TryGetComponent(b, out SkiLodgeNumber held);
                 m_Lodges.Add(b);
@@ -176,7 +179,8 @@ namespace SkiResortMod.Systems
 
         private string NameOf(Entity lodge)
         {
-            return EntityManager.TryGetComponent(lodge, out PrefabRef pr) && m_PrefabCatalog.LodgeDefs.TryGetValue(pr.m_Prefab, out LodgeDef def)
+            m_PrefabRO.Update(this);
+            return m_PrefabRO.TryGetComponent(lodge, out PrefabRef pr) && m_PrefabCatalog.LodgeDefs.TryGetValue(pr.m_Prefab, out LodgeDef def)
                 ? def.Id
                 : "lodge";
         }

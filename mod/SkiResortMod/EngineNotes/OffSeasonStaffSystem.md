@@ -36,3 +36,16 @@ Its own jobs leave (`LodgeSupplyRule.JobsLeave`, read through `SkiResortAttracti
 - Turning the setting off restores every building on the next poll.
 - The first poll after a load takes the area state at once (`WorkProvider` serializes).
 - Upkeep is not halved. Only the wage row is halved (see `OffSeasonRules.md`).
+
+## Waits (r239)
+
+- The poll runs every 16 simulation frames (GetUpdateInterval 16). It schedules `StaffBurst.ReadJob` on `Dependency`.
+- The job reads WorkProvider, the Employee buffer, Building and the Policy buffer of every sign, lodge and school (read-only lookups).
+- Through EntityManager, each of these reads completed every job that writes the type (hiring, upkeep, efficiency).
+  On a huge 4-core city that cost 86 to 143 ms in one update (perf-r238).
+- SystemBase completes the last `Dependency` before each update. So the next update takes the rows with no wait (`Apply`).
+- The `m_MaxWorkers` writes are `StaffBurst.WriteJob` on `Dependency`. A WorkProvider add stays on the main thread (rare, structural).
+- The Close policy event goes through an EndFrameBarrier command buffer.
+- `IsClosedByResort` reads the set from the rows. Before the first rows of a load, it reads one Policy buffer.
+- `StaffBurst` is a layout-guard fallback owner. When a game patch resizes one of its structs, the managed read and write run.
+  The system stays on.

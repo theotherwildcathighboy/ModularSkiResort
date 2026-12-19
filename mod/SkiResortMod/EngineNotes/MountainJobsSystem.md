@@ -69,3 +69,14 @@ scans the signs once). An Inactive building carries 0. A sign that is gone drops
 DUMP: AppendDump (hub "Dump diagnostics").
 
 Phase GameSimulation (not load-bearing: the tick reads the value whenever it runs).
+
+## Waits (r239)
+
+GetUpdateInterval is 16. The 64-frame poll runs at every fourth update.
+The prefab, Building and WorkProvider reads use read-only lookups (our signs and lodges are static objects).
+The `m_MaxWorkers` writes are `StaffBurst.WriteJob` on `Dependency` (see OffSeasonStaffSystem.md, "Waits").
+A WorkProvider add stays a structural change on the main thread. The first poll of a load lists the signs (one allowlisted sync point).
+The read-only lookups are safe for these reasons:
+- The prefab of a live building never changes.
+- Only the info panel's event in Modification4 changes the Inactive option.
+- After the Created frame, only this mod (here and OffSeasonStaffSystem) writes the m_MaxWorkers of a sign.

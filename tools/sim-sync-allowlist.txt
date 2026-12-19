@@ -26,7 +26,8 @@ SkiResortAttractivenessSystem.cs ReadHeldValues 2 | first tick after a load only
 SkiRunOwnershipSystem.cs CleanSignBuffer 5 | the load pass, once per live sign: drops sub-area entries that point at our runs
 SkiRunOwnershipSystem.cs CreditKnownSteps 1 | once per load, after the load pass
 SkiRunOwnershipSystem.cs MigrateRun 2 | the load pass of a 1.0.x save: once per unconverted run
-SkiHazardSystem.Tracks.cs SweepTracks 4 | once per load (retried while compositions resolve): lists the track edges and puts half-speed track lanes back
+SkiHazardSystem.Tracks.cs SweepTracks 3 | once per load: releases the finished TrackSweepBurst job; a lane the job listed is re-read and written (none on almost every load)
+SkiHazardSystem.Tracks.cs SweepTracksManaged 4 | the fallback only (TrackSweepBurst off after a game patch): the managed walk of the track edges
 SkiSnowInjectionSystem.cs DrainPending 2 | on an exception, load or destroy only: drains our own job chain before its buffers are freed
 SkiCoachSystem.cs ResolvePrefabs 2 | until the bus prefab resolves (once per load): prefab lists; PrefabData is enableable, but no city job writes it
 SkiPrefabCatalogSystem.cs ResolveSlots 1 | a load, a removed prefab or a late slot: the prefab list; PrefabData is enableable, but no city job writes it
@@ -72,7 +73,6 @@ SkiCoachSystem.cs StartProbe 2 | a depot without a coach: one road probe entity
 SkiCoachSystem.cs FinishProbe 2 | the probe's answer: one read and one destroy
 SkiCoachSystem.cs TendSpawns 1 | a depot without a coach: one probe destroy
 SkiCoachSystem.cs Spawn 2 | a coach spawn: one vehicle (vanilla's own spawn path)
-SkiCoachSystem.cs EndOf 1 | a coach spawn or route change: the depot's far end
 SkiCoachSystem.cs NearestRoadEdge 4 | a coach spawn or route change: the road edges near one lodge
 SkiCoachSystem.cs Drivable 4 | a coach spawn or route change: one edge's car lanes
 SkiLiftTicketSystem.Presale.cs ApplySale 1 | the season pass sale: once per season, sliced over ticks
@@ -98,7 +98,7 @@ SkiDayLunchShareSystem.cs BeginRefresh 1 | a hand-over: our job scheduled at lea
 SkiDaySystem.cs OnUpdateBody 2 | the leisure interval: completes our pass scheduled one interval ago
 SkiDaySystem.cs CopyClaimedCitizens 1 | a reader between passes: completes our pass job (done one interval ago)
 SkiDaySystem.cs SignOfLodge 1 | a reader between passes: completes our pass job (done one interval ago)
-SkiDaySystem.cs TryCopyPresaleInputs 2 | the season sale (once per season): our pass job, plus one Transform read per lodge
+SkiDaySystem.cs TryCopyPresaleInputs 1 | the season sale and the reach census: completes our own pass job (inactive lodge positions through the read-only lookup)
 SkiDaySystem.cs Schedule 3 | the leisure interval: Dependency and our own reserve job before the pass (candidate: chain on Dependency)
 SkiDaySystem.cs TripSystemsTick 1 | the leisure interval: completes our pass job (done one interval ago) before a trip-system change
 SkiDaySystem.cs PublishDepots 1 | a pass that changed the depots: one Building read per hill lodge (a handful)
@@ -116,8 +116,7 @@ SkiSnowInjectionSystem.cs Topup 1 | a snow pass that tops up: our own texture jo
 SkiDayLunchShareSystem.cs FreshenWhilePaused 3 | paused only, when the info panel shows a listed lodge: vanilla's own visitor read, as the panel does
 #
 # Our own components and small per-pass writes (only our jobs touch them; a handful of entities)
-LodgeNumberSystem.cs Pass 3 | a new attraction snapshot or every 256 frames: our lodges' number component plus PrefabRef (candidate: the RO lookup idiom)
-LodgeNumberSystem.cs NameOf 1 | the hub's lodge names: one PrefabRef read (candidate: the RO lookup idiom)
+LodgeNumberSystem.cs Pass 2 | a new attraction snapshot or every 256 frames: our lodges' own number component (PrefabRef through the read-only lookup)
 SkiHazardSystem.cs Pass 3 | the hazard pass: our own SkiHazard component on our trails
 SkiHazardSystem.cs RebuildCoverage 1 | a coverage input changed (a patrol building placed or removed): one PrefabRef read per patrol building
 SkiSnowInjectionSystem.cs PublishTracks 4 | after a snow refresh: our own SkiTrackSnow on our tracks
@@ -131,11 +130,6 @@ SkiRunOwnershipSystem.cs CollectRuns 1 | interval 64, only after a run edit (sig
 SkiRunOwnershipSystem.cs IsLiveGate 1 | interval 64: one PrefabRef read per Welcome Sign (a handful)
 SkiRunOwnershipSystem.cs PlanRun 2 | interval 64, only after a run edit: Owner and PrefabRef of our runs
 SkiNightLightSystem.cs StampStationFloods 1 | a lighting change (dusk, dawn, a station placed): our stations' floodlight sub-objects
-SkiLiftChargeSystem.cs BuildLodgeSpots 3 | once per snapshot with a tram: the lodges' Transform (comment at TramLodgeNear)
-SkiLiftChargeSystem.cs TramLodgeNear 1 | once per snapshot with a tram: one base station Transform
-SkiLiftChargeSystem.cs AddSightseeingLodges 1 | once per snapshot with a tram: one base station Transform
-SkiLiftChargeSystem.cs TryLiveXz 1 | a snapshot: our station's Transform (static object)
-SkiLiftChargeSystem.cs AnchorEdgeStart 2 | a snapshot, station-less rows only: one Edge and one Node read
 SkiLiftTicketSystem.Ability.cs ApplyAbility 3 | interval 16, only when the batch holds lesson takers: our SkiAbility on residents
 SkiLiftTicketSystem.Lunch.cs BuildLunchRequests 2 | interval 16, only with lunch notes: one lodge read per note
 SkiLiftTicketSystem.cs BuildSlots 1 | interval 16, only with arrivals: one read per distinct sign (a handful)
@@ -149,20 +143,13 @@ SkiLodgeSpotDiag.cs LocalOf 1 | diagnostics only (Measurement diagnostics settin
 SkiLodgeSpotDiag.cs OwnerDepth 1 | diagnostics only (Measurement diagnostics setting, off by default)
 SkiLodgeSpotDiag.cs PrefabNameOf 1 | diagnostics only (Measurement diagnostics setting, off by default)
 SkiLodgeSpotDiag.cs WalkObjects 2 | diagnostics only (Measurement diagnostics setting, off by default)
-SkiGuestCounterSystem.cs RebuildMap 4 | a park count or snapshot change, else the backstop: PrefabRef sync and Building of listed lodges (candidate)
+SkiGuestCounterSystem.cs RebuildMap 1 | a park count or snapshot change, else the backstop: the PrefabRef sync of the chunk walk (lodges and depots read through the read-only lookups)
 SkiGuestCounterSystem.cs FoldOccupancy 1 | dev diagnostics only (capacity sizing)
-SkiGuestCounterSystem.cs RecordCost 1 | the Guests [cost] line: once after the load, then once per game day
 LeisureDistrictCheckSystem.cs CitizenOnDistrictVisit 1 | every 256 frames: one AreaVisitor read per counted citizen of our district (candidate)
 #
 # Periodic waits on city-written types (candidates for the next perf round)
-MountainJobsSystem.cs Sync 4 | every 64 frames: the sign list (no change filter or enableable type (no job wait)) and its PrefabRef copy (PrefabRef writers), then WorkProvider of each Welcome Sign (a handful), written only when the sum changed (candidate)
-MountainJobsSystem.cs SignCarriesJobs 1 | the stats rebuild: one WorkProvider read per sign
-MountainJobsSystem.cs SignJobsOf 1 | every 64 frames: PrefabRef of each area building (candidate: the RO lookup idiom)
-MountainJobsSystem.cs SeasonalSignJobsOf 2 | every 64 frames: Building and PrefabRef of each area building (candidate)
-OffSeasonStaffSystem.cs Sync 4 | every 256 frames with the off-season setting on: seasonal buildings' WorkProvider and Employee (candidate)
-OffSeasonStaffSystem.cs SyncClosing 4 | every 256 frames: a close or open event only on a season change
-OffSeasonStaffSystem.cs ClosedByResort 1 | every 256 frames: one Policy buffer read per seasonal building (candidate)
 OffSeasonStaffSystem.cs DropProvider 3 | a season change: structural change on one building
+OffSeasonStaffSystem.cs ClosedByResortNow 1 | IsClosedByResort before the first rows of a load (a few seconds): one Policy buffer read; later reads come from the rows
 ResortParkRulesSystem.cs Pass 5 | the park interval: the park list and its PrefabRef copy (PrefabRef writers); removes vanilla components from our lodges only when one came back
 ResortParkRulesSystem.cs HarvestFix 1 | the park interval: completes our fix job of the last pass (1024 frames ago)
 SkiRunSurfaceSystem.cs OnUpdateBody 4 | every 256 frames: PrefabRef sync before a chunk read, and Surface of our run areas (candidate)
@@ -174,6 +161,7 @@ LiftPowerCueSystem.cs Edges 2 | every 128 frames (the status offset): the lift e
 # Entity lists, counts and singleton entities that complete no job: the query has no change filter and no enableable type
 # (EntityQueryImpl.SyncFilterTypes in the game's Unity.Entities.dll). A change filter or an enableable type added to one of these queries makes it a wait: move its line up then.
 OffSeasonStaffSystem.cs ResolveInactivePolicy 1 | once per load: the policy prefab list
+MountainJobsSystem.cs Sync 1 | the first poll of a load: the sign list (its prefab through the read-only lookup)
 SkiHazardSystem.Slide.cs SeedReasons 2 | once per load: our hazard and lift lists
 SkiResortHistorySystem.cs SeedFromSave 1 | once per load (the ledger's first step): our month entity list
 SkiNightLightSystem.cs StampRunProps 1 | a day / night flip and the settle passes after it: our prop member list

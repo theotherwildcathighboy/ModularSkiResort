@@ -166,6 +166,7 @@ namespace SkiResortMod.Systems
 
         protected override void OnDestroy()
         {
+            DisposeSweepJob();   // SkiHazardSystem.Tracks.cs
             if (ReferenceEquals(Current, this))
                 Current = null;
             base.OnDestroy();

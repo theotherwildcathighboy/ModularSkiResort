@@ -136,6 +136,9 @@ namespace SkiResortMod.Systems
         private ComponentLookup<Game.Vehicles.ParkedCar> m_ParkedCarLookup;
         private BufferLookup<Game.Vehicles.OwnedVehicle> m_OwnedVehicleLookup;
         private ComponentLookup<Game.Objects.Transform> m_TransformLookup;
+        // TryCopyPresaleInputs' inactive lodge positions (the RO lookup idiom: a lodge is a static object; EntityManager's read of
+        // Transform waited for every move job of the city, from the reach census and the pass sale)
+        private ComponentLookup<Game.Objects.Transform> m_LodgeTransformRO;
         private ComponentLookup<Game.Areas.Geometry> m_GeometryLookup;
         private BufferLookup<Game.Areas.Node> m_NodeLookup;
         private ComponentLookup<Building> m_BuildingLookup;
@@ -640,6 +643,10 @@ namespace SkiResortMod.Systems
             return into.Count();
         }
 
+        /// <summary>The ski days' pass job has finished (TryCopyPresaleInputs then completes it without a wait). The reach census
+        /// asks first and tries again at its next update instead of waiting (the first pass of a load waits for vanilla jobs).</summary>
+        internal bool PassJobDone => m_PassHandle.IsCompleted;
+
         internal PresaleCopy TryCopyPresaleInputs(Entity sign, NativeList<float2> targetXz, out SkiDayPresaleInputs inputs)
         {
             inputs = default;
@@ -668,6 +675,8 @@ namespace SkiResortMod.Systems
             // counts them as if open: a road lodge that is not destroyed is a target, every one counts for the tolerance. The slope-side
             // test is not run for them (no SiteJob row): a closed lodge is taken where it stands.
             m_Attraction.CopyInactiveLodgeInfo(sign, m_PresaleInactive);
+            if (m_PresaleInactive.Count > 0)
+                m_LodgeTransformRO.Update(this);
             for (int i = 0; i < m_PresaleInactive.Count; i++)
             {
                 SkiResortAttractivenessSystem.LodgeInfo info = m_PresaleInactive[i];
@@ -679,8 +688,8 @@ namespace SkiResortMod.Systems
                 if (lj.NoRoadNeeded == 0 && !info.HasRoad)
                     continue;   // CheckLodge's NoRoad
                 tolerance = math.max(tolerance, lj.PriceTolerance);
-                if (lj.NoRoadNeeded == 0 && EntityManager.HasComponent<Game.Objects.Transform>(lodge))
-                    targetXz.Add(EntityManager.GetComponentData<Game.Objects.Transform>(lodge).m_Position.xz);
+                if (lj.NoRoadNeeded == 0 && m_LodgeTransformRO.TryGetComponent(lodge, out Game.Objects.Transform lodgeAt))
+                    targetXz.Add(lodgeAt.m_Position.xz);
             }
             if (targetXz.Length == 0)
                 return PresaleCopy.NoTarget;
@@ -846,6 +855,7 @@ namespace SkiResortMod.Systems
             m_ParkedCarLookup = GetComponentLookup<Game.Vehicles.ParkedCar>(isReadOnly: true);
             m_OwnedVehicleLookup = GetBufferLookup<Game.Vehicles.OwnedVehicle>(isReadOnly: true);
             m_TransformLookup = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);
+            m_LodgeTransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);
             m_GeometryLookup = GetComponentLookup<Game.Areas.Geometry>(isReadOnly: true);
             m_NodeLookup = GetBufferLookup<Game.Areas.Node>(isReadOnly: true);
             m_BuildingLookup = GetComponentLookup<Building>(isReadOnly: true);

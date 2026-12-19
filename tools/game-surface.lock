@@ -41,9 +41,9 @@ type Game.AutoSaveSystem class bcc115c693
 type Game.Buildings.Abandoned struct 9d2d4b103e m_AbandonmentTime:uint
 type Game.Buildings.AmusementRideBuilding struct a826f35f20 burst:r:SkiCustodyHeal m_Flags:AmusementRideFlags m_StateStartFrame:uint m_MaxPassengers:int
 type Game.Buildings.AttractivenessProvider struct 568ad4de58 burst:w:SkiOutingSnapSystem,SkiResortAttractivenessSystem m_Attractiveness:int
-type Game.Buildings.Building struct b3fbf6e6b8 burst:r:PanoramaSystem,SkiBuildingLightsSystem,SkiCarrierSystem,SkiDaySystem,SkiGuestCounterSystem,SkiLodgeParkingSystem,SkiOutingSnapSystem,SkiResortAttractivenessSystem,TrailRibbonSystem,TrailSignSystem m_RoadEdge:Entity m_CurvePosition:float m_OptionMask:uint m_Flags:BuildingFlags
-type Game.Buildings.BuildingFlags enum d7d6876bd2 burst:r:PanoramaSystem,SkiBuildingLightsSystem,SkiCarrierSystem,SkiDaySystem,SkiGuestCounterSystem,SkiLodgeParkingSystem,SkiOutingSnapSystem,SkiResortAttractivenessSystem,TrailRibbonSystem,TrailSignSystem None=0 HighRentWarning=1 StreetLightsOff=2 LowEfficiency=4 Illuminated=8 Historical=16
-type Game.Buildings.BuildingOption enum 408911754c burst:r:SkiBuildingLightsSystem,SkiDaySystem,SkiLodgeParkingSystem PaidParking=0 Inactive=1 Empty=2 IgnoreOverlayDistrictRequirement=3
+type Game.Buildings.Building struct b3fbf6e6b8 burst:r:PanoramaSystem,SkiBuildingLightsSystem,SkiCarrierSystem,SkiDaySystem,SkiGuestCounterSystem,SkiLodgeParkingSystem,SkiOutingSnapSystem,SkiResortAttractivenessSystem,StaffBurst,TrailRibbonSystem,TrailSignSystem m_RoadEdge:Entity m_CurvePosition:float m_OptionMask:uint m_Flags:BuildingFlags
+type Game.Buildings.BuildingFlags enum d7d6876bd2 burst:r:PanoramaSystem,SkiBuildingLightsSystem,SkiCarrierSystem,SkiDaySystem,SkiGuestCounterSystem,SkiLodgeParkingSystem,SkiOutingSnapSystem,SkiResortAttractivenessSystem,StaffBurst,TrailRibbonSystem,TrailSignSystem None=0 HighRentWarning=1 StreetLightsOff=2 LowEfficiency=4 Illuminated=8 Historical=16
+type Game.Buildings.BuildingOption enum 408911754c burst:r:SkiBuildingLightsSystem,SkiDaySystem,SkiLodgeParkingSystem,StaffBurst PaidParking=0 Inactive=1 Empty=2 IgnoreOverlayDistrictRequirement=3
 type Game.Buildings.BuildingPoliciesSystem class 3474b71b92
 type Game.Buildings.BuildingUtils class c2c2bd0fcb
 type Game.Buildings.CarParkingFacility struct f7f55cbab0 burst:r:SkiLodgeParkingSystem
@@ -180,11 +180,11 @@ type Game.Common.Terrain struct 036ee8222a
 type Game.Common.TimeData struct ad81ec6c19 burst:r:SkiDaySystem m_FirstFrame:uint m_StartingYear:int m_StartingMonth:byte m_StartingHour:byte m_StartingMinutes:byte
 type Game.Common.TypeMask enum 92c883f671 Terrain=1 StaticObjects=2 MovingObjects=4 Net=8 Zones=16 Areas=32 RouteWaypoints=64 RouteSegments=128 Labels=256 Water=512 Icons=1024 WaterSources=2048 Lanes=4096 None=0 All=uint.MaxValue
 type Game.Common.Updated struct 2970f58ee5 burst:w:SkiCustodyHeal
-type Game.Companies.Employee struct d448cb00d4 m_Worker:Entity m_Level:byte
+type Game.Companies.Employee struct d448cb00d4 burst:r:StaffBurst m_Worker:Entity m_Level:byte
 type Game.Companies.FreeWorkplaces struct 04898d3e31 m_Uneducated:byte m_PoorlyEducated:byte m_Educated:byte m_WellEducated:byte m_HighlyEducated:byte
 type Game.Companies.LodgingProvider struct b898a7cfee burst:r:PanoramaSystem,SkiDaySystem,SkiOutingSnapSystem m_FreeRooms:int m_Price:int
 type Game.Companies.ResourceBuyer struct d3b5029b53 burst:r:SkiDaySystem m_Payer:Entity m_Flags:SetupTargetFlags m_ResourceNeeded:Resource m_AmountNeeded:int m_Location:float3
-type Game.Companies.WorkProvider struct 42aa45d1c9 m_MaxWorkers:int m_UneducatedCooldown:short m_EducatedCooldown:short m_UneducatedNotificationEntity:Entity m_EducatedNotificationEntity:Entity m_EfficiencyCooldown:short
+type Game.Companies.WorkProvider struct 42aa45d1c9 burst:w:StaffBurst m_MaxWorkers:int m_UneducatedCooldown:short m_EducatedCooldown:short m_UneducatedNotificationEntity:Entity m_EducatedNotificationEntity:Entity m_EfficiencyCooldown:short
 type Game.Companies.Workplaces struct 693ce09685 m_Uneducated:int m_PoorlyEducated:int m_Educated:int m_WellEducated:int m_HighlyEducated:int
 type Game.Companies.Workshift enum fe0b2865e8 burst:r:SkiDaySystem Day=0 Evening=1 Night=2
 type Game.Creatures.Creature struct 07c64a2b30 m_QueueEntity:Entity m_QueueArea:Sphere3
@@ -249,7 +249,7 @@ type Game.Modding.ModSetting class aff449a2f5
 type Game.Net.Aggregated struct ac58ae07d8 burst:r:PanoramaSystem m_Aggregate:Entity
 type Game.Net.CarLane struct 1fd64b6da6 m_AccessRestriction:Entity m_Flags:CarLaneFlags m_DefaultSpeedLimit:float m_SpeedLimit:float m_Curviness:float m_CarriagewayGroup:ushort m_BlockageStart:byte m_BlockageEnd:byte m_CautionStart:byte m_CautionEnd:byte m_FlowOffset:byte m_LaneCrossCount:byte
 type Game.Net.CarLaneFlags enum a60f5efc91 Unsafe=1 UTurnLeft=2 Invert=4 SideConnection=8 TurnLeft=16 TurnRight=32 LevelCrossing=64 Twoway=128 IsSecured=256 Runway=512 Yield=1024 Stop=2048 SecondaryStart=4096 SecondaryEnd=8192 ForbidBicycles=16384 PublicOnly=32768 Highway=65536 UTurnRight=131072 GentleTurnLeft=262144 GentleTurnRight=524288 Forward=1048576 Approach=2097152 Roundabout=4194304 RightLimit=8388608 LeftLimit=16777216 ForbidPassing=33554432 RightOfWay=67108864 TrafficLights=134217728 ParkingLeft=268435456 ParkingRight=536870912 Forbidden=1073741824 AllowEnter=2147483648
-type Game.Net.Composition struct b13185c67f burst:r:TrailRibbonSystem m_Edge:Entity m_StartNode:Entity m_EndNode:Entity
+type Game.Net.Composition struct b13185c67f burst:r:TrackSweepBurst,TrailRibbonSystem m_Edge:Entity m_StartNode:Entity m_EndNode:Entity
 type Game.Net.CompositionSelectSystem class 29578b26c6
 type Game.Net.ConnectedEdge struct f025b0f44b m_Edge:Entity
 type Game.Net.ConnectedNode struct 794dd42048 m_Node:Entity m_CurvePosition:float
@@ -292,12 +292,12 @@ type Game.Net.RoadFlags enum 7cef591b74 burst:r:PanoramaSystem,TrailRibbonSystem
 type Game.Net.RoadTypes enum a912f39d2b burst:r:SkiLodgeParkingSystem None=0 Car=1 Watercraft=2 Helicopter=4 Airplane=8 Bicycle=16
 type Game.Net.SearchSystem class 68f9b71abf
 type Game.Net.Segment struct 010a8a3e13 m_Left:Bezier4x3 m_Right:Bezier4x3 m_Length:float2
-type Game.Net.SubLane struct 6f4c2ae2c8 burst:r:SkiLodgeParkingSystem m_SubLane:Entity m_PathMethods:PathMethod
+type Game.Net.SubLane struct 6f4c2ae2c8 burst:r:SkiLodgeParkingSystem,TrackSweepBurst m_SubLane:Entity m_PathMethods:PathMethod
 type Game.Net.SubNet struct 344f9bdc0b burst:r:SkiLodgeParkingSystem m_SubNet:Entity
 type Game.Net.SubReplacementType enum 253afc28b1 None=0 Tree=1
 type Game.Net.SubwayTrack struct f308bfffee
-type Game.Net.TrackLane struct 9c53f7d2dd m_AccessRestriction:Entity m_Flags:TrackLaneFlags m_SpeedLimit:float m_Curviness:float
-type Game.Net.TrackLaneFlags enum 738265c3ce Invert=1 Twoway=2 Switch=4 DiamondCrossing=8 Exclusive=16 LevelCrossing=32 AllowMiddle=64 CrossingTraffic=128 MergingTraffic=256 StartingLane=512 EndingLane=1024 Station=2048 TurnLeft=4096 TurnRight=8192 DoubleSwitch=16384
+type Game.Net.TrackLane struct 9c53f7d2dd burst:r:TrackSweepBurst m_AccessRestriction:Entity m_Flags:TrackLaneFlags m_SpeedLimit:float m_Curviness:float
+type Game.Net.TrackLaneFlags enum 738265c3ce burst:r:TrackSweepBurst Invert=1 Twoway=2 Switch=4 DiamondCrossing=8 Exclusive=16 LevelCrossing=32 AllowMiddle=64 CrossingTraffic=128 MergingTraffic=256 StartingLane=512 EndingLane=1024 Station=2048 TurnLeft=4096 TurnRight=8192 DoubleSwitch=16384
 type Game.Net.TrackTypes enum cb3a1750d1 burst:r:SkiLodgeParkingSystem None=0 Train=1 Tram=2 Subway=4
 type Game.Net.TrainTrack struct 44a8b5a4a0
 type Game.Net.TramTrack struct 3443df6dff
@@ -386,8 +386,8 @@ type Game.Pathfind.SetupTargetFlags enum 3e986230e3 None=0 Industrial=1 Commerci
 type Game.Pathfind.SetupTargetType enum 04e95f1ea2 None=-1 CurrentLocation=0 ResourceSeller=1 RouteWaypoints=2 TransportVehicle=3 GarbageCollector=4 RandomTraffic=5 JobSeekerTo=6 SchoolSeekerTo=7 FireEngine=8 PolicePatrol=9 Leisure=10 Taxi=11 ResourceExport=12 Ambulance=13 StorageTransfer=14 Maintenance=15 PostVan=16 MailTransfer=17 MailBox=18 OutsideConnection=19 AccidentLocation=20 Hospital=21 Safety=22 EmergencyShelter=23 EvacuationTransport=24 Hearse=25 CrimeProducer=26 PrisonerTransport=27 WoodResource=28 AreaLocation=29 Sightseeing=30 Attraction=31 GarbageTransfer=32 HomelessShelter=33 FindHome=34 TransportVehicleRequest=35 TaxiRequest=36 PrisonerTransportRequest=37 EvacuationRequest=38 GarbageCollectorRequest=39 PoliceRequest=40 FireRescueRequest=41 PostVanRequest=42 MaintenanceRequest=43 HealthcareRequest=44 TouristFindTarget=45 GoodsDelivery=46 BuildingActivity=47
 type Game.Policies.ModifiedSystem class 229af9feda
 type Game.Policies.Modify struct 3f563fbe28 m_Entity:Entity m_Policy:Entity m_Flags:PolicyFlags m_Adjustment:float
-type Game.Policies.Policy struct 2b07f5105c m_Policy:Entity m_Flags:PolicyFlags m_Adjustment:float
-type Game.Policies.PolicyFlags enum 627c9fd6dd Active=1
+type Game.Policies.Policy struct 2b07f5105c burst:r:StaffBurst m_Policy:Entity m_Flags:PolicyFlags m_Adjustment:float
+type Game.Policies.PolicyFlags enum 627c9fd6dd burst:r:StaffBurst Active=1
 type Game.Prefabs.ActivityCondition enum 5523c99925 Homeless=1 Angry=2 Sad=4 Happy=8 Waiting=16 Collapsed=32
 type Game.Prefabs.ActivityFlags enum 3e560acabc InvertLefthandTraffic=1 InvertRighthandTraffic=2
 type Game.Prefabs.ActivityLocation class 0d0fe174db
@@ -415,7 +415,7 @@ type Game.Prefabs.BoneType enum 690e486481 None=0 LookAtDirection=1 WindTurbineR
 type Game.Prefabs.BuildingConfigurationData struct fa10c776ef m_BuildingConditionIncrement:int3 m_BuildingConditionDecrement:int m_AbandonedBuildingLocalEffects:Entity m_AbandonedCollapsedBuildingLocalEffects:Entity m_AbandonedCollapsedNotification:Entity m_AbandonedNotification:Entity m_CondemnedNotification:Entity m_LevelUpNotification:Entity m_TurnedOffNotification:Entity m_ElectricityConnectionLane:Entity m_SewageConnectionLane:Entity m_WaterConnectionLane:Entity m_AbandonedDestroyDelay:uint m_HighRentNotification:Entity m_DefaultRenterBrand:Entity m_ConstructionSurface:Entity m_ConstructionBorder:Entity m_ConstructionObject:Entity m_CollapsedObject:Entity m_CollapseVFX:Entity m_CollapseSFX:Entity m_CollapseSFXDensity:float m_CollapsedSurface:Entity m_FireLoopSFX:Entity m_FireSpotSFX:Entity m_LevelingBuildingNotificationPrefab:Entity
 type Game.Prefabs.BuildingData struct 4dc7a131fc burst:r:TrailRibbonSystem m_LotSize:int2 m_Flags:BuildingFlags
 type Game.Prefabs.BuildingEfficiencyParameterData struct ab5b7879a5 m_ServiceBudgetEfficiencyFactor:AnimationCurve1 m_LowEfficiencyThreshold:float m_ElectricityPenalty:float m_ElectricityPenaltyDelay:float m_ElectricityFeeFactor:AnimationCurve1 m_WaterPenalty:float m_WaterPenaltyDelay:float m_WaterPollutionPenalty:float m_SewagePenalty:float m_SewagePenaltyDelay:float m_WaterFeeFactor:AnimationCurve1 m_GarbagePenalty:float m_NegligibleMail:int m_MailEfficiencyPenalty:float m_TelecomBaseline:float m_MissingEmployeesEfficiencyPenalty:float m_MissingEmployeesEfficiencyDelay:float m_ServiceBuildingEfficiencyGracePeriod:short m_SickEmployeesEfficiencyPenalty:float m_StaffBudgetEfficiencyFactor:AnimationCurve1 m_MaintenanceBudgetDecayFactor:AnimationCurve1 m_MaintenanceBudgetRequestThreshold:AnimationCurve1 m_ParkMaintenanceEfficiencyFactor:AnimationCurve1
-type Game.Prefabs.BuildingFlags enum 7d9e7da549 burst:r:PanoramaSystem,SkiBuildingLightsSystem,SkiCarrierSystem,SkiDaySystem,SkiGuestCounterSystem,SkiLodgeParkingSystem,SkiOutingSnapSystem,SkiResortAttractivenessSystem,TrailRibbonSystem,TrailSignSystem RequireRoad=1 NoRoadConnection=2 LeftAccess=4 RightAccess=8 BackAccess=16 RestrictedPedestrian=32 RestrictedCar=64 ColorizeLot=128 HasLowVoltageNode=256 HasWaterNode=512 HasSewageNode=1024 HasInsideRoom=2048 RestrictedParking=4096 RestrictedTrack=8192 CanBeOnRoad=16384 CanBeOnRoadArea=32768 RequireAccess=65536 CanBeRoadSide=131072 HasResourceNode=262144 OptionalElectricity=524288
+type Game.Prefabs.BuildingFlags enum 7d9e7da549 burst:r:PanoramaSystem,SkiBuildingLightsSystem,SkiCarrierSystem,SkiDaySystem,SkiGuestCounterSystem,SkiLodgeParkingSystem,SkiOutingSnapSystem,SkiResortAttractivenessSystem,StaffBurst,TrailRibbonSystem,TrailSignSystem RequireRoad=1 NoRoadConnection=2 LeftAccess=4 RightAccess=8 BackAccess=16 RestrictedPedestrian=32 RestrictedCar=64 ColorizeLot=128 HasLowVoltageNode=256 HasWaterNode=512 HasSewageNode=1024 HasInsideRoom=2048 RestrictedParking=4096 RestrictedTrack=8192 CanBeOnRoad=16384 CanBeOnRoadArea=32768 RequireAccess=65536 CanBeRoadSide=131072 HasResourceNode=262144 OptionalElectricity=524288
 type Game.Prefabs.BuildingInitializeSystem class 319994944a
 type Game.Prefabs.BuildingOptionData struct a312038522 m_OptionMask:uint
 type Game.Prefabs.BuildingPrefab class 0bf2c36db0
@@ -543,7 +543,7 @@ type Game.Prefabs.RenderingSettingsPrefab class fb6f521fd7
 type Game.Prefabs.ResourcePrefabs struct 1b6161dfc0 m_ResourcePrefabs:NativeArray<Entity>
 type Game.Prefabs.ResourceStack struct d1ec96bc11 m_Resource:Resource m_Amount:int
 type Game.Prefabs.ResourceSystem class 7f352064a6
-type Game.Prefabs.RoadComposition struct 9b349a4478 m_ZoneBlockPrefab:Entity m_SpeedLimit:float m_Priority:float m_Flags:RoadFlags
+type Game.Prefabs.RoadComposition struct 9b349a4478 burst:r:TrackSweepBurst m_ZoneBlockPrefab:Entity m_SpeedLimit:float m_Priority:float m_Flags:RoadFlags
 type Game.Prefabs.RoadData struct 09ac6f45d8 burst:r:PanoramaSystem m_ZoneBlockPrefab:Entity m_SpeedLimit:float m_Flags:RoadFlags
 type Game.Prefabs.RoadFlags enum d8b6b0ca48 burst:r:PanoramaSystem EnableZoning=1 SeparatedCarriageways=2 PreferTrafficLights=4 DefaultIsForward=8 UseHighwayRules=16 DefaultIsBackward=32 HasStreetLights=64
 type Game.Prefabs.RouteConnectionType enum 09a2d2d393 None=0 Road=1 Pedestrian=2 Track=3 Cargo=4 Air=5 Parking=6 Offroad=7
@@ -573,7 +573,7 @@ type Game.Prefabs.TerrainComposition struct cdaa4110fe m_WidthOffset:float2 m_Cl
 type Game.Prefabs.ThemePrefab class c18c0532da
 type Game.Prefabs.ToolErrorData struct 3488cdeabc m_Error:ErrorType m_Flags:ToolErrorFlags
 type Game.Prefabs.ToolErrorFlags enum 41a8ba1cb1 TemporaryOnly=1 DisableInGame=2 DisableInEditor=4
-type Game.Prefabs.TrackComposition struct 565eac384f m_TrackType:TrackTypes m_SpeedLimit:float
+type Game.Prefabs.TrackComposition struct 565eac384f burst:r:TrackSweepBurst m_TrackType:TrackTypes m_SpeedLimit:float
 type Game.Prefabs.TrackData struct 5aae0d20d0 m_TrackType:TrackTypes m_SpeedLimit:float
 type Game.Prefabs.TrackLane class 7ca63fdf6d
 type Game.Prefabs.TrackPrefab class 0e34a32759
@@ -1100,6 +1100,8 @@ burstsystem SkiRunOutlineSystem
 burstsystem SkiSeatScanBurst
 burstsystem SkiSlopeContourBuilder
 burstsystem SkiSnowInjectionSystem
+burstsystem StaffBurst
+burstsystem TrackSweepBurst
 burstsystem TrailMapReliefSystem
 burstsystem TrailRibbonSystem
 burstsystem TrailSignSystem

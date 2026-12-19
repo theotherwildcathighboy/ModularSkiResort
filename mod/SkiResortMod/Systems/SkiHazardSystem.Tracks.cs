@@ -26,6 +26,7 @@ using Game.Prefabs;
 using Game.Tools;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Mathematics;
 using TrackLane = Game.Net.TrackLane;
 
@@ -78,6 +79,7 @@ namespace SkiResortMod.Systems
 
         private void ResetTracks()
         {
+            DropSweepJob();
             m_TrackDebris.Clear();
             m_TrackSwept = false;
             m_TrackSweepTries = 0;
@@ -287,7 +289,98 @@ namespace SkiResortMod.Systems
 
         /// <summary>The load sweep (once per load, retried while compositions are unresolved): every edge track lane at exactly half its
         /// composition speed back to full. Runs with Mountain hazards off too (a save made mid-debris).</summary>
+        // The sweep's Burst job (TrackSweepBurst). The job walks the city's edges on Dependency; the next update takes its list.
+        private NativeList<TrackSweepBurst.Hit> m_SweepHits;
+        private NativeArray<int> m_SweepCounts;
+        private JobHandle m_SweepJob;
+        private bool m_SweepJobLive;
+        private int m_SweepEdges;
+
+        /// <summary>A load, leaving or OnDestroy: the job of the old city finishes (it only reads), its list is dropped.</summary>
+        private void DropSweepJob()
+        {
+            if (m_SweepJobLive)
+                m_SweepJob.Complete();   // perf-sync-ok: a load, leaving or OnDestroy only; the job ran on the last Dependency
+            m_SweepJobLive = false;
+        }
+
+        private void DisposeSweepJob()
+        {
+            DropSweepJob();
+            if (m_SweepHits.IsCreated)
+                m_SweepHits.Dispose();
+            if (m_SweepCounts.IsCreated)
+                m_SweepCounts.Dispose();
+        }
+
+        /// <summary>Puts back the track lanes a save left at our half speed. The first call of a load schedules TrackSweepBurst.Job, the next
+        /// update takes its list (SystemBase completed the job before the update) and writes the lanes it names: none on almost every load,
+        /// so no sync point. While compositions are unresolved the walk repeats, up to TrackSweepTries. A game patch that resizes one of
+        /// the job's structs runs the managed walk (SweepTracksManaged).</summary>
         private void SweepTracks()
+        {
+            if (!GameLayoutGuardSystem.BurstOk(nameof(TrackSweepBurst)))
+            {
+                SweepTracksManaged();
+                return;
+            }
+            if (!m_SweepJobLive)
+            {
+                if (!m_SweepHits.IsCreated)
+                {
+                    m_SweepHits = new NativeList<TrackSweepBurst.Hit>(16, Allocator.Persistent);
+                    m_SweepCounts = new NativeArray<int>(2, Allocator.Persistent);
+                }
+                m_SweepHits.Clear();
+                m_SweepCounts[0] = m_SweepCounts[1] = 0;
+                var job = new TrackSweepBurst.Job
+                {
+                    EntityType = GetEntityTypeHandle(),
+                    CompositionType = GetComponentTypeHandle<Composition>(isReadOnly: true),
+                    SubLaneType = GetBufferTypeHandle<Game.Net.SubLane>(isReadOnly: true),
+                    TrackCompositions = GetComponentLookup<TrackComposition>(isReadOnly: true),
+                    RoadCompositions = GetComponentLookup<RoadComposition>(isReadOnly: true),
+                    TrackLanes = GetComponentLookup<TrackLane>(isReadOnly: true),
+                    Hits = m_SweepHits,
+                    Counts = m_SweepCounts,
+                };
+                m_SweepJob = job.Schedule(m_TrackLaneEdgeQuery, Dependency);
+                Dependency = m_SweepJob;
+                m_SweepJobLive = true;
+                return;
+            }
+            m_SweepJob.Complete();   // finished before this update (SystemBase completed the last Dependency): this only releases the handle
+            m_SweepJobLive = false;
+            m_TrackSweepTries++;
+            int pending = m_SweepCounts[0];
+            m_SweepEdges = m_SweepCounts[1];
+            int lanes = 0, edgesSwept = 0;
+            var named = new StringBuilder();
+            Entity lastEdge = Entity.Null;
+            for (int h = 0; h < m_SweepHits.Length; h++)
+            {
+                TrackSweepBurst.Hit hit = m_SweepHits[h];
+                // Re-read at the write (a sync point only on a load that has a lane to put back): the lane may have changed since the walk
+                if (!EntityManager.TryGetComponent(hit.Lane, out TrackLane tl))
+                    continue;
+                float to = HazardWorldRules.TrackSweep(tl.m_SpeedLimit, hit.Full);
+                if (to == tl.m_SpeedLimit)
+                    continue;
+                tl.m_SpeedLimit = to;
+                EntityManager.SetComponentData(hit.Lane, tl);
+                lanes++;
+                if (hit.Edge != lastEdge)
+                {
+                    lastEdge = hit.Edge;
+                    if (edgesSwept++ < 12)
+                        named.Append(edgesSwept == 1 ? "" : ", ").Append(hit.Edge.Index).Append(':').Append(hit.Edge.Version);
+                }
+            }
+            FinishSweep(lanes, pending, edgesSwept, named);
+        }
+
+        /// <summary>The managed walk through EntityManager (a sync point per read): the fallback when TrackSweepBurst is off.</summary>
+        private void SweepTracksManaged()
         {
             m_TrackSweepTries++;
             int pending = 0, lanes = 0;
@@ -323,6 +416,12 @@ namespace SkiResortMod.Systems
                         named.Append(edgesSwept == 1 ? "" : ", ").Append(edge.Index).Append(':').Append(edge.Version);
                 }
             }
+            m_SweepEdges = -1;
+            FinishSweep(lanes, pending, edgesSwept, named);
+        }
+
+        private void FinishSweep(int lanes, int pending, int edgesSwept, StringBuilder named)
+        {
             m_Swept += lanes;
             if (pending > 0 && m_TrackSweepTries < TrackSweepTries)
                 return;   // compositions not resolved yet: the next update sweeps again (a swept lane reads full, so a repeat is a no-op)
@@ -335,7 +434,7 @@ namespace SkiResortMod.Systems
         /// <summary>The track and path counters for the "Hazard [cost]" line.</summary>
         private string TrackCounters() =>
             $"tracks: edges hit {m_TracksHit} (tunnels {m_TracksTunnel}, sheds {m_TracksShed}, bridges {m_TracksBridge}), tram roads {m_TramRoads}, cleared by the fallback " +
-            $"{m_TracksFallback} ({m_TracksVanilla} with a lane rebuilt meanwhile), under debris now {m_TrackDebris.Count}, swept at load {m_Swept}; " +
+            $"{m_TracksFallback} ({m_TracksVanilla} with a lane rebuilt meanwhile), under debris now {m_TrackDebris.Count}, swept at load {m_Swept} ({(m_SweepEdges < 0 ? "managed walk" : $"Burst walk over {m_SweepEdges} edge(s)")}); " +
             $"paths: hit {m_PathsHit}, under a shed {m_PathsShed}, bridges {m_PathsBridge}";
     }
 }

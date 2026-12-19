@@ -124,6 +124,7 @@ namespace SkiResortMod.Systems
             m_SkiDays = World.GetOrCreateSystemManaged<SkiDaySystem>();
             m_PathfindSetup = World.GetOrCreateSystemManaged<PathfindSetupSystem>();
             m_NetSearch = World.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
+            m_BuildingRO = GetComponentLookup<Building>(isReadOnly: true);
             m_Barrier = World.GetOrCreateSystemManaged<EndFrameBarrier>();
             m_VehicleQuery = GetEntityQuery(new EntityQueryDesc
             {
@@ -540,7 +541,10 @@ namespace SkiResortMod.Systems
         {
             Entity hill = depot.HillLodge != Entity.Null && Alive(depot.HillLodge) ? depot.HillLodge : Entity.Null;
             Entity fallback = depot.CoachLodge != Entity.Null && Alive(depot.CoachLodge) ? depot.CoachLodge : Entity.Null;
-            bool hillRoad = hill != Entity.Null && EntityManager.TryGetComponent(hill, out Building building) && building.m_RoadEdge != Entity.Null;
+            // our own lodge: its Building moves only when a road is built or removed (Modification4B), so the read-only lookup waits for no
+            // simulation job (every tick, per billed depot)
+            m_BuildingRO.Update(this);
+            bool hillRoad = hill != Entity.Null && m_BuildingRO.TryGetComponent(hill, out Building building) && building.m_RoadEdge != Entity.Null;
             m_EndOf.TryGetValue(depot.Depot, out CoachEnd known);
             bool fresh = known.Valid && known.Hill == hill && known.Fallback == fallback && known.HillRoad == hillRoad &&
                          frame - known.Frame < RoadEndRefreshFrames && (known.Kind != SkiBusRules.CoachEndKind.RoadNearHill || Alive(known.Edge));
@@ -674,6 +678,8 @@ namespace SkiResortMod.Systems
             Mod.Log.Warn($"Coach [off] prefab {BusPrefabName} not found among {cars.Length} car prefabs: no coach this session, the depots still work");
             return false;
         }
+
+        private ComponentLookup<Building> m_BuildingRO;   // EndOf: the hill lodge's road edge
 
         private bool Alive(Entity entity) => EntityManager.Exists(entity) && !EntityManager.HasComponent<Deleted>(entity);
 

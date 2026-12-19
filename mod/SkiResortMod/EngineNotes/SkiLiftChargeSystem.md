@@ -114,3 +114,9 @@ The balance in a charge line reads the lookup of the caller without a wait.
 A game patch can change the size of PlayerMoney or City. Then the layout guard stops the job, and the debit writes on the main thread.
 AccrualDebitBurst is a fallback owner, so the guard never switches the charge systems off.
 The sign index copies the gate list of the ownership engine (`SkiRunOwnershipSystem.CopyGates`). It has no query and no Transform reads.
+
+## Sync points (r239)
+
+The snapshot reads our stations' and lodges' Transform, PrefabRef and Building and the lift edges' Edge / Node through read-only lookups
+(static objects and nets). Through EntityManager the Transform read completed every move job of the city (up to 32 ms single updates on a
+huge 4-core city, perf-r238).
