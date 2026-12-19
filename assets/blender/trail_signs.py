@@ -452,6 +452,7 @@ def build_pole(spec):
 # Prefab frame: origin at the post foot or the rope's middle on the ground, +Z (Blender -Y) readable, y up.
 # --------------------------------------------------------------------------------------
 
+LODS_V1 = False            # --lods v1 (cs2_asset.finish_with_lods)
 A2_LETTER = "C"            # the trail sign family's next letter (B = the shipped-to-1.1 T7 set)
 SIGN_ORANGE = ORANGE_TOP   # ONE safety orange for everything patrol SETS OUT and moves: rope, pennants, CLOSED, SLOW, sash
 # Palette rule (fix round, critique call 3): orange = set out by patrol, yellow = a permanent warning on a post (MERGE).
@@ -1527,8 +1528,15 @@ def export_one(prefab, out_root, preview_dir=None, args=None):
     obj, B, g = build_asset(prefab)
     held = contracts(prefab, obj, B)
     write_maps(prefab, B, asset_dir)
-    cs2_asset.write_settings(asset_dir, name)
+    # LOD policy (tools/lod-policy.json): only the 30 m closure rope (372 tris) is over a band (LOD1); every sign is under it.
+    lods = cs2_asset.finish_with_lods(obj, name, build=LODS_V1, label=f"[trail_signs] {name}")
+    cs2_asset.write_settings(asset_dir, name, supplied_lods=tuple(range(1, len(lods) + 1)))
     cs2_asset.export_fbx(obj, os.path.join(asset_dir, f"{name}.fbx"))
+    lod_tris = []
+    for k, lo in enumerate(lods, start=1):
+        lod_tris.append(cs2_asset.tri_count(lo))
+        cs2_asset.export_fbx(lo, os.path.join(asset_dir, f"{name}_LOD{k}.fbx"))
+        bpy.data.objects.remove(lo, do_unlink=True)
     spec = {"kind": "prop", "lod0_cap": held["cap"], "min_texture": 512, "expected_lods": (0,)}
     findings, summary = cs2_validate.validate_asset_folder_ex(asset_dir, name, spec)
     a2 = ASSETS[prefab].get("letter") == A2_LETTER
@@ -1543,8 +1551,8 @@ def export_one(prefab, out_root, preview_dir=None, args=None):
     data = {
         "generator": "assets/blender/trail_signs.py", "args": list(args or []),
         "kind": "prop (code-placed by TrailSignSystem, never saved)", "object_prefab": prefab,
-        "mesh_prefab": f"{name} Mesh", "tris": {"LOD0": held["tris"]}, "lod0_cap": held["cap"],
-        "lods": "LOD0 only", "texture_px": A, "maps": ["BaseColor", "Normal", "MaskMap", "ControlMask"],
+        "mesh_prefab": f"{name} Mesh", "tris": {"LOD0": held["tris"], **{f"LOD{k}": t for k, t in enumerate(lod_tris, 1)}},
+        "lod0_cap": held["cap"], "lods": "LOD0 only" if not lod_tris else f"LOD0 + {len(lod_tris)} (lod policy)", "texture_px": A, "maps": ["BaseColor", "Normal", "MaskMap", "ControlMask"],
         "pack_scale": round(g, 3), "bounds_m": bounds_prefab(obj), "contracts": held,
         "facing": "readable side = prefab +Z (Blender -Y); TrailSignSystem turns +Z uphill",
         "color_properties_surgery": color_properties(prefab),
@@ -1710,13 +1718,17 @@ def parse_args(argv):
     ap.add_argument("--preview", default=None, help="per-asset preview folder (pbr x 5 views, normals, density)")
     ap.add_argument("--shots", default=None, help="folder for T7Art<letter>_* close-ups, lineup and game-distance shots")
     ap.add_argument("--samples", type=int, default=None)
+    ap.add_argument("--lods", default="off", choices=("off", "v1"),
+                    help="v1: the LOD policy chain (the 30 m closure rope); off = the shipped output byte for byte")
     return ap.parse_args(argv)
 
 
 def main(argv=None):
+    global LODS_V1
     if argv is None:
         argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     args = parse_args(argv)
+    LODS_V1 = args.lods == "v1"
     clear_scene()
     names = args.only or list(ASSETS)
     for n in names:

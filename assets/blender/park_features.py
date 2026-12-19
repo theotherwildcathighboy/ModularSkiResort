@@ -56,7 +56,9 @@ COLOR (ControlMask R = slot 1 structural dark paint, G = slot 2 safety orange: P
     T7 NA pole orange, the same orange the design gives the park's edge poles), box side panels (color rows by seed: Orange,
     Blue, Green, Red, the hub tokens). Snow, dye, plastic, bare steel, timber: painted, never tinted.
 
-One LOD on purpose: a few hundred to 2,000 tris on props that vanilla would ship without a chain (91-98 % of vanilla props).
+LODs: the LOD policy (tools/lod-policy.json, cs2_asset.finish_with_lods) asks a chain of the kickers L / M (484 / 404 tris) and
+the pipe (1,852); --lods v1 builds it, decimated from the finished mesh (the snow UVs are per-face world maps; the lod1 previews show how the collapse treats the
+corduroy and the dye lines). Off (default) = the shipped single-LOD output byte for byte.
 Deterministic: explicit vertices, fixed UV layouts, numpy maps from fixed seeds. No top-level side effects.
 """
 
@@ -84,6 +86,7 @@ M = mathutils.Matrix
 
 LETTER = "A"
 SEED = 20261206
+LODS_V1 = False                     # --lods v1 (cs2_asset.finish_with_lods)
 SNOW_PPM = 100.0
 SKIRT_OUT, SKIRT_DOWN = 0.40, 0.50
 PIPE_SKIRT_OUT, PIPE_SKIRT_DOWN = 0.60, 1.50
@@ -1528,29 +1531,34 @@ def export_one(prefab, out_root, views_dir=None, args=None):
             os.remove(pth)
     obj, info = build_asset(prefab)
     held = contracts(prefab, obj, info)
+    lods = cs2_asset.finish_with_lods(obj, name, build=LODS_V1, label=f"[park_features] {name}")
+    sup = tuple(range(1, len(lods) + 1))
     sheet = sheet_of(prefab)
     if sheet is None and prefab == GATE_OWNER:
         maps = gate_maps(prefab, info["gate_build"])
         for suffix, (arr, is_data) in maps.items():
             cs2_asset._write_png_raw(os.path.join(asset_dir, f"{name}_{suffix}.png"), f"{name}_{suffix}", arr, GATE_TEX,
                                      is_data)
-        cs2_asset.write_settings(asset_dir, name)
+        cs2_asset.write_settings(asset_dir, name, supplied_lods=sup)
         tex_dir, tex_name, A, tex = asset_dir, name, GATE_TEX, "gate set OWNER (S / M / L plate cells)"
     elif sheet is None:
         own = mesh_name(GATE_OWNER)
-        cs2_asset.write_settings(asset_dir, name, shared_from=f"../{own}/{own}")
+        cs2_asset.write_settings(asset_dir, name, supplied_lods=sup, shared_from=f"../{own}/{own}", sharer_lods=True)
         tex_dir, tex_name, A = os.path.join(os.path.dirname(asset_dir), own), own, GATE_TEX
         tex = f"gate set sharer of {own}"
     elif SHEETS[sheet]["owner"] == prefab:
         write_sheet(sheet, asset_dir, name)
-        cs2_asset.write_settings(asset_dir, name)
+        cs2_asset.write_settings(asset_dir, name, supplied_lods=sup)
         tex_dir, tex_name, A, tex = asset_dir, name, SHEETS[sheet]["A"], f"{sheet} sheet OWNER"
     else:
         own = owner_mesh(sheet)
-        cs2_asset.write_settings(asset_dir, name, shared_from=f"../{own}/{own}")
+        cs2_asset.write_settings(asset_dir, name, supplied_lods=sup, shared_from=f"../{own}/{own}", sharer_lods=True)
         tex_dir, tex_name, A = os.path.join(os.path.dirname(asset_dir), own), own, SHEETS[sheet]["A"]
         tex = f"{sheet} sheet sharer of {own}"
     cs2_asset.export_fbx(obj, os.path.join(asset_dir, f"{name}.fbx"))
+    for k, lo in enumerate(lods, start=1):
+        cs2_asset.export_fbx(lo, os.path.join(asset_dir, f"{name}_LOD{k}.fbx"))
+        bpy.data.objects.remove(lo, do_unlink=True)
     vspec = {"kind": "prop", "lod0_cap": held["cap"], "min_texture": 512, "expected_lods": (0,)}
     findings, summary = cs2_validate.validate_asset_folder_ex(asset_dir, name, vspec)
     findings = list(findings) + list(cs2_validate.validate_mesh(obj, kind="skirted"))
@@ -2000,6 +2008,8 @@ def parse_args(argv):
     ap.add_argument("--context", default=None, help="local folder with the vanilla OBJ references (never committed)")
     ap.add_argument("--manifest", default=None, help="write the family manifest JSON here (the committed one)")
     ap.add_argument("--samples", type=int, default=None)
+    ap.add_argument("--lods", default="off", choices=("off", "v1"),
+                    help="v1: the LOD policy chain (kickers L / M, the pipe); off = the shipped single-LOD output byte for byte")
     return ap.parse_args(argv)
 
 
@@ -2011,7 +2021,9 @@ def order(names):
 def main(argv=None):
     if argv is None:
         argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    global LODS_V1
     args = parse_args(argv)
+    LODS_V1 = args.lods == "v1"
     TS.clear_scene()
     names = args.only or list(ASSETS)
     for n in names:
