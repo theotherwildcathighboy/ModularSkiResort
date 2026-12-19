@@ -182,6 +182,21 @@ namespace BindingBatch
             check(PerfScaleRules.ReachCensusDue(8, 0, true, true, 1), "perf reach", "a city that grows from 0 reads again at 8");
             check(PerfScaleRules.ReachCensusDue(100000, 100000, false, true, 0), "perf reach", "a target moved: job");
             check(PerfScaleRules.ReachCensusDue(100000, 100000, true, false, 0), "perf reach", "the reach changed: job");
+            check(!PerfScaleRules.ReachCensusSkips(true, 0), "perf reach", "pass job done: no skip");
+            check(PerfScaleRules.ReachCensusSkips(false, 0), "perf reach", "pass job busy, no skip before: skip once");
+            check(!PerfScaleRules.ReachCensusSkips(false, 1), "perf reach", "pass job busy again right after a skip: read (no starving)");
+            int skips = 0, reads = 0;
+            for (int u = 0; u < 100; u++)   // a pass job busy at every census update (aligned offsets)
+            {
+                if (PerfScaleRules.ReachCensusSkips(false, skips))
+                    skips++;
+                else
+                {
+                    skips = 0;
+                    reads++;
+                }
+            }
+            check(reads == 50, "perf reach", $"a pass job busy at every update still reads every second update (got {reads} of 100)");
             check(!PerfScaleRules.ReachCensusDue(100000, 100000, true, true, maxP - 1) && PerfScaleRules.ReachCensusDue(100000, 100000, true, true, maxP), "perf reach", "a reading ages out after ReachCensusMaxPasses");
         }
     }

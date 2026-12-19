@@ -185,6 +185,13 @@ namespace SkiResortMod.Systems
 
         /// <summary>The reach census job runs again when the household count moved 2 % or more (and at least 8 households) since the last
         /// read, the targets or the reach changed, or the last read is <see cref="ReachCensusMaxPasses"/> passes old.</summary>
+        /// <summary>The reach census waits for a busy ski-days pass job at most once in a row (MaxReachWaitSkips). The pass job is rescheduled
+        /// every 64 frames and the census runs every 4096: with aligned offsets the job would be busy at every census update, and an
+        /// unbounded skip would never read. After the skip the census completes the job and reads.</summary>
+        public const int MaxReachWaitSkips = 1;
+
+        public static bool ReachCensusSkips(bool passJobDone, int skipsInRow) => !passJobDone && skipsInRow < MaxReachWaitSkips;
+
         public static bool ReachCensusDue(int households, int lastHouseholds, bool sameTargets, bool sameReach, int passesSince)
         {
             if (!sameTargets || !sameReach || passesSince >= ReachCensusMaxPasses)

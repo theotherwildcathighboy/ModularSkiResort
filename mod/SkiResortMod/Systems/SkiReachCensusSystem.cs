@@ -39,6 +39,7 @@ namespace SkiResortMod.Systems
         private bool m_InFlight;
         private Entity m_InFlightSign;
         private int m_InFlightKm, m_Next;
+        private int m_WaitSkips;   // updates skipped in a row for a busy ski-days pass job (PerfScaleRules.ReachCensusSkips)
         private readonly List<Entity> m_Signs = new List<Entity>(4);
         private readonly Dictionary<Entity, Reading> m_Readings = new Dictionary<Entity, Reading>();
         private readonly Dictionary<Entity, bool> m_Logged = new Dictionary<Entity, bool>();
@@ -82,6 +83,7 @@ namespace SkiResortMod.Systems
             m_Readings.Clear();
             m_Logged.Clear();
             m_Seen.Clear();
+            m_WaitSkips = 0;
         }
 
         /// <summary>This area's last reading. False until its first one is in.</summary>
@@ -107,8 +109,14 @@ namespace SkiResortMod.Systems
             m_SkiDay.CopyAreaSigns(m_Signs);
             if (m_Signs.Count == 0)
                 return;
-            if (!m_SkiDay.PassJobDone)
-                return;   // No wait for the ski days' pass job (the first update of a load can wait for it); this sign is read next update
+            // No wait for a busy ski-days pass job (the first update of a load can wait for it), but at most once in a row: the job is
+            // rescheduled every 64 frames, so aligned offsets would otherwise skip every census update
+            if (PerfScaleRules.ReachCensusSkips(m_SkiDay.PassJobDone, m_WaitSkips))
+            {
+                m_WaitSkips++;
+                return;
+            }
+            m_WaitSkips = 0;
             m_Next = m_Next >= m_Signs.Count ? 0 : m_Next;
             Entity sign = m_Signs[m_Next++];
             if (m_SkiDay.TryCopyPresaleInputs(sign, m_Targets, out SkiDayPresaleInputs inputs) != PresaleCopy.Ready)
