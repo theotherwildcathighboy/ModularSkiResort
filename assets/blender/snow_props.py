@@ -144,6 +144,22 @@ LOD_DELETE = {
 }
 
 
+# The policy chains (tools/lod-policy.json, cs2_asset.finish_with_lods) for the props the guns' recipe above leaves out: the lances
+# (586-598 tris shipped) and the hose hydrant (444) are over the band that asks for LOD1 + LOD2; the bare hydrant (272) is under
+# it. Built only with --lods v1; off (the default) = the shipped output byte for byte. Prefixes are
+# cumulative per level: the small fittings go first, the hose and the head details at LOD2 (what stays: pole, column, jacket,
+# box, riser).
+LODS_V1 = False
+LOD_POLICY_DELETE = {
+    "lance":   (("FootNut", "Pin", "HoseClamp", "ValveStem", "ValveHandle", "Coupling", "Marker", "WeldCollar"),
+                ("FootNut", "Pin", "HoseClamp", "ValveStem", "ValveHandle", "Coupling", "Marker", "WeldCollar",
+                 "Hose", "SensorBox", "Stub", "Cheek", "Rest", "NucHead", "CompIntake", "CompEnd", "ColFoot", "Skid")),
+    "hydrant": (("HoseClamp", "Hinge", "Handle", "NumberPlate"),
+                ("HoseClamp", "Hinge", "Handle", "NumberPlate", "Coil", "HoseLead", "Outlet", "CageBar", "Stile",
+                 "Brace", "PipeFoot")),
+}
+
+
 def make_lods(key, obj, name):
     """
     LOD1..n objects for `obj` (caller exports and removes them). Guns with a LOD_DELETE recipe go through
@@ -153,6 +169,9 @@ def make_lods(key, obj, name):
     """
     ratios = LOD_CHAIN.get(key, ())
     if not ratios:
+        if key in LOD_POLICY_DELETE:
+            return cs2_asset.finish_with_lods(obj, name, build=LODS_V1, delete_prefixes=LOD_POLICY_DELETE[key],
+                                              label=f"[{key}] {name}")
         return []
     if key not in LOD_DELETE or cs2_asset.PART_TABLE_PROP not in obj.data:
         return [lift_tower.make_lod(obj, r, f"{name}_LOD{i}") for i, r in enumerate(ratios, 1)]
@@ -2896,6 +2915,9 @@ def parse_args():
                          "--repack, B without)")
     ap.add_argument("--review", action="store_true",
                     help="with --detail: also write assets/preview/review/<Name>.blend packs")
+    ap.add_argument("--lods", default="off", choices=("off", "v1"),
+                    help="v1: the LOD policy chain (cs2_asset.finish_with_lods) for the lances and the hose hydrant; "
+                         "off = the shipped output byte for byte")
     ap.add_argument("--lance-look", dest="lance_look", default="shipped", choices=("shipped", "r147"),
                     help="r147 (previews): the lance's base jacket galvanized gray and no drum compressor; "
                          "shipped = byte for byte")
@@ -2903,8 +2925,9 @@ def parse_args():
 
 
 def main():
-    global LANCE_R147
+    global LANCE_R147, LODS_V1
     args = parse_args()
+    LODS_V1 = args.lods == "v1"
     LANCE_R147 = args.lance_look == "r147"
     keys = [k.strip() for k in args.assets.split(",") if k.strip()]
     for k in keys:
