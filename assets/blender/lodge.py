@@ -267,6 +267,12 @@ def parse_args(argv=None):
                          "so rooms stay lit past the LOD2 switch). lod1 (default) = LOD1 only: "
                          "LOD2 is a <= 500-tri silhouette and the shipped far glass doubled or tripled it (L5 480 + 1,142). "
                          "lod12 = the 1.0.x export (LOD1 and LOD2)")
+    ap.add_argument("--far-win", default="lod12", choices=("lod12", "lod1"),
+                    help="which far LODs carry the lit-room `_Win` sub-mesh (tiled kit v2, --glass win). lod12 (default) = LOD1 "
+                         "and LOD2, the shipped export. lod1 = the LOD policy pilot: LOD2 drops `_Win` (the sub-mesh was 2-3x the "
+                         "500-tri LOD2 body, tools/lod-policy.json lod2_abs_max) and the pane footprints are painted into the far "
+                         "set as dark glass (paint_far_panes), so the far silhouette keeps its window rhythm by day; past the LOD2 "
+                         "switch the rooms no longer light up at night")
     ap.add_argument("--glass", default="win", choices=("win", "gls"),
                     help="gls = T85 plain glass: the panes go to a clear `_Gls` sub-mesh (no vanilla fake interiors), a "
                          "backing plate per light group sits behind the glass on an interior palette key (lit ones glow "
@@ -1175,6 +1181,76 @@ def _rejoin_plates(obj, pobj):
     bpy.ops.object.join()
     if bpy.context.active_object.name != name:
         raise RuntimeError(f"plate rejoin renamed {name}")
+
+
+FAR_WIN_RGB = (0.14, 0.17, 0.21)     # --far-win lod1: the painted far pane, sRGB dark glass (a shut pane seen from afar)
+FAR_WIN_SMOOTH = 0.80                 # its MaskMap smoothness (glass), metallic 0
+FAR_WIN_STEP = 0.06                   # m between pane samples (a 1024 far set is about 8-14 px per m on a big lodge)
+
+
+def paint_far_panes(far, win_far, asset_dir, name, step=FAR_WIN_STEP):
+    """
+    --far-win lod1: paint every `_Win` pane's footprint into the far set (`<name>_LOD1_*`, which LOD2 shares) as dark glass.
+    Each pane is sampled on a grid; a ray from just outside the pane, along its inward normal, finds the far wall behind it and
+    the wall's far-set UV (mathutils poly_3d_calc). BaseColor gets FAR_WIN_RGB, MaskMap metallic 0 / smoothness FAR_WIN_SMOOTH,
+    ControlMask 0 (no color-slot tint on glass). Normal is untouched. LOD1 still draws its `_Win` panes over the painted
+    texels, so only LOD2 shows them. Returns a report dict.
+    """
+    from mathutils.bvhtree import BVHTree
+    from mathutils.interpolate import poly_3d_calc
+    me, wm = far.data, win_far.data
+    mw_f, mw_w = far.matrix_world, win_far.matrix_world
+    fco = [mw_f @ v.co for v in me.vertices]
+    bvh = BVHTree.FromPolygons(fco, [tuple(p.vertices) for p in me.polygons], all_triangles=False)
+    uvd = me.uv_layers.active.data
+    path = os.path.join(asset_dir, f"{name}_LOD1_BaseColor.png")
+    img = bpy.data.images.load(path)
+    img.colorspace_settings.name = "Non-Color"
+    W, H = img.size
+    hit_px = np.zeros((H, W), dtype=bool)
+    rot = mw_w.to_3x3()
+    n_hit = n_miss = 0
+    for p in wm.polygons:
+        n = (rot @ p.normal).normalized()
+        cs = [mw_w @ wm.vertices[i].co for i in p.vertices]
+        for k in range(1, len(cs) - 1):
+            a, b, c = cs[0], cs[k], cs[k + 1]
+            m = max(2, int(math.ceil(max((b - a).length, (c - a).length, (c - b).length) / step)))
+            for i in range(m + 1):
+                for j in range(m + 1 - i):
+                    q = a + (b - a) * (i / m) + (c - a) * (j / m)
+                    loc, _nrm, idx, _d = bvh.ray_cast(q + n * 0.3, -n, 0.6)
+                    if idx is None:
+                        n_miss += 1
+                        continue
+                    n_hit += 1
+                    poly = me.polygons[idx]
+                    w = poly_3d_calc([fco[v] for v in poly.vertices], loc)
+                    u = sum(wk * uvd[li].uv.x for wk, li in zip(w, poly.loop_indices))
+                    v = sum(wk * uvd[li].uv.y for wk, li in zip(w, poly.loop_indices))
+                    x, y = int(u * W), int(v * H)          # Blender pixel rows run bottom-up, like UV v
+                    hit_px[max(0, y - 1):min(H, y + 1), max(0, x - 1):min(W, x + 1)] = True
+    bpy.data.images.remove(img)
+    paints = {"BaseColor": tuple(c for c in FAR_WIN_RGB), "MaskMap": (0.0, 0.0, 0.0, FAR_WIN_SMOOTH),
+              "ControlMask": (0.0, 0.0, 0.0, 0.0)}
+    for m, val in paints.items():
+        pth = os.path.join(asset_dir, f"{name}_LOD1_{m}.png")
+        im = bpy.data.images.load(pth)
+        im.colorspace_settings.name = "Non-Color"      # raw bytes in and out: no transform on either map kind
+        px = np.empty(W * H * 4, dtype=np.float32)
+        im.pixels.foreach_get(px)
+        px = px.reshape(H, W, 4)
+        px[hit_px, :len(val)] = val
+        im.pixels.foreach_set(px.ravel())
+        im.filepath_raw = pth
+        im.file_format = "PNG"
+        im.save()
+        bpy.data.images.remove(im)
+    rep = {"panes": len(wm.polygons), "samples_hit": n_hit, "samples_missed": n_miss, "texels": int(hit_px.sum()),
+           "texel_share": round(float(hit_px.mean()), 4), "rgb_srgb": list(FAR_WIN_RGB), "step_m": step}
+    print(f"[lodge] far-win lod1: {rep['panes']} panes painted into the far set, {rep['texels']} texels "
+          f"({100 * rep['texel_share']:.1f} %), rays {n_hit} hit / {n_miss} missed")
+    return rep
 
 
 def unrecess_plates(far, depth, plates):
@@ -2311,12 +2387,17 @@ def run(recipe, args):
             result["glass"]["far_plates"] = unrecess_plates(far, depth, result["glass"]["plates"])
         result["window_kit"]["panes"] = len(win.data.polygons)
         result["hashes"]["WinFar"] = mesh_hash(win_far)
+        far_win = getattr(args, "far_win", "lod12")
+        if far_win == "lod1" and subsfx == "Win" and args.lods:
+            result["far_win"] = paint_far_panes(far, win_far, asset_dir, name)
         if args.lods:                     # the export takes each file stem as the object name
             keep = win.name
             win.name = keep + "Near"
+            far_lods = (1, 2)
+            if (subsfx == "Gls" and args.far_glass == "lod1") or (subsfx == "Win" and far_win == "lod1"):
+                far_lods = (1,)
             try:
-                cs2_submesh.export_submeshes(win_far, name, subsfx, asset_dir,
-                                             lods=(1,) if (subsfx == "Gls" and args.far_glass == "lod1") else (1, 2))
+                cs2_submesh.export_submeshes(win_far, name, subsfx, asset_dir, lods=far_lods)
             finally:
                 win.name = keep
         cs2_submesh.export_submeshes(win, name, subsfx, asset_dir, lods=())
