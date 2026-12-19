@@ -15,6 +15,7 @@
 //                        destroyed station stops them through the power read (DestroyedRules.LiftPowerOf). The hub's Close button and its
 //                        state keep IsPlayerClosed; the hub's "no open trail at the top" state is the hub's own.
 //   ReadyToPass          the hazard pass runs only once the patrol lists exist.
+//   DeferForTree         an update due to count the trees skips while the static search tree's writer runs, at most TreeDeferCap in a row.
 //   Hazard-driven closures:
 //   LiftDebrisClosed     a slide's debris closed the lift (SkiLiftService bit 1 + m_Spare0 = until frame, on the base station), read only
 //                        while "Mountain hazards" is on and before the until frame. It is a Close lift: a boarding input AND a loop input
@@ -38,8 +39,6 @@ namespace SkiResortMod.Systems
         public const int FlagSnowOpen = 1 << 7;       // TrailRules.FlagOpen
         public const byte TrailKindGroomed = 1, TrailKindNatural = 2, TrailKindBowl = 4;   // TrailRules.TrailGroomed / TrailNatural / TrailBowl
 
-        /// <summary>A trail takes new skiers. <paramref name="hazardsOn"/> = the "Mountain hazards" switch: off reads the player's Close
-        /// only, bit for bit today's open state (HZ-OFF).</summary>
         /// <summary>Updates the trail facts and the forest anchor may wait for the static search tree's writer: at most this many
         /// in a row (256 frames each), then the update completes it on the main thread as before.</summary>
         public const int TreeDeferCap = 2;
@@ -49,6 +48,8 @@ namespace SkiResortMod.Systems
         /// after a load that writer is the build of the whole tree: Complete() waited 38-78 ms on a 1M-population city.</summary>
         public static bool DeferForTree(bool treeReady, int deferred) => !treeReady && deferred < TreeDeferCap;
 
+        /// <summary>A trail takes new skiers. <paramref name="hazardsOn"/> = the "Mountain hazards" switch: off reads the player's Close
+        /// only, bit for bit today's open state (HZ-OFF).</summary>
         public static bool TakesSkiers(int trailFlags, bool hazardsOn, HazardReason hazard) =>
             (trailFlags & FlagPlayerClosed) == 0 && !ClosesTrail(hazardsOn, hazard);
 

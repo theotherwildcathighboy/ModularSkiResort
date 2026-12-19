@@ -3018,6 +3018,10 @@ namespace SkiResortMod.Systems
                     DropEntry drop = m_DropProvider[i];
                     if (!EntityManager.Exists(drop.Lodge) || !EntityManager.HasComponent<AttractivenessProvider>(drop.Lodge))
                         continue;
+                    // A Deleted lodge is destroyed by CleanUpSystem (Cleanup phase, GameManager.PostUpdateWorld) before the buffer plays
+                    // back at the next frame's start: no command for it (the add path skips Deleted lodges the same way).
+                    if (EntityManager.HasComponent<Deleted>(drop.Lodge))
+                        continue;
                     if (m_OnTick)
                         m_TickBuffer.RemoveComponent<AttractivenessProvider>(drop.Lodge);
                     else
