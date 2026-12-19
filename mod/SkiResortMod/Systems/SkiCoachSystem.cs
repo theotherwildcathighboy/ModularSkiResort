@@ -80,7 +80,6 @@ namespace SkiResortMod.Systems
         }
 
         private SimulationSystem m_SimulationSystem;
-        private PrefabSystem m_PrefabSystem;
         private SkiDaySystem m_SkiDays;
         private PathfindSetupSystem m_PathfindSetup;
         private EndFrameBarrier m_Barrier;
@@ -93,7 +92,7 @@ namespace SkiResortMod.Systems
         private readonly List<float2> m_RoadXz = new List<float2>(32);
         private readonly List<Entity> m_RoadEdges = new List<Entity>(32);
         private Game.Net.SearchSystem m_NetSearch;
-        private EntityQuery m_CarPrefabQuery, m_BuildingPrefabQuery;
+        private SkiPrefabCatalogSystem m_Catalog;
         private Entity m_BusPrefab, m_DepotPrefab;
         private bool m_Armed, m_Disabled, m_OffsetLogged, m_JobInFlight;
         private int m_EmptyTicks, m_Turns, m_Spawns;
@@ -119,8 +118,12 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
+            // FIRSTSYNC (tools/check-first-sync.js): take here each type that an update takes later. The first take of a type in an update
+            // completes every job of every type this system uses (SystemState.AddReaderWriter), once per game (191 ms on a 1M city at 4 cores).
+            GetComponentLookup<CarCurrentLane>(isReadOnly: false);
+            GetComponentLookup<PathOwner>(isReadOnly: false);
+            GetComponentLookup<Target>(isReadOnly: false);
             m_SimulationSystem = World.GetOrCreateSystemManaged<SimulationSystem>();
-            m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_SkiDays = World.GetOrCreateSystemManaged<SkiDaySystem>();
             m_PathfindSetup = World.GetOrCreateSystemManaged<PathfindSetupSystem>();
             m_NetSearch = World.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
@@ -135,8 +138,7 @@ namespace SkiResortMod.Systems
                 },
                 None = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
             });
-            m_CarPrefabQuery = GetEntityQuery(ComponentType.ReadOnly<CarData>(), ComponentType.ReadOnly<PrefabData>());
-            m_BuildingPrefabQuery = GetEntityQuery(ComponentType.ReadOnly<BuildingData>(), ComponentType.ReadOnly<PrefabData>());
+            m_Catalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_ProbeArchetype = EntityManager.CreateArchetype(ComponentType.ReadWrite<PathInformation>(), ComponentType.ReadWrite<PathElement>(),
                 ComponentType.ReadWrite<LivePath>());
             m_Random = new Unity.Mathematics.Random(0x5B05C0ACu);
@@ -653,29 +655,21 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>By name over the car prefabs: a lookup by PrefabID can miss a prefab that exists (SkiNightLightSystem.ResolvePrefab has the same scan).</summary>
+        /// <summary>The depot and the coach prefab from the prefab catalog's per-load cache (a PrefabID lookup, a name scan only when that
+        /// misses). A walk over every building and car prefab by name costs one managed name read per prefab, and a large asset playset
+        /// has tens of thousands of them.</summary>
         private bool ResolvePrefabs()
         {
             if (m_BusPrefab != Entity.Null)
                 return true;
-            using (NativeArray<Entity> buildings = m_BuildingPrefabQuery.ToEntityArray(Allocator.Temp))
+            m_DepotPrefab = m_Catalog.EntityOf(SkiCatalog.Names.BusDepot);
+            if (m_Catalog.TryGetPrefab(nameof(CarPrefab), BusPrefabName, out Entity bus, out PrefabBase _))
             {
-                for (int i = 0; i < buildings.Length && m_DepotPrefab == Entity.Null; i++)
-                {
-                    if (m_PrefabSystem.GetPrefabName(buildings[i]) == SkiCatalog.Names.BusDepot)
-                        m_DepotPrefab = buildings[i];
-                }
-            }
-            using NativeArray<Entity> cars = m_CarPrefabQuery.ToEntityArray(Allocator.Temp);
-            for (int i = 0; i < cars.Length && m_BusPrefab == Entity.Null; i++)
-            {
-                if (m_PrefabSystem.GetPrefabName(cars[i]) == BusPrefabName)
-                    m_BusPrefab = cars[i];
-            }
-            if (m_BusPrefab != Entity.Null)
+                m_BusPrefab = bus;
                 return true;
+            }
             m_Disabled = true;
-            Mod.Log.Warn($"Coach [off] prefab {BusPrefabName} not found among {cars.Length} car prefabs: no coach this session, the depots still work");
+            Mod.Log.Warn($"Coach [off] prefab {BusPrefabName} not found by the prefab catalog: no coach this session, the depots still work");
             return false;
         }
 

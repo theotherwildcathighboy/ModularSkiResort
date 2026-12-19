@@ -29,7 +29,6 @@ SkiRunOwnershipSystem.cs MigrateRun 2 | the load pass of a 1.0.x save: once per 
 SkiHazardSystem.Tracks.cs SweepTracks 3 | once per load: releases the finished TrackSweepBurst job; a lane the job listed is re-read and written (none on almost every load)
 SkiHazardSystem.Tracks.cs SweepTracksManaged 4 | the fallback only (TrackSweepBurst off after a game patch): the managed walk of the track edges
 SkiSnowInjectionSystem.cs DrainPending 2 | on an exception, load or destroy only: drains our own job chain before its buffers are freed
-SkiCoachSystem.cs ResolvePrefabs 2 | until the bus prefab resolves (once per load): prefab lists; PrefabData is enableable, but no city job writes it
 SkiPrefabCatalogSystem.cs ResolveSlots 1 | a load, a removed prefab or a late slot: the prefab list; PrefabData is enableable, but no city job writes it
 #
 # Player actions and rare events (a click, a merge, a slide, a chirp, a hurt skier)
