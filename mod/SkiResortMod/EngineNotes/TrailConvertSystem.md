@@ -57,3 +57,10 @@ deletes a 1.0.x entity until the player decides (Keep trails, the vanilla bulldo
 
 PostTool runs before `SubElementDeleteSystem` (`Mod.cs`), like `TrailSystem`. The `Deleted` tags it sets reach `SkiGladeCleanupSystem`
 (Modification2) and the prop placer in the same frame.
+
+## Preview overlay cache (r239)
+
+`PlansRevision` moves on every change of the plans: a clear, a plan set, the loose-end joins.
+TrailConvertOverlaySystem builds its segments once per move. Each frame, it draws from that cache.
+Before, the open card cost about 13 ms per frame on a 73-trail save (DECISIONS 1036 F1).
+The overlay still asks the piste map's DrawsPlanOf each frame.

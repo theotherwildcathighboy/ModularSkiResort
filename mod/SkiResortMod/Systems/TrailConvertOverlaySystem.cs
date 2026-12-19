@@ -34,6 +34,19 @@ namespace SkiResortMod.Systems
         private bool m_Disabled;
         private ErrorLatch m_Error;
 
+        /// <summary>One cached line segment of the preview.</summary>
+        private struct Seg
+        {
+            public float2 A, B;
+            public UnityEngine.Color C;
+            public float W;
+        }
+
+        // The cache: per planned area its segments, built at a PlansRevision move (int.MinValue: not built this load)
+        private readonly Dictionary<Entity, List<Seg>> m_Cache = new Dictionary<Entity, List<Seg>>();
+        private readonly Stack<List<Seg>> m_SpareLists = new Stack<List<Seg>>();
+        private int m_CacheRevision = int.MinValue;
+
         protected override void OnCreate()
         {
             base.OnCreate();
@@ -47,6 +60,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Disabled = false;
+            ClearCache();
         }
 
         private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
@@ -64,13 +78,23 @@ namespace SkiResortMod.Systems
                 return;
             try
             {
+                int revision = m_Convert.PlansRevision;
+                if (revision != m_CacheRevision)
+                    BuildCache(revision);
                 OverlayRenderSystem.Buffer buffer = m_Overlay.GetBuffer(out JobHandle deps);
                 deps.Complete();
-                foreach (KeyValuePair<Entity, ConvertPlan> kv in m_Convert.Plans)
+                foreach (KeyValuePair<Entity, List<Seg>> kv in m_Cache)
                 {
                     if (m_PisteMap.DrawsPlanOf(kv.Key))
                         continue;   // the piste map draws it as its trails
-                    Draw(buffer, kv.Value, m_Convert.OldRingOf(kv.Key));
+                    List<Seg> segs = kv.Value;
+                    for (int i = 0; i < segs.Count; i++)
+                    {
+                        Seg g = segs[i];
+                        // Projected: drawn on the terrain whatever the y (OverlayRenderSystem.StyleFlags.Projected)
+                        buffer.DrawLine(g.C, g.C, 0f, OverlayRenderSystem.StyleFlags.Projected,
+                            new Line3.Segment(new float3(g.A.x, 0f, g.A.y), new float3(g.B.x, 0f, g.B.y)), g.W, new float2(1f, 1f));
+                    }
                 }
             }
             catch (Exception e)
@@ -81,7 +105,31 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private static void Draw(OverlayRenderSystem.Buffer buffer, ConvertPlan plan, float2[] oldRing)
+        private void ClearCache()
+        {
+            foreach (List<Seg> l in m_Cache.Values)
+            {
+                l.Clear();
+                m_SpareLists.Push(l);
+            }
+            m_Cache.Clear();
+            m_CacheRevision = int.MinValue;
+        }
+
+        /// <summary>Rebuilds the segment cache from the plans (once per PlansRevision move).</summary>
+        private void BuildCache(int revision)
+        {
+            ClearCache();
+            foreach (KeyValuePair<Entity, ConvertPlan> kv in m_Convert.Plans)
+            {
+                List<Seg> segs = m_SpareLists.Count > 0 ? m_SpareLists.Pop() : new List<Seg>(64);
+                Draw(segs, kv.Value, m_Convert.OldRingOf(kv.Key));
+                m_Cache[kv.Key] = segs;
+            }
+            m_CacheRevision = revision;
+        }
+
+        private static void Draw(List<Seg> buffer, ConvertPlan plan, float2[] oldRing)
         {
             if (plan.Class == ConvertClass.Lost || plan.Class == ConvertClass.Bowl)
             {
@@ -113,9 +161,9 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private static void Ring(OverlayRenderSystem.Buffer buffer, float2[] ring, UnityEngine.Color c, float w) => Line(buffer, ring, c, w, true);
+        private static void Ring(List<Seg> buffer, float2[] ring, UnityEngine.Color c, float w) => Line(buffer, ring, c, w, true);
 
-        private static void Line(OverlayRenderSystem.Buffer buffer, float2[] pts, UnityEngine.Color c, float w, bool closed)
+        private static void Line(List<Seg> buffer, float2[] pts, UnityEngine.Color c, float w, bool closed)
         {
             int n = pts.Length;
             for (int i = 0; i + 1 < n; i++)
@@ -124,13 +172,11 @@ namespace SkiResortMod.Systems
                 Segment(buffer, pts[n - 1], pts[0], c, w);
         }
 
-        private static void Segment(OverlayRenderSystem.Buffer buffer, float2 a, float2 b, UnityEngine.Color c, float w)
+        private static void Segment(List<Seg> buffer, float2 a, float2 b, UnityEngine.Color c, float w)
         {
             if (math.distancesq(a, b) < 1e-4f)
                 return;
-            // Projected: drawn on the terrain whatever the y (OverlayRenderSystem.StyleFlags.Projected)
-            buffer.DrawLine(c, c, 0f, OverlayRenderSystem.StyleFlags.Projected, new Line3.Segment(new float3(a.x, 0f, a.y), new float3(b.x, 0f, b.y)), w,
-                new float2(1f, 1f));
+            buffer.Add(new Seg { A = a, B = b, C = c, W = w });
         }
     }
 }

@@ -152,6 +152,7 @@ namespace SkiResortMod.Systems
             m_Phase = Phase.None;
             m_Pending.Clear();
             m_Plans.Clear();
+            m_PlansRevision++;
             m_Old.Clear();
             m_Names.Clear();
             m_ShapeBand.Clear();
@@ -540,6 +541,7 @@ namespace SkiResortMod.Systems
                 m_PrepIndex = 0;
                 m_PrepWait = 0;
                 m_Plans.Clear();
+                m_PlansRevision++;
                 m_Old.Clear();
             }
             else
@@ -692,6 +694,7 @@ namespace SkiResortMod.Systems
             ConvertPlan plan = TrailConvertRules.Plan(old, HeightFunc());
             m_Old[area] = old;
             m_Plans[area] = plan;
+            m_PlansRevision++;
             m_Names[area] = m_Catalog.TryGetRow(area, out SkiRunCatalogSystem.RunRow row) && !string.IsNullOrEmpty(row.Name) ? row.Name : "Trail " + area.Index;
             m_PrepIndex++;
             Revision++;
@@ -705,6 +708,7 @@ namespace SkiResortMod.Systems
         /// shows them, so the player sees every join before choosing. A run planned again at Apply keeps its own ends as fitted.</summary>
         private void JoinLooseEnds()
         {
+            m_PlansRevision++;   // the joins edit the plans' trails in place
             var plans = new List<ConvertPlan>();
             foreach (Entity area in m_Pending)
                 if (m_Plans.TryGetValue(area, out ConvertPlan p))
@@ -790,6 +794,7 @@ namespace SkiResortMod.Systems
                                  $"{fresh.Class}");
                     plan = fresh;
                     m_Plans[area] = plan;
+                    m_PlansRevision++;
                     replanned++;
                 }
                 old = now;   // the snow pack is read fresh in any case
@@ -1127,6 +1132,11 @@ namespace SkiResortMod.Systems
 
         /// <summary>Every plan of the preview (the overlay draws them while the card is open).</summary>
         internal IEnumerable<KeyValuePair<Entity, ConvertPlan>> Plans => m_Plans;
+
+        /// <summary>Moves on every change of Plans (a clear, a plan set, the loose-end joins): the preview overlay rebuilds its
+        /// segment cache on a move and draws from the cache otherwise.</summary>
+        internal int PlansRevision => m_PlansRevision;
+        private int m_PlansRevision;
 
         internal bool ShowOverlay => CardOpen && (m_Phase == Phase.Offer || m_Phase == Phase.Saving);
 
