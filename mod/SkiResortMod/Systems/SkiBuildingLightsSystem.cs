@@ -4,6 +4,10 @@
 // Only buildings whose prefab is ours (BuildingLightRules.KindOf) are touched; m_Delta (vanilla's pending arrivals) is left alone.
 // Nothing of ours is saved: vanilla's saved m_Presence is recomputed every pass. Presence feeds only the renderer, not the simulation.
 // Paused: GameSimulation does not run, so the value holds. Destroyed / abandoned buildings are skipped (vanilla's y is 0 there).
+// Sync points (r238): the presence read and write and the building's on/off option run in a Burst job on the system's Dependency, right
+// after CitizenPresenceSystem's job in the same frame. Through EntityManager the main thread waited for that job (and the citizen jobs it
+// waits on) on every pass: 0.35-1.1 ms per frame and 42 ms single passes on a 4-core huge city. The main thread computes each building's
+// target from our own state; the job picks the switched-off target when the building is Inactive. DevRead shows the last finished job.
 // Logs: "created", ARMED once per load, one "Lights [first pass]" line per load, "!!!" once on a throw (then off until the next load).
 // Engine notes: EngineNotes/SkiBuildingLightsSystem.md
 
@@ -19,7 +23,11 @@ using Game.Common;
 using Game.Prefabs;
 using Game.Simulation;
 using Game.Tools;
+using Unity.Burst;
+using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
+using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
@@ -46,6 +54,57 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, int> m_StationTarget = new Dictionary<Entity, int>(32);
         private readonly Dictionary<Entity, (Entity Sign, double Close, bool Runs)> m_StationSign = new Dictionary<Entity, (Entity, double, bool)>(32);
 
+        /// <summary>One presence write for the job: the target while the building is switched on, and while it is off (Inactive).</summary>
+        private struct LightTarget
+        {
+            public Entity Building;
+            public int TargetOn, TargetOff;
+            public bool UseOption;   // false = the station rule (no on/off option read)
+        }
+
+        [BurstCompile]
+        private struct WritePresenceJob : IJob
+        {
+            [ReadOnly] public NativeList<LightTarget> Targets;
+            [ReadOnly] public ComponentLookup<Building> Buildings;
+            public ComponentLookup<CitizenPresence> Presence;
+            public NativeList<int3> Out;   // before (-1 = no presence), target, switched on (0 / 1)
+            public NativeArray<int> Writes;
+
+            public void Execute()
+            {
+                Out.Clear();
+                for (int i = 0; i < Targets.Length; i++)
+                {
+                    LightTarget l = Targets[i];
+                    bool on = !l.UseOption || (Buildings.TryGetComponent(l.Building, out Building b) && !BuildingUtils.CheckOption(b, BuildingOption.Inactive));
+                    int target = on ? l.TargetOn : l.TargetOff;
+                    if (!Presence.TryGetComponent(l.Building, out CitizenPresence cp))
+                    {
+                        Out.Add(new int3(-1, target, on ? 1 : 0));
+                        continue;
+                    }
+                    int before = cp.m_Presence;
+                    if (target >= 0 && target != before)
+                    {
+                        cp.m_Presence = (byte)target;   // m_Delta untouched: vanilla's pending arrivals apply on its next tick, this pass corrects
+                        Presence[l.Building] = cp;
+                        Writes[0] = Writes[0] + 1;
+                    }
+                    Out.Add(new int3(before, target, on ? 1 : 0));
+                }
+            }
+        }
+
+        private ComponentLookup<Building> m_BuildingRO;
+        private ComponentLookup<CitizenPresence> m_PresenceRW;
+        private ComponentLookup<PrefabRef> m_PrefabRO;
+        private NativeList<LightTarget> m_Targets;
+        private NativeList<int3> m_Out;
+        private NativeArray<int> m_JobWrites;
+        private JobHandle m_Job;
+        private bool m_JobLive;
+
         /// <summary>One building at the last pass (DevRead).</summary>
         private struct Row
         {
@@ -67,6 +126,12 @@ namespace SkiResortMod.Systems
             m_Lunch = World.GetOrCreateSystemManaged<SkiDayLunchShareSystem>();
             m_OffSeason = World.GetOrCreateSystemManaged<OffSeasonStaffSystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
+            m_BuildingRO = GetComponentLookup<Building>(isReadOnly: true);
+            m_PresenceRW = GetComponentLookup<CitizenPresence>(isReadOnly: false);
+            m_PrefabRO = GetComponentLookup<PrefabRef>(isReadOnly: true);
+            m_Targets = new NativeList<LightTarget>(32, Allocator.Persistent);
+            m_Out = new NativeList<int3>(32, Allocator.Persistent);
+            m_JobWrites = new NativeArray<int>(1, Allocator.Persistent);
             Mod.Log.Info($"{nameof(SkiBuildingLightsSystem)} created (lodge, school, patrol and lift station windows follow opening hours and guests)");
         }
 
@@ -77,6 +142,10 @@ namespace SkiResortMod.Systems
             m_Disabled = m_FirstLogged = false;
             m_Passes = m_Writes = m_SeatKnown = m_SeatUnknown = 0;
             m_Rows.Clear();
+            m_Job.Complete();
+            m_JobLive = false;
+            m_Targets.Clear();
+            m_JobWrites[0] = 0;
             if (m_Armed)
                 SkiLog.Armed("Lights", "Lights: ARMED — every " + IntervalFrames + " sim frames after CitizenPresenceSystem: lodges " +
                              BuildingLightRules.OpenBase + "-255 from 05:00 to the lift close + " + BuildingLightRules.TailHours.ToString(CultureInfo.InvariantCulture) +
@@ -86,6 +155,42 @@ namespace SkiResortMod.Systems
                              " while the lift runs (from " + BuildingLightRules.StationLeadHours.ToString(CultureInfo.InvariantCulture) +
                              " h before the lifts open to " + BuildingLightRules.StationTailHours.ToString(CultureInfo.InvariantCulture) +
                              " h after the close); closed " + BuildingLightRules.NightFloor + "; nothing saved");
+        }
+
+        protected override void OnDestroy()
+        {
+            m_Job.Complete();
+            if (m_Targets.IsCreated)
+            {
+                m_Targets.Dispose();
+                m_Out.Dispose();
+                m_JobWrites.Dispose();
+            }
+            base.OnDestroy();
+        }
+
+        /// <summary>A finished job's results into the rows (DevRead) and the write count. False while the last job still runs (the pass is
+        /// skipped: no wait, and the job's lists stay untouched).</summary>
+        private bool SettleJob()
+        {
+            if (!m_JobLive)
+                return true;
+            if (!m_Job.IsCompleted)
+                return false;
+            m_Job.Complete();   // finished: this only releases the handle
+            m_JobLive = false;
+            m_Writes = m_JobWrites[0];
+            for (int i = 0; i < m_Rows.Count && i < m_Out.Length; i++)
+            {
+                Row r = m_Rows[i];
+                int3 o = m_Out[i];
+                r.Before = o.x;
+                r.Target = o.y;
+                if (r.Kind != BuildingLightKind.Station)
+                    r.Open = r.Open && o.z != 0;
+                m_Rows[i] = r;
+            }
+            return true;
         }
 
         private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
@@ -116,9 +221,11 @@ namespace SkiResortMod.Systems
 
         private void Sync()
         {
-            if (!m_PrefabCatalog.IsResolved)
+            if (!m_PrefabCatalog.IsResolved || !SettleJob())
                 return;
             m_Passes++;
+            m_PrefabRO.Update(this);
+            m_Targets.Clear();
             double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
             IReadOnlyDictionary<Entity, LodgeDef> lodges = m_PrefabCatalog.LodgeDefs;
             IReadOnlyDictionary<Entity, PatrolDef> patrols = m_PrefabCatalog.PatrolDefs;
@@ -131,8 +238,8 @@ namespace SkiResortMod.Systems
                 if (!EntityManager.Exists(b) || EntityManager.HasComponent<Deleted>(b) || EntityManager.HasComponent<Temp>(b) ||
                     EntityManager.HasComponent<Destroyed>(b) || EntityManager.HasComponent<Abandoned>(b))
                     continue;
-                if (!EntityManager.TryGetComponent(b, out PrefabRef pr) || !EntityManager.TryGetComponent(b, out CitizenPresence cp))
-                    continue;
+                if (!m_PrefabRO.TryGetComponent(b, out PrefabRef pr) || !EntityManager.HasComponent<CitizenPresence>(b))
+                    continue;   // r238: our building's PrefabRef through the read-only lookup (no job writes it); presence in the job
                 string name = lodges.TryGetValue(pr.m_Prefab, out LodgeDef ld) ? ld.Prefab
                             : patrols.TryGetValue(pr.m_Prefab, out PatrolDef pd) ? pd.Prefab
                             : schools.Contains(pr.m_Prefab) ? SkiCatalog.Names.School : null;
@@ -142,8 +249,7 @@ namespace SkiResortMod.Systems
                 Entity sign = m_Signs[i];
                 bool night = sign != Entity.Null && m_Day.TryNightRunOpen(sign, out bool nightOpen) && nightOpen;
                 double close = SkiDayRules.CloseHourOf(night);
-                bool switchedOn = EntityManager.TryGetComponent(b, out Building data) && !BuildingUtils.CheckOption(data, BuildingOption.Inactive);
-                bool open = switchedOn && !m_OffSeason.IsOffSeason(sign);
+                bool offSeason = m_OffSeason.IsOffSeason(sign);   // switched on / off is read in the job (Building.m_OptionMask)
                 int inside = -1, seats = -1;
                 bool seatKnown = false;
                 if (kind == BuildingLightKind.Lodge || kind == BuildingLightKind.RoadlessLodge)
@@ -158,26 +264,37 @@ namespace SkiResortMod.Systems
                     else
                         m_SeatUnknown++;
                 }
-                int target = BuildingLightRules.TargetPresence(kind, hour, SkiDayRules.ClaimStartHour, SkiDayRules.LiftsOpenHour, close, open, inside, seats);
-                int before = cp.m_Presence;
-                if (target >= 0 && target != before)
-                {
-                    cp.m_Presence = (byte)target;   // m_Delta untouched: vanilla's pending arrivals apply on its next tick, this pass corrects
-                    EntityManager.SetComponentData(b, cp);
-                    m_Writes++;
-                }
+                int targetClosed = BuildingLightRules.TargetPresence(kind, hour, SkiDayRules.ClaimStartHour, SkiDayRules.LiftsOpenHour, close, false, inside, seats);
+                int targetOpen = offSeason ? targetClosed
+                    : BuildingLightRules.TargetPresence(kind, hour, SkiDayRules.ClaimStartHour, SkiDayRules.LiftsOpenHour, close, true, inside, seats);
+                m_Targets.Add(new LightTarget { Building = b, TargetOn = targetOpen, TargetOff = targetClosed, UseOption = true });
                 m_Rows.Add(new Row
                 {
-                    Building = b, Sign = sign, Kind = kind, Open = open, SeatKnown = seatKnown, Inside = inside, Seats = seats,
-                    Target = target, Before = before, Close = close,
+                    Building = b, Sign = sign, Kind = kind, Open = !offSeason, SeatKnown = seatKnown, Inside = inside, Seats = seats,
+                    Target = targetOpen, Before = -1, Close = close,
                 });
             }
             int stations = SyncStations(hour);
+            if (m_Targets.Length > 0)
+            {
+                m_BuildingRO.Update(this);
+                m_PresenceRW.Update(this);
+                m_Job = new WritePresenceJob
+                {
+                    Targets = m_Targets,
+                    Buildings = m_BuildingRO,
+                    Presence = m_PresenceRW,
+                    Out = m_Out,
+                    Writes = m_JobWrites,
+                }.Schedule(Dependency);
+                Dependency = m_Job;
+                m_JobLive = true;
+            }
             if (!m_FirstLogged && m_Rows.Count > 0)
             {
                 m_FirstLogged = true;
                 Mod.Log.Info($"Lights [first pass] at {hour.ToString("0.00", CultureInfo.InvariantCulture)} h: {m_Rows.Count} building(s) " +
-                             $"({stations} lift station(s)), {m_Writes} write(s), guests known for {m_SeatKnown} lodge read(s), unknown for " +
+                             $"({stations} lift station(s)), targets written by a job, guests known for {m_SeatKnown} lodge read(s), unknown for " +
                              $"{m_SeatUnknown} (half full assumed)");
             }
         }
@@ -208,20 +325,14 @@ namespace SkiResortMod.Systems
             {
                 Entity b = kv.Key;
                 if (!EntityManager.Exists(b) || EntityManager.HasComponent<Deleted>(b) || EntityManager.HasComponent<Temp>(b) ||
-                    EntityManager.HasComponent<Destroyed>(b) || !EntityManager.TryGetComponent(b, out CitizenPresence cp))
+                    EntityManager.HasComponent<Destroyed>(b) || !EntityManager.HasComponent<CitizenPresence>(b))
                     continue;
-                int before = cp.m_Presence;
-                if (kv.Value >= 0 && kv.Value != before)
-                {
-                    cp.m_Presence = (byte)kv.Value;
-                    EntityManager.SetComponentData(b, cp);
-                    m_Writes++;
-                }
+                m_Targets.Add(new LightTarget { Building = b, TargetOn = kv.Value, TargetOff = kv.Value, UseOption = false });
                 (Entity sign, double close, bool runs) = m_StationSign[b];
                 m_Rows.Add(new Row
                 {
                     Building = b, Sign = sign, Kind = BuildingLightKind.Station, Open = runs, Inside = -1, Seats = -1,
-                    Target = kv.Value, Before = before, Close = close,
+                    Target = kv.Value, Before = -1, Close = close,
                 });
                 n++;
             }
