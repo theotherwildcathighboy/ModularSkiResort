@@ -4,8 +4,7 @@
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy-check.ps1
 #
-# The script prints one PASS / STALE / UNKNOWN / FAIL line per check (the source it read is named in brackets), then a summary.
-# Exit 0 = every check PASS. Exit 1 = at least one STALE, UNKNOWN or FAIL.
+# One PASS / STALE / UNKNOWN / FAIL line per check (its source in brackets), then a summary. Exit 0 = all PASS, else exit 1.
 #
 # THE STAMP carries NO commit. mod/SkiResortMod/SkiResortMod.csproj (target SkiUiBuild) makes it as
 # yyyyMMdd-HHmmss (UTC) + 6 random GUID hex chars. It does this ONLY when the UI bundle is rebuilt (a C#-only rebuild keeps the old
@@ -20,7 +19,7 @@
 #
 # Checks:
 #   0 world       FAIL when tools\world.ps1 -World Status reads MIXED (fix: world.ps1 -World Player -Build dev, or -World Asset); no row else
-#   1 deploy     the deployed DLL + bundle exist and carry a stamp
+#   1 deploy      the deployed DLL + bundle exist and carry a stamp
 #   2 log-stamp   log line 3 stamp == deployed DLL stamp (else the game ran an older deploy: restart it)
 #   3 log-time    the log's first line is newer than the deployed DLL's file time (game started after the deploy)
 #   4 bundle      bundle stamp == DLL stamp (a mismatched pair blanks the hub); 4b ui-source: ONE UI module registered, from the folder read

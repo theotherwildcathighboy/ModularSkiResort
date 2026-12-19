@@ -1,16 +1,11 @@
 #!/usr/bin/env node
-// Gate SIMSYNC (PIPELINE "No new main-thread wait in a simulation system"): in the methods, accessors and => members of a GameSimulation
-// system, .Complete(), CompleteDependency*, an EntityManager call (RE_EM; not Has* / Exists), a SystemAPI component, buffer, singleton,
-// aspect or Query call (SYSAPI_CALLS; not Has* / *Lookup / *TypeHandle) and a non-Async query read (RE_QUERY: ToComponentDataArray,
-// ToEntityArray, CalculateEntityCount, GetSingleton*) is a sync point. The EntityManager receiver may be an alias: a local, a parameter, or
-// a field / property of type EntityManager (a field alias counts in every file of its class, so in every partial file). A receiver at
-// the end of a line with its ".Call" on the next line is joined and reported at the first line. Members of a class, struct or record
-// nested in the system are scanned under their own method name; a nested IJob* struct (a worker job) is not. Not flagged: our own
-// components, prefab *Data types (QUIET), lifecycle and dump methods (EXEMPT_METHOD). A remaining line carries "perf-sync-ok: <reason>"
-// (or "main-thread ok: <reason>", 3 words or more, on the line or on the joined next line), or its method sits in
-// tools/sim-sync-allowlist.txt with an exact count. Known limits: a call into another class (SkiRunOwnershipSystem.CopyGates from a
-// charge system) is not followed (the callee is scanned only when it is itself a GameSimulation system); SystemAPI.Query<RefRO<T>> has no
-// plain type, so it is always flagged. Usage: node tools/check-sim-sync.js [--list] [--self-test] (exit 1 + one line per problem)
+// Gate SIMSYNC (PIPELINE "No new main-thread wait in a simulation system"): in a GameSimulation system's members, .Complete(),
+// CompleteDependency*, an EntityManager call (RE_EM, through any alias: local, parameter, field of any partial file; not Has* / Exists), a
+// SystemAPI read (SYSAPI_CALLS) and a non-Async query read (RE_QUERY) are sync points. A split receiver line is joined; nested types are
+// scanned under their own names, a nested IJob* struct is not. Not flagged: our own components, prefab *Data (QUIET), lifecycle and dump
+// methods (EXEMPT_METHOD). A remaining line carries "perf-sync-ok: <reason>" (or "main-thread ok: <reason>") or its method sits in
+// tools/sim-sync-allowlist.txt with an exact count. Limits: a call into another class is not followed unless the callee is a GameSimulation
+// system; SystemAPI.Query<RefRO<T>> is always flagged. Usage: node tools/check-sim-sync.js [--list] [--self-test] (exit 1 on a problem)
 'use strict';
 const fs = require('fs');
 const path = require('path');
