@@ -63,6 +63,8 @@ namespace SkiResortMod.Systems
         private readonly HashSet<Entity> m_CloseDue = new HashSet<Entity>();   // areas whose off-season edge this poll closes
         private readonly HashSet<Entity> m_CloseHeld = new HashSet<Entity>();  // areas with a lodge close held for the tram lodges (next poll)
         private int m_TramHolds;   // lodge closes held this load until the tram lodges were known (OffSeasonRules.HoldsCloseForTram)
+        private int m_TramHoldPolls;   // polls of this load that held a close (the hold ends at OffSeasonRules.TramHoldMaxPolls)
+        private bool m_TramHoldReleased;   // the hold ran out this load (logged once)
 
         private readonly Dictionary<Entity, OffSeasonState> m_Areas = new Dictionary<Entity, OffSeasonState>();
         private readonly List<Entity> m_Buildings = new List<Entity>(16);
@@ -173,6 +175,8 @@ namespace SkiResortMod.Systems
             m_CloseDue.Clear();
             m_CloseHeld.Clear();
             m_TramHolds = 0;
+            m_TramHoldPolls = 0;
+            m_TramHoldReleased = false;
             m_IconCleared.Clear();
             m_InactivePolicy = Entity.Null;
             m_PolicyLogged = false;
@@ -391,6 +395,7 @@ namespace SkiResortMod.Systems
         {
             EntityCommandBuffer commands = default;
             bool haveCommands = false;
+            bool heldThisPoll = false;   // the loop below only continues: the count after it sees every hold of this poll
             for (int i = 0; i < m_Buildings.Count && i < m_Rows.Count; i++)
             {
                 Entity b = m_Buildings[i];
@@ -414,13 +419,21 @@ namespace SkiResortMod.Systems
                     inactive, ours, tram);
                 // A lodge's close waits for the lift charge's tram lodges: before them every lodge reads "no tram", and the tram's own
                 // lodges would close at load and open again seconds later
-                if (OffSeasonRules.HoldsCloseForTram(action, name != "school", TramLodgesKnown()))
+                bool tramKnown = TramLodgesKnown();
+                if (OffSeasonRules.HoldsCloseForTram(action, name != "school", tramKnown, m_TramHoldPolls))
                 {
+                    heldThisPoll = true;
                     if (m_CloseHeld.Add(sign) && m_TramHolds++ == 0)
                         Mod.Log.Info($"OffSeason [close] ski area {SkiLog.Ent(sign)}: lodge closes held, the lodges a tram serves are not " +
                                      "known yet this load (the lift charge's first snapshot with the lift census and the resort links); a " +
-                                     "later poll closes them");
+                                     $"later poll closes them (at most {OffSeasonRules.TramHoldMaxPolls} polls)");
                     continue;
+                }
+                if (action == OffSeasonRules.CloseAction.Close && name != "school" && !tramKnown && !m_TramHoldReleased)
+                {
+                    m_TramHoldReleased = true;
+                    Mod.Log.Warn($"OffSeason [close] ski area {SkiLog.Ent(sign)}: the tram lodges are still not known after " +
+                                 $"{m_TramHoldPolls} held polls; the lodge closes go ahead (a tram's lodge opens again at a later snapshot)");
                 }
                 if (action == OffSeasonRules.CloseAction.None)
                 {
@@ -467,6 +480,8 @@ namespace SkiResortMod.Systems
                                  : "activated again: " + (tram ? $"within {SkiLiftSpreadRules.TramReachM:F0} m of a tram base (its summer sightseers)"
                                      : !enabled ? "closing turned off" : !linked ? "not linked to a ski area" : $"ski area {SkiLog.Ent(sign)} in season")));
             }
+            if (heldThisPoll)
+                m_TramHoldPolls++;
         }
 
         /// <summary>A building the resort closed for the season shows no orange turned-off icon over it all summer (lodges and the

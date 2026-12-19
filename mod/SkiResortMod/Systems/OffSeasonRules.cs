@@ -147,8 +147,15 @@ namespace SkiResortMod.Systems
         /// tram lodges are not known yet (<paramref name="tramKnown"/>: the lift charge's first snapshot of the load with the lift census
         /// built and the resort links ready, SkiLiftChargeSystem.TramLodgesKnown). Before that servesTram reads false for every lodge, so
         /// the first poll after a load would close the tram's own lodges and the next snapshot would open them again (the attraction
-        /// provider would leave them and come back seconds later). The held close stays due for the next poll.</summary>
-        public static bool HoldsCloseForTram(CloseAction action, bool mayServeTram, bool tramKnown) =>
-            action == CloseAction.Close && mayServeTram && !tramKnown;
+        /// provider would leave them and come back seconds later). The held close stays due for the next poll.
+        /// The hold always ends: after <see cref="TramHoldMaxPolls"/> polls with a hold (<paramref name="heldPolls"/>) the close goes
+        /// ahead with what the lift charge knows. That covers a load where the census never builds (no lift line prefab resolved, the
+        /// census disabled by an error) or the resort links never come.</summary>
+        public static bool HoldsCloseForTram(CloseAction action, bool mayServeTram, bool tramKnown, int heldPolls) =>
+            action == CloseAction.Close && mayServeTram && !tramKnown && heldPolls < TramHoldMaxPolls;
+
+        /// <summary>The most polls a load holds a lodge close for the tram lodges: 16 polls of 256 sim frames, about 68 s at speed 1.
+        /// The tram lodges are known within a few seconds of a load on the test cities (the first recompute of the resort links).</summary>
+        public const int TramHoldMaxPolls = 16;
     }
 }
