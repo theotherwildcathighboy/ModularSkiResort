@@ -190,7 +190,13 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             Reset();
             m_Armed = mode == GameMode.Game;
+            if (m_Armed)
+                s_GameLoads++;
         }
+
+        // The game loads of this process (the [clock] line): Mono compiles a method at its first call, once per process. A step that is
+        // slow on load 1 and fast on load 2 of the same session paid compilation, not a wait (r244 A).
+        private static int s_GameLoads;
 
         private void Reset()
         {
@@ -239,6 +245,7 @@ namespace SkiResortMod.Systems
         {
             if (!m_Armed || m_Disabled)
                 return;
+            long tStart = Stopwatch.GetTimestamp();   // the [clock] line's step times (r244 A): a few timestamps per update
             try
             {
                 if (!m_TrackSwept)
@@ -315,6 +322,7 @@ namespace SkiResortMod.Systems
                 int deferred = m_TreeDeferred;
                 m_TreeDeferred = 0;
                 double heightsWaitMs = -1.0, factsMs = 0.0, anchorsMs = 0.0;
+                double preMs = SkiFrameCost.Ms(tStart);   // the sweep, the seed, the ready test and the climate read of this update
                 if (facts)
                 {
                     if (measure)
@@ -334,15 +342,12 @@ namespace SkiResortMod.Systems
                     RefreshAnchors();   // The forest anchor, at a trail edit and once a game day (SkiHazardSystem.Forest.cs)
                     anchorsMs = SkiFrameCost.Ms(ta);
                 }
-                if (m_ClockPending && anchorsDue)
-                {
+                // The [clock] line: written at the end of this update with every step's time (r244 A: facts and forest were 3.5 ms of a
+                // 24 ms first pass; the rest is timed here, so a wait or a first-call compile shows where it is)
+                bool clock = m_ClockPending && anchorsDue;
+                if (clock)
                     m_ClockPending = false;
-                    Mod.Log.Info($"Hazard [clock]: the first pass of this load at climate hour {hourNow}; facts {factsMs:F2} ms (heights read " +
-                                 $"without a wait), forest {anchorsMs:F2} ms (static tree " +
-                                 (m_LastTreeReady ? (deferred == 0 ? "ready at the first look" : $"ready after {deferred} skipped update(s) of {Interval} frames")
-                                                  : $"not ready after {deferred} skipped update(s): waited {m_LastTreeWaitMs:F2} ms") + ")" +
-                                 (measure ? $"; Measurement diagnostics, the old waits timed: heights {heightsWaitMs:F2} ms, static tree {m_LastTreeWaitMs:F2} ms" : ""));
-                }
+                long ts = Stopwatch.GetTimestamp();
                 int climate = m_SkiDays.HazardClimateGeneration;
                 bool scales = facts || climate != m_SeenClimate;
                 if (scales)
@@ -350,6 +355,7 @@ namespace SkiResortMod.Systems
                     m_SeenClimate = climate;
                     RefreshStormScales(precip, ambient, baseH, lapse, freezing);
                 }
+                long tr = Stopwatch.GetTimestamp();
                 if (climate != m_ReplayClimate || (facts && m_ReplayEmpty))
                 {
                     // a city with no trail at the arm logs its replay on the first facts rebuild that has terrain
@@ -357,6 +363,7 @@ namespace SkiResortMod.Systems
                     m_ReplayClimate = climate;
                     m_ReplayEmpty = !LogReplay(precip, ambient, baseH, lapse, freezing, frequency, first);
                 }
+                long tc = Stopwatch.GetTimestamp();
                 int recomputes = m_Attraction.RecomputeCount;
                 bool coverage = false;
                 if (facts || catalog != m_SeenCatalog || recomputes != m_SeenRecomputes)
@@ -366,6 +373,7 @@ namespace SkiResortMod.Systems
                     coverage = RebuildCoverage();
                     NoteHubFacts();   // A coverage percent can move with no trail changing its cover
                 }
+                long tp = Stopwatch.GetTimestamp();
                 bool hourStep = hourNow != m_LastHour || frequency != m_SeenFrequency;
                 if (hourStep || coverage || scales)
                 {
@@ -377,7 +385,22 @@ namespace SkiResortMod.Systems
                 {
                     Expire(now);
                 }
+                long tst = Stopwatch.GetTimestamp();
                 StormTick(hourNow, frequency, precip);   // Storm holds (SkiHazardSystem.Storm.cs)
+                if (clock)
+                {
+                    long tEnd = Stopwatch.GetTimestamp();
+                    double ms(long a, long b) => (b - a) * 1000.0 / Stopwatch.Frequency;
+                    Mod.Log.Info($"Hazard [clock]: the first pass of this load at climate hour {hourNow} (game load {s_GameLoads} of this " +
+                                 $"process: a step much faster on a later load paid first-call compilation, not a wait); {ms(tStart, tEnd):F2} ms in " +
+                                 $"all: before the facts {preMs:F2}, facts {factsMs:F2} (heights read without a wait), forest {anchorsMs:F2} (static " +
+                                 "tree " +
+                                 (m_LastTreeReady ? (deferred == 0 ? "ready at the first look" : $"ready after {deferred} skipped update(s) of {Interval} frames")
+                                                  : $"not ready after {deferred} skipped update(s): waited {m_LastTreeWaitMs:F2} ms") + "), " +
+                                 $"storm scales {ms(ts, tr):F2}, replay {ms(tr, tc):F2}, coverage {ms(tc, tp):F2}, pass {ms(tp, tst):F2}, " +
+                                 $"storm {ms(tst, tEnd):F2} ms" +
+                                 (measure ? $"; Measurement diagnostics, the old waits timed: heights {heightsWaitMs:F2} ms, static tree {m_LastTreeWaitMs:F2} ms" : ""));
+                }
             }
             catch (Exception e)
             {
