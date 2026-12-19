@@ -330,14 +330,20 @@ namespace SkiResortMod.Systems
 
         /// <summary>One merged building's write for WriteProvidersJob: the share P, flagged OwnSlice on the tick of its own update slice
         /// (MergeRules.IsOwnSlice). UpdateFrame is a shared component: a chunk read with no sync. Adds the runtime V cache when missing
-        /// (it is never saved). False without a provider (SkiMergeSystem adds one at merge).</summary>
+        /// (it is never saved): on a tick through the EndFrameBarrier buffer, so the job skips the building on this tick (V unknown
+        /// anyway: nothing is written until its own slice). False without a provider (SkiMergeSystem adds one at merge).</summary>
         private bool TryMergedWrite(Entity building, int share, out ProviderWrite write)
         {
             write = default;
             if (!EntityManager.HasComponent<AttractivenessProvider>(building))
                 return false;
             if (!EntityManager.HasComponent<SkiMergedVanillaAttraction>(building))
-                EntityManager.AddComponentData(building, new SkiMergedVanillaAttraction());
+            {
+                if (m_OnTick)
+                    m_TickBuffer.AddComponent(building, new SkiMergedVanillaAttraction());
+                else
+                    EntityManager.AddComponentData(building, new SkiMergedVanillaAttraction());   // perf-sync-ok: the paused path (ModificationEnd), the first paused recompute after a load
+            }
             // Only on the simulation tick: a paused recompute's write would read back our own last value as V and grow it.
             bool ownSlice = false;
             if (m_SimTick && EntityManager.HasComponent<UpdateFrame>(building))

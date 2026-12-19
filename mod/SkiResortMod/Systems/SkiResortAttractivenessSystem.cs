@@ -364,6 +364,14 @@ namespace SkiResortMod.Systems
         private readonly RunAliases m_RunAliases = new RunAliases();   // re-emitted runs (SkiRunReemitSystem)
         private Action<Entity, Entity> m_MoveRunState;
         private readonly List<DropEntry> m_DropProvider = new List<DropEntry>();                     // consumed once by WriteProviders
+        // WriteProviders' structural changes on a simulation tick: the provider add / remove and the merged V cache go into an
+        // EndFrameBarrier buffer (open in GameSimulation, BARRIERPHASE). A main-thread add was a structural change that completed every job
+        // of the city: 30 ms at the first recompute after a load on a 1M-population city. The buffer plays back at the start of the next
+        // frame; the next tick (16 frames) sees the component. The paused path (ModificationEnd, EndFrameBarrier closed, no simulation jobs)
+        // keeps the EntityManager.
+        private EndFrameBarrier m_EndFrameBarrier;
+        private EntityCommandBuffer m_TickBuffer;   // made in OnUpdate (GameSimulation) for the tick, valid only while m_OnTick
+        private bool m_OnTick;
         private readonly List<Entity> m_ZeroSigns = new List<Entity>();                              // signs carrying a provider: held at 0
         private readonly Dictionary<Entity, AreaLog> m_AreaLogs = new Dictionary<Entity, AreaLog>();
         private readonly HashSet<Entity> m_ProviderAddedLogged = new HashSet<Entity>();
@@ -891,6 +899,7 @@ namespace SkiResortMod.Systems
             GetComponentTypeHandle<Owner>(isReadOnly: true);
             GetComponentLookup<AttractivenessProvider>(isReadOnly: false);
             GetComponentLookup<SkiMergedVanillaAttraction>(isReadOnly: false);
+            m_EndFrameBarrier = World.GetOrCreateSystemManaged<EndFrameBarrier>();
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             // PowerBridgeSystem is still CREATED here: this system is registered first (Mod.cs, before PowerBridge),
             // and creation order is load-hook subscription order (GameSystemBase.cs:27-29). The order is kept identical.
@@ -1173,8 +1182,19 @@ namespace SkiResortMod.Systems
                 }
 
                 m_SimTick = true;   // vanilla AttractionSystem ran this frame: a merged building on its own slice reads V now
-                WriteProviders();
-                m_SimTick = false;
+                // The structural changes of this tick go into an EndFrameBarrier buffer (no main-thread sync). Made here, in the
+                // GameSimulation update, never in WriteProviders: the paused path reaches that from ModificationEnd (BARRIERPHASE).
+                m_TickBuffer = m_EndFrameBarrier.CreateCommandBuffer();
+                m_OnTick = true;
+                try
+                {
+                    WriteProviders();
+                }
+                finally
+                {
+                    m_OnTick = false;
+                    m_SimTick = false;
+                }
                 FlushAreaLogs();
                 if (SkiResortSettings.DiagnosticsOn)
                     s_Warm.Flush();   // once per process, after the recompute's timer
@@ -2990,7 +3010,7 @@ namespace SkiResortMod.Systems
         private void WriteProviders()
         {
             // Switched-off and orphan lodges lose their provider once (a structural change, once per
-            // lodge toggle, never per tick).
+            // lodge toggle, never per tick): through the tick's buffer, else (paused) on the main thread.
             if (m_DropProvider.Count > 0)
             {
                 for (int i = 0; i < m_DropProvider.Count; i++)
@@ -2998,7 +3018,10 @@ namespace SkiResortMod.Systems
                     DropEntry drop = m_DropProvider[i];
                     if (!EntityManager.Exists(drop.Lodge) || !EntityManager.HasComponent<AttractivenessProvider>(drop.Lodge))
                         continue;
-                    EntityManager.RemoveComponent<AttractivenessProvider>(drop.Lodge);
+                    if (m_OnTick)
+                        m_TickBuffer.RemoveComponent<AttractivenessProvider>(drop.Lodge);
+                    else
+                        EntityManager.RemoveComponent<AttractivenessProvider>(drop.Lodge);   // perf-sync-ok: the paused path (ModificationEnd), a lodge toggle
                     Mod.Log.Info($"Attractiveness: provider removed from lodge {SkiLog.Ent(drop.Lodge)} — " +
                                  $"{(drop.SwitchedOff ? "switched off" : "on no live Welcome Sign")} (no attraction while it is)");
                 }
@@ -3030,8 +3053,12 @@ namespace SkiResortMod.Systems
                     if (!EntityManager.HasComponent<AttractivenessProvider>(lodge))
                     {
                         // The lodge now matches vanilla AttractionSystem's query. Vanilla rewrites it from the
-                        // lodge prefab (Attraction 0) per slice pass and our anchored write restores it.
-                        EntityManager.AddComponentData(lodge, new AttractivenessProvider { m_Attractiveness = pair.Value });
+                        // lodge prefab (Attraction 0) per slice pass and our anchored write restores it. On a tick the add lands at the
+                        // start of the next frame with the value (the first recompute after a load adds every lodge's provider).
+                        if (m_OnTick)
+                            m_TickBuffer.AddComponent(lodge, new AttractivenessProvider { m_Attractiveness = pair.Value });
+                        else
+                            EntityManager.AddComponentData(lodge, new AttractivenessProvider { m_Attractiveness = pair.Value });   // perf-sync-ok: the paused path (ModificationEnd), a placement while paused
                         if (m_ProviderAddedLogged.Add(lodge))
                             Mod.Log.Info($"Attractiveness: provider added to lodge {SkiLog.Ent(lodge)} of area {SkiLog.Ent(AreaOf(lodge))} (value {pair.Value})");
                         continue;
