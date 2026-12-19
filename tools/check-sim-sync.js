@@ -14,7 +14,8 @@ const repo = path.join(__dirname, '..');
 const modDir = path.join(repo, 'mod', 'SkiResortMod');
 
 const EM_CALLS = 'GetComponentData|GetComponentDataRW|GetBuffer|TryGetComponent|TryGetBuffer|SetComponentData|SetBuffer|AddComponent\\w*|AddBuffer|' +
-    'RemoveComponent|DestroyEntity|CreateEntity|Instantiate|GetSharedComponent\\w*|SetSharedComponent\\w*|GetComponentObject|SetComponentEnabled';
+    'RemoveComponent|DestroyEntity|CreateEntity|Instantiate|GetSharedComponent\\w*|SetSharedComponent\\w*|GetComponentObject|SetComponentEnabled|' +
+    'SetEnabled|GetAllEntities|IsComponentEnabled';   // IsComponentEnabled: taken as a wait for the type's writers (unverified)
 const EM_NAMES = ['EntityManager', 'em', 'entityManager', 'm_EntityManager'];
 // SystemAPI in a SystemBase: the source generator completes the dependency of T before the read or write. GetComponentLookup,
 // GetBufferLookup, *TypeHandle and Has* / IsComponentEnabled / Exists are not listed (no wait, like Has* on the EntityManager).
@@ -27,7 +28,7 @@ const RE_EM = emRegex(EM_NAMES);
 // Query reads that are not Async (EntityQueryImpl, the game's Unity.Entities.dll). ToComponentDataArray<T> and GetSingletonBuffer<T>
 // complete the jobs that write T. The entity list, the count and GetSingleton / GetSingletonEntity complete the jobs on the query's
 // change-filter and enableable types only (SyncFilterTypes; enableable: PrefabData, Locked, CurrentVisit and a few citizen tags).
-const RE_QUERY = /\.\s*(?:ToComponentDataArray|ToComponentDataList|ToEntityArray|ToEntityList|CalculateEntityCount|CalculateChunkCount|GetSingleton\w*|TryGetSingleton\w*|SetSingleton\w*)\b/;
+const RE_QUERY = /\.\s*(?:ToComponentDataArray|ToComponentDataList|ToEntityArray|ToEntityList|CalculateEntityCount|CalculateChunkCount|GetSingleton\w*|TryGetSingleton\w*|SetSingleton\w*|CopyFromComponentDataArray)\b/;
 // A local, a parameter, a field or a property that holds the EntityManager: "var mgr = EntityManager;", "EntityManager mgr = World.EntityManager;",
 // "(EntityManager mgr)", "private EntityManager m_Mgr;", "private readonly EntityManager m_Em = ...;", "EntityManager Mgr => ...".
 const RE_ALIAS = /\bvar\s+(\w+)\s*=\s*(?:[\w.]+\.)?EntityManager\s*;|\bEntityManager\s+(\w+)\s*(?:[,);={]|=>)/g;
@@ -35,7 +36,9 @@ const RE_ALIAS = /\bvar\s+(\w+)\s*=\s*(?:[\w.]+\.)?EntityManager\s*;|\bEntityMan
 const RE_TYPE_HEAD = new RegExp('^\\s*(?:\\[[^\\]]*\\]\\s*)*(?:(?:public|private|protected|internal|static|sealed|unsafe|new|partial|abstract|readonly|ref)\\s+)*' +
     '(?:class|struct|interface|record(?:\\s+(?:class|struct))?)\\s+(\\w+)');
 const RE_COMPLETE = /\.\s*Complete\s*\(\s*\)/;
-const RE_COMPLETE_DEP = /\bCompleteDependency\w*\s*[<(]/;
+// CompleteDependency*, EntityManager.CompleteAllTrackedJobs, JobHandle.CompleteAll and an EntityCommandBuffer played back on the main
+// thread (Playback(EntityManager): structural, it completes every job) wait whatever the type
+const RE_COMPLETE_DEP = /\bCompleteDependency\w*\s*[<(]|\bCompleteAll\w*\s*\(|\.\s*Playback\s*\(/;
 const RE_ALLOW = /(?:perf-sync-ok|main-thread ok):\s*(\S+\s+\S+\s+\S+.*)$/;
 // Prefab-side types: vanilla writes them when prefabs initialize, not in the simulation, so a read waits for nothing. By the name
 // convention (*Data, the prefab buffers); a vanilla job that writes one of them in the simulation would be a gap of this rule.
@@ -44,6 +47,8 @@ const EXEMPT_METHOD = /^(OnCreate|OnDestroy|OnGameLoadingComplete|OnGamePreload|
 const RE_MEMBER_MODS = '^\\s*(?:\\[[^\\]]*\\]\\s*)*(?:(?:public|private|protected|internal|static|override|virtual|sealed|unsafe|new|async|extern|partial|abstract|readonly)\\s+)+';
 const RE_METHOD_HEAD = new RegExp(RE_MEMBER_MODS + '[\\w<>\\[\\],.?\\s]+?\\b(\\w+)\\s*(?:<[^>]*>)?\\s*\\(');
 // A property or indexer head: a type and a name, then "{", "=>" or the end of the line. Never a type declaration or a field.
+// An indexer head: "internal T this[Entity e]". Its member name is "this".
+const RE_INDEXER_HEAD = new RegExp(RE_MEMBER_MODS + '[\\w<>\\[\\],.?\\s]+?\\b(this)\\s*\\[');
 const RE_PROPERTY_HEAD = new RegExp('^(?!.*\\b(?:class|struct|enum|interface|record|delegate|event|const)\\b)' + RE_MEMBER_MODS.slice(1) +
     '[\\w<>\\[\\],.?\\s]+?\\b(\\w+)\\s*(?:\\{.*|=>.*)?$');
 
@@ -132,7 +137,7 @@ function methodOf(lines, start, end) {
                 pendingType = { job: top.job || /\bIJob\w*/.test(code) };
                 pending = null;
             } else if (!top.job) {
-                const h = RE_METHOD_HEAD.exec(code) || RE_PROPERTY_HEAD.exec(code);
+                const h = RE_INDEXER_HEAD.exec(code) || RE_METHOD_HEAD.exec(code) || RE_PROPERTY_HEAD.exec(code);
                 if (h)
                     pending = h[1];
             }
@@ -359,6 +364,24 @@ function selfTest() {
         '        public void Execute() { m_Handle.Complete(); }',
         '    }',
         '    private void After() { EntityManager.SetComponentData(e, new Transform()); }',
+        // the forms the second review planted: whole-world waits, playback, enable bits, a non-Async copy into a query, indexers
+        '    private void Waits()',
+        '    {',
+        '        EntityManager.CompleteAllTrackedJobs();',
+        '        JobHandle.CompleteAll(ref m_A, ref m_B);',
+        '        m_Ecb.Playback(EntityManager);',
+        '        EntityManager.SetEnabled(e, false);',
+        '        using var all = EntityManager.GetAllEntities(Allocator.Temp);',
+        '        m_Query.CopyFromComponentDataArray(values);',
+        '        m_Query.CopyFromComponentDataArrayAsync(values, out JobHandle h2);',
+        '        bool en = EntityManager.IsComponentEnabled<Transform>(e);',
+        '        bool en2 = EntityManager.IsComponentEnabled<SkiTrail>(e);',
+        '    }',
+        '    internal Transform this[Entity e] => EntityManager.GetComponentData<Transform>(e);',
+        '    internal Building this[int i]',
+        '    {',
+        '        get { return EntityManager.GetComponentData<Building>(m_List[i]); }',
+        '    }',
         '}',
         'public sealed partial class B : GameSystemBase',
         '{',
@@ -383,14 +406,16 @@ function selfTest() {
     // 64 nested method (Inner), 66 nested => member (Prop), 72 a method after the nested types (After). Not: 45 own type through the field
     // alias, 48 split receiver of an own type, 50 split receiver allowed on its second line, 54 SystemAPI *Data singleton, 55 SystemAPI
     // own buffer, 56 a lookup, 57 Has, 70 a worker IJob struct. Second file: 3 the field alias of the partial class, not 4 (own type).
-    const want = [9, 12, 13, 15, 22, 25, 28, 31, 32, 34, 39, 44, 46, 52, 53, 64, 66, 72];
-    const wantMethods = { 46: 'FieldAlias', 64: 'Inner', 66: 'Prop', 72: 'After' };
+    // Second review: 75 CompleteAllTrackedJobs, 76 JobHandle.CompleteAll, 77 Playback, 78 SetEnabled, 79 GetAllEntities, 80 a non-Async
+    // CopyFromComponentDataArray, 82 IsComponentEnabled, 85 a one-line indexer, 88 an indexer getter. Not: 81 Async, 83 own type.
+    const want = [9, 12, 13, 15, 22, 25, 28, 31, 32, 34, 39, 44, 46, 52, 53, 64, 66, 72, 75, 76, 77, 78, 79, 80, 82, 85, 88];
+    const wantMethods = { 46: 'FieldAlias', 64: 'Inner', 66: 'Prop', 72: 'After', 75: 'Waits', 85: 'this', 88: 'this' };
     const methodsOk = Object.entries(wantMethods).every(([l, m]) => hits.some((h) => h.line === +l && h.method === m));
     const ok2 = JSON.stringify(hits2.map((h) => [h.line, h.method])) === JSON.stringify([[3, 'Other']]);
     const ok = JSON.stringify(bad) === JSON.stringify(want) && hits.filter((h) => h.allowed).length === 2 && methodsOk && ok2;
     console.log(ok ? `self-test OK (${want.length} unexplained + 1 in a second partial file, 2 allowed: lifecycle / own type / Has / comments / ` +
         'strings / dump / Async / *Data singleton / lookup / worker job / other class skipped; getter, => body, query reads, local and ' +
-        'field aliases, split receiver, SystemAPI and nested members caught)'
+        'field aliases, split receiver, SystemAPI, nested members, whole-world waits, playback, enable bits and indexers caught)'
         : `self-test FAIL: unexplained lines ${JSON.stringify(bad)}, expected ${JSON.stringify(want)}; ` +
           `allowed ${hits.filter((h) => h.allowed).map((h) => h.line)}; nested methods ${methodsOk ? 'OK' : 'WRONG ' +
           JSON.stringify(hits.map((h) => [h.line, h.method]))}; second file ${JSON.stringify(hits2.map((h) => [h.line, h.method]))}`);

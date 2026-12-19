@@ -145,7 +145,7 @@ SkiLodgeSpotDiag.cs PrefabNameOf 1 | diagnostics only (Measurement diagnostics s
 SkiLodgeSpotDiag.cs WalkObjects 2 | diagnostics only (Measurement diagnostics setting, off by default)
 SkiGuestCounterSystem.cs RebuildMap 1 | a park count or snapshot change, else the backstop: the PrefabRef sync of the chunk walk (lodges and depots read through the read-only lookups)
 SkiGuestCounterSystem.cs FoldOccupancy 1 | dev diagnostics only (capacity sizing)
-LeisureDistrictCheckSystem.cs CitizenOnDistrictVisit 1 | every 256 frames: one AreaVisitor read per counted citizen of our district (candidate)
+LeisureDistrictCheckSystem.cs CitizenOnDistrictVisit 2 | every 256 frames: one AreaVisitor enable-bit check and read per counted citizen of our district (candidate)
 #
 # Periodic waits on city-written types (candidates for the next perf round)
 OffSeasonStaffSystem.cs DropProvider 3 | a season change: structural change on one building
