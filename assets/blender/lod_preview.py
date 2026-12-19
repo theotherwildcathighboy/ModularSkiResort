@@ -184,6 +184,29 @@ def mesh_area(obj):
 # Rendering
 # ---------------------------------------------------------------------------------------------------------------------
 
+LONG_RATIO = 6.0                  # a body this many times longer than its height and width: the close row frames one end
+
+
+def _close_target(rig, body):
+    """(object to frame, framed a part?): the body, or for a long thin body (a 30 m closure rope) a helper box over its first
+    eighth along the long axis, so the close row is close enough to judge."""
+    center, size = lift_tower.world_bounds(body)
+    ax = max(range(3), key=lambda i: size[i])
+    others = [size[i] for i in range(3) if i != ax]
+    if size[ax] < LONG_RATIO * max(max(others), 0.5):
+        return body, False
+    lo = center - size / 2.0
+    hi = center + size / 2.0
+    hi[ax] = lo[ax] + size[ax] / 8.0
+    me = bpy.data.meshes.new("lodprev_close")
+    me.from_pydata([(x, y, z) for x in (lo.x, hi.x) for y in (lo.y, hi.y) for z in (lo.z, hi.z)], [], [])
+    helper = bpy.data.objects.new("lodprev_close", me)
+    bpy.context.scene.collection.objects.link(helper)
+    helper.hide_render = True
+    rig.track(helper)
+    return helper, True
+
+
 def _flat_material(rig, name, rgb, emit=0.0):
     mat = rig.track_data(bpy.data.materials, bpy.data.materials.new(name))
     mat.use_nodes = True
@@ -268,7 +291,8 @@ def sheet(asset_dir, out_dir, night=False, samples=16):
         # close row
         close = []
         sc.render.resolution_x, sc.render.resolution_y = CLOSE_RES
-        P._frame(cam, bodies[0], VIEW_DIR, CLOSE_RES)
+        target, part = _close_target(rig, bodies[0])
+        P._frame(cam, target, VIEW_DIR, CLOSE_RES)
         for k, (b, ss) in enumerate(zip(bodies, subs)):
             _show_only([b, ground] + ss, all_objs + [ground])
             img = _render_top_down(rig, tmp)
@@ -276,7 +300,7 @@ def sheet(asset_dir, out_dir, night=False, samples=16):
             sub_t = f", {tris[k] - body_tris[k]} in windows" if ss else ""
             flat = "  FLAT, NO MAPS" if k in no_maps else ""
             close.append(label_panel(img, f"LOD{k}  {tris[k]} tris{pct}{sub_t}{flat}"))
-        rows = [label_panel(hstack(close), "CLOSE, SAME CAMERA, NOON", cell=2)]
+        rows = [label_panel(hstack(close), "CLOSE, SAME CAMERA, NOON" + (", ONE END OF A LONG OBJECT" if part else ""), cell=2)]
 
         # switch row: LOD(k-1) | LODk at d_k
         far = []
