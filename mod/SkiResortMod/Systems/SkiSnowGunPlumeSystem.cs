@@ -4,6 +4,10 @@
 // At most PlumeMaxCount plumes show; the guns nearest the camera keep theirs (re-chosen every pass), so the cap never drops guns in view.
 // Only guns tagged SkiRunPropMember; FanIdle, hydrants and the folded lance carry no plume entry and are never touched. Game mode only.
 // Cadence: every PlumeIntervalFrames (64) sim frames, after the injection (Mod.cs). Not load-bearing: it reads per-run flags.
+// Sync points (r238): the guns' PrefabRef, Transform and lease are read through read-only lookups (our own static objects: no vanilla job
+// moves them; GroundHeightSystem's Modification2 job is complete at ModificationBarrier2). The lease writes and the EffectsUpdated tags go
+// through an EndFrameBarrier command buffer. Before, GetComponentData<Transform> completed every vehicle and citizen move job and
+// SetComponentData on the lease completed the effect jobs: 0.6-1.5 ms per frame and 56-110 ms single passes on a 4-core huge city.
 // Logs: ARMED / inert and the look line per load, per-run start / stop, a census on change, a [cap] line once per load, a one-shot "!!!".
 // Engine notes: EngineNotes/SkiSnowGunPlumeSystem.md
 
@@ -46,6 +50,10 @@ namespace SkiResortMod.Systems
         private SkiRunCatalogSystem m_Catalog;
         private EntityQuery m_MemberQuery;
         private EntityQuery m_PrefabScanQuery;
+        private ComponentLookup<PrefabRef> m_PrefabRO;                                         // r238: no wait (see the header)
+        private ComponentLookup<Game.Objects.Transform> m_TransformRO;
+        private ComponentLookup<Game.Buildings.EarlyDisasterWarningDuration> m_LeaseRO;
+        private EndFrameBarrier m_EndFrameBarrier;
 
         private readonly HashSet<Entity> m_RunPrefabs = new HashSet<Entity>();
         private Entity m_CatTrackPrefab;
@@ -116,6 +124,10 @@ namespace SkiResortMod.Systems
                 },
             });
             m_PrefabScanQuery = GetEntityQuery(ComponentType.ReadOnly<PrefabData>());
+            m_PrefabRO = GetComponentLookup<PrefabRef>(isReadOnly: true);
+            m_TransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);
+            m_LeaseRO = GetComponentLookup<Game.Buildings.EarlyDisasterWarningDuration>(isReadOnly: true);
+            m_EndFrameBarrier = World.GetOrCreateSystemManaged<EndFrameBarrier>();
             Mod.Log.Info($"{nameof(SkiSnowGunPlumeSystem)} created");
         }
 
@@ -217,6 +229,9 @@ namespace SkiResortMod.Systems
             m_Candidates.Clear();
             bool haveCamera = m_Camera != null && m_Camera.TryGetViewer(out _);
             Unity.Mathematics.float3 camera = haveCamera ? m_Camera.position : default;
+            m_PrefabRO.Update(this);
+            m_TransformRO.Update(this);
+            m_LeaseRO.Update(this);
             using (var members = m_MemberQuery.ToEntityArray(Allocator.Temp))
             using (var tags = m_MemberQuery.ToComponentDataArray<SkiRunPropMember>(Allocator.Temp))
             {
@@ -225,7 +240,7 @@ namespace SkiResortMod.Systems
                     if (tags[i].m_Class != RunPropDensityRules.ClassGun)
                         continue;
                     Entity gun = members[i];
-                    if (!m_GunPrefabs.Contains(EntityManager.GetComponentData<PrefabRef>(gun).m_Prefab))
+                    if (!m_PrefabRO.TryGetComponent(gun, out PrefabRef gunRef) || !m_GunPrefabs.Contains(gunRef.m_Prefab))
                         continue;
                     Entity run = tags[i].m_Run;
                     if (!m_Tally.TryGetValue(run, out RunTally tally))
@@ -234,13 +249,13 @@ namespace SkiResortMod.Systems
                         tally = new RunTally { Trail = trail, Running = trail ? m_TrailSnow.GunsMaking(run) : RunGunsRunning(run) };
                     }
                     tally.Guns++;
-                    Unity.Mathematics.float3 at = EntityManager.GetComponentData<Game.Objects.Transform>(gun).m_Position;
+                    Unity.Mathematics.float3 at = m_TransformRO[gun].m_Position;
                     float gunC = lapseAmbient - (at.y - lapseBase) * lapseScale;
                     // a trail gun runs with its own segment; a run area's with the run
                     bool running = tally.Running && (!tally.Trail || m_TrailSnow.GunsMakingAt(run, at.xz));
                     bool want = SnowGunPlumeRules.LeaseOn(running, gunC, thresholdC);
-                    bool has = EntityManager.HasComponent<Game.Buildings.EarlyDisasterWarningDuration>(gun);
-                    uint end = has ? EntityManager.GetComponentData<Game.Buildings.EarlyDisasterWarningDuration>(gun).m_EndFrame : 0u;
+                    bool has = m_LeaseRO.TryGetComponent(gun, out Game.Buildings.EarlyDisasterWarningDuration lease);
+                    uint end = has ? lease.m_EndFrame : 0u;
                     m_Tally[run] = tally;
                     m_Candidates.Add(new Candidate
                     {
@@ -298,30 +313,43 @@ namespace SkiResortMod.Systems
             }
 
             // Mutate after collecting (structural changes invalidate the chunks).
+            // Through an EndFrameBarrier command buffer (r238): applied at the end of this frame, no wait on the effect jobs.
             int flips = 0;
+            EntityCommandBuffer ecb = default;
+            bool haveEcb = false;
             for (int i = 0; i < m_Write.Count; i++)
             {
+                if (!haveEcb)
+                {
+                    ecb = m_EndFrameBarrier.CreateCommandBuffer();
+                    haveEcb = true;
+                }
                 Entity gun = m_Write[i];
                 var lease = new Game.Buildings.EarlyDisasterWarningDuration { m_EndFrame = m_WriteEnd[i] };
                 if (EntityManager.HasComponent<Game.Buildings.EarlyDisasterWarningDuration>(gun))
-                    EntityManager.SetComponentData(gun, lease);
+                    ecb.SetComponent(gun, lease);
                 else
-                    EntityManager.AddComponentData(gun, lease);
+                    ecb.AddComponent(gun, lease);
                 if (m_WriteFlip[i])
                 {
                     flips++;
                     if (!EntityManager.HasComponent<EffectsUpdated>(gun))
-                        EntityManager.AddComponent<EffectsUpdated>(gun);
+                        ecb.AddComponent<EffectsUpdated>(gun);
                 }
             }
 
             if (ApplySetting(setting))
             {
                 // The plume effect's conditions changed: every gun re-reads them (a leased gun shows or drops its plume)
+                if (!haveEcb && m_Candidates.Count > 0)
+                {
+                    ecb = m_EndFrameBarrier.CreateCommandBuffer();
+                    haveEcb = true;
+                }
                 for (int i = 0; i < m_Candidates.Count; i++)
                 {
                     if (!EntityManager.HasComponent<EffectsUpdated>(m_Candidates[i].Gun))
-                        EntityManager.AddComponent<EffectsUpdated>(m_Candidates[i].Gun);
+                        ecb.AddComponent<EffectsUpdated>(m_Candidates[i].Gun);
                 }
             }
 
@@ -345,9 +373,9 @@ namespace SkiResortMod.Systems
                 return false;
             bool load = m_PlumeSettingApplied < 0;
             m_PlumeSettingApplied = on;
-            EffectData data = EntityManager.GetComponentData<EffectData>(m_PlumeEffect);
+            EffectData data = EntityManager.GetComponentData<EffectData>(m_PlumeEffect);   // perf-sync-ok: once per load and on an Options flip, a prefab entity
             data.m_Flags.m_RequiredFlags = (EffectConditionFlags)SnowGunPlumeRules.PlumeRequired(m_PlumeOriginal, setting);
-            EntityManager.SetComponentData(m_PlumeEffect, data);
+            EntityManager.SetComponentData(m_PlumeEffect, data);   // perf-sync-ok: once per load and on an Options flip
             if (!load)
                 Mod.Log.Info($"Plume: Options 'Snow-gun plumes' {(setting ? "on" : "off")}: the plumes {(setting ? "show again on running guns" : "are hidden")}; the gun beacons keep following the lease");
             return true;
@@ -357,9 +385,9 @@ namespace SkiResortMod.Systems
         /// (CatTrackGunsMakingSnow: building by the air at the track now), the day-mean can-run rule while the injection is off.</summary>
         private bool RunGunsRunning(Entity run)
         {
-            if (run == Entity.Null || !EntityManager.Exists(run) || !EntityManager.HasComponent<PrefabRef>(run))
+            if (run == Entity.Null || !m_PrefabRO.TryGetComponent(run, out PrefabRef runRef))
                 return false;
-            if (EntityManager.GetComponentData<PrefabRef>(run).m_Prefab == m_CatTrackPrefab && m_CatTrackPrefab != Entity.Null)
+            if (runRef.m_Prefab == m_CatTrackPrefab && m_CatTrackPrefab != Entity.Null)
                 return m_Catalog.TryGetRow(run, out SkiRunCatalogSystem.RunRow row) && m_Injection.CatTrackGunsMakingSnow(run, row.NodeBottomM, row.NodeTopM);
             m_Injection.TryGetRunGunsRunning(run, out bool running);
             return running;
