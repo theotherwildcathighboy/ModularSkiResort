@@ -1465,7 +1465,9 @@ namespace SkiResortMod.Systems
             // the synchronous figure includes any wait for the vanilla jobs the scans depend on
             // (their schedule joins Dependency). It is not split here.
             Mod.Log.Info($"Guests [cost] main thread per tick: mean {m_CostSumMs / Math.Max(1, m_CostTicks):F3} ms, max {m_CostMaxMs:F3} ms " +
-                         $"over {m_CostTicks} ticks with scans; last scans: {m_Stats[0]} meetings, {m_Stats[2]} leisure citizens; targets " +
+                         $"over {m_CostTicks} ticks with scans; " +
+                         // the scan counts only after the Complete above: off, the job may still be writing m_Stats
+                         (timeScan ? $"last scans: {m_Stats[0]} meetings, {m_Stats[2]} leisure citizens; " : string.Empty) + "targets " +
                          $"{m_TargetSigns} signs + {m_TargetLodges} lodges; " +
                          (timeScan ? $"one synchronous scan (schedule to complete): meetings + leisure {w:F3} ms (includes any wait for vanilla jobs)"
                                    : "synchronous scan not timed (Options > Diagnostics)") + CostSuffix(m_CostMeasurements, m_TimeSystem));
