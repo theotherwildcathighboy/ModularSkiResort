@@ -1064,6 +1064,20 @@ if ($ssCode -ne 0 -or $ssSelfCode -ne 0) {
     $rows.Add("OK    SIMSYNC $(($ssOut | Select-Object -Last 1)) | $(($ssSelf | Select-Object -Last 1))")
 }
 
+# ---- 12c. MODSTRUCT: no new EntityManager structural change in a Modification-phase system's update code (r244: each completes every job in flight) ----
+$msOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-mod-struct.js"))
+$msCode = $LASTEXITCODE
+$msSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-mod-struct.js") --self-test)
+$msSelfCode = $LASTEXITCODE
+if ($msCode -ne 0 -or $msSelfCode -ne 0) {
+    $msFails = 0
+    foreach ($l in ($msOut + $msSelf)) { if ("$l" -like "*FAIL*") { $rows.Add("FAIL  MODSTRUCT $($l -replace '^(self-test )?FAIL:?\s+', '')"); $failures++; $msFails++ } }
+    # A crash (a node exception) prints no FAIL line: the gate still fails
+    if ($msFails -eq 0) { $rows.Add("FAIL  MODSTRUCT check-mod-struct.js exited $msCode (self-test $msSelfCode) with no FAIL line: $(($msOut + $msSelf | Select-Object -Last 1))"); $failures++ }
+} else {
+    $rows.Add("OK    MODSTRUCT $(($msOut | Select-Object -Last 1)) | $(($msSelf | Select-Object -Last 1))")
+}
+
 # ---- 12c. SHAREDQUERY: no persistent filter on a query whose component set another query of the class shares (r74 609: "0 building(s) scanned") ----
 $sqOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-shared-query.js"))
 $sqCode = $LASTEXITCODE

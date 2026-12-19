@@ -518,4 +518,7 @@ function main() {
     process.exit(problems.length > 0 ? 1 : 0);
 }
 
-main();
+if (require.main === module)
+    main();
+
+module.exports = { walk, ownTypes, classRanges, stripStrings, methodOf, classAliasMap, receiversOf, structRegex, tailRegex, RE_ALLOW, EXEMPT_METHOD };
