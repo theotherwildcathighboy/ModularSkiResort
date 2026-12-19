@@ -958,12 +958,25 @@ namespace SkiResortMod.Systems
             DropCpuCopy(m_SummerBaseColorTex);
             DropCpuCopy(m_SummerNormalTex);
 
+            // Files on disk vs textures in memory: the run targets share one texture per (file, color space, winter fade), so 8 files are
+            // fewer textures (r239: 4 groomed targets on 2 shared textures).
+            var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { SnowBaseColorFile, SnowNormalFile, SummerBaseColorFile, SummerNormalFile };
+            foreach (Target target in m_Targets)
+            {
+                if (!string.IsNullOrEmpty(target.BaseColorFileName))
+                    files.Add(target.BaseColorFileName);
+                if (!string.IsNullOrEmpty(target.NormalFileName))
+                    files.Add(target.NormalFileName);
+            }
+            int loaded = m_SharedTex.Count + (m_SnowBaseColorTex != null ? 1 : 0) + (m_SnowNormalTex != null ? 1 : 0) +
+                         (m_SummerBaseColorTex != null ? 1 : 0) + (m_SummerNormalTex != null ? 1 : 0);
             if (missing.Count > 0)
-                Mod.Log.Warn($"Decal: {missing.Count} of 8 texture file(s) unavailable under " +
+                Mod.Log.Warn($"Decal: {missing.Count} of {files.Count} texture file(s) unavailable under " +
                              $"'{Mod.ScrubUserPath(dir)}': {string.Join(", ", missing)} — those applications are " +
                              "skipped this load (retried next load); everything else proceeds");
             else
-                Mod.Log.Info($"Decal: 8 texture file(s) ready under '{Mod.ScrubUserPath(dir)}' (cached across loads)");
+                Mod.Log.Info($"Decal: {files.Count} texture file(s) on disk under '{Mod.ScrubUserPath(dir)}', {loaded} texture(s) in memory " +
+                             $"({m_SharedTex.Count} shared by the {m_Targets.Length} run target(s), plus the snow and summer pairs; cached across loads)");
         }
 
         /// <summary>Winter-look decision: the primary driver is measured snow on the runs (TryGetDressDepth: the injection
