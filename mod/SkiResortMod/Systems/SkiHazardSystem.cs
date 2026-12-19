@@ -142,7 +142,7 @@ namespace SkiResortMod.Systems
             m_Reopens, m_Published;
         private double m_PassMaxMs, m_CoverMaxMs, m_ScaleMaxMs, m_ReplayMaxMs;
         private readonly List<double> m_PassMs = new List<double>(CostReportPasses);
-        private bool m_CostLogged;
+        private bool m_CostLogged, m_ClockPending;
 
         public override int GetUpdateInterval(SystemUpdatePhase phase) => Interval;
 
@@ -194,7 +194,7 @@ namespace SkiResortMod.Systems
 
         private void Reset()
         {
-            m_Disabled = m_SeenOn = m_ArmLogged = m_CostLogged = m_InactiveLogged = m_WaitLogged = m_Seeded = m_ReplayEmpty = false;
+            m_Disabled = m_SeenOn = m_ArmLogged = m_CostLogged = m_ClockPending = m_InactiveLogged = m_WaitLogged = m_Seeded = m_ReplayEmpty = false;
             ResetSlides();
             ResetLook();   // the visible controlled release (SkiHazardSystem.Look.cs)
             ResetStorm();
@@ -293,16 +293,55 @@ namespace SkiResortMod.Systems
                     SkiLog.Armed("Hazard [armed]", $"Hazard [armed] frequency {frequency} %, the city's Natural disasters {(NaturalDisastersOn ? "on" : "off")} " +
                                  $"(slides included), climate table {precip.Length} hours, storm reference year snowfall " +
                                  $"{AvalancheRules.StormRefYearFresh:F1}");
-                    Mod.Log.Info($"Hazard [clock]: the first pass of this load at climate hour {hourNow}");
+                    m_ClockPending = true;   // the "Hazard [clock]" line, written after the first facts and anchors with their times
                 }
                 int catalog = ((IRunSource)m_Catalog).Version;
                 bool facts = m_Trails.Version != m_FactsVersion || catalog != m_FactsCatalog;
+                bool anchorsDue = facts || hourNow / 24 != m_AnchorDay;
+                // No main-thread wait for the static search tree's writer. While its job runs, this update is skipped (the facts,
+                // the anchors and the pass go together), at most TreeDeferCap times in a row. Measurement diagnostics keep the old waits
+                // and time them (the clock line).
+                bool measure = m_ClockPending && SkiResortSettings.DiagnosticsOn;
+                if (anchorsDue && !measure && HazardRules.DeferForTree(StaticTreeReady(), m_TreeDeferred))
+                {
+                    m_TreeDeferred++;
+                    m_TreeDefersTotal++;
+                    if (m_Passes == 0)
+                        ExpireSeeded(now);   // no pass yet this load: the saved closures expire as in the ready wait
+                    else if (m_NextExpiry != 0 && !AvalancheRules.FrameAfter(m_NextExpiry, now))
+                        Expire(now);
+                    return;
+                }
+                int deferred = m_TreeDeferred;
+                m_TreeDeferred = 0;
+                double heightsWaitMs = -1.0, factsMs = 0.0, anchorsMs = 0.0;
                 if (facts)
+                {
+                    if (measure)
+                    {
+                        long tw = Stopwatch.GetTimestamp();
+                        m_Terrain.GetHeightData(true);   // perf-sync-ok: Measurement diagnostics only, the first pass: the old wait, timed
+                        heightsWaitMs = SkiFrameCost.Ms(tw);
+                    }
+                    long tf = Stopwatch.GetTimestamp();
                     RebuildFacts(catalog);
-                if (facts || hourNow / 24 != m_AnchorDay)
+                    factsMs = SkiFrameCost.Ms(tf);
+                }
+                if (anchorsDue)
                 {
                     m_AnchorDay = hourNow / 24;
+                    long ta = Stopwatch.GetTimestamp();
                     RefreshAnchors();   // The forest anchor, at a trail edit and once a game day (SkiHazardSystem.Forest.cs)
+                    anchorsMs = SkiFrameCost.Ms(ta);
+                }
+                if (m_ClockPending && anchorsDue)
+                {
+                    m_ClockPending = false;
+                    Mod.Log.Info($"Hazard [clock]: the first pass of this load at climate hour {hourNow}; facts {factsMs:F2} ms (heights read " +
+                                 $"without a wait), forest {anchorsMs:F2} ms (static tree " +
+                                 (m_LastTreeReady ? (deferred == 0 ? "ready at the first look" : $"ready after {deferred} skipped update(s) of {Interval} frames")
+                                                  : $"not ready after {deferred} skipped update(s): waited {m_LastTreeWaitMs:F2} ms") + ")" +
+                                 (measure ? $"; Measurement diagnostics, the old waits timed: heights {heightsWaitMs:F2} ms, static tree {m_LastTreeWaitMs:F2} ms" : ""));
                 }
                 int climate = m_SkiDays.HazardClimateGeneration;
                 bool scales = facts || climate != m_SeenClimate;
@@ -351,7 +390,11 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Per trail: kind, gate, plan area, top, the start zone's height and the terrain term (the profile on today's terrain).
-        /// Runs on a trail edit and on the catalog's rating revision (terraforming re-rates the runs).</summary>
+        /// Runs on a trail edit and on the catalog's rating revision (terraforming re-rates the runs).
+        /// The heights are read without a wait: GetHeightData(true) waited for a pending GPU readback and every job that reads the
+        /// heights (TerrainSystem.cs:2733-2747, 1.7.0f1), part of a 38-78 ms first pass on the 1M city. The pass runs only after the catalog
+        /// rebuilt (HazardRules.ReadyToPass), and the catalog rates with a waited read (TrailRunSource), so these CPU heights are at least as
+        /// new as the ratings the facts follow. What can differ is a lot or terrain change still in its readback, as for every vanilla job.</summary>
         private void RebuildFacts(int catalog)
         {
             m_FactsVersion = m_Trails.Version;
@@ -362,7 +405,7 @@ namespace SkiResortMod.Systems
             {
                 TrailSystem.Entry e = trails[i];
                 live.Add(e.Entity);
-                TrailProfile p = m_Trails.ProfileOf(e.Shape);
+                TrailProfile p = m_Trails.ProfileOf(e.Shape, waitForPending: false);   // no wait: see the summary of RebuildFacts
                 float startY = p.TopM;
                 float2 release = default, zoneEnd = default;
                 float zoneBottomY = p.TopM;
@@ -373,7 +416,7 @@ namespace SkiResortMod.Systems
                     release = TrailRules.PointAt(e.Shape.Pos, arc, p.SteepFromM);
                     zoneEnd = TrailRules.PointAt(e.Shape.Pos, arc, p.SteepToM);
                     hasRelease = true;
-                    float[] y = m_Trails.HeightsAt(new[] { release, zoneEnd });
+                    float[] y = m_Trails.HeightsAt(new[] { release, zoneEnd }, waitForPending: false);
                     startY = 0.5f * (y[0] + y[1]);
                     zoneBottomY = math.min(y[0], y[1]);
                 }

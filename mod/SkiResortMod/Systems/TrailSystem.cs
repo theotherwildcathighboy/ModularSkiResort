@@ -962,10 +962,11 @@ namespace SkiResortMod.Systems
             return s;
         }
 
-        /// <summary>The profile on today's terrain.</summary>
-        internal TrailProfile ProfileOf(TrailShape shape)
+        /// <summary>The profile on today's terrain. <paramref name="waitForPending"/> false: the CPU heights as they stand, the read every
+        /// vanilla simulation job makes (no wait for a pending GPU readback and the jobs that read the heights; SkiHazardSystem).</summary>
+        internal TrailProfile ProfileOf(TrailShape shape, bool waitForPending = true)
         {
-            TerrainHeightData hd = m_Terrain.GetHeightData(true);
+            TerrainHeightData hd = m_Terrain.GetHeightData(waitForPending);
             if (!hd.isCreated)
                 return TrailRules.Profile(shape, null);
             return TrailRules.Profile(shape, p =>
@@ -975,13 +976,14 @@ namespace SkiResortMod.Systems
             });
         }
 
-        /// <summary>The terrain height at each plan point (0 without height data: the catalog re-rates on its terrain epoch). Null for null.</summary>
-        internal float[] HeightsAt(float2[] pts)
+        /// <summary>The terrain height at each plan point (0 without height data: the catalog re-rates on its terrain epoch). Null for null.
+        /// <paramref name="waitForPending"/>: as in ProfileOf.</summary>
+        internal float[] HeightsAt(float2[] pts, bool waitForPending = true)
         {
             if (pts == null)
                 return null;
             var y = new float[pts.Length];
-            TerrainHeightData hd = m_Terrain.GetHeightData(true);
+            TerrainHeightData hd = m_Terrain.GetHeightData(waitForPending);
             if (!hd.isCreated)
                 return y;
             for (int i = 0; i < pts.Length; i++)

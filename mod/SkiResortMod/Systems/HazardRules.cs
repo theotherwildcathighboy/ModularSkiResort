@@ -40,6 +40,15 @@ namespace SkiResortMod.Systems
 
         /// <summary>A trail takes new skiers. <paramref name="hazardsOn"/> = the "Mountain hazards" switch: off reads the player's Close
         /// only, bit for bit today's open state (HZ-OFF).</summary>
+        /// <summary>Updates the trail facts and the forest anchor may wait for the static search tree's writer: at most this many
+        /// in a row (256 frames each), then the update completes it on the main thread as before.</summary>
+        public const int TreeDeferCap = 2;
+
+        /// <summary>The update that is due to count the trees skips (the whole pass with it) while the static search tree's writer job runs
+        /// (<paramref name="treeReady"/> = its handle IsCompleted), at most TreeDeferCap times in a row (<paramref name="deferred"/>). Right
+        /// after a load that writer is the build of the whole tree: Complete() waited 38-78 ms on a 1M-population city.</summary>
+        public static bool DeferForTree(bool treeReady, int deferred) => !treeReady && deferred < TreeDeferCap;
+
         public static bool TakesSkiers(int trailFlags, bool hazardsOn, HazardReason hazard) =>
             (trailFlags & FlagPlayerClosed) == 0 && !ClosesTrail(hazardsOn, hazard);
 

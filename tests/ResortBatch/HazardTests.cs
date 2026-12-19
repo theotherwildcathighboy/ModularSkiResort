@@ -776,6 +776,12 @@ namespace ResortBatch
             Check(HazardRules.IsClosedForRiders(false, true, false, false), "HZ-GATE", "boarding ignores a blocked top");
             Check(!HazardRules.TopBlocksBoarding(3, 0, 0, true) && HazardRules.TopBlocksBoarding(3, 0, 0, false), "HZ-GATE",
                   "the tram (shuttle) is top-blocked, or a chair is not");
+            // The tree wait without a block. A busy tree skips the update at most TreeDeferCap times in a row, a ready tree never.
+            Check(HazardRules.DeferForTree(false, 0) && HazardRules.DeferForTree(false, HazardRules.TreeDeferCap - 1), "HZ-GATE",
+                  "a busy static tree does not skip the update");
+            Check(!HazardRules.DeferForTree(false, HazardRules.TreeDeferCap) && !HazardRules.DeferForTree(true, 0), "HZ-GATE",
+                  "the tree skip is unbounded, or a ready tree skips");
+            Check(HazardRules.TreeDeferCap >= 1 && HazardRules.TreeDeferCap <= 4, "HZ-GATE", "the tree skip cap is outside 1..4 updates of 256 frames");
         }
 
         // ------------------------------------------------------------------------------------------------------------------------ HZ-SEASON

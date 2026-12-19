@@ -4,8 +4,8 @@
 // (RefreshAnchors from OnUpdate), one static search tree query per trail that can slide (terrain T > 0 with a start zone). The result is
 // the memo's Anchor (memory only, never saved: a load counts again at its first pass). The pass reads H from T x Anchor (SkiHazardSystem.cs);
 // the patrol coverage keeps the bare T (an anchor that moves daily must not reshuffle the patrols).
-// Cost: one GetStaticSearchTree + JobHandle.Complete (the glade tool's CensusTrees idiom, Game.Objects/SearchSystem.cs:421-425) per refresh
-// and one box query per steep trail; the "Hazard [forest]" line gives the count and the wall time.
+// Cost: one GetStaticSearchTree + JobHandle.Complete per refresh (normally done: the update skips while the tree's writer runs,
+// HazardRules.DeferForTree) and one box query per steep trail; the "Hazard [forest]" line gives the count and the wall time.
 
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -26,15 +26,32 @@ namespace SkiResortMod.Systems
         private int m_AnchorDay = int.MinValue;
         private int m_AnchorRefreshes, m_AnchorScans;
         private double m_AnchorMaxMs;
+        // The tree wait without a block (HazardRules.DeferForTree): deferred updates in a row / this load, waits that the cap forced, the last Complete() time.
+        private int m_TreeDeferred, m_TreeDefersTotal, m_TreeForcedWaits;
+        private bool m_LastTreeReady;
+        private double m_LastTreeWaitMs, m_TreeWaitMaxMs;
 
         private void ResetForest()
         {
             m_AnchorDay = int.MinValue;
             m_AnchorRefreshes = m_AnchorScans = 0;
             m_AnchorMaxMs = 0.0;
+            m_TreeDeferred = m_TreeDefersTotal = m_TreeForcedWaits = 0;
+            m_LastTreeReady = false;
+            m_LastTreeWaitMs = m_TreeWaitMaxMs = 0.0;
         }
 
         private ComponentLookup<Game.Objects.Transform> m_TreeTransformRO;   // created in OnCreate: trees are static (no move job writes them)
+
+        /// <summary>The static search tree's writer job is done (its handle IsCompleted): RefreshAnchors would not wait. No wait here.
+        /// The glade tool's CensusTrees idiom reads the tree the same way (Game.Objects/SearchSystem.cs:421-425).</summary>
+        private bool StaticTreeReady()
+        {
+            if (m_ObjectSearch == null)
+                m_ObjectSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
+            m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle deps);
+            return deps.IsCompleted;
+        }
 
         /// <summary>Counts the trees in every steep trail's start zone and sets its Anchor. Logs a line when an anchor moves by 0.05 or
         /// more.</summary>
@@ -45,7 +62,14 @@ namespace SkiResortMod.Systems
             if (m_ObjectSearch == null)
                 m_ObjectSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
             NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle deps);
-            deps.Complete();   // perf-sync-ok: the static search tree's writer (Modification phase), once a game day or on a trail edit
+            m_LastTreeReady = deps.IsCompleted;
+            long tw = Stopwatch.GetTimestamp();
+            deps.Complete();   // perf-sync-ok: the static search tree's writer (Modification phase), once a game day or on a trail edit; normally done (DeferForTree)
+            m_LastTreeWaitMs = SkiFrameCost.Ms(tw);
+            if (m_LastTreeWaitMs > m_TreeWaitMaxMs)
+                m_TreeWaitMaxMs = m_LastTreeWaitMs;
+            if (!m_LastTreeReady)
+                m_TreeForcedWaits++;
             m_TreeTransformRO.Update(this);
             var results = new NativeList<Entity>(256, Allocator.Temp);
             int scanned = 0;
@@ -100,6 +124,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The forest counters for the "Hazard [cost]" line.</summary>
         private string ForestCounters() =>
-            $"forest: refreshes {m_AnchorRefreshes}, start zones scanned {m_AnchorScans}, max {m_AnchorMaxMs:F3} ms";
+            $"forest: refreshes {m_AnchorRefreshes}, start zones scanned {m_AnchorScans}, max {m_AnchorMaxMs:F3} ms, tree deferred " +
+            $"{m_TreeDefersTotal} update(s), waited {m_TreeForcedWaits} time(s) (max {m_TreeWaitMaxMs:F3} ms)";
     }
 }
