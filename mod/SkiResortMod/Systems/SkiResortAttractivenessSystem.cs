@@ -1269,10 +1269,7 @@ namespace SkiResortMod.Systems
             StepSupply();  // a hold that ran out between recomputes shows in the hash below
             LinkTopLevel(null, ref hash);  // the top-level buildings' on/off bits and lodge efficiency (the last walk's list)
             hash = SkiRunRatingRules.Mix(hash, unchecked((uint)m_Census.ComputePowerSignature()));
-            hash = SkiRunRatingRules.Mix(hash, unchecked((uint)m_LiftCharge.ClosedSignature));
-            m_RiderService ??= World.GetExistingSystemManaged<SkiRiderSystem>();
-            hash = SkiRunRatingRules.Mix(hash, unchecked((uint)(m_RiderService?.ServiceRevision ?? 0)));   // a Close lift / Open lift applied
-            hash = SkiRunRatingRules.Mix(hash, CalendarSignature());   // the calendar season turns: a closed resort's lodge base follows   // a season hold that starts or ends
+            MixPollTail(ref hash);
             m_PollCount++;
             m_PollSumMs += SkiFrameCost.Ms(t0);
             if (hash != m_StateHash)
@@ -1280,6 +1277,16 @@ namespace SkiResortMod.Systems
                 m_StateHash = hash;
                 RequestSoftRecompute(ReasonState);
             }
+        }
+
+        /// <summary>The words PollState mixes in after the power signature. The recompute stores its hash with the same tail: before r238 it
+        /// stopped at the power signature, so every poll read a different hash and asked for a recompute (62-81 a 5 min window in the huge city).</summary>
+        private void MixPollTail(ref ulong hash)
+        {
+            hash = SkiRunRatingRules.Mix(hash, unchecked((uint)m_LiftCharge.ClosedSignature));
+            m_RiderService ??= World.GetExistingSystemManaged<SkiRiderSystem>();
+            hash = SkiRunRatingRules.Mix(hash, unchecked((uint)(m_RiderService?.ServiceRevision ?? 0)));   // a Close lift / Open lift applied
+            hash = SkiRunRatingRules.Mix(hash, CalendarSignature());   // the calendar season turns: a closed resort's lodge base follows; a season hold that starts or ends
         }
 
         /// <summary>HoldTicks + 1 per tick for every held area. Reaching the cap asks for a
@@ -1399,6 +1406,7 @@ namespace SkiResortMod.Systems
             PlaceMerged(next);
             FoldLodgeEfficiency(next);
             stateHash = SkiRunRatingRules.Mix(stateHash, unchecked((uint)m_Census.ComputePowerSignature()));
+            MixPollTail(ref stateHash);   // r238: the same words as PollState, so the next poll matches (it flapped: every poll recomputed)
 
             // 5. Score each area, holds, write lists, views, area logs.
             ScoreAreas(next, k, backcountry, gating, reason);
