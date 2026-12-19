@@ -22,7 +22,7 @@ param(
     [string]$Note = '',                  # free text for result.json; the build is named by deploy-check (stamp, commit)
     [string]$Out,
     [switch]$WhatIf,
-    [switch]$SelfTest                    # offline: the playset restore, the mod-set compare and the mod-log proof on planted cases
+    [switch]$SelfTest                    # offline: playset restore, mod-set compare, mod-log proof, own-game rule
 )
 # Continue, not Stop: in PowerShell 5.1 a native command's stderr line (bridge-call's retry note) turns into a terminating error under
 # Stop. Every step checks its own result instead.
@@ -124,17 +124,62 @@ function Set-Speed([double]$speed, [string]$tag) {
 }
 
 function Get-GameAffinity {
-    $p = Get-Process Cities2 -ErrorAction SilentlyContinue | Select-Object -First 1
+    $p = if ($script:gamePid) { Get-Process -Id $script:gamePid -ErrorAction SilentlyContinue } else { $null }
     if (-not $p) { return -1 }
     return [int64]$p.ProcessorAffinity
 }
 
-# The game, quit through its own menu (helpers.js __dexit), then waited for. Last resort after 3 minutes: the process is stopped.
+# Only the game this run started is ever quit: $script:gamePid, set by Start-OurGame. Any other Cities2 (the owner started one during
+# the run) is left alone; the run is then abandoned (exit 3, $script:foreignGame).
+# Start-OurGame: start-game.ps1 with the claim flag up, so the affinity watcher pins only a game booted in that window. Ours = a Cities2
+# started inside the window (a switch boots twice; the second boot runs at the end). Returns start-game's exit code.
+function Start-OurGame([string]$label, [string]$playset, [string]$file) {
+    $script:gamePid = $null
+    $from = Get-Date
+    New-Item -ItemType File -Force -Path $claimFlag | Out-Null
+    try {
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'start-game.ps1') -Label $label -Playset $playset |
+            Out-File -LiteralPath (Join-Path $Out $file)
+        $code = $LASTEXITCODE
+    } finally { Remove-Item -LiteralPath $claimFlag -ErrorAction SilentlyContinue }
+    $procs = @(Get-Process Cities2 -ErrorAction SilentlyContinue | ForEach-Object { [pscustomobject]@{ Id = $_.Id; StartTime = $_.StartTime } })
+    $script:gamePid = Get-OurGamePid $procs $from (Get-Date)
+    return $code
+}
+
+# The PID of the one Cities2 started between $from and $to, or $null (none, or more than one process runs).
+function Get-OurGamePid($procs, [datetime]$from, [datetime]$to) {
+    $procs = @($procs)
+    if ($procs.Count -ne 1) { return $null }
+    $q = $procs[0]
+    if ($null -eq $q.StartTime -or $q.StartTime -lt $from.AddSeconds(-1) -or $q.StartTime -gt $to) { return $null }
+    return $q.Id
+}
+
+# What Stop-Game does: 'none' (no game), 'quit' (only our game runs), 'foreign' (any other Cities2 runs).
+function Get-StopDecision($runningIds, $ourPid) {
+    $ids = @($runningIds)
+    if ($ids.Count -eq 0) { return 'none' }
+    if ($null -eq $ourPid -or $ids.Count -ne 1 -or $ids[0] -ne $ourPid) { return 'foreign' }
+    return 'quit'
+}
+
+# Quit through the game's own menu (helpers.js __dexit), then wait. Last resort after 3 minutes: our process (by PID) is stopped.
 # helpers.js comes in with load-save; a boot that stays at the main menu has none, so inject it first. Without __dexit the page quits
 # with app.exitApplication, as __dexit does at the main menu. The exit line must be newer than this quit: Windows reuses PIDs.
 function Stop-Game([string]$tag) {
-    $p = Get-Process Cities2 -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $p) { return }
+    $running = @(Get-Process Cities2 -ErrorAction SilentlyContinue)
+    $decision = Get-StopDecision @($running | ForEach-Object { $_.Id }) $script:gamePid
+    if ($decision -eq 'none') { return }
+    if ($decision -eq 'foreign') {
+        $script:foreignGame = $true
+        Write-Log "$tag : a Cities2 this run did not start runs (pid $(($running | ForEach-Object { $_.Id }) -join ', '); ours $(if ($script:gamePid) { $script:gamePid } else { 'none' })): left alone, the run is abandoned"
+        foreach ($q in $running) {
+            if ($q.Id -ne $script:gamePid) { try { $q.ProcessorAffinity = [IntPtr]$fullMask } catch { } }   # undo a pin by the watcher
+        }
+        return
+    }
+    $p = $running[0]
     $since = (Get-Date).AddSeconds(-2).ToString('yyyy-MM-ddTHH:mm:ss')
     Remove-Item -LiteralPath (Join-Path $Out "$tag-quit.json") -ErrorAction SilentlyContinue
     & node $call --retry 3 --inject (Join-Path $bridge 'helpers.js') 2>$null | Out-Null
@@ -142,11 +187,12 @@ function Stop-Game([string]$tag) {
         "'app.exitApplication (no helpers)')") 90)
     & node (Join-Path $bridge 'game-exit.mjs') --pid $p.Id --since $since --wait 60 | Out-File -LiteralPath (Join-Path $Out "$tag-quit.txt")
     for ($i = 0; $i -lt 60; $i++) {
-        if (-not (Get-Process Cities2 -ErrorAction SilentlyContinue)) { return }
+        if (-not (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { $script:gamePid = $null; return }
         Start-Sleep -Seconds 2
     }
-    Write-Log "$tag : the game did not quit in 3 minutes; stopping the process"
-    Get-Process Cities2 -ErrorAction SilentlyContinue | Stop-Process -Force
+    Write-Log "$tag : the game (pid $($p.Id)) did not quit in 3 minutes; stopping that process"
+    Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+    $script:gamePid = $null
     Start-Sleep -Seconds 10
 }
 
@@ -217,13 +263,13 @@ function Measure-Sitting([string]$tag, [bool]$modIn) {
     Write-Log "$tag : start on playset '$playset'"
     # Before the call: start-game can switch the playset and still fail (exit 4, 5, 6); the restore in finally must know.
     $script:lastPlayset = $playset
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'start-game.ps1') -Label "perf budget $tag" -Playset $playset |
-        Out-File -LiteralPath (Join-Path $Out "$tag-start.txt")
-    if ($LASTEXITCODE -ne 0) { Write-Log "$tag : start-game exit $LASTEXITCODE"; return $null }
+    $startExit = Start-OurGame "perf budget $tag" $playset "$tag-start.txt"
+    if ($startExit -ne 0) { Write-Log "$tag : start-game exit $startExit"; return $null }
+    if (-not $script:gamePid) { Write-Log "$tag : no single Cities2 started by this run is found"; return $null }
     # The measured game's start. A playset switch boots the old set first (mod in) and quits it: that boot writes the mod log too.
-    $game = Get-Process Cities2 -ErrorAction SilentlyContinue | Select-Object -First 1
+    $game = Get-Process -Id $script:gamePid -ErrorAction SilentlyContinue
     $gameStart = if ($game) { $game.StartTime } else { $null }
-    Write-Log "$tag : measured game pid $(if ($game) { $game.Id } else { '-' }), started $gameStart"
+    Write-Log "$tag : measured game pid $($script:gamePid), started $gameStart"
     if (-not $script:buildChecked) {
         $dc = Invoke-DeployCheck "$tag-deploy-check.txt"
         Write-Log "$tag : deploy-check exit $($dc.code): $($dc.summary)"
@@ -380,6 +426,21 @@ if ($SelfTest) {
     Test-Case 'mod log: in sitting, written after the measured start' ((Test-ModLogProof $measured ([datetime]'2026-12-19T03:35:10') $true) -eq '')
     Test-Case 'mod log: in sitting, written only before the measured start is caught' ((Test-ModLogProof $measured ([datetime]'2026-12-19T03:34:32') $true) -ne '')
     Test-Case 'mod log: no measured start time is caught' ((Test-ModLogProof $null ([datetime]'2026-12-19T03:35:10') $true) -ne '')
+    # Same second as the start: the times keep fractions; a write 0.2 s after the start counts, an equal time does not.
+    $startFrac = [datetime]'2026-12-19T03:34:39.500'
+    Test-Case 'mod log: in sitting, written 0.2 s after the start in the same second' ((Test-ModLogProof $startFrac ([datetime]'2026-12-19T03:34:39.700') $true) -eq '')
+    Test-Case 'mod log: out sitting, the switch boot wrote 0.2 s before the start in the same second' ((Test-ModLogProof $startFrac ([datetime]'2026-12-19T03:34:39.300') $false) -eq '')
+    Test-Case 'mod log: a write at exactly the start time does not count as after it' ((Test-ModLogProof $startFrac $startFrac $true) -ne '')
+    # Which game is ours, and what Stop-Game does
+    $from = [datetime]'2026-12-19T03:33:40'; $to = [datetime]'2026-12-19T03:35:20'
+    Test-Case 'our game: the one Cities2 started in the start-game window' ((Get-OurGamePid @([pscustomobject]@{ Id = 4242; StartTime = [datetime]'2026-12-19T03:34:39' }) $from $to) -eq 4242)
+    Test-Case 'our game: a Cities2 started before the window is not ours' ($null -eq (Get-OurGamePid @([pscustomobject]@{ Id = 77; StartTime = [datetime]'2026-12-19T03:20:00' }) $from $to))
+    Test-Case 'our game: two Cities2 processes, none claimed' ($null -eq (Get-OurGamePid @([pscustomobject]@{ Id = 4242; StartTime = [datetime]'2026-12-19T03:34:39' }, [pscustomobject]@{ Id = 77; StartTime = [datetime]'2026-12-19T03:34:50' }) $from $to))
+    Test-Case 'stop: no game' ((Get-StopDecision @() 4242) -eq 'none')
+    Test-Case 'stop: only our game runs, quit it' ((Get-StopDecision @(4242) 4242) -eq 'quit')
+    Test-Case 'stop: another PID runs, leave it alone' ((Get-StopDecision @(77) 4242) -eq 'foreign')
+    Test-Case 'stop: our game and another one, leave both' ((Get-StopDecision @(4242, 77) 4242) -eq 'foreign')
+    Test-Case 'stop: a game runs but this run started none, leave it alone' ((Get-StopDecision @(77) $null) -eq 'foreign')
     Write-Output "perf-budget self-test: $(if ($fails -eq 0) { 'PASS' } else { "FAIL ($fails)" })"
     exit $(if ($fails -eq 0) { 0 } else { 1 })
 }
@@ -411,14 +472,21 @@ Write-Log "build under test: stamp $($dc0.stamp), commit $($dc0.commit) (deploy-
 $originalPlayset = $w.playset
 $runStart = Get-Date
 
+$claimFlag = Join-Path $Out 'starting.flag'   # up while start-game runs: a Cities2 first seen then is ours
+$fullMask = [int64]([math]::Pow(2, [Environment]::ProcessorCount) - 1)
 $backup = Join-Path $Out 'Settings.coc.backup'
 Copy-Item -LiteralPath $settings -Destination $backup -ErrorAction Stop
 $hashBefore = (Get-FileHash -LiteralPath $settings -Algorithm SHA256).Hash
-$watcher = Start-Job -ArgumentList $Affinity, (Join-Path $Out 'affinity.log') -ScriptBlock {
-    param([int64]$mask, [string]$log)
+$watcher = Start-Job -ArgumentList $Affinity, (Join-Path $Out 'affinity.log'), $claimFlag -ScriptBlock {
+    param([int64]$mask, [string]$log, [string]$flag)
+    $ours = @{}; $theirs = @{}
     while ($true) {
         foreach ($q in @(Get-Process Cities2 -ErrorAction SilentlyContinue)) {
             try {
+                if (-not $ours.ContainsKey($q.Id) -and -not $theirs.ContainsKey($q.Id)) {
+                    if (Test-Path -LiteralPath $flag) { $ours[$q.Id] = $true } else { $theirs[$q.Id] = $true; Add-Content -LiteralPath $log -Value "$(Get-Date -Format 'HH:mm:ss') pid $($q.Id) not started by this run: left alone" }
+                }
+                if ($theirs.ContainsKey($q.Id)) { continue }
                 if ([int64]$q.ProcessorAffinity -ne $mask) {
                     $q.ProcessorAffinity = [IntPtr]$mask
                     Add-Content -LiteralPath $log -Value "$(Get-Date -Format 'HH:mm:ss') pid $($q.Id) affinity set to $('{0:X}' -f [int64]$q.ProcessorAffinity)"
@@ -435,6 +503,8 @@ $script:buildChecked = $false
 $script:refSet = $null
 $script:diagBefore = $null
 $script:lastPlayset = $originalPlayset
+$script:gamePid = $null
+$script:foreignGame = $false
 $result = [ordered]@{
     build = "stamp $($dc0.stamp), commit $($dc0.commit)"; note = $Note; save = $Save; order = ($sittings -join ','); budgetMsPerStep = $BudgetMs
     affinity = ('0x{0:X}' -f $Affinity); world = $w.line; playsetBefore = $originalPlayset
@@ -447,11 +517,15 @@ try {
         $tag = "$($sittings[$i])$k"
         $win = Measure-Sitting $tag $modIn
         Stop-Game $tag
-        if (-not $win) { $all = $false; break }
+        if ($script:foreignGame -or -not $win) { $all = $false; break }
         $entry = [pscustomobject]@{ sitting = $tag; msPerStep = [math]::Round(($win | Measure-Object -Property msPerStep -Average).Average, 3); windows = $win }
         if ($modIn) { $ins += $entry } else { $outs += $entry }
     }
-    if ($script:refusal) {
+    if ($script:foreignGame) {
+        $exit = 3
+        $result.foreignGame = $true
+        Write-Log 'perf-budget: abandoned: a Cities2 this run did not start runs (left alone)'
+    } elseif ($script:refusal) {
         $exit = 2
         $result.verdict = 'REFUSED'
         $result.refusal = $script:refusal
@@ -483,11 +557,13 @@ try {
     $activeNow = Get-ActivePlayset
     $restoreTo = Get-PlaysetToRestore $originalPlayset $script:lastPlayset $activeNow
     $result.playsetAfterRun = $activeNow
-    if ($restoreTo) {
+    if ($restoreTo -and $script:foreignGame) {
+        $result.playsetRestored = $false
+        Write-Log "playset NOT restored: a Cities2 this run did not start runs; pick '$restoreTo' by hand after you quit it"
+        Write-Log "that game may have started with the run's Performance preference (Simulation speed): check Options after you quit it"
+    } elseif ($restoreTo) {
         Write-Log "back to playset '$restoreTo' (active before the run; now '$activeNow'; the game boots into the last active one)"
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'start-game.ps1') -Label 'perf budget restore playset' -Playset $restoreTo |
-            Out-File -LiteralPath (Join-Path $Out 'restore-start.txt')
-        $restoreExit = $LASTEXITCODE
+        $restoreExit = Start-OurGame 'perf budget restore playset' $restoreTo 'restore-start.txt'
         Stop-Game 'restore'
         $after = Get-ActivePlayset
         $result.playsetRestored = ($after -eq $restoreTo)

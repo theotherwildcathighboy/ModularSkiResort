@@ -241,10 +241,12 @@ function model(files) {
 
 // ---------------------------------------------------------------------------------------------------------------- reach
 
-function analyze(files, lateSystems, rule = DELETE_RULE) {
+// The class model and the call edges depend on the files only: built once per files array (check-barrier-phase.js runs many rules).
+const graphs = new WeakMap();
+function graphOf(files) {
+  if (graphs.has(files)) return graphs.get(files);
   const classes = model(files);
   const key = (c, m) => `${c}.${m}`;
-  const direct = new Map();   // key -> "file:line: text"
   const calls = new Map();    // key -> [{ to, line }]
   for (const [cname, c] of classes) {
     for (const [mname, defs] of c.methods) {
@@ -253,16 +255,6 @@ function analyze(files, lateSystems, rule = DELETE_RULE) {
       for (const d of defs) {
         const t = d.file.stripped;
         const body = t.slice(d.start, d.end + 1);
-        const banned = rule.bannedFor ? rule.bannedFor(cname, c) : rule.banned;   // bannedFor: a per-class pattern (check-barrier-phase.js)
-        if (banned && !direct.has(k)) {
-          const lines = d.file.text.split(/\r?\n/);
-          for (const hit of body.matchAll(new RegExp(banned.source, "g"))) {
-            const ln = lineOf(t, d.start + hit.index);
-            if (rule.ok && rule.ok.test(lines[ln - 1] || "")) continue;   // a reasoned exception on the line itself
-            direct.set(k, `${d.file.name}:${ln}: ${(lines[ln - 1] || "").trim()}`);
-            break;
-          }
-        }
         // An inline system lookup: World.GetOrCreateSystemManaged<T>().M( or ?.M(
         for (const m of body.matchAll(/Get(?:OrCreate|Existing)SystemManaged\s*<\s*(\w+)\s*>\s*\(\s*\)\s*\??\.\s*(\w+)\s*(?:<[^<>(){};]*>)?\s*\(/g)) {
           if (classes.has(m[1]) && classes.get(m[1]).methods.has(m[2]))
@@ -284,6 +276,33 @@ function analyze(files, lateSystems, rule = DELETE_RULE) {
         }
       }
       calls.set(k, edges);
+    }
+  }
+  const g = { classes, calls, key };
+  graphs.set(files, g);
+  return g;
+}
+
+function analyze(files, lateSystems, rule = DELETE_RULE) {
+  const { classes, calls, key } = graphOf(files);
+  const direct = new Map();   // key -> "file:line: text"
+  for (const [cname, c] of classes) {
+    const banned = rule.bannedFor ? rule.bannedFor(cname, c) : rule.banned;   // bannedFor: a per-class pattern (check-barrier-phase.js)
+    if (!banned) continue;
+    for (const [mname, defs] of c.methods) {
+      const k = key(cname, mname);
+      for (const d of defs) {
+        if (direct.has(k)) break;
+        const t = d.file.stripped;
+        const body = t.slice(d.start, d.end + 1);
+        const lines = d.file.lines || (d.file.lines = d.file.text.split(/\r?\n/));
+        for (const hit of body.matchAll(new RegExp(banned.source, "g"))) {
+          const ln = lineOf(t, d.start + hit.index);
+          if (rule.ok && rule.ok.test(lines[ln - 1] || "")) continue;   // a reasoned exception on the line itself
+          direct.set(k, `${d.file.name}:${ln}: ${(lines[ln - 1] || "").trim()}`);
+          break;
+        }
+      }
     }
   }
   // Fixpoint: a method reaches a delete when it deletes or calls one that does

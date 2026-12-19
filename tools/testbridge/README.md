@@ -797,7 +797,7 @@ the end of each in sitting), and the playset that was active before the run: at 
 original when they differ (a start that switched the playset and then failed is covered). It reports any save file (`*.cok`
 in the game's Saves folder or the game's Steam Cloud folder) written during the run. Evidence (every reply, the window JSON, the logs of
 every sitting, deploy-check output, result.json) goes to `docs/research/field/<date>/perf-budget-<time>/` in the main checkout.
-`-SelfTest` checks the restore rule, the mod-set compare and the mod-log proof on planted cases (no game, no files). Each quit injects helpers.js first (a boot at the main menu has none) and records only an exit line newer than the quit (`<tag>-quit.txt`). Release step:
+`-SelfTest` checks the restore rule, the mod-set compare, the mod-log proof and the own-game rule on planted cases (no game, no files). The run quits only the Cities2 it started (by PID) and pins only that one to 0x55. When another Cities2 runs (you started one during the run), the run leaves it alone, skips the playset restore and ends with exit 3. Each quit injects helpers.js first (a boot at the main menu has none) and records only an exit line newer than the quit (`<tag>-quit.txt`). Release step:
 docs/RELEASE-CHECKLIST.md section 8, step 5.4. The method behind it: docs/research/field/2026-12-18/perf-huge-4core/BISECT.md.
 
 ## Custody riders (seat and fixture)
