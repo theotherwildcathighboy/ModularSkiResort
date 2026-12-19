@@ -787,7 +787,7 @@ What it refuses (exit 2), before any measurement time where it can:
 
 What it checks in each sitting: autosave off through the bridge, confirmed by the reply (`enabled` false), else the sitting is abandoned
 (an autosave of the test city would prune the player's real autosaves). Mod in or out, proven twice: the bridge reply to the
-Diagnostics setting ("SkiResortMod.Mod is not loaded" on the out side) and whether SkiResortMod.Mod.log was written in that sitting.
+Diagnostics setting ("SkiResortMod.Mod is not loaded" on the out side) and whether SkiResortMod.Mod.log was written after the measured game started (a playset switch first boots the old set, which writes the log too).
 A window counts when it ran its length at speed 3 (polled), at 0x55 (read back before and after) and at the pinned N; else it is taken
 again. With no valid windows the exit is 3 (no verdict). A background job sets 0x55 on every Cities2 process within 250 ms of its start
 (before the job system sizes its workers). Sim speed sets go through `bridge-call --retry` and are read back.
@@ -797,7 +797,7 @@ the end of each in sitting), and the playset that was active before the run: at 
 original when they differ (a start that switched the playset and then failed is covered). It reports any save file (`*.cok`
 in the game's Saves folder or the game's Steam Cloud folder) written during the run. Evidence (every reply, the window JSON, the logs of
 every sitting, deploy-check output, result.json) goes to `docs/research/field/<date>/perf-budget-<time>/` in the main checkout.
-`-SelfTest` checks the restore rule and the mod-set compare on planted cases (no game, no files). Release step:
+`-SelfTest` checks the restore rule, the mod-set compare and the mod-log proof on planted cases (no game, no files). Each quit injects helpers.js first (a boot at the main menu has none) and records only an exit line newer than the quit (`<tag>-quit.txt`). Release step:
 docs/RELEASE-CHECKLIST.md section 8, step 5.4. The method behind it: docs/research/field/2026-12-18/perf-huge-4core/BISECT.md.
 
 ## Custody riders (seat and fixture)

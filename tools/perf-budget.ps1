@@ -22,7 +22,7 @@ param(
     [string]$Note = '',                  # free text for result.json; the build is named by deploy-check (stamp, commit)
     [string]$Out,
     [switch]$WhatIf,
-    [switch]$SelfTest                    # offline: the playset-restore rule and the mod-set compare on planted cases; no game, no files
+    [switch]$SelfTest                    # offline: the playset restore, the mod-set compare and the mod-log proof on planted cases
 )
 # Continue, not Stop: in PowerShell 5.1 a native command's stderr line (bridge-call's retry note) turns into a terminating error under
 # Stop. Every step checks its own result instead.
@@ -130,11 +130,17 @@ function Get-GameAffinity {
 }
 
 # The game, quit through its own menu (helpers.js __dexit), then waited for. Last resort after 3 minutes: the process is stopped.
+# helpers.js comes in with load-save; a boot that stays at the main menu has none, so inject it first. Without __dexit the page quits
+# with app.exitApplication, as __dexit does at the main menu. The exit line must be newer than this quit: Windows reuses PIDs.
 function Stop-Game([string]$tag) {
     $p = Get-Process Cities2 -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $p) { return }
-    Save-Reply "$tag-quit.json" (Invoke-BridgeJs '__dexit(5)' 90)
-    & node (Join-Path $bridge 'game-exit.mjs') --pid $p.Id --wait 60 | Out-File -Append -LiteralPath (Join-Path $Out "$tag-quit.txt")
+    $since = (Get-Date).AddSeconds(-2).ToString('yyyy-MM-ddTHH:mm:ss')
+    Remove-Item -LiteralPath (Join-Path $Out "$tag-quit.json") -ErrorAction SilentlyContinue
+    & node $call --retry 3 --inject (Join-Path $bridge 'helpers.js') 2>$null | Out-Null
+    Save-Reply "$tag-quit.json" (Invoke-BridgeJs ("typeof __dexit === 'function' ? __dexit(5) : (setTimeout(() => engine.trigger('app.exitApplication'), 500), " +
+        "'app.exitApplication (no helpers)')") 90)
+    & node (Join-Path $bridge 'game-exit.mjs') --pid $p.Id --since $since --wait 60 | Out-File -LiteralPath (Join-Path $Out "$tag-quit.txt")
     for ($i = 0; $i -lt 60; $i++) {
         if (-not (Get-Process Cities2 -ErrorAction SilentlyContinue)) { return }
         Start-Sleep -Seconds 2
@@ -208,13 +214,16 @@ function Test-ModSet($set, [bool]$modIn) {
 function Measure-Sitting([string]$tag, [bool]$modIn) {
     $playset = if ($modIn) { $PlaysetIn } else { $PlaysetOut }
     if (-not (Set-PinnedPreference)) { $script:refusal = 'Settings.coc has no autoSaveCount line to put the preference after'; return $null }
-    $sittingStart = Get-Date
     Write-Log "$tag : start on playset '$playset'"
     # Before the call: start-game can switch the playset and still fail (exit 4, 5, 6); the restore in finally must know.
     $script:lastPlayset = $playset
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'start-game.ps1') -Label "perf budget $tag" -Playset $playset |
         Out-File -LiteralPath (Join-Path $Out "$tag-start.txt")
     if ($LASTEXITCODE -ne 0) { Write-Log "$tag : start-game exit $LASTEXITCODE"; return $null }
+    # The measured game's start. A playset switch boots the old set first (mod in) and quits it: that boot writes the mod log too.
+    $game = Get-Process Cities2 -ErrorAction SilentlyContinue | Select-Object -First 1
+    $gameStart = if ($game) { $game.StartTime } else { $null }
+    Write-Log "$tag : measured game pid $(if ($game) { $game.Id } else { '-' }), started $gameStart"
     if (-not $script:buildChecked) {
         $dc = Invoke-DeployCheck "$tag-deploy-check.txt"
         Write-Log "$tag : deploy-check exit $($dc.code): $($dc.summary)"
@@ -301,9 +310,18 @@ function Measure-Sitting([string]$tag, [bool]$modIn) {
     }
     # The mod's own log is written only when the mod loads: a second proof of in / out.
     $modLog = Join-Path $userData 'Logs\SkiResortMod.Mod.log'
-    $wrote = (Test-Path $modLog) -and ((Get-Item $modLog).LastWriteTime -gt $sittingStart)
-    if ($wrote -ne $modIn) { Write-Log "$tag : SkiResortMod.Mod.log $(if ($wrote) { 'was' } else { 'was not' }) written in this sitting"; return $null }
+    $logTime = if (Test-Path $modLog) { (Get-Item $modLog).LastWriteTime } else { $null }
+    $why = Test-ModLogProof $gameStart $logTime $modIn
+    if ($why) { Write-Log "$tag : $why"; return $null }
     return , $valid
+}
+
+# The mod-log proof: the log is written after the measured game's start exactly when the mod is in. '' when it holds, else the reason.
+function Test-ModLogProof($gameStart, $logTime, [bool]$modIn) {
+    if ($null -eq $gameStart) { return 'the measured game start time is not known: no mod-log proof' }
+    $wrote = ($null -ne $logTime) -and ($logTime -gt $gameStart)
+    if ($wrote -eq $modIn) { return '' }
+    return "SkiResortMod.Mod.log $(if ($wrote) { 'was' } else { 'was not' }) written after the measured game started ($gameStart; log $logTime)"
 }
 
 # The playset to put back at the end, or '': the original when the active one (world.ps1, read from the files) differs from it. When
@@ -354,6 +372,14 @@ if ($SelfTest) {
     Test-Case 'mod set: an out set that also lost MoveIt is caught' ((Test-ModSet ([pscustomobject]@{ names = @('0Harmony', 'SkiTestBridge'); ui = @(); code = 2; enabled = 2 }) $false) -ne '')
     Test-Case 'mod set: an out set that still loads the ski mod is caught' ((Test-ModSet $script:refSet $false) -ne '')
     Test-Case 'mod set: no Modding.log names is caught' ((Test-ModSet ([pscustomobject]@{ names = @(); ui = @(); code = 3; enabled = 4 }) $false) -ne '')
+    # The out1 case of the first real run: the switch boot (mod in) wrote the log at 03:34:32, the measured game started at 03:34:39.
+    $measured = [datetime]'2026-12-19T03:34:39'
+    Test-Case 'mod log: out sitting, written only by the switch boot before the measured start' ((Test-ModLogProof $measured ([datetime]'2026-12-19T03:34:32') $false) -eq '')
+    Test-Case 'mod log: out sitting, written after the measured start is caught' ((Test-ModLogProof $measured ([datetime]'2026-12-19T03:35:10') $false) -ne '')
+    Test-Case 'mod log: out sitting, no log at all' ((Test-ModLogProof $measured $null $false) -eq '')
+    Test-Case 'mod log: in sitting, written after the measured start' ((Test-ModLogProof $measured ([datetime]'2026-12-19T03:35:10') $true) -eq '')
+    Test-Case 'mod log: in sitting, written only before the measured start is caught' ((Test-ModLogProof $measured ([datetime]'2026-12-19T03:34:32') $true) -ne '')
+    Test-Case 'mod log: no measured start time is caught' ((Test-ModLogProof $null ([datetime]'2026-12-19T03:35:10') $true) -ne '')
     Write-Output "perf-budget self-test: $(if ($fails -eq 0) { 'PASS' } else { "FAIL ($fails)" })"
     exit $(if ($fails -eq 0) { 0 } else { 1 })
 }
