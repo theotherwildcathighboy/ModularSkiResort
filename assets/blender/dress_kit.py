@@ -148,6 +148,26 @@ BENCH_HF_DEG = 10.7         # vanilla GardenBench01, vanilla-detail-benchmark.md
 LOD_FACTOR = 652.0          # [U] until SkiProbeLodA
 OWNER = "SkiDressSkiRackB"
 LODS_V1 = False             # --lods v1: the LOD policy chain on the racks (cs2_asset.finish_with_lods)
+
+
+class RackKit:
+    """cs2_asset.lod_by_parts kit of the racks: a gear item ("R1_gf2K0" = rack R1, front side, item 2, color K, piece 0) is one
+    unit with its color letter; a frame bar, leg or rail is a unit alone, no color. A LOD level keeps one item per color first."""
+    GEAR = re.compile(r"^(.*_g[a-z]\d+)([A-Z])\d+$")
+
+    def unit(self, name):
+        m = self.GEAR.match(name)
+        return m.group(1) if m else name
+
+    def color(self, name):
+        m = self.GEAR.match(name)
+        return m.group(2) if m else None
+
+    def rank(self, unit):
+        return 1 if "_gb" in unit else 0           # an A-frame's back items after the front ones
+
+
+RACK_LOD_RATIOS = (0.45, 0.31)   # LOD2 at 31 % (gate 32 %): room for one item of each color and the frame's main bars
 MAPS = ("BaseColor", "ControlMask", "MaskMap", "Normal")
 STAGING = os.path.join(REPO, "assets", "staging", "prefabs", "props", LETTER)
 SUBOBJ_JSON = os.path.join(HERE, "subobj_bounds.json")
@@ -3596,8 +3616,9 @@ def export(out_root, preview_dir=None, review=False, staging=True, subobj=True, 
         cs2_asset.export_fbx(obj, os.path.join(d, f"{name}.fbx"))
         # LOD policy (tools/lod-policy.json): the racks with skis (600-692 tris) ask for LOD1 + LOD2, the wall racks (320-336)
         # for LOD1. Built with --lods v1 only; off = the shipped files byte for byte. by_parts: the kit is boxes of 8-12 tris
-        # (a collapse dropped every ski and kept the frame), so a level keeps the largest parts whole.
-        lods = cs2_asset.finish_with_lods(obj, name, build=LODS_V1, label=f"[dress_kit] {name}", by_parts=True)
+        # (a collapse dropped every ski and kept the frame), so a level keeps whole items, one per color first (RackKit).
+        lods = cs2_asset.finish_with_lods(obj, name, build=LODS_V1, label=f"[dress_kit] {name}", by_parts=RackKit(),
+                                          ratios=RACK_LOD_RATIOS)
         lod_tris = []
         for k, lo in enumerate(lods, start=1):
             lod_tris.append(cs2_asset.tri_count(lo))
