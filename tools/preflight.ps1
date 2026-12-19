@@ -1018,6 +1018,21 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    TILECULL $(($tcOut | Select-Object -Last 1))")
 }
 
+# ---- 12d. LODCOVER: every live mesh carries the LOD chain its tri band asks for (tools/lod-policy.json) ----------------------------
+# Reads the mirror (not the game's ImportedData: the mirror is what ships). FAIL = a mesh without the chain that is not in the
+# policy's pending list, a LOD1 over half, a LOD2 over 0.32 x LOD0, a level above the one before. WARN = pending imports (one row).
+$lcSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-lod-cover.js") --self-test)
+if ($LASTEXITCODE -ne 0) { foreach ($l in $lcSelf) { $rows.Add("FAIL  LODCOVER self-test: $l"); $failures++ } }
+$lcOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-lod-cover.js") --root $MirrorRoot)
+$lcLast = "$($lcOut | Select-Object -Last 1)"
+if ($LASTEXITCODE -ne 0) {
+    foreach ($l in @($lcOut | Where-Object { "$_" -match '^FAIL' -or "$_" -notmatch '^(WARN|OK) ' })) { $rows.Add("FAIL  LODCOVER $l"); $failures++ }
+} elseif ($lcLast -match ' - WARN$') {
+    $rows.Add("WARN  LODCOVER $lcLast (node tools/check-lod-cover.js for the list)"); $warnings++
+} else {
+    $rows.Add("OK    LODCOVER $lcLast")
+}
+
 # ---- 12d. SURFSHARE: surfaces that draw another asset's textures still do (r21 looks; tools/surface-shares.json) -------------------
 # The mirror holds no .Surface bytes, so this reads the binary files where they live: the game's ImportedData (ASSET world) or the
 # parked copy (%USERPROFILE%\Documents\CS2-mods-aside\ImportedData, PLAYER world). A re-import drops the patch: surface-retarget.js --spec.

@@ -1,0 +1,79 @@
+{
+  "about": [
+    "LOD policy: one table, keyed by the LOD0 triangle count of a mesh (sub-meshes included, as the game counts m_IndexCount / 3).",
+    "Readers: assets/blender/cs2_asset.py (lod_policy, finish_with_lods), assets/blender/cs2_validate.py (lod-policy check),",
+    "tools/check-lod-cover.js (preflight LODCOVER, reads gamedata-mirror). docs/PIPELINE.md section 1 'LOD policy' explains the numbers.",
+    "Bands come from the vanilla prop census (docs/research/art/prop-lod-and-lighting.md 4.1: 14,354 prop chains): LOD0 medians",
+    "156-308 tris for props under 8 m, 91-98 % of them ship no chain; the props that do ship one keep LOD1 at 0.50-0.57 and LOD2",
+    "at 0.16-0.32 of LOD0. The Iceflake evaluation tool's own thresholds are NOT published (unverified): this table is ours."
+  ],
+  "bands": [
+    {
+      "min": 0,
+      "levels": [],
+      "why": "at or under the vanilla LOD0 medians of every prop band under 4 m (156-252): vanilla ships no chain for 91-98 % of these"
+    },
+    {
+      "min": 300,
+      "levels": [
+        1
+      ],
+      "why": "about the 4-8 m band median (308), over every smaller band's: LOD1 at about half"
+    },
+    {
+      "min": 400,
+      "levels": [
+        1,
+        2
+      ],
+      "why": "vanilla props of this size that ship a chain carry LOD2 too (fence 406/206/98, pergola 436/261/130)"
+    }
+  ],
+  "build": {
+    "lod1_ratio": 0.45,
+    "lod2_ratio": 0.2,
+    "lod2_floor": 40,
+    "why": "finish_with_lods targets: LOD1 under the 0.50 ERROR with room for the decimator's tolerance; LOD2 at the vanilla median 0.16-0.30; the floor is the vanilla small-prop LOD2 median (34-58)"
+  },
+  "gate": {
+    "lod1_ratio_max": 0.5,
+    "lod2_ratio_max": 0.32,
+    "lod2_abs_max": 500,
+    "lod2_submesh_warn": 750,
+    "why": "LOD1 <= 0.50 x LOD0 (cs2_validate ERROR since DECISIONS 254). LOD2 <= 0.32 x LOD0 = the highest vanilla band median (shipped floodlights 0.31, Welcome sign 0.27). LOD2 <= 500 tris (vanilla buildings converge there). A LOD2 body + sub-meshes over 1.5 x 500 is a WARN (LOD-AUDIT section 5: windows)."
+  },
+  "pending": {
+    "about": "Live meshes that miss the chain the bands ask for, built in round lod1 (previews awaiting the owner's verdict, docs/research/field/2026-12-19/lod1/PREVIEWS.md). LODCOVER reports them as WARN, not FAIL. Remove a line when its chain is imported; the list only shrinks.",
+    "meshes": {
+      "SkiSnowGunLanceC": "snow_props.py --lods v1 (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiSnowGunLanceTallB": "snow_props.py --lods v1 (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiHydrantBoxB": "snow_props.py --lods v1 (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiParkKickerLA": "park_features.py --lods v1 (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiParkKickerMA": "park_features.py --lods v1 (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiParkPipeA": "park_features.py --lods v1 (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiClosureRope30C": "trail_signs.py --lods v1 (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiSnowShed08PieceB": "snow_shed_net.py --lods v1 (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiSnowShed16PieceB": "snow_shed_net.py --lods v1 (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiSnowShed24PieceB": "snow_shed_net.py --lods v1 (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiDressSkiRack_Blue": "color variant of SkiDressSkiRackB: dress_kit.py --lods v1 + variant surgery (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiDressSkiRack_Green": "color variant of SkiDressSkiRackB: dress_kit.py --lods v1 + variant surgery (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiDressSkiRack_Orange": "color variant of SkiDressSkiRackB: dress_kit.py --lods v1 + variant surgery (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiDressSkiRack_Red": "color variant of SkiDressSkiRackB: dress_kit.py --lods v1 + variant surgery (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiDressSkiRackV2_Blue": "color variant of SkiDressSkiRackV2B: dress_kit.py --lods v1 + variant surgery (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiDressSkiRackV2_Green": "color variant of SkiDressSkiRackV2B: dress_kit.py --lods v1 + variant surgery (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiDressSkiRackV2_Orange": "color variant of SkiDressSkiRackV2B: dress_kit.py --lods v1 + variant surgery (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiDressSkiRackV2_Red": "color variant of SkiDressSkiRackV2B: dress_kit.py --lods v1 + variant surgery (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiDressSkiRackV3_Green": "color variant of SkiDressSkiRackV3B: dress_kit.py --lods v1 + variant surgery (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiDressSkiRackV3_Orange": "color variant of SkiDressSkiRackV3B: dress_kit.py --lods v1 + variant surgery (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiDressSkiRackV3_Red": "color variant of SkiDressSkiRackV3B: dress_kit.py --lods v1 + variant surgery (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiDressSkiRackWall_Orange": "color variant of SkiDressSkiRackWallB: dress_kit.py --lods v1 + variant surgery (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiDressSkiRackWallV2_Orange": "color variant of SkiDressSkiRackWallV2B: dress_kit.py --lods v1 + variant surgery (lod1 previews, awaiting the owner's verdict + import)",
+      "SkiDressSkiRackWallV2_Yellow": "color variant of SkiDressSkiRackWallV2B: dress_kit.py --lods v1 + variant surgery (lod1 previews, awaiting the owner's verdict + import)"
+    },
+    "folders": {}
+  },
+  "reviewed": {
+    "about": "Live meshes that miss the chain on purpose. LODCOVER reports them as OK with the reason.",
+    "meshes": {}
+  }
+}
