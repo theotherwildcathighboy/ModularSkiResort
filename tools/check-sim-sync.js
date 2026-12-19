@@ -1,11 +1,16 @@
 #!/usr/bin/env node
 // Gate SIMSYNC (PIPELINE "No new main-thread wait in a simulation system"): in the methods, accessors and => members of a GameSimulation
-// system, .Complete(), CompleteDependency*, an EntityManager call (RE_EM, also through a local alias; not Has* / Exists) and a non-Async
-// query read (RE_QUERY: ToComponentDataArray, ToEntityArray, CalculateEntityCount, GetSingleton*) is a sync point. Not flagged: our own
+// system, .Complete(), CompleteDependency*, an EntityManager call (RE_EM; not Has* / Exists), a SystemAPI component, buffer, singleton,
+// aspect or Query call (SYSAPI_CALLS; not Has* / *Lookup / *TypeHandle) and a non-Async query read (RE_QUERY: ToComponentDataArray,
+// ToEntityArray, CalculateEntityCount, GetSingleton*) is a sync point. The EntityManager receiver may be an alias: a local, a parameter, or
+// a field / property of type EntityManager (a field alias counts in every file of its class, so in every partial file). A receiver at
+// the end of a line with its ".Call" on the next line is joined and reported at the first line. Members of a class, struct or record
+// nested in the system are scanned under their own method name; a nested IJob* struct (a worker job) is not. Not flagged: our own
 // components, prefab *Data types (QUIET), lifecycle and dump methods (EXEMPT_METHOD). A remaining line carries "perf-sync-ok: <reason>"
-// (or "main-thread ok: <reason>", 3 words or more), or its method sits in tools/sim-sync-allowlist.txt with an exact count. Known limit:
-// a call into another class (SkiRunOwnershipSystem.CopyGates from a charge system) is not followed; the callee is scanned only when it is
-// itself a GameSimulation system. Usage: node tools/check-sim-sync.js [--list] [--self-test] (exit 1 + one line per problem)
+// (or "main-thread ok: <reason>", 3 words or more, on the line or on the joined next line), or its method sits in
+// tools/sim-sync-allowlist.txt with an exact count. Known limits: a call into another class (SkiRunOwnershipSystem.CopyGates from a
+// charge system) is not followed (the callee is scanned only when it is itself a GameSimulation system); SystemAPI.Query<RefRO<T>> has no
+// plain type, so it is always flagged. Usage: node tools/check-sim-sync.js [--list] [--self-test] (exit 1 + one line per problem)
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -16,14 +21,24 @@ const modDir = path.join(repo, 'mod', 'SkiResortMod');
 const EM_CALLS = 'GetComponentData|GetComponentDataRW|GetBuffer|TryGetComponent|TryGetBuffer|SetComponentData|SetBuffer|AddComponent\\w*|AddBuffer|' +
     'RemoveComponent|DestroyEntity|CreateEntity|Instantiate|GetSharedComponent\\w*|SetSharedComponent\\w*|GetComponentObject|SetComponentEnabled';
 const EM_NAMES = ['EntityManager', 'em', 'entityManager', 'm_EntityManager'];
-const emRegex = (names) => new RegExp(`\\b(?:${names.join('|')})\\s*\\.\\s*(?:${EM_CALLS})\\b`);
+// SystemAPI in a SystemBase: the source generator completes the dependency of T before the read or write. GetComponentLookup,
+// GetBufferLookup, *TypeHandle and Has* / IsComponentEnabled / Exists are not listed (no wait, like Has* on the EntityManager).
+const SYSAPI_CALLS = 'GetComponent(?:RO|RW)?|TryGetComponent|GetBuffer|TryGetBuffer|SetComponent|SetBuffer|SetComponentEnabled|GetAspect\\w*|' +
+    'GetSingleton\\w*|TryGetSingleton\\w*|SetSingleton\\w*|Query';
+const emRegex = (names) => new RegExp(`\\b(?:(?:${names.join('|')})\\s*\\.\\s*(?:${EM_CALLS})|SystemAPI\\s*\\.\\s*(?:${SYSAPI_CALLS}))\\b`);
+// A receiver (or "SystemAPI") at the end of a line, maybe with its ".": the call goes on on the next line.
+const tailRegex = (names) => new RegExp(`\\b(?:${names.join('|')}|SystemAPI)\\s*\\.?\\s*$`);
 const RE_EM = emRegex(EM_NAMES);
 // Query reads that are not Async (EntityQueryImpl, the game's Unity.Entities.dll). ToComponentDataArray<T> and GetSingletonBuffer<T>
 // complete the jobs that write T. The entity list, the count and GetSingleton / GetSingletonEntity complete the jobs on the query's
 // change-filter and enableable types only (SyncFilterTypes; enableable: PrefabData, Locked, CurrentVisit and a few citizen tags).
 const RE_QUERY = /\.\s*(?:ToComponentDataArray|ToComponentDataList|ToEntityArray|ToEntityList|CalculateEntityCount|CalculateChunkCount|GetSingleton\w*|TryGetSingleton\w*|SetSingleton\w*)\b/;
-// A local or a parameter that holds the EntityManager: "var mgr = EntityManager;", "EntityManager mgr = World.EntityManager;", "(EntityManager mgr)".
-const RE_ALIAS = /\b(?:var|EntityManager)\s+(\w+)\s*=\s*(?:[\w.]+\.)?EntityManager\s*;|\bEntityManager\s+(\w+)\s*[,)]/g;
+// A local, a parameter, a field or a property that holds the EntityManager: "var mgr = EntityManager;", "EntityManager mgr = World.EntityManager;",
+// "(EntityManager mgr)", "private EntityManager m_Mgr;", "private readonly EntityManager m_Em = ...;", "EntityManager Mgr => ...".
+const RE_ALIAS = /\bvar\s+(\w+)\s*=\s*(?:[\w.]+\.)?EntityManager\s*;|\bEntityManager\s+(\w+)\s*(?:[,);={]|=>)/g;
+// A nested type head inside a system: its members run in the system's update code (a worker IJob* struct excepted, see methodOf).
+const RE_TYPE_HEAD = new RegExp('^\\s*(?:\\[[^\\]]*\\]\\s*)*(?:(?:public|private|protected|internal|static|sealed|unsafe|new|partial|abstract|readonly|ref)\\s+)*' +
+    '(?:class|struct|interface|record(?:\\s+(?:class|struct))?)\\s+(\\w+)');
 const RE_COMPLETE = /\.\s*Complete\s*\(\s*\)/;
 const RE_COMPLETE_DEP = /\bCompleteDependency\w*\s*[<(]/;
 const RE_ALLOW = /(?:perf-sync-ok|main-thread ok):\s*(\S+\s+\S+\s+\S+.*)$/;
@@ -95,10 +110,15 @@ function stripStrings(line) {
     return line.replace(/@?\$?"(?:[^"\\]|\\.)*"/g, '""').replace(/'(?:[^'\\]|\\.)'/g, "''");
 }
 
-/** The name of the member (method, property accessor, => member) that holds each line, null outside one, by brace depth in the class. */
+/**
+ * The name of the member (method, property accessor, => member) that holds each line, null outside one, by brace depth in the class.
+ * A type nested in the class (class, struct, record, interface) opens a new member level: its members are found the same way, under their
+ * own name. A nested IJob* struct runs on a worker, so its members (and anything nested in it) stay null.
+ */
 function methodOf(lines, start, end) {
     const owner = new Array(lines.length).fill(null);
-    let depth = 0, current = null, currentDepth = -1, pending = null, arrow = null;
+    let depth = 0, current = null, currentDepth = -1, pending = null, arrow = null, pendingType = null;
+    const types = [{ body: 1, job: false }];   // the type bodies we are in: the system class, then nested types
     for (let i = start; i <= end; i++) {
         const code = stripStrings(lines[i]).replace(/\/\/.*$/, '');
         if (arrow !== null) {
@@ -107,15 +127,28 @@ function methodOf(lines, start, end) {
                 arrow = null;
             continue;
         }
-        if (current === null && depth === 1) {
-            const h = RE_METHOD_HEAD.exec(code) || RE_PROPERTY_HEAD.exec(code);
-            if (h)
-                pending = h[1];
+        const top = types[types.length - 1];
+        if (pendingType !== null) {
+            if (/\bIJob\w*/.test(code))
+                pendingType.job = true;   // a base list over several lines
+        } else if (current === null && depth === top.body && i > start) {
+            const t = RE_TYPE_HEAD.exec(code);
+            if (t) {
+                pendingType = { job: top.job || /\bIJob\w*/.test(code) };
+                pending = null;
+            } else if (!top.job) {
+                const h = RE_METHOD_HEAD.exec(code) || RE_PROPERTY_HEAD.exec(code);
+                if (h)
+                    pending = h[1];
+            }
         }
         for (const ch of code) {
             if (ch === '{') {
                 depth++;
-                if (pending !== null && current === null) {
+                if (pendingType !== null && current === null) {
+                    types.push({ body: depth, job: pendingType.job });
+                    pendingType = null;
+                } else if (pending !== null && current === null) {
                     current = pending;
                     currentDepth = depth;
                     pending = null;
@@ -124,12 +157,16 @@ function methodOf(lines, start, end) {
                 if (current !== null && depth === currentDepth) {
                     owner[i] = current;
                     current = null;
+                } else if (current === null && types.length > 1 && depth === types[types.length - 1].body) {
+                    types.pop();   // the end of a nested type
                 }
                 depth--;
             }
         }
         if (current !== null)
             owner[i] = current;
+        if (pendingType !== null && /;\s*$/.test(code))
+            pendingType = null;   // a body-less type declaration ("record R(int A);")
         if (pending !== null && /;\s*$/.test(code) && current === null && !/=>/.test(code))
             pending = null;   // an abstract / expression-free declaration, or a field initializer
         if (pending !== null && /=>/.test(code) && current === null) {
@@ -174,24 +211,66 @@ function quietCall(code, own, reEm) {
     return false;
 }
 
-/** The EntityManager receivers of a file: the usual names plus its local aliases and EntityManager parameters. */
-function emOf(fileText) {
-    const names = new Set(EM_NAMES);
+/** The EntityManager aliases a file declares: locals, parameters, fields and properties of type EntityManager. */
+function aliasesOf(fileText) {
+    const names = new Set();
     const code = fileText.split(/\r?\n/).map((l) => stripStrings(l).replace(/\/\/.*$/, '')).join('\n');
     for (const a of code.matchAll(RE_ALIAS))
         names.add(a[1] || a[2]);
-    return emRegex([...names]);
+    return names;
 }
 
-function scan(fileText, simClasses, own) {
+/** The classes a file declares (partial parts included). */
+function classesOf(fileText) {
+    const code = fileText.split(/\r?\n/).map((l) => stripStrings(l).replace(/\/\/.*$/, '')).join('\n');
+    return [...code.matchAll(/\bclass\s+(\w+)/g)].map((m) => m[1]);
+}
+
+/** Class name -> the EntityManager aliases declared in any file of that class, so a field of a partial class counts in all its files. */
+function classAliasMap(texts) {
+    const out = new Map();
+    for (const text of texts) {
+        const names = aliasesOf(text);
+        for (const c of classesOf(text)) {
+            if (!out.has(c))
+                out.set(c, new Set());
+            for (const n of names)
+                out.get(c).add(n);
+        }
+    }
+    return out;
+}
+
+/** The EntityManager receivers of a file: the usual names, its own aliases and the aliases of its classes in their other files. */
+function receiversOf(fileText, aliasMap) {
+    const names = new Set([...EM_NAMES, ...aliasesOf(fileText)]);
+    for (const c of classesOf(fileText))
+        for (const n of (aliasMap && aliasMap.get(c)) || [])
+            names.add(n);
+    return [...names];
+}
+
+function scan(fileText, simClasses, own, aliasMap) {
     const lines = fileText.split(/\r?\n/);
-    const reEm = emOf(fileText);
+    const receivers = receiversOf(fileText, aliasMap);
+    const reEm = emRegex(receivers);
+    const reTail = tailRegex(receivers);
+    const codes = lines.map((l) => stripStrings(l).replace(/\/\/.*$/, ''));
     const hits = [];
     for (const [start, end] of classRanges(lines, simClasses)) {
         const owner = methodOf(lines, start, end);
         for (let i = start; i <= end; i++) {
-            const raw = lines[i];
-            const code = stripStrings(raw).replace(/\/\/.*$/, '');
+            let raw = lines[i];
+            let code = codes[i];
+            let allowRaw = raw;
+            // "EntityManager" (or "SystemAPI.") at the end of the line, ".GetComponentData<T>(e)" on the next: match them as one line
+            if (i < end && reTail.test(code) && (/^\s*\./.test(codes[i + 1]) || /\.\s*$/.test(code)) && /\S/.test(codes[i + 1])) {
+                code = code.replace(/\s+$/, '') + ' ' + codes[i + 1].trim();
+                raw = raw.trim() + ' ' + lines[i + 1].trim();
+                allowRaw = lines[i + 1];   // the marker sits at the end of the call, on the next line
+                if (RE_ALLOW.test(lines[i]))
+                    allowRaw = lines[i];
+            }
             const call = reEm.test(code) || RE_QUERY.test(code);
             const complete = RE_COMPLETE.test(code) || RE_COMPLETE_DEP.test(code);
             if (!call && !complete)
@@ -200,7 +279,7 @@ function scan(fileText, simClasses, own) {
                 continue;
             if (call && !complete && quietCall(code, own, reEm))
                 continue;
-            const allow = RE_ALLOW.exec(raw);
+            const allow = RE_ALLOW.exec(allowRaw);
             hits.push({ line: i + 1, method: owner[i], text: raw.trim(), allowed: !!allow, reason: allow ? allow[1].trim() : null });
         }
     }
@@ -252,21 +331,74 @@ function selfTest() {
         '    private int m_Field = 3;',
         '    private int Expr => EntityManager.GetComponentData<Building>(e).m_X;',
         '    private void Quiet() { bool ok = m_Query.TryGetSingleton(out TimeData td); }',
+        // the forms review nit V1 named (field alias, split receiver, SystemAPI), and members of a nested type
+        '    private EntityManager m_Mgr;',
+        '    private void FieldAlias()',
+        '    {',
+        '        var t = m_Mgr.GetComponentData<Transform>(e);',
+        '        var s = m_Mgr.GetComponentData<SkiTrail>(e);',
+        '        var u = EntityManager',
+        '            .GetComponentData<Transform>(e);',
+        '        var w = World.EntityManager.',
+        '            GetBuffer<SkiTrail>(e);',
+        '        var v = EntityManager',
+        '            .GetComponentData<Transform>(e);   // perf-sync-ok: once per tool click',
+        '        var p = SystemAPI.GetComponent<Transform>(e);',
+        '        SystemAPI.SetComponent(e, new Building());',
+        '        var q = SystemAPI.GetSingleton<TimeData>();',
+        '        var r = SystemAPI.GetBuffer<SkiTrail>(e);',
+        '        var lk = SystemAPI.GetComponentLookup<Transform>(true);',
+        '        bool hc = SystemAPI.HasComponent<Transform>(e);',
+        '    }',
+        '    private sealed class Nested',
+        '    {',
+        '        private int m_N;',
+        '        internal void Inner(EntityManager mgr2)',
+        '        {',
+        '            mgr2.AddComponent<Transform>(e);',
+        '        }',
+        '        internal int Prop => EntityManager.GetComponentData<Building>(e).m_X;',
+        '    }',
+        '    private struct Job : IJobChunk',
+        '    {',
+        '        public void Execute() { m_Handle.Complete(); }',
+        '    }',
+        '    private void After() { EntityManager.SetComponentData(e, new Transform()); }',
         '}',
         'public sealed partial class B : GameSystemBase',
         '{',
         '    private void Pass() { EntityManager.GetComponentData<Transform>(e); }',
         '}',
     ].join('\n');
-    const hits = scan(src, sim, own);
+    // another partial file of A: the field alias m_Mgr declared in the first file counts here too
+    const src2 = [
+        'public sealed partial class A',
+        '{',
+        '    private void Other() { m_Mgr.GetComponentData<Transform>(e); }',
+        '    private void OtherQuiet() { m_Mgr.GetComponentData<SkiTrail>(e); }',
+        '}',
+    ].join('\n');
+    const aliasMap = classAliasMap([src, src2]);
+    const hits = scan(src, sim, own, aliasMap);
     const bad = hits.filter((h) => !h.allowed).map((h) => h.line);
+    const hits2 = scan(src2, sim, own, aliasMap);
     // 9 Get, 12 Complete, 13 CompleteDependency, 15 short reason, 22 getter, 25 => body, 28 ToComponentDataArray, 31 GetSingleton of a
     // city type, 32 CalculateEntityCount, 34 alias read, 39 one-line => member. Not: 29 Async, 30 and 40 a *Data singleton, 35 an own type.
-    const want = [9, 12, 13, 15, 22, 25, 28, 31, 32, 34, 39];
-    const ok = JSON.stringify(bad) === JSON.stringify(want) && hits.filter((h) => h.allowed).length === 1;
-    console.log(ok ? `self-test OK (${want.length} unexplained, 1 allowed: lifecycle / own type / Has / comments / strings / dump / Async / ` +
-        '*Data singleton / other class skipped; getter, => body, query reads and the alias caught)'
-        : `self-test FAIL: unexplained lines ${JSON.stringify(bad)}, expected ${JSON.stringify(want)}`);
+    // V1 and nested: 44 field alias, 46 split receiver (reported at its first line), 52 SystemAPI.GetComponent, 53 SystemAPI.SetComponent,
+    // 64 nested method (Inner), 66 nested => member (Prop), 72 a method after the nested types (After). Not: 45 own type through the field
+    // alias, 48 split receiver of an own type, 50 split receiver allowed on its second line, 54 SystemAPI *Data singleton, 55 SystemAPI
+    // own buffer, 56 a lookup, 57 Has, 70 a worker IJob struct. Second file: 3 the field alias of the partial class, not 4 (own type).
+    const want = [9, 12, 13, 15, 22, 25, 28, 31, 32, 34, 39, 44, 46, 52, 53, 64, 66, 72];
+    const wantMethods = { 46: 'FieldAlias', 64: 'Inner', 66: 'Prop', 72: 'After' };
+    const methodsOk = Object.entries(wantMethods).every(([l, m]) => hits.some((h) => h.line === +l && h.method === m));
+    const ok2 = JSON.stringify(hits2.map((h) => [h.line, h.method])) === JSON.stringify([[3, 'Other']]);
+    const ok = JSON.stringify(bad) === JSON.stringify(want) && hits.filter((h) => h.allowed).length === 2 && methodsOk && ok2;
+    console.log(ok ? `self-test OK (${want.length} unexplained + 1 in a second partial file, 2 allowed: lifecycle / own type / Has / comments / ` +
+        'strings / dump / Async / *Data singleton / lookup / worker job / other class skipped; getter, => body, query reads, local and ' +
+        'field aliases, split receiver, SystemAPI and nested members caught)'
+        : `self-test FAIL: unexplained lines ${JSON.stringify(bad)}, expected ${JSON.stringify(want)}; ` +
+          `allowed ${hits.filter((h) => h.allowed).map((h) => h.line)}; nested methods ${methodsOk ? 'OK' : 'WRONG ' +
+          JSON.stringify(hits.map((h) => [h.line, h.method]))}; second file ${JSON.stringify(hits2.map((h) => [h.line, h.method]))}`);
     return ok;
 }
 
@@ -299,11 +431,13 @@ function main() {
     const problems = [];
     const allow = readAllowlist(path.join(__dirname, 'sim-sync-allowlist.txt'), problems);
     const byMethod = new Map();   // "file method" -> unexplained hits
+    const texts = new Map(files.map((f) => [f, fs.readFileSync(f, 'utf8')]));
+    const aliasMap = classAliasMap(texts.values());
     for (const f of files) {
-        const text = fs.readFileSync(f, 'utf8');
+        const text = texts.get(f);
         if (!/\bclass\s+\w+/.test(text))
             continue;
-        for (const h of scan(text, sim, own)) {
+        for (const h of scan(text, sim, own, aliasMap)) {
             const where = `${path.relative(repo, f).replace(/\\/g, '/')}:${h.line} (${h.method})`;
             if (h.allowed) {
                 allowed++;
