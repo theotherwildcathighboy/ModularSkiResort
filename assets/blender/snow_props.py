@@ -154,9 +154,16 @@ LOD_POLICY_DELETE = {
     "lance":   (("FootNut", "Pin", "HoseClamp", "ValveStem", "ValveHandle", "Coupling", "Marker", "WeldCollar"),
                 ("FootNut", "Pin", "HoseClamp", "ValveStem", "ValveHandle", "Coupling", "Marker", "WeldCollar",
                  "Hose", "SensorBox", "Stub", "Cheek", "Rest", "NucHead", "CompIntake", "CompEnd", "ColFoot", "Skid")),
-    "hydrant": (("HoseClamp", "Hinge", "Handle", "NumberPlate"),
-                ("HoseClamp", "Hinge", "Handle", "NumberPlate", "Coil", "HoseLead", "Outlet", "CageBar", "Stile",
-                 "Brace", "PipeFoot")),
+    "hydrant": (("HoseClamp", "Hinge", "Handle", "Outlet", "HoseLead", "PipeFoot", "Coil1"),
+                ("HoseClamp", "Hinge", "Handle", "Outlet", "HoseLead", "PipeFoot", "Coil1", "NumberPlate")),
+}
+# keep_whole: parts never decimated, so they keep their silhouette (the lance pole its radius and shade; the hydrant box, lid and
+# riser their edges). The hydrant's LOD1 only deletes parts (one hose coil stays whole); its LOD2 decimates the coil to a low
+# ring and the hand wheel to a low disc. The hose coil is the darkest shape on the prop. The hydrant's ratios sit above the
+# build default to afford the whole box.
+LOD_POLICY_OPTS = {
+    "lance":   dict(keep_whole=("Lance",)),
+    "hydrant": dict(keep_whole=("Body", "Lid", "Pipe"), ratios=(0.50, 0.31)),
 }
 
 
@@ -171,7 +178,7 @@ def make_lods(key, obj, name):
     if not ratios:
         if key in LOD_POLICY_DELETE:
             return cs2_asset.finish_with_lods(obj, name, build=LODS_V1, delete_prefixes=LOD_POLICY_DELETE[key],
-                                              label=f"[{key}] {name}")
+                                              label=f"[{key}] {name}", **LOD_POLICY_OPTS.get(key, {}))
         return []
     if key not in LOD_DELETE or cs2_asset.PART_TABLE_PROP not in obj.data:
         return [lift_tower.make_lod(obj, r, f"{name}_LOD{i}") for i, r in enumerate(ratios, 1)]
