@@ -4,8 +4,8 @@
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy-check.ps1
 #
-# The script prints one PASS / STALE / UNKNOWN line per check (the source it read is named in brackets), then a summary.
-# Exit 0 = every check PASS. Exit 1 = at least one STALE or UNKNOWN.
+# The script prints one PASS / STALE / UNKNOWN / FAIL line per check (the source it read is named in brackets), then a summary.
+# Exit 0 = every check PASS. Exit 1 = at least one STALE, UNKNOWN or FAIL.
 #
 # THE STAMP carries NO commit. mod/SkiResortMod/SkiResortMod.csproj (target SkiUiBuild) makes it as
 # yyyyMMdd-HHmmss (UTC) + 6 random GUID hex chars. It does this ONLY when the UI bundle is rebuilt (a C#-only rebuild keeps the old
@@ -19,7 +19,8 @@
 #   mod log line 3 - "DLL stamp <stamp>, commit <hash>" (Mod.cs LogUiModulePresence), the DLL the GAME loaded [log]
 #
 # Checks:
-#   1 deploy      the deployed DLL + bundle exist and carry a stamp
+#   0 world       FAIL when tools\world.ps1 -World Status reads MIXED (fix: world.ps1 -World Player -Build dev, or -World Asset); no row else
+#   1 deploy     the deployed DLL + bundle exist and carry a stamp
 #   2 log-stamp   log line 3 stamp == deployed DLL stamp (else the game ran an older deploy: restart it)
 #   3 log-time    the log's first line is newer than the deployed DLL's file time (game started after the deploy)
 #   4 bundle      bundle stamp == DLL stamp (a mismatched pair blanks the hub); 4b ui-source: ONE UI module registered, from the folder read
@@ -80,7 +81,7 @@ $stampRe = '(?:ui-)?\d{8}-\d{6}-[0-9a-f]{6}'
 $results = New-Object System.Collections.Generic.List[object]
 function Add-Result([string]$Name, [string]$Status, [string]$Detail) {
     $results.Add([pscustomobject]@{ Name = $Name; Status = $Status; Detail = $Detail })
-    $color = @{ PASS = "Green"; STALE = "Red"; UNKNOWN = "Yellow" }[$Status]
+    $color = @{ PASS = "Green"; STALE = "Red"; UNKNOWN = "Yellow"; FAIL = "Red" }[$Status]
     Write-Host ("{0,-7} {1,-10} {2}" -f $Status, $Name, $Detail) -ForegroundColor $color
 }
 
@@ -111,6 +112,15 @@ Write-Host "deploy-check: HEAD $(git -C $root rev-parse --short HEAD), game runn
 $worldLine = ""
 try { $worldLine = ((& (Join-Path $PSScriptRoot "world.ps1") -World Status) -join ' ').Trim() } catch { $worldLine = "unreadable ($($_.Exception.Message))" }
 Write-Host "deploy-check: world: $worldLine"
+
+# 0 world (r239): a MIXED world loads the dev mod beside the pack, or ImportedData beside the pack, so the game may run another build or
+# other prefabs than the ones the checks below read. That is a FAIL, not a note. PLAYER / ASSET add no row (the world line above names
+# them); an unreadable status adds none either.
+if ($worldLine -match '^MIXED:\s*(.*)$') {
+    $mixed = $Matches[1]
+    if ($mixed -match '^(.*?)\s*;\s*run world\.ps1') { $mixed = $Matches[1] }
+    Add-Result "world" "FAIL" "[world.ps1 -World Status] the world is MIXED ($mixed): run tools\world.ps1 -World Player -Build dev (the dev build over the pack) or tools\world.ps1 -World Asset, then re-run"
+}
 
 # 1 deploy
 $dllStamps = @(); $dllTime = $null; $mjsStamps = @()
@@ -383,10 +393,11 @@ if (-not (Test-Path $bridgeDll)) {
 
 $stale = @($results | Where-Object Status -eq "STALE").Count
 $unknown = @($results | Where-Object Status -eq "UNKNOWN").Count
+$fail = @($results | Where-Object Status -eq "FAIL").Count
 $pass = @($results | Where-Object Status -eq "PASS").Count
-if ($stale -eq 0 -and $unknown -eq 0) {
+if ($stale -eq 0 -and $unknown -eq 0 -and $fail -eq 0) {
     Write-Host "SUMMARY: ALL $pass CHECKS PASS - the game runs the deployed build ($buildId) and the prefabs match the mirror." -ForegroundColor Green
     exit 0
 }
-Write-Host "SUMMARY: $pass PASS, $stale STALE, $unknown UNKNOWN - do NOT judge a field test until this is resolved." -ForegroundColor Red
+Write-Host "SUMMARY: $pass PASS, $stale STALE, $unknown UNKNOWN, $fail FAIL - do NOT judge a field test until this is resolved." -ForegroundColor Red
 exit 1
