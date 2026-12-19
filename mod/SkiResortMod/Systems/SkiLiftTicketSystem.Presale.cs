@@ -10,6 +10,11 @@
 // Ordering: the main thread applies the standings as components from the next tick's step 1, PerfScaleRules.SaleRowsPerTick rows per tick (the arrival drain waits until the last slice). So a tick that starts a sale does not
 // drain arrivals. They stay in the counter's pending list, and nothing is lost or repeated. The reason: a ticket job in the same window
 // could not see the standings and would sell the same household a pass again. The system schedules a sale only with no ticket job in flight.
+// Perf (r240): the sale is one IJobChunk over the household chunks, ScheduleParallel (per-chunk totals, the rows through a queue), then
+// one small IJob that sums the totals in chunk order and lists the rows by household index (a fixed order: a run is reproducible). The
+// serial IJob walked every resident household of the city on one worker. It sat in the chain of every writer of the types it reads
+// (Resources, Household, PropertyRenter, Transform) and, when it outlasted the 16 frames to the next update, BeforeOnUpdate waited for
+// it out of sight of the perf meter (R239-FIXES H8). With Options > Diagnostics the first run of a load is completed at once and timed.
 // Engine notes: EngineNotes/SkiLiftTicketSystem.Presale.md
 
 using System;
@@ -23,6 +28,7 @@ using Game.Economy;
 using Game.Simulation;
 using Game.Tools;
 using Unity.Burst;
+using Unity.Burst.Intrinsics;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Jobs;
@@ -81,6 +87,7 @@ namespace SkiResortMod.Systems
         private int m_SalesRun;
         private long m_SalePoolTotal, m_SaleBoughtTotal, m_SaleCannotPayTotal, m_SaleIncomeTotal;
         private double m_SaleLastScheduleMs, m_SaleLastApplyMs, m_SaleLastWaitMs;
+        private bool m_SaleJobTimed;   // Options > Diagnostics: the first sale run of this load was completed at once and timed
 
         private void SaleOnCreate()
         {
@@ -109,7 +116,8 @@ namespace SkiResortMod.Systems
             m_AllTargetSigns = new NativeList<Entity>(16, Allocator.Persistent);
             m_AllTargetScratch = new NativeList<float2>(8, Allocator.Persistent);
             m_SaleResult = new NativeArray<SaleResult>(1, Allocator.Persistent);
-            IJobExtensions.EarlyJobInit<SaleJob>();
+            JobChunkExtensions.EarlyJobInit<SaleJob>();
+            IJobExtensions.EarlyJobInit<SaleCollectJob>();
         }
 
         private void SaleOnDestroy()
@@ -154,6 +162,7 @@ namespace SkiResortMod.Systems
             m_SalesRun = 0;
             m_SalePoolTotal = m_SaleBoughtTotal = m_SaleCannotPayTotal = m_SaleIncomeTotal = 0;
             m_SaleLastScheduleMs = m_SaleLastApplyMs = m_SaleLastWaitMs = 0.0;
+            m_SaleJobTimed = false;
         }
 
         /// <summary>Step 2c (main thread, after step 1 applied last tick's ticket job). The tapered sale (1.0.3): while the window is open
@@ -252,10 +261,12 @@ namespace SkiResortMod.Systems
             var owned = GetBufferLookup<Game.Vehicles.OwnedVehicle>(isReadOnly: true);
             m_SaleWrites.Clear();
             m_SaleResult[0] = default;
-            NativeList<ArchetypeChunk> chunks = m_SaleQuery.ToArchetypeChunkListAsync(Allocator.TempJob, out JobHandle chunksHandle);
+            // One total per chunk (unfilteredChunkIndex), summed in chunk order by the collect job; the rows through a queue.
+            int chunkCount = m_SaleQuery.CalculateChunkCountWithoutFiltering();
+            var chunkResults = new NativeArray<SaleResult>(math.max(chunkCount, 1), Allocator.TempJob);
+            var rows = new NativeQueue<PassWrite>(Allocator.TempJob);
             var job = new SaleJob
             {
-                Chunks = chunks,
                 EntityType = GetEntityTypeHandle(),
                 HouseholdType = GetComponentTypeHandle<Household>(isReadOnly: true),
                 RenterType = GetComponentTypeHandle<PropertyRenter>(isReadOnly: true),
@@ -270,8 +281,8 @@ namespace SkiResortMod.Systems
                 AllTargetSigns = m_AllTargetSigns.AsArray(),
                 Sign = sign,
                 Pool = m_SalePool,
-                Writes = m_SaleWrites,
-                Result = m_SaleResult,
+                Rows = rows.AsParallelWriter(),
+                ChunkResults = chunkResults,
                 Inputs = inputs,
                 SeasonKey = season,
                 Price = price,
@@ -280,9 +291,40 @@ namespace SkiResortMod.Systems
                 PassFactor = demand,   // pass demand with value left (SkiPassPlanRules.Demand)
                 WindowPos = m_SaleWindowPos,
             };
-            JobHandle handle = job.Schedule(JobHandle.CombineDependencies(Dependency, chunksHandle));
-            chunks.Dispose(handle);
+            // Options > Diagnostics, the first run of a load: the vanilla jobs it reads first, then the sale at once, each timed (H8: does a
+            // run outlast the 16 frames to the next update, where SystemBase completes it out of sight?). Never without the option.
+            bool timeJob = !m_SaleJobTimed && SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn;
+            JobHandle deps = Dependency;
+            long tDeps = 0, tRun = 0;
+            if (timeJob)
+            {
+                tDeps = Stopwatch.GetTimestamp();
+                deps.Complete();   // perf-sync-ok: Options > Diagnostics only, the first sale run of a load (timed)
+                tRun = Stopwatch.GetTimestamp();
+            }
+            JobHandle chunkHandle = job.ScheduleParallel(m_SaleQuery, deps);
+            JobHandle handle = new SaleCollectJob
+            {
+                ChunkResults = chunkResults,
+                Rows = rows,
+                Writes = m_SaleWrites,
+                Result = m_SaleResult,
+            }.Schedule(chunkHandle);
+            chunkResults.Dispose(handle);
+            rows.Dispose(handle);
             Dependency = handle;
+            if (timeJob)
+            {
+                handle.Complete();   // perf-sync-ok: Options > Diagnostics only, the first sale run of a load (timed)
+                long tDone = Stopwatch.GetTimestamp();
+                m_SaleJobTimed = true;
+                SaleResult r = m_SaleResult[0];
+                Mod.Log.Info($"Passes [sale] job (Options > Diagnostics, the first run of this load, completed at once): waited " +
+                             $"{SkiFrameCost.TicksMs(tRun - tDeps):F2} ms for the vanilla jobs it reads (not ours), then the sale ran " +
+                             $"{SkiFrameCost.TicksMs(tDone - tRun):F2} ms over {m_SaleQuery.CalculateEntityCountWithoutFiltering()} resident household(s) " +
+                             $"in {chunkCount} chunk(s) on the worker threads (pool {r.Pool}, {m_SaleWrites.Length} row(s)); a run longer than the " +
+                             "16 simulation frames to the next update would wait there");
+            }
             m_SaleHandle = handle;
             m_SaleInFlight = true;
             m_SaleSign = sign;
@@ -474,14 +516,14 @@ namespace SkiResortMod.Systems
             m_SaleDayIncome = 0;
         }
 
-        /// <summary>One pass over the resident households (m_SaleQuery's chunks). For each household it runs: the pool test, the household's
-        /// ski-day chance as a pass holder, SkiMoneyRules.PresaleDecision. A buyer is only DECIDED here:
-        /// the debit, the fee event and the ledger booking happen with the household's standing in ApplySaleSlice. Writes one PassWrite per
-        /// pool household and the totals. Nothing structural.</summary>
+        /// <summary>One chunk of resident households (m_SaleQuery, ScheduleParallel). For each household it runs: the pool test, the
+        /// household's ski-day chance as a pass holder, SkiMoneyRules.PresaleDecision. A buyer is only DECIDED here: the debit, the fee event
+        /// and the ledger booking happen with the household's standing in ApplySaleSlice. Queues one PassWrite per pool household and writes
+        /// the chunk's totals. Each household is decided by its own index and hashes (no shared random), so the split changes no decision.
+        /// Nothing structural.</summary>
         [BurstCompile]
-        private struct SaleJob : IJob
+        private struct SaleJob : IJobChunk
         {
-            [ReadOnly] public NativeList<ArchetypeChunk> Chunks;
             [ReadOnly] public EntityTypeHandle EntityType;
             [ReadOnly] public ComponentTypeHandle<Household> HouseholdType;
             [ReadOnly] public ComponentTypeHandle<PropertyRenter> RenterType;
@@ -496,93 +538,131 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<Entity> AllTargetSigns;    // ... and their sign (aligned)
             public Entity Sign;                                      // the area of this run
             public byte Pool;                                        // SkiPassPlanRules.AreaFlagPool when the area is on the default plan
-            public NativeList<PassWrite> Writes;
-            public NativeArray<SaleResult> Result;
+            public NativeQueue<PassWrite>.ParallelWriter Rows;
+            [NativeDisableParallelForRestriction] public NativeArray<SaleResult> ChunkResults;   // one slot per unfilteredChunkIndex
             public SkiDayPresaleInputs Inputs;
             public int SeasonKey, Price, PassPrice, PassShare;
             public double PassFactor;   // pass demand with value left (SkiPassPlanRules.Demand)
             public double WindowPos;    // only households whose buy hour is at or before it (SkiPassRules.HourCome)
 
-            public void Execute()
+            public void Execute(in ArchetypeChunk chunk, int unfilteredChunkIndex, bool useEnabledMask, in v128 chunkEnabledMask)
             {
                 SaleResult res = default;
                 bool cityOk = CityEntity != Entity.Null && PlayerMoneys.HasComponent(CityEntity);
-                for (int c = 0; c < Chunks.Length; c++)
+                NativeArray<Entity> entities = chunk.GetNativeArray(EntityType);
+                NativeArray<Household> households = chunk.GetNativeArray(ref HouseholdType);
+                NativeArray<PropertyRenter> renters = chunk.GetNativeArray(ref RenterType);
+                var each = new ChunkEntityEnumerator(useEnabledMask, chunkEnabledMask, chunk.Count);
+                while (each.NextEntityIndex(out int i))
                 {
-                    ArchetypeChunk chunk = Chunks[c];
-                    NativeArray<Entity> entities = chunk.GetNativeArray(EntityType);
-                    NativeArray<Household> households = chunk.GetNativeArray(ref HouseholdType);
-                    NativeArray<PropertyRenter> renters = chunk.GetNativeArray(ref RenterType);
-                    for (int i = 0; i < entities.Length; i++)
+                    Entity hh = entities[i];
+                    if ((households[i].m_Flags & HouseholdFlags.Commuter) != 0)
+                        continue;
+                    if (!SkiPassRules.HourCome(hh.Index, SeasonKey, WindowPos))
+                        continue;   // its buy hour has not come (cheap hash first)
+                    if (Passes.TryGetComponent(hh, out SkiSeasonPass have) &&
+                        SkiMoneyRules.PassStandingOf(true, have.m_SeasonKey, have.m_Flags, SeasonKey) != SkiMoneyRules.PassStanding.None)
+                        continue;   // decided this season already (holder or declined)
+                    if (!Transforms.TryGetComponent(renters[i].m_Property, out Game.Objects.Transform home))
+                        continue;
+                    float2 origin = home.m_Position.xz;
+                    float d = float.PositiveInfinity;
+                    for (int k = 0; k < Targets.Length; k++)
+                        d = math.min(d, SkiDayRules.DistanceXZ(origin, Targets[k]));
+                    if (!SkiDayRules.WithinReach(d, Inputs.Knobs.ReachKm))
+                        continue;   // not in this area's pool
+                    // In exactly one area's pool, the nearest one (a tie stays in both: the first run decides it).
+                    float other = float.PositiveInfinity;
+                    for (int k = 0; k < AllTargets.Length; k++)
+                        if (AllTargetSigns[k] != Sign)
+                            other = math.min(other, SkiDayRules.DistanceXZ(origin, AllTargets[k]));
+                    if (other < d)
+                        continue;   // another area is nearer: its pool
+                    res.Pool++;
+                    bool hasCar = OwnedVehicles.TryGetBuffer(hh, out DynamicBuffer<Game.Vehicles.OwnedVehicle> cars) && cars.Length > 0;
+                    SkiDayRules.TravelClass cls = SkiDayRules.ClassOf(d, false, hasCar, hasCar);
+                    double conf = cls == SkiDayRules.TravelClass.Walk ? Inputs.ConfidenceWalk
+                                : cls == SkiDayRules.TravelClass.Car ? Inputs.ConfidenceCar : Inputs.ConfidenceNoCar;
+                    double chance = SkiDayRules.Chance(SkiDayRules.GuestKind.Resident, Inputs.Attraction, d / 1000.0, 1.0, 0.0, Price,
+                                                       Inputs.PriceTolerance, Inputs.SchoolFactor, conf, Inputs.Knobs, true);
+                    double p = SkiMoneyRules.PresaleProbability(PassShare, chance, PassFactor);
+                    res.ChanceSum += p;
+                    int money = 0;
+                    bool hasBuffer = HouseholdResources.TryGetBuffer(hh, out DynamicBuffer<GameResources> buffer);
+                    if (hasBuffer)
+                        money = EconomyUtils.GetResources(Resource.Money, buffer);
+                    SkiMoneyRules.PassSaleResult sale = cityOk
+                        ? SkiMoneyRules.PresaleDecision(hh.Index, SeasonKey, p, PassPrice, money)
+                        : SkiMoneyRules.PassSaleResult.Declined;
+                    if (sale == SkiMoneyRules.PassSaleResult.Bought && hasBuffer)
                     {
-                        Entity hh = entities[i];
-                        if ((households[i].m_Flags & HouseholdFlags.Commuter) != 0)
-                            continue;
-                        if (!SkiPassRules.HourCome(hh.Index, SeasonKey, WindowPos))
-                            continue;   // its buy hour has not come (cheap hash first)
-                        if (Passes.TryGetComponent(hh, out SkiSeasonPass have) &&
-                            SkiMoneyRules.PassStandingOf(true, have.m_SeasonKey, have.m_Flags, SeasonKey) != SkiMoneyRules.PassStanding.None)
-                            continue;   // decided this season already (holder or declined)
-                        if (!Transforms.TryGetComponent(renters[i].m_Property, out Game.Objects.Transform home))
-                            continue;
-                        float2 origin = home.m_Position.xz;
-                        float d = float.PositiveInfinity;
-                        for (int k = 0; k < Targets.Length; k++)
-                            d = math.min(d, SkiDayRules.DistanceXZ(origin, Targets[k]));
-                        if (!SkiDayRules.WithinReach(d, Inputs.Knobs.ReachKm))
-                            continue;   // not in this area's pool
-                        // In exactly one area's pool, the nearest one (a tie stays in both: the first run decides it).
-                        float other = float.PositiveInfinity;
-                        for (int k = 0; k < AllTargets.Length; k++)
-                            if (AllTargetSigns[k] != Sign)
-                                other = math.min(other, SkiDayRules.DistanceXZ(origin, AllTargets[k]));
-                        if (other < d)
-                            continue;   // another area is nearer: its pool
-                        res.Pool++;
-                        bool hasCar = OwnedVehicles.TryGetBuffer(hh, out DynamicBuffer<Game.Vehicles.OwnedVehicle> cars) && cars.Length > 0;
-                        SkiDayRules.TravelClass cls = SkiDayRules.ClassOf(d, false, hasCar, hasCar);
-                        double conf = cls == SkiDayRules.TravelClass.Walk ? Inputs.ConfidenceWalk
-                                    : cls == SkiDayRules.TravelClass.Car ? Inputs.ConfidenceCar : Inputs.ConfidenceNoCar;
-                        double chance = SkiDayRules.Chance(SkiDayRules.GuestKind.Resident, Inputs.Attraction, d / 1000.0, 1.0, 0.0, Price,
-                                                           Inputs.PriceTolerance, Inputs.SchoolFactor, conf, Inputs.Knobs, true);
-                        double p = SkiMoneyRules.PresaleProbability(PassShare, chance, PassFactor);
-                        res.ChanceSum += p;
-                        int money = 0;
-                        bool hasBuffer = HouseholdResources.TryGetBuffer(hh, out DynamicBuffer<GameResources> buffer);
-                        if (hasBuffer)
-                            money = EconomyUtils.GetResources(Resource.Money, buffer);
-                        SkiMoneyRules.PassSaleResult sale = cityOk
-                            ? SkiMoneyRules.PresaleDecision(hh.Index, SeasonKey, p, PassPrice, money)
-                            : SkiMoneyRules.PassSaleResult.Declined;
-                        if (sale == SkiMoneyRules.PassSaleResult.Bought && hasBuffer)
+                        res.Offered++;
+                        res.Bought++;
+                        res.Income += PassPrice;
+                        res.Booked += PassPrice;
+                        Rows.Enqueue(new PassWrite { Household = hh, SeasonKey = SeasonKey, PricePaid = PassPrice, Sign = Sign, Pool = Pool });
+                    }
+                    else
+                    {
+                        bool cannotPay = sale == SkiMoneyRules.PassSaleResult.CannotPay || (sale == SkiMoneyRules.PassSaleResult.Bought && !hasBuffer);
+                        if (cannotPay)
                         {
                             res.Offered++;
-                            res.Bought++;
-                            res.Income += PassPrice;
-                            res.Booked += PassPrice;
-                            Writes.Add(new PassWrite { Household = hh, SeasonKey = SeasonKey, PricePaid = PassPrice, Sign = Sign, Pool = Pool });
+                            res.CannotPay++;
                         }
-                        else
+                        Rows.Enqueue(new PassWrite
                         {
-                            bool cannotPay = sale == SkiMoneyRules.PassSaleResult.CannotPay || (sale == SkiMoneyRules.PassSaleResult.Bought && !hasBuffer);
-                            if (cannotPay)
-                            {
-                                res.Offered++;
-                                res.CannotPay++;
-                            }
-                            Writes.Add(new PassWrite
-                            {
-                                Household = hh,
-                                SeasonKey = SeasonKey,
-                                Flags = SkiMoneyRules.PassFlagDeclined,
-                                CannotPay = (byte)(cannotPay ? 1 : 0),
-                                Sign = Sign,
-                                Pool = Pool,
-                            });
-                        }
+                            Household = hh,
+                            SeasonKey = SeasonKey,
+                            Flags = SkiMoneyRules.PassFlagDeclined,
+                            CannotPay = (byte)(cannotPay ? 1 : 0),
+                            Sign = Sign,
+                            Pool = Pool,
+                        });
                     }
                 }
-                Result[0] = res;
+                ChunkResults[unfilteredChunkIndex] = res;
+            }
+        }
+
+        /// <summary>After SaleJob: the chunk totals summed in chunk order (the serial job's order), the queued rows listed by household index
+        /// (a fixed order whatever thread wrote first; ApplySaleSlice applies them in slices in this order).</summary>
+        [BurstCompile]
+        private struct SaleCollectJob : IJob
+        {
+            [ReadOnly] public NativeArray<SaleResult> ChunkResults;
+            public NativeQueue<PassWrite> Rows;
+            public NativeList<PassWrite> Writes;
+            public NativeArray<SaleResult> Result;
+
+            public void Execute()
+            {
+                SaleResult sum = default;
+                for (int c = 0; c < ChunkResults.Length; c++)
+                {
+                    SaleResult r = ChunkResults[c];
+                    sum.Pool += r.Pool;
+                    sum.Offered += r.Offered;
+                    sum.Bought += r.Bought;
+                    sum.CannotPay += r.CannotPay;
+                    sum.Income += r.Income;
+                    sum.Booked += r.Booked;
+                    sum.ChanceSum += r.ChanceSum;
+                }
+                Result[0] = sum;
+                Writes.Clear();
+                while (Rows.TryDequeue(out PassWrite w))
+                    Writes.Add(w);
+                Writes.Sort(new ByHousehold());
+            }
+        }
+
+        private struct ByHousehold : System.Collections.Generic.IComparer<PassWrite>
+        {
+            public int Compare(PassWrite a, PassWrite b)
+            {
+                int c = a.Household.Index.CompareTo(b.Household.Index);
+                return c != 0 ? c : a.Household.Version.CompareTo(b.Household.Version);
             }
         }
     }
