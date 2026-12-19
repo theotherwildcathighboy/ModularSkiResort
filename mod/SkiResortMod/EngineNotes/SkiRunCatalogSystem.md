@@ -21,6 +21,8 @@ installed 1.6.2f1 DLL).
 The service does at most one front rating per UIUpdate frame. It serves an explicit `RequestRebuild` (dev tab, load) in both states. While paused, the
 service keeps working (UIUpdate runs paused, SystemOrder.cs:67; throttles use `realtimeSinceStartup`). So a run drawn while paused
 binds (`SkiRunBindTriggerSystem.SweepNow` at ModificationEnd) and is rated the next frame.
+With the hub closed and the game paused, the 10 s heartbeat does not rebuild: the sim frame has not moved since the last rebuild.
+The change triggers still rebuild. With the hub open, the 2 s heartbeat runs paused too (sign counts and finished ratings are not in its signature).
 
 After a load, OnGameLoadingComplete clears everything, sets `ServiceState = WarmingUp` and requests a "load" rebuild.
 - The warm-up starts after `WarmupFrames` and the heights-ready check, hub or no hub.

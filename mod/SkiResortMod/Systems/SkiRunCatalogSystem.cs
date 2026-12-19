@@ -812,8 +812,7 @@ namespace SkiResortMod.Systems
                 return WhyTrailsChanged;
             if (m_NamesGeneration != m_SigNames)
                 return "language";
-            // Paused, the closed backstop has nothing new to see (edits raise the signature above): no heartbeat rebuild every 10 s.
-            return now >= m_NextHeartbeat && m_CatalogSim.frameIndex != m_RebuildSimFrame ? WhyHeartbeat : null;
+            return now >= m_NextHeartbeat ? WhyHeartbeat : null;
         }
 
         /// <summary>The panel-closed triggers. An event on one of our bound run areas (m_RunChangeQuery carries SkiRunBinding, so vanilla
@@ -829,7 +828,9 @@ namespace SkiResortMod.Systems
                 m_ClosedChangePending = false;
                 return WhyRunChangedClosed;
             }
-            return now >= m_NextHeartbeat ? WhyHeartbeat : null;
+            // Paused, the closed backstop has nothing new to see (edits raise the triggers above): no heartbeat rebuild every 10 s.
+            // The open hub keeps its 2 s heartbeat (sign counts and finished ratings are not in its signature).
+            return now >= m_NextHeartbeat && m_CatalogSim.frameIndex != m_RebuildSimFrame ? WhyHeartbeat : null;
         }
 
 
