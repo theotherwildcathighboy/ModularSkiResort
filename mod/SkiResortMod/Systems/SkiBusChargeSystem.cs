@@ -16,6 +16,7 @@ using Game;
 using Game.City;
 using Game.Simulation;
 using Unity.Entities;
+using Unity.Jobs;
 
 namespace SkiResortMod.Systems
 {
@@ -36,9 +37,12 @@ namespace SkiResortMod.Systems
         /// <summary>The coach bill per month of <paramref name="sign"/>'s working depots at the last charge pass (0 = none). Main thread.</summary>
         internal float MonthlyRateOf(Entity sign) => m_RateBySign.TryGetValue(sign, out float rate) ? rate : 0f;
 
+        private ComponentLookup<Game.City.PlayerMoney> m_MoneyRW;   // r238: the debit job and the log balance
+
         protected override void OnCreate()
         {
             base.OnCreate();
+            m_MoneyRW = GetComponentLookup<Game.City.PlayerMoney>(isReadOnly: false);   // AccrualMeter.Debit
             m_SimulationSystem = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_CitySystem = World.GetOrCreateSystemManaged<CitySystem>();
             m_TimeSystem = World.GetOrCreateSystemManaged<TimeSystem>();
@@ -141,14 +145,17 @@ namespace SkiResortMod.Systems
             if (!m_Meter.Begin(total, IdleNoDepot))
                 return;
             int debit = m_Meter.Accrue(total, elapsedFrames, dpy);
-            if (!m_Meter.Debit(EntityManager, m_CitySystem.City, debit))
+            m_MoneyRW.Update(this);
+            bool debited = m_Meter.Debit(EntityManager, m_CitySystem.City, debit, m_MoneyRW, Dependency, out JobHandle debitJob);
+            Dependency = debitJob;   // r238: the debit is a job, no main-thread wait on the city's money
+            if (!debited)
                 return;
             if (!m_Meter.Billed(total, out int rateBucket, out bool force))
                 return;   // the trailing fold is flushed by OnUpdate
             string body = $"-{debit} this pass (carry {m_Meter.Carry:F2}) — rate {rateBucket}/month = {billed} depot(s) billed " +
                           $"({SkiBusRules.BillFixedPerMonth:F0} + {SkiBusRules.BillPerKmPerMonth:F0} per straight-line km to the area's " +
                           $"nearest hill lodge, per depot), {m_Depots.Count - billed} not working; " +
-                          $"balance {AccrualMeter.Balance(EntityManager, m_CitySystem.City)}";
+                          $"balance {AccrualMeter.Balance(m_MoneyRW, m_CitySystem.City)}";
             m_Meter.Offer(body, force, debit, rateBucket);
         }
     }

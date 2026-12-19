@@ -22,6 +22,7 @@ using Game.Simulation;
 using Game.Tools;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
@@ -200,7 +201,6 @@ namespace SkiResortMod.Systems
         private SkiGuestCounterSystem m_Counter;
         private SkiResortAttractivenessSystem m_Attractiveness; // the area's run state per snapshot
         private Game.UI.NameSystem m_NameSystem;
-        private EntityQuery m_SignQuery;
 
         private Dictionary<LiftKey, LiftCharge> m_Lifts = new Dictionary<LiftKey, LiftCharge>();
         private Dictionary<LiftKey, LiftCharge> m_LiftsNext = new Dictionary<LiftKey, LiftCharge>();
@@ -263,9 +263,12 @@ namespace SkiResortMod.Systems
         // The per-lift state lines (the charge lines fold in m_Meter).
         private readonly FoldedLog m_StateLog = new FoldedLog("Lifts [state] ", "lift change(s)", Tuning.LogWindowS);
 
+        private ComponentLookup<Game.City.PlayerMoney> m_MoneyRW;   // r238: the debit job and the log balance
+
         protected override void OnCreate()
         {
             base.OnCreate();
+            m_MoneyRW = GetComponentLookup<Game.City.PlayerMoney>(isReadOnly: false);   // AccrualMeter.Debit
             m_SimulationSystem = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_CitySystem = World.GetOrCreateSystemManaged<CitySystem>();
             m_TimeSystem = World.GetOrCreateSystemManaged<TimeSystem>();
@@ -275,17 +278,6 @@ namespace SkiResortMod.Systems
             // No cycle (the attractiveness system reads the lift census, never this system).
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_NameSystem = World.GetOrCreateSystemManaged<Game.UI.NameSystem>();
-            m_SignQuery = GetEntityQuery(new EntityQueryDesc
-            {
-                All = new[]
-                {
-                    ComponentType.ReadOnly<Building>(),
-                    ComponentType.ReadOnly<Game.Buildings.Park>(),
-                    ComponentType.ReadOnly<PrefabRef>(),
-                    ComponentType.ReadOnly<Game.Objects.Transform>(),
-                },
-                None = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Deleted>() },
-            });
             Mod.Log.Info($"{nameof(SkiLiftChargeSystem)} created");
         }
 
@@ -930,32 +922,25 @@ namespace SkiResortMod.Systems
             return new float2(float.NaN, float.NaN);
         }
 
-        /// <summary>Live signs (Destroyed included) into the index. Completes the query's writers first (chunk reads do not wait on
-        /// running jobs).</summary>
+        /// <summary>Live signs (Destroyed included) into the index, from the ownership system's sign cache (r238: O(signs); it was a walk over
+        /// every Park building of the city with a sync on the Building, Park, PrefabRef and Transform writers).</summary>
         private void BuildSignIndex()
         {
             m_Index.Clear();
-            if (!m_Ownership.PrefabSetsReady || m_SignQuery.IsEmptyIgnoreFilter)
+            if (!m_Ownership.PrefabSetsReady)
                 return;
-            m_SignQuery.CompleteDependency();
-            EntityTypeHandle entityHandle = GetEntityTypeHandle();
-            ComponentTypeHandle<PrefabRef> prefabHandle = GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
-            ComponentTypeHandle<Game.Objects.Transform> transformHandle = GetComponentTypeHandle<Game.Objects.Transform>(isReadOnly: true);
-            using (NativeArray<ArchetypeChunk> chunks = m_SignQuery.ToArchetypeChunkArray(Allocator.Temp))
+            m_Ownership.CopyGates(m_IndexGates, m_IndexGatePos);
+            for (int g = 0; g < m_IndexGates.Count; g++)
             {
-                for (int c = 0; c < chunks.Length; c++)
-                {
-                    NativeArray<Entity> entities = chunks[c].GetNativeArray(entityHandle);
-                    NativeArray<PrefabRef> prefabs = chunks[c].GetNativeArray(ref prefabHandle);
-                    NativeArray<Game.Objects.Transform> transforms = chunks[c].GetNativeArray(ref transformHandle);
-                    for (int i = 0; i < entities.Length; i++)
-                    {
-                        if (m_Ownership.IsGatePrefab(prefabs[i].m_Prefab))
-                            m_Index.Add(LiftCensusSystem.Ref(entities[i]), transforms[i].m_Position.xz);
-                    }
-                }
+                float2 xz = m_IndexGatePos[g];
+                if (!math.isnan(xz.x))
+                    m_Index.Add(LiftCensusSystem.Ref(m_IndexGates[g]), xz);
             }
         }
+
+        private readonly List<Entity> m_IndexGates = new List<Entity>(4);
+        private readonly List<float2> m_IndexGatePos = new List<float2>(4);
+
 
         private void Charge(uint elapsedFrames)
         {
@@ -981,7 +966,10 @@ namespace SkiResortMod.Systems
                     ledger.AddLiftCharge(LiftCensusSystem.Ref(sign), SkiMoneyRules.AccruedShare(rc.RatePerMonth, elapsedFrames, dpy));
             }
 
-            if (!m_Meter.Debit(EntityManager, m_CitySystem.City, debit))
+            m_MoneyRW.Update(this);
+            bool debited = m_Meter.Debit(EntityManager, m_CitySystem.City, debit, m_MoneyRW, Dependency, out JobHandle debitJob);
+            Dependency = debitJob;   // r238: the debit is a job, no main-thread wait on the city's money
+            if (!debited)
                 return;
             if (!m_Meter.Billed(total, out int rateBucket, out bool force))
                 return; // the trailing fold is flushed by OnUpdate
@@ -992,7 +980,7 @@ namespace SkiResortMod.Systems
                 : "";
             string body = $"-{debit} this pass (carry {m_Meter.Carry:F2}) — rate {rateBucket}/month = " +
                           (full.Length > 0 && reduced.Length > 0 ? full + " + " + reduced : full + reduced) +
-                          $"; by type: {ByType()}; by ski area: {ByArea()}; balance {AccrualMeter.Balance(EntityManager, m_CitySystem.City)}";
+                          $"; by type: {ByType()}; by ski area: {ByArea()}; balance {AccrualMeter.Balance(m_MoneyRW, m_CitySystem.City)}";
             m_Meter.Offer(body, force, debit, rateBucket);
         }
 

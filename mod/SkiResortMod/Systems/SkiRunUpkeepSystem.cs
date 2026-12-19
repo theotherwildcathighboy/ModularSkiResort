@@ -22,6 +22,7 @@ using Game;
 using Game.City;
 using Game.Simulation;
 using Unity.Entities;
+using Unity.Jobs;
 
 namespace SkiResortMod.Systems
 {
@@ -76,9 +77,12 @@ namespace SkiResortMod.Systems
         private int m_LastSplitAreas;
         private long m_LastSplitNotLinked;
 
+        private ComponentLookup<Game.City.PlayerMoney> m_MoneyRW;   // r238: the debit job and the log balance
+
         protected override void OnCreate()
         {
             base.OnCreate();
+            m_MoneyRW = GetComponentLookup<Game.City.PlayerMoney>(isReadOnly: false);   // AccrualMeter.Debit
             m_SimulationSystem = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_SnowInjectionSystem = World.GetOrCreateSystemManaged<SkiSnowInjectionSystem>();
             m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
@@ -193,7 +197,10 @@ namespace SkiResortMod.Systems
                 return;
 
             int debit = m_Meter.Accrue(monthlyRate, elapsedFrames, m_TimeSystem.daysPerYear);
-            if (!m_Meter.Debit(EntityManager, m_CitySystem.City, debit))
+            m_MoneyRW.Update(this);
+            bool debited = m_Meter.Debit(EntityManager, m_CitySystem.City, debit, m_MoneyRW, Dependency, out JobHandle debitJob);
+            Dependency = debitJob;   // r238: the debit is a job, no main-thread wait on the city's money
+            if (!debited)
                 return;
             if (debit > 0)
                 BookPerArea(debit, monthlyRate);
@@ -205,7 +212,7 @@ namespace SkiResortMod.Systems
                           $"{SkiRunUpkeepRates.SnowmakingStepPerHaMonth} + lights {runs.LitHa:F1} ha + {tracks.LitHa:F1} ha of cat track × " +
                           $"{SkiRunUpkeepRates.LightsStepPerHaMonth} + cat tracks: grooming {tracks.GroomedHa:F1} ha × " +
                           $"{SkiRunUpkeepRates.GroomedPerHaMonth}, snowmaking {tracks.SnowmakingHa:F1} ha × " +
-                          $"{SkiRunUpkeepRates.SnowmakingStepPerHaMonth}, balance {AccrualMeter.Balance(EntityManager, m_CitySystem.City)}" +
+                          $"{SkiRunUpkeepRates.SnowmakingStepPerHaMonth}, balance {AccrualMeter.Balance(m_MoneyRW, m_CitySystem.City)}" +
                           (debit > 0 ? $"; booked to {m_LastSplitAreas} ski area(s)" + (m_LastSplitNotLinked > 0 ? $" + Not linked {m_LastSplitNotLinked}" : "") : "");
             m_Meter.Offer(body, force, debit, rateBucket);
         }

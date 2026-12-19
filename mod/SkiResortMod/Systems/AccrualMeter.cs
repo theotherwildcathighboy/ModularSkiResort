@@ -8,7 +8,9 @@ using System;
 using Unity.Mathematics;
 #if !NETCOREAPP
 using Game.City;
+using Unity.Burst;
 using Unity.Entities;
+using Unity.Jobs;
 #endif
 
 namespace SkiResortMod.Systems
@@ -220,10 +222,29 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"{Tag} [idle]: {reason} — nothing billed; re-evaluated every {IntervalFrames} sim frames");
         }
 
-        /// <summary>Subtracts <paramref name="debit"/> from the City's PlayerMoney (PlayerMoney.Subtract clamps). False when the City has
-        /// none: the debit stays in the carry and the pass ends unbilled. Main thread.</summary>
-        public bool Debit(EntityManager em, Entity city, int debit)
+        [BurstCompile]
+        private struct DebitJob : IJob
         {
+            public Entity City;
+            public int Amount;
+            public ComponentLookup<PlayerMoney> Money;
+
+            public void Execute()
+            {
+                if (!Money.TryGetComponent(City, out PlayerMoney m))
+                    return;
+                m.Subtract(Amount);   // PlayerMoney.Subtract clamps
+                Money[City] = m;
+            }
+        }
+
+        /// <summary>Subtracts <paramref name="debit"/> from the City's PlayerMoney in a Burst job on <paramref name="dependency"/> (r238: on the
+        /// main thread GetComponentData / SetComponentData completed every vanilla job that reads or writes the city's money). The caller
+        /// assigns <paramref name="handle"/> to its Dependency and passes a lookup it updated this frame. False when the City has none: the debit
+        /// stays in the carry and the pass ends unbilled.</summary>
+        public bool Debit(EntityManager em, Entity city, int debit, ComponentLookup<PlayerMoney> money, JobHandle dependency, out JobHandle handle)
+        {
+            handle = dependency;
             if (debit <= 0)
                 return true;
             if (city == Entity.Null || !em.HasComponent<PlayerMoney>(city))
@@ -232,17 +253,16 @@ namespace SkiResortMod.Systems
                     Mod.Log.Warn($"{Tag} [charge]: City entity has no PlayerMoney — charges accrue but cannot be billed (warned once per load)");
                 return false;
             }
-            PlayerMoney money = em.GetComponentData<PlayerMoney>(city);
-            money.Subtract(debit);
-            em.SetComponentData(city, money);
+            handle = new DebitJob { City = city, Amount = debit, Money = money }.Schedule(dependency);
             Paid(debit);
             return true;
         }
 
-        /// <summary>The City's balance for a charge line ("n/a" without PlayerMoney).</summary>
-        public static string Balance(EntityManager em, Entity city)
+        /// <summary>The City's balance for a charge line ("n/a" without PlayerMoney), through the caller's lookup without a wait: a log value,
+        /// it may not include this pass's debit yet.</summary>
+        public static string Balance(ComponentLookup<PlayerMoney> money, Entity city)
         {
-            return city != Entity.Null && em.HasComponent<PlayerMoney>(city) ? em.GetComponentData<PlayerMoney>(city).money.ToString() : "n/a";
+            return city != Entity.Null && money.TryGetComponent(city, out PlayerMoney m) ? m.money.ToString() : "n/a";
         }
 
         /// <summary>A charge line Billed asked for: plain, folded, or the summary of a burst.</summary>
