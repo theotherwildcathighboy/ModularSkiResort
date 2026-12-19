@@ -188,12 +188,26 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>EffectsUpdated onto <paramref name="entities"/> through an EndFrameBarrier command buffer (r238). The direct
+        /// EntityManager.AddComponent was a structural change in a simulation frame: it completed every running job of the city (a 116 ms single
+        /// update on a 4-core huge city). The barrier plays it back at the end of this frame with its other structural changes.</summary>
+        private void StampLater(NativeArray<Entity> entities)
+        {
+            if (entities.Length == 0)
+                return;
+            m_EndFrameBarrier ??= World.GetOrCreateSystemManaged<EndFrameBarrier>();
+            EntityCommandBuffer ecb = m_EndFrameBarrier.CreateCommandBuffer();
+            for (int i = 0; i < entities.Length; i++)
+                ecb.AddComponent<EffectsUpdated>(entities[i]);
+        }
+
+        private EndFrameBarrier m_EndFrameBarrier;
+
         private int StampRunProps()
         {
             using (var toStamp = m_MemberQuery.ToEntityArray(Allocator.Temp))
             {
-                if (toStamp.Length > 0)
-                    EntityManager.AddComponent<EffectsUpdated>(toStamp);   // one structural change, not one per prop
+                StampLater(toStamp);
                 return toStamp.Length;
             }
         }
@@ -223,8 +237,7 @@ namespace SkiResortMod.Systems
                     if (floods.Length > before)
                         hosts++;
                 }
-                if (floods.Length > 0)
-                    EntityManager.AddComponent<EffectsUpdated>(floods.AsArray());   // one structural change
+                StampLater(floods.AsArray());
                 return floods.Length;
             }
             finally

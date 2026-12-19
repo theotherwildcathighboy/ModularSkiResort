@@ -36,6 +36,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>Counts the trees in every steep trail's start zone and sets its Anchor. Logs a line when an anchor moves by 0.05 or
         /// more.</summary>
+        private ComponentLookup<Game.Objects.Transform> m_TreeTransformRO;
+
         private void RefreshAnchors()
         {
             long t0 = Stopwatch.GetTimestamp();
@@ -43,7 +45,8 @@ namespace SkiResortMod.Systems
             if (m_ObjectSearch == null)
                 m_ObjectSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
             NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle deps);
-            deps.Complete();
+            deps.Complete();   // perf-sync-ok: the static search tree's writer (Modification phase), once a game day or on a trail edit
+            m_TreeTransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);   // r238: trees are static (no move job writes them)
             var results = new NativeList<Entity>(256, Allocator.Temp);
             int scanned = 0;
             try
@@ -70,7 +73,7 @@ namespace SkiResortMod.Systems
                         {
                             Entity e = results[r];
                             if (!EntityManager.HasComponent<Game.Objects.Tree>(e) || EntityManager.HasComponent<Deleted>(e) ||
-                                !EntityManager.TryGetComponent(e, out Game.Objects.Transform t))
+                                !m_TreeTransformRO.TryGetComponent(e, out Game.Objects.Transform t))
                                 continue;
                             if (HazardWorldRules.InStartZone(m.Release, m.ZoneEnd, hw, t.m_Position.xz))
                                 trees++;

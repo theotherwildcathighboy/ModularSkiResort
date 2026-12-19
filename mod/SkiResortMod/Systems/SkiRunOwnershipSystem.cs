@@ -211,6 +211,7 @@ namespace SkiResortMod.Systems
                 },
             });
             m_PrefabScanQuery = GetEntityQuery(ComponentType.ReadOnly<PrefabData>());
+            m_GateTransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);
 
             Mod.Log.Info($"{nameof(SkiRunOwnershipSystem)} created");
         }
@@ -493,6 +494,19 @@ namespace SkiResortMod.Systems
             into.AddRange(m_GatePos);
         }
 
+        /// <summary>Every live sign of the cache (Destroyed included, as the cache holds them) with its plan position, appended to the two lists
+        /// (cleared first). O(signs) after the first walk of a load (EnsureGates). Main thread. SkiLiftChargeSystem's sign index (r238).</summary>
+        internal void CopyGates(System.Collections.Generic.List<Entity> gates, System.Collections.Generic.List<float2> positions)
+        {
+            gates.Clear();
+            positions.Clear();
+            if (m_GatePrefabs.Count == 0)
+                return;
+            EnsureGates();
+            gates.AddRange(m_Gates);
+            positions.AddRange(m_GatePos);
+        }
+
         /// <summary>SkiRunBindTriggerSystem (ModificationEnd, every frame, Game mode) owns the sign watch: true while it runs this load,
         /// false when an exception disabled it. While false, every gate read walks the city (always correct, city-scale).</summary>
         internal void SetGateWatch(bool live)
@@ -529,6 +543,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>m_Gates / m_GatePos current. Trusted cache: drop dead signs (no sync) and re-read positions when stale. Otherwise the
         /// city-wide walk (load, a placed sign, or no live watch).</summary>
+        private ComponentLookup<Game.Objects.Transform> m_GateTransformRO;   // ReadGatePositions (r238)
+
         private void EnsureGates()
         {
             if (!PerfScaleRules.MustWalkGates(m_GateCacheValid, m_GateWatchLive))
@@ -576,11 +592,13 @@ namespace SkiResortMod.Systems
         private void ReadGatePositions()
         {
             m_GatePos.Clear();
-            var em = EntityManager;
+            // r238: through a read-only lookup. EntityManager would complete every Transform writer (the vehicle and citizen move jobs); a
+            // sign is moved only by tools on the main thread (the r237 ReadTransform idiom, EngineNotes/SkiResortAttractivenessSystem.md).
+            m_GateTransformRO.Update(this);
             for (int g = 0; g < m_Gates.Count; g++)
             {
                 Entity e = m_Gates[g];
-                m_GatePos.Add(em.TryGetComponent(e, out Game.Objects.Transform t) ? t.m_Position.xz : new float2(float.NaN, float.NaN));
+                m_GatePos.Add(m_GateTransformRO.TryGetComponent(e, out Game.Objects.Transform t) ? t.m_Position.xz : new float2(float.NaN, float.NaN));
             }
             m_GatePosStale = false;
         }

@@ -100,9 +100,12 @@ namespace SkiResortMod.Systems
 
         public override int GetUpdateInterval(SystemUpdatePhase phase) => 512;
 
+        private ComponentLookup<Game.Objects.Transform> m_StationTransformRO;   // r238: the base rise (no wait on the move jobs)
+
         protected override void OnCreate()
         {
             base.OnCreate();
+            m_StationTransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);
             m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
@@ -763,6 +766,7 @@ namespace SkiResortMod.Systems
             m_StationSign.Clear();
             m_BaseRise.Clear();
             m_Attractiveness.CopyLiftViews(m_Views);
+            m_StationTransformRO.Update(this);
             foreach (SkiResortAttractivenessSystem.LiftScoreView v in m_Views)
             {
                 if (v.Sign == Entity.Null)
@@ -771,11 +775,12 @@ namespace SkiResortMod.Systems
                     m_StationSign[v.Base] = v.Sign;
                 if (v.Top != Entity.Null)
                     m_StationSign[v.Top] = v.Sign;
-                if (v.Base != Entity.Null && v.Top != Entity.Null && EntityManager.HasComponent<Game.Objects.Transform>(v.Base)
-                    && EntityManager.HasComponent<Game.Objects.Transform>(v.Top))
+                // r238: the stations' Transforms through a read-only lookup (EntityManager completed every vehicle and citizen move job; our
+                // stations move only by tools on the main thread: the r237 ReadTransform idiom).
+                if (v.Base != Entity.Null && v.Top != Entity.Null && m_StationTransformRO.TryGetComponent(v.Base, out Game.Objects.Transform baseT)
+                    && m_StationTransformRO.TryGetComponent(v.Top, out Game.Objects.Transform topT))
                 {
-                    float rise = EntityManager.GetComponentData<Game.Objects.Transform>(v.Top).m_Position.y
-                               - EntityManager.GetComponentData<Game.Objects.Transform>(v.Base).m_Position.y;
+                    float rise = topT.m_Position.y - baseT.m_Position.y;
                     if (rise > 0f && (!m_BaseRise.TryGetValue(v.Base, out float had) || rise > had))
                         m_BaseRise[v.Base] = rise;
                 }
