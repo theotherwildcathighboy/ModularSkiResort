@@ -497,9 +497,13 @@ namespace SkiResortMod.Systems
             return false;
         }
 
+        private Game.Simulation.SimulationSystem m_CatalogSim;
+        private uint m_RebuildSimFrame;
+
         protected override void OnCreate()
         {
             base.OnCreate();
+            m_CatalogSim = World.GetOrCreateSystemManaged<Game.Simulation.SimulationSystem>();
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_TrailSystem = World.GetOrCreateSystemManaged<TrailSystem>();
             m_RunProps = World.GetOrCreateSystemManaged<SkiRunPropSystem>();
@@ -781,6 +785,7 @@ namespace SkiResortMod.Systems
                 {
                     Rebuild(why, now, countSigns: demand);
                     m_LastRebuildTime = now;
+                    m_RebuildSimFrame = m_CatalogSim.frameIndex;
                     m_NextHeartbeat = now + (demand ? Tuning.HeartbeatS : Tuning.ClosedHeartbeatS);
                 }
                 RateStep(now, demand);       // both modes: at most one rating per frame
@@ -807,7 +812,8 @@ namespace SkiResortMod.Systems
                 return WhyTrailsChanged;
             if (m_NamesGeneration != m_SigNames)
                 return "language";
-            return now >= m_NextHeartbeat ? WhyHeartbeat : null;
+            // r238: paused, the closed backstop has nothing new to see (edits raise the signature above): no heartbeat rebuild every 10 s.
+            return now >= m_NextHeartbeat && m_CatalogSim.frameIndex != m_RebuildSimFrame ? WhyHeartbeat : null;
         }
 
         /// <summary>The panel-closed triggers. An event on one of our bound run areas (m_RunChangeQuery carries SkiRunBinding, so vanilla

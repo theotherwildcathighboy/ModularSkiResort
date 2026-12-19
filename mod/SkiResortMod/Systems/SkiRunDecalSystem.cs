@@ -313,6 +313,7 @@ namespace SkiResortMod.Systems
                 m_PendingCount = resolved;
                 m_FramesUntilGiveUp = Tuning.BatchFindDeadlineFrames;
                 m_FramesUntilReassert = Tuning.ReassertCheckFrames;
+                m_ReassertMissStreak = 0;
                 m_FramesUntilSeasonCheck = Tuning.SeasonCheckFrames;
                 m_WinterLook = EvaluateWinterLook();
                 Mod.Log.Info($"Decal [season]: initial dress {(m_WinterLook ? "WINTER (wear/corduroy)" : "SUMMER (green mowed-grass)")}" +
@@ -636,6 +637,7 @@ namespace SkiResortMod.Systems
         private void Reassert()
         {
             Material[] scan = null;
+            bool missing = false;
             foreach (Target target in m_Targets)
             {
                 if (!target.Applied)
@@ -656,6 +658,7 @@ namespace SkiResortMod.Systems
                     }
                     if (found == null)
                     {
+                        missing = true;
                         if (!target.RebuildWarned)
                         {
                             target.RebuildWarned = true;
@@ -688,7 +691,14 @@ namespace SkiResortMod.Systems
                     m_ReassertQuiet = false;
                 }
             }
+            // r238: a destroyed batch that is not rebuilt (its last run of that kind deleted) made every check scan every loaded material
+            // (FindObjectsOfTypeAll plus one name string each: megabytes of garbage a minute in a big playset). While one stays missing, the
+            // check interval doubles, up to 64 x (about a minute at 60 fps); a find or no missing target resets it.
+            m_ReassertMissStreak = missing ? Math.Min(m_ReassertMissStreak + 1, 6) : 0;
+            m_FramesUntilReassert = Tuning.ReassertCheckFrames << m_ReassertMissStreak;
         }
+
+        private int m_ReassertMissStreak;
 
         /// <summary>A human-readable description of the first applied value the live material no longer carries, or null when
         /// everything still stands</summary>

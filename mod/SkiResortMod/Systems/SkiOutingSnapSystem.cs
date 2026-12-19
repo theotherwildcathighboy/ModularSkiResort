@@ -85,9 +85,13 @@ namespace SkiResortMod.Systems
         /// <summary>++ at every harvest (the probe rows are new).</summary>
         internal long Serial => m_Snaps;
 
+        private Game.Simulation.SimulationSystem m_SnapSim;
+        private uint m_SnapSimFrame;
+
         protected override void OnCreate()
         {
             base.OnCreate();
+            m_SnapSim = World.GetOrCreateSystemManaged<Game.Simulation.SimulationSystem>();
             m_Meetings = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<CoordinatedMeeting>(), ComponentType.ReadOnly<CoordinatedMeetingAttendee>() },
@@ -172,7 +176,8 @@ namespace SkiResortMod.Systems
                     Mod.Log.Info($"Riders [outings]: first meeting snapshot of this load ({m_FrontByCitizen.Count()} attendees, {m_FrontHeading.Length} on " +
                                  "their way), read in a job on the system's dependency");
             }
-            if (m_Frame % SnapEvery != 0)
+            // r238: paused, the city's meetings do not change: no snapshot job over every meeting chunk (PerfScaleRules.SimAdvanced).
+            if (!PerfScaleRules.SimAdvanced(m_SnapSim.frameIndex, ref m_SnapSimFrame) || m_Frame % SnapEvery != 0)
                 return;
             FillProbe();
             NativeList<ArchetypeChunk> chunks = m_Meetings.ToArchetypeChunkListAsync(Allocator.TempJob, out JobHandle chunksHandle);
