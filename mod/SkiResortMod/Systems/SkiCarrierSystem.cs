@@ -610,6 +610,8 @@ namespace SkiResortMod.Systems
             m_Lifts.Clear();
             m_Retire.Clear();
             m_CarrierPrefab = Entity.Null;
+            m_CarrierArchetype = default;
+            m_CarrierArchetypeTried = false;
             m_Skis = m_Board = m_PolesPrefab = default;
             m_StanceDone = m_GearResolved = m_AnyOwed = m_RepackOwed = false;
             m_SyncedRebuilds = -1;
@@ -1587,24 +1589,70 @@ namespace SkiResortMod.Systems
         private Entity CreateCarrier(Entity run, Transform pose, int skill)
         {
             EntityManager em = EntityManager;
+            EntityArchetype live = CarrierArchetype(em);
             Entity carrier;
             using (var one = new NativeArray<Entity>(1, Allocator.Temp))
             {
-                em.CreateEntity(em.GetComponentData<ObjectData>(m_CarrierPrefab).m_Archetype, one);
+                em.CreateEntity(live.Valid ? live : em.GetComponentData<ObjectData>(m_CarrierPrefab).m_Archetype, one);
                 carrier = one[0];
             }
-            em.RemoveComponent<Static>(carrier);   // SAVED-OK: a carrier holds its rider, vanilla saves both (NEVERSAVED)
-            if (em.HasComponent<Owner>(carrier))
-                em.RemoveComponent<Owner>(carrier);   // ownerless: no Owner component at all
-            em.AddComponent<Stopped>(carrier);
-            em.AddComponent<Unspawned>(carrier);
-            em.AddComponent<AmusementRideCart>(carrier);
             // SPARE-OK: a new carrier, a new marker
-            em.AddComponentData(carrier, new SkiCustodyVehicle(SkiCustodyRules.KindSkiCarrier, run).WithAux(math.clamp(skill, 0, SkiAbilityRules.SkillMax) + 1));
+            var marker = new SkiCustodyVehicle(SkiCustodyRules.KindSkiCarrier, run).WithAux(math.clamp(skill, 0, SkiAbilityRules.SkillMax) + 1);
+            if (live.Valid)
+                em.SetComponentData(carrier, marker);   // one structural change (r244 B): the archetype has every change below
+            else
+            {
+                em.RemoveComponent<Static>(carrier);   // SAVED-OK: a carrier holds its rider, vanilla saves both (NEVERSAVED)
+                if (em.HasComponent<Owner>(carrier))
+                    em.RemoveComponent<Owner>(carrier);   // ownerless: no Owner component at all
+                em.AddComponent<Stopped>(carrier);
+                em.AddComponent<Unspawned>(carrier);
+                em.AddComponent<AmusementRideCart>(carrier);
+                em.AddComponentData(carrier, marker);
+            }
             EntityManager.Set(carrier, new PrefabRef(m_CarrierPrefab));
             EntityManager.Set(carrier, pose);
             EntityManager.Set(carrier, new InterpolatedTransform(pose));
             return carrier;
+        }
+
+        private EntityArchetype m_CarrierArchetype;   // CarrierArchetype (default: CreateCarrier takes seven structural changes)
+        private bool m_CarrierArchetypeTried;          // made once per load (CreateArchetype waits for the jobs in flight like a change)
+
+        /// <summary>The carrier archetype (r244 B): the prefab's minus Static and Owner, plus Stopped, Unspawned, AmusementRideCart and
+        /// SkiCustodyVehicle, so CreateCarrier makes a carrier in one structural change instead of seven (every one of them waited for the
+        /// jobs scheduled since the last). Made at the first carrier of a load; default on any failure (the old path then runs).</summary>
+        private EntityArchetype CarrierArchetype(EntityManager em)
+        {
+            if (m_CarrierArchetypeTried)
+                return m_CarrierArchetype;
+            m_CarrierArchetypeTried = true;
+            m_CarrierArchetype = default;
+            try
+            {
+                EntityArchetype prefab = em.GetComponentData<ObjectData>(m_CarrierPrefab).m_Archetype;
+                MethodInfo create = NativeArchetypeOverload();
+                if (!prefab.Valid || create == null)
+                    return default;
+                using (NativeArray<ComponentType> types = prefab.GetComponentTypes(Allocator.Temp))
+                {
+                    var list = new List<ComponentType>(types.Length + 4);
+                    TypeIndex owner = ComponentType.ReadWrite<Owner>().TypeIndex;
+                    foreach (ComponentType t in types)
+                        if (t.TypeIndex != owner)
+                            list.Add(t);   // ownerless: no Owner component at all
+                    List<ComponentType> swapped = SkiCarrierRules.SwapTypes(list, t => t.TypeIndex, ComponentType.ReadWrite<Static>(), // SAVED-OK: a carrier holds its rider, vanilla saves both (NEVERSAVED)
+                        new[] { ComponentType.ReadWrite<Stopped>(), ComponentType.ReadWrite<Unspawned>(), ComponentType.ReadWrite<AmusementRideCart>(),
+                            ComponentType.ReadWrite<SkiCustodyVehicle>() });
+                    using (var native = new NativeArray<ComponentType>(swapped.ToArray(), Allocator.Temp))
+                        m_CarrierArchetype = (EntityArchetype)create.Invoke(em, new object[] { native });
+                }
+            }
+            catch (Exception)
+            {
+                m_CarrierArchetype = default;
+            }
+            return m_CarrierArchetype;
         }
 
         /// <summary>The gear seam: the skis (a skier) or the board (a boarder) when that prefab is loaded, else Null.</summary>

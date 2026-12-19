@@ -58,6 +58,7 @@ namespace SkiResortMod.Systems
         {
             public Entity Prefab;
             public EntityArchetype Archetype;
+            public EntityArchetype Live;   // PrefabLookup.LivePropArchetype (default: Spawn takes five structural changes)
         }
 
         /// <summary>What stands for one park trail.</summary>
@@ -579,27 +580,9 @@ namespace SkiResortMod.Systems
 
         // ---------------------------------------------------------------------------------------------------------------- props
 
-        /// <summary>One never-saved prop (TrailSignSystem.Spawn's idiom).</summary>
-        private Entity Spawn(PrefabInfo info, float3 pos, quaternion rot, ushort seed)
-        {
-            Entity prop;
-            using (var one = new NativeArray<Entity>(1, Allocator.Temp))
-            {
-                EntityManager.CreateEntity(info.Archetype, one);
-                prop = one[0];
-            }
-            var transform = new Transform(pos, rot);
-            EntityManager.RemoveComponent<Static>(prop);
-            EntityManager.AddComponent<Stopped>(prop);
-            EntityManager.AddComponent<InterpolatedTransform>(prop);
-            EntityManager.AddComponent<LivePath>(prop);
-            EntityManager.SetComponentData(prop, new PrefabRef(info.Prefab));
-            EntityManager.SetComponentData(prop, transform);
-            EntityManager.SetComponentData(prop, new InterpolatedTransform(transform));
-            if (EntityManager.HasComponent<PseudoRandomSeed>(prop))
-                EntityManager.SetComponentData(prop, new PseudoRandomSeed(seed));
-            return prop;
-        }
+        /// <summary>One never-saved prop (TrailSignSystem.Spawn's idiom): one structural change with the live archetype (r244 B).</summary>
+        private Entity Spawn(PrefabInfo info, float3 pos, quaternion rot, ushort seed) =>
+            PrefabLookup.SpawnLiveProp(EntityManager, info.Prefab, info.Live, info.Archetype, new Transform(pos, rot), seed);
 
         private static ushort Seed(float3 pos, int salt)
         {
@@ -620,7 +603,10 @@ namespace SkiResortMod.Systems
             {
                 Entity e = found[n];
                 if (e != Entity.Null && EntityManager.HasComponent<ObjectData>(e) && EntityManager.GetComponentData<ObjectData>(e).m_Archetype.Valid)
-                    m_PrefabByName[names[n]] = new PrefabInfo { Prefab = e, Archetype = EntityManager.GetComponentData<ObjectData>(e).m_Archetype };
+                {
+                    EntityArchetype a = EntityManager.GetComponentData<ObjectData>(e).m_Archetype;
+                    m_PrefabByName[names[n]] = new PrefabInfo { Prefab = e, Archetype = a, Live = PrefabLookup.LivePropArchetype(EntityManager, a) };
+                }
                 else
                     missing.Add(names[n]);
             }

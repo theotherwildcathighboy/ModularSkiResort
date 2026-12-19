@@ -54,6 +54,7 @@ namespace SkiResortMod.Systems
         {
             public Entity R, L;
             public EntityArchetype ArchR, ArchL;
+            public EntityArchetype LiveR, LiveL;   // PrefabLookup.LivePropArchetype (default: Spawn takes five structural changes)
         }
 
         private sealed class Strip
@@ -80,6 +81,8 @@ namespace SkiResortMod.Systems
         private readonly HashSet<Entity> m_ShedPrefabs = new HashSet<Entity>();
         private readonly Dictionary<Entity, ShedClass> m_ClassOf = new Dictionary<Entity, ShedClass>();
         private readonly Dictionary<Entity, PortalPrefabs> m_PortalOf = new Dictionary<Entity, PortalPrefabs>();
+        // live portal archetype per prefab archetype (PrefabLookup.LivePropArchetype; archetypes live as long as the world, so kept across loads)
+        private readonly Dictionary<EntityArchetype, EntityArchetype> m_LiveByArchetype = new Dictionary<EntityArchetype, EntityArchetype>();
         private readonly List<ShedEdgeInfo> m_Edges = new List<ShedEdgeInfo>();
         private readonly List<Entity> m_Portals = new List<Entity>();
         private readonly Dictionary<Entity, Strip> m_Strips = new Dictionary<Entity, Strip>();
@@ -328,11 +331,19 @@ namespace SkiResortMod.Systems
                 }
                 if (r == Entity.Null) r = l;
                 if (l == Entity.Null) l = r;   // a missing mirror stands its twin (the wall then shows on the wrong side: logged)
+                EntityArchetype archR = EntityManager.GetComponentData<ObjectData>(r).m_Archetype;
+                EntityArchetype archL = EntityManager.GetComponentData<ObjectData>(l).m_Archetype;
+                if (!m_LiveByArchetype.TryGetValue(archR, out EntityArchetype liveR))
+                    m_LiveByArchetype[archR] = liveR = PrefabLookup.LivePropArchetype(EntityManager, archR);
+                if (!m_LiveByArchetype.TryGetValue(archL, out EntityArchetype liveL))
+                    m_LiveByArchetype[archL] = liveL = PrefabLookup.LivePropArchetype(EntityManager, archL);
                 m_PortalOf[kv.Key] = new PortalPrefabs
                 {
                     R = r, L = l,
-                    ArchR = EntityManager.GetComponentData<ObjectData>(r).m_Archetype,
-                    ArchL = EntityManager.GetComponentData<ObjectData>(l).m_Archetype,
+                    ArchR = archR,
+                    ArchL = archL,
+                    LiveR = liveR,
+                    LiveL = liveL,
                 };
                 sb.Append(c.Net).Append(byName.ContainsKey(c.PortalR ?? "") && byName.ContainsKey(c.PortalL ?? "") ? ": R + L; " : ": one portal for both ends; ");
             }
@@ -376,7 +387,8 @@ namespace SkiResortMod.Systems
                     outward.y = 0f;
                     quaternion rot = quaternion.LookRotationSafe(math.normalizesafe(outward, new float3(0f, 0f, 1f)), math.up());
                     bool right = SnowShedRules.PortalWallRight(atEnd, inverted);
-                    m_Portals.Add(Spawn(right ? pp.R : pp.L, right ? pp.ArchR : pp.ArchL, pos, rot, (ushort)(1 + ((node.Index * 7) & 0x7FFF))));
+                    m_Portals.Add(Spawn(right ? pp.R : pp.L, right ? pp.LiveR : pp.LiveL, right ? pp.ArchR : pp.ArchL, pos, rot,
+                        (ushort)(1 + ((node.Index * 7) & 0x7FFF))));
                 }
             }
             Ends = ends;
@@ -392,26 +404,9 @@ namespace SkiResortMod.Systems
             EntityManager.TryGetComponent(comp.m_Edge, out NetCompositionData data) &&
             (data.m_Flags.m_General & CompositionFlags.General.Invert) != 0;
 
-        private Entity Spawn(Entity prefab, EntityArchetype archetype, float3 pos, quaternion rot, ushort seed)
-        {
-            Entity prop;
-            using (var one = new NativeArray<Entity>(1, Allocator.Temp))
-            {
-                EntityManager.CreateEntity(archetype, one);
-                prop = one[0];
-            }
-            var transform = new Transform(pos, rot);
-            EntityManager.RemoveComponent<Static>(prop);
-            EntityManager.AddComponent<Stopped>(prop);
-            EntityManager.AddComponent<InterpolatedTransform>(prop);
-            EntityManager.AddComponent<LivePath>(prop);
-            EntityManager.SetComponentData(prop, new PrefabRef(prefab));
-            EntityManager.SetComponentData(prop, transform);
-            EntityManager.SetComponentData(prop, new InterpolatedTransform(transform));
-            if (EntityManager.HasComponent<PseudoRandomSeed>(prop))
-                EntityManager.SetComponentData(prop, new PseudoRandomSeed(seed));
-            return prop;
-        }
+        /// <summary>One never-saved portal prop: one structural change with the live archetype (r244 B, PrefabLookup.SpawnLiveProp).</summary>
+        private Entity Spawn(Entity prefab, EntityArchetype live, EntityArchetype archetype, float3 pos, quaternion rot, ushort seed) =>
+            PrefabLookup.SpawnLiveProp(EntityManager, prefab, live, archetype, new Transform(pos, rot), seed);
 
         private void DeletePortals()
         {

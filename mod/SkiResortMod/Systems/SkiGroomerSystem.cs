@@ -142,6 +142,7 @@ namespace SkiResortMod.Systems
         private bool m_PrefabResolved;
         private Entity m_Prefab;
         private EntityArchetype m_Archetype;
+        private EntityArchetype m_LiveArchetype;   // PrefabLookup.LivePropArchetype of m_Archetype (default: five structural changes)
         private Bounds3 m_LocalBounds;
         private float m_ForwardYawRad;
         private long m_SyncedRebuilds;
@@ -408,6 +409,7 @@ namespace SkiResortMod.Systems
             ObjectData data = EntityManager.GetComponentData<ObjectData>(prefab);
             ObjectGeometryData geometry = EntityManager.GetComponentData<ObjectGeometryData>(prefab);
             m_Archetype = data.m_Archetype;
+            m_LiveArchetype = PrefabLookup.LivePropArchetype(EntityManager, m_Archetype);
             m_LocalBounds = ObjectUtils.GetBounds(geometry);
             m_ForwardYawRad = math.radians(standIn ? GroomerRules.StandInForwardYawDeg : GroomerRules.LocalForwardYawDeg);
             m_Prefab = prefab;
@@ -758,28 +760,16 @@ namespace SkiResortMod.Systems
             if (!TryPose(track, timeS, 0.0, ref heights, out float3 position, out quaternion rotation))
                 return false;
             var transform = new Transform(position, rotation);
-            using (var one = new NativeArray<Entity>(1, Allocator.Temp))
-            {
-                // The archetype is the prefab's, with these changes:
-                // - Created and Updated come with it and give the first culling pass.
-                // - Minus Static.
-                // - Plus Stopped (the culling query takes Moving or Stopped, PreCullingSystem.cs:2859-2896).
-                // - Plus InterpolatedTransform (the per-frame copy to the render, ObjectInterpolateSystem.cs:248-263).
-                // - Plus LivePath (the saver's skip, SerializerSystem.cs:171-209).
-                // Spawns are rare, so four structural calls cost nothing that matters.
-                EntityManager.CreateEntity(m_Archetype, one);
-                Entity prop = one[0];
-                EntityManager.RemoveComponent<Static>(prop);
-                EntityManager.AddComponent<Stopped>(prop);
-                EntityManager.AddComponent<InterpolatedTransform>(prop);
-                EntityManager.AddComponent<LivePath>(prop);
-                EntityManager.SetComponentData(prop, new PrefabRef(m_Prefab));
-                EntityManager.SetComponentData(prop, transform);
-                EntityManager.SetComponentData(prop, new InterpolatedTransform(transform));
-                if (EntityManager.HasComponent<PseudoRandomSeed>(prop))
-                    EntityManager.SetComponentData(prop, new PseudoRandomSeed((ushort)math.max(1u, math.hash(new int2(track.Run.Index, track.Run.Version)) & 0xFFFFu)));
-                track.Prop = prop;
-            }
+            // The archetype is the prefab's, with these changes:
+            // - Created and Updated come with it and give the first culling pass.
+            // - Minus Static.
+            // - Plus Stopped (the culling query takes Moving or Stopped, PreCullingSystem.cs:2859-2896).
+            // - Plus InterpolatedTransform (the per-frame copy to the render, ObjectInterpolateSystem.cs:248-263).
+            // - Plus LivePath (the saver's skip, SerializerSystem.cs:171-209).
+            // One structural change with the live archetype made at the prefab's resolution (r244 B: the load's groomers came out in five
+            // each, every one a wait for the jobs in flight after a Modification4B job schedule).
+            track.Prop = PrefabLookup.SpawnLiveProp(EntityManager, m_Prefab, m_LiveArchetype, m_Archetype, transform,
+                (ushort)math.max(1u, math.hash(new int2(track.Run.Index, track.Run.Version)) & 0xFFFFu));
             track.LastWriteS = timeS;
             track.LastPosition = position;
             track.SinceWrite = 0;

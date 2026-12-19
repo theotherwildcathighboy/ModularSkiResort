@@ -5,12 +5,16 @@
 // The scan takes ONE snapshot of that query per call and walks it once for every missed name (first match in query order wins),
 // as SkiRunLayerRules.Resolve did. Callers keep their own cache / retry rule (some cache forever, some retry while nothing resolved).
 // FindGear: the gear prefabs the ski carrier and the rider gear systems both create live entities of.
+// LivePropArchetype / SpawnLiveProp (r244 B): the never-saved props of the groomers, the snow shed portals and the park features in one
+// structural change each (it was five: create, minus Static, plus Stopped, InterpolatedTransform, LivePath).
 
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Game.Common;   // PseudoRandomSeed
 using Game.Objects;
 using Game.Prefabs;
+using Game.Rendering;   // InterpolatedTransform
 using Game.Routes;   // LivePath
 using Unity.Collections;
 using Unity.Entities;
@@ -41,17 +45,59 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The prefab archetype minus Static, plus Stopped and LivePath (SkiCarrierRules.SwapTypes); default on any failure.</summary>
-        private static EntityArchetype LiveGearArchetype(EntityManager em, EntityArchetype prefab)
+        private static EntityArchetype LiveGearArchetype(EntityManager em, EntityArchetype prefab) =>
+            SwappedArchetype(em, prefab, new[] { ComponentType.ReadWrite<Stopped>() });
+
+        /// <summary>The never-saved prop archetype of a prefab archetype (the TrailSignSystem.SignArchetypeOf idiom): minus Static, plus
+        /// Stopped (the culling query takes Moving or Stopped), InterpolatedTransform (the render copy) and LivePath (the saver's skip).
+        /// Default on any failure: SpawnLiveProp then takes the five-call path. CreateArchetype waits for the jobs in flight like a
+        /// structural change (EntityManager.CreateArchetype: PrepareForAdditiveStructuralChanges), so make it once per prefab per load.</summary>
+        public static EntityArchetype LivePropArchetype(EntityManager em, EntityArchetype prefab) =>
+            SwappedArchetype(em, prefab, new[] { ComponentType.ReadWrite<Stopped>(), ComponentType.ReadWrite<InterpolatedTransform>() });
+
+        /// <summary>One never-saved prop of <paramref name="prefab"/>: ONE structural change with a valid <paramref name="live"/> archetype
+        /// (LivePropArchetype), else the prefab archetype and four more. Created and Updated come with the archetype (the first culling pass).
+        /// The PseudoRandomSeed is written when the archetype has one.</summary>
+        public static Entity SpawnLiveProp(EntityManager em, Entity prefab, EntityArchetype live, EntityArchetype prefabArchetype,
+            Transform transform, ushort seed)
+        {
+            Entity prop;
+            using (var one = new NativeArray<Entity>(1, Allocator.Temp))
+            {
+                em.CreateEntity(live.Valid ? live : prefabArchetype, one);
+                prop = one[0];
+            }
+            if (!live.Valid)
+            {
+                em.RemoveComponent<Static>(prop);
+                em.AddComponent<Stopped>(prop);
+                em.AddComponent<InterpolatedTransform>(prop);
+                em.AddComponent<LivePath>(prop);
+            }
+            em.SetComponentData(prop, new PrefabRef(prefab));
+            em.SetComponentData(prop, transform);
+            em.SetComponentData(prop, new InterpolatedTransform(transform));
+            if (em.HasComponent<PseudoRandomSeed>(prop))
+                em.SetComponentData(prop, new PseudoRandomSeed(seed));
+            return prop;
+        }
+
+        /// <summary>The prefab archetype minus Static, plus <paramref name="add"/> and LivePath (SkiCarrierRules.SwapTypes; every live
+        /// object made here is never saved, gate NEVERSAVED); default on any failure.</summary>
+        private static EntityArchetype SwappedArchetype(EntityManager em, EntityArchetype prefab, ComponentType[] add)
         {
             try
             {
+                if (!prefab.Valid)
+                    return default;
                 using (NativeArray<ComponentType> types = prefab.GetComponentTypes(Allocator.Temp))
                 {
-                    var list = new List<ComponentType>(types.Length + 2);
+                    var list = new List<ComponentType>(types.Length + add.Length);
                     foreach (ComponentType t in types)
                         list.Add(t);
+                    var added = new List<ComponentType>(add);
                     List<ComponentType> swapped = SkiCarrierRules.SwapTypes(list, t => t.TypeIndex, ComponentType.ReadWrite<Static>(),
-                        new[] { ComponentType.ReadWrite<Stopped>(), ComponentType.ReadWrite<LivePath>() });
+                        Plus(added, ComponentType.ReadWrite<LivePath>()));
                     MethodInfo create = SkiCarrierSystem.NativeArchetypeOverload();
                     if (create == null)
                         return default;
@@ -63,6 +109,12 @@ namespace SkiResortMod.Systems
             {
                 return default;
             }
+        }
+
+        private static ComponentType[] Plus(List<ComponentType> types, ComponentType more)
+        {
+            types.Add(more);
+            return types.ToArray();
         }
 
         /// <summary>Each name to its prefab entity (Entity.Null when missing). The scan matches by name alone.</summary>
