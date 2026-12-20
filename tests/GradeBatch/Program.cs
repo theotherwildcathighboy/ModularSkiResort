@@ -60,7 +60,7 @@ namespace GradeBatch
             RasterCap();
             SwitchbackLegs();
             Encoding();
-            EditAndInput();
+            PointEdit();
             Cost();
             WidthCost();
             Ribbon();
@@ -447,113 +447,31 @@ namespace GradeBatch
         }
 
 
-        private static void EditAndInput()
+        /// <summary>GR-15e: the point editor (GradeEdit, the Resort Planner's region corners). The cat track tool's point input (GR-15) and
+        /// Delete mode (GR-15d) went with the tool (r247: the trail tool's Cat track mode).</summary>
+        private static void PointEdit()
         {
             var e = new GradeEdit();
-            Check(GradeInput.StepOf(e.Count, false) == GradeStep.Empty, "GR-15 empty", "no point");
+            Check(e.Count == 0, "GR-15e empty", "no point");
             e.Add(new float2(0, 0));
             e.Add(new float2(100, 0));
-            Check(GradeInput.StepOf(e.Count, false) == GradeStep.Path && e.UndoDepth == 2, "GR-15 add", $"{e.Count} / {e.UndoDepth}");
+            Check(e.Count == 2 && e.UndoDepth == 2, "GR-15e add", $"{e.Count} / {e.UndoDepth}");
             int ins = e.InsertIndex(new float2(50, 4), 10f);
-            Check(ins == 1, "GR-15 insert index", $"{ins}");
-            Check(e.InsertIndex(new float2(200, 40), 10f) == 2, "GR-15 append index", "off the path = after the last point");
+            Check(ins == 1, "GR-15e insert index", $"{ins}");
+            Check(e.InsertIndex(new float2(200, 40), 10f) == 2, "GR-15e append index", "off the path = after the last point");
             e.Insert(ins, new float2(50, 4));
-            Check(e.Count == 3 && e.Points[1].y == 4f, "GR-15 insert", "");
-            Check(e.PointNear(new float2(98, 1), 8f) == 2, "GR-15 pick", "");
-            Check(e.Move(2, new float2(120, 10)) && !e.Move(2, new float2(120, 10)) && !e.Move(7, default), "GR-15 move", "moved / unchanged / missing");
+            Check(e.Count == 3 && e.Points[1].y == 4f, "GR-15e insert", "");
+            Check(e.PointNear(new float2(98, 1), 8f) == 2, "GR-15e pick", "");
+            Check(e.Move(2, new float2(120, 10)) && !e.Move(2, new float2(120, 10)) && !e.Move(7, default), "GR-15e move", "moved / unchanged / missing");
             int depth = e.UndoDepth;
-            Check(depth == 4, "GR-15 depth", $"{depth}");
+            Check(depth == 4, "GR-15e depth", $"{depth}");
             e.Undo();
-            Check(e.Points[2].x == 100f, "GR-15 undo move", "");
+            Check(e.Points[2].x == 100f, "GR-15e undo move", "");
             e.Undo();
-            Check(e.Count == 2, "GR-15 undo insert", "");
+            Check(e.Count == 2, "GR-15e undo insert", "");
             e.Undo();
             e.Undo();
-            Check(e.Count == 0 && e.UndoDepth == 0 && !e.Undo(), "GR-15 undo to empty", "");
-
-            Check(GradeInput.RightClick(GradeStep.Path, true, 3) == GradeBack.CancelDrag, "GR-15 rc drag", "");
-            Check(GradeInput.RightClick(GradeStep.Path, false, 3) == GradeBack.UndoEdit, "GR-15 rc edit", "");
-            Check(GradeInput.RightClick(GradeStep.OnePoint, false, 1) == GradeBack.UndoEdit, "GR-15 rc one point", "drops the point");
-            Check(GradeInput.RightClick(GradeStep.Empty, false, 0) == GradeBack.CloseTool, "GR-15 rc close",
-                  "with no point left a right click closes the tool: it never un-grades or deletes a built cat track (field test 2026-10-26b)");
-            Check(GradeInput.RightClick(GradeStep.Applying, false, 2) == GradeBack.None, "GR-15 rc applying", "");
-            Check(Enum.GetNames(typeof(GradeBack)).Length == 5, "GR-15 no undo-grade step", "GradeBack is None / CancelDrag / UndoEdit / CloseTool / LeaveDeleteMode");
-
-            // Walk back: three points -> 3 undos, then close (however many tracks were built this opening: they stay).
-            var w = new GradeEdit();
-            w.Add(new float2(0, 0));
-            w.Add(new float2(50, 0));
-            w.Add(new float2(90, 10));
-            var seq = new List<GradeBack>();
-            for (int guard = 0; guard < 10; guard++)
-            {
-                GradeBack b = GradeInput.RightClick(GradeInput.StepOf(w.Count, false), false, w.UndoDepth);
-                seq.Add(b);
-                if (b == GradeBack.UndoEdit)
-                    w.Undo();
-                else
-                    break;
-            }
-            Check(string.Join(",", seq) == "UndoEdit,UndoEdit,UndoEdit,CloseTool", "GR-15 walk back", string.Join(",", seq));
-
-            var seen = new HashSet<string>();
-            foreach (GradeStep st in new[] { GradeStep.Empty, GradeStep.OnePoint, GradeStep.Path, GradeStep.Applying })
-            {
-                foreach (bool drag in new[] { false, true })
-                {
-                    string pr = GradeInput.PromptKey(st, drag);
-                    if (drag)
-                    {
-                        // r27 tooltip sweep: no prompt line while a point is dragged (releasing a drag is standard)
-                        Check(pr == null, "GR-15 no prompt while dragging", $"{st}: {pr}");
-                        continue;
-                    }
-                    Check(!string.IsNullOrWhiteSpace(pr), "GR-15 prompt", $"{st} empty");
-                    seen.Add(pr);
-                    string low = pr.ToLowerInvariant();
-                    foreach (string brit in new[] { "colour", "metre", "centre", "grey" })
-                        Check(!low.Contains(brit), "GR-15 US English", $"{st}: {brit}");
-                }
-            }
-            Check(seen.Count >= 4, "GR-15 prompt per step", $"{seen.Count} distinct");
-            Check(GradeInput.PromptKey(GradeStep.Path, true) == null && GradeInput.PromptKey(GradeStep.Empty, false) == "PROMPT_EMPTY", "GR-15 prompt keys", "");
-
-            // GR-15d Delete mode (field test 2026-10-26b): right click / Esc only leave the mode, in any step but Applying, whatever is
-            // placed. The two-click confirm. The pick is point in outline.
-            foreach (GradeStep st in new[] { GradeStep.Empty, GradeStep.OnePoint, GradeStep.Path })
-                Check(GradeInput.RightClick(st, false, 3, deleteMode: true) == GradeBack.LeaveDeleteMode, "GR-15d rc leaves delete mode", st.ToString());
-            Check(GradeInput.RightClick(GradeStep.Applying, false, 0, deleteMode: true) == GradeBack.None, "GR-15d rc applying", "");
-            Check(GradeDeleteInput.Click(-1, -1) == GradeDeleteClick.None, "GR-15d click off", "");
-            Check(GradeDeleteInput.Click(2, -1) == GradeDeleteClick.Arm, "GR-15d first click arms", "");
-            Check(GradeDeleteInput.Click(2, 2) == GradeDeleteClick.Delete, "GR-15d second click deletes", "");
-            Check(GradeDeleteInput.Click(1, 2) == GradeDeleteClick.Arm, "GR-15d other track re-arms", "never deletes the armed one");
-            Check(GradeDeleteInput.Click(-1, 2) == GradeDeleteClick.Disarm, "GR-15d click off disarms", "");
-            // Walk: hover a track, click, click: exactly one delete, and only on the second click
-            int armedIx = -1, deletes = 0, firstDeleteAt = -1;
-            for (int c = 0; c < 2; c++)
-            {
-                GradeDeleteClick dc = GradeDeleteInput.Click(0, armedIx);
-                if (dc == GradeDeleteClick.Arm)
-                    armedIx = 0;
-                else if (dc == GradeDeleteClick.Delete)
-                {
-                    deletes++;
-                    firstDeleteAt = c;
-                    armedIx = -1;
-                }
-            }
-            Check(deletes == 1 && firstDeleteAt == 1, "GR-15d two clicks one delete", $"deletes {deletes} at click {firstDeleteAt}");
-            var rings = new List<float2[]>
-            {
-                new[] { new float2(0, 0), new float2(100, 0), new float2(100, 10), new float2(0, 10) },
-                new[] { new float2(100, 0), new float2(110, 0), new float2(110, 80), new float2(100, 80) },   // a branch touching the first
-            };
-            Check(GradeDeleteInput.Pick(rings, new float2(50, 5)) == 0, "GR-15d pick inside", "");
-            Check(GradeDeleteInput.Pick(rings, new float2(105, 40)) == 1, "GR-15d pick the branch", "");
-            Check(GradeDeleteInput.Pick(rings, new float2(50, 20)) == -1, "GR-15d pick outside", "");
-            Check(GradeDeleteInput.Pick(null, new float2(0, 0)) == -1, "GR-15d pick no tracks", "");
-            Check(GradeDeleteInput.PromptKey(0, 0) == "PROMPT_DEL_ARMED" && GradeDeleteInput.PromptKey(0, -1) == "PROMPT_DEL_HOVER" &&
-                  GradeDeleteInput.PromptKey(-1, -1) == "PROMPT_DEL_NONE", "GR-15d prompts", GradeDeleteInput.PromptKey(0, 0));
+            Check(e.Count == 0 && e.UndoDepth == 0 && !e.Undo(), "GR-15e undo to empty", "");
         }
 
         private static string RepoFile(string rel)
@@ -567,8 +485,8 @@ namespace GradeBatch
             return null;
         }
 
-        /// <summary>GR-23: the cat track tool's player text (LocaleEN SkiResort.CatTrack.*, the LP-31 idea of the lift tool). The test checks that:
-        /// - every key the tool and its tooltip can show exists
+        /// <summary>GR-23: the cat track grade's player text (LocaleEN SkiResort.CatTrack.*, the LP-31 idea of the lift tool). The test checks that:
+        /// - every key the trail tool's Cat track mode, its tooltip and the graded create can show exists
         /// - every key reads as plain sentences (at most 25 words, no em dash, no log syntax, no ids)
         /// - the keys name only the {ARG}s the code passes
         /// - no key is stale.</summary>
@@ -576,26 +494,20 @@ namespace GradeBatch
         {
             const string W = "GR-23";
             string locPath = RepoFile("mod/SkiResortMod/LocaleEN.cs");
-            string toolPath = RepoFile("mod/SkiResortMod/Systems/CatTrackGradeToolSystem.cs");
-            string purePath = RepoFile("mod/SkiResortMod/Systems/CatTrackGrade.cs");
-            string trailsPath = RepoFile("mod/SkiResortMod/Systems/CatTrackGradeToolSystem.Trails.cs");   // T2b: the trail output's refusals
-            if (!Check(locPath != null && toolPath != null && purePath != null && trailsPath != null, W, "LocaleEN.cs or the tool sources not found"))
+            // r247: the Cat track mode (tool, tooltip), the graded create and its engine half show these keys
+            string[] sources = { "TrailStrokeToolSystem.Grade.cs", "TrailTooltipSystem.Grade.cs", "TrailSystem.TrackEarth.cs", "TrackBed.cs", "CatTrackGrade.cs" };
+            string[] paths = sources.Select(n => RepoFile("mod/SkiResortMod/Systems/" + n)).ToArray();
+            if (!Check(locPath != null && paths.All(x => x != null), W, "LocaleEN.cs or the cat track sources not found"))
                 return;
             string prefix = GradeMsg.Prefix;
             var loc = new Dictionary<string, string>();
             foreach (Match m in new Regex("\\{ \"" + Regex.Escape(prefix) + "([^\"]+)\", \"((?:[^\"\\\\]|\\\\.)*)\" \\}").Matches(File.ReadAllText(locPath)))
                 loc[m.Groups[1].Value] = m.Groups[2].Value;
-            // The keys the code shows: every GradeMsg.Of("KEY" in the tool and the pure file, plus what the prompt functions return.
+            // The keys the code shows: every GradeMsg.Of("KEY" in those files, plus the mode line.
             var used = new SortedSet<string>();
-            foreach (string path in new[] { toolPath, purePath, trailsPath })
+            foreach (string path in paths)
                 foreach (Match m in new Regex("GradeMsg\\.Of\\(\"([A-Z_]+)\"").Matches(File.ReadAllText(path)))
                     used.Add(m.Groups[1].Value);
-            foreach (GradeStep st in Enum.GetValues(typeof(GradeStep)))
-                foreach (bool drag in new[] { false, true })
-                    if (GradeInput.PromptKey(st, drag) is string pk)   // null while dragging: no prompt line (r27)
-                        used.Add(pk);
-            foreach (var ha in new[] { (-1, -1), (0, -1), (0, 0), (1, 0) })
-                used.Add(GradeDeleteInput.PromptKey(ha.Item1, ha.Item2));
             used.Add(GradeInput.ModeKey(GradeParams.SkiWay(new GradeParams())));   // the tooltip's mode line (T194)
             foreach (GradeGuardKind g in Enum.GetValues(typeof(GradeGuardKind)))
                 if (!GradeGuards.Reason(g).IsEmpty)
