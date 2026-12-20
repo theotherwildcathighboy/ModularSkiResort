@@ -1,7 +1,7 @@
-// TrailTooltipSystem.Grade.cs - the Cat track mode's grade lines under the trail readout: the Ski way's mode line, the focus piece's plan
-// (length, steepest part against the limit, earthwork; green when it may be graded), "Checking the ground..." while its full solve is out,
-// the guard that stops it, the steep-bank note, and the last grade refusal of Create (TrailSystem.SayGrade). Every line is a LocaleEN key
-// SkiResort.CatTrack.* (GradeMsg) with its {ARG} values in display units (GradeMsg.UnitOf). The player text check is GradeBatch GR-23.
+// TrailTooltipSystem.Grade.cs - the Cat track mode's grade lines after the rating, two at most: the focus piece's plan (length, steepest
+// part against the limit, earthwork; green when it may be graded), then the first of the guard, the last grade refusal of Create
+// (TrailSystem.SayGrade), "Checking the ground...", the steep-bank note and the Ski way. Every line is a LocaleEN key SkiResort.CatTrack.*
+// (GradeMsg) with its {ARG} values in display units (GradeMsg.UnitOf). The player text check is GradeBatch GR-23.
 // Engine notes: EngineNotes/TrailStrokeToolSystem.Grade.md
 
 using Game.UI.Localization;
@@ -26,7 +26,8 @@ namespace SkiResortMod.Systems
             AddMouseTooltip(m_RateNote);
         }
 
-        /// <summary>The Cat track mode's lines (nothing in another mode). A drag shows no plan: the plan is of the pieces as they are.</summary>
+        /// <summary>The Cat track mode's lines (nothing in another mode), two at most: the plan, then the first of the guard, the create
+        /// notice, "Checking the ground", the steep bank and the Ski way. A drag shows no plan: the plan is of the pieces as they are.</summary>
         private void GradeLines(bool dragging)
         {
             if (!m_Tool.CatTrackMode)
@@ -40,12 +41,14 @@ namespace SkiResortMod.Systems
                 m_GradeBank = GradeTip("skiTrailGradeBank", TooltipColor.Warning);
                 m_GradeNotice = GradeTip("skiTrailGradeNotice", TooltipColor.Warning);
             }
-            if (m_Tool.SkiWay)
-                GradeLine(m_GradeMode, GradeMsg.Of(GradeInput.ModeKey(GradeParams.SkiWay(new GradeParams()))));
             TrackPieceGrade g = dragging ? null : m_Tool.FocusGrade;
             if (g != null && g.NoGrading)
+            {
                 GradeLine(m_GradeGuard, GradeMsg.Of("NO_GRADING"));
-            else if (g != null && g.Quick)
+                return;
+            }
+            bool solved = g != null && g.Quick;
+            if (solved)
             {
                 GradeMsg plan = GradeInput.PlanMsg(g.Path, g.Prof, g.Raster, g.PlanParams ?? g.Params);
                 if (!plan.IsEmpty)
@@ -53,17 +56,19 @@ namespace SkiResortMod.Systems
                     m_GradePlan.color = g.Prof != null && g.Prof.Feasible && g.Guard == GradeGuardKind.None ? TooltipColor.Success : TooltipColor.Warning;
                     GradeLine(m_GradePlan, plan);
                 }
-                if (g.Checking)
-                    GradeLine(m_GradeCheck, GradeMsg.Of("CHECKING"));
-                GradeMsg guard = GradeGuards.Reason(g.Guard);
-                if (!guard.IsEmpty)
-                    GradeLine(m_GradeGuard, guard);
-                if (g.Raster != null && g.Raster.SteepBankTexels > 0)
-                    GradeLine(m_GradeBank, GradeMsg.Of("PLAN_BANK"));
             }
+            GradeMsg guard = solved ? GradeGuards.Reason(g.Guard) : GradeMsg.Empty;
             GradeMsg notice = m_Trails.FreshGradeNotice;
-            if (!notice.IsEmpty)
+            if (!guard.IsEmpty)
+                GradeLine(m_GradeGuard, guard);
+            else if (!notice.IsEmpty)
                 GradeLine(m_GradeNotice, notice);
+            else if (solved && g.Checking)
+                GradeLine(m_GradeCheck, GradeMsg.Of("CHECKING"));
+            else if (solved && g.Raster != null && g.Raster.SteepBankTexels > 0)
+                GradeLine(m_GradeBank, GradeMsg.Of("PLAN_BANK"));
+            else if (m_Tool.SkiWay)
+                GradeLine(m_GradeMode, GradeMsg.Of(GradeInput.ModeKey(GradeParams.SkiWay(new GradeParams()))));
         }
 
         private void GradeLine(StringTooltip tip, GradeMsg msg)
