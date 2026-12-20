@@ -151,6 +151,11 @@ namespace SkiResortMod.Systems
             });
             m_DefinitionQuery = GetDefinitionQuery();   // All CreationDefinition, None Updated (ToolBaseSystem.cs:689-692)
             m_TreePrefabQuery = GetEntityQuery(ComponentType.ReadOnly<TreeData>(), ComponentType.ReadOnly<PrefabData>());
+            m_TreeTempQuery = GetEntityQuery(new EntityQueryDesc   // Temp first taken here, not in an update (gate FIRSTSYNC)
+            {
+                All = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Game.Objects.Tree>() },
+                None = new[] { ComponentType.ReadOnly<Deleted>() },
+            });
             m_OutlineQuery = GetEntityQuery(ComponentType.ReadOnly<Game.Prefabs.AreaOutlineSettingsData>());
             // Rail the planner keeps clear of (AutoObstacleKind.Rail): train, tram and subway track edges, not a tram road (Road),
             // the same shape as SkiHazardSystem.Tracks' track query
