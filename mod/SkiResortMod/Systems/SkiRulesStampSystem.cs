@@ -15,9 +15,9 @@
 // GuardFrames frames of a load (our own load passes) and counts any of our objects that did carry Created there: one "Stamp [guard]" line,
 // expected 0. Phase ModificationEnd (Mod.cs): MainLoop, paused or not, the frame's Created tag still on, after the re-emit's Modification1
 // copy. Game mode only. Main thread. One "!!!" disables it until the next load (objects built then simply carry no stamp: level 0, safe).
-// Logs: "Stamp [guard]" and "Stamp [census] load" once per load, "Stamp [new]" per frame that stamps, "Stamp [census]" once a build burst
-// is quiet for CensusQuietFrames. LastCensusLine holds the newest census (dev read by reflection).
-// Engine notes: EngineNotes/SkiRulesStampSystem.md
+// The load census is the load's one city walk: it keeps our objects in KeptLists for the Sync intake, plus a Created watch (EngineNotes).
+// Logs: "Stamp [guard]", "Stamp [census] load", "Stamp [new]", "Stamp [census] after building" (diagnostics only). LastCensusLine holds
+// the newest census (dev read by reflection). Engine notes: EngineNotes/SkiRulesStampSystem.md
 
 using System;
 using System.Collections.Generic;
@@ -56,6 +56,10 @@ namespace SkiResortMod.Systems
         private ErrorLatch m_Error;
         private int m_Frame, m_GuardSeen, m_GuardCreated, m_CensusDue;
         private readonly int[] m_NewByKind = new int[SkiRulesLevel.KindCount];
+        // The load census' kept lists (header) and whether the intake took them (the Created watch stops then)
+        private readonly KeptLists<Entity> m_Lists = new KeptLists<Entity>();
+        private readonly KeptLists<Entity> m_WalkScratch = new KeptLists<Entity>();   // the diagnostics census after building
+        private bool m_ListsReleased;
 
         protected override void OnCreate()
         {
@@ -125,6 +129,9 @@ namespace SkiResortMod.Systems
             m_Frame = m_GuardSeen = m_GuardCreated = m_HandMarked = 0;
             m_CensusDue = -1;
             Array.Clear(m_NewByKind, 0, m_NewByKind.Length);
+            m_Lists.Clear();
+            m_WalkScratch.Clear();
+            m_ListsReleased = false;
             LastCensusLine = null;
             LastCensus = null;
             if (m_Armed)
@@ -166,8 +173,12 @@ namespace SkiResortMod.Systems
                 if (!m_LoadCensusDone && m_Ownership.PrefabSetsReady)
                 {
                     m_LoadCensusDone = true;
-                    LogCensus("load");
+                    // The load's one city walk: it fills the kept lists, and the census counts read them
+                    WalkOurs(m_Lists);
+                    LogCensus("load", m_Lists);
                 }
+                if (PerfScaleRules.StampWatchRuns(m_Lists.Valid, m_ListsReleased) && !m_CreatedAny.IsEmptyIgnoreFilter)
+                    WatchCreated();
                 string handTool = HandToolName();
                 if (!m_New.IsEmptyIgnoreFilter)
                     StampNew(handTool);
@@ -176,28 +187,49 @@ namespace SkiResortMod.Systems
                 if (m_CensusDue >= 0 && m_Frame >= m_CensusDue)
                 {
                     m_CensusDue = -1;
-                    LogCensus("after building");
+                    if (PerfScaleRules.CensusAfterBuildingRuns(Settings.SkiResortSettings.DiagnosticsOn))
+                    {
+                        WalkOurs(m_WalkScratch);
+                        LogCensus("after building", m_WalkScratch);
+                        m_WalkScratch.Clear();
+                    }
                 }
             }
             catch (Exception e)
             {
                 m_Disabled = true;
+                m_Lists.Invalidate();   // the Created watch stops: the intake walks the city itself
                 m_Error.Fail(nameof(SkiRulesStampSystem), " — objects built until the next load carry no rules stamp (they read as level " +
                                                           "0, which is safe). Please report this stack", e);
             }
         }
 
         /// <summary>The kind of an object of ours, or -1. Sets fetched once per pass (catalog LIVE VIEWs).</summary>
-        private int KindOf(Entity entity, Entity prefab)
+        private int KindOf(Entity entity, Entity prefab) => KindOf(entity, prefab, out int _);
+
+        /// <summary>KindOf, with the KeptLists group the entity belongs to (-1 when none).</summary>
+        private int KindOf(Entity entity, Entity prefab, out int group)
         {
             if (EntityManager.HasComponent<Game.Net.Edge>(entity))
+            {
+                group = KeptLists<Entity>.Edges;
                 return !EntityManager.HasComponent<Owner>(entity) && m_Catalog.LiftLinePrefabSet.Contains(prefab) ? (int)SkiRulesKind.LiftEdge : -1;
+            }
             if (EntityManager.HasComponent<Game.Buildings.Building>(entity))
+            {
+                group = KeptLists<Entity>.Buildings;
                 return BuildingKind(prefab);
+            }
             if (EntityManager.HasComponent<Game.Areas.Area>(entity))
+            {
+                group = KeptLists<Entity>.Areas;
                 return AreaKind(prefab);
+            }
+            group = -1;
             return -1;
         }
+
+        private int LiftEdgeKind(Entity prefab) => m_Catalog.LiftLinePrefabSet.Contains(prefab) ? (int)SkiRulesKind.LiftEdge : -1;
 
         private int BuildingKind(Entity prefab)
         {
@@ -399,14 +431,85 @@ namespace SkiResortMod.Systems
                 em.AddComponentData(to, copy);
         }
 
-        /// <summary>Counts every object of ours per kind and level. Main thread, a few queries over buildings, areas and edges: once per load
-        /// and once per quiet build burst, never per frame.</summary>
-        internal SkiRulesLevel.Count[] Census()
+        // ---- the city walk and the kept lists ---------------------------------------------------------------------------------------
+
+        /// <summary>The city walk: every live building, unowned net edge and area, one entity list and one bulk PrefabRef copy per query
+        /// (ToComponentDataArray completes PrefabRef's writers only), classified by prefab into <paramref name="into"/> (cleared first,
+        /// valid after). No per-entity EntityManager call. Once per load (the load census), plus the intake fallback and the diagnostics
+        /// census after building.</summary>
+        internal void WalkOurs(KeptLists<Entity> into)
+        {
+            into.Clear();
+            WalkQuery(m_Buildings, KeptLists<Entity>.Buildings, BuildingKind, into);
+            WalkQuery(m_Edges, KeptLists<Entity>.Edges, LiftEdgeKind, into);
+            WalkQuery(m_Areas, KeptLists<Entity>.Areas, AreaKind, into);
+            into.EndWalk();
+        }
+
+        private static void WalkQuery(EntityQuery query, int group, Func<Entity, int> kindOf, KeptLists<Entity> into)
+        {
+            if (query.IsEmptyIgnoreFilter)
+                return;
+            using (NativeArray<Entity> entities = query.ToEntityArray(Allocator.Temp))
+            using (NativeArray<PrefabRef> prefabs = query.ToComponentDataArray<PrefabRef>(Allocator.Temp))
+            {
+                for (int i = 0; i < entities.Length; i++)
+                    into.Add(group, entities[i], kindOf(prefabs[i].m_Prefab));
+            }
+        }
+
+        /// <summary>The Created watch: adds every Created object of ours of this frame to the kept lists (Created lives until the frame's
+        /// Cleanup, so ModificationEnd sees what the frame built). O(entities created this frame).</summary>
+        private void WatchCreated()
+        {
+            using (NativeArray<Entity> entities = m_CreatedAny.ToEntityArray(Allocator.Temp))
+            using (NativeArray<PrefabRef> prefabs = m_CreatedAny.ToComponentDataArray<PrefabRef>(Allocator.Temp))
+            {
+                for (int i = 0; i < entities.Length; i++)
+                {
+                    int kind = KindOf(entities[i], prefabs[i].m_Prefab, out int group);
+                    m_Lists.Add(group, entities[i], kind);
+                }
+            }
+        }
+
+        /// <summary>The load census' kept lists for the Sync intake. Null when they cannot be trusted (PerfScaleRules.IntakeReadsLists):
+        /// the stamp system is off, the census has not run, an exception invalidated them, or they were released. Before it returns them,
+        /// it adds what this frame created so far (the watch itself runs later, at ModificationEnd). Main thread.</summary>
+        internal KeptLists<Entity> TakeLoadLists()
+        {
+            if (!PerfScaleRules.IntakeReadsLists(LoadSettled, PerfScaleRules.StampWatchRuns(m_Lists.Valid, m_ListsReleased)))
+                return null;
+            if (!m_CreatedAny.IsEmptyIgnoreFilter)
+                WatchCreated();
+            return m_Lists;
+        }
+
+        /// <summary>The intake read the lists: the Created watch stops and the lists are dropped until the next load.</summary>
+        internal void ReleaseLoadLists()
+        {
+            m_ListsReleased = true;
+            m_Lists.Clear();
+        }
+
+        /// <summary>The kind of an object of ours (SkiRulesKind as int), or -1. For the sync intake: O(ours) re-checks of the kept lists.</summary>
+        internal int KindOfLive(Entity entity) =>
+            EntityManager.Exists(entity) && !EntityManager.HasComponent<Deleted>(entity) && !EntityManager.HasComponent<Temp>(entity)
+                ? KindOfEntity(entity) : -1;
+
+        /// <summary>Counts every object of ours in <paramref name="lists"/> per kind and level, plus the merged buildings. Main thread:
+        /// a stamp read per object of ours. Once per load, and per quiet build burst with Measurement diagnostics on.</summary>
+        internal SkiRulesLevel.Count[] Census(KeptLists<Entity> lists)
         {
             var counts = new SkiRulesLevel.Count[SkiRulesLevel.KindCount];
-            CensusQuery(m_Edges, counts, prefab => m_Catalog.LiftLinePrefabSet.Contains(prefab) ? (int)SkiRulesKind.LiftEdge : -1);
-            CensusQuery(m_Buildings, counts, BuildingKind);
-            CensusQuery(m_Areas, counts, AreaKind);
+            for (int g = 0; g < KeptLists<Entity>.GroupCount; g++)
+            {
+                for (int i = 0; i < lists.Count(g); i++)
+                {
+                    bool has = EntityManager.TryGetComponent(lists.EntityAt(g, i), out SkiRulesStamp s);
+                    counts[lists.KindAt(g, i)].Add(SkiRulesLevel.LevelOf(has, s.m_Rules), has ? s.m_Flags : (byte)0);
+                }
+            }
             using (NativeArray<Entity> merged = m_Merged.ToEntityArray(Allocator.Temp))
             {
                 for (int i = 0; i < merged.Length; i++)
@@ -418,27 +521,9 @@ namespace SkiResortMod.Systems
             return counts;
         }
 
-        private void CensusQuery(EntityQuery query, SkiRulesLevel.Count[] counts, Func<Entity, int> kindOf)
+        private void LogCensus(string when, KeptLists<Entity> lists)
         {
-            if (query.IsEmptyIgnoreFilter)
-                return;
-            using (NativeArray<Entity> entities = query.ToEntityArray(Allocator.Temp))
-            using (NativeArray<PrefabRef> prefabs = query.ToComponentDataArray<PrefabRef>(Allocator.Temp))
-            {
-                for (int i = 0; i < entities.Length; i++)
-                {
-                    int kind = kindOf(prefabs[i].m_Prefab);
-                    if (kind < 0)
-                        continue;
-                    bool has = EntityManager.TryGetComponent(entities[i], out SkiRulesStamp s);
-                    counts[kind].Add(SkiRulesLevel.LevelOf(has, s.m_Rules), has ? s.m_Flags : (byte)0);
-                }
-            }
-        }
-
-        private void LogCensus(string when)
-        {
-            SkiRulesLevel.Count[] counts = Census();
+            SkiRulesLevel.Count[] counts = Census(lists);
             LastCensus = counts;
             LastCensusLine = SkiRulesLevel.Describe(counts);
             Mod.Log.Info($"Stamp [census] {when}: {LastCensusLine}");

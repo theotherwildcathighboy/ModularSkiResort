@@ -62,10 +62,14 @@ Known edge cases (accepted, because the level is a hint):
 - `Stamp [guard]: N of our objects carried Created in the load's first 120 frames ...` once per load.
 - `Stamp [census] load: lift sections 12 (12 at 0, 0 at 1), runs 3 (...)` once per load, after the guard (prefab sets ready).
 - `Stamp [new]: 2 lift sections, 2 stations at rules level 1` per frame that stamps.
-- `Stamp [census] after building: ...` once a build burst is quiet for 300 frames.
+- `Stamp [census] after building: ...` once a build burst is quiet for 300 frames, only with Measurement diagnostics on (r248: it walks
+  the city again for a dev read).
 - `SkiRulesStampSystem.LastCensusLine` / `LastCensus` hold the newest census (dev read by reflection). The bridge's `dump` op reads the
   stamps too: `{ op: "dump", all: ["SkiResortMod.Systems.SkiRulesStamp"], show: ["SkiResortMod.Systems.SkiRulesStamp"] }`.
 
 ## Cost
-The stamp-new pass runs only on frames with a Created edge, building or area: a few HashSet reads per new entity. The census reads
-every edge, building and area once per load and once per quiet build burst, never per frame.
+The stamp-new pass runs only on frames with a Created edge, building or area: a few HashSet reads per new entity. The load census reads
+every edge, building and area once per load (one entity list and one bulk PrefabRef copy per query), never per frame. It keeps what
+is ours in `KeptLists` for the Sync intake (r248, SkiSyncSystem.md "Where the intake objects come from"). Until the intake takes them,
+the Created watch reads the Created edges / buildings / areas of each frame: O(entities created that frame), like the stamp-new pass.
+The census after a build burst walks again, so it runs only with Measurement diagnostics on. An exception invalidates the lists.

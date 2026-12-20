@@ -37,6 +37,7 @@ namespace SkiResortMod.Systems
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private SkiResortAttractivenessSystem m_Attractiveness;
         private OffSeasonStaffSystem m_OffSeason;  // the hut's and the summit lodge's sign jobs halve off-season
+        private SkiRunOwnershipSystem m_Ownership; // the sign cache (the load scan's signs)
         private EntityQuery m_SignProviderQuery;
         private EntityQuery m_EfficiencyParamQuery;
 
@@ -87,6 +88,7 @@ namespace SkiResortMod.Systems
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_OffSeason = World.GetOrCreateSystemManaged<OffSeasonStaffSystem>();
+            m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_SignProviderQuery = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<PrefabRef>(), ComponentType.ReadOnly<WorkProvider>() },
@@ -160,15 +162,7 @@ namespace SkiResortMod.Systems
             if (!m_LoadScanDone)
             {
                 m_LoadScanDone = true;
-                // the entity list waits for no job (no change filter, no enableable type); the prefab through the read-only lookup
-                using (NativeArray<Entity> entities = m_SignProviderQuery.ToEntityArray(Allocator.Temp))
-                {
-                    for (int i = 0; i < entities.Length; i++)
-                    {
-                        if (m_PrefabRO.TryGetComponent(entities[i], out PrefabRef pr) && m_PrefabCatalog.IsSign(pr.m_Prefab))
-                            m_Carriers.Add(entities[i]);
-                    }
-                }
+                LoadScan();
             }
 
             CollectTargets();
@@ -219,6 +213,39 @@ namespace SkiResortMod.Systems
                     m_ProviderRW, Dependency);
             }
         }
+
+        /// <summary>Once per load: every sign that carries a WorkProvider from the save joins the carriers (a target of 0 then lays its staff
+        /// off). The signs come from the ownership system's sign cache (O(signs); the cache's own load walk is shared with the bind
+        /// sweeps). Fallback while the ownership's prefab sets are not ready: every building with a WorkProvider, as before.</summary>
+        private void LoadScan()
+        {
+            if (m_Ownership.PrefabSetsReady)
+            {
+                m_Ownership.CopyGates(m_ScanSigns, m_ScanSignPos);
+                for (int i = 0; i < m_ScanSigns.Count; i++)
+                {
+                    Entity sign = m_ScanSigns[i];
+                    if (EntityManager.Exists(sign) && m_ProviderRO.HasComponent(sign) && m_PrefabRO.TryGetComponent(sign, out PrefabRef pr) &&
+                        m_PrefabCatalog.IsSign(pr.m_Prefab))
+                        m_Carriers.Add(sign);
+                }
+                m_ScanSigns.Clear();
+                m_ScanSignPos.Clear();
+                return;
+            }
+            // the entity list waits for no job (no change filter, no enableable type); the prefab through the read-only lookup
+            using (NativeArray<Entity> entities = m_SignProviderQuery.ToEntityArray(Allocator.Temp))
+            {
+                for (int i = 0; i < entities.Length; i++)
+                {
+                    if (m_PrefabRO.TryGetComponent(entities[i], out PrefabRef pr) && m_PrefabCatalog.IsSign(pr.m_Prefab))
+                        m_Carriers.Add(entities[i]);
+                }
+            }
+        }
+
+        private readonly List<Entity> m_ScanSigns = new List<Entity>(8);   // LoadScan scratch (the sign cache's copy)
+        private readonly List<Unity.Mathematics.float2> m_ScanSignPos = new List<Unity.Mathematics.float2>(8);
 
         /// <summary>The published top-level links become per-sign targets and per-carrier-lodge sums (MountainJobsRules.SumBySign). A
         /// building whose area has a carrier lodge adds 0 to its sign, so the sign's target drops and the game's tick lays its

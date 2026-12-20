@@ -1,8 +1,8 @@
 // Removes the vanilla "low voltage not connected" icon from a lift station whose LV stub HAS a wire (the why, with decompile
 // citations: the StationLvRule.cs header). An unwired station keeps one icon, not two stacked (StationLvRule.IconsKept).
 // Vanilla re-adds the icon only when it re-evaluates the station; the next poll (every PollFrames sim frames) removes it again.
-// Logs: "created". One line per station when its wire state first clears an icon this load, and again only if it changes.
-// "!!!" once on a throw (then disabled until the next load).
+// Stations: LiftCensusSystem.StationArrays (O(stations); the icon query only while the census is not current).
+// Logs: "created", one line per station when its wire state first clears an icon this load or changes, "!!!" once on a throw (then off).
 // Phase GameSimulation, not load-bearing (IconCommandSystem consumes at ModificationEnd, SystemOrder.cs:271).
 // Engine notes: EngineNotes/StationLvIconSystem.md
 
@@ -28,6 +28,8 @@ namespace SkiResortMod.Systems
         internal const int PollFrames = 64;
 
         private SkiPrefabCatalogSystem m_PrefabCatalog;
+        private LiftCensusSystem m_Census;            // the station list; resolved lazily, never created
+        private BufferLookup<IconElement> m_IconsRO;  // the IconElement filter of the census path (an archetype test)
         private IconCommandSystem m_IconCommandSystem;
         private EntityQuery m_IconQuery;
         private EntityQuery m_ElectricityConfigQuery;
@@ -54,6 +56,7 @@ namespace SkiResortMod.Systems
             });
             // ConnectionWarningSystem's own config query (:2706).
             m_ElectricityConfigQuery = GetEntityQuery(ComponentType.ReadOnly<ElectricityParameterData>());
+            m_IconsRO = GetBufferLookup<IconElement>(isReadOnly: true);
             Mod.Log.Info($"{nameof(StationLvIconSystem)} created (clears the vanilla LV-not-connected icon on a station whose LV stub has a wire)");
         }
 
@@ -107,14 +110,22 @@ namespace SkiResortMod.Systems
                 return;
             IconCommandBuffer icb = default;
             bool haveBuffer = false;
-            using (NativeArray<Entity> entities = m_IconQuery.ToEntityArray(Allocator.Temp))
-            using (NativeArray<PrefabRef> prefabs = m_IconQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp))
+            if (m_Census == null)
+                m_Census = World.GetExistingSystemManaged<LiftCensusSystem>();
+            // the census stations with a SubNet (the icon query's own filter), else the icon query itself; IconElement checked below
+            LiftCensusSystem.StationArrays(m_Census, EntityManager, m_IconQuery, requireSubNet: true,
+                                           out NativeArray<Entity> entities, out NativeArray<PrefabRef> prefabs);
+            m_IconsRO.Update(this);
+            using (entities)
+            using (prefabs)
             {
                 for (int i = 0; i < entities.Length; i++)
                 {
                     if (!m_PrefabCatalog.TryGetStation(prefabs[i].m_Prefab, out StationDef _))
                         continue;
                     Entity station = entities[i];
+                    if (!m_IconsRO.HasBuffer(station))
+                        continue;   // no icon ever (the icon query's IconElement filter)
                     DynamicBuffer<IconElement> icons = EntityManager.GetBuffer<IconElement>(station, isReadOnly: true);
                     int lvIcons = 0;
                     for (int k = 0; k < icons.Length; k++)

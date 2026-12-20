@@ -23,7 +23,7 @@
 // (the test for "does an asset change reach placed buildings by itself"). One "Sync [intake]" line per load, one "Sync [run]" line per Sync,
 // one "Sync [done]" / WARN "Sync [failed]" line per object.
 // Phase Modification1 (Mod.cs; load-bearing: the event must exist before Modification2B). Game mode only. Main thread: our objects only
-// (tens to a few hundred), never an O(city) loop. One "!!!" disables the engine until the next load.
+// (the stamp census' kept lists, EngineNotes "Where the intake objects come from"). One "!!!" disables the engine until the next load.
 // Engine notes: EngineNotes/SkiSyncSystem.md
 
 using System;
@@ -37,7 +37,6 @@ using Game.Common;
 using Game.Objects;
 using Game.Prefabs;
 using Game.Tools;
-using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 
@@ -73,8 +72,15 @@ namespace SkiResortMod.Systems
         private SkiResortAttractivenessSystem m_Attractiveness;
         private ToolSystem m_ToolSystem;
         private PrefabSystem m_PrefabSystem;
-        private EntityQuery m_Buildings, m_Edges, m_Areas;
+        private EntityQuery m_Buildings;   // IsEmptyIgnoreFilter only (the [assets] line's "no buildings"); the walk is the stamp system's
         private EntityArchetype m_PartsEvent;
+        // Where the intake's objects came from this load (the kept lists, or the fallback walk) and the lists read for [assets]
+        private KeptLists<Entity> m_LoadLists;
+        private KeptLists<Entity> m_FallbackLists;
+        private bool m_IntakeFromLists;
+        private readonly int[] m_IntakeByKind = new int[SkiRulesLevel.KindCount];
+        private readonly List<Entity> m_CheckScratch = new List<Entity>(256);
+        private readonly HashSet<Entity> m_CheckSet = new HashSet<Entity>();
 
         private bool m_Armed, m_Disabled, m_IntakeDone, m_AssetsLogged;
         private ErrorLatch m_Error;
@@ -151,16 +157,6 @@ namespace SkiResortMod.Systems
                 All = new[] { ComponentType.ReadOnly<Game.Buildings.Building>(), ComponentType.ReadOnly<PrefabRef>() },
                 None = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Deleted>() },
             });
-            m_Edges = GetEntityQuery(new EntityQueryDesc
-            {
-                All = new[] { ComponentType.ReadOnly<Game.Net.Edge>(), ComponentType.ReadOnly<PrefabRef>() },
-                None = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Owner>() },
-            });
-            m_Areas = GetEntityQuery(new EntityQueryDesc
-            {
-                All = new[] { ComponentType.ReadOnly<Game.Areas.Area>(), ComponentType.ReadOnly<PrefabRef>() },
-                None = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Deleted>() },
-            });
             // WetnessSystem.cs:161 (1.6.4f1): vanilla's archetype for "rebuild this owner's parts"
             m_PartsEvent = SubObjectRebuild.Archetype(EntityManager);
             Mod.Log.Info($"{nameof(SkiSyncSystem)} created (Sync Resort: {SkiSyncCatalog.Steps.Length} step(s), rules level " +
@@ -174,6 +170,9 @@ namespace SkiResortMod.Systems
             m_Disabled = m_IntakeDone = m_AssetsLogged = false;
             m_Frame = m_IntakeAt = m_HoldLogged = 0;
             m_RunDone = m_RunFailed = m_RunTotal = 0;
+            m_LoadLists = null;
+            m_FallbackLists?.Clear();
+            m_IntakeFromLists = false;
             m_Intake.Clear();
             m_Items.Clear();
             m_Queue.Clear();
@@ -226,12 +225,20 @@ namespace SkiResortMod.Systems
                     return;
                 if (!m_Attractiveness.HasSnapshot && m_Frame < SkiSyncCatalog.LinkWaitFrames)
                     return;   // the area links come with the first attraction recompute
+                TakeSource();
                 if (!m_AssetsLogged)
                 {
                     m_AssetsLogged = true;
                     LogAssets();
                 }
                 CollectIntake();
+                if (m_IntakeFromLists && Settings.SkiResortSettings.DiagnosticsOn)
+                    CheckIntake();
+                // The lists are read: the stamp system's Created watch stops, the fallback's copy is dropped
+                if (m_IntakeFromLists)
+                    m_Stamp.ReleaseLoadLists();
+                m_FallbackLists?.Clear();
+                m_LoadLists = null;
                 Array.Clear(m_VerdictCount, 0, m_VerdictCount.Length);
                 m_OfferByStep.Clear();
                 if (m_Intake.Count == 0)
@@ -247,34 +254,81 @@ namespace SkiResortMod.Systems
                 FinishIntake();
         }
 
+        /// <summary>The intake's source for this load: the stamp census' kept lists, or (when they cannot be trusted) one city walk of our
+        /// own, classified the same way (SkiRulesStampSystem.WalkOurs).</summary>
+        private void TakeSource()
+        {
+            m_LoadLists = m_Stamp.TakeLoadLists();
+            m_IntakeFromLists = m_LoadLists != null;
+            if (m_IntakeFromLists)
+                return;
+            if (m_FallbackLists == null)
+                m_FallbackLists = new KeptLists<Entity>();
+            m_Stamp.WalkOurs(m_FallbackLists);
+            m_LoadLists = m_FallbackLists;
+        }
+
+        /// <summary>The objects of a kind some step acts on, in the order of the old walk (buildings, lift edges, areas). Each held object
+        /// is re-checked now: alive, not Temp, and its kind (from its PrefabRef) targeted. O(ours).</summary>
         private void CollectIntake()
         {
             m_Intake.Clear();
-            int kinds = SkiSyncCatalog.KindsTargeted();
-            const int buildingKinds = (1 << (int)SkiRulesKind.Station) | (1 << (int)SkiRulesKind.Lodge) | (1 << (int)SkiRulesKind.School) |
-                                      (1 << (int)SkiRulesKind.Patrol) | (1 << (int)SkiRulesKind.Depot) | (1 << (int)SkiRulesKind.Sign);
-            const int areaKinds = (1 << (int)SkiRulesKind.Run) | (1 << (int)SkiRulesKind.CatTrack);
-            if ((kinds & buildingKinds) != 0)
-                Collect(m_Buildings, kinds);
-            if ((kinds & (1 << (int)SkiRulesKind.LiftEdge)) != 0)
-                Collect(m_Edges, kinds);
-            if ((kinds & areaKinds) != 0)
-                Collect(m_Areas, kinds);
+            Array.Clear(m_IntakeByKind, 0, m_IntakeByKind.Length);
+            CollectFrom(m_LoadLists, SkiSyncCatalog.KindsTargeted(), m_Intake, m_IntakeByKind);
+            m_IntakeAddedAfter = m_IntakeFromLists ? m_LoadLists.AddedAfterWalk : 0;
         }
 
-        private void Collect(EntityQuery query, int kinds)
+        private int m_IntakeAddedAfter;   // objects of ours the Created watch added after the load census (the [intake] line)
+
+        private void CollectFrom(KeptLists<Entity> lists, int kinds, List<Entity> into, int[] byKind)
         {
-            if (query.IsEmptyIgnoreFilter)
-                return;
-            using (NativeArray<Entity> entities = query.ToEntityArray(Allocator.Temp))
+            for (int g = 0; g < KeptLists<Entity>.GroupCount; g++)
             {
-                for (int i = 0; i < entities.Length; i++)
+                for (int i = 0; i < lists.Count(g); i++)
                 {
-                    int kind = m_Stamp.KindOfEntity(entities[i]);
-                    if (kind >= 0 && (kinds & (1 << kind)) != 0)
-                        m_Intake.Add(entities[i]);
+                    if ((kinds & (1 << lists.KindAt(g, i))) == 0)
+                        continue;   // a kind no step acts on: no EntityManager call at all
+                    Entity e = lists.EntityAt(g, i);
+                    int kind = m_Stamp.KindOfLive(e);
+                    if (kind < 0 || (kinds & (1 << kind)) == 0)
+                        continue;
+                    into.Add(e);
+                    if (byKind != null && kind < byKind.Length)
+                        byKind[kind]++;
                 }
             }
+        }
+
+        /// <summary>Diagnostics only: the intake from the kept lists against a fresh city walk (the fallback source). One line.</summary>
+        private void CheckIntake()
+        {
+            if (m_FallbackLists == null)
+                m_FallbackLists = new KeptLists<Entity>();
+            m_Stamp.WalkOurs(m_FallbackLists);
+            m_CheckScratch.Clear();
+            CollectFrom(m_FallbackLists, SkiSyncCatalog.KindsTargeted(), m_CheckScratch, null);
+            int diff = PerfScaleRules.SetDifference(m_Intake, m_CheckScratch, m_CheckSet);
+            string line = $"Sync [intake check]: kept lists {m_Intake.Count} object(s), city walk {m_CheckScratch.Count}, differ {diff} " +
+                          "(expected 0; Measurement diagnostics)";
+            if (diff == 0)
+                Mod.Log.Info(line);
+            else
+                Mod.Log.Warn(line);
+            m_CheckScratch.Clear();
+            m_CheckSet.Clear();
+        }
+
+        /// <summary>The intake objects per kind, for the [intake] line ("2 station, 1 patrol").</summary>
+        private string IntakeKinds()
+        {
+            var sb = new StringBuilder();
+            for (int k = 0; k < m_IntakeByKind.Length; k++)
+            {
+                if (m_IntakeByKind[k] == 0)
+                    continue;
+                sb.Append(sb.Length > 0 ? ", " : string.Empty).Append(m_IntakeByKind[k]).Append(' ').Append(SkiRulesLevel.Label((SkiRulesKind)k));
+            }
+            return sb.Length > 0 ? sb.ToString() : "none";
         }
 
         private void IntakeOne(Entity e)
@@ -330,7 +384,11 @@ namespace SkiResortMod.Systems
                          $"{m_VerdictCount[(int)SyncVerdict.NothingPending]} with nothing to check, " +
                          $"{m_VerdictCount[(int)SyncVerdict.HandEdited]} edited by hand (skipped), " +
                          $"{m_VerdictCount[(int)SyncVerdict.Newer]} from a newer build (left alone)" +
-                         (m_Attractiveness.HasSnapshot ? string.Empty : "; area links not known yet: items show under Not linked until they are"));
+                         (m_Attractiveness.HasSnapshot ? string.Empty : "; area links not known yet: items show under Not linked until they are") +
+                         $"; by kind: {IntakeKinds()}; source: " +
+                         (m_IntakeFromLists
+                             ? $"the stamp census lists ({m_IntakeAddedAfter} added by the Created watch)"
+                             : "a city walk (the stamp census lists were not available)"));
             m_Intake.Clear();
             m_IntakeAt = 0;
         }
@@ -627,26 +685,25 @@ namespace SkiResortMod.Systems
             var details = new SortedDictionary<string, string>(StringComparer.Ordinal);
             int checkedCount = 0, missingCount = 0;
             m_QuantityGatedRows = 0;
-            using (NativeArray<Entity> entities = m_Buildings.ToEntityArray(Allocator.Temp))
+            // Our buildings from the intake's source (the kept lists or the fallback walk), each re-checked: O(ours), no city walk
+            var detail = new StringBuilder();
+            const int buildings = KeptLists<Entity>.Buildings;
+            for (int i = 0; i < m_LoadLists.Count(buildings); i++)
             {
-                var detail = new StringBuilder();
-                for (int i = 0; i < entities.Length; i++)
-                {
-                    int kind = m_Stamp.KindOfEntity(entities[i]);
-                    if (kind < 0)
-                        continue;
-                    checkedCount++;
-                    string name = PrefabName(entities[i]);
-                    if (!byPrefab.TryGetValue(name, out int[] c))
-                        byPrefab[name] = c = new int[2];
-                    c[0]++;
-                    detail.Clear();
-                    if (MissingParts(entities[i], detail) == 0)
-                        continue;
-                    c[1]++;
-                    missingCount++;
-                    details[name] = detail.ToString();
-                }
+                Entity e = m_LoadLists.EntityAt(buildings, i);
+                if (m_Stamp.KindOfLive(e) < 0)
+                    continue;
+                checkedCount++;
+                string name = PrefabName(e);
+                if (!byPrefab.TryGetValue(name, out int[] c))
+                    byPrefab[name] = c = new int[2];
+                c[0]++;
+                detail.Clear();
+                if (MissingParts(e, detail) == 0)
+                    continue;
+                c[1]++;
+                missingCount++;
+                details[name] = detail.ToString();
             }
             // Rows vanilla never places on that building (a garbage bin on one with no garbage): named once, never counted as missing
             string gated = m_QuantityGatedRows == 0 ? string.Empty

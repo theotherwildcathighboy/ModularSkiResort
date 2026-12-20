@@ -11,11 +11,12 @@
 // This system runs every simulation frame right after ElectricityStatusSystem (Mod.cs: UpdateAfter, phase GameSimulation, load-bearing). It
 // acts only on those two frames, plus once after each Game load (icons from a save). Its buffer is created after theirs, so its Remove
 // commands win at playback and the vanilla icon never shows (IconCommandSystem.cs:106-160, the same mechanism as LiftLineIconSystem's
-// header).
-// Logs: "created", ARMED per Game load (which vanilla prefabs it strips), "!!!" once on a throw (then off until the next load).
+// header). Stations and lift edges come from the lift census scope, O(lifts); a periodic city walk audits it (EngineNotes "Which edges").
+// Logs: "created", ARMED per Game load, the first scope audit per load ("LiftPowerCue [scope]"), "!!!" once on a throw (then off).
 // DUMP: AppendDump. Engine notes: EngineNotes/LiftLineIconSystem.md (one note for both systems).
 
 using System;
+using System.Collections.Generic;
 using System.Text;
 using Colossal.Serialization.Entities;
 using Game;
@@ -49,6 +50,26 @@ namespace SkiResortMod.Systems
         private ErrorLatch m_Error;
         private int m_DispatchPasses, m_StatusPasses, m_StationRemoves, m_EdgeRemoves;
 
+        // The census scope of the edge pass (EngineNotes "Which edges"). Lookups: archetype tests and our own static stubs, no job wait.
+        private ComponentLookup<PrefabRef> m_PrefabRO;
+        private ComponentLookup<Edge> m_EdgeRO;
+        private ComponentLookup<ElectricityNodeConnection> m_PoweredRO;
+        private ComponentLookup<Temp> m_TempRO;
+        private BufferLookup<Game.Net.SubNet> m_SubNetRO;
+        private readonly List<Entity> m_ScopeLift = new List<Entity>(64);
+        private readonly List<Entity> m_ScopeStations = new List<Entity>(16);
+        private readonly List<Entity> m_Scope = new List<Entity>(128);
+        private readonly List<Entity> m_Walk = new List<Entity>(128);
+        private readonly List<Entity> m_SubScratch = new List<Entity>(16);
+        private readonly HashSet<Entity> m_Seen = new HashSet<Entity>();
+        private Func<Entity, bool> m_IsCueEdge, m_IsGone;
+        private Func<Entity, List<Entity>, int> m_SubNetsOf;
+        private readonly List<Entity> m_AuditScope = new List<Entity>(128), m_AuditWalk = new List<Entity>(128);
+        private Entity m_CueMarker;
+        private HashSet<Entity> m_CueLines;
+        private bool m_FirstEdgePass, m_MissSeen, m_AuditLogged;
+        private int m_ScopePasses, m_WalkPasses;
+
         protected override void OnCreate()
         {
             base.OnCreate();
@@ -67,6 +88,14 @@ namespace SkiResortMod.Systems
                 None = new[] { ComponentType.ReadOnly<Temp>() },
             });
             m_ElectricityConfigQuery = GetEntityQuery(ComponentType.ReadOnly<ElectricityParameterData>());
+            m_PrefabRO = GetComponentLookup<PrefabRef>(isReadOnly: true);
+            m_EdgeRO = GetComponentLookup<Edge>(isReadOnly: true);
+            m_PoweredRO = GetComponentLookup<ElectricityNodeConnection>(isReadOnly: true);
+            m_TempRO = GetComponentLookup<Temp>(isReadOnly: true);
+            m_SubNetRO = GetBufferLookup<Game.Net.SubNet>(isReadOnly: true);
+            m_IsCueEdge = IsCueEdge;
+            m_IsGone = IsGone;
+            m_SubNetsOf = SubNetsOf;
             Mod.Log.Info($"{nameof(LiftPowerCueSystem)} created (strips the vanilla transformer and high-voltage warnings from lifts)");
         }
 
@@ -75,6 +104,9 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Disabled = false;
             m_DispatchPasses = m_StatusPasses = m_StationRemoves = m_EdgeRemoves = 0;
+            m_ScopePasses = m_WalkPasses = 0;
+            m_FirstEdgePass = true;
+            m_MissSeen = m_AuditLogged = false;
             m_Armed = mode == GameMode.Game && !m_ElectricityConfigQuery.IsEmptyIgnoreFilter;
             m_FullPass = m_Armed;
             if (!m_Armed)
@@ -166,21 +198,114 @@ namespace SkiResortMod.Systems
         {
             if (m_EdgeQuery.IsEmptyIgnoreFilter)
                 return;
-            var lines = m_Catalog.LiftLinePrefabSet;
-            Entity marker = m_Catalog.MarkerEntity;
+            m_CueLines = m_Catalog.LiftLinePrefabSet;
+            m_CueMarker = m_Catalog.MarkerEntity;
+            if (m_Census == null)
+                m_Census = World.GetExistingSystemManaged<LiftCensusSystem>();
+            bool scopeCurrent = ScopeEdges();
+            bool walk = PerfScaleRules.PowerCueWalksCity(m_FirstEdgePass, scopeCurrent, m_MissSeen, m_StatusPasses);
+            m_FirstEdgePass = false;
+            List<Entity> targets = m_Scope;
+            if (walk)
+            {
+                WalkEdges();
+                targets = m_Walk;
+                m_WalkPasses++;
+                if (scopeCurrent)
+                    Audit();
+            }
+            else
+            {
+                m_ScopePasses++;
+            }
+            for (int i = 0; i < targets.Count; i++)
+            {
+                if (Strip(icb, targets[i], LiftIconOwner.LiftEdge, VanillaPowerIcon.Bottleneck, m_Icons.m_BottleneckNotificationPrefab))
+                    m_EdgeRemoves++;
+            }
+        }
+
+        /// <summary>The census scope into m_Scope: the census lift edges and the census stations' marker stubs that the city walk would take
+        /// (IsCueEdge). False (m_Scope empty) when the census build is not current: the caller walks the city.</summary>
+        private bool ScopeEdges()
+        {
+            m_Scope.Clear();
+            if (m_Census == null || !m_Census.CopyLiftEdges(m_ScopeLift) || !m_Census.CopyStations(m_ScopeStations))
+                return false;
+            m_PrefabRO.Update(this);
+            m_EdgeRO.Update(this);
+            m_PoweredRO.Update(this);
+            m_TempRO.Update(this);
+            m_SubNetRO.Update(this);
+            PerfScaleRules.CueEdgeScope(m_ScopeLift, m_ScopeStations, m_SubNetsOf, m_IsCueEdge, m_SubScratch, m_Seen, m_Scope);
+            return true;
+        }
+
+        /// <summary>The city walk's filter on one entity (ElectricityStatusSystem's edge query: Edge, ElectricityNodeConnection, PrefabRef,
+        /// not Temp) plus ours (a lift line prefab or the marker).</summary>
+        private bool IsCueEdge(Entity e)
+        {
+            if (e == Entity.Null || !EntityManager.Exists(e) || !m_EdgeRO.HasComponent(e) || !m_PoweredRO.HasComponent(e) || m_TempRO.HasComponent(e) ||
+                !m_PrefabRO.TryGetComponent(e, out PrefabRef pr))
+                return false;
+            return m_CueLines.Contains(pr.m_Prefab) || (m_CueMarker != Entity.Null && pr.m_Prefab == m_CueMarker);
+        }
+
+        private int SubNetsOf(Entity station, List<Entity> into)
+        {
+            if (!EntityManager.Exists(station) || !m_SubNetRO.TryGetBuffer(station, out DynamicBuffer<Game.Net.SubNet> subs))
+                return 0;
+            for (int k = 0; k < subs.Length; k++)
+                into.Add(subs[k].m_SubNet);
+            return subs.Length;
+        }
+
+        /// <summary>The city walk into m_Walk: every powered net edge of the city with a lift line or marker prefab (the scope's fallback and audit).</summary>
+        private void WalkEdges()
+        {
+            m_Walk.Clear();
             using (NativeArray<Entity> entities = m_EdgeQuery.ToEntityArray(Allocator.Temp))
             using (NativeArray<PrefabRef> prefabs = m_EdgeQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp))
             {
                 for (int i = 0; i < entities.Length; i++)
                 {
                     Entity p = prefabs[i].m_Prefab;
-                    if (!lines.Contains(p) && (marker == Entity.Null || p != marker))
+                    if (!m_CueLines.Contains(p) && (m_CueMarker == Entity.Null || p != m_CueMarker))
                         continue;
-                    if (Strip(icb, entities[i], LiftIconOwner.LiftEdge, VanillaPowerIcon.Bottleneck, m_Icons.m_BottleneckNotificationPrefab))
-                        m_EdgeRemoves++;
+                    m_Walk.Add(entities[i]);
                 }
             }
         }
+
+        /// <summary>A walk pass with a current scope: compare the two. A miss keeps the walk for the rest of the load. One line on the first
+        /// audit of a load, one WARN on the first miss.</summary>
+        private void Audit()
+        {
+            // An edge deleted this frame is still in the walk (its query has no Deleted filter) but not in a census built this frame
+            // (Modification4B builds at once on a deleted section or station): not a miss (PerfScaleRules.CueAuditDifference).
+            int diff = PerfScaleRules.CueAuditDifference(m_Scope, m_Walk, m_IsGone, m_AuditScope, m_AuditWalk, m_Seen);
+            int scopeCount = m_AuditScope.Count, walkCount = m_AuditWalk.Count;
+            m_Seen.Clear();
+            m_AuditScope.Clear();
+            m_AuditWalk.Clear();
+            if (diff == 0 && m_AuditLogged)
+                return;
+            if (diff > 0 && !m_MissSeen)
+            {
+                m_MissSeen = true;
+                Mod.Log.Warn($"LiftPowerCue [scope]: the census scope holds {scopeCount} lift edge(s), the city walk {walkCount}, differ " +
+                             $"{diff} (status pass {m_StatusPasses}); the edge pass walks the city for the rest of this load");
+            }
+            else if (!m_AuditLogged)
+            {
+                Mod.Log.Info($"LiftPowerCue [scope]: census scope {scopeCount} lift edge(s) = city walk {walkCount} (status pass " +
+                             $"{m_StatusPasses}); the walk repeats every {PerfScaleRules.PowerCueAuditEvery} status passes as an audit");
+            }
+            m_AuditLogged = true;
+        }
+
+        /// <summary>Gone or deleted this frame (an archetype test: no job wait).</summary>
+        private bool IsGone(Entity e) => !EntityManager.Exists(e) || EntityManager.HasComponent<Deleted>(e);
 
         private bool Strip(IconCommandBuffer icb, Entity owner, LiftIconOwner kind, VanillaPowerIcon icon, Entity prefab)
         {
@@ -198,6 +323,8 @@ namespace SkiResortMod.Systems
             sb.Append("  lift power cues: armed ").Append(m_Armed).Append(", disabled ").Append(m_Disabled)
               .Append("; dispatch passes ").Append(m_DispatchPasses).Append(", status passes ").Append(m_StatusPasses)
               .Append(", station removes queued ").Append(m_StationRemoves).Append(", edge removes queued ").Append(m_EdgeRemoves)
+              .Append("; edge passes from the census scope ").Append(m_ScopePasses).Append(", city walks ").Append(m_WalkPasses)
+              .Append(m_MissSeen ? " (an audit found a miss: walking)" : string.Empty)
               .Append('\n');
         }
     }
