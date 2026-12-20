@@ -1,6 +1,6 @@
 // KeptLists: our objects by group (buildings, unowned net edges, areas) and kind (SkiRulesKind as int), kept from ONE city walk
 // (SkiRulesStampSystem's load census) plus every object of ours seen Created after it. The Sync intake and its [assets] line read
-// these instead of walking every building, net edge and area of the city again with four EntityManager calls per entity (r248).
+// these instead of walking every building, net edge and area of the city again with four EntityManager calls per entity.
 // Each entity is held once. A reader filters the dead ones (deleted, gone, Temp) and re-checks the kind, so a stale entry costs a
 // skip, never a wrong verdict. Valid is false until the walk ended and after Invalidate: the reader then walks the city itself.
 // Pure: no ECS, no Game types. Test host: tests/BindingBatch (PerfScaleTests.cs, "kept lists" checks against a full walk).

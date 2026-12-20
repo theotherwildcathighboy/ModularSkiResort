@@ -76,10 +76,10 @@ once. It adds CustomName + BatchesUpdated through NameSystem's own EndFrameBarri
 TitleSection.cs:40, :48-52). So the vanilla panel and the hub show one name, the game saves it with the city (:549-575), and it stays a plain
 string after an uninstall. Names are stored already localized (a later language change does not rename them). One line per name:
 `Resort [name] new Welcome Sign 124274:35 named 'Ski area 1'`. Naming is not binding. Cost: on
-a frame where a building is Created, the PrefabRef scan `AnyGatePrefab` already does. Only when a new sign is among them, the current sign names: from
-SkiRunOwnershipSystem's sign cache (`CopyGates`, r248). The placed sign invalidated that cache this frame, so this read walks the
-city once, and the bind sweep of the same frame reuses the walk (before r248 the names took a second walk of every building). A hub
-rename to "" reads the trusted cache: O(signs).
+a frame where a building is Created, the PrefabRef scan `AnyGatePrefab` already does. Only a new sign among them reads the current sign names.
+They come from SkiRunOwnershipSystem's sign cache (`CopyGates`). The placed sign made that cache invalid in this frame.
+So this read walks the city once, and the bind sweep of the same frame uses the same walk.
+A hub rename to "" reads the valid cache: O(signs).
 
 ### Written at UIUpdate, not here
 

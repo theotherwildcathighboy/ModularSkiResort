@@ -23,7 +23,7 @@
     <Compile Include="KeyHintTests.cs" />
     <Compile Include="PerfScaleTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PerfScaleRules.cs" Link="PerfScaleRules.cs" />
-    <!-- r248: the stamp census kept lists (pure, System only), checked against a full walk in PerfScaleTests. -->
+    <!-- The stamp census kept lists (pure, System only), checked against a full walk in PerfScaleTests. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\KeptLists.cs" Link="KeptLists.cs" />
     <!-- The always-on perf self-report (pure: System only). -->
     <Compile Include="PerfReportTests.cs" />

@@ -773,7 +773,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The lift-line edges of the last build (edge order; station-owned stubs of a lift-line prefab included, as the build's
-        /// edge query has no Owner filter), for a per-pass reader that must not walk every net edge (LiftPowerCueSystem, r248).
+        /// edge query has no Owner filter), for a per-pass reader that must not walk every net edge (LiftPowerCueSystem).
         /// <paramref name="into"/> is cleared first. False (nothing copied) when the build is not current, the same rule as StationArrays:
         /// not armed, not built this load, or a build pending. The caller then walks the city. Main thread, no ECS read.</summary>
         internal bool CopyLiftEdges(List<Entity> into)

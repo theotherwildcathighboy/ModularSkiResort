@@ -22,12 +22,8 @@
 // Dev read: one "Sync [assets]" line per load: every building of ours whose placed parts miss rows of its prefab, by building and part prefab
 // (the test for "does an asset change reach placed buildings by itself"). One "Sync [intake]" line per load, one "Sync [run]" line per Sync,
 // one "Sync [done]" / WARN "Sync [failed]" line per object.
-// The intake's objects come from the stamp system's kept lists (r248, KeptLists): its load census is the one city walk of the load, and
-// its Created watch adds what was built since. Each listed object is re-checked (alive, not Temp, still ours). When the lists cannot be
-// trusted (the stamp system off or failed) the intake walks every building, unowned net edge and area itself (WalkOurs, one bulk PrefabRef
-// copy per query). With Measurement diagnostics on, the intake also walks the city and logs "Sync [intake check]": lists vs walk.
 // Phase Modification1 (Mod.cs; load-bearing: the event must exist before Modification2B). Game mode only. Main thread: our objects only
-// (tens to a few hundred), never an O(city) loop outside the fallback. One "!!!" disables the engine until the next load.
+// (the stamp census' kept lists, EngineNotes "Where the intake objects come from"). One "!!!" disables the engine until the next load.
 // Engine notes: EngineNotes/SkiSyncSystem.md
 
 using System;
@@ -78,7 +74,7 @@ namespace SkiResortMod.Systems
         private PrefabSystem m_PrefabSystem;
         private EntityQuery m_Buildings;   // IsEmptyIgnoreFilter only (the [assets] line's "no buildings"); the walk is the stamp system's
         private EntityArchetype m_PartsEvent;
-        // r248: where the intake's objects came from this load (the kept lists, or the fallback walk) and the lists read for [assets]
+        // Where the intake's objects came from this load (the kept lists, or the fallback walk) and the lists read for [assets]
         private KeptLists<Entity> m_LoadLists;
         private KeptLists<Entity> m_FallbackLists;
         private bool m_IntakeFromLists;
@@ -303,7 +299,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Diagnostics only: the intake from the kept lists against a fresh city walk (the pre-r248 source). One line.</summary>
+        /// <summary>Diagnostics only: the intake from the kept lists against a fresh city walk (the fallback source). One line.</summary>
         private void CheckIntake()
         {
             if (m_FallbackLists == null)

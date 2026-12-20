@@ -37,7 +37,7 @@ namespace SkiResortMod.Systems
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private SkiResortAttractivenessSystem m_Attractiveness;
         private OffSeasonStaffSystem m_OffSeason;  // the hut's and the summit lodge's sign jobs halve off-season
-        private SkiRunOwnershipSystem m_Ownership; // the sign cache (the load scan's signs, r248)
+        private SkiRunOwnershipSystem m_Ownership; // the sign cache (the load scan's signs)
         private EntityQuery m_SignProviderQuery;
         private EntityQuery m_EfficiencyParamQuery;
 
@@ -215,7 +215,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Once per load: every sign that carries a WorkProvider from the save joins the carriers (a target of 0 then lays its staff
-        /// off). The signs come from the ownership system's sign cache (r248, O(signs); the cache's own load walk is shared with the bind
+        /// off). The signs come from the ownership system's sign cache (O(signs); the cache's own load walk is shared with the bind
         /// sweeps). Fallback while the ownership's prefab sets are not ready: every building with a WorkProvider, as before.</summary>
         private void LoadScan()
         {

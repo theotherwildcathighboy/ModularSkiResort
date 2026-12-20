@@ -1,10 +1,8 @@
 // Removes the vanilla "low voltage not connected" icon from a lift station whose LV stub HAS a wire (the why, with decompile
 // citations: the StationLvRule.cs header). An unwired station keeps one icon, not two stacked (StationLvRule.IconsKept).
 // Vanilla re-adds the icon only when it re-evaluates the station; the next poll (every PollFrames sim frames) removes it again.
-// The stations come from the lift census (LiftCensusSystem.StationArrays, r248): O(stations), not a walk over every building with icons.
-// While the census is not current (not armed, not built, a build pending) StationArrays reads this system's own icon query instead.
-// Logs: "created". One line per station when its wire state first clears an icon this load, and again only if it changes.
-// "!!!" once on a throw (then disabled until the next load).
+// Stations: LiftCensusSystem.StationArrays (O(stations); the icon query only while the census is not current).
+// Logs: "created", one line per station when its wire state first clears an icon this load or changes, "!!!" once on a throw (then off).
 // Phase GameSimulation, not load-bearing (IconCommandSystem consumes at ModificationEnd, SystemOrder.cs:271).
 // Engine notes: EngineNotes/StationLvIconSystem.md
 

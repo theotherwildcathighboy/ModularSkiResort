@@ -231,10 +231,10 @@ namespace BindingBatch
 
             KeptListTests(check);
             CueScopeTests(check);
-            R248SourcePins(check);
+            ScanSourcePins(check);
         }
 
-        // ------------------------------------------------------------ r248: the kept lists against a full walk
+        // ------------------------------------------------------------ The kept lists against a full walk
 
         // A toy city. Group 0 building, 1 net edge, 2 area. Kinds as SkiRulesKind numbers do not matter here: 0 lift edge, 1..6 buildings,
         // 7 run, 8 cat track. Prefabs 1..6 are our buildings (kind = prefab), 10 a lift line, 20 a run, 21 a cat track; anything else is vanilla.
@@ -406,7 +406,7 @@ namespace BindingBatch
             check(counts[7] == 1 && counts[4] == 1 && counts[0] == 1 && counts[2] == 1, "perf kept lists", "CountKinds per kind");
         }
 
-        // ------------------------------------------------------------ r248: the lift power cue scope against the city walk
+        // ------------------------------------------------------------ The lift power cue scope against the city walk
 
         private static void CueScopeTests(Func<bool, string, string, bool> check)
         {
@@ -489,32 +489,32 @@ namespace BindingBatch
             }
         }
 
-        // ------------------------------------------------------------ r248: the systems read the lists, not the city
+        // ------------------------------------------------------------ The systems read the lists, not the city
 
-        private static void R248SourcePins(Func<bool, string, string, bool> check)
+        private static void ScanSourcePins(Func<bool, string, string, bool> check)
         {
             string root = HubTriggerTests.FindRoot();
-            if (!check(root != null, "perf r248 pins", "no repo root above " + AppContext.BaseDirectory))
+            if (!check(root != null, "perf scan pins", "no repo root above " + AppContext.BaseDirectory))
                 return;
             string Src(string file) => File.ReadAllText(Path.Combine(root, "mod", "SkiResortMod", "Systems", file));
             string sync = Src("SkiSyncSystem.cs");
             check(sync.Contains("m_Stamp.TakeLoadLists()") && sync.Contains("m_Stamp.WalkOurs(") && !sync.Contains("m_Edges") &&
-                  !sync.Contains("m_Areas") && !sync.Contains("m_Buildings.ToEntityArray"), "perf r248 pins",
+                  !sync.Contains("m_Areas") && !sync.Contains("m_Buildings.ToEntityArray"), "perf scan pins",
                   "the Sync intake reads the kept lists (fallback: the stamp's walk), no own walk of edges / areas / buildings");
             string stamp = Src("SkiRulesStampSystem.cs");
             check(stamp.Contains("PerfScaleRules.CensusAfterBuildingRuns(") && stamp.Contains("WalkOurs(m_Lists)") && stamp.Contains("m_Lists.Invalidate()"),
-                "perf r248 pins", "the stamp census fills the lists once, gates the after-building walk, and invalidates on a throw");
+                "perf scan pins", "the stamp census fills the lists once, gates the after-building walk, and invalidates on a throw");
             string lv = Src("StationLvIconSystem.cs");
-            check(lv.Contains("LiftCensusSystem.StationArrays(") && !lv.Contains("m_IconQuery.ToEntityArray"), "perf r248 pins",
+            check(lv.Contains("LiftCensusSystem.StationArrays(") && !lv.Contains("m_IconQuery.ToEntityArray"), "perf scan pins",
                 "the LV icon poll takes its stations from the census (the icon query is the fallback only)");
             string cue = Src("LiftPowerCueSystem.cs");
             check(cue.Contains("CopyLiftEdges(") && cue.Contains("PerfScaleRules.PowerCueWalksCity(") && cue.Contains("PerfScaleRules.CueEdgeScope("),
-                "perf r248 pins", "the power cue edge pass reads the census scope, walks only by PowerCueWalksCity");
+                "perf scan pins", "the power cue edge pass reads the census scope, walks only by PowerCueWalksCity");
             string bind = Src("SkiRunBindTriggerSystem.cs");
-            check(bind.Contains("m_Ownership.CopyGates(") && !bind.Contains("m_AllBuildings"), "perf r248 pins",
+            check(bind.Contains("m_Ownership.CopyGates(") && !bind.Contains("m_AllBuildings"), "perf scan pins",
                 "sign naming reads the sign cache, no building query");
             string jobs = Src("MountainJobsSystem.cs");
-            check(jobs.Contains("m_Ownership.CopyGates(") && jobs.Contains("PrefabSetsReady"), "perf r248 pins",
+            check(jobs.Contains("m_Ownership.CopyGates(") && jobs.Contains("PrefabSetsReady"), "perf scan pins",
                 "the MountainJobs load scan reads the sign cache (the WorkProvider walk is the fallback only)");
         }
     }

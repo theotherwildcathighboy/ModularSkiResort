@@ -15,13 +15,9 @@
 // GuardFrames frames of a load (our own load passes) and counts any of our objects that did carry Created there: one "Stamp [guard]" line,
 // expected 0. Phase ModificationEnd (Mod.cs): MainLoop, paused or not, the frame's Created tag still on, after the re-emit's Modification1
 // copy. Game mode only. Main thread. One "!!!" disables it until the next load (objects built then simply carry no stamp: level 0, safe).
-// Kept lists (r248): the load census is the one city walk of the load. It keeps our objects by group and kind (KeptLists). Until the
-// Sync intake takes them (ReleaseLoadLists), every frame with a Created building / edge / area adds ours (the Created watch). The intake
-// and its [assets] line read the lists instead of walking the city again. An exception here invalidates them: the intake walks.
-// Logs: "Stamp [guard]" and "Stamp [census] load" once per load, "Stamp [new]" per frame that stamps. "Stamp [census] after building"
-// once a build burst is quiet for CensusQuietFrames, only with Measurement diagnostics on (a second city walk, r248). LastCensusLine holds
-// the newest census (dev read by reflection).
-// Engine notes: EngineNotes/SkiRulesStampSystem.md
+// The load census is the load's one city walk: it keeps our objects in KeptLists for the Sync intake, plus a Created watch (EngineNotes).
+// Logs: "Stamp [guard]", "Stamp [census] load", "Stamp [new]", "Stamp [census] after building" (diagnostics only). LastCensusLine holds
+// the newest census (dev read by reflection). Engine notes: EngineNotes/SkiRulesStampSystem.md
 
 using System;
 using System.Collections.Generic;
@@ -435,7 +431,7 @@ namespace SkiResortMod.Systems
                 em.AddComponentData(to, copy);
         }
 
-        // ---- the city walk and the kept lists (r248) ---------------------------------------------------------------------------------
+        // ---- the city walk and the kept lists ---------------------------------------------------------------------------------------
 
         /// <summary>The city walk: every live building, unowned net edge and area, one entity list and one bulk PrefabRef copy per query
         /// (ToComponentDataArray completes PrefabRef's writers only), classified by prefab into <paramref name="into"/> (cleared first,

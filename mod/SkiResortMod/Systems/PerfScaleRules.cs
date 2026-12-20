@@ -215,10 +215,10 @@ namespace SkiResortMod.Systems
             return moved >= 8 && moved * 50L >= lastHouseholds;
         }
 
-        // ------------------------------------------------------------ r248: the load intake and the lift icon passes
+        // ------------------------------------------------------------ The load intake and the lift icon passes
 
         /// <summary>The Sync intake reads the stamp census' kept lists (KeptLists) only when the stamp system is live and the lists are
-        /// valid this load. Otherwise it walks every building, unowned net edge and area itself (the fallback, as before r248).</summary>
+        /// valid this load. Otherwise it walks every building, unowned net edge and area itself (the fallback).</summary>
         public static bool IntakeReadsLists(bool stampLive, bool listsValid) => stampLive && listsValid;
 
         /// <summary>The stamp census' Created watch adds to the kept lists only while they are valid and not yet taken by the intake.</summary>
@@ -262,7 +262,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Entries of <paramref name="a"/> missing from <paramref name="b"/> plus entries of <paramref name="b"/> missing from
-        /// <paramref name="a"/> (each list's duplicates count once). 0 = the same set. The audits of r248 compare a scope with a walk.</summary>
+        /// <paramref name="a"/> (each list's duplicates count once). 0 = the same set. The audits compare a scope with a walk.</summary>
         public static int SetDifference<T>(List<T> a, List<T> b, HashSet<T> scratch)
         {
             scratch.Clear();

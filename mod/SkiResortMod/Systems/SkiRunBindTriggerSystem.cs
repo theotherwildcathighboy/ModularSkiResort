@@ -87,7 +87,7 @@ namespace SkiResortMod.Systems
             m_RunProps = World.GetOrCreateSystemManaged<SkiRunPropSystem>();
             m_NameSystem = World.GetOrCreateSystemManaged<NameSystem>();
             m_FormatOrdinal = n => FormatOrdinal(m_Template, n);
-            // Auto-name: the live signs' names come from the ownership system's sign cache (CollectSignNames, r248), no building query.
+            // Auto-name: the live signs' names come from the ownership system's sign cache (CollectSignNames), no building query.
             m_NewRuns = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[]
@@ -320,8 +320,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The current custom names of every live Welcome Sign except <paramref name="except"/>. Event time only: a frame where
-        /// the player placed a new unnamed sign, or a hub rename to "". The signs come from the ownership system's sign cache (r248,
-        /// O(signs)): a placed sign invalidated it this frame (NoteGatePlaced), so that read walks the city once, the same walk the
+        /// the player placed a new unnamed sign, or a hub rename to "". The signs come from the ownership system's sign cache
+        /// (O(signs)): a placed sign invalidated it this frame (NoteGatePlaced), so that read walks the city once, the same walk the
         /// bind sweep of this frame then reuses. While the cache is not trusted (no live sign watch) every read walks, as before.</summary>
         private void CollectSignNames(Entity except)
         {

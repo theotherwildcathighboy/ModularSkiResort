@@ -98,16 +98,20 @@ LiftPowerCueSystem is `UpdateAfter<_, ElectricityStatusSystem>(GameSimulation)`.
 same-frame override. DispatchElectricitySystem writes only on a flag change (SetWarning, :144-157), so a Remove on its frames is
 enough. Every station cue goes, so the net and building bottleneck prefabs may be one prefab without a special case.
 
-Which edges (r248). The stations come from `LiftCensusSystem.StationArrays` (since r237). The lift edges come from the census scope:
-`LiftCensusSystem.CopyLiftEdges` (every lift-line edge of the last build, station-owned stubs of a lift-line prefab included) plus
-the marker stubs found in the census stations' SubNet buffers (`PerfScaleRules.CueEdgeScope`). Each must pass the old walk's filter
-(Edge, ElectricityNodeConnection, not Temp, a lift line or marker prefab), tested through read-only lookups. Before r248 every
-status pass walked every powered net edge of the city (ElectricityStatusSystem's own query, roads included). The walk still runs
-(`PerfScaleRules.PowerCueWalksCity`): on the load's first pass, while the census is not current (not armed, not built, a build
-pending: the same rule as StationArrays), and every 32nd status pass (4096 frames) as an audit. The audit compares walk and scope:
-the first audit of a load logs `LiftPowerCue [scope]: census scope N = city walk N`; a difference logs a WARN and keeps the walk for
-the rest of the load. A marker edge outside every station (another mod) is the case the audit is for. Test host: BindingBatch
-"perf cue scope".
+Which edges. The stations come from `LiftCensusSystem.StationArrays`. The lift edges come from the census scope:
+- `LiftCensusSystem.CopyLiftEdges`: every lift-line edge of the last build. Station stubs of a lift-line prefab are in it.
+- The marker stubs in the SubNet buffers of the census stations (`PerfScaleRules.CueEdgeScope`).
+
+Each edge must pass the filter of the city walk: Edge, ElectricityNodeConnection, not Temp, a lift line or marker prefab.
+Read-only lookups test it. The city walk (ElectricityStatusSystem's own edge query, roads included) runs only in these cases
+(`PerfScaleRules.PowerCueWalksCity`):
+- the first pass after a load,
+- while the census is not current (not armed, not built, a build pending: the StationArrays rule),
+- every 32nd status pass (4096 frames), as an audit of the scope.
+
+The audit compares walk and scope. The first audit of a load logs `LiftPowerCue [scope]: census scope N = city walk N`.
+A difference logs a WARN, and the pass walks the city for the rest of the load. The audit exists for a marker edge outside every
+station (another mod). Test host: BindingBatch "perf cue scope".
 
 ## Logs and DUMP
 

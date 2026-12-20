@@ -11,13 +11,8 @@
 // This system runs every simulation frame right after ElectricityStatusSystem (Mod.cs: UpdateAfter, phase GameSimulation, load-bearing). It
 // acts only on those two frames, plus once after each Game load (icons from a save). Its buffer is created after theirs, so its Remove
 // commands win at playback and the vanilla icon never shows (IconCommandSystem.cs:106-160, the same mechanism as LiftLineIconSystem's
-// header).
-// The lift edges (r248): from the census scope, the census lift-line edges plus the marker stubs in the census stations' sub-nets
-// (LiftCensusSystem.CopyLiftEdges, StationArrays), O(lifts). The city walk over every powered net edge (the old pass, ElectricityStatusSystem's
-// own query) runs on the load's first pass, while the census is not current, and every PowerCueAuditEvery-th status pass as an audit
-// that compares it with the scope. A miss keeps the walk for the rest of the load (PerfScaleRules.PowerCueWalksCity).
-// Logs: "created", ARMED per Game load (which vanilla prefabs it strips), "!!!" once on a throw (then off until the next load). The first
-// audit of a load logs "LiftPowerCue [scope]" (scope vs walk); a mismatch logs a WARN once per load.
+// header). Stations and lift edges come from the lift census scope, O(lifts); a periodic city walk audits it (EngineNotes "Which edges").
+// Logs: "created", ARMED per Game load, the first scope audit per load ("LiftPowerCue [scope]"), "!!!" once on a throw (then off).
 // DUMP: AppendDump. Engine notes: EngineNotes/LiftLineIconSystem.md (one note for both systems).
 
 using System;
@@ -55,7 +50,7 @@ namespace SkiResortMod.Systems
         private ErrorLatch m_Error;
         private int m_DispatchPasses, m_StatusPasses, m_StationRemoves, m_EdgeRemoves;
 
-        // The census scope of the edge pass (r248, header). Lookups: archetype tests and our own static stubs, no job wait.
+        // The census scope of the edge pass (EngineNotes "Which edges"). Lookups: archetype tests and our own static stubs, no job wait.
         private ComponentLookup<PrefabRef> m_PrefabRO;
         private ComponentLookup<Edge> m_EdgeRO;
         private ComponentLookup<ElectricityNodeConnection> m_PoweredRO;
@@ -263,7 +258,7 @@ namespace SkiResortMod.Systems
             return subs.Length;
         }
 
-        /// <summary>The city walk into m_Walk: every powered net edge of the city with a lift line or marker prefab (the pass before r248).</summary>
+        /// <summary>The city walk into m_Walk: every powered net edge of the city with a lift line or marker prefab (the scope's fallback and audit).</summary>
         private void WalkEdges()
         {
             m_Walk.Clear();
