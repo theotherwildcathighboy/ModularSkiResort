@@ -68,6 +68,8 @@ namespace SkiResortMod.Systems
         private long m_BookWorld = long.MinValue;
         private int m_CatSeq = -1, m_CatWait;          // a graded create in flight: its sequence, the updates waited
         private List<TrailShape> m_CatSent;             // its pending pieces, in join order
+        /// <summary>A graded create waits for its report: the pending pieces take no edit (input, width, Ski way width) until then.</summary>
+        internal bool CatCreateInFlight => m_CatSeq >= 0;
         private Task<GradeSolveResult> m_GradeTask;
         private TrackPieceGrade m_GradeTaskOf;
         private GradeSnapshotProbe m_GradeProbe;
@@ -161,8 +163,8 @@ namespace SkiResortMod.Systems
         {
             PollGrade();
             CatCreateReported();
-            if (!CatTrackMode)
-                return;
+            if (!CatTrackMode || CatCreateInFlight)
+                return;   // in flight: no width or solve change until the report (the built pieces are matched by object)
             m_Wheel.Tick();
             m_Pending.OneWidth(CatPieceWidthM);
             GradeParams p = GradeParamsNow();

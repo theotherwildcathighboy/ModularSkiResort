@@ -51,7 +51,9 @@ A new revision, Cancel, Create, a close, a mode switch and a load all call `Drop
 5. The tool's next update reads the report (`CatCreateReported`, `CatTrackModeRules.AfterCreate`). Every piece built: the pending
    trail goes. Else the pieces not built stay, and the refused or failed piece gets the focus. A refusal before the first write keeps
    every piece and its undo steps. After a partial write the undo steps go, because an older step still holds a built piece (TB-CT9).
-   A second Create waits for the report.
+   A second Create waits for the report. Until the report the tool takes no input and no width change (`CatCreateInFlight`): the
+   report matches the built pieces by object, so a piece edited or re-widened in that gap would stay pending though built, and a
+   second Create would build it twice. The gap is one update (a hub Create runs after PostTool, and the input runs before the report).
 
 The fee the readout shows is that of the pending pieces. The fee charged is that of the graded center line. The two differ by the
 rounding at a corner.

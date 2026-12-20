@@ -407,6 +407,8 @@ namespace SkiResortMod.Systems
             bool overWorld = InputManager.instance.controlOverWorld;
             if (applyAction != null && applyAction.shouldBeEnabled != overWorld)
                 applyAction.shouldBeEnabled = overWorld;   // the left button belongs to the tool over the world (no vanilla click-through)
+            if (CatCreateInFlight)
+                return;   // a graded create reports at the next PostTool: no pending edit before it (TrailStrokeToolSystem.Grade.cs)
             if (ctrl && keyboard.zKey.wasPressedThisFrame && overWorld && !InputManager.instance.hasInputFieldFocus && m_Mode == Mode.Idle &&
                 !PendingUndo())   // the pending trail's steps first (TrailStrokeToolSystem.Pending.cs), then the built trails'
                 m_Trails.RequestUndo("Ctrl+Z");

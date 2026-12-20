@@ -80,6 +80,16 @@ namespace TrailBatch
             int apply = earth.IndexOf("private void ApplyCatTracks(", StringComparison.Ordinal), firstReturn = earth.IndexOf("return;", apply, StringComparison.Ordinal);
             int report = earth.IndexOf("LastCatTracks = new CatTracksResult { Seq = seq, Built = 0, Failed = -1 };", apply, StringComparison.Ordinal);
             Check(apply > 0 && report > apply && report < firstReturn, W, "ApplyCatTracks reports before its first return");
+            // in flight, no pending edit: a piece edited (or re-widened) before the report would stay pending though built, and a second
+            // Create would build it twice
+            string tool = CtSrc("TrailStrokeToolSystem.cs");
+            int input = tool.IndexOf("private void UpdateInput()", StringComparison.Ordinal), undo = tool.IndexOf("keyboard.zKey.wasPressedThisFrame", input, StringComparison.Ordinal);
+            int freeze = tool.IndexOf("if (CatCreateInFlight)", input, StringComparison.Ordinal);
+            Check(input > 0 && freeze > input && freeze < undo, W, "the tool takes no input edit while a create is in flight (before Ctrl+Z and the clicks)");
+            int upd = grade.IndexOf("private void UpdateGrade()", StringComparison.Ordinal);
+            Check(upd > 0 && grade.IndexOf("if (!CatTrackMode || CatCreateInFlight)", upd, StringComparison.Ordinal) < grade.IndexOf("m_Pending.OneWidth(", upd, StringComparison.Ordinal) &&
+                  grade.IndexOf("if (!CatTrackMode || CatCreateInFlight)", upd, StringComparison.Ordinal) > grade.IndexOf("CatCreateReported();", upd, StringComparison.Ordinal), W,
+                  "no width change while a create is in flight (the report first)");
         }
 
         private static void CtWorld()
