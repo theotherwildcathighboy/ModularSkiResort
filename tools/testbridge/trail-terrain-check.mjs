@@ -14,7 +14,11 @@
 // Options: --x0 --z0 --x1 --z1 --step (default the T2a site: x -1440..-1060, z -2840..-2560, 5 m; bridgerel105corwen) and, for strokes,
 // --zoom / --tilt are not set here: frame the camera on the site first (the T2a slot used wx -1250, wz -2700, zoom 900, tilt 55, yaw 0).
 // The strokes run along +x at three z rows of the grid, the middle one with Ctrl + wheel twice mid-drag (a width change while drawing).
-// Exit: 0 pass (or snap / strokes done), 1 fail or a bridge error. Prints one RESULT line.
+// catstroke [--skiway] [--create]: the same site in the trail tool's Cat track mode (r247). It opens the mode (dev trigger "tool cat"),
+// draws two pieces as real strokes (the second branches off the first's middle), waits for their full solves, prints the grade status
+// ("tool grade") and, with --create, presses the dock's Create: the pieces are graded and built in join order in one PostTool apply.
+// The terrain diff of the steps above then shows the graded ground (a FAIL there is expected after --create).
+// Exit: 0 pass (or snap / strokes / catstroke done), 1 fail or a bridge error. Prints one RESULT line.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -77,6 +81,37 @@ async function strokes() {
   throw new Error('seq did not finish in 60 s');
 }
 
+/** Two Cat track pieces drawn with the mouse, graded (and built with --create). */
+async function catStroke() {
+  const zm = (grid.z0 + grid.z1) / 2, xa = grid.x0 + 40, xm = (grid.x0 + grid.x1) / 2, xb = grid.x1 - 40;
+  const steps = [
+    { op: 'move', wx: xa, wz: zm }, { op: 'wait', frames: 10 }, { op: 'down' }, { op: 'move', wx: xb, wz: zm + 20, frames: 60 },
+    { op: 'wait', frames: 5 }, { op: 'up' }, { op: 'wait', frames: 40 },
+    { op: 'move', wx: xm, wz: zm + 10 }, { op: 'wait', frames: 10 }, { op: 'down' }, { op: 'move', wx: xm + 30, wz: grid.z1 - 30, frames: 45 },
+    { op: 'wait', frames: 5 }, { op: 'up' }, { op: 'wait', frames: 40 },
+  ];
+  const dev = (c) => js('(engine.trigger("skiResortDev.trail", ' + JSON.stringify(c) + '), "ok")');
+  if (!dev('tool cat' + (args.includes('--skiway') ? ' skiway' : '')).ok) throw new Error('tool cat failed');
+  await sleep(500);
+  const started = op({ op: 'seq', steps });
+  if (started.ok === false) throw new Error('seq: ' + JSON.stringify(started));
+  for (let i = 0; i < 120; i++) {
+    await sleep(500);
+    const s = op({ op: 'seqStatus' });
+    if (s.done) {
+      if (s.error) throw new Error('seq error: ' + s.error);
+      break;
+    }
+  }
+  await sleep(3000);   // the debounced full solves on the worker
+  dev('tool grade');
+  if (args.includes('--create')) {
+    js('(engine.trigger("skiResort.setDrawRun", "create", 1), "ok")');
+    await sleep(1500);
+    dev('tool grade');
+  }
+}
+
 try {
   const cmd = args[0];
   if (cmd === 'snap') {
@@ -88,6 +123,9 @@ try {
   } else if (cmd === 'strokes') {
     await strokes();
     console.log('RESULT strokes: 3 drawn (see the [create] lines in SkiResortMod.Mod.log)');
+  } else if (cmd === 'catstroke') {
+    await catStroke();
+    console.log('RESULT catstroke: 2 pieces drawn' + (args.includes('--create') ? ' and created' : '') + ' (see the [grade] and [track] lines in SkiResortMod.Mod.log)');
   } else if (cmd === 'diff') {
     const a = JSON.parse(fs.readFileSync(args[1], 'utf8')), b = JSON.parse(fs.readFileSync(args[2], 'utf8'));
     if (JSON.stringify(a.grid) !== JSON.stringify(b.grid)) throw new Error('the two snaps use different grids');
@@ -97,7 +135,7 @@ try {
                 `checksum ${a.checksum.fnv} -> ${b.checksum.fnv}`);
     process.exit(pass ? 0 : 1);
   } else {
-    console.log('usage: trail-terrain-check.mjs snap <file> | strokes | diff <before> <after>  [--x0 --z0 --x1 --z1 --step]');
+    console.log('usage: trail-terrain-check.mjs snap <file> | strokes | catstroke [--skiway] [--create] | diff <before> <after>  [--x0 --z0 --x1 --z1 --step]');
     process.exit(1);
   }
 } catch (e) {
