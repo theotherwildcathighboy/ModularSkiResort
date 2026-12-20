@@ -325,11 +325,17 @@ namespace SkiResortMod.Systems
 
         /// <summary>Distance in plan from <paramref name="p"/> to the spine, the arc length of the closest spine point and the full width
         /// there. float.MaxValue for a shape with no segment.</summary>
-        public static float DistanceToSpine(TrailShape s, float2 p, out float atM, out float widthM)
+        public static float DistanceToSpine(TrailShape s, float2 p, out float atM, out float widthM) =>
+            DistanceToSpine(s, p, out atM, out widthM, out _);
+
+        /// <summary>DistanceToSpine that also returns the closest spine point itself (<paramref name="pointM"/>), so a caller needs no arc
+        /// table to place it. The shape's first point for a shape with no segment.</summary>
+        public static float DistanceToSpine(TrailShape s, float2 p, out float atM, out float widthM, out float2 pointM)
         {
             float best = float.MaxValue, run = 0f;
             atM = 0f;
             widthM = 0f;
+            pointM = s.Count > 0 ? s.Pos[0] : float2.zero;
             for (int i = 1; i < s.Count; i++)
             {
                 float2 a = s.Pos[i - 1], b = s.Pos[i];
@@ -343,6 +349,7 @@ namespace SkiResortMod.Systems
                     best = d;
                     atM = run + seg * t;
                     widthM = math.lerp(s.Width[i - 1], s.Width[i], t);
+                    pointM = a + ab * t;
                 }
                 run += seg;
             }

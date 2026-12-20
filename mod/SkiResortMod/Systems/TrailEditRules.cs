@@ -449,24 +449,26 @@ namespace SkiResortMod.Systems
         /// <summary>The snap of a stroke's start: a lift top station within SnapLiftM (nearest), else another trail (see SnapToTrail).
         /// <paramref name="self"/> = the index of the trail being edited in <paramref name="trails"/> (-1 for a new stroke).
         /// <paramref name="selfWidthM"/> = the stroke's width there: another trail's spine is in reach when the corridors touch
-        /// (TouchReachM); negative = no width (half the other's width + SnapTrailMarginM).</summary>
-        public static SnapPoint SnapStart(float2 p, IReadOnlyList<float2> liftTops, IReadOnlyList<TrailShape> trails, int self, float selfWidthM = -1f) =>
-            Snap(p, liftTops, SnapKind.LiftTop, trails, self, false, selfWidthM);
+        /// (TouchReachM); negative = no width (half the other's width + SnapTrailMarginM). <paramref name="boxes"/>: as in SnapToTrail.</summary>
+        public static SnapPoint SnapStart(float2 p, IReadOnlyList<float2> liftTops, IReadOnlyList<TrailShape> trails, int self, float selfWidthM = -1f,
+                                           IReadOnlyList<TrailBox> boxes = null) =>
+            Snap(p, liftTops, SnapKind.LiftTop, trails, self, false, selfWidthM, boxes);
 
         /// <summary>The snap of a stroke's end: a lift bottom station within SnapLiftM, else another trail (SnapStart's width rule).</summary>
-        public static SnapPoint SnapEnd(float2 p, IReadOnlyList<float2> liftBottoms, IReadOnlyList<TrailShape> trails, int self, float selfWidthM = -1f) =>
-            Snap(p, liftBottoms, SnapKind.LiftBottom, trails, self, false, selfWidthM);
+        public static SnapPoint SnapEnd(float2 p, IReadOnlyList<float2> liftBottoms, IReadOnlyList<TrailShape> trails, int self, float selfWidthM = -1f,
+                                         IReadOnlyList<TrailBox> boxes = null) =>
+            Snap(p, liftBottoms, SnapKind.LiftBottom, trails, self, false, selfWidthM, boxes);
 
         /// <summary>The reach (m, from the other trail's spine) at which two corridors touch: both half widths + TouchMarginM.</summary>
         public static float TouchReachM(float otherWidthM, float selfWidthM) => 0.5f * (otherWidthM + selfWidthM) + TouchMarginM;
 
         /// <summary>Is a saved end snapped (within HoldM of its lift station or another trail)? Rebuilt at load: snaps are never saved.</summary>
         public static SnapPoint Held(float2 p, bool start, IReadOnlyList<float2> liftTops, IReadOnlyList<float2> liftBottoms,
-                                     IReadOnlyList<TrailShape> trails, int self) =>
-            Snap(p, start ? liftTops : liftBottoms, start ? SnapKind.LiftTop : SnapKind.LiftBottom, trails, self, true);
+                                     IReadOnlyList<TrailShape> trails, int self, IReadOnlyList<TrailBox> boxes = null) =>
+            Snap(p, start ? liftTops : liftBottoms, start ? SnapKind.LiftTop : SnapKind.LiftBottom, trails, self, true, -1f, boxes);
 
         private static SnapPoint Snap(float2 p, IReadOnlyList<float2> lifts, SnapKind liftKind, IReadOnlyList<TrailShape> trails, int self, bool hold,
-                                      float selfWidthM = -1f)
+                                      float selfWidthM = -1f, IReadOnlyList<TrailBox> boxes = null)
         {
             SnapPoint best = SnapPoint.None(p);
             float liftR = hold ? HoldM : SnapLiftM;
@@ -479,7 +481,7 @@ namespace SkiResortMod.Systems
             }
             if (best.Snapped)
                 return best;   // a lift station wins over a trail
-            return SnapToTrail(p, trails, self, hold, selfWidthM);
+            return SnapToTrail(p, trails, self, hold, selfWidthM, boxes);
         }
 
         /// <summary>Shift+click on end node <paramref name="k"/> joins the trail <paramref name="other"/> found there (SnapToTrail from that
@@ -521,14 +523,13 @@ namespace SkiResortMod.Systems
                         };
                     continue;
                 }
-                float dist = TrailRules.DistanceToSpine(s, p, out float at, out float w);
+                float dist = TrailRules.DistanceToSpine(s, p, out float at, out float w, out float2 spinePt);
                 float reach = hold ? HoldM : selfWidthM >= 0f ? TouchReachM(w, selfWidthM) : w * 0.5f + SnapTrailMarginM;
                 if (dist <= reach && dist < Score(best, endR))
                 {
-                    float[] arc = TrailRules.Arc(s.Pos);
                     best = new SnapPoint
                     {
-                        Kind = SnapKind.TrailSpine, Pos = TrailRules.PointAt(s.Pos, arc, at), Target = j, AtM = at, DistanceM = dist, HostWidthM = w,
+                        Kind = SnapKind.TrailSpine, Pos = spinePt, Target = j, AtM = at, DistanceM = dist, HostWidthM = w,
                     };
                 }
             }
