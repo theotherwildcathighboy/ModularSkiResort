@@ -12,6 +12,8 @@ LP4  lod_chain_gate: LOD1 over half, LOD2 over 0.32 x LOD0, LOD2 over 500 and a 
 LP5  write_settings: a shared_from sharer with LODs still raises by default; sharer_lods=True points every LOD key at the
      owner's LOD0 map; the default output (no LODs, no sharer_lods) is unchanged.
 LP7  finish_with_lods(keep_whole=...): the named part keeps every triangle on every level, the rest decimates.
+LP8  lod_by_parts on single-sided sheets (r251): 4 sheets face the front, 4 the back; a half-budget level keeps 2 of each,
+     and lod_view_gate passes it. A level with only the front sheets is named by lod_view_gate (the rack fault).
 LP6  cs2_validate: a 960-tri prop folder without a chain is an ERROR "lod-policy"; with lod_waiver an INFO; with its chain
      clean; a LOD2 over lod2_ratio_max x LOD0 is an ERROR "budget".
 
@@ -164,6 +166,44 @@ def lp7():
     print(f"[test] LP7 keep_whole: {tris}, pole {pole_t} on every level")
 
 
+def lp8():
+    clear_scene()
+    tags = []
+    for i in range(8):
+        y, sgn = (-0.05, -1.0) if i < 4 else (0.05, 1.0)
+        x = 0.5 * (i % 4)
+        vs = [(x, y, 0.0), (x + 0.4, y, 0.0), (x + 0.4, y, 1.5), (x, y, 1.5)]
+        face = (0, 1, 2, 3) if sgn < 0 else (3, 2, 1, 0)      # -y normal for the front sheets, +y for the back ones
+        me = bpy.data.meshes.new(f"lp8s{i}")
+        me.from_pydata(vs, [], [face])
+        o = bpy.data.objects.new(f"lp8s{i}", me)
+        bpy.context.scene.collection.objects.link(o)
+        tags.append((o, f"sheet{i}"))
+    table = cs2_asset.tag_parts(tags)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o, _n in tags:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = tags[0][0]
+    bpy.ops.object.join()
+    obj = bpy.context.active_object
+    obj.name = obj.data.name = "SkiLodPolicySheetA"
+    cs2_asset.store_part_table(obj, table)
+    faces = cs2_asset._unit_facing(obj, None)
+    check(sorted(faces.values()) == ["+y"] * 4 + ["-y"] * 4, f"LP8 facings {faces}")
+    lods = cs2_asset.lod_by_parts(obj, "SkiLodPolicySheetA", [8])
+    ys = [p.normal.y for p in lods[0].data.polygons]
+    front = sum(1 for p in lods[0].data.polygons if p.normal.y < 0)
+    check(cs2_asset.tri_count(lods[0]) == 8 and front == 2, f"LP8 kept {len(ys)} faces, {front} front (want 2 of 4)")
+    check(cs2_asset.lod_view_gate(obj, lods) == [], f"LP8 balanced level flagged: {cs2_asset.lod_view_gate(obj, lods)}")
+    one = obj.copy()
+    one.data = obj.data.copy()
+    bpy.context.scene.collection.objects.link(one)
+    cs2_asset._keep_tagged_ids(one, {1, 2, 3, 4}, keep=True)     # the front sheets only (part ids 1-4)
+    bad = cs2_asset.lod_view_gate(obj, [one])
+    check(len(bad) >= 1 and "one side lost" in bad[0], f"LP8 a front-only level was not named: {bad}")
+    print(f"[test] LP8 one-sided sheets: kept {front} front + {len(ys) - front} back; front-only named: {bad[0]}")
+
+
 def lp4():
     check(cs2_asset.lod_chain_gate([1000, 450, 200]) == [], "LP4 a good chain was flagged")
     check(any("LOD1" in b for b in cs2_asset.lod_chain_gate([1000, 510, 200])), "LP4 LOD1 over half not named")
@@ -236,6 +276,7 @@ def run():
         lp5(tmp)
         lp6(tmp)
         lp7()
+        lp8()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print(f"PASS test_lod_policy: {CHECKS} checks")

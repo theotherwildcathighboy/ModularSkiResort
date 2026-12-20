@@ -1,0 +1,15 @@
+{
+  "sharedAssets": {
+    "SkiDressSkiRackWallD_BaseColor.png": "../SkiDressSkiRackD/SkiDressSkiRackD_BaseColor.png",
+    "SkiDressSkiRackWallD_ControlMask.png": "../SkiDressSkiRackD/SkiDressSkiRackD_ControlMask.png",
+    "SkiDressSkiRackWallD_MaskMap.png": "../SkiDressSkiRackD/SkiDressSkiRackD_MaskMap.png",
+    "SkiDressSkiRackWallD_Normal.png": "../SkiDressSkiRackD/SkiDressSkiRackD_Normal.png",
+    "SkiDressSkiRackWallD_LOD1_BaseColor.png": "../SkiDressSkiRackD/SkiDressSkiRackD_BaseColor.png",
+    "SkiDressSkiRackWallD_LOD1_ControlMask.png": "../SkiDressSkiRackD/SkiDressSkiRackD_ControlMask.png",
+    "SkiDressSkiRackWallD_LOD1_MaskMap.png": "../SkiDressSkiRackD/SkiDressSkiRackD_MaskMap.png",
+    "SkiDressSkiRackWallD_LOD1_Normal.png": "../SkiDressSkiRackD/SkiDressSkiRackD_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  }
+}
