@@ -3,6 +3,7 @@
 // Each rule below decides when a system may skip its work, or when a cached list of ours must be rebuilt by one city-wide walk.
 // Pure: no ECS, no Game types. Test host: tests/BindingBatch (PerfScaleTests.cs).
 
+using System;
 using System.Collections.Generic;
 using Unity.Mathematics;
 
@@ -212,6 +213,74 @@ namespace SkiResortMod.Systems
                 return true;
             int moved = households > lastHouseholds ? households - lastHouseholds : lastHouseholds - households;
             return moved >= 8 && moved * 50L >= lastHouseholds;
+        }
+
+        // ------------------------------------------------------------ r248: the load intake and the lift icon passes
+
+        /// <summary>The Sync intake reads the stamp census' kept lists (KeptLists) only when the stamp system is live and the lists are
+        /// valid this load. Otherwise it walks every building, unowned net edge and area itself (the fallback, as before r248).</summary>
+        public static bool IntakeReadsLists(bool stampLive, bool listsValid) => stampLive && listsValid;
+
+        /// <summary>The stamp census' Created watch adds to the kept lists only while they are valid and not yet taken by the intake.</summary>
+        public static bool StampWatchRuns(bool listsValid, bool released) => listsValid && !released;
+
+        /// <summary>The "Stamp [census] after building" line walks the city again: a dev read, so only with Measurement diagnostics on.
+        /// The load census (which also fills the kept lists) always runs.</summary>
+        public static bool CensusAfterBuildingRuns(bool diagnosticsOn) => diagnosticsOn;
+
+        /// <summary>LiftPowerCueSystem's edge pass walks every powered net edge of the city every Nth status pass (the audit, about 68 s of
+        /// sim time at speed 1), and compares the walk with the census scope.</summary>
+        public const int PowerCueAuditEvery = 32;
+
+        /// <summary>The lift edge pass of LiftPowerCueSystem walks the city on the load's first pass, while the census scope is not current
+        /// (not armed, not built, a build pending), after an audit found a miss (for the rest of the load), and on every
+        /// <see cref="PowerCueAuditEvery"/>th status pass (<paramref name="statusPass"/> counts from 1). Else it reads the scope: the census
+        /// lift edges plus the marker sub-nets of the census stations.</summary>
+        public static bool PowerCueWalksCity(bool firstPass, bool scopeCurrent, bool missSeen, int statusPass) =>
+            firstPass || !scopeCurrent || missSeen || (statusPass > 0 && statusPass % PowerCueAuditEvery == 0);
+
+        /// <summary>The scope of the lift power cue pass: every census lift edge that <paramref name="isCueEdge"/> accepts, then every
+        /// sub-net entry of every census station that <paramref name="isCueEdge"/> accepts (the station's marker stub), each once, in that
+        /// order. <paramref name="into"/> and <paramref name="seen"/> are cleared first. Returns the count.</summary>
+        public static int CueEdgeScope<T>(IReadOnlyList<T> liftEdges, IReadOnlyList<T> stations, Func<T, List<T>, int> subNetsOf,
+                                          Func<T, bool> isCueEdge, List<T> scratch, HashSet<T> seen, List<T> into)
+        {
+            into.Clear();
+            seen.Clear();
+            for (int i = 0; i < liftEdges.Count; i++)
+                if (isCueEdge(liftEdges[i]) && seen.Add(liftEdges[i]))
+                    into.Add(liftEdges[i]);
+            for (int s = 0; s < stations.Count; s++)
+            {
+                scratch.Clear();
+                subNetsOf(stations[s], scratch);
+                for (int k = 0; k < scratch.Count; k++)
+                    if (isCueEdge(scratch[k]) && seen.Add(scratch[k]))
+                        into.Add(scratch[k]);
+            }
+            return into.Count;
+        }
+
+        /// <summary>Entries of <paramref name="a"/> missing from <paramref name="b"/> plus entries of <paramref name="b"/> missing from
+        /// <paramref name="a"/> (each list's duplicates count once). 0 = the same set. The audits of r248 compare a scope with a walk.</summary>
+        public static int SetDifference<T>(List<T> a, List<T> b, HashSet<T> scratch)
+        {
+            scratch.Clear();
+            for (int i = 0; i < b.Count; i++)
+                scratch.Add(b[i]);
+            int diff = 0;
+            var inA = new HashSet<T>();
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (!inA.Add(a[i]))
+                    continue;
+                if (!scratch.Contains(a[i]))
+                    diff++;
+            }
+            foreach (T x in scratch)
+                if (!inA.Contains(x))
+                    diff++;
+            return diff;
         }
     }
 }
