@@ -132,6 +132,11 @@ namespace SkiResortMod.Systems
         // a stroke's snap targets: the built trails, then the pending pieces (a stroke may branch off a piece it does not continue)
         private readonly List<TrailShape> m_StrokeTargets = new List<TrailShape>();
         private int m_TargetsVersion = -1, m_TargetsRevision = -1;
+        // the plan boxes of the same lists (TrailBox.Of): the snap calls skip the trails out of reach with them, same answer
+        private readonly List<TrailBox> m_ShapeBoxes = new List<TrailBox>(), m_PieceBoxes = new List<TrailBox>(), m_StrokeBoxes = new List<TrailBox>();
+        private int m_PieceBoxesRevision = -1;
+        private double m_CostSnapMs;
+        private int m_CostSnaps;
         // the stroke's own snaps (lift, trail, piece spine; pinned on release) and the pending piece ends it joins (TrailStrokeJoinRules)
         private SnapPoint m_PressSnap, m_EndPin, m_StartAhead, m_EndAhead;
         private StrokeJoin m_StartJoin = StrokeJoin.None, m_EndJoin = StrokeJoin.None;
@@ -391,6 +396,7 @@ namespace SkiResortMod.Systems
                 IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
                 for (int i = 0; i < trails.Count; i++)
                     m_Shapes.Add(trails[i].Shape);
+                TrailBox.Of(m_Shapes, m_ShapeBoxes);
             }
         }
 
@@ -473,7 +479,9 @@ namespace SkiResortMod.Systems
                     m_Mode = Mode.Drawing;
                     ClearHover();
                     RefreshLots("stroke start");   // the lots of our buildings the readout warns about (TrailStrokeToolSystem.Lots.cs)
-                    m_PressSnap = TrailEditRules.SnapStart(m_Cursor, m_LiftTops, StrokeTargets(), -1, WidthM);
+                    long snapT = SnapClock();
+                    m_PressSnap = TrailEditRules.SnapStart(m_Cursor, m_LiftTops, StrokeTargets(), -1, WidthM, m_StrokeBoxes);
+                    SnapDone(snapT);
                     m_EndPin = SnapPoint.None(m_Cursor);
                     TrailRules.AddSegment(m_Raw, m_Cursor, m_Cursor, WidthM);
                     UpdateJoins();
@@ -484,7 +492,9 @@ namespace SkiResortMod.Systems
                         if (m_HasCursor)
                         {
                             TrailRules.AddSegment(m_Raw, hadCursor ? last : m_Cursor, m_Cursor, WidthM);
-                            m_EndPin = TrailEditRules.SnapEnd(m_Cursor, m_LiftBottoms, StrokeTargets(), -1, WidthM);
+                            long endT = SnapClock();
+                            m_EndPin = TrailEditRules.SnapEnd(m_Cursor, m_LiftBottoms, StrokeTargets(), -1, WidthM, m_StrokeBoxes);
+                            SnapDone(endT);
                             UpdateJoins();
                         }
                         if ((m_Raw.Count != m_RawAtLive || LiveStale) && m_Frame % LiveEveryFrames == 0)
@@ -627,8 +637,34 @@ namespace SkiResortMod.Systems
                 m_StrokeTargets.Clear();
                 m_StrokeTargets.AddRange(m_Shapes);
                 m_StrokeTargets.AddRange(m_Pending.Pieces);
+                m_StrokeBoxes.Clear();
+                m_StrokeBoxes.AddRange(m_ShapeBoxes);
+                m_StrokeBoxes.AddRange(PieceBoxes());
             }
             return m_StrokeTargets;
+        }
+
+        /// <summary>The plan boxes of the pending pieces (rebuilt on the pending revision, which every piece change bumps).</summary>
+        private List<TrailBox> PieceBoxes()
+        {
+            if (m_PieceBoxesRevision != m_Pending.Revision)
+            {
+                m_PieceBoxesRevision = m_Pending.Revision;
+                TrailBox.Of(m_Pending.Pieces, m_PieceBoxes);
+            }
+            return m_PieceBoxes;
+        }
+
+        /// <summary>The start of a timed snap call: the clock under Measurement diagnostics, else 0 (nothing is measured).</summary>
+        private static long SnapClock() => Mod.Settings != null && Mod.Settings.DiagnosticMeasurements ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
+
+        /// <summary>Adds the snap call that began at <paramref name="t0"/> (SnapClock) to the [cost] line.</summary>
+        private void SnapDone(long t0)
+        {
+            if (t0 == 0L)
+                return;
+            m_CostSnapMs += (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            m_CostSnaps++;
         }
 
         /// <summary>The dock changed the kind or flags since the live readout.</summary>
@@ -694,7 +730,7 @@ namespace SkiResortMod.Systems
             m_DragSelf = m_Trails.IndexOf(trail);
             m_DragHeld = false;
             if (mode == Mode.DragEdge && (node == 0 || node == m_DragBase.Count - 1))
-                m_DragHeld = TrailEditRules.Held(m_DragBase.Pos[node], node == 0, m_LiftTops, m_LiftBottoms, m_Shapes, m_DragSelf).Snapped;
+                m_DragHeld = TrailEditRules.Held(m_DragBase.Pos[node], node == 0, m_LiftTops, m_LiftBottoms, m_Shapes, m_DragSelf, m_ShapeBoxes).Snapped;
             m_Mode = mode;
             DragPreview = null;
             DragWidthM = m_DragBase.Width[node];
@@ -725,10 +761,13 @@ namespace SkiResortMod.Systems
                 {
                     // a built trail snaps to built trails only; a pending piece also to the other pieces (StrokeTargets)
                     List<TrailShape> targets = m_DragPiece >= 0 ? StrokeTargets() : m_Shapes;
+                    List<TrailBox> targetBoxes = m_DragPiece >= 0 ? m_StrokeBoxes : m_ShapeBoxes;
                     int self = m_DragPiece >= 0 ? m_Shapes.Count + m_DragPiece : m_DragSelf;
                     float w = m_DragBase.Width[m_DragNode];
-                    SnapPoint snap = m_DragNode == 0 ? TrailEditRules.SnapStart(to, m_LiftTops, targets, self, w)
-                                                     : TrailEditRules.SnapEnd(to, m_LiftBottoms, targets, self, w);
+                    long dragT = SnapClock();
+                    SnapPoint snap = m_DragNode == 0 ? TrailEditRules.SnapStart(to, m_LiftTops, targets, self, w, targetBoxes)
+                                                     : TrailEditRules.SnapEnd(to, m_LiftBottoms, targets, self, w, targetBoxes);
+                    SnapDone(dragT);
                     EndSnap = snap;
                     to = snap.Pos;
                 }
@@ -813,12 +852,12 @@ namespace SkiResortMod.Systems
             if (Hover == Entity.Null && HoverPiece >= 0 && HoverPiece < m_Pending.Count)
             {
                 TrailShape p = m_Pending[HoverPiece];
-                return p != null && k >= 0 && k < p.Count && TrailEditRules.EndJoins(TrailEditRules.SnapToTrail(p.Pos[k], m_Pending.Pieces, HoverPiece, false), k);
+                return p != null && k >= 0 && k < p.Count && TrailEditRules.EndJoins(TrailEditRules.SnapToTrail(p.Pos[k], m_Pending.Pieces, HoverPiece, false, -1f, PieceBoxes()), k);
             }
             if (Hover == Entity.Null || !m_Trails.IsLiveTrail(Hover))
                 return false;
             TrailShape s = m_Trails.ShapeOf(Hover);
-            return s != null && k >= 0 && k < s.Count && TrailEditRules.EndJoins(TrailEditRules.SnapToTrail(s.Pos[k], m_Shapes, m_Trails.IndexOf(Hover), false), k);
+            return s != null && k >= 0 && k < s.Count && TrailEditRules.EndJoins(TrailEditRules.SnapToTrail(s.Pos[k], m_Shapes, m_Trails.IndexOf(Hover), false, -1f, m_ShapeBoxes), k);
         }
 
         /// <summary>Shift + right click on a trail: cut the section under the cursor out (between its two control nodes).</summary>
@@ -1111,7 +1150,10 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"{Tag} [cost] overlay over {m_CostFrames} frame(s): lines per frame mean {(m_CostBuilt + m_CostStroke + m_CostShapes) / f:F0} " +
                          $"(built trails {m_CostBuilt / f:F0}, raw stroke {m_CostStroke / f:F0}, shapes {m_CostShapes / f:F0}), max {m_CostMax}; " +
                          $"{m_Drawn.Count} trail(s) drawn; {how}; main thread draw mean {m_CostDrawMs / f:F3} ms, max {m_CostDrawMax:F2} ms, " +
-                         $"of it buffer + schedule mean {m_CostSchedMs / f:F3} ms, max {m_CostSchedMax:F2} ms");
+                         $"of it buffer + schedule mean {m_CostSchedMs / f:F3} ms, max {m_CostSchedMax:F2} ms" +
+                         (m_CostSnaps > 0 ? $"; snap calls {m_CostSnaps}, mean {m_CostSnapMs / m_CostSnaps:F4} ms, total {m_CostSnapMs:F2} ms" : string.Empty));
+            m_CostSnapMs = 0.0;
+            m_CostSnaps = 0;
             m_CostFrames = m_CostMax = 0;
             m_CostBuilt = m_CostStroke = m_CostShapes = 0;
             m_CostDrawMs = m_CostSchedMs = m_CostDrawMax = m_CostSchedMax = 0.0;
