@@ -9,7 +9,7 @@
 //   * the trail name (SkiRunName),
 //   * the rules stamp (SkiRulesStamp; an unstamped run gives an explicit level 0, so the copy never reads as built now),
 //   * the glade trees (retargeted before SkiGladeCleanupSystem's Modification2 pass),
-//   * the run-keyed runtime state of the injection, the catalog, the score, the hub and the Quick runs undo.
+//   * the run-keyed runtime state of the injection, the catalog, the score and the hub.
 // A step the run has never paid (Groomed on) is charged once through SkiRunOwnershipSystem.SettleFeatureSteps.
 // The surface redraws, so the run may flash for a frame: the game itself draws an area that changes type the same way.
 // Phase Modification1 is load-bearing (see Mod.cs). It runs before:
@@ -50,7 +50,6 @@ namespace SkiResortMod.Systems
         private SkiSnowInjectionSystem m_Injection;
         private SkiResortAttractivenessSystem m_Attractiveness;
         private SkiResortHubUISystem m_Hub;
-        private QuickRunsToolSystem m_QuickRuns;
         private NameSystem m_NameSystem;
         private TrailSystem m_Trails;
         private EntityQuery m_TreeMemberQuery;
@@ -69,7 +68,6 @@ namespace SkiResortMod.Systems
             m_Injection = World.GetOrCreateSystemManaged<SkiSnowInjectionSystem>();
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_Hub = World.GetOrCreateSystemManaged<SkiResortHubUISystem>();
-            m_QuickRuns = World.GetOrCreateSystemManaged<QuickRunsToolSystem>();
             m_NameSystem = World.GetOrCreateSystemManaged<NameSystem>();
             m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
             m_TreeMemberQuery = GetEntityQuery(ComponentType.ReadOnly<SkiRunTreeMember>(), ComponentType.Exclude<Deleted>());
@@ -218,7 +216,6 @@ namespace SkiResortMod.Systems
             m_Catalog.RekeyRun(run, neu, customName);
             m_Attractiveness.RekeyRun(run, neu);
             m_Hub.RunReplaced(run, neu, customName);   // sets the custom name at UIUpdate (NameSystem needs a buffer this phase may not make)
-            m_QuickRuns.RekeyRun(run, neu, newPrefab);
 
             int charged = groomed ? m_Ownership.SettleFeatureSteps(neu, "groomed on", areaM2) : 0;
             m_Catalog.RequestRebuild("run re-emitted");

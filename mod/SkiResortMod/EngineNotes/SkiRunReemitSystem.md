@@ -25,8 +25,8 @@ The call is `EntityManager.CreateEntity(archetype, NativeArray)`: the single-ent
 Vanilla computes `Geometry`, `Triangle` and the batch later in the same frame (Modification4-5) from `Updated`.
 
 The code deletes the old run the bulldozer's way (`RunAreaEmit.DeleteLikeBulldozer`): plain `Deleted`, no refund. Vanilla has no game-mode
-undo to bring it back (searched 1.6.2f1: only the in-progress "Undo Area Node" of the area tool, `AreaToolSystem.cs:2564`). The mod's own
-undo is the Quick runs batch, which is rekeyed (below).
+undo to bring it back (searched 1.6.2f1: only the in-progress "Undo Area Node" of the area tool, `AreaToolSystem.cs:2564`). The Resort
+Planner's undo batch holds trails only, never a run area, so nothing there needs a rekey.
 
 ## What carries over
 
@@ -41,7 +41,6 @@ undo is the Quick runs batch, which is rekeyed (below).
 | Rating | `SkiRunCatalogSystem.RekeyRun` (the rating's key is the node hash: same nodes, so it stands) |
 | Score view, last rating | `SkiResortAttractivenessSystem.RekeyRun`: the hub's open state never drops to unknown |
 | Selection, panel focus, bind notices | `SkiResortHubUISystem.RunReplaced`: `ToolSystem.selected` (the info panel stays on the run), the `runReplaced` binding (HubPanel's focus), the sign map (no follow offer) |
-| Quick runs undo | `QuickRunsToolSystem.RekeyRun`: the batch holds the new run and prefab, so an undo deletes the run that stands |
 | Feature fee | `SkiRunOwnershipSystem.SettleFeatureSteps(new, "groomed on", old area)`: the Groomed step once per run, free again after that. Off refunds nothing |
 
 A pass that started before the swap can still write the old key afterwards (the mask and snow passes of the injection, the recompute of

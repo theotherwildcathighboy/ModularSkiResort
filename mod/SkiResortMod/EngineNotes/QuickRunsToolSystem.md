@@ -1,12 +1,13 @@
 # QuickRunsToolSystem: the Quick runs tool (scan, preview, batch build, refund, tree filler)
 
 Experimental. A prefab-less `ToolBaseSystem` on the skeleton of the cat track tool. It has point editing (`GradeEdit`),
-an overlay, a mouse tooltip, emit -> Temp -> Apply, and one hotkey system. The planner and its realizer are pure
-(`RunsFirstPlanner.md`, `RunsFirstRealizer.md`, index `ResortPlanner.md`). This tool feeds them a snapshot and turns the result into runs. Files:
+an overlay, a mouse tooltip, emit -> Temp -> Apply for the tree filler, and one hotkey system. The planner and its realizer are pure
+(`RunsFirstPlanner.md`, `RunsFirstRealizer.md`, index `ResortPlanner.md`). This tool feeds them a snapshot and builds the result
+as spine trails through TrailSystem. Files:
 
-- `QuickRunsToolSystem.cs` (lifecycle, input, knobs, `HubSet`), `.Scan.cs`, `.Build.cs`, `.Trees.cs`, `.Draw.cs`
+- `QuickRunsToolSystem.cs` (lifecycle, input, knobs, `HubSet`), `.Scan.cs`, `.Build.cs`, `.Trails.cs`, `.Trees.cs`, `.Draw.cs`
 - `QuickRunsRules.cs` (pure, AutoGenBatch QuickRunsTests)
-- `RunAreaEmit.cs` (shared)
+- `RunAreaEmit.cs` (shared: ring reads and terrain heights)
 - `QuickRunsHotkeySystem.cs`
 - `QuickRunsTooltipSystem.cs`
 - The hub side in `SkiResortHubUISystem.QuickRuns.cs` (SkiResortHubUISystem.md)
@@ -21,17 +22,9 @@ an overlay, a mouse tooltip, emit -> Temp -> Apply, and one hotkey system. The p
   Turning it off while the tool is open closes the tool on its next frame.
 - `UnavailableReasonKey`: Off, then Disabled (an exception, until the next load), then NotArmed (no city loaded, run prefabs not
   resolved). Null = available.
-- Phases: Region -> Scanning -> Preview -> Emitted (-> Retry -> Emitted) -> Applying -> Region. Right click steps back one thing at a
+- Phases: Region -> Scanning -> Preview -> Emitted (-> Retry -> Emitted) -> Region. `Applying` stays in the enum for the hub's
+  phase names (bindings.ts); the trail build never enters it. Right click steps back one thing at a
   time (drag, scan, preview, a corner edit, all corners, close). It never steps back a built batch or planted trees.
-
-## Shared emit
-`RunAreaEmit` came out of the cat track tool (removed in r247) unchanged (behavior-preserving, every GradeBatch test unchanged). It has three members:
-
-- `Emit` (the area `CreationDefinition` + nodes the run tool would write).
-- `Ground` (terrain y of a ring node).
-- `DeleteLikeBulldozer` (the bulldoze definition shape).
-
-It holds no state: each tool keeps its own phases, queries and logs.
 
 ## Scan
 - `TakeSnapshot` copies the texel rectangle of the region from the CPU heightmap (`heights[z * resolution.x + x]`, texel k at world
@@ -57,7 +50,7 @@ It holds no state: each tool keeps its own phases, queries and logs.
     `UnboundPistes` gives the count (the hub field `unbound`, the tooltip "N of M runs"). Cat tracks are not counted. One unbound run alone does not set NoSign.
   - ChecksOff (bit 16) is retired. It read "Anarchy is installed" from the assembly name only.
     The mod cannot read whether the Anarchy toggle is on, so the player could not act on the line. It showed in the hub and in the cursor tooltip.
-    `GameChecks()` still feeds the build end line and the probe line ("game checks OFF ..."). Other-mod facts go to labels and log lines only.
+    Other-mod facts go to labels and log lines only.
 - Knobs: a Density change scans again. Kinds realizes the cached plan again. Lifts, Mix, Shuffle and Way home have no effect
   (`ResortPlanner.md`, the knobs). A knob change cancels a running job first.
 
@@ -108,34 +101,23 @@ It holds no state: each tool keeps its own phases, queries and logs.
 - After the build (`FinishBuild`), the lifts do NOT follow on their own (the code comment in FinishBuild): the hub's Build lifts starts the queue (`ResortLiftBuildSystem.BuildAll`, plan
   3.2: runs first, then lifts). A stopped build does not start it. The plan sheet stays (StationPlaceToolSystem.md).
 - Trees and run definitions never share a frame: a build with the tree filler on clears the tree preview and builds on the next frame.
-- The build is staged. Smoothness wins over speed. A large area may take tens of seconds, like Parking Lot Tool and ParkManager.
-  - The enabled candidates queue up. The tool builds them in chunks of `BuildChunkRuns` (4). It emits, validates and applies one chunk
-    before the next starts on the frame after its apply (phase Retry).
+- The build is staged (`BuildTrails`, QuickRunsToolSystem.Trails.cs). Smoothness wins over speed.
+  - The enabled runs that make a trail queue up, cat tracks first. Each frame queues `TrailChunkRuns` (6) `TrailSystem.RequestPlanned`
+    calls. TrailSystem applies them at PostTool (the trail rules, the fee into `m_Paid`, the sign link, a name). The frame after, the
+    tool takes the answers (`TakePlanned`, matched by tag) and fells the wild trees inside each built trail (`TrailSystem.FellTreesIn`).
   - Hub and tooltip show "Building runs N / M".
   - Right click or the hub Stop (`RequestStopBuild`) ends the build at the next chunk boundary.
-  - Closing the tool deletes the chunk in flight (if not yet applied) and keeps the chunks already applied as ordinary runs.
+  - Closing the tool keeps what is built; the chunk in flight is built by TrailSystem that frame and stays too.
   - Every chunk joins one batch, so Undo removes all of it.
-  - Notices: BUILT, STOPPED, PARTIAL (a later chunk refused after earlier ones were built).
+  - Notices: BUILT, STOPPED, PARTIAL_TRAILS (a trail refused by the trail rules or the money).
   - While building, every hub knob and Enter wait.
-- One frame emits one chunk (`RunAreaEmit.Emit` in one ECB). The tool maps the Temps of the game back by geometry
-  (`QuickRunsRules.MatchRing`), because the engine recycles Temp entities, so an entity never identifies a candidate. The tool refuses a
-  Temp with `Error`. It refuses a candidate with no Temp after 30 frames.
-- Apply is all-or-nothing per emission (ToolBaseSystem.cs:533-540). `AfterValidation` picks one of three:
-  - Apply.
-  - Retry (drop the refused, clear, re-emit the rest of the chunk once).
-  - GiveUp (back to Preview with the refused runs red and left out. After built chunks: PARTIAL).
-- The permanent runs bind and pay exactly like drawn runs (SkiRunOwnershipSystem: one charge at bind, `SkiRunBinding` FlagPaid +
-  `m_PaidAmount`). 150 frames after the apply, the tool logs one bind line: runs bound, signs, paid, charged against the preview total.
+- 150 frames after the build, the tool logs one bind line: trails bound, signs, paid (`m_Paid`), charged against the preview total.
 
 ## Undo and refund
-Undo works from the hub's Undo button only. Right click never undoes a built batch. Undo does three things:
+Undo works from the hub's Undo button only. Right click never undoes a built batch. Each trail of the batch goes through
+`TrailSystem.RequestDeleteNoUndo`, which refunds its `m_Paid` when the queued delete applies. A trail deleted meanwhile is skipped.
 
-1. It reads `SkiRunBinding` of each run first (`QuickRunsRules.RefundOf`: what was actually paid. An unbound run paid nothing).
-2. It deletes the batch the bulldozer's way (`RunAreaEmit.DeleteLikeBulldozer`).
-3. It pays back the sum with `PlayerMoney.Add`.
-
-The code clears the batch list on load and when the tool closes. The bind check line survives a close. UNVERIFIED: an undo inside the
-150-frame bind window (a run not bound yet refunds 0, and binds after its delete is queued).
+The code clears the batch list on load and when the tool closes. The bind check line survives a close.
 
 Scan after Undo: the build drops the plan (`FinishBuild`, phase Region), so Undo starts `ScanAfterUndo` 2 frames later (`ScanAfterUndoFrames`). This occurs when the region is closed, the tree filler
 is off, and no build or tree cycle runs (`ScanAfterUndoPossible`, checked again at the scan). A scan in flight starts again. The notice is UNDONE_RESCAN, or
@@ -253,15 +235,12 @@ The `[probe]` lines are:
 
 - Snapshot parity (64 points, snapshot vs the height read of the game).
 - Per-stage scan cost (Mono).
-- The emission (N runs in one frame, validated).
-- The Temp -> candidate mapping.
-- The bind line per run (bound, paid).
-- The Anarchy flag at emit.
-- The staged wall times: `[probe] build chunk K` (runs applied, built so far, ms wall and frames for that chunk) and
-  `[probe] planting slice K` (planted so far, ms wall and frames since the last slice).
+- The trail requests per chunk.
+- The build chunk times: `[probe] build chunk K` (trails made, built so far, trees felled, ms wall and frames).
+- The planting slice times: `[probe] planting slice K` (planted so far, ms wall and frames since the last slice).
 
 The end line of the build and the end line of the planting always give the total wall time (diagnostics off too). So the field test
-reports the real number. UNVERIFIED: the chunk and slice sizes (4 runs, 2000 trees) are first guesses. Tune them from these lines.
+reports the real number. UNVERIFIED: the chunk and slice sizes (6 trails, 2000 trees) are first guesses. Tune them from these lines.
 
 ## Lift build and the planner
 - The lift build closes the planner: Build lifts (or a row's Build) makes the station placer the active tool. That closes this tool

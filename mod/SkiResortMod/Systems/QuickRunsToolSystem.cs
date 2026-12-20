@@ -7,14 +7,12 @@
 // plan, RunsFirstOptions.ForDensity) and Kinds (the realizer only). Lifts, Way home, Mix and Shuffle do nothing in runs-first: the tool
 // logs and ignores them.
 // Enter builds the enabled runs in one batch as spine trails through TrailSystem (QuickRunsToolSystem.Trails.cs; the
-// wild trees inside them felled). The released area emission (emit, then Temp, then Apply, RunAreaEmit shared with the cat track tool; a
-// refused run dropped and the rest re-emitted once) stays behind the dev flag TrailOutput. The hub's Undo removes the batch with a
-// refund of exactly what the binds charged (never right click). The same tool fills the region with trees below a tree line (the glade compose path with a fill mask,
+// wild trees inside them felled). The hub's Undo removes the batch with a refund of what each trail paid (never right click). The same tool fills the region with trees below a tree line (the glade compose path with a fill mask,
 // QuickRunsToolSystem.Trees.cs).
 // The skeleton is a prefab-less ToolBaseSystem (point editing, emit then Temp then Apply, hotkey + tooltip idioms).
 // Files: this (lifecycle, input, knobs), .Scan.cs (snapshot, obstacles, planner launch, warnings), .Worker.cs (the scan job on a worker
 // thread, cancel, collect, the plan cache, existing lifts, access points, the dev scan and dump), .Plan.cs (pod / lift toggles, picks,
-// plan around a lift), .Build.cs (emit, validate, apply, undo, refund), .Trees.cs (tree filler), .Draw.cs (overlay).
+// plan around a lift), .Build.cs (build checks, chunks, undo), .Trails.cs (the trail build), .Trees.cs (tree filler), .Draw.cs (overlay).
 // Logs (silence impossible): ARMED / NOT ARMED per load. One line per activation, scan, toggle, build step, undo, refusal. Developer probes
 // ([probe]) only with Measurement diagnostics on. An exception disables the tool until the next load.
 // Engine notes: EngineNotes/QuickRunsToolSystem.md
@@ -100,15 +98,13 @@ namespace SkiResortMod.Systems
         private OverlayRenderSystem m_Overlay;
         private TerrainSystem m_TerrainSystem;
         private WaterSystem m_WaterSystem;
-        private SkiPrefabCatalogSystem m_Catalog;
         private SkiRunOwnershipSystem m_Ownership;
-        private SkiRunPropSystem m_RunProps;
         private Game.Objects.SearchSystem m_ObjectSearch;
         private CameraUpdateSystem m_Camera;
         private CitySystem m_CitySystem;
         private NameSystem m_NameSystem;
         private ToolOutputBarrier m_Barrier;
-        private EntityQuery m_AreaQuery, m_DefinitionQuery, m_TempAreaQuery, m_TreePrefabQuery, m_RailQuery;
+        private EntityQuery m_AreaQuery, m_DefinitionQuery, m_TreePrefabQuery, m_RailQuery;
         private EntityQuery m_OutlineQuery;   // AreaOutlineSettingsData, the plan lines' width (VanillaOutline)
 
         private bool m_Armed, m_Disabled;
@@ -130,7 +126,6 @@ namespace SkiResortMod.Systems
         private int m_NoticeFrame;
 
         // The run prefabs by RunKind (resolved per load)
-        private readonly Entity[] m_RunPrefabs = new Entity[5];
 
         private void Bump() => HubRevision++;
 
@@ -143,9 +138,7 @@ namespace SkiResortMod.Systems
             m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
             m_TerrainSystem = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_WaterSystem = World.GetOrCreateSystemManaged<WaterSystem>();
-            m_Catalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
-            m_RunProps = World.GetOrCreateSystemManaged<SkiRunPropSystem>();
             m_ObjectSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
             m_Camera = World.GetOrCreateSystemManaged<CameraUpdateSystem>();
             m_CitySystem = World.GetOrCreateSystemManaged<CitySystem>();
@@ -157,11 +150,6 @@ namespace SkiResortMod.Systems
                 None = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
             });
             m_DefinitionQuery = GetDefinitionQuery();   // All CreationDefinition, None Updated (ToolBaseSystem.cs:689-692)
-            m_TempAreaQuery = GetEntityQuery(new EntityQueryDesc
-            {
-                All = new[] { ComponentType.ReadOnly<Game.Areas.Area>(), ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<PrefabRef>() },
-                None = new[] { ComponentType.ReadOnly<Deleted>() },
-            });
             m_TreePrefabQuery = GetEntityQuery(ComponentType.ReadOnly<TreeData>(), ComponentType.ReadOnly<PrefabData>());
             m_OutlineQuery = GetEntityQuery(ComponentType.ReadOnly<Game.Prefabs.AreaOutlineSettingsData>());
             // Rail the planner keeps clear of (AutoObstacleKind.Rail): train, tram and subway track edges, not a tram road (Road),
@@ -193,13 +181,11 @@ namespace SkiResortMod.Systems
                 return;
             }
             m_Armed = true;
-            int missing = ResolveRunPrefabs();
             SkiLog.Armed("QuickRuns [tool]", $"QuickRuns [tool]: ARMED — '{toolID}' (experimental; setting {(OptionOn ? "ON" : "OFF: the tool cannot open")}): " +
                          "click the corners of a region (drag one to move it, right click steps back), Enter scans it " +
                          $"(cap {PlanGeometry.V1MaxAreaM2 / 1e6f:F0} km2), a click leaves a run out, Enter builds the enabled runs in one batch " +
-                         $"({(TrailOutput ? "as spine trails, 1.1 T7" : "as run areas (dev output)")}; refused when the city cannot pay the total), the hub's Undo (not right click) removes the " +
-                         $"batch with a refund of what the binds charged; tree filler below a tree line (glade compose with a fill mask). Run prefabs: " +
-                         $"{(missing == 0 ? "all found" : missing + " MISSING (those kinds are never proposed)")}; probes with Measurement diagnostics " +
+                         "(as spine trails; refused when the city cannot pay the total), the hub's Undo (not right click) removes the " +
+                         $"batch with a refund of what each trail paid; tree filler below a tree line (glade compose with a fill mask); probes with Measurement diagnostics " +
                          $"{(SkiResortSettings.DiagnosticsOn ? "ON" : "off")}");
         }
 
@@ -260,20 +246,9 @@ namespace SkiResortMod.Systems
             {
                 Mod.Log.Info($"QuickRuns [tool]: closed in phase {m_Phase} with {m_Edit.Count} corner(s), {m_Batch.Count} run(s) and " +
                              $"{m_TreeBatch.Count} tree(s) undoable — the undo lists end with the session (the tree list stays when the region is kept)");
-                if (m_TrailBuild && (m_Phase == ToolPhase.Emitted || m_Phase == ToolPhase.Retry))
+                if (m_Phase == ToolPhase.Emitted || m_Phase == ToolPhase.Retry)
                     Mod.Log.Info($"QuickRuns [build]: closed mid-build — {m_BuildDone} of {m_BuildTotal} trail(s) built before stay as ordinary " +
                                  $"trails (the {(m_Phase == ToolPhase.Emitted ? m_EmitIdx.Count : 0)} of the chunk in flight are built by TrailSystem this frame and stay too); the rest is not built");
-                else if (m_Phase == ToolPhase.Emitted || m_Phase == ToolPhase.Retry)
-                {
-                    // ToolSystem reads the NEW tool's applyMode on a switch (ToolSystem.cs:147-156). Here we delete our run Temps with
-                    // plain Deleted, as ToolClearSystem does (ToolClearSystem.cs:101). This is the cat track tool's idiom.
-                    int n = DeleteRunTemps();
-                    Mod.Log.Info($"QuickRuns [build]: closed mid-build — {n} preview run(s) of the chunk in flight deleted; {m_BuildDone} of " +
-                                 $"{m_BuildTotal} run(s) built before stay as ordinary runs (bind and pay as drawn runs), the rest is not built");
-                }
-                else if (m_Phase == ToolPhase.Applying)
-                    Mod.Log.Info($"QuickRuns [build]: closed in the frame after an Apply — {m_BuildDone} run(s) built before and " +
-                                 $"{m_AppliedTemps.Count} applied this frame stay as ordinary runs; the rest of {m_BuildTotal} is not built");
                 if (Building && m_Batch.Count > 0)
                 {
                     m_BindCheck.Clear();
@@ -399,16 +374,10 @@ namespace SkiResortMod.Systems
                     RequestStopBuild("right click");
                 DrainHub(false);   // Stop acts. Any other hub action is refused as busy
                 m_EnterRequested = false;
-                if (m_Phase == ToolPhase.Emitted && m_TrailBuild)
+                if (m_Phase == ToolPhase.Emitted)
                     UpdateTrailsEmitted();   // (QuickRunsToolSystem.Trails.cs)
-                else if (m_Phase == ToolPhase.Emitted)
-                    UpdateEmitted();
-                else if (m_Phase == ToolPhase.Retry && m_TrailBuild)
-                    EmitTrails(m_EmitWhy);
-                else if (m_Phase == ToolPhase.Retry)
-                    EmitBatch(m_EmitWhy);
                 else
-                    FinishApplied();
+                    EmitTrails(m_EmitWhy);
                 Draw();
                 return;
             }
@@ -783,42 +752,6 @@ namespace SkiResortMod.Systems
 
         private static string NoticeKey(string name) => QuickRunsRules.TipPrefix + name;
 
-
-        private int ResolveRunPrefabs()
-        {
-            m_RunPrefabs[(int)RunKind.Groomed] = m_Catalog.EntityOf(SkiCatalog.Names.RunGroomed);
-            // A planned snowmaking or night run is a groomed run with the kind's sliders (FinishApplied seeds
-            // them). The retired looks are never emitted.
-            m_RunPrefabs[(int)RunKind.Snowmaking] = m_Catalog.EntityOf(SkiCatalog.Names.RunGroomed);
-            m_RunPrefabs[(int)RunKind.Night] = m_Catalog.EntityOf(SkiCatalog.Names.RunGroomed);
-            m_RunPrefabs[(int)RunKind.Natural] = m_Catalog.EntityOf(SkiCatalog.Names.RunNatural);
-            m_RunPrefabs[(int)RunKind.CatTrack] = m_Catalog.EntityOf(SkiCatalog.Names.RunCatTrack);
-            int missing = 0;
-            for (int k = 0; k < 4; k++)
-                if (m_RunPrefabs[k] == Entity.Null)
-                    missing++;
-            return missing;
-        }
-
-        private Entity PrefabOf(RunKind kind)
-        {
-            int k = (int)kind;
-            if (k < 0 || k >= m_RunPrefabs.Length)
-                return Entity.Null;
-            if (m_RunPrefabs[k] == Entity.Null)
-                ResolveRunPrefabs();
-            return m_RunPrefabs[k];
-        }
-
-        private bool IsOurRunPrefab(Entity prefab)
-        {
-            if (prefab == Entity.Null)
-                return false;
-            for (int k = 0; k < m_RunPrefabs.Length; k++)
-                if (m_RunPrefabs[k] == prefab)
-                    return true;
-            return false;
-        }
 
         private long CityMoney()
         {
