@@ -229,7 +229,6 @@ need(tagged.length === 1 && tagged[0] === "SkiRunPropSystem.Placer.cs", `R8 the 
 const KIND_READS = {
   "Systems/EntityRef.cs": 10,   // RunFeatures.FromKind (the shim) and SnowKind (features -> the kind the snow code takes, R2)
   "Systems/PisteMapRules.cs": 1,
-  "Systems/QuickRunsToolSystem.cs": 5,
   "Systems/QuickRunsToolSystem.Scan.cs": 1,
   "Systems/RunPropPlacerRules.cs": 6,
   "Systems/SkiCatalog.cs": 5,
