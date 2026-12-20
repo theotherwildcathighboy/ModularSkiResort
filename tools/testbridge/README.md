@@ -252,7 +252,8 @@ menu again (`__dpauseRedraw`, reply "blank pause menu redrawn"). `__dload` and `
   Saves" below). No load within 60 s throws `LOAD DID NOT START`. The reply says that a load started, not which city arrived:
   `wait-ready.ps1 -Load -Expect <name>` checks the game's `lastSaveName` (exit 3 on a mismatch).
 - **Use `load-save.ps1 -Name <save>`** from a shell: it runs `__dload`, waits for READY, verifies the save and injects the helpers
-  again. A second load in one session once returned without loading and the test measured the previous city (2026-12-03).
+  again. Then it turns the game's autosave off (bridge op `autosave`; a load turns it back on, and each autosave prunes older ones
+  past the autosave count). `-KeepAutoSave` leaves it on. Exit 4 = loaded, but autosave is still on. A second load in one session once returned without loading and the test measured the previous city (2026-12-03).
 - `__dsave(name)` opens the save panel and gives the name to the panel's own save call (a typed name does not reach the game). It
   replies `saved <name> ...` only after the game's `lastSaveName` reads that name, else `not saved: ...`. It stops without clicking when
   an overwrite `Yes` shows (use a new name).
@@ -383,11 +384,12 @@ A silent exit leaves no WER event, no dump and no log line, but Steam logs the e
 not cause, read it before you write a word about the cause:**
 
 ```powershell
-node tools	estbridgegame-exit.mjs --pid <the PID of the process that died> --wait 20
+node tools\testbridge\game-exit.mjs --pid <the PID of the process that died> --wait 20
 ```
 
-It prints one `GAME-EXIT` line from `C:Program Files (x86)Steamlogsgameprocess_log.txt` (Steam writes it 2-10 s after the
-exit). Exit code of the script: 0 quit (code 0), 3 **native fault** (any 0xC0000000 code; 0xC0000005 = access violation, shown with
+It prints one `GAME-EXIT` line from `C:\Program Files (x86)\Steam\logs\gameprocess_log.txt` (Steam writes it 2-10 s after the
+exit). With `--pid`, only a line after Steam's last `adding PID <pid>` line counts: Windows reuses PIDs, so an older process can
+have an exit line with the same PID. Exit code of the script: 0 quit (code 0), 3 **native fault** (any 0xC0000000 code; 0xC0000005 = access violation, shown with
 `!!!`), 4 killed (-1), 5 another code, 1 no line found. A fault means a crash inside the game process: not a kill, not a quit, not
 the bridge. Archive Player-prev.log, Mod.log and UI.log at once, before the relaunch rotates them. The tools call it for you:
 `wait-ready.ps1` prints the line when the game exited while it waited, `bridge-call.mjs` adds `gameExit` to the reply when the debug

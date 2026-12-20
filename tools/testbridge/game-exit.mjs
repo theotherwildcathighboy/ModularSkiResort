@@ -5,7 +5,8 @@
 // inside the game process. The 2026-12-06 slot 9 exit (docs/research/1.1/R15-EXIT-REPORT.md) was found this way, by hand.
 //
 //   node tools/testbridge/game-exit.mjs [--pid <n>] [--wait <s>] [--since <ISO time>] [--json]
-//     --pid    the process to report (default: the newest line). With --wait, polls until that PID has a line.
+//     --pid    the process to report (default: the newest line). With --wait, polls until that PID has a line. Only a line after
+//              Steam's last "adding PID <pid>" line counts: Windows reuses PIDs, and an older process with the same PID has its own line.
 //     --wait   how long to poll for the line (default 0: read once). Steam writes it 2-10 s after the exit.
 //     --since  ignore lines older than this time (default: no limit).
 // Exit: 0 the process quit clean (code 0), 1 no line found, 3 NATIVE FAULT (0xC...), 4 killed (-1), 5 another non-zero code.
@@ -45,7 +46,8 @@ export function describeExit(code) {
   return { kind: 'other', hex, text: `exit code ${code} (${hex}): not a known class, read it by hand`, exit: 5 };
 }
 
-/** The newest `no longer tracking` line of the game (optionally one PID, optionally not older than `since`), or null. */
+/** The newest `no longer tracking` line of the game (optionally one PID, optionally not older than `since`), or null. With a PID, a
+ *  line before Steam's last `adding PID <pid>` line belongs to an older process with the same PID and does not count. */
 export function lastExit({ pid = null, since = null } = {}) {
   let text;
   try {
@@ -54,8 +56,14 @@ export function lastExit({ pid = null, since = null } = {}) {
     return null;
   }
   const re = new RegExp(`^\\[(\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d)\\] AppID ${APP_ID} no longer tracking PID (\\d+), exit code (-?\\d+)\\s*$`);
+  const started = new RegExp(`^\\[[^\\]]+\\] AppID ${APP_ID} adding PID (\\d+) as a tracked process`);
   let found = null;
   for (const line of text.split(/\r?\n/)) {
+    const a = pid != null ? started.exec(line) : null;
+    if (a && Number(a[1]) === Number(pid)) {
+      found = null;   // a new process with this PID: every earlier exit line of the PID is another process
+      continue;
+    }
     const m = re.exec(line);
     if (!m) continue;
     const time = new Date(m[1].replace(' ', 'T'));
