@@ -212,6 +212,7 @@ namespace SkiResortMod.Systems
             Strokes = Edits = BowlStrokes = PendingCreated = PendingDiscarded = 0;
             AreaMode = false;
             CatTrackMode = SkiWay = false;   // the Ski way resets on load
+            m_WheelOption = float.NaN;       // the Cat track width starts from Options after a load
             ForgetLots();   // the lot warning's prefab table and lots belong to the city (TrailStrokeToolSystem.Lots.cs)
             if (m_Game)
                 SkiLog.Armed(Tag, $"{Tag}: ARMED; a stroke stays pending until Create (Build key or the dock), Cancel or a close drops it; " +

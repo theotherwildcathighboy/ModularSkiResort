@@ -243,6 +243,27 @@ namespace SkiResortMod.Systems
             return found;
         }
 
+        /// <summary>The trail Create builds for a solved piece: FromLine of the graded center line at the piece's width (DESIGN 3.A.3).
+        /// Kept on the entry, so the dock, the readout and the apply price the same shape. Null before the quick solve.</summary>
+        public static TrailShape BuiltShape(TrackPieceGrade e)
+        {
+            if (e == null || e.Path == null)
+                return null;
+            float w = (e.PlanParams ?? e.Params).TopWidthM;
+            if (e.Built == null || !ReferenceEquals(e.BuiltFrom, e.Path) || e.BuiltWidthM != w)
+            {
+                e.Built = TrailEditRules.FromLine(e.Path.Xz, w);
+                e.BuiltFrom = e.Path;
+                e.BuiltWidthM = w;
+            }
+            return e.Built;
+        }
+
+        /// <summary>The shape a piece is priced on: its built shape when <paramref name="e"/> is the solve of <paramref name="piece"/>,
+        /// else the piece itself (not solved yet, Trail mode, a drag preview).</summary>
+        public static TrailShape PricedShape(TrailShape piece, TrackPieceGrade e) =>
+            e != null && ReferenceEquals(e.Shape, piece) ? BuiltShape(e) ?? piece : piece;
+
         /// <summary>Same knobs: a piece's solve stays valid only for the params it was solved with.</summary>
         public static bool SameParams(GradeParams a, GradeParams b) =>
             a != null && b != null && a.MaxGrade == b.MaxGrade && a.TopWidthM == b.TopWidthM && a.CutRun == b.CutRun && a.FillRun == b.FillRun &&
@@ -333,6 +354,10 @@ namespace SkiResortMod.Systems
         public long DueTicks;
         /// <summary>The engine's inputs of the full solve and the overlay (the tool's own types).</summary>
         public object Ctx, Draw;
+        /// <summary>CatTrackModeRules.BuiltShape's cache: the shape, and the path and width it was made from.</summary>
+        public TrailShape Built;
+        public GradePath BuiltFrom;
+        public float BuiltWidthM;
         /// <summary>The terrain cannot be graded here (the heightmap gate, no heights).</summary>
         public bool NoGrading;
 

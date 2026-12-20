@@ -2,7 +2,7 @@
 // TempCostTooltipSystem at UITooltip (load-bearing: TooltipUISystem clears the mouse group each frame, TooltipUISystem.cs:48-55).
 // Lines are LocaleEN keys SkiResort.Trail.* in display units (DisplayText); the bowl brush uses TrailTooltipSystem.Bowls.cs instead, and
 // the Cat track mode adds its grade lines (TrailTooltipSystem.Grade.cs).
-// A warning or refusal leads (TooltipFlipRules.WarningsFirst). In Cat track mode the readout is five lines at most (Cap).
+// A warning or refusal leads (TooltipFlipRules.WarningsFirst). Cat track mode: five lines at most (Cap), one steepest value, no skiers line.
 // Near the screen's bottom the lines go to an own group that grows upward from above the cursor (TooltipFlipRules.Above).
 // A "!!!" ERROR disables the system until the next load.
 // Engine notes: EngineNotes/TrailTooltipSystem.md
@@ -215,10 +215,14 @@ namespace SkiResortMod.Systems
             if (readout)
             {
                 TrailProfile p = live.Profile;
-                // "About": the spine profile's estimate while the stroke moves; the ring rater's rating once it holds still or is released
-                m_Rating.value = LocalizedString.Id(Prefix + (live.Estimate ? "RATING_ABOUT" : "RATING"),
-                    ("BAND", Band(live.Band, live.Grade)), ("SD", DisplayText.Slope(live.Grade)), ("WIN", DisplayText.Length(math.min(TrailRules.GradeWindowM, p.LengthM))));
-                AddMouseTooltip(m_Rating);
+                // Cat track mode: the plan line names the graded steepest part, so the rating of today's ground stays off (one steepest value)
+                if (!PlanShows(dragging || drawing))
+                {
+                    // "About": the spine profile's estimate while the stroke moves; the ring rater's rating once it holds still or is released
+                    m_Rating.value = LocalizedString.Id(Prefix + (live.Estimate ? "RATING_ABOUT" : "RATING"),
+                        ("BAND", Band(live.Band, live.Grade)), ("SD", DisplayText.Slope(live.Grade)), ("WIN", DisplayText.Length(math.min(TrailRules.GradeWindowM, p.LengthM))));
+                    AddMouseTooltip(m_Rating);
+                }
                 gradeAt = m_Lines.Count;
                 if (drawing || dragging)
                     RateOnReleaseLine(live);
@@ -245,7 +249,7 @@ namespace SkiResortMod.Systems
                 }
                 else
                     m_Skiers.value = LocalizedString.Id(Prefix + "SKIERS" + TrailRules.SkiersCountSuffix(live.SkiersPerDay), ("N", skiers));
-                if (prices)
+                if (TrailRules.ReadoutSkiers(live.Refusal, live.Kind))
                     AddMouseTooltip(m_Skiers);
                 string notice = FreshNotice();
                 if (live.Refusal == "REFUSE_SHORT")
@@ -296,7 +300,7 @@ namespace SkiResortMod.Systems
             if (readout || m_Tool.HasPending)
             {
                 int from = m_Lines.Count;
-                GradeLines(dragging);
+                GradeLines(dragging || drawing);
                 for (int i = from; gradeAt >= 0 && i < m_Lines.Count; i++)
                 {
                     IWidget w = m_Lines[i];

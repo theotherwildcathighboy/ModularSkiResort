@@ -731,6 +731,10 @@ namespace SkiResortMod.Systems
         /// "Too short" priced a trail that Create refuses).</summary>
         public static bool ReadoutPrices(string refusal) => refusal != "REFUSE_SHORT";
 
+        /// <summary>The draw readout's skiers line: where it prices (ReadoutPrices), and not on a cat track (Cat track mode, Ski way
+        /// included). A cat track is graded on Create, so a capacity from the band of today's ground is not what gets built.</summary>
+        public static bool ReadoutSkiers(string refusal, byte kind) => ReadoutPrices(refusal) && kind != TrailCatTrack;
+
         /// <summary>Winter snow reliability of a trail by height: the share of its length (0..1) above the winter snow line (natural
         /// snow) and above the snowmaking line (guns can work). Heights every SmoothStepM along the spine. A NaN line (no climate) gives
         /// NaN shares; a shape without length gives 0.</summary>

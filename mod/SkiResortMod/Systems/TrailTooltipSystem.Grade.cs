@@ -26,9 +26,20 @@ namespace SkiResortMod.Systems
             AddMouseTooltip(m_RateNote);
         }
 
+        /// <summary>The focus piece's plan line shows (Cat track mode, a quick solve, a plan): the readout then leaves out the rating line,
+        /// whose steepest value is of today's ground, not of the graded track. <paramref name="noPlan"/>: a drag or a stroke being drawn.</summary>
+        private bool PlanShows(bool noPlan)
+        {
+            if (noPlan || !m_Tool.CatTrackMode)
+                return false;
+            TrackPieceGrade g = m_Tool.FocusGrade;
+            return g != null && !g.NoGrading && g.Quick && !GradeInput.PlanMsg(g.Path, g.Prof, g.Raster, g.PlanParams ?? g.Params).IsEmpty;
+        }
+
         /// <summary>The Cat track mode's lines (nothing in another mode), two at most: the plan, then the first of the guard, the create
-        /// notice, "Checking the ground", the steep bank and the Ski way. A drag shows no plan: the plan is of the pieces as they are.</summary>
-        private void GradeLines(bool dragging)
+        /// notice, "Checking the ground", the steep bank and the Ski way. A drag or a stroke being drawn shows no plan: the plan is of the
+        /// focus piece as it is.</summary>
+        private void GradeLines(bool noPlan)
         {
             if (!m_Tool.CatTrackMode)
                 return;
@@ -41,7 +52,7 @@ namespace SkiResortMod.Systems
                 m_GradeBank = GradeTip("skiTrailGradeBank", TooltipColor.Warning);
                 m_GradeNotice = GradeTip("skiTrailGradeNotice", TooltipColor.Warning);
             }
-            TrackPieceGrade g = dragging ? null : m_Tool.FocusGrade;
+            TrackPieceGrade g = noPlan ? null : m_Tool.FocusGrade;
             if (g != null && g.NoGrading)
             {
                 GradeLine(m_GradeGuard, GradeMsg.Of("NO_GRADING"));

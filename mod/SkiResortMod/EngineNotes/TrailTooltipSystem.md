@@ -13,7 +13,8 @@ All lines are LocaleEN keys `SkiResort.Trail.*`. They use the player's units (`D
 - While drawing (`TrailStrokeToolSystem.Current`): the rating band and the steepest window, which is marked on the trail.
 - Also while drawing: the length, the drop, and the fee. The fee is the vanilla money row, red when the city cannot pay.
 - Also while drawing: the skiers a day and the winter snow shares. The snowmaking share shows only with the dock's Snow guns box on
-  (`TrailRules.SnowLineKey`). Warnings cover no sign in range and a trail that is too short.
+  (`TrailRules.SnowLineKey`). A cat track has no skiers line (`TrailRules.ReadoutSkiers`). Warnings cover no sign in range and a trail
+  that is too short.
 - With a trail pending (`TrailStrokeToolSystem.PendingLive`): the same lines for what Create builds. The fee is the total of its pieces.
   These lines show off the built trails, or while one of its handles is dragged. Its refusal (why Create is off) shows as the warning.
 - A resort building lot that the corridor crosses (`TrailLotRules`: "Crosses the lot of <building>") is a warning of its own while Create

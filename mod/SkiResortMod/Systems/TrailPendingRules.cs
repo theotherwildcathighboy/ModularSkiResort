@@ -7,6 +7,7 @@
 // Create is blocked by the first refusal of any piece (TrailRules.Refusal), an unknown kind, or a total fee the city cannot pay.
 // Never saved: it lives in the tool only. A load, a tool switch or a mode change drops it.
 
+using System;
 using System.Collections.Generic;
 using Unity.Mathematics;
 
@@ -206,6 +207,12 @@ namespace SkiResortMod.Systems
             => Blocker(pieces, kind, flags, money, null, out fee);
 
         public static string Blocker(IReadOnlyList<TrailShape> pieces, byte kind, int flags, long money, IReadOnlyList<float2[]> roads, out int fee)
+            => Blocker(pieces, kind, flags, money, roads, null, out fee);
+
+        /// <summary>As above; <paramref name="priced"/> (piece index to shape) gives the shape each fee is taken from, the piece itself
+        /// when null. Cat track mode prices the graded center line that Create builds (CatTrackModeRules.PricedShape).</summary>
+        public static string Blocker(IReadOnlyList<TrailShape> pieces, byte kind, int flags, long money, IReadOnlyList<float2[]> roads,
+                                     Func<int, TrailShape> priced, out int fee)
         {
             fee = 0;
             if (pieces == null || pieces.Count == 0)
@@ -216,7 +223,7 @@ namespace SkiResortMod.Systems
                 string refusal = TrailRules.Refusal(pieces[i], roads);
                 if (refusal != null)
                     return refusal;
-                int f = TrailRules.Fee(kind, flags, TrailRules.AreaM2(pieces[i]));
+                int f = TrailRules.Fee(kind, flags, TrailRules.AreaM2(priced?.Invoke(i) ?? pieces[i]));
                 if (f < 0)
                     return "REFUSE_SHAPE";
                 sum += f;

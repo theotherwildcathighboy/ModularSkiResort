@@ -54,6 +54,8 @@ namespace SkiResortMod.Systems
         /// <summary>The Ski way profile (narrow, cut only). Off at each load.</summary>
         internal bool SkiWay { get; private set; }
         private readonly WheelWidth m_Wheel = new WheelWidth();
+        /// <summary>The Options width the wheel was last reset to (NaN after a load).</summary>
+        private float m_WheelOption = float.NaN;
         /// <summary>The brush width: the Ski way's, or the mode's (8-32 m, each Ctrl + wheel tick).</summary>
         internal float CatWidthM => SkiWay ? GradeParams.NarrowTopWidthM : m_Wheel.Shown;
         /// <summary>The one width of every piece: the Ski way's, or the mode's once the wheel has rested.</summary>
@@ -106,7 +108,13 @@ namespace SkiResortMod.Systems
             int changed = 0;
             if (on)
             {
-                m_Wheel.Reset(Mod.Settings?.CatTrackWidthM ?? GradeParams.DefaultTopWidthM);
+                // a Ctrl + wheel width stays across mode switches; a load or a new Options width starts from the Options value
+                float option = Mod.Settings?.CatTrackWidthM ?? GradeParams.DefaultTopWidthM;
+                if (option != m_WheelOption)
+                {
+                    m_Wheel.Reset(option);
+                    m_WheelOption = option;
+                }
                 // in flight, the report matches the sent pieces by object: they are not replaced before it (OneWidth follows after it)
                 if (!CatCreateInFlight)
                     changed = m_Pending.Retype(s => CatTrackModeRules.ToCatTrack(s, CatPieceWidthM));
@@ -134,6 +142,16 @@ namespace SkiResortMod.Systems
             if (!SkiWay)
                 m_Wheel.Spin(factor);
         }
+
+        private System.Func<int, TrailShape> m_Priced;
+
+        /// <summary>The shape pending piece <paramref name="i"/> is priced on: in Cat track mode the graded center line Create builds,
+        /// once the piece has its quick solve (CatTrackModeRules.PricedShape); else the piece.</summary>
+        private TrailShape PricedPiece(int i) =>
+            CatTrackMode && i < m_Book.Count ? CatTrackModeRules.PricedShape(m_Pending[i], m_Book[i]) : m_Pending[i];
+
+        /// <summary>PricedPiece for TrailPending.Blocker in Cat track mode, null in Trail mode (each piece priced as it is).</summary>
+        private System.Func<int, TrailShape> PricedFn => CatTrackMode ? m_Priced = m_Priced ?? PricedPiece : null;
 
         /// <summary>The settings' grade knobs (Options are in degrees; 14 = 25 %), at the mode's width or as the Ski way.</summary>
         private GradeParams GradeParamsNow()
@@ -355,13 +373,13 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------------------ create
 
-        /// <summary>CreatePending in Cat track mode (the trail rules and the money passed, <paramref name="fee"/> = the total): every
+        /// <summary>CreatePending in Cat track mode (the book synced, the trail rules and the money passed on the priced shapes,
+        /// <paramref name="fee"/> = the total): every
         /// piece fully solved, any piece infeasible or guarded refuses with its reason (nothing queued); else one graded create.</summary>
         private string CreateCatTracks(int fee, string source)
         {
             if (m_CatSeq >= 0)
                 return "busy: a create is in flight";
-            UpdateGrade();   // the book holds every piece as it is now
             int n = m_Pending.Count;
             for (int i = 0; i < n; i++)
             {
@@ -385,8 +403,9 @@ namespace SkiResortMod.Systems
             {
                 TrackPieceGrade e = m_Book[i];
                 GradeParams pp = e.PlanParams ?? e.Params;
-                // the built trail follows the graded center line, so the bench and the trail agree at a hard corner (DESIGN 3.A.3)
-                TrailShape built = TrailEditRules.FromLine(e.Path.Xz, pp.TopWidthM) ?? m_Pending[i];
+                // the built trail follows the graded center line, so the bench and the trail agree at a hard corner (DESIGN 3.A.3);
+                // the same cached shape the dock fee priced (PricedPiece), so the charge is the fee shown
+                TrailShape built = CatTrackModeRules.BuiltShape(e) ?? m_Pending[i];
                 pieces.Add(new TrailSystem.TrackPiece { Shape = built, Path = e.Path, Prof = e.Prof, Params = pp, Joins = JoinsOfPiece(i) });
                 sent.Add(m_Pending[i]);
             }
