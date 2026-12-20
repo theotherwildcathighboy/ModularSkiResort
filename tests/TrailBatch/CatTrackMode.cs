@@ -136,6 +136,11 @@ namespace TrailBatch
             int input = tool.IndexOf("private void UpdateInput()", StringComparison.Ordinal), undo = tool.IndexOf("keyboard.zKey.wasPressedThisFrame", input, StringComparison.Ordinal);
             int freeze = tool.IndexOf("if (CatCreateInFlight)", input, StringComparison.Ordinal);
             Check(input > 0 && freeze > input && freeze < undo, W, "the tool takes no input edit while a create is in flight (before Ctrl+Z and the clicks)");
+            string pendSrc = CtSrc("TrailStrokeToolSystem.Pending.cs");
+            int cp = pendSrc.IndexOf("internal string CreatePending(", StringComparison.Ordinal);
+            int cpBusy = pendSrc.IndexOf("if (CatCreateInFlight)", cp, StringComparison.Ordinal), cpTrail = pendSrc.IndexOf("RequestCreate(", cp, StringComparison.Ordinal);
+            Check(cp > 0 && cpBusy > cp && cpBusy < pendSrc.IndexOf("if (CatTrackMode)", cp, StringComparison.Ordinal) && cpBusy < cpTrail, W,
+                  "a Create in any mode waits for the report (a switch to Trail keeps the sent pieces)");
             int upd = grade.IndexOf("private void UpdateGrade()", StringComparison.Ordinal);
             Check(upd > 0 && grade.IndexOf("if (!CatTrackMode || CatCreateInFlight)", upd, StringComparison.Ordinal) < grade.IndexOf("m_Pending.OneWidth(", upd, StringComparison.Ordinal) &&
                   grade.IndexOf("if (!CatTrackMode || CatCreateInFlight)", upd, StringComparison.Ordinal) > grade.IndexOf("CatCreateReported();", upd, StringComparison.Ordinal), W,

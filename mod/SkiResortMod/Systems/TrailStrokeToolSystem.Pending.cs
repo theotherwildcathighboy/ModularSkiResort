@@ -129,6 +129,12 @@ namespace SkiResortMod.Systems
         {
             if (!HasPending)
                 return "nothing pending";
+            if (CatCreateInFlight)
+            {
+                // in any mode: a switch to Trail keeps the sent pieces, and a Trail Create of them before the report builds them twice
+                Mod.Log.Info($"{Tag} [pending] create ignored: a graded create waits for its report ({source})");
+                return "busy: a create is in flight";
+            }
             if (m_Mode != Mode.Idle)
             {
                 Mod.Log.Info($"{Tag} [pending] create ignored while {m_Mode} ({source})");
