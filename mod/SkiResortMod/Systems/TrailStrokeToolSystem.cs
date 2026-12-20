@@ -1271,7 +1271,10 @@ namespace SkiResortMod.Systems
             m_LinesShapes += 3 * g.Seg.Length;
         }
 
-        /// <summary>The steepest window (the rating) as a thick band-colored bar with a white rim between its two ends on the spine.</summary>
+        private static readonly List<float3> s_SteepPts = new List<float3>();   // DrawSteepest's points (main thread only)
+
+        /// <summary>The steepest window (the rating) as a thick band-colored bar with a white rim between its two ends on the spine. Every
+        /// rim step first, then every color step: a rim drawn after a color step would cover its round cap (stacked arcs at close zoom).</summary>
         private static void DrawSteepest(TrailOverlayQueue buffer, ref TerrainHeightData hd, TrailShape s, TrailProfile p)
         {
             if (s == null || s.Count < 2 || !(p.SteepToM > p.SteepFromM))
@@ -1283,17 +1286,19 @@ namespace SkiResortMod.Systems
             var rim = new UnityEngine.Color(1f, 1f, 1f, 0.95f);
             float[] arc = TrailRules.Arc(s.Pos);
             const float stepM = 2f;
-            float3 prev = RunAreaEmit.Ground(ref hd, TrailRules.PointAt(s.Pos, arc, p.SteepFromM));
+            s_SteepPts.Clear();
+            s_SteepPts.Add(RunAreaEmit.Ground(ref hd, TrailRules.PointAt(s.Pos, arc, p.SteepFromM)));
             for (float at = p.SteepFromM + stepM; ; at += stepM)
             {
                 float d = math.min(at, p.SteepToM);
-                float3 next = RunAreaEmit.Ground(ref hd, TrailRules.PointAt(s.Pos, arc, d));
-                buffer.DrawLine(rim, rim, 0f, projected, new Line3.Segment(prev, next), 7f, round);
-                buffer.DrawLine(c, c, 0f, projected, new Line3.Segment(prev, next), 5f, round);
-                prev = next;
+                s_SteepPts.Add(RunAreaEmit.Ground(ref hd, TrailRules.PointAt(s.Pos, arc, d)));
                 if (d >= p.SteepToM)
                     break;
             }
+            for (int i = 1; i < s_SteepPts.Count; i++)
+                buffer.DrawLine(rim, rim, 0f, projected, new Line3.Segment(s_SteepPts[i - 1], s_SteepPts[i]), 7f, round);
+            for (int i = 1; i < s_SteepPts.Count; i++)
+                buffer.DrawLine(c, c, 0f, projected, new Line3.Segment(s_SteepPts[i - 1], s_SteepPts[i]), 5f, round);
         }
     }
 }
