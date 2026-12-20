@@ -51,8 +51,6 @@ window.__TRIG_TABLE = {
   "skiResort.setAreaPassRise": ["Entity","int"],
   "skiResort.setAreaTicket": ["Entity","int"],
   "skiResort.setAreaUseDefault": ["Entity","int"],
-  "skiResort.setCatTrackDeleteMode": ["bool"],
-  "skiResort.setCatTrackSkiWay": ["bool"],
   "skiResort.setDrawRun": ["string","int"],
   "skiResort.setHubOpen": ["bool"],
   "skiResort.setLiftClosed": ["Entity","bool"],

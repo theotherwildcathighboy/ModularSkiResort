@@ -1005,7 +1005,7 @@ const R23HUB = [];
 const R25DOCK = [];
 {
   const DOCKS = [["trail", "trail"], ["bowl", "bowl"], ["park-pick", "park, picking a trail"], ["park-on", "park on a trail"],
-    ["cat-delete", "cat track, delete"], ["cat-skiway", "cat track, ski way"], ["trees", "trees"], ["planner", "planner"],
+    ["cat-track", "cat track"], ["cat-skiway", "cat track, ski way"], ["cat-pending", "cat track, pending"], ["trees", "trees"], ["planner", "planner"],
     ["lift-towers", "lift tool, towers"], ["lift-base", "lift tool, base station"], ["lodge", "vanilla lodge"], ["school", "vanilla school"],
     ["fence", "fence"], ["trail-unbound", "trail, keys unbound"], ["shed", "snow shed 24 m"],
     // the pending trail's Create / Cancel (ready, too short, no money)

@@ -660,13 +660,7 @@ namespace SkiResortMod
             updateSystem.UpdateAt<LiftLineHotkeySystem>(SystemUpdatePhase.UIUpdate);
             updateSystem.UpdateAfter<LiftLineTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
 
-            // Cat track grading tool: the lift tool's skeleton and the same three phases for the same reasons. Apply writes the base
-            // heightmap on the main thread in ToolUpdate. The hotkey poller also runs the dev-tab probe's follow-ups.
-            updateSystem.UpdateAt<CatTrackGradeToolSystem>(SystemUpdatePhase.ToolUpdate);
-            updateSystem.UpdateAt<CatTrackGradeHotkeySystem>(SystemUpdatePhase.UIUpdate);
-            updateSystem.UpdateAfter<CatTrackGradeTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
-
-            // Quick runs tool (experimental): the cat track tool's three phases for the same reasons. ToolUpdate is load-bearing twice. Its
+            // Quick runs tool (experimental): the lift tool's three phases for the same reasons. ToolUpdate is load-bearing twice. Its
             // run and tree CreationDefinitions must exist before Modification1 of the same frame. Its tree Apply frame must be set before
             // SkiGladeTagSystem reads ApplyingNow in ApplyTool. The hotkey poller also runs the bind line after a build.
             updateSystem.UpdateAt<QuickRunsToolSystem>(SystemUpdatePhase.ToolUpdate);

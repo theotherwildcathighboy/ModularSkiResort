@@ -14,7 +14,6 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`BuildingsView.tsx.md`](BuildingsView.tsx.md) -> BuildingsView.tsx: the building list's order, row parts and per-kind folds
 - [`BuildStrip.tsx.md`](BuildStrip.tsx.md) -> BuildStrip.tsx: the Build strip as the Panel footer, its fixed layout, locked tiles and the focus-key rule
 - [`CatTrackGrade.md`](CatTrackGrade.md) -> CatTrackGrade: the grading pipeline (path, profile, raster, guards, undo) and the heightmap encoding
-- [`CatTrackGradeToolSystem.md`](CatTrackGradeToolSystem.md) -> CatTrackGradeToolSystem: how the Cat Track Grading tool inputs, solves, guards and writes terrain
 - [`ChairPinSystem.md`](ChairPinSystem.md) -> ChairPinSystem: how lift chairs are pinned to the cable, moved along the loop, held without power and culled
 - [`ChairPinSystem.Mover.md`](ChairPinSystem.Mover.md) -> ChairPinSystem.Mover: the Burst chair move pass, its threading rules and far-loop pacing
 - [`ClockHandRules.md`](ClockHandRules.md) -> ClockHandRules: how vanilla's TimeRotation bones turn our clock hands with the game clock
@@ -201,6 +200,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`TowerNumberTiles.md`](TowerNumberTiles.md) -> TowerNumberTiles: the tower number rule, tile prefab layout and the plate frame the tiles are placed in
 - [`TowerNumberTileSystem.md`](TowerNumberTileSystem.md) -> TowerNumberTileSystem: how number tile objects are created under towers and swept again by the engine
 - [`TrailConvertSystem.md`](TrailConvertSystem.md) -> TrailConvertSystem: old-run conversion: phases, guard, load pass and apply rules
+- [`TrackBed.md`](TrackBed.md) -> TrackBed: the cat track grade's obstacles, solve inputs, plan and verified heightmap write
 - [`TrailLightLookSystem.md`](TrailLightLookSystem.md) -> TrailLightLookSystem: how mast and groomer light looks are written onto our prefabs and reach the renderer
 - [`TrailLightRules.md`](TrailLightRules.md) -> TrailLightRules: why the authored mast spots draw hard pools, the soft inner-cone look, the three-spot wash and its light-count cost
 - [`TrailLotRules.md`](TrailLotRules.md) -> TrailLotRules: how the trail tool decides that a stroke crosses a resort building's lot, the station-end exception and the cost
@@ -212,10 +212,12 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`TrailSignSystem.Closures.md`](TrailSignSystem.Closures.md) -> TrailSignSystem.Closures: the live closed, seasonal and hazard sign layers, trailhead names and gantry lodges
 - [`TrailSignSystem.Plan.md`](TrailSignSystem.Plan.md) -> TrailSignSystem.Plan: the off-thread re-plan of the trail signs (settle, load hold, worker, obstacles)
 - [`TrailSnowRules.md`](TrailSnowRules.md) -> TrailSnowRules: the per-segment snow model (made vs natural depth, open bars and continuity, bill, ice, melt)
+- [`TrailStrokeToolSystem.Grade.md`](TrailStrokeToolSystem.Grade.md) -> TrailStrokeToolSystem.Grade: the trail tool's Cat track mode, its split solve, Create and rate on release
 - [`TrailStrokeToolSystem.Lots.md`](TrailStrokeToolSystem.Lots.md) -> TrailStrokeToolSystem.Lots: which building lots the trail tool reads, when it reads them, and what a readout pays
 - [`TrailStrokeToolSystem.md`](TrailStrokeToolSystem.md) -> TrailStrokeToolSystem: what the trail tool does (draw, snap, handles, sections, width, delete, undo, readout, overlay)
 - [`TrailStrokeToolSystem.Pending.md`](TrailStrokeToolSystem.Pending.md) -> TrailStrokeToolSystem.Pending: the pending trail's edits, readout, Create/Cancel, close and look
 - [`TrailSystem.PipeEarth.md`](TrailSystem.PipeEarth.md) -> TrailSystem.PipeEarth: how a halfpipe shapes its bed (mode, guards, write, money, the stand's wait)
+- [`TrailSystem.TrackEarth.md`](TrailSystem.TrackEarth.md) -> TrailSystem.TrackEarth: the cat track grade's apply in join order and the terrain door table
 - [`TrailSystem.Trees.md`](TrailSystem.Trees.md) -> TrailSystem.Trees: which callers fell trees for a trail, the search and filter, and the bulldozer end state
 - [`TrailTooltipSystem.md`](TrailTooltipSystem.md) -> TrailTooltipSystem: the trail tool tooltip's lines and how the readout is laid out and flipped
 - [`TrailTreeRules.md`](TrailTreeRules.md) -> TrailTreeRules: which trees a trail fells (trunks, crowns, glade members, edits on new ground only), with no fee and no undo

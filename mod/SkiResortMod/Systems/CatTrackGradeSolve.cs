@@ -5,7 +5,7 @@
 // either on a worker (the debounced preview) or inline (Enter, and the fallback). So the plan the player sees and the plan Enter checks are
 // the same function of the same inputs.
 // Pure file: System, Unity.Mathematics and the rater (the tests/GradeBatch rule). No Entities, no Unity API, no log on the worker.
-// Engine notes: EngineNotes/CatTrackGradeToolSystem.md (Solve split)
+// Engine notes: EngineNotes/TrailStrokeToolSystem.Grade.md (Solve split)
 
 using System;
 using System.Collections.Generic;

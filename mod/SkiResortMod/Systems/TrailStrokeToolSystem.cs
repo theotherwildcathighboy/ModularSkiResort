@@ -61,6 +61,8 @@ namespace SkiResortMod.Systems
             /// <summary>The band and grade are the spine profile's estimate (the tooltip says "about"): the ring rater runs only once the
             /// stroke has held still RingSettleFrames, and on the release (TrailRules.RingDue).</summary>
             public bool Estimate;
+            /// <summary>An estimate of a held stroke over TrailRules.RateLiveMaxM: it is rated once on release (the tooltip says so).</summary>
+            public bool RateOnRelease;
             /// <summary>The resort building lots the corridor crosses (TrailLotRules, TrailStrokeToolSystem.Lots.cs; 0 = none) and the first
             /// one's prefab name and custom name (null = none): the readout's warning line.</summary>
             public int LotCount;
@@ -149,7 +151,8 @@ namespace SkiResortMod.Systems
         internal bool Active => m_ToolSystem != null && m_ToolSystem.activeTool == this;
         internal bool Drawing => m_Mode == Mode.Drawing;
         internal Mode ModeNow => m_Mode;
-        internal float WidthM => m_WidthM;
+        /// <summary>The brush width: the trail width, or the one width of Cat track mode (CatWidthM).</summary>
+        internal float WidthM => CatTrackMode ? CatWidthM : m_WidthM;
         internal Live Current { get; private set; }
 
         /// <summary>The snaps of the stroke being drawn (the start from the press, the end from the cursor now).</summary>
@@ -208,6 +211,7 @@ namespace SkiResortMod.Systems
             m_LiftsFrame = int.MinValue;
             Strokes = Edits = BowlStrokes = PendingCreated = PendingDiscarded = 0;
             AreaMode = false;
+            CatTrackMode = SkiWay = false;   // the Ski way resets on load
             ForgetLots();   // the lot warning's prefab table and lots belong to the city (TrailStrokeToolSystem.Lots.cs)
             if (m_Game)
                 SkiLog.Armed(Tag, $"{Tag}: ARMED; a stroke stays pending until Create (Build key or the dock), Cancel or a close drops it; " +
@@ -327,6 +331,7 @@ namespace SkiResortMod.Systems
                 m_Frame++;
                 RefreshTargets();
                 UpdateInput();
+                UpdateGrade();            // Cat track mode: one width, the pieces' grade preview (TrailStrokeToolSystem.Grade.cs)
                 UpdatePendingReadout();   // TrailStrokeToolSystem.Pending.cs
                 Draw();
                 CountOverlay();
@@ -342,7 +347,11 @@ namespace SkiResortMod.Systems
             return inputDeps;
         }
 
-        private void Closed()
+        private void Closed() => Closed(false);
+
+        /// <summary>The stroke, drag, hover and caches end. <paramref name="keepPending"/> (Trail <-> Cat track only): the pending pieces
+        /// and their undo steps stay; every other close drops them.</summary>
+        private void Closed(bool keepPending)
         {
             if (m_ZoomBarrier != null)
                 m_ZoomBarrier.blocked = false;
@@ -356,7 +365,10 @@ namespace SkiResortMod.Systems
             m_StartJoin = m_EndJoin = StrokeJoin.None;
             EndDrag();
             ClearHover();
-            DiscardPendingOnClose();   // a pending trail is never built by a close (TrailStrokeToolSystem.Pending.cs)
+            if (keepPending)
+                KeepPendingOnSwitch();     // TrailStrokeToolSystem.Pending.cs
+            else
+                DiscardPendingOnClose();   // a pending trail is never built by a close (TrailStrokeToolSystem.Pending.cs)
             m_LiveLines = m_DragLines = m_ParkLines = null;
             m_PendingLines.Clear();
             AreaClosed();
@@ -394,12 +406,16 @@ namespace SkiResortMod.Systems
             if (ctrl && mouse != null)
             {
                 float wheel = mouse.scroll.ReadValue().y;
-                if (wheel != 0f)
+                if (wheel != 0f && CatTrackMode)
+                    CatWheel(wheel > 0f ? SizeStep : 1f / SizeStep);   // TrailStrokeToolSystem.Grade.cs: 8-32 m
+                else if (wheel != 0f)
                     m_WidthM = math.clamp(m_WidthM * (wheel > 0f ? SizeStep : 1f / SizeStep), TrailRules.MinWidthM, TrailRules.MaxWidthM);
             }
             bool overWorld = InputManager.instance.controlOverWorld;
             if (applyAction != null && applyAction.shouldBeEnabled != overWorld)
                 applyAction.shouldBeEnabled = overWorld;   // the left button belongs to the tool over the world (no vanilla click-through)
+            if (CatCreateInFlight)
+                return;   // a graded create reports at the next PostTool: no pending edit before it (TrailStrokeToolSystem.Grade.cs)
             if (ctrl && keyboard.zKey.wasPressedThisFrame && overWorld && !InputManager.instance.hasInputFieldFocus && m_Mode == Mode.Idle &&
                 !PendingUndo())   // the pending trail's steps first (TrailStrokeToolSystem.Pending.cs), then the built trails'
                 m_Trails.RequestUndo("Ctrl+Z");
@@ -456,9 +472,9 @@ namespace SkiResortMod.Systems
                     m_Mode = Mode.Drawing;
                     ClearHover();
                     RefreshLots("stroke start");   // the lots of our buildings the readout warns about (TrailStrokeToolSystem.Lots.cs)
-                    m_PressSnap = TrailEditRules.SnapStart(m_Cursor, m_LiftTops, StrokeTargets(), -1, m_WidthM);
+                    m_PressSnap = TrailEditRules.SnapStart(m_Cursor, m_LiftTops, StrokeTargets(), -1, WidthM);
                     m_EndPin = SnapPoint.None(m_Cursor);
-                    TrailRules.AddSegment(m_Raw, m_Cursor, m_Cursor, m_WidthM);
+                    TrailRules.AddSegment(m_Raw, m_Cursor, m_Cursor, WidthM);
                     UpdateJoins();
                     break;
                 case Mode.Drawing:
@@ -466,14 +482,15 @@ namespace SkiResortMod.Systems
                     {
                         if (m_HasCursor)
                         {
-                            TrailRules.AddSegment(m_Raw, hadCursor ? last : m_Cursor, m_Cursor, m_WidthM);
-                            m_EndPin = TrailEditRules.SnapEnd(m_Cursor, m_LiftBottoms, StrokeTargets(), -1, m_WidthM);
+                            TrailRules.AddSegment(m_Raw, hadCursor ? last : m_Cursor, m_Cursor, WidthM);
+                            m_EndPin = TrailEditRules.SnapEnd(m_Cursor, m_LiftBottoms, StrokeTargets(), -1, WidthM);
                             UpdateJoins();
                         }
                         if ((m_Raw.Count != m_RawAtLive || LiveStale) && m_Frame % LiveEveryFrames == 0)
                             Recompute(false);   // the profile's estimate: cheap at the readout cadence
-                        else if (Current != null && TrailRules.RingDue(Current.Estimate, m_Raw.Count == m_RawAtLive && !LiveStale, m_Frame - m_LiveFrame))
-                            Recompute(true);    // the stroke held still: the ring rater, once
+                        else if (Current != null && TrailRules.RingDue(Current.Estimate, m_Raw.Count == m_RawAtLive && !LiveStale, m_Frame - m_LiveFrame,
+                                                                       Current.Profile.LengthM))
+                            Recompute(true);    // the stroke held still: the ring rater, once (a long stroke: on release only)
                     }
                     else
                     {
@@ -549,7 +566,7 @@ namespace SkiResortMod.Systems
             StrokeJoin joinStart = m_StartJoin, joinEnd = m_EndJoin;
             SnapPoint start = StartPin, end = EndPin;   // an end that joins a pending piece is bridged by the join, never pinned
             List<float3> raw = TrailEditRules.SnapRaw(m_Raw, start, end);
-            TrailShape shape = TrailRules.Smooth(raw);
+            TrailShape shape = SmoothStroke(raw);
             TrailEditRules.PinEnds(shape, start, end);
             int samples = m_Raw.Count;
             m_Raw.Clear();
@@ -614,7 +631,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The dock changed the kind or flags since the live readout.</summary>
-        private bool LiveStale => Current != null && (Current.Kind != Kind || Current.Flags != Flags);
+        private bool LiveStale => Current != null && (Current.Kind != BuildKind || Current.Flags != BuildFlags);
 
         /// <summary>The live readout of the stroke so far (the start snap applied, the end as drawn). <paramref name="rate"/>: with the
         /// ring rater, else the profile's estimate.</summary>
@@ -622,7 +639,7 @@ namespace SkiResortMod.Systems
         {
             m_RawAtLive = m_Raw.Count;
             m_LiveFrame = m_Frame;
-            TrailShape shape = TrailRules.Smooth(TrailEditRules.SnapRaw(m_Raw, StartPin, SnapPoint.None(float2.zero)));
+            TrailShape shape = SmoothStroke(TrailEditRules.SnapRaw(m_Raw, StartPin, SnapPoint.None(float2.zero)));
             Current = shape == null ? null : Readout(shape, rate);
         }
 
@@ -631,7 +648,7 @@ namespace SkiResortMod.Systems
         /// ring rater is about a frame on a long trail, too much at every readout of a drag).</summary>
         private Live Readout(TrailShape shape, bool rate)
         {
-            var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape, m_Trails.MajorRoads()), Kind = Kind, Flags = Flags };
+            var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape, m_Trails.MajorRoads()), Kind = BuildKind, Flags = BuildFlags };
             Func<float2, float> height = Height();
             live.Profile = TrailRules.Profile(shape, height);
             // the band and steepest the built trail will show: the same ring rater the catalog and Create use
@@ -640,9 +657,10 @@ namespace SkiResortMod.Systems
             bool ringRated = rate && m_Trails.RateRing(shape, out ringBand, out ringGrade);
             TrailRules.RatingShown(live.Profile, ringRated, ringBand, ringGrade, out live.Band, out live.Grade);
             live.Estimate = !rate;
-            live.Fee = TrailRules.Fee(Kind, Flags, live.Profile.AreaM2);
+            live.RateOnRelease = !rate && !TrailRules.RatesLive(live.Profile.LengthM);
+            live.Fee = TrailRules.Fee(live.Kind, live.Flags, live.Profile.AreaM2);
             live.CanPay = TrailRules.CanPay(m_Trails.CityMoney, live.Fee);
-            live.SkiersPerDay = TrailRules.Capacity(live.Band, Kind, Flags, live.Profile.AreaM2);
+            live.SkiersPerDay = TrailRules.Capacity(live.Band, live.Kind, live.Flags, live.Profile.AreaM2);
             float[] arc = TrailRules.Arc(shape.Pos);
             float2 mid = TrailRules.PointAt(shape.Pos, arc, arc[arc.Length - 1] * 0.5f);
             live.HasGate = m_Ownership.TryNearestGateEntity(mid, out _, out float d) && d <= SkiRunOwnershipSystem.TetherMeters;
@@ -906,7 +924,7 @@ namespace SkiResortMod.Systems
                     HoverNode = k;
                 }
             }
-            foreach (int k in nodes)
+            foreach (int k in CatTrackMode ? Array.Empty<int>() : nodes)   // one width in Cat track mode: no edge handles
             {
                 for (int side = 0; side < 2; side++)
                 {
@@ -1015,8 +1033,8 @@ namespace SkiResortMod.Systems
             {
                 // The cursor: a ring of the trail width (our stand-in for the vanilla brush outline); a pending end draws on from there.
                 var ring = new UnityEngine.Color(1f, 1f, 1f, m_Mode == Mode.Drawing ? 0.9f : 0.6f);
-                buffer.DrawCircle(ring, new UnityEngine.Color(1f, 1f, 1f, 0.06f), math.clamp(m_WidthM * 0.02f, 0.4f, 3f), projected,
-                                  new float2(0f, 1f), m_Hit, m_WidthM);
+                buffer.DrawCircle(ring, new UnityEngine.Color(1f, 1f, 1f, 0.06f), math.clamp(WidthM * 0.02f, 0.4f, 3f), projected,
+                                  new float2(0f, 1f), m_Hit, WidthM);
             }
             if (AreaMode)
                 return;   // the bowl brush draws the bowls only (DrawBowls)
@@ -1111,7 +1129,7 @@ namespace SkiResortMod.Systems
                 bool hotNode = HoverHandle == HandleKind.Node && HoverNode == k;
                 UnityEngine.Color c = hotNode ? hot : node;
                 buffer.DrawCircle(c, c, 0f, projected, new float2(0f, 1f), RunAreaEmit.Ground(ref hd, s.Pos[k]), hotNode ? 7f : 5f);
-                for (int side = 0; side < 2; side++)
+                for (int side = 0; side < (CatTrackMode ? 0 : 2); side++)
                 {
                     bool left = side == 0;
                     bool hotEdge = HoverHandle == HandleKind.Edge && HoverNode == k && HoverLeft == left;

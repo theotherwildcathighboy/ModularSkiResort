@@ -27,9 +27,6 @@ namespace SkiResortMod.Settings
     // triangle for Enter (ProxyBinding.cs:694, Usages.TestAny). The runtime conflict pass ignores usages (InputManager.cs:760,
     // checkUsage false), so Enter works in our tools as before. See EngineNotes/SkiResortSettings.md.
     [SettingsUIKeyboardAction(ActBuildLiftLine, ActionType.Button, BuildUsage)]
-    [SettingsUIKeyboardAction(ActToggleCatTrackGrade)]
-    [SettingsUIKeyboardAction(ActCatTrackDeleteMode)]
-    [SettingsUIKeyboardAction(ActCatTrackSkiWay)]
     [SettingsUIKeyboardAction(ActToggleQuickRuns)]
     [SettingsUIKeyboardAction(ActToggleSlopeOverlay)]
     [SettingsUIKeyboardAction(ActToggleTrailTool)]
@@ -59,9 +56,6 @@ namespace SkiResortMod.Settings
         // The usage that only BuildLiftLine carries. Keep the name stable: the composite string carries it (InputManager.cs:2092).
         // Whether a saved rebind stores it is unverified.
         public const string BuildUsage = "SkiResortLineTools";
-        public const string ActToggleCatTrackGrade = "ToggleCatTrackGradeTool";
-        public const string ActCatTrackDeleteMode = "CatTrackDeleteMode";
-        public const string ActCatTrackSkiWay = "CatTrackSkiWay";
         public const string ActToggleQuickRuns = "ToggleQuickRunsTool";
         public const string ActToggleSlopeOverlay = "ToggleSlopeOverlay";
         public const string ActToggleTrailTool = "ToggleTrailTool";
@@ -509,21 +503,22 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupRuns)]
         public int TrailPropDensityPct { get; set; }
 
-        // Cat track tool (grades the corridor and builds the run in one action). Read live by CatTrackGradeToolSystem.ReadParams. Values
-        // are clamped there. A change re-solves the open plan.
+        // The trail tool's Cat track mode (grades the corridor on Create). Read live by TrailStrokeToolSystem.GradeParamsNow (Grade.cs).
+        // Values are clamped there. A change of a grade knob re-solves the pending pieces. The width is read once, when the mode starts.
 
         /// <summary>Legacy (1.0.0): the cat track's steepest grade in percent. Hidden (slopes show in degrees). Mod.OnLoad moves
         /// a changed value into CatTrackGradeMaxDeg once (DisplayUnits.LegacyPctToDeg) and puts this back to 25. Never rename.</summary>
         [SettingsUIHidden]
         public int CatTrackGradeMaxPct { get; set; }
 
-        /// <summary>The steepest slope the cat track tool lets a track climb, degrees (3-14, step 0.5, default 14). The top of the range is
-        /// the blue-run crux: 14 reads as exactly 25 % grade (CatTrackGradeToolSystem.ReadParams, DisplayUnits.CatTrackMaxGrade).</summary>
+        /// <summary>The steepest slope a graded cat track may climb, degrees (3-14, step 0.5, default 14). The top of the range is
+        /// the blue-run crux: 14 reads as exactly 25 % grade (TrailStrokeToolSystem.GradeParamsNow, DisplayUnits.CatTrackMaxGrade).</summary>
         [SettingsUISlider(min = DisplayUnits.CatTrackDegMin, max = DisplayUnits.CatTrackDegMax, step = 0.5f, unit = "angle")]
         [SettingsUISection(SectionMain, GroupRuns)]
         public float CatTrackGradeMaxDeg { get; set; }
 
-        /// <summary>The cat track's width = the graded flat top = the run's outline, meters (8-32, default 20 = GradeParams.DefaultTopWidthM).
+        /// <summary>The width Cat track mode starts with = the graded flat top = the trail's width, meters (8-32, default 20 =
+        /// GradeParams.DefaultTopWidthM; Ctrl + wheel changes it in the mode).
         /// Renamed from CatTrackGradeWidthM (4-16, default 8) so a saved 8 does not survive the new default.</summary>
         [SettingsUISlider(min = 8f, max = 32f, step = 1f, unit = "integer")]
         [SettingsUISection(SectionMain, GroupRuns)]
@@ -653,25 +648,6 @@ namespace SkiResortMod.Settings
         [SettingsUIKeyboardBinding(BindingKeyboard.Enter, ActBuildLiftLine)]
         [SettingsUISection(SectionMain, GroupKeybindings)]
         public ProxyBinding BuildLiftLineBinding { get; set; }
-
-        /// <summary>Toggles the cat track tool (default Ctrl+Shift+K). Polled by CatTrackGradeHotkeySystem in a loaded city. The tool
-        /// grades with the BuildLiftLine key (Enter).</summary>
-        [SettingsUIKeyboardBinding(BindingKeyboard.K, ActToggleCatTrackGrade, ctrl: true, shift: true)]
-        [SettingsUISection(SectionMain, GroupKeybindings)]
-        public ProxyBinding ToggleCatTrackGradeToolBinding { get; set; }
-
-        /// <summary>Toggles the cat track tool's Delete mode (default Ctrl+Shift+D). Live only while that tool is open
-        /// (CatTrackGradeHotkeySystem).</summary>
-        [SettingsUIKeyboardBinding(BindingKeyboard.D, ActCatTrackDeleteMode, ctrl: true, shift: true)]
-        [SettingsUISection(SectionMain, GroupKeybindings)]
-        public ProxyBinding CatTrackDeleteModeBinding { get; set; }
-
-        /// <summary>Switches the cat track tool between the standard track and the Ski way (default Ctrl+Shift+J; 1.0.0 shipped
-        /// Ctrl+Shift+N, which opened Node Controller). J is the one letter that no vanilla key and no common mod binds with any modifier
-        /// (EngineNotes/SkiResortSettings.md, Default chords). Live only while that tool is open (CatTrackGradeHotkeySystem).</summary>
-        [SettingsUIKeyboardBinding(BindingKeyboard.J, ActCatTrackSkiWay, ctrl: true, shift: true)]
-        [SettingsUISection(SectionMain, GroupKeybindings)]
-        public ProxyBinding CatTrackSkiWayBinding { get; set; }
 
         /// <summary>Toggles the Resort Planner tool (default Ctrl+Shift+Q). Polled by QuickRunsHotkeySystem in a loaded city. It is inert
         /// while the QuickRunsEnabled option is off. The tool scans and builds with the BuildLiftLine key (Enter).</summary>

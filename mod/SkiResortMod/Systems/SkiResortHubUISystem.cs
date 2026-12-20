@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 106;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 107;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -144,7 +144,6 @@ namespace SkiResortMod.Systems
 
         private static bool IsRunItem(int i) => Items[i].Kind == BuildItemKind.Run;
         private static bool IsLineItem(int i) => Items[i].Kind == BuildItemKind.Line;
-        private static bool IsCatTrackItem(int i) => Items[i].Prefab == SkiCatalog.Names.RunCatTrack;
 
         private const byte ReasonNone = 0, ReasonLocked = 1, ReasonNoSign = 2, ReasonMissing = 3,
                            ReasonAlreadyBuilt = 4;   // 4. 5 (OneLuxury) is retired, never reused
@@ -535,8 +534,6 @@ namespace SkiResortMod.Systems
             LiftLineToggle,
             QuickRunsToggle, QuickRunsSet, QuickLiftsAct,   // SkiResortHubUISystem.QuickRuns.cs (QuickLiftsAct: the plan sheet buttons)
             DeleteCatTrack,                  // the cat track row's trash button
-            SetCatTrackDeleteMode,           // the Runs tab's Delete cat tracks chip
-            SetCatTrackSkiWay,               // the Runs tab's Ski way chip
             SetSlopeOverlay,                 // the Runs tab's Slope colors chip
             SetRunPropSpacing,               // the Runs view's prop rows (Bool = lights, Int = meters)
             SetRunGroomed,                   // Groomed on (Bool) or off by a re-emit (SkiRunReemitSystem)
@@ -603,7 +600,6 @@ namespace SkiResortMod.Systems
         private SkiPlacementInfoviewSystem m_Infoview;
         private SkiGladeToolSystem m_GladeTool;
         private LiftLineToolSystem m_LiftLineTool;   // the Lifts tab's lift generator (public API only, the lift session owns it)
-        private CatTrackGradeToolSystem m_GradeTool; // the cat track tool the Cat track tile opens (public API only)
         private SkiCatTrackDeleteSystem m_CatTrackDelete;
 #if SKI_DEV
         private SkiPisteMapSystem m_PisteMap;        // DUMP only
@@ -630,8 +626,6 @@ namespace SkiResortMod.Systems
         private ValueBinding<bool> m_PisteMapBinding;
         private ValueBinding<bool> m_SlopeOverlayBinding;   // the ShowSlopeOverlay option
         private SkiSlopeOverlaySystem m_SlopeOverlay;
-        private ValueBinding<bool> m_CatTrackDeleteBinding;   // the cat track tool is open AND in Delete mode
-        private ValueBinding<bool> m_CatTrackSkiWayBinding;   // the cat track tool's Ski way profile is on (open or not)
         private ValueBinding<int> m_FollowBinding;
         private ValueBinding<int> m_GradeSchemeBinding;   // the run grading the player sees (GradeScheme: 0 North American, 1 European). Always observed, a compare per frame
         private CityConfigurationSystem m_CityConfigForScheme;
@@ -818,10 +812,6 @@ namespace SkiResortMod.Systems
             // The lift generator. Its OnCreate resolves ToolOutputBarrier, TerrainSystem, OverlayRenderSystem, LiftCensusSystem and
             // SkiPrefabCatalogSystem, never this system. So a GetOrCreate here cannot recurse (Mod.cs registers its update phase).
             m_LiftLineTool = World.GetOrCreateSystemManaged<LiftLineToolSystem>();
-            // The grading tool. Its OnCreate resolves Overlay / Terrain / Water / ToolOutputBarrier / SkiPrefabCatalogSystem /
-            // Objects.SearchSystem / CameraUpdateSystem, never this system (it reads SkiRunCatalogSystem with GetExisting at load). So a
-            // GetOrCreate here cannot recurse.
-            m_GradeTool = World.GetOrCreateSystemManaged<CatTrackGradeToolSystem>();
             m_CatTrackDelete = World.GetOrCreateSystemManaged<SkiCatTrackDeleteSystem>();
             // The Quick runs tool. Its OnCreate resolves Overlay / Terrain / Water / SkiPrefabCatalogSystem / SkiRunOwnershipSystem /
             // Objects.SearchSystem / CameraUpdateSystem / CitySystem / NameSystem / ToolOutputBarrier, never this system. So a
@@ -885,8 +875,6 @@ namespace SkiResortMod.Systems
             AddBinding(m_LiftLine = new ValueBinding<HubLiftLineState>(Group, "liftLine",
                 new HubLiftLineState(false, false, "")));   // panel binding, no Demand
             AddBinding(m_QuickRuns = new RawValueBinding(Group, "quickRuns", GuardWriter("quickRuns", WriteQuickRuns)));   // panel binding, no Demand
-            AddBinding(m_CatTrackDeleteBinding = new ValueBinding<bool>(Group, "catTrackDeleteMode", false));   // panel binding, no Demand
-            AddBinding(m_CatTrackSkiWayBinding = new ValueBinding<bool>(Group, "catTrackSkiWay", false));   // panel binding, no Demand
             AddBinding(m_BusCard = new ValueBinding<HubBusCardState>(Group, "busCard", default));   // not a panel binding
             AddBinding(m_LodgeParking);   // panel binding (the Guests view), no Demand
             AddBinding(m_RunReplaced = new ValueBinding<HubRunReplaced>(Group, "runReplaced", default));
@@ -945,8 +933,6 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding(Group, "quickRunsToggle", OnQuickRunsToggle));
             AddBinding(new TriggerBinding<string, int>(Group, "quickRunsSet", OnQuickRunsSet));
             AddBinding(new TriggerBinding<string, int>(Group, "quickLiftsAct", OnQuickLiftsAct));
-            AddBinding(new TriggerBinding<bool>(Group, "setCatTrackDeleteMode", OnSetCatTrackDeleteMode));
-            AddBinding(new TriggerBinding<bool>(Group, "setCatTrackSkiWay", OnSetCatTrackSkiWay));
             AddBinding(new TriggerBinding<bool>(Group, "setSlopeOverlay", OnSetSlopeOverlay));
             AddBinding(new TriggerBinding<Entity, int>(Group, "setRunGunSpacing", OnSetRunGunSpacing));
             AddBinding(new TriggerBinding<Entity, int>(Group, "setRunLightSpacing", OnSetRunLightSpacing));
@@ -1261,12 +1247,6 @@ namespace SkiResortMod.Systems
         private void OnDeleteCatTrack(Entity run) =>
             Trigger("deleteCatTrack", new Request { Kind = RequestKind.DeleteCatTrack, Entity = run });
 
-        private void OnSetCatTrackDeleteMode(bool on) =>
-            Trigger("setCatTrackDeleteMode", new Request { Kind = RequestKind.SetCatTrackDeleteMode, Bool = on });
-
-        private void OnSetCatTrackSkiWay(bool on) =>
-            Trigger("setCatTrackSkiWay", new Request { Kind = RequestKind.SetCatTrackSkiWay, Bool = on });
-
         private void OnSetSlopeOverlay(bool on) =>
             Trigger("setSlopeOverlay", new Request { Kind = RequestKind.SetSlopeOverlay, Bool = on });
 
@@ -1561,12 +1541,6 @@ namespace SkiResortMod.Systems
                     m_CatTrackDelete.Request(r.Entity, "hub row" + SourceSuffix(r.Source));
                     LastTriggerText = $"deleteCatTrack {SkiLog.Ent(r.Entity)}: queued";
                     break;
-                case RequestKind.SetCatTrackDeleteMode:
-                    ApplyCatTrackDeleteMode(r.Bool, r.Source);
-                    break;
-                case RequestKind.SetCatTrackSkiWay:
-                    ApplyCatTrackSkiWay(r.Bool, r.Source);
-                    break;
                 case RequestKind.SetSlopeOverlay:
                     // The overlay system applies it next frame, saves the options file and logs `SlopeOverlay: ON|off (hub)`.
                     m_SlopeOverlay.RequestSet(r.Bool, "hub");
@@ -1751,27 +1725,6 @@ namespace SkiResortMod.Systems
                     m_NameSystem.SetCustomName(p.Key, p.Value);
             }
             m_PendingNames.Clear();
-        }
-
-        /// <summary>The Runs tab's Delete cat tracks chip: on opens the cat track tool if needed, then its Delete mode. Off
-        /// turns the mode off (the tool stays open). The value follows the tool (m_CatTrackDeleteBinding, pushed in OnUpdate), so closing
-        /// the tool or picking another one shows it off.</summary>
-        private void ApplyCatTrackDeleteMode(bool on, string source)
-        {
-            string why = "hub chip" + SourceSuffix(source);
-            bool ok = m_GradeTool != null && (!on || m_GradeTool.TryActivate(why)) && m_GradeTool.SetDeleteMode(on, why);
-            LastTriggerText = $"setCatTrackDeleteMode({on}): {(ok ? "done" : "refused")}";
-        }
-
-        /// <summary>The Runs tab's Ski way chip: on switches the cat track tool to the Ski way profile and opens the tool
-        /// (out of Delete mode, so the next clicks draw). Off switches back to the standard track and leaves the tool as it is. The value
-        /// follows the tool's profile (m_CatTrackSkiWayBinding), which stays on across closing the tool until the next load.</summary>
-        private void ApplyCatTrackSkiWay(bool on, string source)
-        {
-            string why = "hub chip" + SourceSuffix(source);
-            bool ok = m_GradeTool != null && m_GradeTool.SetSkiWay(on, why) &&
-                      (!on || (m_GradeTool.TryActivate(why) && m_GradeTool.SetDeleteMode(false, why)));
-            LastTriggerText = $"setCatTrackSkiWay({on}): {(ok ? "done" : "refused")}";
         }
 
         /// <summary>A step of the Runs view's prop rows: a component write only, no Deleted in this phase (tools/check-run-props.js).
@@ -2736,16 +2689,6 @@ namespace SkiResortMod.Systems
                 LaunchTrailTool(id, source);
                 return;
             }
-            // The Cat track tile opens THE cat track tool (CatTrackGradeToolSystem: grades the corridor and builds the run in one action)
-            // and nothing else. Every cat track is tool-built, which makes it green by construction
-            // (SkiRunRatingRules.CatTrackBand). No area-tool fallback. The tool logs its own refusal (disabled after an exception, not armed).
-            if (IsCatTrackItem(item))
-            {
-                bool opened = m_GradeTool != null && m_GradeTool.TryActivate("hub tile " + id + SourceSuffix(source));
-                Mod.Log.Info($"Hub [launch] {id} -> cat track tool ok={opened} ({source})");
-                LastTriggerText = $"launch {id}: {(opened ? "cat track tool" : "cat track tool refused")}";
-                return;
-            }
             // An upgrade-kind row whose prefab is top-level (the ski school) is placed like a station. The hub keeps its
             // soft locks (NoSign, one school per sign) and names the sign it will link to.
             string link = "";
@@ -2883,13 +2826,6 @@ namespace SkiResortMod.Systems
             }
             if (TrailTool != null && tool == m_TrailTool)   // The trail tool (both modes) lights the Trail tile
                 return IndexOfItem(RunItemId);
-            if (m_GradeTool != null && tool == m_GradeTool)   // The cat track tool lights the Cat track tile
-            {
-                for (int i = 0; i < ItemCount; i++)
-                    if (IsCatTrackItem(i))
-                        return i;
-                return -1;
-            }
             PrefabBase active = tool.GetPrefab();
             if (ReferenceEquals(active, null))
                 return -1;
@@ -3404,10 +3340,6 @@ namespace SkiResortMod.Systems
                 m_Glade.Update(GladeNow());   // ValueBinding dedups (struct, IEquatable)
             if (m_LiftLine.active)
                 m_LiftLine.Update(LiftLineNow());   // dedups like glade
-            if (m_CatTrackDeleteBinding.active)
-                m_CatTrackDeleteBinding.Update(m_GradeTool != null && m_GradeTool.IsActive && m_GradeTool.DeleteMode);   // dedups
-            if (m_CatTrackSkiWayBinding.active)
-                m_CatTrackSkiWayBinding.Update(m_GradeTool != null && m_GradeTool.SkiWay);   // dedups
             bool quickActive = m_QuickRuns.active;
             if (quickActive)
                 PushQuickRuns(!m_QuickRunsWasActive);   // on the tool's HubRevision / availability / activity

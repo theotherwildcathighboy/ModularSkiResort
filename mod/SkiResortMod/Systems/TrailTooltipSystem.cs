@@ -1,7 +1,8 @@
-// The trail tool's mouse tooltip. The pattern is CatTrackGradeTooltipSystem's; in Mod.cs the system runs UpdateAfter
+// The trail tool's mouse tooltip. In Mod.cs the system runs UpdateAfter
 // TempCostTooltipSystem at UITooltip (load-bearing: TooltipUISystem clears the mouse group each frame, TooltipUISystem.cs:48-55).
-// Lines are LocaleEN keys SkiResort.Trail.* in display units (DisplayText); the bowl brush uses TrailTooltipSystem.Bowls.cs instead.
-// The readout is five lines at most, and a warning or refusal leads (TooltipFlipRules.WarningsFirst).
+// Lines are LocaleEN keys SkiResort.Trail.* in display units (DisplayText); the bowl brush uses TrailTooltipSystem.Bowls.cs instead, and
+// the Cat track mode adds its grade lines (TrailTooltipSystem.Grade.cs).
+// A warning or refusal leads (TooltipFlipRules.WarningsFirst). In Cat track mode the readout is five lines at most (Cap).
 // Near the screen's bottom the lines go to an own group that grows upward from above the cursor (TooltipFlipRules.Above).
 // A "!!!" ERROR disables the system until the next load.
 // Engine notes: EngineNotes/TrailTooltipSystem.md
@@ -120,6 +121,8 @@ namespace SkiResortMod.Systems
                 return;
             }
             TooltipFlipRules.WarningsFirst(m_Lines, w => w is StringTooltip s && (s.color == TooltipColor.Warning || s.color == TooltipColor.Error));
+            if (m_Tool.CatTrackMode)
+                TooltipFlipRules.Cap(m_Lines, TooltipFlipRules.MaxLines);   // the grade lines stand right after the rating
             InputManager input = InputManager.instance;
             bool above = false;
             float2 at = default;
@@ -208,6 +211,7 @@ namespace SkiResortMod.Systems
                 AddMouseTooltip(m_EditFee);
             }
 
+            int gradeAt = -1;   // Cat track mode: the grade lines go right after the rating line
             if (readout)
             {
                 TrailProfile p = live.Profile;
@@ -215,6 +219,9 @@ namespace SkiResortMod.Systems
                 m_Rating.value = LocalizedString.Id(Prefix + (live.Estimate ? "RATING_ABOUT" : "RATING"),
                     ("BAND", Band(live.Band, live.Grade)), ("SD", DisplayText.Slope(live.Grade)), ("WIN", DisplayText.Length(math.min(TrailRules.GradeWindowM, p.LengthM))));
                 AddMouseTooltip(m_Rating);
+                gradeAt = m_Lines.Count;
+                if (drawing || dragging)
+                    RateOnReleaseLine(live);
                 // The drop skied (a stroke drawn uphill is skied downhill; it read "drop -232 m"), and the width
                 m_Size.value = LocalizedString.Id(Prefix + "SIZE_WIDTH",
                     ("L", DisplayText.Length(p.LengthM)), ("D", DisplayText.Height(p.SkiedDropM)), ("W", width));
@@ -285,6 +292,17 @@ namespace SkiResortMod.Systems
             else if (hover != Entity.Null)
             {
                 HoverLines();
+            }
+            if (readout || m_Tool.HasPending)
+            {
+                int from = m_Lines.Count;
+                GradeLines(dragging);
+                for (int i = from; gradeAt >= 0 && i < m_Lines.Count; i++)
+                {
+                    IWidget w = m_Lines[i];
+                    m_Lines.RemoveAt(i);
+                    m_Lines.Insert(gradeAt++, w);
+                }
             }
             NoticeLine();
         }

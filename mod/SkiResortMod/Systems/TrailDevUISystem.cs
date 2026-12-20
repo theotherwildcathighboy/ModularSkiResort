@@ -9,6 +9,7 @@
 //     name <target> <text>                                           a typed custom name (vanilla NameSystem)
 //     report                                                         every trail, the totals and the city's money, to the log
 //     tool on [<width m>] | off | kind <k> | flags <hex> | status    the trail tool (TrailStrokeToolSystem)
+//     tool cat [skiway] | grade                                      Cat track mode (the Ski way on or off), the pieces' grade status
 //     tool pending <x0> <z0> <x1> <z1> [<width m>] | pnode <piece> <k> <x> <z> | create | cancel | undo
 //                                                                    a straight stroke released into the pending trail, a node
 //                                                                    drag on it, Create / Cancel (the dock's), Ctrl+Z (the tool's routing)
@@ -341,6 +342,11 @@ namespace SkiResortMod.Systems
                     return m_Tool.Activate(t.Length > 2 ? F(t[2]) : 0f, "dev");
                 case "off":
                     return m_Tool.Deactivate("dev");
+                case "cat":
+                    m_Tool.SetSkiWay(t.Length > 2 && t[2] == "skiway", "dev");
+                    return m_Tool.ActivateCatTrack("dev") + "; " + m_Tool.GradeStatus();
+                case "grade":
+                    return m_Tool.GradeStatus() + "; " + m_Tool.PendingStatus();
                 case "kind":
                     m_Tool.Kind = byte.Parse(t[2], CultureInfo.InvariantCulture);
                     return "next stroke kind " + m_Tool.Kind;

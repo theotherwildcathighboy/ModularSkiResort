@@ -1,4 +1,4 @@
-// The run-area emission idioms shared by the tools that build runs (CatTrackGradeToolSystem: one run, QuickRunsToolSystem: a batch).
+// The run-area emission idioms shared by the tools that build runs (QuickRunsToolSystem: a batch; SkiCatTrackDeleteSystem: an old area cat track).
 // The area creation definition, the terrain y of a ring node, and the bulldozer-shape delete. No state: the tools keep their own phases,
 // queries and logs.
 // Engine notes: EngineNotes/QuickRunsToolSystem.md ("Shared emit")

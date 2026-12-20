@@ -232,8 +232,8 @@ namespace TrailBatch
                 return f == null ? null : File.ReadAllText(f);
             }
             string earth = Src("TrailSystem.PipeEarth.cs"), park = Src("TrailSystem.Park.cs"), stand = Src("ParkFeatureSystem.cs"), rules = Src("TerrainParkRules.cs");
-            string tool = Src("TrailStrokeToolSystem.Park.cs"), cat = Src("CatTrackGradeToolSystem.cs");
-            if (new[] { earth, park, stand, rules, tool, cat }.Any(x => x == null))
+            string tool = Src("TrailStrokeToolSystem.Park.cs");
+            if (new[] { earth, park, stand, rules, tool }.Any(x => x == null))
             {
                 Check(false, W, "a source file is missing");
                 return;
@@ -245,7 +245,9 @@ namespace TrailBatch
                 string src = File.ReadAllText(f);
                 if (Path.GetFileName(f) == "HeightmapWriter.cs" || Path.GetFileName(f) == "PipeBedWriter.cs" || !System.Text.RegularExpressions.Regex.IsMatch(src, @"\.Write\(\s*map\s*,"))
                     continue;
-                Check(src.Contains("NoteTerrainChanged("), W, $"{Path.GetFileName(f)} writes the base heightmap without NoteTerrainChanged");
+                // the cat track grade writes through TrackBed (its NoteChanged is the NoteTerrainChanged call, checked in TrackBed.cs)
+                string note = src.Contains("bed.Write(map,") ? "bed.NoteChanged(" : "NoteTerrainChanged(";
+                Check(src.Contains(note), W, $"{Path.GetFileName(f)} writes the base heightmap without {note.TrimEnd('(')}");
             }
             Check(earth.Contains(".Write(map, preRect, pre, ") && earth.Contains("mismatches > 0"), W, "a failed bed write does not restore the pre-image");
             Check(park.Contains("cand.Paid = spec.Price;") && park.Contains("ParkStep(what, e, snap, spec.Price, 0, \"PARK_PLACED\"") && park.Contains(", earth);"), W,

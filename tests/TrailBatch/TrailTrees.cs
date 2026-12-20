@@ -244,21 +244,22 @@ namespace TrailBatch
             string pending = Src("mod/SkiResortMod/Systems/TrailStrokeToolSystem.Pending.cs");   // a stroke is created from the pending trail
             string sys = Src("mod/SkiResortMod/Systems/TrailSystem.cs"), edit = Src("mod/SkiResortMod/Systems/TrailSystem.Edit.cs");
             string trees = Src("mod/SkiResortMod/Systems/TrailSystem.Trees.cs"), planner = Src("mod/SkiResortMod/Systems/QuickRunsToolSystem.Trails.cs");
-            string cat = Src("mod/SkiResortMod/Systems/CatTrackGradeToolSystem.Trails.cs");
+            string cat = Src("mod/SkiResortMod/Systems/TrailSystem.TrackEarth.cs");
             Check(pending.Contains("m_Trails.RequestCreate(m_Pending[i], Kind, Flags, $\"pending trail") && stroke.Contains("BeginPending(shape, joinStart, joinEnd, src);") &&
                   stroke.Contains("m_Trails.RequestEdit(trail, preview, what, \"handle\");") && !stroke.Contains("fellTrees: false") &&
                   !pending.Contains("fellTrees: false"), "TB-TF4a", "the stroke tool creates and edits through TrailSystem with the default (felling) create");
             Check(dev.Contains("m_Trails.RequestCreate(TrailRules.Line(") && dev.Contains("m_Trails.RequestEdit(e, n, \"width\", \"dev\");") &&
                   !dev.Contains("fellTrees: false"), "TB-TF4b", "skiResortDev.trail creates and edits through TrailSystem with the default (felling) create");
-            Check(sys.Contains("bool fellTrees = true)") && sys.Contains("Fell = fellTrees") &&
-                  sys.Contains("if (made != Entity.Null && r.Fell)\n                        FellTreesIn(made, r.Shape, null, "), "TB-TF4c",
-                "TrailSystem fells inside every created trail (RequestCreate defaults to felling)");
+            Check(!sys.Contains("fellTrees") && !sys.Contains("r.Fell") &&
+                  sys.Contains("if (made != Entity.Null)\n                        FellTreesIn(made, r.Shape, null, "), "TB-TF4c",
+                "TrailSystem fells inside every created trail (one tree rule, r247: no opt-out)");
             Check(edit.Contains("if (TrailTreeRules.EditFells(IsGladeTrail(e)))\n                FellTreesIn(e, shape, RunSourceRules.TrailRing(ShapeOf(snap.Points)), "),
                 "TB-TF4d", "a handle edit fells on the new ground only (the old ring), never on a glade trail");
             Check(planner.Contains("felled += trails.FellTreesIn(o.Trail, m_PlanShapes[i], null, \"planner build\");") &&
                   !planner.Contains("RunAreaEmit.DeleteLikeBulldozer") && !planner.Contains("private int FellTreesIn("), "TB-TF4e",
                 "the planner's build fells through the same TrailSystem.FellTreesIn (no felling of its own)");
-            Check(cat.Contains("\"cat track tool\", joins.Count > 0 ? joins : null, fellTrees: false)"), "TB-TF4f", "the cat track tool opts out: its grade cleared the top (ClearTrees)");
+            Check(cat.Contains("FellTreesIn(made, t.Shape, null, \"cat track \" + source);") && !cat.Contains("ClearTrees"), "TB-TF4f",
+                "a graded cat track fells through the trail's FellTreesIn (r247: one tree rule, no ClearTrees of its own)");
             Check(trees.Contains("!EntityManager.HasComponent<Game.Objects.Tree>(e) || EntityManager.HasComponent<Owner>(e)") &&
                   trees.Contains("EntityManager.HasComponent<Deleted>(e) || EntityManager.HasComponent<Temp>(e)") &&
                   trees.Contains("TrailTreeRules.Fells(tr.m_Position.xz, crown, tag, ring, before, glades)") && trees.Contains("float crown = CrownOf(e);") &&

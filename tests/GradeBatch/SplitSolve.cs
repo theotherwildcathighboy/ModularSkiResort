@@ -159,7 +159,7 @@ namespace GradeBatch
             };
         }
 
-        /// <summary>The solve as it was before the split (CatTrackGradeToolSystem.Solve with settle: true, DECISIONS 601 f), kept here as the
+        /// <summary>The solve as it was before the split (the old cat track tool's Solve with settle: true, DECISIONS 601 f), kept here as the
         /// golden copy: BuildAt / ChooseInsideAllowance, then CheckGuards, CrossingSteep, the band guard and the outline, written out
         /// stage by stage as the one-shot did.</summary>
         private static GradeSolveResult OneShotBeforeTheSplit(GradeSolveInput inp)
@@ -382,21 +382,22 @@ namespace GradeBatch
             }
 
             // (e) the gate: what runs on every edit never grows with the rect (hand-test note 20). SolveQuick may not build a raster, run the
-            // full solve or wait for the worker. Only the debounce (UpdateFull / LaunchFull) and Enter (FinishFullNow) may.
+            // full solve or wait for the worker. Only the debounce (UpdateGrade / LaunchFull) and Create (FinishGradeNow) may. The
+            // trail tool's Cat track mode (TrailStrokeToolSystem.Grade.cs) holds the split solve, one book entry per pending piece.
             {
-                string tool = RepoFile("mod/SkiResortMod/Systems/CatTrackGradeToolSystem.cs");
+                string tool = RepoFile("mod/SkiResortMod/Systems/TrailStrokeToolSystem.Grade.cs");
                 if (Check(tool != null, W + " gate", "tool source not found"))
                 {
                     string src = File.ReadAllText(tool);
                     int b0 = src.IndexOf("private void SolveQuick(", StringComparison.Ordinal);
-                    int b1 = src.IndexOf("/// <summary>Every frame in the Edit phase", StringComparison.Ordinal);
+                    int b1 = src.IndexOf("private bool SolveInput(", StringComparison.Ordinal);
                     Check(b0 > 0 && b1 > b0, W + " gate", "SolveQuick body not found");
                     string body = b0 > 0 && b1 > b0 ? src.Substring(b0, b1 - b0) : string.Empty;
-                    foreach (string banned in new[] { "GradeRaster.Build(", "GradeSolver.Run(", "RunInline(", "FinishFullNow(", "CheckGuards(", "RateCrossed(", "TryBuildInput(", ".Wait(" })
+                    foreach (string banned in new[] { "GradeRaster.Build(", "GradeSolver.Run(", "RunInline(", "FinishGradeNow(", "CheckGuards(", "RateCrossed(", "SolveInput(", "PlanOn(", ".Wait(" })
                         Check(!body.Contains(banned), W + " SolveQuick stays quick", "SolveQuick calls " + banned + " (a per-edit cost that grows with the rect, DECISIONS 601 f)");
-                    int e0 = src.IndexOf("if (m_Dirty && !Dragging)", StringComparison.Ordinal);
-                    Check(e0 > 0 && src.IndexOf("SolveQuick(\"edit\")", e0, StringComparison.Ordinal) > 0 && src.IndexOf("RunInline(", e0, 400, StringComparison.Ordinal) < 0,
-                          W + " edit path", "the per-edit branch of UpdateCore calls SolveQuick only");
+                    int e0 = src.IndexOf("if (m_Book.Sync(m_Pending.Pieces, p, world))", StringComparison.Ordinal);
+                    Check(e0 > 0 && src.IndexOf("SolveQuick(e);", e0, 200, StringComparison.Ordinal) > 0 && src.IndexOf("RunInline(", e0, 400, StringComparison.Ordinal) < 0,
+                          W + " edit path", "the per-edit branch of UpdateGrade calls SolveQuick only");
                 }
             }
 

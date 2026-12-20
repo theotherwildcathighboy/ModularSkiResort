@@ -6,8 +6,7 @@ of `TrailSystem` that does the ECS half for every caller.
 ## Callers
 
 - Create (the trail tool's stroke, or the dev command `skiResortDev.trail`): the new trail's ring is felled at PostTool, right after the
-  entity is made (`TrailSystem.Create`, `fell = true`). The cat track tool queues its trails with `fell = false`, because its grade
-  already cleared its flat top (`CatTrackGradeToolSystem.ClearTrees`: the top width plus its margin, crossed runs kept).
+  entity is made (`TrailSystem.Create`). One tree rule (r247): a graded cat track fells the same way, after its grade (`ApplyCatTracks`).
 - Edit (a handle: a node move, the width, an inserted node): the new ring minus the ring before the edit. Nothing is felled on a glade
   trail. A split, a join, a cut, and a kind or feature change move no ground, so they fell nothing.
 - The Resort Planner's build (`QuickRunsToolSystem.Trails`) calls `FellTreesIn` for each trail it made, on the frame after.

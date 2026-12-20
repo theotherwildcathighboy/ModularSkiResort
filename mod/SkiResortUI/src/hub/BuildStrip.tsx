@@ -14,7 +14,7 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import {
-  GRADE_SCHEME, LIFT_TYPE_IDS, build$, catTrackDeleteMode$, catTrackSkiWay$, drawRun$, follow$, glade$, gradeScheme$, hubTriggers, keyHints$, liftLine$,
+  GRADE_SCHEME, LIFT_TYPE_IDS, build$, drawRun$, follow$, glade$, gradeScheme$, hubTriggers, keyHints$, liftLine$,
   mergeOverlay$, problems$, quickRuns$, resortLive$, resorts$, selectedResort$, signTool$, slopeOverlay$,
 } from "../bindings";
 import type { BuildItemId } from "../bindings";
@@ -183,8 +183,8 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
 
   const tool = dockTool({
     activeId, activeKind: activeEntry ? kindOf(activeEntry.id) : "",
-    trail: { active: !!draw?.active, bowl: !!draw?.bowl, park: !!draw?.park },
-    catDelete: !!d?.catDelete, tree: !!d?.glade.active, quickRuns: !!d?.quick.active, liftTool: !!d?.liftLine.active, merge: mergeOn, sign: signOn,
+    trail: { active: !!draw?.active, bowl: !!draw?.bowl, park: !!draw?.park, catTrack: !!draw?.catTrack },
+    tree: !!d?.glade.active, quickRuns: !!d?.quick.active, liftTool: !!d?.liftLine.active, merge: mergeOn, sign: signOn,
   });
   const engaged = tool !== null;
   const toolFam = dockFamily(tool, activeId, BUILD_ITEMS, has);
@@ -249,7 +249,6 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
   const keyOf = (e: OrderedBuildItem): string => {
     if (!d) return "";
     if (e.id === "runGroomed") return d.keys.trail;
-    if (e.id === "runCatTrack") return d.keys.catTrack;
     return kindOf(e.id) === "line" ? d.keys.liftLine : "";
   };
   const viewOf = (tile: Tile): TileView => {
@@ -317,13 +316,12 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
   const lastCancel = useRef(0);
   // End every engaged tool (hubRules.closeCancel); `merge` false keeps the merge overlay (the Merge tile arms it after this).
   function cancelEngaged(withMerge: boolean): void {
-    for (const act of closeCancel({ activeId, tree: !!d?.glade.active, quickRuns: !!d?.quick.active, liftTool: !!d?.liftLine.active, catDelete: !!d?.catDelete,
+    for (const act of closeCancel({ activeId, tree: !!d?.glade.active, quickRuns: !!d?.quick.active, liftTool: !!d?.liftLine.active,
       merge: withMerge && mergeOn, sign: signOn })) {
       if (act === "launch" && activeId) hubTriggers.launch(activeId);
       else if (act === "tree") hubTriggers.gladeToggle();
       else if (act === "quickRuns") hubTriggers.quickRunsToggle();
       else if (act === "liftTool") hubTriggers.liftLineToggle();
-      else if (act === "catDelete") hubTriggers.setCatTrackDeleteMode(false);
       else if (act === "merge") hubTriggers.armMergeOverlay(false);
       else if (act === "sign") hubTriggers.placeSign("");
     }
@@ -349,7 +347,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
 
   // The status row
   const hints = d && tool && OUR_TOOLS.indexOf(tool) >= 0
-    ? toolKeyHints(tool, d.keys, { liftStep: d.liftLine.state, parkPicking: !!draw?.parkPicking, catDelete: d.catDelete }) : [];
+    ? toolKeyHints(tool, d.keys, { liftStep: d.liftLine.state, parkPicking: !!draw?.parkPicking }) : [];
   let line: JSX.Element | null = null;
   let lineCls = styles.buildLineNormal;
   if (has.size === 0) {
@@ -428,8 +426,6 @@ export function OkFooter({ family }: { family?: BuildFamily }): JSX.Element {
   const glade = useValue(glade$);
   const quick = useValue(quickRuns$);
   const liftLine = useValue(liftLine$);
-  const catDelete = useValue(catTrackDeleteMode$);
-  const skiWay = useValue(catTrackSkiWay$);
   const draw = useValue(drawRun$);
   const keys = useValue(keyHints$);
   const slope = useValue(slopeOverlay$);
@@ -459,7 +455,7 @@ export function OkFooter({ family }: { family?: BuildFamily }): JSX.Element {
     collapsible: true,
     family,
     dock: {
-      draw, keys, glade, quick, liftLine, catDelete: !!catDelete, skiWay: !!skiWay, slope: !!slope, eu,
+      draw, keys, glade, quick, liftLine, slope: !!slope, eu,
       mergeTile: hasSign, mergeOverlay,   // the Lodges family's Merge tile
       signs,   // the Safety family's Signs tile
     },

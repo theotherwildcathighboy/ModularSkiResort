@@ -16,7 +16,7 @@ namespace SkiResortMod.Systems
         /// <summary>bindings.ts KeyHints. Every field is written every time (one shape, the Gameface rule).</summary>
         public struct HubKeyHints : IJsonWritable, IEquatable<HubKeyHints>
         {
-            public string Trail, LiftLine, Build, CatTrack, CatDelete, SkiWay, Glade, GladeDensity, GladeTarget, Planner, Slope;
+            public string Trail, LiftLine, Build, Glade, GladeDensity, GladeTarget, Planner, Slope;
 
             public void Write(IJsonWriter writer)
             {
@@ -27,12 +27,6 @@ namespace SkiResortMod.Systems
                 writer.Write(LiftLine ?? "");
                 writer.PropertyName("build");
                 writer.Write(Build ?? "");
-                writer.PropertyName("catTrack");
-                writer.Write(CatTrack ?? "");
-                writer.PropertyName("catDelete");
-                writer.Write(CatDelete ?? "");
-                writer.PropertyName("skiWay");
-                writer.Write(SkiWay ?? "");
                 writer.PropertyName("glade");
                 writer.Write(Glade ?? "");
                 writer.PropertyName("gladeDensity");
@@ -47,8 +41,7 @@ namespace SkiResortMod.Systems
             }
 
             public bool Equals(HubKeyHints o) =>
-                Trail == o.Trail && LiftLine == o.LiftLine && Build == o.Build && CatTrack == o.CatTrack && CatDelete == o.CatDelete &&
-                SkiWay == o.SkiWay && Glade == o.Glade && GladeDensity == o.GladeDensity && GladeTarget == o.GladeTarget &&
+                Trail == o.Trail && LiftLine == o.LiftLine && Build == o.Build && Glade == o.Glade && GladeDensity == o.GladeDensity && GladeTarget == o.GladeTarget &&
                 Planner == o.Planner && Slope == o.Slope;
             public override bool Equals(object obj) => obj is HubKeyHints o && Equals(o);
             public override int GetHashCode() => (Trail ?? "").GetHashCode() ^ (LiftLine ?? "").GetHashCode();
@@ -71,9 +64,6 @@ namespace SkiResortMod.Systems
                 Trail = ChordOf(Settings.SkiResortSettings.ActToggleTrailTool),
                 LiftLine = ChordOf(Settings.SkiResortSettings.ActToggleLiftLine),
                 Build = ChordOf(Settings.SkiResortSettings.ActBuildLiftLine),
-                CatTrack = ChordOf(Settings.SkiResortSettings.ActToggleCatTrackGrade),
-                CatDelete = ChordOf(Settings.SkiResortSettings.ActCatTrackDeleteMode),
-                SkiWay = ChordOf(Settings.SkiResortSettings.ActCatTrackSkiWay),
                 Glade = ChordOf(Settings.SkiResortSettings.ActToggleGlade),
                 GladeDensity = ChordOf(Settings.SkiResortSettings.ActGladeNextVariant),
                 GladeTarget = ChordOf(Settings.SkiResortSettings.ActGladeNextMode),

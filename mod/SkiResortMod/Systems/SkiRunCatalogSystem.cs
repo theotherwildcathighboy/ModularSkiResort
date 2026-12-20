@@ -619,7 +619,7 @@ namespace SkiResortMod.Systems
             m_LastTool = tool;
         }
 
-        /// <summary>Our own terrain write (CatTrackGradeToolSystem grade / undo) schedules the same terrain epoch bump as leaving the
+        /// <summary>Our own terrain write (the cat track grade, TrackBed; the pipe bed, PipeBedWriter) schedules the same terrain epoch bump as leaving the
         /// vanilla terrain tool, so every run is re-rated on the new ground. Field writes only. Never throws.</summary>
         public void NoteTerrainChanged(string why)
         {

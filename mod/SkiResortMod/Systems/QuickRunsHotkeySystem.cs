@@ -1,4 +1,4 @@
-// Quick runs tool keys and the every-frame watch. The pattern is the same as CatTrackGradeHotkeySystem. EngineNotes/LiftLineHotkeySystem.md
+// Quick runs tool keys and the every-frame watch. The pattern is the same as LiftLineHotkeySystem. EngineNotes/LiftLineHotkeySystem.md
 // covers the action plumbing:
 //   * An inactive tool never ticks (ToolSystem.cs:312-327).
 //   * GetAction is null before RegisterKeyBindings (ModSetting.cs:289-292).

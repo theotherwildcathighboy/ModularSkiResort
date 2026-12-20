@@ -51,8 +51,6 @@ export interface DockInfo {
   glade: GladeState;
   quick: QuickRunsState;
   liftLine: LiftLineState;
-  catDelete: boolean;
-  skiWay: boolean;
   slope: boolean;
   /** The European run grading is in use (the Slope colors tip). */
   eu: boolean;
@@ -111,16 +109,19 @@ function Steps({ steps, now }: { steps: ReadonlyArray<{ key: string; label: stri
 
 /* ---- the cells of each tool ---------------------------------------------------------------------------------------------------- */
 
-/** The trail tool's Mode chips (Trail | Bowl | Park): one tool, three modes. */
+/** The trail tool's Mode chips (Trail | Cat track | Bowl | Park): one tool, four modes. */
 function modeCell(draw: DrawRun, t: Translate): DockCell {
-  const mode = draw.park ? "park" : draw.bowl ? "bowl" : "trail";
+  const mode = draw.park ? "park" : draw.bowl ? "bowl" : draw.catTrack ? "catTrack" : "trail";
   return {
     key: "mode",
     label: t(HUB_LOC.dockMode),
+    wide: true,
     control: (
       <Seg items={[
         { key: "trail", label: t(HUB_LOC.drawShapeTrail), on: mode === "trail", tip: t(HUB_LOC.drawShapeTrailTip),
-          onSelect: () => (draw.park ? hubTriggers.setDrawRun("park", 0) : hubTriggers.setDrawRun("bowl", 0)) },
+          onSelect: () => (draw.park ? hubTriggers.setDrawRun("park", 0) : draw.catTrack ? hubTriggers.setDrawRun("catTrack", 0) : hubTriggers.setDrawRun("bowl", 0)) },
+        { key: "catTrack", label: t(HUB_LOC.dockCatTrack), on: mode === "catTrack", tip: t(HUB_LOC.dockCatTrackTip),
+          onSelect: () => hubTriggers.setDrawRun("catTrack", 1) },
         { key: "bowl", label: t(HUB_LOC.drawShapeBowl), on: mode === "bowl", tip: t(HUB_LOC.trailBowlNote),
           onSelect: () => hubTriggers.setDrawRun("bowl", 1) },
         { key: "park", label: t(HUB_LOC.dockPark), on: mode === "park", tip: t(HUB_LOC.dockParkTip),
@@ -231,21 +232,14 @@ function signCells(s: SignToolState, t: Translate): DockCell[] {
     .filter((c): c is DockCell => c !== null);
 }
 
-function catTrackCells(catDelete: boolean, skiWay: boolean, t: Translate): DockCell[] {
-  const mode = catDelete ? "delete" : skiWay ? "skiWay" : "draw";
-  return [{
-    key: "mode", label: t(HUB_LOC.dockMode), wide: true,
-    control: (
-      <Seg items={[
-        { key: "draw", label: t(HUB_LOC.dockDraw), on: mode === "draw",
-          onSelect: () => { if (catDelete) hubTriggers.setCatTrackDeleteMode(false); if (skiWay) hubTriggers.setCatTrackSkiWay(false); } },
-        { key: "skiWay", label: t(HUB_LOC.catTrackSkiWay), on: mode === "skiWay", tip: <LocText entry={HUB_FMT.catTrackSkiWayTip} args={{ DIST: numArg(RULE_DIST_M.skiWay, Unit.Length) }} />,
-          onSelect: () => hubTriggers.setCatTrackSkiWay(true) },
-        { key: "delete", label: t(HUB_LOC.dockDelete), on: mode === "delete", tip: t(HUB_LOC.catTrackDeleteTip),
-          onSelect: () => hubTriggers.setCatTrackDeleteMode(true) },
-      ]} />
-    ),
-  }];
+/** Cat track mode: the Mode chips (or Create and Cancel while pieces wait) and the Ski way profile. One width over every piece. */
+function catTrackCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
+  return [
+    ...(draw.pending ? pendingCells(draw, buildKey, t) : [modeCell(draw, t)]),
+    { key: "skiWay", label: t(HUB_LOC.catTrackSkiWay),
+      control: <Check on={draw.skiWay} tip={<LocText entry={HUB_FMT.catTrackSkiWayTip} args={{ DIST: numArg(RULE_DIST_M.skiWay, Unit.Length) }} />}
+        onSet={(on) => hubTriggers.setDrawRun("skiWay", on ? 1 : 0)} /> },
+  ];
 }
 
 function treeCells(g: GladeState, t: Translate): DockCell[] {
@@ -357,7 +351,7 @@ export function dockCells(tool: DockTool, d: DockInfo | null, active: OrderedBui
     case "trail": return d ? trailCells(d.draw, t, d.keys.build) : [];
     case "bowl": return d ? bowlCells(d.draw, t) : [];
     case "park": return d ? parkCells(d.draw, t) : [];
-    case "catTrack": return d ? catTrackCells(d.catDelete, d.skiWay, t) : [];
+    case "catTrack": return d ? catTrackCells(d.draw, t, d.keys.build) : [];
     case "trees": return d ? treeCells(d.glade, t) : [];
     case "planner": return d ? plannerCells(d.quick, t) : [];
     case "liftLine": return d ? liftCells(d.liftLine, active, siblings, t) : active ? vanillaCells(active, [], t) : [];

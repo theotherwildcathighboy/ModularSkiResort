@@ -45,6 +45,16 @@ namespace SkiResortMod.Systems
         /// <summary>The anchor (bottom edge of the lowest line) of the group above the cursor, screen pixels from the top; never below 0.</summary>
         public static float AboveY(float cursorY, float screenH) => Math.Max(0f, cursorY - GapAbovePx1080 * Scale(screenH));
 
+        /// <summary>The most lines the trail tool's Cat track readout shows (Cap after WarningsFirst).</summary>
+        public const int MaxLines = 5;
+
+        /// <summary>Keeps the first <paramref name="max"/> lines (after WarningsFirst: the warnings, then the readout in its order).</summary>
+        public static void Cap<T>(List<T> lines, int max)
+        {
+            if (lines != null && max >= 0 && lines.Count > max)
+                lines.RemoveRange(max, lines.Count - max);
+        }
+
         /// <summary>Moves the lines that `isWarning` picks to the front, in their own order; the others keep theirs (a stable partition).
         /// A refusal or warning leads the readout ("Not built: the trail crosses a highway" stood eighth of ten).</summary>
         public static void WarningsFirst<T>(List<T> lines, Func<T, bool> isWarning)

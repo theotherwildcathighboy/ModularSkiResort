@@ -1,10 +1,8 @@
 // Gate TRAILTERRAIN (1.1, PLAN-1.1 T2a): a trail stroke never writes the terrain, and the trail files reach it through one reviewed door only.
-// History: the first T2a build drove the vanilla terrain tool with a runtime terraforming prefab whose target was meant to be None. In game,
-// 3 strokes raised the terrain by up to 92 m and the next save kept it (T2a-REPORT 8). The tool is now our own ToolBaseSystem with a
-// terrain raycast only (weekend call, T2a-REPORT 3). This gate keeps the terrain-writing types out of the trail files for good.
+// The trail tool is our own ToolBaseSystem with a terrain raycast only. This gate keeps the terrain-writing types out of the trail files.
 // Rule: no code line (comments stripped) in mod/SkiResortMod/**/Trail*.cs names the vanilla terrain tool, a terraforming type, a brush,
-// a creation definition, a brush apply call or our HeightmapWriter. The one door: a halfpipe's bed goes through
-// PipeBedWriter, and only TrailSystem.PipeEarth.cs may name it (BED_DOOR). No exception marker: a trail stroke never edits terrain.
+// a creation definition, a brush apply call or our HeightmapWriter. The doors (DOORS): only TrailSystem.PipeEarth.cs names PipeBedWriter,
+// only TrailSystem.TrackEarth.cs names TrackBed. A door file names its own writer only. No exception marker.
 // Usage: node tools/check-trail-terrain.js [--self-test]
 "use strict";
 const fs = require("fs");
@@ -34,16 +32,21 @@ function codeLines(text) {
   });
 }
 
-const BED_DOOR = "TrailSystem.PipeEarth.cs";
-const door = /\bPipeBedWriter\b/;
+/** The writer each door file may name, and no other file. */
+const DOORS = [
+  { file: "TrailSystem.PipeEarth.cs", writer: "PipeBedWriter" },
+  { file: "TrailSystem.TrackEarth.cs", writer: "TrackBed" },
+];
+const doorRe = DOORS.map((d) => ({ file: d.file, re: new RegExp("\\b" + d.writer + "\\b") }));
 
 /** Returns "file:line: text" failures for one file's text. */
 function scan(name, text) {
   const out = [];
   const raw = text.split(/\r?\n/);
-  const isDoor = path.basename(name) === BED_DOOR;
+  const base = path.basename(name);
   codeLines(text).forEach((l, i) => {
-    const m = forbidden.exec(l) || (isDoor ? null : door.exec(l));
+    let m = forbidden.exec(l);
+    for (const d of doorRe) if (!m && d.file !== base) m = d.re.exec(l);
     if (m) out.push(`${name}:${i + 1}: ${m[1] || m[0]} in: ${raw[i].trim()}`);
   });
   return out;
@@ -56,8 +59,12 @@ if (process.argv.includes("--self-test")) {
     ["bad3", "foreach (Brush b in brushes) { }\n", 1],
     ["bad4", "m_Writer = new HeightmapWriter(a, b); // grade\n", 1],
     ["bad5", "private PipeBedWriter m_Bed;\n", 1],
-    [BED_DOOR, "private PipeBedWriter m_Bed;\n", 0],
-    [BED_DOOR, "var w = new HeightmapWriter(a, b);\n", 1],
+    ["TrailSystem.PipeEarth.cs", "private PipeBedWriter m_Bed;\n", 0],
+    ["TrailSystem.PipeEarth.cs", "var w = new HeightmapWriter(a, b);\n", 1],
+    ["TrailSystem.TrackEarth.cs", "private TrackBed m_TrackBed;\n", 0],
+    ["bad6", "TrackBed bed = m_Trails.Bed;\n", 1],   // a TrackBed outside its door
+    ["TrailSystem.TrackEarth.cs", "var w = new HeightmapWriter(a, b);\n", 1],   // a HeightmapWriter in the door
+    ["TrailSystem.TrackEarth.cs", "private PipeBedWriter m_Bed;\n", 1],   // a door names its own writer only
     ["ok1", "// the vanilla TerrainToolSystem is not used (history)\nint x = 1;\n", 0],
     ["ok2", "Mod.Log.Info(\"no Brush entities, no TerraformingData\");\n", 0],
     ["ok3", "float brushSize = 3f; // BrushPrefab is not named in code\n", 0],
@@ -67,7 +74,7 @@ if (process.argv.includes("--self-test")) {
     console.error("check-trail-terrain: SELF-TEST FAIL " + JSON.stringify(results));
     process.exit(1);
   }
-  console.log("check-trail-terrain: self-test PASS (6 planted faults caught, 4 clean cases pass)");
+  console.log("check-trail-terrain: self-test PASS (9 planted faults caught, 5 clean cases pass)");
   process.exit(0);
 }
 

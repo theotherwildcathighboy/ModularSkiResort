@@ -18,8 +18,8 @@ namespace SkiResortMod.Systems
         private const int WaterRestFrames = 8;
         private const float EarthTickStepM = 6f;     // a cut / fill tick every this along the bed's edges
         private const float EarthTickMinM = 0.25f;   // no tick under this depth (the cat track's)
-        private static readonly UnityEngine.Color EarthCutColor = new UnityEngine.Color(1f, 0.55f, 0.1f, 0.9f);    // CatTrackGradeToolSystem.CutColor
-        private static readonly UnityEngine.Color EarthFillColor = new UnityEngine.Color(0.25f, 0.55f, 1f, 0.9f);  // CatTrackGradeToolSystem.FillColor
+        private static readonly UnityEngine.Color EarthCutColor = new UnityEngine.Color(1f, 0.55f, 0.1f, 0.9f);    // also the cat track grade's cut ticks (Grade.cs)
+        private static readonly UnityEngine.Color EarthFillColor = new UnityEngine.Color(0.25f, 0.55f, 1f, 0.9f);  // also the cat track grade's fill ticks (Grade.cs)
         private static readonly UnityEngine.Color EarthBedColor = new UnityEngine.Color(1f, 1f, 1f, 0.45f);
 
         private TrailSystem.PipeEarthPlan m_EarthPlan;

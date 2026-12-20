@@ -1,7 +1,7 @@
 # HeightmapWriter: why the base terrain heightmap is the layer to write, and the exact write sequence
 
-`HeightmapWriter` is the one place where the mod writes the game's base terrain heightmap. `CatTrackGradeToolSystem` uses it for apply,
-and `PipeBedWriter` for a halfpipe's bed (`TrailSystem.PipeEarth`, same sequence: pre-image, write, verify, pre-image back on a mismatch). Engine citations are `TerrainSystem.cs:line` unless stated, against the Game.dll decompile baseline 1.6.0f1.
+`HeightmapWriter` is the one place where the mod writes the game's base terrain heightmap. `TrackBed` uses it for the cat track grade
+(`TrailSystem.TrackEarth`), and `PipeBedWriter` for a halfpipe's bed (`TrailSystem.PipeEarth`, same sequence: pre-image, write, verify, pre-image back on a mismatch). Engine citations are `TerrainSystem.cs:line` unless stated, against the Game.dll decompile baseline 1.6.0f1.
 
 ## Why the base map
 

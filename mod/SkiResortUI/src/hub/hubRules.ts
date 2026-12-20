@@ -699,8 +699,8 @@ export function familyClick(clicked: BuildFamily, open: boolean, shown: string):
   return { open: true, family: clicked, cancel: false };
 }
 
-/** The build half's open state: always open while something it started is engaged (a build tool, the tree tool, the planner, the lift tool,
- *  cat track delete). A footer that cannot collapse (the contract-mismatch panel) is always open. Otherwise the stored state. A tool
+/** The build half's open state: always open while something it started is engaged (a build tool, the tree tool, the planner, the lift
+ *  tool). A footer that cannot collapse (the contract-mismatch panel) is always open. Otherwise the stored state. A tool
  *  that ends leaves the build half open on its family's tiles (BuildStrip stores open when a tool engages). */
 export function footerOpen(stored: boolean, engaged: boolean, collapsible: boolean): boolean {
   return !collapsible || engaged || stored;
@@ -708,12 +708,11 @@ export function footerOpen(stored: boolean, engaged: boolean, collapsible: boole
 
 /** What is engaged right now, as the build half reads it. */
 export interface EngagedModes {
-  /** The id of the lit build tile (a build tool, the lift tool with a type, the cat track tool), or null. */
+  /** The id of the lit build tile (a build tool, the lift tool with a type, the trail tool), or null. */
   activeId: string | null;
   tree: boolean;
   quickRuns: boolean;
   liftTool: boolean;
-  catDelete: boolean;
   /** The merge overlay is armed (the Lodges family's Merge tile: a tool, not a view toggle). */
   merge?: boolean;
   /** The object tool places one of our signs (signTool.active). */
@@ -721,17 +720,16 @@ export interface EngagedModes {
 }
 
 /** The actions a close (a click on the open family) sends to end every engaged tool: the lit tile's launch (it returns to the
- *  default tool), the tree tool's and the planner's toggles. The lift tool lights its type's tile and the cat track tool lights the Cat track
- *  tile (C# ActiveItemIndex), so their own toggles go only when no tile is lit: a toggle after the launch would open the tool again. The
+ *  default tool), the tree tool's and the planner's toggles. The lift tool lights its type's tile (C#
+ *  ActiveItemIndex), so their own toggles go only when no tile is lit: a toggle after the launch would open the tool again. The
  *  merge overlay is a tool (the Merge tile), so a close disarms it. */
-export type CloseCancel = "launch" | "tree" | "quickRuns" | "liftTool" | "catDelete" | "merge" | "sign";
+export type CloseCancel = "launch" | "tree" | "quickRuns" | "liftTool" | "merge" | "sign";
 export function closeCancel(m: EngagedModes): CloseCancel[] {
   const out: CloseCancel[] = [];
   if (m.activeId) out.push("launch");
   if (m.tree) out.push("tree");
   if (m.quickRuns) out.push("quickRuns");
   if (!m.activeId && m.liftTool) out.push("liftTool");
-  if (!m.activeId && m.catDelete) out.push("catDelete");
   if (m.merge) out.push("merge");
   if (m.sign) out.push("sign");
   return out;
@@ -755,8 +753,7 @@ export interface DockInput {
   activeId: string | null;
   /** The active tile's kind (buildItems BuildItemMeta.kind), "" when none. */
   activeKind: string;
-  trail: { active: boolean; bowl: boolean; park: boolean };
-  catDelete: boolean;
+  trail: { active: boolean; bowl: boolean; park: boolean; catTrack?: boolean };
   tree: boolean;
   quickRuns: boolean;
   liftTool: boolean;
@@ -767,21 +764,20 @@ export interface DockInput {
 }
 
 /** The engaged tool, in activeToolKey's order: the planner and the tree tool win (their own tools), then the lift tool, the trail tool (its
- *  mode), the cat track tool (its tile or its Delete mode), the object tool on a sign, then any other lit tile, then the merge overlay.
+ *  mode: Trail, Cat track, Bowl, Park), the object tool on a sign, then any other lit tile, then the merge overlay.
  *  Null = nothing engaged. */
 export function dockTool(d: DockInput): DockTool | null {
   if (d.quickRuns) return "planner";
   if (d.tree) return "trees";
   if (d.liftTool || d.activeKind === "line") return "liftLine";
-  if (d.trail.active) return d.trail.park ? "park" : d.trail.bowl ? "bowl" : "trail";
-  if (d.catDelete || d.activeId === "runCatTrack") return "catTrack";
+  if (d.trail.active) return d.trail.park ? "park" : d.trail.bowl ? "bowl" : d.trail.catTrack ? "catTrack" : "trail";
   if (d.sign) return "signs";
   if (d.activeId) return "vanilla";
   if (d.merge) return "merge";
   return null;
 }
 
-/** The family that holds the engaged tool (its live bar while another family shows). The trail, cat track, tree and planner tools are
+/** The family that holds the engaged tool (its live bar while another family shows). The trail (every mode), tree and planner tools are
  *  Trails'; the lift tool (with or without a lit tile) is Lifts'; the merge overlay is Lodges'; the signs are Safety's; a tile takes its tile's
  *  family (the sign: none). */
 export function dockFamily(tool: DockTool | null, activeId: string | null, meta: readonly PickerMeta[], has?: ReadonlySet<BuildFamily>): BuildFamily | null {
@@ -840,7 +836,7 @@ export interface KeyHint {
 
 /** The player's current keys (C# keyHints): "" = unbound. */
 export interface KeyChords {
-  build: string; catDelete: string; skiWay: string; gladeDensity: string; gladeTarget: string;
+  build: string; gladeDensity: string; gladeTarget: string;
 }
 
 /** The lift tool's step (LiftLineState.state) for its hints. */
@@ -849,19 +845,16 @@ export type LiftStep = "PickBase" | "PickTop" | "Edit" | string;
 /** A tool's key hints, at most KEY_HINTS_MAX: the tool's own mouse and keys. A hint whose action the player unbound is left out (it never
  *  prints a default: keys can be rebound). Fixed keys (the mouse, Ctrl + wheel, Ctrl+Z, Esc, 1-8) are the tools' own raw input. */
 export const KEY_HINTS_MAX = 4;
-export function toolKeyHints(tool: DockTool | null, keys: KeyChords, opts: { liftStep?: LiftStep; parkPicking?: boolean; catDelete?: boolean } = {}): KeyHint[] {
+export function toolKeyHints(tool: DockTool | null, keys: KeyChords, opts: { liftStep?: LiftStep; parkPicking?: boolean } = {}): KeyHint[] {
   const k = (cap: string, mouse: KeyHint["mouse"], word: string): KeyHint => ({ cap, mouse, word });
   let out: KeyHint[];
   switch (tool) {
-    case "trail": out = [k("", "LMB", "draw"), k("Ctrl", "wheel", "width"), k("", "RMB", "delete"), k("Ctrl+Z", "", "undo")]; break;
+    case "trail":
+    case "catTrack": out = [k("", "LMB", "draw"), k("Ctrl", "wheel", "width"), k("", "RMB", "delete"), k("Ctrl+Z", "", "undo")]; break;
     case "bowl": out = [k("", "LMB", "paint"), k("Shift", "LMB", "cut"), k("Ctrl", "wheel", "size"), k("Ctrl+Z", "", "undo")]; break;
     case "park":
       out = opts.parkPicking ? [k("", "LMB", "trail")]
         : [k("1-8", "", "feature"), k("", "LMB", "place"), k("", "RMB", "remove"), k("Ctrl+Z", "", "undo")];
-      break;
-    case "catTrack":
-      out = opts.catDelete ? [k("", "LMB", "delete"), k("", "RMB", "back")]
-        : [k("", "LMB", "point"), k("", "RMB", "back"), k(keys.build, "", "grade"), k(keys.skiWay, "", "skiWay")];
       break;
     case "trees": out = [k("", "LMB", "apply"), k(keys.gladeDensity, "", "density"), k(keys.gladeTarget, "", "target")]; break;
     case "planner": out = [k("", "LMB", "corner"), k(keys.build, "", "scan"), k("", "RMB", "back")]; break;

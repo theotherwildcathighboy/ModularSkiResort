@@ -227,7 +227,6 @@ need(tagged.length === 1 && tagged[0] === "SkiRunPropSystem.Placer.cs", `R8 the 
 // Lower a count when a file drops reads (the gate prints it). Never raise one.
 // KIND_READS_PRINT=1 prints the current counts.
 const KIND_READS = {
-  "Systems/CatTrackGradeToolSystem.cs": 1,
   "Systems/EntityRef.cs": 10,   // RunFeatures.FromKind (the shim) and SnowKind (features -> the kind the snow code takes, R2)
   "Systems/PisteMapRules.cs": 1,
   "Systems/QuickRunsToolSystem.cs": 5,
@@ -243,6 +242,7 @@ const KIND_READS = {
   "Systems/SkiRunPropSystem.Placer.cs": 4,
   "Systems/SkiRunUpkeepSystem.cs": 1,
   "Systems/SkiSnowInjectionSystem.cs": 23,
+  "Systems/TrackBed.cs": 1,   // the obstacles skip cat tracks
 };
 const kindRe = /\bRunKind\.(Groomed|Snowmaking|Night|Natural|CatTrack)\b|\bKind(Groomed|Snowmaking|Night|Natural|CatTrack)\b/g;
 const modRoot = path.join(repo, "mod", "SkiResortMod");

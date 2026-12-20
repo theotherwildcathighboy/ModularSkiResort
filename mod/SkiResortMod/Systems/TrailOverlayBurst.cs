@@ -14,8 +14,7 @@ using UnityEngine;
 
 namespace SkiResortMod.Systems
 {
-    /// <summary>The draw calls the trail tool's overlay code makes, with the Buffer's signatures: the job queue (TrailOverlayQueue) or the
-    /// overlay buffer itself (OverlayBufferDraw, the cat track tool).</summary>
+    /// <summary>The draw calls the trail tool's overlay code makes, with the Buffer's signatures: the job queue (TrailOverlayQueue).</summary>
     internal interface IOverlayDraw
     {
         void DrawLine(Color outlineColor, Color fillColor, float outlineWidth, OverlayRenderSystem.StyleFlags styleFlags, Line3.Segment line,
@@ -26,30 +25,6 @@ namespace SkiResortMod.Systems
                             Line3.Segment line, float width, float dashLength, float gapLength, float2 roundness);
         void DrawCircle(Color outlineColor, Color fillColor, float outlineWidth, OverlayRenderSystem.StyleFlags styleFlags, float2 direction,
                         float3 position, float diameter);
-    }
-
-    /// <summary>The overlay buffer itself (a main-thread writer that completed the buffer's dependency).</summary>
-    internal readonly struct OverlayBufferDraw : IOverlayDraw
-    {
-        private readonly OverlayRenderSystem.Buffer m_Buffer;
-
-        public OverlayBufferDraw(OverlayRenderSystem.Buffer buffer)
-        {
-            m_Buffer = buffer;
-        }
-
-        public void DrawLine(Color o, Color f, float ow, OverlayRenderSystem.StyleFlags s, Line3.Segment l, float w, float2 r) =>
-            m_Buffer.DrawLine(o, f, ow, s, l, w, r);
-
-        public void DrawDashedLine(Color o, Color f, float ow, OverlayRenderSystem.StyleFlags s, Line3.Segment l, float w, float dash, float gap) =>
-            m_Buffer.DrawDashedLine(o, f, ow, s, l, w, dash, gap);
-
-        public void DrawDashedLine(Color o, Color f, float ow, OverlayRenderSystem.StyleFlags s, Line3.Segment l, float w, float dash, float gap,
-                                   float2 r) =>
-            m_Buffer.DrawDashedLine(o, f, ow, s, l, w, dash, gap, r);
-
-        public void DrawCircle(Color o, Color f, float ow, OverlayRenderSystem.StyleFlags s, float2 dir, float3 p, float d) =>
-            m_Buffer.DrawCircle(o, f, ow, s, dir, p, d);
     }
 
     /// <summary>The trail tool's main-thread overlay calls, queued for the draw job (a copy shares the list). The dashed overload without a

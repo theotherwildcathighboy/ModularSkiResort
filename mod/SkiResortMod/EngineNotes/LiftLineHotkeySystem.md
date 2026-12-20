@@ -8,9 +8,9 @@
 - Mod actions exist after the RegisterKeyBindings call in `Mod.OnLoad` (ModSetting.cs:141-231). They start disabled (ProxyAction.cs:322-349).
   A system must set shouldBeEnabled to make one live.
 - The conflict pass disables a key that a vanilla action took (InputConflictResolution.cs:138-198).
-- Enter is live only while the lift tool or the grading tool is open, so the system never takes it from the game otherwise. This system is
-  the one writer of shouldBeEnabled for the Build key, because two writers would fight every frame. `CatTrackGradeHotkeySystem` reads the
-  press for its tool. The build request lands on the tool's next frame.
+- Enter is live only while the lift tool or the Quick runs tool is open, or while the trail tool holds a pending trail. So the system
+  never takes it from the game otherwise. This system is the one writer of shouldBeEnabled for the Build key, because two writers would fight every
+  frame. `QuickRunsHotkeySystem` and `TrailHotkeySystem` read the press for their tools. The build request lands on the tool's next frame.
 
 ## Logs
 - One ARMED / INERT line per load, with the bindings.

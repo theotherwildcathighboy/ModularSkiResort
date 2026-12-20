@@ -580,6 +580,11 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 107 (r247 cat track mode): the cat track tool is now the trail tool's Cat track mode. `DrawRun` appends `catTrack` (the mode is on)
+  and `skiWay` (its Ski way profile). `setDrawRun` takes `"catTrack"` (the Mode row) and `"skiWay"` (the mode's check). The
+  `catTrackDeleteMode` and `catTrackSkiWay` values and the `setCatTrackDeleteMode` / `setCatTrackSkiWay` triggers are REMOVED.
+  `KeyHints` loses `catTrack`, `catDelete` and `skiWay` (the keys are gone). The Cat track tile is retired (IsRetiredRunItem).
+  `deleteCatTrack` stays: SkiCatTrackDeleteSystem deletes a trail cat track or an old area cat track.
 - 106 (night hours): `ResortLive` appends `outOfHours`. It is true while the area is outside its lift hours. The rule is the lifts' own
   (LiftHoursRules.OutOfHours). The close is 21:00 while a night run counts, else 16:30. The trail rows read "Closed for the night" by it.
   The lifts do not decide it. It is false without a score result. Every path writes it.
@@ -845,7 +850,9 @@ grading or the city theme entity changes. Auto follows `CityConfigurationSystem.
 European, any other name gives North American. The scheme changes names, markers, icons and colors only. Bands, run kinds and saved data
 stay the same. The hub maps names, markers and icons through src/hub/units.ts. The C# overlays read DisplayState.Scheme.
 
-## Ski way chip (contract 45, T194)
+## Ski way chip (contract 45, T194, removed in 107)
+Contract 107 removed the chip. The Ski way is now a check of the trail tool's Cat track mode.
+
 The `catTrackSkiWay` value binding (bool) and the `setCatTrackSkiWay(on)` trigger: the Runs tab's Ski way chip beside Delete cat tracks.
 The value is `CatTrackGradeToolSystem.SkiWay` (the tool's profile, open or not). It stays on until it is switched off or the next load. On:
 `SetSkiWay(true)`, then the tool opens out of Delete mode. Off: `SetSkiWay(false)`, the tool stays as it is. Panel binding, no Demand.

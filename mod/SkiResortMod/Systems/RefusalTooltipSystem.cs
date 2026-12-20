@@ -1,7 +1,7 @@
 // Mouse tooltip for the two refusal systems. While a preview holds a refusal, one error line says why: PowerJoinRefusalSystem (a vanilla
 // HV line joining a lift, SkiResort.PowerJoin.REFUSED) and StationFacingRefusalSystem (a station snapped onto a lift line end facing away
 // from it, SkiResort.StationFacing.REFUSED). The vanilla tooltips show no text for our Error. It carries no ErrorType icon. The pattern is
-// the same as CatTrackGradeTooltipSystem.
+// the same as TrailTooltipSystem.
 // In Mod.cs, the system runs UpdateAfter TempCostTooltipSystem at UITooltip. A "!!!" ERROR disables that row only, for the rest of the
 // session (the refusals themselves still work; the other row keeps working).
 

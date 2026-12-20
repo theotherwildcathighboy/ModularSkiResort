@@ -2,7 +2,7 @@
 // tool in the trail's mode and flies to it; the tool's handles do the editing), the trash (TrailSystem.RequestDelete: refunded, undoable)
 // and Snow guns / Lights as on / off (TrailSystem.RequestFeatures with KeepKind: the one-time step is billed there, the props follow).
 // Groomed stays setRunGroomed (SkiRunReemitSystem already routes a trail to TrailSystem.RequestGroomed). A cat track keeps deleteCatTrack
-// (CatTrackGradeToolSystem routes a trail cat track to TrailSystem itself).
+// (SkiCatTrackDeleteSystem routes a trail cat track to TrailSystem itself).
 // Signs on / off sets the trail's FlagSignsOff through the same RequestFeatures (free, undoable, any corridor kind;
 // TrailSignSystem re-plans from the flag).
 // Every request is queued: TrailSystem applies it at its PostTool update, so no Deleted tag is added from UIUpdate (gate UIPHASEDEL).

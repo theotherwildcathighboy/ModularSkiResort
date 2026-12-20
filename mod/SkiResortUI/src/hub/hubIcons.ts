@@ -99,14 +99,13 @@ export const HUB_ICON_GROUPS: ReadonlyArray<{ title: LocEntry; names: readonly H
  * gives the color of each state.
  * One family on the 24 grid. Our own tree (one large conifer: the game's Brush showed three small trees that
  * ran together at 18 px), ski way (a two-edged winding track: the game's ComplexCurve is a shaded drawing that flattened to a blob as a
- * mask) and lift (the cabin redrawn with a 2 px rope). The game's Trash and Slope stay. The Trail map button left the strip (the header
+ * mask) and lift (the cabin redrawn with a 2 px rope). The game's Slope stays. The Trail map button left the strip (the header
  * owns it), so the strip has seven tools.
  */
-export type ToolGlyphName = "tree" | "planner" | "catDelete" | "skiWay" | "slope" | "lift" | "merge" | "bowl" | "shed" | "signs";
+export type ToolGlyphName = "tree" | "planner" | "skiWay" | "slope" | "lift" | "merge" | "bowl" | "shed" | "signs";
 export const TOOL_GLYPH: Readonly<Record<ToolGlyphName, string>> = {
   tree: glyphTree,
   planner: glyphPlanner,
-  catDelete: "Media/Glyphs/Trash.svg",
   skiWay: glyphSkiWay,
   slope: "Media/Glyphs/Slope.svg",
   lift: glyphLift,

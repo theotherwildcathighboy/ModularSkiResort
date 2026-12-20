@@ -4,7 +4,7 @@ The trail tool draws a trail with a brush stroke. It then edits the trail sectio
 
 ## Why the tool cannot write the terrain
 
-The tool follows the skeleton of `CatTrackGradeToolSystem` and `LiftLineToolSystem`: a terrain raycast for the cursor, our own samples and
+The tool follows the skeleton of `LiftLineToolSystem`: a terrain raycast for the cursor, our own samples and
 our own overlay. Nothing in its path can write the terrain. It has no terrain tool and no terraforming prefab or data. It has no brush
 entity and no creation definition (preflight TRAILTERRAIN). A guard around the vanilla terrain tool would depend on vanilla defaults and
 initialization order, so that path does not exist.
@@ -64,5 +64,5 @@ The tool runs in the ToolUpdate phase (`Mod.cs`: `ToolSystem` runs only the acti
   changes.
 - A crossing is the spine crossing the road's center line. An edit is refused only when it crosses more road edges than before. So a trail
   that a save holds across a highway stays, and it stays editable. Nothing runs at load.
-- The cat track tool checks the same rule before it grades (`CatTrackGradeToolSystem.TrailOfPlan`). The planner, the legacy run convert
+- The Cat track mode checks the same rule before it grades (`TrailSystem.ApplyCatTracks`, nothing graded on a refusal). The planner, the legacy run convert
   and the bowl brush use the shape-only `Refusal`. `TrailSystem.Create` refuses a planned trail across a major road.
