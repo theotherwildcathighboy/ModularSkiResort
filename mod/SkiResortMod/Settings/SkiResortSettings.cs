@@ -504,7 +504,7 @@ namespace SkiResortMod.Settings
         public int TrailPropDensityPct { get; set; }
 
         // The trail tool's Cat track mode (grades the corridor on Create). Read live by TrailStrokeToolSystem.GradeParamsNow (Grade.cs).
-        // Values are clamped there. A change re-solves the pending pieces.
+        // Values are clamped there. A change of a grade knob re-solves the pending pieces. The width is read once, when the mode starts.
 
         /// <summary>Legacy (1.0.0): the cat track's steepest grade in percent. Hidden (slopes show in degrees). Mod.OnLoad moves
         /// a changed value into CatTrackGradeMaxDeg once (DisplayUnits.LegacyPctToDeg) and puts this back to 25. Never rename.</summary>
