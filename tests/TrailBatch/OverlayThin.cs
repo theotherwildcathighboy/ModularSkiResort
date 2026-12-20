@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
 
@@ -138,6 +139,42 @@ namespace TrailBatch
             Check(TrailOverlayRules.Keep(five, 0.1f, null).Length == 2, "TB-OV3", "a height-only change kept a point");
             bool[] br = TrailOverlayRules.ColorBreaks(new byte[] { 0, 1, 1, 2, 2 });
             Check(!br[0] && !br[1] && br[2] && !br[3] && !br[4], "TB-OV3", "ColorBreaks: want a break at point 2 only");
+
+            // degenerate lines: a closed loop (first = last), repeated points, a line that runs back on itself, and the folded inner wall
+            // of a 400 m trail on a 150 m bend; each keeps its ends, ascending, and every dropped point within the tolerance
+            var loop = new float3[25];
+            for (int i = 0; i < loop.Length; i++)
+            {
+                float a = 2f * math.PI * i / (loop.Length - 1);
+                loop[i] = new float3(50f * math.cos(a), 0f, 50f * math.sin(a));
+            }
+            var dup = new[] { new float3(0f, 0f, 0f), new float3(0f, 0f, 0f), new float3(10f, 0f, 0f), new float3(10f, 0f, 0f),
+                              new float3(10f, 0f, 0f), new float3(20f, 0f, 5f), new float3(20f, 0f, 5f) };
+            var back = new[] { new float3(0f, 0f, 0f), new float3(30f, 0f, 0f), new float3(10f, 0f, 0f), new float3(40f, 0f, 0f) };
+            var bend = new TrailShape(40);
+            for (int i = 0; i < bend.Count; i++)
+            {
+                float a = math.PI * i / (bend.Count - 1);
+                bend.Pos[i] = new float2(150f * math.cos(a), 150f * math.sin(a));
+                bend.Width[i] = TrailRules.MaxWidthM;
+            }
+            var inner = new float3[bend.Count];
+            for (int i = 0; i < bend.Count; i++)
+            {
+                float2 w = TrailOverlayRules.WallAt(bend, i, 1f);
+                inner[i] = new float3(w.x, 0f, w.y);
+            }
+            foreach (var (name, pts) in new[] { ("loop", loop), ("repeated points", dup), ("run back", back), ("400 m inner wall", inner) })
+            {
+                int[] k = TrailOverlayRules.Keep(pts, 0.25f, null);
+                bool ascending = true;
+                for (int j = 1; j < k.Length; j++)
+                    ascending &= k[j] > k[j - 1];
+                Check(k.Length >= 2 && k[0] == 0 && k[k.Length - 1] == pts.Length - 1 && ascending &&
+                      TrailOverlayRules.MaxPlanError(pts, k) <= 0.25f + 1e-4f, "TB-OV3", $"{name}: ends, order or tolerance broken");
+            }
+            Check(TrailOverlayRules.Keep(new float3[0], 0.25f, null).Length == 0 && TrailOverlayRules.Keep(new float3[1], 0.25f, null).Length == 1,
+                  "TB-OV3", "an empty or one-point line");
         }
 
         // TB-OV4: the cache rule (BuildDrawn's; the live and pending shapes' ground positions follow it too)
@@ -148,6 +185,13 @@ namespace TrailBatch
             Check(TrailOverlayRules.RedrawDue(5, 6, 100, 101, 120, false, false), "TB-OV4", "not rebuilt on a trail change");
             Check(TrailOverlayRules.RedrawDue(5, 5, 100, 101, 120, false, true), "TB-OV4", "not rebuilt on a grading scheme change");
             Check(TrailOverlayRules.RedrawDue(-1, 0, 0, 0, 120, false, false), "TB-OV4", "the first frame after a load or an open does not build");
+            // the wiring: BuildDrawn runs on the rule and bumps the epoch, a cached shape is reused only for the same object in the same
+            // epoch, and a close drops every cache (the next open samples the ground again after any other tool moved it)
+            string tool = File.ReadAllText(Path.Combine(FindRepoRoot(), "mod", "SkiResortMod", "Systems", "TrailStrokeToolSystem.cs"));
+            Check(tool.Contains("if (TrailOverlayRules.RedrawDue(") && tool.Contains("m_DrawnEpoch++;") &&
+                  tool.Contains("ReferenceEquals(cache.Src, s) && cache.Epoch == m_DrawnEpoch") &&
+                  tool.Contains("m_LiveLines = m_DragLines = m_ParkLines = null;") && tool.Contains("m_PendingLines.Clear();"),
+                  "TB-OV4", "the shape caches no longer follow BuildDrawn's rule, or a close keeps them");
         }
 
         // TB-OV5, TB-OV6: the raw stroke is drawn only past the live shape; the live shape ends exactly on the sample the raw line goes on
