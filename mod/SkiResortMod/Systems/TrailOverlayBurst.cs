@@ -1,14 +1,8 @@
-// The trail tool's overlay, written by one Burst job per frame, as vanilla's AreaBorderRenderSystem does (GetBuffer(out deps), a job on
-// deps, AddBufferWriter(handle); OverlayRenderSystem.cs:603-639, AreaBorderRenderSystem.cs:704-707, 1.7.0f1 :896-899). OverlayRenderSystem completes the
-// writers in its own update (OverlayRenderSystem.cs:738-741).
-//   * The built trails: TrailOverlayKernel.DrawBuilt over NativeArray copies of the tool's TrailOverlayFlat (rebuilt with BuildDrawn).
-//   * Everything else the tool draws (junctions, bowls, the cursor ring, pending pieces, the stroke, the live shape, handles, snaps) is
-//     queued on the main thread as TrailOverlayCmd (TrailOverlayQueue: the same calls as the Buffer's) and replayed after the built trails.
-//     So the line order is the main thread's: a translucent line blends in buffer order.
-// Burst reads OverlayRenderSystem.Buffer and its lists at the layout baked into our Burst library. When a game patch resized one of them
-// (GameLayoutGuardSystem.BurstOk is false), the tool completes the writers and runs the same Execute on the main thread (managed code
-// reads the live layout): the same lines, at the old cost.
-// Test host: tests/TrailBatch TB-OV7 (the kernel against the managed loop, the wiring).
+// The trail tool's overlay, written by one Burst job per frame as vanilla's AreaBorderRenderSystem does: GetBuffer(out deps), the job on
+// deps, AddBufferWriter(handle) (AreaBorderRenderSystem.cs:704-707; OverlayRenderSystem.cs:603-639, completed at :738-741).
+// The job draws the built trails (TrailOverlayKernel.DrawBuilt), then replays the calls the main thread queued (TrailOverlayQueue), so a
+// translucent line blends in the main thread's order. When the layout guard found a struct it holds resized (GameLayoutGuardSystem.BurstOk
+// false), the tool runs the same Execute on the main thread. Engine notes: EngineNotes/TrailStrokeToolSystem.md. Test: TrailBatch TB-OV7.
 
 using Colossal.Mathematics;
 using Game.Rendering;

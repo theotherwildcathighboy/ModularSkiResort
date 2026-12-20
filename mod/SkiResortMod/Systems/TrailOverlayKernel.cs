@@ -1,11 +1,8 @@
-// The trail tool overlay's draw calls as data, pure: one call of OverlayRenderSystem.Buffer as a struct (TrailOverlayCmd), the built
-// trails' thinned spine and walls as flat arrays (TrailOverlayFlat), and the loop that turns them into lines (DrawBuilt).
-// The trail tool's Burst job (TrailOverlayBurst) runs DrawBuilt over NativeArray copies of the flat arrays, then replays the calls the
-// main thread queued for the rest of the overlay. So every line keeps the order the main thread drew it in: built trails first, then the
-// junctions, bowls, pending pieces, the stroke and the handles on top. A Burst job pays about a tenth of the 1.65 us a line costs under Mono.
-// Dependencies: Unity.Mathematics only (no Collections, no UnityEngine, no Game): the job's NativeArrays reach DrawBuilt through
-// ITrailOverlayData, the Buffer through ITrailOverlaySink.
-// Test host: tests/TrailBatch (OverlayThin.cs, TB-OV7: DrawBuilt's lines equal the managed built-trail loop's on the bench shapes).
+// The trail tool overlay's draw calls as data, pure: one Buffer call as a struct (TrailOverlayCmd), the built trails' thinned spine and
+// walls as flat arrays (TrailOverlayFlat), and the loop that turns them into lines (DrawBuilt). The trail tool's Burst job
+// (TrailOverlayBurst) runs DrawBuilt over NativeArray copies, then replays the main thread's queued calls, so the line order stays the
+// main thread's. Unity.Mathematics only: the job's arrays come in through ITrailOverlayData, the Buffer through ITrailOverlaySink.
+// Engine notes: EngineNotes/TrailStrokeToolSystem.md (Overlay draw job). Test host: tests/TrailBatch TB-OV7.
 
 using System.Collections.Generic;
 using Unity.Mathematics;
