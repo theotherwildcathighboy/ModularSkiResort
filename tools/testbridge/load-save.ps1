@@ -5,12 +5,9 @@
 .DESCRIPTION
   helpers.js __dload (the pause menu by DOM events, dialogs answered until the load starts), then wait-ready.ps1 -Load -Expect
   (READY, and the game's menu.lastSaveName reads the name), then the helpers again (a load can reload the page): helpers.js plus -Extra (build-helpers.js, power-helpers.js, planner-helpers.js).
-  Then it turns the game's autosave off (bridge op autosave, AutoSaveSystem.Enabled, this run of the game only, no settings file change).
-  A load builds a new world with autosave ON, and the game prunes older autosaves past its autosave count on every autosave it writes.
-  -KeepAutoSave leaves it on. It does not touch the sim speed.
+  Then autosave off for this run (bridge op autosave: a load turns it on, and each autosave prunes old ones). -KeepAutoSave leaves it on.
 
-  Exit 0 = loaded and verified. 1 = the load did not start or READY timed out, 2 = no game, 3 = loaded something else / not verifiable,
-  4 = loaded and verified, but autosave could not be turned off (it is still ON: turn it off before the test runs).
+  Exit 0 = loaded and verified. 1 = no load or no READY, 2 = no game, 3 = loaded something else, 4 = loaded but autosave still ON.
 
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File tools\testbridge\load-save.ps1 -Name 'bridge-torture'

@@ -5,9 +5,8 @@
 // inside the game process. The 2026-12-06 slot 9 exit (docs/research/1.1/R15-EXIT-REPORT.md) was found this way, by hand.
 //
 //   node tools/testbridge/game-exit.mjs [--pid <n>] [--wait <s>] [--since <ISO time>] [--json]
-//     --pid    the process to report (default: the newest line). With --wait, polls until that PID has a line. Only a line after
-//              Steam's last "adding PID <pid>" line counts: Windows reuses PIDs, and an older process with the same PID has its own line.
-//     --wait   how long to poll for the line (default 0: read once). Steam writes it 2-10 s after the exit.
+//     --pid    the process to report (default: the newest line), only after Steam's last "adding PID <pid>" line (PIDs are reused).
+//     --wait   how long to poll for the line (default 0: read once). Steam writes it 2-10 s after the exit. Polls for --pid.
 //     --since  ignore lines older than this time (default: no limit).
 // Exit: 0 the process quit clean (code 0), 1 no line found, 3 NATIVE FAULT (0xC...), 4 killed (-1), 5 another non-zero code.
 // Other scripts import { lastExit, describeExit }. Override the log path with SRM_STEAM_GAMEPROCESS_LOG.
