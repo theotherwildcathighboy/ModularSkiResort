@@ -111,6 +111,8 @@
     <Compile Include="FrameCostTests.cs" />
     <Compile Include="StatsWarmTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\StatsWarmRules.cs" Link="StatsWarmRules.cs" />
+    <Compile Include="ParkScopeTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\ParkScope.cs" Link="ParkScope.cs" />
     <Compile Include="SystemCostTests.cs" />
     <Compile Include="..\..\tools\testbridge\SystemCostRules.cs" Link="SystemCostRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DisplayUnits.cs" Link="DisplayUnits.cs" />
