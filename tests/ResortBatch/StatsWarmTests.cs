@@ -93,6 +93,42 @@ namespace ResortBatch
             ProviderStepTests(check, src);
             ScopedIndexTests(check, src);
             ProviderSumTests(check, src);
+            ProviderLifetimeTests(check, src);
+        }
+
+        // SW-15: the provider job's lifetime. The main thread reads the job's containers only after Complete(): at the Take step (the
+        // wait cap takes a job that still runs), before a load (the job reads the chunks of the old city) and before OnDestroy frees
+        // the containers. A Walk step clears the fresh flag, so a rebuild never reads the result of an older job.
+        private static string Body(string src, string head)
+        {
+            int at = src.IndexOf(head, StringComparison.Ordinal);
+            if (at < 0)
+                return string.Empty;
+            int next = src.IndexOf(" protected override ", at + head.Length, StringComparison.Ordinal);
+            int priv = src.IndexOf(" private ", at + head.Length, StringComparison.Ordinal);
+            int end = next < 0 ? priv : priv < 0 ? next : Math.Min(next, priv);
+            return end < 0 ? src.Substring(at) : src.Substring(at, end - at);
+        }
+
+        private static void ProviderLifetimeTests(Func<bool, string, string, bool> check, string src)
+        {
+            string step = Body(src, "private bool ProviderStep(");
+            int take = step.IndexOf("case StatsWarmRules.ProviderAct.Take:", StringComparison.Ordinal);
+            int done = take < 0 ? -1 : step.IndexOf("m_ProviderJob.Complete();", take, StringComparison.Ordinal);
+            int fresh = take < 0 ? -1 : step.IndexOf("m_ProviderFresh = true;", take, StringComparison.Ordinal);
+            check(take > 0 && done > take && fresh > done, "SW-15", "the Take step completes the job before the rebuild reads its sum and values");
+            int walk = step.IndexOf("case StatsWarmRules.ProviderAct.Walk:", StringComparison.Ordinal);
+            check(walk > 0 && step.IndexOf("m_ProviderFresh = false;", walk, StringComparison.Ordinal) > walk, "SW-15",
+                  "the Walk step clears the fresh flag (no older job result is read)");
+            string preload = Body(src, "protected override void OnGamePreload(");
+            check(preload.Contains("m_ProviderJob.Complete();") && preload.Contains("m_ProviderJobLive = m_ProviderFresh = false;"), "SW-15",
+                  "a load completes the job of the old city and forgets it");
+            string destroy = Body(src, "protected override void OnDestroy(");
+            int destroyDone = destroy.IndexOf("m_ProviderJob.Complete();", StringComparison.Ordinal);
+            int free = destroy.IndexOf("m_JobIndex.Dispose();", StringComparison.Ordinal);
+            check(destroyDone > 0 && free > destroyDone && destroy.IndexOf("m_JobValues.Dispose();", StringComparison.Ordinal) > destroyDone &&
+                  destroy.IndexOf("m_JobSum.Dispose();", StringComparison.Ordinal) > destroyDone, "SW-15",
+                  "OnDestroy completes the job before it frees the job's containers");
         }
 
         // SW-12: the provider step. A due rebuild schedules the Burst sum and holds a frame; a finished job is taken; a job that runs on is

@@ -1844,6 +1844,9 @@ namespace SkiResortMod.Systems
                     m_ProviderJobLive = false;
                     m_ProviderFresh = true;
                     break;
+                case StatsWarmRules.ProviderAct.Walk:
+                    m_ProviderFresh = false;   // no job for this rebuild: never read the result of an older one
+                    break;
             }
             m_HeldWhy = null;
             m_HeldRequested = false;
