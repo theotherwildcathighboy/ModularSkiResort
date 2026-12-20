@@ -1459,6 +1459,13 @@ namespace SkiResortMod.Systems
 
             // 7. Publish: compare, swap, prune.
             bool changed = SnapshotChanged(m_Cur, next);
+            // A free lodge (near no sign) moves no slot: the park-lodge list is the only trace, and the hub reads it (CopyParkLodges)
+            ulong parkLodgeSig = ParkLodgeSig();
+            if (parkLodgeSig != m_ParkLodgeSig)
+            {
+                m_ParkLodgeSig = parkLodgeSig;
+                changed = true;
+            }
             if (LodgeSetChanged(m_Cur, next))
                 m_LodgeSetRevision++;
             m_Next = m_Cur;
@@ -1600,6 +1607,20 @@ namespace SkiResortMod.Systems
         private readonly ParkScope<Entity> m_ParkCheck = new ParkScope<Entity>();   // the diagnostics check's fresh walk
         private readonly List<Entity> m_ParkLodges = new List<Entity>(8);
         private bool m_ParkReplayed;
+        private ulong m_ParkLodgeSig;   // ParkLodgeSig() at the last publish
+
+        /// <summary>An order-sensitive hash of m_ParkLodges (count, index, version). It moves Generation when the list changes.</summary>
+        private ulong ParkLodgeSig()
+        {
+            ulong h = 1469598103934665603UL ^ (ulong)m_ParkLodges.Count;
+            for (int i = 0; i < m_ParkLodges.Count; i++)
+            {
+                Entity e = m_ParkLodges[i];
+                h = (h ^ (uint)e.Index) * 1099511628211UL;
+                h = (h ^ (uint)e.Version) * 1099511628211UL;
+            }
+            return h;
+        }
         private long m_ParkWalkTicks;
         private double m_ParkWalkSumMs, m_ParkWalkMaxMs, m_CostMaxParkMs;
         private bool m_CostMaxReplayed;
