@@ -228,6 +228,294 @@ namespace BindingBatch
                 }
             }
             check(passes == 100, "perf quiet pass", $"always busy: one pass every 32 frames (got {passes} in 3200)");
+
+            KeptListTests(check);
+            CueScopeTests(check);
+            R248SourcePins(check);
+        }
+
+        // ------------------------------------------------------------ r248: the kept lists against a full walk
+
+        // A toy city. Group 0 building, 1 net edge, 2 area. Kinds as SkiRulesKind numbers do not matter here: 0 lift edge, 1..6 buildings,
+        // 7 run, 8 cat track. Prefabs 1..6 are our buildings (kind = prefab), 10 a lift line, 20 a run, 21 a cat track; anything else is vanilla.
+        private sealed class Ent
+        {
+            public int Id, Group, Prefab;
+            public bool Owned, Temp, Alive = true;
+        }
+
+        private static int KindOfPrefab(int group, int prefab, bool owned)
+        {
+            switch (group)
+            {
+                case 0: return prefab >= 1 && prefab <= 6 ? prefab : -1;
+                case 1: return !owned && prefab == 10 ? 0 : -1;
+                case 2: return prefab == 20 ? 7 : prefab == 21 ? 8 : -1;
+                default: return -1;
+            }
+        }
+
+        // The old intake: every live, non-Temp entity of the three queries (an edge without Owner), its kind now, filtered by the mask
+        private static List<int> FullWalk(List<Ent> city, int mask)
+        {
+            var into = new List<int>();
+            for (int g = 0; g < 3; g++)
+                foreach (Ent e in city)
+                {
+                    if (e.Group != g || !e.Alive || e.Temp || (g == 1 && e.Owned))
+                        continue;
+                    int k = KindOfPrefab(g, e.Prefab, e.Owned);
+                    if (k >= 0 && (mask & (1 << k)) != 0)
+                        into.Add(e.Id);
+                }
+            return into;
+        }
+
+        private static void KeptListTests(Func<bool, string, string, bool> check)
+        {
+            check(PerfScaleRules.IntakeReadsLists(true, true) && !PerfScaleRules.IntakeReadsLists(false, true) && !PerfScaleRules.IntakeReadsLists(true, false),
+                "perf kept lists", "the intake reads the lists only with a live stamp system and valid lists (else it walks)");
+            check(PerfScaleRules.StampWatchRuns(true, false) && !PerfScaleRules.StampWatchRuns(true, true) && !PerfScaleRules.StampWatchRuns(false, false),
+                "perf kept lists", "the Created watch runs only while the lists are valid and not yet taken");
+            check(PerfScaleRules.CensusAfterBuildingRuns(true) && !PerfScaleRules.CensusAfterBuildingRuns(false),
+                "perf kept lists", "the census after building is a diagnostics read");
+
+            var lists = new KeptLists<int>();
+            check(!lists.Valid && lists.Add(0, 5, 3) && !lists.Add(0, 5, 3) && !lists.Add(1, 5, 0) && !lists.Add(0, 6, -1) && !lists.Add(3, 7, 1),
+                "perf kept lists", "an entity is held once; kind -1 and a bad group are refused");
+            lists.EndWalk();
+            check(lists.Valid && lists.AddedAfterWalk == 0 && lists.Add(2, 9, 7) && lists.AddedAfterWalk == 1, "perf kept lists",
+                "adds after the walk are counted as the watch's");
+            lists.Invalidate();
+            check(!lists.Valid && lists.Count(0) == 0 && lists.Count(2) == 0, "perf kept lists", "Invalidate drops the lists (the reader walks)");
+
+            const int allMask = (1 << 9) - 1;
+            int[] masks = { allMask, 1 << 4, (1 << 0) | (1 << 7) | (1 << 8), 1 << 2 };
+            int scenarios = 0, equal = 0;
+            for (int seed = 1; seed <= 40; seed++)
+            {
+                var rng = new System.Random(seed);
+                var city = new List<Ent>();
+                int next = 1;
+                Ent Make(bool ours)
+                {
+                    int g = rng.Next(3);
+                    int prefab = ours ? (g == 0 ? rng.Next(1, 7) : g == 1 ? 10 : (rng.Next(2) == 0 ? 20 : 21)) : rng.Next(30, 60);
+                    var e = new Ent { Id = next++, Group = g, Prefab = prefab, Owned = g == 1 && rng.Next(5) == 0 };
+                    city.Add(e);
+                    return e;
+                }
+                for (int i = 0; i < 400; i++)
+                    Make(rng.Next(8) == 0);
+                for (int i = 0; i < 6; i++)   // tool previews: never walked, never watched
+                    Make(true).Temp = true;
+
+                // the load census: one walk of the three queries into the lists
+                var kept = new KeptLists<int>();
+                for (int g = 0; g < 3; g++)
+                    foreach (Ent e in city)
+                        if (e.Group == g && e.Alive && !e.Temp && !(g == 1 && e.Owned))
+                            kept.Add(g, e.Id, KindOfPrefab(g, e.Prefab, e.Owned));
+                kept.EndWalk();
+
+                // frames until the intake: builds (ours and vanilla), bulldozes, a re-emit (copy + delete), a Created tag seen twice
+                var createdThisFrame = new List<Ent>();
+                for (int frame = 0; frame < 30; frame++)
+                {
+                    createdThisFrame.Clear();
+                    int builds = rng.Next(4);
+                    for (int b = 0; b < builds; b++)
+                        createdThisFrame.Add(Make(rng.Next(3) == 0));
+                    if (rng.Next(4) == 0)
+                    {
+                        Ent victim = city[rng.Next(city.Count)];
+                        victim.Alive = false;
+                    }
+                    if (rng.Next(6) == 0)
+                    {
+                        Ent src = city.Find(x => x.Alive && !x.Temp && x.Group == 2 && KindOfPrefab(2, x.Prefab, false) >= 0);
+                        if (src != null)
+                        {
+                            var copy = new Ent { Id = next++, Group = 2, Prefab = src.Prefab };
+                            city.Add(copy);
+                            createdThisFrame.Add(copy);
+                            src.Alive = false;
+                        }
+                    }
+                    // the watch at ModificationEnd: every Created, non-Temp entity of the frame (Owner'd edges classify to -1)
+                    foreach (Ent e in createdThisFrame)
+                        if (e.Alive && !e.Temp)
+                            kept.Add(e.Group, e.Id, KindOfPrefab(e.Group, e.Prefab, e.Owned));
+                    if (frame == 0)   // the census frame's own Created entities are walked AND watched: still once
+                        foreach (Ent e in city)
+                            if (e.Alive && !e.Temp && !(e.Group == 1 && e.Owned))
+                                kept.Add(e.Group, e.Id, KindOfPrefab(e.Group, e.Prefab, e.Owned));
+                }
+
+                var byId = new Dictionary<int, Ent>();
+                foreach (Ent e in city)
+                    byId[e.Id] = e;
+                foreach (int mask in masks)
+                {
+                    scenarios++;
+                    // the new intake: the held entities of a targeted kind, each re-checked (alive, not Temp, its kind now)
+                    var fromLists = new List<int>();
+                    for (int g = 0; g < KeptLists<int>.GroupCount; g++)
+                        for (int i = 0; i < kept.Count(g); i++)
+                        {
+                            if ((mask & (1 << kept.KindAt(g, i))) == 0)
+                                continue;
+                            Ent e = byId[kept.EntityAt(g, i)];
+                            int k = e.Alive && !e.Temp ? KindOfPrefab(e.Group, e.Prefab, e.Owned) : -1;
+                            if (k >= 0 && (mask & (1 << k)) != 0)
+                                fromLists.Add(e.Id);
+                        }
+                    List<int> walk = FullWalk(city, mask);
+                    var seen = new HashSet<int>();
+                    bool noDup = fromLists.TrueForAll(seen.Add);
+                    if (noDup && fromLists.Count == walk.Count && PerfScaleRules.SetDifference(fromLists, walk, new HashSet<int>()) == 0)
+                        equal++;
+                    else
+                        check(false, "perf kept lists", $"seed {seed} mask {mask}: lists {fromLists.Count} vs walk {walk.Count}, dup {!noDup}");
+                }
+            }
+            check(equal == scenarios && scenarios == 160, "perf kept lists",
+                $"the intake from the kept lists equals a full walk in {equal} of {scenarios} scenarios (builds, bulldozes, re-emits, previews)");
+
+            // an entity of ours made WITHOUT a Created tag (another mod's direct instantiation) is what the lists cannot see: the
+            // diagnostics check and the fallback walk exist for it
+            var keptMiss = new KeptLists<int>();
+            keptMiss.Add(0, 1, 2);
+            keptMiss.EndWalk();
+            var fromMiss = new List<int>();
+            keptMiss.CopyKinds(allMask, fromMiss, null);
+            check(PerfScaleRules.SetDifference(fromMiss, new List<int> { 1, 2 }, new HashSet<int>()) == 1, "perf kept lists",
+                "a silent add is one difference against the walk (the [intake check] line shows it)");
+
+            var copy2 = new List<int>();
+            var mixed = new KeptLists<int>();
+            mixed.Add(2, 30, 7);
+            mixed.Add(0, 10, 4);
+            mixed.Add(1, 20, 0);
+            mixed.Add(0, 11, 2);
+            mixed.CopyKinds((1 << 4) | (1 << 0) | (1 << 7), copy2, x => x != 20);
+            check(copy2.Count == 2 && copy2[0] == 10 && copy2[1] == 30, "perf kept lists",
+                "CopyKinds keeps group order (buildings, edges, areas), the kind mask and the live filter");
+            int[] counts = new int[9];
+            mixed.CountKinds(counts);
+            check(counts[7] == 1 && counts[4] == 1 && counts[0] == 1 && counts[2] == 1, "perf kept lists", "CountKinds per kind");
+        }
+
+        // ------------------------------------------------------------ r248: the lift power cue scope against the city walk
+
+        private static void CueScopeTests(Func<bool, string, string, bool> check)
+        {
+            check(PerfScaleRules.PowerCueWalksCity(true, true, false, 1), "perf cue scope", "the load's first pass walks");
+            check(PerfScaleRules.PowerCueWalksCity(false, false, false, 5), "perf cue scope", "a census that is not current walks");
+            check(PerfScaleRules.PowerCueWalksCity(false, true, true, 5), "perf cue scope", "after a miss the load keeps walking");
+            check(!PerfScaleRules.PowerCueWalksCity(false, true, false, 5) && !PerfScaleRules.PowerCueWalksCity(false, true, false, 31) &&
+                  PerfScaleRules.PowerCueWalksCity(false, true, false, 32) && PerfScaleRules.PowerCueWalksCity(false, true, false, 64) &&
+                  !PerfScaleRules.PowerCueWalksCity(false, true, false, 0), "perf cue scope", "the audit walks every 32nd status pass, the rest read the scope");
+
+            // Edges: id -> (prefab, powered, temp). Prefab 1 lift line, 2 marker, 3 road. Stations hold sub-nets (marker edges and nodes).
+            const int line = 1, marker = 2;
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                var rng = new System.Random(seed * 7);
+                var prefab = new Dictionary<int, int>();
+                var powered = new HashSet<int>();
+                var temp = new HashSet<int>();
+                var stations = new List<int>();
+                var subNets = new Dictionary<int, List<int>>();
+                var liftEdges = new List<int>();
+                int id = 1000;
+                for (int i = 0; i < 300; i++)   // roads, some powered
+                {
+                    prefab[++id] = 3;
+                    if (rng.Next(2) == 0) powered.Add(id);
+                }
+                for (int s = 0; s < 4; s++)
+                {
+                    int st = ++id;
+                    stations.Add(st);
+                    var subs = new List<int>();
+                    for (int k = 0; k < 3; k++)
+                    {
+                        int m = ++id;
+                        prefab[m] = k == 2 ? 999 : marker;   // a node (not an edge: no prefab of ours)
+                        if (rng.Next(4) != 0) powered.Add(m);
+                        subs.Add(m);
+                    }
+                    if (rng.Next(3) == 0)   // a station stub of a lift-line prefab: in the census edges AND the sub-nets
+                    {
+                        int stub = ++id;
+                        prefab[stub] = line;
+                        powered.Add(stub);
+                        subs.Add(stub);
+                        liftEdges.Add(stub);
+                    }
+                    subNets[st] = subs;
+                }
+                for (int i = 0; i < 25; i++)   // lift line sections, mostly powered
+                {
+                    int e = ++id;
+                    prefab[e] = line;
+                    if (rng.Next(5) != 0) powered.Add(e);
+                    liftEdges.Add(e);
+                }
+                int preview = ++id;   // a Temp lift edge: never in the census, never in the walk
+                prefab[preview] = line;
+                powered.Add(preview);
+                temp.Add(preview);
+
+                bool IsCue(int e) => prefab.TryGetValue(e, out int p) && (p == line || p == marker) && powered.Contains(e) && !temp.Contains(e);
+                var walk = new List<int>();
+                foreach (KeyValuePair<int, int> kv in prefab)
+                    if (IsCue(kv.Key))
+                        walk.Add(kv.Key);
+                var scope = new List<int>();
+                PerfScaleRules.CueEdgeScope(liftEdges, stations, (st, into) => { into.AddRange(subNets[st]); return subNets[st].Count; }, IsCue,
+                    new List<int>(), new HashSet<int>(), scope);
+                var dupCheck = new HashSet<int>();
+                check(scope.TrueForAll(dupCheck.Add) && PerfScaleRules.SetDifference(scope, walk, new HashSet<int>()) == 0, "perf cue scope",
+                    $"seed {seed}: the census scope ({scope.Count}) equals the city walk ({walk.Count}), each edge once");
+
+                // a marker edge outside every station (another mod) is a miss the audit sees
+                int stray = ++id;
+                prefab[stray] = marker;
+                powered.Add(stray);
+                walk.Add(stray);
+                check(PerfScaleRules.SetDifference(scope, walk, new HashSet<int>()) == 1, "perf cue scope", $"seed {seed}: a stray marker is one difference");
+            }
+        }
+
+        // ------------------------------------------------------------ r248: the systems read the lists, not the city
+
+        private static void R248SourcePins(Func<bool, string, string, bool> check)
+        {
+            string root = HubTriggerTests.FindRoot();
+            if (!check(root != null, "perf r248 pins", "no repo root above " + AppContext.BaseDirectory))
+                return;
+            string Src(string file) => File.ReadAllText(Path.Combine(root, "mod", "SkiResortMod", "Systems", file));
+            string sync = Src("SkiSyncSystem.cs");
+            check(sync.Contains("m_Stamp.TakeLoadLists()") && sync.Contains("m_Stamp.WalkOurs(") && !sync.Contains("m_Edges") &&
+                  !sync.Contains("m_Areas") && !sync.Contains("m_Buildings.ToEntityArray"), "perf r248 pins",
+                  "the Sync intake reads the kept lists (fallback: the stamp's walk), no own walk of edges / areas / buildings");
+            string stamp = Src("SkiRulesStampSystem.cs");
+            check(stamp.Contains("PerfScaleRules.CensusAfterBuildingRuns(") && stamp.Contains("WalkOurs(m_Lists)") && stamp.Contains("m_Lists.Invalidate()"),
+                "perf r248 pins", "the stamp census fills the lists once, gates the after-building walk, and invalidates on a throw");
+            string lv = Src("StationLvIconSystem.cs");
+            check(lv.Contains("LiftCensusSystem.StationArrays(") && !lv.Contains("m_IconQuery.ToEntityArray"), "perf r248 pins",
+                "the LV icon poll takes its stations from the census (the icon query is the fallback only)");
+            string cue = Src("LiftPowerCueSystem.cs");
+            check(cue.Contains("CopyLiftEdges(") && cue.Contains("PerfScaleRules.PowerCueWalksCity(") && cue.Contains("PerfScaleRules.CueEdgeScope("),
+                "perf r248 pins", "the power cue edge pass reads the census scope, walks only by PowerCueWalksCity");
+            string bind = Src("SkiRunBindTriggerSystem.cs");
+            check(bind.Contains("m_Ownership.CopyGates(") && !bind.Contains("m_AllBuildings"), "perf r248 pins",
+                "sign naming reads the sign cache, no building query");
+            string jobs = Src("MountainJobsSystem.cs");
+            check(jobs.Contains("m_Ownership.CopyGates(") && jobs.Contains("PrefabSetsReady"), "perf r248 pins",
+                "the MountainJobs load scan reads the sign cache (the WorkProvider walk is the fallback only)");
         }
     }
 }
