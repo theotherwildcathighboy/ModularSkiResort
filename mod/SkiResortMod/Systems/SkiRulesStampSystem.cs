@@ -58,7 +58,7 @@ namespace SkiResortMod.Systems
         private readonly int[] m_NewByKind = new int[SkiRulesLevel.KindCount];
         // The load census' kept lists (header) and whether the intake took them (the Created watch stops then)
         private readonly KeptLists<Entity> m_Lists = new KeptLists<Entity>();
-        private readonly KeptLists<Entity> m_WalkScratch = new KeptLists<Entity>();   // the diagnostics census after building, the intake fallback
+        private readonly KeptLists<Entity> m_WalkScratch = new KeptLists<Entity>();   // the diagnostics census after building
         private bool m_ListsReleased;
 
         protected override void OnCreate()

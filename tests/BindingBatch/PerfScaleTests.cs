@@ -486,6 +486,23 @@ namespace BindingBatch
                 powered.Add(stray);
                 walk.Add(stray);
                 check(PerfScaleRules.SetDifference(scope, walk, new HashSet<int>()) == 1, "perf cue scope", $"seed {seed}: a stray marker is one difference");
+
+                // a lift section deleted this frame: the census built at once without it, the walk (no Deleted filter) still holds it
+                walk.Remove(stray);
+                int deleted = liftEdges.Find(x => IsCue(x));
+                if (deleted == 0)
+                    continue;
+                var scopeAfter = new List<int>(scope);
+                scopeAfter.Remove(deleted);
+                var keptA = new List<int>();
+                var keptB = new List<int>();
+                check(PerfScaleRules.SetDifference(scopeAfter, walk, new HashSet<int>()) == 1 &&
+                      PerfScaleRules.CueAuditDifference(scopeAfter, walk, x => x == deleted, keptA, keptB, new HashSet<int>()) == 0 &&
+                      keptA.Count == keptB.Count && keptB.Count == walk.Count - 1, "perf cue scope",
+                      $"seed {seed}: an edge deleted this frame is no audit miss (only in the walk)");
+                walk.Add(stray);
+                check(PerfScaleRules.CueAuditDifference(scopeAfter, walk, x => x == deleted, keptA, keptB, new HashSet<int>()) == 1,
+                      "perf cue scope", $"seed {seed}: a stray marker is still a miss beside a deleted edge");
             }
         }
 
@@ -504,11 +521,21 @@ namespace BindingBatch
             string stamp = Src("SkiRulesStampSystem.cs");
             check(stamp.Contains("PerfScaleRules.CensusAfterBuildingRuns(") && stamp.Contains("WalkOurs(m_Lists)") && stamp.Contains("m_Lists.Invalidate()"),
                 "perf scan pins", "the stamp census fills the lists once, gates the after-building walk, and invalidates on a throw");
+            // The wiring the toy cities cannot see: the watch runs every frame from the census to the intake, the take adds this frame's
+            // Created first, and the intake releases the lists (a mutation that drops the per-frame watch call passed every other check)
+            check(Regex.IsMatch(stamp, @"if \(PerfScaleRules\.StampWatchRuns\(m_Lists\.Valid, m_ListsReleased\) && !m_CreatedAny\.IsEmptyIgnoreFilter\)\s*WatchCreated\(\);") &&
+                  Regex.IsMatch(stamp, @"internal KeptLists<Entity> TakeLoadLists\(\)\s*\{[^}]*?if \(!m_CreatedAny\.IsEmptyIgnoreFilter\)\s*WatchCreated\(\);") &&
+                  Regex.IsMatch(stamp, @"if \(!m_LoadCensusDone && m_Ownership\.PrefabSetsReady\)\s*\{[^}]*?WalkOurs\(m_Lists\);"),
+                "perf scan pins", "the Created watch runs per frame while the lists are open, the take adds this frame's Created, the census fills m_Lists");
+            check(Regex.IsMatch(sync, @"if \(m_IntakeFromLists\)\s*m_Stamp\.ReleaseLoadLists\(\);") && sync.IndexOf("TakeSource();", StringComparison.Ordinal) >= 0 &&
+                  sync.IndexOf("TakeSource();", StringComparison.Ordinal) < sync.IndexOf("CollectIntake();", StringComparison.Ordinal),
+                "perf scan pins", "the intake takes its source before it collects and releases the lists after (the watch stops)");
             string lv = Src("StationLvIconSystem.cs");
             check(lv.Contains("LiftCensusSystem.StationArrays(") && !lv.Contains("m_IconQuery.ToEntityArray"), "perf scan pins",
                 "the LV icon poll takes its stations from the census (the icon query is the fallback only)");
             string cue = Src("LiftPowerCueSystem.cs");
-            check(cue.Contains("CopyLiftEdges(") && cue.Contains("PerfScaleRules.PowerCueWalksCity(") && cue.Contains("PerfScaleRules.CueEdgeScope("),
+            check(cue.Contains("CopyLiftEdges(") && cue.Contains("PerfScaleRules.PowerCueWalksCity(") && cue.Contains("PerfScaleRules.CueEdgeScope(") &&
+                  cue.Contains("PerfScaleRules.CueAuditDifference("),
                 "perf scan pins", "the power cue edge pass reads the census scope, walks only by PowerCueWalksCity");
             string bind = Src("SkiRunBindTriggerSystem.cs");
             check(bind.Contains("m_Ownership.CopyGates(") && !bind.Contains("m_AllBuildings"), "perf scan pins",

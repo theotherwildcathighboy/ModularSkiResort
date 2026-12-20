@@ -261,6 +261,23 @@ namespace SkiResortMod.Systems
             return into.Count;
         }
 
+        /// <summary>The power cue audit: SetDifference of the census scope and the city walk over the entries that <paramref name="gone"/>
+        /// rejects. An edge deleted this frame is still in the walk (no Deleted filter) but not in a census built this frame: not a miss.
+        /// The kept entries stay in <paramref name="keptScope"/> and <paramref name="keptWalk"/> (cleared first) for the log counts.</summary>
+        public static int CueAuditDifference<T>(List<T> scope, List<T> walk, Func<T, bool> gone, List<T> keptScope, List<T> keptWalk,
+                                                HashSet<T> scratch)
+        {
+            keptScope.Clear();
+            keptWalk.Clear();
+            for (int i = 0; i < scope.Count; i++)
+                if (!gone(scope[i]))
+                    keptScope.Add(scope[i]);
+            for (int i = 0; i < walk.Count; i++)
+                if (!gone(walk[i]))
+                    keptWalk.Add(walk[i]);
+            return SetDifference(keptScope, keptWalk, scratch);
+        }
+
         /// <summary>Entries of <paramref name="a"/> missing from <paramref name="b"/> plus entries of <paramref name="b"/> missing from
         /// <paramref name="a"/> (each list's duplicates count once). 0 = the same set. The audits compare a scope with a walk.</summary>
         public static int SetDifference<T>(List<T> a, List<T> b, HashSet<T> scratch)

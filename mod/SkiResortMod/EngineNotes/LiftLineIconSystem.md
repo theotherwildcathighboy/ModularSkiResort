@@ -111,7 +111,10 @@ Read-only lookups test it. The city walk (ElectricityStatusSystem's own edge que
 
 The audit compares walk and scope. The first audit of a load logs `LiftPowerCue [scope]: census scope N = city walk N`.
 A difference logs a WARN, and the pass walks the city for the rest of the load. The audit exists for a marker edge outside every
-station (another mod). Test host: BindingBatch "perf cue scope".
+station (another mod). The audit skips an edge that is gone or carries `Deleted` (`PerfScaleRules.CueAuditDifference`). The walk
+query has no `Deleted` filter. The census builds at once in Modification4B when the player bulldozes a section or a station. So in
+that frame the walk holds those edges, and the scope does not. Without the skip, a WARN would turn the walk on for the rest of the load.
+Test host: BindingBatch "perf cue scope".
 
 ## Logs and DUMP
 

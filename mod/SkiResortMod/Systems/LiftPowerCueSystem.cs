@@ -62,8 +62,9 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_Walk = new List<Entity>(128);
         private readonly List<Entity> m_SubScratch = new List<Entity>(16);
         private readonly HashSet<Entity> m_Seen = new HashSet<Entity>();
-        private Func<Entity, bool> m_IsCueEdge;
+        private Func<Entity, bool> m_IsCueEdge, m_IsGone;
         private Func<Entity, List<Entity>, int> m_SubNetsOf;
+        private readonly List<Entity> m_AuditScope = new List<Entity>(128), m_AuditWalk = new List<Entity>(128);
         private Entity m_CueMarker;
         private HashSet<Entity> m_CueLines;
         private bool m_FirstEdgePass, m_MissSeen, m_AuditLogged;
@@ -93,6 +94,7 @@ namespace SkiResortMod.Systems
             m_TempRO = GetComponentLookup<Temp>(isReadOnly: true);
             m_SubNetRO = GetBufferLookup<Game.Net.SubNet>(isReadOnly: true);
             m_IsCueEdge = IsCueEdge;
+            m_IsGone = IsGone;
             m_SubNetsOf = SubNetsOf;
             Mod.Log.Info($"{nameof(LiftPowerCueSystem)} created (strips the vanilla transformer and high-voltage warnings from lifts)");
         }
@@ -279,23 +281,31 @@ namespace SkiResortMod.Systems
         /// audit of a load, one WARN on the first miss.</summary>
         private void Audit()
         {
-            int diff = PerfScaleRules.SetDifference(m_Scope, m_Walk, m_Seen);
+            // An edge deleted this frame is still in the walk (its query has no Deleted filter) but not in a census built this frame
+            // (Modification4B builds at once on a deleted section or station): not a miss (PerfScaleRules.CueAuditDifference).
+            int diff = PerfScaleRules.CueAuditDifference(m_Scope, m_Walk, m_IsGone, m_AuditScope, m_AuditWalk, m_Seen);
+            int scopeCount = m_AuditScope.Count, walkCount = m_AuditWalk.Count;
             m_Seen.Clear();
+            m_AuditScope.Clear();
+            m_AuditWalk.Clear();
             if (diff == 0 && m_AuditLogged)
                 return;
             if (diff > 0 && !m_MissSeen)
             {
                 m_MissSeen = true;
-                Mod.Log.Warn($"LiftPowerCue [scope]: the census scope holds {m_Scope.Count} lift edge(s), the city walk {m_Walk.Count}, differ " +
+                Mod.Log.Warn($"LiftPowerCue [scope]: the census scope holds {scopeCount} lift edge(s), the city walk {walkCount}, differ " +
                              $"{diff} (status pass {m_StatusPasses}); the edge pass walks the city for the rest of this load");
             }
             else if (!m_AuditLogged)
             {
-                Mod.Log.Info($"LiftPowerCue [scope]: census scope {m_Scope.Count} lift edge(s) = city walk {m_Walk.Count} (status pass " +
+                Mod.Log.Info($"LiftPowerCue [scope]: census scope {scopeCount} lift edge(s) = city walk {walkCount} (status pass " +
                              $"{m_StatusPasses}); the walk repeats every {PerfScaleRules.PowerCueAuditEvery} status passes as an audit");
             }
             m_AuditLogged = true;
         }
+
+        /// <summary>Gone or deleted this frame (an archetype test: no job wait).</summary>
+        private bool IsGone(Entity e) => !EntityManager.Exists(e) || EntityManager.HasComponent<Deleted>(e);
 
         private bool Strip(IconCommandBuffer icb, Entity owner, LiftIconOwner kind, VanillaPowerIcon icon, Entity prefab)
         {
