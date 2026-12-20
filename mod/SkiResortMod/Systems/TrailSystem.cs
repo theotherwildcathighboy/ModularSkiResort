@@ -116,7 +116,7 @@ namespace SkiResortMod.Systems
             public ParkAction Park;         // Op.Park (TrailSystem.Park.cs): the action, At / Lateral the place (m)
             public float At, Lateral;
             public List<EndJoin> Joins;     // Op.Create: the loose ends its preview joined (TrailSystem.Joins.cs)
-            public List<TrackPiece> Tracks; // Op.CatTracks: the graded pieces in join order (TrailSystem.TrackEarth.cs)
+            public List<TrackPiece> Tracks; // Op.CatTracks: the graded pieces in join order, Index = its sequence (TrailSystem.TrackEarth.cs)
         }
 
         private CitySystem m_City;
@@ -384,7 +384,7 @@ namespace SkiResortMod.Systems
                     JoinLooseEnds(r.Target, r.Source);   // TrailSystem.Joins.cs
                     break;
                 case Op.CatTracks:
-                    ApplyCatTracks(r.Tracks, r.Source);   // TrailSystem.TrackEarth.cs
+                    ApplyCatTracks(r.Tracks, r.Index, r.Source);   // TrailSystem.TrackEarth.cs
                     break;
             }
         }

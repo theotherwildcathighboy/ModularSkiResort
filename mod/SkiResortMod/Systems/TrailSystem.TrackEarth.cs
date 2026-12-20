@@ -2,10 +2,10 @@
 // ApplyCatTracks (PostTool, one request with every pending piece in join order):
 //   1. the trail rules and the money of all pieces, then a dry pass: each piece re-rastered on the map after the earlier writes, every
 //      guard. Any refusal: nothing is written.
-//   2. the writes in join order, each verified. A failed write puts that piece's pre-image back and stops. Earlier pieces get trails.
+//   2. the writes in join order, each verified. A failed write puts its pre-image back and stops. Earlier pieces get trails, the tool
+//      keeps the others pending (LastCatTracks, CatTrackModeRules.AfterCreate).
 //   3. the terrain epoch once, then a trail per written piece (fee, undo step, trees felled, joins). The ground stays graded on undo.
-// Logs: one "[track]" line per apply and per refusal.
-// Engine notes: EngineNotes/TrailSystem.TrackEarth.md
+// Logs: one "[track]" line per apply and per refusal. Engine notes: EngineNotes/TrailSystem.TrackEarth.md
 
 using System.Collections.Generic;
 using Unity.Entities;
@@ -64,13 +64,24 @@ namespace SkiResortMod.Systems
 
         // ---- Create
 
-        /// <summary>Queues a graded create of <paramref name="pieces"/>, in this order (the join order), at the next PostTool.</summary>
-        internal void RequestCatTracks(List<TrackPiece> pieces, string source) =>
-            m_Requests.Add(new Request { Op = Op.CatTracks, Tracks = pieces, Source = source });
+        private int m_CatTracksSeq;
 
-        private void ApplyCatTracks(List<TrackPiece> pieces, string source)
+        /// <summary>The last graded create's report (the tool keeps the pieces not built, CatTrackModeRules.AfterCreate).</summary>
+        internal CatTracksResult LastCatTracks { get; private set; } = new CatTracksResult { Seq = -1, Failed = -1 };
+
+        /// <summary>Queues a graded create of <paramref name="pieces"/>, in this order (the join order), at the next PostTool. Returns its
+        /// sequence number: LastCatTracks carries it once the apply ran.</summary>
+        internal int RequestCatTracks(List<TrackPiece> pieces, string source)
+        {
+            int seq = ++m_CatTracksSeq;
+            m_Requests.Add(new Request { Op = Op.CatTracks, Tracks = pieces, Index = seq, Source = source });
+            return seq;
+        }
+
+        private void ApplyCatTracks(List<TrackPiece> pieces, int seq, string source)
         {
             int n = pieces?.Count ?? 0;
+            LastCatTracks = new CatTracksResult { Seq = seq, Built = 0, Failed = -1 };   // an exception below: nothing built, every piece kept
             if (n == 0)
                 return;
             long total = 0;
@@ -81,6 +92,7 @@ namespace SkiResortMod.Systems
                 if (why != null)
                 {
                     Notice(why, 0);
+                    LastCatTracks = new CatTracksResult { Seq = seq, Built = 0, Failed = k };
                     TrackLine($"REFUSED, piece {k + 1}/{n}: {why} ({s?.Count ?? 0} points); nothing graded", source);
                     return;
                 }
@@ -108,6 +120,7 @@ namespace SkiResortMod.Systems
                 if (!plan.Refusal.IsEmpty)
                 {
                     SayGrade(plan.Refusal);
+                    LastCatTracks = new CatTracksResult { Seq = seq, Built = 0, Failed = k };
                     TrackLine($"REFUSED in the dry pass: {plan.Line}; nothing graded", source);
                     return;
                 }
@@ -124,7 +137,9 @@ namespace SkiResortMod.Systems
                 }
                 written++;
                 texels += plans[k].Changed;
+                LastCatTracks = new CatTracksResult { Seq = seq, Built = written, Failed = -1 };
             }
+            LastCatTracks = new CatTracksResult { Seq = seq, Built = written, Failed = failed ? written : -1 };
             if (texels > 0)
                 bed.NoteChanged($"cat track grade ({written} piece(s))");
             for (int k = 0; k < written; k++)

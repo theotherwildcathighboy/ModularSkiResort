@@ -1,11 +1,10 @@
 // TB-CT: the trail tool's Cat track mode (the cat track grade drawn with strokes, built on Create).
-//   CT1 one width over every piece (TrailPending.OneWidth, no history step) within the settings' range. CT2 the grade path follows the spine
-//   CT3 Create grades the pieces in join order (a branch after the piece it meets)
-//   CT4 a hard corner of the stroke is kept (PointCorner), a gentle bend is smoothed
-//   CT5 a stale solve is canceled: a new revision, Cancel, a close, a mode switch, a load all drop the book
-//   CT6 several pieces: one book entry each, one worker job at a time, Create needs every piece fully solved
-//   CT7 rate on release: a held stroke up to TrailRules.RateLiveMaxM rates live, a longer one only on release, exactly once
-//   CT8 source rules: the overlay through the draw job's queue, one tree rule, every grade planned before the first write
+//   CT1 one width (OneWidth, no history step). CT2 the grade path follows the spine. CT3 join order. CT4 hard corners kept
+//   CT5 a stale solve is canceled. CT6 several pieces, one job at a time, Create needs every piece fully solved
+//   CT7 rate on release: up to TrailRules.RateLiveMaxM live, longer only on release, exactly once
+//   CT8 source rules: the draw job's queue, one tree rule, every grade planned before the first write, the trail on the graded line
+//   CT9 a create keeps every piece it did not build, the refused one focused. CT10 a new world (trails, terrain epoch) re-solves
+//   CT11 the Ctrl + wheel width reaches the pieces once the wheel rests. CT12 the Cat track readout keeps five lines
 
 using System;
 using System.Collections.Generic;
@@ -26,6 +25,119 @@ namespace TrailBatch
             CtBook();
             CtRateOnRelease();
             CtSource();
+            CtAfterCreate();
+            CtWorld();
+            CtWheel();
+            CtTooltipCap();
+        }
+
+        private static void CtAfterCreate()
+        {
+            const string W = "TB-CT9";
+            TrailPending Three()
+            {
+                var t = new TrailPending();
+                t.AddStroke(CtLine(0, 0, 200, 0, 20f));
+                t.AddStroke(CtLine(0, 100, 200, 100, 20f));
+                t.AddStroke(CtLine(0, 200, 200, 200, 20f));
+                return t;
+            }
+            // a refusal before the first write (piece B, join index 0): every piece stays, the same objects, B in focus, the undo steps kept
+            TrailPending pend = Three();
+            TrailShape a = pend[0], b = pend[1], c = pend[2];
+            var sent = new List<TrailShape> { b, a, c };   // the join order Create sent
+            int depth = pend.UndoDepth, rev = pend.Revision;
+            bool done = CatTrackModeRules.AfterCreate(pend, sent, new CatTracksResult { Built = 0, Failed = 0 }, out int focus);
+            Check(!done && pend.Count == 3 && ReferenceEquals(pend[0], a) && ReferenceEquals(pend[1], b) && ReferenceEquals(pend[2], c), W,
+                  $"a refusal keeps every piece ({pend.Count} of 3)");
+            Check(focus == 1 && pend.UndoDepth == depth && pend.Revision == rev, W, $"the refused piece is focused ({focus}), the undo steps stay");
+            // a refusal of the whole request (the money, the heightmap gate): every piece stays, the focus on the first
+            pend = Three();
+            Check(!CatTrackModeRules.AfterCreate(pend, new List<TrailShape> { pend[0], pend[1], pend[2] }, new CatTracksResult { Built = 0, Failed = -1 }, out focus) &&
+                  pend.Count == 3 && focus == 0, W, "a refusal of the whole create keeps every piece");
+            // a failed write of join index 2 after two written pieces: the two built leave, the third stays in focus, the undo steps go
+            pend = Three();
+            a = pend[0]; b = pend[1]; c = pend[2];
+            rev = pend.Revision;
+            done = CatTrackModeRules.AfterCreate(pend, new List<TrailShape> { b, c, a }, new CatTracksResult { Built = 2, Failed = 2 }, out focus);
+            Check(!done && pend.Count == 1 && ReferenceEquals(pend[0], a) && focus == 0, W, $"a partial write keeps pieces k..n ({pend.Count} kept)");
+            Check(pend.UndoDepth == 0 && pend.Revision == rev + 1, W, "the undo steps go (an older step holds a built piece), one revision");
+            // every piece built: nothing pending
+            pend = Three();
+            Check(CatTrackModeRules.AfterCreate(pend, new List<TrailShape> { pend[2], pend[1], pend[0] }, new CatTracksResult { Built = 3, Failed = -1 }, out focus) &&
+                  pend.Count == 0, W, "a full create leaves nothing pending");
+            // a piece edited before the report is a new object: it stays even when its old object was built
+            pend = Three();
+            TrailShape old = pend[1];
+            pend.Apply(1, CtLine(0, 100, 220, 120, 20f));
+            CatTrackModeRules.AfterCreate(pend, new List<TrailShape> { pend[0], old }, new CatTracksResult { Built = 2, Failed = -1 }, out focus);
+            Check(pend.Count == 2 && !ReferenceEquals(pend[0], old), W, "an edited piece is never removed as built");
+            // the tool keeps the pieces until the report, and TrailSystem reports on every path
+            string grade = CtSrc("TrailStrokeToolSystem.Grade.cs"), earth = CtSrc("TrailSystem.TrackEarth.cs");
+            int from = grade.IndexOf("private string CreateCatTracks(", StringComparison.Ordinal), to = grade.IndexOf("private void CatCreateReported(", StringComparison.Ordinal);
+            Check(from > 0 && to > from && !grade.Substring(from, to - from).Contains("DropPending()"), W, "Create drops nothing before TrailSystem reports");
+            Check(grade.Contains("CatTrackModeRules.AfterCreate(m_Pending, sent, r, out int focus)"), W, "the report goes through AfterCreate");
+            int apply = earth.IndexOf("private void ApplyCatTracks(", StringComparison.Ordinal), firstReturn = earth.IndexOf("return;", apply, StringComparison.Ordinal);
+            int report = earth.IndexOf("LastCatTracks = new CatTracksResult { Seq = seq, Built = 0, Failed = -1 };", apply, StringComparison.Ordinal);
+            Check(apply > 0 && report > apply && report < firstReturn, W, "ApplyCatTracks reports before its first return");
+        }
+
+        private static void CtWorld()
+        {
+            const string W = "TB-CT10";
+            var p = new GradeParams();
+            var pend = new TrailPending();
+            pend.AddStroke(CtLine(0, 0, 200, 0, 20f));
+            var book = new TrackSolveBook();
+            long w1 = CatTrackModeRules.WorldStamp(5, 7);
+            book.Sync(pend.Pieces, p, w1);
+            book[0].Quick = true;
+            Check(!book.Sync(pend.Pieces, p, w1) && book[0].Quick, W, "the same world keeps the solve");
+            Check(book.Sync(pend.Pieces, p, CatTrackModeRules.WorldStamp(6, 7)) && !book[0].Quick, W, "a trail built or changed re-solves the piece");
+            book[0].Quick = true;
+            Check(book.Sync(pend.Pieces, p, CatTrackModeRules.WorldStamp(6, 8)) && !book[0].Quick, W, "a terrain epoch re-solves the piece");
+            Check(CatTrackModeRules.WorldStamp(1, 0) != CatTrackModeRules.WorldStamp(0, 1) && CatTrackModeRules.WorldStamp(0, -1) != CatTrackModeRules.WorldStamp(-1, 0),
+                  W, "the version and the epoch never alias");
+            Check(CtSrc("TrailStrokeToolSystem.Grade.cs").Contains("m_Book.Sync(m_Pending.Pieces, p, world)"), W, "the tool keys the book on the world stamp");
+        }
+
+        private static void CtWheel()
+        {
+            const string W = "TB-CT11";
+            var wheel = new WheelWidth();
+            wheel.Reset(20f);
+            int applied = 0;
+            for (int spin = 0; spin < 6; spin++)
+            {
+                wheel.Spin(1.1f);
+                for (int t = 0; t < WheelWidth.RestFrames - 1; t++)
+                    applied += wheel.Tick() ? 1 : 0;
+            }
+            Check(applied == 0 && wheel.Applied == 20f && wheel.Shown > 30f, W, $"a spinning wheel moves the brush only (brush {wheel.Shown:F1}, pieces {wheel.Applied:F1})");
+            for (int t = 0; t < 3 * WheelWidth.RestFrames; t++)
+                applied += wheel.Tick() ? 1 : 0;
+            Check(applied == 1 && wheel.Applied == wheel.Shown && wheel.Shown == GradeParams.MaxTopWidthM, W,
+                  $"the pieces take the width once, after the rest ({applied} change(s), {wheel.Applied:F1} m)");
+            wheel.Spin(1.5f);   // at the top already: the rest passes, nothing changes
+            for (int t = 0; t < 2 * WheelWidth.RestFrames; t++)
+                applied += wheel.Tick() ? 1 : 0;
+            Check(applied == 1, W, "a tick at the clamp changes nothing");
+            Check(CtSrc("TrailStrokeToolSystem.Grade.cs").Contains("m_Pending.OneWidth(CatPieceWidthM)"), W, "the pieces take the rested width, not the brush");
+        }
+
+        private static void CtTooltipCap()
+        {
+            const string W = "TB-CT12";
+            var l = new List<string> { "rating", "plan", "status", "size", "fee", "skiers", "!refused" };
+            TooltipFlipRules.WarningsFirst(l, x => x.StartsWith("!"));
+            TooltipFlipRules.Cap(l, TooltipFlipRules.MaxLines);
+            var shortList = new List<string> { "a", "b" };
+            TooltipFlipRules.Cap(shortList, TooltipFlipRules.MaxLines);
+            TooltipFlipRules.Cap<string>(null, 5);
+            Check(string.Join(",", l) == "!refused,rating,plan,status,size" && shortList.Count == 2, W, $"five lines, the warning first: {string.Join(",", l)}");
+            string tip = CtSrc("TrailTooltipSystem.cs");
+            Check(tip.Contains("TooltipFlipRules.Cap(m_Lines, TooltipFlipRules.MaxLines)") && tip.Contains("gradeAt = m_Lines.Count;"), W,
+                  "the Cat track readout is capped, the grade lines right after the rating");
         }
 
         private static TrailShape CtLine(float x0, float z0, float x1, float z1, float w) => TrailRules.Line(new float2(x0, z0), new float2(x1, z1), w);
@@ -219,6 +331,7 @@ namespace TrailBatch
             Check(refuse > 0 && plan > refuse && write > plan && create > write, W,
                   $"ApplyCatTracks refuses and plans every piece before the first write, and builds after the writes ({refuse} < {plan} < {write} < {create})");
             Check(grade.Contains("CatTrackModeRules.JoinOrder(m_Pending.Pieces)"), W, "Create hands the pieces over in join order");
+            Check(grade.Contains("TrailEditRules.FromLine(e.Path.Xz, pp.TopWidthM)"), W, "the built trail follows the graded center line (DESIGN 3.A.3)");
             Check(!grade.Contains("TrackBed") && !CtSrc("TrailStrokeToolSystem.cs").Contains("TrackBed"), W, "the tool never names TrackBed (the door is TrailSystem.TrackEarth.cs)");
         }
     }

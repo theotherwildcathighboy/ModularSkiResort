@@ -205,6 +205,69 @@ namespace SkiResortMod.Systems
         public static bool SameParams(GradeParams a, GradeParams b) =>
             a != null && b != null && a.MaxGrade == b.MaxGrade && a.TopWidthM == b.TopWidthM && a.CutRun == b.CutRun && a.FillRun == b.FillRun &&
             a.Mode == b.Mode && a.NoFill == b.NoFill;
+
+        /// <summary>The world a solve was made on: the trails' version and the terrain epoch. A change re-solves every piece.</summary>
+        public static long WorldStamp(int trailsVersion, int terrainEpoch) => ((long)trailsVersion << 32) | (uint)terrainEpoch;
+
+        /// <summary>The pending pieces after a graded create reported <paramref name="r"/>. <paramref name="sent"/> = the pending pieces of
+        /// that create, in join order. The built ones (the first r.Built) leave the pending trail. Every other piece stays.
+        /// <paramref name="focus"/> = the pending index of the refused or failed piece (0 when none is named). True when nothing is left.</summary>
+        public static bool AfterCreate(TrailPending pending, IReadOnlyList<TrailShape> sent, CatTracksResult r, out int focus)
+        {
+            focus = 0;
+            int n = sent == null ? 0 : sent.Count;
+            var built = new List<TrailShape>(n);
+            for (int i = 0; i < math.min(r.Built, n); i++)
+                built.Add(sent[i]);
+            pending.RemoveBuilt(built);
+            if (r.Failed >= 0 && r.Failed < n)
+                for (int i = 0; i < pending.Count; i++)
+                    if (ReferenceEquals(pending[i], sent[r.Failed]))
+                    {
+                        focus = i;
+                        break;
+                    }
+            return pending.Count == 0;
+        }
+    }
+
+    /// <summary>What a graded create reported (TrailSystem.ApplyCatTracks): Built = the pieces graded and built, a prefix of the join
+    /// order. Failed = the join index of the refused or failed piece, -1 when no piece is named (the money, the heightmap gate, success).</summary>
+    public struct CatTracksResult
+    {
+        public int Seq, Built, Failed;
+    }
+
+    /// <summary>The Ctrl + wheel width of Cat track mode. The brush follows each tick. The pieces take the width once the wheel has
+    /// rested RestFrames updates, so a wheel spin re-solves the pieces once, not per tick.</summary>
+    public sealed class WheelWidth
+    {
+        public const int RestFrames = 8;
+        private int m_Rest;
+        /// <summary>The brush ring's width (each tick) and the pieces' width (after the rest).</summary>
+        public float Shown { get; private set; } = GradeParams.DefaultTopWidthM;
+        public float Applied { get; private set; } = GradeParams.DefaultTopWidthM;
+
+        public void Reset(float widthM)
+        {
+            Shown = Applied = CatTrackModeRules.ClampWidth(widthM);
+            m_Rest = 0;
+        }
+
+        public void Spin(float factor)
+        {
+            Shown = CatTrackModeRules.ClampWidth(Shown * factor);
+            m_Rest = RestFrames;
+        }
+
+        /// <summary>One update. True when the pieces' width changed now.</summary>
+        public bool Tick()
+        {
+            if (m_Rest == 0 || --m_Rest > 0 || Applied == Shown)
+                return false;
+            Applied = Shown;
+            return true;
+        }
     }
 
     /// <summary>The grade of one pending piece: the quick solve (path, profile), then the full one (raster, guard, outline).</summary>
@@ -212,6 +275,8 @@ namespace SkiResortMod.Systems
     {
         public TrailShape Shape;
         public GradeParams Params;
+        /// <summary>The world stamp of the solve (CatTrackModeRules.WorldStamp).</summary>
+        public long World;
         public GradePath Path;
         public GradeProfile Prof;
         public GradeRaster Raster;
@@ -250,7 +315,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The entries follow <paramref name="pieces"/> with <paramref name="p"/>. True when an entry is new (a quick solve is
         /// due). The job of an entry that left is canceled.</summary>
-        public bool Sync(IReadOnlyList<TrailShape> pieces, GradeParams p)
+        public bool Sync(IReadOnlyList<TrailShape> pieces, GradeParams p, long world = 0)
         {
             bool fresh = false;
             var next = new List<TrackPieceGrade>(pieces == null ? 0 : pieces.Count);
@@ -258,14 +323,14 @@ namespace SkiResortMod.Systems
             {
                 TrackPieceGrade e = null;
                 foreach (TrackPieceGrade o in m_Entries)
-                    if (ReferenceEquals(o.Shape, pieces[i]) && CatTrackModeRules.SameParams(o.Params, p))
+                    if (ReferenceEquals(o.Shape, pieces[i]) && CatTrackModeRules.SameParams(o.Params, p) && o.World == world)
                     {
                         e = o;
                         break;
                     }
                 if (e == null)
                 {
-                    e = new TrackPieceGrade { Shape = pieces[i], Params = p };
+                    e = new TrackPieceGrade { Shape = pieces[i], Params = p, World = world };
                     fresh = true;
                 }
                 next.Add(e);

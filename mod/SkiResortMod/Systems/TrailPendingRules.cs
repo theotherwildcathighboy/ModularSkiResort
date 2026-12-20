@@ -135,6 +135,27 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        /// <summary>A graded create built <paramref name="built"/> (by object): they leave, the other pieces stay. The undo steps go too,
+        /// because an older step still holds a built piece. Returns the pieces removed.</summary>
+        public int RemoveBuilt(IReadOnlyList<TrailShape> built)
+        {
+            int removed = 0;
+            for (int i = m_Pieces.Count - 1; i >= 0; i--)
+                foreach (TrailShape b in built)
+                    if (ReferenceEquals(m_Pieces[i], b))
+                    {
+                        m_Pieces.RemoveAt(i);
+                        removed++;
+                        break;
+                    }
+            if (removed > 0)
+            {
+                m_History.Clear();
+                Revision++;
+            }
+            return removed;
+        }
+
         /// <summary>Drops everything (Create, Cancel, a closed tool, a load).</summary>
         public void Clear()
         {

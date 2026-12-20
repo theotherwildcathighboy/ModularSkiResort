@@ -1,9 +1,9 @@
 // The trail tool's Cat track mode (partial): strokes become pending cat tracks (TrailCatTrack, two-way, one width, hard corners kept).
 //   * Preview: each piece solves its grade (CatTrackGrade.cs). The quick solve runs on the piece's revision. The full solve runs
-//     DebounceMs later on a worker from a copy of the heights. A newer piece, a mode switch, Cancel, a close or a load drops it (TrackSolveBook).
+//     later on a worker. A newer piece, a built trail, a terrain epoch, a mode switch, Cancel, a close or a load drops it (TrackSolveBook).
 //   * Overlay through the draw job's queue. This file only reads heights.
 //   * Create: every piece fully solved now. A piece infeasible or guarded refuses, and nothing is queued. Else ONE request in join order:
-//     TrailSystem.TrackEarth.cs grades and builds the pieces in one PostTool apply.
+//     TrailSystem.TrackEarth.cs grades and builds them in one PostTool apply. Pieces not built stay pending (CatCreateReported).
 // Logs: "Trail tool [grade]" per mode change, solve and refusal. One "[cost]" line per full solve.
 // Engine notes: EngineNotes/TrailStrokeToolSystem.Grade.md
 
@@ -53,9 +53,11 @@ namespace SkiResortMod.Systems
         internal bool CatTrackMode { get; private set; }
         /// <summary>The Ski way profile (narrow, cut only). Off at each load.</summary>
         internal bool SkiWay { get; private set; }
-        private float m_CatWidthM = GradeParams.DefaultTopWidthM;
-        /// <summary>The one width of every piece: the Ski way's, or the mode's (8-32 m).</summary>
-        internal float CatWidthM => SkiWay ? GradeParams.NarrowTopWidthM : m_CatWidthM;
+        private readonly WheelWidth m_Wheel = new WheelWidth();
+        /// <summary>The brush width: the Ski way's, or the mode's (8-32 m, each Ctrl + wheel tick).</summary>
+        internal float CatWidthM => SkiWay ? GradeParams.NarrowTopWidthM : m_Wheel.Shown;
+        /// <summary>The one width of every piece: the Ski way's, or the mode's once the wheel has rested.</summary>
+        private float CatPieceWidthM => SkiWay ? GradeParams.NarrowTopWidthM : m_Wheel.Applied;
         /// <summary>The kind and flags Create builds: the dock's, or a two-way cat track.</summary>
         internal byte BuildKind => CatTrackMode ? TrailRules.TrailCatTrack : Kind;
         internal int BuildFlags => CatTrackMode ? TrailRules.FlagTwoWay : Flags;
@@ -63,6 +65,9 @@ namespace SkiResortMod.Systems
         private readonly TrackSolveBook m_Book = new TrackSolveBook();
         private GradeParams m_BookParams;
         private int m_BookRevision = -1;
+        private long m_BookWorld = long.MinValue;
+        private int m_CatSeq = -1, m_CatWait;          // a graded create in flight: its sequence, the updates waited
+        private List<TrailShape> m_CatSent;             // its pending pieces, in join order
         private Task<GradeSolveResult> m_GradeTask;
         private TrackPieceGrade m_GradeTaskOf;
         private GradeSnapshotProbe m_GradeProbe;
@@ -94,7 +99,7 @@ namespace SkiResortMod.Systems
             Closed();
             CatTrackMode = on;
             if (on)
-                m_CatWidthM = CatTrackModeRules.ClampWidth(Mod.Settings?.CatTrackWidthM ?? GradeParams.DefaultTopWidthM);
+                m_Wheel.Reset(Mod.Settings?.CatTrackWidthM ?? GradeParams.DefaultTopWidthM);
             Mod.Log.Info($"{Tag} [mode] {(on ? $"cat track, {CatWidthM:F0} m{(SkiWay ? ", Ski way" : "")}; {GradeParamsNow().Describe()}" : "trail")} ({source})");
         }
 
@@ -109,11 +114,11 @@ namespace SkiResortMod.Systems
             return "ski way " + (on ? "on" : "off");
         }
 
-        /// <summary>Ctrl + wheel in Cat track mode: the one width within 8-32 m (the Ski way keeps its own).</summary>
+        /// <summary>Ctrl + wheel in Cat track mode: the brush within 8-32 m now, the pieces once the wheel rests (the Ski way keeps its own).</summary>
         private void CatWheel(float factor)
         {
             if (!SkiWay)
-                m_CatWidthM = CatTrackModeRules.ClampWidth(m_CatWidthM * factor);
+                m_Wheel.Spin(factor);
         }
 
         /// <summary>The settings' grade knobs (Options are in degrees; 14 = 25 %), at the mode's width or as the Ski way.</summary>
@@ -130,7 +135,7 @@ namespace SkiResortMod.Systems
             }
             if (SkiWay)
                 return GradeParams.SkiWay(p);
-            p.TopWidthM = m_CatWidthM;
+            p.TopWidthM = m_Wheel.Applied;
             return p;
         }
 
@@ -142,7 +147,10 @@ namespace SkiResortMod.Systems
         {
             m_Book.Clear();
             m_BookRevision = -1;
+            m_BookWorld = long.MinValue;
             m_BookParams = null;
+            m_CatSeq = -1;   // a create in flight reports to nobody: its pieces were dropped
+            m_CatSent = null;
         }
 
         // ------------------------------------------------------------------------------------------------------------ the solve
@@ -152,15 +160,20 @@ namespace SkiResortMod.Systems
         private void UpdateGrade()
         {
             PollGrade();
+            CatCreateReported();
             if (!CatTrackMode)
                 return;
-            m_Pending.OneWidth(CatWidthM);
+            m_Wheel.Tick();
+            m_Pending.OneWidth(CatPieceWidthM);
             GradeParams p = GradeParamsNow();
-            if (m_BookRevision != m_Pending.Revision || !CatTrackModeRules.SameParams(p, m_BookParams))
+            // the world under the solves: a trail built or changed, or a terrain epoch, re-solves every piece
+            long world = CatTrackModeRules.WorldStamp(m_Trails.Version, m_Trails.TerrainKey);
+            if (m_BookRevision != m_Pending.Revision || !CatTrackModeRules.SameParams(p, m_BookParams) || m_BookWorld != world)
             {
                 m_BookRevision = m_Pending.Revision;
                 m_BookParams = p;
-                if (m_Book.Sync(m_Pending.Pieces, p))
+                m_BookWorld = world;
+                if (m_Book.Sync(m_Pending.Pieces, p, world))
                     foreach (TrackPieceGrade e in m_Book.Entries)
                         if (!e.Quick)
                             SolveQuick(e);
@@ -326,6 +339,8 @@ namespace SkiResortMod.Systems
         /// piece fully solved, any piece infeasible or guarded refuses with its reason (nothing queued); else one graded create.</summary>
         private string CreateCatTracks(int fee, string source)
         {
+            if (m_CatSeq >= 0)
+                return "busy: a create is in flight";
             UpdateGrade();   // the book holds every piece as it is now
             int n = m_Pending.Count;
             for (int i = 0; i < n; i++)
@@ -345,17 +360,57 @@ namespace SkiResortMod.Systems
             }
             int[] order = CatTrackModeRules.JoinOrder(m_Pending.Pieces);
             var pieces = new List<TrailSystem.TrackPiece>(n);
+            var sent = new List<TrailShape>(n);
             foreach (int i in order)
             {
                 TrackPieceGrade e = m_Book[i];
-                pieces.Add(new TrailSystem.TrackPiece { Shape = m_Pending[i], Path = e.Path, Prof = e.Prof, Params = e.PlanParams ?? e.Params, Joins = JoinsOfPiece(i) });
+                GradeParams pp = e.PlanParams ?? e.Params;
+                // the built trail follows the graded center line, so the bench and the trail agree at a hard corner (DESIGN 3.A.3)
+                TrailShape built = TrailEditRules.FromLine(e.Path.Xz, pp.TopWidthM) ?? m_Pending[i];
+                pieces.Add(new TrailSystem.TrackPiece { Shape = built, Path = e.Path, Prof = e.Prof, Params = pp, Joins = JoinsOfPiece(i) });
+                sent.Add(m_Pending[i]);
             }
-            m_Trails.RequestCatTracks(pieces, $"stroke {Strokes} ({source})");
+            m_CatSeq = m_Trails.RequestCatTracks(pieces, $"stroke {Strokes} ({source})");
+            m_CatSent = sent;
+            m_CatWait = 0;
             PendingCreated++;
             Mod.Log.Info($"{Tag} [pending] create: {n} cat track piece(s), join order {string.Join(" ", order)}, fee {fee}, {PendingJoins.Count} loose end(s) " +
-                         $"of built trails join it; graded at the next PostTool ({source})");
-            DropPending();
-            return $"created {n} cat track piece(s), fee {fee}";
+                         $"of built trails join it; graded at the next PostTool, the pieces stay until it reports ({source})");
+            return $"creating {n} cat track piece(s), fee {fee}";
+        }
+
+        /// <summary>The report of the graded create in flight: every piece built drops the pending trail. Else the pieces not built stay
+        /// (a refusal before the first write keeps all of them) and the refused or failed piece gets the focus.</summary>
+        private void CatCreateReported()
+        {
+            if (m_CatSeq < 0)
+                return;
+            CatTracksResult r = m_Trails.LastCatTracks;
+            if (r.Seq != m_CatSeq)
+            {
+                if (++m_CatWait > 120)   // the request never ran (TrailSystem off): keep every piece
+                {
+                    Mod.Log.Warn($"{Tag} [pending] create {m_CatSeq} got no report in 120 updates: the pieces stay pending");
+                    m_CatSeq = -1;
+                    m_CatSent = null;
+                }
+                return;
+            }
+            List<TrailShape> sent = m_CatSent;
+            m_CatSeq = -1;
+            m_CatSent = null;
+            int n = sent?.Count ?? 0;
+            if (CatTrackModeRules.AfterCreate(m_Pending, sent, r, out int focus))
+            {
+                Mod.Log.Info($"{Tag} [pending] create reported: {r.Built}/{n} piece(s) built");
+                DropPending();
+                return;
+            }
+            m_FocusPiece = focus;
+            HoverPiece = -1;
+            m_DragPiece = -1;
+            Mod.Log.Info($"{Tag} [pending] create reported: {r.Built}/{n} piece(s) built, {m_Pending.Count} kept pending" +
+                         (r.Failed >= 0 ? $", the focus on refused piece {r.Failed + 1} (join order)" : ""));
         }
 
         // ------------------------------------------------------------------------------------------------------------ overlay

@@ -395,7 +395,7 @@ namespace GradeBatch
                     string body = b0 > 0 && b1 > b0 ? src.Substring(b0, b1 - b0) : string.Empty;
                     foreach (string banned in new[] { "GradeRaster.Build(", "GradeSolver.Run(", "RunInline(", "FinishGradeNow(", "CheckGuards(", "RateCrossed(", "SolveInput(", "PlanOn(", ".Wait(" })
                         Check(!body.Contains(banned), W + " SolveQuick stays quick", "SolveQuick calls " + banned + " (a per-edit cost that grows with the rect, DECISIONS 601 f)");
-                    int e0 = src.IndexOf("if (m_Book.Sync(m_Pending.Pieces, p))", StringComparison.Ordinal);
+                    int e0 = src.IndexOf("if (m_Book.Sync(m_Pending.Pieces, p, world))", StringComparison.Ordinal);
                     Check(e0 > 0 && src.IndexOf("SolveQuick(e);", e0, 200, StringComparison.Ordinal) > 0 && src.IndexOf("RunInline(", e0, 400, StringComparison.Ordinal) < 0,
                           W + " edit path", "the per-edit branch of UpdateGrade calls SolveQuick only");
                 }
