@@ -31,7 +31,6 @@
 // - r29 (Closed.cs, TB-CL1..TB-CL5): the hub's Closed check: FlagClosed set and clear, no other bit, the save round trip, the readers' bit
 // - SkierRibbon.cs (SR-1..SR-4): the skiers stand on the drawn ribbon (SkierRibbonRules vs TrailRibbonRules.Lay), the ramps, and
 //   SC-12R / SC-16R: the ski and board edges measured against the ribbon (LiftBatch SC-12 / SC-16 measure them against the terrain)
-// - OverlayThin.cs, TB-OV1..TB-OV6 (r245): the trail tool overlay's thinned lines, cache rule and raw stroke joint (TrailOverlayRules.cs)
 // - Pending.cs, TB-PD1..TB-PD8 + StrokeJoin.cs, TB-SJ1..TB-SJ10: the pending trail, strokes joined into one, undo, edits, the blocker
 // Run from the repo root: dotnet run --project tests/TrailBatch/TrailBatch.csproj -c Release
 // Prints `FAIL  where: msg` lines and one SUMMARY line. Environment.ExitCode = failures (the LiftBatch convention).
@@ -123,7 +122,7 @@ namespace TrailBatch
             NaturalSnowTests();   // TB-NS, TB-NL8: natural trails show the game's snow, the first build after a load (NaturalSnow.cs)
             LooseJoinTests();   // TB-JL: loose trail ends join a new trail and the hub's Connect button (LooseJoin.cs)
             PropPlanCostTests();   // TB-PP: the prop plan's slot test, the same plans for less work (PropPlanCost.cs)
-            OverlayThinTests();   // TB-OV (r245): the trail tool overlay, fewer lines for the same picture (OverlayThin.cs)
+            OverlayThinTests();   // TB-OV: the trail tool overlay, fewer lines for the same picture (OverlayThin.cs)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

@@ -1,6 +1,6 @@
-// r245 (DECISIONS 1094): the trail tool's overlay draws fewer lines for the same picture (TrailOverlayRules.cs). Cases TB-OV1..TB-OV6:
+// The trail tool's overlay draws fewer lines for the same picture (TrailOverlayRules.cs). Cases TB-OV1..TB-OV6:
 // the plan thinning of the built trails' spine and walls (tolerance, ends, grade-band breaks), the cache rule, the raw stroke past the live
-// shape, and the line counts on the bench shapes of docs/research/field/2026-12-19/trail-stroke-cost/COST.md (INFO lines).
+// shape, and the line counts on the bench shapes of the trail tool cost measurement (INFO lines).
 
 using System;
 using System.Collections.Generic;

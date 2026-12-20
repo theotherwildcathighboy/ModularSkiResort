@@ -1,4 +1,4 @@
-// The trail tool's overlay geometry, pure (r245, DECISIONS 1094): each OverlayRenderSystem line costs about 1.65 us of our main thread
+// The trail tool's overlay geometry, pure: each OverlayRenderSystem line costs about 1.65 us of our main thread
 // under Mono, so the overlay draws the fewest lines that show the same picture.
 //   * Keep: Douglas-Peucker in plan (xz) on an open polyline. Both ends and the forced points stay (the spine's grade-band color changes).
 //   * RedrawDue: when the cached ground positions are rebuilt (BuildDrawn's rule: the trail version, every RedrawEveryFrames, the scheme).

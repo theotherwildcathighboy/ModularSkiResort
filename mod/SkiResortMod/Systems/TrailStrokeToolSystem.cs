@@ -1033,7 +1033,7 @@ namespace SkiResortMod.Systems
             m_CostMax = math.max(m_CostMax, n);
         }
 
-        /// <summary>One always-on [cost] line per open of the tool (r245, DECISIONS 1094): the overlay's lines per frame, so a log shows what
+        /// <summary>One always-on [cost] line per open of the tool: the overlay's lines per frame, so a log shows what
         /// the tool drew (about 1.65 us of our main thread per line, 2.6 us with the two terrain samples of a raw stroke line).</summary>
         private void LogOverlayCost()
         {
