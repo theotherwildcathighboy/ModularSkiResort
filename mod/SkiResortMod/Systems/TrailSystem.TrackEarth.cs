@@ -112,6 +112,7 @@ namespace SkiResortMod.Systems
                 TrackLine($"REFUSED: heightmap gate: {gate}; nothing graded", source);
                 return;
             }
+            var sw = System.Diagnostics.Stopwatch.StartNew();   // phase times for the GRADED line (a Create's frame, check b10)
             var plans = new List<TrackBed.Plan>(n);
             for (int k = 0; k < n; k++)
             {
@@ -126,6 +127,7 @@ namespace SkiResortMod.Systems
                 }
                 plans.Add(plan);
             }
+            double dryMs = sw.Elapsed.TotalMilliseconds;
             int written = 0, texels = 0;
             bool failed = false;
             for (int k = 0; k < n; k++)
@@ -140,6 +142,7 @@ namespace SkiResortMod.Systems
                 LastCatTracks = new CatTracksResult { Seq = seq, Built = written, Failed = -1 };
             }
             LastCatTracks = new CatTracksResult { Seq = seq, Built = written, Failed = failed ? written : -1 };
+            double writeMs = sw.Elapsed.TotalMilliseconds;
             if (texels > 0)
                 bed.NoteChanged($"cat track grade ({written} piece(s))");
             for (int k = 0; k < written; k++)
@@ -151,13 +154,16 @@ namespace SkiResortMod.Systems
                 FellTreesIn(made, t.Shape, null, "cat track " + source);   // the one tree rule (TrailSystem.Trees.cs)
                 ApplyCreateJoins(made, t.Joins, source);
             }
+            double trailsMs = sw.Elapsed.TotalMilliseconds;
             TracksGraded += written;
             if (failed)
                 SayGrade(GradeMsg.Of("WRITE_FAILED"));
+            string phases = string.Format(System.Globalization.CultureInfo.InvariantCulture, "ms dry pass {0:F1}, writes {1:F1}, trails {2:F1}", dryMs,
+                writeMs - dryMs, trailsMs - writeMs);
             var lines = new System.Text.StringBuilder();
             for (int k = 0; k < plans.Count; k++)
                 lines.Append(k == 0 ? "" : " | ").Append(plans[k].Line);
-            TrackLine($"{(failed ? "PARTLY GRADED" : "GRADED")}: {written}/{n} piece(s), {texels} texel(s) written, fee {fee}; {lines}", source);
+            TrackLine($"{(failed ? "PARTLY GRADED" : "GRADED")}: {written}/{n} piece(s), {texels} texel(s) written, fee {fee}; {phases}; {lines}", source);
         }
 
         private void TrackLine(string line, string source)

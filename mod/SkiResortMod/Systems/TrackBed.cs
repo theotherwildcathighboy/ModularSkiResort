@@ -289,9 +289,13 @@ namespace SkiResortMod.Systems
                 Overlay(pre, rect, earlier[k].After, earlier[k].Rect);
             plan.Rect = rect;
             plan.Pre = pre;
+            var sw = System.Diagnostics.Stopwatch.StartNew();   // the stage times go to the log line (a Create's frame, check b10)
             GradeObstacles obs = Obstacles(map, rect, trails);
+            double obsMs = sw.Elapsed.TotalMilliseconds;
             GradeRaster raster = GradeRaster.Build(map, rect, path, prof, p, reach, (i, j) => map.ToHeight(pre[(j - rect.y) * rect.z + (i - rect.x)]), obs.Runs);
+            double rasterMs = sw.Elapsed.TotalMilliseconds;
             GradeGuardKind guard = CheckGuards(map, raster, obs, out float2 at);
+            double guardsMs = sw.Elapsed.TotalMilliseconds;
             if (guard == GradeGuardKind.None && obs.Runs.Count > 0)
             {
                 int steep = raster.AlongTrackSteepSample(map, path, obs.Runs, p.CrossBlendM, p.MaxGrade);
@@ -325,8 +329,11 @@ namespace SkiResortMod.Systems
             plan.After = after;
             plan.CutM3 = raster.CutM3;
             plan.FillM3 = raster.FillM3;
-            plan.Line = string.Format(CultureInfo.InvariantCulture, "{0}: {1:F0} m track, {2}; {3} texel(s) to write; {4}", label, path.LengthM,
-                raster.Describe(), plan.Changed, p.Describe());
+            double bandsMs = sw.Elapsed.TotalMilliseconds;
+            plan.Line = string.Format(CultureInfo.InvariantCulture,
+                "{0}: {1:F0} m track, {2}; {3} texel(s) to write; {4}; ms obstacles {5:F1}, raster {6:F1}, guards {7:F1}, bands and after-image {8:F1}, total {9:F1}",
+                label, path.LengthM, raster.Describe(), plan.Changed, p.Describe(), obsMs, rasterMs - obsMs, guardsMs - rasterMs,
+                bandsMs - guardsMs, sw.Elapsed.TotalMilliseconds);
             return plan;
         }
 
