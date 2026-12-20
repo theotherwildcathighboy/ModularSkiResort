@@ -245,7 +245,7 @@ namespace TrailBatch
                 string src = File.ReadAllText(f);
                 if (Path.GetFileName(f) == "HeightmapWriter.cs" || Path.GetFileName(f) == "PipeBedWriter.cs" || !System.Text.RegularExpressions.Regex.IsMatch(src, @"\.Write\(\s*map\s*,"))
                     continue;
-                // r247: the cat track grade writes through TrackBed (its NoteChanged is the NoteTerrainChanged call, checked in TrackBed.cs)
+                // the cat track grade writes through TrackBed (its NoteChanged is the NoteTerrainChanged call, checked in TrackBed.cs)
                 string note = src.Contains("bed.Write(map,") ? "bed.NoteChanged(" : "NoteTerrainChanged(";
                 Check(src.Contains(note), W, $"{Path.GetFileName(f)} writes the base heightmap without {note.TrimEnd('(')}");
             }

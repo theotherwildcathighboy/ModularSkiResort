@@ -447,8 +447,8 @@ namespace GradeBatch
         }
 
 
-        /// <summary>GR-15e: the point editor (GradeEdit, the Resort Planner's region corners). The cat track tool's point input (GR-15) and
-        /// Delete mode (GR-15d) went with the tool (r247: the trail tool's Cat track mode).</summary>
+        /// <summary>GR-15e: the point editor (GradeEdit, the Resort Planner's region corners). The trail tool's Cat track mode draws
+        /// strokes, so GR-15 and GR-15d have no input to test.</summary>
         private static void PointEdit()
         {
             var e = new GradeEdit();
@@ -494,7 +494,7 @@ namespace GradeBatch
         {
             const string W = "GR-23";
             string locPath = RepoFile("mod/SkiResortMod/LocaleEN.cs");
-            // r247: the Cat track mode (tool, tooltip), the graded create and its engine half show these keys
+            // the Cat track mode (tool, tooltip), the graded create and its engine half show these keys
             string[] sources = { "TrailStrokeToolSystem.Grade.cs", "TrailTooltipSystem.Grade.cs", "TrailSystem.TrackEarth.cs", "TrackBed.cs", "CatTrackGrade.cs" };
             string[] paths = sources.Select(n => RepoFile("mod/SkiResortMod/Systems/" + n)).ToArray();
             if (!Check(locPath != null && paths.All(x => x != null), W, "LocaleEN.cs or the cat track sources not found"))

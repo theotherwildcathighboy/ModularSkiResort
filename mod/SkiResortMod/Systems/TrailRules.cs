@@ -688,7 +688,7 @@ namespace SkiResortMod.Systems
         public const int RingSettleFrames = 12;
 
         /// <summary>The longest held stroke (or dragged pending piece) the ring rater rates while the mouse is held (m). A longer one is rated
-        /// once on release: the hold-still rating cost 16-33 ms per update at 1.3-5.2 km (docs field 2026-12-19 trail-stroke-cost).</summary>
+        /// once on release: the hold-still rating costs 16-33 ms per update at 1.3-5.2 km.</summary>
         public const float RateLiveMaxM = 1000f;
 
         /// <summary>A held stroke of <paramref name="lengthM"/> is rated live (else "Rated on release").</summary>

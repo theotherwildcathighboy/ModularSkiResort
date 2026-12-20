@@ -1,12 +1,9 @@
-// The cat track grade, the engine door of the trail tool's Cat track mode (gate TRAILTERRAIN: the only file that names TrackBed).
-// Create in Cat track mode queues every pending piece in one request (RequestCatTracks). ApplyCatTracks, at PostTool:
-//   1. the trail rules of each piece and the money for all of them: a refusal changes nothing;
-//   2. a dry pass in join order: each piece re-rastered on the base map as it will be after the earlier pieces' writes, every guard.
-//      Any refusal: nothing is written;
-//   3. the writes in join order, each verified. A failed write puts that piece's pre-image back and stops: the pieces written before it
-//      get their trails (no graded ground without a trail);
-//   4. the terrain epoch once, then a trail per piece (fee, one undo step each, its trees felled, its joins), as in Trail mode.
-// The ground stays graded after an undo or a delete (no terrain undo). The tool's preview reads the same obstacles and inputs here.
+// The cat track grade's apply, the terrain door of the trail tool's Cat track mode (gate TRAILTERRAIN: the only file that names TrackBed).
+// ApplyCatTracks (PostTool, one request with every pending piece in join order):
+//   1. the trail rules and the money of all pieces, then a dry pass: each piece re-rastered on the map after the earlier writes, every
+//      guard. Any refusal: nothing is written.
+//   2. the writes in join order, each verified. A failed write puts that piece's pre-image back and stops. Earlier pieces get trails.
+//   3. the terrain epoch once, then a trail per written piece (fee, undo step, trees felled, joins). The ground stays graded on undo.
 // Logs: one "[track]" line per apply and per refusal.
 // Engine notes: EngineNotes/TrailSystem.TrackEarth.md
 

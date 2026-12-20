@@ -11,7 +11,7 @@
   const IDS = ["sign", "lodge", "lodgeHut", "lodgeMid", "lodgeSummit", "lodgeGrand", "busDepot", "school", "patrolHut", "patrolHQ",
     "baseStation", "topStation", "lift", "baseStationDetachable", "topStationDetachable", "liftDetachable",
     "baseStationGondola", "topStationGondola", "liftGondola", "baseStationTram", "topStationTram", "liftTram",
-    "runGroomed", "safetyFence",   // run types R3: the Run tile draws every piste. runNatural / runSnowmaking / runNight / runCatTrack are not sent
+    "runGroomed", "safetyFence",   // run types R3: the Run tile draws every piste. runNatural / runSnowmaking / runNight are not sent
     "snowShed08", "snowShed16", "snowShed24"];   // r24: nets, so C# sends no cost (-1)
   function buildItems(opts) {
     const o = opts || {};
@@ -1333,7 +1333,7 @@
     S["r25 dock: park, picking a trail"] = ashWith({ runs: parkRuns, build: onTile("runGroomed"), drawRun: dr({ park: true, parkPicking: true, parkPick: 1 }) }, parkLive);
     S["r25 dock: park on a trail"] = ashWith({ runs: parkRuns, build: onTile("runGroomed"),
       drawRun: dr({ park: true, parkPick: 2, parkTrail: E(201), parkTrailName: "Ash Flat Meadow" }) }, parkLive);
-    // r247 (contract 107): Cat track is a mode of the trail tool (one width, the Ski way check, pieces graded on Create)
+    // Cat track is a mode of the trail tool (one width, the Ski way check, pieces graded on Create)
     S["r25 dock: cat track"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ catTrack: true }) });
     S["r25 dock: cat track, ski way"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ catTrack: true, skiWay: true }) });
     S["r25 dock: cat track, pending"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ catTrack: true, pending: true }) });

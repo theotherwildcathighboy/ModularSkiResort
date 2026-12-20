@@ -1,12 +1,11 @@
-// TB-CT: the trail tool's Cat track mode (r247: the cat track tool folded into the trail tool, DESIGN option A).
-//   CT1 one width over every piece (TrailPending.OneWidth, no history step) within the settings' range
-//   CT2 the grade path runs through the spine points
+// TB-CT: the trail tool's Cat track mode (the cat track grade drawn with strokes, built on Create).
+//   CT1 one width over every piece (TrailPending.OneWidth, no history step) within the settings' range. CT2 the grade path follows the spine
 //   CT3 Create grades the pieces in join order (a branch after the piece it meets)
 //   CT4 a hard corner of the stroke is kept (PointCorner), a gentle bend is smoothed
 //   CT5 a stale solve is canceled: a new revision, Cancel, a close, a mode switch, a load all drop the book
 //   CT6 several pieces: one book entry each, one worker job at a time, Create needs every piece fully solved
 //   CT7 rate on release: a held stroke up to TrailRules.RateLiveMaxM rates live, a longer one only on release, exactly once
-//   CT8 source rules: the overlay through the r246 queue, one tree rule, every grade planned before the first write
+//   CT8 source rules: the overlay through the draw job's queue, one tree rule, every grade planned before the first write
 
 using System;
 using System.Collections.Generic;

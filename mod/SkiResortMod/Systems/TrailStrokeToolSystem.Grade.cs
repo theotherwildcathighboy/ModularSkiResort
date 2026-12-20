@@ -1,15 +1,10 @@
-// The trail tool's Cat track mode, the partial of TrailStrokeToolSystem. The player draws strokes as in Trail mode; the pending pieces
-// are cat tracks: kind TrailCatTrack, two-way, one width (the CatTrackWidthM setting at the mode's start, Ctrl + wheel 8-32 m; the Ski
-// way's own width), no edge handles, hard corners kept (CatTrackModeRules.SmoothCornered).
-//   * Preview: each piece solves its grade (the pure solver, CatTrackGrade.cs). The quick solve (path, ground, obstacles, profile) runs on
-//     the piece's revision; the full solve (raster, crossed-run bands, guards, outline) runs DebounceMs later on a worker, one job at a
-//     time, from a copy of the heights (HeightSnapshot). A newer piece, a mode switch, Cancel, a close or a load cancels the job and drops
-//     its result (TrackSolveBook). This file only reads heights: the obstacles and inputs come from TrailSystem.TrackEarth.cs.
-//   * Overlay (through the draw job's queue): the grade class along each piece, the cut and fill ticks, a ring at a guard.
-//   * Create: every piece fully solved now (the job of its revision, or the same solve inline); a piece infeasible or guarded refuses
-//     with its reason and nothing is queued. Else ONE request, the pieces in join order (CatTrackModeRules.JoinOrder), and TrailSystem
-//     grades and builds them in one PostTool apply.
-// Logs: "Trail tool [grade]" per mode change, solve and refusal; one "[cost]" line per full solve.
+// The trail tool's Cat track mode (partial): strokes become pending cat tracks (TrailCatTrack, two-way, one width, hard corners kept).
+//   * Preview: each piece solves its grade (CatTrackGrade.cs). The quick solve runs on the piece's revision. The full solve runs
+//     DebounceMs later on a worker from a copy of the heights. A newer piece, a mode switch, Cancel, a close or a load drops it (TrackSolveBook).
+//   * Overlay through the draw job's queue. This file only reads heights.
+//   * Create: every piece fully solved now. A piece infeasible or guarded refuses, and nothing is queued. Else ONE request in join order:
+//     TrailSystem.TrackEarth.cs grades and builds the pieces in one PostTool apply.
+// Logs: "Trail tool [grade]" per mode change, solve and refusal. One "[cost]" line per full solve.
 // Engine notes: EngineNotes/TrailStrokeToolSystem.Grade.md
 
 using System.Collections.Generic;

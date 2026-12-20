@@ -382,7 +382,7 @@ namespace GradeBatch
             }
 
             // (e) the gate: what runs on every edit never grows with the rect (hand-test note 20). SolveQuick may not build a raster, run the
-            // full solve or wait for the worker. Only the debounce (UpdateGrade / LaunchFull) and Create (FinishGradeNow) may. r247: the
+            // full solve or wait for the worker. Only the debounce (UpdateGrade / LaunchFull) and Create (FinishGradeNow) may. The
             // trail tool's Cat track mode (TrailStrokeToolSystem.Grade.cs) holds the split solve, one book entry per pending piece.
             {
                 string tool = RepoFile("mod/SkiResortMod/Systems/TrailStrokeToolSystem.Grade.cs");

@@ -1,6 +1,5 @@
-// The cat track grade's engine half: the obstacles, the solve inputs and the base heightmap write. Not a Trail* file: trail files never
-// name HeightmapWriter (gate TRAILTERRAIN), and only TrailSystem.TrackEarth.cs may name this class (its door). The pure solve is
-// CatTrackGrade.cs + CatTrackGradeSolve.cs (GradeBatch).
+// The cat track grade's engine half: the obstacles, the solve inputs and the base heightmap write. Only TrailSystem.TrackEarth.cs may
+// name this class (gate TRAILTERRAIN). The pure solve is CatTrackGrade.cs + CatTrackGradeSolve.cs (GradeBatch).
 //   * Obstacles of a rect: building lots (the static search tree), lift lines, and the outlines of every other run and trail but cat tracks.
 //   * Solve inputs: the heights and water of the rect copied now (HeightSnapshot, for the worker), or the engine's samplers (main thread).
 //   * Plan: the base pre-image of the rect, the earlier pieces' after-images laid over it (the map after their writes), the re-raster,

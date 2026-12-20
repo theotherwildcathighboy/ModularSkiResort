@@ -1,6 +1,5 @@
 // Pure half of the cat track grade: Unity.Mathematics only, so tests/GradeBatch links this file and proves every rule headless.
-// The engine half is TrackBed (obstacles, guards' data, write) through TrailSystem.TrackEarth.cs, and the trail tool's Cat track mode
-// (TrailStrokeToolSystem.Grade.cs: the preview solve and overlay). HeightmapWriter reads and writes the base heightmap.
+// The engine half: TrackBed and TrailSystem.TrackEarth.cs (obstacles, write), TrailStrokeToolSystem.Grade.cs (preview, overlay).
 // One solve per change, never per frame. The order is: GradePath.Build, then GradeProfile.Solve, then GradeRaster.Build, then
 // GradeGuards.Check. GradeRibbon.Build adds the flat top's outline (the guard of a track whose edges touch).
 // Two profiles: the standard track (cut and fill, the player's width) and the Ski way (GradeParams.SkiWay: narrow, cut only, solved

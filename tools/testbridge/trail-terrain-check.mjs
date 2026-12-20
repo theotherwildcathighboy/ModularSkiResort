@@ -14,10 +14,6 @@
 // Options: --x0 --z0 --x1 --z1 --step (default the T2a site: x -1440..-1060, z -2840..-2560, 5 m; bridgerel105corwen) and, for strokes,
 // --zoom / --tilt are not set here: frame the camera on the site first (the T2a slot used wx -1250, wz -2700, zoom 900, tilt 55, yaw 0).
 // The strokes run along +x at three z rows of the grid, the middle one with Ctrl + wheel twice mid-drag (a width change while drawing).
-// catstroke [--skiway] [--create]: the same site in the trail tool's Cat track mode (r247). It opens the mode (dev trigger "tool cat"),
-// draws two pieces as real strokes (the second branches off the first's middle), waits for their full solves, prints the grade status
-// ("tool grade") and, with --create, presses the dock's Create: the pieces are graded and built in join order in one PostTool apply.
-// The terrain diff of the steps above then shows the graded ground (a FAIL there is expected after --create).
 // Exit: 0 pass (or snap / strokes / catstroke done), 1 fail or a bridge error. Prints one RESULT line.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -81,7 +77,10 @@ async function strokes() {
   throw new Error('seq did not finish in 60 s');
 }
 
-/** Two Cat track pieces drawn with the mouse, graded (and built with --create). */
+// catstroke [--skiway] [--create]: the same site in the trail tool's Cat track mode. It opens the mode (dev trigger "tool cat"),
+// draws two pieces as real strokes (the second branches off the first's middle), waits for their full solves, prints the grade status
+// ("tool grade") and, with --create, presses the dock's Create: the pieces are graded and built in join order in one PostTool apply.
+// The terrain diff of the steps above then shows the graded ground (a FAIL there is expected after --create).
 async function catStroke() {
   const zm = (grid.z0 + grid.z1) / 2, xa = grid.x0 + 40, xm = (grid.x0 + grid.x1) / 2, xb = grid.x1 - 40;
   const steps = [
