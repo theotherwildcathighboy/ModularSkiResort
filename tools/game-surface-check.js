@@ -610,6 +610,36 @@ function measure(treeRoot) {
       if (list && list.includes(ns) && !burst.has(`${ns}.${simple}`)) burst.set(`${ns}.${simple}`, mark);
     }
   }
+  // The element of a native container field of a Burst-held struct, when it is a struct nested in the same outer class
+  // (OverlayRenderSystem.Buffer's NativeList<CurveData>): the Burst code inlined from the outer struct adds and sizes those elements at
+  // the layout baked into our library, so they are held with the same mark and owners.
+  for (const [full, mark] of [...burst]) {
+    const row = layouts.get(full);
+    if (!row || row.kind !== "struct") continue;
+    const outer = full.slice(0, full.lastIndexOf("."));
+    const outerRow = layouts.get(outer);
+    if (!outerRow || outerRow.missing) continue;
+    const outerParts = outer.split(".");
+    const outerFile = path.join(treeRoot, outerParts.slice(0, -1).join("."), outerParts[outerParts.length - 1] + ".cs");
+    if (!fs.existsSync(outerFile)) continue;
+    const outerText = fs.readFileSync(outerFile, "utf8");
+    for (const f of row.fields) {
+      const el = /^Native\w*<(\w+)>$/.exec(f.split(":")[1] || "");
+      if (!el) continue;
+      const nested = `${outer}.${el[1]}`;
+      if (burst.has(nested)) {
+        if (!burstOwners.has(nested)) burstOwners.set(nested, new Set());
+        for (const o of burstOwners.get(full) || []) burstOwners.get(nested).add(o);   // held by more jobs than name it
+        continue;
+      }
+      const parsed = parseVanillaType(outerText, el[1]);
+      if (!parsed || parsed.kind !== "struct") continue;
+      types.add(nested);
+      layouts.set(nested, { kind: "struct", hash: fileHash(outerText), fields: parsed.fields, cadence: cadenceOf(outerText) });
+      burst.set(nested, mark);
+      burstOwners.set(nested, new Set(burstOwners.get(full) || []));
+    }
+  }
   // A Burst mark reaches a nested struct with its owners: those systems' jobs hold its bytes too.
   for (const [full] of burst) {
     if (burstOwners.has(full)) continue;
