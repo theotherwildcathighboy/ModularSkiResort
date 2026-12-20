@@ -25,6 +25,11 @@ initialization order, so that path does not exist.
 
 - **Readout** (`TrailTooltipSystem`). While drawing, it shows the live shape every `LiveEveryFrames`. It covers the steepest window and where it lies. It also covers the length, the drop, the width, the fee, the skiers a day, the winter snow shares, a missing sign and the snaps. On a hovered trail it shows the rating from the ring rater (the hub's band), the refund and the name. While a handle is dragged, it shows the new width and the fee delta.
 - **Overlay.** The pending trail shows the vanilla preview tint (`RenderingSettingsData.m_HoveredColor`, the color of a Temp area border) as a translucent corridor with dashed walls. While Create is off it shows `m_ErrorColor`. Its spine shows the grade band colors. A built trail has solid white walls and no fill. The cursor ring shows the width. Every trail shows its spine colored by the local grade band, with two edge lines. The hovered trail is brighter and shows its handles. The overlay also shows the junctions, the stroke or the dragged preview, the snap target and the steepest window.
+- **Overlay cost (r245).** Each overlay line costs about 1.65 us of the main thread (2.6 us with two terrain samples). So the overlay draws as few lines as show the same picture (`TrailOverlayRules`):
+  - The raw stroke draws only past the live shape. The live shape ends on the raw sample the raw line goes on from (`TrailRules.Smooth` keeps the ends).
+  - The live, pending, dragged and park shapes sample the ground once per shape object (`ShapeLines`). They sample it again when `BuildDrawn` runs again: on a trail change, every `RedrawEveryFrames` and on a grading scheme change.
+  - A built trail's spine and walls are thinned in plan at a tenth of the line width (0.25 m spine, 0.08 m walls). Every grade-band color change stays a point. A projected line drapes by projection, so only the plan error can show. `ThinWidthShare = 0` turns the thinning off.
+  - One `Trail tool [cost] overlay` line per open: the lines per frame (built trails, raw stroke, shapes) and the max. The dev trigger's `tool` status shows the last frame.
 
 ## Entry
 
