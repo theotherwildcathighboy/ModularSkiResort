@@ -29,6 +29,9 @@ No Trail* file names `HeightmapWriter`. A door file names its own writer only. T
 5. One terrain epoch (`TrackBed.NoteChanged` -> `SkiRunCatalogSystem.NoteTerrainChanged`).
 6. A trail per written piece: `Create` (fee, one undo step each), `FellTreesIn` (the one tree rule) and its joins.
 
+Every path sets `LastCatTracks` (`CatTracksResult`: the request's sequence, the pieces built, the join index of the refused or
+failed piece). The first line of the apply sets "nothing built", so an exception also reports. The tool keeps the pieces not built.
+
 The ground stays graded after an undo or a delete. There is no terrain undo.
 
 ## Preview vs. Create

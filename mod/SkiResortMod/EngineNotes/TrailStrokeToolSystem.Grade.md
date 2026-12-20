@@ -9,8 +9,10 @@ r247 (DESIGN option A) folded the cat track tool into the trail tool. Cat track 
 
 - The player draws strokes as in Trail mode. Each stroke becomes a pending piece. Several pieces can wait for Create.
 - One width for every piece. The width starts at the `CatTrackWidthM` setting each time the mode starts. Ctrl + wheel
-  changes it (8-32 m, `CatTrackModeRules.ClampWidth`). `TrailPending.OneWidth` sets every piece to that width each update,
-  with no history step. The Ski way has its own fixed width (`GradeParams.NarrowTopWidthM`).
+  changes it (8-32 m, `CatTrackModeRules.ClampWidth`). The brush ring follows each wheel tick. The pieces take the width when the
+  wheel has rested for `WheelWidth.RestFrames` (8) updates, so a wheel spin re-solves the pieces once (TrailBatch TB-CT11).
+  `TrailPending.OneWidth` sets every piece to that width, with no history step. The Ski way has its own fixed width
+  (`GradeParams.NarrowTopWidthM`).
 - Hard corners stay. `CatTrackModeRules.SmoothCornered` cuts the stroke at each turn of 60 degrees or more and smooths each
   part alone. The corner point gets `PointControl | PointCorner`.
 - No edge handles in this mode. The control nodes move as in Trail mode.
@@ -19,7 +21,9 @@ r247 (DESIGN option A) folded the cat track tool into the trail tool. Cat track 
 
 ## Solve split: quick on every revision, full debounced on a worker
 
-`TrackSolveBook` keeps one entry per pending piece. An entry belongs to one piece object and one set of params.
+`TrackSolveBook` keeps one entry per pending piece. An entry belongs to one piece object, one set of params and one world stamp
+(`CatTrackModeRules.WorldStamp`: `TrailSystem.Version` and `TrailSystem.TerrainKey`). A trail built or changed, or a terrain epoch,
+re-solves every piece (TB-CT10).
 
 1. `UpdateGrade` runs each update in the mode. When the pending revision or the params change, `Sync` makes new entries.
 2. `SolveQuick` runs on each new entry on the main thread. It finds the grade path from the spine points, the ground, the rect,
@@ -40,16 +44,25 @@ A new revision, Cancel, Create, a close, a mode switch and a load all call `Drop
 2. A piece that is not feasible, or that trips a guard, refuses Create. The tool focuses that piece and shows the reason
    (`TrailSystem.SayGrade`). Nothing is queued.
 3. Else the tool queues ONE `Op.CatTracks` request with the pieces in join order (`CatTrackModeRules.JoinOrder`: a branch after the
-   piece it meets). Each piece carries the joins it previewed.
+   piece it meets). Each piece carries the joins it previewed. The trail it builds is `TrailEditRules.FromLine` of the graded center
+   line (DESIGN 3.A.3), so the bench and the trail agree at a hard corner.
+4. The pending pieces stay. TrailSystem applies the request in PostTool (EngineNotes/TrailSystem.TrackEarth.md) and reports
+   `LastCatTracks` (the pieces built in join order, the refused or failed piece).
+5. The tool's next update reads the report (`CatCreateReported`, `CatTrackModeRules.AfterCreate`). Every piece built: the pending
+   trail goes. Else the pieces not built stay, and the refused or failed piece gets the focus. A refusal before the first write keeps
+   every piece and its undo steps. After a partial write the undo steps go, because an older step still holds a built piece (TB-CT9).
+   A second Create waits for the report.
 
-TrailSystem applies the request in PostTool (EngineNotes/TrailSystem.TrackEarth.md).
+The fee the readout shows is that of the pending pieces. The fee charged is that of the graded center line. The two differ by the
+rounding at a corner.
 
 ## Overlay and tooltip
 
 - The grade lines (the flat top's edges in the band color, cut and fill ticks, the guard ring) go through the r246 job queue
   (`TrailOverlayQueue`). The tool never draws on the overlay buffer from the main thread (TrailBatch TB-OV7, TB-CT8).
-- `TrailTooltipSystem.Grade.cs` adds the plan line of the focus piece, "Checking the ground..." while its full solve is out, the
-  guard, the steep-bank note and the last refusal of Create. The keys are `SkiResort.CatTrack.*` (GradeBatch GR-23).
+- `TrailTooltipSystem.Grade.cs` adds two lines at most, right after the rating. The first is the plan line of the focus piece. The
+  second is the first of these: the guard, the last refusal of Create, "Checking the ground...", the steep-bank note, the Ski way. The Cat track readout is five
+  lines at most (`TooltipFlipRules.Cap` after `WarningsFirst`, TB-CT12). The keys are `SkiResort.CatTrack.*` (GradeBatch GR-23).
 
 ## Rate on release (all modes)
 
