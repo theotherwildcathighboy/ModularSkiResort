@@ -4103,12 +4103,25 @@ def row_spec(spec, pr, staging):
 # Command line
 # ======================================================================================
 
+def set_letter(letter):
+    """`--letter`: rename the kit to a new generation letter before anything is built (names end in the letter)."""
+    global LETTER, OWNER
+    old = LETTER
+    for spec in PROPS:
+        if spec["name"].endswith(old):
+            spec["name"] = spec["name"][:-len(old)] + letter
+    OWNER = OWNER[:-len(old)] + letter
+    LETTER = letter
+
+
 def parse_args(argv):
     ap = argparse.ArgumentParser(prog="dress_kit.py", description="dressing kit props, letter B")
     ap.add_argument("--out", default=None, help="letter folder, e.g. ../import/props/B")
     ap.add_argument("--export", action="store_true")
     ap.add_argument("--lods", default="off", choices=("off", "v1"),
                     help="v1: the LOD policy chain on the racks (tools/lod-policy.json); off = the shipped files byte for byte")
+    ap.add_argument("--letter", default=None,
+                    help="export round: the kit's new generation letter (names, owner, sharedAssets keys). Default: as shipped")
     ap.add_argument("--preview", default=None, help="preview folder, e.g. ../preview/props/B")
     ap.add_argument("--review", action="store_true", help="assets/preview/review/<Name>.blend")
     ap.add_argument("--no-staging", action="store_true", help="no prefab templates / cid minting")
@@ -4136,6 +4149,8 @@ def main(argv=None):
         argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     args = parse_args(argv)
     LODS_V1 = args.lods == "v1"
+    if args.letter:
+        set_letter(args.letter)
     if args.settings_proof:
         res = settings_proof()
         if not all(r.get("identical", True) for r in res):

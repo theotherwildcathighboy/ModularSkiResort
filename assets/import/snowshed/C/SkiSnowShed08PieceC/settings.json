@@ -1,0 +1,25 @@
+{
+  "sharedAssets": {
+    "SkiSnowShed08PieceC_BaseColor.png": "../SkiSnowShed16PieceC/SkiSnowShed16PieceC_BaseColor.png",
+    "SkiSnowShed08PieceC_ControlMask.png": "../SkiSnowShed16PieceC/SkiSnowShed16PieceC_ControlMask.png",
+    "SkiSnowShed08PieceC_MaskMap.png": "../SkiSnowShed16PieceC/SkiSnowShed16PieceC_MaskMap.png",
+    "SkiSnowShed08PieceC_Normal.png": "../SkiSnowShed16PieceC/SkiSnowShed16PieceC_Normal.png",
+    "SkiSnowShed08PieceC_LOD1_BaseColor.png": "../SkiSnowShed16PieceC/SkiSnowShed16PieceC_BaseColor.png",
+    "SkiSnowShed08PieceC_LOD1_ControlMask.png": "../SkiSnowShed16PieceC/SkiSnowShed16PieceC_ControlMask.png",
+    "SkiSnowShed08PieceC_LOD1_MaskMap.png": "../SkiSnowShed16PieceC/SkiSnowShed16PieceC_MaskMap.png",
+    "SkiSnowShed08PieceC_LOD1_Normal.png": "../SkiSnowShed16PieceC/SkiSnowShed16PieceC_Normal.png",
+    "SkiSnowShed08PieceC_LOD2_BaseColor.png": "../SkiSnowShed16PieceC/SkiSnowShed16PieceC_BaseColor.png",
+    "SkiSnowShed08PieceC_LOD2_ControlMask.png": "../SkiSnowShed16PieceC/SkiSnowShed16PieceC_ControlMask.png",
+    "SkiSnowShed08PieceC_LOD2_MaskMap.png": "../SkiSnowShed16PieceC/SkiSnowShed16PieceC_MaskMap.png",
+    "SkiSnowShed08PieceC_LOD2_Normal.png": "../SkiSnowShed16PieceC/SkiSnowShed16PieceC_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  },
+  "Surface": {
+    "materialTemplate": "NetCompositionMeshLit"
+  }
+}

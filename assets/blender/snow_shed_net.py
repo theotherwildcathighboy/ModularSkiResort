@@ -889,6 +889,7 @@ def parse_args(argv):
     ap.add_argument("--samples", type=int, default=32)
     ap.add_argument("--only-scene", nargs="*")
     ap.add_argument("--only-shot", nargs="*")
+    ap.add_argument("--letter", default=None, help="export round: the family's new generation letter (default: as shipped)")
     ap.add_argument("--lods", default="off", choices=("off", "v1"),
                     help="v1: the LOD policy chain of the pieces (LOD_SEG rebuilds); off = the shipped output byte for byte")
     ap.add_argument("--export", help="family folder (assets/import/snowshed/B): one folder per mesh, FBX + settings.json; the four "
@@ -959,6 +960,9 @@ def main(argv=None):
     if argv is None:
         argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     args = parse_args(argv)
+    if args.letter:
+        global LETTER
+        LETTER = args.letter
     t0 = time.time()
     SS.clear_scene()
     out = os.path.abspath(args.out)

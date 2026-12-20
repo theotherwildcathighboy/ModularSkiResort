@@ -1,0 +1,177 @@
+{
+  "name": "SkiParkKickerMB",
+  "written_utc": "2026-12-20T05:04:36Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiParkKickerMB.fbx": {
+      "bytes": 40204,
+      "sha1": "a67211437543b9c4fd311d4fe0f1a64278386963"
+    },
+    "SkiParkKickerMB_LOD1.fbx": {
+      "bytes": 28460,
+      "sha1": "a2d46af2255f62bc0ec1a54d691b4ab0661f80c2"
+    },
+    "SkiParkKickerMB_LOD2.fbx": {
+      "bytes": 20940,
+      "sha1": "91f2fa265cc34a8b70eed1dd81c5d73e86d4e902"
+    },
+    "settings.json": {
+      "bytes": 1209,
+      "sha1": "bd4f69453ac9a55859de22b80b7ad89372bc0dd7"
+    }
+  },
+  "generator": "assets/blender/park_features.py",
+  "args": [
+    "--out",
+    "<scratch>/lod2/park",
+    "--export",
+    "--only",
+    "SkiParkKickerS",
+    "SkiParkKickerM",
+    "SkiParkKickerL",
+    "SkiParkPipe",
+    "--lods",
+    "v1",
+    "--letter",
+    "B"
+  ],
+  "ticket": "T355 A1 art B",
+  "kind": "prop (stood by the T355c park system, never saved)",
+  "object_prefab": "SkiParkKickerM",
+  "mesh_prefab": "SkiParkKickerMB Mesh",
+  "tris": {
+    "LOD0": 404
+  },
+  "lod0_cap": 420,
+  "lods": "LOD0 only",
+  "texture": "snow sheet sharer of SkiParkKickerSB",
+  "texture_px": 1024,
+  "bounds_m": {
+    "min": [
+      -5.6707,
+      -0.5,
+      -30.4
+    ],
+    "max": [
+      5.6707,
+      2.8,
+      0.4
+    ]
+  },
+  "contracts": {
+    "tris": 404,
+    "cap": 420,
+    "verts": 234,
+    "faces": 208,
+    "bounds_blender_m": [
+      [
+        -5.6707,
+        -0.4,
+        -0.5
+      ],
+      [
+        5.6707,
+        30.4,
+        2.8
+      ]
+    ],
+    "above_grade_y": [
+      0.9,
+      29.559
+    ],
+    "above_grade_halfwidth": 4.071
+  },
+  "px_per_m_parts": {
+    "min": 99.8,
+    "median": 281.6
+  },
+  "code_contract": {
+    "origin": "takeoff start on the feature lane (lateral 0), at grade",
+    "frame": "prefab +Z = uphill (the sign rule); the feature runs to prefab z = -L",
+    "pitch": "least-squares line of 5 terrain samples over prefab z in [-L, 0] (design 2.2)",
+    "skirt_m": [
+      0.4,
+      0.5
+    ],
+    "lip": [
+      6.718,
+      1.8
+    ],
+    "takeoff_deg": 30.0,
+    "lip_round_m": 0.15,
+    "table": [
+      7.584,
+      14.584,
+      1.45
+    ],
+    "knuckle_y": 14.584,
+    "landing_deg_rel": 5.61,
+    "landing": [
+      15.024,
+      29.12
+    ],
+    "end_y": 30.0,
+    "footprint_m": [
+      30.0,
+      10.54
+    ],
+    "lip_height_m": 1.8,
+    "stakes_x": 1.8,
+    "riding_width_m": [
+      4.0,
+      4.56
+    ],
+    "side_deg": 40.0,
+    "apron_m": 1.2,
+    "min_trail_width_m": 13.5,
+    "grade_pct": [
+      14,
+      45
+    ],
+    "footprint_note": "[L, W] m: W = the true width at grade (apron ends), no fixed lane width in the art",
+    "min_trail_width_rule": "T355c: footprint W + 2 x 1.5 m wall clearance",
+    "grade_pct_note": "[min, max] spine grade (%) for this feature: below the min a rider cannot carry the speed",
+    "ride_frame_note": "y values = distance downhill from the origin (prefab z = -y), heights above the pitched plane"
+  },
+  "color_properties_surgery": {
+    "slot1_default": null,
+    "slot": "G = slot 2 = m_Colors[1]",
+    "rows_srgb": [
+      {
+        "row": 0,
+        "name": "ParkOrange",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            1.0,
+            0.42,
+            0.15,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      }
+    ],
+    "pick": "one row"
+  },
+  "validation": {
+    "errors": 0,
+    "warnings": 4,
+    "warn_list": [
+      "fbx-extent: SkiParkKickerMB.fbx: geometry 50.0 cm below y = 0",
+      "fbx-extent: SkiParkKickerMB_LOD1.fbx: geometry 50.0 cm below y = 0",
+      "fbx-extent: SkiParkKickerMB_LOD2.fbx: geometry 55.2 cm below y = 0",
+      "lod-bounds: LOD2 bounds drift 0.074 m vs LOD0 (LOD prefabs carry their own m_Bounds)"
+    ]
+  }
+}

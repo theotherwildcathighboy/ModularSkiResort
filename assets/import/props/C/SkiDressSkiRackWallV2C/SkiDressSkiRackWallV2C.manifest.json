@@ -1,0 +1,200 @@
+{
+  "name": "SkiDressSkiRackWallV2C",
+  "written_utc": "2026-12-20T05:03:55Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiDressSkiRackWallV2C.fbx": {
+      "bytes": 40332,
+      "sha1": "db4bac34454ccfe6ce973aeefce26cf4047f6e1d"
+    },
+    "SkiDressSkiRackWallV2C_LOD1.fbx": {
+      "bytes": 25516,
+      "sha1": "f0c7486d721a6029482384c71c2e1126851ffd0c"
+    },
+    "settings.json": {
+      "bytes": 868,
+      "sha1": "21ad353ce3e46b0a879930aff7087644df4e849e"
+    }
+  },
+  "generator": "assets/blender/dress_kit.py",
+  "args": [
+    "--out",
+    "<scratch>/lod2/dress",
+    "--export",
+    "--no-staging",
+    "--no-subobj",
+    "--lods",
+    "v1",
+    "--letter",
+    "C"
+  ],
+  "letter": "C",
+  "kind": "prop (hosted sub-object, ground; no engine base rule)",
+  "object_prefab": "SkiDressSkiRackWallV2",
+  "mesh_prefab": "SkiDressSkiRackWallV2C Mesh",
+  "kit_part": "SkiDressSkiRackWall",
+  "variant": 2,
+  "builder": "as W1, loadout 2",
+  "design_rows": "the second rack of a host",
+  "tris": {
+    "LOD0": 320
+  },
+  "lod0_cap": 450,
+  "tris_hi": 14422,
+  "lods": "LOD0 only (41 / 50 vanilla props ship none); no LodProperties",
+  "texture": {
+    "owner": false,
+    "shared_from": "SkiDressSkiRackC",
+    "px": 1024,
+    "settings_sharedAssets": "../SkiDressSkiRackC/SkiDressSkiRackC_<Map>.png"
+  },
+  "px_per_m": {
+    "median": 255.0,
+    "p10": 127.5,
+    "min": 123.9,
+    "area_m2": 4.816,
+    "median_w1": 255.0,
+    "downweighted_area_share": 0.283
+  },
+  "normal_detail": {
+    "texels": 148306,
+    "core_texels": 103715,
+    "hf_rms_deg": 11.27,
+    "hf_p95_deg": 19.44,
+    "tilt_rms_deg": 13.26
+  },
+  "normal_detail_benchmark": {
+    "GardenBench01_hf_rms_deg": 10.7,
+    "DK3_min_deg": 5.0
+  },
+  "bounds_m": {
+    "min": [
+      -1.47,
+      0.0,
+      -0.3195
+    ],
+    "max": [
+      1.47,
+      1.7403,
+      0.4604
+    ]
+  },
+  "cull": {
+    "max_dim_m": 2.94,
+    "surface_m2": 4.816,
+    "thin_bias": 0.932,
+    "small_mesh_bias": 0.244,
+    "cull_m_1_6_0": 621.9,
+    "cull_m": 525.2,
+    "status": "[U] formula until SkiProbeLodA"
+  },
+  "colour": {
+    "ColorProperties": "per color-set VARIANT (kit color variants 2026-10-12): the variant's own mesh prefab (a RenderPrefab clone of this mesh's imported prefab) carries ONE fixed VariationSet (white / set color / white), no external channel, ranges 0; the imported mesh prefab itself gets NO ColorProperties; the FS7 Parent block and the base object prefab are retired",
+    "slot": 2,
+    "variants": "assets/staging/prefabs/props/B/kit-variants.json",
+    "colour_sets": [
+      "blue",
+      "green",
+      "orange",
+      "red",
+      "yellow"
+    ]
+  },
+  "row_spec": {
+    "m_Object": "per color set: $fstrref:\"CID:<the variant object-prefab CID>\" (fine_detail.kit_row(..., colour_set=<COLOUR_SETS key>) = fine_detail.kit_cid(prop, set); assets/staging/prefabs/props/B/kit-variants.json); the base object prefab is retired",
+    "object_prefab": "SkiDressSkiRackWallV2_<Set> (color-set variant, e.g. SkiDressSkiRackWallV2_Red)",
+    "m_GroupIndex": 0,
+    "m_Probability": 100,
+    "m_ParentMesh": "0 on a deck / wall / roof of the host mesh; -1 on the lot (snaps to terrain)",
+    "rotation": "yaw quaternion turning the prop's +Z (front / out of the wall) to the host facing in the hosts' row frame (fine_detail.yaw_quat((dx, dz)) / kit_row(facing=)); identity = +Z to game +Z = authoring +X; leaning props may add a pitch about the prop's x axis (the foot line) to change the lean",
+    "frame": "hosts' row frame (fine_detail.X_CONVENTION, every building manifest): game (gx, gy, gz) = (-y, z, x) of authoring, gx NEGATED (x-sign gate settled N, 2026-10-15 playtest; rows are designed in the old +y frame and written through rule T, fine_detail.design_row_to_game). IDENTITY rotation = the prop's +Z (front / out of the wall) on game +Z = authoring +X; its long axis (prefab x) lies on authoring y, mirrored by the game's x negation (fine-detail step 2 D11: the kit frame = the removed rack vertex for vertex at identity IN THE DESIGN FRAME)",
+    "pivot": "foot center on the ground",
+    "from_builder": "wall rack: position = center of the old ski_rack run ((x0 + x1) / 2, y), items toward prefab +Z (the old `side`); 3.0 m long along prefab x: identity for a run along authoring Y facing +X, fine_detail.yaw_quat((dx, dz)) of the run's outward normal otherwise"
+  },
+  "validation": {
+    "errors": 0,
+    "warnings": 2,
+    "warn_list": [
+      "normal-b: SkiDressSkiRackWallV2C_Normal.png has 167 covered texel(s) with B <= 0.5 (0.13 %): not a tangent-space normal (DirectX-flipped, black-filled, or bake bleed)",
+      "normal-length: SkiDressSkiRackWallV2C_Normal.png has 20 covered texel(s) (0.02 %) with |n| outside 1 +- 0.05"
+    ],
+    "error_list": []
+  },
+  "stock_validator_on_sharer": {
+    "errors": [],
+    "n_errors": 0,
+    "n_warnings": 2
+  },
+  "dk": {
+    "DK1_tris_le_cap": true,
+    "DK3_hf_ge_5deg": true,
+    "DK4_pivot": true,
+    "DK5_no_mirrored": true,
+    "DK6_w1_median_ge_250": true
+  },
+  "kit": {
+    "A": 1024,
+    "owner": "SkiDressSkiRackC",
+    "margin_px": 8,
+    "kit_px_per_m_area_median": 255.0,
+    "DK6_kit_median_ge_250": true,
+    "bake": {
+      "layout": {
+        "base_px_per_m": 255.03,
+        "islands": 176,
+        "dup_parts": 358,
+        "margin_px": 8,
+        "rect_fill": 0.8886,
+        "unique_px_per_m": {
+          "median": 255.0,
+          "p10": 76.4,
+          "min": 76.2,
+          "median_w1": 255.0,
+          "area_m2": 13.9,
+          "downweighted_area_share": 0.358
+        }
+      },
+      "compose": {
+        "files": [
+          "SkiDressSkiRackC_BaseColor.png",
+          "SkiDressSkiRackC_Normal.png",
+          "SkiDressSkiRackC_MaskMap.png",
+          "SkiDressSkiRackC_ControlMask.png"
+        ],
+        "covered_texels": 644347,
+        "coverage": 0.6145,
+        "painted_texels": {
+          "HR_plate": 311,
+          "EX_body": 2905,
+          "ES_box": 618,
+          "SB_side": 988,
+          "SB_front": 6390,
+          "SB_back": 740
+        },
+        "texels_by_material": {
+          "galv": 183411,
+          "ski_blue": 27982,
+          "ski_black": 61729,
+          "trim_white": 13302,
+          "accent": 146282,
+          "ski_red": 8876,
+          "fire_red": 61011,
+          "hose_canvas": 18613,
+          "brass": 1224,
+          "safety_black": 4416,
+          "darksteel": 27127,
+          "safety_yellow": 80282,
+          "rubber": 10092
+        }
+      },
+      "hi_tris": 198714,
+      "low_tris": 3496,
+      "seconds_high_to_low": 4.75,
+      "share": {
+        "dup_parts": 358
+      },
+      "route": "cs2_bake.bake_high_to_low into an own UVUnique (layout_unique) + compose_kit"
+    },
+    "DK2_sharers": []
+  }
+}

@@ -184,8 +184,11 @@ ASSETS = {
 T7_KINDS = ("board", "disc", "pole")
 
 
+OUT_LETTER = None          # --letter: the export round's generation letter for every exported name
+
+
 def mesh_name(prefab):
-    return prefab + ASSETS.get(prefab, {}).get("letter", LETTER)
+    return prefab + (OUT_LETTER or ASSETS.get(prefab, {}).get("letter", LETTER))
 
 
 # --------------------------------------------------------------------------------------
@@ -1718,17 +1721,19 @@ def parse_args(argv):
     ap.add_argument("--preview", default=None, help="per-asset preview folder (pbr x 5 views, normals, density)")
     ap.add_argument("--shots", default=None, help="folder for T7Art<letter>_* close-ups, lineup and game-distance shots")
     ap.add_argument("--samples", type=int, default=None)
+    ap.add_argument("--letter", default=None, help="export round: the new generation letter of the exported names (default: as shipped)")
     ap.add_argument("--lods", default="off", choices=("off", "v1"),
                     help="v1: the LOD policy chain (the 30 m closure rope); off = the shipped output byte for byte")
     return ap.parse_args(argv)
 
 
 def main(argv=None):
-    global LODS_V1
+    global LODS_V1, OUT_LETTER
     if argv is None:
         argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     args = parse_args(argv)
     LODS_V1 = args.lods == "v1"
+    OUT_LETTER = args.letter
     clear_scene()
     names = args.only or list(ASSETS)
     for n in names:

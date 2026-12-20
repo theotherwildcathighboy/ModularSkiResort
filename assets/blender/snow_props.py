@@ -218,8 +218,11 @@ def hydrant_lods(obj, name):
     import json
     table = json.loads(obj.data[cs2_asset.PART_TABLE_PROP])
     t0 = tri_count(obj)
+    need = cs2_asset.lod_policy_levels(t0)
+    if not need:                        # the bare hydrant (272 tris) is under the band: no chain, no coils to thin
+        return []
     lods = []
-    for level, prefixes in enumerate(LOD_POLICY_DELETE["hydrant"], start=1):
+    for level, prefixes in enumerate(LOD_POLICY_DELETE["hydrant"][:max(need)], start=1):
         lod = obj.copy()
         lod.data = obj.data.copy()
         lod.name = lod.data.name = f"{name}_LOD{level}"
@@ -3010,6 +3013,9 @@ def parse_args():
     ap.add_argument("--lods", default="off", choices=("off", "v1"),
                     help="v1: the LOD policy chain (cs2_asset.finish_with_lods) for the lances and the hose hydrant; "
                          "off = the shipped output byte for byte")
+    ap.add_argument("--letter", default=None,
+                    help="export round: replace the generation letter at the end of every asset name (SkiHydrantBoxB -> ...D). "
+                         "Default: the names as shipped")
     ap.add_argument("--lance-look", dest="lance_look", default="shipped", choices=("shipped", "r147"),
                     help="r147 (previews): the lance's base jacket galvanized gray and no drum compressor; "
                          "shipped = byte for byte")
@@ -3088,6 +3094,8 @@ def main():
         for name, kwargs, quad_size in jobs:
             if LANCE_R147 and k == "lance":     # r161: the r147 look is a new mesh, so the next letter (B -> C)
                 name = name[:-1] + LANCE_R147_LETTER
+            if args.letter:
+                name = name[:-1] + args.letter
             clear_scene()
             tex = texture_size(k, quad_size, repack=args.repack, override=args.tex)
             parts = BUILDER[k](PARAM_CLASS[k](**kwargs))

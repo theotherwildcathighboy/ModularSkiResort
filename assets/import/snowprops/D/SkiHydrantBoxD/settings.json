@@ -1,0 +1,18 @@
+{
+  "sharedAssets": {
+    "SkiHydrantBoxD_LOD1_BaseColor.png": "SkiHydrantBoxD_BaseColor.png",
+    "SkiHydrantBoxD_LOD1_ControlMask.png": "SkiHydrantBoxD_ControlMask.png",
+    "SkiHydrantBoxD_LOD1_MaskMap.png": "SkiHydrantBoxD_MaskMap.png",
+    "SkiHydrantBoxD_LOD1_Normal.png": "SkiHydrantBoxD_Normal.png",
+    "SkiHydrantBoxD_LOD2_BaseColor.png": "SkiHydrantBoxD_BaseColor.png",
+    "SkiHydrantBoxD_LOD2_ControlMask.png": "SkiHydrantBoxD_ControlMask.png",
+    "SkiHydrantBoxD_LOD2_MaskMap.png": "SkiHydrantBoxD_MaskMap.png",
+    "SkiHydrantBoxD_LOD2_Normal.png": "SkiHydrantBoxD_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  }
+}

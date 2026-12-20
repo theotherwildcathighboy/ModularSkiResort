@@ -2031,6 +2031,7 @@ def parse_args(argv):
     ap.add_argument("--context", default=None, help="local folder with the vanilla OBJ references (never committed)")
     ap.add_argument("--manifest", default=None, help="write the family manifest JSON here (the committed one)")
     ap.add_argument("--samples", type=int, default=None)
+    ap.add_argument("--letter", default=None, help="export round: the family's new generation letter (default: as shipped)")
     ap.add_argument("--lods", default="off", choices=("off", "v1"),
                     help="v1: the LOD policy chain (kickers L / M, the pipe); off = the shipped single-LOD output byte for byte")
     return ap.parse_args(argv)
@@ -2044,9 +2045,11 @@ def order(names):
 def main(argv=None):
     if argv is None:
         argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    global LODS_V1
+    global LODS_V1, LETTER
     args = parse_args(argv)
     LODS_V1 = args.lods == "v1"
+    if args.letter:
+        LETTER = args.letter
     TS.clear_scene()
     names = args.only or list(ASSETS)
     for n in names:
