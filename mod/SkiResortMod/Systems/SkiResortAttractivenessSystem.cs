@@ -1063,6 +1063,13 @@ namespace SkiResortMod.Systems
             m_LodgeXz.Clear();
             m_PatrolXz.Clear();
             m_TopLevel.Clear();  // links are re-logged once per load (the first recompute links every building)
+            m_ParkScope.Clear();   // the load's first recompute walks the city (ParkScope.cs)
+            m_ParkLodges.Clear();
+            m_ParkReplayed = false;
+            m_ParkWalkTicks = 0;
+            m_ParkWalkSumMs = m_ParkWalkMaxMs = m_CostMaxParkMs = 0.0;
+            m_CostMaxReplayed = false;
+            m_ClockLines = m_ParkChecks = m_ParkCheckFails = 0;
             m_TopKind.Clear();
             m_TopXz.Clear();
             m_TopLinks.Clear();
@@ -1452,6 +1459,13 @@ namespace SkiResortMod.Systems
 
             // 7. Publish: compare, swap, prune.
             bool changed = SnapshotChanged(m_Cur, next);
+            // A free lodge (near no sign) moves no slot: the park-lodge list is the only trace, and the hub reads it (CopyParkLodges)
+            ulong parkLodgeSig = ParkLodgeSig();
+            if (parkLodgeSig != m_ParkLodgeSig)
+            {
+                m_ParkLodgeSig = parkLodgeSig;
+                changed = true;
+            }
             if (LodgeSetChanged(m_Cur, next))
                 m_LodgeSetRevision++;
             m_Next = m_Cur;
@@ -1468,18 +1482,24 @@ namespace SkiResortMod.Systems
             // written inside the timed span). So it is kept apart. It is not in the mean or max, and not tested for the
             // WARN. The [cost] line and the DUMP print it on its own.
             double ms = SkiFrameCost.Ms(t0);
+            double parkMs = SkiFrameCost.TicksMs(m_ParkWalkTicks);   // the park walk or its replay (CollectAreas), the [clock] split
             SkiPerfMeter.Pass(PerfPass.AttractivenessRecompute, ms);
             if (m_Recomputes == 1)
             {
                 m_FirstRecomputeMs = ms;
-                m_FirstPairsText = Invariant($"run-link pairs {m_RunLinks.PairsTested} tested, {m_RunLinks.PairsReused} by a memo ({m_RunLinks.PairsFromPeer} from the hub's graph)");
+                m_FirstPairsText = Invariant($"run-link pairs {m_RunLinks.PairsTested} tested, {m_RunLinks.PairsReused} by a memo ({m_RunLinks.PairsFromPeer} from the hub's graph)") +
+                                   ParkSplitText(parkMs, m_ParkReplayed, ms);
                 return;
             }
+            CheckParkReplay();   // diagnostics only, after the timed span
             // Only recomputes with at least one area count toward the [cost] line and its WARN (an empty city's are trivial).
             if (m_Cur.SlotCount == 0)
                 return;
             m_CostCount++;
             m_CostSumMs += ms;
+            m_ParkWalkSumMs += parkMs;
+            if (parkMs > m_ParkWalkMaxMs)
+                m_ParkWalkMaxMs = parkMs;
             // The game clock of this recompute (TimeSystem: normalizedTime, year, normalizedDate,
             // daysPerYear, as SkiLiftTicketSystem's midday re-arm reads them).
             float t = m_Time.normalizedTime;
@@ -1491,6 +1511,17 @@ namespace SkiResortMod.Systems
                 m_CostMaxMs = ms;
                 m_CostMaxMonth = monthKey;
                 m_CostMaxMinute = minute;
+                m_CostMaxParkMs = parkMs;
+                m_CostMaxReplayed = m_ParkReplayed;
+                // Diagnostics on: each new slowest recompute of the load names its split (a few lines per load, after the timed span)
+                if (SkiResortSettings.DiagnosticsOn && m_ClockLines < ClockLinesMax)
+                {
+                    m_ClockLines++;
+                    Mod.Log.Info(Invariant($"Attractiveness [clock]: slowest recompute so far this load (recompute {m_Recomputes}, reason '{reason}'): {ms:F2} ms") +
+                                 ParkSplitText(parkMs, m_ParkReplayed, ms) +
+                                 Invariant($"; park scope {m_ParkScope.Count} building(s) of ours, {m_ParkScope.Walks} full walk(s), {m_ParkScope.Replays} replay(s) this load") +
+                                 (m_ClockLines == ClockLinesMax ? " (last [clock] line this load)" : ""));
+                }
             }
             int runs = m_Cur.Runs.Count;
             if (SkiDayRules.MiddayRearmDue(m_CostWarned, t, day, m_CostWarnDay))
@@ -1502,7 +1533,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Warn(Invariant($"Attractiveness [cost]: one recompute took {ms:F2} ms (> 2 ms) — ") +
                              $"{m_Cur.SlotCount} area(s), {runs} run(s), {m_Cur.LiftCount} lift(s); reason '{reason}' at " +
                              $"{MonthClockText(monthKey, minute)} (once per game day, re-armed at midday; the load's first " +
-                             "recompute is not tested)");
+                             "recompute is not tested)" + ParkSplitText(parkMs, m_ParkReplayed, ms));
             }
             if (m_CostCount == Tuning.CostReportRecomputes)
             {
@@ -1510,13 +1541,15 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info(Invariant($"Attractiveness [cost]: {Tuning.CostReportRecomputes} recomputes with an area, mean {m_CostSumMs / m_CostCount:F3} ms, ") +
                              Invariant($"max {m_CostMaxMs:F3} ms (last: {m_Cur.SlotCount} area(s), {runs} run(s), {m_Cur.LiftCount} lift(s), ") +
                              Invariant($"{m_Cur.LiveLodges} lodge(s), {m_Cur.Chords} chord(s)); state poll mean {pollMean:F3} ms over {m_PollCount} poll(s); ") +
-                             Invariant($"first recompute after the load {m_FirstRecomputeMs:F3} ms (one-off costs, not in mean or max; {m_FirstPairsText})"));
+                             Invariant($"first recompute after the load {m_FirstRecomputeMs:F3} ms (one-off costs, not in mean or max; {m_FirstPairsText}); ") +
+                             Invariant($"park walk mean {m_ParkWalkSumMs / m_CostCount:F3} ms, max {m_ParkWalkMaxMs:F3} ms; the max recompute's park walk {m_CostMaxParkMs:F3} ms ") +
+                             Invariant($"({(m_CostMaxReplayed ? "replay" : "full walk")}); {m_ParkScope.Walks} full walk(s), {m_ParkScope.Replays} replay(s) of the park scope this load"));
             }
         }
 
-        /// <summary>The park walk: one slot per live Welcome Sign, every lodge building into m_LiveLodges.
-        /// Syncs only PrefabRef's writers (chunk reads do not wait on running jobs — the ownership engine notes's
-        /// rule, ParkedVehiclesSystem.cs:1732). Then the sign index for the lift
+        /// <summary>The park walk: one slot per live Welcome Sign, every lodge building into m_LiveLodges. A full walk (WalkPark) at the
+        /// load's first recompute and whenever a Park building was created, removed or retagged since the last one; else the replay of the last
+        /// walk's hits in O(ours), with no sync (ParkScope.cs, Engine notes: Park scope). Then the sign index for the lift
         /// rule (Engine notes: Sync points). It is re-read from the signs' Transforms when
         /// <paramref name="readPositions"/>, else kept from the last read. It is read anyway, and counted, when it no longer holds exactly
         /// this walk's signs (a missed tag). Returns whether positions were read.</summary>
@@ -1525,48 +1558,22 @@ namespace SkiResortMod.Systems
             m_LiveLodges.Clear();
             m_TopLevel.Clear();
             m_TopKind.Clear();
-            if (!m_ParkQuery.IsEmptyIgnoreFilter)
+            m_ParkLodges.Clear();
+            // The park walk, or its replay while no Park building changed since (ParkScope.cs): the same hits in the same order.
+            long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            uint parkOrder = (uint)EntityManager.GetComponentOrderVersion<Game.Buildings.Park>();
+            int catalogGeneration = m_PrefabCatalog.Generation;
+            m_ParkReplayed = m_ParkScope.CanReplay(parkOrder, catalogGeneration) && ScopeAlive();
+            if (m_ParkReplayed)
+                m_ParkScope.Replays++;
+            else
             {
-                // The live lodge view, once before the chunk loop.
-                HashSet<Entity> lodgePrefabs = m_PrefabCatalog.LodgePrefabSet;
-                HashSet<Entity> schoolPrefabs = m_PrefabCatalog.SchoolPrefabSet;
-                HashSet<Entity> patrolPrefabs = m_PrefabCatalog.PatrolPrefabSet;
-                HashSet<Entity> depotPrefabs = m_PrefabCatalog.DepotPrefabSet;
-                EntityManager.CompleteDependencyBeforeRO<PrefabRef>();
-                var entityHandle = GetEntityTypeHandle();
-                var prefabRefHandle = GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
-                // Owner presence is an archetype fact (chunk.Has reads no component data, no sync). A lodge,
-                // school or patrol hut without Owner is TOP-LEVEL (Engine notes: Top-level buildings). One with an Owner is counted
-                // for no area.
-                var ownerHandle = GetComponentTypeHandle<Owner>(isReadOnly: true);
-                using (var chunks = m_ParkQuery.ToArchetypeChunkArray(Allocator.Temp))
-                {
-                    for (int c = 0; c < chunks.Length; c++)
-                    {
-                        var entities = chunks[c].GetNativeArray(entityHandle);
-                        var prefabRefs = chunks[c].GetNativeArray(ref prefabRefHandle);
-                        bool owned = chunks[c].Has(ref ownerHandle);
-                        for (int i = 0; i < entities.Length; i++)
-                        {
-                            Entity prefab = prefabRefs[i].m_Prefab;
-                            if (m_Ownership.IsGatePrefab(prefab))
-                                next.AddSlot(entities[i]);
-                            else if (lodgePrefabs.Contains(prefab))
-                            {
-                                m_LiveLodges.Add(entities[i]);
-                                if (!owned)
-                                    AddTopLevel(entities[i], SchoolLinkRules.KindLodge);
-                            }
-                            else if (!owned && schoolPrefabs.Contains(prefab))
-                                AddTopLevel(entities[i], SchoolLinkRules.KindSchool);
-                            else if (!owned && patrolPrefabs.Contains(prefab))
-                                AddTopLevel(entities[i], SchoolLinkRules.KindPatrol);
-                            else if (!owned && depotPrefabs.Contains(prefab))
-                                AddTopLevel(entities[i], SchoolLinkRules.KindDepot);
-                        }
-                    }
-                }
+                m_ParkScope.BeginWalk(parkOrder, catalogGeneration);
+                WalkPark(m_ParkScope);
+                m_ParkScope.EndWalk();
             }
+            ApplyParkScope(next);
+            m_ParkWalkTicks = System.Diagnostics.Stopwatch.GetTimestamp() - w0;
             CollectMerged();
             next.LiveLodges = m_LiveLodges.Count;
 
@@ -1592,6 +1599,172 @@ namespace SkiResortMod.Systems
             }
             return readPositions;
         }
+
+        // The park walk's scope (ParkScope.cs): our Park buildings of the last full walk in walk order, replayed while Park's order version and
+        // the catalog generation stand still. m_ParkLodges: the lodge buildings of this recompute's walk or replay, in walk order (merged buildings
+        // not included), for SkiResortStatsSystem (CopyParkLodges). The ticks and counts feed the [cost] line, the WARN and the [clock] line.
+        private readonly ParkScope<Entity> m_ParkScope = new ParkScope<Entity>();
+        private readonly ParkScope<Entity> m_ParkCheck = new ParkScope<Entity>();   // the diagnostics check's fresh walk
+        private readonly List<Entity> m_ParkLodges = new List<Entity>(8);
+        private bool m_ParkReplayed;
+        private ulong m_ParkLodgeSig;   // ParkLodgeSig() at the last publish
+
+        /// <summary>An order-sensitive hash of m_ParkLodges (count, index, version). It moves Generation when the list changes.</summary>
+        private ulong ParkLodgeSig()
+        {
+            ulong h = 1469598103934665603UL ^ (ulong)m_ParkLodges.Count;
+            for (int i = 0; i < m_ParkLodges.Count; i++)
+            {
+                Entity e = m_ParkLodges[i];
+                h = (h ^ (uint)e.Index) * 1099511628211UL;
+                h = (h ^ (uint)e.Version) * 1099511628211UL;
+            }
+            return h;
+        }
+        private long m_ParkWalkTicks;
+        private double m_ParkWalkSumMs, m_ParkWalkMaxMs, m_CostMaxParkMs;
+        private bool m_CostMaxReplayed;
+        private int m_ClockLines, m_ParkChecks, m_ParkCheckFails;
+        private const int ClockLinesMax = 8;          // [clock] lines per load (diagnostics on): one per new slowest recompute
+        private const int ParkCheckEvery = 64;        // diagnostics on: the 1st replay of a load and every 64th is compared with a fresh walk
+
+        /// <summary>The full park walk into <paramref name="into"/>: every Game.Buildings.Park building's PrefabRef (syncs PrefabRef's writers only,
+        /// chunk reads do not wait on running jobs: the ownership engine notes' rule, ParkedVehiclesSystem.cs:1732) against the sign set and the
+        /// catalog's lodge, school, patrol hut and depot sets. Owner presence is an archetype fact (chunk.Has reads no component data, no sync).
+        /// A lodge, school or patrol hut without Owner is TOP-LEVEL (Engine notes: Top-level buildings). One with an Owner is counted for no area.</summary>
+        private void WalkPark(ParkScope<Entity> into)
+        {
+            if (m_ParkQuery.IsEmptyIgnoreFilter)
+                return;
+            // The live lodge view, once before the chunk loop.
+            HashSet<Entity> lodgePrefabs = m_PrefabCatalog.LodgePrefabSet;
+            HashSet<Entity> schoolPrefabs = m_PrefabCatalog.SchoolPrefabSet;
+            HashSet<Entity> patrolPrefabs = m_PrefabCatalog.PatrolPrefabSet;
+            HashSet<Entity> depotPrefabs = m_PrefabCatalog.DepotPrefabSet;
+            EntityManager.CompleteDependencyBeforeRO<PrefabRef>();
+            var entityHandle = GetEntityTypeHandle();
+            var prefabRefHandle = GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
+            var ownerHandle = GetComponentTypeHandle<Owner>(isReadOnly: true);
+            using (var chunks = m_ParkQuery.ToArchetypeChunkArray(Allocator.Temp))
+            {
+                for (int c = 0; c < chunks.Length; c++)
+                {
+                    var entities = chunks[c].GetNativeArray(entityHandle);
+                    var prefabRefs = chunks[c].GetNativeArray(ref prefabRefHandle);
+                    bool owned = chunks[c].Has(ref ownerHandle);
+                    for (int i = 0; i < entities.Length; i++)
+                    {
+                        Entity prefab = prefabRefs[i].m_Prefab;
+                        into.Add(entities[i], ParkScopeRules.Classify(m_Ownership.IsGatePrefab(prefab), lodgePrefabs.Contains(prefab),
+                            schoolPrefabs.Contains(prefab), patrolPrefabs.Contains(prefab), depotPrefabs.Contains(prefab), owned));
+                    }
+                }
+            }
+        }
+
+        /// <summary>A replay's guard on top of the order version: every recorded building still exists and is neither Deleted nor Temp (archetype
+        /// checks, no sync). False forgets the record, so this recompute walks.</summary>
+        private bool ScopeAlive()
+        {
+            for (int i = 0; i < m_ParkScope.Count; i++)
+            {
+                Entity e = m_ParkScope.BuildingAt(i);
+                if (!EntityManager.Exists(e) || EntityManager.HasComponent<Deleted>(e) || EntityManager.HasComponent<Temp>(e))
+                {
+                    m_ParkScope.Invalidate();
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>The scope into this recompute: a slot per sign, the live lodges (m_LiveLodges, m_ParkLodges) and the top-level list, in walk
+        /// order (what the chunk loop did before the scope).</summary>
+        private void ApplyParkScope(Snapshot next)
+        {
+            for (int i = 0; i < m_ParkScope.Count; i++)
+            {
+                Entity e = m_ParkScope.BuildingAt(i);
+                switch (m_ParkScope.RoleAt(i))
+                {
+                    case ParkScopeRules.Role.Sign:
+                        next.AddSlot(e);
+                        break;
+                    case ParkScopeRules.Role.Lodge:
+                        m_LiveLodges.Add(e);
+                        m_ParkLodges.Add(e);
+                        AddTopLevel(e, SchoolLinkRules.KindLodge);
+                        break;
+                    case ParkScopeRules.Role.LodgeOwned:
+                        m_LiveLodges.Add(e);
+                        m_ParkLodges.Add(e);
+                        break;
+                    case ParkScopeRules.Role.School:
+                        AddTopLevel(e, SchoolLinkRules.KindSchool);
+                        break;
+                    case ParkScopeRules.Role.Patrol:
+                        AddTopLevel(e, SchoolLinkRules.KindPatrol);
+                        break;
+                    case ParkScopeRules.Role.Depot:
+                        AddTopLevel(e, SchoolLinkRules.KindDepot);
+                        break;
+                }
+            }
+        }
+
+        /// <summary>A recompute of this load holds the park scope's lodge list (CopyParkLodges answers).</summary>
+        internal bool ParkLodgesReady => !m_Disabled && IsActive && m_Recomputes > 0;
+
+        /// <summary>The lodge buildings of the last recompute's park walk (owned ones too, merged buildings not), in walk order, minus any
+        /// removed since (Exists / Deleted: archetype checks, no sync). False (list empty) when there is no recompute of this load to read
+        /// (inactive, disabled, none yet): the caller walks the city itself. A lodge placed since the last recompute is missing until the
+        /// next one (the watch asks for it at once; paused it runs at once). SkiResortStatsSystem's lodge list.</summary>
+        internal bool CopyParkLodges(List<Entity> into)
+        {
+            into.Clear();
+            if (!ParkLodgesReady)
+                return false;
+            for (int i = 0; i < m_ParkLodges.Count; i++)
+            {
+                Entity e = m_ParkLodges[i];
+                if (EntityManager.Exists(e) && !EntityManager.HasComponent<Deleted>(e))
+                    into.Add(e);
+            }
+            return true;
+        }
+
+        /// <summary>Diagnostics on, after the timed span: the first replay of a load and every ParkCheckEvery-th one are compared with a fresh
+        /// full walk (same order and roles). A mismatch WARNs once per load, forgets the record and counts (DUMP); the next recompute walks.</summary>
+        private void CheckParkReplay()
+        {
+            if (!m_ParkReplayed || !SkiResortSettings.DiagnosticsOn || (m_ParkScope.Replays - 1) % ParkCheckEvery != 0)
+                return;
+            uint order = (uint)EntityManager.GetComponentOrderVersion<Game.Buildings.Park>();
+            m_ParkCheck.BeginWalk(order, m_PrefabCatalog.Generation);
+            WalkPark(m_ParkCheck);
+            m_ParkChecks++;
+            int diff = -1;
+            int n = Math.Max(m_ParkScope.Count, m_ParkCheck.Count);
+            for (int i = 0; i < n && diff < 0; i++)
+            {
+                if (i >= m_ParkScope.Count || i >= m_ParkCheck.Count || m_ParkScope.BuildingAt(i) != m_ParkCheck.BuildingAt(i) ||
+                    m_ParkScope.RoleAt(i) != m_ParkCheck.RoleAt(i))
+                    diff = i;
+            }
+            if (diff < 0)
+            {
+                if (m_ParkChecks == 1)
+                    Mod.Log.Info(Invariant($"Attractiveness [scope] check: the replay equals a fresh park walk ({m_ParkScope.Count} building(s) of ours, same order and roles); checked every {ParkCheckEvery} replays with diagnostics on"));
+                return;
+            }
+            m_ParkScope.Invalidate();
+            if (m_ParkCheckFails++ == 0)
+                Mod.Log.Warn(Invariant($"Attractiveness [scope] check: the replay differs from a fresh park walk at entry {diff} ({m_ParkScope.Count} recorded, {m_ParkCheck.Count} walked); the next recompute walks (once per load, counted in the DUMP)"));
+        }
+
+        /// <summary>"; park walk 0.42 ms (full walk), the rest 1.10 ms" for the WARN and the [clock] line.</summary>
+        private static string ParkSplitText(double parkMs, bool replayed, double totalMs) =>
+            Invariant($"; park walk {parkMs:F2} ms ({(replayed ? "replay" : "full walk")}), the rest {Math.Max(0.0, totalMs - parkMs):F2} ms");
 
         /// <summary>The cached sign index holds exactly the signs of this walk (count and membership).</summary>
         private bool SignIndexMatches(Snapshot next)
@@ -3213,7 +3386,9 @@ namespace SkiResortMod.Systems
                   .Append(" ms, positions read ").Append(m_PositionReads).Append(" time(s) (structural or backstop; ")
                   .Append(m_PositionFallbacks).Append(" fallback read(s) on a soft recompute)")
                   .Append(", efficiency-only area lines skipped ").Append(m_EfficiencyLinesSkipped)
-                  .Append(", prefetch reads ").Append(PrefetchHits).Append(" from the copy, ").Append(PrefetchMisses).Append(" through EntityManager").Append('\n');
+                  .Append(", prefetch reads ").Append(PrefetchHits).Append(" from the copy, ").Append(PrefetchMisses).Append(" through EntityManager")
+                  .Append(", park scope ").Append(m_ParkScope.Count).Append(" building(s): ").Append(m_ParkScope.Walks).Append(" full walk(s), ")
+                  .Append(m_ParkScope.Replays).Append(" replay(s), checks ").Append(m_ParkChecks).Append(" (").Append(m_ParkCheckFails).Append(" differed)").Append('\n');
                 sb.Append("  B5b no-power gains: ").Append(WhatIfCostText()).Append('\n');
                 // The top-level resort buildings (lodges, the school, patrol huts) and their published links.
                 sb.Append("  top-level buildings: ").Append(m_TopLinks.Count);

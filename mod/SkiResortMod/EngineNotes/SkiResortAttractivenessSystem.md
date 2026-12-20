@@ -177,8 +177,8 @@ In r238, one recompute took 139 ms on a 4-core huge city. Two changes remove tha
   A row that is not in the copy (a new lodge) gets one EntityManager read. The DUMP counts these reads, and the next job includes the entity.
 - PrefabRef reads use the read-only lookup idiom below. CheckDamping reads the copy too.
 
-The park walk syncs only PrefabRef's writers (`EntityManager.CompleteDependencyBeforeRO`, ParkedVehiclesSystem.cs:1732). The query
-has no Transform. Reading a Transform through EntityManager completes every job that writes Transform. These jobs include CarMoveSystem,
+The park walk (`WalkPark`) syncs only PrefabRef's writers (`EntityManager.CompleteDependencyBeforeRO`, ParkedVehiclesSystem.cs:1732).
+It runs only when the park scope cannot be replayed (Park scope, below). The query has no Transform. Reading a Transform through EntityManager completes every job that writes Transform. These jobs include CarMoveSystem,
 HumanMoveSystem and the other move systems, which run earlier in the same GameSimulation pass (SystemOrder.cs 1.6.2 :338-356,
 AttractionSystem :552). So the system reads the sign positions (`SkiResortIndex`, the lift rule) and the base-station positions
 (`m_BaseXz`) only when DUE:
@@ -195,6 +195,38 @@ does not wait on the move systems' jobs, and the backstop costs what our buildin
 stations on the main thread. The vehicle and citizen move jobs do not write them. GroundHeightSystem (Modification2) writes
 building Transforms from a job. That job is complete at ModificationBarrier2's playback. This is before Modification4B (census,
 ChairPin, tram) and before the simulation. So the building writers are done before our phases read. The census and ChairPinSystem read the same stations without a sync.
+
+## Park scope (r249)
+
+Each recompute needs our Park buildings. These are the signs (one slot each), every lodge (`m_LiveLodges`) and the top-level lodges,
+schools, patrol huts and depots. The full walk reads every `Game.Buildings.Park` building of the city after a PrefabRef sync.
+On the huge city, the slowest recompute took 3.2-3.8 ms (load 1) and 11.3-11.8 ms (load 2). There were 6-11 recomputes per 5 min
+(perf-r244 self-report).
+
+`ParkScope<Entity>` (ParkScope.cs) records the hits of the walk in walk order. The next recompute replays them in O(ours) with no sync.
+It replays only when all three conditions are true:
+- `EntityManager.GetComponentOrderVersion<Game.Buildings.Park>()` equals the value read before the walk. This value moves on every
+  create, destroy and archetype change of a Park entity. Examples: a placement, a deletion, Temp previews, the Deleted, Updated,
+  Destroyed or Owner tags.
+  When the value does not move, the chunks hold the same entities in the same order. Then a fresh walk gives exactly the recorded list.
+  The order is included: the slot order, `m_TopLevel` and the link log follow it.
+  A PrefabRef swap in place comes with an Updated tag (BuildingConstructionSystem.cs:224-225).
+- `SkiPrefabCatalogSystem.Generation` did not change. It changes when the lodge, school, patrol or depot set is resolved again.
+- Every recorded building still exists and is not Deleted or Temp (`ScopeAlive`, archetype checks). A miss clears the record.
+
+A load clears the scope, so the first recompute of a load walks. Gate: ResortBatch PSC-1..PSC-6. These use model cities with chunk
+order, swap-back deletion and archetype moves. Every replay equals a fresh walk. A replay without the order key does not.
+
+With Options > Diagnostics, the first replay of a load and every 64th replay are compared with a fresh walk after the timed span
+(`Attractiveness [scope] check`). A difference WARNs once per load and clears the record.
+
+The split of the recompute: the WARN line (> 2 ms) and the 32-recompute `[cost]` line show the park walk time and the rest.
+They also show if the park step was a full walk or a replay. With diagnostics on, `Attractiveness [clock]` shows the split of each new
+slowest recompute of the load (at most 8 lines).
+
+`CopyParkLodges` gives the lodges of the scope to the index of SkiResortStatsSystem. The list is in walk order. It does not include
+merged buildings, and deleted lodges are not in it. `ParkLodgesReady` is false before the first recompute of the load, while the system
+is inactive and after an exception. In these cases the stats system walks the city.
 
 ## Lodge ladder and catalog rows
 
