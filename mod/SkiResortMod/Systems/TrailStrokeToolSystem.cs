@@ -347,7 +347,11 @@ namespace SkiResortMod.Systems
             return inputDeps;
         }
 
-        private void Closed()
+        private void Closed() => Closed(false);
+
+        /// <summary>The stroke, drag, hover and caches end. <paramref name="keepPending"/> (Trail <-> Cat track only): the pending pieces
+        /// and their undo steps stay; every other close drops them.</summary>
+        private void Closed(bool keepPending)
         {
             if (m_ZoomBarrier != null)
                 m_ZoomBarrier.blocked = false;
@@ -361,7 +365,10 @@ namespace SkiResortMod.Systems
             m_StartJoin = m_EndJoin = StrokeJoin.None;
             EndDrag();
             ClearHover();
-            DiscardPendingOnClose();   // a pending trail is never built by a close (TrailStrokeToolSystem.Pending.cs)
+            if (keepPending)
+                KeepPendingOnSwitch();     // TrailStrokeToolSystem.Pending.cs
+            else
+                DiscardPendingOnClose();   // a pending trail is never built by a close (TrailStrokeToolSystem.Pending.cs)
             m_LiveLines = m_DragLines = m_ParkLines = null;
             m_PendingLines.Clear();
             AreaClosed();

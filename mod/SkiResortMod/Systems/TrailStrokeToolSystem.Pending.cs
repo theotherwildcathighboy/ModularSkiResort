@@ -2,7 +2,7 @@
 // nothing is charged, no tree falls, no sign or name, until Create.
 // The pending trail has the built trail's handles and edit rules (TrailEditRules); each edit is one Ctrl+Z step. Create sends every piece
 // to TrailSystem.RequestCreate with the dock's kind and flags and the built trails' loose ends it joins (PendingJoins, in the overlay); a
-// refused Create keeps it. Any close (Esc, another tool, the hub tile, a mode change, a load) runs Closed(): it is dropped, never saved.
+// refused Create keeps it. Any close (Esc, another tool, the hub tile, Bowl or Park, a load) drops it, never saved; Trail <-> Cat track keeps it.
 // Logs: "Trail tool [pending]" on every start, edit, undo, create, cancel and discard (player actions, never in a timed region).
 // Engine notes: EngineNotes/TrailStrokeToolSystem.Pending.md
 
@@ -167,7 +167,19 @@ namespace SkiResortMod.Systems
             return "discarded";
         }
 
-        /// <summary>Closed(): a close, a tool switch, a mode change or a load drops the pending trail (one line when there was one).</summary>
+        /// <summary>Closed(true), the switch between Trail and Cat track: the pieces and their undo steps stay. The readout, the joins and the
+        /// handles are worked out again for the new kind.</summary>
+        private void KeepPendingOnSwitch()
+        {
+            HoverPiece = -1;
+            m_DragPiece = -1;
+            m_FocusPiece = math.min(m_FocusPiece, math.max(0, m_Pending.Count - 1));
+            m_PendingJoinsRev = -1;
+            m_PendingLiveRev = m_PendingLiveFocus = m_PendingLiveKind = -1;
+            m_PendingLivePreview = null;
+        }
+
+        /// <summary>Closed(): a close, a tool switch, a bowl or park mode or a load drops the pending trail (one line when there was one).</summary>
         private void DiscardPendingOnClose()
         {
             if (HasPending)

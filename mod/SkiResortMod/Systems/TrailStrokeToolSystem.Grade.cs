@@ -94,14 +94,26 @@ namespace SkiResortMod.Systems
             return r + (Active ? ", cat track" : "");
         }
 
+        /// <summary>Trail <-> Cat track: the pending pieces and their undo steps stay. Into Cat track they take the one width and their hard
+        /// corners (CatTrackModeRules.ToCatTrack) and start their solves. Into Trail their solves are canceled and they stay as they are.</summary>
         private void SetCatTrackMode(bool on, string source)
         {
             if (CatTrackMode == on)
                 return;
-            Closed();
+            Closed(true);
+            GradeBookClear();   // every solve canceled; a create in flight still gets its report (CatCreateReported)
             CatTrackMode = on;
+            int changed = 0;
             if (on)
+            {
                 m_Wheel.Reset(Mod.Settings?.CatTrackWidthM ?? GradeParams.DefaultTopWidthM);
+                // in flight, the report matches the sent pieces by object: they are not replaced before it (OneWidth follows after it)
+                if (!CatCreateInFlight)
+                    changed = m_Pending.Retype(s => CatTrackModeRules.ToCatTrack(s, CatPieceWidthM));
+            }
+            if (m_Pending.Count > 0)
+                Mod.Log.Info($"{Tag} [pending] mode switch keeps {m_Pending.Count} piece(s) and {m_Pending.UndoDepth} undo step(s)" +
+                             (on ? $", {changed} shape(s) set to the cat track width and corners" : ", their solves canceled"));
             Mod.Log.Info($"{Tag} [mode] {(on ? $"cat track, {CatWidthM:F0} m{(SkiWay ? ", Ski way" : "")}; {GradeParamsNow().Describe()}" : "trail")} ({source})");
         }
 
@@ -147,12 +159,18 @@ namespace SkiResortMod.Systems
         /// <summary>Every solve dropped and the job in flight canceled (DropPending: Create, Cancel, a close, a mode switch, a load).</summary>
         private void GradeClosed()
         {
+            GradeBookClear();
+            m_CatSeq = -1;   // a create in flight reports to nobody: its pieces were dropped
+            m_CatSent = null;
+        }
+
+        /// <summary>Every solve dropped and the job in flight canceled; the pieces stay (a switch to Trail mode).</summary>
+        private void GradeBookClear()
+        {
             m_Book.Clear();
             m_BookRevision = -1;
             m_BookWorld = long.MinValue;
             m_BookParams = null;
-            m_CatSeq = -1;   // a create in flight reports to nobody: its pieces were dropped
-            m_CatSent = null;
         }
 
         // ------------------------------------------------------------------------------------------------------------ the solve

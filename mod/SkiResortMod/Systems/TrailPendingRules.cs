@@ -135,6 +135,32 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        /// <summary>Every piece, and every piece of every undo step, through <paramref name="map"/> (a mode switch: the steps stay valid
+        /// for the new mode). No history step. A map that returns its argument changes nothing. Returns the pieces replaced now.</summary>
+        public int Retype(System.Func<TrailShape, TrailShape> map)
+        {
+            int changed = 0;
+            for (int i = 0; i < m_Pieces.Count; i++)
+            {
+                TrailShape r = map(m_Pieces[i]);
+                if (r != null && !ReferenceEquals(r, m_Pieces[i]))
+                {
+                    m_Pieces[i] = r;
+                    changed++;
+                }
+            }
+            foreach (TrailShape[] step in m_History)
+                for (int i = 0; i < step.Length; i++)
+                {
+                    TrailShape r = map(step[i]);
+                    if (r != null)
+                        step[i] = r;
+                }
+            if (changed > 0)
+                Revision++;
+            return changed;
+        }
+
         /// <summary>A graded create built <paramref name="built"/> (by object): they leave, the other pieces stay. The undo steps go too,
         /// because an older step still holds a built piece. Returns the pieces removed.</summary>
         public int RemoveBuilt(IReadOnlyList<TrailShape> built)

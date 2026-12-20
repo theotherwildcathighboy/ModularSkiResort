@@ -5,6 +5,7 @@
 //   CT8 source rules: the draw job's queue, one tree rule, every grade planned before the first write, the trail on the graded line
 //   CT9 a create keeps every piece it did not build, the refused one focused. CT10 a new world (trails, terrain epoch) re-solves
 //   CT11 the Ctrl + wheel width reaches the pieces once the wheel rests. CT12 the Cat track readout keeps five lines
+//   CT13 Trail <-> Cat track keeps the pending pieces and their undo steps (one width, corners into Cat track)
 
 using System;
 using System.Collections.Generic;
@@ -29,6 +30,55 @@ namespace TrailBatch
             CtWorld();
             CtWheel();
             CtTooltipCap();
+            CtModeSwitch();
+        }
+
+        private static void CtModeSwitch()
+        {
+            const string W = "TB-CT13";
+            // a trail switchback (out along +x, back along a row 30 m up) and a straight piece, both drawn in Trail mode at 14 m
+            var raw = new List<float3>();
+            for (float x = 0f; x <= 120f; x += 2f)
+                raw.Add(new float3(x, 0f, 14f));
+            for (float z = 2f; z <= 30f; z += 2f)
+                raw.Add(new float3(120f, z, 14f));
+            for (float x = 118f; x >= 0f; x -= 2f)
+                raw.Add(new float3(x, 30f, 14f));
+            TrailShape zig = TrailRules.Smooth(raw);
+            var pend = new TrailPending();
+            pend.AddStroke(zig);
+            pend.AddStroke(CtLine(0, 200, 200, 200, 14f));
+            int depth = pend.UndoDepth, rev = pend.Revision;
+            // Trail -> Cat track: one width, the corners marked, nothing moved, the undo steps kept and converted
+            int changed = pend.Retype(x => CatTrackModeRules.ToCatTrack(x, 20f));
+            bool widths = true, moved = false;
+            for (int i = 0; i < pend.Count; i++)
+                for (int k = 0; k < pend[i].Count; k++)
+                    widths &= pend[i].Width[k] == 20f;
+            for (int k = 0; k < zig.Count; k++)
+                moved |= !pend[0].Pos[k].Equals(zig.Pos[k]);
+            int corners = 0;
+            for (int k = 0; k < pend[0].Count; k++)
+                corners += (pend[0].Flags[k] & TrailRules.PointCorner) != 0 ? 1 : 0;
+            int straightCorners = 0;
+            for (int k = 0; k < pend[1].Count; k++)
+                straightCorners += (pend[1].Flags[k] & TrailRules.PointCorner) != 0 ? 1 : 0;
+            Check(changed == 2 && widths && !moved, W, $"into Cat track: every piece at the one width, no point moved ({changed} changed)");
+            Check(corners >= 1 && straightCorners == 0, W, $"the switchback's hard corners are marked ({corners}), a straight piece has none");
+            Check(pend.Count == 2 && pend.UndoDepth == depth && pend.Revision == rev + 1, W, "the pieces and the undo steps stay, one revision, no new step");
+            Check(ReferenceEquals(CatTrackModeRules.ToCatTrack(pend[0], 20f), pend[0]), W, "a cat track piece is left as it is");
+            Check(pend.Undo() && pend.Count == 1 && pend[0].Width[0] == 20f, W, "an undo step from Trail mode comes back at the cat track width");
+            // the tool: Trail <-> Cat track keeps the pending trail; Bowl and Park still drop it
+            string grade = CtSrc("TrailStrokeToolSystem.Grade.cs"), area = CtSrc("TrailStrokeToolSystem.Area.cs"), pick = CtSrc("TrailStrokeToolSystem.ParkPick.cs");
+            int set = grade.IndexOf("private void SetCatTrackMode(bool on, string source)", StringComparison.Ordinal);
+            int setEnd = set < 0 ? -1 : grade.IndexOf("internal string SetSkiWay(", set, StringComparison.Ordinal);
+            string body = set > 0 && setEnd > set ? grade.Substring(set, setEnd - set) : "";
+            Check(body.Contains("Closed(true);") && !body.Contains("Closed();") && body.Contains("GradeBookClear();") && !body.Contains("GradeClosed();") &&
+                  body.Contains("m_Pending.Retype(s => CatTrackModeRules.ToCatTrack(s, CatPieceWidthM))"), W,
+                  "the mode switch keeps the pieces, cancels the solves and converts the pieces into Cat track");
+            int areaSet = area.IndexOf("private void SetAreaMode(", StringComparison.Ordinal);
+            Check(areaSet > 0 && area.IndexOf("Closed();", areaSet, StringComparison.Ordinal) > areaSet && pick.Contains("Closed();"), W,
+                  "Bowl and Park still drop the pending trail");
         }
 
         private static void CtAfterCreate()

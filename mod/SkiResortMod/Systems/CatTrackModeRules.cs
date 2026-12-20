@@ -130,6 +130,48 @@ namespace SkiResortMod.Systems
             return r;
         }
 
+        /// <summary>A pending trail piece made a cat track piece (Trail -> Cat track mode): every point at <paramref name="widthM"/>, and the
+        /// spine point nearest each hard corner of the piece (Corners, as a stroke's) a control node with TrailRules.PointCorner. The
+        /// points do not move. The same object when nothing changes.</summary>
+        public static TrailShape ToCatTrack(TrailShape s, float widthM)
+        {
+            if (s == null || s.Count < 2)
+                return s;
+            var raw = new List<float3>(s.Count);
+            for (int i = 0; i < s.Count; i++)
+                raw.Add(new float3(s.Pos[i], s.Width[i]));
+            var mark = new List<int>();
+            List<float3> q = Resample(raw);
+            if (q != null)
+                foreach (int c in Corners(q))
+                {
+                    int best = -1;
+                    float bestD = float.MaxValue;
+                    for (int k = 1; k < s.Count - 1; k++)
+                    {
+                        float d = math.distancesq(s.Pos[k], q[c].xy);
+                        if (d < bestD)
+                        {
+                            bestD = d;
+                            best = k;
+                        }
+                    }
+                    if (best > 0 && (s.Flags[best] & TrailRules.PointCorner) == 0 && !mark.Contains(best))
+                        mark.Add(best);
+                }
+            bool sameWidth = true;
+            for (int i = 0; i < s.Count && sameWidth; i++)
+                sameWidth = s.Width[i] == widthM;
+            if (sameWidth && mark.Count == 0)
+                return s;
+            TrailShape r = TrailEditRules.Copy(s);
+            for (int i = 0; i < r.Count; i++)
+                r.Width[i] = widthM;
+            foreach (int k in mark)
+                r.Flags[k] |= TrailRules.PointControl | TrailRules.PointCorner;
+            return r;
+        }
+
         /// <summary>The raw samples every TrailRules.SmoothStepM of arc (x, z, size). Null when shorter than two steps.</summary>
         private static List<float3> Resample(IReadOnlyList<float3> raw)
         {
