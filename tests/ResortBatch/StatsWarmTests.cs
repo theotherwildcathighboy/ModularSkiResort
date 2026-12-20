@@ -3,6 +3,7 @@
 // paused, the heartbeat skips its rebuild unless the world, an Options value or an area price moved (SW-11).
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 using SkiResortMod.Systems;
