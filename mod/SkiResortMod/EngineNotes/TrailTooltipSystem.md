@@ -1,6 +1,7 @@
 # TrailTooltipSystem: what the trail tool's mouse tooltip shows and how the readout is laid out
 
-`TrailTooltipSystem` is the trail tool's mouse tooltip. It follows the pattern of `CatTrackGradeTooltipSystem`. In `Mod.cs` it runs
+`TrailTooltipSystem` is the trail tool's mouse tooltip. The Cat track mode adds its grade lines
+(`TrailTooltipSystem.Grade.cs`, EngineNotes/TrailStrokeToolSystem.Grade.md). In `Mod.cs` it runs
 UpdateAfter `TempCostTooltipSystem` at UITooltip. This is load-bearing: `TooltipUISystem` clears the mouse group each frame
 (TooltipUISystem.cs:48-55).
 

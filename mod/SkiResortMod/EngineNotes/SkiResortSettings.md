@@ -86,7 +86,7 @@ Key bindings are plain `ModSetting` members (no `UIInputActionCollection`, no re
 - Ctrl+Alt+G vs our Alt+G: an Allow-modifiers composite gets a prohibition processor for every supported modifier the binding does
   not use (InputManager.cs:2104-2112). So Alt+G should not fire on Ctrl+Alt+G (Unity-side behavior unverified).
 - Ctrl+Shift+D was rejected: D is vanilla's camera-right key and a press would pan the camera off the run being dumped.
-- Ski way (`CatTrackSkiWay`) is Ctrl+Shift+J (T214). 1.0.0 shipped Ctrl+Shift+N. In the field (2026-11-15) that chord opened
+- Ski way (`CatTrackSkiWay`) was Ctrl+Shift+J (T214). r247 dropped it with Ctrl+Shift+K and D. The Ski way is a check of the Cat track mode. 1.0.0 shipped Ctrl+Shift+N. In the field (2026-11-15) that chord opened
   Node Controller, and the installed Node Controller declares Ctrl+N. So a mod key can fire on a chord with one more modifier, against
   what the prohibition processors suggest. A default must therefore avoid its letter in every modifier family. J is the only letter
   with no binding among vanilla and the audited mods (docs/research/post-release-round1/T214-keys.md, private).

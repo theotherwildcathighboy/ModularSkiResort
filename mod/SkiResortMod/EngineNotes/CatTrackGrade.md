@@ -1,8 +1,11 @@
 # CatTrackGrade: the grading pipeline (path, profile, raster, guards, run outline) and the heightmap encoding
 
-The pure half of the Cat Track Grading tool: Unity.Mathematics only, so tests/GradeBatch links `CatTrackGrade.cs` and proves every
-rule headless. The engine half is `CatTrackGradeToolSystem` (input, overlay, data of the guards, apply) and `HeightmapWriter` (the base
-heightmap read / write).
+The pure half of the cat track grade uses Unity.Mathematics only. So tests/GradeBatch links `CatTrackGrade.cs` and proves every rule
+headless. The engine half has three parts:
+
+- `TrailStrokeToolSystem.Grade.cs`: the trail tool's Cat track mode (input, overlay, the split solve).
+- `TrailSystem.TrackEarth.cs`: the apply.
+- `TrackBed`: the guards' data and the base heightmap read / write.
 
 ## Pipeline
 

@@ -428,17 +428,10 @@ also exist before `GenerateNodes` / `GenerateEdges` of Modification1/2 in the sa
   mouse group first, TooltipUISystem.cs:48-55).
 - Order between the three is not load-bearing (each reaches the tool via `GetOrCreateSystemManaged`).
 
-## Near CatTrackGradeToolSystem
+## Near CatTrackGradeToolSystem (removed in r247)
 
-It uses the skeleton of the lift tool and the same three phases, for the same reasons.
-
-- ToolUpdate: `ToolSystem` enables only the active tool (ToolSystem.cs:312-327). The overlay must be drawn before
-  `OverlayRenderSystem` clears its lists in Rendering (OverlayRenderSystem.cs:738-790). Its apply writes the base heightmap on the
-  main thread there. The only ECS output is the Deleted tag of the cleared trees, through `ToolOutputBarrier`, played back before
-  Modification.
-- UIUpdate: the hotkey poller (an inactive tool never ticks) also runs the follow-up checks of the dev-tab probe.
-- UITooltip after the vanilla cost tooltip (`TooltipUISystem` clears the mouse group first, TooltipUISystem.cs:48-55).
-- Order between the three is not load-bearing.
+The cat track tool, its hotkey system and its tooltip system are gone. Cat track is a mode of the trail tool
+(EngineNotes/TrailStrokeToolSystem.Grade.md). Its grade writes the terrain at PostTool through TrailSystem (TrailSystem.TrackEarth.cs).
 
 ## Near LiftParkSystem
 

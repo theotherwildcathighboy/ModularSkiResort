@@ -1,0 +1,41 @@
+# TrailSystem.TrackEarth: the cat track grade's apply (engine door)
+
+The trail tool's Cat track mode (EngineNotes/TrailStrokeToolSystem.Grade.md) queues ONE `Op.CatTracks` request on Create. The request
+holds every pending piece in join order, with its grade path, its profile, its params and its previewed joins. `ApplyCatTracks` runs at
+PostTool, as every other TrailSystem request.
+
+## The door to the terrain
+
+Gate TRAILTERRAIN (tools/check-trail-terrain.js) is a door table:
+
+| Writer | The only Trail* file that may name it |
+|---|---|
+| `PipeBedWriter` | `TrailSystem.PipeEarth.cs` |
+| `TrackBed` | `TrailSystem.TrackEarth.cs` |
+
+No Trail* file names `HeightmapWriter`. A door file names its own writer only. The self-test plants a `TrackBed` outside its door and a
+`HeightmapWriter` in the door.
+
+## ApplyCatTracks
+
+1. Each piece passes the trail rules (`TrailRules.Refusal`), and the city pays the fee of all pieces (`CanPay`). A refusal shows the
+   trail notice and changes nothing.
+2. `TrackBed.TryMap` finds the base map. Else NO_GRADING, and nothing changes.
+3. The dry pass, in join order: `TrackBed.PlanOn` re-rasters each piece and runs every guard. The ground is the base map as it
+   will be after the earlier pieces' writes (their after-images laid over the pre-image). Any refusal shows its reason, and nothing is written.
+   This closes the old gap of "graded ground, no trail".
+4. The writes, in join order. Each write is verified by readback. A failed write puts that piece's pre-image back and stops. The pieces
+   written before it get their trails, and the tooltip says WRITE_FAILED.
+5. One terrain epoch (`TrackBed.NoteChanged` -> `SkiRunCatalogSystem.NoteTerrainChanged`).
+6. A trail per written piece: `Create` (fee, one undo step each), `FellTreesIn` (the one tree rule) and its joins.
+
+The ground stays graded after an undo or a delete. There is no terrain undo.
+
+## Preview vs. Create
+
+The tool previews each piece on today's ground. Create re-rasters each piece on the ground after the earlier writes. Where a branch
+meets its trunk, the built grade can differ a little from the preview.
+
+## Logs
+
+One `Trail [track]` line per apply (GRADED, PARTLY GRADED) and per refusal, with each piece's plan line.

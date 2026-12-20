@@ -10,8 +10,8 @@ The strip's run tile has the id `runGroomed`. The id stays for gate R16 and for 
 (right click), undo (Ctrl+Z), and split, join or cut (Shift).
 
 No hub path opens the vanilla area tool with a run prefab, so no hub path paints a 1.0-style run area. Old runs meet the conversion card.
-The Cat track tile stays: `CatTrackGradeToolSystem` builds trail cat tracks. The retired tiles (`runNatural`, `runSnowmaking`,
-`runNight`) stay in the catalog table for gate R16 but are not sent.
+Cat track is a mode of the trail tool (r247, `setDrawRun("catTrack")`, `DrawRun.catTrack`). The retired tiles (`runNatural`,
+`runSnowmaking`, `runNight`, `runCatTrack`) stay in the catalog table for gate R16 but are not sent.
 
 ## The option row
 

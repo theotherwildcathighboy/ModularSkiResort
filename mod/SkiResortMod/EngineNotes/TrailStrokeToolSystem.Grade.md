@@ -1,0 +1,64 @@
+# TrailStrokeToolSystem.Grade: the trail tool's Cat track mode
+
+r247 (DESIGN option A) folded the cat track tool into the trail tool. Cat track is a mode next to Trail, Bowl and Park
+(the hub's Mode row, `setDrawRun("catTrack")`). The pure solve is `CatTrackGrade.cs` and `CatTrackGradeSolve.cs`
+(EngineNotes/CatTrackGrade.md). The mode rules are in `CatTrackModeRules.cs` (TrailBatch TB-CT). The engine half is
+`TrailSystem.TrackEarth.cs` and `TrackBed.cs` (EngineNotes/TrailSystem.TrackEarth.md, EngineNotes/TrackBed.md).
+
+## The mode
+
+- The player draws strokes as in Trail mode. Each stroke becomes a pending piece. Several pieces can wait for Create.
+- One width for every piece. The width starts at the `CatTrackWidthM` setting each time the mode starts. Ctrl + wheel
+  changes it (8-32 m, `CatTrackModeRules.ClampWidth`). `TrailPending.OneWidth` sets every piece to that width each update,
+  with no history step. The Ski way has its own fixed width (`GradeParams.NarrowTopWidthM`).
+- Hard corners stay. `CatTrackModeRules.SmoothCornered` cuts the stroke at each turn of 60 degrees or more and smooths each
+  part alone. The corner point gets `PointControl | PointCorner`.
+- No edge handles in this mode. The control nodes move as in Trail mode.
+- The build kind is `TrailCatTrack` with `FlagTwoWay` (`BuildKind`, `BuildFlags`). The dock's groomed, guns and lights do not apply.
+- The Ski way is a check of the mode (`setDrawRun("skiWay")`). It stays on until the next load.
+
+## Solve split: quick on every revision, full debounced on a worker
+
+`TrackSolveBook` keeps one entry per pending piece. An entry belongs to one piece object and one set of params.
+
+1. `UpdateGrade` runs each update in the mode. When the pending revision or the params change, `Sync` makes new entries.
+2. `SolveQuick` runs on each new entry on the main thread. It finds the grade path from the spine points, the ground, the rect,
+   the obstacles and the quick profile. Then it draws the overlay lines. It never builds a raster (GradeBatch GR-31 gate).
+3. After `GradeDebounceMs` (150 ms), with no drag in progress, `LaunchFull` starts `GradeSolver.Run` on a worker. The input is a
+   `HeightSnapshot` of the rect and the wet layer (`TrackBed.TryInput`). One job runs at a time.
+4. `PollGrade` takes a finished job. A result for an entry that left the book is dropped (`Take`).
+
+A new revision, Cancel, Create, a close, a mode switch and a load all call `DropPending`. `DropPending` calls `GradeClosed`, and
+`TrackSolveBook.Clear` cancels the job in flight (`GradeCancel`). A read outside the snapshot, or a rect over
+`TrackBed.MaxSnapshotTexels`, solves again inline on the engine sampler (log mode "engine").
+
+## Create
+
+`CreatePending` calls `CreateCatTracks` in this mode.
+
+1. Each piece finishes its solve now (`FinishGradeNow`).
+2. A piece that is not feasible, or that trips a guard, refuses Create. The tool focuses that piece and shows the reason
+   (`TrailSystem.SayGrade`). Nothing is queued.
+3. Else the tool queues ONE `Op.CatTracks` request with the pieces in join order (`CatTrackModeRules.JoinOrder`: a branch after the
+   piece it meets). Each piece carries the joins it previewed.
+
+TrailSystem applies the request in PostTool (EngineNotes/TrailSystem.TrackEarth.md).
+
+## Overlay and tooltip
+
+- The grade lines (the flat top's edges in the band color, cut and fill ticks, the guard ring) go through the r246 job queue
+  (`TrailOverlayQueue`). The tool never draws on the overlay buffer from the main thread (TrailBatch TB-OV7, TB-CT8).
+- `TrailTooltipSystem.Grade.cs` adds the plan line of the focus piece, "Checking the ground..." while its full solve is out, the
+  guard, the steep-bank note and the last refusal of Create. The keys are `SkiResort.CatTrack.*` (GradeBatch GR-23).
+
+## Rate on release (all modes)
+
+A held stroke up to `TrailRules.RateLiveMaxM` (1,000 m) gets the ring rating once it holds still (`TrailRules.RingDue`).
+A longer stroke shows the estimate and "Rated on release" while the button is held. The release makes the pending readout, and that
+readout runs the ring rater once (TrailBatch TB-CT7).
+
+## Logs
+
+- `Trail tool [mode]`: each mode change, with the width and the grade params.
+- `Trail tool [grade]`: each quick solve, each full solve with its cost (main thread ms, worker ms, mode, snapshot size), each refusal.
+- `Trail tool [track]`: the apply (TrailSystem.TrackEarth.cs).

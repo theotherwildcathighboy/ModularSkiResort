@@ -25,7 +25,7 @@ an overlay, a mouse tooltip, emit -> Temp -> Apply, and one hotkey system. The p
   time (drag, scan, preview, a corner edit, all corners, close). It never steps back a built batch or planted trees.
 
 ## Shared emit
-`RunAreaEmit` came out of `CatTrackGradeToolSystem` unchanged (behavior-preserving, every GradeBatch test unchanged). It has three members:
+`RunAreaEmit` came out of the cat track tool (removed in r247) unchanged (behavior-preserving, every GradeBatch test unchanged). It has three members:
 
 - `Emit` (the area `CreationDefinition` + nodes the run tool would write).
 - `Ground` (terrain y of a ring node).
