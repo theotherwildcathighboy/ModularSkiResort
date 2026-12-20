@@ -63,20 +63,20 @@
                     "$type": "11|Game.Prefabs.RenderPrefab[], Game",
                     "$rlength": 2,
                     "$rcontent": [
-                        $fstrref:"CID:6e0c653d0f20d01da88552adde443c1b",
-                        $fstrref:"CID:90b37f9dd3ee8f59e98d0d5c08a8e7d2"
+                        $fstrref:"CID:a55ade442814ab5391ad1cb4160cb1dd",
+                        $fstrref:"CID:be4659347e5bd8dd501714f3a5645ea7"
                     ]
                 }
             }
         ]
     },
-    "m_GeometryAsset": $fstrref:"CID:24fc051cb8bb46faec0d449fc51217f7",
+    "m_GeometryAsset": $fstrref:"CID:142c639682669555b8b686d3292ee28f",
     "m_SurfaceAssets": {
         "$id": 4,
         "$type": "12|Colossal.IO.AssetDatabase.AssetReference`1[[Colossal.IO.AssetDatabase.SurfaceAsset, Colossal.IO.AssetDatabase, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]][], Colossal.IO.AssetDatabase",
         "$rlength": 1,
         "$rcontent": [
-            $fstrref:"CID:609494a51df9d3685c9f3f31096fe341"
+            $fstrref:"CID:8b1e8bba74cf89b133e15a1d91c33345"
         ]
     },
     "m_Bounds": {

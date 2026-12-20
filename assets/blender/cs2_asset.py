@@ -1256,28 +1256,76 @@ def _unit_tops(obj, kit):
     return tops
 
 
-def _pick_units(units, target, kit=None, tops=None, level=1):
+ONE_SIDED = 0.5     # a unit whose |sum of normal x area| is at least this share of its area is a one-sided sheet (_unit_facing)
+
+
+def _unit_facing(obj, kit):
+    """{unit: facing}, units as in _kit_units. CS2 draws single-sided, so a one-sided unit (a sheet: a ski's top sheet, a
+    board's base; |sum of normal x area| >= ONE_SIDED x its area) shows only from the side it faces. Its facing is the
+    dominant axis of that sum ("+x", "-y", ...). A closed unit (a box, a tube) sums to about zero: facing None (seen from
+    every side)."""
+    table = json.loads(obj.data[PART_TABLE_PROP])
+    attr = obj.data.attributes["part"].data
+    acc = {}
+    for p in obj.data.polygons:
+        name = table[attr[p.index].value - 1]
+        u = kit.unit(name) if kit is not None else name
+        n, a = acc.get(u, ((0.0, 0.0, 0.0), 0.0))
+        pa = p.area
+        acc[u] = (tuple(n[i] + p.normal[i] * pa for i in range(3)), a + pa)
+    out = {}
+    for u, (n, a) in acc.items():
+        if a <= 0.0 or math.sqrt(sum(c * c for c in n)) < ONE_SIDED * a:
+            out[u] = None
+        else:
+            i = max(range(3), key=lambda k: abs(n[k]))
+            out[u] = ("+" if n[i] > 0.0 else "-") + "xyz"[i]
+    return out
+
+
+def _pick_units(units, target, kit=None, tops=None, level=1, faces=None):
     """The units a level keeps, at or under `target` tris.
     1. kit.force(unit, level) True: always kept (a rack's frame); False: never (an A-frame's lattice at LOD2).
     2. One unit per color (colors by total area, largest first; for each, the cheapest unit that carries it, best kit.rank
-       first, then the one that shows most of it), so every color of LOD0 stays and the budget still holds more units.
+       first, then the one whose facing shows the least kept area, then the one that shows most of the color), so every
+       color of LOD0 stays and the budget still holds more units.
     3. The units without a color: with `tops`, the ones that reach highest first, then by area.
     4. The rest by kit.rank, then the cheapest first (more units fit), then kit.order (a rack spreads its items along the
-       rail), then by area. A unit that does not fit is skipped."""
+       rail), then by area. A unit that does not fit is skipped.
+    `faces` ({unit: facing}, _unit_facing): steps 3 and 4 take the next unit from the facing that shows the least kept
+    area (a unit that faces nowhere counts as the least shown; area, not count: a board covers 3 ski halves), so a
+    one-sided kit keeps its units on every side LOD0 shows them (r251: the racks kept only the front sheets and showed a bare frame from behind). Without facings (None or all
+    None) the order is the one above."""
     force = getattr(kit, "force", None) or (lambda u, lv: None)
     rank = getattr(kit, "rank", None) or (lambda u: 0)
+    faces = faces or {}
     keep, used = [], 0
+    shown = {}
     banned = set()
+
+    def take(u):
+        nonlocal used
+        keep.append(u)
+        used += units[u][1]
+        if faces.get(u) is not None:
+            shown[faces[u]] = shown.get(faces[u], 0.0) + units[u][0]
+
     for u in sorted(units):
         f = force(u, level)
         if f is True:
-            keep.append(u)
-            used += units[u][1]
+            take(u)
         elif f is False:
             banned.add(u)
     if used > target:
         raise RuntimeError(f"LOD{level}: the forced units alone are {used} tris, over the target {target}")
     free = [u for u in units if u not in banned]
+    groups = sorted({faces[u] for u in free if faces.get(u) is not None})
+
+    def lag(u):
+        """How much kept area (m2) the facing of `u` is ahead of the least shown facing (0: least shown, or faces nowhere)."""
+        f = faces.get(u)
+        return 0.0 if f is None else shown.get(f, 0.0) - min(shown.get(g, 0.0) for g in groups)
+
     col_area = {}
     for u in free:
         for c, ca in units[u][3].items():
@@ -1285,20 +1333,22 @@ def _pick_units(units, target, kit=None, tops=None, level=1):
     for c in sorted(col_area, key=lambda c: (-col_area[c], c)):
         if any(c in units[u][3] for u in keep):
             continue
-        carriers = sorted((u for u in free if c in units[u][3]), key=lambda u: (rank(u), units[u][1], -units[u][3][c], u))
+        carriers = sorted((u for u in free if c in units[u][3]),
+                          key=lambda u: (rank(u), lag(u), units[u][1], -units[u][3][c], u))
         for u in carriers:
             if used + units[u][1] <= target:
-                keep.append(u)
-                used += units[u][1]
+                take(u)
                 break
     plain = sorted((u for u in free if not units[u][3]),
                    key=lambda u: ((-round(tops[u], 1)) if tops else 0.0, -units[u][0], u))
     order = getattr(kit, "order", None) or (lambda u: 0)
     rest = sorted((u for u in free if units[u][3]), key=lambda u: (rank(u), units[u][1], order(u), -units[u][0], u))
-    for u in plain + rest:
-        if u not in keep and used + units[u][1] <= target:
-            keep.append(u)
-            used += units[u][1]
+    pending = [u for u in plain + rest if u not in keep]
+    while True:
+        fit = [i for i, u in enumerate(pending) if used + units[u][1] <= target]
+        if not fit:
+            break
+        take(pending.pop(min(fit, key=lambda i: (lag(pending[i]), i))))
     return set(keep)
 
 
@@ -1308,15 +1358,17 @@ def lod_by_parts(obj, name, targets, shade_angle=66.0, kit=None):
     destroy whole parts at random (measured on the ski rack: it kept the frame and dropped every ski). Each level keeps whole
     units (kit.unit groups a ski's pieces; kit None = every part alone), at or under its target: the kit's forced units, one
     per color, then by surface area (what still covers pixels far away); see _pick_units. No decimation: kept parts keep their exact shape and UVs.
+    One-sided units (_unit_facing) are kept in turn per facing, so every side that LOD0 shows still shows units.
     Returns the LOD objects.
     """
     sizes = _part_sizes(obj)
     units = _kit_units(obj, kit)
     tops = _unit_tops(obj, kit) if kit is not None else None
+    faces = _unit_facing(obj, kit)
     total = sum(t for _a, t in sizes.values())
     lods = []
     for level, target in enumerate(targets, start=1):
-        kept = _pick_units(units, target, kit, tops, level)
+        kept = _pick_units(units, target, kit, tops, level, faces)
         kill = set()
         for u, (_a, _t, ids, _c) in units.items():
             if u not in kept:
@@ -1342,6 +1394,12 @@ def lod_by_parts(obj, name, targets, shade_angle=66.0, kit=None):
         shade_by_angle(lod, shade_angle, weighted=False)
         cols = sorted({c for u in kept for c in units[u][3]})
         col_t = f", colors {''.join(cols)}" if cols else ""
+        per_face = {}
+        for u in kept:
+            if faces.get(u) is not None:
+                per_face[faces[u]] = per_face.get(faces[u], 0) + 1
+        if per_face:
+            col_t += ", one-sided units per facing " + " ".join(f"{f} {per_face[f]}" for f in sorted(per_face))
         print(f"[lod] {lod.name}: kept {len(sizes) - len(kill)} of {len(sizes)} parts" + col_t
               + f", {total} -> "
               f"{tri_count(lod)} tris (target {target})")
@@ -1387,6 +1445,52 @@ def lod_chain_gate(tris):
     return bad
 
 
+LOD_VIEW_ELEV = 30.0           # deg: the view gate's cameras look down like a game camera at LOD distance
+LOD_VIEW_YAWS = tuple(range(0, 180, 45))   # each yaw and the yaw opposite it (+180)
+LOD_VIEW_BALANCE_MIN = 0.6     # from opposite sides, a level keeps shares of LOD0's visible area within this factor (r251)
+
+
+def _yaw_view(yaw, elev=LOD_VIEW_ELEV):
+    """Unit vector toward a camera at `yaw` deg (0 = on -y, the prefab front) looking `elev` deg down (mesh space, z up)."""
+    y, e = math.radians(yaw), math.radians(elev)
+    return (math.sin(y) * math.cos(e), -math.cos(y) * math.cos(e), math.sin(e))
+
+
+def view_cover(obj, views):
+    """{view: projected area of the faces of `obj` that face a camera in direction `v`} (v = unit vector toward the camera,
+    mesh space). CS2 draws single-sided, so a face counts only toward the views it faces (n . v > 0). No occlusion."""
+    me = obj.data
+    n = np.empty(len(me.polygons) * 3, np.float64)
+    a = np.empty(len(me.polygons), np.float64)
+    me.polygons.foreach_get("normal", n)
+    me.polygons.foreach_get("area", a)
+    n = n.reshape(-1, 3)
+    return {k: float((np.clip(n @ np.asarray(v, np.float64), 0.0, None) * a).sum()) for k, v in views.items()}
+
+
+def lod_view_gate(obj, lods):
+    """The opposite view pairs a LOD chain breaks. Per level and per yaw pair (y, y + 180, both 30 deg down): the share of
+    LOD0's visible area the level keeps from each side. A closed mesh projects the same area from opposite sides, so a
+    decimated or rebuilt closed level keeps about equal shares (lod2 export, measured: 0.83-1.0 apart). A level whose
+    shares differ by more than LOD_VIEW_BALANCE_MIN lost one side of its single-sided sheets (r251: the racks kept only the
+    front sheets of their skis; from behind 23-34 % vs 66-93 % from the front, a bare frame in game)."""
+    views = {}
+    for y in LOD_VIEW_YAWS:
+        views[y], views[y + 180] = _yaw_view(y), _yaw_view(y + 180)
+    c0 = view_cover(obj, views)
+    bad = []
+    for k, lo in enumerate(lods, start=1):
+        ck = view_cover(lo, views)
+        for y in LOD_VIEW_YAWS:
+            if min(c0[y], c0[y + 180]) <= 1e-9:
+                continue
+            a, b = ck[y] / c0[y], ck[y + 180] / c0[y + 180]
+            if min(a, b) < LOD_VIEW_BALANCE_MIN * max(a, b):
+                bad.append(f"LOD{k} keeps {100.0 * a:.0f} % of LOD0's visible area from yaw {y} but {100.0 * b:.0f} % "
+                           f"from yaw {y + 180} (one side lost; minimum {LOD_VIEW_BALANCE_MIN} x)")
+    return bad
+
+
 def finish_with_lods(obj, name, *, build=True, delete_prefixes=None, fixed=None, existing=0, ratios=None,
                      tol=0.25, label=None, by_parts=False, keep_whole=()):
     """
@@ -1408,7 +1512,8 @@ def finish_with_lods(obj, name, *, build=True, delete_prefixes=None, fixed=None,
     - `keep_whole`: part-name prefixes never decimated (a lance pole that keeps its radius, a box lid that keeps its edges): split
       off, the rest decimated to the target minus their tris, joined back. A level's delete prefixes still remove them.
     - Raises when a built level breaks the gate ceilings (LOD1 > 0.50 x LOD0, LOD2 > 0.32 x LOD0 or > 500, a level above the one
-      before), so a chain that would fail LODCOVER never reaches an export.
+      before), so a chain that would fail LODCOVER never reaches an export. Raises too when a level loses one side
+      (lod_view_gate: from opposite sides it keeps shares of LOD0 that differ by more than 0.6 x).
     """
     pol = load_lod_policy()
     t0 = tri_count(obj)
@@ -1456,6 +1561,11 @@ def finish_with_lods(obj, name, *, build=True, delete_prefixes=None, fixed=None,
         for lo in lods:
             bpy.data.objects.remove(lo, do_unlink=True)
         raise RuntimeError(f"{tag}: LOD chain breaks the policy gate: {'; '.join(bad)} (tools/lod-policy.json)")
+    bad = lod_view_gate(obj, lods)
+    if bad:
+        for lo in lods:
+            bpy.data.objects.remove(lo, do_unlink=True)
+        raise RuntimeError(f"{tag}: LOD chain breaks the view gate: {'; '.join(bad)} (cs2_asset.lod_view_gate)")
     print(f"[lod-policy] {tag}: LOD0 {t0} tris -> " + " / ".join(f"LOD{k} {t}" for k, t in enumerate(tris) if k)
           + f" ({', '.join(f'{100.0 * t / t0:.0f} %' for t in tris[1:])})")
     return lods

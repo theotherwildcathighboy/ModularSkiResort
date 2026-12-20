@@ -9,11 +9,15 @@ through settings.json sharedAssets), so every generator that exports a chain get
 One PNG per asset, `<out>/<Name>_lods.png`, top to bottom:
     title     name, tris per level and the share of LOD0, the switch distances.
     close     every level from the same three-quarter camera, framed on LOD0 (noon, the shipped maps, default recolor tints).
+    around    every level from yaw 0 (the prefab front), 90, 180 (the back), 270 and a high camera (r251: a LOD that kept only
+              the front sheets of single-sided skis looked right from the one close camera and lost every item from behind).
+              --no-around skips it.
     switch    for each k >= 1, LOD(k-1) | LODk rendered at d_k, the distance where LODk takes over: a 1080-line frame at the rig's
               45 deg vertical fov (the engine's 540 / tan(fov / 2) pixel scale), cropped to the object and enlarged with
               nearest-neighbor pixels so the real on-screen size stays readable (the label gives the height in screen pixels).
     night     (--night, buildings with a `_Win` sub-mesh) the close row at dusk: `_Win` faces glow warm where a level ships them.
               Approximation: the game draws an interior atlas there, the sheet draws flat warm light.
+Every material draws single-sided (backface culling), as the game does: a sheet seen from behind does not show here either.
 d_k = cs2_preview.lod_switch_table (RequiredBatchesSystem: a level switches when the coarser mesh's mean triangle is about one
 pixel), at LOD quality Medium zoomed out (lodFactor 652); at ground zoom every distance halves.
 """
@@ -37,6 +41,9 @@ import cs2_validate       # noqa: E402
 import lift_tower   # noqa: E402
 
 CLOSE_RES = (560, 460)
+AROUND_RES = (300, 250)
+AROUND_VIEWS = (("YAW 0 FRONT", (0.0, -1.0, 0.58)), ("YAW 90", (1.0, 0.0, 0.58)), ("YAW 180 BACK", (0.0, 1.0, 0.58)),
+                ("YAW 270", (-1.0, 0.0, 0.58)), ("HIGH", (0.6, -0.8, 2.2)))    # toward the camera; 0.58 = 30 deg down
 FAR_RES = (1920, 1080)            # the engine's pixel scale assumes 1080 lines (540 / tan(fov / 2))
 FAR_PANEL_H = 300
 FAR_PANEL_MIN_W = 340
@@ -207,6 +214,14 @@ def _close_target(rig, body):
     return helper, True
 
 
+def _single_sided(objs):
+    """Backface culling on every material of `objs`: the game draws single-sided, so must the sheet (r251)."""
+    for o in objs:
+        for m in o.data.materials:
+            if m is not None:
+                m.use_backface_culling = True
+
+
 def _flat_material(rig, name, rgb, emit=0.0):
     mat = rig.track_data(bpy.data.materials, bpy.data.materials.new(name))
     mat.use_nodes = True
@@ -248,7 +263,7 @@ def _over_bg(img):
     return out
 
 
-def sheet(asset_dir, out_dir, night=False, samples=16):
+def sheet(asset_dir, out_dir, night=False, samples=16, around=True):
     name, levels = read_levels(asset_dir)
     anchor = bpy.data.objects.new("lodprev_anchor", bpy.data.meshes.new("lodprev_anchor"))
     bpy.context.scene.collection.objects.link(anchor)
@@ -286,6 +301,7 @@ def sheet(asset_dir, out_dir, night=False, samples=16):
         day_win = _flat_material(rig, "lodprev_win_day", WIN_DAY)
         for s in [s for ss in subs for s in ss]:
             P._assign(s, day_win)
+        _single_sided(all_objs)
         tmp = os.path.join(out_dir, f"_{name}_tmp.png")
 
         # close row
@@ -301,6 +317,20 @@ def sheet(asset_dir, out_dir, night=False, samples=16):
             flat = "  FLAT, NO MAPS" if k in no_maps else ""
             close.append(label_panel(img, f"LOD{k}  {tris[k]} tris{pct}{sub_t}{flat}"))
         rows = [label_panel(hstack(close), "CLOSE, SAME CAMERA, NOON" + (", ONE END OF A LONG OBJECT" if part else ""), cell=2)]
+
+        # around rows: every level from four yaws and a high camera, framed on LOD0 per view
+        if around:
+            sc.render.resolution_x, sc.render.resolution_y = AROUND_RES
+            level_rows = []
+            for k, (b, ss) in enumerate(zip(bodies, subs)):
+                panels = []
+                for label, vdir in AROUND_VIEWS:
+                    P._frame(cam, bodies[0], vdir, AROUND_RES)
+                    _show_only([b, ground] + ss, all_objs + [ground])
+                    panels.append(label_panel(_render_top_down(rig, tmp), f"LOD{k}  {label}", cell=2))
+                level_rows.append(hstack(panels))
+            rows.append(label_panel(vstack(level_rows), "AROUND: EVERY LEVEL FROM 4 YAWS AND HIGH, SINGLE-SIDED AS IN GAME",
+                                    cell=2))
 
         # switch row: LOD(k-1) | LODk at d_k
         far = []
@@ -372,9 +402,11 @@ def main():
     ap.add_argument("--night", action="store_true")
     ap.add_argument("--samples", type=int, default=16)
     ap.add_argument("--json", default=None)
+    ap.add_argument("--no-around", action="store_true", help="skip the around rows (4 yaws + high per level)")
     a = ap.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
-    rows = [sheet(os.path.abspath(d), os.path.abspath(a.out), night=a.night, samples=a.samples) for d in a.dirs]
+    rows = [sheet(os.path.abspath(d), os.path.abspath(a.out), night=a.night, samples=a.samples,
+                  around=not a.no_around) for d in a.dirs]
     if a.json:
         old = []
         if os.path.isfile(a.json):

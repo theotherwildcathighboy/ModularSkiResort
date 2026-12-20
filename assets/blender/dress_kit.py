@@ -155,7 +155,12 @@ class RackKit:
     into two units: its visible half and the half that faces the rack (GEAR_BACK, the hidden ski of a pair, suffix "~").
     A frame bar, leg or rail is a unit alone, no color.
     - The frame stays whole on every level. Only the A-frame's lattice (bars fr07-fr20, 7 per side) goes at LOD2, both sides.
-    - Then one item of each color, then the visible halves (front side first, spread along the rack), then the hidden halves."""
+    - Then one item of each color, then the visible halves (spread along the rack), then the hidden halves.
+    - The gear is single sheets (cs2_bldg.ski_gear: a ski pair = two top sheets, a board = top + base) and CS2 draws
+      single-sided, so each half shows only from the side it faces. lod_by_parts keeps the halves in turn per facing
+      (cs2_asset._unit_facing): an A-frame keeps items on both of its sides, a wall rack keeps visible halves for the front
+      and hidden halves for the back. r251: front side first (the old rank) kept only front sheets, and every rack showed a
+      bare frame from behind at LOD1 / LOD2."""
     GEAR = re.compile(r"^(.*_g[a-z]\d+)([A-Z])\d+$")
     LATTICE = range(7, 21)
 
@@ -168,7 +173,7 @@ class RackKit:
         return m.group(2) if m and m.group(2) != "G" else None     # galv pole tips: gray like the frame, no color
 
     def rank(self, unit):
-        return 2 * ("~" in unit) + ("_gb" in unit)
+        return int("~" in unit)          # no side preference: lod_by_parts balances the facings (r251)
 
     def order(self, unit):
         m = re.search(r"_g[a-z](\d+)", unit)
@@ -184,8 +189,8 @@ class RackKit:
         return True
 
 
-RACK_LOD_RATIOS = (0.45, 0.31)   # LOD2 at 31 % (gate 32 %): the A-frame without its lattice, then 5-8 visible item halves
-WALL_LOD_RATIOS = (0.50, 0.31)   # the wall racks ship LOD1 only: the frame (56 tris) and as many visible halves as fit
+RACK_LOD_RATIOS = (0.45, 0.31)   # LOD2 at 31 % (gate 32 %): the A-frame without its lattice, then 5-8 item halves split by facing (r251)
+WALL_LOD_RATIOS = (0.50, 0.31)   # the wall racks ship LOD1 only: the frame (56 tris) and as many item halves as fit, both facings (r251)
 MAPS = ("BaseColor", "ControlMask", "MaskMap", "Normal")
 STAGING = os.path.join(REPO, "assets", "staging", "prefabs", "props", LETTER)
 SUBOBJ_JSON = os.path.join(HERE, "subobj_bounds.json")
