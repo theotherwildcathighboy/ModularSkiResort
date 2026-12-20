@@ -27,8 +27,11 @@ using Game.Simulation;
 using Game.Tools;
 using Game.UI;
 using SkiResortMod.Settings;
+using Unity.Burst;
+using Unity.Burst.Intrinsics;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
@@ -493,6 +496,29 @@ namespace SkiResortMod.Systems
         private ComponentLookup<PrefabRef> m_PrefabRefLookup;
         private ComponentLookup<ServiceUsage> m_ServiceUsageLookup;
         private BufferLookup<Employee> m_EmployeeLookup;
+        // The scoped index (r249): the signs from the ownership sign cache, the lodges from the attractiveness system's park scope, their road
+        // edges through a read-only lookup (no wait on the Building writers). The city walk stays as the fallback (BuildIndexWalk).
+        private ComponentLookup<Building> m_BuildingRO;
+        private readonly List<Entity> m_ScopeSigns = new List<Entity>(4);
+        private readonly List<float2> m_ScopeSignXz = new List<float2>(4);
+        private readonly List<Entity> m_ScopeLodges = new List<Entity>(8);
+        private bool m_IndexScoped;          // the last BuildIndex read the scope (false: it walked the city)
+        private int m_IndexWalks, m_IndexScopes;   // this load (DUMP, the [cost] line)
+        // S_all and our providers from a Burst job (StatsProviderSumBurst), scheduled one frame before the rebuild on the provider query's own
+        // dependency (its writers only, not the system's every type), read when it finished (ProviderStep). m_JobIndex: our signs and lodges
+        // at the schedule -> slot in m_JobValues (int.MinValue = no provider). m_JobSum[0] = S_all, summed in the walk's chunk order.
+        private EntityTypeHandle m_EntityHandle;
+        private ComponentTypeHandle<AttractivenessProvider> m_ProviderHandle;
+        private NativeParallelHashMap<Entity, int> m_JobIndex;
+        private NativeList<int> m_JobValues;
+        private NativeArray<double> m_JobSum;
+        private JobHandle m_ProviderJob;
+        private bool m_ProviderJobLive;      // scheduled, not yet taken
+        private bool m_ProviderFresh;        // taken for the rebuild that comes next
+        private int m_ProviderFrames;        // frames the held rebuild waited for the job (StatsWarmRules.ProviderNext)
+        private int m_ProvidersFromJob, m_ProvidersWalked;   // rebuilds this load (DUMP, the [cost] line)
+        private string m_ProvidersHow = "-"; // the last rebuild's source of S_all, for the section text
+        private int m_ProviderChecks, m_ProviderCheckDiffs;   // diagnostics: the job's sums against a managed walk
 
         // Published rows (swapped with scratch lists on rebuild).
         private List<ResortStats> m_Resorts = new List<ResortStats>(4);
@@ -816,6 +842,13 @@ namespace SkiResortMod.Systems
             m_PrefabRefLookup = GetComponentLookup<PrefabRef>(isReadOnly: true);
             m_ServiceUsageLookup = GetComponentLookup<ServiceUsage>(isReadOnly: true);
             m_EmployeeLookup = GetBufferLookup<Employee>(isReadOnly: true);
+            m_BuildingRO = GetComponentLookup<Building>(isReadOnly: true);
+            m_EntityHandle = GetEntityTypeHandle();
+            m_ProviderHandle = GetComponentTypeHandle<AttractivenessProvider>(isReadOnly: true);
+            m_JobIndex = new NativeParallelHashMap<Entity, int>(32, Allocator.Persistent);
+            m_JobValues = new NativeList<int>(32, Allocator.Persistent);
+            m_JobSum = new NativeArray<double>(1, Allocator.Persistent);
+            JobChunkExtensions.EarlyJobInit<StatsProviderSumBurst.SumJob>();
             m_ResortDefaultFormat = ResortDefault;
 
             Mod.Log.Info($"{nameof(SkiResortStatsSystem)} created");
@@ -841,6 +874,14 @@ namespace SkiResortMod.Systems
             }
             if (m_UpkeepScratchList.IsCreated)
                 m_UpkeepScratchList.Dispose();
+            m_ProviderJob.Complete();   // our own read job, before its containers are freed
+            m_ProviderJobLive = m_ProviderFresh = false;
+            if (m_JobIndex.IsCreated)
+                m_JobIndex.Dispose();
+            if (m_JobValues.IsCreated)
+                m_JobValues.Dispose();
+            if (m_JobSum.IsCreated)
+                m_JobSum.Dispose();
             base.OnDestroy();
         }
 
@@ -855,6 +896,8 @@ namespace SkiResortMod.Systems
             base.OnGamePreload(purpose, mode);
             if (mode == GameMode.Game)
                 s_Warm.Start();
+            m_ProviderJob.Complete();   // a job of the last city (its entities are about to go): drained, never read
+            m_ProviderJobLive = m_ProviderFresh = false;
             try
             {
                 FlushRebuildLog(UnityEngine.Time.realtimeSinceStartup);
@@ -885,6 +928,14 @@ namespace SkiResortMod.Systems
             m_IndexBuilt = false;
             m_IndexBuildingCount = -1;
             m_Index.Clear();
+            m_IndexScoped = false;
+            m_IndexWalks = m_IndexScopes = 0;
+            m_ProviderJob.Complete();   // drained at the preload already; a no-op here
+            m_ProviderJobLive = m_ProviderFresh = false;
+            m_ProviderFrames = 0;
+            m_ProvidersFromJob = m_ProvidersWalked = 0;
+            m_ProvidersHow = "-";
+            m_ProviderChecks = m_ProviderCheckDiffs = 0;
             m_SigCatalog = m_SigCensus = m_SigLoops = m_SigAttract = m_SigTexels = int.MinValue;
             m_SigSnow = m_SigGuns = m_SigGuests = m_SigCharge = m_SigSkiDays = m_SigHazard = m_SigTrails = int.MinValue;
             // The ski-day systems of this world (null-safe) and a fresh efficiency-row state.
@@ -1049,6 +1100,8 @@ namespace SkiResortMod.Systems
                 if (why == null)
                     return;
                 if (WarmStep(why, requested))
+                    return;
+                if (ProviderStep(why, requested))
                     return;
 
                 m_PendingWhy = null;
@@ -1270,7 +1323,7 @@ namespace SkiResortMod.Systems
                 // each section's ticks (SecIndex..SecPublish) for the "Stats [cost] first rebuild this load" line
                 BuildIndex(); // signs (+ the lodge building list)
                 Section(SecIndex, ref sec);
-                double sAll = WalkProviders(); // S_all + our providers
+                double sAll = TakeProviders(); // S_all + our providers (the Burst job's, or the walk)
                 resorts = m_Index.Count;
                 PrepareWork(resorts);
                 Section(SecProviders, ref sec);
@@ -1348,6 +1401,11 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info(m_ProblemsLine);   // written after the timer (a log line costs ~0.5 ms on the main thread)
                 m_ProblemsLine = null;
             }
+            if (m_ProviderCheckText != null)
+            {
+                Mod.Log.Info(m_ProviderCheckText);   // diagnostics only, after the timer
+                m_ProviderCheckText = null;
+            }
             LogRebuild(why, ms, ready, now, requested || why == WhyHubOpened,
                        resortsMoved, liveMoved, runsMoved, runLiveMoved, liftsMoved, problemsMoved);
             LogCost(why, ms, resorts);
@@ -1416,6 +1474,9 @@ namespace SkiResortMod.Systems
                 sb.Append(s_SecNames[i]).Append(' ').Append(SkiFrameCost.TicksMs(m_SecTicks[i]).ToString("F2", CultureInfo.InvariantCulture));
             }
             sb.Append(" ms; job waits in them ").Append(SkiFrameCost.TicksMs(m_WaitTicks).ToString("F2", CultureInfo.InvariantCulture)).Append(" ms");
+            sb.Append("; index ").Append(m_IndexScoped ? "from the sign cache and the park scope" : "walked the city").Append(", S_all ").Append(m_ProvidersHow)
+              .Append(" (this load: index scoped ").Append(m_IndexScopes).Append(", walked ").Append(m_IndexWalks).Append("; S_all from the job ")
+              .Append(m_ProvidersFromJob).Append(", walked ").Append(m_ProvidersWalked).Append(')');
             sb.Append("; runs by part: ");
             PartText(sb, s_RunPartNames, m_RunPartTicks);
             sb.Append("; serve by part: ");
@@ -1614,7 +1675,8 @@ namespace SkiResortMod.Systems
                                      $"{m_CostMaxMs:F2} ms (serve lifts + assign mean {m_ServeSumMs / n:F3} ms, problems mean " +
                                      $"{m_ProblemsSumMs / n:F3} ms; run-link graph built {m_RunLinks.Rebuilds}x, kept {m_RunLinks.Reuses}x); " +
                                      $"last: {resorts} area(s), {m_Runs.Count} run(s), " +
-                                     $"{m_Lifts.Count} lift row(s), {m_Chords.Count} chord(s)");
+                                     $"{m_Lifts.Count} lift row(s), {m_Chords.Count} chord(s); index scoped {m_IndexScopes}x, walked {m_IndexWalks}x; S_all from the Burst job " +
+                                     $"{m_ProvidersFromJob}x, walked {m_ProvidersWalked}x");
                 }
             }
             if (!m_FirstCostLogged && resorts > 0)
@@ -1648,28 +1710,74 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The building walk: live signs into the index (stable order) and every live lodge building into m_LodgeEntities.
-        /// Completes the query's writers first (chunk reads do not wait on running jobs: Entities semantics, see the
-        /// EngineNotes/SkiRunOwnershipSystem.md).</summary>
+        /// <summary>Live signs into the index (stable order), every live lodge building into m_LodgeEntities and the ones without a road
+        /// into m_NoRoad. From the scope when the attractiveness system has a recompute of this load (BuildIndexScoped: O(ours), no wait),
+        /// else the city walk (BuildIndexWalk). Same sets either way (Engine notes: Scoped index).</summary>
         private void BuildIndex()
         {
             m_Index.Clear();
             m_LodgeEntities.Clear();
             m_NoRoad.Clear();
-            m_IndexBuildingCount = m_BuildingQuery.CalculateEntityCount();
+            m_IndexBuildingCount = m_BuildingQuery.CalculateEntityCount();   // no wait (no filter, no enableable type)
             m_IndexBuilt = true;
-            if (m_BuildingQuery.IsEmptyIgnoreFilter)
+            // The catalog's lodge rows, fetched once (no per-building delegate call).
+            IReadOnlyDictionary<Entity, LodgeDef> lodgeDefs = m_PrefabCatalog.LodgeDefs;
+            m_IndexScoped = m_Attractiveness.CopyParkLodges(m_ScopeLodges);
+            if (m_IndexScoped)
             {
-                FillSignLists();
-                return;
+                m_IndexScopes++;
+                BuildIndexScoped(lodgeDefs);
             }
+            else
+            {
+                m_IndexWalks++;
+                BuildIndexWalk(lodgeDefs);
+            }
+            FillSignLists();
+        }
+
+        /// <summary>The scoped index: the signs of the ownership sign cache (Building + PrefabRef, no Temp / Deleted, Destroyed kept, as the walk)
+        /// with their cached plan positions (a sign without a Transform has NaN there and is skipped: the walk's query needs one), and the
+        /// lodges of the attractiveness system's last park walk or replay (removed ones dropped). Road edges and prefabs through read-only
+        /// lookups: no wait on the Building or PrefabRef writers.</summary>
+        private void BuildIndexScoped(IReadOnlyDictionary<Entity, LodgeDef> lodgeDefs)
+        {
+            m_Ownership.CopyGates(m_ScopeSigns, m_ScopeSignXz);
+            m_BuildingRO.Update(this);
+            m_PrefabRefLookup.Update(this);
+            for (int i = 0; i < m_ScopeSigns.Count; i++)
+            {
+                Entity sign = m_ScopeSigns[i];
+                float2 xz = m_ScopeSignXz[i];
+                if (!StatsWarmRules.SignInIndex(xz.x, xz.y))
+                    continue;
+                m_Index.Add(ToRef(sign), xz);
+                if (m_BuildingRO.TryGetComponent(sign, out Building b) && b.m_RoadEdge == Entity.Null)
+                    m_NoRoad.Add(sign);
+            }
+            for (int i = 0; i < m_ScopeLodges.Count; i++)
+            {
+                Entity lodge = m_ScopeLodges[i];
+                if (!m_PrefabRefLookup.TryGetComponent(lodge, out PrefabRef pr) || !lodgeDefs.TryGetValue(pr.m_Prefab, out LodgeDef lodgeDef) ||
+                    !m_BuildingRO.TryGetComponent(lodge, out Building b))
+                    continue;   // a catalog row gone since the attractiveness walk: the walk would not list it either
+                m_LodgeEntities.Add(lodge);
+                if (lodgeDef != null && LodgeSupplyRule.CountsAsNoRoad(lodgeDef.RoadRule, b.m_RoadEdge != Entity.Null, m_Attractiveness.IsSupplied(lodge)))
+                    m_NoRoad.Add(lodge);
+            }
+        }
+
+        /// <summary>The building walk (the fallback: no attractiveness recompute this load to read). Completes the query's writers first (chunk
+        /// reads do not wait on running jobs: Entities semantics, see the EngineNotes/SkiRunOwnershipSystem.md).</summary>
+        private void BuildIndexWalk(IReadOnlyDictionary<Entity, LodgeDef> lodgeDefs)
+        {
+            if (m_BuildingQuery.IsEmptyIgnoreFilter)
+                return;
             TimedComplete(m_BuildingQuery);
             var entityHandle = GetEntityTypeHandle();
             var prefabRefHandle = GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
             var transformHandle = GetComponentTypeHandle<Game.Objects.Transform>(isReadOnly: true);
             var buildingHandle = GetComponentTypeHandle<Building>(isReadOnly: true); // m_RoadEdge
-            // The catalog's lodge rows, fetched once before the chunk loop (no per-building delegate call).
-            IReadOnlyDictionary<Entity, LodgeDef> lodgeDefs = m_PrefabCatalog.LodgeDefs;
             using (var chunks = m_BuildingQuery.ToArchetypeChunkArray(Allocator.Temp))
             {
                 for (int c = 0; c < chunks.Length; c++)
@@ -1700,24 +1808,87 @@ namespace SkiResortMod.Systems
                     }
                 }
             }
-            FillSignLists();
         }
 
         private void FillSignLists()
         {
             m_SignEntities.Clear();
             m_SignPrefabs.Clear();
+            m_PrefabRefLookup.Update(this);   // read-only: a sign's PrefabRef is never job-written; EntityManager would wait for PrefabRef's writers
             for (int i = 0; i < m_Index.Count; i++)
             {
                 Entity sign = ToEntity(m_Index.SignAt(i));
                 m_SignEntities.Add(sign);
-                m_SignPrefabs.Add(EntityManager.TryGetComponent(sign, out PrefabRef pr) ? pr.m_Prefab : Entity.Null);
+                m_SignPrefabs.Add(m_PrefabRefLookup.TryGetComponent(sign, out PrefabRef pr) ? pr.m_Prefab : Entity.Null);
             }
         }
 
-        /// <summary>One walk of TourismSystem's provider set: S_all = Σ a²/10⁴ (SkiResortTourism.Term)
-        /// and the providers of our signs and lodges (m_ProviderOf).</summary>
-        private double WalkProviders()
+        /// <summary>A due rebuild's provider step (StatsWarmRules.ProviderNext): schedule the Burst sum and hold the rebuild a frame, wait for a
+        /// job still running (at most ProviderMaxWaitFrames frames, then complete it), or take its result. The walk instead when the scope is not
+        /// ready (no attractiveness recompute this load, ownership sets not ready) or a game patch resized AttractivenessProvider (BurstOk).
+        /// True: the rebuild waits.</summary>
+        private bool ProviderStep(string why, bool requested)
+        {
+            bool wanted = m_Ownership.PrefabSetsReady && m_Attractiveness.ParkLodgesReady &&
+                          GameLayoutGuardSystem.BurstOk(nameof(StatsProviderSumBurst));
+            switch (StatsWarmRules.ProviderNext(wanted, m_ProviderJobLive, m_ProviderJobLive && m_ProviderJob.IsCompleted, ref m_ProviderFrames,
+                                                StatsWarmRules.ProviderMaxWaitFrames))
+            {
+                case StatsWarmRules.ProviderAct.Schedule:
+                    ScheduleProviderSum();
+                    return Hold(why, requested);
+                case StatsWarmRules.ProviderAct.Wait:
+                    return Hold(why, requested);
+                case StatsWarmRules.ProviderAct.Take:
+                    m_ProviderJob.Complete();   // finished (IsCompleted) or the wait cap: our own read job on the provider writers only
+                    m_ProviderJobLive = false;
+                    m_ProviderFresh = true;
+                    break;
+            }
+            m_HeldWhy = null;
+            m_HeldRequested = false;
+            return false;
+        }
+
+        /// <summary>Our signs and lodges now (the scope BuildIndex reads), then one Burst job over TourismSystem's provider set on the
+        /// query's own dependency (AttractivenessProvider's writers), registered on the query so a structural change or a writer waits for it.</summary>
+        private void ScheduleProviderSum()
+        {
+            m_JobIndex.Clear();
+            m_JobValues.Clear();
+            m_Ownership.CopyGates(m_ScopeSigns, m_ScopeSignXz);
+            for (int i = 0; i < m_ScopeSigns.Count; i++)
+            {
+                if (m_JobIndex.TryAdd(m_ScopeSigns[i], m_JobValues.Length))
+                    m_JobValues.Add(int.MinValue);
+            }
+            m_Attractiveness.CopyParkLodges(m_ScopeLodges);
+            for (int i = 0; i < m_ScopeLodges.Count; i++)
+            {
+                if (m_JobIndex.TryAdd(m_ScopeLodges[i], m_JobValues.Length))
+                    m_JobValues.Add(int.MinValue);
+            }
+            m_JobSum[0] = 0.0;
+            m_EntityHandle.Update(this);
+            m_ProviderHandle.Update(this);
+            m_ProviderJob = new StatsProviderSumBurst.SumJob
+            {
+                Entities = m_EntityHandle,
+                Providers = m_ProviderHandle,
+                OursIndex = m_JobIndex,
+                OursValue = m_JobValues,
+                Sum = m_JobSum,
+            }.Schedule(m_ProviderQuery, m_ProviderQuery.GetDependency());
+            m_ProviderQuery.AddDependency(m_ProviderJob);
+            JobHandle.ScheduleBatchedJobs();
+            m_ProviderJobLive = true;
+            m_ProviderFresh = false;
+        }
+
+        /// <summary>S_all and m_ProviderOf for this rebuild: the job's, taken this frame, when it read every sign and lodge of this rebuild's index
+        /// (a sign or lodge new since the schedule sends it to the walk); else the walk. Diagnostics on: the first job of a load and every 32nd
+        /// is compared with a walk (Engine notes: Provider sum).</summary>
+        private double TakeProviders()
         {
             m_Ours.Clear();
             m_ProviderOf.Clear();
@@ -1725,6 +1896,69 @@ namespace SkiResortMod.Systems
                 m_Ours.Add(m_SignEntities[i]);
             for (int i = 0; i < m_LodgeEntities.Count; i++)
                 m_Ours.Add(m_LodgeEntities[i]);
+            bool fresh = m_ProviderFresh;
+            m_ProviderFresh = false;
+            string missing = fresh ? null : "no job";
+            if (fresh)
+            {
+                foreach (Entity e in m_Ours)
+                {
+                    if (!m_JobIndex.ContainsKey(e))
+                    {
+                        missing = "a sign or lodge new since the job";
+                        break;
+                    }
+                }
+            }
+            if (missing != null)
+            {
+                m_ProvidersWalked++;
+                m_ProvidersHow = "walked (" + missing + ")";
+                return WalkProviders();
+            }
+            m_ProvidersFromJob++;
+            m_ProvidersHow = "from the Burst job";
+            foreach (Entity e in m_Ours)
+            {
+                int a = m_JobValues[m_JobIndex[e]];
+                if (a != int.MinValue)
+                    m_ProviderOf[e] = a;
+            }
+            double sAll = m_JobSum[0];
+            return SkiResortSettings.DiagnosticsOn && m_ProvidersFromJob % 32 == 1 ? CheckProviderSum(sAll) : sAll;
+        }
+
+        /// <summary>Diagnostics: the job's S_all and our values against a managed walk of this frame. A difference is either a provider value that
+        /// moved in the frame since the job ran (vanilla AttractionSystem writes every 16 frames) or a fault; the line says which values differ.
+        /// The line is written after the rebuild's timer. Returns the walk's S_all: this rebuild then reads the walk's sum and values together.</summary>
+        private double CheckProviderSum(double jobSum)
+        {
+            var jobOf = new Dictionary<Entity, int>(m_ProviderOf);
+            double walkSum = WalkProviders();   // refills m_ProviderOf from this frame's walk: the rebuild then uses the walk's values
+            m_ProviderChecks++;
+            int valueDiffs = 0;
+            foreach (KeyValuePair<Entity, int> pair in m_ProviderOf)
+            {
+                if (!jobOf.TryGetValue(pair.Key, out int a) || a != pair.Value)
+                    valueDiffs++;
+            }
+            valueDiffs += Math.Max(0, jobOf.Count - m_ProviderOf.Count);
+            bool equal = walkSum == jobSum && valueDiffs == 0;
+            if (!equal)
+                m_ProviderCheckDiffs++;
+            m_ProviderCheckText = equal
+                ? FormattableString.Invariant($"Stats [scope] check {m_ProviderChecks}: the Burst job's S_all equals a walk ({jobSum:R}) and our {jobOf.Count} provider value(s) match")
+                : FormattableString.Invariant($"Stats [scope] check {m_ProviderChecks}: the Burst job's S_all {jobSum:R}, a walk {walkSum:R}, {valueDiffs} of our value(s) differ (a value that moved in the frame since the job, or a fault; {m_ProviderCheckDiffs} of {m_ProviderChecks} checks differed this load)");
+            return walkSum;
+        }
+
+        private string m_ProviderCheckText;   // written after the rebuild's timer
+
+        /// <summary>One walk of TourismSystem's provider set: S_all = Σ a²/10⁴ (SkiResortTourism.Term)
+        /// and the providers of our signs and lodges (m_ProviderOf, m_Ours filled by the caller). The fallback of the Burst job.</summary>
+        private double WalkProviders()
+        {
+            m_ProviderOf.Clear();
             double sAll = 0.0;
             if (m_ProviderQuery.IsEmptyIgnoreFilter)
                 return 0.0;
@@ -4371,7 +4605,9 @@ namespace SkiResortMod.Systems
             {
                 CityStats c = City;
                 sb.Append("  stats: armed ").Append(m_Armed).Append(", disabled ").Append(m_Disabled).Append(", demand ").Append(Demand)
-                  .Append(", rebuilds ").Append(Rebuilds).Append(" (paused heartbeats skipped ").Append(m_PausedHeartbeatsSkipped).Append(")").Append(", last '").Append(LastRebuildWhy).Append("' ")
+                  .Append(", rebuilds ").Append(Rebuilds).Append(" (paused heartbeats skipped ").Append(m_PausedHeartbeatsSkipped).Append("; index scoped ").Append(m_IndexScopes).Append(", walked ").Append(m_IndexWalks)
+                  .Append("; S_all from the job ").Append(m_ProvidersFromJob).Append(", walked ").Append(m_ProvidersWalked).Append(", checks ").Append(m_ProviderChecks)
+                  .Append(" (").Append(m_ProviderCheckDiffs).Append(" differed))").Append(", last '").Append(LastRebuildWhy).Append("' ")
                   .Append(F(LastRebuildMs, "F2")).Append(" ms (max ").Append(F(MaxRebuildMs, "F2")).Append("), revisions ")
                   .Append(ResortsRevision).Append('/').Append(ResortLiveRevision).Append('/').Append(RunsRevision).Append('/')
                   .Append(RunLiveRevision).Append('/').Append(LiftsRevision).Append('/').Append(ProblemsRevision)
@@ -4743,6 +4979,40 @@ namespace SkiResortMod.Systems
             m_Disabled = true;
             m_Error.Fail(nameof(SkiResortStatsSystem), $" in {where} — the hub's resort statistics stop updating until the next game load " +
                                                        "(the hub keeps the last rows)", e);
+        }
+    }
+
+    /// <summary>The hub's city-wide attractiveness total in Burst, in a class of its own (not the system): when a game patch resizes
+    /// AttractivenessProvider (GameLayoutGuardSystem.BurstOk is false), the Stats rebuild walks the providers on the main thread instead
+    /// (WalkProviders), so the hub keeps its share numbers.</summary>
+    internal static class StatsProviderSumBurst
+    {
+        /// <summary>S_all = Σ a²/10⁴ over TourismSystem's provider set, and the value of each of our signs and lodges (OursIndex -> slot in
+        /// OursValue; int.MinValue stays for one without a provider). Scheduled single-threaded (Schedule, never ScheduleParallel) with strict
+        /// float math: the chunks are summed in the query's order, the order of the managed walk, so the double is the walk's to the last bit.</summary>
+        [BurstCompile(FloatMode = FloatMode.Strict, FloatPrecision = FloatPrecision.Standard)]
+        internal struct SumJob : IJobChunk
+        {
+            [ReadOnly] public EntityTypeHandle Entities;
+            [ReadOnly] public ComponentTypeHandle<AttractivenessProvider> Providers;
+            [ReadOnly] public NativeParallelHashMap<Entity, int> OursIndex;
+            public NativeList<int> OursValue;
+            public NativeArray<double> Sum;
+
+            public void Execute(in ArchetypeChunk chunk, int unfilteredChunkIndex, bool useEnabledMask, in v128 chunkEnabledMask)
+            {
+                NativeArray<Entity> entities = chunk.GetNativeArray(Entities);
+                NativeArray<AttractivenessProvider> providers = chunk.GetNativeArray(ref Providers);
+                double sum = Sum[0];
+                for (int i = 0; i < providers.Length; i++)
+                {
+                    int a = providers[i].m_Attractiveness;
+                    sum += SkiResortTourism.Term(a);
+                    if (OursIndex.TryGetValue(entities[i], out int slot))
+                        OursValue[slot] = a;
+                }
+                Sum[0] = sum;
+            }
         }
     }
 }

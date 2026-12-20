@@ -40,7 +40,7 @@ type Game.Audio.AudioManager class 6fe5078861
 type Game.AutoSaveSystem class bcc115c693
 type Game.Buildings.Abandoned struct 9d2d4b103e m_AbandonmentTime:uint
 type Game.Buildings.AmusementRideBuilding struct a826f35f20 burst:r:SkiCustodyHeal m_Flags:AmusementRideFlags m_StateStartFrame:uint m_MaxPassengers:int
-type Game.Buildings.AttractivenessProvider struct 568ad4de58 burst:w:SkiOutingSnapSystem,SkiResortAttractivenessSystem m_Attractiveness:int
+type Game.Buildings.AttractivenessProvider struct 568ad4de58 burst:w:SkiOutingSnapSystem,SkiResortAttractivenessSystem,StatsProviderSumBurst m_Attractiveness:int
 type Game.Buildings.Building struct b3fbf6e6b8 burst:r:PanoramaSystem,SkiBuildingLightsSystem,SkiCarrierSystem,SkiDaySystem,SkiGuestCounterSystem,SkiLodgeParkingSystem,SkiOutingSnapSystem,SkiResortAttractivenessSystem,StaffBurst,TrailRibbonSystem,TrailSignSystem m_RoadEdge:Entity m_CurvePosition:float m_OptionMask:uint m_Flags:BuildingFlags
 type Game.Buildings.BuildingFlags enum d7d6876bd2 burst:r:PanoramaSystem,SkiBuildingLightsSystem,SkiCarrierSystem,SkiDaySystem,SkiGuestCounterSystem,SkiLodgeParkingSystem,SkiOutingSnapSystem,SkiResortAttractivenessSystem,StaffBurst,TrailRibbonSystem,TrailSignSystem None=0 HighRentWarning=1 StreetLightsOff=2 LowEfficiency=4 Illuminated=8 Historical=16
 type Game.Buildings.BuildingOption enum 408911754c burst:r:SkiBuildingLightsSystem,SkiDaySystem,SkiLodgeParkingSystem,StaffBurst PaidParking=0 Inactive=1 Empty=2 IgnoreOverlayDistrictRequirement=3
@@ -1102,6 +1102,7 @@ burstsystem SkiSeatScanBurst
 burstsystem SkiSlopeContourBuilder
 burstsystem SkiSnowInjectionSystem
 burstsystem StaffBurst
+burstsystem StatsProviderSumBurst
 burstsystem TrackSweepBurst
 burstsystem TrailMapReliefSystem
 burstsystem TrailRibbonSystem

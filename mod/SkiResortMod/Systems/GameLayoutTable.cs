@@ -56,6 +56,7 @@ namespace SkiResortMod.Systems
             "SkiGroupCutBurst",
             "SkiSeatScanBurst",
             "StaffBurst",
+            "StatsProviderSumBurst",
             "TrackSweepBurst",
         };
 
@@ -223,7 +224,7 @@ namespace SkiResortMod.Systems
             0x4u,   // Game.Areas.LeisureDistrict: LeisureDistrictCheckSystem
             0x400800u,   // Game.Areas.Node: SkiDaySystem, SkiRunOutlineSystem
             0x200u,   // Game.Buildings.AmusementRideBuilding: SkiCustodyHeal
-            0x90000u,   // Game.Buildings.AttractivenessProvider: SkiOutingSnapSystem, SkiResortAttractivenessSystem
+            0x90000u,   // Game.Buildings.AttractivenessProvider: SkiOutingSnapSystem, SkiResortAttractivenessSystem, StatsProviderSumBurst
             0xc09a8c8u,   // Game.Buildings.Building: PanoramaSystem, SkiBuildingLightsSystem, SkiCarrierSystem, SkiDaySystem, SkiGuestCounterSystem, SkiLodgeParkingSystem, SkiOutingSnapSystem, SkiResortAttractivenessSystem, StaffBurst, TrailRibbonSystem, TrailSignSystem
             0x8000u,   // Game.Buildings.CarParkingFacility: SkiLodgeParkingSystem
             0x40u,   // Game.Buildings.CitizenPresence: SkiBuildingLightsSystem
@@ -377,7 +378,7 @@ namespace SkiResortMod.Systems
             0x0u,
             0x0u,
             0x0u,
-            0x0u,
+            0x20u,
             0x10u,
             0x0u,
             0x0u,
@@ -443,7 +444,7 @@ namespace SkiResortMod.Systems
             0x0u,
             0x0u,
             0x0u,
-            0x20u,
+            0x40u,
             0x0u,
             0x0u,
             0x0u,
@@ -454,9 +455,9 @@ namespace SkiResortMod.Systems
             0x0u,
             0x0u,
             0x0u,
-            0x20u,
+            0x40u,
             0x0u,
-            0x20u,
+            0x40u,
             0x0u,
             0x0u,
             0x8u,
@@ -483,9 +484,9 @@ namespace SkiResortMod.Systems
             0x0u,
             0x0u,
             0x0u,
-            0x20u,
+            0x40u,
             0x0u,
-            0x20u,
+            0x40u,
             0x0u,
             0x0u,
             0x0u,

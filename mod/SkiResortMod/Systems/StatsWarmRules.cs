@@ -1,4 +1,5 @@
-// The hub Stats rebuild's warm-up steps (SkiResortStatsSystem.WarmStep): which step a due rebuild takes this frame.
+// The hub Stats rebuild's warm-up steps (SkiResortStatsSystem.WarmStep): which step a due rebuild takes this frame. Since r249 also the
+// provider step (the Burst S_all job one frame before the rebuild, SkiResortStatsSystem.ProviderStep) and the scoped index's sign test.
 // Pure file (System only): tests/ResortBatch StatsWarmTests.
 
 namespace SkiResortMod.Systems
@@ -65,6 +66,36 @@ namespace SkiResortMod.Systems
         /// for the same rows every 5 s. Unpaused, every due heartbeat rebuilds as before.</summary>
         public static bool HeartbeatRebuilds(bool paused, ulong worldSig, ulong sigAtLastRebuild) =>
             !paused || worldSig != sigAtLastRebuild;
+
+        /// <summary>The provider step of a due rebuild (r249). Walk = no job wanted: the rebuild walks the providers itself. Schedule = start the
+        /// Burst sum and hold the rebuild. Wait = the job runs: hold one more frame. Take = the job finished, or it waited
+        /// <paramref name="maxFrames"/> frames: complete it and rebuild with its sum.</summary>
+        public enum ProviderAct : byte
+        {
+            Walk = 0,
+            Schedule = 1,
+            Wait = 2,
+            Take = 3,
+        }
+
+        /// <summary>Frames a held rebuild waits for the provider job at most, then completes it (a bounded wait, PIPELINE r239).</summary>
+        public const int ProviderMaxWaitFrames = 4;
+
+        /// <summary>The next provider step. A live job is always taken or waited for, even when no longer wanted, so it is never left running
+        /// unread. <paramref name="framesWaited"/> counts the frames of one job (reset at its schedule).</summary>
+        public static ProviderAct ProviderNext(bool wanted, bool jobLive, bool jobDone, ref int framesWaited, int maxFrames)
+        {
+            if (jobLive)
+                return jobDone || ++framesWaited >= maxFrames ? ProviderAct.Take : ProviderAct.Wait;
+            if (!wanted)
+                return ProviderAct.Walk;
+            framesWaited = 0;
+            return ProviderAct.Schedule;
+        }
+
+        /// <summary>The scoped index takes a cached sign only with a finite plan position: the cache holds NaN for a sign without a Transform,
+        /// which the walk's query (Building, Park, PrefabRef, Transform) never lists.</summary>
+        public static bool SignInIndex(float x, float z) => !float.IsNaN(x) && !float.IsInfinity(x) && !float.IsNaN(z) && !float.IsInfinity(z);
 
         /// <summary>The paused heartbeat's world signature. The three order versions cover placements, road connections and renames. The
         /// settings apply count covers every Options edit and the Money view's default prices (they save the options). The area edit count
