@@ -100,11 +100,10 @@ namespace SkiResortMod.Systems
                 Drawn d = m_Drawn[t];
                 if (d.Entity != PickHover)
                     continue;
-                for (int i = 1; i < d.Spine.Length; i++)
-                {
+                for (int i = 1; i < d.Left.Length; i++)   // the walls are thinned each on its own (BuildDrawn)
                     buffer.DrawLine(c, c, 0f, projected, new Line3.Segment(d.Left[i - 1], d.Left[i]), 1.8f, round);
+                for (int i = 1; i < d.Right.Length; i++)
                     buffer.DrawLine(c, c, 0f, projected, new Line3.Segment(d.Right[i - 1], d.Right[i]), 1.8f, round);
-                }
                 return;
             }
         }

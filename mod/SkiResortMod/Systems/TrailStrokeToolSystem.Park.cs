@@ -191,7 +191,7 @@ namespace SkiResortMod.Systems
             TrailSystem.ParkContext c = m_ParkCtx;
             if (c == null)
                 return;
-            DrawShape(buffer, ref hd, c.Shape, 0.5f);
+            DrawShape(buffer, Lines(ref m_ParkLines, ref hd, c.Shape), 0.5f);
             ParkLive live = ParkCurrent;
             for (int i = 0; i < c.Items.Count; i++)
             {
