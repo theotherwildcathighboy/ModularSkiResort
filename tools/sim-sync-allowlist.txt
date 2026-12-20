@@ -126,7 +126,7 @@ SkiHazardSystem.cs Pass 3 | the hazard pass: our own SkiHazard component on our 
 SkiHazardSystem.cs RebuildCoverage 1 | a coverage input changed (a patrol building placed or removed): one PrefabRef read per patrol building
 SkiSnowInjectionSystem.cs PublishTracks 4 | after a snow refresh: our own SkiTrackSnow on our tracks
 ResortTourismBonusSystem.Cold.cs ApplyCold 1 | a cold-wave change (rare): the attractiveness parameter singleton
-SkiResortAttractivenessSystem.cs CollectAreas 1 | a recompute (input hash changed): syncs PrefabRef's writers only, before a chunk read
+SkiResortAttractivenessSystem.cs WalkPark 1 | a recompute that cannot replay the park scope (a Park building created, removed or retagged since the last walk; the load) and the diagnostics replay check: syncs PrefabRef's writers only, before a chunk read
 SkiResortAttractivenessSystem.cs CollectAreaRuns 1 | a recompute of a 1.0.x save: our own run areas
 SkiResortAttractivenessSystem.Merged.cs CollectMerged 2 | a recompute: the merged list and one PrefabRef read per merged building (a handful)
 SkiRunOwnershipSystem.cs AnyRunOfOurs 1 | interval 64: an empty query does not sync; otherwise our Surface areas (a handful)

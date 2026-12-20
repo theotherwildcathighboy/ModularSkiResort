@@ -177,8 +177,8 @@ In r238, one recompute took 139 ms on a 4-core huge city. Two changes remove tha
   A row that is not in the copy (a new lodge) gets one EntityManager read. The DUMP counts these reads, and the next job includes the entity.
 - PrefabRef reads use the read-only lookup idiom below. CheckDamping reads the copy too.
 
-The park walk syncs only PrefabRef's writers (`EntityManager.CompleteDependencyBeforeRO`, ParkedVehiclesSystem.cs:1732). The query
-has no Transform. Reading a Transform through EntityManager completes every job that writes Transform. These jobs include CarMoveSystem,
+The park walk (`WalkPark`) syncs only PrefabRef's writers (`EntityManager.CompleteDependencyBeforeRO`, ParkedVehiclesSystem.cs:1732),
+and since r249 runs only when the park scope cannot be replayed (Park scope, below). The query has no Transform. Reading a Transform through EntityManager completes every job that writes Transform. These jobs include CarMoveSystem,
 HumanMoveSystem and the other move systems, which run earlier in the same GameSimulation pass (SystemOrder.cs 1.6.2 :338-356,
 AttractionSystem :552). So the system reads the sign positions (`SkiResortIndex`, the lift rule) and the base-station positions
 (`m_BaseXz`) only when DUE:
@@ -195,6 +195,30 @@ does not wait on the move systems' jobs, and the backstop costs what our buildin
 stations on the main thread. The vehicle and citizen move jobs do not write them. GroundHeightSystem (Modification2) writes
 building Transforms from a job. That job is complete at ModificationBarrier2's playback. This is before Modification4B (census,
 ChairPin, tram) and before the simulation. So the building writers are done before our phases read. The census and ChairPinSystem read the same stations without a sync.
+
+## Park scope (r249)
+
+Each recompute needs our Park buildings: the signs (one slot each), every lodge (`m_LiveLodges`) and the top-level lodges, schools,
+patrol huts and depots. The full walk reads every `Game.Buildings.Park` building of the city after a PrefabRef sync. On the huge city
+a recompute took 3.2-3.8 ms (load 1) and 11.3-11.8 ms (load 2) at its slowest, 6-11 recomputes per 5 min (perf-r244 self-report).
+`ParkScope<Entity>` (ParkScope.cs) records the walk's hits in walk order. The next recompute replays them in O(ours), with no sync, when:
+- `EntityManager.GetComponentOrderVersion<Game.Buildings.Park>()` equals the value read before the walk. It moves on every create, destroy
+  and archetype change of a Park entity: a placement, a removal, Temp previews, the Deleted, Updated, Destroyed or Owner tags. With it unmoved the
+  chunks hold the same entities in the same order, so a fresh walk gives exactly the recorded list (order included: the slot order,
+  `m_TopLevel` and the link log follow it). A PrefabRef swap in place comes with an Updated tag (BuildingConstructionSystem.cs:224-225).
+- `SkiPrefabCatalogSystem.Generation` is unchanged (a re-resolved lodge, school, patrol or depot set).
+- every recorded building still exists and is neither Deleted nor Temp (`ScopeAlive`: archetype checks; a miss forgets the record).
+
+A load clears the scope: the load's first recompute walks. Gate: ResortBatch PS-1..PS-6 (model cities with chunk order, swap-back removal
+and archetype moves: every replay equals a fresh walk; a replay without the order key does not). With Options > Diagnostics, the first
+replay of a load and every 64th is compared with a fresh walk after the timed span (`Attractiveness [scope] check`; a difference WARNs
+once per load and forgets the record).
+
+The recompute's split: the WARN line (> 2 ms) and the 32-recompute `[cost]` line carry the park walk's time, full walk or replay, and
+the rest. With diagnostics on, `Attractiveness [clock]` names the split of each new slowest recompute of the load (at most 8 lines).
+
+`CopyParkLodges` hands the scope's lodges (walk order, merged buildings not included, removed ones dropped) to SkiResortStatsSystem's
+index. `ParkLodgesReady` is false before the load's first recompute, while inactive and after an exception: the stats walk then.
 
 ## Lodge ladder and catalog rows
 
