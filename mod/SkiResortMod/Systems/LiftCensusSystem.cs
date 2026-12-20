@@ -771,6 +771,21 @@ namespace SkiResortMod.Systems
                 p.Dispose();
             }
         }
+
+        /// <summary>The lift-line edges of the last build (edge order; station-owned stubs of a lift-line prefab included, as the build's
+        /// edge query has no Owner filter), for a per-pass reader that must not walk every net edge (LiftPowerCueSystem, r248).
+        /// <paramref name="into"/> is cleared first. False (nothing copied) when the build is not current, the same rule as StationArrays:
+        /// not armed, not built this load, or a build pending. The caller then walks the city. Main thread, no ECS read.</summary>
+        internal bool CopyLiftEdges(List<Entity> into)
+        {
+            into.Clear();
+            if (!IsArmed || Builds == 0 || m_CoalescePending || m_RequestedWhy != null)
+                return false;
+            for (int i = 0; i < m_Edges.Count; i++)
+                into.Add(Ent(m_Edges[i].Id));
+            return true;
+        }
+
         internal Entity StationEntityAt(int i) => m_StationEntities[i];
         internal LiftCensus.Station StationAt(int i) => m_Stations[i];
 

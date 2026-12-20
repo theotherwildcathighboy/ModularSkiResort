@@ -21,6 +21,7 @@ using Game.Tools;
 using Game.UI;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
@@ -47,7 +48,6 @@ namespace SkiResortMod.Systems
         private NameSystem m_NameSystem;
         private EntityQuery m_NewRuns;
         private EntityQuery m_ChangedGates;
-        private EntityQuery m_AllBuildings;   // live signs' current names (auto-name, event time only)
         private readonly HashSet<string> m_TakenNames = new HashSet<string>(StringComparer.Ordinal);
 
         // Per-load state, reset at OnGameLoadingComplete.
@@ -87,21 +87,7 @@ namespace SkiResortMod.Systems
             m_RunProps = World.GetOrCreateSystemManaged<SkiRunPropSystem>();
             m_NameSystem = World.GetOrCreateSystemManaged<NameSystem>();
             m_FormatOrdinal = n => FormatOrdinal(m_Template, n);
-            // Auto-name: every live building (signs are filtered by PrefabRef in managed code).
-            m_AllBuildings = GetEntityQuery(new EntityQueryDesc
-            {
-                All = new[]
-                {
-                    ComponentType.ReadOnly<Game.Buildings.Building>(),
-                    ComponentType.ReadOnly<PrefabRef>(),
-                },
-                None = new[]
-                {
-                    ComponentType.ReadOnly<Temp>(),
-                    ComponentType.ReadOnly<Deleted>(),
-                },
-            });
-
+            // Auto-name: the live signs' names come from the ownership system's sign cache (CollectSignNames, r248), no building query.
             m_NewRuns = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[]
@@ -333,9 +319,10 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The current custom names of every live Welcome Sign except <paramref name="except"/>
-        /// (event time: a scan of every live building's PrefabRef. It runs only on a frame where the player placed a new unnamed
-        /// sign, or on a hub rename to "").</summary>
+        /// <summary>The current custom names of every live Welcome Sign except <paramref name="except"/>. Event time only: a frame where
+        /// the player placed a new unnamed sign, or a hub rename to "". The signs come from the ownership system's sign cache (r248,
+        /// O(signs)): a placed sign invalidated it this frame (NoteGatePlaced), so that read walks the city once, the same walk the
+        /// bind sweep of this frame then reuses. While the cache is not trusted (no live sign watch) every read walks, as before.</summary>
         private void CollectSignNames(Entity except)
         {
             m_TakenNames.Clear();
@@ -345,19 +332,19 @@ namespace SkiResortMod.Systems
                     m_TakenNames.Add(m_PendingNames[i]);   // queued, not yet in NameSystem
             }
 
-            if (m_AllBuildings.IsEmptyIgnoreFilter)
-                return;
-            using (var entities = m_AllBuildings.ToEntityArray(Allocator.Temp))
-            using (var prefabRefs = m_AllBuildings.ToComponentDataArray<PrefabRef>(Allocator.Temp))
+            m_Ownership.CopyGates(m_NameSigns, m_NameSignPos);
+            for (int i = 0; i < m_NameSigns.Count; i++)
             {
-                for (int i = 0; i < entities.Length; i++)
-                {
-                    if (entities[i] != except && m_Ownership.IsGatePrefab(prefabRefs[i].m_Prefab) &&
-                        m_NameSystem.TryGetCustomName(entities[i], out string name) && !string.IsNullOrEmpty(name))
-                        m_TakenNames.Add(name);
-                }
+                Entity sign = m_NameSigns[i];
+                if (sign != except && m_NameSystem.TryGetCustomName(sign, out string name) && !string.IsNullOrEmpty(name))
+                    m_TakenNames.Add(name);
             }
+            m_NameSigns.Clear();
+            m_NameSignPos.Clear();
         }
+
+        private readonly List<Entity> m_NameSigns = new List<Entity>(8);      // CollectSignNames scratch (the sign cache's copy)
+        private readonly List<float2> m_NameSignPos = new List<float2>(8);
 
         /// <summary>The fresh auto-name a hub rename to "" writes on <paramref name="sign"/>: the smallest "Ski area N" that no other
         /// live sign's custom name uses. This is the auto-name's own rule, so the vanilla panel and the hub keep showing one name instead of

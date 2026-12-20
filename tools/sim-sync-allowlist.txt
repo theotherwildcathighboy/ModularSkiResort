@@ -160,13 +160,13 @@ ResortParkRulesSystem.cs HarvestFix 1 | the park interval: completes our fix job
 SkiRunSurfaceSystem.cs OnUpdateBody 4 | every 256 frames: PrefabRef sync before a chunk read, and Surface of our run areas (candidate)
 SkiRunSurfaceSystem.cs WritePropSnow 1 | every 256 frames: Surface writers (WetnessSystem ran just before) for our placed props (candidate)
 SkiSnowInjectionSystem.cs BuildMask 5 | a snow pass: area Triangle, Node, Geometry and PrefabRef writers before the mask chain (candidate)
-StationLvIconSystem.cs Poll 7 | every 64 frames: the icon list and its PrefabRef copy, then IconElement of our lift stations (a handful) for the vanilla low-voltage icon
-LiftPowerCueSystem.cs Edges 2 | every 128 frames (the status offset): the lift edge list (no change filter or enableable type (no job wait)) and its PrefabRef copy (PrefabRef writers, candidate)
+StationLvIconSystem.cs Poll 5 | every 64 frames: IconElement of our lift stations (a handful) for the vanilla low-voltage icon (the stations come from the lift census since r248)
+LiftPowerCueSystem.cs WalkEdges 2 | the edge pass city walk: the load's first pass, while the lift census is not current, and every 32nd status pass (4096 frames) as the audit of the census scope (r248): the lift edge list (no job wait) and its PrefabRef copy (PrefabRef writers)
 #
 # Entity lists, counts and singleton entities that complete no job: the query has no change filter and no enableable type
 # (EntityQueryImpl.SyncFilterTypes in the game's Unity.Entities.dll). A change filter or an enableable type added to one of these queries makes it a wait: move its line up then.
 OffSeasonStaffSystem.cs ResolveInactivePolicy 1 | once per load: the policy prefab list
-MountainJobsSystem.cs Sync 1 | the first poll of a load: the sign list (its prefab through the read-only lookup)
+MountainJobsSystem.cs LoadScan 1 | the first poll of a load, only while the ownership prefab sets are not ready (else the sign cache, r248): the sign list (its prefab through the read-only lookup)
 SkiHazardSystem.Slide.cs SeedReasons 2 | once per load: our hazard and lift lists
 SkiResortHistorySystem.cs SeedFromSave 1 | once per load (the ledger's first step): our month entity list
 SkiNightLightSystem.cs StampRunProps 1 | a day / night flip and the settle passes after it: our prop member list
