@@ -1,5 +1,6 @@
 // The overlay of the joins a build will make (TrailSystem.JoinsOnto): each joined trail's bent stretch in the build preview's tint, as
-// the trail tool's pending pieces draw, and a ring where the end lands. The trail tool and the cat track tool draw it before Enter.
+// the trail tool's pending pieces draw, and a ring where the end lands. The trail tool and the cat track tool draw it before Enter: the trail
+// tool queues it for its draw job (TrailOverlayQueue), the cat track tool writes the buffer (OverlayBufferDraw).
 
 using System.Collections.Generic;
 using Colossal.Mathematics;
@@ -15,7 +16,7 @@ namespace SkiResortMod.Systems
         private const float ExtraM = 20f;
 
         /// <summary>Every join's bent stretch: a translucent corridor, dashed walls and a ring of the end's width where it lands.</summary>
-        internal static void Draw(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd, IReadOnlyList<TrailSystem.EndJoin> joins, UnityEngine.Color c)
+        internal static void Draw<T>(T buffer, ref TerrainHeightData hd, IReadOnlyList<TrailSystem.EndJoin> joins, UnityEngine.Color c) where T : IOverlayDraw
         {
             if (joins == null)
                 return;
@@ -34,8 +35,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>One joined end: its bent stretch (the bend and ExtraM past it) and the ring where it lands.</summary>
-        private static void DrawEnd(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd, TrailShape s, TrailShape before, bool atStart,
-                                    UnityEngine.Color fill, UnityEngine.Color wall)
+        private static void DrawEnd<T>(T buffer, ref TerrainHeightData hd, TrailShape s, TrailShape before, bool atStart,
+                                       UnityEngine.Color fill, UnityEngine.Color wall) where T : IOverlayDraw
         {
             var projected = OverlayRenderSystem.StyleFlags.Projected;
             float[] arc = TrailRules.Arc(s.Pos);

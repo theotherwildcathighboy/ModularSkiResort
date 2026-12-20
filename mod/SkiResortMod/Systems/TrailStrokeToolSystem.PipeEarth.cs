@@ -65,7 +65,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The planned bed: its outline, and cut / fill ticks out from its edges (length = the depth times the skirt's run).</summary>
-        private void DrawParkEarth(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd, ParkLive live)
+        private void DrawParkEarth(TrailOverlayQueue buffer, ref TerrainHeightData hd, ParkLive live)
         {
             TrailSystem.PipeEarthPlan plan = live?.Earth;
             if (plan == null || plan.Raster == null)
@@ -92,7 +92,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private static void Tick(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd, TrailSystem.PipeEarthPlan plan, GradeMap map, float t, float x,
+        private static void Tick(TrailOverlayQueue buffer, ref TerrainHeightData hd, TrailSystem.PipeEarthPlan plan, GradeMap map, float t, float x,
             float2 outward, OverlayRenderSystem.StyleFlags projected, float2 round)
         {
             float2 p = plan.Bed.World(t, x);

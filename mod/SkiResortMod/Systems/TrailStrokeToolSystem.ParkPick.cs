@@ -88,7 +88,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The trail under the cursor while picking: its spine and walls, green when it can be a park, red when not.</summary>
-        private void DrawParkPick(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd)
+        private void DrawParkPick(TrailOverlayQueue buffer, ref TerrainHeightData hd)
         {
             if (PickHover == Entity.Null || !m_Trails.IsLiveTrail(PickHover))
                 return;

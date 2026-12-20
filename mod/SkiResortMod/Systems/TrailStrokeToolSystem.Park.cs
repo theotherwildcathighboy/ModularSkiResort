@@ -186,7 +186,7 @@ namespace SkiResortMod.Systems
         // ------------------------------------------------------------------------------------------------------------ draw
 
         /// <summary>The park trail's features (white boxes, the hovered one orange) and the candidate (green fits, red does not).</summary>
-        private void DrawPark(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd)
+        private void DrawPark(TrailOverlayQueue buffer, ref TerrainHeightData hd)
         {
             TrailSystem.ParkContext c = m_ParkCtx;
             if (c == null)
@@ -210,7 +210,7 @@ namespace SkiResortMod.Systems
             DrawBox(buffer, ref hd, live.Box, ok ? new UnityEngine.Color(0.3f, 0.95f, 0.4f, 0.95f) : new UnityEngine.Color(1f, 0.3f, 0.25f, 0.95f), 1.4f);
         }
 
-        private static void DrawBox(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd, float2[] box, UnityEngine.Color c, float width)
+        private static void DrawBox(TrailOverlayQueue buffer, ref TerrainHeightData hd, float2[] box, UnityEngine.Color c, float width)
         {
             var projected = OverlayRenderSystem.StyleFlags.Projected;
             var round = new float2(1f, 1f);

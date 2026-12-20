@@ -280,7 +280,7 @@ namespace SkiResortMod.Systems
             HoverHandle = HandleKind.Body;
             HoverNode = -1;
             HoverIsBowl = true;
-            SetHover(best, m_Trails.ShapeOf(best));
+            SetHover(best, HoverShapeOf(best));
         }
 
         /// <summary>The trail mode's hit test for a bowl: the cursor inside its mask.</summary>
@@ -310,7 +310,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private void DrawBowls(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd)
+        private void DrawBowls(TrailOverlayQueue buffer, ref TerrainHeightData hd)
         {
             var rim = new UnityEngine.Color(0.75f, 0.9f, 1f, AreaMode ? 0.85f : 0.6f);
             var hatch = new UnityEngine.Color(0.85f, 0.95f, 1f, AreaMode ? 0.35f : 0.22f);
@@ -345,7 +345,7 @@ namespace SkiResortMod.Systems
                     DrawLoop(buffer, h, workHatch, 0.7f, false);
         }
 
-        private static void DrawLoop(OverlayRenderSystem.Buffer buffer, float3[] pts, UnityEngine.Color c, float width, bool closed)
+        private static void DrawLoop(TrailOverlayQueue buffer, float3[] pts, UnityEngine.Color c, float width, bool closed)
         {
             if (pts == null || pts.Length < 2)
                 return;
@@ -359,7 +359,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A fall line colored by its local grade band (as the trail spines are), no walls.</summary>
-        private static void DrawFallLine(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd, TrailShape s, float width)
+        private static void DrawFallLine(TrailOverlayQueue buffer, ref TerrainHeightData hd, TrailShape s, float width)
         {
             var projected = OverlayRenderSystem.StyleFlags.Projected;
             var round = new float2(1f, 1f);

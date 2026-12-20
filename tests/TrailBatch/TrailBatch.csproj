@@ -132,9 +132,10 @@
     <Compile Include="StrokeJoin.cs" />
     <Compile Include="LooseJoin.cs" />
     <Compile Include="PropPlanCost.cs" />
-    <!-- OverlayThin.cs, TB-OV1..TB-OV6: the trail tool overlay draws fewer lines for the same picture (TrailOverlayRules.cs) -->
+    <!-- OverlayThin.cs, TB-OV1..TB-OV7: the trail tool overlay draws fewer lines for the same picture (TrailOverlayRules.cs), its draw job draws the managed loop's lines (TrailOverlayKernel.cs) -->
     <Compile Include="OverlayThin.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailOverlayRules.cs" Link="TrailOverlayRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailOverlayKernel.cs" Link="TrailOverlayKernel.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailStrokeJoinRules.cs" Link="TrailStrokeJoinRules.cs" />
     <Compile Include="SchemeColors.cs" />
     <Compile Include="RatingNames.cs" />

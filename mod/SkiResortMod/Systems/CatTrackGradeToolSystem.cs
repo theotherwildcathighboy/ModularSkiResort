@@ -1513,7 +1513,7 @@ namespace SkiResortMod.Systems
             if (m_Guard != GradeGuardKind.None && m_Guard != GradeGuardKind.OffMap && m_Guard != GradeGuardKind.TooLarge)
                 buffer.DrawCircle(GuardColor, GuardColor, 0f, projected, ring, Ground(ref hd, m_GuardAt), 10f);
             if (!Dragging && !m_DeleteMode)
-                TrailJoinPreview.Draw(buffer, ref hd, PlanJoins(), PointColor);   // the trails' loose ends the build joins (CatTrackGradeToolSystem.Trails.cs)
+                TrailJoinPreview.Draw(new OverlayBufferDraw(buffer), ref hd, PlanJoins(), PointColor);   // the trails' loose ends the build joins (CatTrackGradeToolSystem.Trails.cs)
             if (m_DeleteMode)
             {
                 int armed = ArmedIndex;

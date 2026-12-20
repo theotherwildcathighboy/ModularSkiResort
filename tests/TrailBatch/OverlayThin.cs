@@ -1,6 +1,7 @@
-// The trail tool's overlay draws fewer lines for the same picture (TrailOverlayRules.cs). Cases TB-OV1..TB-OV6:
+// The trail tool's overlay draws fewer lines for the same picture (TrailOverlayRules.cs). Cases TB-OV1..TB-OV7:
 // the plan thinning of the built trails' spine and walls (tolerance, ends, grade-band breaks), the cache rule, the raw stroke past the live
-// shape, and the line counts on the bench shapes of the trail tool cost measurement (INFO lines).
+// shape, the line counts on the bench shapes of the trail tool cost measurement (INFO lines), and the draw job's built-trail lines against
+// the managed loop it replaced (TrailOverlayKernel.cs, TB-OV7).
 
 using System;
 using System.Collections.Generic;
@@ -19,6 +20,7 @@ namespace TrailBatch
             OverlayThinEdges();
             OverlayRedrawRule();
             OverlayRawJoint();
+            OverlayKernelSame();
         }
 
         // the COST.md bench: a stroke wandering down a 30 % face (Bench.Path, Bench.MakeTerrain's height function, analytic)
@@ -222,6 +224,122 @@ namespace TrailBatch
             List<float3> r5 = OvRaw(4000f, 6f);
             Console.WriteLine($"INFO  TB-OV6 raw stroke lines at 5.2 km / 6 m: {r5.Count - 1} -> at most the samples since the last live rebuild " +
                               $"(every 6 frames; {math.ceil(6f * 8f / (6f * TrailRules.StrokeStepShare)):F0} at 8 m a frame)");
+        }
+
+        private sealed class OvSink : ITrailOverlaySink
+        {
+            public readonly List<TrailOverlayCmd> Lines = new List<TrailOverlayCmd>();
+            public void Draw(in TrailOverlayCmd c) => Lines.Add(c);
+        }
+
+        private static bool OvSame(TrailOverlayCmd x, TrailOverlayCmd y) =>
+            x.Kind == y.Kind && x.Style == y.Style && math.all(x.Outline == y.Outline) && math.all(x.Fill == y.Fill) &&
+            x.OutlineWidth == y.OutlineWidth && math.all(x.A == y.A) && math.all(x.B == y.B) && x.Width == y.Width &&
+            math.all(x.Round == y.Round) && x.Dash == y.Dash && x.Gap == y.Gap;
+
+        /// <summary>The managed built-trail loop the draw job replaced, as it called Buffer.DrawLine (outline and fill the same color, outline
+        /// width 0, Projected, round caps): per trail the spine in its colors, the left wall, the right wall; the hovered trail wider with red
+        /// walls; the dragged trail left out.</summary>
+        private static List<TrailOverlayCmd> OvManagedLines(List<(float3[] spine, float4[] colors, float3[] left, float3[] right)> trails,
+                                                            int hover, int skip)
+        {
+            var o = new List<TrailOverlayCmd>();
+            var edge = new float4(1f, 1f, 1f, 0.45f);
+            var edgeHover = new float4(1f, 0.35f, 0.25f, 0.95f);
+            void Line(float4 c, float3 a, float3 b, float w) =>
+                o.Add(new TrailOverlayCmd { Kind = 0, Style = 2, Outline = c, Fill = c, OutlineWidth = 0f, A = a, B = b, Width = w, Round = new float2(1f, 1f) });
+            for (int t = 0; t < trails.Count; t++)
+            {
+                if (t == skip)
+                    continue;
+                var d = trails[t];
+                bool h = t == hover;
+                float4 e = h ? edgeHover : edge;
+                for (int i = 1; i < d.spine.Length; i++)
+                    Line(d.colors[i], d.spine[i - 1], d.spine[i], h ? 3.5f : 2.5f);
+                for (int i = 1; i < d.left.Length; i++)
+                    Line(e, d.left[i - 1], d.left[i], h ? 1.4f : 0.8f);
+                for (int i = 1; i < d.right.Length; i++)
+                    Line(e, d.right[i - 1], d.right[i], h ? 1.4f : 0.8f);
+            }
+            return o;
+        }
+
+        // TB-OV7: the draw job's built-trail lines (TrailOverlayKernel.DrawBuilt over TrailOverlayFlat, what the Burst job runs over its
+        // NativeArray copies) equal the managed loop's on the bench shapes, line for line: ends, colors, widths, caps, style and order; with
+        // no hover, a hovered trail, a dragged (skipped) trail and both. Then the wiring of the job in the tool (source guard).
+        private static void OverlayKernelSame()
+        {
+            var trails = new List<(float3[] spine, float4[] colors, float3[] left, float3[] right)>();
+            var shapes = new List<TrailShape>();
+            foreach (float width in new[] { 6f, 30f })
+                foreach (float lengthM in new[] { 500f, 1000f, 2000f, 4000f })
+                    shapes.Add(TrailRules.Smooth(OvRaw(lengthM, width)));
+            shapes.Add(TrailRules.Line(new float2(5000f, 9000f), new float2(5000f, 8000f), 30f));
+            foreach (TrailShape s in shapes)
+            {
+                // BuildDrawn's arrays: the band's color per spine line (alpha 0.9), thinned with the band breaks kept, walls thinned alone
+                OvBuilt(s, out float3[] spine, out float3[] left, out float3[] right, out byte[] band);
+                var colors = new float4[spine.Length];
+                for (int i = 1; i < spine.Length; i++)
+                    colors[i] = new float4(0.1f + 0.2f * band[i], 0.9f - 0.15f * band[i], 0.3f + 0.05f * band[i], 0.9f);
+                int[] ks = TrailOverlayRules.Keep(spine, TrailOverlayRules.ThinWidthShare * TrailOverlayRules.SpineWidthM, TrailOverlayRules.ColorBreaks(band));
+                var kc = new float4[ks.Length];
+                for (int j = 0; j < ks.Length; j++)
+                    kc[j] = colors[ks[j]];
+                float wallTol = TrailOverlayRules.ThinWidthShare * TrailOverlayRules.WallWidthM;
+                trails.Add((TrailOverlayRules.Pick(spine, ks), kc, TrailOverlayRules.Pick(left, TrailOverlayRules.Keep(left, wallTol, null)),
+                            TrailOverlayRules.Pick(right, TrailOverlayRules.Keep(right, wallTol, null))));
+            }
+            var flat = new TrailOverlayFlat();
+            for (int rebuild = 0; rebuild < 2; rebuild++)
+            {
+                flat.Clear();   // the lists are reused on every rebuild
+                foreach (var d in trails)
+                    flat.Add(d.spine, d.colors, d.left, d.right);
+            }
+            int total = 0;
+            foreach (var d in trails)
+                total += d.spine.Length + d.left.Length + d.right.Length - 3;
+            Check(flat.Trails == trails.Count && flat.Lines == total, "TB-OV7", $"flat arrays: {flat.Trails} trails, {flat.Lines} lines (want {trails.Count}, {total})");
+            foreach (int2 hs in new[] { new int2(-1, -1), new int2(0, -1), new int2(5, -1), new int2(-1, 3), new int2(2, 6), new int2(4, 4) })
+            {
+                List<TrailOverlayCmd> want = OvManagedLines(trails, hs.x, hs.y);
+                var sink = new OvSink();
+                TrailOverlayFlat data = flat;
+                int n = TrailOverlayKernel.DrawBuilt(ref data, ref sink, hs.x, hs.y);
+                int first = -1;
+                for (int i = 0; i < want.Count && i < sink.Lines.Count; i++)
+                    if (!OvSame(want[i], sink.Lines[i]))
+                    {
+                        first = i;
+                        break;
+                    }
+                Check(sink.Lines.Count == want.Count && n == want.Count && first < 0, "TB-OV7",
+                      $"hover {hs.x}, skip {hs.y}: the job draws {sink.Lines.Count} lines (counted {n}), the managed loop {want.Count}; first difference at {first}");
+            }
+            Console.WriteLine($"INFO  TB-OV7 draw job = managed loop on {trails.Count} bench trails, {total} built-trail lines, 6 hover / drag cases");
+
+            // the wiring: one job per frame on the buffer's dependency, handed back with AddBufferWriter; the layout guard's fallback runs the
+            // same Execute on the main thread; the job replays every queued call kind; no tool draw code writes the buffer itself
+            string dir = Path.Combine(FindRepoRoot(), "mod", "SkiResortMod", "Systems");
+            string job = File.ReadAllText(Path.Combine(dir, "TrailStrokeToolSystem.OverlayJob.cs"));
+            string burst = File.ReadAllText(Path.Combine(dir, "TrailOverlayBurst.cs"));
+            string tool = File.ReadAllText(Path.Combine(dir, "TrailStrokeToolSystem.cs"));
+            Check(job.Contains("m_DrawJob = job.Schedule(deps);") && job.Contains("m_Overlay.AddBufferWriter(m_DrawJob);") &&
+                  job.Contains("GameLayoutGuardSystem.BurstOk(nameof(TrailOverlayBurst))") && job.Contains("deps.Complete();") &&
+                  job.Contains("job.Execute();"), "TB-OV7", "the draw job is not scheduled on the buffer's dependency, not handed back, or has no fallback");
+            Check(burst.Contains("TrailOverlayKernel.DrawBuilt(ref data, ref sink, Hover, Skip);") && burst.Contains("Overlay.DrawCircle(") &&
+                  burst.Contains("Overlay.DrawDashedLine(") && burst.Contains("Overlay.DrawLine(") && burst.Contains("[BurstCompile]"),
+                  "TB-OV7", "the job does not draw the built trails or does not replay every queued call kind");
+            Check(tool.Contains("m_DrawJob.Complete();") && tool.Contains("m_Queue.Clear();") && tool.Contains("ScheduleOverlay(hover, skip);"),
+                  "TB-OV7", "Draw does not complete the last job before it reuses the queue, or schedules no job");
+            foreach (string f in Directory.GetFiles(dir, "TrailStrokeToolSystem*.cs"))
+            {
+                string code = File.ReadAllText(f);
+                bool direct = code.Contains("(OverlayRenderSystem.Buffer buffer") || (code.Contains("GetBuffer(out") && !f.EndsWith("OverlayJob.cs"));
+                Check(!direct, "TB-OV7", $"{Path.GetFileName(f)} writes the overlay buffer itself: it would land before the built trails or race the job");
+            }
         }
     }
 }
