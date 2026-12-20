@@ -484,11 +484,15 @@ namespace SkiResortMod.Systems
         {
             if (!HasPending)
                 return;
+            while (m_PendingLines.Count < m_Pending.Count)
+                m_PendingLines.Add(null);
             for (int p = 0; p < m_Pending.Count; p++)
             {
                 if (p == m_DragPiece && DragPreview != null)
                     continue;   // the drag preview stands for it (Draw)
-                DrawPendingPiece(buffer, ref hd, m_Pending[p]);
+                ShapeLines cache = m_PendingLines[p];   // per piece index, kept while the piece is the same object (Lines)
+                DrawPendingPiece(buffer, Lines(ref cache, ref hd, m_Pending[p]));
+                m_PendingLines[p] = cache;
             }
             // the built trails' loose ends Create joins (TrailJoinPreview), in the pieces' tint
             TrailJoinPreview.Draw(buffer, ref hd, PendingJoins, PendingBlock != null ? PendingError() : PendingTint());
@@ -500,32 +504,26 @@ namespace SkiResortMod.Systems
 
         /// <summary>One pending piece: a translucent corridor and dashed walls in the vanilla preview tint (error tint while Create is
         /// blocked), the spine in band colors on top.</summary>
-        private void DrawPendingPiece(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd, TrailShape s)
+        private void DrawPendingPiece(OverlayRenderSystem.Buffer buffer, ShapeLines g)
         {
             UnityEngine.Color c = PendingBlock != null ? PendingError() : PendingTint();
             var fill = new UnityEngine.Color(c.r, c.g, c.b, 0.22f);
             var wall = new UnityEngine.Color(c.r, c.g, c.b, 0.95f);
             var projected = OverlayRenderSystem.StyleFlags.Projected;
-            bool eu = SkiRunDrawFeedbackSystem.EuNow;
-            for (int i = 1; i < s.Count; i++)
+            TrailShape s = g.Src;
+            for (int i = 0; i < g.Seg.Length; i++)
             {
-                float3 a = RunAreaEmit.Ground(ref hd, s.Pos[i - 1]);
-                float3 b = RunAreaEmit.Ground(ref hd, s.Pos[i]);
-                float2 tan = SpineMath.Tangent(s.Pos[i - 1], s.Pos[i]);
                 // the corridor: square joints (round caps would stack the tint into beads at every point)
-                buffer.DrawLine(fill, fill, 0f, projected, new Line3.Segment(a, b), 0.5f * (s.Width[i - 1] + s.Width[i]), new float2(0f, 0f));
-                float run = math.distance(a.xz, b.xz);
-                float grade = run > 0.5f ? math.abs(a.y - b.y) / run : 0f;
-                UnityEngine.Color sc = SkiRunDrawFeedbackSystem.SchemeColor((byte)SkiSlopeClassifier.BandOf(grade), grade, eu);
+                buffer.DrawLine(fill, fill, 0f, projected, new Line3.Segment(g.Spine[i], g.Spine[i + 1]), 0.5f * (s.Width[i] + s.Width[i + 1]),
+                                new float2(0f, 0f));
+                UnityEngine.Color sc = g.Seg[i];
                 sc.a = 0.95f;
-                buffer.DrawLine(sc, sc, 0f, projected, new Line3.Segment(a, b), 2.5f, new float2(1f, 1f));
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    float3 wa = RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i - 1], tan, side * s.Width[i - 1] * 0.5f));
-                    float3 wb = RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i], tan, side * s.Width[i] * 0.5f));
-                    buffer.DrawDashedLine(wall, wall, 0f, projected, new Line3.Segment(wa, wb), 1.2f, 3f, 2f);   // 10 m points: two dashes each
-                }
+                buffer.DrawLine(sc, sc, 0f, projected, new Line3.Segment(g.Spine[i], g.Spine[i + 1]), 2.5f, new float2(1f, 1f));
+                // the walls, left then right (ShapeLines: on the line's own tangent); 10 m points: two dashes each
+                buffer.DrawDashedLine(wall, wall, 0f, projected, new Line3.Segment(g.L0[i], g.L1[i]), 1.2f, 3f, 2f);
+                buffer.DrawDashedLine(wall, wall, 0f, projected, new Line3.Segment(g.R0[i], g.R1[i]), 1.2f, 3f, 2f);
             }
+            m_LinesShapes += 4 * g.Seg.Length;
         }
     }
 }

@@ -69,11 +69,24 @@ namespace SkiResortMod.Systems
             public bool LotSign;
         }
 
+        /// <summary>A built trail's overlay on the ground: the spine and both walls, each thinned in plan (TrailOverlayRules.Keep); Colors[j]
+        /// is the grade-band color of the spine line from Spine[j - 1] to Spine[j].</summary>
         private sealed class Drawn
         {
             public Entity Entity;
             public float3[] Spine, Left, Right;
             public UnityEngine.Color[] Colors;
+        }
+
+        /// <summary>The ground positions of a live or pending shape's overlay (DrawShape, DrawPendingPiece), cached until the shape object
+        /// changes or BuildDrawn runs again (m_DrawnEpoch: the trails, every RedrawEveryFrames, the scheme). Per line i (from point i to
+        /// i + 1): the spine ends, the walls on the line's own tangent (L = left, R = right) and the grade-band color (alpha set when drawn).</summary>
+        private sealed class ShapeLines
+        {
+            public TrailShape Src;
+            public int Epoch = -1;
+            public float3[] Spine, L0, L1, R0, R1;
+            public UnityEngine.Color[] Seg;
         }
 
         private OverlayRenderSystem m_Overlay;
@@ -89,6 +102,12 @@ namespace SkiResortMod.Systems
         private readonly List<float3> m_Raw = new List<float3>();   // x, z, size
         private int m_RawAtLive = -1, m_LiveFrame, m_Frame, m_DrawnVersion = -1, m_DrawnFrame, m_LiftsFrame = int.MinValue;
         private bool m_DrawnEu;   // the grading scheme m_Drawn was colored in
+        private int m_DrawnEpoch;   // + 1 per BuildDrawn: the cached ground positions of the live and pending shapes follow it
+        private ShapeLines m_LiveLines, m_DragLines, m_ParkLines;
+        private readonly List<ShapeLines> m_PendingLines = new List<ShapeLines>();
+        // the overlay's lines this frame (the hot loops: built trails, raw stroke, live / pending / dragged shapes) and since the tool opened
+        private int m_LinesBuilt, m_LinesStroke, m_LinesShapes, m_CostFrames, m_CostMax;
+        private long m_CostBuilt, m_CostStroke, m_CostShapes;
         private float3 m_Hit;
         private bool m_HasCursor;
         private float2 m_Cursor;
@@ -222,6 +241,7 @@ namespace SkiResortMod.Systems
 
         protected override void OnStopRunning()
         {
+            LogOverlayCost();
             Closed();   // a stroke, a drag or a pending trail cut by a tool switch is dropped, never built
             base.OnStopRunning();
         }
@@ -297,6 +317,7 @@ namespace SkiResortMod.Systems
                 UpdateInput();
                 UpdatePendingReadout();   // TrailStrokeToolSystem.Pending.cs
                 Draw();
+                CountOverlay();
             }
             catch (Exception e)
             {
@@ -324,6 +345,8 @@ namespace SkiResortMod.Systems
             EndDrag();
             ClearHover();
             DiscardPendingOnClose();   // a pending trail is never built by a close (TrailStrokeToolSystem.Pending.cs)
+            m_LiveLines = m_DragLines = m_ParkLines = null;
+            m_PendingLines.Clear();
             AreaClosed();
             ParkClosed();
         }
@@ -912,7 +935,9 @@ namespace SkiResortMod.Systems
             TerrainHeightData hd = m_TerrainSystem.GetHeightData();
             var projected = OverlayRenderSystem.StyleFlags.Projected;
             var round = new float2(1f, 1f);
-            if (m_DrawnVersion != m_Trails.Version || m_Frame - m_DrawnFrame >= RedrawEveryFrames || m_DrawnEu != SkiRunDrawFeedbackSystem.EuNow)
+            m_LinesBuilt = m_LinesStroke = m_LinesShapes = 0;
+            if (TrailOverlayRules.RedrawDue(m_DrawnVersion, m_Trails.Version, m_DrawnFrame, m_Frame, RedrawEveryFrames, m_DrawnEu,
+                                            SkiRunDrawFeedbackSystem.EuNow))
                 BuildDrawn(ref hd);
             var edge = new UnityEngine.Color(1f, 1f, 1f, 0.45f);
             var edgeHover = new UnityEngine.Color(1f, 0.35f, 0.25f, 0.95f);
@@ -923,12 +948,15 @@ namespace SkiResortMod.Systems
                     continue;   // the preview stands for it
                 bool hover = d.Entity == Hover;
                 UnityEngine.Color e = hover ? edgeHover : edge;
+                // the spine, then the walls: they never overlap (at the 6 m minimum width a hovered wall reaches in to 2.3 m from the center,
+                // a hovered spine out to 1.75 m), so the order shows nothing
                 for (int i = 1; i < d.Spine.Length; i++)
-                {
                     buffer.DrawLine(d.Colors[i], d.Colors[i], 0f, projected, new Line3.Segment(d.Spine[i - 1], d.Spine[i]), hover ? 3.5f : 2.5f, round);
+                for (int i = 1; i < d.Left.Length; i++)
                     buffer.DrawLine(e, e, 0f, projected, new Line3.Segment(d.Left[i - 1], d.Left[i]), hover ? 1.4f : 0.8f, round);
+                for (int i = 1; i < d.Right.Length; i++)
                     buffer.DrawLine(e, e, 0f, projected, new Line3.Segment(d.Right[i - 1], d.Right[i]), hover ? 1.4f : 0.8f, round);
-                }
+                m_LinesBuilt += d.Spine.Length + d.Left.Length + d.Right.Length - 3;
             }
             DrawJunctions(buffer, ref hd);
             DrawBowls(buffer, ref hd);
@@ -964,9 +992,9 @@ namespace SkiResortMod.Systems
                 if (DragPreview != null)
                 {
                     if (m_DragPiece >= 0)
-                        DrawPendingPiece(buffer, ref hd, DragPreview);   // a pending piece keeps its pending look while dragged
+                        DrawPendingPiece(buffer, Lines(ref m_DragLines, ref hd, DragPreview));   // a pending piece keeps its pending look while dragged
                     else
-                        DrawShape(buffer, ref hd, DragPreview, 0.95f);
+                        DrawShape(buffer, Lines(ref m_DragLines, ref hd, DragPreview), 0.95f);
                     DrawHandles(buffer, ref hd, DragPreview);
                 }
                 DrawSnap(buffer, ref hd, EndSnap);
@@ -977,14 +1005,46 @@ namespace SkiResortMod.Systems
             DrawSnap(buffer, ref hd, StartSnap);
             DrawSnap(buffer, ref hd, EndSnap);
             var white = new UnityEngine.Color(1f, 1f, 1f, 0.9f);
-            for (int i = 1; i < m_Raw.Count; i++)
+            Live live = Current;
+            // the raw stroke only past the live shape, which ends on sample m_RawAtLive - 1 (TrailOverlayRules.RawDrawFrom)
+            int from = TrailOverlayRules.RawDrawFrom(live != null, m_RawAtLive);
+            for (int i = from; i < m_Raw.Count; i++)
                 buffer.DrawLine(white, white, 0f, projected,
                     new Line3.Segment(RunAreaEmit.Ground(ref hd, m_Raw[i - 1].xy), RunAreaEmit.Ground(ref hd, m_Raw[i].xy)), 1.2f, round);
-            Live live = Current;
+            m_LinesStroke = math.max(0, m_Raw.Count - from);
             if (live == null)
                 return;
-            DrawShape(buffer, ref hd, live.Shape, 0.85f);
+            DrawShape(buffer, Lines(ref m_LiveLines, ref hd, live.Shape), 0.85f);
             DrawSteepest(buffer, ref hd, live.Shape, live.Profile);
+        }
+
+        /// <summary>The overlay's lines of the last frame (the hot loops only: built trails, raw stroke, live / pending / dragged / park
+        /// shapes; not the bowls, handles, rings or the steepest window). The dev trigger's "tool" status shows it.</summary>
+        internal string OverlayCostText() =>
+            $"overlay {m_LinesBuilt + m_LinesStroke + m_LinesShapes} lines (built {m_LinesBuilt}, stroke {m_LinesStroke}, shapes {m_LinesShapes})";
+
+        private void CountOverlay()
+        {
+            int n = m_LinesBuilt + m_LinesStroke + m_LinesShapes;
+            m_CostFrames++;
+            m_CostBuilt += m_LinesBuilt;
+            m_CostStroke += m_LinesStroke;
+            m_CostShapes += m_LinesShapes;
+            m_CostMax = math.max(m_CostMax, n);
+        }
+
+        /// <summary>One always-on [cost] line per open of the tool (r245, DECISIONS 1094): the overlay's lines per frame, so a log shows what
+        /// the tool drew (about 1.65 us of our main thread per line, 2.6 us with the two terrain samples of a raw stroke line).</summary>
+        private void LogOverlayCost()
+        {
+            if (m_CostFrames == 0)
+                return;
+            double f = m_CostFrames;
+            Mod.Log.Info($"{Tag} [cost] overlay over {m_CostFrames} frame(s): lines per frame mean {(m_CostBuilt + m_CostStroke + m_CostShapes) / f:F0} " +
+                         $"(built trails {m_CostBuilt / f:F0}, raw stroke {m_CostStroke / f:F0}, shapes {m_CostShapes / f:F0}), max {m_CostMax}; " +
+                         $"{m_Drawn.Count} trail(s) drawn");
+            m_CostFrames = m_CostMax = 0;
+            m_CostBuilt = m_CostStroke = m_CostShapes = 0;
         }
 
         /// <summary>The handles of a trail: a filled dot on each control node, a smaller one on each wall at the node; the one under the
@@ -1037,65 +1097,104 @@ namespace SkiResortMod.Systems
         {
             m_DrawnVersion = m_Trails.Version;
             m_DrawnFrame = m_Frame;
+            m_DrawnEpoch++;
             bool eu = m_DrawnEu = SkiRunDrawFeedbackSystem.EuNow;   // the stretches in the shown grading scheme (SchemeColor)
             m_Drawn.Clear();
             BuildDrawnBowls(ref hd);
             IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
+            const float spineTol = TrailOverlayRules.ThinWidthShare * TrailOverlayRules.SpineWidthM;
+            const float wallTol = TrailOverlayRules.ThinWidthShare * TrailOverlayRules.WallWidthM;
             for (int t = 0; t < trails.Count; t++)
             {
                 if (trails[t].Trail.m_Kind == TrailRules.TrailBowl)
                     continue;   // a bowl draws as its outline (DrawBowls), not as a corridor around its fall line
                 TrailShape s = trails[t].Shape;
-                var d = new Drawn
-                {
-                    Entity = trails[t].Entity,
-                    Spine = new float3[s.Count],
-                    Left = new float3[s.Count],
-                    Right = new float3[s.Count],
-                    Colors = new UnityEngine.Color[s.Count],
-                };
+                var spine = new float3[s.Count];
+                var left = new float3[s.Count];
+                var right = new float3[s.Count];
+                var colors = new UnityEngine.Color[s.Count];
                 for (int i = 0; i < s.Count; i++)
                 {
-                    float2 tan = SpineMath.Tangent(i > 0 ? s.Pos[i - 1] : s.Pos[i], i < s.Count - 1 ? s.Pos[i + 1] : s.Pos[i]);
-                    d.Spine[i] = RunAreaEmit.Ground(ref hd, s.Pos[i]);
-                    d.Left[i] = RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i], tan, -s.Width[i] * 0.5f));
-                    d.Right[i] = RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i], tan, s.Width[i] * 0.5f));
+                    spine[i] = RunAreaEmit.Ground(ref hd, s.Pos[i]);
+                    left[i] = RunAreaEmit.Ground(ref hd, TrailOverlayRules.WallAt(s, i, -1f));
+                    right[i] = RunAreaEmit.Ground(ref hd, TrailOverlayRules.WallAt(s, i, 1f));
                     if (i > 0)
                     {
-                        float run = math.distance(d.Spine[i - 1].xz, d.Spine[i].xz);
-                        float grade = run > 0.5f ? math.abs(d.Spine[i - 1].y - d.Spine[i].y) / run : 0f;
+                        float run = math.distance(spine[i - 1].xz, spine[i].xz);
+                        float grade = run > 0.5f ? math.abs(spine[i - 1].y - spine[i].y) / run : 0f;
                         UnityEngine.Color c = SkiRunDrawFeedbackSystem.SchemeColor((byte)SkiSlopeClassifier.BandOf(grade), grade, eu);
                         c.a = 0.9f;
-                        d.Colors[i] = c;
+                        colors[i] = c;
                     }
                 }
-                m_Drawn.Add(d);
+                // thinned in plan, each line on its own; the spine keeps every point where the grade-band color changes, so a kept line
+                // takes the color of its end point and every color starts and stops where it did (TrailOverlayRules, TB-OV2)
+                int[] ks = TrailOverlayRules.Keep(spine, spineTol, TrailOverlayRules.ColorBreaks(colors));
+                var keptColors = new UnityEngine.Color[ks.Length];
+                for (int j = 0; j < ks.Length; j++)
+                    keptColors[j] = colors[ks[j]];
+                m_Drawn.Add(new Drawn
+                {
+                    Entity = trails[t].Entity,
+                    Spine = TrailOverlayRules.Pick(spine, ks),
+                    Colors = keptColors,
+                    Left = TrailOverlayRules.Pick(left, TrailOverlayRules.Keep(left, wallTol, null)),
+                    Right = TrailOverlayRules.Pick(right, TrailOverlayRules.Keep(right, wallTol, null)),
+                });
             }
         }
 
-        private void DrawShape(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd, TrailShape s, float alpha)
+        /// <summary>The ground positions of a live, pending, dragged or park shape's overlay, from <paramref name="cache"/> while it still
+        /// holds this shape object and BuildDrawn has not run since (ShapeLines). The shapes are never changed in place: an edit, a
+        /// rebuild or a drag step makes a new one.</summary>
+        private ShapeLines Lines(ref ShapeLines cache, ref TerrainHeightData hd, TrailShape s)
+        {
+            if (cache != null && ReferenceEquals(cache.Src, s) && cache.Epoch == m_DrawnEpoch)
+                return cache;
+            int n = s.Count, m = math.max(0, n - 1);
+            if (cache == null)
+                cache = new ShapeLines();
+            cache.Src = s;
+            cache.Epoch = m_DrawnEpoch;
+            cache.Spine = new float3[n];
+            cache.L0 = new float3[m];
+            cache.L1 = new float3[m];
+            cache.R0 = new float3[m];
+            cache.R1 = new float3[m];
+            cache.Seg = new UnityEngine.Color[m];
+            bool eu = m_DrawnEu;   // = SkiRunDrawFeedbackSystem.EuNow: BuildDrawn ran this frame if it changed
+            for (int i = 0; i < n; i++)
+                cache.Spine[i] = RunAreaEmit.Ground(ref hd, s.Pos[i]);
+            for (int i = 0; i < m; i++)
+            {
+                float3 a = cache.Spine[i], b = cache.Spine[i + 1];
+                float run = math.distance(a.xz, b.xz);
+                float grade = run > 0.5f ? math.abs(a.y - b.y) / run : 0f;
+                cache.Seg[i] = SkiRunDrawFeedbackSystem.SchemeColor((byte)SkiSlopeClassifier.BandOf(grade), grade, eu);
+                float2 tan = SpineMath.Tangent(s.Pos[i], s.Pos[i + 1]);
+                cache.L0[i] = RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i], tan, -s.Width[i] * 0.5f));
+                cache.L1[i] = RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i + 1], tan, -s.Width[i + 1] * 0.5f));
+                cache.R0[i] = RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i], tan, s.Width[i] * 0.5f));
+                cache.R1[i] = RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i + 1], tan, s.Width[i + 1] * 0.5f));
+            }
+            return cache;
+        }
+
+        /// <summary>A shape being drawn, dragged or parked: the spine in grade-band colors and two white walls.</summary>
+        private void DrawShape(OverlayRenderSystem.Buffer buffer, ShapeLines g, float alpha)
         {
             var projected = OverlayRenderSystem.StyleFlags.Projected;
             var round = new float2(1f, 1f);
             var edge = new UnityEngine.Color(1f, 1f, 1f, 0.6f);
-            bool eu = SkiRunDrawFeedbackSystem.EuNow;
-            for (int i = 1; i < s.Count; i++)
+            for (int i = 0; i < g.Seg.Length; i++)
             {
-                float3 a = RunAreaEmit.Ground(ref hd, s.Pos[i - 1]);
-                float3 b = RunAreaEmit.Ground(ref hd, s.Pos[i]);
-                float run = math.distance(a.xz, b.xz);
-                float grade = run > 0.5f ? math.abs(a.y - b.y) / run : 0f;
-                UnityEngine.Color c = SkiRunDrawFeedbackSystem.SchemeColor((byte)SkiSlopeClassifier.BandOf(grade), grade, eu);
+                UnityEngine.Color c = g.Seg[i];
                 c.a = alpha;
-                buffer.DrawLine(c, c, 0f, projected, new Line3.Segment(a, b), 3f, round);
-                float2 tan = SpineMath.Tangent(s.Pos[i - 1], s.Pos[i]);
-                buffer.DrawLine(edge, edge, 0f, projected, new Line3.Segment(
-                    RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i - 1], tan, s.Width[i - 1] * 0.5f)),
-                    RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i], tan, s.Width[i] * 0.5f))), 0.8f, round);
-                buffer.DrawLine(edge, edge, 0f, projected, new Line3.Segment(
-                    RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i - 1], tan, -s.Width[i - 1] * 0.5f)),
-                    RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i], tan, -s.Width[i] * 0.5f))), 0.8f, round);
+                buffer.DrawLine(c, c, 0f, projected, new Line3.Segment(g.Spine[i], g.Spine[i + 1]), 3f, round);
+                buffer.DrawLine(edge, edge, 0f, projected, new Line3.Segment(g.R0[i], g.R1[i]), 0.8f, round);
+                buffer.DrawLine(edge, edge, 0f, projected, new Line3.Segment(g.L0[i], g.L1[i]), 0.8f, round);
             }
+            m_LinesShapes += 3 * g.Seg.Length;
         }
 
         /// <summary>The steepest window (the rating) as a thick band-colored bar with a white rim between its two ends on the spine.</summary>

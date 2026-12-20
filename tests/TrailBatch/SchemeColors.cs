@@ -64,8 +64,9 @@ namespace TrailBatch
                     uses++;
             Check(!tool.Contains("SkiRunDrawFeedbackSystem.BandColors") && !area.Contains("SkiRunDrawFeedbackSystem.BandColors") && uses == 4 &&
                   tool.Contains("SchemeColor((byte)p.Band, p.MaxGrade, SkiRunDrawFeedbackSystem.EuNow)") &&
-                  tool.Contains("m_DrawnEu != SkiRunDrawFeedbackSystem.EuNow"), "TB-SC3",
-                  $"the trail tool still paints a stretch without the scheme ({uses} SchemeColor site(s), want 4: built trails, stroke, steepest bar, fall line)");
+                  // the overlay rebuilds on a scheme change (r245: BuildDrawn's rule is TrailOverlayRules.RedrawDue, TB-OV4)
+                  tool.Contains("RedrawEveryFrames, m_DrawnEu,") && tool.Contains("SkiRunDrawFeedbackSystem.EuNow))"), "TB-SC3",
+                  $"the trail tool still paints a stretch without the scheme ({uses} SchemeColor site(s), want 4: built trails, the stroke's and pending lines (Lines), steepest bar, fall line)");
         }
     }
 }
