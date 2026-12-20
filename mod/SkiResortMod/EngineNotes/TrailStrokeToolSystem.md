@@ -44,6 +44,7 @@ initialization order, so that path does not exist.
   - The layout guard sizes the Buffer and its list elements (CurveData, CustomMeshdData, TextMeshData, BoundsData). A game patch can resize one.
     Then `GameLayoutGuardSystem.BurstOk(nameof(TrailOverlayBurst))` is false. The tool completes the writers and runs the same `Execute` on the
     main thread (managed code reads the live layout).
+  - The hovered trail's shape and control nodes are decoded once per trail and `TrailSystem.Version` (`HoverShapeOf`, `ControlsOf`), not every frame.
 
 ## Entry
 

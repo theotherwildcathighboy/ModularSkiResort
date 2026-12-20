@@ -280,7 +280,7 @@ namespace SkiResortMod.Systems
             HoverHandle = HandleKind.Body;
             HoverNode = -1;
             HoverIsBowl = true;
-            SetHover(best, m_Trails.ShapeOf(best));
+            SetHover(best, HoverShapeOf(best));
         }
 
         /// <summary>The trail mode's hit test for a bowl: the cursor inside its mask.</summary>

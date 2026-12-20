@@ -119,6 +119,10 @@ namespace SkiResortMod.Systems
         private float m_WidthM = DefaultWidthM;
         private readonly List<Drawn> m_Drawn = new List<Drawn>();
         private Entity m_ProfiledHover = Entity.Null;
+        private Entity m_HoverShapeOf = Entity.Null;
+        private int m_HoverShapeVersion = -1;
+        private TrailShape m_HoverShape, m_ControlsOf;
+        private int[] m_Controls;
         private int m_ProfiledVersion = -1;
         private readonly List<float2> m_LiftTops = new List<float2>(), m_LiftBottoms = new List<float2>();
         private readonly List<TrailShape> m_Shapes = new List<TrailShape>();
@@ -832,7 +836,7 @@ namespace SkiResortMod.Systems
                     }
                 }
             }
-            TrailShape shape = best != Entity.Null ? m_Trails.ShapeOf(best) : null;
+            TrailShape shape = best != Entity.Null ? HoverShapeOf(best) : null;
             if (shape != null)
                 PickHandle(shape);
             if (shape == null || HoverHandle == HandleKind.None)
@@ -843,7 +847,7 @@ namespace SkiResortMod.Systems
                     return;
                 }
                 best = bowl;   // a bowl shows no handles: a body hover (right click deletes it)
-                shape = m_Trails.ShapeOf(bowl);
+                shape = HoverShapeOf(bowl);
                 HoverHandle = HandleKind.Body;
                 HoverNode = -1;
             }
@@ -891,7 +895,7 @@ namespace SkiResortMod.Systems
             HoverHandle = HandleKind.None;
             HoverNode = -1;
             float best = TrailEditRules.HandlePickM;
-            int[] nodes = TrailEditRules.Controls(s);
+            int[] nodes = ControlsOf(s);
             foreach (int k in nodes)
             {
                 float dn = math.distance(m_Cursor, s.Pos[k]);
@@ -919,6 +923,31 @@ namespace SkiResortMod.Systems
             }
             if (HoverHandle == HandleKind.None && TrailRules.Hits(s, m_Cursor, HoverMarginM, out float _))
                 HoverHandle = HandleKind.Body;
+        }
+
+        /// <summary>The shape of a trail under the cursor, decoded once per trail and TrailSystem.Version (the hover, its handles and its
+        /// steepest window read it every frame). Every edit bumps Version, and a shape is never changed in place.</summary>
+        private TrailShape HoverShapeOf(Entity trail)
+        {
+            if (trail != m_HoverShapeOf || m_HoverShapeVersion != m_Trails.Version || m_HoverShape == null)
+            {
+                m_HoverShape = m_Trails.ShapeOf(trail);
+                m_HoverShapeOf = trail;
+                m_HoverShapeVersion = m_Trails.Version;
+            }
+            return m_HoverShape;
+        }
+
+        /// <summary>The control nodes of <paramref name=s/>, kept for the last shape asked (the hovered trail or piece: PickHandle and
+        /// DrawHandles ask every frame).</summary>
+        private int[] ControlsOf(TrailShape s)
+        {
+            if (!ReferenceEquals(s, m_ControlsOf))
+            {
+                m_Controls = TrailEditRules.Controls(s);
+                m_ControlsOf = s;
+            }
+            return m_Controls;
         }
 
         private void ClearHover()
@@ -994,7 +1023,7 @@ namespace SkiResortMod.Systems
             DrawPending(buffer, ref hd);   // the pending trail in the vanilla preview tint (TrailStrokeToolSystem.Pending.cs)
             if (Hover != Entity.Null && m_Mode == Mode.Idle && !HoverIsBowl && m_Trails.IsLiveTrail(Hover))
             {
-                TrailShape hs = m_Trails.ShapeOf(Hover);
+                TrailShape hs = HoverShapeOf(Hover);
                 DrawSteepest(buffer, ref hd, hs, HoverProfile);
                 DrawHandles(buffer, ref hd, hs);
             }
@@ -1077,7 +1106,7 @@ namespace SkiResortMod.Systems
             var node = new UnityEngine.Color(0.3f, 0.6f, 1f, 0.95f);
             var wall = new UnityEngine.Color(1f, 1f, 1f, 0.85f);
             var hot = new UnityEngine.Color(1f, 0.85f, 0.2f, 1f);
-            foreach (int k in TrailEditRules.Controls(s))
+            foreach (int k in ControlsOf(s))
             {
                 bool hotNode = HoverHandle == HandleKind.Node && HoverNode == k;
                 UnityEngine.Color c = hotNode ? hot : node;
