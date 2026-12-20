@@ -645,7 +645,7 @@ type Game.Rendering.ObjectInterpolateSystem class 7db1379fbe
 type Game.Rendering.OverlayInfomodeSystem class 66b0d14fa2
 type Game.Rendering.OverlayRenderSystem class e9faffedcc
 type Game.Rendering.OverlayRenderSystem.BoundsData struct e9faffedcc burst:r:SkiRunDrawFeedbackSystem,SkiSlopeContourBuilder m_CurveBounds:Bounds3
-type Game.Rendering.OverlayRenderSystem.Buffer struct e9faffedcc burst:r:SkiPisteMapSystem,SkiRunDrawFeedbackSystem,SkiRunOutlineSystem,SkiSlopeContourBuilder m_ProjectedCurves:NativeList<CurveData> m_AbsoluteCurves:NativeList<CurveData> m_CustomMeshes:NativeList<CustomMeshdData> m_TextMeshes:NativeList<TextMeshData> m_Bounds:NativeValue<BoundsData> m_PositionY:float m_ScaleY:float
+type Game.Rendering.OverlayRenderSystem.Buffer struct e9faffedcc burst:r:SkiPisteMapSystem,SkiRunDrawFeedbackSystem,SkiRunOutlineSystem,SkiSlopeContourBuilder,TrailOverlayBurst m_ProjectedCurves:NativeList<CurveData> m_AbsoluteCurves:NativeList<CurveData> m_CustomMeshes:NativeList<CustomMeshdData> m_TextMeshes:NativeList<TextMeshData> m_Bounds:NativeValue<BoundsData> m_PositionY:float m_ScaleY:float
 type Game.Rendering.PreCullingSystem class e9fec4e152
 type Game.Rendering.ProceduralUploadSystem class a30866798e
 type Game.Rendering.RelativeObjectSystem class e3a2a73dda
@@ -1104,6 +1104,7 @@ burstsystem SkiSnowInjectionSystem
 burstsystem StaffBurst
 burstsystem TrackSweepBurst
 burstsystem TrailMapReliefSystem
+burstsystem TrailOverlayBurst
 burstsystem TrailRibbonSystem
 burstsystem TrailSignSystem
 burstsystem TrainBoneSystem

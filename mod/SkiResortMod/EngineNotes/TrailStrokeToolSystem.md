@@ -29,7 +29,21 @@ initialization order, so that path does not exist.
   - The raw stroke draws only past the live shape. The live shape ends on the raw sample the raw line goes on from (`TrailRules.Smooth` keeps the ends).
   - The live, pending, dragged and park shapes sample the ground once per shape object (`ShapeLines`). They sample it again when `BuildDrawn` runs again: on a trail change, every `RedrawEveryFrames` and on a grading scheme change.
   - A built trail's spine and walls are thinned in plan at a tenth of the line width (0.25 m spine, 0.08 m walls). Every grade-band color change stays a point. A projected line drapes by projection, so only the plan error can show. `ThinWidthShare = 0` turns the thinning off.
-  - One `Trail tool [cost] overlay` line per open: the lines per frame (built trails, raw stroke, shapes) and the max. The dev trigger's `tool` status shows the last frame.
+  - One `Trail tool [cost] overlay` line per open. It gives the lines per frame (built trails, raw stroke, shapes) and the max. It names the
+    writer: `job Burst`, `job managed` or `main thread (layout guard)`. It gives the main thread's draw time per frame and the buffer +
+    schedule part of it. The dev trigger's `tool` status shows the last frame's lines.
+- **Overlay draw job (r246).** One Burst job per frame writes the overlay buffer, as vanilla's AreaBorderRenderSystem does: `GetBuffer(out deps)`,
+  the job on `deps`, `AddBufferWriter(handle)` (OverlayRenderSystem.cs:603-639). OverlayRenderSystem completes it in its own update (:738-741).
+  - The built trails come from flat NativeArrays (`TrailOverlayFlat`, copied when `BuildDrawn` runs). `TrailOverlayKernel.DrawBuilt` draws them,
+    with the hovered trail brighter and the dragged trail left out (TrailBatch TB-OV7: its lines equal the managed loop's).
+  - Every other overlay call of the tool goes into a queue on the main thread (`TrailOverlayQueue`, the Buffer's own signatures). These are the
+    junctions, bowls, the cursor ring, pending pieces, the stroke, the live shape, handles, snaps and the steepest window. The job replays the queue
+    after the built trails. A translucent line blends in buffer order, so the order stays the one the main thread drew. No draw code of the tool writes the
+    buffer itself (TB-OV7 source guard).
+  - `Draw` completes last frame's job before it clears the queue or rebuilds the arrays. Nothing allocates per frame.
+  - The layout guard sizes the Buffer and its list elements (CurveData, CustomMeshdData, TextMeshData, BoundsData). A game patch can resize one.
+    Then `GameLayoutGuardSystem.BurstOk(nameof(TrailOverlayBurst))` is false. The tool completes the writers and runs the same `Execute` on the
+    main thread (managed code reads the live layout).
 
 ## Entry
 

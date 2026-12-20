@@ -57,6 +57,7 @@ namespace SkiResortMod.Systems
             "SkiSeatScanBurst",
             "StaffBurst",
             "TrackSweepBurst",
+            "TrailOverlayBurst",
         };
 
         /// <summary>The struct names, index = the Sizes() slot.</summary>
@@ -338,7 +339,7 @@ namespace SkiResortMod.Systems
             0x101080u,   // Game.Rendering.CullingInfo: SkiCarrierSystem, SkiGroomerSystem, SkiRiderGearSystem
             0x100080u,   // Game.Rendering.InterpolatedTransform: SkiCarrierSystem, SkiRiderGearSystem
             0xa00000u,   // Game.Rendering.OverlayRenderSystem.BoundsData: SkiRunDrawFeedbackSystem, SkiSlopeContourBuilder
-            0xe20000u,   // Game.Rendering.OverlayRenderSystem.Buffer: SkiPisteMapSystem, SkiRunDrawFeedbackSystem, SkiRunOutlineSystem, SkiSlopeContourBuilder
+            0xe20000u,   // Game.Rendering.OverlayRenderSystem.Buffer: SkiPisteMapSystem, SkiRunDrawFeedbackSystem, SkiRunOutlineSystem, SkiSlopeContourBuilder, TrailOverlayBurst
             0x10000001u,   // Game.Rendering.Skeleton: BullwheelBoneSystem, TrainBoneSystem
             0x8000u,   // Game.Routes.CarParking: SkiLodgeParkingSystem
             0x800u,   // Game.Routes.CurrentRoute: SkiDaySystem
@@ -492,7 +493,7 @@ namespace SkiResortMod.Systems
             0x0u,
             0x0u,
             0x0u,
-            0x0u,
+            0x40u,
             0x0u,
             0x0u,
             0x0u,

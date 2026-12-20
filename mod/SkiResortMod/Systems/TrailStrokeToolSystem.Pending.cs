@@ -480,7 +480,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The pending pieces: the vanilla preview tint as a corridor with dashed walls (error tint while Create is blocked), the
         /// band-colored spine, the steepest window of the focus piece, and the handles of the hovered piece.</summary>
-        private void DrawPending(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd)
+        private void DrawPending(TrailOverlayQueue buffer, ref TerrainHeightData hd)
         {
             if (!HasPending)
                 return;
@@ -504,7 +504,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>One pending piece: a translucent corridor and dashed walls in the vanilla preview tint (error tint while Create is
         /// blocked), the spine in band colors on top.</summary>
-        private void DrawPendingPiece(OverlayRenderSystem.Buffer buffer, ShapeLines g)
+        private void DrawPendingPiece(TrailOverlayQueue buffer, ShapeLines g)
         {
             UnityEngine.Color c = PendingBlock != null ? PendingError() : PendingTint();
             var fill = new UnityEngine.Color(c.r, c.g, c.b, 0.22f);

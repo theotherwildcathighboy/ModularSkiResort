@@ -70,12 +70,13 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A built trail's overlay on the ground: the spine and both walls, each thinned in plan (TrailOverlayRules.Keep); Colors[j]
-        /// is the grade-band color of the spine line from Spine[j - 1] to Spine[j].</summary>
+        /// is the grade-band color of the spine line from Spine[j - 1] to Spine[j] (UnityEngine.Color's r, g, b, a). The draw job reads the
+        /// same polylines from m_Flat.</summary>
         private sealed class Drawn
         {
             public Entity Entity;
             public float3[] Spine, Left, Right;
-            public UnityEngine.Color[] Colors;
+            public float4[] Colors;
         }
 
         /// <summary>The ground positions of a live or pending shape's overlay (DrawShape, DrawPendingPiece), cached until the shape object
@@ -108,6 +109,8 @@ namespace SkiResortMod.Systems
         // the overlay's lines this frame (the hot loops: built trails, raw stroke, live / pending / dragged shapes) and since the tool opened
         private int m_LinesBuilt, m_LinesStroke, m_LinesShapes, m_CostFrames, m_CostMax;
         private long m_CostBuilt, m_CostStroke, m_CostShapes;
+        // the main thread's draw time of the last frame and of its buffer + schedule part, and their sums and maxima since the tool opened
+        private double m_LastDrawMs, m_LastSchedMs, m_CostDrawMs, m_CostSchedMs, m_CostDrawMax, m_CostSchedMax;
         private float3 m_Hit;
         private bool m_HasCursor;
         private float2 m_Cursor;
@@ -180,6 +183,7 @@ namespace SkiResortMod.Systems
             m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_SnowLine = World.GetOrCreateSystemManaged<SkiSnowLineOverlaySystem>();
+            OverlayJobCreate();   // the draw job's arrays (TrailStrokeToolSystem.OverlayJob.cs)
             PendingCreate();
             Mod.Log.Info($"{nameof(TrailStrokeToolSystem)} created (trail tool: own ToolBaseSystem, terrain raycast only; brush stroke with snaps, " +
                          "pending until Create, node and edge handles, split / join / section cut, right-click delete, Ctrl+Z undo)");
@@ -191,7 +195,10 @@ namespace SkiResortMod.Systems
             m_Game = mode.IsGame();
             m_Disabled = false;
             Closed();
+            m_DrawJob.Complete();
             m_Drawn.Clear();
+            m_Flat.Clear();
+            m_FlatTrails = 0;
             m_DrawnVersion = -1;
             m_ShapesVersion = -1;
             m_LiftsFrame = int.MinValue;
@@ -210,6 +217,7 @@ namespace SkiResortMod.Systems
         protected override void OnDestroy()
         {
             m_ZoomBarrier?.Dispose();
+            OverlayJobDestroy();
             base.OnDestroy();
         }
 
@@ -928,36 +936,39 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------------------ overlay
 
+        /// <summary>The overlay of this frame: the built trails (the draw job, from the flat arrays) and the rest, queued in draw order and
+        /// replayed by the same job (TrailOverlayBurst). The main thread only samples what changed and queues the small parts.</summary>
         private void Draw()
         {
-            OverlayRenderSystem.Buffer buffer = m_Overlay.GetBuffer(out JobHandle deps);
-            deps.Complete();
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            m_DrawJob.Complete();   // last frame's job (OverlayRenderSystem completed it in its update): the queue and the arrays are free
+            m_Queue.Clear();
             TerrainHeightData hd = m_TerrainSystem.GetHeightData();
-            var projected = OverlayRenderSystem.StyleFlags.Projected;
-            var round = new float2(1f, 1f);
             m_LinesBuilt = m_LinesStroke = m_LinesShapes = 0;
             if (TrailOverlayRules.RedrawDue(m_DrawnVersion, m_Trails.Version, m_DrawnFrame, m_Frame, RedrawEveryFrames, m_DrawnEu,
                                             SkiRunDrawFeedbackSystem.EuNow))
                 BuildDrawn(ref hd);
-            var edge = new UnityEngine.Color(1f, 1f, 1f, 0.45f);
-            var edgeHover = new UnityEngine.Color(1f, 0.35f, 0.25f, 0.95f);
+            int hover = -1, skip = -1;
             for (int t = 0; t < m_Drawn.Count; t++)
             {
-                Drawn d = m_Drawn[t];
-                if (d.Entity == m_DragTrail)
-                    continue;   // the preview stands for it
-                bool hover = d.Entity == Hover;
-                UnityEngine.Color e = hover ? edgeHover : edge;
-                // the spine, then the walls: they never overlap (at the 6 m minimum width a hovered wall reaches in to 2.3 m from the center,
-                // a hovered spine out to 1.75 m), so the order shows nothing
-                for (int i = 1; i < d.Spine.Length; i++)
-                    buffer.DrawLine(d.Colors[i], d.Colors[i], 0f, projected, new Line3.Segment(d.Spine[i - 1], d.Spine[i]), hover ? 3.5f : 2.5f, round);
-                for (int i = 1; i < d.Left.Length; i++)
-                    buffer.DrawLine(e, e, 0f, projected, new Line3.Segment(d.Left[i - 1], d.Left[i]), hover ? 1.4f : 0.8f, round);
-                for (int i = 1; i < d.Right.Length; i++)
-                    buffer.DrawLine(e, e, 0f, projected, new Line3.Segment(d.Right[i - 1], d.Right[i]), hover ? 1.4f : 0.8f, round);
-                m_LinesBuilt += d.Spine.Length + d.Left.Length + d.Right.Length - 3;
+                if (m_Drawn[t].Entity == m_DragTrail)
+                    skip = t;   // the preview stands for it
+                else if (m_Drawn[t].Entity == Hover)
+                    hover = t;
             }
+            m_LinesBuilt = m_Flat.Lines - (skip >= 0 ? m_Flat.Ranges[skip].Lines : 0);
+            DrawRest(new TrailOverlayQueue(m_Queue), ref hd);
+            long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
+            ScheduleOverlay(hover, skip);   // TrailStrokeToolSystem.OverlayJob.cs
+            m_LastSchedMs = SkiFrameCost.Ms(t1);
+            m_LastDrawMs = SkiFrameCost.Ms(t0);
+        }
+
+        /// <summary>Everything the overlay draws after the built trails, queued in that order.</summary>
+        private void DrawRest(TrailOverlayQueue buffer, ref TerrainHeightData hd)
+        {
+            var projected = OverlayRenderSystem.StyleFlags.Projected;
+            var round = new float2(1f, 1f);
             DrawJunctions(buffer, ref hd);
             DrawBowls(buffer, ref hd);
             if (ParkPicking)
@@ -1031,25 +1042,36 @@ namespace SkiResortMod.Systems
             m_CostStroke += m_LinesStroke;
             m_CostShapes += m_LinesShapes;
             m_CostMax = math.max(m_CostMax, n);
+            m_CostDrawMs += m_LastDrawMs;
+            m_CostSchedMs += m_LastSchedMs;
+            m_CostDrawMax = math.max(m_CostDrawMax, m_LastDrawMs);
+            m_CostSchedMax = math.max(m_CostSchedMax, m_LastSchedMs);
         }
 
-        /// <summary>One always-on [cost] line per open of the tool: the overlay's lines per frame, so a log shows what
-        /// the tool drew (about 1.65 us of our main thread per line, 2.6 us with the two terrain samples of a raw stroke line).</summary>
+        /// <summary>One always-on [cost] line per open of the tool: the overlay's lines per frame (a draw job writes them: TrailOverlayBurst),
+        /// the main thread's draw time (the ground samples, the queue, BuildDrawn) and its part that gets the buffer and schedules the job.
+        /// "job Burst" when the last job ran as Burst code, "job managed" when not, "main thread (layout guard)" when the layout guard
+        /// sent it to the main thread.</summary>
         private void LogOverlayCost()
         {
             if (m_CostFrames == 0)
                 return;
+            m_DrawJob.Complete();
             double f = m_CostFrames;
+            string how = !GameLayoutGuardSystem.BurstOk(nameof(TrailOverlayBurst)) ? "main thread (layout guard)"
+                : m_RanBurst.IsCreated && m_RanBurst[0] == 1 ? "job Burst" : "job managed";
             Mod.Log.Info($"{Tag} [cost] overlay over {m_CostFrames} frame(s): lines per frame mean {(m_CostBuilt + m_CostStroke + m_CostShapes) / f:F0} " +
                          $"(built trails {m_CostBuilt / f:F0}, raw stroke {m_CostStroke / f:F0}, shapes {m_CostShapes / f:F0}), max {m_CostMax}; " +
-                         $"{m_Drawn.Count} trail(s) drawn");
+                         $"{m_Drawn.Count} trail(s) drawn; {how}; main thread draw mean {m_CostDrawMs / f:F3} ms, max {m_CostDrawMax:F2} ms, " +
+                         $"of it buffer + schedule mean {m_CostSchedMs / f:F3} ms, max {m_CostSchedMax:F2} ms");
             m_CostFrames = m_CostMax = 0;
             m_CostBuilt = m_CostStroke = m_CostShapes = 0;
+            m_CostDrawMs = m_CostSchedMs = m_CostDrawMax = m_CostSchedMax = 0.0;
         }
 
         /// <summary>The handles of a trail: a filled dot on each control node, a smaller one on each wall at the node; the one under the
         /// cursor brighter.</summary>
-        private void DrawHandles(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd, TrailShape s)
+        private void DrawHandles(TrailOverlayQueue buffer, ref TerrainHeightData hd, TrailShape s)
         {
             var projected = OverlayRenderSystem.StyleFlags.Projected;
             var node = new UnityEngine.Color(0.3f, 0.6f, 1f, 0.95f);
@@ -1071,7 +1093,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private void DrawJunctions(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd)
+        private void DrawJunctions(TrailOverlayQueue buffer, ref TerrainHeightData hd)
         {
             IReadOnlyList<TrailJunction> js = m_Trails.Junctions();
             if (js.Count == 0)
@@ -1084,7 +1106,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The snap target: a ring at the snapped point (blue: a lift station; yellow: another trail).</summary>
-        private static void DrawSnap(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd, SnapPoint snap)
+        private static void DrawSnap(TrailOverlayQueue buffer, ref TerrainHeightData hd, SnapPoint snap)
         {
             if (!snap.Snapped)
                 return;
@@ -1130,9 +1152,9 @@ namespace SkiResortMod.Systems
                 // thinned in plan, each line on its own; the spine keeps every point where the grade-band color changes, so a kept line
                 // takes the color of its end point and every color starts and stops where it did (TrailOverlayRules, TB-OV2)
                 int[] ks = TrailOverlayRules.Keep(spine, spineTol, TrailOverlayRules.ColorBreaks(colors));
-                var keptColors = new UnityEngine.Color[ks.Length];
+                var keptColors = new float4[ks.Length];
                 for (int j = 0; j < ks.Length; j++)
-                    keptColors[j] = colors[ks[j]];
+                    keptColors[j] = new float4(colors[ks[j]].r, colors[ks[j]].g, colors[ks[j]].b, colors[ks[j]].a);
                 m_Drawn.Add(new Drawn
                 {
                     Entity = trails[t].Entity,
@@ -1142,6 +1164,10 @@ namespace SkiResortMod.Systems
                     Right = TrailOverlayRules.Pick(right, TrailOverlayRules.Keep(right, wallTol, null)),
                 });
             }
+            m_Flat.Clear();
+            for (int t = 0; t < m_Drawn.Count; t++)
+                m_Flat.Add(m_Drawn[t].Spine, m_Drawn[t].Colors, m_Drawn[t].Left, m_Drawn[t].Right);
+            CopyFlat();   // the draw job's NativeArrays (TrailStrokeToolSystem.OverlayJob.cs)
         }
 
         /// <summary>The ground positions of a live, pending, dragged or park shape's overlay, from <paramref name="cache"/> while it still
@@ -1181,7 +1207,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A shape being drawn, dragged or parked: the spine in grade-band colors and two white walls.</summary>
-        private void DrawShape(OverlayRenderSystem.Buffer buffer, ShapeLines g, float alpha)
+        private void DrawShape(TrailOverlayQueue buffer, ShapeLines g, float alpha)
         {
             var projected = OverlayRenderSystem.StyleFlags.Projected;
             var round = new float2(1f, 1f);
@@ -1198,7 +1224,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The steepest window (the rating) as a thick band-colored bar with a white rim between its two ends on the spine.</summary>
-        private static void DrawSteepest(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd, TrailShape s, TrailProfile p)
+        private static void DrawSteepest(TrailOverlayQueue buffer, ref TerrainHeightData hd, TrailShape s, TrailProfile p)
         {
             if (s == null || s.Count < 2 || !(p.SteepToM > p.SteepFromM))
                 return;
