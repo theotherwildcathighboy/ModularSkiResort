@@ -1,4 +1,4 @@
-// The hub Stats rebuild's warm-up steps (SkiResortStatsSystem.WarmStep): which step a due rebuild takes this frame. Since r249 also the
+// The hub Stats rebuild's warm-up steps (SkiResortStatsSystem.WarmStep): which step a due rebuild takes this frame. It also holds the
 // provider step (the Burst S_all job one frame before the rebuild, SkiResortStatsSystem.ProviderStep) and the scoped index's sign test.
 // Pure file (System only): tests/ResortBatch StatsWarmTests.
 
@@ -78,7 +78,7 @@ namespace SkiResortMod.Systems
             Take = 3,
         }
 
-        /// <summary>Frames a held rebuild waits for the provider job at most, then completes it (a bounded wait, PIPELINE r239).</summary>
+        /// <summary>Frames a held rebuild waits for the provider job at most, then completes it (a bounded wait).</summary>
         public const int ProviderMaxWaitFrames = 4;
 
         /// <summary>The next provider step. A live job is always taken or waited for, even when no longer wanted, so it is never left running

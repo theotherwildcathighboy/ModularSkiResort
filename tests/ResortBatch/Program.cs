@@ -48,7 +48,7 @@ namespace ResortBatch
             RunLabelTests.Run(Check);
             DenyNameTests.Run(Check);   // r48: the test bridge's deny-name matching (tools/testbridge/DenyNameRules.cs)
             StatsWarmTests.Run(Check);   // the Stats rebuild's warm-up steps (SW-1..SW-4), the trail-edit trigger (SW-5..SW-9), the provider job and scoped index (SW-12..SW-14)
-            ParkScopeTests.Run(Check);   // r249: the attractiveness park scope replay equals a fresh walk (PS-1..PS-6)
+            ParkScopeTests.Run(Check);   // the attractiveness park scope replay equals a fresh walk (PSC-1..PSC-6)
             FrameCostTests.Run(Check);   // the cost lines' pure clauses, the snow-line grid over frames (GC-*, SL-STAGE, LOG-RG)
             SystemCostTests.Run(Check);   // the test bridge's perf systemCost phase rule (tools/testbridge/SystemCostRules.cs)
             SkiDayTests.Run(Check);

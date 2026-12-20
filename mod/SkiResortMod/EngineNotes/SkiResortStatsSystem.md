@@ -34,8 +34,8 @@ runs in these cases:
 
 The building count is not in the signature. Per-array content hashes gate the revision of each array. City is a value that the hub
 dedups. The slow / live row split keeps the header, switcher and run identity from re-rendering on every snow, guest or money change.
-Strings are built only in a rebuild, so there is no per-frame allocation. Cost: the scoped index and the provider job (below; the
-building walk and the provider walk only as fallbacks), one
+Strings are built only in a rebuild, so there is no per-frame allocation. Cost: the scoped index and the provider job (below).
+The building walk and the provider walk are only fallbacks. Also one
 `CopyServeLifts` (a power read per Complete row) + Assign + `CountInReach`, and one `GetServiceBudget` per service. `Stats [cost]` is written once per
 load.
 
@@ -118,7 +118,7 @@ then). It is an estimate: the window of the statistic (cumulative / daily) is pr
 
 ## Paused heartbeat (r239)
 
-The 5 s heartbeat rebuild walked every park building and every attractiveness provider of the city (before r249; now see Scoped index).
+The 5 s heartbeat rebuild reads our park buildings and the providers (see Scoped index).
 While the game is paused, a heartbeat rebuilds only when the world signature moved (`StatsWarmRules.HeartbeatRebuilds`).
 The signature is the order versions of Building, AttractivenessProvider and CustomName (`StatsWarmRules.PausedWorldSig`).
 A placement, the Updated tag of a road connection or a rename moves one of them.
@@ -131,30 +131,37 @@ While the game runs, every heartbeat rebuilds as before. The DUMP counts the ski
 
 ## Scoped index and provider job (r249)
 
-Before r249 every rebuild (the 5 s heartbeat while the hub is open, unpaused) walked every Park building (a sync on Building, Park,
-PrefabRef and Transform) and every AttractivenessProvider of the city (a sync on its writers): Stats WARN 5.70 ms on hub open (r239, r240),
-5.89 ms (r244 old save). Now:
-- **Signs** come from the ownership sign cache (`SkiRunOwnershipSystem.CopyGates`: Building + PrefabRef, None Temp / Deleted, Destroyed
-  kept, as the walk). A cached sign without a Transform has a NaN position and stays out (`StatsWarmRules.SignInIndex`), as the walk's
-  query (Transform) leaves it out. The index sorts by Index / Version, so the source order does not matter.
-- **Lodges** come from the attractiveness system's park scope (`CopyParkLodges`: the last recompute's walk or replay, walk order,
-  removed ones dropped). A lodge placed since that recompute is missing until the next one: the watch asks for it at once, and paused it
-  runs at once (RecomputeWhilePaused); the lodge links already come from the same recompute (`CopyTopLevelLinks`).
-- Road edges and prefabs through read-only lookups (no wait). `FillSignLists` reads PrefabRef through the lookup too (EntityManager waited
-  for PrefabRef's writers).
-- Fallback: before the load's first attractiveness recompute, while it is inactive or after its exception, `BuildIndexWalk` walks the city
-  as before.
-- **S_all and our providers**: a due rebuild schedules `StatsProviderSumBurst.SumJob` (IJobChunk over the provider query) and waits one
-  frame (`StatsWarmRules.ProviderNext`: Schedule, Wait at most 4 frames, Take). The job runs on the query's own dependency
-  (`m_ProviderQuery.GetDependency()`: the AttractivenessProvider writers only, not every type the system lists, which includes Transform)
-  and is registered with `AddDependency`, so a structural change or a writer waits for it. It is scheduled single-threaded with strict
-  float math: the chunks are summed in the walk's order, so S_all is the walk's double to the last bit (ResortBatch SW-14, control: a
-  parallel per-chunk sum differs). It also reads the value of each of our signs and lodges. A sign or lodge of the rebuild that the job did
-  not see (new in that frame) sends the rebuild to `WalkProviders`.
-- **Layout guard**: the job lives in its own class, a fallback owner (`tools/layout-guard-gen.js` FALLBACK_OWNERS). When a game patch
-  resizes AttractivenessProvider, `BurstOk` is false and the rebuild walks (`WalkProviders`), so the hub keeps its share numbers.
-- The rebuild's numbers are those of one frame earlier for S_all and our provider values (vanilla AttractionSystem rewrites them every 16
-  frames). Everything else is read in the rebuild frame as before.
-- Logs: the first-rebuild and WARN section text names the index source and the S_all source; the 32-rebuild `[cost]` line and the DUMP
-  count them. With diagnostics on, the first job of a load and every 32nd is compared with a walk (`Stats [scope] check`, after the timer;
-  that rebuild then uses the walk's numbers). A difference is a provider value that moved in the frame since the job ran, or a fault.
+Before r249, every rebuild walked every Park building and every AttractivenessProvider of the city. The rebuild is the 5 s heartbeat
+while the hub is open and the game is not paused. The building walk synced Building, Park, PrefabRef and Transform. The provider walk
+synced the provider writers. Stats WARN: 5.70 ms on hub open (r239, r240), 5.89 ms (r244 old save).
+
+Now the rebuild works as follows:
+- **Signs** come from the ownership sign cache (`SkiRunOwnershipSystem.CopyGates`). The cache has the same filter as the walk:
+  Building + PrefabRef, None Temp / Deleted, Destroyed kept.
+  A cached sign without a Transform has a NaN position and is not in the index (`StatsWarmRules.SignInIndex`). The walk query
+  (Transform) also does not include it. The index sorts by Index / Version, so the source order is not important.
+- **Lodges** come from the park scope of the attractiveness system (`CopyParkLodges`). This is the walk or replay of the last
+  recompute, in walk order, with deleted lodges dropped.
+  A lodge placed after that recompute is missing until the next recompute. The watch asks for that recompute at once. When the game is
+  paused, it also runs at once (RecomputeWhilePaused). The lodge links come from the same recompute (`CopyTopLevelLinks`).
+- Road edges and prefabs come through read-only lookups (no wait). `FillSignLists` also reads PrefabRef through the lookup. Before, it
+  read through EntityManager, which waited for the PrefabRef writers.
+- Fallback: `BuildIndexWalk` walks the city as before in three cases. Before the first attractiveness recompute of the load, while that
+  system is inactive, and after its exception.
+- **S_all and our providers**: a due rebuild schedules `StatsProviderSumBurst.SumJob` (IJobChunk over the provider query). Then it waits
+  one frame (`StatsWarmRules.ProviderNext`: Schedule, Wait at most 4 frames, Take).
+  The job runs on the dependency of the query (`m_ProviderQuery.GetDependency()`). That is the AttractivenessProvider writers only. It is
+  not every type the system lists, which includes Transform.
+  The job is registered with `AddDependency`. Thus a structural change or a writer waits for the job.
+  The job is single-threaded with strict float math. It sums the chunks in the walk order. Thus S_all is the double of the walk, bit
+  for bit (ResortBatch SW-14). The control test shows that a parallel per-chunk sum is different.
+  The job also reads the value of each of our signs and lodges. If the job did not see a sign or lodge of the rebuild (new in that
+  frame), the rebuild uses `WalkProviders`.
+- **Layout guard**: the job is in its own class, a fallback owner (`tools/layout-guard-gen.js` FALLBACK_OWNERS). If a game patch changes
+  the size of AttractivenessProvider, `BurstOk` is false. Then the rebuild walks (`WalkProviders`), and the hub keeps its share numbers.
+- S_all and our provider values are one frame older than the rebuild. Vanilla AttractionSystem writes them again every 16 frames.
+  The rebuild reads all other values in the rebuild frame, as before.
+- Logs: the first-rebuild text and the WARN section text show the index source and the S_all source. The 32-rebuild `[cost]` line and
+  the DUMP count them.
+  With diagnostics on, the first job of a load and every 32nd job are compared with a walk (`Stats [scope] check`, after the timer).
+  That rebuild then uses the numbers of the walk. A difference is a provider value that moved after the job ran, or a fault.
