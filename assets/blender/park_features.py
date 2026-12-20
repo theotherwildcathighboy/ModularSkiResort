@@ -56,7 +56,9 @@ COLOR (ControlMask R = slot 1 structural dark paint, G = slot 2 safety orange: P
     T7 NA pole orange, the same orange the design gives the park's edge poles), box side panels (color rows by seed: Orange,
     Blue, Green, Red, the hub tokens). Snow, dye, plastic, bare steel, timber: painted, never tinted.
 
-One LOD on purpose: a few hundred to 2,000 tris on props that vanilla would ship without a chain (91-98 % of vanilla props).
+LODs: the LOD policy (tools/lod-policy.json, cs2_asset.finish_with_lods) asks a chain of the kickers L / M (484 / 404 tris) and
+the pipe (1,852); --lods v1 builds it, decimated from the finished mesh (PIPE_LOD_RATIOS for the pipe).
+Off (default) = the shipped single-LOD output byte for byte.
 Deterministic: explicit vertices, fixed UV layouts, numpy maps from fixed seeds. No top-level side effects.
 """
 
@@ -84,6 +86,7 @@ M = mathutils.Matrix
 
 LETTER = "A"
 SEED = 20261206
+LODS_V1 = False                     # --lods v1 (cs2_asset.finish_with_lods)
 SNOW_PPM = 100.0
 SKIRT_OUT, SKIRT_DOWN = 0.40, 0.50
 PIPE_SKIRT_OUT, PIPE_SKIRT_DOWN = 0.60, 1.50
@@ -161,6 +164,26 @@ PIPE = dict(L=120.0, half_flat=3.0, R=6.4, vert=0.3, dye=0.35, deck=1.5, bevel=(
             arc_segs=6, apron_in=1.0, toe_apron=1.0, row=5.0, end_row=3.0, end_round=0.55, cap=2000)
 PIPE_TAPER = ((0.0, 0.05), (6.0, 0.45), (12.0, 0.90), (15.0, 1.0), (105.0, 1.0), (108.0, 0.90), (114.0, 0.45),
               (120.0, 0.05))
+# --lods v1: the pipe's LOD2 stops at 26 % of LOD0, under the 500 cap. A rebuild with fewer rows does not work: one face
+# cannot span more than one UV period (5.12 m along, 4.48 m across). LOD2 drops the dye lines (undye).
+PIPE_LOD_RATIOS = (0.45, 0.26)
+
+
+def undye(lod):
+    """The pipe's LOD2 without its dye lines: each UV corner in the pipe_dye strip moves to one snow texel. At 20-26 % the
+    collapse merges dye, lip and end-cap vertices where the end taper squeezes the lip to a few cm; a triangle that then spans
+    the dye strip and the snow drew a blue streak. The 0.35 m line is 0.1 px at the LOD2 switch (1,192 m)."""
+    A = SHEETS["snow"]["A"]
+    x0, y0, w, h = region("snow", "pipe_dye")
+    sx, sy, sw, sh = region("snow", "snow")
+    to = ((sx + sw / 2.0) / A, (sy + sh / 2.0) / A)
+    moved = 0
+    for d in lod.data.uv_layers[0].data:
+        u, v = d.uv[0] * A, d.uv[1] * A
+        if x0 - 1.0 <= u <= x0 + w + 1.0 and y0 - 1.0 <= v <= y0 + h + 1.0:
+            d.uv = to
+            moved += 1
+    print(f"[park_features] {lod.name}: {moved} dye UV corners moved to snow")
 PIPE_GRADE = (25, 40)               # design 2.2: the pipe's spine grade range (%)
 
 GATE = dict(px=1.07, r=0.13, sink=0.75, beam_z=3.10, beam_r=0.12, over=0.25, plate_a=0.475, plate_b=0.33,
@@ -1528,29 +1551,37 @@ def export_one(prefab, out_root, views_dir=None, args=None):
             os.remove(pth)
     obj, info = build_asset(prefab)
     held = contracts(prefab, obj, info)
+    lods = cs2_asset.finish_with_lods(obj, name, build=LODS_V1, label=f"[park_features] {name}",
+                                      ratios=PIPE_LOD_RATIOS if ASSETS[prefab]["kind"] == "pipe" else None)
+    if ASSETS[prefab]["kind"] == "pipe" and len(lods) > 1:
+        undye(lods[1])
+    sup = tuple(range(1, len(lods) + 1))
     sheet = sheet_of(prefab)
     if sheet is None and prefab == GATE_OWNER:
         maps = gate_maps(prefab, info["gate_build"])
         for suffix, (arr, is_data) in maps.items():
             cs2_asset._write_png_raw(os.path.join(asset_dir, f"{name}_{suffix}.png"), f"{name}_{suffix}", arr, GATE_TEX,
                                      is_data)
-        cs2_asset.write_settings(asset_dir, name)
+        cs2_asset.write_settings(asset_dir, name, supplied_lods=sup)
         tex_dir, tex_name, A, tex = asset_dir, name, GATE_TEX, "gate set OWNER (S / M / L plate cells)"
     elif sheet is None:
         own = mesh_name(GATE_OWNER)
-        cs2_asset.write_settings(asset_dir, name, shared_from=f"../{own}/{own}")
+        cs2_asset.write_settings(asset_dir, name, supplied_lods=sup, shared_from=f"../{own}/{own}", sharer_lods=True)
         tex_dir, tex_name, A = os.path.join(os.path.dirname(asset_dir), own), own, GATE_TEX
         tex = f"gate set sharer of {own}"
     elif SHEETS[sheet]["owner"] == prefab:
         write_sheet(sheet, asset_dir, name)
-        cs2_asset.write_settings(asset_dir, name)
+        cs2_asset.write_settings(asset_dir, name, supplied_lods=sup)
         tex_dir, tex_name, A, tex = asset_dir, name, SHEETS[sheet]["A"], f"{sheet} sheet OWNER"
     else:
         own = owner_mesh(sheet)
-        cs2_asset.write_settings(asset_dir, name, shared_from=f"../{own}/{own}")
+        cs2_asset.write_settings(asset_dir, name, supplied_lods=sup, shared_from=f"../{own}/{own}", sharer_lods=True)
         tex_dir, tex_name, A = os.path.join(os.path.dirname(asset_dir), own), own, SHEETS[sheet]["A"]
         tex = f"{sheet} sheet sharer of {own}"
     cs2_asset.export_fbx(obj, os.path.join(asset_dir, f"{name}.fbx"))
+    for k, lo in enumerate(lods, start=1):
+        cs2_asset.export_fbx(lo, os.path.join(asset_dir, f"{name}_LOD{k}.fbx"))
+        bpy.data.objects.remove(lo, do_unlink=True)
     vspec = {"kind": "prop", "lod0_cap": held["cap"], "min_texture": 512, "expected_lods": (0,)}
     findings, summary = cs2_validate.validate_asset_folder_ex(asset_dir, name, vspec)
     findings = list(findings) + list(cs2_validate.validate_mesh(obj, kind="skirted"))
@@ -2000,6 +2031,9 @@ def parse_args(argv):
     ap.add_argument("--context", default=None, help="local folder with the vanilla OBJ references (never committed)")
     ap.add_argument("--manifest", default=None, help="write the family manifest JSON here (the committed one)")
     ap.add_argument("--samples", type=int, default=None)
+    ap.add_argument("--letter", default=None, help="export round: the family's new generation letter (default: as shipped)")
+    ap.add_argument("--lods", default="off", choices=("off", "v1"),
+                    help="v1: the LOD policy chain (kickers L / M, the pipe); off = the shipped single-LOD output byte for byte")
     return ap.parse_args(argv)
 
 
@@ -2011,7 +2045,11 @@ def order(names):
 def main(argv=None):
     if argv is None:
         argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    global LODS_V1, LETTER
     args = parse_args(argv)
+    LODS_V1 = args.lods == "v1"
+    if args.letter:
+        LETTER = args.letter
     TS.clear_scene()
     names = args.only or list(ASSETS)
     for n in names:

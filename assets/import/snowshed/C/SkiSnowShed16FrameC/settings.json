@@ -1,0 +1,8 @@
+{
+  "sharedAssets": {
+    "SkiSnowShed16FrameC_BaseColor.png": "../SkiSnowShed16PieceC/SkiSnowShed16PieceC_BaseColor.png",
+    "SkiSnowShed16FrameC_ControlMask.png": "../SkiSnowShed16PieceC/SkiSnowShed16PieceC_ControlMask.png",
+    "SkiSnowShed16FrameC_MaskMap.png": "../SkiSnowShed16PieceC/SkiSnowShed16PieceC_MaskMap.png",
+    "SkiSnowShed16FrameC_Normal.png": "../SkiSnowShed16PieceC/SkiSnowShed16PieceC_Normal.png"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "sharedAssets": {
+    "SkiParkKickerLB_BaseColor.png": "../SkiParkKickerSB/SkiParkKickerSB_BaseColor.png",
+    "SkiParkKickerLB_ControlMask.png": "../SkiParkKickerSB/SkiParkKickerSB_ControlMask.png",
+    "SkiParkKickerLB_MaskMap.png": "../SkiParkKickerSB/SkiParkKickerSB_MaskMap.png",
+    "SkiParkKickerLB_Normal.png": "../SkiParkKickerSB/SkiParkKickerSB_Normal.png",
+    "SkiParkKickerLB_LOD1_BaseColor.png": "../SkiParkKickerSB/SkiParkKickerSB_BaseColor.png",
+    "SkiParkKickerLB_LOD1_ControlMask.png": "../SkiParkKickerSB/SkiParkKickerSB_ControlMask.png",
+    "SkiParkKickerLB_LOD1_MaskMap.png": "../SkiParkKickerSB/SkiParkKickerSB_MaskMap.png",
+    "SkiParkKickerLB_LOD1_Normal.png": "../SkiParkKickerSB/SkiParkKickerSB_Normal.png",
+    "SkiParkKickerLB_LOD2_BaseColor.png": "../SkiParkKickerSB/SkiParkKickerSB_BaseColor.png",
+    "SkiParkKickerLB_LOD2_ControlMask.png": "../SkiParkKickerSB/SkiParkKickerSB_ControlMask.png",
+    "SkiParkKickerLB_LOD2_MaskMap.png": "../SkiParkKickerSB/SkiParkKickerSB_MaskMap.png",
+    "SkiParkKickerLB_LOD2_Normal.png": "../SkiParkKickerSB/SkiParkKickerSB_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  }
+}

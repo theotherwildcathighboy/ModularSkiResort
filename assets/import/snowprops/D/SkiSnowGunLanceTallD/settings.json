@@ -1,0 +1,18 @@
+{
+  "sharedAssets": {
+    "SkiSnowGunLanceTallD_LOD1_BaseColor.png": "SkiSnowGunLanceTallD_BaseColor.png",
+    "SkiSnowGunLanceTallD_LOD1_ControlMask.png": "SkiSnowGunLanceTallD_ControlMask.png",
+    "SkiSnowGunLanceTallD_LOD1_MaskMap.png": "SkiSnowGunLanceTallD_MaskMap.png",
+    "SkiSnowGunLanceTallD_LOD1_Normal.png": "SkiSnowGunLanceTallD_Normal.png",
+    "SkiSnowGunLanceTallD_LOD2_BaseColor.png": "SkiSnowGunLanceTallD_BaseColor.png",
+    "SkiSnowGunLanceTallD_LOD2_ControlMask.png": "SkiSnowGunLanceTallD_ControlMask.png",
+    "SkiSnowGunLanceTallD_LOD2_MaskMap.png": "SkiSnowGunLanceTallD_MaskMap.png",
+    "SkiSnowGunLanceTallD_LOD2_Normal.png": "SkiSnowGunLanceTallD_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  }
+}

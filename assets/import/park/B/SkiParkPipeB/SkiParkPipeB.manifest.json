@@ -1,0 +1,229 @@
+{
+  "name": "SkiParkPipeB",
+  "written_utc": "2026-12-20T05:04:37Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiParkPipeB.fbx": {
+      "bytes": 154812,
+      "sha1": "4d770b6b4dade5dd063638ca1b6ef98b4b1cc3d2"
+    },
+    "SkiParkPipeB_LOD1.fbx": {
+      "bytes": 84172,
+      "sha1": "b24b0db39d3f71aeaa342a8a2af2369338f32a0d"
+    },
+    "SkiParkPipeB_LOD2.fbx": {
+      "bytes": 55772,
+      "sha1": "eaa0d4c180c8d019de7503278230328ebd624fc6"
+    },
+    "settings.json": {
+      "bytes": 1173,
+      "sha1": "d5bef113abc424a742788b7519a3cf6e66ee6c58"
+    }
+  },
+  "generator": "assets/blender/park_features.py",
+  "args": [
+    "--out",
+    "<scratch>/lod2/park",
+    "--export",
+    "--only",
+    "SkiParkKickerS",
+    "SkiParkKickerM",
+    "SkiParkKickerL",
+    "SkiParkPipe",
+    "--lods",
+    "v1",
+    "--letter",
+    "B"
+  ],
+  "ticket": "T355 A1 art B",
+  "kind": "prop (stood by the T355c park system, never saved)",
+  "object_prefab": "SkiParkPipe",
+  "mesh_prefab": "SkiParkPipeB Mesh",
+  "tris": {
+    "LOD0": 1852
+  },
+  "lod0_cap": 2000,
+  "lods": "LOD0 only",
+  "texture": "snow sheet sharer of SkiParkKickerSB",
+  "texture_px": 1024,
+  "bounds_m": {
+    "min": [
+      -18.2461,
+      -1.5,
+      -120.0
+    ],
+    "max": [
+      18.2461,
+      6.7,
+      -0.0
+    ]
+  },
+  "contracts": {
+    "tris": 1852,
+    "cap": 2000,
+    "verts": 986,
+    "faces": 956,
+    "bounds_blender_m": [
+      [
+        -18.2461,
+        0.0,
+        -1.5
+      ],
+      [
+        18.2461,
+        120.0,
+        6.7
+      ]
+    ]
+  },
+  "px_per_m_parts": {
+    "min": 99.7,
+    "median": 99.7
+  },
+  "code_contract": {
+    "origin": "takeoff start on the feature lane (lateral 0), at grade",
+    "frame": "prefab +Z = uphill (the sign rule); the feature runs to prefab z = -L",
+    "pitch": "least-squares line of 5 terrain samples over prefab z in [-L, 0] (design 2.2)",
+    "skirt_m": [
+      0.6,
+      1.5
+    ],
+    "footprint_m": [
+      120.0,
+      35.29
+    ],
+    "lip_to_lip_m": 18.8,
+    "wall_m": 6.7,
+    "transition_r_m": 6.4,
+    "vert_m": 0.3,
+    "flat_m": 6.0,
+    "deck_m": 1.5,
+    "berm_deg": 50.0,
+    "section_full_m": [
+      [
+        1.4,
+        -1.5
+      ],
+      [
+        2.0,
+        -0.03
+      ],
+      [
+        3.0,
+        0.0
+      ],
+      [
+        4.656,
+        0.218
+      ],
+      [
+        6.2,
+        0.857
+      ],
+      [
+        7.525,
+        1.875
+      ],
+      [
+        8.543,
+        3.2
+      ],
+      [
+        9.182,
+        4.744
+      ],
+      [
+        9.4,
+        6.4
+      ],
+      [
+        9.4,
+        6.7
+      ],
+      [
+        9.75,
+        6.7
+      ],
+      [
+        10.9,
+        6.7
+      ],
+      [
+        11.15,
+        6.55
+      ],
+      [
+        13.898,
+        3.35
+      ],
+      [
+        16.646,
+        0.15
+      ],
+      [
+        17.646,
+        0.0
+      ],
+      [
+        18.246,
+        -1.5
+      ]
+    ],
+    "taper": [
+      [
+        0.0,
+        0.05
+      ],
+      [
+        6.0,
+        0.45
+      ],
+      [
+        12.0,
+        0.9
+      ],
+      [
+        15.0,
+        1.0
+      ],
+      [
+        105.0,
+        1.0
+      ],
+      [
+        108.0,
+        0.9
+      ],
+      [
+        114.0,
+        0.45
+      ],
+      [
+        120.0,
+        0.05
+      ]
+    ],
+    "floor": "none (the trail's own snow)",
+    "min_trail_width_m": 38.3,
+    "grade_pct": [
+      25,
+      40
+    ],
+    "footprint_note": "[L, W] m: W = the true width at grade (apron ends), no fixed lane width in the art",
+    "min_trail_width_rule": "T355c: footprint W + 2 x 1.5 m wall clearance",
+    "grade_pct_note": "[min, max] spine grade (%) for this feature: below the min a rider cannot carry the speed",
+    "ride_frame_note": "y values = distance downhill from the origin (prefab z = -y), heights above the pitched plane"
+  },
+  "color_properties_surgery": {
+    "slot1_default": null
+  },
+  "validation": {
+    "errors": 0,
+    "warnings": 3,
+    "warn_list": [
+      "fbx-extent: SkiParkPipeB.fbx: geometry 150.0 cm below y = 0",
+      "fbx-extent: SkiParkPipeB_LOD1.fbx: geometry 150.0 cm below y = 0",
+      "fbx-extent: SkiParkPipeB_LOD2.fbx: geometry 150.0 cm below y = 0"
+    ]
+  }
+}

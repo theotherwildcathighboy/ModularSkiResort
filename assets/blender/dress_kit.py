@@ -147,6 +147,45 @@ DK3_MIN_HF_DEG = 5.0        # design DK3: fine-detail rms >= 5 deg on each part'
 BENCH_HF_DEG = 10.7         # vanilla GardenBench01, vanilla-detail-benchmark.md section 2.2
 LOD_FACTOR = 652.0          # [U] until SkiProbeLodA
 OWNER = "SkiDressSkiRackB"
+LODS_V1 = False             # --lods v1: the LOD policy chain on the racks (cs2_asset.finish_with_lods)
+
+
+class RackKit:
+    """cs2_asset.lod_by_parts kit of the racks. A gear item ("R1_gf2K0" = rack R1, front side, item 2, color K, piece 0) splits
+    into two units: its visible half and the half that faces the rack (GEAR_BACK, the hidden ski of a pair, suffix "~").
+    A frame bar, leg or rail is a unit alone, no color.
+    - The frame stays whole on every level. Only the A-frame's lattice (bars fr07-fr20, 7 per side) goes at LOD2, both sides.
+    - Then one item of each color, then the visible halves (front side first, spread along the rack), then the hidden halves."""
+    GEAR = re.compile(r"^(.*_g[a-z]\d+)([A-Z])\d+$")
+    LATTICE = range(7, 21)
+
+    def unit(self, name):
+        m = self.GEAR.match(name)
+        return (m.group(1) + ("~" if name in GEAR_BACK else "")) if m else name
+
+    def color(self, name):
+        m = self.GEAR.match(name)
+        return m.group(2) if m and m.group(2) != "G" else None     # galv pole tips: gray like the frame, no color
+
+    def rank(self, unit):
+        return 2 * ("~" in unit) + ("_gb" in unit)
+
+    def order(self, unit):
+        m = re.search(r"_g[a-z](\d+)", unit)
+        i = int(m.group(1)) if m else 0
+        return int(f"{i:04b}"[::-1], 2)          # slots 0, 8, 4, 2, 6, 1, ...: kept items spread along the rack
+
+    def force(self, unit, level):
+        if self.GEAR.match(unit + "X0") or unit.endswith("~"):
+            return None
+        m = re.match(r"^.*_fr(\d+)$", unit)
+        if m and int(m.group(1)) in self.LATTICE and level >= 2:
+            return False
+        return True
+
+
+RACK_LOD_RATIOS = (0.45, 0.31)   # LOD2 at 31 % (gate 32 %): the A-frame without its lattice, then 5-8 visible item halves
+WALL_LOD_RATIOS = (0.50, 0.31)   # the wall racks ship LOD1 only: the frame (56 tris) and as many visible halves as fit
 MAPS = ("BaseColor", "ControlMask", "MaskMap", "Normal")
 STAGING = os.path.join(REPO, "assets", "staging", "prefabs", "props", LETTER)
 SUBOBJ_JSON = os.path.join(HERE, "subobj_bounds.json")
@@ -231,6 +270,7 @@ GEAR = {
     "B2": ("board", ("ski_blue", "trim_white"), 1.48),
     "P1": ("poles", "accent", 1.38),
 }
+GEAR_BACK = set()          # names of the gear parts that face the rack (RackKit: the hidden half of a ski pair)
 GEAR_BACK_W = 0.5           # density weight of gear faces that face the rack (back ski, board base)
 FRAME_W = 1.0               # galvanized rack bars: visible, full weight
 #: A-frame: 8 slots per side. Side +1 = front = prefab +Z. None = empty slot. Boards never sit next to a board on one
@@ -1034,6 +1074,8 @@ class GearBuilder:
                 self.lib.adopt(key, sub, _smart_uv)
                 tris += cs2_asset.tri_count(sub)
                 parts_out.append(Part(sub, mat, code, role, key=key, w=GEAR_BACK_W if back else 1.0))
+                if back:
+                    GEAR_BACK.add(f"{code}_{role}")
             _remove(o)
         self.tris[gkey] = tris
         if gkey not in self.hi_local:
@@ -2631,21 +2673,23 @@ def check_sharers(out_root):
         pngs = sorted(f for f in os.listdir(d) if f.lower().endswith(".png")) if os.path.isdir(d) else []
         with open(os.path.join(d, "settings.json"), encoding="utf-8") as fh:
             st = json.load(fh)
+        levels = sorted(int(k[3:]) for k in st if re.fullmatch(r"LOD\d+", k))     # --lods v1 chains
         if spec["name"] == OWNER:
             if pngs != sorted(f"{OWNER}_{m}.png" for m in MAPS):
                 fails.append(f"owner PNGs {pngs}")
-            if st != {}:
+            lod_keys = {f"{OWNER}_LOD{k}_{m}.png": f"{OWNER}_{m}.png" for k in levels for m in MAPS}
+            if (st.get("sharedAssets") or {}) != lod_keys or set(st) - {"sharedAssets"} - {f"LOD{k}" for k in levels}:
                 fails.append(f"owner settings {st}")
             continue
         if pngs:
             fails.append(f"{spec['name']}: own PNGs {pngs}")
         sh = st.get("sharedAssets", {})
-        want = {f"{spec['name']}_{m}.png" for m in MAPS}
+        want = {f"{spec['name']}_{m}.png" for m in MAPS} | {f"{spec['name']}_LOD{k}_{m}.png" for k in levels for m in MAPS}
         if set(sh) != want:
             fails.append(f"{spec['name']}: sharedAssets keys {sorted(sh)}")
         for k, v in sh.items():
             target = os.path.normpath(os.path.join(d, v))
-            m = k[len(spec["name"]) + 1:]
+            m = re.sub(r"^LOD\d+_", "", k[len(spec["name"]) + 1:])
             if os.path.basename(target) != f"{OWNER}_{m}" or not os.path.isfile(target):
                 fails.append(f"{spec['name']}: {k} -> {v} (missing or not the owner's {m})")
     return fails
@@ -2655,13 +2699,21 @@ def check_sharers(out_root):
 # Settings, prefab staging, sub-object bounds
 # ======================================================================================
 
-def write_sharer_settings(asset_dir, name):
+def write_sharer_settings(asset_dir, name, lods=0):
     """settings.json of a sharer: sharedAssets -> the owner's four maps (same json.dump shape as
-    cs2_asset.write_settings: indent 2)."""
+    cs2_asset.write_settings: indent 2). `lods` (--lods v1): levels LOD1..n that ship beside the FBX; each LOD key points at
+    the owner's maps too and the level gets {"mode": "Skip"}. 0 = the shipped file byte for byte. A LOD key that points into
+    another asset's folder is the same importer path as the LOD0 keys (AssetImportPipeline sharedAssets); unverified in game
+    for LOD keys until the first import."""
     shared = {f"{name}_{m}.png": f"../{OWNER}/{OWNER}_{m}.png" for m in MAPS}
+    for k in range(1, lods + 1):
+        shared.update({f"{name}_LOD{k}_{m}.png": f"../{OWNER}/{OWNER}_{m}.png" for m in MAPS})
+    out = {"sharedAssets": shared}
+    for k in range(1, lods + 1):
+        out[f"LOD{k}"] = {"mode": "Skip"}
     path = os.path.join(asset_dir, "settings.json")
     with open(path, "w", encoding="utf-8") as fh:
-        json.dump({"sharedAssets": shared}, fh, indent=2)
+        json.dump(out, fh, indent=2)
     return path
 
 
@@ -3530,9 +3582,12 @@ def resolved_validation(asset_dir, name, owner_dir, cap):
         d = os.path.join(tmp, name)
         os.makedirs(d)
         shutil.copy2(os.path.join(asset_dir, f"{name}.fbx"), d)
+        lods = sorted(f for f in os.listdir(asset_dir) if f.startswith(f"{name}_LOD") and f.endswith(".fbx"))
+        for f in lods:
+            shutil.copy2(os.path.join(asset_dir, f), d)
         for m in MAPS:
             shutil.copy2(os.path.join(owner_dir, f"{OWNER}_{m}.png"), os.path.join(d, f"{name}_{m}.png"))
-        cs2_asset.write_settings(d, name)
+        cs2_asset.write_settings(d, name, supplied_lods=tuple(range(1, len(lods) + 1)))
         spec = dict(VALIDATE_SPEC, lod0_cap=cap)
         return cs2_validate.validate_asset_folder_ex(d, name, spec)
     finally:
@@ -3580,10 +3635,20 @@ def export(out_root, preview_dir=None, review=False, staging=True, subobj=True, 
         cull = cull_estimate(obj, tris)
         bnd = bounds_prefab(obj)
         cs2_asset.export_fbx(obj, os.path.join(d, f"{name}.fbx"))
+        # LOD policy (tools/lod-policy.json): the racks with skis (600-692 tris) ask for LOD1 + LOD2, the wall racks (320-336)
+        # for LOD1. Built with --lods v1 only; off = the shipped files byte for byte. by_parts: the kit is boxes of 8-12 tris
+        # (a collapse dropped every ski and kept the frame), so a level keeps whole items, one per color first (RackKit).
+        lods = cs2_asset.finish_with_lods(obj, name, build=LODS_V1, label=f"[dress_kit] {name}", by_parts=RackKit(),
+                                          ratios=WALL_LOD_RATIOS if "Wall" in name else RACK_LOD_RATIOS)
+        lod_tris = []
+        for k, lo in enumerate(lods, start=1):
+            lod_tris.append(cs2_asset.tri_count(lo))
+            cs2_asset.export_fbx(lo, os.path.join(d, f"{name}_LOD{k}.fbx"))
+            bpy.data.objects.remove(lo, do_unlink=True)
         if name == OWNER:
-            cs2_asset.write_settings(d, name)
+            cs2_asset.write_settings(d, name, supplied_lods=tuple(range(1, len(lods) + 1)))
         else:
-            write_sharer_settings(d, name)
+            write_sharer_settings(d, name, lods=len(lods))
         mf = cs2_validate.validate_mesh(obj, kind="prop")
         if name == OWNER:
             vf, vsum = cs2_validate.validate_asset_folder_ex(d, name, dict(VALIDATE_SPEC, lod0_cap=spec["cap"]))
@@ -3615,6 +3680,8 @@ def export(out_root, preview_dir=None, review=False, staging=True, subobj=True, 
                              "warn_list": [f"{c}: {m}" for _l, c, m in warns][:12],
                              "error_list": [f"{c}: {m}" for _l, c, m in errs][:12]},
               "stock_validator_on_sharer": stock, "dk": dk}
+        if lod_tris:
+            pr["lod_tris"] = lod_tris
         kit["props"][name] = pr
         objs.append((name, obj))
         records.append({"prefab": spec["obj"], "mesh": name, "bounds": bnd, "tris": tris})
@@ -4036,10 +4103,25 @@ def row_spec(spec, pr, staging):
 # Command line
 # ======================================================================================
 
+def set_letter(letter):
+    """`--letter`: rename the kit to a new generation letter before anything is built (names end in the letter)."""
+    global LETTER, OWNER
+    old = LETTER
+    for spec in PROPS:
+        if spec["name"].endswith(old):
+            spec["name"] = spec["name"][:-len(old)] + letter
+    OWNER = OWNER[:-len(old)] + letter
+    LETTER = letter
+
+
 def parse_args(argv):
     ap = argparse.ArgumentParser(prog="dress_kit.py", description="dressing kit props, letter B")
     ap.add_argument("--out", default=None, help="letter folder, e.g. ../import/props/B")
     ap.add_argument("--export", action="store_true")
+    ap.add_argument("--lods", default="off", choices=("off", "v1"),
+                    help="v1: the LOD policy chain on the racks (tools/lod-policy.json); off = the shipped files byte for byte")
+    ap.add_argument("--letter", default=None,
+                    help="export round: the kit's new generation letter (names, owner, sharedAssets keys). Default: as shipped")
     ap.add_argument("--preview", default=None, help="preview folder, e.g. ../preview/props/B")
     ap.add_argument("--review", action="store_true", help="assets/preview/review/<Name>.blend")
     ap.add_argument("--no-staging", action="store_true", help="no prefab templates / cid minting")
@@ -4062,9 +4144,13 @@ def parse_args(argv):
 
 
 def main(argv=None):
+    global LODS_V1
     if argv is None:
         argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     args = parse_args(argv)
+    LODS_V1 = args.lods == "v1"
+    if args.letter:
+        set_letter(args.letter)
     if args.settings_proof:
         res = settings_proof()
         if not all(r.get("identical", True) for r in res):

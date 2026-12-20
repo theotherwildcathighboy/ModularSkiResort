@@ -1,0 +1,76 @@
+{
+  "about": [
+    "LOD policy: one table, keyed by the LOD0 triangle count of a mesh (sub-meshes included, as the game counts m_IndexCount / 3).",
+    "Readers: assets/blender/cs2_asset.py (lod_policy, finish_with_lods), assets/blender/cs2_validate.py (lod-policy check),",
+    "tools/check-lod-cover.js (preflight LODCOVER, reads gamedata-mirror). docs/PIPELINE.md section 1 'LOD policy' explains the numbers.",
+    "Bands come from the vanilla prop census (docs/research/art/prop-lod-and-lighting.md 4.1: 14,354 prop chains): LOD0 medians",
+    "156-308 tris for props under 8 m, 91-98 % of them ship no chain; the props that do ship one keep LOD1 at 0.50-0.57 and LOD2",
+    "at 0.16-0.32 of LOD0. The Iceflake evaluation tool's own thresholds are NOT published (unverified): this table is ours."
+  ],
+  "bands": [
+    {
+      "min": 0,
+      "levels": [],
+      "why": "at or under the vanilla LOD0 medians of every prop band under 4 m (156-252): vanilla ships no chain for 91-98 % of these"
+    },
+    {
+      "min": 300,
+      "levels": [
+        1
+      ],
+      "why": "about the 4-8 m band median (308), over every smaller band's: LOD1 at about half"
+    },
+    {
+      "min": 400,
+      "levels": [
+        1,
+        2
+      ],
+      "why": "vanilla props of this size that ship a chain carry LOD2 too (fence 406/206/98, pergola 436/261/130)"
+    }
+  ],
+  "build": {
+    "lod1_ratio": 0.45,
+    "lod2_ratio": 0.2,
+    "lod2_floor": 40,
+    "why": "finish_with_lods targets: LOD1 under the 0.50 ERROR with room for the decimator's tolerance; LOD2 at the vanilla median 0.16-0.30; the floor is the vanilla small-prop LOD2 median (34-58)"
+  },
+  "gate": {
+    "lod1_ratio_max": 0.5,
+    "lod2_ratio_max": 0.32,
+    "lod2_abs_max": 500,
+    "lod2_submesh_warn": 750,
+    "why": "LOD1 <= 0.50 x LOD0 (cs2_validate ERROR since DECISIONS 254). LOD2 <= 0.32 x LOD0 = the highest vanilla band median (shipped floodlights 0.31, Welcome sign 0.27). LOD2 <= 500 tris (vanilla buildings converge there). A LOD2 body + sub-meshes over 1.5 x 500 is a WARN (LOD-AUDIT section 5: windows)."
+  },
+  "pending": {
+    "about": "meshes: live meshes (gamedata-mirror) that miss the chain the bands ask for; LODCOVER reports them as WARN, not FAIL. folders: generator output folders that cs2_validate reports as lod-policy WARN, not ERROR, while the generator's --lods flag is off. Both lists are the lod1 round (previews awaiting the owner's verdict, docs/research/field/2026-12-19/lod1/PREVIEWS.md). Remove a line when its chain is imported (meshes) or its generator builds the chain by default (folders); the lists only shrink.",
+    "meshes": {
+    },
+    "folders": {
+      "SkiSnowGunLanceB": "snow_props.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiSnowGunLanceC": "snow_props.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiSnowGunLanceTallB": "snow_props.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiSnowGunLanceTallC": "snow_props.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiHydrantBoxB": "snow_props.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiDressSkiRackB": "dress_kit.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiDressSkiRackV2B": "dress_kit.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiDressSkiRackV3B": "dress_kit.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiDressSkiRackWallB": "dress_kit.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiDressSkiRackWallV2B": "dress_kit.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiParkKickerLA": "park_features.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiParkKickerMA": "park_features.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiParkPipeA": "park_features.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiClosureRope30C": "trail_signs.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiSnowShed08PieceB": "snow_shed_net.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiSnowShed16PieceB": "snow_shed_net.py --lods off: the shipped output (lod1 previews await the owner's verdict)",
+      "SkiSnowShed24PieceB": "snow_shed_net.py --lods off: the shipped output (lod1 previews await the owner's verdict)"
+    }
+  },
+  "reviewed": {
+    "about": "Live meshes reviewed on purpose: a missing chain or the LOD2 window WARN is reported as OK with the reason.",
+    "meshes": {
+      "SkiLodgeSwankyBottomResidentialLowP": "LOD2 keeps its window sub-mesh on purpose: the engine takes the LOD2 switch from LOD2's own tri count, so a LOD2 without windows switches later and LOD1 draws longer (Grand lodge: 964 m -> 1,778 m with LOD1 at 11.5k tris); the lit windows stay at night (lod1 round, field/2026-12-19/lod1/PREVIEWS.md)",
+      "SkiTramBaseStationH": "LOD2 keeps its window sub-mesh on purpose: the engine takes the LOD2 switch from LOD2's own tri count, so a LOD2 without windows switches later and LOD1 draws longer (Grand lodge: 964 m -> 1,778 m with LOD1 at 11.5k tris); the lit windows stay at night (lod1 round, field/2026-12-19/lod1/PREVIEWS.md)"
+    }
+  }
+}

@@ -25,7 +25,7 @@
             {
                 "$id": 4,
                 "$type": "4|Game.Prefabs.NetPieceInfo, Game",
-                "m_Piece": $fstrref:"CID:f4e7ebc3f3466d21e4751beb1784db99",
+                "m_Piece": $fstrref:"CID:240c4b2216136ee9c3a83413f5cde1b6",
                 "m_RequireAll": {
                     "$id": 5,
                     "$type": "5|Game.Prefabs.NetPieceRequirements[], Game",

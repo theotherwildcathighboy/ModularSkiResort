@@ -1,0 +1,11 @@
+{
+  "sharedAssets": {
+    "SkiClosureRope30D_LOD1_BaseColor.png": "SkiClosureRope30D_BaseColor.png",
+    "SkiClosureRope30D_LOD1_ControlMask.png": "SkiClosureRope30D_ControlMask.png",
+    "SkiClosureRope30D_LOD1_MaskMap.png": "SkiClosureRope30D_MaskMap.png",
+    "SkiClosureRope30D_LOD1_Normal.png": "SkiClosureRope30D_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  }
+}

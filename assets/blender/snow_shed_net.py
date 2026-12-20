@@ -70,6 +70,7 @@ SEED = 20261208
 CLEAR = 7.0             # m, one tall class: rail catenary 6.5 m + 0.5 m
 HALF_L = 32.0           # the piece is 64 m long (every vanilla piece checked is 64 m, SNOWSHED-ROAD-SPIKE section 1)
 VOFF = 64.0            # v offset (m): every v stays >= 0 (a v below 0 would drop out of the tiling)
+LOD_SEG = (8.0, 16.0)  # --lods v1: the piece LODs are the same section rebuilt with 8 m and 16 m lengthwise cuts (1/2, 1/4 of LOD0)
 SEG = 4.0               # lengthwise cut: the piece bends on a curve
 OVERLAP = 0.3           # frame members run this far into the beam / slab / wall
 FRAME_SPACING = 6.0     # NetPieceObjects m_Spacing (proposal)
@@ -270,9 +271,9 @@ def _roof(s):
     return Qr, (lambda x: x / s["cos"]), (-s["sin"], s["cos"], 0.0), (s["sin"], -s["cos"], 0.0)
 
 
-def build_piece(cls):
+def build_piece(cls, seg=SEG, name=None):
     s = section(cls)
-    B = Builder(mesh_name(cls, "Piece"), s_step=SEG)
+    B = Builder(name or mesh_name(cls, "Piece"), s_step=seg)
     Qr, qr, up_roof, dn_roof = _roof(s)
     z0, z1 = -HALF_L, HALF_L
     zt, zs = SS.ztop, SS.zsof
@@ -888,12 +889,40 @@ def parse_args(argv):
     ap.add_argument("--samples", type=int, default=32)
     ap.add_argument("--only-scene", nargs="*")
     ap.add_argument("--only-shot", nargs="*")
+    ap.add_argument("--letter", default=None, help="export round: the family's new generation letter (default: as shipped)")
+    ap.add_argument("--lods", default="off", choices=("off", "v1"),
+                    help="v1: the LOD policy chain of the pieces (LOD_SEG rebuilds); off = the shipped output byte for byte")
     ap.add_argument("--export", help="family folder (assets/import/snowshed/B): one folder per mesh, FBX + settings.json; the four "
                     "maps only in the texture owner's folder, the other 11 share them (one import action, PIPELINE section 5)")
     return ap.parse_args(argv)
 
 
-def export_family(fam, built, tex_dir):
+def piece_lods(cls, obj):
+    """The LOD policy chain of a piece (tools/lod-policy.json): the same section rebuilt with coarser lengthwise cuts, not a
+    decimation. The UVs are a function of the game position (v = (z + 32) / 8, u on the 2 m across grid), so a rebuild keeps the
+    tiling exact (tiling_check runs on every level) and the across profile stays whole; only the curve bending gets coarser."""
+    import cs2_asset
+    name = mesh_name(cls, "Piece")
+    t0 = tri_count(obj)
+    need = cs2_asset.lod_policy_levels(t0)
+    if not need:
+        return []
+    lods = []
+    for k, seg in enumerate(LOD_SEG[:max(need)], start=1):
+        B, _s = build_piece(cls, seg=seg, name=f"{name}_LOD{k}")
+        lo = finish(B)
+        tiling_check(lo)
+        lods.append(lo)
+    tris = [t0] + [tri_count(lo) for lo in lods]
+    bad = cs2_asset.lod_chain_gate(tris)
+    if bad:
+        raise RuntimeError(f"{name}: LOD chain breaks the policy gate: {'; '.join(bad)}")
+    print(f"[lod-policy] [snow_shed_net] {name}: LOD0 {t0} tris -> " + " / ".join(f"LOD{k} {t}" for k, t in enumerate(tris) if k)
+          + f" ({', '.join(f'{100.0 * t / t0:.0f} %' for t in tris[1:])}), cuts {LOD_SEG[:len(lods)]} m")
+    return lods
+
+
+def export_family(fam, built, tex_dir, lods=None):
     """One folder per mesh under `fam`. The owner (SkiSnowShed16PieceB) carries the four maps; every other mesh names them through
     settings.json sharedAssets. The pieces use the NetCompositionMeshLit surface (a net piece), frames and portals the default."""
     import shutil
@@ -907,13 +936,18 @@ def export_family(fam, built, tex_dir):
         d = os.path.join(fam, name)
         os.makedirs(d, exist_ok=True)
         surface = {"materialTemplate": "NetCompositionMeshLit"} if part == "Piece" else None
+        chain = (lods or {}).get((cls, part), [])
+        sup = tuple(range(1, len(chain) + 1))
         if name == owner:
             for m in cs2_asset.SHARED_MAPS:
                 shutil.copyfile(os.path.join(tex_dir, f"{name}_{m}.png"), os.path.join(d, f"{name}_{m}.png"))
-            cs2_asset.write_settings(d, name, surface=surface)
+            cs2_asset.write_settings(d, name, supplied_lods=sup, surface=surface)
         else:
-            cs2_asset.write_settings(d, name, shared_from=f"../{owner}/{owner}", surface=surface)
+            cs2_asset.write_settings(d, name, supplied_lods=sup, shared_from=f"../{owner}/{owner}", surface=surface,
+                                     sharer_lods=True)
         cs2_asset.export_fbx(obj, os.path.join(d, f"{name}.fbx"))
+        for k, lo in enumerate(chain, start=1):
+            cs2_asset.export_fbx(lo, os.path.join(d, f"{name}_LOD{k}.fbx"))
         rows[name] = {"tris": tri_count(obj), "surface": "NetCompositionMeshLit" if surface else "default",
                       "maps": "own" if name == owner else owner}
     pngs = [n for n in os.listdir(os.path.join(fam, owner)) if n.endswith(".png")]
@@ -926,12 +960,15 @@ def main(argv=None):
     if argv is None:
         argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     args = parse_args(argv)
+    if args.letter:
+        global LETTER
+        LETTER = args.letter
     t0 = time.time()
     SS.clear_scene()
     out = os.path.abspath(args.out)
     tex_dir = os.path.join(out, mesh_name("16", "Piece"))
     SS.write_sheet(tex_dir, mesh_name("16", "Piece"), paint_sheet(os.path.abspath(args.tex_root)))
-    built, report, fails = {}, {}, []
+    built, report, fails, lods = {}, {}, [], {}
     for cls in CLASSES:
         s = section(cls)
         for part, fn in (("Piece", lambda: build_piece(cls)), ("Frame", lambda: build_frame(cls)),
@@ -950,6 +987,15 @@ def main(argv=None):
                 row["roof_deg"] = s["roof"]
                 row["roof_profile"] = roof_profile(s)
                 row["roof_top_back_m"] = round(s["zb"], 2)
+                if args.lods == "v1":
+                    lods[(cls, part)] = piece_lods(cls, obj)
+                    row["lod_tris"] = [tri_count(lo) for lo in lods[(cls, part)]]
+                else:
+                    import cs2_asset
+                    need = cs2_asset.lod_policy_levels(tris)
+                    if need:
+                        print(f"[lod-policy] [snow_shed_net] {mesh_name(cls, part)}: LOD0 {tris} tris, band asks "
+                              f"LOD{'+LOD'.join(map(str, need))} - NOT built (--lods off)")
             if tris > cap:
                 fails.append(f"{mesh_name(cls, part)} {tris} tris > cap {cap}")
             report[mesh_name(cls, part)] = row
@@ -963,7 +1009,7 @@ def main(argv=None):
     if fails:
         raise RuntimeError("caps: " + "; ".join(fails))
     if args.export:
-        rows = export_family(args.export, built, tex_dir)
+        rows = export_family(args.export, built, tex_dir, lods)
         print(f"[snow_shed_net] export -> {os.path.abspath(args.export)}: " + ", ".join(f"{k} {v['tris']}" for k, v in rows.items()))
     if args.previews:
         pv = os.path.abspath(args.previews)

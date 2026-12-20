@@ -8,7 +8,7 @@
     "components": {
         "$id": 1,
         "$type": "1|System.Collections.Generic.List`1[[Game.Prefabs.ComponentBase, Game]], mscorlib",
-        "$rlength": 1,
+        "$rlength": 2,
         "$rcontent": [
             {
                 "$id": 100,
@@ -50,28 +50,45 @@
                 "m_VariationRanges": { "$type": "9|Unity.Mathematics.int3, Unity.Mathematics", "x": 0, "y": 0, "z": 0 },
                 "m_AlphaRanges": { "$type": 9, "x": 0, "y": 0, "z": 0 },
                 "m_ExternalColorSource": 0
+            },
+            {
+                "$id": 2,
+                "$type": "10|Game.Prefabs.LodProperties, Game",
+                "name": "LodProperties",
+                "active": true,
+                "m_Bias": 0,
+                "m_ShadowBias": 0,
+                "m_LodMeshes": {
+                    "$id": 3,
+                    "$type": "11|Game.Prefabs.RenderPrefab[], Game",
+                    "$rlength": 2,
+                    "$rcontent": [
+                        $fstrref:"CID:d5fcac0c0d4975c68644a33d637d232f",
+                        $fstrref:"CID:0056d9f2cf803c687af9021156a792c4"
+                    ]
+                }
             }
         ]
     },
-    "m_GeometryAsset": $fstrref:"CID:a180664b01b782e08c60c221ed2bba89",
+    "m_GeometryAsset": $fstrref:"CID:281e85837b8659850861cc64c2ea72ae",
     "m_SurfaceAssets": {
-        "$id": 2,
-        "$type": "10|Colossal.IO.AssetDatabase.AssetReference`1[[Colossal.IO.AssetDatabase.SurfaceAsset, Colossal.IO.AssetDatabase, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]][], Colossal.IO.AssetDatabase",
+        "$id": 4,
+        "$type": "12|Colossal.IO.AssetDatabase.AssetReference`1[[Colossal.IO.AssetDatabase.SurfaceAsset, Colossal.IO.AssetDatabase, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]][], Colossal.IO.AssetDatabase",
         "$rlength": 1,
         "$rcontent": [
-            $fstrref:"CID:aba84c12f46f612cf3c0e50c07b60d4e"
+            $fstrref:"CID:64fc67a08e41ba7680a1d6fe8177fca5"
         ]
     },
     "m_Bounds": {
-        "$type": "11|Colossal.Mathematics.Bounds3, Colossal.Mathematics",
+        "$type": "13|Colossal.Mathematics.Bounds3, Colossal.Mathematics",
         "min": {
-            "$type": "12|Unity.Mathematics.float3, Unity.Mathematics",
+            "$type": "14|Unity.Mathematics.float3, Unity.Mathematics",
             "x": -0.8500004,
             "y": 0,
             "z": -0.679153264
         },
         "max": {
-            "$type": 12,
+            "$type": 14,
             "x": 0.8499999,
             "y": 1.65187025,
             "z": 0.679153264
@@ -79,6 +96,7 @@
     },
     "m_SurfaceArea": 9.232352,
     "m_IndexCount": 1920,
+    "m_IndexCountLODOverride": 0,
     "m_VertexCount": 1000,
     "m_MeshCount": 1,
     "m_IsImpostor": false,

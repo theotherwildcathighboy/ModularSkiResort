@@ -1,0 +1,402 @@
+{
+  "name": "SkiDressSkiRackC",
+  "written_utc": "2026-12-20T05:03:55Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiDressSkiRackC.fbx": {
+      "bytes": 65948,
+      "sha1": "0d5ba65b6b47b33589c072d60a47e469af253e12"
+    },
+    "SkiDressSkiRackC_BaseColor.png": {
+      "bytes": 667459,
+      "sha1": "06060aec7681a2ff4588c5cf866a385a6b7cbafc"
+    },
+    "SkiDressSkiRackC_ControlMask.png": {
+      "bytes": 24165,
+      "sha1": "22b9b2d9fba40d16e493e4d56e2c1fe4f3b1d640"
+    },
+    "SkiDressSkiRackC_LOD1.fbx": {
+      "bytes": 33420,
+      "sha1": "1168896d02a7193c8eae1916fb18152038429c3d"
+    },
+    "SkiDressSkiRackC_LOD2.fbx": {
+      "bytes": 27740,
+      "sha1": "3661d752df8e8e714a422389ffb67b053b63c9d0"
+    },
+    "SkiDressSkiRackC_MaskMap.png": {
+      "bytes": 105771,
+      "sha1": "dba1c991b94358ba3034ed68c9319534b763196b"
+    },
+    "SkiDressSkiRackC_Normal.png": {
+      "bytes": 381762,
+      "sha1": "b52ac4031c1c96df7955d0fad14bf79f1865d5d6"
+    },
+    "settings.json": {
+      "bytes": 719,
+      "sha1": "bc12541bca8607f738a09acab82a3e42324d74ae"
+    }
+  },
+  "generator": "assets/blender/dress_kit.py",
+  "args": [
+    "--out",
+    "<scratch>/lod2/dress",
+    "--export",
+    "--no-staging",
+    "--no-subobj",
+    "--lods",
+    "v1",
+    "--letter",
+    "C"
+  ],
+  "letter": "C",
+  "kind": "prop (hosted sub-object, ground; no engine base rule)",
+  "object_prefab": "SkiDressSkiRack",
+  "mesh_prefab": "SkiDressSkiRackC Mesh",
+  "kit_part": "SkiDressSkiRack",
+  "variant": 1,
+  "builder": "cs2_bldg.ski_rack_frame(slots=8, along='X') + cs2_bldg.ski_gear (bindings off)",
+  "design_rows": "approved L1 6, L2 2, school 2; pending tram base 1, L5 4 (all rack variants)",
+  "tris": {
+    "LOD0": 692
+  },
+  "lod0_cap": 900,
+  "tris_hi": 28990,
+  "lods": "LOD0 only (41 / 50 vanilla props ship none); no LodProperties",
+  "texture": {
+    "owner": true,
+    "px": 1024,
+    "maps": [
+      "BaseColor",
+      "ControlMask",
+      "MaskMap",
+      "Normal"
+    ]
+  },
+  "px_per_m": {
+    "median": 255.0,
+    "p10": 127.5,
+    "min": 123.7,
+    "area_m2": 9.888,
+    "median_w1": 255.0,
+    "downweighted_area_share": 0.283
+  },
+  "normal_detail": {
+    "texels": 238062,
+    "core_texels": 169917,
+    "hf_rms_deg": 10.62,
+    "hf_p95_deg": 19.37,
+    "tilt_rms_deg": 12.56
+  },
+  "normal_detail_benchmark": {
+    "GardenBench01_hf_rms_deg": 10.7,
+    "DK3_min_deg": 5.0
+  },
+  "bounds_m": {
+    "min": [
+      -0.85,
+      0.0,
+      -0.6792
+    ],
+    "max": [
+      0.85,
+      1.6519,
+      0.6792
+    ]
+  },
+  "cull": {
+    "max_dim_m": 1.7,
+    "surface_m2": 9.888,
+    "thin_bias": 0.287,
+    "small_mesh_bias": 0.047,
+    "cull_m_1_6_0": 839.0,
+    "cull_m": 812.0,
+    "status": "[U] formula until SkiProbeLodA"
+  },
+  "colour": {
+    "ColorProperties": "per color-set VARIANT (kit color variants 2026-10-12): the variant's own mesh prefab (a RenderPrefab clone of this mesh's imported prefab) carries ONE fixed VariationSet (white / set color / white), no external channel, ranges 0; the imported mesh prefab itself gets NO ColorProperties; the FS7 Parent block and the base object prefab are retired",
+    "slot": 2,
+    "variants": "assets/staging/prefabs/props/B/kit-variants.json",
+    "colour_sets": [
+      "blue",
+      "green",
+      "orange",
+      "red",
+      "yellow"
+    ]
+  },
+  "row_spec": {
+    "m_Object": "per color set: $fstrref:\"CID:<the variant object-prefab CID>\" (fine_detail.kit_row(..., colour_set=<COLOUR_SETS key>) = fine_detail.kit_cid(prop, set); assets/staging/prefabs/props/B/kit-variants.json); the base object prefab is retired",
+    "object_prefab": "SkiDressSkiRack_<Set> (color-set variant, e.g. SkiDressSkiRack_Red)",
+    "m_GroupIndex": 0,
+    "m_Probability": 100,
+    "m_ParentMesh": "0 on a deck / wall / roof of the host mesh; -1 on the lot (snaps to terrain)",
+    "rotation": "yaw quaternion turning the prop's +Z (front / out of the wall) to the host facing in the hosts' row frame (fine_detail.yaw_quat((dx, dz)) / kit_row(facing=)); identity = +Z to game +Z = authoring +X; leaning props may add a pitch about the prop's x axis (the foot line) to change the lean",
+    "frame": "hosts' row frame (fine_detail.X_CONVENTION, every building manifest): game (gx, gy, gz) = (-y, z, x) of authoring, gx NEGATED (x-sign gate settled N, 2026-10-15 playtest; rows are designed in the old +y frame and written through rule T, fine_detail.design_row_to_game). IDENTITY rotation = the prop's +Z (front / out of the wall) on game +Z = authoring +X; its long axis (prefab x) lies on authoring y, mirrored by the game's x negation (fine-detail step 2 D11: the kit frame = the removed rack vertex for vertex at identity IN THE DESIGN FRAME)",
+    "pivot": "foot center on the ground",
+    "from_builder": "A-frame: position = the old ski_rack_frame center (x, y) on its surface (z0); long axis = prefab x = game x = authoring y: IDENTITY for a rack that ran along='Y' (the school), yaw +-90 (fine_detail.yaw_quat((+-1, 0))) for one that ran along='X'; front (+Z) = the builder's side +1; alternate SkiDressSkiRack / V2 / V3 along a row. (Corrected 2026-10-12, fine-detail step 3a: the earlier 'yaw 90 deg for along=Y hosts' assumed game x = authoring x, which no host uses.)"
+  },
+  "validation": {
+    "errors": 0,
+    "warnings": 4,
+    "warn_list": [
+      "lod-bounds: LOD1 bounds drift 0.092 m vs LOD0 (LOD prefabs carry their own m_Bounds)",
+      "lod-bounds: LOD2 bounds drift 0.092 m vs LOD0 (LOD prefabs carry their own m_Bounds)",
+      "normal-b: SkiDressSkiRackC_Normal.png has 202 covered texel(s) with B <= 0.5 (0.10 %): not a tangent-space normal (DirectX-flipped, black-filled, or bake bleed)",
+      "normal-length: SkiDressSkiRackC_Normal.png has 20 covered texel(s) (0.01 %) with |n| outside 1 +- 0.05"
+    ],
+    "error_list": []
+  },
+  "stock_validator_on_sharer": null,
+  "dk": {
+    "DK1_tris_le_cap": true,
+    "DK3_hf_ge_5deg": true,
+    "DK4_pivot": true,
+    "DK5_no_mirrored": true,
+    "DK6_w1_median_ge_250": true
+  },
+  "kit": {
+    "A": 1024,
+    "owner": "SkiDressSkiRackC",
+    "margin_px": 8,
+    "kit_px_per_m_area_median": 255.0,
+    "DK6_kit_median_ge_250": true,
+    "bake": {
+      "layout": {
+        "base_px_per_m": 255.03,
+        "islands": 176,
+        "dup_parts": 358,
+        "margin_px": 8,
+        "rect_fill": 0.8886,
+        "unique_px_per_m": {
+          "median": 255.0,
+          "p10": 76.4,
+          "min": 76.2,
+          "median_w1": 255.0,
+          "area_m2": 13.9,
+          "downweighted_area_share": 0.358
+        }
+      },
+      "compose": {
+        "files": [
+          "SkiDressSkiRackC_BaseColor.png",
+          "SkiDressSkiRackC_Normal.png",
+          "SkiDressSkiRackC_MaskMap.png",
+          "SkiDressSkiRackC_ControlMask.png"
+        ],
+        "covered_texels": 644347,
+        "coverage": 0.6145,
+        "painted_texels": {
+          "HR_plate": 311,
+          "EX_body": 2905,
+          "ES_box": 618,
+          "SB_side": 988,
+          "SB_front": 6390,
+          "SB_back": 740
+        },
+        "texels_by_material": {
+          "galv": 183411,
+          "ski_blue": 27982,
+          "ski_black": 61729,
+          "trim_white": 13302,
+          "accent": 146282,
+          "ski_red": 8876,
+          "fire_red": 61011,
+          "hose_canvas": 18613,
+          "brass": 1224,
+          "safety_black": 4416,
+          "darksteel": 27127,
+          "safety_yellow": 80282,
+          "rubber": 10092
+        }
+      },
+      "hi_tris": 198714,
+      "low_tris": 3496,
+      "seconds_high_to_low": 4.75,
+      "share": {
+        "dup_parts": 358
+      },
+      "route": "cs2_bake.bake_high_to_low into an own UVUnique (layout_unique) + compose_kit"
+    },
+    "DK2_sharers": []
+  },
+  "kit_report": {
+    "generator": "assets/blender/dress_kit.py",
+    "args": [
+      "--out",
+      "<scratch>/lod2/dress",
+      "--export",
+      "--no-staging",
+      "--no-subobj",
+      "--lods",
+      "v1",
+      "--letter",
+      "C"
+    ],
+    "letter": "C",
+    "A": 1024,
+    "owner": "SkiDressSkiRackC",
+    "margin_px": 8,
+    "cage_extrusion_m": 0.003,
+    "max_ray_m": 0.04,
+    "ao_samples": 48,
+    "ao_distance_m": 0.5,
+    "bake": {
+      "layout": {
+        "base_px_per_m": 255.03,
+        "islands": 176,
+        "dup_parts": 358,
+        "margin_px": 8,
+        "rect_fill": 0.8886,
+        "unique_px_per_m": {
+          "median": 255.0,
+          "p10": 76.4,
+          "min": 76.2,
+          "median_w1": 255.0,
+          "area_m2": 13.9,
+          "downweighted_area_share": 0.358
+        }
+      },
+      "compose": {
+        "files": [
+          "SkiDressSkiRackC_BaseColor.png",
+          "SkiDressSkiRackC_Normal.png",
+          "SkiDressSkiRackC_MaskMap.png",
+          "SkiDressSkiRackC_ControlMask.png"
+        ],
+        "covered_texels": 644347,
+        "coverage": 0.6145,
+        "painted_texels": {
+          "HR_plate": 311,
+          "EX_body": 2905,
+          "ES_box": 618,
+          "SB_side": 988,
+          "SB_front": 6390,
+          "SB_back": 740
+        },
+        "texels_by_material": {
+          "galv": 183411,
+          "ski_blue": 27982,
+          "ski_black": 61729,
+          "trim_white": 13302,
+          "accent": 146282,
+          "ski_red": 8876,
+          "fire_red": 61011,
+          "hose_canvas": 18613,
+          "brass": 1224,
+          "safety_black": 4416,
+          "darksteel": 27127,
+          "safety_yellow": 80282,
+          "rubber": 10092
+        }
+      },
+      "hi_tris": 198714,
+      "low_tris": 3496,
+      "seconds_high_to_low": 4.75,
+      "share": {
+        "dup_parts": 358
+      },
+      "route": "cs2_bake.bake_high_to_low into an own UVUnique (layout_unique) + compose_kit"
+    },
+    "kit_px_per_m_area_median": 255.0,
+    "all_instances_px_per_m_area_median": 255.0,
+    "DK2_sharers": [],
+    "DK6_kit_median_ge_250": true,
+    "parity": {
+      "aframe": {
+        "R1": {
+          "items": 15,
+          "max_dev_m": 0.0
+        },
+        "R2": {
+          "items": 14,
+          "max_dev_m": 0.0
+        },
+        "R3": {
+          "items": 12,
+          "max_dev_m": 0.0
+        }
+      },
+      "wall": {
+        "items": 9,
+        "max_dev_m": 5.960464477539063e-08
+      },
+      "bounds": {
+        "HR": {
+          "builder_blender_min": [
+            -0.35,
+            -0.2,
+            0.0
+          ],
+          "builder_blender_max": [
+            0.35,
+            0.0,
+            0.7
+          ]
+        },
+        "EX": {
+          "builder_blender_min": [
+            -0.08,
+            -0.18,
+            0.0
+          ],
+          "builder_blender_max": [
+            0.08,
+            0.0,
+            0.51
+          ]
+        },
+        "ES": {
+          "builder_blender_min": [
+            -0.08,
+            -0.06,
+            0.0
+          ],
+          "builder_blender_max": [
+            0.08,
+            0.06,
+            1.19
+          ]
+        },
+        "AK": {
+          "builder_blender_min": [
+            -0.3,
+            -0.174,
+            -0.0
+          ],
+          "builder_blender_max": [
+            0.3,
+            0.518,
+            1.978
+          ]
+        },
+        "SB": {
+          "builder_blender_min": [
+            -0.225,
+            -0.05,
+            -0.0
+          ],
+          "builder_blender_max": [
+            0.225,
+            0.161,
+            1.847
+          ]
+        }
+      }
+    },
+    "library_max_dev_m": 2.384185791015625e-07,
+    "gear_items_placed": 58,
+    "gear_item_tris": {
+      "S1": 32,
+      "S2": 32,
+      "B1": 28,
+      "S3": 32,
+      "P1": 44,
+      "S4": 32,
+      "B2": 28
+    },
+    "seconds_to_bake": 7.7,
+    "vram_mb": {
+      "raw_bc7_with_mips": 5.33
+    }
+  }
+}
