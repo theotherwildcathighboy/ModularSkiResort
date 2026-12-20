@@ -5,7 +5,7 @@
 //   CT8 source rules: the draw job's queue, one tree rule, every grade planned before the first write, the trail on the graded line
 //   CT9 a create keeps every piece it did not build, the refused one focused. CT10 a new world (trails, terrain epoch) re-solves
 //   CT11 the Ctrl + wheel width reaches the pieces once the wheel rests. CT12 the Cat track readout keeps five lines
-//   CT13 Trail <-> Cat track keeps the pending pieces and their undo steps (one width, corners into Cat track)
+//   CT13 Trail <-> Cat track keeps the pending pieces and steps. CT14 the fee prices the graded line; one steepest value, no skiers line
 
 using System;
 using System.Collections.Generic;
@@ -31,6 +31,62 @@ namespace TrailBatch
             CtWheel();
             CtTooltipCap();
             CtModeSwitch();
+            CtPriced();
+        }
+
+        private static void CtPriced()
+        {
+            const string W = "TB-CT14";
+            var p = new GradeParams { TopWidthM = 20f };
+            // a switchback piece: the graded path rounds the corner, so its line is not the spine
+            var raw = new List<float3>();
+            for (float x = 0f; x <= 120f; x += 2f)
+                raw.Add(new float3(x, 0f, 20f));
+            for (float x = 118f; x >= 0f; x -= 2f)
+                raw.Add(new float3(x, 40f - x / 3f, 20f));
+            TrailShape s = CatTrackModeRules.SmoothCornered(raw);
+            GradePath path = GradePath.Build(CatTrackModeRules.PathPoints(s), p.SampleStepM);
+            var e = new TrackPieceGrade { Shape = s, Params = p };
+            Check(CatTrackModeRules.PricedShape(s, e) == s && CatTrackModeRules.BuiltShape(e) == null, W, "before the quick solve the piece is priced as drawn");
+            e.Path = path;
+            TrailShape built = CatTrackModeRules.PricedShape(s, e);
+            TrailShape want = TrailEditRules.FromLine(path.Xz, 20f);
+            Check(built != s && built.Count == want.Count && built.Pos[want.Count / 2].Equals(want.Pos[want.Count / 2]), W, "a solved piece is priced on FromLine of its graded line");
+            Check(ReferenceEquals(CatTrackModeRules.BuiltShape(e), built), W, "the built shape is kept: the price and the create use one object");
+            Check(CatTrackModeRules.PricedShape(CtLine(0, 0, 10, 0, 20f), e) != built && CatTrackModeRules.PricedShape(s, null) == s, W,
+                  "another piece, or no solve: the piece as drawn");
+            var pieces = new List<TrailShape> { s };
+            TrailPending.Blocker(pieces, TrailRules.TrailCatTrack, TrailRules.FlagTwoWay, long.MaxValue, null, i => CatTrackModeRules.PricedShape(pieces[i], e), out int fee);
+            TrailPending.Blocker(pieces, TrailRules.TrailCatTrack, TrailRules.FlagTwoWay, long.MaxValue, out int spineFee);
+            int wantFee = TrailRules.Fee(TrailRules.TrailCatTrack, TrailRules.FlagTwoWay, TrailRules.AreaM2(want));
+            Check(fee == wantFee, W, $"the dock fee is the fee of the built shape: {fee} vs {wantFee} (the spine: {spineFee})");
+            string block = TrailPending.Blocker(pieces, TrailRules.TrailCatTrack, TrailRules.FlagTwoWay, wantFee - 1, null,
+                                                i => CatTrackModeRules.PricedShape(pieces[i], e), out _);
+            Check(block == "REFUSE_MONEY", W, "money just under the built fee blocks Create at the dock, not in the apply");
+            // the tool: the dock, the readout and Create all price the same shape
+            string grade = CtSrc("TrailStrokeToolSystem.Grade.cs"), pend = CtSrc("TrailStrokeToolSystem.Pending.cs");
+            Check(grade.Contains("TrailShape built = CatTrackModeRules.BuiltShape(e) ?? m_Pending[i];") && !grade.Contains("TrailEditRules.FromLine("), W,
+                  "Create builds the cached built shape");
+            Check(CtCount(pend, "m_Trails.MajorRoads(), PricedFn, out int fee)") == 2 && pend.Contains("preview != null ? preview : PricedPiece(i);"), W,
+                  "the dock block, the Create check and the readout total use the priced shapes");
+            int cp = pend.IndexOf("internal string CreatePending(", StringComparison.Ordinal);
+            Check(cp > 0 && pend.IndexOf("UpdateGrade();", cp, StringComparison.Ordinal) < pend.IndexOf("PricedFn, out int fee", cp, StringComparison.Ordinal) &&
+                  pend.IndexOf("UpdateGrade();", cp, StringComparison.Ordinal) > cp, W, "Create syncs the book before it prices");
+            // the readout: one steepest value in Cat track mode, no skiers line on a cat track (Ski way included: same kind)
+            Check(!TrailRules.ReadoutSkiers(null, TrailRules.TrailCatTrack) && TrailRules.ReadoutSkiers(null, TrailRules.TrailGroomed) &&
+                  !TrailRules.ReadoutSkiers("REFUSE_SHORT", TrailRules.TrailGroomed), W, "the skiers line: trails that price, never a cat track");
+            string tip = CtSrc("TrailTooltipSystem.cs");
+            int rate = tip.IndexOf("if (!PlanShows(dragging || drawing))", StringComparison.Ordinal);
+            Check(rate > 0 && rate < tip.IndexOf("AddMouseTooltip(m_Rating);", StringComparison.Ordinal) && tip.Contains("GradeLines(dragging || drawing);") &&
+                  tip.Contains("TrailRules.ReadoutSkiers(live.Refusal, live.Kind)"), W, "the rating stays off while the plan line shows; the plan follows the same rule");
+        }
+
+        private static int CtCount(string text, string what)
+        {
+            int n = 0;
+            for (int i = text.IndexOf(what, StringComparison.Ordinal); i >= 0; i = text.IndexOf(what, i + what.Length, StringComparison.Ordinal))
+                n++;
+            return n;
         }
 
         private static void CtModeSwitch()
@@ -188,6 +244,11 @@ namespace TrailBatch
                 applied += wheel.Tick() ? 1 : 0;
             Check(applied == 1, W, "a tick at the clamp changes nothing");
             Check(CtSrc("TrailStrokeToolSystem.Grade.cs").Contains("m_Pending.OneWidth(CatPieceWidthM)"), W, "the pieces take the rested width, not the brush");
+            string g = CtSrc("TrailStrokeToolSystem.Grade.cs");
+            int mode = g.IndexOf("private void SetCatTrackMode(", StringComparison.Ordinal), reset = g.IndexOf("m_Wheel.Reset(option);", mode, StringComparison.Ordinal);
+            Check(mode > 0 && reset > g.IndexOf("if (option != m_WheelOption)", mode, StringComparison.Ordinal) && g.IndexOf("if (option != m_WheelOption)", mode, StringComparison.Ordinal) > mode &&
+                  CtSrc("TrailStrokeToolSystem.cs").Contains("m_WheelOption = float.NaN;"), W,
+                  "a Ctrl + wheel width stays across Trail <-> Cat track; a load or a new Options width resets it");
         }
 
         private static void CtTooltipCap()
@@ -396,7 +457,8 @@ namespace TrailBatch
             Check(refuse > 0 && plan > refuse && write > plan && create > write, W,
                   $"ApplyCatTracks refuses and plans every piece before the first write, and builds after the writes ({refuse} < {plan} < {write} < {create})");
             Check(grade.Contains("CatTrackModeRules.JoinOrder(m_Pending.Pieces)"), W, "Create hands the pieces over in join order");
-            Check(grade.Contains("TrailEditRules.FromLine(e.Path.Xz, pp.TopWidthM)"), W, "the built trail follows the graded center line (DESIGN 3.A.3)");
+            Check(grade.Contains("CatTrackModeRules.BuiltShape(e)") && CtSrc("CatTrackModeRules.cs").Contains("TrailEditRules.FromLine(e.Path.Xz, w)"), W,
+                  "the built trail follows the graded center line (DESIGN 3.A.3)");
             Check(!grade.Contains("TrackBed") && !CtSrc("TrailStrokeToolSystem.cs").Contains("TrackBed"), W, "the tool never names TrackBed (the door is TrailSystem.TrackEarth.cs)");
         }
     }

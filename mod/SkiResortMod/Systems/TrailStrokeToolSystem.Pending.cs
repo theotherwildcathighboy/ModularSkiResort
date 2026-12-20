@@ -140,7 +140,9 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"{Tag} [pending] create ignored while {m_Mode} ({source})");
                 return "busy: " + m_Mode;
             }
-            string block = TrailPending.Blocker(m_Pending.Pieces, BuildKind, BuildFlags, m_Trails.CityMoney, m_Trails.MajorRoads(), out int fee);
+            if (CatTrackMode)
+                UpdateGrade();   // the book holds every piece as it is now: the fee below prices each graded center line
+            string block = TrailPending.Blocker(m_Pending.Pieces, BuildKind, BuildFlags, m_Trails.CityMoney, m_Trails.MajorRoads(), PricedFn, out int fee);
             if (block != null)
             {
                 int cost = block == "REFUSE_MONEY" ? fee : 0;
@@ -440,7 +442,7 @@ namespace SkiResortMod.Systems
                 PendingFee = 0;
                 return;
             }
-            PendingBlock = TrailPending.Blocker(m_Pending.Pieces, BuildKind, BuildFlags, m_Trails.CityMoney, m_Trails.MajorRoads(), out int fee);
+            PendingBlock = TrailPending.Blocker(m_Pending.Pieces, BuildKind, BuildFlags, m_Trails.CityMoney, m_Trails.MajorRoads(), PricedFn, out int fee);
             PendingFee = fee;
             int focus = math.clamp(m_FocusPiece, 0, m_Pending.Count - 1);
             TrailShape preview = m_DragPiece >= 0 ? DragPreview : null;
@@ -476,7 +478,7 @@ namespace SkiResortMod.Systems
                     long sum = 0;
                     for (int i = 0; i < m_Pending.Count; i++)
                     {
-                        TrailShape s = i == m_DragPiece && preview != null ? preview : m_Pending[i];
+                        TrailShape s = i == m_DragPiece && preview != null ? preview : PricedPiece(i);
                         sum += math.max(0, TrailRules.Fee(BuildKind, BuildFlags, TrailRules.AreaM2(s)));
                     }
                     total = sum > int.MaxValue ? int.MaxValue : (int)sum;

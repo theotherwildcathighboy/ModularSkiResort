@@ -1,8 +1,7 @@
 // Quick runs: the tool's pure rules (QuickRunsToolSystem). The file holds: region readout against the area cap, preview totals (count, mix
-// against the planner's target, the fee the binds will charge, skiers), the money check, the refund an undo pays back, the Temp ->
-// candidate match by geometry, the click pick, the warning / refusal locale keys and the knob clamps. Pure file: it uses System,
-// Collections and Unity.Mathematics only, plus the pure rules it reads (SkiRunFees, SkiResortScore, the planner's geometry). The caller
-// decodes the SkiRunBinding flags, an ECS type. So tests/AutoGenBatch links it and proves every rule headless.
+// against the planner's target, the fee, skiers), the money check, the click pick, the warning / refusal locale keys and the knob clamps.
+// Pure file: it uses System, Collections and Unity.Mathematics only, plus the pure rules it reads (SkiRunFees, SkiResortScore, the
+// planner's geometry). So tests/AutoGenBatch links it and proves every rule headless.
 // Engine notes: EngineNotes/QuickRunsToolSystem.md
 
 using System;
@@ -61,29 +60,10 @@ namespace SkiResortMod.Systems
         NoSignSome = 32,      // some enabled pistes (not all) have no Welcome Sign within the tether. The hub and tooltip say how many
     }
 
-    /// <summary>Whether the game would flag an overlapping preview run (QuickRunsRules.ChecksState). The state is read from the vanilla
-    /// error prefab for OverlapExisting, as ValidationSystem.FillErrorPrefabsJob does (ValidationSystem.cs:1318-1325: a prefab whose
-    /// ToolErrorData carries DisableInGame is skipped, and with none left no Error is spawned). ToolSystem.ignoreErrors is a second
-    /// source.</summary>
-    public enum QuickGameChecks : byte
-    {
-        On,
-        OverlapDisabled,   // every OverlapExisting error prefab carries DisableInGame (a mod disabled it for the whole frame). Anarchy only does so between Modification5 and ModificationEnd: SkiOtherMods.AnarchyDetected
-        NoOverlapPrefab,   // no OverlapExisting error prefab at all: the game cannot flag an overlap
-        IgnoreErrors,      // ToolSystem.ignoreErrors: errors are flagged but Apply ignores them (ToolBaseSystem.cs:533-540)
-    }
-
-    /// <summary>What to do after the game validated an emission (all-or-nothing Apply: ToolBaseSystem.cs:533-540).</summary>
-    public enum QuickBuildStep : byte { Apply, Retry, GiveUp }
-
     public static class QuickRunsRules
     {
         /// <summary>The size line turns amber from this share of the cap.</summary>
         public const float NearCapShare = 0.85f;
-
-        /// <summary>A Temp node matches an emitted node within this (xz, m): GenerateAreasSystem copies the definition's xz verbatim and
-        /// snaps only y (GenerateAreasSystem.cs:307-316).</summary>
-        public const float MatchToleranceM = 0.5f;
 
         /// <summary>A click this close (xz, m) to a candidate's outline picks it when it is inside none.</summary>
         public const float PickM = 12f;
@@ -254,22 +234,6 @@ namespace SkiResortMod.Systems
             return (float2)(o + s / (3.0 * a2));
         }
 
-        // ---------------------------------------------------------------- game checks
-
-        /// <summary>The game-checks state. overlapPrefabs = the OverlapExisting error prefabs found (ToolErrorData.m_Error).
-        /// overlapEnabledInGame = those without ToolErrorFlags.DisableInGame. The prefab reason wins over ignoreErrors (it is the one that
-        /// hides the errors themselves).</summary>
-        public static QuickGameChecks ChecksState(bool ignoreErrors, int overlapPrefabs, int overlapEnabledInGame)
-        {
-            if (overlapPrefabs <= 0)
-                return QuickGameChecks.NoOverlapPrefab;
-            if (overlapEnabledInGame <= 0)
-                return QuickGameChecks.OverlapDisabled;
-            return ignoreErrors ? QuickGameChecks.IgnoreErrors : QuickGameChecks.On;
-        }
-
-        public static bool ChecksOff(QuickGameChecks state) => state != QuickGameChecks.On;
-
         // ---------------------------------------------------------------- fees, skiers, totals
 
         /// <summary>The one-time fee the bind will charge (SkiRunFees.Fee, the call SkiRunOwnershipSystem.RunFeeFor makes on the plan area).</summary>
@@ -324,80 +288,6 @@ namespace SkiResortMod.Systems
         /// <summary>Enter is allowed only when the city can pay the whole batch (PlayerMoney.money: unlimited money reads 2e9,
         /// Game.City/PlayerMoney.cs:15-24).</summary>
         public static bool CanPay(long money, long fee) => fee <= 0 || money >= fee;
-
-        /// <summary>What an undo pays back for one run: exactly what its binding recorded as paid. It pays back nothing for a restored
-        /// (free) link, an unpaid run or a run that has no binding yet (it was never charged). paid / restored = SkiRunBinding FlagPaid /
-        /// FlagRestored (the caller decodes them: SkiRunBinding is an ECS type, this file is pure).</summary>
-        public static long RefundOf(bool hasBinding, bool paid, bool restored, int paidAmount)
-        {
-            if (!hasBinding || !paid || restored || paidAmount <= 0)
-                return 0;
-            return paidAmount;
-        }
-
-        // ---------------------------------------------------------------- emission
-
-        /// <summary>After validation: no refusal -> Apply. Refusals with survivors and no retry yet -> Retry (drop the refused, emit the
-        /// rest once more). Otherwise GiveUp (build nothing, say which).</summary>
-        public static QuickBuildStep AfterValidation(int emitted, int refused, bool retried)
-        {
-            if (emitted <= 0)
-                return QuickBuildStep.GiveUp;
-            if (refused <= 0)
-                return QuickBuildStep.Apply;
-            if (!retried && refused < emitted)
-                return QuickBuildStep.Retry;
-            return QuickBuildStep.GiveUp;
-        }
-
-        /// <summary>Index of the emitted ring a Temp area's node ring belongs to, or -1. Geometry only (the engine
-        /// recycles Temps by key, so an entity never identifies a candidate across emissions). A match needs the same node count (a
-        /// trailing closing duplicate on either side is ignored). Every node must be within MatchToleranceM of the emitted node at the same
-        /// position, for some rotation of the start node and either direction. Ties go to the lowest index.</summary>
-        public static int MatchRing(float2[] temp, IReadOnlyList<float2[]> emitted)
-        {
-            if (temp == null || emitted == null)
-                return -1;
-            int tn = OpenLength(temp);
-            if (tn < 3)
-                return -1;
-            float tol2 = MatchToleranceM * MatchToleranceM;
-            for (int k = 0; k < emitted.Count; k++)
-            {
-                float2[] e = emitted[k];
-                if (e == null || OpenLength(e) != tn)
-                    continue;
-                if (SameRing(temp, e, tn, tol2))
-                    return k;
-            }
-            return -1;
-        }
-
-        private static int OpenLength(float2[] ring)
-        {
-            int n = ring.Length;
-            if (n > 1 && math.distancesq(ring[0], ring[n - 1]) <= 1e-6f)
-                n--;
-            return n;
-        }
-
-        private static bool SameRing(float2[] a, float2[] b, int n, float tol2)
-        {
-            for (int shift = 0; shift < n; shift++)
-            {
-                if (math.distancesq(a[0], b[shift]) > tol2)
-                    continue;
-                for (int dir = 1; dir >= -1; dir -= 2)
-                {
-                    bool all = true;
-                    for (int i = 1; i < n && all; i++)
-                        all = math.distancesq(a[i], b[((shift + dir * i) % n + n) % n]) <= tol2;
-                    if (all)
-                        return true;
-                }
-            }
-            return false;
-        }
 
         // ---------------------------------------------------------------- preview input
 

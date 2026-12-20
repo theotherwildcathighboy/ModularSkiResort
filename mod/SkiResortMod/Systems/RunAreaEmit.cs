@@ -1,7 +1,6 @@
-// The run-area emission idioms shared by the tools that build runs (QuickRunsToolSystem: a batch; SkiCatTrackDeleteSystem: an old area cat track).
-// The area creation definition, the terrain y of a ring node, and the bulldozer-shape delete. No state: the tools keep their own phases,
-// queries and logs.
-// Engine notes: EngineNotes/QuickRunsToolSystem.md ("Shared emit")
+// The run-area idioms shared by the tools and systems that read or delete run areas: the terrain y of a point, an area's node ring, and
+// the bulldozer-shape and owner-cascade deletes. No state: the callers keep their own phases, queries and logs.
+// Engine notes: EngineNotes/QuickRunsToolSystem.md
 
 using Colossal.Mathematics;
 using Game.Common;
@@ -15,23 +14,6 @@ namespace SkiResortMod.Systems
 {
     internal static class RunAreaEmit
     {
-        /// <summary>One area creation definition (AreaToolSystem's shape for a new ownerless area, AreaToolSystem.cs:1572-1587, 1883-1886,
-        /// 1967-1968). It holds CreationDefinition{m_Prefab} + the Node ring with the closing duplicate (GenerateAreasSystem.cs:282-291
-        /// marks the area Complete only then) + Updated. Elevation float.MinValue snaps each node to the terrain (GenerateAreasSystem.cs:
-        /// 307-316) and later to the graded terrain (GroundHeightSystem.cs:762-790 re-snaps such nodes inside OnAreaChanged's
-        /// bounds).</summary>
-        public static void Emit(EntityCommandBuffer ecb, Entity prefab, float2[] ring, ref TerrainHeightData hd)
-        {
-            Entity e = ecb.CreateEntity();
-            ecb.AddComponent(e, new CreationDefinition { m_Prefab = prefab });
-            DynamicBuffer<Game.Areas.Node> nodes = ecb.AddBuffer<Game.Areas.Node>(e);
-            nodes.ResizeUninitialized(ring.Length + 1);
-            for (int i = 0; i < ring.Length; i++)
-                nodes[i] = new Game.Areas.Node(Ground(ref hd, ring[i]), float.MinValue);
-            nodes[ring.Length] = nodes[0];
-            ecb.AddComponent(e, default(Updated));
-        }
-
         /// <summary>The terrain point under xz (y 0 while the height data is not created).</summary>
         public static float3 Ground(ref TerrainHeightData hd, float2 xz)
         {

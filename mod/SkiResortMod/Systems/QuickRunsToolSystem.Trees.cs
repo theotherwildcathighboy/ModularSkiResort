@@ -910,12 +910,6 @@ namespace SkiResortMod.Systems
         /// RefreshPreviewCensus) and the planted (create) Temps among them. The Temp trees are ours alone while the tool is active.</summary>
         private void CensusTreeCost()
         {
-            if (m_TreeTempQuery == default)
-                m_TreeTempQuery = GetEntityQuery(new EntityQueryDesc
-                {
-                    All = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Game.Objects.Tree>() },
-                    None = new[] { ComponentType.ReadOnly<Deleted>() },
-                });
             int cost = 0, plants = 0;
             if (!m_TreeTempQuery.IsEmptyIgnoreFilter)
             {

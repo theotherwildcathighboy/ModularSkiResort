@@ -216,36 +216,6 @@ namespace AutoGenBatch
             Check(QuickRunsRules.CanPay(1000, 1000) && !QuickRunsRules.CanPay(999, 1000) && QuickRunsRules.CanPay(-5, 0), W, "CanPay boundaries");
             Check(QuickRunsRules.CanPay(2000000000, 14006000L * 16), W, "unlimited money pays a full batch of night runs");
 
-            // Refund: exactly what was paid
-            Check(QuickRunsRules.RefundOf(true, true, false, 4250) == 4250, W, "paid run refunds its amount");
-            Check(QuickRunsRules.RefundOf(false, true, false, 4250) == 0, W, "no binding yet: never charged, no refund");
-            Check(QuickRunsRules.RefundOf(true, false, false, 4250) == 0, W, "not paid: no refund");
-            Check(QuickRunsRules.RefundOf(true, true, true, 0) == 0 && QuickRunsRules.RefundOf(true, true, true, 900) == 0, W, "restored: no refund");
-            Check(QuickRunsRules.RefundOf(true, true, false, -3) == 0, W, "negative paid refunds nothing");
-
-            // Build step
-            Check(QuickRunsRules.AfterValidation(5, 0, false) == QuickBuildStep.Apply, W, "no refusal applies");
-            Check(QuickRunsRules.AfterValidation(5, 2, false) == QuickBuildStep.Retry, W, "refusals with survivors retry once");
-            Check(QuickRunsRules.AfterValidation(5, 2, true) == QuickBuildStep.GiveUp, W, "a second refusal gives up");
-            Check(QuickRunsRules.AfterValidation(3, 3, false) == QuickBuildStep.GiveUp, W, "all refused gives up");
-            Check(QuickRunsRules.AfterValidation(0, 0, false) == QuickBuildStep.GiveUp, W, "nothing emitted gives up");
-            Check(QuickRunsRules.AfterValidation(3, 0, true) == QuickBuildStep.Apply, W, "a clean retry applies");
-
-            // Temp -> candidate match by geometry
-            var emitted = new List<float2[]> { Square(0, 0, 50), Square(100, 0, 50), Square(100.2f, 0.2f, 50) };
-            float2[] tempB = Square(100.3f, -0.3f, 50);
-            Check(QuickRunsRules.MatchRing(tempB, emitted) == 1, W, "within 0.5 m matches the lowest index");
-            Check(QuickRunsRules.MatchRing(Square(103, 0, 50), emitted) == -1, W, "3 m off matches nothing");
-            float2[] closed = { tempB[0], tempB[1], tempB[2], tempB[3], tempB[0] };
-            Check(QuickRunsRules.MatchRing(closed, emitted) == 1, W, "a closing duplicate is ignored");
-            float2[] rotated = { tempB[2], tempB[3], tempB[0], tempB[1] };
-            Check(QuickRunsRules.MatchRing(rotated, emitted) == 1, W, "another start node matches");
-            float2[] reversed = { tempB[0], tempB[3], tempB[2], tempB[1] };
-            Check(QuickRunsRules.MatchRing(reversed, emitted) == 1, W, "the other direction matches");
-            float2[] tri = { tempB[0], tempB[1], tempB[2] };
-            Check(QuickRunsRules.MatchRing(tri, emitted) == -1, W, "a different node count never matches");
-            Check(QuickRunsRules.MatchRing(null, emitted) == -1 && QuickRunsRules.MatchRing(tempB, null) == -1, W, "null safe");
-
             // Pick: smallest containing ring, else nearest outline within PickM
             var runs = new List<AutoRun>
             {
@@ -345,16 +315,6 @@ namespace AutoGenBatch
             Check(math.all(QuickRunsRules.Centroid(null) == 0f) && math.all(QuickRunsRules.Centroid(new float2[0]) == 0f), W, "null / empty -> 0");
             c = QuickRunsRules.Centroid(new[] { new float2(0, 0), new float2(10, 0), new float2(20, 0) });
             Check(math.distance(c, new float2(10, 0)) < 1e-4f, W, $"zero-area ring -> vertex average (10, 0), got {c}");
-
-            // Game checks (F1): the vanilla error prefab for OverlapExisting, enabled in game, else off. ignoreErrors is a second source
-            Check(QuickRunsRules.ChecksState(false, 1, 1) == QuickGameChecks.On, W, "an enabled overlap prefab and no ignoreErrors: On");
-            Check(QuickRunsRules.ChecksState(false, 1, 0) == QuickGameChecks.OverlapDisabled, W, "the prefab with DisableInGame (Anarchy): OverlapDisabled");
-            Check(QuickRunsRules.ChecksState(false, 0, 0) == QuickGameChecks.NoOverlapPrefab, W, "no overlap prefab at all: NoOverlapPrefab");
-            Check(QuickRunsRules.ChecksState(true, 1, 1) == QuickGameChecks.IgnoreErrors, W, "ignoreErrors with the prefab on: IgnoreErrors");
-            Check(QuickRunsRules.ChecksState(true, 1, 0) == QuickGameChecks.OverlapDisabled, W, "both: the prefab reason wins");
-            Check(QuickRunsRules.ChecksState(false, 2, 1) == QuickGameChecks.On, W, "two prefabs, one enabled: On (ValidationSystem keeps the enabled one)");
-            Check(!QuickRunsRules.ChecksOff(QuickGameChecks.On) && QuickRunsRules.ChecksOff(QuickGameChecks.IgnoreErrors) &&
-                  QuickRunsRules.ChecksOff(QuickGameChecks.OverlapDisabled) && QuickRunsRules.ChecksOff(QuickGameChecks.NoOverlapPrefab), W, "ChecksOff");
 
             QuickRunsPlanTests();
         }

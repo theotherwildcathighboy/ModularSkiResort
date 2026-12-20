@@ -282,6 +282,7 @@ namespace SkiResortMod.Systems
                 return Refused(plan, GradeGuards.Reason(GradeGuardKind.OffMap), $"{label}: off the map");
             if (GradeRaster.TooLarge(rect))
                 return Refused(plan, GradeGuards.Reason(GradeGuardKind.TooLarge), $"{label}: the rect is {rect.z} x {rect.w} texels, over {GradeRaster.MaxTexels}");
+            var sw = System.Diagnostics.Stopwatch.StartNew();   // the stage times go to the log line (a Create's frame, check b10)
             ushort[] pre = m_Writer.Read(rect, label + " pre-image");
             if (pre == null)
                 return Refused(plan, GradeMsg.Of("TERRAIN_UNREAD"), $"{label}: the base heightmap could not be read");
@@ -289,9 +290,13 @@ namespace SkiResortMod.Systems
                 Overlay(pre, rect, earlier[k].After, earlier[k].Rect);
             plan.Rect = rect;
             plan.Pre = pre;
+            double readMs = sw.Elapsed.TotalMilliseconds;   // the pre-image readback and the earlier after-images laid over it
             GradeObstacles obs = Obstacles(map, rect, trails);
+            double obsMs = sw.Elapsed.TotalMilliseconds;
             GradeRaster raster = GradeRaster.Build(map, rect, path, prof, p, reach, (i, j) => map.ToHeight(pre[(j - rect.y) * rect.z + (i - rect.x)]), obs.Runs);
+            double rasterMs = sw.Elapsed.TotalMilliseconds;
             GradeGuardKind guard = CheckGuards(map, raster, obs, out float2 at);
+            double guardsMs = sw.Elapsed.TotalMilliseconds;
             if (guard == GradeGuardKind.None && obs.Runs.Count > 0)
             {
                 int steep = raster.AlongTrackSteepSample(map, path, obs.Runs, p.CrossBlendM, p.MaxGrade);
@@ -325,8 +330,12 @@ namespace SkiResortMod.Systems
             plan.After = after;
             plan.CutM3 = raster.CutM3;
             plan.FillM3 = raster.FillM3;
-            plan.Line = string.Format(CultureInfo.InvariantCulture, "{0}: {1:F0} m track, {2}; {3} texel(s) to write; {4}", label, path.LengthM,
-                raster.Describe(), plan.Changed, p.Describe());
+            double bandsMs = sw.Elapsed.TotalMilliseconds;
+            plan.Line = string.Format(CultureInfo.InvariantCulture,
+                "{0}: {1:F0} m track, {2}; {3} texel(s) to write; {4}; ms pre-image {5:F1}, obstacles {6:F1}, raster {7:F1}, guards {8:F1}, " +
+                "bands and after-image {9:F1}, total {10:F1}",
+                label, path.LengthM, raster.Describe(), plan.Changed, p.Describe(), readMs, obsMs - readMs, rasterMs - obsMs, guardsMs - rasterMs,
+                bandsMs - guardsMs, sw.Elapsed.TotalMilliseconds);
             return plan;
         }
 

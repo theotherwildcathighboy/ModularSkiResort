@@ -46,8 +46,9 @@ The knobs:
 - Lifts, Mix, Shuffle and Way home have no effect. The tool logs one line and keeps the plan. The hub hides the four knobs since round R2-b.
 - The lift toggles work as before. `QuickRunsPlanRules.MaxLifts` is 15.
 
-Build order: cat tracks, then pistes, then lifts. Cat tracks are Space areas, so no piste refuses them. They are not graded.
-`BuildChunkRuns` (2) is the count of areas per frame. To measure it, build a full plan with Measurement diagnostics on.
+Build order: cat tracks, then pistes, then lifts. Every run is built as a spine trail through TrailSystem (QuickRunsToolSystem.Trails.cs).
+The planner's cat tracks are not graded.
+`TrailChunkRuns` (6) is the count of trails queued per frame. To measure it, build a full plan with Measurement diagnostics on.
 Read the `[probe] build summary` line. It gives the worst chunk in ms and the frames. Raise the constant while the worst chunk stays under one long frame (about 50 ms).
 
 The proof (Measurement diagnostics on):

@@ -550,36 +550,6 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        private EntityQuery m_ToolErrorQuery;
-        private bool m_ToolErrorQueryMade;
-
-        /// <summary>The game-checks state, the one source for the build / probe lines (no player warning). The vanilla error prefabs
-        /// for OverlapExisting are read as ValidationSystem reads them (its query NotificationIconData + ToolErrorData,
-        /// ValidationSystem.cs:1920. FillErrorPrefabsJob skips a prefab whose flags carry DisableInGame, :1318-1325), plus
-        /// ToolSystem.ignoreErrors (ToolSystem.cs:159, ToolBaseSystem.cs:535). Our own reads of vanilla prefab data: no reflection, no
-        /// other mod's types (a mod that disables the check, as Anarchy does, shows up as OverlapDisabled).</summary>
-        private QuickGameChecks GameChecks()
-        {
-            if (!m_ToolErrorQueryMade)
-            {
-                m_ToolErrorQuery = GetEntityQuery(ComponentType.ReadOnly<NotificationIconData>(), ComponentType.ReadOnly<ToolErrorData>());
-                m_ToolErrorQueryMade = true;
-            }
-            int found = 0, enabled = 0;
-            using (var errors = m_ToolErrorQuery.ToComponentDataArray<ToolErrorData>(Allocator.Temp))
-            {
-                for (int i = 0; i < errors.Length; i++)
-                {
-                    if (errors[i].m_Error != Game.Tools.ErrorType.OverlapExisting)
-                        continue;
-                    found++;
-                    if ((errors[i].m_Flags & ToolErrorFlags.DisableInGame) == 0)
-                        enabled++;
-                }
-            }
-            return QuickRunsRules.ChecksState(m_ToolSystem != null && m_ToolSystem.ignoreErrors, found, enabled);
-        }
-
         /// <summary>The cluster within 40 m of the cursor: pod labels and the summit line.</summary>
         private void UpdateHoverCluster()
         {

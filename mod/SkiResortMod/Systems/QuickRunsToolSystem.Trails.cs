@@ -16,7 +16,6 @@
 //     use too; inside another live glade trail's ring nothing falls.
 //   * Undo (the hub's): every trail of the batch through TrailSystem.RequestDeleteNoUndo (refund of m_Paid there, riders first), then the
 //     scan again as before. The batch ends with the tool session.
-// TrailOutput false (dev only) keeps the released area emission for comparison (the cat track tool's TrailOutput idiom).
 
 using System.Collections.Generic;
 using System.Globalization;
@@ -32,10 +31,6 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class QuickRunsToolSystem
     {
-        /// <summary>True (default): the build makes spine trails through TrailSystem. False: the released area emission (dev comparison
-        /// only).</summary>
-        internal bool TrailOutput { get; set; } = true;
-
         /// <summary>Trails queued per frame. A create is the trail rules, one ring rating and a name pick (well under a millisecond each);
         /// 6 keeps a 170-run plan at about 30 frames.</summary>
         internal const int TrailChunkRuns = 6;
@@ -53,16 +48,13 @@ namespace SkiResortMod.Systems
         private int[] m_PlanFlags = new int[0];
         private int[] m_PlanFees = new int[0];
         private int m_PlanSnapped, m_PlanNoShape;
-        private bool m_TrailBuild;                            // the build in flight makes trails
         private int m_TrailTag, m_TrailBuilds;                 // the tag base of the build in flight
         private int m_TrailRefused, m_TrailMissing, m_TreesFelled;
         private readonly List<TrailSystem.PlannedOut> m_TrailOut = new List<TrailSystem.PlannedOut>();
 
-        /// <summary>The fee of each result run as a trail (-1 = no trail: it is not built), or null while the area output is on.</summary>
+        /// <summary>The fee of each result run as a trail (-1 = no trail: it is not built).</summary>
         private int[] PlanFees()
         {
-            if (!TrailOutput)
-                return null;
             EnsurePlanTrails();
             return m_PlanFees;
         }
@@ -153,7 +145,6 @@ namespace SkiResortMod.Systems
                     $"{TrailRules.MinLengthM:F0} m) ({why})", NoticeKey("NOTHING_ENABLED"));
                 return;
             }
-            m_TrailBuild = true;
             m_TrailTag = ++m_TrailBuilds * TrailTagStride;
             m_TrailRefused = m_TrailMissing = m_TreesFelled = 0;
             m_BuildFee = m_Totals.Fee;
@@ -229,7 +220,7 @@ namespace SkiResortMod.Systems
                     m_Refused.Add(run.Id);
                     continue;
                 }
-                m_Batch.Add(new BatchRun { Run = o.Trail, Prefab = Entity.Null, Id = run.Id, Fee = o.Fee });
+                m_Batch.Add(new BatchRun { Run = o.Trail, Id = run.Id, Fee = o.Fee });
                 felled += trails.FellTreesIn(o.Trail, m_PlanShapes[i], null, "planner build");   // the shared rule (TrailTreeRules)
             }
             m_TrailRefused += refused;
@@ -260,7 +251,7 @@ namespace SkiResortMod.Systems
             FinishBuild();
         }
 
-        /// <summary>The hub's Undo for a trail batch entry: queued delete with the refund of its m_Paid (TrailSystem). False when the entry
+        /// <summary>The hub's Undo for a batch entry: queued delete with the refund of its m_Paid (TrailSystem). False when the entry
         /// is not a live trail (deleted meanwhile: nothing comes back, as for a bulldozed area).</summary>
         private bool UndoTrail(BatchRun b, out int paid)
         {
@@ -273,12 +264,12 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The bind line's view of a trail batch entry: bound (its sign), and what it paid (m_Paid).</summary>
+        /// <summary>The bind line's view of a batch entry: bound (its sign), and what it paid (m_Paid).</summary>
         private bool TrailBind(BatchRun b, out Entity gate, out int paid)
         {
             gate = Entity.Null;
             paid = 0;
-            if (b.Prefab != Entity.Null || !EntityManager.TryGetComponent(b.Run, out SkiTrail t))
+            if (!EntityManager.TryGetComponent(b.Run, out SkiTrail t))
                 return false;
             paid = t.m_Paid;
             if (EntityManager.TryGetComponent(b.Run, out SkiRunBinding binding))

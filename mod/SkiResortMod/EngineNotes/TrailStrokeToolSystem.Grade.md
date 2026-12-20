@@ -8,7 +8,8 @@ r247 (DESIGN option A) folded the cat track tool into the trail tool. Cat track 
 ## The mode
 
 - The player draws strokes as in Trail mode. Each stroke becomes a pending piece. Several pieces can wait for Create.
-- One width for every piece. The width starts at the `CatTrackWidthM` setting each time the mode starts. Ctrl + wheel
+- One width for every piece. The width starts at the `CatTrackWidthM` setting after a load or a change of that setting. A Ctrl +
+  wheel width stays across mode switches (`m_WheelOption`, TB-CT11). Ctrl + wheel
   changes it (8-32 m, `CatTrackModeRules.ClampWidth`). The brush ring follows each wheel tick. The pieces take the width when the
   wheel has rested for `WheelWidth.RestFrames` (8) updates, so a wheel spin re-solves the pieces once (TrailBatch TB-CT11).
   `TrailPending.OneWidth` sets every piece to that width, with no history step. The Ski way has its own fixed width
@@ -24,7 +25,7 @@ r247 (DESIGN option A) folded the cat track tool into the trail tool. Cat track 
 The pending pieces and their undo steps survive the switch (`SetCatTrackMode`, `Closed(true)`, TrailBatch TB-CT13).
 
 - Trail -> Cat track: `TrailPending.Retype` runs `CatTrackModeRules.ToCatTrack` over every piece and every undo step. Each piece
-  takes the one width (`CatTrackWidthM`, read at the switch). The spine point nearest each hard corner becomes a control node with
+  takes the one width (the wheel width, or `CatTrackWidthM` when it is new). The spine point nearest each hard corner becomes a control node with
   `PointCorner`. No point moves. Then the pieces start their solves.
 - Cat track -> Trail: the solves are canceled (`GradeBookClear`). The pieces keep their shape, width and corner nodes, and become
   ordinary trail pieces.
@@ -71,14 +72,17 @@ between Trail and Cat track calls `GradeBookClear`. `DropPending` calls `GradeCl
    built. A second Create then builds it twice. The gap is one update: a hub Create runs after PostTool, and the input runs before
    the report.
 
-The fee the readout shows is that of the pending pieces. The fee charged is that of the graded center line. The two differ by the
-rounding at a corner.
+The dock, the readout and Create price the same shape: `CatTrackModeRules.BuiltShape`, `FromLine` of the graded center line, kept on
+the piece's solve entry. A piece without its quick solve yet is priced as drawn. `CreatePending` syncs the book before it prices, so
+the money check at the dock is the check of the apply (TrailBatch TB-CT14).
 
 ## Overlay and tooltip
 
 - The grade lines (the flat top's edges in the band color, cut and fill ticks, the guard ring) go through the r246 job queue
   (`TrailOverlayQueue`). The tool never draws on the overlay buffer from the main thread (TrailBatch TB-OV7, TB-CT8).
-- `TrailTooltipSystem.Grade.cs` adds two lines at most, right after the rating. The first is the plan line of the focus piece. The
+- `TrailTooltipSystem.Grade.cs` adds two lines at most, right after the rating. The first is the plan line of the focus piece. While
+  it shows, the rating line stays off: the plan names the graded steepest part, the rating that of today's ground (one steepest
+  value). A drag or a stroke being drawn shows no plan, so the rating shows then. A cat track has no skiers line (`TrailRules.ReadoutSkiers`). The
   second is the first of these: the guard, the last refusal of Create, "Checking the ground...", the steep-bank note, the Ski way. The Cat track readout is five
   lines at most (`TooltipFlipRules.Cap` after `WarningsFirst`, TB-CT12). The keys are `SkiResort.CatTrack.*` (GradeBatch GR-23).
 

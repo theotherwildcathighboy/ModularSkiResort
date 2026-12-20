@@ -1,7 +1,7 @@
 // The trail tool's overlay draws fewer lines for the same picture (TrailOverlayRules.cs). Cases TB-OV1..TB-OV7:
 // the plan thinning of the built trails' spine and walls (tolerance, ends, grade-band breaks), the cache rule, the raw stroke past the live
 // shape, the line counts on the bench shapes of the trail tool cost measurement (INFO lines), and the draw job's built-trail lines against
-// the managed loop it replaced (TrailOverlayKernel.cs, TB-OV7).
+// the managed loop it replaced (TrailOverlayKernel.cs, TB-OV7). TB-OV8: the steepest bar draws every rim before any color.
 
 using System;
 using System.Collections.Generic;
@@ -21,6 +21,21 @@ namespace TrailBatch
             OverlayRedrawRule();
             OverlayRawJoint();
             OverlayKernelSame();
+            OverlaySteepOrder();
+        }
+
+        // TB-OV8: DrawSteepest queues every rim step, then every color step (a rim after a color step covers its round cap: stacked arcs)
+        private static void OverlaySteepOrder()
+        {
+            const string W = "TB-OV8";
+            string src = CtSrc("TrailStrokeToolSystem.cs");
+            int at = src.IndexOf("private static void DrawSteepest(", StringComparison.Ordinal);
+            int end = at < 0 ? -1 : src.IndexOf("\n        }\n", at, StringComparison.Ordinal);
+            string body = at < 0 || end < 0 ? "" : src.Substring(at, end - at);
+            int rim = body.IndexOf("buffer.DrawLine(rim, rim,", StringComparison.Ordinal), color = body.IndexOf("buffer.DrawLine(c, c,", StringComparison.Ordinal);
+            Check(rim > 0 && color > rim && body.IndexOf("buffer.DrawLine(rim, rim,", rim + 1, StringComparison.Ordinal) < 0 &&
+                  body.IndexOf("for (int i = 1; i < s_SteepPts.Count; i++)", StringComparison.Ordinal) < rim, W,
+                  "the steepest bar: one rim loop, then one color loop");
         }
 
         // the COST.md bench: a stroke wandering down a 30 % face (Bench.Path, Bench.MakeTerrain's height function, analytic)

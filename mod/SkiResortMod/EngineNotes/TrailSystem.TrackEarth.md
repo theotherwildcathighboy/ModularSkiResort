@@ -42,3 +42,22 @@ meets its trunk, the built grade can differ a little from the preview.
 ## Logs
 
 One `Trail [track]` line per apply (GRADED, PARTLY GRADED) and per refusal, with each piece's plan line.
+The GRADED line gives the phase times (dry pass, writes, trails). Each plan line gives its stage times (pre-image read, obstacles,
+raster, guards, bands and after-image).
+
+## The cost of a Create
+
+The whole apply runs in one PostTool frame. A five-piece Create on Corwen (check of 2026-12-20, row b10) made a 200 ms frame:
+
+- The dry pass took about 136 ms (pieces of 65, 24, 23, 10 and 14 ms). The pieces that cross runs cost the most: each one rates the
+  crossed runs twice. The first piece also waits for the water sim (`GetSurfaceData` + `Complete`) and the first readback (9.1 ms).
+- No rating is shared between pieces. A piece rates each crossed run once on its Before and once on its After. Inside its own rect
+  both read the raster (the pre-image with the earlier pieces' after-images laid over it). Outside the rect they read the live CPU
+  heights (`TerrainUtils.SampleHeight`), which do not hold the earlier pieces yet. So piece 2's Before is not piece 1's After, and the
+  obstacle list (the run indices) is per rect. A cache across pieces would change the guard result.
+- The five writes and their readbacks took about 6 ms. The five trails with their trees and joins took about 22 ms.
+
+The four frames after it (52, 44, 41 and 36 ms) each log one `Catalog [rate]` bind of 0.2-0.6 ms, so the rater is not their cost.
+Unverified: `HeightmapWriter` calls `TriggerAsyncChange` after each write. Our write does not set `m_LastWrite`, so
+`OnHeightsChanged` asks for a readback of the whole cascade (`TerrainSystem.cs:3844-3853` in 1.7.0f1). The cascade re-render of the
+next frame asks for its own readback of the changed rect (:4681-4695).
