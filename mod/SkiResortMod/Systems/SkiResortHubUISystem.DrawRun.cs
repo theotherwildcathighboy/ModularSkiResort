@@ -2,7 +2,8 @@
 // The strip's run tile (id runGroomed, kept for gate R16 and the saved tile order) opens THE trail tool (TrailStrokeToolSystem). No hub
 // path opens the vanilla area tool with a run prefab, so none paints a 1.0-style run area. Retired tiles stay in the catalog, not sent.
 // The option row (binding `drawRun`, bindings.ts DrawRun) sets the kind and flags the tool builds with (TrailStrokeToolSystem.Kind / Flags).
-// setDrawRun "park" opens the Park mode's map pick; "create" / "cancel" (value ignored) are the dock's Create and Cancel cells.
+// setDrawRun "park" opens the Park mode's map pick, "catTrack" the Cat track mode ("skiWay" its profile); "create" / "cancel" (value
+// ignored) are the dock's Create and Cancel cells. The Cat track tile is retired: the Mode row holds Cat track.
 // Engine notes: EngineNotes/SkiResortHubUISystem.DrawRun.md
 using System;
 using Colossal.UI.Binding;
@@ -24,6 +25,8 @@ namespace SkiResortMod.Systems
             public string ParkTrailName;
             public bool Pending;          // a drawn trail waits for Create
             public string PendingBlock;   // why Create is off ("" = it may go)
+            public bool CatTrack;         // the tool is in Cat track mode
+            public bool SkiWay;           // Cat track mode's Ski way profile (off at each load)
 
             public void Write(IJsonWriter writer)
             {
@@ -54,13 +57,18 @@ namespace SkiResortMod.Systems
                 writer.Write(Pending);
                 writer.PropertyName("pendingBlock");
                 writer.Write(PendingBlock ?? "");
+                writer.PropertyName("catTrack");
+                writer.Write(CatTrack);
+                writer.PropertyName("skiWay");
+                writer.Write(SkiWay);
                 writer.TypeEnd();
             }
 
             public bool Equals(HubDrawRun o) =>
                 Active == o.Active && Bowl == o.Bowl && Groomed == o.Groomed && Guns == o.Guns && Lights == o.Lights && Park == o.Park &&
                 ParkPick == o.ParkPick && Signs == o.Signs && ParkPicking == o.ParkPicking && ParkTrail == o.ParkTrail &&
-                ParkTrailName == o.ParkTrailName && Pending == o.Pending && PendingBlock == o.PendingBlock;
+                ParkTrailName == o.ParkTrailName && Pending == o.Pending && PendingBlock == o.PendingBlock && CatTrack == o.CatTrack &&
+                SkiWay == o.SkiWay;
             public override bool Equals(object obj) => obj is HubDrawRun o && Equals(o);
             public override int GetHashCode() => (Active ? 1 : 0) | (Bowl ? 2 : 0) | (Groomed ? 4 : 0) | (Guns ? 8 : 0) | (Lights ? 16 : 0);
         }
@@ -68,7 +76,7 @@ namespace SkiResortMod.Systems
         private const string RunItemId = "runGroomed", NaturalItemId = "runNatural";
 
         private ValueBinding<HubDrawRun> m_DrawRunBinding;
-        private bool m_DrawGroomed = true, m_DrawGuns, m_DrawLights, m_DrawBowl, m_DrawSigns = true;
+        private bool m_DrawGroomed = true, m_DrawGuns, m_DrawLights, m_DrawBowl, m_DrawSigns = true, m_DrawCatTrack;
         private Entity m_ParkNameOf = Entity.Null;   // the trail m_ParkName belongs to (RunName walks the run list: once per trail)
         private string m_ParkName = "";
         private TrailStrokeToolSystem m_TrailTool;
@@ -78,8 +86,9 @@ namespace SkiResortMod.Systems
         private TrailStrokeToolSystem TrailTool => m_TrailTool ?? (m_TrailTool = World.GetExistingSystemManaged<TrailStrokeToolSystem>());
         private TrailSystem Trails => m_TrailSystem ?? (m_TrailSystem = World.GetExistingSystemManaged<TrailSystem>());
 
-        /// <summary>A retired tile id the strip does not show: the Trail tile draws both looks, and snowmaking or lights are its options.</summary>
-        private static bool IsRetiredRunItem(string id) => id == NaturalItemId || id == "runSnowmaking" || id == "runNight";
+        /// <summary>A retired tile id the strip does not show: the Trail tile draws both looks, snowmaking or lights are its options, and cat
+        /// tracks are its Cat track mode (the prefab and catalog row stay: old area tracks load, bind and bill).</summary>
+        private static bool IsRetiredRunItem(string id) => id == NaturalItemId || id == "runSnowmaking" || id == "runNight" || id == "runCatTrack";
 
         private static bool IsTrailItem(int item) => item >= 0 && Items[item].Id == RunItemId;
 
@@ -123,9 +132,8 @@ namespace SkiResortMod.Systems
                 return;
             }
             ApplyDrawToTool();
-            bool bowl = m_DrawBowl;
             string why = "hub tile " + id + SourceSuffix(source);
-            string r = bowl ? tool.ActivateArea(0f, why) : tool.ActivateStroke(why);
+            string r = m_DrawBowl ? tool.ActivateArea(0f, why) : m_DrawCatTrack ? tool.ActivateCatTrack(why) : tool.ActivateStroke(why);
             Mod.Log.Info($"Hub [launch] {id} -> {r} (kind {tool.Kind}, flags 0x{tool.Flags:X}) ({source})");
             LastTriggerText = $"launch {id}: {r}";
             PushDrawRun();
@@ -135,7 +143,10 @@ namespace SkiResortMod.Systems
         {
             bool active = DrawRowActive;
             if (active)
+            {
                 m_DrawBowl = m_TrailTool.AreaMode;   // the toggle key cycles the mode too (TrailHotkeySystem): the row follows the tool
+                m_DrawCatTrack = m_TrailTool.CatTrackMode;
+            }
             Entity parkTrail = active ? m_TrailTool.ParkTarget : Entity.Null;
             if (parkTrail != m_ParkNameOf)
             {
@@ -158,11 +169,13 @@ namespace SkiResortMod.Systems
                 ParkTrailName = m_ParkName,
                 Pending = active && m_TrailTool.HasPending,
                 PendingBlock = active && m_TrailTool.HasPending ? m_TrailTool.PendingBlock ?? "" : "",
+                CatTrack = m_DrawCatTrack,
+                SkiWay = TrailTool?.SkiWay ?? false,
             });
         }
 
         /// <summary>setDrawRun(key, value), 0 / 1: "groomed", "guns", "lights", "signs" (the tool builds with them from its next stroke), "bowl"
-        /// (the tool's mode; switches the open tool) and "park" (1 = the park mode's map pick, opening the tool if needed; 0 = back to the
+        /// and "catTrack" (the tool's mode; switches the open tool), "skiWay" (Cat track mode's profile) and "park" (1 = the park mode's map pick, opening the tool if needed; 0 = back to the
         /// stroke), "create" / "cancel" (the pending trail; the value is ignored).</summary>
         private void ApplyDrawRun(string key, int value, string source)
         {
@@ -192,7 +205,7 @@ namespace SkiResortMod.Systems
                     {
                         ApplyDrawToTool();
                         r = tool.BeginParkPick(why);
-                        m_DrawBowl = false;
+                        m_DrawBowl = m_DrawCatTrack = false;
                     }
                     else
                         r = TrailToolActive && (m_TrailTool.ParkMode || m_TrailTool.ParkPicking) ? m_TrailTool.ActivateStroke(why) : "not in park mode";
@@ -201,8 +214,26 @@ namespace SkiResortMod.Systems
                     PushDrawRun();
                     return;
                 }
+                case "catTrack":   // the Mode row's Cat track (on) or Trail (off)
+                    m_DrawCatTrack = on;
+                    if (on)
+                        m_DrawBowl = false;
+                    if (TrailToolActive && m_TrailTool.CatTrackMode != on)
+                    {
+                        string why = "hub row" + SourceSuffix(source);
+                        if (on)
+                            m_TrailTool.ActivateCatTrack(why);
+                        else
+                            m_TrailTool.ActivateStroke(why);
+                    }
+                    break;
+                case "skiWay":   // Cat track mode's Ski way check
+                    TrailTool?.SetSkiWay(on, "hub row" + SourceSuffix(source));
+                    break;
                 case "bowl":
                     m_DrawBowl = on;
+                    if (on)
+                        m_DrawCatTrack = false;
                     if (TrailToolActive && m_TrailTool.AreaMode != on)
                     {
                         string why = "hub row" + SourceSuffix(source);
@@ -233,7 +264,8 @@ namespace SkiResortMod.Systems
                     return;
             }
             ApplyDrawToTool();
-            Mod.Log.Info($"Hub [draw] {key} = {value}: groomed {m_DrawGroomed}, guns {m_DrawGuns}, lights {m_DrawLights}, signs {m_DrawSigns}, bowl {m_DrawBowl} ({source})");
+            Mod.Log.Info($"Hub [draw] {key} = {value}: groomed {m_DrawGroomed}, guns {m_DrawGuns}, lights {m_DrawLights}, signs {m_DrawSigns}, bowl {m_DrawBowl}, " +
+                         $"cat track {m_DrawCatTrack}, ski way {TrailTool?.SkiWay ?? false} ({source})");
             LastTriggerText = $"setDrawRun {key} {value}";
             PushDrawRun();
         }

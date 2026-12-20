@@ -1,4 +1,4 @@
-// THE one place the mod writes the game's base terrain heightmap (CatTrackGradeToolSystem apply / undo and its dev-tab probe).
+// THE one place the mod writes the game's base terrain heightmap (the cat track grade through TrackBed, the pipe bed through PipeBedWriter).
 // Not a system: a helper the tool owns, main thread only. Writes the base map, not the render cascade (the cascade is re-blitted from it).
 // Every write is verified by reading the rect back and comparing every texel (a mismatch is an ERROR. The caller restores the pre-image).
 // FORMAT GATE (once per load, logged): the heightmap must be a created R16_UNorm RenderTexture, at least 1024 texels a side, with a

@@ -59,12 +59,12 @@ namespace SkiResortMod.Systems
                 m_PendingJoinsRev = -1;
                 return;
             }
-            if (m_PendingJoinsRev == m_Pending.Revision && m_PendingJoinsVersion == m_Trails.Version && m_PendingJoinsKind == Kind)
+            if (m_PendingJoinsRev == m_Pending.Revision && m_PendingJoinsVersion == m_Trails.Version && m_PendingJoinsKind == BuildKind)
                 return;
             m_PendingJoinsRev = m_Pending.Revision;
             m_PendingJoinsVersion = m_Trails.Version;
-            m_PendingJoinsKind = Kind;
-            m_PendingJoins = m_Trails.JoinsOnto(m_Pending.Pieces, Kind);
+            m_PendingJoinsKind = BuildKind;
+            m_PendingJoins = m_Trails.JoinsOnto(m_Pending.Pieces, BuildKind);
         }
 
         /// <summary>The joins of pending piece <paramref name="piece"/> (null: none), handed to its create.</summary>
@@ -134,7 +134,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"{Tag} [pending] create ignored while {m_Mode} ({source})");
                 return "busy: " + m_Mode;
             }
-            string block = TrailPending.Blocker(m_Pending.Pieces, Kind, Flags, m_Trails.CityMoney, m_Trails.MajorRoads(), out int fee);
+            string block = TrailPending.Blocker(m_Pending.Pieces, BuildKind, BuildFlags, m_Trails.CityMoney, m_Trails.MajorRoads(), out int fee);
             if (block != null)
             {
                 int cost = block == "REFUSE_MONEY" ? fee : 0;
@@ -142,6 +142,8 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"{Tag} [pending] create refused: {block} (fee {fee}, city {m_Trails.CityMoney}; {m_Pending.Count} piece(s)) ({source})");
                 return "refused: " + block;
             }
+            if (CatTrackMode)
+                return CreateCatTracks(fee, source);   // graded first, then built (TrailStrokeToolSystem.Grade.cs)
             int n = m_Pending.Count;
             int joins = PendingJoins.Count;
             for (int i = 0; i < n; i++)
@@ -179,6 +181,7 @@ namespace SkiResortMod.Systems
         private void DropPending()
         {
             m_Pending.Clear();
+            GradeClosed();   // every solve dropped, the job in flight canceled (TrailStrokeToolSystem.Grade.cs)
             m_PendingJoins = new List<TrailSystem.EndJoin>();   // a new list: a create already queued keeps its own
             m_PendingJoinsRev = -1;
             HoverPiece = -1;
@@ -419,19 +422,19 @@ namespace SkiResortMod.Systems
                 PendingFee = 0;
                 return;
             }
-            PendingBlock = TrailPending.Blocker(m_Pending.Pieces, Kind, Flags, m_Trails.CityMoney, m_Trails.MajorRoads(), out int fee);
+            PendingBlock = TrailPending.Blocker(m_Pending.Pieces, BuildKind, BuildFlags, m_Trails.CityMoney, m_Trails.MajorRoads(), out int fee);
             PendingFee = fee;
             int focus = math.clamp(m_FocusPiece, 0, m_Pending.Count - 1);
             TrailShape preview = m_DragPiece >= 0 ? DragPreview : null;
             bool previewMoved = preview != m_PendingLivePreview;
-            bool changed = m_PendingLiveRev != m_Pending.Revision || m_PendingLiveFocus != focus || m_PendingLiveKind != Kind ||
-                           m_PendingLiveFlags != Flags || (previewMoved && m_Frame % LiveEveryFrames == 0);
+            bool changed = m_PendingLiveRev != m_Pending.Revision || m_PendingLiveFocus != focus || m_PendingLiveKind != BuildKind ||
+                           m_PendingLiveFlags != BuildFlags || (previewMoved && m_Frame % LiveEveryFrames == 0);
             if (changed)
             {
                 m_PendingLiveRev = m_Pending.Revision;
                 m_PendingLiveFocus = focus;
-                m_PendingLiveKind = Kind;
-                m_PendingLiveFlags = Flags;
+                m_PendingLiveKind = BuildKind;
+                m_PendingLiveFlags = BuildFlags;
                 m_PendingLivePreview = preview;
                 m_PendingLiveFrame = m_Frame;
                 // a drag's preview moves at the readout cadence: the profile's estimate until it holds still (TrailRules.RingDue)
@@ -439,7 +442,8 @@ namespace SkiResortMod.Systems
                 if (m_Pending.Count > 1)
                     PendingLots(PendingLive, preview);   // the lot warning covers every piece Create builds, not the focus alone
             }
-            else if (PendingLive != null && TrailRules.RingDue(PendingLive.Estimate, !previewMoved, m_Frame - m_PendingLiveFrame))
+            else if (PendingLive != null && TrailRules.RingDue(PendingLive.Estimate, !previewMoved, m_Frame - m_PendingLiveFrame,
+                                                                           PendingLive.Profile.LengthM))
             {
                 PendingLive = Readout(preview ?? m_Pending[focus], true);
                 if (m_Pending.Count > 1)
@@ -455,7 +459,7 @@ namespace SkiResortMod.Systems
                     for (int i = 0; i < m_Pending.Count; i++)
                     {
                         TrailShape s = i == m_DragPiece && preview != null ? preview : m_Pending[i];
-                        sum += math.max(0, TrailRules.Fee(Kind, Flags, TrailRules.AreaM2(s)));
+                        sum += math.max(0, TrailRules.Fee(BuildKind, BuildFlags, TrailRules.AreaM2(s)));
                     }
                     total = sum > int.MaxValue ? int.MaxValue : (int)sum;
                 }
@@ -496,7 +500,9 @@ namespace SkiResortMod.Systems
             }
             // the built trails' loose ends Create joins (TrailJoinPreview), in the pieces' tint
             TrailJoinPreview.Draw(buffer, ref hd, PendingJoins, PendingBlock != null ? PendingError() : PendingTint());
-            if (m_Mode == Mode.Idle && PendingLive != null && m_DragPiece < 0)
+            if (CatTrackMode)
+                DrawGrade(buffer, ref hd);   // each piece's grade (TrailStrokeToolSystem.Grade.cs)
+            if (m_Mode == Mode.Idle && PendingLive != null && m_DragPiece < 0 && !CatTrackMode)
                 DrawSteepest(buffer, ref hd, m_Pending[math.clamp(m_FocusPiece, 0, m_Pending.Count - 1)], PendingLive.Profile);
             if (m_Mode == Mode.Idle && HoverPiece >= 0 && HoverPiece < m_Pending.Count)
                 DrawHandles(buffer, ref hd, m_Pending[HoverPiece]);

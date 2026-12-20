@@ -140,7 +140,7 @@ export const TOOL_TILE_GLYPH: Readonly<Record<ToolTileId, ToolGlyphName>> = { tr
 
 /** The Trails family's tile order: the build items and the tool tiles, interleaved (a sent id or a tool tile id). Items C# did not send
  *  are skipped. */
-export const TRAILS_ORDER: readonly (BuildItemId | ToolTileId)[] = ["runGroomed", "runCatTrack", "trees", "planner"];
+export const TRAILS_ORDER: readonly (BuildItemId | ToolTileId)[] = ["runGroomed", "trees", "planner"];
 
 /** The step number drawn on the lift tiles (stations first, then the line), for every lift type. */
 export const BUILD_STEP: Readonly<Partial<Record<BuildItemId, string>>> = {

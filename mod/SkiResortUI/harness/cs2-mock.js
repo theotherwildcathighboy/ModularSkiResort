@@ -126,15 +126,13 @@
     // contract 100 (r114): the Signs dock arms the object tool with a kind; the active kind again or "" stops
     placeSign: (id) => { const g = get("signTool"); if (g) set("signTool", Object.assign({}, g, { active: !id || id === g.active || !(g.kinds || []).includes(id) ? "" : id })); },
     quickRunsToggle: () => { const g = get("quickRuns"); if (g && (g.available || g.active)) set("quickRuns", Object.assign({}, g, { active: !g.active })); },
-    setCatTrackDeleteMode: (on) => set("catTrackDeleteMode", !!on),
-    setCatTrackSkiWay: (on) => set("catTrackSkiWay", !!on),
     setRunGunSpacing: (run, m) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { gunSpacingM: m }) : r))),
     setRunLightSpacing: (run, m) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { lightSpacingM: m }) : r))),
     // run types R3: a natural run carries no sliders (-1). A groomed one gets them back at Off, and the Groomed step is paid once
     setRunGroomed: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index && r.kind !== 4
       ? Object.assign({}, r, { kind: on ? 0 : 3, gunSpacingM: on ? 0 : -1, lightSpacingM: on ? 0 : -1, paidSteps: on ? (r.paidSteps | 4) : r.paidSteps }) : r))),
     // contract 70 (1.1 T6): the Trail tile's option rows, each 0 / 1
-    setDrawRun: (k, v) => { const g = get("drawRun"); if (g && (k === "create" || k === "cancel")) set("drawRun", Object.assign({}, g, { pending: false, pendingBlock: "" })); else if (g && k === "parkPick") set("drawRun", Object.assign({}, g, { parkPick: v })); else if (g && ["bowl", "groomed", "guns", "lights"].includes(k)) set("drawRun", Object.assign({}, g, { [k]: !!v })); },
+    setDrawRun: (k, v) => { const g = get("drawRun"); if (g && (k === "create" || k === "cancel")) set("drawRun", Object.assign({}, g, { pending: false, pendingBlock: "" })); else if (g && k === "parkPick") set("drawRun", Object.assign({}, g, { parkPick: v })); else if (g && k === "catTrack") set("drawRun", Object.assign({}, g, { catTrack: !!v, bowl: false, park: false, parkPicking: false })); else if (g && k === "bowl") set("drawRun", Object.assign({}, g, { bowl: !!v, catTrack: v ? false : g.catTrack })); else if (g && ["groomed", "guns", "lights", "skiWay"].includes(k)) set("drawRun", Object.assign({}, g, { [k]: !!v })); },
     // contract 70: a trail's features On / Off (the spacing in use is C#'s; the mock shows 90 m), delete, edit (the tool toggles), the map
     setTrailGuns: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { gunSpacingM: on ? 90 : 0 }) : r))),
     setTrailSigns: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { signsOff: !on }) : r))),

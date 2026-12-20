@@ -590,8 +590,8 @@ function run(srcDir) {
       ITEMS.BUILD_GROUPS.filter((g) => g.includes("safetyFence")).map((g) => g.length), ITEMS.BUILD_ITEM_ICON.safetyFence === "assetdb://global/0e897d5b08f9709ec85c012e572319b5"],
     ["fence", "safety", false, "safety", [1], true]);
   eq("T17.4 familyOfItem of an unknown id / null", [R.familyOfItem("nope", META), R.familyOfItem(null, META)], [null, null]);
-  eq("T17.5 the Trails order (r28): Trail, Cat track, Trees, Planner; no Bowl tile (a Mode chip of the trail tool); the tool tiles Trees, Planner, Merge, Signs (r114, Safety)",
-    [ITEMS.TRAILS_ORDER, Object.keys(ITEMS.TOOL_TILE_GLYPH)], [["runGroomed", "runCatTrack", "trees", "planner"], ["trees", "planner", "merge", "signs"]]);
+  eq("T17.5 the Trails order (r28, r247): Trail, Trees, Planner; no Bowl or Cat track tile (Mode chips of the trail tool); the tool tiles Trees, Planner, Merge, Signs (r114, Safety)",
+    [ITEMS.TRAILS_ORDER, Object.keys(ITEMS.TOOL_TILE_GLYPH)], [["runGroomed", "trees", "planner"], ["trees", "planner", "merge", "signs"]]);
   eq("T17.6 every family has an icon: a card or a glyph card; Lifts the chairlift line card, Safety the Patrol HQ card (no placeholder glyph)",
     [R.BUILD_FAMILIES.map((f) => !!ITEMS.FAMILY_ICON[f] !== !!ITEMS.FAMILY_GLYPH[f]), ITEMS.FAMILY_ICON.lifts === ITEMS.BUILD_ITEM_ICON.lift,
       ITEMS.FAMILY_ICON.safety === ITEMS.BUILD_ITEM_ICON.patrolHQ, Object.keys(ITEMS.FAMILY_GLYPH)], [R.BUILD_FAMILIES.map(() => true), true, true, []]);
@@ -855,7 +855,7 @@ function run(srcDir) {
       [BIND.HUB_CONTRACT >= 12 ? 12 : BIND.HUB_CONTRACT, /liftLine: "liftLine"/.test(binds), /liftLineToggle: "liftLineToggle"/.test(binds), BIND.CORE_NAMES.indexOf("liftLine") < 0,
         // r25: the line tiles open the lift tool; the dock's lift tool tile stops it; the dock data is the ok panel's only
         strip.includes('return kindOf(e.id) === "line" ? d.keys.liftLine : "";'), strip.includes("onClick: () => hubTriggers.liftLineToggle()"),
-        /liftLine, catDelete:/.test(strip) || /quick, liftLine,/.test(strip), !/dock/.test(strip.slice(strip.indexOf("export const MISMATCH_FOOTER"), strip.indexOf("export const MISMATCH_FOOTER") + 120))],
+        /quick, liftLine,/.test(strip), !/dock/.test(strip.slice(strip.indexOf("export const MISMATCH_FOOTER"), strip.indexOf("export const MISMATCH_FOOTER") + 120))],
       [12, true, true, true, true, true, true, true]);
     eq("T26.8 r25: no lodge chips, the family grid; Lifts tile = liftsTile",
       [/set="lodge"/.test(strip), strip.includes("<FamilyGrid has={has}"), tiles.includes("liftsTile(row, l)")], [false, true, true]);
@@ -1180,28 +1180,22 @@ function run(srcDir) {
     [/if \(!armed\) \{\s*setArmed\(true\);\s*return;/.test(trashSrc), /setArmed\(false\);\s*onDelete\(\);/.test(trashSrc)], [true, true]);
   eq("T31.3 the arm times out (4 s) and picking another run disarms (RunPropRows keyed by the focused run)",
     [trashSrc.includes("useResetAfter(armed, () => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={night} closedSeason={closedSeason} joins={joins} />")], [true, true]);
-  // T32 (contract 19, field test 2026-10-26b) the Runs tab's Delete cat tracks chip: the catTrackDeleteMode value (off by default, C#
-  // owns it and follows the tool) and the setCatTrackDeleteMode(bool) trigger. The chip flips the C# value and is drawn on the ok panel
-  // only, beside the Quick runs chip, always (nothing moves under the mouse).
-  eq("T32.1 binding, trigger and fallback (off)",
-    [BIND.BINDING.catTrackDeleteMode, BIND.TRIGGER.setCatTrackDeleteMode, BIND.FALLBACK.catTrackDeleteMode, BIND.HUB_CONTRACT >= 19,
-      BIND.CORE_NAMES.indexOf("catTrackDeleteMode") < 0],
-    ["catTrackDeleteMode", "setCatTrackDeleteMode", false, true, true]);
-  // r25 hubbuild: the chips became the cat track dock's Mode (Draw | Ski way | Delete); OkFooter reads C#'s values.
-  eq("T32.2 the dock's Delete mode sends setCatTrackDeleteMode(true), Draw clears both modes, the mode lights from C#'s values",
-    [dockSrc.includes("onSelect: () => hubTriggers.setCatTrackDeleteMode(true)"),
-      dockSrc.includes("if (catDelete) hubTriggers.setCatTrackDeleteMode(false); if (skiWay) hubTriggers.setCatTrackSkiWay(false);"),
-      dockSrc.includes('const mode = catDelete ? "delete" : skiWay ? "skiWay" : "draw";'), dockSrc.includes("focusKey={FOCUS_DISABLED}")], [true, true, true, true]);
-  eq("T32.3 OkFooter reads both values (ok panel only: the mismatch footer has no dock)", [stripSrc.includes("useValue(catTrackDeleteMode$)"),
-    stripSrc.includes("useValue(catTrackSkiWay$)"),
-    /dock/.test(stripSrc.slice(stripSrc.indexOf("export const MISMATCH_FOOTER"), stripSrc.indexOf("export const MISMATCH_FOOTER") + 120))], [true, true, false]);
-  // T32.4 (contract 45, T194) the Ski way mode: the catTrackSkiWay value (off by default, C# owns it) and the setCatTrackSkiWay(bool)
-  // trigger, the dock's chip between Draw and Delete.
-  eq("T32.4 Ski way: binding, trigger, fallback, the dock sends true, drawn between Draw and Delete",
-    [BIND.BINDING.catTrackSkiWay, BIND.TRIGGER.setCatTrackSkiWay, BIND.FALLBACK.catTrackSkiWay, BIND.HUB_CONTRACT >= 45,
-      BIND.CORE_NAMES.indexOf("catTrackSkiWay") < 0, stripSrc.includes("useValue(catTrackSkiWay$)"), dockSrc.includes("onSelect: () => hubTriggers.setCatTrackSkiWay(true)"),
-      dockSrc.indexOf('key: "skiWay"') > dockSrc.indexOf('key: "draw"') && dockSrc.indexOf('key: "delete"') > dockSrc.indexOf('key: "skiWay"')],
-    ["catTrackSkiWay", "setCatTrackSkiWay", false, true, true, true, true, true]);
+  // T32 (r247, contract 107) the cat track tool folded into the trail tool: Cat track is a Mode chip (setDrawRun("catTrack")), the Ski way a
+  // check of that mode (setDrawRun("skiWay")), both read from drawRun; the old Delete mode, its value and both triggers are gone (the Runs
+  // row's trash still deletes a cat track).
+  eq("T32.1 no cat track tool values or triggers left; drawRun carries catTrack and skiWay (off)",
+    [BIND.BINDING.catTrackDeleteMode, BIND.TRIGGER.setCatTrackDeleteMode, BIND.BINDING.catTrackSkiWay, BIND.TRIGGER.setCatTrackSkiWay,
+      BIND.FALLBACK.drawRun.catTrack, BIND.FALLBACK.drawRun.skiWay, BIND.TRIGGER.deleteCatTrack, BIND.HUB_CONTRACT >= 107],
+    [undefined, undefined, undefined, undefined, false, false, "deleteCatTrack", true]);
+  eq("T32.2 the Mode row holds Trail | Cat track | Bowl | Park; Cat track sends setDrawRun(\"catTrack\", 1), Trail leaves it with (\"catTrack\", 0)",
+    [dockSrc.includes('onSelect: () => hubTriggers.setDrawRun("catTrack", 1)'), dockSrc.includes('draw.catTrack ? hubTriggers.setDrawRun("catTrack", 0)'),
+      dockSrc.indexOf('key: "catTrack"') > dockSrc.indexOf('key: "trail"') && dockSrc.indexOf('key: "bowl"') > dockSrc.indexOf('key: "catTrack"'),
+      dockSrc.includes("focusKey={FOCUS_DISABLED}")], [true, true, true, true]);
+  eq("T32.3 OkFooter reads no cat track tool value (the mode comes with drawRun; ok panel only: the mismatch footer has no dock)",
+    [stripSrc.includes("catTrackDeleteMode$"), stripSrc.includes("catTrackSkiWay$"),
+      /dock/.test(stripSrc.slice(stripSrc.indexOf("export const MISMATCH_FOOTER"), stripSrc.indexOf("export const MISMATCH_FOOTER") + 120))], [false, false, false]);
+  eq("T32.4 Ski way: a check of Cat track mode that sends setDrawRun(\"skiWay\", on); pending pieces show Create and Cancel in the Mode row's place",
+    [dockSrc.includes('hubTriggers.setDrawRun("skiWay", on ? 1 : 0)'), /function catTrackCells\(draw: DrawRun[^]*?draw\.pending \? pendingCells/.test(dockSrc)], [true, true]);
   // T34 hub text states what a player cannot find by trying: no how-to for a road snap, a tool's stop or a plain click (PIPELINE).
   const obvious = /\bsnap\b|like a path|point at a (bar|tile)|click (here |again )?to (stop|close|turn|fly|open|show|list|pick)|^pick (the|a) /i;
   const hubTuples = read(path.join("hub", "hubText.ts")).split("\n")
@@ -2290,12 +2284,12 @@ function run(srcDir) {
     eq("T246.3 a click on the open family closes it and cancels", R.familyClick("trails", true, "trails"), { open: false, family: "trails", cancel: true });
     eq("T246.4 open state: engaged or stored keeps it open; the mismatch footer is always open",
       [R.footerOpen(false, false, true), R.footerOpen(true, false, true), R.footerOpen(false, true, true), R.footerOpen(false, false, false)], [false, true, true, true]);
-    const none = { activeId: null, tree: false, quickRuns: false, liftTool: false, catDelete: false };
+    const none = { activeId: null, tree: false, quickRuns: false, liftTool: false };
     eq("T262.2 nothing engaged: nothing to cancel", R.closeCancel(none), []);
-    eq("T262.3 a lit tile: its launch (the lift tool and the cat track tool light theirs)", R.closeCancel({ ...none, activeId: "run0" }), ["launch"]);
+    eq("T262.3 a lit tile: its launch (the lift tool lights its own)", R.closeCancel({ ...none, activeId: "run0" }), ["launch"]);
     eq("T262.4 a lit tile and the lift tool flag: launch only (a lift toggle would open it again)", R.closeCancel({ ...none, activeId: "liftChair", liftTool: true }), ["launch"]);
-    eq("T262.5 tree / quick runs / lift tool / cat delete without a tile", [R.closeCancel({ ...none, tree: true }), R.closeCancel({ ...none, quickRuns: true }), R.closeCancel({ ...none, liftTool: true }), R.closeCancel({ ...none, catDelete: true })],
-      [["tree"], ["quickRuns"], ["liftTool"], ["catDelete"]]);
+    eq("T262.5 tree / quick runs / lift tool without a tile", [R.closeCancel({ ...none, tree: true }), R.closeCancel({ ...none, quickRuns: true }), R.closeCancel({ ...none, liftTool: true })],
+      [["tree"], ["quickRuns"], ["liftTool"]]);
     eq("T262.7 a lit tile beside the tree tool: both end", R.closeCancel({ ...none, activeId: "run0", tree: true }), ["launch", "tree"]);
     eq("T262.6 r28: the merge overlay is a tool (the Merge tile): a close disarms it, beside any other tool", [R.closeCancel({ ...none, tree: true, merge: true }),
       R.closeCancel({ ...none, merge: true }), R.closeCancel({ ...none, activeId: "runGroomed", merge: true })], [["tree", "merge"], ["merge"], ["launch", "merge"]]);
@@ -2306,16 +2300,16 @@ function run(srcDir) {
     }
     eq("T246.6 strip slots: the most tiles, at least 6", [R.stripSlots([3, 3, 6, 4]), R.stripSlots([3, 9, 2]), R.stripSlots([]), R.STRIP_MIN_SLOTS], [6, 9, 6, 6]);
     // dockTool: the engaged tool, in activeToolKey's order
-    const di = (o) => Object.assign({ activeId: null, activeKind: "", trail: { active: false, bowl: false, park: false }, catDelete: false, tree: false, quickRuns: false, liftTool: false }, o);
-    const tr = (bowl, park) => ({ active: true, bowl, park });
+    const di = (o) => Object.assign({ activeId: null, activeKind: "", trail: { active: false, bowl: false, park: false, catTrack: false }, tree: false, quickRuns: false, liftTool: false }, o);
+    const tr = (bowl, park, catTrack) => ({ active: true, bowl, park, catTrack: !!catTrack });
     eq("T246.8b dockTool (r28): the merge overlay is a tool, after every other one", [R.dockTool(di({ merge: true })), R.dockTool(di({ merge: true, activeId: "lodgeMid", activeKind: "lodge" })),
       R.dockTool(di({ merge: true, tree: true }))], ["merge", "vanilla", "trees"]);
-    eq("T246.8 dockTool: planner > trees > lift > trail (mode) > cat track > any tile > none",
+    eq("T246.8 dockTool: planner > trees > lift > trail (mode: trail, bowl, park, cat track) > any tile > none; the retired Cat track tile is no tool",
       [R.dockTool(di({ quickRuns: true, tree: true })), R.dockTool(di({ tree: true, activeId: "runGroomed", trail: tr(false, false) })), R.dockTool(di({ liftTool: true })),
         R.dockTool(di({ activeId: "liftGondola", activeKind: "line" })), R.dockTool(di({ activeId: "runGroomed", trail: tr(false, false) })),
         R.dockTool(di({ activeId: "runGroomed", trail: tr(true, false) })), R.dockTool(di({ activeId: "runGroomed", trail: tr(false, true) })),
-        R.dockTool(di({ catDelete: true })), R.dockTool(di({ activeId: "runCatTrack" })), R.dockTool(di({ activeId: "lodgeMid", activeKind: "lodge" })), R.dockTool(di({}))],
-      ["planner", "trees", "liftLine", "liftLine", "trail", "bowl", "park", "catTrack", "catTrack", "vanilla", null]);
+        R.dockTool(di({ activeId: "runGroomed", trail: tr(false, false, true) })), R.dockTool(di({ activeId: "runCatTrack", activeKind: "run" })), R.dockTool(di({ activeId: "lodgeMid", activeKind: "lodge" })), R.dockTool(di({}))],
+      ["planner", "trees", "liftLine", "liftLine", "trail", "bowl", "park", "catTrack", "vanilla", "vanilla", null]);
     const META = ITEMS.BUILD_ITEMS, HAS = new Set(["lifts", "trails", "lodges"]);
     eq("T246.9 dockFamily: our trail tools -> Trails, a tile -> its family, the lift tool (with or without a tile) -> Lifts, merge -> Lodges, the sign -> none",
       [R.dockFamily("park", "runGroomed", META, HAS), R.dockFamily("planner", null, META, HAS), R.dockFamily("vanilla", "school", META, HAS),
@@ -2327,13 +2321,13 @@ function run(srcDir) {
     // after our own tools (they replace the object tool anyway), before any lit tile and the merge overlay; a close sends placeSign("").
     eq("T114.1 dockTool: the object tool on a sign is \"signs\"; the planner, trees, lift, trail and cat track tools win; it beats a lit tile and the merge overlay",
       [R.dockTool(di({ sign: true })), R.dockTool(di({ sign: true, tree: true })), R.dockTool(di({ sign: true, liftTool: true })),
-        R.dockTool(di({ sign: true, activeId: "runGroomed", trail: tr(false, false) })), R.dockTool(di({ sign: true, catDelete: true })),
+        R.dockTool(di({ sign: true, activeId: "runGroomed", trail: tr(false, false) })), R.dockTool(di({ sign: true, activeId: "runGroomed", trail: tr(false, false, true) })),
         R.dockTool(di({ sign: true, activeId: "lodgeMid", activeKind: "lodge" })), R.dockTool(di({ sign: true, merge: true })), R.dockTool(di({ sign: false }))],
       ["signs", "trees", "liftLine", "trail", "catTrack", "signs", "signs", null]);
     eq("T114.2 dockFamily: the signs are Safety's", R.dockFamily("signs", null, ITEMS.BUILD_ITEMS, new Set(["safety"])), "safety");
     eq("T114.3 closeCancel: a close stops the sign tool, beside any other engaged tool",
-      [R.closeCancel({ activeId: null, tree: false, quickRuns: false, liftTool: false, catDelete: false, sign: true }),
-        R.closeCancel({ activeId: null, tree: true, quickRuns: false, liftTool: false, catDelete: false, sign: true, merge: true })],
+      [R.closeCancel({ activeId: null, tree: false, quickRuns: false, liftTool: false, sign: true }),
+        R.closeCancel({ activeId: null, tree: true, quickRuns: false, liftTool: false, sign: true, merge: true })],
       [["sign"], ["tree", "merge", "sign"]]);
     {
       const stripSrc = fs.readFileSync(path.join(srcDir, "hub", "BuildStrip.tsx"), "utf8");
@@ -2380,24 +2374,24 @@ function run(srcDir) {
     eq("T246.15 dock: no cells -> no rows, no fold; junk spans read 1", [R.dockLayout([], false), R.dockLayout([0, NaN, 5], false)],
       [{ rows: [], fold: false, hidden: 0, dropped: 0 }, { rows: [[0, 1], [2]], fold: false, hidden: 0, dropped: 0 }]);
     // toolKeyHints: the player's own chords; an unbound one is left out, never a default
-    const K = { build: "Enter", catDelete: "Ctrl+Shift+D", skiWay: "Ctrl+Shift+J", gladeDensity: "Ctrl+Shift+N", gladeTarget: "Ctrl+Shift+M" };
+    const K = { build: "Enter", gladeDensity: "Ctrl+Shift+N", gladeTarget: "Ctrl+Shift+M" };
     const words = (hs) => hs.map((h) => (h.cap ? h.cap + " " : "") + (h.mouse ? h.mouse + " " : "") + h.word);
     eq("T246.16 key hints: trail, bowl, park (picking / placing), at most 4",
       [words(R.toolKeyHints("trail", K)), words(R.toolKeyHints("bowl", K)), words(R.toolKeyHints("park", K, { parkPicking: true })), words(R.toolKeyHints("park", K))],
       [["LMB draw", "Ctrl wheel width", "RMB delete", "Ctrl+Z undo"], ["LMB paint", "Shift LMB cut", "Ctrl wheel size", "Ctrl+Z undo"], ["LMB trail"],
         ["1-8 feature", "LMB place", "RMB remove", "Ctrl+Z undo"]]);
-    eq("T246.17 key hints: cat track (draw / delete), trees, planner, lift (stations / towers), vanilla and none",
-      [words(R.toolKeyHints("catTrack", K)), words(R.toolKeyHints("catTrack", K, { catDelete: true })), words(R.toolKeyHints("trees", K)), words(R.toolKeyHints("planner", K)),
+    eq("T246.17 key hints: cat track (the trail tool's), trees, planner, lift (stations / towers), vanilla and none",
+      [words(R.toolKeyHints("catTrack", K)), words(R.toolKeyHints("trees", K)), words(R.toolKeyHints("planner", K)),
         words(R.toolKeyHints("liftLine", K, { liftStep: "PickTop" })), words(R.toolKeyHints("liftLine", K, { liftStep: "Edit" })), R.toolKeyHints("vanilla", K), R.toolKeyHints(null, K)],
-      [["LMB point", "RMB back", "Enter grade", "Ctrl+Shift+J skiWay"], ["LMB delete", "RMB back"], ["LMB apply", "Ctrl+Shift+N density", "Ctrl+Shift+M target"],
+      [["LMB draw", "Ctrl wheel width", "RMB delete", "Ctrl+Z undo"], ["LMB apply", "Ctrl+Shift+N density", "Ctrl+Shift+M target"],
         ["LMB corner", "Enter scan", "RMB back"], ["LMB station", "Esc back"], ["LMB tower", "RMB towerOff", "Enter build", "Esc back"], [], []]);
     eq("T246.17b key hints: signs place / rotate / back", words(R.toolKeyHints("signs", K)), ["LMB place", "RMB rotate", "Esc back"]);
-    const UNBOUND = { build: "", catDelete: "", skiWay: "", gladeDensity: "", gladeTarget: "" };
-    eq("T246.18 key hints: an unbound action has no hint (never a default)", [words(R.toolKeyHints("trees", UNBOUND)), words(R.toolKeyHints("catTrack", UNBOUND)),
-      R.KEY_HINTS_MAX], [["LMB apply"], ["LMB point", "RMB back"], 4]);
+    const UNBOUND = { build: "", gladeDensity: "", gladeTarget: "" };
+    eq("T246.18 key hints: an unbound action has no hint (never a default)", [words(R.toolKeyHints("trees", UNBOUND)), words(R.toolKeyHints("planner", UNBOUND)),
+      R.KEY_HINTS_MAX], [["LMB apply"], ["LMB corner", "RMB back"], 4]);
     // every hint word has its hubText entry (one word after its key cap)
     const allWords = new Set();
-    for (const tool of ["trail", "bowl", "park", "catTrack", "trees", "planner", "liftLine", "signs"]) for (const o of [{}, { parkPicking: true }, { catDelete: true }, { liftStep: "Edit" }])
+    for (const tool of ["trail", "bowl", "park", "catTrack", "trees", "planner", "liftLine", "signs"]) for (const o of [{}, { parkPicking: true }, { liftStep: "Edit" }])
       for (const h of R.toolKeyHints(tool, K, o)) allWords.add(h.word);
     const kwSrc = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
     eq("T246.19 every key hint word is a KEY_WORD entry", [...allWords].filter((w) => !kwSrc.includes(`  ${w}: ["SkiResort.Hub.KEY_WORD[`)), []);
@@ -3709,9 +3703,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 106, true]);
+      [true, 107, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

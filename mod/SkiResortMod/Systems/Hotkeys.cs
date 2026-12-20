@@ -1,5 +1,5 @@
-// Hotkeys: what the hotkey systems share (LiftLineHotkeySystem, QuickRunsHotkeySystem, CatTrackGradeHotkeySystem, TrailHotkeySystem,
-// SkiGladeHotkeySystem, and the slope overlay's key in SkiSlopeOverlaySystem).
+// Hotkeys: what the hotkey systems share (LiftLineHotkeySystem, QuickRunsHotkeySystem, TrailHotkeySystem, SkiGladeHotkeySystem,
+// and the slope overlay's key in SkiSlopeOverlaySystem).
 // A mod action is null before RegisterKeyBindings (ModSetting.cs:289-292) and starts disabled (ProxyAction.cs:322-349). A toggle key that
 // is still not live ProbeDelayFrames after the load lost a key conflict with a vanilla action (InputConflictResolution.cs:138-198).
 

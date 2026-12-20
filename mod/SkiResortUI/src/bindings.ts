@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 106;
+export const HUB_CONTRACT = 107;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -420,6 +420,10 @@ export interface DrawRun {
   pending: boolean;
   /** Why Create is off, a C# TrailRules refusal key ("REFUSE_SHORT", "REFUSE_LONG", "REFUSE_SHAPE", "REFUSE_MONEY", "REFUSE_HIGHWAY"); "" = it may go. */
   pendingBlock: string;
+  /** The tool is in Cat track mode (graded tracks, one width, several pieces graded on Create). */
+  catTrack: boolean;
+  /** Cat track mode's Ski way profile (narrow, cut only; off at each load). */
+  skiWay: boolean;
 }
 
 /** The player's current key for each of our actions ("Ctrl+Shift+T"; "" = unbound). Keys can be rebound, so the
@@ -428,9 +432,6 @@ export interface KeyHints {
   trail: string;
   liftLine: string;
   build: string;
-  catTrack: string;
-  catDelete: string;
-  skiWay: string;
   glade: string;
   gladeDensity: string;
   gladeTarget: string;
@@ -2007,8 +2008,6 @@ export const BINDING = {
   history: "history",
   liftLine: "liftLine",  // the lift-line generator
   quickRuns: "quickRuns",  // the Quick runs tool (experimental)
-  catTrackDeleteMode: "catTrackDeleteMode",  // the cat track tool is open and in Delete mode
-  catTrackSkiWay: "catTrackSkiWay",  // the cat track tool's Ski way profile is on
   slopeOverlay: "slopeOverlay",  // the slope overlay option is on
   busCard: "busCard",  // the Ski Bus card
   lodgeParking: "lodgeParking",  // car spaces per road lodge
@@ -2057,8 +2056,6 @@ export const TRIGGER = {
   quickRunsToggle: "quickRunsToggle",  // the Quick runs tool
   quickRunsSet: "quickRunsSet",
   quickLiftsAct: "quickLiftsAct",  // the plan sheet's buttons (action, key)
-  setCatTrackDeleteMode: "setCatTrackDeleteMode",  // the Runs tab's Delete cat tracks chip
-  setCatTrackSkiWay: "setCatTrackSkiWay",  // the Runs tab's Ski way chip
   setRunGunSpacing: "setRunGunSpacing",  // the Runs view's prop rows
   setRunLightSpacing: "setRunLightSpacing",
   setRunGroomed: "setRunGroomed",  // the Groomed feature (a re-emit)
@@ -2174,8 +2171,6 @@ export const FALLBACK = {
   history: EMPTY_HISTORY,
   liftLine: { available: false, active: false, state: "", type: "" } as LiftLineState,
   quickRuns: EMPTY_QUICK_RUNS,
-  catTrackDeleteMode: false,
-  catTrackSkiWay: false,
   /** Off until C# says otherwise (the option's default). */
   slopeOverlay: false,
   busCard: { shown: false, area: "", guestsMonth: -1, billMonth: 0, distanceM: 0, state: "off" } as BusCardState,
@@ -2184,8 +2179,8 @@ export const FALLBACK = {
   runReplaced: { seq: 0, from: NULL_ENTITY, to: NULL_ENTITY } as RunReplaced,
   worldPick: { seq: 0, kind: 0, entity: NULL_ENTITY } as WorldPick,
   signTool: { active: "", kinds: [], costs: [] } as SignToolState,
-  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "" } as DrawRun,
-  keyHints: { trail: "", liftLine: "", build: "", catTrack: "", catDelete: "", skiWay: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "" } as KeyHints,
+  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false } as DrawRun,
+  keyHints: { trail: "", liftLine: "", build: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "" } as KeyHints,
   mergeCard: { shown: false, building: { index: 0, version: 0 }, name: "", area: "", tier: -1, allowedMask: 0, refusal: 0, state: 6, outcome: 0, charge: [], monthly: [], near: false, geometry: true, reachM: 0, affordMask: 0 } as MergeCardState,
   mergedLodges: EMPTY_MERGED,
   buildings: EMPTY_BUILDINGS,
@@ -2218,12 +2213,6 @@ export const glade$: ValueBinding<GladeState> = bindValue<GladeState>(GROUP, BIN
 export const liftLine$: ValueBinding<LiftLineState> = bindValue<LiftLineState>(GROUP, BINDING.liftLine, FALLBACK.liftLine);
 /** The Quick runs tool. Panel only, the Build strip's Runs tab and RunsView (never on a mismatch). */
 export const quickRuns$: ValueBinding<QuickRunsState> = bindValue<QuickRunsState>(GROUP, BINDING.quickRuns, FALLBACK.quickRuns);
-/** The cat track tool is open AND in Delete mode (C# owns it: closing the tool or picking another shows false). Panel only, the
- *  Build strip's Runs tab (never on a mismatch). */
-export const catTrackDeleteMode$: ValueBinding<boolean> = bindValue<boolean>(GROUP, BINDING.catTrackDeleteMode, FALLBACK.catTrackDeleteMode);
-/** The cat track tool's Ski way profile is on (C# owns it: it stays on across closing the tool until switched off or the
- *  next load). Panel only, the Build strip's Runs tab (never on a mismatch). */
-export const catTrackSkiWay$: ValueBinding<boolean> = bindValue<boolean>(GROUP, BINDING.catTrackSkiWay, FALLBACK.catTrackSkiWay);
 /** The ShowSlopeOverlay option as C# holds it (the chip, the key and the Options page all change it). */
 export const slopeOverlay$: ValueBinding<boolean> = bindValue<boolean>(GROUP, BINDING.slopeOverlay, FALLBACK.slopeOverlay);
 /** The Ski Bus card. Always mounted: C# sends it only while a coach or a depot is selected. */
@@ -2319,8 +2308,8 @@ export const hubTriggers = {
   launch: (id: BuildItemId): void => fire(TRIGGER.launch, id),
   /** Fly the camera to a run (zoom to fit). */
   focusRun: (run: Entity): void => fire(TRIGGER.focusRun, wire(run)),
-  /** Delete a cat track (its Runs row's trash button, after the second click). C# queues it. CatTrackGradeToolSystem.DeleteTrack
-   *  runs in the hub's update (never in the callback). The ground stays graded, no refund. */
+  /** Delete a cat track (its Runs row's trash button, after the second click). C# queues it. SkiCatTrackDeleteSystem deletes
+   *  it in PostTool (never in the callback). The ground stays graded, no refund. */
   deleteCatTrack: (run: Entity): void => fire(TRIGGER.deleteCatTrack, wire(run)),
   /** Tree tool on/off. */
   gladeToggle: (): void => fire(TRIGGER.gladeToggle),
@@ -2332,11 +2321,6 @@ export const hubTriggers = {
   quickRunsSet: (key: QuickRunsKey, value: number): void => fire(TRIGGER.quickRunsSet, key, Math.round(value)),
   /** A plan sheet button: buildAll, build (key = QuickRunsSheetRow.key), stop, clear. C# refuses a call it cannot take with a notice. */
   quickLiftsAct: (action: QuickLiftsAction, key: number): void => fire(TRIGGER.quickLiftsAct, action, Math.round(key)),
-  /** The cat track tool's Delete mode. On: opens the tool if needed (C# TryActivate, then SetDeleteMode). Off: leaves the tool open. */
-  setCatTrackDeleteMode: (on: boolean): void => fire(TRIGGER.setCatTrackDeleteMode, on),
-  /** The cat track tool's Ski way profile. On: C# SetSkiWay(true), then opens the tool out of Delete mode. Off: the
-   *  standard track again, the tool stays as it is. */
-  setCatTrackSkiWay: (on: boolean): void => fire(TRIGGER.setCatTrackSkiWay, on),
   /** The slope overlay on / off. C# SkiSlopeOverlaySystem.RequestSet saves the options file and logs `SlopeOverlay: ON|off (hub)`. */
   setSlopeOverlay: (on: boolean): void => fire(TRIGGER.setSlopeOverlay, on),
   /** A run's prop spacing in meters. C# clamps to Off or 20..200 and re-places after its settle. Look only. */
@@ -2345,7 +2329,7 @@ export const hubTriggers = {
   /** Groomed on or off. C# re-emits the run under a new entity (runReplaced). */
   setRunGroomed: (run: Entity, groomed: boolean): void => fire(TRIGGER.setRunGroomed, wire(run), groomed),
   /** The Trail tile's option row, each 0 / 1: "bowl" (the tool's mode), "groomed", "guns", "lights". */
-  setDrawRun: (key: "bowl" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "create" | "cancel", value: number): void => fire(TRIGGER.setDrawRun, key, value),
+  setDrawRun: (key: "bowl" | "catTrack" | "skiWay" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "create" | "cancel", value: number): void => fire(TRIGGER.setDrawRun, key, value),
   /** Tree density level, clamped 1..8 here and again in C#. */
   gladeSetLevel: (level: number): void => fire(TRIGGER.gladeSetLevel, clampGladeLevel(level)),
   /** false = run interior, true = tree line. */

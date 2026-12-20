@@ -1,7 +1,8 @@
-// Pure half of the Cat Track Grading tool: Unity.Mathematics only, so tests/GradeBatch links this file and proves every rule headless.
-// The engine half is CatTrackGradeToolSystem (input, overlay, guards' data, apply) and HeightmapWriter (the base heightmap read / write).
+// Pure half of the cat track grade: Unity.Mathematics only, so tests/GradeBatch links this file and proves every rule headless.
+// The engine half is TrackBed (obstacles, guards' data, write) through TrailSystem.TrackEarth.cs, and the trail tool's Cat track mode
+// (TrailStrokeToolSystem.Grade.cs: the preview solve and overlay). HeightmapWriter reads and writes the base heightmap.
 // One solve per change, never per frame. The order is: GradePath.Build, then GradeProfile.Solve, then GradeRaster.Build, then
-// GradeGuards.Check. GradeRibbon.Build adds the flat top's outline (= the cat-track run the same action creates).
+// GradeGuards.Check. GradeRibbon.Build adds the flat top's outline (the guard of a track whose edges touch).
 // Two profiles: the standard track (cut and fill, the player's width) and the Ski way (GradeParams.SkiWay: narrow, cut only, solved
 // against GradeProfile.LowEdgeGround).
 // Every profile step stays G-limited (|dy/ds| <= G).
@@ -1133,8 +1134,7 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>The tool's step (CatTrackGradeToolSystem).</summary>
-    /// <summary>A player text of the cat track tool: a LocaleEN key SkiResort.CatTrack.<c>Key</c> with its whole-number {ARG} values
+    /// <summary>A player text of the cat track grade: a LocaleEN key SkiResort.CatTrack.<c>Key</c> with its whole-number {ARG} values
     /// (meters, percents, cubic meters). It is pure so GradeBatch can see which keys the tool can show. The tooltip turns it into a
     /// LocalizedString. The log keeps the detail. A message never carries ids or log syntax.</summary>
     public readonly struct GradeMsg
@@ -1197,24 +1197,6 @@ namespace SkiResortMod.Systems
         Length,
         Degrees,
         Volume,
-    }
-
-    public enum GradeStep : byte
-    {
-        Empty,
-        OnePoint,
-        Path, // two or more points: the corridor is solved and previewed
-        Applying,
-    }
-
-    /// <summary>What one right click does (GradeInput.RightClick).</summary>
-    public enum GradeBack : byte
-    {
-        None,
-        CancelDrag, // a point is being dragged: it goes back where it was
-        UndoEdit, // the last add / insert / move is undone (removing the last point included)
-        CloseTool, // nothing left: back to the default tool
-        LeaveDeleteMode, // in Delete mode: the mode goes off (nothing is deleted, the points stay)
     }
 
     /// <summary>The edit model: the clicked points and an undo stack of point snapshots (pure, the LiftLineEdit pattern).</summary>
@@ -1312,46 +1294,9 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>The input rules (pure, LiftBatch's LiftLineInput pattern). A left click adds a point (on the path, it inserts the point). A
-    /// press-drag moves one. A right click steps back one action and closes the tool only when nothing is left. The Build key (Enter)
-    /// applies. Esc closes.</summary>
+    /// <summary>The plan's words and ground (pure): the plan line, the Ski way line, the ground a profile is solved against.</summary>
     public static class GradeInput
     {
-        public static GradeStep StepOf(int points, bool applying) =>
-            applying ? GradeStep.Applying : points == 0 ? GradeStep.Empty : points == 1 ? GradeStep.OnePoint : GradeStep.Path;
-
-        /// <summary>Right click or Esc (both reach the tool's Cancel action while it is live; Esc presses are logged as right clicks). It does the first of
-        /// these that applies: leave Delete mode, cancel a drag, undo the last point edit, or close. It never touches a built cat track (the Quick runs
-        /// rule).</summary>
-        public static GradeBack RightClick(GradeStep step, bool dragging, int undoDepth, bool deleteMode = false)
-        {
-            if (step == GradeStep.Applying)
-                return GradeBack.None;
-            if (deleteMode)
-                return GradeBack.LeaveDeleteMode;
-            if (dragging)
-                return GradeBack.CancelDrag;
-            return undoDepth > 0 ? GradeBack.UndoEdit : GradeBack.CloseTool;
-        }
-
-        /// <summary>The step hint: a line naming what the next click does in this step. Null while a point is dragged (releasing a drag is standard).</summary>
-        public static string PromptKey(GradeStep step, bool dragging)
-        {
-            if (dragging)
-                return null;
-            switch (step)
-            {
-                case GradeStep.Empty:
-                    return "PROMPT_EMPTY";
-                case GradeStep.OnePoint:
-                    return "PROMPT_ONE";
-                case GradeStep.Path:
-                    return "PROMPT_PATH";
-                default:
-                    return "PROMPT_BUILDING";
-            }
-        }
-
         /// <summary>The plan line: length, steepest part against the limit, earthwork, or what is wrong in words. Whole numbers only.</summary>
         public static GradeMsg PlanMsg(GradePath path, GradeProfile prof, GradeRaster raster, GradeParams p)
         {
@@ -1395,49 +1340,6 @@ namespace SkiResortMod.Systems
             if (prof.ShortfallM > 0f)
                 s += string.Format(CultureInfo.InvariantCulture, " · too steep: needs {0:F0} m more track (a switchback)", math.ceil(prof.ShortfallM));
             return s;
-        }
-    }
-
-    /// <summary>What one left click does in the tool's Delete mode (GradeDeleteInput.Click).</summary>
-    public enum GradeDeleteClick : byte
-    {
-        None, // off every cat track, nothing armed
-        Arm, // on a cat track that is not armed: it turns red and waits for the confirming click
-        Delete, // on the armed cat track: the confirm, the track is deleted (the hub row trash's path)
-        Disarm, // off every cat track while one is armed
-    }
-
-    /// <summary>The Delete mode rules: a two-click confirm on the hovered cat track. Right click / Esc only
-    /// leave the mode (GradeBack.LeaveDeleteMode via RightClick) and never delete. Tracks are indexes into the picked ring list.</summary>
-    public static class GradeDeleteInput
-    {
-        public static GradeDeleteClick Click(int hovered, int armed)
-        {
-            if (hovered < 0)
-                return armed >= 0 ? GradeDeleteClick.Disarm : GradeDeleteClick.None;
-            return hovered == armed ? GradeDeleteClick.Delete : GradeDeleteClick.Arm;
-        }
-
-        /// <summary>The cat track under <paramref name="p"/>: the first ring that contains it (cat tracks cannot overlap, the game's
-        /// OverlapExisting), else -1. The tool feeds it its terrain hit: no area raycast.</summary>
-        public static int Pick(IList<float2[]> rings, float2 p)
-        {
-            for (int k = 0; rings != null && k < rings.Count; k++)
-            {
-                float2[] ring = rings[k];
-                if (ring != null && ring.Length >= 3 && GradeRaster.Inside(ring, p))
-                    return k;
-            }
-            return -1;
-        }
-
-        public static string PromptKey(int hovered, int armed)
-        {
-            if (armed >= 0 && hovered == armed)
-                return "PROMPT_DEL_ARMED";
-            if (hovered >= 0)
-                return "PROMPT_DEL_HOVER";
-            return "PROMPT_DEL_NONE";
         }
     }
 }

@@ -1,6 +1,6 @@
 // The overlay of the joins a build will make (TrailSystem.JoinsOnto): each joined trail's bent stretch in the build preview's tint, as
-// the trail tool's pending pieces draw, and a ring where the end lands. The trail tool and the cat track tool draw it before Enter: the trail
-// tool queues it for its draw job (TrailOverlayQueue), the cat track tool writes the buffer (OverlayBufferDraw).
+// the trail tool's pending pieces draw, and a ring where the end lands. The trail tool draws it before Create: it queues it for its draw job
+// (TrailOverlayQueue).
 
 using System.Collections.Generic;
 using Colossal.Mathematics;

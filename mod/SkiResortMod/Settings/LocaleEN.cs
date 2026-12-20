@@ -514,7 +514,7 @@ namespace SkiResortMod.Settings
                     "How many snow guns and light masts stand along the edges of trails with snowmaking or lights. 200% stands " +
                     "twice as many, 25% a quarter. Look only: snowmaking, lights and upkeep stay the same. Default 100%."
                 },
-                // The cat track tool's knobs
+                // The cat track grade's knobs (the trail tool's Cat track mode)
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.CatTrackGradeMaxDeg)),
                     "Cat track: max slope"
@@ -530,7 +530,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.CatTrackWidthM)),
-                    "Width of the cat track: the flat top the tool cuts and fills, and the trail built on it. Default 20 m (66 ft)."
+                    "Start width of a new cat track: the flat top that is cut and filled, and the trail built on it. Default 20 m (66 ft)."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.CatTrackGradeCutRun)),
@@ -697,42 +697,10 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.BuildLiftLineBinding)),
                     "Builds the line the lift tool shows, with exactly the towers on screen. Only while the tool " +
-                    "is open. In the cat track tool it grades and builds the track shown. Default Enter."
+                    "is open. In the trail tool it creates the pending trail. Default Enter."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActBuildLiftLine), "Build lift line" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActBuildLiftLine), "Build line" },
-                // The cat track tool
-                {
-                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ToggleCatTrackGradeToolBinding)),
-                    "Cat track tool: toggle"
-                },
-                {
-                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ToggleCatTrackGradeToolBinding)),
-                    "Opens or closes the cat track tool. Default Ctrl+Shift+K."
-                },
-                { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleCatTrackGrade), "Toggle cat track tool" },
-                { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleCatTrackGrade), "Cat track tool" },
-                {
-                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.CatTrackDeleteModeBinding)),
-                    "Cat track tool: delete mode"
-                },
-                {
-                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.CatTrackDeleteModeBinding)),
-                    "Turns the cat track tool's delete mode on or off. The hub's Cat track options do the same. Default Ctrl+Shift+D."
-                },
-                { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActCatTrackDeleteMode), "Cat track delete mode" },
-                { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActCatTrackDeleteMode), "Delete mode" },
-                {
-                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.CatTrackSkiWayBinding)),
-                    "Cat track tool: ski way"
-                },
-                {
-                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.CatTrackSkiWayBinding)),
-                    "Switches the cat track tool between a standard track and a ski way. The hub's Cat track options do the same. Default " +
-                    "Ctrl+Shift+J."
-                },
-                { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActCatTrackSkiWay), "Cat track ski way" },
-                { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActCatTrackSkiWay), "Ski way" },
                 // The Resort Planner tool (code name Quick runs)
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ToggleQuickRunsToolBinding)),

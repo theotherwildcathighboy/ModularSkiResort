@@ -157,8 +157,8 @@ namespace SkiResortMod.Systems
         // ------------------------------------------------------------------------------------------------------------ requests
 
         /// <summary>Queues a new trail with the joins its preview showed (applied on the create's undo step).</summary>
-        internal void RequestCreate(TrailShape shape, byte kind, int flags, string source, List<EndJoin> joins, bool fellTrees = true) =>
-            m_Requests.Add(new Request { Op = Op.Create, Shape = shape, Kind = kind, Flags = flags, Source = source, Fell = fellTrees, Joins = joins });
+        internal void RequestCreate(TrailShape shape, byte kind, int flags, string source, List<EndJoin> joins) =>
+            m_Requests.Add(new Request { Op = Op.Create, Shape = shape, Kind = kind, Flags = flags, Source = source, Joins = joins });
 
         /// <summary>Queues the hub's "Join loose end": every loose end of <paramref name="trail"/> that another trail can take, one undo step.</summary>
         internal void RequestJoinLooseEnds(Entity trail, string source) =>

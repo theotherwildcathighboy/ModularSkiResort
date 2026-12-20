@@ -32,6 +32,7 @@ namespace SkiResortMod.Systems
         internal string BeginParkPick(string source)
         {
             SetAreaMode(false, source);
+            SetCatTrackMode(false, source);
             string r = Activate(0f, source);
             if (!Active)
                 return r;

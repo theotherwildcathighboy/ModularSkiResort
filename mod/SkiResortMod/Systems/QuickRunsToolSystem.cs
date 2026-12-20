@@ -11,8 +11,7 @@
 // refused run dropped and the rest re-emitted once) stays behind the dev flag TrailOutput. The hub's Undo removes the batch with a
 // refund of exactly what the binds charged (never right click). The same tool fills the region with trees below a tree line (the glade compose path with a fill mask,
 // QuickRunsToolSystem.Trees.cs).
-// The skeleton is CatTrackGradeToolSystem's (a prefab-less ToolBaseSystem, point editing, emit then Temp then Apply, hotkey + tooltip
-// idioms).
+// The skeleton is a prefab-less ToolBaseSystem (point editing, emit then Temp then Apply, hotkey + tooltip idioms).
 // Files: this (lifecycle, input, knobs), .Scan.cs (snapshot, obstacles, planner launch, warnings), .Worker.cs (the scan job on a worker
 // thread, cancel, collect, the plan cache, existing lifts, access points, the dev scan and dump), .Plan.cs (pod / lift toggles, picks,
 // plan around a lift), .Build.cs (emit, validate, apply, undo, refund), .Trees.cs (tree filler), .Draw.cs (overlay).

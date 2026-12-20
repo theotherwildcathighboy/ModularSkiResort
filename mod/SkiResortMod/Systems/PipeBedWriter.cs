@@ -77,7 +77,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The building lots in <paramref name="area"/>, as the cat track tool collects them (CatTrackGradeToolSystem.CollectObstacles:
+        /// <summary>The building lots in <paramref name="area"/>, as the cat track grade collects them (TrackBed.Obstacles:
         /// the lot rectangle of 8 m cells and the terraform window GradeObstacles.LotWindow).</summary>
         public void CollectLots(Bounds2 area, List<GradeObstacles.Lot> into)
         {

@@ -82,6 +82,7 @@ namespace SkiResortMod.Systems
         internal string ActivateStroke(string source)
         {
             SetAreaMode(false, source);
+            SetCatTrackMode(false, source);
             ParkClosed();   // the trail mode leaves the park mode
             return Activate(0f, source);
         }
@@ -92,6 +93,8 @@ namespace SkiResortMod.Systems
                 return;
             Closed();
             AreaMode = on;
+            if (on)
+                CatTrackMode = false;
             Mod.Log.Info($"{Tag} [mode] {(on ? "bowl brush" : "trail")} ({source})");
         }
 

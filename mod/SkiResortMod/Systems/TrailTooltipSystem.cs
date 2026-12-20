@@ -1,6 +1,7 @@
-// The trail tool's mouse tooltip. The pattern is CatTrackGradeTooltipSystem's; in Mod.cs the system runs UpdateAfter
+// The trail tool's mouse tooltip. In Mod.cs the system runs UpdateAfter
 // TempCostTooltipSystem at UITooltip (load-bearing: TooltipUISystem clears the mouse group each frame, TooltipUISystem.cs:48-55).
-// Lines are LocaleEN keys SkiResort.Trail.* in display units (DisplayText); the bowl brush uses TrailTooltipSystem.Bowls.cs instead.
+// Lines are LocaleEN keys SkiResort.Trail.* in display units (DisplayText); the bowl brush uses TrailTooltipSystem.Bowls.cs instead, and
+// the Cat track mode adds its grade lines (TrailTooltipSystem.Grade.cs).
 // The readout is five lines at most, and a warning or refusal leads (TooltipFlipRules.WarningsFirst).
 // Near the screen's bottom the lines go to an own group that grows upward from above the cursor (TooltipFlipRules.Above).
 // A "!!!" ERROR disables the system until the next load.
@@ -215,6 +216,8 @@ namespace SkiResortMod.Systems
                 m_Rating.value = LocalizedString.Id(Prefix + (live.Estimate ? "RATING_ABOUT" : "RATING"),
                     ("BAND", Band(live.Band, live.Grade)), ("SD", DisplayText.Slope(live.Grade)), ("WIN", DisplayText.Length(math.min(TrailRules.GradeWindowM, p.LengthM))));
                 AddMouseTooltip(m_Rating);
+                if (drawing || dragging)
+                    RateOnReleaseLine(live);
                 // The drop skied (a stroke drawn uphill is skied downhill; it read "drop -232 m"), and the width
                 m_Size.value = LocalizedString.Id(Prefix + "SIZE_WIDTH",
                     ("L", DisplayText.Length(p.LengthM)), ("D", DisplayText.Height(p.SkiedDropM)), ("W", width));
@@ -286,6 +289,8 @@ namespace SkiResortMod.Systems
             {
                 HoverLines();
             }
+            if (readout || m_Tool.HasPending)
+                GradeLines(dragging);
             NoticeLine();
         }
 

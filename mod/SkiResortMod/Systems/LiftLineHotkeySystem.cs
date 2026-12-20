@@ -1,9 +1,9 @@
 // LiftLineHotkeySystem - the lift-line tool's two keys:
 //   ToggleLiftLineTool (default Ctrl+Shift+L) calls LiftLineToolSystem.TryActivate("hotkey") or Deactivate, in a loaded city.
 //   BuildLiftLine (default Enter) calls LiftLineToolSystem.RequestBuild(). It is live only while the tool is active.
-// This system is the one writer of shouldBeEnabled for the Build key. The key is live while the lift tool, the grading tool or the Quick
-// runs tool is open, or the trail tool holds a pending trail (TrailHotkeySystem reads the press and creates it). Two writers would fight every frame. CatTrackGradeHotkeySystem and QuickRunsHotkeySystem read the press for their own
-// tools.
+// This system is the one writer of shouldBeEnabled for the Build key. The key is live while the lift tool or the Quick runs tool is
+// open, or the trail tool holds a pending trail (TrailHotkeySystem reads the press and creates it). Two writers would fight every frame.
+// QuickRunsHotkeySystem reads the press for its own tool.
 // The hotkey opens the tool with no lift type. The first station or loose end sets the type. The hub's line tiles open the tool with their
 // type (SkiResortHubUISystem.ApplyLaunch). The system also tells the tool when a lift station is on the object tool, or when the vanilla
 // Rebuild of a destroyed building is on (the upgrade tool with no prefab). The tool never ticks then.
@@ -22,7 +22,6 @@ namespace SkiResortMod.Systems
     public sealed partial class LiftLineHotkeySystem : GameSystemBase
     {
         private LiftLineToolSystem m_Tool;
-        private CatTrackGradeToolSystem m_Grade;
         private QuickRunsToolSystem m_QuickRuns;
         private TrailStrokeToolSystem m_Trail;   // Enter creates its pending trail (TrailHotkeySystem reads the press)
         private ToolSystem m_ToolSystem;
@@ -35,7 +34,6 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();
             m_Tool = World.GetOrCreateSystemManaged<LiftLineToolSystem>();
-            m_Grade = World.GetOrCreateSystemManaged<CatTrackGradeToolSystem>();
             m_QuickRuns = World.GetOrCreateSystemManaged<QuickRunsToolSystem>();
             m_Trail = World.GetOrCreateSystemManaged<TrailStrokeToolSystem>();
             m_ToolSystem = World.GetOrCreateSystemManaged<ToolSystem>();
@@ -118,7 +116,7 @@ namespace SkiResortMod.Systems
                 bool stationPlacing = m_ToolSystem.activeTool == m_ObjectTool && IsStationPrefab(m_ObjectTool.prefab);
                 bool rebuilding = m_ToolSystem.activeTool == m_UpgradeTool && m_UpgradeTool.prefab == null;
                 m_Tool.SetStationPlacing(stationPlacing || rebuilding);
-                bool buildLive = active || m_Grade.IsActive || m_QuickRuns.IsActive || (m_Trail.Active && m_Trail.HasPending);
+                bool buildLive = active || m_QuickRuns.IsActive || (m_Trail.Active && m_Trail.HasPending);
                 if (m_Build.shouldBeEnabled != buildLive)
                     m_Build.shouldBeEnabled = buildLive;
                 m_State.Probe("LiftLine", m_Toggle, SkiResortSettings.ActToggleLiftLine);

@@ -98,7 +98,7 @@ namespace SkiResortMod.Systems
             public bool Joins;
         }
 
-        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask, Planned, Park, JoinEnds }
+        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask, Planned, Park, JoinEnds, CatTracks }
 
         private sealed class Request
         {
@@ -113,10 +113,10 @@ namespace SkiResortMod.Systems
             public string Source;
             public CoverageMask Coverage;   // Op.Bowl / Op.BowlMask (TrailSystem.Bowls.cs)
             public bool NoUndo;             // Op.Delete from the planner's batch Undo: no trail-tool undo step
-            public bool Fell;               // Op.Create: fell the trees inside the new trail (TrailSystem.Trees.cs)
             public ParkAction Park;         // Op.Park (TrailSystem.Park.cs): the action, At / Lateral the place (m)
             public float At, Lateral;
             public List<EndJoin> Joins;     // Op.Create: the loose ends its preview joined (TrailSystem.Joins.cs)
+            public List<TrackPiece> Tracks; // Op.CatTracks: the graded pieces in join order (TrailSystem.TrackEarth.cs)
         }
 
         private CitySystem m_City;
@@ -204,6 +204,7 @@ namespace SkiResortMod.Systems
             ForgetMajorRoads();      // The road cache is the city's (TrailSystem.Roads.cs)
             m_Undo.Clear();   // undo never crosses a load
             PipeEarthOnLoad();      // pending beds never cross a load; the heightmap gate logs again (TrailSystem.PipeEarth.cs)
+            TrackEarthOnLoad();     // the cat track grade gate logs again, no grade notice (TrailSystem.TrackEarth.cs)
             m_Cache.Clear();
             m_CacheVersion = -1;
             m_CensusDone = false;
@@ -216,12 +217,11 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------------------ requests
 
-        /// <summary>Queues a new trail (applied at the next PostTool). <paramref name="fellTrees"/>: the trees inside the new trail
-        /// fall as in the planner's build (TrailTreeRules, TrailSystem.Trees.cs); false only for the cat track tool, whose grade already
-        /// cleared its top.</summary>
-        public void RequestCreate(TrailShape shape, byte kind, int flags, string source, bool fellTrees = true)
+        /// <summary>Queues a new trail (applied at the next PostTool). The trees inside it fall as in the planner's build (TrailTreeRules,
+        /// TrailSystem.Trees.cs).</summary>
+        public void RequestCreate(TrailShape shape, byte kind, int flags, string source)
         {
-            m_Requests.Add(new Request { Op = Op.Create, Shape = shape, Kind = kind, Flags = flags, Source = source, Fell = fellTrees });
+            m_Requests.Add(new Request { Op = Op.Create, Shape = shape, Kind = kind, Flags = flags, Source = source });
         }
 
         /// <summary>Queues the delete of one trail (refund of m_Paid; undoable).</summary>
@@ -338,7 +338,7 @@ namespace SkiResortMod.Systems
                 case Op.Create:
                 {
                     Entity made = Create(r.Shape, r.Kind, r.Flags, r.Source, true);
-                    if (made != Entity.Null && r.Fell)
+                    if (made != Entity.Null)
                         FellTreesIn(made, r.Shape, null, "create " + r.Source);   // as the planner's build (TrailSystem.Trees.cs)
                     ApplyCreateJoins(made, r.Joins, r.Source);
                     break;
@@ -382,6 +382,9 @@ namespace SkiResortMod.Systems
                     break;
                 case Op.JoinEnds:
                     JoinLooseEnds(r.Target, r.Source);   // TrailSystem.Joins.cs
+                    break;
+                case Op.CatTracks:
+                    ApplyCatTracks(r.Tracks, r.Source);   // TrailSystem.TrackEarth.cs
                     break;
             }
         }
