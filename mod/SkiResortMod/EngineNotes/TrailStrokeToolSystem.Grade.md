@@ -19,6 +19,20 @@ r247 (DESIGN option A) folded the cat track tool into the trail tool. Cat track 
 - The build kind is `TrailCatTrack` with `FlagTwoWay` (`BuildKind`, `BuildFlags`). The dock's groomed, guns and lights do not apply.
 - The Ski way is a check of the mode (`setDrawRun("skiWay")`). It stays on until the next load.
 
+## Switch between Trail and Cat track
+
+The pending pieces and their undo steps survive the switch (`SetCatTrackMode`, `Closed(true)`, TrailBatch TB-CT13).
+
+- Trail -> Cat track: `TrailPending.Retype` runs `CatTrackModeRules.ToCatTrack` over every piece and every undo step. Each piece
+  takes the one width (`CatTrackWidthM`, read at the switch). The spine point nearest each hard corner becomes a control node with
+  `PointCorner`. No point moves. Then the pieces start their solves.
+- Cat track -> Trail: the solves are canceled (`GradeBookClear`). The pieces keep their shape, width and corner nodes, and become
+  ordinary trail pieces.
+- The undo steps stay valid. A step is an array of pieces, and the switch converts each one the same way. An undo after the switch
+  brings back a piece of the new mode.
+- A create in flight keeps its report. Its sent pieces are not converted before the report, because the report matches them by object.
+- Bowl and Park still drop the pending trail (`SetAreaMode`, `BeginParkPick` and `ActivatePark` run `Closed()`).
+
 ## Solve split: quick on every revision, full debounced on a worker
 
 `TrackSolveBook` keeps one entry per pending piece. An entry belongs to one piece object, one set of params and one world stamp
@@ -32,7 +46,8 @@ re-solves every piece (TB-CT10).
    `HeightSnapshot` of the rect and the wet layer (`TrackBed.TryInput`). One job runs at a time.
 4. `PollGrade` takes a finished job. A result for an entry that left the book is dropped (`Take`).
 
-A new revision, Cancel, Create, a close, a mode switch and a load all call `DropPending`. `DropPending` calls `GradeClosed`, and
+A new revision drops the entries of the changed pieces. Cancel, a close, Bowl, Park and a load call `DropPending`. A switch
+between Trail and Cat track calls `GradeBookClear`. `DropPending` calls `GradeClosed`, and
 `TrackSolveBook.Clear` cancels the job in flight (`GradeCancel`). A read outside the snapshot, or a rect over
 `TrackBed.MaxSnapshotTexels`, solves again inline on the engine sampler (log mode "engine").
 

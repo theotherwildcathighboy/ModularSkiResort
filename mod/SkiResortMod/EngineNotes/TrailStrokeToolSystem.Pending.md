@@ -53,8 +53,8 @@ undo step each. A refused (blocked) Create says why and keeps the pending trail.
 
 ## Close
 
-Any close runs `Closed()`: Esc (the frontend's Back), another tool, the hub tile, a mode change, or a load. The pending trail is dropped
-with one log line. It is never saved and leaves nothing behind, because the overlay is drawn per frame.
+Any close runs `Closed()`: Esc (the frontend's Back), another tool, the hub tile, Bowl or Park, or a load. The pending trail is dropped
+with one log line. The switch between Trail and Cat track keeps it, with its undo steps (EngineNotes/TrailStrokeToolSystem.Grade.md). It is never saved and leaves nothing behind, because the overlay is drawn per frame.
 
 ## Look
 
