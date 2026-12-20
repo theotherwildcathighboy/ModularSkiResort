@@ -63,6 +63,31 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        /// <summary>Every piece at <paramref name="widthM"/> (Cat track mode's one width). A piece at another width is replaced by a copy;
+        /// no history step (the width is the mode's, not an edit: an undo that brings an old width back is set again). True when one
+        /// changed (Revision bumped).</summary>
+        public bool OneWidth(float widthM)
+        {
+            bool changed = false;
+            for (int i = 0; i < m_Pieces.Count; i++)
+            {
+                TrailShape s = m_Pieces[i];
+                bool same = true;
+                for (int k = 0; k < s.Count && same; k++)
+                    same = s.Width[k] == widthM;
+                if (same)
+                    continue;
+                TrailShape r = TrailEditRules.Copy(s);
+                for (int k = 0; k < r.Count; k++)
+                    r.Width[k] = widthM;
+                m_Pieces[i] = r;
+                changed = true;
+            }
+            if (changed)
+                Revision++;
+            return changed;
+        }
+
         /// <summary>A stroke counts only when it made a shape: a click on the terrain never changes the work.</summary>
         public static bool Draws(TrailShape stroke) => stroke != null && stroke.Count >= 2;
 

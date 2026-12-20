@@ -88,8 +88,8 @@ namespace TrailBatch
         private static void RingCostTests()
         {
             // TB-R155e: the rule
-            Check(!TrailRules.RingDue(true, true, TrailRules.RingSettleFrames - 1) && TrailRules.RingDue(true, true, TrailRules.RingSettleFrames) &&
-                  !TrailRules.RingDue(true, false, 100) && !TrailRules.RingDue(false, true, 100), "TB-R155e",
+            Check(!TrailRules.RingDue(true, true, TrailRules.RingSettleFrames - 1, 500f) && TrailRules.RingDue(true, true, TrailRules.RingSettleFrames, 500f) &&
+                  !TrailRules.RingDue(true, false, 100, 500f) && !TrailRules.RingDue(false, true, 100, 500f), "TB-R155e",
                   "the ring rates only an estimate, on a stroke unchanged for RingSettleFrames");
             Check(TrailRules.RingSettleFrames >= 6 && TrailRules.RingSettleFrames <= 20, "TB-R155e", $"settle {TrailRules.RingSettleFrames} frames is about 0.1-0.3 s");
 
@@ -113,7 +113,7 @@ namespace TrailBatch
                     estimate = true;
                     have = true;
                 }
-                else if (have && TrailRules.RingDue(estimate, rawCount == rawAtLive, frame - liveFrame))
+                else if (have && TrailRules.RingDue(estimate, rawCount == rawAtLive, frame - liveFrame, 500f))
                 {
                     newRates++;
                     estimate = false;

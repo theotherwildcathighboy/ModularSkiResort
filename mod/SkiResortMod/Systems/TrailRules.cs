@@ -687,10 +687,18 @@ namespace SkiResortMod.Systems
         /// 50.9 fps against 64 without the tool (p99 44 ms).</summary>
         public const int RingSettleFrames = 12;
 
+        /// <summary>The longest held stroke (or dragged pending piece) the ring rater rates while the mouse is held (m). A longer one is rated
+        /// once on release: the hold-still rating cost 16-33 ms per update at 1.3-5.2 km (docs field 2026-12-19 trail-stroke-cost).</summary>
+        public const float RateLiveMaxM = 1000f;
+
+        /// <summary>A held stroke of <paramref name="lengthM"/> is rated live (else "Rated on release").</summary>
+        public static bool RatesLive(float lengthM) => !(lengthM > RateLiveMaxM);
+
         /// <summary>Whether the draw readout runs the ring rater now: its rating is the profile's estimate (shown as "about"), the stroke is
-        /// unchanged since that readout, and it has held RingSettleFrames. The release (the pending trail) always rates.</summary>
-        public static bool RingDue(bool estimate, bool unchanged, int framesSinceReadout) =>
-            estimate && unchanged && framesSinceReadout >= RingSettleFrames;
+        /// unchanged since that readout, it has held RingSettleFrames, and it is not longer than RateLiveMaxM. The release (the pending
+        /// trail) always rates, once.</summary>
+        public static bool RingDue(bool estimate, bool unchanged, int framesSinceReadout, float lengthM) =>
+            estimate && unchanged && framesSinceReadout >= RingSettleFrames && RatesLive(lengthM);
 
         /// <summary>The band and grade a trail is shown with, in the draw tooltip, the hover tooltip and the built notice. The area
         /// rater's answer on the outline ring when it rated (the catalog's and the hub's number), else the spine profile's steepest window;
