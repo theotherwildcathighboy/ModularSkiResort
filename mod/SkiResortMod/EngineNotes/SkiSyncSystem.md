@@ -65,9 +65,27 @@ A row counts for the check only when vanilla always places it (`SkiSyncCatalog.R
 ## Logs
 - `Sync [assets]` once per load: every building of ours whose placed parts miss rows of its prefab, by building and part prefab. This
   line answers "does an asset change reach placed buildings by itself".
-- `Sync [intake]` once per load: objects checked, stamped silently, listed, queued, skipped.
+- `Sync [intake]` once per load: objects checked, stamped silently, listed, queued, skipped. Since r248 it ends with the objects per kind
+  ("by kind: 4 station, 2 patrol hut") and the source: the stamp census lists (and how many the Created watch added), or a city walk.
+  The bridge check compares these counts on a save before and after a change of the intake.
+- `Sync [intake check]` once per load, only with Measurement diagnostics on: the intake from the kept lists against a fresh city walk
+  (the pre-r248 source). `differ 0` is expected; a WARN names a difference.
 - `Sync [run]` per Sync, `Sync [keep]` per "Keep as is", `Sync [done]` or WARN `Sync [failed]` per object.
 - One `!!!` exception line turns the engine off until the next load. Nothing else changes.
+
+## Where the intake objects come from (r248)
+Before r248 the intake walked every building, every unowned net edge and every area of the city, with 4 EntityManager calls per
+entity (KindOfEntity), and the `[assets]` line walked every building again. 9-22 ms once per load on the test machine, top 3 of the
+self-report in 5 of 6 sittings (perf-r244). Now:
+- `SkiRulesStampSystem` keeps the objects of ours its load census walks (`KeptLists`: buildings, lift edges, areas, with the kind).
+  Its Created watch adds every Created object of ours until the intake takes the lists (`TakeLoadLists` also adds what this frame
+  created so far, because the watch itself runs later, at ModificationEnd). `ReleaseLoadLists` stops the watch.
+- The intake and `[assets]` re-check each held object (`KindOfLive`: exists, not Deleted, not Temp, still ours): O(ours).
+- Fallback: when the stamp system is off or failed (`TakeLoadLists` returns null), the intake walks once itself (`WalkOurs`, one
+  bulk PrefabRef copy per query, no per-entity call).
+- What the lists cannot see: an object of ours made WITHOUT a Created tag between the census and the intake (another mod that
+  instantiates entities directly), or a vanilla entity whose prefab is swapped to ours in place. The diagnostics check names both.
+  Test host: BindingBatch PerfScaleTests "perf kept lists" (160 toy-city scenarios equal a full walk).
 
 ## Cost
 The intake reads our objects only (tens to a few hundred), 64 per frame, once per load. A Sync starts 8 objects per frame. Vanilla's

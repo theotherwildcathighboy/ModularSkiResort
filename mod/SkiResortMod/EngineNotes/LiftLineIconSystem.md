@@ -98,6 +98,17 @@ LiftPowerCueSystem is `UpdateAfter<_, ElectricityStatusSystem>(GameSimulation)`.
 same-frame override. DispatchElectricitySystem writes only on a flag change (SetWarning, :144-157), so a Remove on its frames is
 enough. Every station cue goes, so the net and building bottleneck prefabs may be one prefab without a special case.
 
+Which edges (r248). The stations come from `LiftCensusSystem.StationArrays` (since r237). The lift edges come from the census scope:
+`LiftCensusSystem.CopyLiftEdges` (every lift-line edge of the last build, station-owned stubs of a lift-line prefab included) plus
+the marker stubs found in the census stations' SubNet buffers (`PerfScaleRules.CueEdgeScope`). Each must pass the old walk's filter
+(Edge, ElectricityNodeConnection, not Temp, a lift line or marker prefab), tested through read-only lookups. Before r248 every
+status pass walked every powered net edge of the city (ElectricityStatusSystem's own query, roads included). The walk still runs
+(`PerfScaleRules.PowerCueWalksCity`): on the load's first pass, while the census is not current (not armed, not built, a build
+pending: the same rule as StationArrays), and every 32nd status pass (4096 frames) as an audit. The audit compares walk and scope:
+the first audit of a load logs `LiftPowerCue [scope]: census scope N = city walk N`; a difference logs a WARN and keeps the walk for
+the rest of the load. A marker edge outside every station (another mod) is the case the audit is for. Test host: BindingBatch
+"perf cue scope".
+
 ## Logs and DUMP
 
 LiftLineIconSystem:
@@ -112,4 +123,5 @@ LiftPowerCueSystem:
 - "created".
 - ARMED per Game load.
 - "!!!" once on a throw.
-- DUMP: passes, removes queued.
+- DUMP: passes, removes queued, edge passes from the census scope vs city walks.
+- `LiftPowerCue [scope]` once per load at the first audit (scope vs walk), a WARN on a miss.

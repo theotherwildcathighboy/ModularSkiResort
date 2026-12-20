@@ -18,6 +18,13 @@ An unwired station keeps one icon and loses the others: vanilla adds one icon pe
 Vanilla adds the icon again only when it evaluates the station again, that is, when the station or a sub-net is Updated
 (`CollectOwnersJob` :63-140). The next poll then removes it again.
 
+## Stations from the census (r248)
+
+The poll takes its stations from `LiftCensusSystem.StationArrays(requireSubNet: true)` and skips a station without an IconElement
+buffer (the icon query's own filter, through a read-only BufferLookup). Before r248 it walked every building with icons and a sub-net
+every 64 frames (`ToEntityArray` + a PrefabRef copy). While the census is not current (not armed, not built this load, a build
+pending), StationArrays reads the icon query instead, as before. A lift with no LV wire still shows one icon.
+
 ## Phase
 
 GameSimulation. The phase is not load-bearing, because `IconCommandSystem` consumes the commands at ModificationEnd

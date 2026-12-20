@@ -124,6 +124,8 @@ LastMovedRealtime is realtimeSinceStartup.
     a quiet window is written plain (`Lift [power]: ... - no power: ...` / `... - power back ...`). The rest fold into one
     `Lift [power] N more power change(s) ...` summary per 10 s. OnUpdate writes a trailing summary (checked every frame, an int compare
     while nothing is folded, before the armed gate). OnGamePreload and OnDestroy flush it.
+- `CopyLiftEdges(list)` (r248): the lift-line edges of the last build, false when the build is not current (the StationArrays rule:
+  not armed, not built, a build pending). LiftPowerCueSystem's edge pass reads it instead of walking every powered net edge.
 - `TryGetRowOfBendNode(node)` returns the first row whose sharpest bent tower (LiftCensus.Row.BendNode) is that node. The LiftBend row of
   the hub clicks with the node (SkiResortHubUISystem.ApplyFocusLift). The DUMP row line prints the sharpest bend, its tower and node,
   and "OVER the warning angle" past LiftAlignMath.BendWarnDeg.

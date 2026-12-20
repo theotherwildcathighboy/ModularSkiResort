@@ -75,7 +75,9 @@ Phase GameSimulation (not load-bearing: the tick reads the value whenever it run
 GetUpdateInterval is 16. The 64-frame poll runs at every fourth update.
 The prefab, Building and WorkProvider reads use read-only lookups (our signs and lodges are static objects).
 The `m_MaxWorkers` writes are `StaffBurst.WriteJob` on `Dependency` (see OffSeasonStaffSystem.md, "Waits").
-A WorkProvider add stays a structural change on the main thread. The first poll of a load lists the signs (one allowlisted sync point).
+A WorkProvider add stays a structural change on the main thread. The first poll of a load lists the signs from SkiRunOwnershipSystem's
+sign cache (r248, `CopyGates`, O(signs)) and keeps those with a WorkProvider. Before r248 it walked every building with a WorkProvider.
+That walk stays as the fallback while the ownership prefab sets are not ready (one allowlisted entity list, no job wait).
 The read-only lookups are safe for these reasons:
 - The prefab of a live building never changes.
 - Only the info panel's event in Modification4 changes the Inactive option.
