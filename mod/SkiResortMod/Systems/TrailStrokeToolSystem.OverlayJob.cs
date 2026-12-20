@@ -97,6 +97,7 @@ namespace SkiResortMod.Systems
             {
                 m_DrawJob = job.Schedule(deps);       // after every earlier overlay writer
                 m_Overlay.AddBufferWriter(m_DrawJob);  // :636-639; OverlayRenderSystem completes it in its update (:738-741)
+                JobHandle.ScheduleBatchedJobs();      // start it now, as vanilla tools do (ObjectToolSystem); else it waits for the next flush
             }
             else
             {
