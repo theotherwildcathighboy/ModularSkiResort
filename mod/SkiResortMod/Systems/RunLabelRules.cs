@@ -288,6 +288,17 @@ namespace SkiResortMod.Systems
             return best;
         }
 
+        /// <summary>EdgeDistance for a search for the deepest point: stops at the first edge at or under <paramref name="floorM"/>. The result
+        /// is exact when it is over the floor, else only "not deeper than the floor".</summary>
+        private static float EdgeDistanceOver(float2[] outlineXZ, float2 p, float floorM)
+        {
+            float best = float.PositiveInfinity;
+            int n = outlineXZ.Length;
+            for (int i = 0; i < n && best > floorM; i++)
+                best = math.min(best, math.distance(p, NearestOnEdge(p, outlineXZ[i], outlineXZ[i + 1 < n ? i + 1 : 0])));
+            return best;
+        }
+
         /// <summary>The point inside the ring farthest from its edges (a DeepGrid sampling of its bounds, then a finer one around the best
         /// sample) and that distance. False for a bad ring or when no sample lands inside.</summary>
         public static bool DeepestPoint(float2[] outlineXZ, out float2 point, out float depth)
@@ -313,10 +324,9 @@ namespace SkiResortMod.Systems
                     for (int iz = 0; iz < DeepGrid; iz++)
                     {
                         float2 p = from + new float2(ix, iz) * size;
-                        if (!RingMath.Inside(outlineXZ, p))
-                            continue;
-                        float dist = EdgeDistance(outlineXZ, p);
-                        if (dist > depth)
+                        // the distance first: most samples stop at the first edge nearer than the best (a bowl's ring has thousands)
+                        float dist = EdgeDistanceOver(outlineXZ, p, depth);
+                        if (dist > depth && RingMath.Inside(outlineXZ, p))
                         {
                             depth = dist;
                             point = p;
@@ -373,6 +383,17 @@ namespace SkiResortMod.Systems
                 place.Profile = AcrossProfile(outlineXZ, middle, place.Axis);
             return place;
         }
+
+        /// <summary>A bowl with less snow than this under it, and not open, has no name on the hill while the hub is closed (m).</summary>
+        public const float BowlNameMinSnowM = 0.05f;
+
+        /// <summary>The shown share of a trail's name. The open hub shows every name (the planning view). With the hub closed a name follows its
+        /// snow: a trail its ribbon's share, a bowl (no ribbon) its measured snow. With "Snow on trails" off every name stays.</summary>
+        public static float NameShow(bool hubOpen, bool snowOnTrails, bool bowl, bool bowlSnow, float ribbonShow) =>
+            hubOpen || !snowOnTrails ? 1f : bowl ? (bowlSnow ? 1f : 0f) : ribbonShow;
+
+        /// <summary>Whether a bowl counts as snowy for its name: open, or BowlNameMinSnowM measured.</summary>
+        public static bool BowlHasSnow(bool open, float meanDepthM) => open || meanDepthM >= BowlNameMinSnowM;
 
         /// <summary>Sample i of count as a fraction of the half extent: -1 at one edge, +1 at the other, 0 for one sample.</summary>
         public static float ClearFraction(int i, int count)

@@ -37,7 +37,10 @@ namespace SkiResortMod.Systems
 
         /// <summary>The shown share for the run name on the hill (SkiRunLabelSystem): the ribbon's own while ribbons draw, else 1 (a
         /// player with "Snow on trails" off keeps every name).</summary>
-        internal float LabelShowOf(Entity e) => m_Game && !m_Disabled && m_Visible ? ShowOf(e) : 1f;
+        internal float LabelShowOf(Entity e) => NamesFollowSnow ? ShowOf(e) : 1f;
+
+        /// <summary>Ribbons draw, so the names on the hill follow the snow (a bowl's too, which has no ribbon).</summary>
+        internal bool NamesFollowSnow => m_Game && !m_Disabled && m_Visible;
 
         /// <summary>The joined ends of a trail as the ribbon lays them (default: none), for the skiers' table.</summary>
         internal void JoinedEndsOf(Entity e, float lenM, out RibbonEnd e0, out RibbonEnd e1) => EndsOf(e, lenM, out e0, out e1);

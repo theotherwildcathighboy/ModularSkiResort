@@ -1,9 +1,9 @@
-// The run names on the hill: each of our runs gets its name written on the ground at its center, along the run and tilted with the slope
-// like a road name, never upside down (RunLabelRules). Built like the vanilla district labels (own TMP mesh per run, Graphics.DrawMesh),
-// because vanilla's label paths cannot target a Surface-area run. Sizes follow vanilla's 1.7 label curve and the district name scale.
-// A trail's name fades with its drawn snow, so a spring thaw leaves no name on the grass (TrailRibbonSystem.LabelShowOf).
-// Default on (option ShowRunNamesOnTheHill).
-// Phase: Rendering, NOT anchored to OverlayRenderSystem (nothing is written to its buffers). Labels rebuild only when the catalog moved.
+// The run names on the hill: each run's name lies on the ground at its center, along the run and tilted with the slope, never upside down
+// (RunLabelRules). Built like the vanilla district labels (own TMP mesh per run, Graphics.DrawMesh): vanilla's label paths cannot target a
+// Surface-area run. Default on (option ShowRunNamesOnTheHill).
+// The open hub shows every name. With it closed the names follow the snow (RunLabelRules.NameShow).
+// Phase: Rendering, NOT anchored to OverlayRenderSystem (nothing is written to its buffers). Labels rebuild when the catalog rebuilds (its
+// heartbeat: every 2 s with the hub open), so a label is placed again only when its outline or center moved.
 // Logs: one INFO line per load, one WARN if the overlay text material is missing, a one-shot `!!!` that switches labels off.
 // Engine notes: EngineNotes/SkiRunLabelSystem.md
 
@@ -64,6 +64,11 @@ namespace SkiResortMod.Systems
             public bool OffRun;         // no spot on the run (RunLabelRules.Place): hidden
             public bool NarrowHidden;   // hidden last frame because the trail is too narrow for the name (FitLabel hysteresis)
             public bool IsTrail;        // a trail row: the name follows the ribbon's shown share (ShowKey)
+            public bool IsBowl;         // a bowl: no ribbon, the name follows its measured snow
+            public bool BowlSnow;       // RunLabelRules.BowlHasSnow at the last rebuild
+            public float2[] PlacedOutline;   // the outline and center the place below was found for (the catalog keeps the array until it moves)
+            public float2 PlacedCenter;
+            public float2 PlacedXZ;     // RunLabelRules.Place's spot
             public int ShowKey = TrailRibbonRules.ShowSteps;   // the trail's shown share step (TrailRibbonRules.ShowKey), ShowSteps for a run area
             public bool HasAxis;        // RunLabelRules.LongAxis found a direction
             public float2 Axis;
@@ -79,6 +84,9 @@ namespace SkiResortMod.Systems
         private SkiRunCatalogSystem m_Catalog;
         private SkiGladeToolSystem m_GladeTool;
         private TrailRibbonSystem m_Ribbon;   // the trails' shown snow (LabelShowOf)
+        private TrailSystem m_Trails;         // which rows are bowls
+        private SkiSnowInjectionSystem m_Injection;   // a bowl's measured snow
+        private SkiResortHubUISystem m_Hub;   // the open hub shows every name
         private OverlayRenderSystem m_Overlay;
         private CameraUpdateSystem m_Camera;
         private TerrainSystem m_Terrain;
@@ -111,7 +119,7 @@ namespace SkiResortMod.Systems
         private ErrorLatch m_Error;
 
         /// <summary>Counters this load (dev tab, DUMP).</summary>
-        public int Rebuilds, MeshBuilds, Draws;
+        public int Rebuilds, MeshBuilds, Draws, Places;
         public int LastDrawn { get; private set; }
         public int LastNarrow { get; private set; }   // labels hidden last frame because their trail is too narrow on screen
         public int LastBeyond { get; private set; }   // labels not drawn last frame because the game's label scale is 0 there
@@ -123,7 +131,7 @@ namespace SkiResortMod.Systems
             return $"armed {m_Armed}, disabled {m_Disabled}, {m_Labels.Count} label(s), last drawn {LastDrawn}, hidden as too narrow {LastNarrow}, " +
                    $"beyond the label distance {LastBeyond}, size {Tuning.ScaleK.ToString("0.00", CultureInfo.InvariantCulture)} x the game's label scale " +
                    $"x the district name scale {LastNameScale.ToString("0.00", CultureInfo.InvariantCulture)}, " +
-                   $"last outline clearance {LastStrokeM.ToString("0.00", CultureInfo.InvariantCulture)} m, step {m_Step}, rebuilds {Rebuilds}, mesh builds {MeshBuilds}";
+                   $"last outline clearance {LastStrokeM.ToString("0.00", CultureInfo.InvariantCulture)} m, step {m_Step}, rebuilds {Rebuilds}, places {Places}, mesh builds {MeshBuilds}";
         }
 
         protected override void OnCreate()
@@ -137,6 +145,9 @@ namespace SkiResortMod.Systems
             m_DarkSignal = World.GetOrCreateSystemManaged<SkiDarkSignalSystem>();
             m_GladeTool = World.GetOrCreateSystemManaged<SkiGladeToolSystem>();
             m_Ribbon = World.GetOrCreateSystemManaged<TrailRibbonSystem>();
+            m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
+            m_Injection = World.GetOrCreateSystemManaged<SkiSnowInjectionSystem>();
+            m_Hub = World.GetOrCreateSystemManaged<SkiResortHubUISystem>();
             m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
             m_Camera = World.GetOrCreateSystemManaged<CameraUpdateSystem>();
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
@@ -163,7 +174,7 @@ namespace SkiResortMod.Systems
             m_NoMaterialLogged = false;
             m_AreaPrefabRef = null;
             m_AreaPrefabIsRun = false;
-            Rebuilds = MeshBuilds = Draws = 0;
+            Rebuilds = MeshBuilds = Draws = Places = 0;
             LastDrawn = 0;
             LastNarrow = 0;
             LastBeyond = 0;
@@ -317,7 +328,6 @@ namespace SkiResortMod.Systems
                 if (text.Length == 0)
                     continue;
                 m_Seen.Add(row.Entity);
-                float extent = RunLabelRules.Extent(row.OutlineXZ);
                 if (!m_Labels.TryGetValue(row.Entity, out Label label))
                 {
                     if (m_Labels.Count >= Tuning.MaxLabels)
@@ -326,17 +336,31 @@ namespace SkiResortMod.Systems
                     m_Labels[row.Entity] = label;
                 }
                 label.IsTrail = row.IsTrail;
+                label.IsBowl = row.IsTrail && m_Trails.IsBowl(row.Entity);
+                if (label.IsBowl)
+                {
+                    RunSnow snow = m_Injection.GetRunSnow(row.Entity, (RunKind)row.Kind, row.NodeBottomM, row.NodeTopM);
+                    label.BowlSnow = RunLabelRules.BowlHasSnow(snow.State == RunSnowState.Open, snow.MeanDepthM);
+                }
                 // the spot halfway across the trail, its direction and the room along the whole text (RunLabelRules.Place)
-                RunLabelRules.LabelPlace place = RunLabelRules.Place(row.OutlineXZ, new float2(row.CenterX, row.CenterZ));
-                label.HasAxis = place.HasAxis;
-                label.Axis = place.Axis;
-                label.AcrossM = place.AcrossM;
-                label.Profile = place.Profile;
-                label.OffRun = place.OffRun;
-                float3 pos = new float3(place.Pos.x, 0f, place.Pos.y);
+                var center = new float2(row.CenterX, row.CenterZ);
+                if (label.PlacedOutline == null || !ReferenceEquals(label.PlacedOutline, row.OutlineXZ) || !label.PlacedCenter.Equals(center))
+                {
+                    RunLabelRules.LabelPlace place = RunLabelRules.Place(row.OutlineXZ, center);
+                    label.PlacedOutline = row.OutlineXZ;
+                    label.PlacedCenter = center;
+                    label.PlacedXZ = place.Pos;
+                    label.HasAxis = place.HasAxis;
+                    label.Axis = place.Axis;
+                    label.AcrossM = place.AcrossM;
+                    label.Profile = place.Profile;
+                    label.OffRun = place.OffRun;
+                    label.ExtentM = RunLabelRules.Extent(row.OutlineXZ);
+                    Places++;
+                }
+                float3 pos = new float3(label.PlacedXZ.x, 0f, label.PlacedXZ.y);   // the height each time: the ground may have been graded
                 pos.y = TerrainUtils.SampleHeight(ref hd, pos) + Tuning.LiftM;
                 label.Pos = pos;
-                label.ExtentM = extent;
                 if (label.Parts.Count == 0 || label.Text != text || label.Band != row.Band || label.GradePct != row.GradePct ||
                     label.Scheme != m_BuiltScheme || label.Dark != m_BuiltDark)
                 {
@@ -421,13 +445,15 @@ namespace SkiResortMod.Systems
             return material;
         }
 
-        /// <summary>Each trail label's shown share step from its ribbon. True when one moved (the alpha is applied again).</summary>
+        /// <summary>Each trail label's shown share step (RunLabelRules.NameShow). True when one moved (the alpha is applied again).</summary>
         private bool RefreshShown()
         {
-            bool moved = false;
+            bool moved = false, hubOpen = m_Hub.IsOpen, followsSnow = m_Ribbon.NamesFollowSnow;
             foreach (Label label in m_Labels.Values)
             {
-                int key = label.IsTrail && m_Ribbon != null ? TrailRibbonRules.ShowKey(m_Ribbon.LabelShowOf(label.Run)) : TrailRibbonRules.ShowSteps;
+                int key = !label.IsTrail ? TrailRibbonRules.ShowSteps
+                    : TrailRibbonRules.ShowKey(RunLabelRules.NameShow(hubOpen, followsSnow, label.IsBowl, label.BowlSnow,
+                        label.IsBowl ? 1f : m_Ribbon.LabelShowOf(label.Run)));
                 if (key != label.ShowKey)
                 {
                     label.ShowKey = key;
@@ -479,7 +505,7 @@ namespace SkiResortMod.Systems
             {
                 Label label = m_Draw[i];
                 if (m_Editing.Contains(label.Run) || label.ShowKey == 0)
-                    continue;   // an edit hides it; a trail with no drawn snow has no name on the ground
+                    continue;   // an edit hides it; with the hub closed a trail with no snow has no name on the ground
                 if (!RunLabelRules.InRange(label.Pos.x - pivot.x, label.Pos.z - pivot.z, zoom))
                     continue;
                 float natural = AreaUtils.CalculateLabelScale(camPos, label.Pos) * Tuning.ScaleK * nameScale;   // :127-132 at 1.7.0f1

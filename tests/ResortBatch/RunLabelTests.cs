@@ -2,6 +2,7 @@
 // They come from the RULES header of RunLabelRules.cs and the piste map's color table (SkiPisteMapSystem.s_Fill).
 
 using System;
+using System.Collections.Generic;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
 using static ResortBatch.Tolerance;
@@ -439,6 +440,20 @@ namespace ResortBatch
             Check(Near(inner.Pos.x, 40.0, 1e-4) && Near(inner.Pos.y, 55.0, 1e-4), W, "a spot with room (40 of the deepest 50 m): stays");
             Check(RunLabelRules.DeepestPoint(gully, out float2 gd, out float gdepth) && gdepth > 11.5f && gdepth <= 12.5f, W,
                   $"the gully's deepest point is about half its width from the sides ({gdepth:F2} m at ({gd.x:F1}, {gd.y:F1}))");
+            // A bowl's ring has thousands of edges: the early stop finds exactly the point a full search finds.
+            foreach (float2[] ring in new[] { gully, square, BowlRing(1200, 7), BowlRing(3000, 21) })
+            {
+                bool foundA = RunLabelRules.DeepestPoint(ring, out float2 pa, out float da), foundB = DeepestSlow(ring, out float2 pb, out float db);
+                Check(foundA == foundB && pa.Equals(pb) && da == db, W, $"deepest point of a {ring.Length}-node ring: {pa} {da} = the full search {pb} {db}");
+            }
+            // Which names show: the open hub shows all; else a trail follows its ribbon and a bowl its measured snow.
+            Check(RunLabelRules.NameShow(true, true, false, false, 0f) == 1f && RunLabelRules.NameShow(true, true, true, false, 0f) == 1f, W,
+                  "hub open: a bare trail and a bare bowl show their names");
+            Check(RunLabelRules.NameShow(false, true, false, false, 0.4f) == 0.4f && RunLabelRules.NameShow(false, true, true, false, 1f) == 0f &&
+                  RunLabelRules.NameShow(false, true, true, true, 0f) == 1f, W, "hub closed: the trail follows its ribbon, the bowl its snow");
+            Check(RunLabelRules.NameShow(false, false, true, false, 0f) == 1f, W, "snow on trails off: every name stays");
+            Check(RunLabelRules.BowlHasSnow(true, float.NaN) && !RunLabelRules.BowlHasSnow(false, float.NaN) && !RunLabelRules.BowlHasSnow(false, 0f) &&
+                  RunLabelRules.BowlHasSnow(false, 0.05f), W, "a bowl's name: open, or 5 cm measured; unknown = no");
             // A bad ring keeps the old rule.
             RunLabelRules.LabelPlace bad = RunLabelRules.Place(new[] { new float2(0f, 0f), new float2(1f, 0f) }, new float2(0f, 0f));
             Check(!bad.OffRun && bad.AcrossM == 0f && !bad.Profile.Known, W, "a bad ring: no cap, not hidden (the old rule)");
@@ -448,6 +463,63 @@ namespace ResortBatch
             string sys = Code("SkiRunLabelSystem.cs");
             Check(sys.Contains("RunLabelRules.Place(row.OutlineXZ") && sys.Contains("label.Profile, stroke") && sys.Contains("!label.OffRun &&"), W,
                   "SkiRunLabelSystem uses Place, the profile fit and OffRun");
+            Check(sys.Contains("!ReferenceEquals(label.PlacedOutline, row.OutlineXZ)"), W, "a label is placed again only when its outline or center moved");
+        }
+
+        /// <summary>A bowl-like ring: a wavy circle of about 400 m walked in axis-aligned steps, as a coverage mask's outline.</summary>
+        private static float2[] BowlRing(int steps, int seed)
+        {
+            var ring = new List<float2>();
+            float2 last = default;
+            for (int i = 0; i < steps; i++)
+            {
+                double t = 2.0 * Math.PI * i / steps, r = 400.0 + 60.0 * Math.Sin(3 * t + seed) + 25.0 * Math.Sin(11 * t);
+                var p = new float2((float)(Math.Round(r * Math.Cos(t) / 3.5) * 3.5), (float)(Math.Round(0.7 * r * Math.Sin(t) / 3.5) * 3.5));
+                if (i > 0 && p.Equals(last))
+                    continue;
+                if (i > 0 && p.x != last.x && p.y != last.y)
+                    ring.Add(new float2(p.x, last.y));
+                ring.Add(p);
+                last = p;
+            }
+            return ring.ToArray();
+        }
+
+        /// <summary>DeepestPoint as a full search (every inside sample against every edge).</summary>
+        private static bool DeepestSlow(float2[] ring, out float2 point, out float depth)
+        {
+            point = float2.zero;
+            depth = 0f;
+            float2 lo = new float2(float.MaxValue), hi = new float2(float.MinValue);
+            foreach (float2 v in ring)
+            {
+                lo = math.min(lo, v);
+                hi = math.max(hi, v);
+            }
+            const int G = RunLabelRules.DeepGrid;
+            float2 cell = (hi - lo) / G;
+            bool found = false;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                float2 from = pass == 0 ? lo + 0.5f * cell : point - cell, size = pass == 0 ? cell : 2f * cell / G;
+                for (int ix = 0; ix < G; ix++)
+                    for (int iz = 0; iz < G; iz++)
+                    {
+                        float2 p = from + new float2(ix, iz) * size;
+                        if (!RingMath.Inside(ring, p))
+                            continue;
+                        float dist = RunLabelRules.EdgeDistance(ring, p);
+                        if (dist > depth)
+                        {
+                            depth = dist;
+                            point = p;
+                            found = true;
+                        }
+                    }
+                if (!found)
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>A trail ring along an arc: spine (R sin t, R (1 - cos t)) for t in -deg..deg, `width` wide (left wall out, right wall back).</summary>

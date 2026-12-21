@@ -63,6 +63,10 @@ The system rebuilds the cache only when both of these conditions hold:
   hash, and every catalog rebuild refreshes the rows' centers.
 * The labels are about to be drawn.
 
+The open hub's heartbeat rebuilds the catalog every 2 s, so a rebuild must be cheap. A label is placed again (`RunLabelRules.Place`) only
+when its outline array or its center moved. The catalog keeps the same array until then. Measured 2026-12-21 before this rule: 50 to 65 ms per
+rebuild with two bowls, because `DeepestPoint` tested 1152 samples against every edge of a bowl's ring.
+
 A rebuild reads the rows (entity, name, band, center, outline), samples the terrain once per label, and rebuilds a label's text mesh only
 when its (clean text, band) changed. The fade is vertex alpha. The system rewrites it for every label only when the quantized step moves.
 
@@ -151,6 +155,9 @@ The name uses the piste-map color of the difficulty. At night (`SkiDarkSignalSys
 outline clearance uses the piste map's 1.7 line width at that distance.
 
 ## Trail names follow the drawn snow
+
+With the hub open every name shows (the planning view). With the hub closed, the names follow the snow (`RunLabelRules.NameShow`).
+A bowl has no ribbon: its name shows while the bowl is open or has 5 cm of measured snow (`BowlHasSnow`).
 
 A trail's name follows its drawn snow. It fades with the ribbon of a trail that is closed for lack of snow, and it disappears with the
 ribbon (`TrailRibbonSystem.LabelShowOf`, `TrailRibbonRules.LabelAlpha`). So a spring thaw leaves no name on the grass. A trail whose guns
