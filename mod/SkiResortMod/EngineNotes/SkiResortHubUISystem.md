@@ -592,7 +592,7 @@ Appended fields and bindings by contract:
 - 108 (r255): `DrawRun` appends `trackGuns` (snowmaking on new cat tracks) and `snap` (the trail tool's snapping). Both start on.
   `setDrawRun` takes `"trackGuns"` and `"snap"`. Every path writes both.
 - 107 (r247 cat track mode): the cat track tool is now the trail tool's Cat track mode. `DrawRun` appends `catTrack` (the mode is on)
-  and `skiWay` (its Ski way profile). `setDrawRun` takes `"catTrack"` (the Mode row) and `"skiWay"` (the mode's check). The
+  and `skiWay` (its Dig only check). `setDrawRun` takes `"catTrack"` (the Mode row) and `"skiWay"` (the mode's check). The
   `catTrackDeleteMode` and `catTrackSkiWay` values and the `setCatTrackDeleteMode` / `setCatTrackSkiWay` triggers are REMOVED.
   `KeyHints` loses `catTrack`, `catDelete` and `skiWay` (the keys are gone). The Cat track tile is retired (IsRetiredRunItem).
   `deleteCatTrack` stays: SkiCatTrackDeleteSystem deletes a trail cat track or an old area cat track.

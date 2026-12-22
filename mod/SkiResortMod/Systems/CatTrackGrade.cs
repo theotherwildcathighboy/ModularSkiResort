@@ -32,8 +32,8 @@ namespace SkiResortMod.Systems
         public const float DefaultCutRun = 1.5f;
         public const float DefaultFillRun = 2f;
 
-        /// <summary>The narrow full-cut profile (<see cref="NarrowFullCut"/>, the tool's Ski way mode): a bench cut into a steep face. The
-        /// default top width is 10 m (a caller may ask for NarrowMinTopWidthM..NarrowMaxTopWidthM). The cut bank is 1:1 and there is no
+        /// <summary>The narrow full-cut profile (<see cref="NarrowFullCut"/>, the tool's Dig only check): a bench cut into a steep face. The
+        /// top width starts at 10 m (NarrowMinTopWidthM..NarrowMaxTopWidthM, the tool's Ctrl + wheel). The cut bank is 1:1 and there is no
         /// fill.</summary>
         public const float NarrowTopWidthM = 10f;
         public const float NarrowMinTopWidthM = 8f, NarrowMaxTopWidthM = 12f;
@@ -83,12 +83,12 @@ namespace SkiResortMod.Systems
             NoFill = true,
         };
 
-        /// <summary>The cat track tool's Ski way mode: the narrow full-cut profile at NarrowTopWidthM, with the max grade and the
-        /// profile mode of <paramref name="standard"/> (the settings). Width, cut slope and fill do not follow the settings: the Ski way is
-        /// the fixed narrow bench. The caller solves it against GradeProfile.LowEdgeGround.</summary>
-        public static GradeParams SkiWay(GradeParams standard)
+        /// <summary>The Cat track mode's Dig only check (code name Ski way): the narrow full-cut profile, <paramref name="topWidthM"/> wide
+        /// (clamped to 8-12 m), with the max grade and the profile mode of <paramref name="standard"/> (the settings). Width, cut slope and
+        /// fill do not follow the settings. The caller solves it against GradeProfile.LowEdgeGround.</summary>
+        public static GradeParams SkiWay(GradeParams standard, float topWidthM = NarrowTopWidthM)
         {
-            GradeParams p = NarrowFullCut(standard.MaxGrade);
+            GradeParams p = NarrowFullCut(standard.MaxGrade, topWidthM);
             p.Mode = standard.Mode;
             return p;
         }
@@ -1761,7 +1761,7 @@ namespace SkiResortMod.Systems
             return GradeMsg.Of("PLAN", ("LENGTH", path.LengthM), ("MAX", max), ("LIMIT", limit), ("CUT", raster.CutM3), ("FILL", raster.FillM3));
         }
 
-        /// <summary>The mode line under the step hint: the Ski way names itself while it is on. The standard track shows none.</summary>
+        /// <summary>The mode line under the step hint: Dig only names itself while it is on. The standard track shows none.</summary>
         public static string ModeKey(GradeParams p) => p != null && p.NoFill ? "MODE_SKI_WAY" : null;
 
         /// <summary>The ground a profile is solved against: the centerline ground for the standard track, the lowest ground across the

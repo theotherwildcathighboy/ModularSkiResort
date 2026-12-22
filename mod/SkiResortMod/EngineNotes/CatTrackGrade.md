@@ -96,9 +96,9 @@ The base heightmap is R16_UNorm (`SetHeightmap` :3231-3250). World height = `hei
 `heightScaleOffset.y` :2512). The center of texel (i, j) = `playableOffset + (i + 0.5, j + 0.5) * playableArea / resolution` (the same
 :2620-2622 offset.xz -= 0.5 / scale.xz). `GradeMap` holds that mapping.
 
-## Ski way: the narrow full-cut profile (a tool mode)
+## Dig only (code name Ski way): the narrow full-cut profile
 
-`GradeParams.SkiWay(settings)` = `NarrowFullCut(settings.MaxGrade)` with the settings' profile mode: a 10 m top, cut bank 1:1, `NoFill`.
+`GradeParams.SkiWay(settings, width)` = `NarrowFullCut(settings.MaxGrade, width)` with the settings' profile mode: an 8-12 m top (10 by default), cut bank 1:1, `NoFill`.
 `GradeInput.SolveGround` gives the solve the lowest ground across the top (`GradeProfile.LowEdgeGround`, centerline and +-0.5 / +-1 half
 widths) for a NoFill profile, else the centerline ground. Against that envelope the profile is the highest G-limited line at or below
 the ground, so the whole top is in cut and the bench sinks into a cross slope instead of being filled downhill. The raster raises

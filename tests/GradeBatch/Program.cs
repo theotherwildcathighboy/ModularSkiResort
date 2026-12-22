@@ -1267,7 +1267,31 @@ namespace GradeBatch
             GradeMsg pm = GradeInput.PlanMsg(a.Path, a.Prof, a.Raster, swd);
             Check(pm.Key == "PLAN_SKI_WAY" && pm.Args.All(x => x.Name != "FILL"), W + " plan line", pm.Signature);
             Check(GradeInput.PlanMsg(b.Path, b.Prof, b.Raster, new GradeParams()).Key == "PLAN", W + " standard plan line", "PLAN");
+            DigOnlyWidths();
             Console.WriteLine($"GR-25 ski way: cut {a.Raster.CutM3:F0} m3, fill 0, standard track fill {b.Raster.FillM3:F0} m3 on the same 45 % face");
+        }
+
+        /// <summary>GR-25: Dig only at 8, 10 and 12 m on a 60 % face whose line climbs past the limit in waves: nothing raised, the whole top
+        /// in cut, the grade limit holds, the ground is the lowest across the chosen width, and a wider top digs more.</summary>
+        private static void DigOnlyWidths()
+        {
+            // along the track up to 37 %, even near the ends: an end is held at the ground, so a steep end would leave the bench over its low edge
+            Func<float2, float> face = xz => 1200f + 0.6f * xz.y + 0.12f * xz.x + 3f * math.saturate((130f - math.abs(xz.x)) / 40f) * math.sin(xz.x / 12f);
+            float2[] line = Line(new float2(-150, 0.25f), new float2(150, 0.25f));
+            float lastCut = 0f;
+            foreach (float w in new[] { 8f, 10f, 12f })
+            {
+                string where = $"GR-25 dig only {w:F0} m";
+                GradeParams p = GradeParams.SkiWay(new GradeParams(), w);
+                Solved s = SolveNarrow(line, face, p);
+                float[] g = GradeInput.SolveGround(s.Path, p, face), low = GradeProfile.LowEdgeGround(s.Path, face, 0.5f * w);
+                Check(p.TopWidthM == w && p.NoFill && g.SequenceEqual(low), where + " params", p.Describe());
+                Check(s.Prof.Feasible && s.Prof.MaxGradeAbs <= p.MaxGrade + 1e-3f, where + " grade limit", $"{s.Prof.MaxGradeAbs:P1} of {p.MaxGrade:P0}");
+                Check(s.Raster.FillM3 == 0f && s.Raster.MaxFillM == 0f && s.Raster.UnfilledTopTexels == 0, where + " nothing filled", s.Raster.Describe());
+                Check(s.Raster.CutM3 > lastCut, where + " digs more than a narrower one", $"{s.Raster.CutM3:F0} vs {lastCut:F0} m3");
+                lastCut = s.Raster.CutM3;
+            }
+            Check(GradeParams.SkiWay(new GradeParams(), 5f).TopWidthM == 8f && GradeParams.SkiWay(new GradeParams(), 30f).TopWidthM == 12f, "GR-25 dig only clamp", "8-12 m");
         }
 
         /// <summary>GR-24: the narrow full-cut profile (DECISIONS 443). The test covers these points:

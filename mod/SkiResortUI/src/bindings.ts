@@ -422,7 +422,7 @@ export interface DrawRun {
   pendingBlock: string;
   /** The tool is in Cat track mode (graded tracks, one width, several pieces graded on Create). */
   catTrack: boolean;
-  /** Cat track mode's Ski way profile (narrow, cut only; off at each load). */
+  /** Cat track mode's Dig only check (narrow, cut only; off at each load). */
   skiWay: boolean;
   /** A new cat track gets snowmaking (on at start, kept for the session). */
   trackGuns: boolean;

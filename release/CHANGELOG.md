@@ -42,6 +42,10 @@ Notes...
 - A lift keeps its number. A new lift takes the lowest free number, and no other lift changes. Until now the numbers followed the
   height of the top stations, so one new lift could renumber the others. The lifts in your saves keep the numbers they have now.
 
+**Cat tracks:**
+- The Ski way check is now called "Dig only (steep slopes)". It cuts the track into the uphill side and never fills.
+- Ctrl + mouse wheel sets the width of a Dig only track from 8 to 12 m. The normal track and Dig only each keep their own width.
+
 ## 1.1.0 (PDX version 7, 2026-12-16)
 
 - Save compatible with previous: yes
