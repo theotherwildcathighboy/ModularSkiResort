@@ -39,6 +39,9 @@ The aid picks the smallest bearing error first, then the nearest. It keeps the p
 for SwitchFrames consecutive frames. The aid measures partners from LIVE Transforms (the census station list may lag a moving station by
 up to `LiftCensusSystem.CoalesceFrames`).
 
+When no candidate has along > 0, the partner is the nearest one within PartnerRadiusM that faces away. The shown one keeps its place until
+another is `StationAlign.AwaySwitchM` nearer. Without this rule, a base turned the wrong way looked like a broken guide.
+
 The partner must be a station of the subject's lift type (`StationDef.LiftTypeIndex` through `LiftCensusSystem.TryGetStationDef`). The aid
 does not use a row partner of another type (a mixed row), and it never picks a free candidate of another type. Every stub tip is the
 station row's own (`StationAlign.StubTip(pos, rot, StationDef.StubTipLocalZ)`: -16 on the detachable / gondola stations) for the subject,
@@ -49,10 +52,12 @@ partner, candidates and log lines. SkiLiftTooltipSystem's readout reads SubjectT
 Rendering phase, anchored before OverlayRenderSystem. OverlayRenderSystem consumes and clears the overlay lists later in the same phase
 (OverlayRenderSystem.cs:781, :790, registration in Mod.cs). The aid draws these lines:
 - The partner's axis DASHED from its stub tip to max(along + PartnerAxisExtraM, PartnerAxisMinM).
-- The subject's axis SOLID SubjectAxisM.
+- The subject's axis SOLID SubjectAxisM, with an arrow head. A station that is being placed or moved shows it with no partner too.
 - A perpendicular tick from the subject tip to its foot on the partner's axis.
 
-Color: neutral, amber when within NearOffsetM and NearYawDeg (and in front), green when aligned. Lines are Projected (draped,
+When the partner faces away, its axis is an arrow of PartnerAxisMinM, and a thin dashed line joins the two stub tips.
+
+Color: red when either station faces away (`StationAlign.WrongWay`). Amber already means "nearly aligned". Otherwise neutral, amber when within NearOffsetM and NearYawDeg (and in front), green when aligned. Lines are Projected (draped,
 OverlayRenderSystem.StyleFlags.Projected = 2, :99-104). Buffer use is the main-thread pattern of SkiGladeToolSystem:
 GetBuffer(out deps), then deps.Complete() before writing (GetBuffer :603-634, DrawLine :207, DrawDashedLine :218).
 

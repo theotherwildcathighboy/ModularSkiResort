@@ -3,7 +3,7 @@
 // - LS4-LS9: the chain walk over real RunLinks
 // - LS10: the hold
 // - LS11-LS13: the switch's decisions and the per-building road test
-// - LS14: an off-grid lodge loses its power consumer (else its windows stay dark), the three prefabs carry OptionalElectricity
+// - LS15-LS18: the "not connected" icon and the vanilla icons it stands in for. LS14: an off-grid lodge loses its power consumer (else its windows stay dark), the three prefabs carry OptionalElectricity
 // - LC1-LC6: the carrier rule (b1)
 // - LC7: the SignNoRoad row
 // - LN1-LN12: the same-tier lodge numbers and the custom name shown instead (LodgeNumberRule).
@@ -234,6 +234,51 @@ namespace BuildingBatch
                     check(CountOf(text, "OptionalElectricity") == 0, "LS14e", n + " does not (no power use, no consumer to keep)");
                 }
             }
+
+            // LS15: our icon only off-road with no chain. A lodge at a road keeps the game's, with power or without.
+            check(LodgeSupplyRule.ReplacesUtilityIcons(LodgeSupplyRule.ModeOf(false, false)) && !LodgeSupplyRule.ReplacesUtilityIcons(LodgeSupplyRule.ModeOf(true, false)) &&
+                  !LodgeSupplyRule.ReplacesUtilityIcons(LodgeSupplyRule.ModeOf(false, true)) && !LodgeSupplyRule.ReplacesUtilityIcons(LodgeSupplyRule.ModeOf(true, true)),
+                  "LS15", "the icon stands in only for an off-road lodge with no chain");
+
+            // LS16: a road arrives. The game adds an icon only on a flip, so each warning that still stands is raised again, and no other.
+            const int alert = 2;
+            const float maxPollution = 0.1f;
+            var dry = new LodgeUtilityState { NoElectricity = true, FreshCooldown = 255, SewageCooldown = alert, GarbagePiledUp = true };
+            check(LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.Road, true, dry, alert, maxPollution) ==
+                  (LodgeUtilityIcons.NoElectricity | LodgeUtilityIcons.Water | LodgeUtilityIcons.Sewage | LodgeUtilityIcons.Garbage), "LS16", "at a road with nothing on it: power, water, sewage, garbage back");
+            check(LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.Road, true, new LodgeUtilityState { FreshCooldown = alert - 1 }, alert, maxPollution) == LodgeUtilityIcons.None,
+                  "LS16b", "below the alert the game itself raises it later: none from us");
+            check(LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.Road, true, new LodgeUtilityState { Pollution = 0.2f, BuildingBottleneck = true }, alert, maxPollution) ==
+                  (LodgeUtilityIcons.DirtyWater | LodgeUtilityIcons.BuildingBottleneck), "LS16c", "dirty water and bottleneck");
+            check(LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.Road, false, dry, alert, maxPollution) == LodgeUtilityIcons.None, "LS16d",
+                  "our icon was never there (a road lodge from an old save): the game's icons are untouched");
+
+            // LS17: on a chain the consumers go, and while not connected nothing comes back.
+            check(LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.OffGrid, true, dry, alert, maxPollution) == LodgeUtilityIcons.None &&
+                  LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.Unsupplied, true, dry, alert, maxPollution) == LodgeUtilityIcons.None, "LS17", "no icon back on a chain or without a supply");
+
+            // LS18: a dispatch frame in (last, now], against a frame by frame count, over several speeds and the counter's wrap.
+            bool same = true;
+            foreach (uint start in new[] { 0u, 1000u, uint.MaxValue - 700u })
+            {
+                foreach (uint step in new[] { 0u, 1u, 3u, 8u, 63u, 64u, 128u, 200u })
+                {
+                    uint last = start;
+                    for (int k = 0; k < 400; k++)
+                    {
+                        uint now = unchecked(last + step);
+                        bool hit = false;
+                        for (uint s1 = 1; s1 <= step; s1++)
+                        {
+                            uint f = unchecked(last + s1) & 127u;
+                            hit |= f == LodgeSupplyRule.DispatchWaterOffset || f == LodgeSupplyRule.DispatchElectricityOffset;
+                        }
+                        same &= hit == LodgeSupplyRule.DispatchRan(last, now);
+                        last = now;
+                    }
+                }
+            }
+            check(same, "LS18", "DispatchRan sees every water and electricity dispatch frame, and no other");
 
             // LC1: the pick: nearest to the sign, ties by entity.
             EntityRef a = new EntityRef(10, 1), b = new EntityRef(20, 1);

@@ -202,9 +202,15 @@ namespace LiftBatch
             if (!Check(asset != null && loc != null && proj != null, w, "LiftLineIconAsset.cs, LocaleEN.cs or SkiResortMod.csproj not found"))
                 return;
             string assetText = File.ReadAllText(asset);
-            Match name = Regex.Match(assetText, "const string PrefabName = \"([^\"]+)\"");
+            foreach (string prefix in new[] { "", "Lodge" })
+                Li8OneIcon(w, prefix, assetText, loc, proj);
+        }
+
+        private static void Li8OneIcon(string w, string prefix, string assetText, string loc, string proj)
+        {
+            Match name = Regex.Match(assetText, "const string " + prefix + "PrefabName = \"([^\"]+)\"");
             Match folder = Regex.Match(assetText, "const string IconFolder = \"([^\"]+)\"");
-            Match png = Regex.Match(assetText, "const string PngFile = \"([^\"]+)\"");
+            Match png = Regex.Match(assetText, "const string " + prefix + "PngFile = \"([^\"]+)\"");
             if (!Check(name.Success && folder.Success && png.Success, w, "PrefabName / IconFolder / PngFile constants not found"))
                 return;
             string prefab = name.Groups[1].Value;

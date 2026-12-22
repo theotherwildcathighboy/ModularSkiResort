@@ -737,6 +737,7 @@ type Game.Simulation.CollapsedBuildingSystem class 324df92b89
 type Game.Simulation.CompanyMoveAwaySystem class 33626c5571
 type Game.Simulation.CountHouseholdDataSystem class 9aafa12cac
 type Game.Simulation.DispatchElectricitySystem class 8f5bd731ad
+type Game.Simulation.DispatchWaterSystem class 5526804063
 type Game.Simulation.ElectricityBuildingGraphSystem class 17f76155b9
 type Game.Simulation.ElectricityFlowSystem class f6194a731a
 type Game.Simulation.ElectricityNodeConnection struct 3c2c21af40 m_ElectricityNode:Entity

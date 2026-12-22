@@ -77,8 +77,10 @@ function derive(sys) {
     out.push({ name: constString(carrier, 'PrefabName'), type: 'StaticObjectPrefab', maker: 'SkiSkierCarrier.cs', saved: true });
 
     const icon = rd('LiftLineIconAsset.cs');
-    need(/CreateInstance<NotificationIconPrefab>\(\)/.test(icon) && /\.name = PrefabName/.test(icon) && /AddPrefab\(/.test(icon), 'LiftLineIconAsset makes a NotificationIconPrefab named PrefabName');
+    need(/CreateInstance<NotificationIconPrefab>\(\)/.test(icon) && /\.name = spec\.Name/.test(icon) && /AddPrefab\(/.test(icon), 'LiftLineIconAsset makes a NotificationIconPrefab named by its Spec');
+    need(/new Spec\(PrefabName, /.test(icon) && /new Spec\(LodgePrefabName, /.test(icon) && (icon.match(/= new Spec\(/g) || []).length === 2, 'LiftLineIconAsset has the two Specs PrefabName and LodgePrefabName');
     out.push({ name: constString(icon, 'PrefabName'), type: 'NotificationIconPrefab', maker: 'LiftLineIconAsset.cs', saved: true, since: '1.0.0' /* 1600a8dc, an ancestor of v1.0.0 */ });
+    out.push({ name: constString(icon, 'LodgePrefabName'), type: 'NotificationIconPrefab', maker: 'LiftLineIconAsset.cs', saved: true, since: '1.2.0' });
 
     const rules = rd('SkiChirpRules.cs');
     const cat = rd('SkiChirpCatalog.cs');
@@ -160,7 +162,7 @@ function selfTest() {
     const real = (f) => fs.readFileSync(path.join(SYS, f), 'utf8');
     for (const f of ['SkiSkierCarrier.cs', 'LiftLineIconAsset.cs', 'SkiChirpRules.cs', 'SkiChirpCatalog.cs', 'AvalancheCloudAsset.cs']) put(f, real(f));
     const base = derive(sys);
-    t('derives the real source', base.length >= 23 && base.some((e) => e.name === 'SkiSkierCarrierA') && base.some((e) => e.name === 'SkiLiftLineNeeded'));
+    t('derives the real source', base.length >= 24 && base.some((e) => e.name === 'SkiSkierCarrierA') && base.some((e) => e.name === 'SkiLiftLineNeeded'));
     t('18 chirp-family names (16 kinds + 2 accounts)', base.filter((e) => e.maker === 'SkiChirpCatalog.cs').length === 18);
     t('chirp types follow AccountOf', base.find((e) => e.name === 'SkiChirpLocalUp').type === 'ChirpPrefab' && base.find((e) => e.name === 'SkiChirpSeasonOpen').type === 'ServiceChirpPrefab');
     const saved = base.filter((e) => e.saved).map((e) => ({ name: e.name, type: e.type, maker: e.maker, since: '1.1.0' }));

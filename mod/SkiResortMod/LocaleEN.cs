@@ -228,6 +228,9 @@ namespace SkiResortMod
                 // scheme in the info panel's notification tooltip.
                 { "Notifications.TITLE[SkiLiftLineNeeded]", "Lift line needed" },
                 { "Notifications.DESCRIPTION[SkiLiftLineNeeded]", "No lift line is attached at this lift end. A lift runs only when its line reaches from the base station to the top station." },
+                // The "not connected" notification icon of an off-road A-frame, Chalet or Grand with no supply (LodgeSupplySystem).
+                { "Notifications.TITLE[SkiLodgeNotConnected]", "Lodge not connected" },
+                { "Notifications.DESCRIPTION[SkiLodgeNotConnected]", "This lodge has no road, and no cat track connects it to a road lodge or bus depot of its ski area. It has no power, water, sewage or garbage service." },
                 { "Assets.NAME[SkiBeaconRed]", "Warning Beacon (Red, Blinking)" },
                 { "Assets.DESCRIPTION[SkiBeaconRed]", "A red aircraft-warning light that blinks day and night. Tall lift towers carry one." },
 
@@ -2711,7 +2714,7 @@ namespace SkiResortMod
 
                 // --- Lift tooltips --------------------------------------------------------------------------
                 // Read by SkiLiftTooltipSystem through LocalizedString.Id(key), built once. These are not SkiResort.Hub.* keys, so the UI
-                // gate's glyph check does not cover them (ALIGN_STRAIGHT's em dash renders in game; ALIGN_FACING_AWAY reuses it).
+                // gate's glyph check does not cover them.
                 // Details: EngineNotes/LocaleEN.md
                 { "SkiResort.LiftTooltip.ALIGN_OFFSET", "Offset from the straight line" },
                 { "SkiResort.LiftTooltip.ALIGN_ANGLE", "Angle off straight" },
@@ -2719,10 +2722,12 @@ namespace SkiResortMod
                 { "SkiResort.LiftTooltip.ALIGN_RISE", "Rise" },
                 { "SkiResort.LiftTooltip.ALIGN_STRAIGHT", "Straight: 180°" },
                 { "SkiResort.LiftTooltip.ALIGN_NO_PARTNER", "No free station of the other kind within {DIST}" },
-                // In place of the angle row when the yaw is beyond 90°, and when this station sits behind
-                // the other one's stub (StationAlign READOUT CLASS).
-                { "SkiResort.LiftTooltip.ALIGN_FACING_AWAY", "Facing away from the other station: turn it around" },
-                { "SkiResort.LiftTooltip.ALIGN_PARTNER_AWAY", "The other station faces away from this one" },
+                // In place of the angle row, naming the station that faces away: THIS = the station being placed, moved or selected
+                // (yaw beyond 90°), OTHER = its partner (this station sits behind the partner's stub, StationAlign READOUT CLASS).
+                { "SkiResort.LiftTooltip.ALIGN_AWAY[ThisBase]", "This base station faces away from the top station. Turn it around." },
+                { "SkiResort.LiftTooltip.ALIGN_AWAY[ThisTop]", "This top station faces away from the base station. Turn it around." },
+                { "SkiResort.LiftTooltip.ALIGN_AWAY[OtherBase]", "The base station faces away from this one. Turn it around." },
+                { "SkiResort.LiftTooltip.ALIGN_AWAY[OtherTop]", "The top station faces away from this one. Turn it around." },
                 { "SkiResort.LiftTooltip.BULLDOZE_SECTION", "Removes 1 lift section. The lift stops until you redraw it." },
                 { "SkiResort.LiftTooltip.BULLDOZE_TOWER", "Removes every section attached to this tower." },
                 // A bulldozer drag over several cables is not "a tower".

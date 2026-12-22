@@ -69,6 +69,9 @@ Icon commands: `Add(owner, SkiLiftLineNeeded, IconPriority.Warning)` (the vanill
 
 ## The icon prefab (LiftLineIconAsset, IconTextureCodec)
 
+LiftLineIconAsset makes two prefabs, one `Spec` each: `SkiLiftLineNeeded` and `SkiLodgeNotConnected` (LodgeSupplySystem.md). The
+facts below hold for both.
+
 The code makes a `NotificationIconPrefab` (`PrefabSystem.AddPrefab`) and registers it in `OnGamePreload`.
 So a saved icon finds its prefab when the save's prefab list is resolved. A new icon prefab entity is Created. That reruns
 NotificationIconPrefabSystem (icon indexes, NotificationIconPrefabSystem.cs:50-95) and drops the render system's texture array

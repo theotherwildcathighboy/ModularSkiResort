@@ -35,8 +35,11 @@ namespace SkiResortMod.Systems
         public const string KeyAlignRise = "SkiResort.LiftTooltip.ALIGN_RISE";
         public const string KeyAlignStraight = "SkiResort.LiftTooltip.ALIGN_STRAIGHT";
         public const string KeyAlignNoPartner = "SkiResort.LiftTooltip.ALIGN_NO_PARTNER";
-        public const string KeyAlignFacingAway = "SkiResort.LiftTooltip.ALIGN_FACING_AWAY";
-        public const string KeyAlignPartnerAway = "SkiResort.LiftTooltip.ALIGN_PARTNER_AWAY";
+        // The station that faces away, by name: This = the subject, Other = its partner.
+        public const string KeyAwayThisBase = "SkiResort.LiftTooltip.ALIGN_AWAY[ThisBase]";
+        public const string KeyAwayThisTop = "SkiResort.LiftTooltip.ALIGN_AWAY[ThisTop]";
+        public const string KeyAwayOtherBase = "SkiResort.LiftTooltip.ALIGN_AWAY[OtherBase]";
+        public const string KeyAwayOtherTop = "SkiResort.LiftTooltip.ALIGN_AWAY[OtherTop]";
         public const string KeyBulldozeSection = "SkiResort.LiftTooltip.BULLDOZE_SECTION";
         public const string KeyBulldozeTower = "SkiResort.LiftTooltip.BULLDOZE_TOWER";
         public const string KeyBulldozeSections = "SkiResort.LiftTooltip.BULLDOZE_SECTIONS";
@@ -56,7 +59,8 @@ namespace SkiResortMod.Systems
         private TooltipGroup m_AlignGroup;
         private StringTooltip m_Straight, m_FacingAway, m_PartnerAway;
         private FloatTooltip m_Offset, m_Angle, m_Distance, m_Rise;
-        private int m_GroupLayout = -1;   // (int)StationAlign.Readout * 2 + text lines (UnitTooltipLine) of the current child list. -1 = none
+        private int m_GroupLayout = -1;   // the class, text lines (UnitTooltipLine) and both-away of the current child list. -1 = none
+        private LocalizedString m_AwayThisBase, m_AwayThisTop, m_AwayOtherBase, m_AwayOtherTop;
         private UnitTooltipLine m_OffsetUnits, m_DistanceUnits, m_RiseUnits, m_LengthUnits;   // as text while Options > Lengths differs
         private StringTooltip m_NoPartner;
 
@@ -94,16 +98,20 @@ namespace SkiResortMod.Systems
                 value = LocalizedString.Id(KeyAlignStraight),
                 color = TooltipColor.Success,
             };
+            m_AwayThisBase = LocalizedString.Id(KeyAwayThisBase);
+            m_AwayThisTop = LocalizedString.Id(KeyAwayThisTop);
+            m_AwayOtherBase = LocalizedString.Id(KeyAwayOtherBase);
+            m_AwayOtherTop = LocalizedString.Id(KeyAwayOtherTop);
             m_FacingAway = new StringTooltip
             {
                 path = "skiLiftAlignFacingAway",
-                value = LocalizedString.Id(KeyAlignFacingAway),
+                value = m_AwayThisTop,
                 color = TooltipColor.Warning,
             };
             m_PartnerAway = new StringTooltip
             {
                 path = "skiLiftAlignPartnerAway",
-                value = LocalizedString.Id(KeyAlignPartnerAway),
+                value = m_AwayOtherBase,
                 color = TooltipColor.Warning,
             };
             m_Offset = new FloatTooltip
@@ -205,7 +213,7 @@ namespace SkiResortMod.Systems
                          $"{SkiStationAlignSystem.MovedWindowS} s (e.g. a Move It nudge), none for a station only left selected " +
                          "(offset ± m, angle ± °, distance, rise; 'Straight — 180°' within " +
                          $"{StationAlign.AlignedOffsetM} m / {StationAlign.AlignedYawDeg}°; 'facing away' instead of the " +
-                         $"angle beyond {StationAlign.FacingAwayDeg}°, 'the other station faces away' when behind its stub; " +
+                         $"angle beyond {StationAlign.FacingAwayDeg}°, 'the base / top station faces away' when behind its stub, both rows when both do; " +
                          "'no free station' on the mouse for a " +
                          "top station, or when a free station of the other kind exists out of reach), and while " +
                          "the bulldozer is active the sections a click removes (1 section / a tower's N sections / N dragged " +
@@ -260,7 +268,7 @@ namespace SkiResortMod.Systems
                 // Placing or selecting the FIRST station of a lift (a base, in the guided base → top → line order) has nothing to align
                 // with. The tooltip warns only in these cases:
                 // - for a top station,
-                // - when a free station of the other kind exists but is behind it or farther than the radius.
+                // - when a free station of the other kind exists but is farther than the radius. One that faces away is a partner.
                 if (!m_Align.SubjectIsBase || m_Align.OtherKindExists)
                 {
                     m_NoPartner.value = NoPartnerText();
@@ -280,7 +288,13 @@ namespace SkiResortMod.Systems
             m_Rise.value = math.round(r.RiseM);
             IWidget offset = m_OffsetUnits.Pick(m_Offset, r.LateralM), distance = m_DistanceUnits.Pick(m_Distance, r.DistanceM),
                 rise = m_RiseUnits.Pick(m_Rise, r.RiseM);
-            int layout = (int)cls * 2 + (ReferenceEquals(distance, m_Distance) ? 0 : 1);
+            bool bothAway = StationAlign.BothFaceAway(r);
+            if (StationAlign.WrongWay(cls))
+            {
+                m_FacingAway.value = m_Align.SubjectIsBase ? m_AwayThisBase : m_AwayThisTop;
+                m_PartnerAway.value = m_Align.PartnerIsBase ? m_AwayOtherBase : m_AwayOtherTop;
+            }
+            int layout = ((int)cls * 2 + (ReferenceEquals(distance, m_Distance) ? 0 : 1)) * 2 + (bothAway ? 1 : 0);
             if (layout != m_GroupLayout)
             {
                 m_GroupLayout = layout;
@@ -295,6 +309,8 @@ namespace SkiResortMod.Systems
                     m_AlignGroup.children.Add(cls == StationAlign.Readout.FacingAway ? m_FacingAway
                         : cls == StationAlign.Readout.PartnerFacingAway ? (IWidget)m_PartnerAway
                         : m_Angle);
+                    if (bothAway)
+                        m_AlignGroup.children.Add(m_FacingAway);
                 }
                 m_AlignGroup.children.Add(distance);
                 m_AlignGroup.children.Add(rise);
