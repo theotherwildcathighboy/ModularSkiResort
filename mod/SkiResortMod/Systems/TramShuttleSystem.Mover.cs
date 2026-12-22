@@ -1,12 +1,7 @@
-// How TramShuttleSystem writes its cabins without stopping the main thread, and the [cost] lines that prove it.
-//   * Poses: the main thread computes them (PlaceOnPath, PlaceSplitOnPath: unchanged math) and queues them. One small Burst job per
-//     moving pass writes the Transforms on Dependency. EntityManager.SetComponentData<Transform> waited every frame for every job of
-//     the city that reads or writes a Transform (EntityDataAccess.SetComponentData, CompleteReadAndWriteDependency, 1.7.0f1).
-//   * Tags: the Updated bounds tags and the InterpolatedTransform enrollments are ModificationBarrier4B commands (this Modification4B's
-//     end, the same frame, before their readers in Modification5 and PreCulling), like ChairPinSystem's. A direct AddComponent waited
-//     for every job in flight (EntityDataAccess.BeforeStructuralChange).
-//   * Rare writes (a parked cabin, Park / ParkCarriage) stay direct: they happen at a rebuild or a gate change, not per frame.
-// Timing: Modification4B. The next update completes this job first (CompletePoses), before any main-thread read of a cabin.
+// How TramShuttleSystem writes its cabins without a main-thread wait, and the [cost] lines that prove it. Modification4B.
+//   * Poses: computed on the main thread, written by one Burst job on Dependency. The next update completes it first (CompletePoses).
+//   * Updated tags and InterpolatedTransform enrollments: ModificationBarrier4B commands, the same frame, before their readers.
+//   * Rare writes (a parked cabin out of its pose) stay direct.
 // Engine notes: EngineNotes/TramShuttleSystem.md ("Writes and waits")
 
 using System.Diagnostics;
