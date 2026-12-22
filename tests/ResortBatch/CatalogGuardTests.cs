@@ -433,7 +433,7 @@ namespace ResortBatch
             "SkiResort.Hub.SKI_DAYS_TIP[NoLodge]", "SkiResort.Hub.PROBLEM_TIP[NoParkingNearLodge]", "SkiResort.Hub.GUESTS_TIP[CarSpaces]",
             "SkiResort.Hub.GUESTS_TIP[CarSpacesAll]", "SkiResort.Hub.SKI_DAYS_TIP[Parking]", "SkiResort.Hub.PROBLEM_TIP[SummitLodgeNotLiftServed]",
             "SkiResort.Hub.PROBLEM_TIP[NoLift]", "SkiResort.Hub.PROBLEM_TIP[RunsUnserved]", "SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", "SkiResort.Hub.BUILD_TIP_PATROL",
-            "SkiResort.Hub.SLOPE_OVERLAY_TIP", "SkiResort.Hub.SLOPE_OVERLAY_TIP[European]", "SkiResort.Hub.CAT_TRACK_SKI_WAY_TIP", "SkiResort.Hub.NEXT[Lodge]",
+            "SkiResort.Hub.SLOPE_OVERLAY_TIP", "SkiResort.Hub.SLOPE_OVERLAY_TIP[European]", "SkiResort.Hub.NEXT[Lodge]",
             "SkiResort.Hub.BUILDINGS_TIP[TooFar]", "SkiResort.LiftTooltip.ALIGN_NO_PARTNER",
         };
 
