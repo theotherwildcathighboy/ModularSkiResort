@@ -174,11 +174,9 @@ namespace PanoramaBatch
                 Scene part = scene.PartOf(k, p.Trail, p.LiftBase, p.LiftTop);
                 Prepared prep = Prepared.Of(part);
                 ViewResult best = Parts.Best(prep);
-                Parity.Part = true;
                 int diff = Parity.Compare(prep, part, best.V.AzDeg, 384, 384, out _, out string where);
                 var wk = Parity.Work(part);
                 PanoramaState st = Parity.Run(ref wk, float.NaN, 384, 384);
-                Parity.Part = false;
                 check(diff == 0, "PB-P1", $"{tag} \"{p.Names[k]}\": the shared pass port paints the host's bytes ({diff} differ{(diff > 0 ? ", " + where : "")})");
                 check(st.AzDeg == best.V.AzDeg, "PB-az", $"{tag} \"{p.Names[k]}\": the port's scan picks the host's view ({st.AzDeg:F0} and {best.V.AzDeg:F0} deg)");
                 check(best.VisibleShare >= 0.95f && best.HiddenLiftEnds == 0, "PB-parts", $"{tag} \"{p.Names[k]}\": its own view shows its trails and stations ({best.VisibleShare * 100f:F1} %, {best.HiddenLiftEnds} stations hidden)");

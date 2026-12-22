@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
 
@@ -89,6 +90,34 @@ namespace PanoramaBatch
                      $" | trails {string.Join(", ", Enumerable.Range(0, s.Trails.Count).Where(t => p.Trail[t] == k).Select(t => s.Trails[t].Name))}");
         }
 
+        /// <summary>The whole mountain and every part as the hub would show them: parts-TAG-K.png (1024 px) and parts-TAG.json (each view's
+        /// name and overlay), for harness/mockups/panorama-parts.js. Into the harness's git-ignored dumps folder.</summary>
+        public static void Harness(Scene scene, string tag, string dir, Action<string> info)
+        {
+            Directory.CreateDirectory(dir);
+            Split split = Of(scene);
+            var js = new StringBuilder("{ \"trails\": " + scene.Trails.Count + ", \"lifts\": " + scene.Lifts.Count + ", \"views\": [\n");
+            for (int k = -1; k < (split.Count > 1 ? split.Count : 0); k++)
+            {
+                Scene s = k < 0 ? scene : scene.PartOf(k, split.Trail, split.LiftBase, split.LiftTop);
+                var wk = Parity.Work(s);
+                AreaPoints ap = AreaPoints.Of(scene);
+                const int px = 1024;
+                var sw = Stopwatch.StartNew();
+                PanoramaState st = Parity.Run(ref wk, float.NaN, px, px, 1, ap.Summit, ap.Base, ap.Low, ap.PeakA, ap.PeakB);
+                info($"harness view {k + 1}: az {st.AzDeg:F0}, scale {st.V.Scale:F3} px/m, {sw.Elapsed.TotalMilliseconds:F0} ms one thread, {Poster.WorkBytes(wk) / 1048576f:F0} MB");
+                var img = new float[3 * px * px];
+                for (int i = 0; i < img.Length; i++)
+                    img[i] = wk.Img.Get(i / 3)[i % 3];
+                File.WriteAllBytes(Path.Combine(dir, $"parts-{tag}-{k + 1}.png"), Png.EncodeRgb(Renderer.ToRgb(img), px, px));
+                js.Append(k < 0 ? "" : ",\n").Append($"{{ \"name\": \"{(k < 0 ? "Whole mountain" : split.Names[k])}\", \"image\": \"parts-{tag}-{k + 1}.png\",\n");
+                Program.OverlayJson(js, wk, st, s, s.Trails.Count);
+                js.Append("}");
+            }
+            File.WriteAllText(Path.Combine(dir, $"parts-{tag}.json"), js.Append("\n] }\n").ToString());
+            info($"harness: parts-{tag}.json with {(split.Count > 1 ? split.Count : 0) + 1} views in {dir}");
+        }
+
         public static void Pictures(Scene scene, string tag, string outDir, Action<bool, string, string> check, Action<string> info)
         {
             Prepared prep = Prepared.Of(scene);
@@ -105,7 +134,15 @@ namespace PanoramaBatch
             for (int k = 0; split.Count > 1 && k < split.Count; k++)
             {
                 Prepared pp = Prepared.Of(scene.PartOf(k, split.Trail, split.LiftBase, split.LiftTop));
-                ViewResult pb = Best(pp);
+                List<ViewResult> ps = Renderer.ScanAzimuths(pp, 256, 256, 24);
+                ViewResult pb = ps[0];
+                foreach (ViewResult r in ps)
+                    if (r.Score > pb.Score)
+                        pb = r;
+                var wk = Parity.Work(pp.S);
+                float port = Parity.Run(ref wk, float.NaN, 256, 256).AzDeg, at = ps[(int)math.round(port / 15f) % 24].Score;
+                check(at >= pb.Score * 0.99f, "PB-az", $"{tag} \"{split.Names[k]}\": the game's scan picks the host's view (game {port:F0} deg scored {at:F1}, host {pb.V.AzDeg:F0} deg scored {pb.Score:F1})");
+                info($"  scan: {string.Join(" ", ps.Select(r => $"{r.V.AzDeg:F0}:{r.Score:F0}"))}; game {port:F0}");
                 Look(pp, $"part{k}-{tag}-1024", pb.V.AzDeg, 1024, 1024, outDir, info);
                 Look(pp, $"part{k}-{tag}-wide", pb.V.AzDeg, 1600, 820, outDir, info);
             }

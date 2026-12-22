@@ -102,6 +102,7 @@ namespace PanoramaBatch
         /// <summary>The port's work for a scene: inputs from the scene (the game's snapshot job fills the same records).</summary>
         public static PanoramaWork<HFloats, HColors, HItems<PanoTree>, HItems<PanoItem>, HItems<PanoContent>, HItems<PanoTrail>, HItems<PanoLift>, HItems<PanoBuilding>, HItems<PanoStation>, HItems<float2>> Work(Scene s)
         {
+            Part = s.Part;
             var w = new PanoramaWork<HFloats, HColors, HItems<PanoTree>, HItems<PanoItem>, HItems<PanoContent>, HItems<PanoTrail>, HItems<PanoLift>, HItems<PanoBuilding>, HItems<PanoStation>, HItems<float2>>();
             object boxed = w;
             // every buffer field gets its own backing store
@@ -187,8 +188,8 @@ namespace PanoramaBatch
             return w;
         }
 
-        /// <summary>The next Run paints the picture of one part (PanoramaState.Part).</summary>
-        public static bool Part;
+        /// <summary>The next Run paints the picture of one part (PanoramaState.Part): the last Work's scene is one (Scene.Part).</summary>
+        private static bool Part;
 
         /// <summary>Runs the port's job chain in order (one thread) for <paramref name="az"/> at w x h; LastMs gets the stage times.</summary>
         public static PanoramaState Run(ref PanoramaWork<HFloats, HColors, HItems<PanoTree>, HItems<PanoItem>, HItems<PanoContent>, HItems<PanoTrail>, HItems<PanoLift>, HItems<PanoBuilding>, HItems<PanoStation>, HItems<float2>> wk,

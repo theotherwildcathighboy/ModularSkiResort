@@ -429,7 +429,7 @@ namespace PanoramaBatch
         /// <summary>LocaleEN SkiResort.Hub.TRAIL_MAP_SIDE[*] (the host has no localization manager).</summary>
         public static readonly string[] SideNames = { "North side", "Northeast side", "East side", "Southeast side", "South side", "Southwest side", "West side", "Northwest side" };
 
-        private static long WorkBytes(object wk)
+        internal static long WorkBytes(object wk)
         {
             long bytes = 0;
             foreach (var fld in wk.GetType().GetFields())
