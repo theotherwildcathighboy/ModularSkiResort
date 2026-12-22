@@ -397,14 +397,18 @@ export async function main(argv) {
             }
         }
     };
-    const op = (r) => call((p) => p.op(r, 30000));
+    const op = async (r) => {
+        const a = await call((p) => p.op(r, 30000));
+        if (a?.ok === false && /unknown op/.test(a.error)) throw new Stop(1, `the bridge does not know the op '${r.op}'`);
+        return a;
+    };
     /** Popups away, the window in front, the speed set. */
     const push = async () => {
         const c = await call((p) => p.js('(async () => ({ r: await __dclearPopups(), p: __lastPopups }))()', 120000));
         for (const x of c.p || []) log(`  popup closed: [${x.button}] ${x.text.slice(0, 120)}`);
         const s = await op({ op: 'status' });
         if (!s.focused && !o['no-refocus']) log('  ' + focusGame());
-        return op({ op: 'simulation', speed: o.speed });
+        return op({ op: 'sim', speed: o.speed });
     };
     const checkErrors = async (serial, last) => {
         let ours = null;
@@ -522,7 +526,7 @@ export async function main(argv) {
             if (d.hours >= end) { code = 0; info.outcome = `Reached ${d.text}.`; break; }
             if (o.skipFrom && d.month >= o.skipFrom && d.month <= o.skipTo) {
                 const to = Math.min(end, (d.year * 12 + o.skipTo) * 24);
-                await op({ op: 'simulation', speed: 0 });
+                await op({ op: 'sim', speed: 0 });
                 for (let left = (to - d.hours) * 60 - d.minute + 1; left > 0; left -= 8000) await op({ op: 'time', minutes: Math.min(left, 8000) });   // 8,000: the game's own sum overflows past 8,191
                 const t = await op({ op: 'status' });
                 log(`  jumped from ${game} to ${gameDate(t.time.dateTime).text}`);
@@ -543,7 +547,7 @@ export async function main(argv) {
     }
     log(`soak: ${info.outcome}`);
     if (code !== 3 && code !== 2 && pid && pidAlive(pid) && page) {
-        try { await page.op({ op: 'simulation', speed: 0 }, 10000); } catch { log('  could not pause the game'); }
+        try { await page.op({ op: 'sim', speed: 0 }, 10000); } catch { log('  could not pause the game'); }
         if (o.quit && code !== 4) {
             try {
                 log('  ' + await page.js('__dexit()', 60000));

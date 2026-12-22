@@ -128,7 +128,7 @@ test('bridge-call: an op, a promise, an inject and a dead port', () => withGame(
 }));
 test('br: several calls on one connection, --pick, helpers put in once, a failed op stops', () => withGame({ startHours: at('2028-01-11 10:00') }, async (g) => {
     const e = { GAMEFACE_HOST: '127.0.0.1', GAMEFACE_PORT: String(g.port), SRM_STEAM_GAMEPROCESS_LOG: path.join(tmp, 'none.log') };
-    const a = await run('br.mjs', ['now', '+', 'simulation', 'speed=8', '--pick', 'speed', '+', 'read', 'skiResort.city', '--pick', 'daysPerYear', '+', 'js', 'typeof __dload', '+', 'errors', 'since=2'], e);
+    const a = await run('br.mjs', ['now', '+', 'sim', 'speed=8', '--pick', 'speed', '+', 'read', 'skiResort.city', '--pick', 'daysPerYear', '+', 'js', 'typeof __dload', '+', 'errors', 'since=2'], e);
     const l = a.out.trim().split('\n');
     assert.equal(a.code, 0, a.out); assert.match(l[0], /^Game \| 2028-11 10:00 \| speed 0/); assert.deepEqual(l.slice(1, 4), ['8', '12', 'function']); assert.match(l[4], /serial 3, 1 newer than 2/);
     const bad = await run('br.mjs', ['nope', '+', 'status'], e);

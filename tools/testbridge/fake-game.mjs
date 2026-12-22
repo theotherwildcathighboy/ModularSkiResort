@@ -2,10 +2,14 @@
 // WebSocket with Runtime.evaluate, no packages), runs the page expressions in a vm context with an `engine` and a tiny `document`, and lets a
 // game clock run at any rate. Replies come from fixtures/soak-replies.json (recorded) and from the shapes in bindings.ts.
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import http from 'node:http';
 import vm from 'node:vm';
 
 const FRAMES_PER_HOUR = 262144 / 24;
+
+// The ops of the real bridge, from its dispatch: a script that calls an op the bridge lacks fails here too.
+const REAL_OPS = new Set([...fs.readFileSync(new URL('./TestBridgeSystem.cs', import.meta.url), 'utf8').matchAll(/^\s*case "(\w+)":/gm)].map((x) => x[1]));
 
 export class FakeGame {
     /** hoursPerSecond: game hours per real second at speed 8. opMs: how long an op takes to answer (a frame or two in the game). */
@@ -42,9 +46,10 @@ export class FakeGame {
     op(q) {
         this.ops.push(q); this.tick();
         const fx = this.fx, ok = (o) => ({ ...o, ok: true });
+        if (!REAL_OPS.has(q.op)) return { ok: false, error: `unknown op '${q.op}'` };
         switch (q.op) {
             case 'status': return ok({ ...fx.status, errorSerial: this.serial, focused: true, sim: { speed: this.popup ? 0 : this.speed, frameIndex: this.frame }, time: { dateTime: this.dateTime() } });
-            case 'simulation': if (this.popup) return ok({ speed: 0, held: true, frameIndex: this.frame }); this.speed = q.speed; return ok({ speed: this.speed, frameIndex: this.frame });
+            case 'sim': if (this.popup) return ok({ speed: 0, held: true, frameIndex: this.frame }); this.speed = q.speed; return ok({ speed: this.speed, frameIndex: this.frame });
             case 'time': this.hours += q.minutes / 60; return ok({ dateTime: this.dateTime() });
             case 'autosave': return ok({ enabled: q.on });
             case 'errors': return ok({ serial: this.serial, errors: this.errors });

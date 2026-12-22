@@ -12,7 +12,7 @@ const USAGE = `  node tools/testbridge/br.mjs <call> [+ <call>] ...            "
 
 A call is one of:
   now                          one line: game date, speed, frame, temperature, money, focus, errors
-  <op> [key=value ...]         a bridge op: simulation speed=8, perf action=read, look x=10 z=20 zoom=900. A value is JSON when it parses as
+  <op> [key=value ...]         a bridge op: sim speed=8, perf action=read, look x=10 z=20 zoom=900. A value is JSON when it parses as
                                JSON (numbers, true, [1,2]), else text
   '{"op":"..."}'               the same as raw JSON (PowerShell 5.1 strips the quotes: use key=value or @file there)
   js <expression | @file | ->  a page expression, promises awaited; helpers.js is put into the page first when it is missing or older
@@ -52,7 +52,7 @@ export function parseArgs(argv) {
     return { calls, opts };
 }
 
-/** ["simulation", "speed=8"] -> { op: "simulation", speed: 8 } */
+/** ["sim", "speed=8"] -> { op: "sim", speed: 8 } */
 export function toRequest(words) {
     if (words[0].startsWith('{')) return JSON.parse(words.join(' '));
     if (words[0].startsWith('@')) return JSON.parse(fs.readFileSync(words[0].slice(1), 'utf8'));
@@ -121,7 +121,7 @@ async function main() {
                 console.log(done.r + done.p.map((p) => ` | [${p.button}] ${p.text}`).join(''));
                 if (head === 'popups') continue;
                 console.log(focusGame());
-                const r = await page.op({ op: 'simulation', speed: Number(rest[0]) }, timeoutMs);
+                const r = await page.op({ op: 'sim', speed: Number(rest[0]) }, timeoutMs);
                 if (r.ok === false) throw new Error(r.error);
                 console.log(`speed ${r.speed}${r.held ? ' HELD: a dialog is open or the window is not in front; it applies when that ends' : ''}, frame ${r.frameIndex}`);
                 continue;

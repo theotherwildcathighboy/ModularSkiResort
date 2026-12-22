@@ -34,7 +34,7 @@ One process, one connection, as many calls as you like, joined by `+`. It puts `
 silent port again, and prints only what you ask for. `--help` lists the calls.
 
 ```powershell
-node tools\testbridge\br.mjs simulation speed=8 + perf action=start + wait 60 + perf action=read --pick meanMs,p99Ms,simFramesPerSecond
+node tools\testbridge\br.mjs sim speed=8 + perf action=start + wait 60 + perf action=read --pick meanMs,p99Ms,simFramesPerSecond
 node tools\testbridge\br.mjs read skiResort.resortLive --pick 0.runsOpen,0.liftsClosed,0.seasonHint
 node tools\testbridge\br.mjs errors since=79 + popups
 node tools\testbridge\br.mjs js "@probe.js" --with planner-helpers.js --out reply.json
@@ -43,7 +43,7 @@ node tools\testbridge\br.mjs js "@probe.js" --with planner-helpers.js --out repl
 | Call | Does |
 |---|---|
 | `now` | one line: date, speed, frame, temperature, money, focus, errors, bridge build |
-| `<op> key=value ...` | any op: `rider action=day`, `skier action=read`, `perf action=mod`, `time minutes=1440`, `simulation speed=0` |
+| `<op> key=value ...` | any op: `rider action=day`, `skier action=read`, `perf action=mod`, `time minutes=1440`, `sim speed=0` |
 | `read <group.name>` | one UI binding: `skiResort.lifts`, `.runs`, `.runLive`, `.resorts`, `.resortLive`, `.problems`, `.buildings`, `.city`, `.liftRiders` (the shown area only) |
 | `js <expression or @file>` | a page expression, promises awaited, up to `--timeout` seconds |
 | `popups`, `run <speed>`, `focus`, `errors since=<serial>`, `wait <s>`, `quit` | see above |
