@@ -40,6 +40,8 @@ literal values with bindings.ts `TICKET_GATE`.
 
 - `LodgeSpendDefault` / `Max` / `Step` alias `SkiCatalog.LodgeSpend`.
 - `ClampLodgeSpend`.
+- `LodgeSpendFromOldScale(stored)` is only for the one-time Options migration (Mod.MigrateSettings): 0 and the default stay, any other
+  value gets +50, at most the slider's maximum.
 - `LodgeSpendOf(setting, multiplier)` = floor(setting x multiplier + 0.5) (0 when either is not > 0).
 - `SpendPaid(paid, spendPerPerson, moneyAfterTickets)` = min(paid, money / spend) (0 when any is not > 0). The ticket job charges what a
   household has left after its tickets, never into debt.

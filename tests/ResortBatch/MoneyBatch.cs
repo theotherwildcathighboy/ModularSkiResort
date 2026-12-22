@@ -626,27 +626,39 @@ namespace ResortBatch
                 check(got == perKm1[t], w, lifts[t].Id + " LiftFullRate(1 km) " + got + ", want " + perKm1[t]);
             }
 
-            check(SkiMoneyRules.LodgeSpendDefault == 30 && SkiMoneyRules.LodgeSpendMax == 100 && SkiMoneyRules.LodgeSpendStep == 5, w,
-                  "LodgeSpendDefault / Max / Step = 30 / 100 / 5 (30: about half the ticket at a typical arrival mix; r44: max 50 -> 100)");
-            // The default per tier (x1 / x1.5 / x3, rounded half up) = 15 / 23 / 45 per paying guest.
-            check(SkiMoneyRules.LodgeSpendOf(SkiMoneyRules.LodgeSpendDefault, 1.0f) == 30 &&
-                  SkiMoneyRules.LodgeSpendOf(SkiMoneyRules.LodgeSpendDefault, 1.5f) == 45 &&
-                  SkiMoneyRules.LodgeSpendOf(SkiMoneyRules.LodgeSpendDefault, 3.0f) == 90, w,
-                  "LodgeSpendOf(default 30) = 30 / 45 / 90 at x1 / x1.5 / x3");
+            check(SkiMoneyRules.LodgeSpendDefault == 80 && SkiMoneyRules.LodgeSpendMax == 200 && SkiMoneyRules.LodgeSpendStep == 5, w,
+                  "LodgeSpendDefault / Max / Step = 80 / 200 / 5");
+            var tierSpend = new List<string>();
+            foreach (LodgeDef lodge in SkiCatalog.Lodges)
+                tierSpend.Add(lodge.Id + " " + SkiMoneyRules.LodgeSpendOf(SkiMoneyRules.LodgeSpendDefault, lodge.SpendMultiplier));
+            check(string.Join(", ", tierSpend) == "aFrame 80, hut 80, mid 100, summit 140, grand 140", w,
+                  "the default spend per tier at a 100 ticket: " + string.Join(", ", tierSpend) + " (want 80 / 80 / 100 / 140 / 140)");
+            // The one-time move of a stored value: 0 stays off, the new default stays, the others get the default's raise up to the slider max.
+            check(SkiMoneyRules.LodgeSpendFromOldScale(0) == 0 && SkiMoneyRules.LodgeSpendFromOldScale(-5) == 0, w, "old lodge spend 0 (off) or below stays 0");
+            check(SkiMoneyRules.LodgeSpendFromOldScale(80) == 80, w, "old lodge spend 80 = the new default (a player who never moved the slider) stays 80");
+            check(SkiMoneyRules.LodgeSpendFromOldScale(5) == 55 && SkiMoneyRules.LodgeSpendFromOldScale(30) == 80 && SkiMoneyRules.LodgeSpendFromOldScale(75) == 125 &&
+                  SkiMoneyRules.LodgeSpendFromOldScale(100) == 150, w, "old lodge spend 5 / 30 / 75 / 100 -> 55 / 80 / 125 / 150");
+            check(SkiMoneyRules.LodgeSpendFromOldScale(150) == 200 && SkiMoneyRules.LodgeSpendFromOldScale(155) == 200 &&
+                  SkiMoneyRules.LodgeSpendFromOldScale(int.MaxValue) == 200, w, "an edited options file is capped at 200");
+            bool noTierLoses = true;
+            for (int old = 5; old <= 70; old += 5)
+                foreach ((float before, float now) in new[] { (1.0f, 1.0f), (1.5f, 1.25f), (3.0f, 1.75f) })
+                    noTierLoses &= SkiMoneyRules.LodgeSpendOf(SkiMoneyRules.LodgeSpendFromOldScale(old), now) >= SkiMoneyRules.LodgeSpendOf(old, before);
+            check(noTierLoses, w, "a moved value of 5 .. 70 earns no less than before at any tier (above 70 a summit or grand lodge earns a little less)");
             // Slider alignment: the default sits on the slider step.
             check(SkiMoneyRules.LodgeSpendDefault % SkiMoneyRules.LodgeSpendStep == 0 &&
                   SkiMoneyRules.TicketPriceDefault % SkiMoneyRules.TicketPriceStep == 0, w,
-                  "defaults sit on their slider steps (ticket 60 / 5, lodge spend 15 / 5)");
+                  "defaults sit on their slider steps (ticket / 5, lodge spend / 5)");
             check(SkiMoneyRules.ClampLodgeSpend(-5) == 0 && SkiMoneyRules.ClampLodgeSpend(25) == 25 && SkiMoneyRules.ClampLodgeSpend(55) == 55 &&
-                  SkiMoneyRules.ClampLodgeSpend(105) == 100, w, "ClampLodgeSpend(-5, 25, 55, 105) = 0, 25, 55, 100");
+                  SkiMoneyRules.ClampLodgeSpend(205) == 200, w, "ClampLodgeSpend(-5, 25, 55, 205) = 0, 25, 55, 200");
             // 1.0.3 (r4/lodge-spend): the spend follows the day ticket on a damped curve (sqrt), the setting being the spend at the default ticket (100).
             int dt = SkiMoneyRules.TicketPriceDefault;
             check(dt == 100, w, "TicketPriceDefault = 100 (the lodge-spend anchor)");
             check(SkiMoneyRules.LodgeSpendOf(15, 1.0f, dt) == 15 && SkiMoneyRules.LodgeSpendOf(15, 1.5f, dt) == 23 &&
-                  SkiMoneyRules.LodgeSpendOf(15, 3.0f, dt) == 45, w, "LodgeSpendOf(15, tier, 100) = 15 / 23 / 45: a default game is unchanged");
+                  SkiMoneyRules.LodgeSpendOf(15, 3.0f, dt) == 45, w, "LodgeSpendOf(15, x1 / x1.5 / x3, 100) = 15 / 23 / 45: the setting is the spend at the default ticket");
             for (int t = 5; t <= SkiMoneyRules.TicketPriceMax; t += SkiMoneyRules.TicketPriceStep)
                 for (int sset = 5; sset <= SkiMoneyRules.LodgeSpendMax; sset += SkiMoneyRules.LodgeSpendStep)
-                    foreach (float mult in new[] { 1.0f, 1.5f, 3.0f })
+                    foreach (float mult in new[] { 1.0f, 1.25f, 1.5f, 1.75f, 3.0f })
                     {
                         int got3 = SkiMoneyRules.LodgeSpendOf(sset, mult, t);
                         int want3 = (int)Math.Floor((double)sset * mult * Math.Sqrt(t / 100.0) + 0.5);
@@ -660,14 +672,14 @@ namespace ResortBatch
                   SkiMoneyRules.LodgeSpendOf(15, 1.0f, 80) == 13, w, "PASS-3 ticket 80 (x0.894): 40 / 20 / 13 per guest");
             check(SkiMoneyRules.LodgeSpendOf(15, 3.0f, 200) == 64 && SkiMoneyRules.LodgeSpendOf(15, 1.5f, 200) == 32 &&
                   SkiMoneyRules.LodgeSpendOf(15, 1.0f, 200) == 21 && SkiMoneyRules.LodgeSpendOf(50, 3.0f, 200) == 212, w,
-                  "slider max 200 (x1.414): 64 / 32 / 21 at the default, 212 at setting 50 x3");
+                  "slider max 200 (x1.414): 64 / 32 / 21 at setting 15, 212 at setting 50 x3");
             check(SkiMoneyRules.LodgeSpendOf(15, 1.0f, 5) == 3 && SkiMoneyRules.LodgeSpendOf(5, 1.0f, 5) == 1, w, "ticket 5 (x0.224): 15 x 1 -> 3, 5 x 1 -> 1");
             check(SkiMoneyRules.LodgeSpendOf(15, 3.0f, 100000) == SkiMoneyRules.LodgeSpendOf(15, 3.0f, SkiMoneyRules.TicketPriceMax), w, "a ticket above the max reads as the max");
             // Monotone in the ticket (a higher price never lowers the spend) and the factor is sqrt: 4x the ticket = 2x the spend (25 -> 100).
             bool mono = true;
             for (int t2 = 10; t2 <= SkiMoneyRules.TicketPriceMax; t2 += 5)
                 mono &= SkiMoneyRules.LodgeSpendOf(15, 3.0f, t2) >= SkiMoneyRules.LodgeSpendOf(15, 3.0f, t2 - 5);
-            check(mono, w, "LodgeSpendOf rises (never falls) with the ticket, Grand at the default setting");
+            check(mono, w, "LodgeSpendOf rises (never falls) with the ticket");
             check(SkiMoneyRules.LodgeSpendOf(20, 1.0f, 25) * 2 == SkiMoneyRules.LodgeSpendOf(20, 1.0f, 100), w, "sqrt: a quarter of the ticket halves the spend (setting 20 x1: 10 vs 20)");
             SpendOf(check, w, 10, 1.5f, 15);
             SpendOf(check, w, 5, 1.5f, 8);    // floor(7.5 + 0.5)
@@ -692,17 +704,17 @@ namespace ResortBatch
             int dt = SkiMoneyRules.TicketPriceDefault, d = SkiMoneyRules.LodgeSpendDefault;
             check(SkiMoneyRules.LunchSpendPercent == 40 && SkiMoneyRules.LunchSpendPercent == SkiCatalog.LodgeSpend.LunchPercent, w,
                   "LunchSpendPercent = 40 = SkiCatalog.LodgeSpend.LunchPercent");
-            check(SkiMoneyRules.LunchSpendOf(d, 1.0f, dt) == 12 && SkiMoneyRules.LunchSpendOf(d, 1.5f, dt) == 18 &&
-                  SkiMoneyRules.LunchSpendOf(d, 3.0f, dt) == 36, w, "LunchSpendOf(default 30, tier, 100) = 12 / 18 / 36");
-            check(SkiMoneyRules.ArrivalSpendOf(d, 1.0f, dt, true) == 18 && SkiMoneyRules.ArrivalSpendOf(d, 1.5f, dt, true) == 27 &&
-                  SkiMoneyRules.ArrivalSpendOf(d, 3.0f, dt, true) == 54, w, "ArrivalSpendOf(default 30, tier, 100, lunch later) = 18 / 27 / 54");
-            check(SkiMoneyRules.ArrivalSpendOf(d, 3.0f, dt, false) == 90 && SkiMoneyRules.ArrivalSpendOf(d, 1.0f, 135, false) ==
+            check(SkiMoneyRules.LunchSpendOf(d, 1.0f, dt) == 32 && SkiMoneyRules.LunchSpendOf(d, 1.25f, dt) == 40 &&
+                  SkiMoneyRules.LunchSpendOf(d, 1.75f, dt) == 56, w, "LunchSpendOf(default 80, tier, 100) = 32 / 40 / 56");
+            check(SkiMoneyRules.ArrivalSpendOf(d, 1.0f, dt, true) == 48 && SkiMoneyRules.ArrivalSpendOf(d, 1.25f, dt, true) == 60 &&
+                  SkiMoneyRules.ArrivalSpendOf(d, 1.75f, dt, true) == 84, w, "ArrivalSpendOf(default 80, tier, 100, lunch later) = 48 / 60 / 84");
+            check(SkiMoneyRules.ArrivalSpendOf(d, 1.75f, dt, false) == 140 && SkiMoneyRules.ArrivalSpendOf(d, 1.0f, 135, false) ==
                   SkiMoneyRules.LodgeSpendOf(d, 1.0f, 135), w, "ArrivalSpendOf without a lunch later = the whole spend (the lunch break off, or after 13:45)");
             // one lodge: arrival part + lunch part = the whole spend, at every setting, tier and ticket (the r43 tune holds at a one-lodge resort)
             int bad = 0;
             for (int t = 0; t <= SkiMoneyRules.TicketPriceMax; t += SkiMoneyRules.TicketPriceStep)
                 for (int sset = 0; sset <= SkiMoneyRules.LodgeSpendMax; sset += SkiMoneyRules.LodgeSpendStep)
-                    foreach (float mult in new[] { 1.0f, 1.5f, 3.0f })
+                    foreach (float mult in new[] { 1.0f, 1.25f, 1.5f, 1.75f, 3.0f })
                     {
                         int full = SkiMoneyRules.LodgeSpendOf(sset, mult, t), lunch = SkiMoneyRules.LunchSpendOf(sset, mult, t);
                         int arrive = SkiMoneyRules.ArrivalSpendOf(sset, mult, t, true);
@@ -713,7 +725,7 @@ namespace ResortBatch
             check(SkiMoneyRules.LunchSpendOf(0, 3.0f, dt) == 0 && SkiMoneyRules.LunchSpendOf(30, 3.0f, 0) == 0 && SkiMoneyRules.LunchSpendOf(5, 1.0f, 5) == 0, w,
                   "no lunch part with the setting or tickets off, or a whole spend of 1");
             // the slider max at the top ticket stays far from int overflow in spends x per person
-            check(SkiMoneyRules.LodgeSpendOf(SkiMoneyRules.LodgeSpendMax, 3.0f, SkiMoneyRules.TicketPriceMax) == 424, w, "LodgeSpendOf(100, x3, 200) = 424");
+            check(SkiMoneyRules.LodgeSpendOf(SkiMoneyRules.LodgeSpendMax, 1.75f, SkiMoneyRules.TicketPriceMax) == 495, w, "LodgeSpendOf(200, x1.75, 200) = 495");
             check(SkiLunchRules.LunchWindowOpen(0) && SkiLunchRules.LunchWindowOpen(13 * 60 + 45) && !SkiLunchRules.LunchWindowOpen(13 * 60 + 46), w,
                   "the lunch window is open up to 13:45 (SkiLunchRules.LastStartMinute), closed from 13:46");
             // r52 (the r45 check read 28 hill lunches against 737 lodge spenders): the ticket dump splits the guests still owed at the

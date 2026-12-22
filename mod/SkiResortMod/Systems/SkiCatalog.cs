@@ -777,10 +777,10 @@ namespace SkiResortMod.Systems
         /// <summary>The "Lodge spend per guest" option (SkiMoneyRules aliases these).</summary>
         public static class LodgeSpend
         {
-            // Default 30 / 45 / 90 per paying guest at the A-frame and hut / the chalet / the summit and grand lodges (x1 / x1.5 / x3). 0
-            // turns it off. At a typical arrival mix (x1.7) that is about half the ticket, the share food, rental and shops add to lift
-            // tickets at real resorts. The slider runs to 100 (the default stays 30; it gets room above it).
-            public const int Default = 30, Max = 100, Step = 5;
+            // Default 80 / 100 / 140 per paying guest at the A-frame and hut / the chalet / the summit and grand lodges (x1 / x1.25 / x1.75).
+            // 0 turns it off. It pays for the staff: with the lifts' and the larger lodges' jobs, a small and a mid-size resort run about
+            // break-even at default prices (FinanceReferenceTests FR14). The slider leaves room above the default.
+            public const int Default = 80, Max = 200, Step = 5;
 
             /// <summary>The share of a guest's lodge spend that is lunch, in percent. It books at the lodge where the guest sits down for
             /// lunch on the hill (that lodge's tier), the rest (rentals, shops, breakfast, coffee) at the arrival lodge. A guest who does not
@@ -1085,15 +1085,15 @@ namespace SkiResortMod.Systems
                                  prefabUpkeep: 3000),
                     new LodgeDef(2, "mid", Names.LodgeMid, "lodgeMid", b: 30, e: 8, mu: 0.5, muSummit: 0.5, capacity: 720,
                                  priceTolerance: 20, jobs: 8, buildCost: 200000, upkeep: 4000, forbidMultiple: false,
-                                 luxury: false, spendMultiplier: 1.5f, roadRule: LodgeRoadRule.RoadOptional, expected: true,
+                                 luxury: false, spendMultiplier: 1.25f, roadRule: LodgeRoadRule.RoadOptional, expected: true,
                                  prefabJobs: 12, prefabUpkeep: 8000),
                     new LodgeDef(3, "summit", Names.LodgeSummit, "lodgeSummit", b: 40, e: 12, mu: 0.5, muSummit: 1.0, capacity: 480,
                                  priceTolerance: 40, jobs: 0, buildCost: 1500000, upkeep: 8000, forbidMultiple: false,
-                                 luxury: true, spendMultiplier: 3.0f, roadRule: LodgeRoadRule.Mountain, expected: true, signJobs: 6,
+                                 luxury: true, spendMultiplier: 1.75f, roadRule: LodgeRoadRule.Mountain, expected: true, signJobs: 6,
                                  prefabUpkeep: 18000),
                     new LodgeDef(4, "grand", Names.LodgeGrand, "lodgeGrand", b: 40, e: 12, mu: 0.6, muSummit: 0.6, capacity: 1080,
                                  priceTolerance: 40, jobs: 16, buildCost: 1200000, upkeep: 10000, forbidMultiple: false,
-                                 luxury: true, spendMultiplier: 3.0f, roadRule: LodgeRoadRule.RoadOptional, expected: true,
+                                 luxury: true, spendMultiplier: 1.75f, roadRule: LodgeRoadRule.RoadOptional, expected: true,
                                  prefabJobs: 18, prefabUpkeep: 20000),
                 };
 

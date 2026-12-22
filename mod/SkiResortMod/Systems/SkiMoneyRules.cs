@@ -88,15 +88,24 @@ namespace SkiResortMod.Systems
             return share * full;
         }
 
-        public const int LodgeSpendDefault = SkiCatalog.LodgeSpend.Default; // 30
+        public const int LodgeSpendDefault = SkiCatalog.LodgeSpend.Default;
         public const int LodgeSpendMax = SkiCatalog.LodgeSpend.Max;
         public const int LodgeSpendStep = SkiCatalog.LodgeSpend.Step;
 
         /// <summary>The slider value clamped to 0..LodgeSpendMax (the settings file can hold anything).</summary>
         public static int ClampLodgeSpend(int v) => math.clamp(v, 0, LodgeSpendMax);
 
+        /// <summary>What Mod.MigrateSettings adds, once, to a lodge spend the player had set (the default rose by as much).</summary>
+        public const int LodgeSpendRaise = 50;
+
+        /// <summary>The one-time move of a stored lodge spend to the scale with the smaller tier multipliers: 0 stays 0 (off), the new default
+        /// stays (the options file stores no default, so this is a player who never moved the slider), any other value gets LodgeSpendRaise,
+        /// at most LodgeSpendMax. Only Mod.MigrateSettings calls it.</summary>
+        public static int LodgeSpendFromOldScale(int stored)
+            => stored <= 0 ? 0 : stored == LodgeSpendDefault ? stored : (int)math.min((long)stored + LodgeSpendRaise, LodgeSpendMax);
+
         /// <summary>Spend per person at one lodge: floor(setting × multiplier + 0.5) (LodgeDef.SpendMultiplier: A-frame
-        /// and hut 1, chalet 1.5, summit and grand 3). The result is 0 when the setting is not &gt; 0 or the multiplier is not &gt; 0.</summary>
+        /// and hut 1, chalet 1.25, summit and grand 1.75). The result is 0 when the setting is not &gt; 0 or the multiplier is not &gt; 0.</summary>
         public static int LodgeSpendOf(int setting, float multiplier)
             => setting <= 0 || !(multiplier > 0f) ? 0 : (int)math.floor(setting * multiplier + 0.5f);
 

@@ -126,7 +126,7 @@ function destShare(c, f, sharePct, pass, ticket, tol) {
 
 const TIER_NAMES = { 0: 'Hut or A-frame', 20: 'Chalet Lodge', 40: 'Swanky Summit or Grand Lodge' };
 const TIER_SHORT = { 0: 'Hut or A-frame', 20: 'Chalet', 40: 'Summit or Grand' };
-const SPEND_NAMES = { 1: 'Hut or A-frame', 1.5: 'Chalet Lodge', 3: 'Swanky Summit or Grand Lodge' };
+const SPEND_NAMES = { 1: 'Hut or A-frame', 1.25: 'Chalet Lodge', 1.75: 'Swanky Summit or Grand Lodge' };
 const CLASSES = ['s1', 's2', 's3'];
 
 // ---- SVG ----------------------------------------------------------------------------------------------------------------------

@@ -120,18 +120,18 @@ at that lodge's tier. The rest is paid at the arrival lodge, and so is the lunch
 <DemandChart name="lodge-spend" caption="Lodge spend per paying guest, by lift ticket price, for each lodge tier." />
 
 {/* DEMAND:begin lodge-spend */}
-**Equation:** spend per paying guest = *Lodge spend* setting × tier multiplier × square root of (ticket price / 100), rounded to a whole number. The multiplier is **1** for Hut or A-frame, **1.5** for Chalet Lodge, **3** for Swanky Summit or Grand Lodge. At a ticket of **100** the root is 1, so the table reads as the setting alone.
+**Equation:** spend per paying guest = *Lodge spend* setting × tier multiplier × square root of (ticket price / 100), rounded to a whole number. The multiplier is **1** for Hut or A-frame, **1.25** for Chalet Lodge, **1.75** for Swanky Summit or Grand Lodge. At a ticket of **100** the root is 1, so the table reads as the setting alone.
 
-The table is for the default setting of **30**. With tickets off there is no gate and no spend.
+The table is for the default setting of **80**. With tickets off there is no gate and no spend.
 
 | Ticket price | Hut or A-frame | Chalet Lodge | Swanky Summit or Grand Lodge |
 | --- | ---: | ---: | ---: |
-| 25 | 15 | 23 | 45 |
-| 50 | 21 | 32 | 64 |
-| 80 | 27 | 40 | 80 |
-| 100 | 30 | 45 | 90 |
-| 150 | 37 | 55 | 110 |
-| 200 | 42 | 64 | 127 |
+| 25 | 40 | 50 | 70 |
+| 50 | 57 | 71 | 99 |
+| 80 | 72 | 89 | 125 |
+| 100 | 80 | 100 | 140 |
+| 150 | 98 | 122 | 171 |
+| 200 | 113 | 141 | 198 |
 {/* DEMAND:end lodge-spend */}
 
 - To lift spend per guest without touching the ticket, build a higher lodge tier.
