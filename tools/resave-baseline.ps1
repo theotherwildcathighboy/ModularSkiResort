@@ -14,6 +14,7 @@
     - pack-overlay.ps1 -Do Verify: the pack equals its pristine hash list (exit 0).
     - the pack version equals -Version and the pack folder number equals -Pdx (the new version has really downloaded).
     - the target files in release/saves-by-release/ do not exist yet.
+    - the running game session did not ask for a restart (the session that downloaded the pack does).
 
   Steps:
     1. (-Alias, dev-id saves only) the bridge op `prefabalias`: maps the dev-made prefab ids of an old save onto the pack's prefabs
@@ -121,6 +122,9 @@ if ($WhatIf) {
     exit 0
 }
 if (-not (Get-Process Cities2 -ErrorAction SilentlyContinue)) { Stop-Resave 2 'Cities2 is not running: stage with -Stage (game closed), start the game, wait for the bridge READY, run this again' }
+# The session that downloads a pack registers its prefabs without the mod id: a loaded save finds none of them (DECISIONS 1114).
+$modLog = Join-Path $env:CSII_USERDATAPATH 'Logs\Modding.log'
+if (Select-String -LiteralPath $modLog -Pattern 'Restart required' -SimpleMatch -Quiet) { Stop-Resave 2 'refused: the game asked for a restart in this session (Modding.log: Restart required). Quit, start it again, then run this' }
 
 $report = $null
 if (-not $FinishOnly) {
