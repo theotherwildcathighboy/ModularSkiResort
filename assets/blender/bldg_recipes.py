@@ -187,6 +187,12 @@ class Recipe:
     # {"weather_level": n} = the ladder level the flag-off build keeps (required: lodge.assert_texpass_level
     # raises below it). None = the rollout rules.
     texpass: object = None
+    # ---- 1.2 operations buildings: the arrival centroid x (m, > 0) a set-back building must reach
+    # (cs2_bldg.check_facing). None = the default 0.25 x half the lot depth rule
+    arrival_min_x: object = None
+    # window light of the backing plates by room: ((pane-name prefix, "lit" | "dim" | "dark"), ...), the longest prefix wins.
+    # () = a fixed draw per pane group (lodge._interior_key)
+    pane_light: tuple = ()
 
 
 # ======================================================================================

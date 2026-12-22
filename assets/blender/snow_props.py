@@ -2359,7 +2359,7 @@ def density_packer(obj, mesh, A, reserved):
 
 
 def build_maps(key, obj, name, asset_dir, quad_size, do_finish=False, weather=False,
-               repack=False, post_hook=None, weather_step=2):
+               repack=False, post_hook=None, weather_step=2, panel_seams=True):
     """
     The texture half of export_one: atlas maps (+ emissive) into `asset_dir`, then the finish rebake. Split
     out (T20) so the preview build can make the same maps WITHOUT writing an FBX or settings.json.
@@ -2372,11 +2372,15 @@ def build_maps(key, obj, name, asset_dir, quad_size, do_finish=False, weather=Fa
     `repack` (2026-10-17, opt-in): density_packer replaces the finish pass's UV pack (new UVUnique layout,
     same geometry / tris / file set). `post_hook`: a caller's own post_compose (measurement drivers). It is
     ignored when `weather` is set.
+
+    `panel_seams` False: plain paint on the livery zone, for a pipe. The seams and bolts belong to sheet metal.
     """
     global LAST_WEATHER
     os.makedirs(asset_dir, exist_ok=True)
     tex_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "textures")
     quad_sets, control_quads = cs2_asset.snow_prop_atlas_quads(tex_root)
+    if not panel_seams:
+        quad_sets[3] = dict(quad_sets[3], panels=False)
     A = quad_size * 2                      # DERIVED, never a literal — a mismatch here
                                            # silently corrupts the AO rebake
     cs2_asset.make_texture_set_atlas(asset_dir, name, quad_sets, quad_size=quad_size,

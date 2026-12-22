@@ -856,7 +856,8 @@ WINDOW_HOLES = {"L5": "arrival"}
 # window family per recipe (cs2_bldg.FAMILIES, window-kit doc section 3): big-lodge glazing, chalet / hut timber casings,
 # utilitarian frames
 WINDOW_FAMILY = {"L1": "glazing", "L4": "glazing", "L5": "glazing", "L2": "chalet", "L3": "chalet",
-                 "school": "utility", "P1": "utility", "P2": "utility"}
+                 "school": "utility", "P1": "utility", "P2": "utility",
+                 "shed": "utility", "pumphouse": "utility"}
 
 
 def window_kit_cfg(recipe, args):
@@ -981,9 +982,15 @@ SLOTS_X = {"school": ((0.625, 0.225, 0.15), (0.85, 0.25, 0.10), (0.225, 0.21, 0.
            "L2": ((0.225, 0.15, 0.10), (0.55, 0.10, 0.08), (0.69, 0.69, 0.675)),
            "L3": ((0.225, 0.15, 0.10), (0.55, 0.10, 0.08), (1.0, 1.0, 1.0)),
            "L4": ((0.15, 0.15, 0.15), (1.0, 1.0, 1.0), (0.25, 0.25, 0.26)),
-           "L5": ((0.20, 0.14, 0.09), (0.10, 0.30, 0.18), (0.25, 0.25, 0.26))}
+           "L5": ((0.20, 0.14, 0.09), (0.10, 0.30, 0.18), (0.25, 0.25, 0.26)),
+           # 1.2 operations buildings (recipes/operations.py): the L1 livery (teal doors), chalet-brown roof boards
+           "shed": ((0.0625, 0.3125, 0.25), (0.85, 0.25, 0.10), (0.69, 0.69, 0.675)),
+           "pumphouse": ((0.0625, 0.3125, 0.25), (0.85, 0.25, 0.10), (0.69, 0.69, 0.675))}
+# default slot 2 (roof boards) of a building that never shipped with slot-1 boards. Any other building: slot 2 = slot 1
+SLOT2_NEW = {"shed": (0.225, 0.15, 0.10), "pumphouse": (0.225, 0.15, 0.10)}
 SLOT3_FROM = {"L1": "slot1", "L4": "slot1", "L5": "slot1", "P2": "slot1",          # casings were slot-1 trim
               "L2": "timber_heavy~f", "L3": "timber_heavy~f", "P1": "timber_heavy~f",   # flat timber casings
+              "shed": "slot1", "pumphouse": "slot1",                                  # as L1: casings match the doors
               "school": "trim_paint"}                                                 # fixed off-white
 
 
@@ -1046,8 +1053,16 @@ def _merge_rects(rects, gap=PLATE_MERGE_GAP):
     return merge(merge(list(rects), "u"), "v")
 
 
-def _interior_key(seed_name):
+def _interior_key(seed_name, rules=()):
+    """Which plate a light group shows: the recipe's `pane_light` rule of the longest matching pane-name prefix, else a fixed
+    draw by name. A building whose rooms show many panes uses rules, or one room looks half lit."""
     import hashlib
+    hit = max((p for p, _v in rules if seed_name.startswith(p)), key=len, default=None)
+    if hit is not None:
+        key = "interior_" + dict(rules)[hit]
+        if key not in [k for k, _w in INTERIOR_SHARE]:
+            raise ValueError(f"pane_light {hit!r}: unknown light {dict(rules)[hit]!r}")
+        return key
     h = int(hashlib.sha1(seed_name.encode()).hexdigest()[:8], 16) % 20
     acc = 0
     for k, w in INTERIOR_SHARE:
@@ -1109,7 +1124,7 @@ def build_backing_plates(parts, recipe):
         nonlocal seq
         nm = f"{PLATE_PREFIX}{names[0][4:]}_{seq}"
         seq += 1
-        key = _interior_key(names[0])
+        key = _interior_key(names[0], getattr(recipe, "pane_light", ()))
         out.extend(K._single(nm, lambda g: g.poly(pts_plate, n), key))
         records.append({"part": nm, "key": key, "lights": len(names), "delta_m": round(delta, 4),
                         "margin_m": margin, "kind": kind, "clear_m": round(min(clear, 9.0), 3), "seed": names[0]})
@@ -1331,6 +1346,8 @@ def slots_v2_report(recipe, layout, lod0, sdir, sname, keys, ctl_rgb):
         slot2 = TS.slot_default_for(_l5.GLULAM_LIN)             # the glulam constant (T90: = the balcony walls')
     elif recipe.key == "school":
         slot2 = (1.0, 1.0, 1.0)                                 # white boards: lin(0.80) (was a fixed 0.85 band)
+    elif recipe.key in SLOT2_NEW:
+        slot2 = SLOT2_NEW[recipe.key]
     else:
         slot2 = tuple(s1)                                       # the boards were slot 1
     src = SLOT3_FROM[recipe.key]
@@ -2148,7 +2165,7 @@ def run(recipe, args):
     # 9-10 yaw, contracts in the authoring frame (MUST-CHANGE 2), orient
     apply_yaw(obj, recipe.yaw_deg)
     lot = K.check_lot_fit(obj, W_, D_)
-    facing = K.check_facing(obj, table, recipe.arrival_prefixes, D_)
+    facing = K.check_facing(obj, table, recipe.arrival_prefixes, D_, need=recipe.arrival_min_x)
     cs2_asset.orient_for_net(obj)
     base0 = K.check_base_mode(obj, table, recipe.base_mode, recipe.ground_prefixes, recipe.plinth)
     # 11 rooms (before the bake: no pane texels). T85 --glass gls: every pane to ONE clear `_Gls` (no rooms)

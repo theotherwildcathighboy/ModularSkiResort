@@ -131,6 +131,41 @@
     "FirewoodPile01"
    ]
   },
+  "152761541f7b0cc49bf30b1e30456653": {
+   "bounds": [
+    [
+     -0.592,
+     0.0,
+     -0.65
+    ],
+    [
+     0.592,
+     1.295,
+     0.683
+    ]
+   ],
+   "guid": "152761541f7b0cc49bf30b1e30456653",
+   "mesh_offset_variants": [],
+   "meshes": [
+    "PalletRandom01 Mesh",
+    "Pallet01 Mesh",
+    "Pallet02 Mesh",
+    "Pallet03 Mesh",
+    "Pallet04 Mesh"
+   ],
+   "prefab": "PalletRandom01",
+   "prefabs": [
+    "PalletRandom01"
+   ],
+   "source": "dump",
+   "tris": 1602,
+   "variants": [
+    "Pallet01",
+    "Pallet02",
+    "Pallet03",
+    "Pallet04"
+   ]
+  },
   "1ad78f47f5ed32b4a85ae101abc6d7ae": {
    "bounds": [
     [
@@ -182,6 +217,39 @@
    "source": "dump (RenderPrefab m_Bounds); GUID: resources.assets PrefabsMap (tools/vanilla-guid-map.py), T101 r3",
    "tris": 316,
    "variants": []
+  },
+  "334d18a045c51784fa607499c0179801": {
+   "bounds": [
+    [
+     -0.584,
+     0.0,
+     -0.704
+    ],
+    [
+     0.584,
+     1.337,
+     0.704
+    ]
+   ],
+   "guid": "334d18a045c51784fa607499c0179801",
+   "mesh_offset_variants": [],
+   "meshes": [
+    "CrateRandom01 Mesh",
+    "Crate01 Mesh",
+    "Crate02 Mesh",
+    "Crate03 Mesh"
+   ],
+   "prefab": "CrateRandom01",
+   "prefabs": [
+    "CrateRandom01"
+   ],
+   "source": "dump",
+   "tris": 412,
+   "variants": [
+    "Crate01",
+    "Crate02",
+    "Crate03"
+   ]
   },
   "3f8dafc1558bce24597bd8ca898947fa": {
    "bounds": [
@@ -246,6 +314,32 @@
     "Trashbin03",
     "Trashbin04"
    ]
+  },
+  "48b8ca7e3ecc45f44a8d29ab38b57564": {
+   "bounds": [
+    [
+     -0.75,
+     0.0,
+     -1.54
+    ],
+    [
+     0.75,
+     1.84,
+     1.54
+    ]
+   ],
+   "guid": "48b8ca7e3ecc45f44a8d29ab38b57564",
+   "mesh_offset_variants": [],
+   "meshes": [
+    "Tank01 Mesh"
+   ],
+   "prefab": "Tank01",
+   "prefabs": [
+    "Tank01"
+   ],
+   "source": "dump (RenderPrefab m_Bounds); GUID: resources.assets PrefabsMap (tools/vanilla-guid-map.py), r267",
+   "tris": 778,
+   "variants": []
   },
   "4a2cdf33f0f230547ace4b40393f8a64": {
    "bounds": [
@@ -459,6 +553,41 @@
    "source": "dump (RenderPrefab m_Bounds); GUID: resources.assets PrefabsMap (tools/vanilla-guid-map.py), T101 r3",
    "tris": 918,
    "variants": []
+  },
+  "86b686af97567b84b96323b024c2cd5d": {
+   "bounds": [
+    [
+     -0.45,
+     0.0,
+     -0.3
+    ],
+    [
+     0.45,
+     0.025,
+     0.3
+    ]
+   ],
+   "guid": "86b686af97567b84b96323b024c2cd5d",
+   "mesh_offset_variants": [],
+   "meshes": [
+    "DoorMatRandom01 Mesh",
+    "DoorMat01 Mesh",
+    "DoorMat02 Mesh",
+    "DoorMat03 Mesh",
+    "DoorMat04 Mesh"
+   ],
+   "prefab": "DoorMatRandom01",
+   "prefabs": [
+    "DoorMatRandom01"
+   ],
+   "source": "dump",
+   "tris": 10,
+   "variants": [
+    "DoorMat01",
+    "DoorMat02",
+    "DoorMat03",
+    "DoorMat04"
+   ]
   },
   "8d8722db083c3564291e3778cceeb1ae": {
    "bounds": [
@@ -1029,6 +1158,32 @@
     "Snowman03"
    ]
   },
+  "adb8f5879fe0ae64b886341f8dedd97d": {
+   "bounds": [
+    [
+     -0.61,
+     0.0,
+     -0.24
+    ],
+    [
+     0.61,
+     1.23,
+     0.24
+    ]
+   ],
+   "guid": "adb8f5879fe0ae64b886341f8dedd97d",
+   "mesh_offset_variants": [],
+   "meshes": [
+    "ElectricalBox02 Mesh"
+   ],
+   "prefab": "ElectricalBox02",
+   "prefabs": [
+    "ElectricalBox02"
+   ],
+   "source": "dump (RenderPrefab m_Bounds); GUID: resources.assets PrefabsMap (tools/vanilla-guid-map.py), r267",
+   "tris": 182,
+   "variants": []
+  },
   "b0ea4a4915b28f14a826bb809e02db7a": {
    "bounds": [
     [
@@ -1291,6 +1446,32 @@
     "WallLightShortRange02",
     "WallLightShortRange03"
    ]
+  },
+  "d957573e1af71534aa71c21216d6d9e8": {
+   "bounds": [
+    [
+     -0.62,
+     0.0,
+     -0.62
+    ],
+    [
+     0.61,
+     1.06,
+     0.61
+    ]
+   ],
+   "guid": "d957573e1af71534aa71c21216d6d9e8",
+   "mesh_offset_variants": [],
+   "meshes": [
+    "CableReel01 Mesh"
+   ],
+   "prefab": "CableReel01",
+   "prefabs": [
+    "CableReel01"
+   ],
+   "source": "dump (RenderPrefab m_Bounds); GUID: resources.assets PrefabsMap (tools/vanilla-guid-map.py), r267",
+   "tris": 434,
+   "variants": []
   },
   "dc8abeea43367b24ba2668784a309e56": {
    "bounds": [

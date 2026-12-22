@@ -163,6 +163,17 @@ ROWS = {
                   (CHIMNEY_POT, "chimcap_m1", (13.4, -3.0), "chimney pot, was flue_m10"),
                   (CHIMNEY_POT, "chimcap_m1", (14.6, -3.0), "chimney pot, was flue_m11")),
     },
+    # 1.2 operations buildings (recipes/operations.py)
+    "shed": {
+        "roof": ((PIPE_VENT, (-13.6, 5.5), "workshop stove flue"),
+                 (KITCHEN, (1.15, 5.5), "engine exhaust fan of the bays"),
+                 (VENT, (-8.45, 5.5), "roof vent, bay 1"),
+                 (VENT, (10.75, 5.5), "roof vent, bay 4")),
+    },
+    "pumphouse": {
+        "roof": ((VENT, (0.6, 3.4), "machine room vent, rear slope"),
+                 (PIPE_VENT, (-4.2, 3.4), "generator flue, rear slope")),
+    },
 }
 # chimney shrouds over the crown slab of chimneys that have no flue pots (L4 / L5's M stacks have pots, L5's other stacks
 # get none: L5 has no triangles for them). L1's north stack is the building's top (crown 20.26): a shroud raises the game

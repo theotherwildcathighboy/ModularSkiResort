@@ -5685,9 +5685,10 @@ def check_lot_fit(obj, lot_w, lot_d, slack=0.25):
     return rep
 
 
-def check_facing(obj, table, arrival_prefixes, lot_d):
+def check_facing(obj, table, arrival_prefixes, lot_d, need=None):
     """Area-weighted centroid x of the arrival parts >= 0.25 x 4 D (authoring frame,
-    after yaw, before orient), else raise (R15)."""
+    after yaw, before orient), else raise (R15). `need` (Recipe.arrival_min_x) replaces the default for a building that
+    stands far back on its lot. It must be positive, so a building turned the wrong way still raises."""
     me = obj.data
     pp = _poly_parts(obj)
     hits = {i + 1 for i, n in enumerate(table) if n.startswith(tuple(arrival_prefixes))}
@@ -5701,7 +5702,10 @@ def check_facing(obj, table, arrival_prefixes, lot_d):
             sx += c[0] * p.area
             sa += p.area
     cx = sx / max(sa, 1e-9)
-    need = 0.25 * 4.0 * lot_d
+    if need is None:
+        need = 0.25 * 4.0 * lot_d
+    elif need <= 0.0:
+        raise ValueError(f"check_facing: need {need} (a positive x)")
     if cx < need:
         raise RuntimeError(f"facing: arrival centroid x {cx:.2f} < {need:.2f} (arrival must "
                            f"face authored +X = game +Z, the road)")
