@@ -25,6 +25,17 @@ Template (copy above the newest entry):
 Notes...
 ```
 
+## 1.1.2 (PDX version 9, 2026-12-22)
+
+- Save compatible with previous: yes
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1
+- Do not load in older versions: no
+
+**Saves:**
+- Fixed: old season records of deleted Welcome Signs could stay in a city, double with each save and load in the same game session, and carry over into the next city you load. In a large city they could grow to millions, and one player's city could then no longer be saved.
+- Your cities are cleaned when you load them. Save the city once to keep it clean. Trails, lifts, passes and month history stay as they are.
+- Fixed: when another mod keeps part of a deleted Welcome Sign or lodge in the city, this mod no longer writes jobs, prices or season records to it.
+
 ## 1.1.1 (PDX version 8, 2026-12-22)
 
 - Save compatible with previous: yes
