@@ -903,6 +903,7 @@ export const HUB_LOC = {
   trailEdit: ["SkiResort.Hub.TRAIL_EDIT", "Edit"],
   trailJoinEnd: ["SkiResort.Hub.TRAIL_JOIN_END", "Connect"],
   trailJoinEndTip: ["SkiResort.Hub.TRAIL_JOIN_END_TIP", "Free."],
+  trailJoinEndTrackTip: ["SkiResort.Hub.TRAIL_JOIN_END_TIP[CatTrack]", "Free. The end of the track is graded again to meet it."],
   trailDelete: ["SkiResort.Hub.TRAIL_DELETE", "Delete this trail"],
   trailDeleteTip: ["SkiResort.Hub.TRAIL_DELETE_TIP", "Everything it paid is refunded."],
   trailDeleteConfirm: ["SkiResort.Hub.TRAIL_DELETE_CONFIRM", "Click again to delete this trail."],

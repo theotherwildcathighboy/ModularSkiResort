@@ -363,7 +363,7 @@ namespace SkiResortMod.Systems
             m_DragSelf = -1;   // the pending pieces are not in m_Shapes
             m_DragHeld = false;
             if (mode == Mode.DragEdge && (node == 0 || node == m_DragBase.Count - 1))
-                m_DragHeld = TrailEditRules.Held(m_DragBase.Pos[node], node == 0, m_LiftTops, m_LiftBottoms, m_Shapes, -1, m_ShapeBoxes, CatTrackMode).Snapped;
+                m_DragHeld = TrailEndRules.OnHost(node == 0, m_DragBase.Pos[node], -1, EndKind(CatTrackMode), EndTargets(m_Shapes, m_ShapeBoxes));
             m_Mode = mode;
             DragPreview = null;
             DragWidthM = m_DragBase.Width[node];

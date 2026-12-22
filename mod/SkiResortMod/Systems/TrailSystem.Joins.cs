@@ -2,7 +2,8 @@
 //   * At build: the trail tool and the cat track tool hand the joins they previewed (JoinsOnto) to RequestCreate; they are applied after
 //     the create, on the create's own undo step (one Ctrl+Z takes the trail and its joins back). A join whose trail changed since the
 //     preview is skipped.
-//   * The hub's "Join loose end" (RequestJoinLooseEnds): every loose end of one trail, one undo step.
+//   * The hub's Connect (RequestJoinLooseEnds): every loose end of one trail, one undo step. A cat track's end stretch is graded again
+//     with it (TrailSystem.TrackEarth.cs, JoinTrackEnds).
 // A join is free and keeps m_Paid and the pinned band (it only bends an end, as the conversion's joins do); the park features follow the new
 // shape (a dropped one is refunded), the trees on the ground it gained fall as in a handle edit.
 
@@ -42,7 +43,8 @@ namespace SkiResortMod.Systems
         private readonly List<long> m_JoinGroups = new List<long>();
         private List<LooseJoin> m_Loose = new List<LooseJoin>();
         private readonly Dictionary<Entity, int> m_LooseFirst = new Dictionary<Entity, int>();
-        private int m_LooseVersion = -1, m_LooseCensus = int.MinValue;
+        private int m_LooseVersion = -1, m_LooseCensus = int.MinValue, m_LooseLots = -1;
+        private SkiResortAttractivenessSystem m_LotSource;
 
         // ------------------------------------------------------------------------------------------------------------ queries
 
@@ -60,19 +62,19 @@ namespace SkiResortMod.Systems
             return r;
         }
 
-        /// <summary>The live trails' loose ends another trail could take (TrailJoinRules.LooseEnds), rebuilt when the trails or the lift
-        /// census changed. Host and Trail index Trails().</summary>
+        /// <summary>The live trails' loose ends another trail could take (TrailJoinRules.LooseEnds), rebuilt when the trails, the lift
+        /// census or the resort buildings changed. Host and Trail index Trails().</summary>
         internal IReadOnlyList<LooseJoin> LooseEnds()
         {
-            int census = LiftCensusRevision();
-            if (m_LooseVersion == Version && m_LooseCensus == census)
+            if (LooseEndsCurrent)
                 return m_Loose;
             m_LooseVersion = Version;
-            m_LooseCensus = census;
+            m_LooseCensus = LiftCensusRevision();
+            m_LooseLots = BuildingLotsRevision();
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             JoinInputs();
             long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
-            m_Loose = TrailJoinRules.LooseEnds(m_JoinShapes, m_JoinKinds, m_JoinGroups, m_JoinTops, m_JoinBottoms);
+            m_Loose = TrailJoinRules.LooseEnds(m_JoinShapes, m_JoinKinds, m_JoinGroups, m_JoinTops, m_JoinBottoms, true, m_LotSource?.BuildingLots);
             LooseInputsMs = SkiFrameCost.TicksMs(t1 - t0);
             LoosePassMs = SkiFrameCost.TicksMs(System.Diagnostics.Stopwatch.GetTimestamp() - t1);
             m_LooseFirst.Clear();
@@ -86,8 +88,8 @@ namespace SkiResortMod.Systems
         internal double LooseInputsMs { get; private set; }
         internal double LoosePassMs { get; private set; }
 
-        /// <summary>True when LooseEnds() would answer from its cache (no trail and no lift census change since its last pass).</summary>
-        internal bool LooseEndsCurrent => m_LooseVersion == Version && m_LooseCensus == LiftCensusRevision();
+        /// <summary>True when LooseEnds() would answer from its cache (no trail, lift census or resort building change since its last pass).</summary>
+        internal bool LooseEndsCurrent => m_LooseVersion == Version && m_LooseCensus == LiftCensusRevision() && m_LooseLots == BuildingLotsRevision();
 
         /// <summary>The hosts of a trail's loose ends (Entity.Null where that end has none): what its "Join loose end" joins.</summary>
         internal void LooseEndsOf(Entity trail, out Entity topHost, out Entity bottomHost)
@@ -152,6 +154,13 @@ namespace SkiResortMod.Systems
             return m_LiftCensus != null && m_LiftCensus.IsArmed ? m_LiftCensus.Revision : int.MinValue + 1;
         }
 
+        private int BuildingLotsRevision()
+        {
+            if (m_LotSource == null)
+                m_LotSource = World.GetExistingSystemManaged<SkiResortAttractivenessSystem>();
+            return m_LotSource != null ? m_LotSource.BuildingLotsRevision : -2;
+        }
+
         private static string EndsText(EndJoin j) => j.Both ? "top and bottom" : j.AtStart ? "top" : "bottom";
 
         // ------------------------------------------------------------------------------------------------------------ requests
@@ -160,7 +169,7 @@ namespace SkiResortMod.Systems
         internal void RequestCreate(TrailShape shape, byte kind, int flags, string source, List<EndJoin> joins) =>
             m_Requests.Add(new Request { Op = Op.Create, Shape = shape, Kind = kind, Flags = flags, Source = source, Joins = joins });
 
-        /// <summary>Queues the hub's "Join loose end": every loose end of <paramref name="trail"/> that another trail can take, one undo step.</summary>
+        /// <summary>Queues the hub's Connect: every loose end of <paramref name="trail"/> that another trail can take, one undo step.</summary>
         internal void RequestJoinLooseEnds(Entity trail, string source) =>
             m_Requests.Add(new Request { Op = Op.JoinEnds, Target = trail, Source = source });
 
@@ -192,7 +201,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>"Join loose end": the trail's loose ends now (TrailJoinRules.LooseEndsOf, chained), one undo step.</summary>
+        /// <summary>Connect: the trail's loose ends now (TrailJoinRules.LooseEndsOf, chained), one undo step. A cat track: JoinTrackEnds.</summary>
         private void JoinLooseEnds(Entity e, string source)
         {
             if (!IsLiveTrail(e))
@@ -202,9 +211,15 @@ namespace SkiResortMod.Systems
             }
             IReadOnlyList<Entry> trails = JoinInputs();
             int i = IndexOf(e);
+            BuildingLotsRevision();   // finds the building source
             var found = new List<LooseJoin>();
             int n = i < 0 ? 0 : TrailJoinRules.LooseEndsOf(i, m_JoinShapes, m_JoinKinds, m_JoinGroups, m_JoinTops, m_JoinBottoms,
-                                                            new List<TrailShape>(), new List<int>(), found, true);
+                                                            new List<TrailShape>(), new List<int>(), found, true, buildings: m_LotSource?.BuildingLots);
+            if (n > 0 && m_JoinKinds[i] == TrailRules.TrailCatTrack)
+            {
+                JoinTrackEnds(e, found, trails, source);   // TrailSystem.TrackEarth.cs
+                return;
+            }
             if (n == 0)
             {
                 Refuse("REFUSE_JOIN", 0, $"[join] {SkiLog.Ent(e)} has no loose end another trail can take", source);
@@ -214,8 +229,7 @@ namespace SkiResortMod.Systems
             TrailShape last = found[found.Count - 1].Shape;   // chained: the last join holds every bend
             string hosts = "";
             foreach (LooseJoin j in found)
-                hosts += $"{(hosts.Length > 0 ? ", " : "")}{(j.AtStart ? "top" : "bottom")} onto {SkiLog.Ent(trails[j.Host].Entity)} " +
-                         $"({j.Snap.DistanceM:F1} m, {j.Snap.Kind})";
+                hosts += (hosts.Length > 0 ? ", " : "") + JoinText(j, trails);
             if (!JoinShape(e, last, step, "join loose end", source))
                 return;
             PushUndo(step);
@@ -224,12 +238,16 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"{Tag} [join] {SkiLog.Ent(e)}: {hosts}; free, one undo step ({source})");
         }
 
+        private static string JoinText(LooseJoin j, IReadOnlyList<Entry> trails) =>
+            $"{(j.AtStart ? "top" : "bottom")} onto {SkiLog.Ent(trails[j.Host].Entity)} ({j.Snap.DistanceM:F1} m, {j.Snap.Kind})";
+
         /// <summary>Writes a joined shape into a trail and records its snapshot on <paramref name="step"/>: m_Paid and the band pin kept, the
-        /// park features spread over the new shape (a dropped one refunded on the step), the hazard span clipped, the gained ground's trees felled.</summary>
-        private bool JoinShape(Entity e, TrailShape shape, UndoStep step, string what, string source)
+        /// park features spread over the new shape (a dropped one refunded on the step), the hazard span clipped, the gained ground's trees felled.
+        /// <paramref name="graded"/>: the ground of the moved stretch is graded for it. A cat track never moves without that.</summary>
+        private bool JoinShape(Entity e, TrailShape shape, UndoStep step, string what, string source, bool graded = false)
         {
             SkiTrail t = EntityManager.GetComponentData<SkiTrail>(e);
-            if (!TrailJoinRules.EndsMove(t.m_Kind) || shape == null || shape.Count < 2)
+            if (!(graded ? TrailJoinRules.Connects(t.m_Kind) : TrailJoinRules.JoinsAtBuild(t.m_Kind)) || shape == null || shape.Count < 2)
                 return false;
             FeatureSpread fs = SpreadFeatures(FeaturesOf(e), t.m_Flags, shape);
             int geometry = TerrainParkRules.GeometryPaid(t.m_Paid, fs?.BeforePaid ?? 0);

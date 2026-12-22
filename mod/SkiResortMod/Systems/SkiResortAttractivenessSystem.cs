@@ -443,6 +443,14 @@ namespace SkiResortMod.Systems
         private readonly List<float2[]> m_SupplyRings = new List<float2[]>(4);
         private readonly List<int> m_SupplyAreas = new List<int>(4);
         private readonly Dictionary<Entity, float2[]> m_RingCache = new Dictionary<Entity, float2[]>();
+        private List<float2[]> m_BuildingLots = new List<float2[]>(8), m_BuildingLotsNext = new List<float2[]>(8);
+        private bool m_BuildingLotsKnown;
+
+        /// <summary>The lots of the lodges, schools, patrol buildings and bus depots of the last recompute (shared arrays, read only), null
+        /// before the first one of a load. BuildingLotsRevision moves when they change. A cat track end at one is not a loose end
+        /// (TrailEndRules.Held).</summary>
+        internal IReadOnlyList<float2[]> BuildingLots => m_BuildingLotsKnown ? m_BuildingLots : null;
+        internal int BuildingLotsRevision { get; private set; }
         private readonly Dictionary<Entity, bool> m_SupplyRaw = new Dictionary<Entity, bool>();
         private readonly Dictionary<Entity, LodgeSupplyState> m_SupplyStates = new Dictionary<Entity, LodgeSupplyState>();
         private readonly List<bool> m_SupplyReached = new List<bool>(32);
@@ -1084,6 +1092,9 @@ namespace SkiResortMod.Systems
             m_SupplyWatchNext.Clear();
             m_SupplyWatchRevision++;
             m_RingCache.Clear();
+            m_BuildingLots.Clear();
+            m_BuildingLotsKnown = false;
+            BuildingLotsRevision++;
             m_SupplyRaw.Clear();
             m_SupplyStates.Clear();
             m_SupplySignature = 0UL;
@@ -1870,6 +1881,7 @@ namespace SkiResortMod.Systems
             {
                 m_TopLinksNext.Clear();
                 m_SupplyWatchNext.Clear();
+                m_BuildingLotsNext.Clear();
                 m_RootRings.Clear();
                 m_RootAreas.Clear();
                 m_RootEntities.Clear();
@@ -1922,6 +1934,9 @@ namespace SkiResortMod.Systems
                     continue;
                 EntityRef id = LiftCensusSystem.Ref(building);
                 m_TopKindOf[id] = kind;
+                float2[] lot = live ? RingOf(building) : null;
+                if (lot != null)
+                    m_BuildingLotsNext.Add(lot);
                 SchoolLinkRules.Link link = new SchoolLinkRules.Link { Sign = EntityRef.Null, Distance = float.PositiveInfinity };
                 if (TryCachedXz(m_TopXz, building, out float2 xz))
                     link = SchoolLinkRules.Resolve(m_SignIndex, xz, kind == SchoolLinkRules.KindDepot ? SchoolLinkRules.DepotMaxDistance : SkiRunOwnershipSystem.TetherMeters);
@@ -2011,6 +2026,22 @@ namespace SkiResortMod.Systems
             Dictionary<EntityRef, SchoolLinkRules.Link> swap = m_TopLinks;
             m_TopLinks = m_TopLinksNext;
             m_TopLinksNext = swap;
+            PublishBuildingLots();
+        }
+
+        /// <summary>BuildingLots of this recompute. The revision moves only when a lot came, went or moved (two opposite corners say it).</summary>
+        private void PublishBuildingLots()
+        {
+            bool same = m_BuildingLotsKnown && m_BuildingLots.Count == m_BuildingLotsNext.Count;
+            for (int i = 0; same && i < m_BuildingLots.Count; i++)
+                same = m_BuildingLots[i][0].Equals(m_BuildingLotsNext[i][0]) && m_BuildingLots[i][2].Equals(m_BuildingLotsNext[i][2]);
+            if (same)
+                return;
+            List<float2[]> swap = m_BuildingLots;
+            m_BuildingLots = m_BuildingLotsNext;
+            m_BuildingLotsNext = swap;
+            m_BuildingLotsKnown = true;
+            BuildingLotsRevision++;
         }
 
         /// <summary>Each area's efficiency with its active top-level lodges folded in (SchoolLinkRules.AreaEfficiency). The lodges whose jobs

@@ -1274,6 +1274,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TRAIL_EDIT", "Edit" },
                 { "SkiResort.Hub.TRAIL_JOIN_END", "Connect" },
                 { "SkiResort.Hub.TRAIL_JOIN_END_TIP", "Free." },
+                { "SkiResort.Hub.TRAIL_JOIN_END_TIP[CatTrack]", "Free. The end of the track is graded again to meet it." },
                 { "SkiResort.Hub.TRAIL_JOIN_END[Top]", "Top ends short of {NAME}." },
                 { "SkiResort.Hub.TRAIL_JOIN_END[Bottom]", "Bottom ends short of {NAME}." },
                 { "SkiResort.Hub.TRAIL_DELETE", "Delete this trail" },
@@ -2846,6 +2847,10 @@ namespace SkiResortMod
                 { "SkiResort.CatTrack.TOO_STEEP", "Too steep: the track needs about {SHORT} more length. Add a switchback." },
                 { "SkiResort.CatTrack.TOO_STEEP_SPOT", "Too steep at one spot. Move the track to more level ground there." },
                 { "SkiResort.CatTrack.TERRAIN_UNREAD", "The terrain could not be read. Try again." },
+                { "SkiResort.CatTrack.JOIN_REFUSED", "The cat track was not connected." },
+                { "SkiResort.CatTrack.JOIN_PARTLY", "One end of the cat track was connected, the other was not." },
+                { "SkiResort.CatTrack.JOIN_HIGHWAY", "The way there crosses a highway or a major road." },
+                { "SkiResort.CatTrack.JOIN_SHAPE", "The track cannot take the longer shape." },
                 { "SkiResort.CatTrack.WRITE_FAILED", "The terrain could not be changed, so nothing was graded. Try again." },
                 // SkiRunGateCascadeSystem.Confirm, the dialog before a Welcome Sign with bound runs is bulldozed. {COUNT} is an integer.
                 { "SkiResort.SignDelete.CONFIRM_ONE", "Bulldozing this Welcome Sign also deletes the 1 ski trail linked to it, with its glade trees and border props. There is no refund and no undo. Lifts and buildings stay. To move the sign, use Relocate in its info panel. To remove everything this mod placed in the city, use Delete all ski resort content in Options > Modular Ski Resort > Reset. Bulldoze it?" },

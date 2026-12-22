@@ -37,5 +37,8 @@ The worker gets a `HeightSnapshot` of the rect plus the entered crossed runs (Pl
    The base map has no building overlay. So on a lot and its 8 m apron the along-track and bank checks are left to the preview.
 4. `Write` writes the after-image and verifies it bit-exact by readback (`HeightmapWriter.Write`). A mismatch writes the pre-image back.
 
+With a `GradeHold` (the end stretch of a built track, EngineNotes/TrailSystem.TrackEarth.md) step 3 puts the held texels back to their ground
+before the guards. `CatTracks` lists the outlines of the other cat tracks for it. `TakeBack` undoes such a write (`GroundPatch`).
+
 `NoteChanged` tells the run catalog to re-rate (the terrain epoch). The grade is free, like the vanilla terrain tool. The trail pays the
 cat track fee.

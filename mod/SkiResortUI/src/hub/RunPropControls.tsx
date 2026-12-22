@@ -172,7 +172,7 @@ function TrailPropRows({ row, editing, draw, parkWhy, stats, joins }: { row: Run
             tip={<TipLines lines={[
               joins.top !== null && <LocText key="top" entry={HUB_FMT.trailJoinEndTop} args={{ NAME: joins.top }} />,
               joins.bottom !== null && <LocText key="bottom" entry={HUB_FMT.trailJoinEndBottom} args={{ NAME: joins.bottom }} />,
-              t(HUB_LOC.trailJoinEndTip),
+              t(catTrack ? HUB_LOC.trailJoinEndTrackTip : HUB_LOC.trailJoinEndTip),
             ]} />} />
         )}
         <TrashButton lines={del} armed={armed} setArmed={setArmed} onDelete={() => hubTriggers.deleteTrail(row.entity)} />
