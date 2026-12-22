@@ -355,7 +355,7 @@ namespace SkiResortMod.Systems
         private void Commit(in Pending p, bool statsFresh, bool daysFresh, uint waited)
         {
             Entity sign = p.Sign;
-            if (!EntityManager.Exists(sign) || EntityManager.HasComponent<Deleted>(sign))
+            if (!EntityManager.LiveObject(sign))
             {
                 Mod.Log.Info($"History [month] {MonthText(p.Element.m_MonthKey)} ski area {SkiLog.Ent(sign)}: deleted before its sample was " +
                              "stored — nothing stored (its history went with it)");
