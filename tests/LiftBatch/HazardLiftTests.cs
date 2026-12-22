@@ -21,8 +21,7 @@
 //           loop runs until empty then holds, the line keeps its place (no reroute) and the ski day counts the lift; a real close is none.
 //   LD-H-12 (r33) A top whose only trail the player closed stops boarding: trail flags -> TakesSkiers -> TallyTopRun (CountAtTop's tally) ->
 //           TopBlocksBoarding; another open trail in the reach, a transfer or a tram keeps it boarding.
-//   LD-H-13 The block reads the whole reach of a top, transfers included (ReachOfTop).
-//   LD-H-14 A lift that takes no transfers leads to no open terrain (ClosedUpperLift).
+//   LD-H-13 The block reads the whole reach of a top, transfers included (ReachOfTop); LD-H-14: not through a lift that takes nobody (ClosedUpperLift).
 // The ECS side (SkiCarrierSystem.PublishTopBlocked, SkiRiderSystem.IsLiftClosedForRiders) is test slot 8 (T354A-REPORT).
 
 using System;
