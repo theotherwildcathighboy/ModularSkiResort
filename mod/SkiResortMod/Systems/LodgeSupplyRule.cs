@@ -1,6 +1,7 @@
 // LodgeSupplyRule - the pure rules of the road-optional lodges (A-frame, Chalet, Grand: LodgeRoadRule.RoadOptional).
 // At a road a lodge takes vanilla's services. Off-road, a cat track within LinkMeters whose chain reaches a road lodge or a bus depot
-// supplies it: city utilities off, no warnings, no fee (LodgeSupplySystem). With neither, vanilla's warnings stand. The chain walks
+// supplies it: city utilities off, no warnings, no fee (LodgeSupplySystem). With neither, vanilla's consumers stay and our one "not
+// connected" icon stands in for their icons (ReplacesUtilityIcons). The chain walks
 // LiftServedRule.RunLinks over tracks only, inside one ski area. A lost link is held for HoldFrames so a section redo does not flip it.
 // Guests still arrive only through a road lodge or the depot: an off-road lodge is never a ski-day target and has no parking row.
 // Pure file: linked into tests/BuildingBatch (LodgeSupplyTests). Engine notes: EngineNotes/LodgeSupplySystem.md
@@ -44,14 +45,81 @@ namespace SkiResortMod.Systems
     {
         /// <summary>A road edge: vanilla's consumers, plus mail and crime (clearing RequireRoad dropped them).</summary>
         Road = 0,
-        /// <summary>No road edge, no chain: vanilla's consumers and warnings.</summary>
+        /// <summary>No road edge, no chain: vanilla's consumers, and our "not connected" icon in place of their icons.</summary>
         Unsupplied = 1,
         /// <summary>No road edge, a chain: the five consumers off, icons and factors cleaned.</summary>
         OffGrid = 2,
     }
 
+    /// <summary>The vanilla utility icons that our "not connected" icon stands in for.</summary>
+    [System.Flags]
+    public enum LodgeUtilityIcons : byte
+    {
+        None = 0,
+        NoElectricity = 1,
+        BuildingBottleneck = 2,
+        Water = 4,
+        Sewage = 8,
+        DirtyWater = 16,
+        Garbage = 32,
+    }
+
+    /// <summary>What the city's utility systems last judged on one building: the state behind their icons. A missing consumer leaves its
+    /// fields at 0.</summary>
+    public struct LodgeUtilityState
+    {
+        public bool NoElectricity, BuildingBottleneck;   // ElectricityConsumerFlags
+        public int FreshCooldown, SewageCooldown;        // WaterConsumer
+        public float Pollution;                          // WaterConsumer
+        public bool GarbagePiledUp;                      // GarbageProducerFlags
+    }
+
     public static class LodgeSupplyRule
     {
+        /// <summary>Our icon shows and the vanilla utility icons go: only off-road with no chain. A lodge at a road keeps vanilla's.</summary>
+        public static bool ReplacesUtilityIcons(LodgeSupplyMode mode)
+        {
+            return mode == LodgeSupplyMode.Unsupplied;
+        }
+
+        /// <summary>The vanilla icons to raise again when our icon leaves a lodge. The game adds an icon only when its state flips
+        /// (DispatchElectricitySystem.SetWarning, DispatchWaterSystem.HandleCooldown, GarbageAccumulationSystem.AddWarningIfNeeded), so one
+        /// removed while the warning lasts never comes back by itself. At a road: every icon whose warning still stands. On a chain: none,
+        /// the consumers are gone. <paramref name="waterAlert"/> = DispatchWaterSystem.kAlertCooldown, <paramref name="maxPollution"/> =
+        /// WaterPipeParameterData.m_MaxToleratedPollution.</summary>
+        public static LodgeUtilityIcons IconsToRestore(LodgeSupplyMode mode, bool hadOurIcon, in LodgeUtilityState s, int waterAlert, float maxPollution)
+        {
+            var icons = LodgeUtilityIcons.None;
+            if (mode != LodgeSupplyMode.Road || !hadOurIcon)
+                return icons;
+            if (s.NoElectricity) icons |= LodgeUtilityIcons.NoElectricity;
+            if (s.BuildingBottleneck) icons |= LodgeUtilityIcons.BuildingBottleneck;
+            if (s.FreshCooldown >= waterAlert) icons |= LodgeUtilityIcons.Water;
+            if (s.SewageCooldown >= waterAlert) icons |= LodgeUtilityIcons.Sewage;
+            if (s.Pollution > maxPollution) icons |= LodgeUtilityIcons.DirtyWater;
+            if (s.GarbagePiledUp) icons |= LodgeUtilityIcons.Garbage;
+            return icons;
+        }
+
+        /// <summary>Vanilla's utility dispatch runs once per this many sim frames, at DispatchWaterOffset and DispatchElectricityOffset
+        /// (DispatchWaterSystem / DispatchElectricitySystem GetUpdateInterval and GetUpdateOffset).</summary>
+        public const uint DispatchInterval = 128u, DispatchWaterOffset = 62u, DispatchElectricityOffset = 126u;
+
+        /// <summary>A dispatch frame lies in (<paramref name="lastFrame"/>, <paramref name="nowFrame"/>]: vanilla may have queued a water,
+        /// sewage or power icon since the last look. Several sim frames can pass per rendered frame, and the counter may wrap.</summary>
+        public static bool DispatchRan(uint lastFrame, uint nowFrame)
+        {
+            return Crossed(lastFrame, nowFrame, DispatchWaterOffset) || Crossed(lastFrame, nowFrame, DispatchElectricityOffset);
+        }
+
+        private static bool Crossed(uint last, uint now, uint offset)
+        {
+            return unchecked(now - offset) / DispatchInterval != unchecked(last - offset) / DispatchInterval;
+        }
+
+        /// <summary>Updates between two checks that need no dispatch frame: garbage raises its icon on a frame of its own.</summary>
+        public const int IconPollUpdates = 64;
+
         /// <summary>One game hour in sim frames (= LiftClosedRule.HoldFrames). Our number, not vanilla's: a flip costs a re-add, a hold
         /// costs nothing, and it has to outlast deleting and redrawing a track section at any game speed.</summary>
         public const uint HoldFrames = 10923u;

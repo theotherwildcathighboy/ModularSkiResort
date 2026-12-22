@@ -1,5 +1,5 @@
-// Station alignment aid: subject, partner, overlay guide lines and the placement log. Read-only guide + readout + an "aligned" state
-// at 0.5 m / 0.5 deg. The math is the pure StationAlign. The readout tooltip is SkiLiftTooltipSystem, which reads this system's state.
+// Station alignment aid: subject, partner, overlay guide lines, the line direction arrow and the placement log. Read-only guide + readout +
+// an "aligned" state at 0.5 m / 0.5 deg. The math is the pure StationAlign. The readout tooltip is SkiLiftTooltipSystem, which reads this system's state.
 // Read-only by design: snapping is not possible inside the vanilla object tool (rotation is private, ObjectToolSystem.cs:54-63, :2275).
 // This system never writes to a tool, a station or a definition. It is active only while Settings > Lifts > LiftBuildAids is on.
 // Draw: Rendering, UpdateBefore<SkiStationAlignSystem, Game.Rendering.OverlayRenderSystem> (Mod.cs). Load-bearing: OverlayRenderSystem
@@ -38,10 +38,12 @@ namespace SkiResortMod.Systems
         internal const float AxisWidthM = 1.0f;
         internal const float TickWidthM = 0.6f;
         internal const float DashM = 6f, GapM = 4f;
+        internal const float ArrowHeadM = 12f;
         internal const int PlacementLinesPerFrame = 4;
 
         private static readonly UnityEngine.Color NeutralColor = new UnityEngine.Color(1f, 1f, 1f, 0.6f);
         private static readonly UnityEngine.Color AmberColor = new UnityEngine.Color(1f, 0.72f, 0.1f, 0.85f);
+        private static readonly UnityEngine.Color RedColor = new UnityEngine.Color(1f, 0.22f, 0.15f, 0.9f);   // a station faces away
         private static readonly UnityEngine.Color GreenColor = new UnityEngine.Color(0.25f, 1f, 0.35f, 0.9f);
 
         private ToolSystem m_ToolSystem;
@@ -123,7 +125,9 @@ namespace SkiResortMod.Systems
                          $"of the object tool (Create/Move), else a station moved within {MovedWindowS} s, else the selected " +
                          $"station; partner (of the subject's lift type; stub tips per station row): its lift's " +
                          $"other station, else the opposite kind within {PartnerRadiusM} m in " +
-                         $"front, best bearing then nearest, switch only {SwitchMarginDeg}° better for {SwitchFrames} frames; " +
+                         $"front, best bearing then nearest, switch only {SwitchMarginDeg}° better for {SwitchFrames} frames, else the " +
+                         $"nearest one that faces away (guide red, switch {StationAlign.AwaySwitchM} m); " +
+                         $"a station being placed or moved always shows its line direction arrow; " +
                          $"aligned |offset| ≤ {StationAlign.AlignedOffsetM} m, |yaw| ≤ {StationAlign.AlignedYawDeg}°, amber " +
                          $"≤ {NearOffsetM} m / {NearYawDeg}°; guide: partner axis dashed to max(along + {PartnerAxisExtraM}, " +
                          $"{PartnerAxisMinM}) m, subject axis {SubjectAxisM} m, widths {AxisWidthM}/{TickWidthM} m, dash " +
@@ -194,7 +198,12 @@ namespace SkiResortMod.Systems
                     : PickRowPartnerOrCandidate(subject, subjectIsBase, tip, m_SubjectAxis);
                 HasPartner = found;
                 if (!found)
+                {
+                    // The first station of a lift: only the direction its line leaves in.
+                    if (isTemp || isMoved)
+                        DrawArrow(OverlayBuffer(), NeutralColor, SubjectTip, m_SubjectAxis, SubjectAxisM, dashed: false);
                     return;
+                }
 
                 Last = StationAlign.Measure(PartnerTip, m_PartnerAxis, SubjectTip, m_SubjectAxis);
                 Draw();
@@ -386,7 +395,8 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>Best free station of the opposite kind (see engine notes, Partner), with hysteresis. Also sets OtherKindExists: a free
+        /// <summary>Best free station of the opposite kind (see engine notes, Partner), with hysteresis. With none in front, the nearest one
+        /// within the radius that faces away (the guide turns red and the tooltip names it). Also sets OtherKindExists: a free
         /// station of the opposite kind exists at all, in front or not, near or far. The tooltip warns only then, or for a top station.</summary>
         private bool PickCandidate(Entity subject, Entity original, bool subjectIsBase, float3 tip, float2 axis)
         {
@@ -396,6 +406,11 @@ namespace SkiResortMod.Systems
             Transform bestT = default, currentT = default;
             bool bestIsBase = false, currentIsBase = false;
             StationDef bestDef = null, currentDef = null;
+            Entity away = Entity.Null;
+            float awayRank = float.MaxValue;
+            Transform awayT = default;
+            bool awayIsBase = false;
+            StationDef awayDef = null;
             OtherKindExists = false;
 
             int n = m_Census.StationCount;
@@ -413,8 +428,21 @@ namespace SkiResortMod.Systems
                 OtherKindExists = true;
                 StationAlign.Result r = StationAlign.Measure(StationAlign.StubTip(t.m_Position, t.m_Rotation, StubZ(eDef), StubX(eDef)),
                     StationAlign.Axis(t.m_Rotation), tip, axis);
-                if (!(r.AlongM > 0f) || r.DistanceM > PartnerRadiusM)
+                if (r.DistanceM > PartnerRadiusM)
                     continue;
+                if (!(r.AlongM > 0f))
+                {
+                    float rank = StationAlign.AwayRank(r.DistanceM, e == m_Partner);
+                    if (r.Valid && rank < awayRank)
+                    {
+                        away = e;
+                        awayRank = rank;
+                        awayT = t;
+                        awayIsBase = eIsBase;
+                        awayDef = eDef;
+                    }
+                    continue;
+                }
                 if (e == m_Partner)
                 {
                     currentValid = true;
@@ -436,9 +464,15 @@ namespace SkiResortMod.Systems
 
             if (best == Entity.Null)
             {
-                m_Partner = m_Challenger = Entity.Null;
+                m_Challenger = Entity.Null;
                 m_ChallengerFrames = 0;
-                return false;
+                if (away == Entity.Null)
+                {
+                    m_Partner = Entity.Null;
+                    return false;
+                }
+                SetPartner(away, awayIsBase, awayT, awayDef);
+                return true;
             }
             if (!currentValid || best == m_Partner)
             {
@@ -484,29 +518,60 @@ namespace SkiResortMod.Systems
         }
 
 
+        /// <summary>The overlay buffer for a main-thread write: the existing writers are complete (OverlayRenderSystem.cs:603-634).</summary>
+        private OverlayRenderSystem.Buffer OverlayBuffer()
+        {
+            OverlayRenderSystem.Buffer buffer = m_Overlay.GetBuffer(out JobHandle deps);
+            deps.Complete();
+            return buffer;
+        }
+
+        /// <summary>A station's line direction: its axis from the stub tip with an arrow head at the far end.</summary>
+        private static void DrawArrow(OverlayRenderSystem.Buffer buffer, UnityEngine.Color color, float3 tip, float2 axis, float lengthM, bool dashed)
+        {
+            if (math.lengthsq(axis) <= 0.25f)
+                return;
+            const OverlayRenderSystem.StyleFlags flags = OverlayRenderSystem.StyleFlags.Projected;
+            var round = new float2(1f, 1f);
+            float3 end = tip + new float3(axis.x, 0f, axis.y) * lengthM;
+            if (dashed)
+                buffer.DrawDashedLine(color, color, 0f, flags, new Line3.Segment(tip, end), AxisWidthM, DashM, GapM);
+            else
+                buffer.DrawLine(color, color, 0f, flags, new Line3.Segment(tip, end), AxisWidthM, round);
+            StationAlign.ArrowHead(end.xz, axis, ArrowHeadM, out float2 left, out float2 right);
+            buffer.DrawLine(color, color, 0f, flags, new Line3.Segment(end, new float3(left.x, end.y, left.y)), AxisWidthM, round);
+            buffer.DrawLine(color, color, 0f, flags, new Line3.Segment(end, new float3(right.x, end.y, right.y)), AxisWidthM, round);
+        }
+
         private void Draw()
         {
             StationAlign.Result r = Last;
-            UnityEngine.Color color = r.Aligned ? GreenColor
+            StationAlign.Readout cls = StationAlign.Classify(r);
+            UnityEngine.Color color = StationAlign.WrongWay(cls) ? RedColor
+                : r.Aligned ? GreenColor
                 : r.AlongM > 0f && math.abs(r.LateralM) <= NearOffsetM && math.abs(r.YawDeg) <= NearYawDeg ? AmberColor
                 : NeutralColor;
 
-            // Main-thread write: complete the existing writers first (OverlayRenderSystem.cs:603-634)
-            OverlayRenderSystem.Buffer buffer = m_Overlay.GetBuffer(out JobHandle deps);
-            deps.Complete();
+            OverlayRenderSystem.Buffer buffer = OverlayBuffer();
             var flags = OverlayRenderSystem.StyleFlags.Projected;
             var round = new float2(1f, 1f);
 
             float3 pp = PartnerTip;
             float3 fp = new float3(m_PartnerAxis.x, 0f, m_PartnerAxis.y);
             float length = math.max(r.AlongM + PartnerAxisExtraM, PartnerAxisMinM);
-            buffer.DrawDashedLine(color, color, 0f, flags, new Line3.Segment(pp, pp + fp * length),
-                AxisWidthM, DashM, GapM);
+            if (cls == StationAlign.Readout.PartnerFacingAway)
+            {
+                // The partner's line leaves the other way: its arrow says so, and a thin line leads the eye to a partner far off.
+                DrawArrow(buffer, color, pp, m_PartnerAxis, PartnerAxisMinM, dashed: true);
+                buffer.DrawDashedLine(color, color, 0f, flags, new Line3.Segment(SubjectTip, pp), TickWidthM, DashM, GapM);
+            }
+            else
+            {
+                buffer.DrawDashedLine(color, color, 0f, flags, new Line3.Segment(pp, pp + fp * length), AxisWidthM, DashM, GapM);
+            }
 
             float3 ps = SubjectTip;
-            float3 fs = new float3(m_SubjectAxis.x, 0f, m_SubjectAxis.y);
-            if (math.lengthsq(fs) > 0.25f)
-                buffer.DrawLine(color, color, 0f, flags, new Line3.Segment(ps, ps + fs * SubjectAxisM), AxisWidthM, round);
+            DrawArrow(buffer, color, ps, m_SubjectAxis, SubjectAxisM, dashed: false);
 
             if (r.AlongM > 0f && math.abs(r.LateralM) > 0.01f)
             {
@@ -599,7 +664,7 @@ namespace SkiResortMod.Systems
             else
             {
                 how = "the free";
-                float bestErr = float.MaxValue, bestDist = float.MaxValue;
+                float bestErr = float.MaxValue, bestDist = float.MaxValue, awayDist = float.MaxValue;
                 for (int i = 0; i < m_Census.StationCount; i++)
                 {
                     Entity e = m_Census.StationEntityAt(i);
@@ -608,8 +673,21 @@ namespace SkiResortMod.Systems
                         continue;
                     var r = StationAlign.Measure(StationAlign.StubTip(et.m_Position, et.m_Rotation, StubZ(eDef), StubX(eDef)),
                         StationAlign.Axis(et.m_Rotation), tip, axis);
-                    if (!(r.AlongM > 0f) || r.DistanceM > PartnerRadiusM)
+                    if (r.DistanceM > PartnerRadiusM)
                         continue;
+                    if (!(r.AlongM > 0f))
+                    {
+                        // As the guide: a station that faces away counts only while none stands the right way round.
+                        if (bestErr == float.MaxValue && r.Valid && r.DistanceM < awayDist)
+                        {
+                            awayDist = r.DistanceM;
+                            partner = e;
+                            partnerIsBase = eb;
+                            pt = et;
+                            partnerDef = eDef;
+                        }
+                        continue;
+                    }
                     if (r.BearingErrorDeg < bestErr || (r.BearingErrorDeg == bestErr && r.DistanceM < bestDist))
                     {
                         bestErr = r.BearingErrorDeg;
@@ -623,7 +701,7 @@ namespace SkiResortMod.Systems
             }
             string kind = isBase ? "top" : "base";
             if (partner == Entity.Null)
-                return $"{name} {station.Index}:{station.Version} — no free {kind} station within {PartnerRadiusM:F0} m in front of it";
+                return $"{name} {station.Index}:{station.Version} — no free {kind} station within {PartnerRadiusM:F0} m";
 
             var m = StationAlign.Measure(StationAlign.StubTip(pt.m_Position, pt.m_Rotation, StubZ(partnerDef), StubX(partnerDef)),
                 StationAlign.Axis(pt.m_Rotation), tip, axis);
