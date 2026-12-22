@@ -13,9 +13,9 @@ namespace SkiResortMod.Systems
 {
     public enum BaseMemberKind : byte { Lodge = 0, LiftBottom = 1, LiftTop = 2, Sign = 3, Hotel = 4 }
 
-    /// <summary>The automatic names. Main is where most lifts start; Summit and Mid are the groups without a lift bottom above it; the rest
-    /// go by the compass from the main base.</summary>
-    public enum BaseName : byte { Main = 0, Summit = 1, Mid = 2, North = 3, East = 4, South = 5, West = 6 }
+    /// <summary>The automatic names. Main is where most lifts start. Summit is the group above it at the top of the highest lift; Mid the other
+    /// groups above it without a lift bottom. None: one lift bottom and no lodge. The rest go by the compass from the main base.</summary>
+    public enum BaseName : byte { Main = 0, Summit, Mid, North, Northeast, East, Southeast, South, Southwest, West, Northwest, None }
 
     /// <summary>One building that can belong to a base. Road: a lodge that takes arrivals at a road (LodgeSupplyRule.IsRoadLodge).</summary>
     public struct BaseMember
@@ -34,8 +34,10 @@ namespace SkiResortMod.Systems
         public int[] Members;
         public float3 Center;
         public float SpanM;
-        public int Bottoms;
-        public float HighM;
+        public int Bottoms, Lodges;
+
+        /// <summary>The height of the highest lift top in the group, minus infinity without one.</summary>
+        public float TopM;
     }
 
     public static class BaseAreaRules
@@ -43,7 +45,7 @@ namespace SkiResortMod.Systems
         public const float LinkM = 250f;
         public const float OutlineM = 0.5f * LinkM;
 
-        /// <summary>A group without a lift bottom is called Summit or Mid-mountain only when it lies at least this far above the main base
+        /// <summary>A group is called Summit or Mid-mountain only when it lies at least this far above the main base
         /// (center to center). A second lodge on the valley floor goes by the compass.</summary>
         public const float UphillM = 50f;
 
@@ -102,13 +104,13 @@ namespace SkiResortMod.Systems
             int[] label = Link(pts, n, LinkM);
             var own = new List<int>();
             int main = -1, mainScore = -1;
-            float mainLow = 0f;
+            float mainLow = 0f, highest = float.NegativeInfinity;
             for (int c = 0; c < n; c++)
             {
                 own.Clear();
-                int bottoms = 0, score = 0;
+                int bottoms = 0, lodges = 0, score = 0;
                 bool makes = false;
-                float low = float.PositiveInfinity, lowBottom = float.PositiveInfinity, high = float.NegativeInfinity;
+                float low = float.PositiveInfinity, lowBottom = float.PositiveInfinity, top = float.NegativeInfinity;
                 float3 sum = default;
                 for (int i = 0; i < n; i++)
                 {
@@ -120,7 +122,9 @@ namespace SkiResortMod.Systems
                     score += MainScore(m.Kind, m.Road);
                     sum += m.At;
                     low = math.min(low, m.At.y);
-                    high = math.max(high, m.At.y);
+                    lodges += m.Kind == BaseMemberKind.Lodge ? 1 : 0;
+                    if (m.Kind == BaseMemberKind.LiftTop)
+                        top = math.max(top, m.At.y);
                     if (m.Kind == BaseMemberKind.LiftBottom)
                     {
                         bottoms++;
@@ -130,13 +134,14 @@ namespace SkiResortMod.Systems
                 if (own.Count == 0)
                     continue;
                 groups++;
+                highest = math.max(highest, top);
                 if (!makes)
                     continue;
                 float span = 0f;
                 for (int a = 0; a < own.Count; a++)
                     for (int b = a + 1; b < own.Count; b++)
                         span = math.max(span, math.distance(pts[own[a]], pts[own[b]]));
-                bases.Add(new BaseGroup { Members = own.ToArray(), Center = sum / own.Count, SpanM = span, Bottoms = bottoms, HighM = high });
+                bases.Add(new BaseGroup { Members = own.ToArray(), Center = sum / own.Count, SpanM = span, Bottoms = bottoms, Lodges = lodges, TopM = top });
                 if (bottoms > 0)
                     low = lowBottom;
                 if (score > mainScore || (score == mainScore && low < mainLow))
@@ -147,39 +152,39 @@ namespace SkiResortMod.Systems
                 }
             }
             if (main >= 0)
-                NameAll(bases, bases[main]);
+                NameAll(bases, bases[main], highest);
             return bases;
         }
 
-        private static void NameAll(List<BaseGroup> bases, BaseGroup main)
+        private static void NameAll(List<BaseGroup> bases, BaseGroup main, float highestTop)
         {
-            BaseGroup summit = null;
             foreach (BaseGroup g in bases)
             {
                 if (g == main)
                     g.Name = BaseName.Main;
+                else if (g.Bottoms == 1 && g.Lodges == 0)
+                    g.Name = BaseName.None;
+                else if (g.Center.y - main.Center.y >= UphillM && g.TopM > float.NegativeInfinity && g.TopM >= highestTop)
+                    g.Name = BaseName.Summit;
                 else if (g.Bottoms == 0 && g.Center.y - main.Center.y >= UphillM)
-                {
                     g.Name = BaseName.Mid;
-                    if (summit == null || g.HighM > summit.HighM)
-                        summit = g;
-                }
                 else
                     g.Name = Compass(g.Center.xz - main.Center.xz);
             }
-            if (summit != null)
-                summit.Name = BaseName.Summit;
             float Far(BaseGroup g) => math.distance(g.Center.xz, main.Center.xz);
             bases.Sort((a, b) => a.Name != b.Name ? a.Name.CompareTo(b.Name)
                 : Far(a) != Far(b) ? Far(a).CompareTo(Far(b)) : a.Members[0].CompareTo(b.Members[0]));
             for (int i = 1; i < bases.Count; i++)
-                if (bases[i].Name == bases[i - 1].Name)
+                if (bases[i].Name == bases[i - 1].Name && bases[i].Name != BaseName.None)
                     bases[i].Number = math.max(bases[i - 1].Number, 1) + 1;
         }
 
-        /// <summary>The compass name of a direction from the main base (x east, y north).</summary>
-        public static BaseName Compass(float2 d) =>
-            math.abs(d.x) > math.abs(d.y) ? (d.x > 0f ? BaseName.East : BaseName.West) : (d.y >= 0f ? BaseName.North : BaseName.South);
+        /// <summary>The compass name of a direction from the main base (x east, y north), one of eight.</summary>
+        public static BaseName Compass(float2 d)
+        {
+            int eighth = (int)math.round(math.atan2(d.x, d.y) / (0.25f * math.PI));   // -4 .. 4, 0 = north, clockwise
+            return (BaseName)((int)BaseName.North + ((eighth + 8) & 7));
+        }
 
         /// <summary>The border of the circles of <paramref name="radiusM"/> around <paramref name="centers"/> as closed lines of chords, with every
         /// notch and gap rounded as if a ball of FilletM rolled around the circles. Where the ball would reach across two members with nothing

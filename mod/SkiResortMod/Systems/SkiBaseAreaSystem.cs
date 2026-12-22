@@ -292,9 +292,11 @@ namespace SkiResortMod.Systems
             text.Append("], widest span ").Append(widest.ToString("F0", CultureInfo.InvariantCulture)).Append(" m;");
         }
 
-        /// <summary>A base's name in the player's language ("Main base", "North base 2").</summary>
+        /// <summary>A base's name in the player's language ("Main base", "North base 2"), "" for one without a name.</summary>
         internal static string NameOf(BaseGroup g)
         {
+            if (g.Name == BaseName.None)
+                return "";
             string name = Text("SkiResort.Label.BASE_AREA[" + g.Name + "]");
             return g.Number > 0
                 ? Text("SkiResort.Label.BASE_AREA_NUMBERED").Replace("{NAME}", name).Replace("{N}", g.Number.ToString(CultureInfo.InvariantCulture))

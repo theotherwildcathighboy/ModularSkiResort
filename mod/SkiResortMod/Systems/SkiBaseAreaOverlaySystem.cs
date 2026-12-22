@@ -209,10 +209,12 @@ namespace SkiResortMod.Systems
             var color = new Color32(RunLabelRules.VertexByte(s_Text.r), RunLabelRules.VertexByte(s_Text.g), RunLabelRules.VertexByte(s_Text.b), s_Text.a);
             foreach (BaseGroup g in resort.Bases)
             {
+                string name = SkiBaseAreaSystem.NameOf(g);
+                if (name.Length == 0)
+                    continue;
                 var label = new Label { Base = g, Members = new float2[g.Members.Length] };
                 for (int i = 0; i < g.Members.Length; i++)
                     label.Members[i] = resort.MemberXz[g.Members[i]];
-                string name = SkiBaseAreaSystem.NameOf(g);
                 TextLabelMesh.Build(m_Overlay.GetTextMesh(), name, color, new Vector2(Tuning.SizeW, Tuning.SizeH), Tuning.FontSize, "BaseAreaLabel " + name,
                     MaterialFor, (mesh, material, _) => label.Parts.Add(new KeyValuePair<Mesh, Material>(mesh, material)), out label.TextWidth, out label.TextHeight);
                 if (label.Parts.Count != 0)

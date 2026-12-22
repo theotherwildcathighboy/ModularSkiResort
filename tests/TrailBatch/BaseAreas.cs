@@ -52,8 +52,8 @@ namespace TrailBatch
 
         private static void BaseAreaTests()
         {
-            const string corwen = "Main 7 in 454 m; Summit 2 in 70 m; Mid 5 in 276 m; South 1 in 0 m";
-            const string tappan = "Main 7 in 414 m; Summit 2 in 43 m; Mid 2 in 107 m; North 2 in 67 m; North 2 6 in 259 m; North 3 1 in 0 m";
+            const string corwen = "Main 7 in 454 m; Summit 2 in 70 m; Mid 5 in 276 m; None 1 in 0 m";
+            const string tappan = "Main 7 in 414 m; Mid 2 in 107 m; Mid 2 2 in 43 m; North 6 in 259 m; Northeast 2 in 67 m; None 1 in 0 m";
             string got = BaseText(s_Corwen, out int groups);
             Check(got == corwen && groups == 5, "base-areas/TB-BS1", $"Corwen: 4 bases of 5 groups ({groups} groups: {got})");
             got = BaseText(s_OldTappan, out groups);
@@ -179,12 +179,17 @@ namespace TrailBatch
             string got = BaseText(new[] { Lodge(0f, 500f, 0f, true), SignAt(50f, 500f, 0f), Lodge(900f, 510f, 100f, true) }, out _);
             Check(got == "Main 2 in 50 m; East 1 in 0 m", W, $"a second valley lodge goes by the compass ({got})");
             got = BaseText(new[] { Bottom(0f, 500f, 0f), Bottom(0f, 480f, 900f) }, out _);
-            Check(got == "Main 1 in 0 m; South 1 in 0 m" , W, $"a tie goes to the lower base ({got})");
+            Check(got == "Main 1 in 0 m; None 1 in 0 m", W, $"a tie goes to the lower base ({got})");
             got = BaseText(new[] { Bottom(0f, 500f, 0f), Lodge(100f, float.NaN, 0f), Lodge(float.NaN, 500f, 0f) }, out _);
             Check(got == "Main 1 in 0 m", W, $"a position that is not finite is left out ({got})");
-            Check(BaseAreaRules.Compass(new float2(-5f, 4f)) == BaseName.West && BaseAreaRules.Compass(new float2(4f, 5f)) == BaseName.North, W, "the compass");
+            Check(Enumerable.Range(0, 24).All(i => BaseAreaRules.Compass(new float2(math.sin(math.radians(15f * i + 1f)), math.cos(math.radians(15f * i + 1f))))
+                == (BaseName)((int)BaseName.North + (15 * i + 1 + 22) / 45 % 8)), W, "the compass: eight names, 45 degrees each, clockwise from north");
+            got = BaseText(new[] { Bottom(0f, 0f, 0f), Bottom(9f, 0f, 0f), Lodge(0f, 300f, 900f), Top(9f, 300f, 900f), Bottom(5f, 300f, 900f), Bottom(5f, 300f, 901f), Top(0f, 200f, 5000f) }, out _);
+            Check(got == "Main 2 in 9 m; Summit 4 in 9 m", W, $"the top of the highest lift is the summit, lifts that start there or not ({got})");
+            got = BaseText(new[] { Bottom(0f, 0f, 0f), Lodge(0f, 300f, 900f), Top(9f, 300f, 900f), Top(0f, 400f, 5000f), Bottom(3000f, 0f, 0f), Lodge(3001f, 0f, 0f), Bottom(0f, 0f, -900f), Bottom(0f, 0f, -1900f) }, out _);
+            Check(got == "Main 1 in 0 m; Mid 2 in 9 m; East 2 in 1 m; None 1 in 0 m; None 1 in 0 m", W, $"below a higher lift: Mid-mountain; lone lifts have no name and no number ({got})");
             got = BaseText(new[] { Bottom(0f, 0f, 0f), Bottom(1f, 0f, 0f), Bottom(BaseAreaRules.LinkM + 1f, 0f, 0f), Bottom(700f, 0f, 0f) }, out _);
-            Check(got == "Main 3 in 251 m; East 1 in 0 m", W, $"exactly the link distance joins ({got})");
+            Check(got == "Main 3 in 251 m; None 1 in 0 m", W, $"exactly the link distance joins ({got})");
         }
     }
 }
