@@ -147,6 +147,8 @@ namespace SkiResortMod.Systems
         // switched off.
         public bool OffSeason;
         public int LodgesClosedByResort;
+        // no trail of the area counts open (the score's SeasonRuns 0), whether it is off-season or waits for snow
+        public bool NoOpenRun;
         // Set by the stats system only while ski days are on (not Off) and the area has a view.
         public bool SkiDaysCannotReach;  // car confidence < 0.5 after ≥ 20 car claims
         public int SkiDaysReachCause;    // SkiDayRules.ReachCause of the row (0 none, 1 no route, 2 stuck, 3 never left, 4 out of time)
@@ -401,9 +403,11 @@ namespace SkiResortMod.Systems
         /// <summary>The gun word reads the live gun gates. gunsLiveKnown = the injection has measured a mask this load and is active, or it
         /// is not active at all and injects nothing (the caller passes anyGunOn false then). anyGunOn = a bound snowmaking or night run had
         /// gun-gated texels at the last mask pass. Without the gates (from the load to the first mask pass) it uses the mean-based test
-        /// instead. The 24-hour mean decides natural snow.</summary>
+        /// instead. The 24-hour mean decides natural snow. Never "summer" while the calendar's open season runs
+        /// (<paramref name="openSeason"/>): a November before the first snow is too warm, not summer.</summary>
         public static SeasonHint Season(bool gating, int runs, int runsOpenAny, bool anyGunRun, bool gunsLiveKnown,
-                                        bool anyGunOn, bool topTempKnown, float topTempC, float freezingC, float marginC, bool offSeason = false)
+                                        bool anyGunOn, bool topTempKnown, float topTempC, float freezingC, float marginC, bool offSeason = false,
+                                        bool openSeason = false)
         {
             if (!gating)
                 return SeasonHint.GatingOff;
@@ -416,7 +420,7 @@ namespace SkiResortMod.Systems
                 return natural ? SeasonHint.SnowSeason : gun ? SeasonHint.SnowGunsOnly : SeasonHint.Thawing;
             if (natural || gun)
                 return SeasonHint.WaitingForSnow;
-            return offSeason ? SeasonHint.ClosedForSummer : SeasonHint.TooWarm;
+            return offSeason && !openSeason ? SeasonHint.ClosedForSummer : SeasonHint.TooWarm;
         }
 
         public static NextStepKind NextStep(int lodges, int liftsComplete, int runs)
@@ -1292,7 +1296,8 @@ namespace SkiResortMod.Systems
             // (SkiDayRowsMuted, the one rule). The rows come back with the season.
             if (!SkiDayRowsMuted(input))
             {
-                if (input.SkiDaysCannotReach)
+                // no car is sent while no trail is open, so the last trips of the open days are no fault to act on
+                if (input.SkiDaysCannotReach && !input.NoOpenRun)
                     output.Add(Row(HubProblemCode.SkiDaysCannotReach, 2, detail: input.SkiDaysReachCause));
                 if (input.NoGuestsNearTenthsKm > 0)
                     output.Add(Row(HubProblemCode.SkiDaysNoGuestsNear, 2, detail: input.NoGuestsNearTenthsKm));

@@ -190,6 +190,9 @@ namespace SkiResortMod.Systems
         // 16:30; the lifts' own rule, SkiLiftChargeSystem). The trail rows read "Closed for the night" by it, whatever the lifts do.
         // false without a score result (the Not linked row too).
         public bool OutOfHours;
+        // The calendar's open season runs (SnowGunPlumeRules.InOpenSeason): a resort with no open trail waits for snow then, it is not
+        // closed for the summer. false on the Not linked row.
+        public bool OpenSeason;
 
         /// <summary>The terms NetMonth was computed from (-1 unknown).</summary>
         public HubMonthMoney NetTerms => new HubMonthMoney
@@ -3194,8 +3197,9 @@ namespace SkiResortMod.Systems
                 live.TopTempC = live.TopTempKnown ? topTemp : 0f;
                 live.Snow = m_SnowReport.GetReport(sign);
                 live.DangerLevel = AvalancheRules.DisplayLevel(live.DangerLevel, live.Snow.Known ? live.Snow.SummitNew24Cm : -1);   // the word follows the report (display only)
+                live.OpenSeason = m_Injection.OpenSeasonForTrails;
                 live.SeasonHint = (int)HubRules.Season(gating, row.Runs, live.Summer ? 0 : live.RunsOpen + live.RunsPartly, work.AnyGunRun,
-                    gunsLive, injectionOn && work.AnyGunOn, live.TopTempKnown, topTemp, freezing, margin, m_OffSeason.IsOffSeason(sign));
+                    gunsLive, injectionOn && work.AnyGunOn, live.TopTempKnown, topTemp, freezing, margin, m_OffSeason.IsOffSeason(sign), live.OpenSeason);
 
                 // Share, estimate, jobs (the provider walk, the sign's workplace).
                 double sRes = 0.0;
@@ -3930,6 +3934,7 @@ namespace SkiResortMod.Systems
                     // the resort-closed lodges are not a problem while the area is off-season.
                     OffSeason = !notLinked && m_OffSeason.IsOffSeason(sign),
                     LodgesClosedByResort = notLinked ? 0 : work.LodgesClosedByResort,
+                    NoOpenRun = hasResult && r.SeasonRuns == 0,
                     // From SkiDaySystem's view (else false / 0 / 0).
                     SkiDaysCannotReach = skiDayRows && d.CannotReach,
                     SkiDaysReachCause = skiDayRows && d.CannotReach ? (int)d.ReachCause : 0,
@@ -4415,6 +4420,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)(r.LiftsHeld + 1));
                 h = Mix(h, (uint)(r.LodgeSeason + 1));
                 h = Mix(h, r.OutOfHours ? 1u : 0u);
+                h = Mix(h, r.OpenSeason ? 1u : 0u);
             }
             return Mix(h, (uint)rows.Count);
         }

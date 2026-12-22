@@ -20,6 +20,7 @@ namespace SkiResortMod.Systems
             public int Version;
             public float Share, DepthM;
             public RunSnowState State;
+            public AreaClosedState Route;  // State for the skier graph, with the lifts' one-hour hold (LiftClosedRule.Step)
             public float[] Raw, Settled;   // per sample: the as-fallen read and its settled depth (runtime only)
         }
 
@@ -75,9 +76,23 @@ namespace SkiResortMod.Systems
             // out of the open season a bowl does not open (one truth with the trails, RunSnowRules.SeasonGate)
             state = float.IsNaN(share) ? RunSnowState.Unknown
                 : RunSnowRules.SeasonGate(prevBowl, RunSnowRules.NextState(prevBowl, share), OpenSeasonForTrails);
-            m_BowlSnow[run] = new BowlSnow { Frame = frame, Version = m_Trails.Version, Share = share, DepthM = depthM, State = state, Raw = raw, Settled = settled };
+            AreaClosedState route = had ? b.Route : default;
+            if (state != RunSnowState.Unknown)
+            {
+                bool was = LiftClosedRule.ClosedFor(true, route);
+                if (LiftClosedRule.Step(ref route, state == RunSnowState.Open, frame) != was)
+                    BowlRouteVersion++;
+            }
+            m_BowlSnow[run] = new BowlSnow { Route = route, Frame = frame, Version = m_Trails.Version, Share = share, DepthM = depthM, State = state, Raw = raw, Settled = settled };
             return !float.IsNaN(share);
         }
+
+        /// <summary>Moves each time a bowl's snow opens or closes it for the skiers (BowlRoutes), any bowl, any load.</summary>
+        internal static int BowlRouteVersion { get; private set; }
+
+        /// <summary>The bowl's snow lets skiers in: its measured state, held one game hour (LiftClosedRule), so snow that hovers at the bar
+        /// does not start and stop the lift that serves it. True until a load's first measure.</summary>
+        internal bool BowlRoutes(Entity run) => !m_BowlSnow.TryGetValue(run, out BowlSnow b) || !LiftClosedRule.ClosedFor(true, b.Route);
 
         /// <summary>GetRunSnow's bowl branch: a bowl not in the table reads its grid measure instead of the estimate when it has one.</summary>
         private void BowlSnowInto(Entity run, ref RunSnow s)

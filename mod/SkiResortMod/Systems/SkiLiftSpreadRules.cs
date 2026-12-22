@@ -201,6 +201,32 @@ namespace SkiResortMod.Systems
             return feed;
         }
 
+        /// <summary>The lifts a lodge would feed with every lift open: for each lodge spot the nearest base within the walk and the bases
+        /// FeedsEntry adds. With what the lodges fed so far (<paramref name="fedSoFar"/>) it is the lodge side of the layout's Feed: a base
+        /// lift the snow closed feeds nobody today, but its place is right.</summary>
+        public static bool[] LodgeFedByLayout(IReadOnlyList<float2> lodges, IReadOnlyList<GraphLift> lifts, IReadOnlyList<bool> shuttle,
+                                              IReadOnlyList<bool> fedSoFar)
+        {
+            int nl = lifts?.Count ?? 0;
+            var fed = new bool[nl];
+            for (int l = 0; l < nl; l++)
+                fed[l] = fedSoFar != null && l < fedSoFar.Count && fedSoFar[l];
+            for (int k = 0; lodges != null && k < lodges.Count; k++)
+            {
+                float nearest = float.MaxValue;
+                for (int l = 0; l < nl; l++)
+                    nearest = math.min(nearest, math.distance(lodges[k], lifts[l].Base));
+                if (nearest > SkiLiftDayRules.LiftReachM)
+                    continue;
+                for (int l = 0; l < nl; l++)
+                {
+                    float d = math.distance(lodges[k], lifts[l].Base);
+                    fed[l] |= d <= SkiLiftDayRules.LiftReachM && FeedsEntry(d, nearest, shuttle != null && l < shuttle.Count && shuttle[l]);
+                }
+            }
+            return fed;
+        }
+
         /// <summary>Whether lift <paramref name="l"/> is reached from the other lifts (SkiRunGraphRules.Reachable seeded with every lift but
         /// l): seeds stay marked, so l counts only when the spread reached it.</summary>
         public static bool WayInFromOthers(int l, bool[] fromOthers) => fromOthers != null && l >= 0 && l < fromOthers.Length && fromOthers[l];

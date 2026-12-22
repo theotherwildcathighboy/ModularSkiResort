@@ -11,8 +11,8 @@
 //                 a patroller ready in the line at 18:00 runs it.
 // - LH108-INTAKE  SkiLiftDayRules.IntakeReadyAt: a rider taken in at 05:00 stands in the line at O - 0.5, not before; from then on
 //                 its walk's end; a walk that ends after O - 0.5 keeps its end; NaN keeps the walk; the frame wrap.
-// - LH108-ROUTE   HazardRules.RoutesSkiers: a groomed or natural trail without its snow-open bit takes no new skier; a bowl, a cat track
-//                 and a run with no trail (kind 0) are not snow-gated; the player's Close still closes. FlagSnowOpen == TrailRules.FlagOpen.
+// - LH108-ROUTE   HazardRules.RoutesSkiers: a groomed or natural trail or a cat track without its snow-open bit takes no new skier, nor
+//                 does a bowl its measured snow closes; a run with no trail (kind 0) is not snow-gated; the player's Close still closes. FlagSnowOpen == TrailRules.FlagOpen.
 // - LH108-SRC     the wiring: ChairPinSystem / TramShuttleSystem read IdleForLoop; the carrier syncs on TrailSnowSystem.OpenVersion and
 //                 reads RoutesSkiers; the intake goes through IntakeReadyAt; a season-closed lift hands nobody to a ski carrier and its
 //                 walkers carry no skis.
@@ -121,8 +121,14 @@ namespace LiftBatch
                   "LH108-ROUTE", "an open piste with snow takes no skier");
             check(!HazardRules.RoutesSkiers(true, TrailRules.TrailGroomed, 0) && !HazardRules.RoutesSkiers(true, TrailRules.TrailNatural, 0),
                   "LH108-ROUTE", "a piste closed by snow takes skiers (P24)");
-            check(HazardRules.RoutesSkiers(true, TrailRules.TrailBowl, 0) && HazardRules.RoutesSkiers(true, TrailRules.TrailCatTrack, 0) &&
-                  HazardRules.RoutesSkiers(true, TrailRules.TrailUnknown, 0), "LH108-ROUTE", "a bowl, a cat track or a non-trail run is snow-gated");
+            // a cat track and a bowl follow their snow too: a bare cat track is nothing to ski, so it keeps no lift running
+            check(!HazardRules.RoutesSkiers(true, TrailRules.TrailCatTrack, 0) && HazardRules.RoutesSkiers(true, TrailRules.TrailCatTrack, snow),
+                  "LH108-ROUTE", "a cat track does not follow its snow-open bit");
+            check(HazardRules.RoutesSkiers(true, TrailRules.TrailBowl, 0) && HazardRules.RoutesSkiers(true, TrailRules.TrailBowl, 0, true) &&
+                  !HazardRules.RoutesSkiers(true, TrailRules.TrailBowl, snow, false), "LH108-ROUTE",
+                  "a bowl does not follow its measured snow (or is closed before the first measure)");
+            check(HazardRules.RoutesSkiers(true, TrailRules.TrailUnknown, 0), "LH108-ROUTE", "a non-trail run is snow-gated");
+            BowlHold(check);
             bool takes = HazardRules.TakesSkiers(closed | snow, false, HazardReason.None);
             check(!HazardRules.RoutesSkiers(takes, TrailRules.TrailGroomed, closed | snow) && !HazardRules.RoutesSkiers(false, TrailRules.TrailBowl, 0),
                   "LH108-ROUTE", "the player's Close no longer closes");
@@ -131,6 +137,32 @@ namespace LiftBatch
             HazardRules.TallyTopRun(HazardRules.RoutesSkiers(true, TrailRules.TrailGroomed, 0), false, ref all, ref open, ref timed);
             check(HazardRules.TopBlocksBoarding(all, open, 0, false) && !HazardRules.TopBlocksBoarding(all, open, 0, true), "LH108-ROUTE",
                   "a top whose only piste is closed by snow keeps boarding (or a tram is blocked)");
+        }
+
+        /// <summary>A bowl whose snow hovers at the bar: the measured state flips every 256 frames for a game day and the bowl's routing (the
+        /// lift that serves it) never moves; one that stays closed or open moves once, a game hour later.</summary>
+        private static void BowlHold(Func<bool, string, string, bool> check)
+        {
+            AreaClosedState s = default;
+            LiftClosedRule.Step(ref s, true, 0u);
+            int flips = 0;
+            uint f = 0u;
+            void Poll(bool open)
+            {
+                bool was = s.Closed;
+                f += 256u;
+                if (LiftClosedRule.Step(ref s, open, f) != was)
+                    flips++;
+            }
+            for (int i = 0; i < 1024; i++)
+                Poll((i & 1) == 0);
+            check(flips == 0 && !s.Closed, "LH108-ROUTE", $"a bowl hovering at the bar moved its lift {flips} times in a game day");
+            for (int i = 0; i < 1024; i++)
+                Poll(false);
+            check(flips == 1 && s.Closed, "LH108-ROUTE", "a bowl closed by its snow does not close once");
+            for (int i = 0; i < 1024; i++)
+                Poll(true);
+            check(flips == 2 && !s.Closed, "LH108-ROUTE", "a bowl open again does not open once");
         }
 
         private static void Sources(Func<bool, string, string, bool> check)
@@ -144,8 +176,9 @@ namespace LiftBatch
             string party = File.ReadAllText(Path.Combine(Dir, "SkiRiderSystem.Party.cs"));
             check(chair.Contains("IdleForLoop(") && chair.Contains("RestsOutOfHours(") && tram.Contains("IdleForLoop(") &&
                   tram.Contains("RestsOutOfHours("), "LH108-SRC", "a loop gate does not read the idle input");
-            check(carrier.Contains("TrailSnowSystem.OpenVersion != m_SyncedSnow") && carrier.Contains("HazardRules.RoutesSkiers(open, trail.m_Kind, trail.m_Flags)"),
+            check(carrier.Contains("TrailSnowSystem.OpenVersion != m_SyncedSnow") && carrier.Contains("HazardRules.RoutesSkiers(row.Open, trail.m_Kind, trail.m_Flags,"),
                   "LH108-SRC", "the carrier sync does not read the snow-open bit");
+            check(carrier.Contains("SkiSnowInjectionSystem.BowlRouteVersion != m_SyncedBowls"), "LH108-SRC", "the carrier does not sync on a bowl's snow");
             check(day.Contains("SkiLiftDayRules.IntakeReadyAt(") && party.Contains("SkiLiftDayRules.IntakeReadyAt("), "LH108-SRC",
                   "an intake does not go through IntakeReadyAt");
             check(riders.Contains("SeasonClosedAt(loop) ? null : TopHandoff"), "LH108-SRC", "a season-closed top still hands to a ski carrier");

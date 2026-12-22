@@ -1421,6 +1421,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SNOW_REPORT[Title]", "Snow report" },
                 { "SkiResort.Hub.SNOW_REPORT[Depth]", "Snow depth" },
                 { "SkiResort.Hub.SNOW_REPORT[New24]", "New snow, 24 hours" },
+                { "SkiResort.Hub.SNOW_REPORT[New24Tip]", "One game day stands for a whole month." },
                 { "SkiResort.Hub.SNOW_REPORT[Summit]", "Summit" },
                 { "SkiResort.Hub.SNOW_REPORT[Base]", "Base" },
                 { "SkiResort.Hub.SNOW_REPORT[Temp]", "Temperature" },
@@ -1702,7 +1703,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SCHOOL_OFF", "School deactivated" },
                 { "SkiResort.Hub.SCHOOL_WAITING", "No trail open yet" },
                 { "SkiResort.Hub.SCHOOL_CLOSED", "Closed: off-season" },
-                { "SkiResort.Hub.SCHOOL_CLOSED[NoTrail]", "Closed: no open trail" },
+                { "SkiResort.Hub.SCHOOL_CLOSED[NoTrail]", "Closed: waiting for snow" },
                 { "SkiResort.Hub.CONVERT_LINE[SchoolClosed]", "Closed: old runs wait" },
                 { "SkiResort.Hub.CONVERT_LINE[LiftsHeld]", "old runs wait" },
                 { "SkiResort.Hub.RECEIPT_OPEN_NONE", "Trails open now: –" },
@@ -1914,7 +1915,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SEATS_TIP[NoArrivals]", "Guests arrive only at road lodges and bus depots. Skiers come here for lunch from the lift stations nearby." },
                 { "SkiResort.Hub.SEATS_TIP[NoArrivalsOff]", "Guests arrive only at road lodges and bus depots, so no skier sits here while the lunch break is off." },
                 { "SkiResort.Hub.SEATS_TIP[LunchOff]", "The lunch break is off in Options." },
-                { "SkiResort.Hub.SEATS_TIP[Summer]", "No skiers in summer. Visitors from town still come." },
+                { "SkiResort.Hub.SEATS_TIP[Summer]", "No skiers while no trail is open. Visitors from town still come." },
                 { "SkiResort.Hub.SEATS_FMT[Of]", "{N} of {SEATS}" },
                 { "SkiResort.Hub.SEATS_FMT[Full]", "{PCT} of the seats are taken." },
                 { "SkiResort.Hub.SEATS_FMT[Split]", "Skiers at lunch: {SKIERS}. Other visitors: {OTHERS}." },
@@ -2003,7 +2004,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_TIP[RunsBooked]", "Trail upkeep. Today's rate per month, by kind:" },
                 { "SkiResort.Hub.MONEY_ROW[Buildings]", "Building upkeep" },
                 { "SkiResort.Hub.MONEY_ROW[Wages]", "Staff wages" },
-                { "SkiResort.Hub.MONEY_TIP[OffSeason]", "With no trail open, lodges and the ski school keep half their staff (Options)." },
+                { "SkiResort.Hub.MONEY_TIP[OffSeason]", "In the off-season, lodges and the ski school keep half their staff (Options)." },
                 { "SkiResort.Hub.MONEY_NET", "Net so far" },
                 { "SkiResort.Hub.MONEY_TIP[Net]", "Income minus all costs: the rows above add up to it." },
                 { "SkiResort.Hub.SECTION[Also]", "Other figures" },
@@ -2275,12 +2276,14 @@ namespace SkiResortMod
                 // The clock row while a lift runs (Lifts close) and while closed for the night before any ride (Lifts open).
                 { "SkiResort.Hub.TODAY_TIP[LiftsClose]", "A long lift stops boarding earlier: its row shows its own time." },
                 { "SkiResort.Hub.TODAY[LiftsOpen]", "Lifts open" },
-                // hubRules.closedSeasonLine: the old runs wait for the conversion in a closed winter or spring; a closed winter
+                // hubRules.closedSeasonLine: the old runs wait for the conversion in the open season; the open season with no open trail
                 { "SkiResort.Hub.CONVERT_LINE[Status]", "Closed · old runs wait for conversion" },
                 { "SkiResort.Hub.CONVERT_LINE[Today]", "The old runs stay closed until they are converted." },
-                { "SkiResort.Hub.TODAY[WinterClosed]", "No trail is open." },
+                { "SkiResort.Hub.STATUS_LINE_SNOW", "Closed: waiting for snow" },
+                { "SkiResort.Hub.TODAY[WinterClosed]", "The trails wait for snow. Each opens at a morning check." },
+                { "SkiResort.Hub.TODAY[WinterTram]", "Only trams are open, for sightseeing. The trails wait for snow." },
                 { "SkiResort.Hub.TODAY_TIP[LiftsOpen]", "The first chair of the day." },
-                { "SkiResort.Hub.TODAY_TIP[NewSnow]", "Snowfall at the summit in the last 24 hours. A powder day brings more skiers." },
+                { "SkiResort.Hub.TODAY_TIP[NewSnow]", "Snowfall at the summit in the last 24 hours. One game day stands for a whole month. A powder day brings more skiers." },
                 { "SkiResort.Hub.TODAY[Groomed]", "Groomed last night" },
                 // After the close on a day with rides: tonight's shift, counted from the close.
                 { "SkiResort.Hub.TODAY[GroomingTonight]", "Grooming tonight" },
@@ -2503,6 +2506,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_PRICE_LINE", "Ticket {PRICE} · {WORD}" },
                 { "SkiResort.Hub.MONEY_PRICE_LINE[Tram]", "Ticket {PRICE} · tram rides {FARE}" },   // summer with a tram running: the sightseeing fare, half the ticket (hubRules.sightseeingFare)
                 { "SkiResort.Hub.MONEY_PRICE_LINE[OffSeason]", "Ticket {PRICE} · off-season" },   // summer without a tram: nothing sells rides
+                { "SkiResort.Hub.MONEY_PRICE_LINE[Snow]", "Ticket {PRICE} · waiting for snow" },
                 // The season pass line (PRICE = the pass price) and the price / pass tooltip lines (N = 4, the pass limit in tickets).
                 // PRICE = the early price (the slider's). The [Demand] variant is drawn while the sale months are not known.
                 { "SkiResort.Hub.MONEY_PASS_LINE", "Season pass, early price {PRICE}" },

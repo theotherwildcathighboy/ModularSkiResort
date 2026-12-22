@@ -197,6 +197,35 @@ namespace LiftBatch
             Report.Add($"LS-3 feed: {string.Join(", ", Array.ConvertAll(new[] { A, B, C, D, E }, l => Names[l] + " " + f[l]))}");
             Ls3Split();
             Ls3LodgeText();
+            Ls3Layout();
+        }
+
+        /// <summary>LS-3L: the hub's "no skiers reach it" is a fault of the layout, never of the snow. With every way to C closed today's feed
+        /// has no way in, the feed with every run open (SkiCarrierSystem.LayoutFeed: WithOpen everyRunOpen, each top's whole reach) still
+        /// reaches it; the island D stays a fault in both. The lodge side: a base the lodge would feed once its lift opens.</summary>
+        private static void Ls3Layout()
+        {
+            const string W = "spread/LS-3L";
+            Resort rs = Build();
+            foreach (int r in new[] { 0, 1, 2, 3, 7 })
+                rs.Runs[r].Open = false;
+            RunGraph geo = SkiRunGraphRules.BuildGeometry(rs.Runs, rs.Lifts);
+            var openTops = new List<List<int>>();
+            foreach (List<int> t in rs.TopRuns)
+                openTops.Add(t.FindAll(r => rs.Runs[r].Open));
+            var lodge = new List<bool> { true, false, false, false, false };
+            RunGraph now = SkiRunGraphRules.WithOpen(geo, rs.Runs);
+            LiftFeed[] today = SkiLiftSpreadRules.Feed(now, SkiRunGraphRules.BuildLifts(rs.Lifts, openTops, now, rs.Runs), lodge);
+            RunGraph all = SkiRunGraphRules.WithOpen(geo, rs.Runs, everyRunOpen: true);
+            LiftFeed[] layout = SkiLiftSpreadRules.Feed(all, SkiRunGraphRules.BuildLifts(rs.Lifts, rs.TopRuns, all, rs.Runs), lodge);
+            s_Check(today[C] != LiftFeed.Skiing && today[C] != LiftFeed.Lodge, W, $"the closed trails do not cut C off today ({today[C]})");
+            s_Check(layout[B] == LiftFeed.Skiing && layout[C] == LiftFeed.Skiing, W, $"a snow closure reads as a layout fault: B {layout[B]}, C {layout[C]}");
+            s_Check(layout[D] == LiftFeed.NoWayIn && layout[E] == LiftFeed.NoWayIn, W, $"a real island is quiet: D {layout[D]}, E {layout[E]}");
+            var spots = new List<float2> { new float2(-60f, 0f) };
+            bool[] fed = SkiLiftSpreadRules.LodgeFedByLayout(spots, rs.Lifts, null, new List<bool> { false, false, false, true, false });
+            s_Check(fed[A] && fed[B] && !fed[C] && fed[D] && !fed[E], W, "the lodge's nearest base and the one 120 m farther, plus what it fed so far");
+            s_Check(!Array.Exists(SkiLiftSpreadRules.LodgeFedByLayout(new List<float2> { new float2(0f, -9000f) }, rs.Lifts, null, null), x => x), W,
+                    "a lodge past the walk feeds nothing");
         }
 
         /// <summary>LS-3S: a lift whose only way in is a trail that starts on another trail (a Split exit): A's top offers H only, the

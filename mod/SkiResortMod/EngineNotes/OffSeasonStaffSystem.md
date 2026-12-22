@@ -5,7 +5,13 @@ Decompile baseline `Game.dll` 1.6.0f1. The pure rules and the wage/upkeep reason
 ## Per poll
 
 - Per Welcome Sign: the system runs `OffSeasonRules.Step` on the sign's released score. The score is released when `SkiResortAttractivenessSystem.TryGetAreaScore`
-  knows it and it is not `WriteHeld`. noOpenRun = `Result.RunsCounted == 0`. An area with no released score is not stepped and reads in season.
+  knows it and it is not `WriteHeld`. noOpenRun = `Result.SeasonRuns == 0`. An area with no released score is not stepped and reads in season.
+- An area that has opened stays in season until the calendar's open season ends (`OffSeasonRules.StaysInSeason`). The sign keeps the
+  season it opened in as `SkiSeasonOpened` (saved), so a save made while every trail is closed by a thaw loads in season.
+  - A sign from an older save has no `SkiSeasonOpened`. Its first look reads the saved buildings (`OffSeasonRules.OpenedBySavedBuildings`):
+    the older builds closed the lodges on the off-season edge. No lodge closed by the resort and one switched on means it was in season.
+  - Two cases give no answer or a wrong one. With closing turned off, the 12-hour rule's first look stands. An area whose only lodges serve
+    a tram (never closed) reads as opened, and keeps its staff until that open season ends.
 - Per top-level lodge / school with its own `WorkProvider`: `m_MaxWorkers = OffSeasonRules.Target(prefab WorkplaceData.m_MaxWorkers,
   area off, setting)`.
   - Lowering `m_MaxWorkers` lets the game's tick lay the surplus off (`WorkProviderSystem.cs:199-230`).
@@ -34,7 +40,7 @@ Its own jobs leave (`LodgeSupplyRule.JobsLeave`, read through `SkiResortAttracti
 
 - Nothing vanilla rewrites `m_MaxWorkers` of a city service building after its Created frame, so this system re-asserts on every poll.
 - Turning the setting off restores every building on the next poll.
-- The first poll after a load takes the area state at once (`WorkProvider` serializes).
+- The first poll after a load takes the area state at once (`WorkProvider` serializes), with the saved `SkiSeasonOpened`.
 - Upkeep is not halved. Only the wage row is halved (see `OffSeasonRules.md`).
 
 ## Waits (r239)

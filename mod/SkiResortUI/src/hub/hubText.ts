@@ -31,6 +31,7 @@ export const HUB_LOC = {
   snowReportTitle: ["SkiResort.Hub.SNOW_REPORT[Title]", "Snow report"],
   snowReportDepth: ["SkiResort.Hub.SNOW_REPORT[Depth]", "Snow depth"],
   snowReportNew24: ["SkiResort.Hub.SNOW_REPORT[New24]", "New snow, 24 hours"],
+  snowReportNew24Tip: ["SkiResort.Hub.SNOW_REPORT[New24Tip]", "One game day stands for a whole month."],
   snowReportSummit: ["SkiResort.Hub.SNOW_REPORT[Summit]", "Summit"],
   snowReportBase: ["SkiResort.Hub.SNOW_REPORT[Base]", "Base"],
   snowReportTemp: ["SkiResort.Hub.SNOW_REPORT[Temp]", "Temperature"],
@@ -274,7 +275,7 @@ export const HUB_LOC = {
   /* the resort closed the school for the off-season (hubRules.schoolState "closed") */
   schoolClosed: ["SkiResort.Hub.SCHOOL_CLOSED", "Closed: off-season"],
   /* the same in a winter with no open trail (hubRules.closedWhy "noTrail") and while the old runs wait (closedWhy "convert") */
-  schoolClosedNoTrail: ["SkiResort.Hub.SCHOOL_CLOSED[NoTrail]", "Closed: no open trail"],
+  schoolClosedNoTrail: ["SkiResort.Hub.SCHOOL_CLOSED[NoTrail]", "Closed: waiting for snow"],
   schoolClosedConvert: ["SkiResort.Hub.CONVERT_LINE[SchoolClosed]", "Closed: old runs wait"],
   /* the Lifts receipt's Not counted part for the lifts held while the old runs wait (hubRules.liftsSeasonKey "convert") */
   liftsMissingConvert: ["SkiResort.Hub.CONVERT_LINE[LiftsHeld]", "old runs wait"],
@@ -565,8 +566,8 @@ export const HUB_LOC = {
   /* the same lodge with the lunch break off in Options, and the header tip's line for that switch */
   seatsTipNoArrivalsOff: ["SkiResort.Hub.SEATS_TIP[NoArrivalsOff]", "Guests arrive only at road lodges and bus depots, so no skier sits here while the lunch break is off."],
   seatsTipLunchOff: ["SkiResort.Hub.SEATS_TIP[LunchOff]", "The lunch break is off in Options."],
-  /* the header tip's extra line in summer */
-  seatsTipSummer: ["SkiResort.Hub.SEATS_TIP[Summer]", "No skiers in summer. Visitors from town still come."],
+  /* the header tip's extra line while no trail is open */
+  seatsTipSummer: ["SkiResort.Hub.SEATS_TIP[Summer]", "No skiers while no trail is open. Visitors from town still come."],
   guestsNoteNeverSki: ["SkiResort.Hub.GUESTS_NOTE[NeverSki]", "Includes visitors who never ski"],
   guestsRowTourists: ["SkiResort.Hub.GUESTS_ROW[Tourists]", "Tourists"],
   guestsRowGroups: ["SkiResort.Hub.GUESTS_ROW[Groups]", "Tourist groups"],
@@ -634,7 +635,7 @@ export const HUB_LOC = {
   moneyRowBuildings: ["SkiResort.Hub.MONEY_ROW[Buildings]", "Building upkeep"],
   moneyRowWages: ["SkiResort.Hub.MONEY_ROW[Wages]", "Staff wages"],
   /* the Staff wages tooltip's last line (OffSeasonRules, the Options setting Half staff off-season, default on) */
-  moneyTipOffSeason: ["SkiResort.Hub.MONEY_TIP[OffSeason]", "With no trail open, lodges and the ski school keep half their staff (Options)."],
+  moneyTipOffSeason: ["SkiResort.Hub.MONEY_TIP[OffSeason]", "In the off-season, lodges and the ski school keep half their staff (Options)."],
   moneyNet: ["SkiResort.Hub.MONEY_NET", "Net so far"],
   moneyTipNet: ["SkiResort.Hub.MONEY_TIP[Net]", "Income minus all costs: the rows above add up to it."],
   sectionAlso: ["SkiResort.Hub.SECTION[Also]", "Other figures"],
@@ -1033,13 +1034,15 @@ export const HUB_LOC = {
   /* The clock row while a lift runs ("Lifts close") and while closed for the night before any ride ("Lifts open") */
   todayTipLiftsClose: ["SkiResort.Hub.TODAY_TIP[LiftsClose]", "A long lift stops boarding earlier: its row shows its own time."],
   todayLiftsOpen: ["SkiResort.Hub.TODAY[LiftsOpen]", "Lifts open"],
-  /* hubRules.closedSeasonLine: the old runs of a 1.0 save wait for the conversion in a closed winter or spring; a winter with no
-     open trail never reads summer */
+  /* hubRules.closedSeasonLine: the old runs of a 1.0 save wait for the conversion in the open season; the open season
+     with no open trail waits for snow, never summer */
   statusLineConvert: ["SkiResort.Hub.CONVERT_LINE[Status]", "Closed · old runs wait for conversion"],
   todayConvert: ["SkiResort.Hub.CONVERT_LINE[Today]", "The old runs stay closed until they are converted."],
-  todayWinterClosed: ["SkiResort.Hub.TODAY[WinterClosed]", "No trail is open."],
+  statusLineSnow: ["SkiResort.Hub.STATUS_LINE_SNOW", "Closed: waiting for snow"],
+  todayWinterClosed: ["SkiResort.Hub.TODAY[WinterClosed]", "The trails wait for snow. Each opens at a morning check."],
+  todayWinterTram: ["SkiResort.Hub.TODAY[WinterTram]", "Only trams are open, for sightseeing. The trails wait for snow."],
   todayTipLiftsOpen: ["SkiResort.Hub.TODAY_TIP[LiftsOpen]", "The first chair of the day."],
-  todayTipNewSnow: ["SkiResort.Hub.TODAY_TIP[NewSnow]", "Snowfall at the summit in the last 24 hours. A powder day brings more skiers."],
+  todayTipNewSnow: ["SkiResort.Hub.TODAY_TIP[NewSnow]", "Snowfall at the summit in the last 24 hours. One game day stands for a whole month. A powder day brings more skiers."],
   todayGroomed: ["SkiResort.Hub.TODAY[Groomed]", "Groomed last night"],
   /* after the close on a day with rides (hubRules.groomTonight): tonight's shift, counted from the close */
   todayGroomingTonight: ["SkiResort.Hub.TODAY[GroomingTonight]", "Grooming tonight"],
@@ -1369,6 +1372,8 @@ export const HUB_FMT = {
   moneyPriceLineTram: ["SkiResort.Hub.MONEY_PRICE_LINE[Tram]", "Ticket {PRICE} · tram rides {FARE}"],
   /* summer without a tram: nothing sells rides */
   moneyPriceLineOffSeason: ["SkiResort.Hub.MONEY_PRICE_LINE[OffSeason]", "Ticket {PRICE} · off-season"],
+  /* the open season with no open trail and no tram running */
+  moneyPriceLineSnow: ["SkiResort.Hub.MONEY_PRICE_LINE[Snow]", "Ticket {PRICE} · waiting for snow"],
   /* the slider's line ({PRICE} = the early price, the slider's) and, while the sale months are not known, the same with the Demand word */
   moneyPassLine: ["SkiResort.Hub.MONEY_PASS_LINE", "Season pass, early price {PRICE}"],
   /* the Net's pass row with its count: {N} = ResortLive.passesSoldMonth (Integer). The plain row above while the count is unknown. */

@@ -351,6 +351,8 @@ export type LodgeBaseLabelKey = "receiptLodgeBaseNone" | "receiptLodgeBaseClosed
 export function lodgeBaseLabelKey(live: ResortLive | null): LodgeBaseLabelKey {
   if (live && live.lodgesActive === 0) return live.lodgesOffSeason > 0 ? "receiptLodgeBaseClosed" : "receiptLodgeBaseNone";
   if (!live) return "receiptLodgeBase";
+  // the open season with no open trail (a tram may run): the trails are closed, whatever the calendar's season word
+  if (live.openSeason && live.lodgeSeason > LODGE_SEASON.Full) return "receiptLodgeBaseTrailsClosed";
   switch (live.lodgeSeason) {
     case LODGE_SEASON.Full: return "receiptLodgeBase";
     case LODGE_SEASON.Summer: return "receiptLodgeBaseHalf";
@@ -1031,13 +1033,13 @@ export function sightseeingFare(ticketPrice: number): number {
   return Math.max(PRICE_STEP, Math.floor((half + Math.floor(PRICE_STEP / 2)) / PRICE_STEP) * PRICE_STEP);
 }
 
-/** what the Finances price line says. "ski": the season, the demand word. "tram": summer with a tram open (only a Shuttle
+/** what the Finances price line says. "snow": as "off", in the open season: it waits for snow. "ski": the season, the demand word. "tram": summer with a tram open (only a Shuttle
  *  runs then): the ticket and the sightseeing fare. "off": summer with nothing running, nothing sells; no demand word ("some guests
  *  turned away" beside a closed hill was not true). */
-export function priceLineMode(row: ResortRow | null, live: ResortLive | null): "ski" | "tram" | "off" {
+export function priceLineMode(row: ResortRow | null, live: ResortLive | null): "ski" | "tram" | "off" | "snow" {
   if (!row || !todaySummer(live)) return "ski";
   const lt = liftsTile(row, live);
-  return lt && lt.open > 0 ? "tram" : "off";
+  return lt && lt.open > 0 ? "tram" : live && live.openSeason ? "snow" : "off";
 }
 
 /** The price slider's stops, 0 to PRICE_MAX in PRICE_STEP (41 stops, as the Options slider). */
@@ -2062,13 +2064,13 @@ export function schoolFlagOf(s: SchoolState, why: ClosedWhy = "offSeason"): "noS
   }
 }
 
-/** Why the resort closed the area's lodges and school (OffSeasonStaffSystem: no open trail seen in the season). "convert": a closed
- *  winter or spring while the old runs wait for the conversion; "noTrail": a winter with no open trail (not the off-season: it is
- *  winter); "offSeason": summer and autumn. The same reading as closedSeasonLine, so the status line and the receipts agree. */
+/** Why the resort closed the area's lodges and school (OffSeasonStaffSystem: no open trail seen in the season). "convert": the
+ *  open season while the old runs wait for the conversion; "noTrail": the open season with no open trail (it waits for snow);
+ *  "offSeason": summer and autumn. The same reading as closedSeasonLine, so the status line and the receipts agree. */
 export type ClosedWhy = "convert" | "noTrail" | "offSeason";
 export function closedWhy(l: ResortLive | null | undefined, waiting: boolean): ClosedWhy {
   const s = closedSeasonLine(l, waiting);
-  return s === "convert" ? "convert" : s === "winter" ? "noTrail" : "offSeason";
+  return s === "convert" ? "convert" : s === "snow" ? "noTrail" : "offSeason";
 }
 
 export type SchoolClosedKey = "schoolClosed" | "schoolClosedNoTrail" | "schoolClosedConvert";
@@ -2670,7 +2672,7 @@ export function skierMissingLevel(a: SkiDayArea | null, summer: boolean): number
   return m >= 0 && m <= 3 ? m : -1;
 }
 
-/** The ski area is closed for the summer (the score's SummerMode, or the season hint). */
+/** The ski area is closed: no trail counts open (the score's SummerMode, or the season hint). Why: closedSeasonLine. */
 export function todaySummer(l: ResortLive | null): boolean {
   return !!l && (l.summer || l.seasonHint === SEASON_HINT.ClosedForSummer);
 }
@@ -2687,13 +2689,14 @@ export function convertWaiting(c: ConvertState | null | undefined): boolean {
 
 /** Which closed-season line the status line and the Today card say while todaySummer holds (an old save in February at -15 C
  *  read "Closed for the summer"). The score's summer mode means only "no trail counts"; the lodge season (C# LodgeSeasonOf, the
- *  calendar) says why: "convert" in a closed winter or spring while the old runs wait for the conversion, "winter" in a winter with no
- *  open trail (never the summer word), "autumn" one or two months before the open season (todayAutumn), else "summer". */
-export type ClosedSeasonLine = "convert" | "winter" | "autumn" | "summer";
+ *  calendar) and openSeason say why: "convert" in the open season while the old runs wait for the conversion, "snow" in the open season
+ *  with no open trail (it waits for snow: a November before the first snow read "Closed for the summer"), "autumn" one or two months before the open season (todayAutumn), else "summer". */
+export type ClosedSeasonLine = "convert" | "snow" | "autumn" | "summer";
 export function closedSeasonLine(l: ResortLive | null | undefined, waiting: boolean): ClosedSeasonLine {
   const season = l ? l.lodgeSeason : -1;
-  if (waiting && (season === LODGE_SEASON.Winter || season === LODGE_SEASON.Spring)) return "convert";
-  if (season === LODGE_SEASON.Winter) return "winter";
+  const open = season === LODGE_SEASON.Winter || (!!l && l.openSeason === true);
+  if (waiting && (open || season === LODGE_SEASON.Spring)) return "convert";
+  if (open) return "snow";
   return l && todayAutumn(l) ? "autumn" : "summer";
 }
 

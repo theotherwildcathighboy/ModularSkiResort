@@ -34,7 +34,9 @@
     <Compile Include="TrailNumberLayoutTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailNumber.cs" Link="SkiTrailNumber.cs" />
     <Compile Include="TrailFeatureLayoutTests.cs" />
+    <Compile Include="SeasonOpenedLayoutTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailFeature.cs" Link="SkiTrailFeature.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSeasonOpened.cs" Link="SkiSeasonOpened.cs" />
     <Compile Include="TrailSnowLayoutTests.cs" />
     <Compile Include="CoverageLayoutTests.cs" />
     <Compile Include="ConvertedLayoutTests.cs" />

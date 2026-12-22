@@ -5,12 +5,11 @@
 //           is the all-player-closed top: it blocks a chair, never the tram.
 //   LD-H-2  IsClosedForRiders (boarding): the player's Close, a blocked top, a destroyed base or top station each close the lift for riders.
 //   LD-H-3  The loop gate (ChairPin, TramShuttle) reads IsClosedForLoop: the player's Close only. A blocked top keeps the carriers
-//           running, empty (critique M4); the player's Close runs until empty, then holds (LiftLoopHold.ClosedForGate), as before T354a.
+//           running, empty (critique M4); the player's Close runs until empty, then holds (LiftLoopHold.ClosedForGate).
 //   LD-H-4  Riders in the line or holding take the Close lift reroute (SkiCustodyRules CloseLift -> Reroute; families keep the R9 capped
 //           wait, PartyTests); a rider on a carrier is not touched (rides it out). r15: a real top block that stands
 //           TopBlockDownloadFrames takes the chair riders off at the base (LD-H-10 / LD-H-11, TopBlockDownloadTests.cs).
-//   LD-H-5  HazardRules' mirrors equal the TrailRules constants (saved values: the player's Close bit, the trail kinds).
-//   LD-H-6  A destroyed station, ONE rule (critique M5): a power cut. The loop holds at once, even occupied (no run until empty); chair
+//   LD-H-5  HazardRules' mirrors equal the TrailRules constants (saved values: the player's Close bit, the trail kinds). LD-H-6  A destroyed station, ONE rule (critique M5): a power cut. The loop holds at once, even occupied (no run until empty); chair
 //           riders take the power-cut release; line and holding riders take the Close reroute (boarding reads the destroyed station).
 //   LD-H-7  (1.1 T354b) A slide's debris close is a Close lift: it holds only with bit 1, an until frame after now (signed, 0 = none) and
 //           the switch on (HZ-OFF: off reads the player's Close only); boarding closes, the loop runs until empty, then holds; line and
@@ -22,9 +21,11 @@
 //           loop runs until empty then holds, the line keeps its place (no reroute) and the ski day counts the lift; a real close is none.
 //   LD-H-12 (r33) A top whose only trail the player closed stops boarding: trail flags -> TakesSkiers -> TallyTopRun (CountAtTop's tally) ->
 //           TopBlocksBoarding; another open trail in the reach, a transfer or a tram keeps it boarding.
+//   LD-H-13 The block reads the whole reach of a top, transfers included (ReachOfTop).
 // The ECS side (SkiCarrierSystem.PublishTopBlocked, SkiRiderSystem.IsLiftClosedForRiders) is test slot 8 (T354A-REPORT).
 
 using System;
+using System.Collections.Generic;
 using SkiResortMod.Systems;
 
 namespace LiftBatch
@@ -47,6 +48,48 @@ namespace LiftBatch
             TimedWait();
             StormWait();
             ClosedTrailTop();
+            ReachOfTop();
+        }
+
+        // LD-H-13: the block reads the whole reach of a top, its own runs and those of the lifts its top transfers lead to (SkiRunGraphRules.
+        // TopReachOf -> TopBlocksBoarding / TopWaitsForOpening, as SkiCarrierSystem.PublishTopBlocked runs them). The valley: lift 0 (the
+        // gondola from the village) -> lift 1 -> lift 2 (the summit), lift 3 apart, lift 4 with no run at all.
+        private static void ReachOfTop()
+        {
+            var links = new[] { new[] { 1 }, new[] { 2, 0 }, new int[0], new int[0], new int[0] };
+            var lg = new LiftGraph { Links = new List<LiftLink>[links.Length] };
+            for (int l = 0; l < links.Length; l++)
+            {
+                lg.Links[l] = new List<LiftLink>();
+                foreach (int t in links[l])
+                    lg.Links[l].Add(new LiftLink { Target = t, DistanceM = 40f });
+            }
+            TopTally T(int runs, int open, int timed = 0) => new TopTally { Runs = runs, Open = open, Timed = timed };
+            string State(TopTally[] tops, int l)
+            {
+                TopTally r = SkiRunGraphRules.TopReachOf(lg, l, tops);
+                return !HazardRules.TopBlocksBoarding(r.Runs, r.Open, 0, false) ? "runs"
+                    : HazardRules.TopWaitsForOpening(r.Runs, r.Open, r.Timed, 0, false) ? "waits" : "closed";
+            }
+            string All(params TopTally[] tops)
+            {
+                var s = new string[tops.Length];
+                for (int l = 0; l < tops.Length; l++)
+                    s[l] = State(tops, l);
+                return string.Join(" ", s);
+            }
+            string upper = All(T(3, 0), T(2, 0), T(2, 1), T(1, 0), T(0, 0));
+            Check(upper == "runs runs runs closed runs", "LD-H-13", "one open trail at the summit: the lower lifts that lead to it do not keep running: " + upper);
+            string shut = All(T(3, 0), T(2, 0), T(2, 0), T(1, 1), T(0, 0));
+            Check(shut == "closed closed closed runs runs", "LD-H-13", "every trail in reach is closed and a lift still runs on its transfer alone: " + shut);
+            string low = All(T(3, 1), T(2, 0), T(2, 0), T(0, 0), T(0, 0));
+            Check(low == "runs runs closed runs runs", "LD-H-13", "an open trail at the bottom (lift 1 leads back to lift 0): " + low);
+            string morning = All(T(3, 0), T(0, 0), T(2, 0, 2), T(2, 0, 1), T(0, 0));
+            Check(morning == "waits waits waits closed runs", "LD-H-13", "a summit that waits for its timed control: the lifts below do not hold their lines: " + morning);
+            TopTally tram = SkiRunGraphRules.TopReachOf(lg, 0, new[] { T(3, 0), T(2, 0), T(2, 0), T(1, 0), T(0, 0) });
+            Check(!HazardRules.TopBlocksBoarding(tram.Runs, tram.Open, 0, true), "LD-H-13", "a tram is blocked");
+            TopTally none = SkiRunGraphRules.TopReachOf(null, 1, new[] { T(1, 1), T(2, 0) });
+            Check(none.Runs == 2 && none.Open == 0 && SkiRunGraphRules.TopReachOf(lg, 7, null).Runs == 0, "LD-H-13", "no lift graph: the lift's own top only");
         }
 
         // LD-H-12 (r33): a lift top whose only trail the player closed stops boarding (the r29 promise). The chain as the game runs it: the
@@ -241,7 +284,7 @@ namespace LiftBatch
         {
             Check(HazardRules.FlagPlayerClosed == TrailRules.FlagClosed, "LD-H-5", "FlagPlayerClosed != TrailRules.FlagClosed");
             Check(HazardRules.TrailKindGroomed == TrailRules.TrailGroomed && HazardRules.TrailKindNatural == TrailRules.TrailNatural &&
-                  HazardRules.TrailKindBowl == TrailRules.TrailBowl, "LD-H-5", "trail kind mirrors != TrailRules");
+                  HazardRules.TrailKindCatTrack == TrailRules.TrailCatTrack && HazardRules.TrailKindBowl == TrailRules.TrailBowl, "LD-H-5", "trail kind mirrors != TrailRules");
         }
     }
 }

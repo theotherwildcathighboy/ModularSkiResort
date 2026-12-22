@@ -1,7 +1,7 @@
 // On a save whose 1.0.x runs wait for the conversion, the frozen old runs take no new skier (the patrol's rule too).
 // Where-tags `LH163-*`.
 // - LH163-RULE   HazardRules.LegacyRoutesSkiers: an old run takes skiers unless it is out of service (frozen); the catalog's Open still
-//                closes it; the trail rule (RoutesSkiers) is unchanged for every kind.
+//                closes it; the trail rule (RoutesSkiers) reads the snow, never the freeze.
 // - LH163-GRAPH  the chain in the pure graph: a trail A that ends onto an old run B chains onto B while B is in service, and has no Run
 //                exit onto it while B is frozen (WithOpen keeps exits onto open targets only); A's end then falls to its lift base. After
 //                the conversion B's trail routes as before.
@@ -69,7 +69,8 @@ namespace LiftBatch
                   "the catalog's Open no longer closes an old run");
             int snow = HazardRules.FlagSnowOpen;
             check(HazardRules.RoutesSkiers(true, TrailRules.TrailGroomed, snow) && !HazardRules.RoutesSkiers(true, TrailRules.TrailGroomed, 0) &&
-                  HazardRules.RoutesSkiers(true, TrailRules.TrailBowl, 0) && HazardRules.RoutesSkiers(true, TrailRules.TrailCatTrack, 0),
+                  HazardRules.RoutesSkiers(true, TrailRules.TrailBowl, 0) && !HazardRules.RoutesSkiers(true, TrailRules.TrailCatTrack, 0) &&
+                  HazardRules.RoutesSkiers(true, TrailRules.TrailCatTrack, snow),
                   W, "the trail rule changed");
         }
 

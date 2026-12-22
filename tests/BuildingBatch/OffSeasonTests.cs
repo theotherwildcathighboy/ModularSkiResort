@@ -1,11 +1,10 @@
 // OffSeasonRules: half staffing while a building's lifts have no open run. Test groups:
 // - OS1-OS3: the Step state machine (first observation, 12-hour hold to off, 1-hour hold back on, wrap-safe frame clock)
 // - OS4: HalfJobs / Target and the catalog rows
-// - OS5: IsSeasonal
-// - OS6: a 12-day calendar replay
-// - OS7: sign jobs
+// - OS5: IsSeasonal; OS6: a 12-day calendar replay; OS7: sign jobs
 // - OS8: no write before the first observation after a load, and no lodge write on the poll that takes it.
 // - OS9: closing lodges off-season (CloseActionOf, the resort's marker).
+// - OS10: an area that has opened stays in season to the season's end; OS11: the first look at an older save. Real dates: TrailBatch.
 
 using System;
 using SkiResortMod.Systems;
@@ -87,6 +86,30 @@ namespace BuildingBatch
                   $"November's first open run: full staff one game hour later (frame {firstOn})");
             check(secondOff >= 12L * Day + OffSeasonRules.HoldToOffFrames && secondOff < 12L * Day + OffSeasonRules.HoldToOffFrames + 256, "OS6c",
                   $"the next May: half staff 12 game hours after the last run closed (frame {secondOff})");
+
+            // OS10: opened this season: no open run for days, in season all the while; the calendar's end turns it off at once (closed > 12 h)
+            s = default;
+            check(!OffSeasonRules.Step(ref s, true, 500u, true) && s.Known, "OS10", "a save made with everything closed after the opening: in season at load");
+            bool held = true;
+            for (uint f = 500u; f < 3u * Day; f += 256u)
+                held &= !OffSeasonRules.Step(ref s, true, f, true);
+            check(held && s.Pending, "OS10b", "three game days (a quarter) with no open run: still in season");
+            check(OffSeasonRules.Step(ref s, true, 3u * Day + 256u, false), "OS10c", "the calendar season ends: off-season at once");
+            check(OffSeasonRules.Step(ref s, true, 3u * Day + 512u, true), "OS10d", "the hold never brings an off-season area back without an open run");
+            check(OffSeasonRules.StaysInSeason(true, 7, 7) && !OffSeasonRules.StaysInSeason(false, 7, 7) && !OffSeasonRules.StaysInSeason(true, 6, 7) &&
+                  !OffSeasonRules.StaysInSeason(true, OffSeasonRules.NeverOpened, 7), "OS10e", "only the season it opened in, only while that season runs");
+            var on = new OffSeasonState { Known = true };
+            var offNow = new OffSeasonState { Known = true, Off = true };
+            check(OffSeasonRules.MarksOpened(on, false, true) && !OffSeasonRules.MarksOpened(on, true, true) && !OffSeasonRules.MarksOpened(on, false, false) &&
+                  !OffSeasonRules.MarksOpened(offNow, false, true) && !OffSeasonRules.MarksOpened(default, false, true), "OS10f",
+                  "opened: in season with an open run in the open season (a trail open for less than an hour does not count)");
+
+            // OS11: a save that holds no SkiSeasonOpened
+            check(OffSeasonRules.OpenedBySavedBuildings(true, true, 0, 3), "OS11", "the November checkpoint: lodges on, none closed by the resort -> it was in season");
+            check(!OffSeasonRules.OpenedBySavedBuildings(true, true, 2, 1), "OS11b", "lodges closed by the resort (one kept for the tram) -> it was off-season");
+            check(!OffSeasonRules.OpenedBySavedBuildings(true, false, 0, 3) && !OffSeasonRules.OpenedBySavedBuildings(true, true, 0, 0), "OS11c",
+                  "closing turned off, or every lodge off by the player: no evidence -> the 12-hour rule's first look");
+            check(!OffSeasonRules.OpenedBySavedBuildings(false, true, 0, 3), "OS11d", "a resort built this session has not opened");
 
             // OS7: sign jobs of the roadless buildings
             check(MountainJobsRules.SignJobsFor(summit.SignJobs, false, true, false) == 4 && MountainJobsRules.SignJobsFor(summit.SignJobs, false, true, true) == 2 &&

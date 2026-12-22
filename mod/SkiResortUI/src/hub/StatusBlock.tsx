@@ -49,12 +49,12 @@ function StatusSentence({ row, live, lifts, limited, waiting, t }: {
   // with the season's first month known it says when skiing returns (hubRules.seasonOpenMonth, the Today card's month)
   if (todaySummer(live)) {
     const month = seasonOpenMonth(live);
-    // which closed season (hubRules.closedSeasonLine): the old runs waiting for the conversion in a closed winter or spring (February
-    // at -15 C read "Closed for the summer"), a closed winter (never the summer word), one or two months before the open season (October
+    // which closed season (hubRules.closedSeasonLine): the old runs waiting for the conversion (February at -15 C
+    // read "Closed for the summer"), the open season with no open trail (it waits for snow, never the summer word), one or two months before the open season (October
     // at -8 C read "Closed for the summer"), else the summer
     const kind = closedSeasonLine(live, waiting);
     if (kind === "convert") return <>{t(HUB_LOC.statusLineConvert)}</>;
-    if (kind === "winter") return <>{t(STATUS_WORD.closed)}</>;
+    if (kind === "snow") return <>{t(HUB_LOC.statusLineSnow)}</>;
     if (month >= 0 && kind === "autumn") return <LocText entry={HUB_FMT.statusLineOffSeason} args={{ MONTH: monthName(month, t) }} />;
     return month >= 0 ? <LocText entry={HUB_FMT.statusLineSummer} args={{ MONTH: monthName(month, t) }} />
       : <>{t(SEASON_HINT_TEXT[SEASON_HINT.ClosedForSummer] ?? STATUS_WORD.closed)}</>;

@@ -110,6 +110,12 @@ namespace SkiResortMod.Systems
     /// <summary>What a skier at a lift top does: a run (Index into the runs), a transfer (Index into the transfers) or nothing.</summary>
     public enum TopPickKind : byte { None = 0, Run = 1, Transfer = 2 }
 
+    /// <summary>The runs a lift top reaches: all of them, the open ones, and the ones closed only by a timed morning control.</summary>
+    public struct TopTally
+    {
+        public int Runs, Open, Timed;
+    }
+
     public struct TopPick
     {
         public TopPickKind Kind;
@@ -551,7 +557,7 @@ namespace SkiResortMod.Systems
         /// still finish it). The closure walks the geometry's end-height order (every Run exit ends lower: one pass closes a graph without
         /// branches) and repeats while a branch, which may end higher than its host, still changes it. O(exits) per pass; <paramref
         /// name="geometry"/> stays unchanged.</summary>
-        public static RunGraph WithOpen(RunGraph geometry, IReadOnlyList<GraphRun> runs)
+        public static RunGraph WithOpen(RunGraph geometry, IReadOnlyList<GraphRun> runs, bool everyRunOpen = false)
         {
             int n = geometry?.Exits?.Length ?? 0;
             var g = new RunGraph { Exits = new List<RunExit>[n], ReachesLift = new bool[n], Order = geometry?.Order, NearBases = geometry?.NearBases };
@@ -561,7 +567,7 @@ namespace SkiResortMod.Systems
                 var exits = new List<RunExit>(all.Count);
                 foreach (RunExit e in all)
                     if ((e.Kind != RunExitKind.Run && e.Kind != RunExitKind.Split) ||
-                        (runs != null && e.Target < runs.Count && runs[e.Target] != null && runs[e.Target].Open))
+                        (runs != null && e.Target < runs.Count && runs[e.Target] != null && (everyRunOpen || runs[e.Target].Open)))
                     {
                         exits.Add(e);
                         if (e.Kind == RunExitKind.Split)
@@ -852,6 +858,42 @@ namespace SkiResortMod.Systems
                 }
             }
             return lg;
+        }
+
+        /// <summary>The runs in the reach of a lift's top without skiing a closed one: its own top runs plus those of every lift its top
+        /// transfers lead to, over any number of transfers (<paramref name="tops"/> = each lift's own top, by lift index). An open run
+        /// anywhere in it is open terrain, so a lower lift whose own trails are closed keeps running while it feeds an open upper lift, and
+        /// one that only leads to other closed terrain does not. Timed = Runs when some lift in the reach has only timed closures at its
+        /// own top (it opens by itself: the line waits), else 0. The input of HazardRules.TopBlocksBoarding and TopWaitsForOpening.</summary>
+        public static TopTally TopReachOf(LiftGraph lg, int lift, IReadOnlyList<TopTally> tops)
+        {
+            var sum = new TopTally();
+            int n = tops?.Count ?? 0;
+            if (lift < 0 || lift >= n)
+                return sum;
+            var seen = new bool[n];
+            var stack = new Stack<int>();
+            seen[lift] = true;
+            stack.Push(lift);
+            bool waits = false;
+            while (stack.Count > 0)
+            {
+                int l = stack.Pop();
+                TopTally t = tops[l];
+                sum.Runs += t.Runs;
+                sum.Open += t.Open;
+                waits |= t.Runs > 0 && t.Open <= 0 && t.Timed >= t.Runs;
+                if (lg?.Links == null || l >= lg.Links.Length || lg.Links[l] == null)
+                    continue;
+                foreach (LiftLink k in lg.Links[l])
+                    if (k.Target >= 0 && k.Target < n && !seen[k.Target])
+                    {
+                        seen[k.Target] = true;
+                        stack.Push(k.Target);
+                    }
+            }
+            sum.Timed = waits ? sum.Runs : 0;
+            return sum;
         }
 
         /// <summary>The runs skiers can reach from the fed lifts (<paramref name="seedLifts"/>; null = every lift): a fed lift's top runs and

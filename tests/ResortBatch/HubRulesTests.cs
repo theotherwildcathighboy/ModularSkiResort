@@ -956,6 +956,10 @@ namespace ResortBatch
             x.SkiDaysReachCause = 3;
             Expect("P32b cannot reach, cause in Detail", x, o, P(HubProblemCode.SkiDaysCannotReach, 2, detail: 3));
             x.SkiDaysReachCause = 0;
+            // Quiet while no trail is open (no car is sent; the failed trips are the open days'), whether off-season or waiting for snow
+            x.NoOpenRun = true;
+            Expect("P32c cannot reach, no open trail: quiet", x, o);
+            x.NoOpenRun = false;
 
             // P33 the sort. First severity 2 by code (Efficiency 4, LiftNoPower 5, SkiDaysCannotReach 20, NoParkingNearLodge 21).
             // Then severity 1 by code (RunsFlat 17, LodgeNotSlopeside 22). Then the Factor row.
@@ -1768,6 +1772,9 @@ namespace ResortBatch
             Eq(HubRules.Season(true, 7, 0, false, false, false, true, 5f, 0f, 2f, offSeason: false), SeasonHint.TooWarm, w, "T236 in season, warm");
             Eq(HubRules.Season(true, 7, 0, false, false, false, true, -1f, 0f, 2f, offSeason: true), SeasonHint.WaitingForSnow, w, "T236 off-season, cold");
             Eq(HubRules.Season(true, 7, 5, false, false, false, true, 5f, 0f, 2f, offSeason: true), SeasonHint.Thawing, w, "T236 a run open: Thawing");
+            // Inside the calendar's open season the hub never says summer, off-season or not
+            Eq(HubRules.Season(true, 7, 0, false, false, false, true, 5f, 0f, 2f, offSeason: true, openSeason: true), SeasonHint.TooWarm, w, "T254 a warm November, off-season");
+            Eq(HubRules.Season(true, 7, 0, false, false, false, true, -1f, 0f, 2f, offSeason: true, openSeason: true), SeasonHint.WaitingForSnow, w, "T254 a cold November");
         }
 
         // I. lift types

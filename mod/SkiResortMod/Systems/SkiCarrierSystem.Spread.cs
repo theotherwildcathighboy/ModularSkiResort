@@ -92,7 +92,8 @@ namespace SkiResortMod.Systems
 
         private readonly Dictionary<Entity, LiftFeed> m_FeedByBase = new Dictionary<Entity, LiftFeed>();
 
-        /// <summary>Why the lift at this base station gets riders or not, for the hub's lift row (LiftRiderCount.feed, LIFT_FEED). Unknown
+        /// <summary>Whether the layout brings the lift at this base station riders, for the hub's lift row (LiftRiderCount.feed, LIFT_FEED): read
+        /// with every run open (LayoutFeed), so a snow closure is never a "no skiers reach it". Unknown
         /// with no graph, the skiers off, or before the first skier reached a lodge this load (the feed would be a guess then).</summary>
         public byte FeedOf(Entity baseStation)
         {
@@ -389,11 +390,13 @@ namespace SkiResortMod.Systems
                 lodgeFed[l] = m_Riders.LodgeFeeds(m_GraphLiftBase[l]);
             LiftFeed[] feed = SkiLiftSpreadRules.Feed(m_Graph, m_LiftGraph, lodgeFed);
             m_Riders.CopyLodgeSpots(m_LodgeSpots);
+            LiftFeed[] layout = LayoutFeed(lodgeFed);
             m_FeedByBase.Clear();
-            for (int l = 0; l < n && l < feed.Length; l++)
-                m_FeedByBase[m_GraphLiftBase[l]] = feed[l];
+            for (int l = 0; l < n && l < layout.Length; l++)
+                m_FeedByBase[m_GraphLiftBase[l]] = layout[l];
             var lodge = new List<string>();
             var skiing = new List<string>();
+            var waiting = new List<string>();   // the layout feeds it: a closed trail or lift is in the way today
             var unfed = new List<string>();
             var unfedKey = new List<string>();
             bool named = true;
@@ -405,6 +408,8 @@ namespace SkiResortMod.Systems
                     lodge.Add(name);
                 else if (feed[l] == LiftFeed.Skiing)
                     skiing.Add(name);
+                else if (l < layout.Length && (layout[l] == LiftFeed.Lodge || layout[l] == LiftFeed.Skiing))
+                    waiting.Add(name);
                 else if (unfed.Count < 12)
                 {
                     float? nearest = NearestLodgeM(m_GraphLifts[l].Base);
@@ -413,8 +418,9 @@ namespace SkiResortMod.Systems
                     unfedKey.Add($"{name} ({why}; {SkiLiftSpreadRules.LodgeText(nearest, false)})");
                 }
             }
-            string head = $"{n} lifts: fed by a lodge: {Names(lodge)}; reached by skiing: {Names(skiing)}; ";
-            string line = head + (unfed.Count > 0 ? $"unfed, no riders expected: {string.Join(", ", unfed)}" : "every lift is fed");
+            string head = $"{n} lifts: fed by a lodge: {Names(lodge)}; reached by skiing: {Names(skiing)}; " +
+                          (waiting.Count > 0 ? $"reached once closed trails open: {Names(waiting)}; " : "");
+            string line = head + (unfed.Count > 0 ? $"unfed, no riders expected: {string.Join(", ", unfed)}" : waiting.Count > 0 ? "no fault in the layout" : "every lift is fed");
             string key = head + string.Join(", ", unfedKey);   // without the lodge distances (SkiLiftSpreadRules.LodgeText)
             switch (SkiLogLine.WaitForNames(n, named, m_FeedWaitFrames, FeedNameWaitFrames))
             {
@@ -431,6 +437,26 @@ namespace SkiResortMod.Systems
                 return;
             m_FeedKey = key;
             LogAfterFrame($"Skiers [lifts]: {line}");
+        }
+
+        /// <summary>The feed with every run open: a lift nobody can reach in it is a fault of the layout (the hub's "no skiers reach it"); one
+        /// that only a closed trail cuts off is not. Its runs are the geometry's and each top's whole reach, so it moves with the geometry,
+        /// never with the snow.</summary>
+        private LiftFeed[] LayoutFeed(bool[] lodgeFed)
+        {
+            RunGraph g = SkiRunGraphRules.WithOpen(m_Geometry, m_GraphRuns, everyRunOpen: true);
+            var tops = new List<List<int>>(m_GraphLifts.Count);
+            for (int l = 0; l < m_GraphLifts.Count; l++)
+            {
+                var top = new List<int>();
+                if (m_GraphLiftTop[l] != Entity.Null)
+                    foreach (Candidate k in TopReachAt(m_GraphLiftTop[l]))
+                        if (k.Spine.Graph >= 0)
+                            top.Add(k.Spine.Graph);
+                tops.Add(top);
+            }
+            LiftGraph lg = SkiRunGraphRules.BuildLifts(m_GraphLifts, tops, g, m_GraphRuns);
+            return SkiLiftSpreadRules.Feed(g, lg, SkiLiftSpreadRules.LodgeFedByLayout(m_LodgeSpots, m_GraphLifts, m_GraphLiftShuttle, lodgeFed));
         }
 
         private static string Names(List<string> names) => names.Count == 0 ? "none" : string.Join(", ", names);
