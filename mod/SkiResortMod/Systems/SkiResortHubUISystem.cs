@@ -886,6 +886,7 @@ namespace SkiResortMod.Systems
             AddBinding(m_MergeOverlayBinding = new ValueBinding<HubMergeOverlay>(Group, "mergeOverlay", default));   // panel binding, no Demand
             AddBinding(m_SyncBinding = new RawValueBinding(Group, "sync", GuardWriter("sync", WriteSync)));   // Sync Resort, panel binding, no Demand
             AddBinding(m_SnowCard = new ValueBinding<HubSnowCardState>(Group, "snowCard", SnowCardHidden));   // always observed, like busCard
+            AddBinding(m_StaffCard = new ValueBinding<HubStaffCardState>(Group, "staffCard", default));   // always observed, like busCard (.Buildings.cs)
             AddBinding(m_LiftRidersBinding = new RawValueBinding(Group, "liftRiders", GuardWriter("liftRiders", WriteLiftRidersState)));   // panel binding, no Demand
             AddBinding(m_ConvertBinding = new RawValueBinding(Group, "convert", GuardWriter("convert", WriteConvert)));   // panel binding, no Demand
             AddBinding(m_TrailMapBinding = new RawValueBinding(Group, "trailMap", GuardWriter("trailMap", WriteTrailMap)));   // panel binding, Demand while open
@@ -3291,6 +3292,7 @@ namespace SkiResortMod.Systems
             PushBusCard();
             PushMergeCard();
             PushSnowCard();
+            PushStaffCard();
             bool demand = buildActive || resortsActive || resortLiveActive || runsActive || runLiveActive ||
                           liftsActive || problemsActive || cityActive ||     // pisteMap and follow do NOT demand
                           m_BusCardDepot != Entity.Null ||                    // the card's ski area name comes from the stats rows

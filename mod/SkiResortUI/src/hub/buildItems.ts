@@ -190,7 +190,8 @@ export interface BuildingDraw {
   power: number;
   water: number;
   garbage: number;
-  /** Jobs: Workplace.m_Workplaces, or for a roadless building SkiCatalog's SignJobs, which the area's carrier holds (a road lodge, else the sign). */
+  /** Jobs: Workplace.m_Workplaces, or for a roadless building SkiCatalog's SignJobs, which the area's carrier holds (a road lodge, else the sign).
+   *  A base station: the jobs of its finished lift (LiftTypeDef.Jobs), on the same carrier. */
   workers: number;
   /** How the lot meets the ground, from its BuildingTerraformOverride flags. The flags empty the lot's windows
    *  (BuildingUtils.cs:610-617): m_DontRaise empties the fill window, m_DontLower the cut window. */
@@ -206,22 +207,22 @@ export type TerrainFit = "level" | "cut" | "slope";
  *  and fails on a difference). A value 0 draws no row (as vanilla's asset panel). Lines and runs are not buildings and have no row. */
 export const BUILDING_DRAW: Readonly<Partial<Record<BuildItemId, BuildingDraw>>> = {
   sign: { prefab: "SkiResortGate", upkeep: 0, power: 0, water: 0, garbage: 0, workers: 0, terrain: "level" },
-  lodge: { prefab: "SkiAFrameDayLodge", upkeep: 1500, power: 1500, water: 1000, garbage: 80, workers: 2, terrain: "level" },
+  lodge: { prefab: "SkiAFrameDayLodge", upkeep: 1500, power: 1500, water: 1000, garbage: 80, workers: 4, terrain: "level" },
   lodgeHut: { prefab: "SkiLodgeHut", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 2, terrain: "slope" },
-  lodgeMid: { prefab: "SkiLodgeMid", upkeep: 4000, power: 3500, water: 2300, garbage: 190, workers: 6, terrain: "slope" },
-  lodgeSummit: { prefab: "SkiLodgeSummit", upkeep: 8000, power: 0, water: 0, garbage: 0, workers: 4, terrain: "slope" },
-  lodgeGrand: { prefab: "SkiLodgeGrand", upkeep: 10000, power: 3500, water: 5000, garbage: 430, workers: 10, terrain: "level" },
+  lodgeMid: { prefab: "SkiLodgeMid", upkeep: 4000, power: 3500, water: 2300, garbage: 190, workers: 8, terrain: "slope" },
+  lodgeSummit: { prefab: "SkiLodgeSummit", upkeep: 8000, power: 0, water: 0, garbage: 0, workers: 6, terrain: "slope" },
+  lodgeGrand: { prefab: "SkiLodgeGrand", upkeep: 10000, power: 3500, water: 5000, garbage: 430, workers: 16, terrain: "level" },
   busDepot: { prefab: "SkiBusDepot", upkeep: 2000, power: 1000, water: 600, garbage: 50, workers: 0, terrain: "level" },
-  school: { prefab: "SkiSchool", upkeep: 3000, power: 2500, water: 1700, garbage: 130, workers: 4, terrain: "slope" },
+  school: { prefab: "SkiSchool", upkeep: 3000, power: 2500, water: 1700, garbage: 130, workers: 6, terrain: "slope" },
   patrolHut: { prefab: "SkiPatrolHut", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 2, terrain: "slope" },
   patrolHQ: { prefab: "SkiPatrolHQ", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 2, terrain: "slope" },
-  baseStation: { prefab: "SkiBaseStationBuilding", upkeep: 0, power: 1500, water: 0, garbage: 0, workers: 0, terrain: "cut" },
+  baseStation: { prefab: "SkiBaseStationBuilding", upkeep: 0, power: 1500, water: 0, garbage: 0, workers: 1, terrain: "cut" },
   topStation: { prefab: "SkiTopStationBuilding", upkeep: 0, power: 0, water: 0, garbage: 0, workers: 0, terrain: "slope" },
-  baseStationDetachable: { prefab: "SkiDQBaseStationBuilding", upkeep: 0, power: 1500, water: 0, garbage: 0, workers: 0, terrain: "cut" },
+  baseStationDetachable: { prefab: "SkiDQBaseStationBuilding", upkeep: 0, power: 1500, water: 0, garbage: 0, workers: 2, terrain: "cut" },
   topStationDetachable: { prefab: "SkiDQTopStationBuilding", upkeep: 0, power: 0, water: 0, garbage: 0, workers: 0, terrain: "cut" },
-  baseStationGondola: { prefab: "SkiGondolaBaseStationBuilding", upkeep: 0, power: 1500, water: 0, garbage: 0, workers: 0, terrain: "cut" },
+  baseStationGondola: { prefab: "SkiGondolaBaseStationBuilding", upkeep: 0, power: 1500, water: 0, garbage: 0, workers: 2, terrain: "cut" },
   topStationGondola: { prefab: "SkiGondolaTopStationBuilding", upkeep: 0, power: 0, water: 0, garbage: 0, workers: 0, terrain: "cut" },
-  baseStationTram: { prefab: "SkiTramBaseStationBuilding", upkeep: 0, power: 1500, water: 0, garbage: 0, workers: 0, terrain: "level" },
+  baseStationTram: { prefab: "SkiTramBaseStationBuilding", upkeep: 0, power: 1500, water: 0, garbage: 0, workers: 3, terrain: "level" },
   topStationTram: { prefab: "SkiTramTopStationBuilding", upkeep: 0, power: 0, water: 0, garbage: 0, workers: 0, terrain: "slope" },
 };
 

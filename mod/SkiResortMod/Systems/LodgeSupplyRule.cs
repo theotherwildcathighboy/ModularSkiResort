@@ -225,5 +225,17 @@ namespace SkiResortMod.Systems
             }
             return false;
         }
+
+        /// <summary>The raw answer for a lodge that is only being placed, whose area is not known yet: a reached track of any area within
+        /// LinkMeters of its lot.</summary>
+        public static bool NearReached(float2[] lodge, IReadOnlyList<float2[]> outlines, IReadOnlyList<bool> reached)
+        {
+            for (int i = 0; i < reached.Count && i < outlines.Count; i++)
+            {
+                if (reached[i] && LiftServedRule.OutlinesLinked(lodge, outlines[i]))
+                    return true;
+            }
+            return false;
+        }
     }
 }

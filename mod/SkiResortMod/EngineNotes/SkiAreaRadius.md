@@ -37,6 +37,7 @@ around a road lodge (`LodgeSupplyRule.IsRoadLodge(row, true)`: A-frame, Chalet, 
 object tool shows two kinds of ring:
 - Bright around the ghost (the Temp building of that prefab, its Transform. The cursor's raycast hit when there is no ghost this
   frame).
+- Placing it off-road draws no parking ring (r257: the ghost's `Building.m_RoadEdge` is null, no guest arrives there).
 - Faint around every lodge of the last parking census (`SkiLodgeParkingSystem.CopyLodgePositions`: road lodges with a row).
 
 A selected lodge with a census row: bright around it (its Transform), faint around the others. The Temp lookup is a main-thread

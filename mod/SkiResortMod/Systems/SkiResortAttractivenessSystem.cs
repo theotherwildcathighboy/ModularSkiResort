@@ -2098,6 +2098,27 @@ namespace SkiResortMod.Systems
             return ring;
         }
 
+        /// <summary>A lodge being placed (<paramref name="ghost"/>, a Temp building) would stand within LiftServedRule.LinkMeters of a cat
+        /// track whose chain reaches a road lodge or bus depot (the last walk's answer, LodgeSupplyRule.Reach). Not cached: the ghost
+        /// moves. A new lodge joins the nearest sign's area, whose tracks these are in all but a border case. False before the first
+        /// walk. Main thread, called per frame only while such a lodge is placed off-road.</summary>
+        internal bool NearSuppliedTrack(Entity ghost)
+        {
+            if (!m_SupplyRawKnown || m_SupplyReached.Count != m_RunOutlines.Count || m_SupplyReached.Count != m_RunAreas.Count ||
+                !EntityManager.TryGetComponent(ghost, out Game.Objects.Transform transform) ||   // perf-sync-ok: only while a lodge is placed off-road
+                !EntityManager.TryGetComponent(ghost, out PrefabRef prefabRef) ||   // perf-sync-ok: only while a lodge is placed off-road
+                !EntityManager.TryGetComponent(prefabRef.m_Prefab, out BuildingData buildingData))
+                return false;
+            Colossal.Mathematics.Quad3 corners = BuildingUtils.CalculateCorners(transform, buildingData.m_LotSize);
+            m_GhostRing[0] = corners.a.xz;
+            m_GhostRing[1] = corners.b.xz;
+            m_GhostRing[2] = corners.c.xz;
+            m_GhostRing[3] = corners.d.xz;
+            return LodgeSupplyRule.NearReached(m_GhostRing, m_RunOutlines, m_SupplyReached);
+        }
+
+        private readonly float2[] m_GhostRing = new float2[4];
+
         /// <summary>The published answer of a road-optional lodge. First sight (a load, a new lodge): the shape it stands in, so a load changes
         /// nothing until the walk gives its answer. A save's off-grid lodge has no WaterConsumer (it may keep its ElectricityConsumer).</summary>
         private bool SuppliedNow(Entity lodge)

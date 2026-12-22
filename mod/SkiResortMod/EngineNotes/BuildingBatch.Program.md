@@ -15,7 +15,8 @@ Welcome Sign. Groups, in the order the checks run:
   line. The order is stable. An empty "before" gives one line per school (the per-load re-log).
 - **E, `SchoolLinkRules.AreaEfficiency`**: E1 no top-level lodge gives the sign's own efficiency. E2 the tier-weighted mean times the
   sign. E3 a lodge at 0 alone gives 0. E4 the sign at 0 gives 0. E5 rounding to 0.01 with a 0.01 floor. E6 the school and patrol weigh 0.
-- **J, mountain jobs on the sign** (`MountainJobsRules`, SkiCatalog SignJobs). The carrier split is LC below. J1 the sum over one sign.
+- **J, mountain jobs on the sign** (`MountainJobsRules`, SkiCatalog SignJobs). The carrier split is LC below. J1 the sum over one sign. J9 the lifts' staff
+  (jobs per type, season, player close, the section-redo hold).
   J2 a relink moves the slice. J3 not linked, removed or sign deleted gives 0. J4 the write rule and the grace. J5 the catalog rows. J6
   the efficiency slice (staffing counted once). J7 the four mountain buildings on one sign give 16. J8 the sign prefab keeps its
   Workplace block (`WorkProviderSystem.cs:133` needs WorkplaceData or it liquidates the staff).

@@ -40,12 +40,15 @@ namespace SkiResortMod.Systems
             public int Tier;         // merged: its tier (0..4, MERGE_TIER_ITEM); own: -1
             public int Merge;        // merged: MergeRules.State; own: -1
             public int Monthly;      // merged: the monthly fee while billed, else 0; own: 0
+            public int Jobs;         // own: its workplaces now, what it carries for the ski area included; -1 = none of its own (or merged)
+            public int Staff;        // the people employed there, -1 = no workplaces or not known
+            public int Carried;      // of Jobs, the ones it carries for the ski area (MountainJobsSystem.CarriedBy)
             public int Rank;         // the area's index in the snapshot's sign order; Not linked = int.MaxValue (not written)
 
             public bool SameAs(in Row o) =>
                 Sign.Equals(o.Sign) && Building.Equals(o.Building) && Kind == o.Kind && string.Equals(Item, o.Item, StringComparison.Ordinal) &&
                 Number == o.Number && string.Equals(Name, o.Name, StringComparison.Ordinal) && State == o.State && Tier == o.Tier &&
-                Merge == o.Merge && Monthly == o.Monthly && Rank == o.Rank;
+                Merge == o.Merge && Monthly == o.Monthly && Jobs == o.Jobs && Staff == o.Staff && Carried == o.Carried && Rank == o.Rank;
         }
 
         /// <summary>An own building's state. No Building component (hasData false) reads Off: it runs nothing.</summary>
@@ -156,6 +159,12 @@ namespace SkiResortMod.Systems
                 writer.Write(r.Merge);
                 writer.PropertyName("monthly");
                 writer.Write(r.Monthly);
+                writer.PropertyName("jobs");
+                writer.Write(r.Jobs);
+                writer.PropertyName("staff");
+                writer.Write(r.Staff);
+                writer.PropertyName("carried");
+                writer.Write(r.Carried);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

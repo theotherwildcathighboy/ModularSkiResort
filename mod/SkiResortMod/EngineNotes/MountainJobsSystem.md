@@ -1,7 +1,7 @@
 # MountainJobsSystem: why mountain building jobs live on a carrier (a road lodge, else the Welcome Sign), and the engine path that reads them
 
-The roadless mountain buildings' jobs (rows: hut 4, summit 8, patrol HQ 2, patrol hut 2) live on their area's carrier. The pure
-arithmetic is in `MountainJobsRules` (tests/BuildingBatch).
+The roadless mountain buildings' jobs (SkiCatalog SignJobs: hut 2, summit 6, patrol HQ 2, patrol hut 2) live on their area's carrier. The
+lifts' jobs live there too (LiftTypeDef.Jobs: fixed grip 1, detachable 2, gondola 2, tram 3). The pure arithmetic is in `MountainJobsRules` (tests/BuildingBatch).
 
 ## The carrier (b1)
 The carrier is the nearest active road lodge to the sign. A road lodge is a lodge row with a road edge that takes arrivals
@@ -20,6 +20,19 @@ carrier too (`LodgeSupplyRule.JobsLeave`).
 - Education: the carried jobs take the carrier prefab's complexity (`EconomyUtils.CalculateNumberOfWorkplaces`, EconomyUtils.cs:1370-1400,
   with num = 4 x complexity + level - 1). A non-spawnable building is level 1. The sign is Manual (0): 12/16 uneducated, 4/16 poorly educated.
   The A-frame, Chalet and Grand are Simple (1): 4/16 uneducated, 8/16 poorly, 4/16 educated. Job counts do not change.
+
+## The lifts' staff (r257)
+- One row per base station with complete lifts (`SkiLiftChargeSystem.CopyLiftStaff`). A lift that is not linked has no employer.
+- In season every complete lift is staffed. Off-season (`OffSeasonStaffSystem.IsOffSeason`, whatever the half staff option says) only a tram
+  with a lodge in reach is (`TramIntake`: it runs for sightseers). A lift the player closed has none. A power cut changes nothing.
+- The hold: fewer complete lifts on a base station count only after one game hour (`LodgeSupplyRule.HoldFrames`). So a section taken out
+  and drawn again lays nobody off. A deleted base station drops its jobs at once. A season change applies at once.
+- Loading: the first sums wait for the lift snapshot (`TramLodgesKnown`, at most 64 polls). Until then the saved workplaces stay.
+- An area with a sign and no building has a season too (OffSeasonStaffSystem steps every sign of the snapshot since r257). Without that, the
+  sign's write would wait for a first observation that never came.
+- Nothing is saved. WorkProvider and Employee are the game's own data. A save from before r257 loads with its old count.
+  The first polls raise it, with vanilla's grace (`StartsGrace` on every raise). When a count falls, the game's tick lays off the surplus
+  (`RefreshFreeWorkplace`, for any fall, to 0 too).
 
 ## Why the sign
 The four are top-level buildings that demand nothing. A Workplace on a top-level building sets RequireRoad
@@ -57,13 +70,13 @@ The sync runs every PollFrames simulation frames, in Game mode only, after the f
 the published top-level links, split by carrier. The split gives a sign's own sum and each carrier lodge's sum (`TargetsReady` once the first split is known).
 Place, remove, relink, Move It and sign bulldozed all reach those links at the next recompute. Carriers = every sign that has a target or a WorkProvider (the load pass
 scans the signs once). An Inactive building carries 0. A sign that is gone drops out. No component is ever removed. A lodge's sign jobs
-(hut 4, summit 8) halve while `OffSeasonStaffSystem.IsHalf(its sign)` (off-season, setting on). Patrol stays full
+(hut 2, summit 6) halve while `OffSeasonStaffSystem.IsHalf(its sign)` (off-season, setting on). Patrol stays full
 (`MountainJobsRules.SignJobsFor`).
 
 ## Logs
 - "created"
 - One load line.
-- One line per sign change: "MountainJobs [sign] Welcome Sign i:v workplaces a -> b (summit 8 + patrol hut 2; ...)"
+- One line per sign change: "MountainJobs [sign] Welcome Sign i:v workplaces a -> b (summit 6 + patrol hut 2 + lifts 3; ...)"
 - "!!!" once on a throw (then disabled until the next load).
 
 DUMP: AppendDump (hub "Dump diagnostics").

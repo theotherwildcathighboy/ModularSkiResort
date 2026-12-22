@@ -1,4 +1,4 @@
-// The roadless mountain buildings' jobs live on their linked Welcome Sign (rows: hut 4, summit 8, patrol HQ 2, patrol hut 2).
+// The roadless mountain buildings' jobs (SkiCatalog SignJobs) and the lifts' (LiftTypeDef.Jobs) live on their linked Welcome Sign.
 // Pure arithmetic: MountainJobsRules.cs (tests/BuildingBatch). Why the sign: the four are top-level buildings that demand nothing, and a
 // Workplace on a top-level building sets RequireRoad (BuildingInitializeSystem.cs:229-283). The sign has the road. This system gives a sign
 // with a target > 0 a WorkProvider + Employee buffer and sets m_MaxWorkers to its target (what vanilla's ServiceUpgrade combine did for the
@@ -33,17 +33,21 @@ namespace SkiResortMod.Systems
         /// <summary>The update interval: the write job of a poll is complete by the next update (SystemBase completes the last Dependency
         /// first), UpdateFrames sim frames later, long after the jobs it waited for.</summary>
         internal const int UpdateFrames = 16;
+        /// <summary>The first sums of a load wait for the lift snapshot (SkiLiftChargeSystem.TramLodgesKnown), at most this many polls (4,096
+        /// frames, like OffSeasonRules.TramHoldMaxPolls). Without the wait a load would lay the lift staff off and hire it again.</summary>
+        internal const int LiftWaitMaxPolls = 64;
 
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private SkiResortAttractivenessSystem m_Attractiveness;
         private OffSeasonStaffSystem m_OffSeason;  // the hut's and the summit lodge's sign jobs halve off-season
+        private SkiLiftChargeSystem m_LiftCharge;  // the complete lifts per area (their staff)
         private SkiRunOwnershipSystem m_Ownership; // the sign cache (the load scan's signs)
         private EntityQuery m_SignProviderQuery;
         private EntityQuery m_EfficiencyParamQuery;
 
         private bool m_Armed, m_Disabled, m_LoadScanDone, m_TargetsReady;
         private ErrorLatch m_Error;
-        private int m_Frame, m_Writes, m_Polls;
+        private int m_Frame, m_Writes, m_Polls, m_LiftWaitPolls;
 
         private readonly List<Entity> m_Buildings = new List<Entity>(16);
         private readonly List<Entity> m_Signs = new List<Entity>(16);
@@ -57,6 +61,17 @@ namespace SkiResortMod.Systems
         private readonly List<EntityRef> m_CarrierRefs = new List<EntityRef>(16);
         private readonly List<int> m_CarrierJobs = new List<int>(16);
         private readonly Dictionary<EntityRef, int> m_LodgeTargets = new Dictionary<EntityRef, int>();
+        // The lifts, one entry per base station (a base has lifts of one type). Their rows follow the buildings' rows in the lists above.
+        private struct LiftStaff
+        {
+            public EntityRef Sign;
+            public int Type, Now, Held, PlayerClosed, LowerFrames;
+            public bool TramIntake;
+        }
+
+        private readonly List<SkiLiftChargeSystem.LiftStaffRow> m_LiftRows = new List<SkiLiftChargeSystem.LiftStaffRow>(16);
+        private readonly Dictionary<Entity, LiftStaff> m_Lifts = new Dictionary<Entity, LiftStaff>();
+        private readonly List<Entity> m_LiftKeys = new List<Entity>(16);
         private ComponentLookup<PrefabRef> m_PrefabRO;
         private ComponentLookup<Building> m_BuildingRO;
         private ComponentLookup<WorkProvider> m_ProviderRO, m_ProviderRW;
@@ -88,6 +103,7 @@ namespace SkiResortMod.Systems
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_OffSeason = World.GetOrCreateSystemManaged<OffSeasonStaffSystem>();
+            m_LiftCharge = World.GetOrCreateSystemManaged<SkiLiftChargeSystem>();
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_SignProviderQuery = GetEntityQuery(new EntityQueryDesc
             {
@@ -104,7 +120,7 @@ namespace SkiResortMod.Systems
             m_BuildingRO = GetComponentLookup<Building>(isReadOnly: true);
             m_ProviderRO = GetComponentLookup<WorkProvider>(isReadOnly: true);
             m_ProviderRW = GetComponentLookup<WorkProvider>(isReadOnly: false);
-            Mod.Log.Info($"{nameof(MountainJobsSystem)} created (the roadless mountain buildings' jobs on their area's carrier: a road lodge, else the Welcome Sign)");
+            Mod.Log.Info($"{nameof(MountainJobsSystem)} created (the jobs of the roadless mountain buildings and the lifts on their area's carrier: a road lodge, else the Welcome Sign)");
         }
 
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
@@ -112,13 +128,39 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
             m_Disabled = m_LoadScanDone = m_TargetsReady = false;
-            m_Frame = m_Writes = m_Polls = 0;
+            m_Frame = m_Writes = m_Polls = m_LiftWaitPolls = 0;
             m_Carriers.Clear();
+            m_Lifts.Clear();
             m_LodgeTargets.Clear();
             if (m_Armed)
-                SkiLog.Armed("MountainJobs", "MountainJobs: armed — hut 4, summit 8, patrol HQ 2, patrol hut 2 job(s), and an off-road lodge's own jobs on a cat " +
+                SkiLog.Armed("MountainJobs", $"MountainJobs: armed — {CatalogJobs()} job(s), and an off-road lodge's own jobs on a cat " +
                              "track chain, ride on the nearest active road lodge to the linked Welcome Sign, else on the sign's WorkProvider " +
                              $"(poll every {PollFrames} frames; a sign changes only when its sum does; lodges are written by OffSeason)");
+        }
+
+        /// <summary>The carried jobs per catalog row, for the armed line.</summary>
+        private static string CatalogJobs()
+        {
+            var names = new List<string>(8);
+            var jobs = new List<int>(8);
+            foreach (LodgeDef l in SkiCatalog.Lodges)
+            {
+                if (l.SignJobs <= 0)
+                    continue;
+                names.Add(l.Id);
+                jobs.Add(l.SignJobs);
+            }
+            foreach (PatrolDef p in SkiCatalog.Patrols)
+            {
+                names.Add(p.BuildItemId);
+                jobs.Add(p.SignJobs);
+            }
+            foreach (LiftTypeDef t in SkiCatalog.Lifts)
+            {
+                names.Add("lift " + t.Id);
+                jobs.Add(t.Jobs);
+            }
+            return MountainJobsRules.Breakdown(names, jobs);
         }
 
         public override int GetUpdateInterval(SystemUpdatePhase phase) => UpdateFrames;
@@ -155,6 +197,8 @@ namespace SkiResortMod.Systems
         {
             if (!m_PrefabCatalog.IsResolved || !m_Attractiveness.HasSnapshot)
                 return;   // no recompute yet this load: no links, no carrier
+            if (!m_TargetsReady && !m_LiftCharge.TramLodgesKnown && ++m_LiftWaitPolls <= LiftWaitMaxPolls)
+                return;   // the lifts of this load are not known yet: the saved workplaces stay
             m_Polls++;
             m_PrefabRO.Update(this);
             m_BuildingRO.Update(this);
@@ -274,9 +318,66 @@ namespace SkiResortMod.Systems
                 m_CarrierRefs.Add(onLodge ? LiftCensusSystem.Ref(carrier) : EntityRef.Null);
                 m_CarrierJobs.Add(onLodge ? jobs : 0);
             }
+            CollectLifts();
             MountainJobsRules.SumBySign(m_SignRefs, m_Jobs, m_Live, m_Targets);
             MountainJobsRules.SumBySign(m_CarrierRefs, m_CarrierJobs, m_Live, m_LodgeTargets);
             m_TargetsReady = true;
+        }
+
+        /// <summary>One row per base station with staffed lifts, after the buildings' rows. A lift that is not linked has no employer. A base
+        /// station whose lift is being redrawn keeps its jobs for a game hour, a deleted one drops them at once.</summary>
+        private void CollectLifts()
+        {
+            m_LiftCharge.CopyLiftStaff(m_LiftRows);
+            m_LiftKeys.Clear();
+            foreach (Entity key in m_Lifts.Keys)
+                m_LiftKeys.Add(key);
+            for (int i = 0; i < m_LiftKeys.Count; i++)
+            {
+                LiftStaff s = m_Lifts[m_LiftKeys[i]];
+                s.Now = s.PlayerClosed = 0;
+                m_Lifts[m_LiftKeys[i]] = s;
+            }
+            for (int i = 0; i < m_LiftRows.Count; i++)
+            {
+                SkiLiftChargeSystem.LiftStaffRow r = m_LiftRows[i];
+                if (!m_Lifts.TryGetValue(r.Base, out LiftStaff s))
+                    m_LiftKeys.Add(r.Base);
+                int jobs = SkiCatalog.Lifts[r.Type].Jobs;
+                s.Sign = r.Sign == Entity.Null ? EntityRef.Null : LiftCensusSystem.Ref(r.Sign);
+                s.Type = r.Type;
+                s.Now += jobs;
+                s.PlayerClosed += r.PlayerClosed ? jobs : 0;
+                s.TramIntake = r.TramIntake;
+                m_Lifts[r.Base] = s;
+            }
+            for (int i = 0; i < m_LiftKeys.Count; i++)
+            {
+                Entity station = m_LiftKeys[i];
+                LiftStaff s = m_Lifts[station];
+                if (!EntityManager.Exists(station) || EntityManager.HasComponent<Deleted>(station))
+                {
+                    m_Lifts.Remove(station);
+                    continue;
+                }
+                s.Held = MountainJobsRules.HeldLiftJobs(s.Held, s.Now, ref s.LowerFrames, PollFrames, (int)LodgeSupplyRule.HoldFrames);
+                if (s.Held <= 0)
+                {
+                    m_Lifts.Remove(station);
+                    continue;
+                }
+                m_Lifts[station] = s;
+                Entity sign = s.Sign.IsNull ? Entity.Null : LiftCensusSystem.Ent(s.Sign);
+                Entity carrier = sign == Entity.Null ? Entity.Null : m_Attractiveness.CarrierOf(sign);
+                bool onLodge = carrier != Entity.Null && carrier != sign;
+                bool staffed = MountainJobsRules.LiftStaffed(m_OffSeason.IsOffSeason(sign), SkiCatalog.Lifts[s.Type].Mover == MoverKind.Shuttle, s.TramIntake);
+                int jobs = MountainJobsRules.LiftJobsFor(s.Held, s.PlayerClosed, staffed);
+                m_SignRefs.Add(s.Sign);
+                m_Jobs.Add(onLodge ? 0 : jobs);
+                m_Live.Add(true);
+                m_CarrierRefs.Add(onLodge ? LiftCensusSystem.Ref(carrier) : EntityRef.Null);
+                m_CarrierJobs.Add(onLodge ? jobs : 0);
+            }
         }
 
         /// <summary>The jobs a top-level building gives to its area's carrier: the catalog's SignJobs (0 for every row with its own
@@ -331,7 +432,7 @@ namespace SkiResortMod.Systems
             return jobs;
         }
 
-        /// <summary>"summit 8 + patrol hut 2" for the live buildings whose jobs <paramref name="holder"/> carries, a sign or a carrier
+        /// <summary>"summit 6 + patrol hut 2 + lifts 3" for the live buildings whose jobs <paramref name="holder"/> carries, a sign or a carrier
         /// lodge (log and DUMP).</summary>
         private string BreakdownOf(Entity holder)
         {
@@ -348,6 +449,17 @@ namespace SkiResortMod.Systems
                     continue;
                 names.Add(name + " " + SkiLog.Ent(m_Buildings[i]));
                 jobs.Add(j);
+            }
+            int lifts = 0;
+            for (int i = m_Buildings.Count; i < m_CarrierRefs.Count; i++)
+            {
+                if ((m_CarrierRefs[i].IsNull ? m_SignRefs[i] : m_CarrierRefs[i]) == id)
+                    lifts += m_Jobs[i] + m_CarrierJobs[i];
+            }
+            if (lifts > 0)
+            {
+                names.Add("lifts");
+                jobs.Add(lifts);
             }
             return MountainJobsRules.Breakdown(names, jobs);
         }

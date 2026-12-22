@@ -74,6 +74,8 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_Buildings = new List<Entity>(16);
         private readonly List<Entity> m_Signs = new List<Entity>(16);
         private readonly HashSet<Entity> m_SeenSigns = new HashSet<Entity>();
+        private readonly List<Entity> m_AllSigns = new List<Entity>(4);
+        private readonly Dictionary<Entity, int> m_StaffOf = new Dictionary<Entity, int>();   // the last read's Employee counts
         private readonly List<Entity> m_GoneSigns = new List<Entity>(4);
         private readonly HashSet<Entity> m_ObservedThisPoll = new HashSet<Entity>();   // areas whose first observation this poll took
 
@@ -106,6 +108,10 @@ namespace SkiResortMod.Systems
             return m_Armed && !m_Disabled && sign != Entity.Null && EnabledSetting &&
                    m_Areas.TryGetValue(sign, out OffSeasonState s) && s.Known && s.Off;
         }
+
+        /// <summary>The people employed at <paramref name="building"/> at the last poll (every PollFrames), -1 = no workplaces or not read
+        /// yet. The hub's staff lines read it, so they wait for no hiring job.</summary>
+        internal int StaffOf(Entity building) => m_StaffOf.TryGetValue(building, out int staff) ? staff : -1;
 
         /// <summary>True while <paramref name="sign"/>'s area is off-season (OffSeasonRules.Step), whatever the staff setting says.
         /// The hub's season hint reads it ("Closed for the summer"). False for Entity.Null, an unknown area, or before the first poll.</summary>
@@ -178,6 +184,7 @@ namespace SkiResortMod.Systems
             m_ResortClosed.Clear();
             m_ResortClosedKnown = false;
             m_Areas.Clear();
+            m_StaffOf.Clear();
             m_CloseDue.Clear();
             m_CloseHeld.Clear();
             m_TramHolds = 0;
@@ -199,7 +206,8 @@ namespace SkiResortMod.Systems
                 SkiLog.Armed("OffSeason", $"OffSeason: ARMED — setting {(m_LastEnabled ? "on" : "off")}; an area is off-season after " +
                              $"{OffSeasonRules.HoldToOffFrames} sim frames (12 game hours) with no open run, never while the open season runs once it has opened, in season after " +
                              $"{OffSeasonRules.HoldToOnFrames} (one game hour) with one; off-season the A-frame, chalet, grand lodge and " +
-                             "school keep half their workplaces (rounded up) and the hut / summit jobs on the sign halve; patrol stays full; " +
+                             "school keep half their workplaces (rounded up) and the hut / summit jobs on the carrier halve; patrol stays full; the lifts need no " +
+                             "staff, but for a tram that takes sightseers; " +
                              "upkeep is not halved (vanilla's budget formula has no honest half for it; Inactive = upkeep x0.1, no wages); " +
                              "a carrier lodge's workplaces = its own plus what it carries; an off-road lodge on a cat track chain hands its own on; " +
                              $"closing {(m_LastCloseEnabled ? "on" : "off")}: lodges and school deactivated when the area turns off-season, " +
@@ -275,6 +283,13 @@ namespace SkiResortMod.Systems
                     continue;
                 StepArea(sign, now, enabled);
             }
+            // An area with no building yet has a season too: its sign carries the lifts' jobs, and its first observation releases them.
+            m_Attractiveness.CopySigns(m_AllSigns);
+            for (int i = 0; i < m_AllSigns.Count; i++)
+            {
+                if (m_AllSigns[i] != Entity.Null && m_SeenSigns.Add(m_AllSigns[i]))
+                    StepArea(m_AllSigns[i], now, enabled);
+            }
             m_GoneSigns.Clear();
             foreach (KeyValuePair<Entity, OffSeasonState> kv in m_Areas)
             {
@@ -327,8 +342,11 @@ namespace SkiResortMod.Systems
             m_PrefabRO.Update(this);
             bool policyKnown = m_InactivePolicy != Entity.Null && EntityManager.Exists(m_InactivePolicy);
             m_ResortClosed.Clear();
+            m_StaffOf.Clear();
             for (int i = 0; i < m_Buildings.Count && i < m_Rows.Count; i++)
             {
+                if (m_Rows[i].HasProvider != 0)
+                    m_StaffOf[m_Buildings[i]] = m_Rows[i].Staff;
                 if (m_Rows[i].ClosedByResort != 0)
                     m_ResortClosed.Add(m_Buildings[i]);
             }

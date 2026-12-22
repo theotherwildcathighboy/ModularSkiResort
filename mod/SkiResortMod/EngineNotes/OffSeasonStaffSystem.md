@@ -18,6 +18,7 @@ Decompile baseline `Game.dll` 1.6.0f1. The pure rules and the wage/upkeep reason
   - Raising it restarts vanilla's new-workplace grace (`m_EfficiencyCooldown = -m_ServiceBuildingEfficiencyGracePeriod`,
     `CityServiceWorkplaceInitializeSystem.cs:111`, :119). So the hiring weeks do not cut efficiency
     (`WorkProviderSystem.cs:259-263` saturates a negative cooldown to no penalty).
+- Every sign of the attractiveness snapshot is stepped, also one without a building (r257: such a sign carries its lifts' jobs).
 - The jobs of the hut and of the summit lodge ride on the carrier. `MountainJobsSystem` asks `IsHalf(sign)` and halves them.
 - A carrier lodge: `m_MaxWorkers = CarrierTarget(own target, MountainJobsSystem.CarriedBy)`. The system writes no lodge before
   `MountainJobsSystem.TargetsReady`. A first poll with only the own target would lay the carried staff off at load.

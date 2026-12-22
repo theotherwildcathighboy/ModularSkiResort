@@ -13,7 +13,7 @@ namespace BindingBatch
 {
     internal static class BuildingRowTests
     {
-        private const string Shape = ".sign=.building=.kind=.item=.number=.name=.state=.tier=.merge=.monthly=";
+        private const string Shape = ".sign=.building=.kind=.item=.number=.name=.state=.tier=.merge=.monthly=.jobs=.staff=.carried=";
 
         private static EntityRef E(int i) => new EntityRef(i, 1);
 
@@ -23,7 +23,7 @@ namespace BindingBatch
             return new BuildingRowRules.Row
             {
                 Sign = sign, Building = E(building), Kind = kind, Item = item, Number = number, RawName = name, Name = name, State = state,
-                Tier = -1, Merge = -1, Monthly = 0, Rank = rank,
+                Tier = -1, Merge = -1, Monthly = 0, Jobs = kind == BuildingKind.Lodge ? 9 : -1, Staff = kind == BuildingKind.Lodge ? 7 : -1, Carried = kind == BuildingKind.Lodge ? 5 : 0, Rank = rank,
             };
         }
 
@@ -32,7 +32,7 @@ namespace BindingBatch
             return new BuildingRowRules.Row
             {
                 Sign = sign, Building = E(building), Kind = BuildingKind.Merged, Item = "", Number = 0, Name = name,
-                State = BuildingRowRules.MergedState((int)merge, false), Tier = tier, Merge = (int)merge, Monthly = monthly, Rank = rank,
+                State = BuildingRowRules.MergedState((int)merge, false), Tier = tier, Merge = (int)merge, Monthly = monthly, Jobs = -1, Staff = -1, Rank = rank,
             };
         }
 
@@ -145,6 +145,10 @@ namespace BindingBatch
             ranked.Rank = 3;
             check(!ranked.SameAs(rows[0]), W, "SameAs sees a rank change (the area order moved)");
 
+            var hired = rows[0];
+            hired.Staff++;
+            check(!hired.SameAs(rows[0]), W, "SameAs sees a hire");
+
             // ---- shape: every kind, one shape, the guard's shape check passes
             var wire = new WireWriter();
             BuildingRowRules.Write(wire, rows, WriteEntity);
@@ -154,11 +158,11 @@ namespace BindingBatch
             bool oneShape = true;
             foreach (string s in shapes)
                 oneShape &= s == Shape;
-            check(oneShape, W, "every row kind writes the ten properties in order: " + string.Join(" | ", new HashSet<string>(shapes)));
+            check(oneShape, W, "every row kind writes the thirteen properties in order: " + string.Join(" | ", new HashSet<string>(shapes)));
             check(text.StartsWith("A" + rows.Count + "(", StringComparison.Ordinal) && text.EndsWith("a;", StringComparison.Ordinal), W, "one array of the rows");
-            check(text.Contains(".item=s\"\";.number=i0;.name=s\"City Park\";.state=i4;.tier=i0;.merge=i2;.monthly=i0;"), W,
+            check(text.Contains(".item=s\"\";.number=i0;.name=s\"City Park\";.state=i4;.tier=i0;.merge=i2;.monthly=i0;.jobs=i-1;.staff=i-1;.carried=i0;"), W,
                 "a merged row writes item \"\", its name, NotCounted, its tier and merge state");
-            check(text.Contains(".kind=i0;.item=s\"lodgeMid\";.number=i0;.name=s\"\";.state=i0;.tier=i-1;.merge=i-1;.monthly=i0;"), W,
+            check(text.Contains(".kind=i0;.item=s\"lodgeMid\";.number=i0;.name=s\"\";.state=i0;.tier=i-1;.merge=i-1;.monthly=i0;.jobs=i9;.staff=i7;.carried=i5;"), W,
                 "an own lodge with no custom name writes name \"\" (never null), tier and merge -1");
             check(text.Contains(".kind=i2;.item=s\"patrolHut\";.number=i2;.name=s\"\";.state=i1;"), W, "the closed second hut");
 

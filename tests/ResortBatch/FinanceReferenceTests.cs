@@ -53,6 +53,13 @@ namespace ResortBatch
         /// <summary>r43's Corwen-as-built net at a 135 ticket, 500 guests.</summary>
         private const double R43CorwenNet = -27665.0;
 
+        /// <summary>The job numbers of the time when the lifts had no staff. The measured months ran on them, so the bands held against a measurement or
+        /// against the first tuned net use the month at these numbers (Month.NetBefore / CostBefore).</summary>
+        private static readonly Dictionary<string, int> JobsWithoutLiftStaff = new Dictionary<string, int>
+        {
+            { "aFrame", 2 }, { "hut", 2 }, { "mid", 6 }, { "summit", 4 }, { "grand", 10 }, { "school", 4 },
+        };
+
         private sealed class Resort
         {
             public string Name;
@@ -69,7 +76,8 @@ namespace ResortBatch
 
         private struct Month
         {
-            public double Lifts, Runs, Upkeep, Jobs, Wages, Bus, Cost, PerGuest, Spend, Income, Net;
+            public double Lifts, Runs, Upkeep, Jobs, LiftJobs, Wages, Bus, Cost, PerGuest, Spend, Income, Net;
+            public double JobsBefore, NetBefore, CostBefore;   // the same month on JobsWithoutLiftStaff
             public Dictionary<string, double> LodgeSpend;   // r44: the month's lodge spend income per lodge id
         }
 
@@ -85,12 +93,12 @@ namespace ResortBatch
             Month m450 = Winter(mid, guests: 450, ticket: SkiMoneyRules.TicketPriceDefault);
             Print(mid.Name + ", 500 guests", m500);
             Print(mid.Name + ", 450 guests", m450);
-            check(m500.Net >= -10000 && m500.Net <= 25000, W,
-                  $"FR1 mid-size reference at default prices, 500 guests: net {m500.Net:0} in -10,000..25,000 (about break-even)");
-            check(m450.Net >= -20000 && m450.Net <= m500.Net, W,
-                  $"FR2 the same resort on a quieter month (450 guests): net {m450.Net:0}, a small loss at most (>= -20,000)");
-            check(m500.Lifts <= 0.3 * m500.Cost && m500.Wages <= 0.5 * m500.Cost, W,
-                  $"FR3 no single line dominates: lifts {m500.Lifts:0} <= 30 %, wages {m500.Wages:0} <= 50 % of {m500.Cost:0}");
+            check(m500.NetBefore >= -10000 && m500.NetBefore <= 25000, W,
+                  $"FR1 mid-size reference at default prices, 500 guests, jobs before r257: net {m500.NetBefore:0} in -10,000..25,000 (about break-even)");
+            check(m450.NetBefore >= -20000 && m450.NetBefore <= m500.NetBefore, W,
+                  $"FR2 the same resort on a quieter month (450 guests), jobs before r257: net {m450.NetBefore:0}, a small loss at most (>= -20,000)");
+            check(m500.Lifts <= 0.3 * m500.Cost && m500.Wages <= 0.6 * m500.Cost, W,
+                  $"FR3 no single line dominates: lifts {m500.Lifts:0} <= 30 %, wages {m500.Wages:0} <= 60 % of {m500.Cost:0} (r257: 50 % before the lifts had staff)");
 
             Resort small = Small();
             Month s150 = Winter(small, guests: 150, ticket: SkiMoneyRules.TicketPriceDefault);
@@ -103,14 +111,14 @@ namespace ResortBatch
             Resort big = Big();
             Month b = Winter(big, guests: 1000, ticket: SkiMoneyRules.TicketPriceDefault);
             Print(big.Name + ", 1,000 guests", b);
-            check(b.Net >= 30000, W, $"FR5 a big, busy resort profits: net {b.Net:0} >= 30,000");
+            check(b.NetBefore >= 30000 && b.Net > 0, W, $"FR5 a big, busy resort profits: net {b.NetBefore:0} >= 30,000 on the jobs before r257, {b.Net:0} > 0 now");
             check(b.Net / 1000.0 > m500.Net / 500.0, W, "FR6 net per guest grows with size (big beats mid)");
 
             Resort corwen = CorwenAsBuilt();
             Month c = Winter(corwen, guests: 500, ticket: 135, passPrice: CorwenPassPrice);
             Print(corwen.Name + " at a 135 ticket, 500 guests", c);
-            check(c.Net >= -45000, W,
-                  $"FR7 the field resort as built (a chalet and a summit that only sell lunch, a merged hotel) at its 135 ticket: net {c.Net:0} >= -45,000 " +
+            check(c.NetBefore >= -45000, W,
+                  $"FR7 (jobs before r257) the field resort as built (a chalet and a summit that only sell lunch, a merged hotel) at its 135 ticket: net {c.NetBefore:0} >= -45,000 " +
                   "(was about -147,000; r51: at 500 guests, not the measured 784, a month at the field mix is about -15,000)");
             PrintSpend(corwen.Name, c, WholeAtArrival(corwen, 500, 135));
 
@@ -123,14 +131,15 @@ namespace ResortBatch
             double spendPerSpender = f784.Spend / (784 * SpendShare);
             check(Math.Abs(spendPerSpender / MeasuredSpendPerSpender - 1.0) <= 0.05, W,
                   $"FR13b Corwen as built: lodge spend {spendPerSpender:0.0} a spender within 5 % of the measured {MeasuredSpendPerSpender:0.0}");
-            check(f784.Net >= 20000 && f784.Net <= 80000, W,
-                  $"FR13c Corwen as built, 784 guests: net {f784.Net:0} in +20,000..+80,000 (measured {MeasuredNet:0}: the cost lines matched, wages {f784.Wages:0}" +
-                  $" vs 67,400, cost {f784.Cost:0} vs 142,639)");
-            check(Math.Abs(f784.Cost / 142639.0 - 1.0) <= 0.03, W, $"FR13d Corwen as built: month cost {f784.Cost:0} within 3 % of the measured 142,639");
+            check(f784.NetBefore >= 20000 && f784.NetBefore <= 80000, W,
+                  $"FR13c Corwen as built, 784 guests, on the jobs the measured month had: net {f784.NetBefore:0} in +20,000..+80,000 (measured {MeasuredNet:0}: the " +
+                  $"cost lines matched, wages {f784.JobsBefore * WagePerJob:0} vs 67,400, cost {f784.CostBefore:0} vs 142,639)");
+            check(Math.Abs(f784.CostBefore / 142639.0 - 1.0) <= 0.03, W,
+                  $"FR13d Corwen as built, the same jobs: month cost {f784.CostBefore:0} within 3 % of the measured 142,639");
 
             // r44: the split moves the spend to where it happens. At the mid-size reference it stays within 10,000 of r43's tune.
-            check(Math.Abs(m500.Net - R43MidNet) <= 10000, W,
-                  $"FR1b mid-size reference with the lunch split: net {m500.Net:0} within 10,000 of r43's {R43MidNet:0}");
+            check(Math.Abs(m500.NetBefore - R43MidNet) <= 10000, W,
+                  $"FR1b mid-size reference with the lunch split (jobs before r257): net {m500.NetBefore:0} within 10,000 of r43's {R43MidNet:0}");
             // FR9 a lunch-only lodge earns: Corwen's chalet and summit have no arrivals and earn from the lunches they sell; the arrival
             // lodges keep the arrival part. Revert the split (LunchSpendOf 0, ArrivalSpendOf the whole spend) and the chalet earns 0.
             double chalet = c.LodgeSpend.TryGetValue("mid", out double cv) ? cv : 0, summit = c.LodgeSpend.TryGetValue("summit", out double sv) ? sv : 0;
@@ -141,8 +150,8 @@ namespace ResortBatch
             check(aFrameArrival == 18 && summitLunch == 36, W,
                   $"FR9b a guest arriving at the A-frame who lunches at the summit pays {aFrameArrival} + {summitLunch} = {aFrameArrival + summitLunch} " +
                   "(18 + 36 = 54; 30 all at the A-frame before r44)");
-            check(c.Net > R43CorwenNet, W,
-                  $"FR7b Corwen as built earns more with lunch booked where it is eaten: net {c.Net:0} > r43's {R43CorwenNet:0}");
+            check(c.NetBefore > R43CorwenNet, W,
+                  $"FR7b Corwen as built earns more with lunch booked where it is eaten (jobs before r257): net {c.NetBefore:0} > r43's {R43CorwenNet:0}");
             // FR10 a one-lodge resort earns what r43 tuned, at any lunch rate: the arrival part + the lunch part at one lodge = the whole spend.
             double whole = WholeAtArrival(small, 150, SkiMoneyRules.TicketPriceDefault);
             bool same = true;
@@ -166,8 +175,22 @@ namespace ResortBatch
             Print(mid.Name + ", closed summer month", summer);
             // The summer tram runs for sightseers and bills in full (about +5,300 over its old half share).
             // The caps moved with it: 30,000 to 32,500, a third of the winter month to 36 %.
-            check(summer.Cost <= 32500 && summer.Cost <= m500.Cost * 0.36, W,
-                  $"FR8 a closed summer month costs {summer.Cost:0}: at most 32,500 (r117: the running tram in full) and 36 % of the winter month ({m500.Cost:0})");
+            // The tram's three jobs stay in summer, +4,600: the cap is 32,500 without them and 37,500 with them (the 36 % of the winter month held).
+            check(summer.CostBefore <= 32500 && summer.Cost <= 37500 && summer.Cost <= m500.Cost * 0.36, W,
+                  $"FR8 a closed summer month costs {summer.Cost:0}: at most 37,500 (r117: the running tram in full, r257: its staff) and 36 % of the winter month ({m500.Cost:0})");
+
+            // FR14 what the higher job numbers and the lifts' staff cost. Upkeep, lift charges and prices did not move with them, so the small
+            // and the mid-size resort turned from a profit to a loss at default prices. These bands hold that result as it is, they are no target:
+            // an offset must move them. The INFO lines price one: a default ticket of 130 with the pass at 520 (the same guest count assumed).
+            check(s150.NetBefore > 0 && s150.Net < 0 && s150.Net >= -8000, W,
+                  $"FR14a small, 150 guests: net {s150.NetBefore:0} before r257, {s150.Net:0} now (a loss, not offset yet)");
+            check(m500.NetBefore > 0 && m500.Net < 0 && m500.Net >= -25000, W,
+                  $"FR14b mid-size, 500 guests: net {m500.NetBefore:0} before r257, {m500.Net:0} now (a loss, not offset yet)");
+            check(f784.Net > 0 && c.Net >= -65000, W,
+                  $"FR14c Corwen as built: net {f784.Net:0} at 784 guests (still a profit), {c.Net:0} at 500");
+            Print("offset idea, ticket 130: small, 150 guests", Winter(small, 150, 130, passPrice: 520));
+            Print("offset idea, ticket 130: mid-size, 500 guests", Winter(mid, 500, 130, passPrice: 520));
+            Print("offset idea, ticket 130: big, 1,000 guests", Winter(big, 1000, 130, passPrice: 520));
         }
 
         /// <summary>Mt Corwen's hill (two fixed grips, a detachable, a gondola and a tram, 5.8 km; its runs) with the lodges a mid-size
@@ -268,6 +291,7 @@ namespace ResortBatch
             {
                 LiftTypeDef d = LiftType(type);
                 m.Lifts += SkiMoneyRules.LiftRate(SkiMoneyRules.LiftBilling.Full, (float)(km * 1000.0), d.FixedPerMonth, d.PerKmPerMonth);
+                m.LiftJobs += d.Jobs;
             }
             m.Runs = (r.RunHaGroomed + r.RunHaCatTrack) * SkiRunUpkeepRates.GroomedPerHaMonth + r.RunHaLightsStep * SkiRunUpkeepRates.LightsStepPerHaMonth;
             foreach (string id in r.Lodges)
@@ -275,15 +299,18 @@ namespace ResortBatch
                 LodgeDef d = Lodge(id);
                 m.Upkeep += d.Upkeep;
                 m.Jobs += d.Jobs + d.SignJobs;
+                m.JobsBefore += JobsWithoutLiftStaff[id];
             }
             foreach (string id in r.Merged)
             {
                 LodgeDef d = Lodge(id);
                 m.Upkeep += d.Upkeep;   // the merge fee: the tier's upkeep less the building's own city upkeep (a hotel has none)
                 m.Jobs += d.Jobs + d.SignJobs;
+                m.JobsBefore += JobsWithoutLiftStaff[id];
             }
             m.Upkeep += r.Schools * SkiCatalog.Schools[0].Upkeep + r.Patrols * SkiCatalog.Patrols[0].Upkeep + r.Depots * SkiCatalog.Depots[0].Upkeep;
-            m.Jobs += r.Schools * SkiCatalog.Schools[0].Jobs + r.Patrols * (SkiCatalog.Patrols[0].Jobs + SkiCatalog.Patrols[0].SignJobs);
+            m.Jobs += m.LiftJobs + r.Schools * SkiCatalog.Schools[0].Jobs + r.Patrols * (SkiCatalog.Patrols[0].Jobs + SkiCatalog.Patrols[0].SignJobs);
+            m.JobsBefore += r.Schools * JobsWithoutLiftStaff["school"] + r.Patrols * 2;
             m.Wages = m.Jobs * WagePerJob;
             m.Bus = r.Depots * SkiBusRules.MonthlyBill((float)(r.BusKm * 1000.0));
             m.Cost = m.Lifts + m.Runs + m.Upkeep + m.Wages + m.Bus;
@@ -306,6 +333,8 @@ namespace ResortBatch
                          + m.Spend / guests;
             m.Income = guests * m.PerGuest;
             m.Net = m.Income - m.Cost;
+            m.CostBefore = m.Cost - (m.Jobs - m.JobsBefore) * WagePerJob;
+            m.NetBefore = m.Income - m.CostBefore;
             return m;
         }
 
@@ -366,16 +395,20 @@ namespace ResortBatch
                 LiftTypeDef d = LiftType(type);
                 // The summer tram runs for sightseers and bills in full; the held lifts a quarter
                 SkiMoneyRules.LiftBilling billing = d.Mover == MoverKind.Shuttle ? SkiMoneyRules.LiftBilling.Full : SkiMoneyRules.LiftBilling.NoOpenRun;
+                m.LiftJobs += d.Mover == MoverKind.Shuttle ? d.Jobs : 0;
                 m.Lifts += SkiMoneyRules.LiftRate(billing, (float)(km * 1000.0), d.FixedPerMonth, d.PerKmPerMonth, SkiMoneyRules.LiftReducedShare);
             }
             foreach (string id in r.Lodges)
                 m.Upkeep += 0.1 * Lodge(id).Upkeep;
             m.Upkeep += r.Schools * 0.1 * SkiCatalog.Schools[0].Upkeep + r.Patrols * SkiCatalog.Patrols[0].Upkeep + r.Depots * SkiCatalog.Depots[0].Upkeep;
-            m.Jobs = r.Patrols * (SkiCatalog.Patrols[0].Jobs + SkiCatalog.Patrols[0].SignJobs);
+            m.Jobs = m.LiftJobs + r.Patrols * (SkiCatalog.Patrols[0].Jobs + SkiCatalog.Patrols[0].SignJobs);
+            m.JobsBefore = r.Patrols * 2;
             m.Wages = m.Jobs * WagePerJob;
             m.Bus = r.Depots * SkiBusRules.MonthlyBill((float)(r.BusKm * 1000.0));
             m.Cost = m.Lifts + m.Upkeep + m.Wages + m.Bus;
             m.Net = -m.Cost;
+            m.CostBefore = m.Cost - (m.Jobs - m.JobsBefore) * WagePerJob;
+            m.NetBefore = -m.CostBefore;
             return m;
         }
 
@@ -407,8 +440,9 @@ namespace ResortBatch
         private static void Print(string name, Month m)
         {
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
-                "INFO  {0}: {1}: lifts {2:0}, runs {3:0}, upkeep {4:0}, {5:0} jobs = wages {6:0}, bus {7:0}; cost {8:0}; income {9:0} ({10:0} a guest); net {11:0}",
-                W, name, m.Lifts, m.Runs, m.Upkeep, m.Jobs, m.Wages, m.Bus, m.Cost, m.Income, m.PerGuest, m.Net));
+                "INFO  {0}: {1}: lifts {2:0}, runs {3:0}, upkeep {4:0}, {5:0} jobs ({12:0} at the lifts) = wages {6:0}, bus {7:0}; cost {8:0}; income {9:0} ({10:0} a guest); net {11:0} " +
+                "(before r257: {13:0} jobs, net {14:0})",
+                W, name, m.Lifts, m.Runs, m.Upkeep, m.Jobs, m.Wages, m.Bus, m.Cost, m.Income, m.PerGuest, m.Net, m.LiftJobs, m.JobsBefore, m.NetBefore));
         }
     }
 }

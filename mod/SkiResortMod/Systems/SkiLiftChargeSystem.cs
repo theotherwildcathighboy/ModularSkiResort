@@ -766,6 +766,31 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>One complete lift as MountainJobsSystem staffs it.</summary>
+        internal struct LiftStaffRow
+        {
+            public Entity Base, Sign; // Sign Null = Not linked
+            public int Type; // SkiCatalog.Lifts index
+            public bool TramIntake, PlayerClosed;
+        }
+
+        /// <summary>The job carrier's read (MountainJobsSystem): every complete lift of the last snapshot. Main thread.</summary>
+        internal void CopyLiftStaff(List<LiftStaffRow> into)
+        {
+            into.Clear();
+            for (int i = 0; i < m_LiftList.Count && i < m_LiftBases.Count; i++)
+            {
+                LiftCharge lc = m_LiftList[i];
+                Entity b = m_LiftBases[i];
+                if (lc.State != LiftCensus.State.Complete || b == Entity.Null || lc.Type >= SkiCatalog.Lifts.Count)
+                    continue;
+                into.Add(new LiftStaffRow
+                {
+                    Base = b, Sign = lc.Sign, Type = lc.Type, TramIntake = lc.TramIntake, PlayerClosed = PlayerClosed(b) || PlayerClosed(lc.Top),
+                });
+            }
+        }
+
         /// <summary>The player's Close lift is on at this station (SkiLiftService bit 0, SkiRiderSystem.IsPlayerClosed's read).</summary>
         private bool PlayerClosed(Entity station) =>
             station != Entity.Null && EntityManager.Exists(station) && EntityManager.TryGetComponent(station, out SkiLiftService s) && s.CloseRequested;

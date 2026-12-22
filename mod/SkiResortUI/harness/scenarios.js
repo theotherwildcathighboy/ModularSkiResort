@@ -401,27 +401,27 @@
   // Not counted), Landhaus Dresden (merged, open), the school, two patrol huts (numbered; the second closed for the off-season), the HQ
   // switched off, the depot. The big resort: six lodges (the 64 character name, the not-read-yet lodge switched off), its merged lodge, a
   // school, a hut and a destroyed depot. Not linked: the Botanical Garden (merged, no area) and a patrol hut. Resort 2 has none.
-  const bRow = (sign, building, kind, item, o) => Object.assign({ sign, building, kind, item, number: 0, name: "", state: 0, tier: -1, merge: -1, monthly: 0 }, o);
+  const bRow = (sign, building, kind, item, o) => Object.assign({ sign, building, kind, item, number: 0, name: "", state: 0, tier: -1, merge: -1, monthly: 0, jobs: -1, staff: -1, carried: 0 }, o);
   const bMerged = (m, state) => bRow(m.sign, m.building, 4, "", { name: m.name, state, tier: m.tier, merge: m.state, monthly: m.monthly });
   const buildings = [
-    bRow(SIGN, E(401), 0, "lodgeMid"),
-    bRow(SIGN, E(402), 0, "lodge", { name: "Eagle's Nest" }),
+    bRow(SIGN, E(401), 0, "lodgeMid", { jobs: 17, staff: 15, carried: 9 }),
+    bRow(SIGN, E(402), 0, "lodge", { name: "Eagle's Nest", jobs: 4, staff: 4 }),
     bRow(SIGN, E(403), 0, "lodgeHut"),
     bMerged(mergedLodges[1], 4),
     bMerged(mergedLodges[0], 0),
-    bRow(SIGN, E(441), 1, "school"),
+    bRow(SIGN, E(441), 1, "school", { jobs: 6, staff: 5 }),
     bRow(SIGN, E(442), 2, "patrolHut", { number: 1 }),
     bRow(SIGN, E(443), 2, "patrolHut", { number: 2, state: 1 }),
     bRow(SIGN, E(444), 2, "patrolHQ", { state: 2 }),
     bRow(SIGN, E(445), 3, "busDepot"),
-    bRow(E(105), E(411), 0, "lodgeGrand"),
-    bRow(E(105), E(412), 0, "lodgeMid", { number: 1 }),
+    bRow(E(105), E(411), 0, "lodgeGrand", { jobs: 34, staff: 31, carried: 18 }),
+    bRow(E(105), E(412), 0, "lodgeMid", { number: 1, jobs: 8, staff: 8 }),
     bRow(E(105), E(413), 0, "lodge", { state: 2 }),
     bRow(E(105), E(414), 0, "lodgeMid", { number: 2, name: "Grand Mountain Hospitality Warming Hut and Apres Ski Lounge Inns" }),
     bRow(E(105), E(415), 0, "lodgeSummit"),
     bRow(E(105), E(416), 0, "lodgeHut"),
     bMerged(mergedLodges[2], 0),
-    bRow(E(105), E(451), 1, "school"),
+    bRow(E(105), E(451), 1, "school", { jobs: 6, staff: 6 }),
     bRow(E(105), E(452), 2, "patrolHut"),
     bRow(E(105), E(453), 3, "busDepot", { state: 3 }),
     bMerged(mergedLodges[3], 4),
@@ -429,6 +429,7 @@
   ];
   const mergeCard = { shown: true, building: E(435), name: "Commercial Signature", area: "Ash Flat", tier: -1, allowedMask: 15, refusal: 0, state: 6,
     outcome: 0, charge: [180000, 120000, 410000, 640000, 0], monthly: [1800, 1200, 4200, 6100, 0], near: true, geometry: true, reachM: 800, affordMask: 31 };
+  const staffCardHidden = { shown: false, jobs: 0, staff: 0, carried: 0 };
   const snowCardHidden = { shown: false, report: Object.assign({}, snowReport, { known: false }) };
   // contract 64 (1.1 L3): the custody riders of Ash Flat's lifts. C# lists names only for the open lift (the mock's ridersOpen sets it).
   // Meadow Quad: 300 in line at 2,400/h = 450 s, longer than its 420 s ride (the Long flag on the In line row); its base loads 2 lifts (LQ6).
@@ -482,7 +483,7 @@
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
     drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false }, mergedLodges, mergeCard,
-    mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 800 }, snowCard: snowCardHidden,
+    mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 800 }, snowCard: snowCardHidden, staffCard: staffCardHidden,
     liftRiders, convert: convertNone, trailMap: trailMapClosed, signTool: signTool(SIGNS_NA),
     // Contract 93 (r25 hubbuild): the player's own keys (the defaults of a fresh install; the trail tool's is Ctrl+Shift+T)
     keyHints: { trail: "Ctrl+Shift+T", liftLine: "Ctrl+Shift+L", build: "Enter",
@@ -594,6 +595,7 @@
     "Ash Flat, merge card too far": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts,
       problems, history, build: buildItems({ built: ["school"] }), mergeCard: Object.assign({}, mergeCard, { name: "City Park", near: false }) }),
     // Contract 48 (T200): the snow report card beside the Welcome Sign's panel: metric, imperial with °F, the depth not measured yet, no run yet.
+    "Ash Flat, staff card": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), staffCard: { shown: true, jobs: 17, staff: 15, carried: 9 } }),
     "Ash Flat, snow report card": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), snowCard: { shown: true, report: snowReport } }),
     "Ash Flat, snow report card, imperial, °F": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), displayUnits: 23, snowCard: { shown: true, report: snowReport } }),
     "Ash Flat, snow report card, depth not measured": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), snowCard: { shown: true,

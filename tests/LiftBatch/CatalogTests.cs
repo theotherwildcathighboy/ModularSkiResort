@@ -584,11 +584,11 @@ namespace LiftBatch
             // There is no limit on how many lodges a player builds. Every tier is imported, so every row is Expected.
             object[][] rows =
             {
-                new object[] { "aFrame", "SkiAFrameDayLodge", "lodge", 20.0, 4.0, 0.5, 0.5, 360, 0, 2, 40000, 1500, false, false, 1.0f, LodgeRoadRule.RoadOptional, true },
+                new object[] { "aFrame", "SkiAFrameDayLodge", "lodge", 20.0, 4.0, 0.5, 0.5, 360, 0, 4, 40000, 1500, false, false, 1.0f, LodgeRoadRule.RoadOptional, true },
                 new object[] { "hut", "SkiLodgeHut", "lodgeHut", 16.0, 4.0, 0.5, 0.75, 200, 0, 0, 50000, 1500, false, false, 1.0f, LodgeRoadRule.Mountain, true }, // jobs 0: roadless
-                new object[] { "mid", "SkiLodgeMid", "lodgeMid", 30.0, 8.0, 0.5, 0.5, 720, 20, 6, 200000, 4000, false, false, 1.5f, LodgeRoadRule.RoadOptional, true },
+                new object[] { "mid", "SkiLodgeMid", "lodgeMid", 30.0, 8.0, 0.5, 0.5, 720, 20, 8, 200000, 4000, false, false, 1.5f, LodgeRoadRule.RoadOptional, true },
                 new object[] { "summit", "SkiLodgeSummit", "lodgeSummit", 40.0, 12.0, 0.5, 1.0, 480, 40, 0, 1500000, 8000, false, true, 3.0f, LodgeRoadRule.Mountain, true }, // jobs 0: roadless
-                new object[] { "grand", "SkiLodgeGrand", "lodgeGrand", 40.0, 12.0, 0.6, 0.6, 1080, 40, 10, 1200000, 10000, false, true, 3.0f, LodgeRoadRule.RoadOptional, true },
+                new object[] { "grand", "SkiLodgeGrand", "lodgeGrand", 40.0, 12.0, 0.6, 0.6, 1080, 40, 16, 1200000, 10000, false, true, 3.0f, LodgeRoadRule.RoadOptional, true },
             };
             Eq(rows.Length, SkiCatalog.Lodges.Count, W, "Lodges.Count");
             for (int i = 0; i < rows.Length && i < SkiCatalog.Lodges.Count; i++)
@@ -630,7 +630,8 @@ namespace LiftBatch
                 Eq("school", s.BuildItemId, W, "school item");
                 Eq(12.0, s.ScoreValue, W, "school ScoreValue");
                 Eq(1.2, s.DemandFactor, W, "school DemandFactor");
-                Eq(4, s.Jobs, W, "school Jobs (instructors; T137 C1, was 6; econ-2 round 2, was 10)");
+                Eq(6, s.Jobs, W, "school Jobs (instructors; r257, was 4)");
+                Eq(4, s.PrefabJobs, W, "school PrefabJobs (the file; the running jobs are written at load)");
                 Eq(80000, s.BuildCost, W, "school BuildCost");
                 Eq(3000, s.Upkeep, W, "school Upkeep (T137 C1, was 4000; econ-2 round 2, was 6000)");
                 Eq(true, s.ForbidMultiple, W, "school ForbidMultiple");
@@ -1408,7 +1409,7 @@ namespace LiftBatch
                 if (text == null)
                     continue;
                 compared++;
-                UpgradeFields(text, d.Prefab, d.BuildCost, d.ForbidMultiple, d.Jobs, d.Upkeep, W);
+                UpgradeFields(text, d.Prefab, d.BuildCost, d.ForbidMultiple, d.PrefabJobs, d.Upkeep, W);   // the file; Jobs run in game
             }
             foreach (DepotDef d in SkiCatalog.Depots)
             {
@@ -1744,7 +1745,7 @@ namespace LiftBatch
             var spec = new LiftTypeSpec
             {
                 Id = "a", LinePrefab = "TL", PiecePrefab = "TP", LineItemId = "line", CarrierPrefabs = new[] { "TC" },
-                Mover = MoverKind.Loop, SeatsPerCarrier = 1, SpeedMps = 1f, GaugeHalfM = 1f, CarrierHalfWidthM = 0.5f, HangM = 1f, SpacingM = faults ? 0f : 8f,
+                Mover = MoverKind.Loop, Jobs = 1, SeatsPerCarrier = 1, SpeedMps = 1f, GaugeHalfM = 1f, CarrierHalfWidthM = 0.5f, HangM = 1f, SpacingM = faults ? 0f : 8f,
                 StationCostBase = 10, StationCostTop = 5, ScoreValue = 1.0, SummerShare = 0.5, LineExpected = true,
                 DwellS = fault == TwinFault.LoopDwell ? 5f : 0f,
             };
@@ -1752,7 +1753,7 @@ namespace LiftBatch
             var shuttle = new LiftTypeSpec
             {
                 Id = "b", LinePrefab = "SL", PiecePrefab = "SP", LineItemId = "lineB", CarrierPrefabs = new[] { "SC" },
-                Mover = MoverKind.Shuttle, SeatsPerCarrier = 100, SpeedMps = 10f, GaugeHalfM = 5.5f, CarrierHalfWidthM = 1.9f, HangM = 10.5f, SpacingM = 0f,
+                Mover = MoverKind.Shuttle, Jobs = 3, SeatsPerCarrier = 100, SpeedMps = 10f, GaugeHalfM = 5.5f, CarrierHalfWidthM = 1.9f, HangM = 10.5f, SpacingM = 0f,
                 StationCostBase = 20, StationCostTop = 15, ScoreValue = 1.0, SummerShare = 1.0, LineExpected = true,
                 AccelMps2 = faults ? 0f : 0.8f, DwellS = fault == TwinFault.ShuttleDwellNegative ? -1f : 60f,
             };

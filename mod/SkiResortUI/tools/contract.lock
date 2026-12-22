@@ -57,6 +57,7 @@ binding signTool : SignToolState
 binding skiDay : SkiDayState
 binding slopeOverlay : boolean
 binding snowCard : SnowCardState
+binding staffCard : StaffCardState
 binding sync : SyncState
 binding trailMap : TrailMapState
 binding worldPick : WorldPick
@@ -148,13 +149,16 @@ shape BuildItem.price? : number
 shape BuildItem.pricePerHa? : number
 shape BuildItem.reason : string
 shape BuildingRow.building : Entity
+shape BuildingRow.carried : number
 shape BuildingRow.item : string
+shape BuildingRow.jobs : number
 shape BuildingRow.kind : number
 shape BuildingRow.merge : number
 shape BuildingRow.monthly : number
 shape BuildingRow.name : string
 shape BuildingRow.number : number
 shape BuildingRow.sign : Entity
+shape BuildingRow.staff : number
 shape BuildingRow.state : number
 shape BuildingRow.tier : number
 shape BusCardState.area : string
@@ -828,6 +832,10 @@ shape SnowReport.summitNew24Cm : number
 shape SnowReport.summitSeasonCm : number
 shape SnowReport.summitTempC : number
 shape SnowReport.tempKnown : boolean
+shape StaffCardState.carried : number
+shape StaffCardState.jobs : number
+shape StaffCardState.shown : boolean
+shape StaffCardState.staff : number
 shape SyncArea.n : number
 shape SyncArea.sign : Entity
 shape SyncRow.entity : Entity
