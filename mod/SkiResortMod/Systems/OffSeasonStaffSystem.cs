@@ -365,7 +365,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_Buildings.Count && i < m_Rows.Count; i++)
             {
                 Entity b = m_Buildings[i];
-                if (!EntityManager.Exists(b) || EntityManager.HasComponent<Deleted>(b) || EntityManager.HasComponent<Temp>(b))
+                if (!EntityManager.LiveObject(b) || EntityManager.HasComponent<Temp>(b))
                     continue;
                 if (!DestroyedRules.Stands(true, EntityManager.HasComponent<Destroyed>(b)))
                     continue;   // no staff target on a ruin (vanilla owns a destroyed building)
@@ -430,7 +430,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_Buildings.Count && i < m_Rows.Count; i++)
             {
                 Entity b = m_Buildings[i];
-                if (!EntityManager.Exists(b) || EntityManager.HasComponent<Deleted>(b) || EntityManager.HasComponent<Temp>(b) ||
+                if (!EntityManager.LiveObject(b) || EntityManager.HasComponent<Temp>(b) ||
                     EntityManager.HasComponent<Destroyed>(b))
                     continue;
                 if (!m_PrefabRO.TryGetComponent(b, out PrefabRef pr) || !IsSeasonal(pr.m_Prefab, out string name))
@@ -640,7 +640,8 @@ namespace SkiResortMod.Systems
 
         private void StepArea(Entity sign, uint now, bool enabled)
         {
-            if (!m_Attractiveness.TryGetAreaScore(sign, out SkiResortAttractivenessSystem.AreaScoreView v) || v.WriteHeld)
+            if (!EntityManager.LiveObject(sign) ||
+                !m_Attractiveness.TryGetAreaScore(sign, out SkiResortAttractivenessSystem.AreaScoreView v) || v.WriteHeld)
                 return;   // no released score: not stepped, reads in season
             m_Areas.TryGetValue(sign, out OffSeasonState st);
             bool wasKnown = st.Known, wasOff = st.Off;
