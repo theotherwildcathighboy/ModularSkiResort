@@ -957,7 +957,6 @@ type Game.Zones.SearchSystem class 8b4292c96c
 type Game.Zones.ZoneType struct b246568eca m_Index:ushort
 anchor BoneRetrofitSystem after Game.Serialization.RequiredComponentSystem Deserialize
 anchor BullwheelBoneSystem after Game.Rendering.InitializeBonesSystem Rendering
-anchor CatTrackGradeTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor LiftLineIconSystem after Game.Net.ConnectionWarningSystem ModificationEnd
 anchor LiftLineTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor LiftPowerCueSystem after Game.Simulation.ElectricityStatusSystem GameSimulation interval{return 128;} offset{return 127;}

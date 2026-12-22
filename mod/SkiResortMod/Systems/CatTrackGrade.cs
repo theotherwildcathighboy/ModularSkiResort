@@ -223,14 +223,24 @@ namespace SkiResortMod.Systems
         public float AvgGradeAbs;
         public float MaxCutM, MaxFillM;
         public bool Feasible;
-        /// <summary>Extra path length the grade limit needs between the two ends (0 when feasible).</summary>
+        /// <summary>Extra path length the grade limit needs between the two ends, or between the two held points that force the steepest
+        /// grade (0 when feasible).</summary>
         public float ShortfallM;
+        /// <summary>The steepest grade the fixed points force: the two ends, and every held stretch (a crossed run, a lot). No profile can be
+        /// gentler. The plan line of a track that is too steep shows it.</summary>
+        public float NeedGradeAbs;
+        /// <summary>The held samples that force more than the ends do (-1 = none), and whether a lot holds one of them.</summary>
+        public int HeldFrom = -1, HeldTo = -1;
+        public bool HeldByLot;
 
         /// <summary><paramref name="pinTol"/> (null = none): per sample, NaN = free. Otherwise the profile stays within that many meters of
         /// the ground there. 0 = held to the ground like the two ends: a crossing's fade band. The tolerance goes up to InsideMaxM inside a
         /// crossed run (GradeRaster.PinTolerance). FollowGround only: a constant grade is one straight ramp by definition. The
-        /// final-surface guard (GradeRaster.AlongTrackSteepSample) is its only protection.</summary>
-        public static GradeProfile Solve(GradePath path, float[] ground, GradeParams p, float[] pinTol = null)
+        /// final-surface guard (GradeRaster.AlongTrackSteepSample) is its only protection.
+        /// <paramref name="lots"/> (null = none): how far the ground beside the lots lets each sample go (GradeLots.Pins), in both modes.
+        /// With held samples both ends are held too. Where the held points force more than the limit, the profile takes the grade they
+        /// force: it still meets every one of them, reads infeasible, and shows the steep part.</summary>
+        public static GradeProfile Solve(GradePath path, float[] ground, GradeParams p, float[] pinTol = null, GradePins lots = null)
         {
             int n = path.Count;
             if (ground == null || ground.Length != n)
@@ -295,40 +305,52 @@ namespace SkiResortMod.Systems
                     y[i] = math.clamp(y[i], g0 - gc * s, g0 + gc * s);
                     y[i] = math.clamp(y[i], gn - gc * (L - s), gn + gc * (L - s));
                 }
+            }
 
-                // Held samples (crossings): cones of slope G from each band [ground - tol, ground + tol]. hi / lo are min / max of
-                // G-Lipschitz cones (two sweeps, O(n)), so clamping a G-limited profile between them keeps it G-limited. Where two bands
-                // disagree by more than the grade allows (lo > hi), the midpoint is taken and the surface guard refuses.
-                if (pinTol != null && pinTol.Length == n)
+            // Held samples (crossings, lots) and then both ends: cones from each band [lo, hi]. hiC / loC are min / max of Lipschitz cones (two
+            // sweeps, O(n)), so clamping a profile between them keeps its limit. The cone slope is G, or the grade the bands force when that is
+            // steeper (the end cones' rule): the bands are then all met and the profile is infeasible.
+            float heldNeed = 0f;
+            int heldA = -1, heldB = -1;
+            bool runs = pinTol != null && pinTol.Length == n && p.Mode == GradeProfileMode.FollowGround;
+            bool byLots = lots != null && lots.Any && lots.Down.Length == n;
+            if (runs || byLots)
+            {
+                var lo = new float[n];
+                var hi = new float[n];
+                bool any = false;
+                for (int i = 0; i < n; i++)
                 {
-                    var pinHi = new float[n];
-                    var pinLo = new float[n];
-                    bool any = false;
+                    lo[i] = float.NegativeInfinity;
+                    hi[i] = float.PositiveInfinity;
+                    if (runs && !float.IsNaN(pinTol[i]))
+                    {
+                        float tol = math.max(0f, pinTol[i]);
+                        hi[i] = ground[i] + (p.NoFill ? 0f : tol);   // NoFill: a held sample may go down, never up
+                        lo[i] = ground[i] - tol;
+                        any = true;
+                    }
+                    if (byLots && !float.IsNaN(lots.Down[i]))
+                    {
+                        hi[i] = math.min(hi[i], ground[i] + (p.NoFill ? 0f : lots.Up[i]));
+                        lo[i] = math.max(lo[i], ground[i] - lots.Down[i]);
+                        any = true;
+                    }
+                }
+                if (any)
+                {
+                    lo[0] = hi[0] = g0;
+                    lo[n - 1] = hi[n - 1] = gn;
+                    float cone = g;
+                    if (p.Mode == GradeProfileMode.ConstantGrade && L > 0f)
+                        cone = math.max(cone, math.abs(gn - g0) / L * 1.0001f);
+                    if (!Cones(path, lo, hi, cone, out float[] loC, out float[] hiC))
+                    {
+                        heldNeed = HeldNeed(path, lo, hi, out heldA, out heldB);
+                        Cones(path, lo, hi, math.max(cone, heldNeed * 1.0001f + 1e-5f), out loC, out hiC);
+                    }
                     for (int i = 0; i < n; i++)
-                    {
-                        bool held = !float.IsNaN(pinTol[i]);
-                        float tol = held ? math.max(0f, pinTol[i]) : 0f;
-                        pinHi[i] = held ? ground[i] + (p.NoFill ? 0f : tol) : float.PositiveInfinity;   // NoFill: a held sample may go down, never up
-                        pinLo[i] = held ? ground[i] - tol : float.NegativeInfinity;
-                        any |= held;
-                    }
-                    if (any)
-                    {
-                        for (int i = 1; i < n; i++)
-                        {
-                            float d = g * (path.S[i] - path.S[i - 1]);
-                            pinHi[i] = math.min(pinHi[i], pinHi[i - 1] + d);
-                            pinLo[i] = math.max(pinLo[i], pinLo[i - 1] - d);
-                        }
-                        for (int i = n - 2; i >= 0; i--)
-                        {
-                            float d = g * (path.S[i + 1] - path.S[i]);
-                            pinHi[i] = math.min(pinHi[i], pinHi[i + 1] + d);
-                            pinLo[i] = math.max(pinLo[i], pinLo[i + 1] - d);
-                        }
-                        for (int i = 0; i < n; i++)
-                            y[i] = pinLo[i] > pinHi[i] ? 0.5f * (pinLo[i] + pinHi[i]) : math.clamp(y[i], pinLo[i], pinHi[i]);
-                    }
+                        y[i] = loC[i] > hiC[i] ? 0.5f * (loC[i] + hiC[i]) : math.clamp(y[i], loC[i], hiC[i]);
                 }
             }
 
@@ -350,8 +372,72 @@ namespace SkiResortMod.Systems
             }
             float need = math.abs(gn - g0) / g;
             prof.ShortfallM = math.max(0f, need - L);
-            prof.Feasible = prof.ShortfallM <= 0f && prof.MaxGradeAbs <= g + 1e-3f;
+            float ends = L > 0f ? math.abs(gn - g0) / L : 0f;
+            prof.NeedGradeAbs = math.max(ends, heldNeed);
+            // held points may force up to the surface guard's own slack over the limit (GradeRaster.AlongTrackSlack)
+            float allowed = heldNeed > ends ? math.max(g, math.min(heldNeed * 1.0002f, g + GradeRaster.AlongTrackSlack)) : g;
+            prof.Feasible = prof.ShortfallM <= 0f && prof.MaxGradeAbs <= allowed + 1e-3f;
+            if (!prof.Feasible && heldNeed > ends)
+            {
+                prof.HeldFrom = heldA;
+                prof.HeldTo = heldB;
+                prof.HeldByLot = byLots && (!float.IsNaN(lots.Down[heldA]) || !float.IsNaN(lots.Down[heldB]));
+                float apart = path.S[heldB] - path.S[heldA];
+                prof.ShortfallM = math.max(prof.ShortfallM, heldNeed / g * apart - apart);
+            }
             return prof;
+        }
+
+        /// <summary>The cones of slope <paramref name="slope"/> through the bands. False when they cross (the bands force a steeper grade).</summary>
+        private static bool Cones(GradePath path, float[] lo, float[] hi, float slope, out float[] loC, out float[] hiC)
+        {
+            int n = lo.Length;
+            loC = (float[])lo.Clone();
+            hiC = (float[])hi.Clone();
+            for (int i = 1; i < n; i++)
+            {
+                float d = slope * (path.S[i] - path.S[i - 1]);
+                hiC[i] = math.min(hiC[i], hiC[i - 1] + d);
+                loC[i] = math.max(loC[i], loC[i - 1] - d);
+            }
+            for (int i = n - 2; i >= 0; i--)
+            {
+                float d = slope * (path.S[i + 1] - path.S[i]);
+                hiC[i] = math.min(hiC[i], hiC[i + 1] + d);
+                loC[i] = math.max(loC[i], loC[i + 1] - d);
+            }
+            for (int i = 0; i < n; i++)
+                if (loC[i] > hiC[i] + 1e-3f)
+                    return false;
+            return true;
+        }
+
+        /// <summary>The steepest grade any two bands force, and the two samples. O(held samples squared), run only when the cones cross.</summary>
+        private static float HeldNeed(GradePath path, float[] lo, float[] hi, out int from, out int to)
+        {
+            from = to = -1;
+            var held = new List<int>();
+            for (int i = 0; i < lo.Length; i++)
+                if (!float.IsInfinity(lo[i]))
+                    held.Add(i);
+            float worst = 0f;
+            for (int a = 0; a < held.Count; a++)
+            {
+                int i = held[a];
+                for (int b = a + 1; b < held.Count; b++)
+                {
+                    int j = held[b];
+                    float gap = math.max(lo[i] - hi[j], lo[j] - hi[i]);
+                    float ds = path.S[j] - path.S[i];
+                    if (gap > worst * ds)
+                    {
+                        worst = gap / ds;
+                        from = i;
+                        to = j;
+                    }
+                }
+            }
+            return worst;
         }
 
         /// <summary>The ground a NoFill (full-cut) bench is solved against: per path sample, the LOWEST ground across the flat top (the
@@ -426,6 +512,9 @@ namespace SkiResortMod.Systems
         /// the top that is not tread. The planner offsets the centerline into the hill until it is near 0.</summary>
         public int TopTexels, UnfilledTopTexels;
         public float MaxUnfilledM;
+        /// <summary>Per texel: a lot kept its ground or limited its change (GradeLots). Null without lots.</summary>
+        public bool[] LotHeld;
+        public int LotTexels;
 
         public int Index(int i, int j) => (j - Z0) * W + (i - X0);
 
@@ -451,9 +540,10 @@ namespace SkiResortMod.Systems
 
         /// <summary>Rasterize. <paramref name="baseHeight"/> = the base height of texel (i, j) in world meters (the engine half reads the
         /// base rect, and tests pass a function). <paramref name="keep"/> = the outlines of other runs the track may cross (null = none).
-        /// Inside one, the ground is kept. Within CrossBlendM outside it, the template fades into the ground (KeepWeight).</summary>
+        /// Inside one, the ground is kept. Within CrossBlendM outside it, the template fades into the ground (KeepWeight).
+        /// <paramref name="lots"/> (null = none): under a lot the ground is kept, beside it the change grows with the distance (GradeLots).</summary>
         public static GradeRaster Build(GradeMap map, int4 rect, GradePath path, GradeProfile prof, GradeParams p, float reach,
-                                        Func<int, int, float> baseHeight, IList<float2[]> keep = null)
+                                        Func<int, int, float> baseHeight, IList<float2[]> keep = null, GradeLots lots = null)
         {
             float4[] keepBox = KeepBoxes(keep, p.CrossBlendM);
             bool[] keepFade = EnteredOutlines(path, keep);
@@ -466,6 +556,9 @@ namespace SkiResortMod.Systems
             var bestD2 = new float[count];
             var bestY = new float[count];
             var bestG = new float[count];   // the ground under the nearest centerline point (the inside correction is bestY - bestG)
+            float2[] bestP = lots != null ? new float2[count] : null;   // the nearest centerline point (GradeLots.Limit)
+            if (lots != null)
+                r.LotHeld = new bool[count];
             for (int t = 0; t < count; t++)
                 bestD2[t] = float.PositiveInfinity;
             for (int j = 0; j < r.H; j++)
@@ -495,6 +588,8 @@ namespace SkiResortMod.Systems
                             bestD2[t] = d2;
                             bestY[t] = math.lerp(ya, yb, u);
                             bestG[t] = math.lerp(ga, gb, u);
+                            if (bestP != null)
+                                bestP[t] = math.lerp(a, b, u);
                         }
                     }
                 }
@@ -573,10 +668,21 @@ namespace SkiResortMod.Systems
                         h = math.lerp(h, before, w);
                 }
                 float dh = h - before;
+                if (lots != null && math.abs(dh) >= 0.5f * step)
+                {
+                    lots.Limit(map.TexelCenter(r.X0 + t % r.W, r.Z0 + t / r.W), bestP[t], before, math.abs(dh), p, out float down, out float up);
+                    if (dh < -down || dh > up)
+                    {
+                        dh = math.clamp(dh, -down, up);
+                        h = before + dh;
+                        r.LotHeld[t] = true;
+                        r.LotTexels++;
+                    }
+                }
                 if (math.abs(dh) < 0.5f * step)
                 {
                     r.After[t] = before;
-                    if (zone == 2)
+                    if (zone == 2 && (lots == null || !lots.Holds(map.TexelCenter(r.X0 + t % r.W, r.Z0 + t / r.W))))
                         r.Zone[t] = 2;
                     continue;
                 }
@@ -767,7 +873,7 @@ namespace SkiResortMod.Systems
         /// samples). Only steps where either end lies inside a kept outline or its fade band count. It returns -1 when there is none. The
         /// solver and the ground check know nothing of the fade, so this is the only test of the surface the crossing really builds (a
         /// ConstantGrade ramp, two crossings too far apart in height, a steep hillside right outside a run).</summary>
-        public int AlongTrackSteepSample(GradeMap map, GradePath path, IList<float2[]> keep, float blendM, float maxGrade)
+        public int AlongTrackSteepSample(GradeMap map, GradePath path, IList<float2[]> keep, float blendM, float maxGrade, GradeLots skip = null)
         {
             if (keep == null || keep.Count == 0 || path == null)
                 return -1;
@@ -785,11 +891,90 @@ namespace SkiResortMod.Systems
                 if (w[i] <= 0f && w[i + 1] <= 0f)
                     continue;
                 float ds = path.S[i + 1] - path.S[i];
-                if (ds > 1e-4f && math.abs(h[i + 1] - h[i]) / ds > maxGrade + AlongTrackSlack)
+                if (ds > 1e-4f && math.abs(h[i + 1] - h[i]) / ds > maxGrade + AlongTrackSlack &&
+                    (skip == null || !(skip.NearM(path.Xz[i]) < GradeLots.ApronM || skip.NearM(path.Xz[i + 1]) < GradeLots.ApronM)))
                     return i;
             }
             return -1;
         }
+
+        /// <summary>The final surface along the track where lots held or limited the ground: over LotGradeSamples steps (about a groomer's
+        /// length, so the ground's own small bumps under a building pass) at most the max grade + LotGradeSlack, and no single step over
+        /// LotStepSlack more. The first bad path sample, or -1. <paramref name="skip"/> (the base map's plan, null in the preview): samples
+        /// on a lot or its apron are left out, since the ground there is the building's own overlay, which the base map does not hold.</summary>
+        public int LotSteepSample(GradeMap map, GradePath path, float maxGrade, GradeLots skip = null)
+        {
+            if (LotHeld == null || LotTexels == 0 || path == null)
+                return -1;
+            int n = path.Count;
+            var h = new float[n];
+            var held = new bool[n];
+            var off = new bool[n];
+            for (int i = 0; i < n; i++)
+            {
+                h[i] = SampleAt(map, After, path.Xz[i]);
+                float2 t = map.ToTexel(path.Xz[i]);
+                int x = math.clamp((int)math.floor(t.x), X0, X0 + W - 1), z = math.clamp((int)math.floor(t.y), Z0, Z0 + H - 1);
+                int x1 = math.min(x + 1, X0 + W - 1), z1 = math.min(z + 1, Z0 + H - 1);
+                held[i] = LotHeld[Index(x, z)] || LotHeld[Index(x1, z)] || LotHeld[Index(x, z1)] || LotHeld[Index(x1, z1)];
+                off[i] = skip != null && skip.NearM(path.Xz[i]) < GradeLots.ApronM;
+            }
+            for (int i = 0; i < n - 1; i++)
+            {
+                if (off[i])
+                    continue;
+                bool any = held[i];
+                for (int k = 1; k <= LotGradeSamples && i + k < n && !off[i + k]; k++)
+                {
+                    any |= held[i + k];
+                    if (!any || (k > 1 && k < LotGradeSamples))
+                        continue;
+                    float ds = path.S[i + k] - path.S[i];
+                    if (ds > 1e-4f && math.abs(h[i + k] - h[i]) / ds > maxGrade + (k == 1 ? LotStepSlack : LotGradeSlack))
+                        return i;
+                }
+            }
+            return -1;
+        }
+
+        public const int LotGradeSamples = 4;
+        public const float LotGradeSlack = 0.02f, LotStepSlack = 0.15f;
+
+        /// <summary>The steepest bank beside a lot that is steeper than MaxLotBank and steeper than the ground was: its texel center in
+        /// <paramref name="at"/>, or false. Both texels of the pair were held or limited by a lot. <paramref name="skip"/> as above.</summary>
+        public bool ExtremeLotBank(GradeMap map, out float2 at, out float slope, GradeLots skip = null)
+        {
+            at = default;
+            slope = 0f;
+            if (LotHeld == null || LotTexels == 0)
+                return false;
+            for (int j = 0; j < H; j++)
+                for (int i = 0; i < W; i++)
+                {
+                    int t = j * W + i;
+                    if (!LotHeld[t])
+                        continue;
+                    for (int side = 0; side < 2; side++)
+                    {
+                        if (side == 0 ? i + 1 >= W : j + 1 >= H)
+                            continue;
+                        int u = side == 0 ? t + 1 : t + W;
+                        float cell = side == 0 ? map.Cell.x : map.Cell.y;
+                        float after = math.abs(After[u] - After[t]) / cell;
+                        if (!LotHeld[u] || after <= math.max(MaxLotBank, slope) || after <= math.abs(Before[u] - Before[t]) / cell + 0.05f)
+                            continue;
+                        float2 c = map.TexelCenter(X0 + i, Z0 + j);
+                        if (skip != null && skip.NearM(c) < GradeLots.ApronM)
+                            continue;
+                        slope = after;
+                        at = c;
+                    }
+                }
+            return slope > 0f;
+        }
+
+        /// <summary>The steepest bank a grade may leave beside a lot: 1:1, the Ski way's cut bank (GradeParams.NarrowCutRun).</summary>
+        public const float MaxLotBank = 1f / GradeParams.NarrowCutRun;
 
         public string Describe() =>
             string.Format(CultureInfo.InvariantCulture, "rect ({0}, {1}) {2} x {3}, {4} texel(s) changed, cut {5:F0} m3 (max {6:F1} m), " +
@@ -801,6 +986,7 @@ namespace SkiResortMod.Systems
                           (KeptTexels + InsideTexels > 0
                               ? string.Format(CultureInfo.InvariantCulture, ", crossed runs: {0} texel(s) kept, {1} corrected (max {2:F2} m)", KeptTexels, InsideTexels, MaxInsideM)
                               : string.Empty) +
+                          (LotTexels > 0 ? string.Format(CultureInfo.InvariantCulture, ", lots: {0} texel(s) held or limited", LotTexels) : string.Empty) +
                           (UnfilledTopTexels > 0
                               ? string.Format(CultureInfo.InvariantCulture, ", no fill: {0} of {1} top texel(s) left at the ground (up to {2:F1} m below the bench)", UnfilledTopTexels, TopTexels, MaxUnfilledM)
                               : string.Empty));
@@ -809,14 +995,16 @@ namespace SkiResortMod.Systems
     public enum GradeGuardKind : byte
     {
         None,
-        Lot, // a building lot (lift station, lodge, any building)
-        LiftLine,
+        Lot, // a building lot: ground a grade must change under it, or a cat track too steep where a lot holds its ground
+        LiftLine, // fill under a rope that breaks the carriers' clearance (a halfpipe: any change under the line)
         Water,
         OffMap,
         TooLarge, // the rect is over GradeRaster.MaxTexels: refused before any raster is built
         RunShape, // the flat top's outline touches itself (GradeRibbon): it cannot become the cat-track run
         CrossingSteep, // the final surface along the track, where a crossed run or its fade reaches, is steeper than the max grade
         CrossedRunBand, // even with no correction inside, the grade would change a crossed run's rated band
+        LotBank, // a bank steeper than GradeRaster.MaxLotBank beside a lot
+        LiftTower, // a change at the foot of a lift tower
     }
 
     /// <summary>What the engine half found in the rect (pipeline 4).</summary>
@@ -829,6 +1017,10 @@ namespace SkiResortMod.Systems
             /// cut / fill window (LotWindow). A base station's runway reaches 12 m past the lot on the line side.</summary>
             public float2 WinMin, WinMax;
             public bool HasWindow;
+            /// <summary>What the building's own terrain does over the lot: Cuts lowers the ground to PlaneY, Fills raises it (both false: the
+            /// building stands on the ground as it is). Only GradeLots reads them.</summary>
+            public bool Cuts, Fills;
+            public float PlaneY;
         }
 
         /// <summary>The rectangle a lot holds at its plane (local xz), from the prefab's BuildingTerraformData, as
@@ -854,10 +1046,21 @@ namespace SkiResortMod.Systems
         {
             public float2 A, B;
             public float Clearance;
+            /// <summary>One rope (null = the rule is "no change within Clearance of A-B"): points along it, y = the highest ground the carriers
+            /// allow there. Only a texel the grade raises within Clearance of the rope, to over that height, refuses.</summary>
+            public float3[] Caps;
+        }
+
+        /// <summary>A lift tower's foot: no changed texel within Radius.</summary>
+        public struct Tower
+        {
+            public float2 At;
+            public float Radius;
         }
 
         public readonly List<Lot> Lots = new List<Lot>();
         public readonly List<Line> Lines = new List<Line>();
+        public readonly List<Tower> Towers = new List<Tower>();
         /// <summary>Texels (global i, j) the water surface covers. Empty when none.</summary>
         public readonly HashSet<int2> WetTexels = new HashSet<int2>();
         /// <summary>The outlines (xz) of the other runs in the rect: crossings keep their ground (GradeRaster.Build keep).</summary>
@@ -867,15 +1070,225 @@ namespace SkiResortMod.Systems
         {
             Lots.Clear();
             Lines.Clear();
+            Towers.Clear();
             WetTexels.Clear();
             Runs.Clear();
         }
     }
 
+    /// <summary>How far a sample may leave its ground (meters down and up). NaN = no lot near enough to matter.</summary>
+    public sealed class GradePins
+    {
+        public float[] Down, Up;
+        public bool Any;
+    }
+
+    /// <summary>The lots of a solve: the ground under them never moves, and beside them a change grows with the distance, at the track's own
+    /// cut and fill slope. So a bank meets the lot at its ground, and no wall stands beside it. The distance is taken from the whole stretch
+    /// between a texel and the centerline: the ground behind a lot, seen from the track, stays as it is too.
+    /// Each lot is its rectangle and its cut / fill window (GradeObstacles.LotWindow). A lot whose building stands on the base ground (no overlay)
+    /// is grown by a texel's diagonal: a bilinear read under the lot's edge reaches that far. Under an overlay the base ground does not
+    /// show, so the texels right outside may move and the track can leave the pad. An overlay that only cuts (a base station's pad) hides the
+    /// base ground only while that is above the pad: within a texel's diagonal of it the ground may go down to the pad and no lower, and
+    /// holds where it is already lower (a fill-only overlay the other way round).</summary>
+    public sealed class GradeLots
+    {
+        /// <summary>The engine blends a lot's plane into the ground over 8 m past its window (BuildingUtils.CalculateLotInfo).</summary>
+        public const float ApronM = 8f;
+
+        private struct Rect
+        {
+            public float2 C, R, F, Min, Max;
+            public float Radius, Strip, PlaneY;
+            public bool Cuts;
+        }
+
+        private readonly List<Rect> m_Rects = new List<Rect>();
+
+        /// <summary>Null when there is no lot.</summary>
+        public static GradeLots Of(GradeMap map, List<GradeObstacles.Lot> lots)
+        {
+            if (lots == null || lots.Count == 0)
+                return null;
+            var o = new GradeLots();
+            float diagonal = math.length(map.Cell);
+            foreach (GradeObstacles.Lot lot in lots)
+            {
+                bool overlay = lot.HasWindow && (lot.Cuts || lot.Fills);
+                float grow = overlay ? 0f : diagonal, strip = overlay && lot.Cuts != lot.Fills ? diagonal : 0f;
+                // the part of a lot its overlay leaves open shows the base ground
+                bool covered = overlay && math.all(lot.WinMin <= -lot.Half + 0.01f) && math.all(lot.WinMax >= lot.Half - 0.01f);
+                o.Add(lot, -lot.Half - (covered ? 0f : diagonal), lot.Half + (covered ? 0f : diagonal), covered ? strip : 0f);
+                if (overlay && (math.any(lot.WinMin < -lot.Half) || math.any(lot.WinMax > lot.Half)))
+                    o.Add(lot, lot.WinMin - grow, lot.WinMax + grow, strip);
+            }
+            return o;
+        }
+
+        private void Add(GradeObstacles.Lot lot, float2 min, float2 max, float strip) => m_Rects.Add(new Rect
+        {
+            C = lot.Center, R = lot.Right, F = lot.Forward, Min = min, Max = max, Strip = strip, PlaneY = lot.PlaneY, Cuts = lot.Cuts,
+            Radius = math.length(math.max(math.abs(min), math.abs(max))),
+        });
+
+        private static float2 Local(in Rect r, float2 p) => new float2(math.dot(p - r.C, r.R), math.dot(p - r.C, r.F));
+
+        private static float PointM(in Rect r, float2 local) => math.length(math.max(math.max(r.Min - local, local - r.Max), 0f));
+
+        /// <summary>The ground at <paramref name="c"/> is a lot's (grown as above).</summary>
+        public bool Holds(float2 c)
+        {
+            for (int k = 0; k < m_Rects.Count; k++)
+            {
+                Rect r = m_Rects[k];
+                float2 l = Local(r, c);
+                if (math.all(l >= r.Min) && math.all(l <= r.Max))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>The distance from <paramref name="c"/> to the nearest lot (0 on one).</summary>
+        public float NearM(float2 c)
+        {
+            float best = float.PositiveInfinity;
+            for (int k = 0; k < m_Rects.Count; k++)
+                if (math.distance(c, m_Rects[k].C) - m_Rects[k].Radius < best)
+                    best = math.min(best, PointM(m_Rects[k], Local(m_Rects[k], c)));
+            return best;
+        }
+
+        /// <summary>The distance from the segment a-b (local) to the rectangle, 0 when it touches it.</summary>
+        private static float SegmentM(in Rect r, float2 a, float2 b)
+        {
+            if (Hit(r, a, b, out float _))
+                return 0f;
+            float d = math.min(PointM(r, a), PointM(r, b));
+            d = math.min(d, GradePath.SegDistance(r.Min, a, b, out float _));
+            d = math.min(d, GradePath.SegDistance(r.Max, a, b, out float _));
+            d = math.min(d, GradePath.SegDistance(new float2(r.Min.x, r.Max.y), a, b, out float _));
+            return math.min(d, GradePath.SegDistance(new float2(r.Max.x, r.Min.y), a, b, out float _));
+        }
+
+        /// <summary>Where the segment a-b (local) enters the rectangle, as a share of its length (slab test).</summary>
+        private static bool Hit(in Rect r, float2 a, float2 b, out float u)
+        {
+            float t0 = 0f, t1 = 1f;
+            for (int k = 0; k < 2; k++)
+            {
+                float d = b[k] - a[k];
+                if (math.abs(d) < 1e-6f)
+                {
+                    if (a[k] < r.Min[k] || a[k] > r.Max[k])
+                    {
+                        u = 0f;
+                        return false;
+                    }
+                    continue;
+                }
+                float x = (r.Min[k] - a[k]) / d, y = (r.Max[k] - a[k]) / d;
+                t0 = math.max(t0, math.min(x, y));
+                t1 = math.min(t1, math.max(x, y));
+            }
+            u = t0;
+            return t0 <= t1;
+        }
+
+        /// <summary>How far the grade may take the ground at <paramref name="c"/> (now at <paramref name="before"/>) down and up, seen from
+        /// <paramref name="from"/>, its nearest centerline point. A lot that allows <paramref name="want"/> meters anyway is passed over, so
+        /// the results may be larger than the true limit, never smaller than needed.</summary>
+        public void Limit(float2 c, float2 from, float before, float want, GradeParams p, out float down, out float up)
+        {
+            down = up = float.PositiveInfinity;
+            float seg = math.distance(c, from), gentlest = 1f / math.max(p.CutRun, p.FillRun);
+            for (int k = 0; k < m_Rects.Count; k++)
+            {
+                Rect r = m_Rects[k];
+                float least = math.distance(c, r.C) - r.Radius - math.max(seg, r.Strip);
+                if (least * gentlest >= want || (least * gentlest >= down && least * gentlest >= up))
+                    continue;
+                float2 lc = Local(r, c);
+                float d = seg > 1e-3f ? SegmentM(r, lc, Local(r, from)) : PointM(r, lc);
+                down = math.min(down, d / p.CutRun);
+                up = math.min(up, d / p.FillRun);
+                if (r.Strip > 0f && PointM(r, lc) < r.Strip)
+                {
+                    // the strip the one-way overlay may not cover: hold it where the base ground already shows, else stop at the plane
+                    float room = r.Cuts ? before - r.PlaneY : r.PlaneY - before;
+                    if (!(room > 0f))
+                        down = up = 0f;
+                    else if (r.Cuts)
+                        down = math.min(down, room);
+                    else
+                        up = math.min(up, room);
+                }
+            }
+        }
+
+        /// <summary>The profile's side of the same rule. A lot beside the track, abreast of a sample: the flat top has to come down (or up)
+        /// from the centerline to the lot's edge, so the centerline may leave its ground by the max grade over the flat top's part, and by the
+        /// bank slope past it. A lot ahead or behind: the bank slope over the distance. Of a stretch under a lot only the first and the last
+        /// sample are held: the ground between them stays whatever the profile says, and LotSteepSample judges it.</summary>
+        public GradePins Pins(GradePath path, float[] ground, GradeParams p)
+        {
+            int n = path.Count;
+            var pins = new GradePins { Down = new float[n], Up = new float[n] };
+            float hw = 0.5f * p.TopWidthM, reach = hw + p.MaxSideM;
+            for (int i = 0; i < n; i++)
+            {
+                float2 c = path.Xz[i];
+                Limit(c, c, ground[i], FreeM, p, out float down, out float up);
+                down *= CenterShare;
+                up *= CenterShare;
+                float2 t = math.normalizesafe(path.Xz[math.min(i + 1, n - 1)] - path.Xz[math.max(i - 1, 0)], new float2(1f, 0f));
+                float2 side = new float2(-t.y, t.x) * reach;
+                for (int k = 0; k < m_Rects.Count; k++)
+                {
+                    Rect r = m_Rects[k];
+                    if (math.distance(c, r.C) - r.Radius > reach)
+                        continue;
+                    float2 lc = Local(r, c);
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        if (!Hit(r, lc, Local(r, c + s * side), out float u))
+                            continue;
+                        float d = u * reach, top = p.MaxGrade * math.min(d, hw), past = math.max(0f, d - hw);
+                        down = math.min(down, top + past / p.CutRun);
+                        up = math.min(up, top + past / p.FillRun);
+                    }
+                }
+                if (p.NoFill)
+                    down *= 1f - LowEdgeShare;   // the rest is already in the ground it is solved against (GradeInput.SolveGround)
+                bool free = down >= FreeM && up >= FreeM;
+                pins.Down[i] = free ? float.NaN : down;
+                pins.Up[i] = free ? float.NaN : up;
+                pins.Any |= !free;
+            }
+            var inside = new bool[n];
+            for (int i = 0; i < n; i++)
+                inside[i] = pins.Down[i] == 0f && pins.Up[i] == 0f;
+            for (int i = 1; i < n - 1; i++)
+                if (inside[i - 1] && inside[i] && inside[i + 1])
+                    pins.Down[i] = pins.Up[i] = float.NaN;
+            return pins;
+        }
+
+        /// <summary>A limit this large never binds: deeper than any cut or fill the tool has built.</summary>
+        private const float FreeM = 200f;
+
+        /// <summary>The part of the limit the centerline takes: the texels around a sample lie up to a cell nearer to the lot and get less.</summary>
+        private const float CenterShare = 0.75f;
+
+        /// <summary>A NoFill bench beside a lot takes its low-edge ground only as far as this share of the lot's limit under the centerline: a
+        /// larger share would force a grade of its own (nothing may rise back).</summary>
+        public const float LowEdgeShare = 0.1f;
+    }
+
     public static class GradeGuards
     {
         /// <summary>The first guard the corridor trips: every texel the grade changes, and the flat top, against the lots (grown by
-        /// half a texel), the lift lines (within their clearance) and the wet texels. <paramref name="where"/> = the texel center.</summary>
+        /// half a texel), the lift lines (within their clearance) and the wet texels. <paramref name="where"/> = the texel center. A raster built
+        /// with GradeLots has already held the lots' ground (GradeSolver.LotGuard judges the result), so its lots are not tested here.</summary>
         public static GradeGuardKind Check(GradeMap map, GradeRaster r, GradeObstacles obs, out float2 where)
         {
             where = default;
@@ -893,7 +1306,7 @@ namespace SkiResortMod.Systems
                         where = c;
                         return GradeGuardKind.Water;
                     }
-                    for (int k = 0; k < obs.Lots.Count; k++)
+                    for (int k = 0; r.LotHeld == null && k < obs.Lots.Count; k++)
                     {
                         GradeObstacles.Lot lot = obs.Lots[k];
                         float2 d = c - lot.Center;
@@ -909,15 +1322,45 @@ namespace SkiResortMod.Systems
                     for (int k = 0; k < obs.Lines.Count; k++)
                     {
                         GradeObstacles.Line line = obs.Lines[k];
+                        if (line.Caps != null)
+                        {
+                            int t = j * r.W + i;
+                            if (r.After[t] > r.Before[t] && r.After[t] > CapAt(line, c))
+                            {
+                                where = c;
+                                return GradeGuardKind.LiftLine;
+                            }
+                            continue;
+                        }
                         if (GradePath.SegDistance(c, line.A, line.B, out float _) <= line.Clearance)
                         {
                             where = c;
                             return GradeGuardKind.LiftLine;
                         }
                     }
+                    for (int k = 0; k < obs.Towers.Count; k++)
+                    {
+                        if (math.distance(c, obs.Towers[k].At) <= obs.Towers[k].Radius && r.After[j * r.W + i] != r.Before[j * r.W + i])
+                        {
+                            where = c;
+                            return GradeGuardKind.LiftTower;
+                        }
+                    }
                 }
             }
             return GradeGuardKind.None;
+        }
+
+        /// <summary>The lowest cap of the rope pieces within Clearance of <paramref name="c"/> (+inf when none is).</summary>
+        private static float CapAt(GradeObstacles.Line line, float2 c)
+        {
+            float cap = float.PositiveInfinity;
+            if (math.any(c < math.min(line.A, line.B) - line.Clearance) || math.any(c > math.max(line.A, line.B) + line.Clearance))
+                return cap;
+            for (int q = 0; q < line.Caps.Length - 1; q++)
+                if (GradePath.SegDistance(c, line.Caps[q].xz, line.Caps[q + 1].xz, out float u) <= line.Clearance)
+                    cap = math.min(cap, math.lerp(line.Caps[q].y, line.Caps[q + 1].y, u));
+            return cap;
         }
 
         /// <summary>The player text of a refusal (a LocaleEN SkiResort.CatTrack.* key; GradeMsg.Empty for none).</summary>
@@ -930,7 +1373,9 @@ namespace SkiResortMod.Systems
                 case GradeGuardKind.CrossingSteep: return GradeMsg.Of("GUARD_CROSSING_STEEP");
                 case GradeGuardKind.CrossedRunBand: return GradeMsg.Of("GUARD_CROSSED_RUN_BAND");
                 case GradeGuardKind.Lot: return GradeMsg.Of("GUARD_LOT");
+                case GradeGuardKind.LotBank: return GradeMsg.Of("GUARD_LOT_BANK");
                 case GradeGuardKind.LiftLine: return GradeMsg.Of("GUARD_LIFT_LINE");
+                case GradeGuardKind.LiftTower: return GradeMsg.Of("GUARD_LIFT_TOWER");
                 case GradeGuardKind.Water: return GradeMsg.Of("GUARD_WATER");
                 case GradeGuardKind.OffMap: return GradeMsg.Of("GUARD_OFF_MAP");
                 default: return GradeMsg.Empty;
@@ -1303,7 +1748,12 @@ namespace SkiResortMod.Systems
                 return GradeMsg.Empty;
             float max = DisplayUnits.Deg1(prof.MaxGradeAbs), limit = DisplayUnits.Deg1(p.MaxGrade);   // degrees
             if (prof.ShortfallM > 0f)
+            {
+                // the grade the fixed points need, not the solved profile's: rounded up to a whole degree when it would read as the limit
+                float need = DisplayUnits.Deg1(math.max(prof.MaxGradeAbs, prof.NeedGradeAbs));
+                max = math.round(need) <= math.round(limit) ? math.max(math.ceil(need), math.round(limit) + 1f) : need;
                 return GradeMsg.Of("PLAN_STEEP", ("MAX", max), ("LIMIT", limit), ("SHORT", (float)Math.Ceiling(prof.ShortfallM)));
+            }
             if (raster == null)
                 return GradeMsg.Of("PLAN_LENGTH", ("LENGTH", path.LengthM), ("MAX", max), ("LIMIT", limit));
             if (p.NoFill)
@@ -1316,15 +1766,24 @@ namespace SkiResortMod.Systems
 
         /// <summary>The ground a profile is solved against: the centerline ground for the standard track, the lowest ground across the
         /// flat top for a NoFill bench (GradeProfile.LowEdgeGround, so the whole top is in cut). <paramref name="groundAt"/> samples the
-        /// terrain at a world xz.</summary>
-        public static float[] SolveGround(GradePath path, GradeParams p, Func<float2, float> groundAt)
+        /// terrain at a world xz.
+        /// <paramref name="lots"/> (null = none): a NoFill bench beside a lot starts from the centerline ground, less at most
+        /// GradeLots.LowEdgeShare of what the lot allows there (GradeLots.Pins takes the rest).</summary>
+        public static float[] SolveGround(GradePath path, GradeParams p, Func<float2, float> groundAt, GradeLots lots = null)
         {
-            if (p.NoFill)
-                return GradeProfile.LowEdgeGround(path, groundAt, 0.5f * p.TopWidthM);
             var g = new float[path.Count];
             for (int i = 0; i < path.Count; i++)
                 g[i] = groundAt(path.Xz[i]);
-            return g;
+            if (!p.NoFill)
+                return g;
+            float[] low = GradeProfile.LowEdgeGround(path, groundAt, 0.5f * p.TopWidthM);
+            GradePins pins = lots?.Pins(path, g, p);
+            for (int i = 0; pins != null && i < low.Length; i++)
+                if (lots.Holds(path.Xz[i]))
+                    low[i] = g[i];
+                else if (!float.IsNaN(pins.Down[i]))
+                    low[i] = math.max(low[i], g[i] - pins.Down[i] * GradeLots.LowEdgeShare / (1f - GradeLots.LowEdgeShare));
+            return low;
         }
 
         /// <summary>The profile line of the tooltip.</summary>
