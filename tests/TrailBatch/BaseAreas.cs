@@ -3,7 +3,7 @@
 // - TB-BS2 Old Tappan: 10 groups, 6 bases with their names, sizes and spans; the 4 lone lift tops are no bases
 // - TB-BS3 the same answer for any member order and for a link distance of 300 m or 400 m
 // - TB-BS4 the main base holds the station the trail map's base height comes from (TrailMapRules.BaseArea)
-// - TB-BS5 the outline: every point 125 m from its nearest member; one circle, two apart, two at the link distance, two on one spot
+// - TB-BS5 the outline: no point nearer than 125 m to a member, closed, no sharp corner; one circle, two apart, two that overlap, two on one spot
 // - TB-BS6 names and edges (a sign alone, a valley lodge, the compass, a tie, not finite); TB-BS7 the outline on the map, the name's place
 // - TB-BS8 a merged hotel: joins a base within 250 m, not at 251 m, makes no base alone and never moves the main base
 
@@ -134,19 +134,41 @@ namespace TrailBatch
                 {
                     List<float2> at = g.Members.Select(i => city[i].At.xz).ToList();
                     List<float2[]> lines = BaseAreaRules.Outline(at, R);
-                    float off = lines.SelectMany(l => l).Max(p => math.abs(at.Min(m => math.distance(m, p)) - R));
-                    Check(off < 0.05f, W, $"{g.Name}: every outline point {R} m from its nearest member (off {off:F3} m)");
-                    // Closed: each line ends where one starts
-                    bool closed = lines.All(l => lines.Any(k => math.distance(l[l.Length - 1], k[0]) < 1.5f));
-                    Check(closed, W, $"{g.Name}: the outline has no gap ({lines.Count} arcs)");
+                    List<float> near = lines.SelectMany(l => l).Select(p => at.Min(m => math.distance(m, p))).ToList();
+                    Check(near.Min() > R - 0.05f && near.Max() < 1.22f * R, W, $"{g.Name}: the outline keeps {R} m from the members ({near.Min():F1} to {near.Max():F1} m)");
+                    Check(lines.All(l => math.distance(l[0], l[l.Length - 1]) < 0.01f), W, $"{g.Name}: every line is closed ({lines.Count})");
+                    float corner = lines.Max(SharpestCorner);
+                    Check(corner < 35f, W, $"{g.Name}: no sharp corner (sharpest {corner:F0} degrees)");
                 }
+            var random = new System.Random(7);
+            int bad = 0;
+            for (int round = 0; round < 500; round++)
+            {
+                List<float2> at = Enumerable.Range(0, 2 + round % 12).Select(_ => new float2((float)random.NextDouble(), (float)random.NextDouble()) * 700f).ToList();
+                foreach (float2[] l in BaseAreaRules.Outline(at, R))
+                    if (math.distance(l[0], l[l.Length - 1]) > 0.01f || l.Any(p => !(at.Min(m => math.distance(m, p)) > R - 0.1f)))
+                        bad++;
+            }
+            Check(bad == 0, W, $"500 random layouts: closed, no point inside a circle ({bad} bad lines)");
             var zero = float2.zero;
             List<float2[]> one = BaseAreaRules.Outline(new[] { zero }, R);
             Check(one.Count == 1 && one[0].Length == 25 && math.distance(one[0][0], one[0][24]) < 0.01f, W, "one member: a closed circle");
             Check(BaseAreaRules.Outline(new[] { zero, new float2(2f * R + 1f, 0f) }, R).Count == 2, W, "two apart: two circles");
             List<float2[]> pair = BaseAreaRules.Outline(new[] { zero, new float2(R, 0f) }, R);
-            Check(pair.Count == 2 && pair.All(l => l.All(p => math.distance(p, zero) > R - 0.05f)), W, "two that overlap: one arc each");
+            Check(pair.Count == 1 && pair.All(l => l.All(p => math.distance(p, zero) > R - 0.05f)), W, "two that overlap: one line around both");
             Check(BaseAreaRules.Outline(new[] { zero, zero }, R).Count == 1, W, "two on one spot: one circle");
+        }
+
+        private static float SharpestCorner(float2[] line)
+        {
+            float worst = 0f;
+            for (int i = 0; i + 1 < line.Length; i++)
+            {
+                float2 a = line[i] - line[i == 0 ? line.Length - 2 : i - 1], b = line[i + 1] - line[i];
+                if (math.length(a) > 0.5f && math.length(b) > 0.5f)
+                    worst = math.max(worst, math.degrees(math.acos(math.clamp(math.dot(math.normalize(a), math.normalize(b)), -1f, 1f))));
+            }
+            return worst;
         }
 
         private static void BaseNames()

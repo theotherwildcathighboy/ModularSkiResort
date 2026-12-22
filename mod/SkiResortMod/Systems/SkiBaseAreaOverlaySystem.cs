@@ -27,7 +27,7 @@ namespace SkiResortMod.Systems
     {
         private static class Tuning
         {
-            public const float WidthM = 3f;          // at line scale 1, as the faint ski area ring
+            public const float WidthM = 4f;          // at line scale 1: a step wider than the faint ski area ring
             public const float LiftM = 2f;           // label height above the terrain
             public const float ScaleK = 0.7f;        // x AreaUtils.CalculateLabelScale: a step larger than a trail name
             public const float FontSize = 200f;      // = SkiRunLabelSystem

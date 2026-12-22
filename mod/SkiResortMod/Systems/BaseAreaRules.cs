@@ -47,6 +47,9 @@ namespace SkiResortMod.Systems
         /// (center to center). A second lodge on the valley floor goes by the compass.</summary>
         public const float UphillM = 50f;
 
+        /// <summary>The largest curve that fills the notch between two circles of an outline.</summary>
+        public const float FilletM = 90f;
+
         /// <summary>The outline's chord step: 24 chords per full circle.</summary>
         private const float ArcStep = 2f * math.PI / 24f;
         private const float MinArc = 0.005f;
@@ -178,11 +181,12 @@ namespace SkiResortMod.Systems
         public static BaseName Compass(float2 d) =>
             math.abs(d.x) > math.abs(d.y) ? (d.x > 0f ? BaseName.East : BaseName.West) : (d.y >= 0f ? BaseName.North : BaseName.South);
 
-        /// <summary>The border of the circles of <paramref name="radiusM"/> around <paramref name="centers"/>: each circle's arcs that lie in
-        /// no other circle, as open lines of chords (a circle on its own is one closed line).</summary>
+        /// <summary>The border of the circles of <paramref name="radiusM"/> around <paramref name="centers"/> as closed lines of
+        /// chords, with a smooth curve in the notch where two circles meet (Join).</summary>
         public static List<float2[]> Outline(IReadOnlyList<float2> centers, float radiusM)
         {
             var lines = new List<float2[]>();
+            var arcs = new List<OpenArc>();
             var cover = new List<float2>();
             for (int i = 0; i < centers.Count; i++)
             {
@@ -211,7 +215,7 @@ namespace SkiResortMod.Systems
                     continue;
                 if (cover.Count == 0)
                 {
-                    lines.Add(Arc(centers[i], radiusM, 0f, 2f * math.PI));
+                    lines.Add(Arc(centers[i], radiusM, 0f, 2f * math.PI));   // alone: a full circle
                     continue;
                 }
                 cover.Sort((a, b) => a.x.CompareTo(b.x));
@@ -220,14 +224,111 @@ namespace SkiResortMod.Systems
                 for (int k = 1; k < cover.Count; k++)
                 {
                     if (cover[k].x - at > MinArc)
-                        lines.Add(Arc(centers[i], radiusM, at, cover[k].x));
+                        arcs.Add(new OpenArc { Circle = i, From = at, To = cover[k].x });
                     at = math.max(at, cover[k].y);
                 }
                 if (cover[0].x + 2f * math.PI - at > MinArc)
-                    lines.Add(Arc(centers[i], radiusM, at, cover[0].x + 2f * math.PI));
+                    arcs.Add(new OpenArc { Circle = i, From = at, To = cover[0].x + 2f * math.PI });
             }
+            Join(centers, radiusM, arcs, lines);
             return lines;
         }
+
+        private struct OpenArc
+        {
+            public int Circle;
+            public float From, To;
+        }
+
+        /// <summary>Chains the open arcs into closed lines. Where two circles meet, a curve of up to FilletM that touches both replaces the
+        /// notch. It gets smaller, down to none, when an arc is too short for it or another circle is in its way.</summary>
+        private static void Join(IReadOnlyList<float2> centers, float r, List<OpenArc> arcs, List<float2[]> lines)
+        {
+            int n = arcs.Count;
+            var next = new int[n];
+            var endTrim = new float[n];
+            var startTrim = new float[n];
+            var fillet = new float3[n];   // after arc a: center xy, radius z (0 = none)
+            for (int a = 0; a < n; a++)
+            {
+                float2 end = On(centers[arcs[a].Circle], r, arcs[a].To);
+                float best = float.PositiveInfinity;
+                for (int b = 0; b < n; b++)
+                {
+                    float d = math.distance(end, On(centers[arcs[b].Circle], r, arcs[b].From));
+                    if (d < best)
+                    {
+                        best = d;
+                        next[a] = b;
+                    }
+                }
+                Fillet(centers, r, arcs[a], arcs[next[a]], end, out fillet[a], out endTrim[a], out float trim);
+                if (fillet[a].z > 0f)
+                    startTrim[next[a]] = trim;
+            }
+            var done = new bool[n];
+            var line = new List<float2>(64);
+            for (int first = 0; first < n; first++)
+            {
+                if (done[first])
+                    continue;
+                line.Clear();
+                for (int a = first; !done[a]; a = next[a])
+                {
+                    done[a] = true;
+                    float2 c = centers[arcs[a].Circle];
+                    line.AddRange(Arc(c, r, arcs[a].From + startTrim[a], arcs[a].To - endTrim[a]));
+                    if (fillet[a].z <= 0f)
+                        continue;
+                    // The curve bends the other way: from the touch point on this circle to the one on the next
+                    float2 fc = fillet[a].xy, from = c - fc, to = centers[arcs[next[a]].Circle] - fc;
+                    float turn = math.acos(math.clamp(math.dot(math.normalizesafe(from), math.normalizesafe(to)), -1f, 1f));
+                    float start = math.atan2(from.y, from.x);
+                    int steps = math.max(2, (int)math.ceil(turn / ArcStep));
+                    for (int s = 1; s < steps; s++)
+                        line.Add(On(fc, fillet[a].z, start - turn * s / steps));
+                }
+                line.Add(line[0]);
+                lines.Add(line.ToArray());
+            }
+        }
+
+        private static void Fillet(IReadOnlyList<float2> centers, float r, in OpenArc a, in OpenArc b, float2 meet, out float3 fillet, out float endTrim,
+            out float startTrim)
+        {
+            fillet = default;
+            endTrim = startTrim = 0f;
+            float2 ca = centers[a.Circle], cb = centers[b.Circle], mid = 0.5f * (ca + cb);
+            float half = 0.5f * math.distance(ca, cb);
+            float2 side = math.normalizesafe(meet - mid);
+            if (a.Circle == b.Circle || math.all(side == float2.zero))
+                return;
+            for (float f = FilletM; f > 0.05f * FilletM; f *= 0.5f)
+            {
+                float reach = r + f;
+                float2 c = mid + side * math.sqrt(reach * reach - half * half);
+                float cutA = Wrap(a.To - math.atan2(c.y - ca.y, c.x - ca.x)), cutB = Wrap(math.atan2(c.y - cb.y, c.x - cb.x) - b.From);
+                if (cutA > 0.5f * (a.To - a.From) || cutB > 0.5f * (b.To - b.From))
+                    continue;
+                bool free = true;
+                for (int k = 0; k < centers.Count && free; k++)
+                    free = math.distance(centers[k], c) > reach - 0.05f;
+                if (!free)
+                    continue;
+                fillet = new float3(c, f);
+                endTrim = cutA;
+                startTrim = cutB;
+                return;
+            }
+        }
+
+        private static float Wrap(float angle)
+        {
+            angle %= 2f * math.PI;
+            return angle < 0f ? angle + 2f * math.PI : angle;
+        }
+
+        private static float2 On(float2 c, float r, float angle) => c + r * new float2(math.cos(angle), math.sin(angle));
 
         /// <summary>Where a base's name sits: under the outline on the side <paramref name="down"/> points to (the bottom of the screen), level with the
         /// members' mean, half a text height clear of the outline.</summary>
