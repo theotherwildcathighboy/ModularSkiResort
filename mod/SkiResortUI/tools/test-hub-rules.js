@@ -1263,7 +1263,8 @@ function run(srcDir) {
     // Merged rounds: overview 19400 -> 19500 (the staff line beside the season texts, 27 over) and money 5250 -> 5300 (the off-season tip names the lifts, 24 over).
     // build 3400 holds the trail tool's Snapping check (its name and its one tip, which says what still joins when it is off; the
     // tip is 92 characters), plus a small margin.
-    const HUB_TEXT_BUDGET = { overview: 19500, trails: 10500, lifts: 2790, guests: 5650, buildings: 355, money: 5300, history: 2250, build: 3400, tools: 13300 };
+    // overview 19500 -> 19600: the row and the two tips of a lodge whose cat track stops short (how far, and of what), 74 over.
+    const HUB_TEXT_BUDGET = { overview: 19600, trails: 10500, lifts: 2790, guests: 5650, buildings: 355, money: 5300, history: 2250, build: 3400, tools: 13300 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -1599,7 +1600,7 @@ function run(srcDir) {
     // history name the bare month too). T182 (2026-11-14): LodgeNoRoad left the set, its tooltip states the cat track supply rule.
     eq("T37.1 title-only band rows have no tooltip; header and rows of CAR SPACES have their own tips (r30: the header in Guests, each lodge's row in the Buildings fold); no 'Month of' in hub text",
       [status.includes('TITLE_ONLY_TIP: ReadonlySet<ProblemVariant> = new Set<ProblemVariant>(["unlinked", "noRuns", "runsFlat"])') &&
-        status.includes('case "lodgeNoRoad": body = t(HUB_LOC.problemTipLodgeNoRoad)') &&
+        status.includes('case "lodgeNoRoad": body = <NoRoadTip') && status.includes("const rule = t(HUB_LOC.problemTipLodgeNoRoad)") &&
         status.includes("TITLE_ONLY_TIP.has(v) ? null : problemTip("),
         guests.includes("tip={<LocText entry={HUB_FMT.guestsTipCarSpacesAll}"),   // r34: HUB_FMT, the radius in the player's unit (T-units.4)
         [(guests.match(/HUB_FMT\.guestsTipCarSpaces\b/g) || []).length, (read(path.join("hub", "BuildingsView.tsx")).match(/HUB_FMT\.guestsTipCarSpaces\b/g) || []).length],

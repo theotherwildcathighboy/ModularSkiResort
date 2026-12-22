@@ -11,10 +11,10 @@ import Icon from '../../../components/Icon.astro'
 
 Hub > **Trails** family > **Trail** tile. Hold the left mouse button and draw a stroke from the lift top downhill. When you let go, the trail waits as a preview. **Enter** builds it, **Esc** drops it.
 
-- **Controls:** left button draws. **Ctrl** + mouse wheel sets the width. Right click on a trail deletes it and refunds its fee. **Ctrl+Z** undoes the last stroke, create, delete or edit.
+- **Controls:** left button draws. **Ctrl** + mouse wheel sets the width. Right click takes back one stroke of the preview. It never deletes a finished trail: the trash button in the trail's hub rows does, and refunds everything it paid. **Ctrl+Z** undoes the last stroke, create, delete or edit.
 - **Several strokes:** a stroke that starts or ends at the end of the preview continues the same trail. The tool fills the gap and blends the two widths over a short stretch. So you can draw a trail in parts, each with its own width. A stroke away from the preview is one more trail. **Enter** builds them all.
 - **Width:** **30 m** by default, from **6 m** to **400 m**. It also changes while you draw. A ring around the cursor shows it.
-- **Start and end:** the start snaps to a lift top station and the end to a lift bottom station. Either end also snaps to another trail or cat track whose edge is within **25 m** of the stroke's edge ([Trail Joins](#trail-joins)). It snaps onto its path (a junction), or to its start or end (a chain). A ring marks the snap target.
+- **Start and end:** the start snaps to a lift top station and the end to a lift bottom station. Either end also snaps to another trail or cat track whose edge is within **25 m** of the stroke's edge ([Trail Joins](#trail-joins)). It snaps onto its path (a junction), or to its start or end (a chain). A ring marks the snap target. The **Snapping** check in the dock turns this off.
 - **Linking:** the trail links to the nearest Welcome Sign within the ski area radius (**5 km** by default), measured from the middle of the trail. It stays linked if the radius changes later. With no sign in range, the tooltip warns that the trail will not count. It links once you place a sign in range.
 - **Feedback:** each stretch of the stroke has the color of its slope, with a white line along each edge. The steepest **30 m** is marked on the trail with a thick bar. The tooltip shows the width, the rating with its steepest slope over **30 m**, length and drop. It also shows the one-time fee and the skiers a day the trail has room for. The rating changes as you draw. The built trail is rated as in Rating below.
 - **Colors:** the colors of the rating table below. North American: gray flat, green, blue, black, red for double black. European: gray flat, green, blue from 8.5°, red, black, orange for a ski route.
@@ -106,6 +106,9 @@ Lay out the track and press **Enter**. The tool cuts and fills the ground so the
 
 - **Open:** hub **Trails** family > **Cat track**, or **Ctrl+Shift+K**. Click points up the hill. Right click or **Esc** steps back one point. Neither ever removes a built track.
 - **Branch:** a click on an existing cat track starts a new track there.
+- **Stations:** either end of a track snaps to either station of a lift.
+- **Buildings:** a track can pass a building. The ground under the building stays, and the track blends in around it.
+- **Snow guns:** a new track gets snow guns. A check in the dock turns this off.
 - **Delete:** the cat track tool's **Delete** option in the hub, or **Ctrl+Shift+D** while the tool is open. Click a track once to arm it (red), again to delete it. Or the trash button on its row in the Trails list, clicked twice within 4 seconds. The ground stays as graded and the fee is not refunded. The bulldozer cannot pick a cat track.
 - **Dig only (steep slopes):** a check under **More options** in the hub, called *Ski way* before 1.1.1. The track is cut into the uphill side with a 1:1 bank and nothing is filled. Use it on steep faces, where fill would spill far down the hill. **Ctrl** + mouse wheel sets its width from **8** to **12 m**, starting at **10 m**. Your max slope still applies. The width, cut and fill settings do not. The normal track and Dig only each keep their own width. The check stays on until you switch it off or load a save.
 - **Settings** (Options > Modular Ski Resort > Trails):
@@ -118,11 +121,11 @@ Lay out the track and press **Enter**. The tool cuts and fills the ground so the
   | Fill slope | 1:2 | 1 to 4 |
 
 - **Cost:** grading is free, like vanilla terraforming. The track pays the cat track fee.
-- **Refused:** a path that cannot stay under the max slope (the tooltip gives the missing length: add a switchback), legs closer than the track width, a graded strip under a building or station, in water or within **6 m** of a lift line, and two overlapping cat tracks.
+- **Refused:** a path that cannot stay under the max slope (the tooltip gives the missing length: add a switchback), legs closer than the track width, a track too steep or with a cliff beside a building or station, a graded strip in water, fill that comes too close to a lift's rope, any change of the ground at a lift tower, and two overlapping cat tracks.
 - **Constant grade:** off, the track follows the ground and moves as little earth as the max slope allows. On: one even slope from end to end.
 - **Crossing trails:** the crossed trail keeps its own slope and difficulty. It is graded at most **2 m** along the track, fading out toward its edges, and the grading fades in over the **15 m** before the trail. If that would change the trail's difficulty, the tool grades less or refuses. Where 2 m is not enough the plan turns red: cross more level, not down the fall line.
 - **Terrain:** trees in the corridor are removed (not inside a crossed trail). Trails are rated again after the terrain changes.
-- **Before lifts:** grading changes the ground, so a cat track can never pass under a lift that is already built. Build the track first, then the lift over it.
+- **Under a lift:** a track can cut into the ground under a lift line. Where it would need fill close to the rope, build the track first, then the lift over it.
 
 ## Resort Planner
 

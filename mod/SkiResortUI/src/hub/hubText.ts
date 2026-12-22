@@ -1223,6 +1223,11 @@ export const HUB_FMT = {
   /* the road row, named the same way (its building from the buildings$ rows, a ski school too) */
   problemLodgeNoRoadAt: ["SkiResort.Hub.PROBLEM[LodgeNoRoadAt]", "Road required: {NAME}"],
   problemLodgeNoRoadAtMore: ["SkiResort.Hub.PROBLEM[LodgeNoRoadAtMore]", "Road required: {NAME} and {N} more"],
+  /* the road row of a lodge whose cat track stops short (C# detail = the gap in meters, subjectTop = what it stops short of).
+     {GAP} = the gap, {HOST} = the road lodge or depot, {DIST} = RULE_DIST_M.catTrackLink */
+  problemLodgeTrackShort: ["SkiResort.Hub.PROBLEM[LodgeTrackShort]", "{NAME}: cat track stops short"],
+  problemTipLodgeTrackShortHost: ["SkiResort.Hub.PROBLEM_TIP[LodgeTrackShortHost]", "Its cat track ends {GAP} from {HOST}. Bring it within {DIST}."],
+  problemTipLodgeTrackShort: ["SkiResort.Hub.PROBLEM_TIP[LodgeTrackShort]", "A linked cat track is {GAP} away. Bring it within {DIST}."],
   problemNoParkingAtMore: ["SkiResort.Hub.PROBLEM[NoParkingAtMore]", "No parking: {NAME} and {N} more"],
   problemSummitLodgeNotLiftServed: ["SkiResort.Hub.PROBLEM[SummitLodgeNotLiftServed]", "Summit lodges unreached: {N}"],
   problemRunsUnserved: ["SkiResort.Hub.PROBLEM[RunsUnserved]", "Trails without a lift: {N}"],

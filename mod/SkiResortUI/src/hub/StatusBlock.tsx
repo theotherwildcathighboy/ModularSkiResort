@@ -233,7 +233,23 @@ function NoRoadProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Eleme
   const NAME = r.name !== "" ? r.name : ownWord(r, t);
   return p.count > 1
     ? <LocText entry={HUB_FMT.problemLodgeNoRoadAtMore} args={{ NAME, N: numArg(p.count - 1, Unit.Integer) }} />
-    : <LocText entry={HUB_FMT.problemLodgeNoRoadAt} args={{ NAME }} />;
+    : p.detail > 0
+      ? <LocText entry={HUB_FMT.problemLodgeTrackShort} args={{ NAME }} />
+      : <LocText entry={HUB_FMT.problemLodgeNoRoadAt} args={{ NAME }} />;
+}
+
+/** The road row's tooltip. A lodge whose cat track stops short (detail = the gap) first reads how far it ends from a road lodge or depot
+ *  (subjectTop). Else a linked cat track is that far from the lodge (subjectTop = subject) or from the lodge's own track (Null). */
+function NoRoadTip({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
+  const rows = useValue(buildings$);
+  const rule = t(HUB_LOC.problemTipLodgeNoRoad);
+  if (p.detail <= 0) return <>{rule}</>;
+  const dist = { GAP: numArg(p.detail, Unit.Length), DIST: numArg(RULE_DIST_M.catTrackLink, Unit.Length) };
+  const host = (rows ?? []).find((x) => x && sameEntity(x.building, p.subjectTop));
+  const gap = host && !sameEntity(p.subjectTop, p.subject)
+    ? <LocText key="g" entry={HUB_FMT.problemTipLodgeTrackShortHost} args={{ ...dist, HOST: host.name !== "" ? host.name : ownWord(host, t) }} />
+    : <LocText key="g" entry={HUB_FMT.problemTipLodgeTrackShort} args={dist} />;
+  return <TipLines lines={[gap, rule]} />;
 }
 
 /** The loose-end row names its trail and the trail it stops short of (C#'s subject and subjectTop, their names from the runs rows):
@@ -357,7 +373,7 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
     case "depotNoHillLodge": body = t(HUB_LOC.problemTipDepotNoHillLodge); break;
     case "depotNoRoad": body = t(HUB_LOC.problemTipDepotNoRoad); break;
     case "signNoRoad": body = t(HUB_LOC.problemTipSignNoRoad); break;
-    case "lodgeNoRoad": body = t(HUB_LOC.problemTipLodgeNoRoad); break;
+    case "lodgeNoRoad": body = <NoRoadTip p={p} t={t} />; break;
     case "mixedLiftTypes": body = t(HUB_LOC.problemTipMixedLiftTypes); break;
     case "liftBend": body = t(HUB_LOC.problemTipLiftBend); break;
     case "liftTrainLimit": body = t(HUB_LOC.problemTipLiftTrainLimit); break;

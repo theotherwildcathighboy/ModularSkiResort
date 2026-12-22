@@ -19,6 +19,26 @@ namespace SkiResortMod.Systems
         public uint LostSince;    // the sim frame of the first false read of this streak
     }
 
+    /// <summary>Which end of an unlinked lodge's cat track stops short.</summary>
+    internal enum LodgeSupplyGapKind : byte
+    {
+        None = 0,
+        /// <summary>The lodge's track ends short of a road lodge or bus depot.</summary>
+        ToRoot = 1,
+        /// <summary>The lodge's track ends short of a track that is linked.</summary>
+        ToLinkedTrack = 2,
+        /// <summary>A linked track ends short of the lodge.</summary>
+        ToLodge = 3,
+    }
+
+    /// <summary>The gap in meters. Root is the index of the chain root for ToRoot, else -1.</summary>
+    internal struct LodgeSupplyGap
+    {
+        public LodgeSupplyGapKind Kind;
+        public float Meters;
+        public int Root;
+    }
+
     /// <summary>What the switch does with one road-optional lodge.</summary>
     public enum LodgeSupplyMode : byte
     {
@@ -224,6 +244,84 @@ namespace SkiResortMod.Systems
                     return true;
             }
             return false;
+        }
+
+        /// <summary>A linked cat track farther than this from an off-road lodge is not taken for the lodge's own.</summary>
+        public const float NearTrackMeters = 150f;
+
+        /// <summary>Why an unsupplied off-road lodge has no chain although a cat track is there: where the track stops short and by how much.
+        ///   * The lodge has a track within LinkMeters: the gap from that track's chain to the nearest chain root, or to a track a root reaches.
+        ///   * It has none: the gap from the lodge to the nearest reached track, up to NearTrackMeters.
+        /// Same area only. Runs with the chain walk, so only when an input changed.</summary>
+        internal static LodgeSupplyGap Gap(float2[] lodge, int lodgeArea, IReadOnlyList<float2[]> outlines, IReadOnlyList<int> areas,
+                                         IReadOnlyList<bool> isTrack, LiftServedRule.RunLinks links, IReadOnlyList<float2[]> roots,
+                                         IReadOnlyList<int> rootAreas, IReadOnlyList<bool> reached, List<bool> own, List<int> stack)
+        {
+            // The lodge as the one root: the tracks it could be supplied through.
+            Reach(outlines, areas, isTrack, links, new[] { lodge }, new[] { lodgeArea }, own, stack);
+            var gap = new LodgeSupplyGap { Root = -1 };
+            float best = float.MaxValue;
+            bool any = false;
+            for (int i = 0; i < own.Count && i < reached.Count; i++)
+            {
+                if (!own[i])
+                    continue;
+                if (reached[i])
+                    return new LodgeSupplyGap { Root = -1 };   // supplied: no gap
+                any = true;
+                for (int r = 0; r < roots.Count && r < rootAreas.Count; r++)
+                {
+                    float d = rootAreas[r] == lodgeArea ? OutlineDistance(outlines[i], roots[r]) : float.MaxValue;
+                    if (d >= best)
+                        continue;
+                    best = d;
+                    gap = new LodgeSupplyGap { Kind = LodgeSupplyGapKind.ToRoot, Meters = d, Root = r };
+                }
+                for (int k = 0; k < reached.Count; k++)
+                {
+                    float d = reached[k] && areas[k] == lodgeArea ? OutlineDistance(outlines[i], outlines[k]) : float.MaxValue;
+                    if (d >= best)
+                        continue;
+                    best = d;
+                    gap = new LodgeSupplyGap { Kind = LodgeSupplyGapKind.ToLinkedTrack, Meters = d, Root = -1 };
+                }
+            }
+            if (any)
+                return gap;
+            for (int k = 0; k < reached.Count; k++)
+            {
+                float d = reached[k] && areas[k] == lodgeArea ? OutlineDistance(lodge, outlines[k]) : float.MaxValue;
+                if (d >= best || d > NearTrackMeters)
+                    continue;
+                best = d;
+                gap = new LodgeSupplyGap { Kind = LodgeSupplyGapKind.ToLodge, Meters = d, Root = -1 };
+            }
+            return gap;
+        }
+
+        /// <summary>The ground distance between two closed outlines that do not cross (linked outlines never get here).</summary>
+        internal static float OutlineDistance(float2[] a, float2[] b)
+        {
+            float best = float.MaxValue;
+            if (a == null || b == null)
+                return best;
+            for (int i = 0; i < a.Length; i++)
+            {
+                float2 a0 = a[i], a1 = a[i + 1 < a.Length ? i + 1 : 0];
+                for (int j = 0; j < b.Length; j++)
+                {
+                    float2 b0 = b[j], b1 = b[j + 1 < b.Length ? j + 1 : 0];
+                    best = math.min(best, math.min(SegmentDistanceSq(a0, b0, b1), SegmentDistanceSq(b0, a0, a1)));
+                }
+            }
+            return best < float.MaxValue ? math.sqrt(best) : best;
+        }
+
+        private static float SegmentDistanceSq(float2 p, float2 a, float2 b)
+        {
+            float2 ab = b - a;
+            float len = math.lengthsq(ab), t = len > 0f ? math.clamp(math.dot(p - a, ab) / len, 0f, 1f) : 0f;
+            return math.lengthsq(a + ab * t - p);
         }
 
         /// <summary>The raw answer for a lodge that is only being placed, whose area is not known yet: a reached track of any area within

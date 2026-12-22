@@ -2221,6 +2221,10 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM[NoParkingAtMore]", "No parking: {NAME} and {N} more" },
                 { "SkiResort.Hub.PROBLEM[LodgeNoRoadAt]", "Road required: {NAME}" },
                 { "SkiResort.Hub.PROBLEM[LodgeNoRoadAtMore]", "Road required: {NAME} and {N} more" },
+                { "SkiResort.Hub.PROBLEM[LodgeTrackShort]", "{NAME}: cat track stops short" },
+                // {GAP} = the distance, {HOST} = the road lodge or depot, {DIST} = LiftServedRule.LinkMeters.
+                { "SkiResort.Hub.PROBLEM_TIP[LodgeTrackShortHost]", "Its cat track ends {GAP} from {HOST}. Bring it within {DIST}." },
+                { "SkiResort.Hub.PROBLEM_TIP[LodgeTrackShort]", "A linked cat track is {GAP} away. Bring it within {DIST}." },
                 { "SkiResort.Hub.PROBLEM[RunsUnserved]", "Trails without a lift: {N}" },
                 { "SkiResort.Hub.PROBLEM[RunsUnrateable]", "Trails that cannot be rated: {N}" },
                 { "SkiResort.Hub.PROBLEM[RunsRating]", "Trails being rated: {N}" },

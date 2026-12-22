@@ -438,6 +438,7 @@ namespace SkiResortMod.Systems
         private int m_SupplyWatchRevision;
         private readonly List<float2[]> m_RootRings = new List<float2[]>(4);
         private readonly List<int> m_RootAreas = new List<int>(4);
+        private readonly List<Entity> m_RootEntities = new List<Entity>(4);
         private readonly List<Entity> m_SupplyLodges = new List<Entity>(4);
         private readonly List<float2[]> m_SupplyRings = new List<float2[]>(4);
         private readonly List<int> m_SupplyAreas = new List<int>(4);
@@ -445,6 +446,8 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, bool> m_SupplyRaw = new Dictionary<Entity, bool>();
         private readonly Dictionary<Entity, LodgeSupplyState> m_SupplyStates = new Dictionary<Entity, LodgeSupplyState>();
         private readonly List<bool> m_SupplyReached = new List<bool>(32);
+        private readonly List<bool> m_SupplyOwn = new List<bool>(32);
+        private readonly Dictionary<Entity, (int Meters, Entity Target)> m_SupplyGaps = new Dictionary<Entity, (int, Entity)>();
         private readonly List<int> m_SupplyStack = new List<int>(32);
         private readonly List<Entity> m_SupplyGone = new List<Entity>(2);
         private ulong m_SupplySignature;
@@ -1085,6 +1088,7 @@ namespace SkiResortMod.Systems
             m_SupplyStates.Clear();
             m_SupplySignature = 0UL;
             m_SupplyRawKnown = false;
+            m_SupplyGaps.Clear();
             m_SupplyWalks = 0;
             m_PositionsDue = true;   // the load's recompute is structural anyway
             m_PositionReads = m_PositionFallbacks = 0;
@@ -1868,6 +1872,7 @@ namespace SkiResortMod.Systems
                 m_SupplyWatchNext.Clear();
                 m_RootRings.Clear();
                 m_RootAreas.Clear();
+                m_RootEntities.Clear();
                 m_SupplyLodges.Clear();
                 m_SupplyRings.Clear();
                 m_SupplyAreas.Clear();
@@ -2060,6 +2065,7 @@ namespace SkiResortMod.Systems
             {
                 m_RootRings.Add(ring);
                 m_RootAreas.Add(area);
+                m_RootEntities.Add(building);
             }
             else
             {
@@ -2163,8 +2169,20 @@ namespace SkiResortMod.Systems
                     m_SupplyWalks++;
                     LodgeSupplyRule.Reach(m_RunOutlines, m_RunAreas, m_TrackRuns, m_RunLinks, m_RootRings, m_RootAreas, m_SupplyReached, m_SupplyStack);
                     m_SupplyRaw.Clear();
+                    m_SupplyGaps.Clear();
                     for (int i = 0; i < m_SupplyLodges.Count; i++)
-                        m_SupplyRaw[m_SupplyLodges[i]] = LodgeSupplyRule.Supplied(m_SupplyRings[i], m_SupplyAreas[i], m_RunOutlines, m_RunAreas, m_SupplyReached);
+                    {
+                        Entity lodge = m_SupplyLodges[i];
+                        bool raw = LodgeSupplyRule.Supplied(m_SupplyRings[i], m_SupplyAreas[i], m_RunOutlines, m_RunAreas, m_SupplyReached);
+                        m_SupplyRaw[lodge] = raw;
+                        if (raw)
+                            continue;
+                        LodgeSupplyGap gap = LodgeSupplyRule.Gap(m_SupplyRings[i], m_SupplyAreas[i], m_RunOutlines, m_RunAreas, m_TrackRuns, m_RunLinks,
+                                                                 m_RootRings, m_RootAreas, m_SupplyReached, m_SupplyOwn, m_SupplyStack);
+                        if (gap.Kind != LodgeSupplyGapKind.None)
+                            m_SupplyGaps[lodge] = ((int)Math.Ceiling(gap.Meters),
+                                gap.Kind == LodgeSupplyGapKind.ToRoot ? m_RootEntities[gap.Root] : gap.Kind == LodgeSupplyGapKind.ToLodge ? lodge : Entity.Null);
+                    }
                 }
                 m_SupplyRawKnown = true;
             }
@@ -2226,12 +2244,22 @@ namespace SkiResortMod.Systems
             return staffing;
         }
 
+        /// <summary>An off-road lodge whose cat track stops short: the gap in whole meters (0 = no such track) and what it stops short of: the
+        /// road lodge or depot, the lodge itself, or Null for another linked cat track.</summary>
+        internal int SupplyGapOf(Entity lodge, out Entity target)
+        {
+            bool known = m_SupplyGaps.TryGetValue(lodge, out (int Meters, Entity Target) gap);
+            target = known ? gap.Target : Entity.Null;
+            return known ? gap.Meters : 0;
+        }
+
         /// <summary>The DUMP's words for one lodge's supply.</summary>
         internal string SupplyDumpOf(Entity lodge)
         {
             bool known = m_SupplyStates.TryGetValue(lodge, out LodgeSupplyState s);
             m_SupplyRaw.TryGetValue(lodge, out bool raw);
-            return known ? Invariant($"raw {raw}, supplied {s.Supplied}, holding {s.Losing}") : "not seen";
+            int gap = SupplyGapOf(lodge, out Entity target);
+            return known ? Invariant($"raw {raw}, supplied {s.Supplied}, holding {s.Losing}") + (gap > 0 ? Invariant($", cat track {gap} m short of {SkiLog.Ent(target)}") : "") : "not seen";
         }
 
         /// <summary>How often the chains were walked this load (DUMP): it moves only when an input changed.</summary>

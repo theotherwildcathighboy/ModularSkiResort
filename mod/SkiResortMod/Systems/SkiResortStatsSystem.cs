@@ -4018,6 +4018,10 @@ namespace SkiResortMod.Systems
                         subject = m_PLoose[p.Item].Trail;
                         subjectTop = m_PLoose[p.Item].Host;
                     }
+                    // LodgeNoRoad: the lodge's cat track stops short. Detail = the gap in meters, the top = what it stops short of (Null: a linked track)
+                    int detail = p.Detail;
+                    if (p.Code == HubProblemCode.LodgeNoRoad && work.LodgesNoRoad > 0)
+                        detail = m_Attractiveness.SupplyGapOf(subject, out subjectTop);
                     if (p.Code == HubProblemCode.Efficiency)
                         m_EffRowOnNext.Add(sign); // the band shows it on this build (Not linked never has one)
                     m_ProblemsNext.Add(new ProblemStats
@@ -4032,7 +4036,7 @@ namespace SkiResortMod.Systems
                         Pct = p.Pct,
                         Factor = p.Factor ?? "",
                         More = p.More,
-                        Detail = p.Detail,
+                        Detail = detail,
                         IfFixed = p.IfFixed,
                         BuildItem = p.BuildItem ?? "",
                     });

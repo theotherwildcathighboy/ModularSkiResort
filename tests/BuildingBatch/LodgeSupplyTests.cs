@@ -67,6 +67,12 @@ namespace BuildingBatch
                 return this;
             }
 
+            public LodgeSupplyGap Gap(float x, float z, int area = AreaA)
+            {
+                Supplied(x, z, area);
+                return LodgeSupplyRule.Gap(Lot(x, z), area, Outlines, Areas, IsTrack, m_Links, Roots, RootAreas, m_Reached, new List<bool>(), m_Stack);
+            }
+
             public bool Supplied(float x, float z, int area = AreaA)
             {
                 m_Links.Build(Outlines, Areas);
@@ -124,6 +130,18 @@ namespace BuildingBatch
             s = new Scene().Track(20f, 200f, 0f);
             check(!s.Supplied(220f, 0f), "LS6", "a track with no root supplies nothing");
             s = new Scene().Root(0f, 0f);
+            // LG: the gap of a cat track that stops short (Lot = 16 x 16 m, Strip ends at x0 / x1)
+            var g = new Scene().Track(100f, 200f, 0f).Root(38f, 0f).Root(-300f, 0f).Gap(220f, 0f);
+            check(g.Kind == LodgeSupplyGapKind.ToRoot && g.Root == 0 && Math.Abs(g.Meters - 54f) < 0.01f, "LG1", $"the track ends 54 m from the nearest road lodge ({g.Kind}, {g.Meters:0.0} m)");
+            g = new Scene().Track(100f, 200f, 0f).Track(0f, 60f, 0f).Root(-16f, 0f).Gap(220f, 0f);
+            check(g.Kind == LodgeSupplyGapKind.ToLinkedTrack && Math.Abs(g.Meters - 40f) < 0.01f, "LG2", $"the track ends 40 m from a linked track ({g.Kind}, {g.Meters:0.0} m)");
+            g = new Scene().Track(0f, 100f, 0f).Root(-16f, 0f).Gap(168f, 0f);
+            check(g.Kind == LodgeSupplyGapKind.ToLodge && Math.Abs(g.Meters - 60f) < 0.01f, "LG3", $"a linked track ends 60 m from the lodge ({g.Kind}, {g.Meters:0.0} m)");
+            check(new Scene().Track(0f, 100f, 0f).Root(-16f, 0f).Gap(600f, 0f).Kind == LodgeSupplyGapKind.None &&
+                  new Scene().Root(0f, 0f).Gap(300f, 0f).Kind == LodgeSupplyGapKind.None, "LG4", "a far linked track, or no track: no gap to name");
+            check(new Scene().Track(0f, 200f, 0f).Root(-16f, 0f).Gap(220f, 0f).Kind == LodgeSupplyGapKind.None, "LG5", "a supplied lodge has no gap");
+            check(new Scene().Track(100f, 200f, 0f).Root(38f, 0f, AreaB).Gap(220f, 0f).Kind == LodgeSupplyGapKind.None, "LG6", "a road lodge of another ski area is no target");
+            check(new Scene().Run(30f, 100f, 0f).Track(100f, 200f, 0f).Root(0f, 0f).Gap(220f, 0f).Kind == LodgeSupplyGapKind.ToRoot, "LG7", "a ski trail between does not close the gap");
             check(!s.Supplied(16f, 0f), "LS6b", "a road lodge next door with no track: no supply (the chain is the track)");
 
             // LS7: the 25 m contact, measured from the lot, not the center, on both ends.

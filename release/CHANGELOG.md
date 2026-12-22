@@ -42,6 +42,11 @@ Notes...
 - A lift keeps its number. A new lift takes the lowest free number, and no other lift changes. Until now the numbers followed the
   height of the top stations, so one new lift could renumber the others. The lifts in your saves keep the numbers they have now.
 
+**Lodges:**
+- People can walk to the Grand Lodge again. In 1.1.0 nobody could reach a new Grand Lodge on foot or by car, so it stayed without guests.
+  The Grand Lodges in your saves are repaired when you load the city.
+- A lodge with no road whose cat track stops short of a road lodge or bus depot now says so in the hub, with the distance that is missing.
+
 **Jobs and money:**
 - Lodges and the ski school employ more people: A-frame 4, Chalet 8, Summit 6, Grand 16, ski school 6. Lifts now have staff: a fixed grip 1,
   a detachable or a gondola 2, a tram 3. They work at the nearest lodge with a road, or at the Welcome Sign.
