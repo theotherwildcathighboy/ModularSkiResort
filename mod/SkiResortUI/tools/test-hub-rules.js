@@ -1260,9 +1260,10 @@ function run(srcDir) {
     // tools 13300: 13200 held the halfpipe earthworks notices (the bed depth, water, a building, another trail, the ground; the Earthworks line)
     // and the measured value with its limit in the slope, bend and evenness notices; 13300 adds the park wait lines and the morning-check closed line.
     // buildings 355 holds the staff line and the split of a lodge that carries the ski area's jobs and a margin.
+    // Merged rounds: overview 19400 -> 19500 (the staff line beside the season texts, 27 over) and money 5250 -> 5300 (the off-season tip names the lifts, 24 over).
     // build 3400 holds the trail tool's Snapping check (its name and its one tip, which says what still joins when it is off; the
     // tip is 92 characters), plus a small margin.
-    const HUB_TEXT_BUDGET = { overview: 19400, trails: 10500, lifts: 2790, guests: 5650, buildings: 355, money: 5250, history: 2250, build: 3400, tools: 13300 };
+    const HUB_TEXT_BUDGET = { overview: 19500, trails: 10500, lifts: 2790, guests: 5650, buildings: 355, money: 5300, history: 2250, build: 3400, tools: 13300 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
