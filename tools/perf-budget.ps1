@@ -4,7 +4,7 @@
 # deploy-check clean, game closed; it starts, loads and quits the game, and restores Settings.coc, Diagnostics and the playset. About 45 min.
 # Exit 0 PASS, 1 FAIL (over -BudgetMs per step), 2 refused (game runs, not PLAYER, deploy-check, mod sets differ, Settings.coc), 3 no valid
 # measurement (not a verdict). Usage: powershell -NoProfile -ExecutionPolicy Bypass -File tools\perf-budget.ps1 [-BudgetMs 2.0] [-WhatIf|-SelfTest]
-# Recipe, checks and evidence: tools/testbridge/README.md "Perf budget gate".
+# Recipe, checks and evidence: tools/testbridge/ref/measuring.md "Perf budget gate".
 param(
     [string]$Save = 'SRM Huge City Test Case',
     [string]$PlaysetIn = 'MSR Base Test',

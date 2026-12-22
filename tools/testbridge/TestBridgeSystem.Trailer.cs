@@ -1,4 +1,4 @@
-// Ops for filmed takes (README.md, "Filming"): `campath` (eased camera moves on a spline, by real frame time), `glide` (eased cursor
+// Ops for filmed takes (ref/filming.md, "Filming"): `campath` (eased camera moves on a spline, by real frame time), `glide` (eased cursor
 // motion), `ui` (the whole UI view off for a take), `terrain` (small brush edits with a bit-exact snapshot, an undo and a log) and
 // `wind` (the wind simulation's constant wind). `campath`, `glide` and `ui` are sequence steps too, so a take is one `seq`.
 // Nothing here writes game state except `terrain` (the terrain tool's own brush, driven by real input; the undo writes the snapshot

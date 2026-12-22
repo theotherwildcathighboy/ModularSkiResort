@@ -1,4 +1,4 @@
-# Starts Cities2 without the launcher (testbridge README "Starting the game without the launcher"), after it copies the logs of the
+# Starts Cities2 without the launcher (testbridge/ref/start.md "Starting the game without the launcher"), after it copies the logs of the
 # previous start aside. The game overwrites Player.log, Modding.log, SkiResortMod.Mod.log and the other *.log files at every start, so
 # evidence from one start is gone after the next (2026-11-20: a "Mod failed to load" notice could not be traced). Use this script for
 # every game start.
@@ -70,7 +70,7 @@ if ($logs.Count -gt 0) {
 
 if ($NoStart) { exit 0 }
 
-# Live reload OFF for every start through this script (testbridge README "Turning live reload off"). r58: a bridge run of 2026-12-09
+# Live reload OFF for every start through this script (testbridge/ref/start.md "Turning live reload off"). r58: a bridge run of 2026-12-09
 # started with it ON: the game keeps the section across launches, but a session that snapshots and restores the .coc files puts the
 # pre-session file back, and that file had no section. So the launch step sets it, not the machine state. The game is closed here
 # (checked above), so live-reload.ps1 may edit; it writes nothing when the file already says OFF. -LiveReload keeps the file as it is.
@@ -122,7 +122,7 @@ if ($answers) {
 if (Get-Process Cities2 -ErrorAction SilentlyContinue) { Write-Output 'start-game: the game did not close after the switch; quit it from the menu (never kill it), then run this script again'; exit 5 }
 $exited = Get-Date
 
-# Steam uploads the cloud files after the exit; a start before "Upload complete" makes each save throw an IOException dialog (README).
+# Steam uploads the cloud files after the exit; a start before "Upload complete" makes each save throw an IOException dialog (testbridge/ref/saves.md).
 $cloud = 'C:\Program Files (x86)\Steam\logs\cloud_log.txt'
 $t0 = Get-Date
 $uploaded = $false

@@ -1,0 +1,101 @@
+# Building a city
+
+Part of the test bridge's reference (quick start and the list of all sections: [README.md](../README.md)). Here: test cities, the Resort Planner helpers, replaying a trail map.
+
+## Building a test city
+
+Setup does not need to be pretty. Use `unlock`, `money` with `unlimited`, and `demand`. Then build roads with `tool` and real clicks, and zones with
+`tool` and a real drag. `prefabs` finds the exact names. `status.bridgeBuild` shows when the deployed bridge was built.
+
+Example: fly to a spot, click it, wait for an entity to appear, read it back.
+
+```js
+engine.call("skitest.cmd", JSON.stringify({ op: "seq", steps: [
+  { op: "camera", wx: 120, wz: -340, zoom: 300, tilt: 50 },
+  { op: "settle" },
+  { op: "move", wx: 120, wz: -340 },
+  { op: "hover" },
+  { op: "click" },
+  { op: "waitFor", all: ["Game.Objects.Transform", "SkiResortMod.Systems.SomeComponent"], timeout: 600 },
+  { op: "dump", all: ["SkiResortMod.Systems.SomeComponent"], show: ["Game.Objects.Transform"] },
+  { op: "key", keys: "alt+f1" }
+] }))
+```
+
+Then poll `seqStatus` until `done`.
+
+## Building a city from scratch (citybuilder, 2026-11-15)
+
+Helper files, loaded into the game UI with `node tools/testbridge/cdp-eval.mjs --page gameui --file <file>` after
+`helpers.js` (or `bridge-call.mjs --inject <file> --force`; `load-save.ps1` re-injects them after a load, see "Helpers after a load"):
+
+- `cdp-eval.mjs` evaluates JS in one Gameface CDP page chosen by URL substring. The gameface MCP only reaches the game UI
+  (`gameui`). The in-game Paradox Mods screen is a second page (`modsui`), and playsets are switched there by MouseEvent dispatch
+  (Gameface has no `PointerEvent`). Adding a mod to the active playset freezes the game for up to ~2 minutes while it loads.
+- `pm-helpers.js` drives Placemaker (`__pmBuild(recipe, preset, outline)`): about 10 s per zoned grid, the fastest way to a town.
+- `build-helpers.js`: `__net` (draw a net), `__put` (place a building), `__doze` (bulldoze with the tooltip Yes), `__hubB` (hub
+  Buildings tab), `__track` (cat track), `__count`.
+- `power-helpers.js`: `__lvFeed(marker, pts, match)` powers a lift base station.
+- `planner-helpers.js`: `__plScan`, `__plBuild`, `__plUndo`, `__plProve` (the Resort Planner's Build / fee / Undo by data, see its section).
+
+What worked and what did not:
+
+- **Lift power.** Start the low-voltage line on the base station's `SkiLiftMarkerLV` node, then leave it sideways (perpendicular to
+  the lift bearing). Along the bearing the line fails with "Clearance too low" (lift cable). Backward, it fails with "Overlapping
+  items" (station). Then run it to a road. High-voltage lines are refused at the marker.
+- **Check tooltips before every click.** A refused click leaves no trace. Read `__tips()` while hovering: it shows "Place" or the
+  refusal ("In water", "Overlapping items", "No Road Access").
+- **Esc can open the pause menu.** That pauses the sim silently. `__find('Resume Game')` returns `[]` when not paused, and an
+  empty array is truthy, so test `.length`.
+- **Water buildings.** The river pump refused every off-road placement. A groundwater pump on a short stub road worked first try.
+- **Hub as checklist.** The hub problem rows (`__hub()`) name each missing piece: no power, no parking, unreached lodge.
+- **Steep station: use a ground cable.** At the Lakeland gondola base on a steep shore, every overhead direction was refused.
+  `__lvFeed(marker, pts, match, "Low-voltage Ground Cable")` from the marker to the road powered it.
+- **Markers on slopes need a top-down camera** (tilt about 88). From an oblique angle the mouse ray hits the hillside before the marker.
+- **Read the whole tooltip.** The refusal ("Overlapping items", "Clearance too low", "Slope too steep", "Not on shoreline") can sit
+  in the middle of `__tips()`; `__lvFeed` prints it as an `ERR` line.
+- **Water on Lakeland.** The lake pump and the sewage outlet were refused at the west lake, and there is no groundwater west of the
+  town. Groundwater pumps inside the town grid and an outlet on the north shore worked.
+- **Winter soak.** `node tools/testbridge/soak.mjs <label> <out dir> --climate <prefab>` runs one month at 8x on the climate's coldest date and writes the snowmaking bill, open run-hours and census (`gb-soak.md` plus one JSON per run). The date override freezes one instant (the fraction of a month is the time of day): the default is 12:00, `--hour 3` runs the leg at night, and every run records a night probe per season. It changes the city's climate and money: never save, and load the save again before the next climate.
+- **Soaks bring the game to the front.** An unfocused game runs 8x at about a quarter of the speed. `soak.mjs` and the `soak` step of
+  `sheet.mjs` run `focus-game.ps1` first (`focus-game.mjs`) and print its line. When the focus fails, the run goes on, only slower.
+- **Skipping months.** The bridge op `time` with `minutes` moves the clock: 1440 minutes is one month (one in-game day is one month).
+  At 8x a month takes about 9 minutes. The date bar shows short month names ("Dec 2026"): a wait loop that looks for "December"
+  never ends.
+- **Photo Mode camera.** The bridge `pm` op with `cam` took effect only right after Photo Mode was switched on, with the game focused
+  and about 8 s to settle. Later `cam` moves in the same session were ignored, even after off and on; `photo` then wrote identical
+  frames. Check each frame before taking the next.
+- **loadcheck on a fresh save.** A save copied in the Saves folder under a new name was not listed, even after a restart (likely
+  its asset id duplicates the original). Load the original with `__load(name)` and run `loadcheck.ps1 -NoLoad`. Send the bridge op
+  `loadcheck begin` BEFORE the load, or part (a) scans the whole session and fails on vanilla "Duplicate prefab ID" lines.
+- **Switching the playset in game closes the game** within a minute or two, with no crash dump and no shutdown lines in the log.
+  Not always: on 2026-12-02 (1.7.0f1) the SDK switch froze the game for about 2 minutes, loaded the new mod set live and kept
+  running. Treat that run as tainted (code mods load once per run) and restart; `start-game.ps1 -Playset` does this for you.
+  Plan for a restart after each playset switch.
+
+## The Resort Planner Build / fee / Undo (T327, `planner-helpers.js`)
+
+T7 sheet steps 6-8 by data (WAVE5-MERGE finding 8). The helpers read the city's money (`money` op) and the planner's `skiResort.quickRuns`
+binding, count `SkiTrail` entities before and after, and pause the sim while they measure (the speed comes back). Money must not be unlimited.
+
+- `await __plScan("ft5-r4")`: opens the tool and scans a region (`ft5-r1`..`ft5-r4` or corners `"x,z x,z x,z"`). Needs Measurement
+  diagnostics ON (the dev trigger refuses otherwise). Replies the state; `fee` is the preview total.
+- `await __plBuild()`: Build. Replies `fee`, `charged`, `feeMatches` (charged equals the preview fee), `trailsMade`, `batchRuns`, `notice`.
+- `await __plUndo()`: the hub's Undo. Replies `refund`, `expectedRefund`, `refundMatches`, `trailsGone`.
+- `await __plProve("ft5-r4")`: all three; `ok` is true when the charge equals the fee, the refund equals the charge and the trail count is
+  back. A region needs ground the planner accepts: scan a region of the loaded map (the ft5 regions belong to the field test 5 city).
+- `await __plState()`: the binding's phase, fee, runs, tracks, buildDone / buildTotal, batchRuns, notice.
+
+Felled trees do not come back on Undo (T7 report, call 4): not part of the proof. UNVERIFIED in game until a slot runs it.
+
+## Replay a field map (r17)
+
+A field slot that sees a wrong trail map (labels on labels, a disc under a name) dumps the live payload, and the browser harness replays it:
+
+1. In game, open the hub's trail map (Plan or Panorama) on the area, then
+   `{op: "trailMap", action: "dump", dir: "<repo>\\docs\\research\\field\\<date>", name: "slot12-plan-1080"}`. The reply names the file.
+2. Copy the file into `mod/SkiResortUI/harness/dumps/` (git-ignored), serve the harness (`node mod/SkiResortUI/harness/serve.js`), and
+   open `http://localhost:5173/harness/?mapDump=dumps/slot12-plan-1080.json`. The page loads the scenario "Trail map open, Ash Flat (runs,
+   lifts, problems)" and sets `trailMap` to the file's payload: the game's labels, discs and key rows at the harness's text scale. The live
+   relief and panorama images do not exist in the browser: the replay shows the Plan view on the cells (`relief` and `pano` cleared, `view` 0).
+3. Pick the text scale in the harness and compare with the field shot. A layout rule fix is checked the same way (`npm run build` first).

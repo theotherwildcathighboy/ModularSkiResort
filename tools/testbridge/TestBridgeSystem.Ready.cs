@@ -1,4 +1,4 @@
-// The readiness gate: `status.ready` and the READY / NOT READY lines in SkiTestBridge.log (README "Wait for ready").
+// The readiness gate: `status.ready` and the READY / NOT READY lines in SkiTestBridge.log (ref/start.md "Wait for ready").
 // The 1.6.2f1 decompile shows loading continues past the moment the main menu draws:
 //   - GameManager.state is Loading during every load and WorldReady after it (Game.SceneFlow/GameManager.cs:1063, :1137).
 //   - Paradox Mods can populate after boot ("Defer Mods load", GameManager.cs:1524-1531). Their prefabs, code mods and UI

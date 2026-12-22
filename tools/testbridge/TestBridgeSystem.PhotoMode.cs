@@ -1,5 +1,5 @@
 // Op "pm": Photo Mode through the game's own properties (PhotoModeRenderSystem.photoModeProperties, the sliders of the panel).
-// A shot's settings then mean what they mean in the panel. README.md, "Photo Mode".
+// A shot's settings then mean what they mean in the panel. ref/filming.md, "Filming".
 
 using System;
 using Game.Rendering;

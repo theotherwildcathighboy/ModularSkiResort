@@ -1,4 +1,4 @@
-// Op "package": the Editor's package step for the release .cok, without the hand selection (README.md, "Packaging the release .cok").
+// Op "package": the Editor's package step for the release .cok, without the hand selection (ref/release.md, "Packaging the release .cok").
 // It resolves tools/shipped-prefabs.json to the user database's PrefabAssets and fills the game's own DependencyCollector with them,
 // as the Editor's package panel does when you add assets (Game.UI.Editor/PackagePanelSystem.cs:331-339, decompile 1.6.4f1). The real
 // mode then calls the same PackageHelper.CreatePackage as the panel's Create Package button (PackagePanelSystem.cs:216-222): compile

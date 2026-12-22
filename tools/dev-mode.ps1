@@ -22,7 +22,7 @@
 #   - Change playsets. Playset files sync to Paradox and are also written by the launcher and Skyve. Keep a playset without the
 #     subscription for dev work and pick it in the game; the script reports whether the ACTIVE playset has 167215 enabled.
 #   - Set Steam launch options (Steam rewrites localconfig.vdf while it runs). Dev mode needs --developerMode --uiDeveloperMode:
-#     set them in Steam, or use the direct start in tools/testbridge/README.md, which passes them itself.
+#     set them in Steam, or use the direct start in tools/testbridge/ref/start.md, which passes them itself.
 #   - Guard deploys. A deploying `dotnet build` recreates Mods\SkiResortMod in any mode: run -Mode Status after one.
 #
 # Refuses to move anything while Cities2 runs. PowerShell 5.1. Exit: 0 ok, 1 refused / conflict.
