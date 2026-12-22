@@ -1,6 +1,6 @@
 // The trail tool's pending trail, TrailPendingRules.cs. Cases TB-PD1..TB-PD8:
 // - TB-PD1 a stroke becomes the pending trail; a click (no shape) keeps it; a second stroke apart from it is one more piece, one undo takes it back
-// - TB-PD2 edits: a node move is one step, undo restores the exact shape; the history is TrailRules.UndoDepth deep (the oldest drops)
+// - TB-PD2 edits: a node move is one step, undo restores the exact shape; every step is kept (a dropped one would make the last step back discard several strokes)
 // - TB-PD3 Ctrl+Z past the first step: Undo is false with no step left (the tool then discards the stroke)
 // - TB-PD4 split and cut through Apply: two pieces, undo back to one; a cut of the whole piece leaves nothing, undo restores it
 // - TB-PD5 join of two pending pieces (end meets start): one piece, undo back to two; bad indexes refused, nothing changes
@@ -70,11 +70,11 @@ namespace TrailBatch
                 TrailShape w = TrailEditRules.EdgeDrag(p[0], k, true, 1f, false, out int _, out float _);
                 p.Apply(0, w ?? p[0]);
             }
-            Check(p.UndoDepth == TrailRules.UndoDepth, "TB-PD2d", $"the history keeps {TrailRules.UndoDepth} steps, has {p.UndoDepth}");
+            Check(p.UndoDepth == TrailRules.UndoDepth + 5, "TB-PD2d", $"the history keeps all {TrailRules.UndoDepth + 5} steps, has {p.UndoDepth}");
             int undone = 0;
             while (p.Undo())
                 undone++;
-            Check(undone == TrailRules.UndoDepth && p.Count == 1, "TB-PD2e", $"{undone} undos, then none; the trail is still pending");
+            Check(undone == TrailRules.UndoDepth + 5 && p.Count == 1, "TB-PD2e", $"{undone} undos, then none; the trail is still pending");
         }
 
         // TB-PD4
@@ -90,7 +90,7 @@ namespace TrailBatch
             Check(p.Undo() && p.Count == 1 && SameShape(p[0], s), "TB-PD4c", "undo joins them back into the stroke");
             Check(p.Apply(0, null, null) && p.Count == 0 && p.UndoDepth == 1, "TB-PD4d", "a cut of the whole piece leaves nothing pending, one step");
             Check(p.Undo() && p.Count == 1 && SameShape(p[0], s), "TB-PD4e", "undo restores the cut piece");
-            Check(p.Apply(0) && p.Count == 0, "TB-PD4f", "a removed piece (right click) goes");
+            Check(p.Apply(0) && p.Count == 0, "TB-PD4f", "a removed piece goes");
             TrailShape fresh = Straight(120f);
             var q = new TrailPending();
             q.AddStroke(s);

@@ -31,7 +31,7 @@ namespace SkiResortMod.Systems
         private const float SizeStep = 1.12f;
         private const float DefaultWidthM = 30f;
         private const float HoverMarginM = 2f;
-        private const float ClickPixels = 6f;
+        private const float ClickPixels = TrailRightClick.ClickPixels;
         private const int LiveEveryFrames = 6;
         private const int RedrawEveryFrames = 120;
         private const int LiftsEveryFrames = 30;
@@ -117,7 +117,9 @@ namespace SkiResortMod.Systems
         private bool m_HasCursor;
         private float2 m_Cursor;
         private Vector2 m_RightDownAt;
-        private bool m_RightDown;
+        private bool m_RightDown, m_RightBusy;   // m_RightBusy: a stroke or a drag was in progress at the press
+        private float m_RightDownTime;
+        private int m_StepsMade, m_RightSteps;   // strokes and drags that became a pending step, in all and at the press
         private float m_WidthM = DefaultWidthM;
         private readonly List<Drawn> m_Drawn = new List<Drawn>();
         private Entity m_ProfiledHover = Entity.Null;
@@ -151,6 +153,21 @@ namespace SkiResortMod.Systems
         /// <summary>The kind and flags the next stroke draws (groomed, no features; the hub and the dev trigger set others).</summary>
         internal byte Kind = TrailRules.TrailGroomed;
         internal int Flags;
+        /// <summary>New cat tracks get snowmaking (the dock's Snowmaking check in Cat track mode; the hub sets it).</summary>
+        internal bool CatGuns = true;
+        /// <summary>The flags Create builds with: BuildFlags, and a cat track's snowmaking.</summary>
+        internal int NewFlags => CatTrackMode && CatGuns ? BuildFlags | TrailRules.FlagSnowmaking : BuildFlags;
+        /// <summary>The dock's Snapping check (on at start, kept across loads). Off: no lift station or built trail takes an end, and Create
+        /// bends no built trail's loose end onto the new one. The pending strokes still join each other.</summary>
+        internal bool Snapping { get; private set; } = true;
+
+        internal void SetSnapping(bool on, string source)
+        {
+            if (Snapping == on)
+                return;
+            Snapping = on;
+            Mod.Log.Info($"{Tag} [snapping] {(on ? "on" : "off")} ({source})");
+        }
 
         public override string toolID => "SkiResort Trail Tool";
         internal bool Active => m_ToolSystem != null && m_ToolSystem.activeTool == this;
@@ -198,7 +215,7 @@ namespace SkiResortMod.Systems
             OverlayJobCreate();   // the draw job's arrays (TrailStrokeToolSystem.OverlayJob.cs)
             PendingCreate();
             Mod.Log.Info($"{nameof(TrailStrokeToolSystem)} created (trail tool: own ToolBaseSystem, terrain raycast only; brush stroke with snaps, " +
-                         "pending until Create, node and edge handles, split / join / section cut, right-click delete, Ctrl+Z undo)");
+                         "pending until Create, node and edge handles, split / join / section cut, right click = one stroke back, Ctrl+Z undo)");
         }
 
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
@@ -422,9 +439,12 @@ namespace SkiResortMod.Systems
             if (applyAction != null && applyAction.shouldBeEnabled != overWorld)
                 applyAction.shouldBeEnabled = overWorld;   // the left button belongs to the tool over the world (no vanilla click-through)
             if (CatCreateInFlight)
+            {
+                m_RightDown = false;
                 return;   // a graded create reports at the next PostTool: no pending edit before it (TrailStrokeToolSystem.Grade.cs)
+            }
             if (ctrl && keyboard.zKey.wasPressedThisFrame && overWorld && !InputManager.instance.hasInputFieldFocus && m_Mode == Mode.Idle &&
-                !PendingUndo())   // the pending trail's steps first (TrailStrokeToolSystem.Pending.cs), then the built trails'
+                !PendingUndo("Ctrl+Z"))   // the pending trail's steps first (TrailStrokeToolSystem.Pending.cs), then the built trails'
                 m_Trails.RequestUndo("Ctrl+Z");
 
             float2 last = m_Cursor;
@@ -479,9 +499,7 @@ namespace SkiResortMod.Systems
                     m_Mode = Mode.Drawing;
                     ClearHover();
                     RefreshLots("stroke start");   // the lots of our buildings the readout warns about (TrailStrokeToolSystem.Lots.cs)
-                    long snapT = SnapClock();
-                    m_PressSnap = TrailEditRules.SnapStart(m_Cursor, m_LiftTops, StrokeTargets(), -1, WidthM, m_StrokeBoxes);
-                    SnapDone(snapT);
+                    m_PressSnap = SnapFor(true, m_Cursor, WidthM, true, -1, CatTrackMode);
                     m_EndPin = SnapPoint.None(m_Cursor);
                     TrailRules.AddSegment(m_Raw, m_Cursor, m_Cursor, WidthM);
                     UpdateJoins();
@@ -492,9 +510,7 @@ namespace SkiResortMod.Systems
                         if (m_HasCursor)
                         {
                             TrailRules.AddSegment(m_Raw, hadCursor ? last : m_Cursor, m_Cursor, WidthM);
-                            long endT = SnapClock();
-                            m_EndPin = TrailEditRules.SnapEnd(m_Cursor, m_LiftBottoms, StrokeTargets(), -1, WidthM, m_StrokeBoxes);
-                            SnapDone(endT);
+                            m_EndPin = SnapFor(false, m_Cursor, WidthM, true, -1, CatTrackMode);
                             UpdateJoins();
                         }
                         if ((m_Raw.Count != m_RawAtLive || LiveStale) && m_Frame % LiveEveryFrames == 0)
@@ -530,30 +546,60 @@ namespace SkiResortMod.Systems
             if (m_Mode == Mode.Idle)
                 UpdateHover();
 
-            if (mouse != null)
+            if (mouse != null && RightClicked(mouse, overWorld))
+                RightClick(m_RightBusy, m_StepsMade != m_RightSteps, shift, "right click");
+        }
+
+        /// <summary>The right button was clicked (TrailRightClick.IsClick; a drag turns the camera), in the stroke and the bowl brush modes.
+        /// m_RightBusy and m_RightSteps hold the state at its press.</summary>
+        private bool RightClicked(UnityEngine.InputSystem.Mouse mouse, bool overWorld)
+        {
+            if (mouse.rightButton.wasPressedThisFrame && overWorld)
             {
-                if (mouse.rightButton.wasPressedThisFrame && overWorld)
-                {
-                    m_RightDown = true;
-                    m_RightDownAt = mouse.position.ReadValue();
-                }
-                else if (m_RightDown && mouse.rightButton.wasReleasedThisFrame)
-                {
-                    m_RightDown = false;
-                    bool click = (mouse.position.ReadValue() - m_RightDownAt).magnitude <= ClickPixels;   // a drag turns the camera
-                    if (click && m_Mode == Mode.Idle && HoverPiece >= 0)
-                        PendingRightClick(shift);   // the pending trail: nothing charged, nothing refunded
-                    else if (click && m_Mode == Mode.Idle && Hover != Entity.Null)
-                    {
-                        if (shift && HoverIsBowl)
-                            m_Trails.ToolNotice("REFUSE_BOWL_EDIT");
-                        else if (shift)
-                            CutUnderCursor();
-                        else
-                            m_Trails.RequestDelete(Hover, "right click");
-                    }
-                }
+                m_RightDown = true;
+                m_RightDownAt = mouse.position.ReadValue();
+                m_RightDownTime = UnityEngine.Time.unscaledTime;
+                m_RightBusy = m_Mode != Mode.Idle;
+                m_RightSteps = m_StepsMade;
             }
+            if (!m_RightDown || !mouse.rightButton.wasReleasedThisFrame)   // press and release can fall into one slow frame
+                return false;
+            m_RightDown = false;
+            return TrailRightClick.IsClick((mouse.position.ReadValue() - m_RightDownAt).magnitude, UnityEngine.Time.unscaledTime - m_RightDownTime, m_RightBusy);
+        }
+
+        /// <summary>One right click (TrailRightClick.Decide): it takes back at most one stroke and deletes nothing built.</summary>
+        private RightClickAct RightClick(bool busyAtPress, bool stepMade, bool shift, string source)
+        {
+            RightClickAct act = TrailRightClick.Decide(m_Mode == Mode.Drawing, m_Mode == Mode.DragNode || m_Mode == Mode.DragEdge, busyAtPress, stepMade, shift,
+                                                       HoverPiece >= 0, Hover != Entity.Null, HoverIsBowl, HasPending || m_Pending.UndoDepth > 0);
+            switch (act)
+            {
+                case RightClickAct.DropStroke:
+                    m_Mode = Mode.Idle;   // the left button is still down: the next stroke needs a new press
+                    Mod.Log.Info($"{Tag} [pending] the stroke being drawn is dropped ({m_Raw.Count} samples), {m_Pending.Count} piece(s) stay ({source})");
+                    ClearStroke();
+                    break;
+                case RightClickAct.DropDrag:
+                    Mod.Log.Info($"{Tag} [pending] the handle drag is dropped, nothing changed ({source})");
+                    EndDrag();
+                    break;
+                case RightClickAct.StepBack:
+                    PendingUndo(source);
+                    ClearHover();   // the hovered piece index may be gone; the next update picks again
+                    break;
+                case RightClickAct.CutPending:
+                    CutPendingSection();
+                    ClearHover();
+                    break;
+                case RightClickAct.RefuseBowlCut:
+                    m_Trails.ToolNotice("REFUSE_BOWL_EDIT");
+                    break;
+                case RightClickAct.CutBuilt:
+                    CutUnderCursor();
+                    break;
+            }
+            return act;
         }
 
         /// <summary>The cursor in plan: this frame's terrain raycast hit (ToolRaycastSystem, Terrain only). No hit (off the map, over
@@ -580,15 +626,45 @@ namespace SkiResortMod.Systems
             TrailShape shape = SmoothStroke(raw);
             TrailEditRules.PinEnds(shape, start, end);
             int samples = m_Raw.Count;
+            ClearStroke();
+            Strokes++;
+            string src = $"stroke {Strokes}, {samples} samples, start {(joinStart.Joined ? "piece" : start.Kind.ToString())}, " +
+                         $"end {(joinEnd.Joined ? "piece" : end.Kind.ToString())}";
+            BeginPending(shape, joinStart, joinEnd, src);   // pending until Create (TrailStrokeToolSystem.Pending.cs), never built on release
+        }
+
+        /// <summary>The stroke's samples, readout, snaps and joins go (released or dropped).</summary>
+        private void ClearStroke()
+        {
             m_Raw.Clear();
             m_RawAtLive = -1;
             Current = null;
             StartSnap = EndSnap = m_PressSnap = m_EndPin = m_StartAhead = m_EndAhead = SnapPoint.None(float2.zero);
             m_StartJoin = m_EndJoin = StrokeJoin.None;
-            Strokes++;
-            string src = $"stroke {Strokes}, {samples} samples, start {(joinStart.Joined ? "piece" : start.Kind.ToString())}, " +
-                         $"end {(joinEnd.Joined ? "piece" : end.Kind.ToString())}";
-            BeginPending(shape, joinStart, joinEnd, src);   // pending until Create (TrailStrokeToolSystem.Pending.cs), never built on release
+        }
+
+        /// <summary>The snap of a start or an end at <paramref name="p"/>, timed for the [cost] line. <paramref name="pending"/>: a stroke
+        /// (<paramref name="self"/> -1) or a pending piece (its index), which also snaps onto the pending pieces; else a built trail (its
+        /// index). <paramref name="catTrack"/>: either end takes either station. With Snapping off only a pending piece takes the end, and
+        /// only from inside its corridor (the short reach).</summary>
+        private SnapPoint SnapFor(bool start, float2 p, float widthM, bool pending, int self, bool catTrack)
+        {
+            long t0 = SnapClock();
+            SnapPoint snap = SnapPoint.None(p);
+            if (Snapping)
+            {
+                List<TrailShape> targets = pending ? StrokeTargets() : m_Shapes;   // first: it refreshes m_StrokeBoxes
+                List<TrailBox> boxes = pending ? m_StrokeBoxes : m_ShapeBoxes;
+                int skip = pending && self >= 0 ? m_Shapes.Count + self : self;
+                snap = start ? TrailEditRules.SnapStart(p, m_LiftTops, targets, skip, widthM, boxes, catTrack ? m_LiftBottoms : null)
+                             : TrailEditRules.SnapEnd(p, m_LiftBottoms, targets, skip, widthM, boxes, catTrack ? m_LiftTops : null);
+            }
+            else if (pending && HasPending)
+            {
+                snap = TrailEditRules.SnapToTrail(p, m_Pending.Pieces, self, false, -1f, PieceBoxes());
+            }
+            SnapDone(t0);
+            return snap;
         }
 
         /// <summary>The pins of the stroke's ends: the snaps of an end that joins no pending piece.</summary>
@@ -668,7 +744,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The dock changed the kind or flags since the live readout.</summary>
-        private bool LiveStale => Current != null && (Current.Kind != BuildKind || Current.Flags != BuildFlags);
+        private bool LiveStale => Current != null && (Current.Kind != BuildKind || Current.Flags != NewFlags);
 
         /// <summary>The live readout of the stroke so far (the start snap applied, the end as drawn). <paramref name="rate"/>: with the
         /// ring rater, else the profile's estimate.</summary>
@@ -685,7 +761,7 @@ namespace SkiResortMod.Systems
         /// ring rater is about a frame on a long trail, too much at every readout of a drag).</summary>
         private Live Readout(TrailShape shape, bool rate)
         {
-            var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape, m_Trails.MajorRoads()), Kind = BuildKind, Flags = BuildFlags };
+            var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape, m_Trails.MajorRoads()), Kind = BuildKind, Flags = NewFlags };
             Func<float2, float> height = Height();
             live.Profile = TrailRules.Profile(shape, height);
             // the band and steepest the built trail will show: the same ring rater the catalog and Create use
@@ -730,13 +806,17 @@ namespace SkiResortMod.Systems
             m_DragSelf = m_Trails.IndexOf(trail);
             m_DragHeld = false;
             if (mode == Mode.DragEdge && (node == 0 || node == m_DragBase.Count - 1))
-                m_DragHeld = TrailEditRules.Held(m_DragBase.Pos[node], node == 0, m_LiftTops, m_LiftBottoms, m_Shapes, m_DragSelf, m_ShapeBoxes).Snapped;
+                m_DragHeld = TrailEditRules.Held(m_DragBase.Pos[node], node == 0, m_LiftTops, m_LiftBottoms, m_Shapes, m_DragSelf, m_ShapeBoxes, DragIsCatTrack).Snapped;
             m_Mode = mode;
             DragPreview = null;
             DragWidthM = m_DragBase.Width[node];
             DragCharge = 0;
             ClearHover();
         }
+
+        /// <summary>The dragged trail is a cat track: the mode's for a pending piece, its own kind for a built trail.</summary>
+        private bool DragIsCatTrack => m_DragPiece >= 0 ? CatTrackMode
+            : m_Trails.IsLiveTrail(m_DragTrail) && EntityManager.GetComponentData<SkiTrail>(m_DragTrail).m_Kind == TrailRules.TrailCatTrack;
 
         /// <summary>Alt + press on a trail: a node at the cursor's place on the spine (the preview shape), dragged from there.</summary>
         private void BeginInsert()
@@ -759,15 +839,9 @@ namespace SkiResortMod.Systems
                 int last = m_DragBase.Count - 1;
                 if (m_DragNode == 0 || m_DragNode == last)
                 {
-                    // a built trail snaps to built trails only; a pending piece also to the other pieces (StrokeTargets)
-                    List<TrailShape> targets = m_DragPiece >= 0 ? StrokeTargets() : m_Shapes;
-                    List<TrailBox> targetBoxes = m_DragPiece >= 0 ? m_StrokeBoxes : m_ShapeBoxes;
-                    int self = m_DragPiece >= 0 ? m_Shapes.Count + m_DragPiece : m_DragSelf;
-                    float w = m_DragBase.Width[m_DragNode];
-                    long dragT = SnapClock();
-                    SnapPoint snap = m_DragNode == 0 ? TrailEditRules.SnapStart(to, m_LiftTops, targets, self, w, targetBoxes)
-                                                     : TrailEditRules.SnapEnd(to, m_LiftBottoms, targets, self, w, targetBoxes);
-                    SnapDone(dragT);
+                    // a built trail snaps to built trails only; a pending piece also to the other pieces (SnapFor)
+                    bool pending = m_DragPiece >= 0;
+                    SnapPoint snap = SnapFor(m_DragNode == 0, to, m_DragBase.Width[m_DragNode], pending, pending ? m_DragPiece : m_DragSelf, DragIsCatTrack);
                     EndSnap = snap;
                     to = snap.Pos;
                 }
@@ -860,12 +934,19 @@ namespace SkiResortMod.Systems
             return s != null && k >= 0 && k < s.Count && TrailEditRules.EndJoins(TrailEditRules.SnapToTrail(s.Pos[k], m_Shapes, m_Trails.IndexOf(Hover), false, -1f, m_ShapeBoxes), k);
         }
 
-        /// <summary>Shift + right click on a trail: cut the section under the cursor out (between its two control nodes).</summary>
+        /// <summary>Shift + right click on a trail: cut the section under the cursor out (between its two control nodes). A cut that would
+        /// leave nothing is refused: a right click never deletes a built trail.</summary>
         private void CutUnderCursor()
         {
             TrailShape s = m_Trails.ShapeOf(Hover);
             TrailRules.DistanceToSpine(s, m_Cursor, out float at, out float _);
             TrailEditRules.SectionAt(s, at, out int from, out int to);
+            if (TrailEditRules.Cut(s, from, to, out TrailShape head, out TrailShape tail) && head == null && tail == null)
+            {
+                m_Trails.ToolNotice("REFUSE_CUT_ALL");
+                Mod.Log.Info($"{Tag} [cut] {SkiLog.Ent(Hover)}: nothing of the trail would stay, not cut (Shift+right click)");
+                return;
+            }
             m_Trails.RequestCut(Hover, from, to, "Shift+right click");
         }
 
@@ -904,7 +985,7 @@ namespace SkiResortMod.Systems
                     ClearHover();   // nothing, or beside the trail in the handle margin, on no handle: not a hover
                     return;
                 }
-                best = bowl;   // a bowl shows no handles: a body hover (right click deletes it)
+                best = bowl;   // a bowl shows no handles: a body hover
                 shape = HoverShapeOf(bowl);
                 HoverHandle = HandleKind.Body;
                 HoverNode = -1;

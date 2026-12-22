@@ -867,6 +867,8 @@ export const HUB_LOC = {
   dockPower: ["SkiResort.Hub.DOCK[Power]", "Electricity"],
   dockWater: ["SkiResort.Hub.DOCK[Water]", "Water"],
   dockGarbage: ["SkiResort.Hub.DOCK[Garbage]", "Garbage"],
+  dockSnapping: ["SkiResort.Hub.DOCK[Snapping]", "Snapping"],
+  dockSnappingTip: ["SkiResort.Hub.DOCK[SnappingTip]", "Trail ends meet lift stations and nearby trails. Off: only your new strokes join each other."],
   dockSigns: ["SkiResort.Hub.DOCK[SignsTip]", "A new trail gets its own trail signs at its junctions."],
   dockDifficulty: ["SkiResort.Hub.DOCK[Difficulty]", "Difficulty"],   // the Signs dock's rows
   dockHazard: ["SkiResort.Hub.DOCK[Hazard]", "Hazard"],
@@ -1878,7 +1880,7 @@ export const BUILD_FAMILY_NAME: Readonly<Record<string, LocEntry>> = {
 export const KEY_WORD: Readonly<Record<string, LocEntry>> = {
   draw: ["SkiResort.Hub.KEY_WORD[Draw]", "Draw"],
   width: ["SkiResort.Hub.KEY_WORD[Width]", "Width"],
-  delete: ["SkiResort.Hub.KEY_WORD[Delete]", "Delete"],
+  stepBack: ["SkiResort.Hub.KEY_WORD[StepBack]", "Step back"],
   undo: ["SkiResort.Hub.KEY_WORD[Undo]", "Undo"],
   paint: ["SkiResort.Hub.KEY_WORD[Paint]", "Paint"],
   cut: ["SkiResort.Hub.KEY_WORD[Cut]", "Cut"],

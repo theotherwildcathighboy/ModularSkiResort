@@ -34,10 +34,12 @@ The pending trail has the built trail's handles and the same pure edit rules (`T
 - The wall width.
 - Alt to insert a node.
 - Shift+click to split, or to join two pending pieces.
-- A right click to remove the piece.
+- A right click to take one stroke or edit back, anywhere over the map (as Ctrl+Z).
 - Shift+right click to cut the section out.
 
-Each edit is one Ctrl+Z step. Ctrl+Z with no step left discards the first stroke itself. The next Ctrl+Z undoes built trails.
+Each edit is one step. Every step is kept, so no step back takes more than one stroke. With no step left the first stroke itself goes. The
+next Ctrl+Z undoes built trails. A right click never does. A graded create that built only some pieces takes the steps with it
+(`TrailPending.StepsLost`). Then only Cancel drops the rest.
 
 ## Readout
 

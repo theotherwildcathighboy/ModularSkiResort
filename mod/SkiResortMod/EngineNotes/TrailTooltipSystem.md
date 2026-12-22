@@ -19,7 +19,7 @@ All lines are LocaleEN keys `SkiResort.Trail.*`. They use the player's units (`D
   These lines show off the built trails, or while one of its handles is dragged. Its refusal (why Create is off) shows as the warning.
 - A resort building lot that the corridor crosses (`TrailLotRules`: "Crosses the lot of <building>") is a warning of its own while Create
   may go. It never shows over a refusal.
-- On a hovered trail: its name, its rating (the ring rater, the hub band) and the refund that a right click gives. A pinned band says so.
+- On a hovered trail: its name, its rating (the ring rater, the hub band) and the refund that its delete (the hub's trash) gives. A pinned band says so.
 - The prompt names the handle under the cursor (node, wall, body). While drawing, it also shows the snaps. While a handle is dragged, it
   shows the new width and the fee of the edit.
 - A notice shows for `NoticeSeconds` after a create, delete, undo or refusal (`TrailSystem.NoticeKey`).

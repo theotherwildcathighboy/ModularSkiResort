@@ -26,6 +26,7 @@ namespace SkiResortMod.Systems
         private EntityQuery m_RenderingSettingsQuery;
         private List<TrailSystem.EndJoin> m_PendingJoins = new List<TrailSystem.EndJoin>();
         private int m_PendingJoinsRev = -1, m_PendingJoinsVersion = -1, m_PendingJoinsKind = -1;
+        private bool m_PendingJoinsSnap;
 
         /// <summary>A trail is pending (drawn, not created).</summary>
         internal bool HasPending => m_Pending.Count > 0;
@@ -41,7 +42,7 @@ namespace SkiResortMod.Systems
         internal int PendingFee { get; private set; }
         /// <summary>The loose ends of the built trails the pending pieces join on Create (TrailSystem.JoinsOnto: each bends onto the
         /// nearest piece its corridor touches), refreshed when the pieces, the trails or the dock's kind changed. Cancel or Ctrl+Z on the
-        /// pieces leaves those trails as they are: nothing is written before Create.</summary>
+        /// pieces leaves those trails as they are: nothing is written before Create. None with Snapping off.</summary>
         internal IReadOnlyList<TrailSystem.EndJoin> PendingJoins
         {
             get
@@ -59,12 +60,14 @@ namespace SkiResortMod.Systems
                 m_PendingJoinsRev = -1;
                 return;
             }
-            if (m_PendingJoinsRev == m_Pending.Revision && m_PendingJoinsVersion == m_Trails.Version && m_PendingJoinsKind == BuildKind)
+            if (m_PendingJoinsRev == m_Pending.Revision && m_PendingJoinsVersion == m_Trails.Version && m_PendingJoinsKind == BuildKind &&
+                m_PendingJoinsSnap == Snapping)
                 return;
             m_PendingJoinsRev = m_Pending.Revision;
             m_PendingJoinsVersion = m_Trails.Version;
             m_PendingJoinsKind = BuildKind;
-            m_PendingJoins = m_Trails.JoinsOnto(m_Pending.Pieces, BuildKind);
+            m_PendingJoinsSnap = Snapping;
+            m_PendingJoins = Snapping ? m_Trails.JoinsOnto(m_Pending.Pieces, BuildKind) : new List<TrailSystem.EndJoin>();
         }
 
         /// <summary>The joins of pending piece <paramref name="piece"/> (null: none), handed to its create.</summary>
@@ -100,6 +103,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"{Tag} [pending] {src}: no shape (a click){(had ? ", the pending trail stays" : "")}");
                 return;
             }
+            m_StepsMade++;
             m_FocusPiece = math.max(0, focus);
             string how = joinStart.Joined || joinEnd.Joined
                 ? $"joins piece {Joined(joinStart)}{(joinStart.Joined && joinEnd.Joined ? " and " : "")}{Joined(joinEnd)} " +
@@ -142,7 +146,7 @@ namespace SkiResortMod.Systems
             }
             if (CatTrackMode)
                 UpdateGrade();   // the book holds every piece as it is now: the fee below prices each graded center line
-            string block = TrailPending.Blocker(m_Pending.Pieces, BuildKind, BuildFlags, m_Trails.CityMoney, m_Trails.MajorRoads(), PricedFn, out int fee);
+            string block = TrailPending.Blocker(m_Pending.Pieces, BuildKind, NewFlags, m_Trails.CityMoney, m_Trails.MajorRoads(), PricedFn, out int fee);
             if (block != null)
             {
                 int cost = block == "REFUSE_MONEY" ? fee : 0;
@@ -151,7 +155,10 @@ namespace SkiResortMod.Systems
                 return "refused: " + block;
             }
             if (CatTrackMode)
+            {
+                m_Trails.CatTrackFlags = NewFlags;
                 return CreateCatTracks(fee, source);   // graded first, then built (TrailStrokeToolSystem.Grade.cs)
+            }
             int n = m_Pending.Count;
             int joins = PendingJoins.Count;
             for (int i = 0; i < n; i++)
@@ -162,7 +169,7 @@ namespace SkiResortMod.Systems
             return $"created {n} piece(s), fee {fee}";
         }
 
-        /// <summary>Cancel: the dock cell, a right click on the last piece. Nothing was charged, so nothing is refunded.</summary>
+        /// <summary>Cancel: the dock cell, or a step back past the first stroke (PendingUndo). Nothing was charged, so nothing is refunded.</summary>
         internal string CancelPending(string source)
         {
             if (!HasPending)
@@ -214,20 +221,27 @@ namespace SkiResortMod.Systems
             m_PendingLivePreview = null;
         }
 
-        /// <summary>Ctrl+Z on the pending trail: one stroke or edit back; with no step left the first stroke itself goes. False: nothing
-        /// pending and no step (the undo goes on to the built trails).</summary>
-        private bool PendingUndo()
+        /// <summary>One step back on the pending trail (Ctrl+Z, a right click): one stroke or edit; with no step left the first stroke itself
+        /// goes. Pieces whose steps are gone stay (TrailPending.StepsLost). False: nothing pending and no step (Ctrl+Z goes on to the
+        /// built trails, a right click does nothing).</summary>
+        private bool PendingUndo(string source)
         {
             if (m_Pending.Undo())
             {
                 m_FocusPiece = math.min(m_FocusPiece, math.max(0, m_Pending.Count - 1));
                 m_Trails.ToolNotice("UNDONE_FREE");
-                Mod.Log.Info($"{Tag} [pending] undo: {m_Pending.Count} piece(s), {m_Pending.UndoDepth} step(s) left");
+                Mod.Log.Info($"{Tag} [pending] undo: {m_Pending.Count} piece(s), {m_Pending.UndoDepth} step(s) left ({source})");
                 return true;
             }
             if (!HasPending)
                 return false;
-            CancelPending("Ctrl+Z past the first step");
+            if (m_Pending.StepsLost)
+            {
+                m_Trails.ToolNotice("REFUSE_STEP_BACK");
+                Mod.Log.Info($"{Tag} [pending] no step back: a partly built create took the steps, {m_Pending.Count} piece(s) stay ({source})");
+                return true;
+            }
+            CancelPending(source + " past the first step");
             return true;
         }
 
@@ -258,11 +272,15 @@ namespace SkiResortMod.Systems
         /// <summary>The dev trigger's Ctrl+Z (the tool's own routing: pending steps, the stroke, then the built trails).</summary>
         internal string UndoFromDev()
         {
-            if (PendingUndo())
+            if (PendingUndo("dev"))
                 return HasPending ? $"pending undo: {m_Pending.UndoDepth} step(s) left" : "pending trail discarded";
             m_Trails.RequestUndo("dev (tool undo)");
             return "built-trail undo queued";
         }
+
+        /// <summary>The dev trigger's right click at the present cursor (the tool's own routing, TrailRightClick.Decide).</summary>
+        internal string RightClickFromDev(bool shift) =>
+            !Active || CatCreateInFlight || ParkMode || ParkPicking || AreaMode ? "not in a stroke mode" : RightClick(false, false, shift, "dev right click").ToString();
 
         internal string PendingStatus() =>
             HasPending
@@ -345,7 +363,7 @@ namespace SkiResortMod.Systems
             m_DragSelf = -1;   // the pending pieces are not in m_Shapes
             m_DragHeld = false;
             if (mode == Mode.DragEdge && (node == 0 || node == m_DragBase.Count - 1))
-                m_DragHeld = TrailEditRules.Held(m_DragBase.Pos[node], node == 0, m_LiftTops, m_LiftBottoms, m_Shapes, -1, m_ShapeBoxes).Snapped;
+                m_DragHeld = TrailEditRules.Held(m_DragBase.Pos[node], node == 0, m_LiftTops, m_LiftBottoms, m_Shapes, -1, m_ShapeBoxes, CatTrackMode).Snapped;
             m_Mode = mode;
             DragPreview = null;
             DragWidthM = m_DragBase.Width[node];
@@ -360,6 +378,7 @@ namespace SkiResortMod.Systems
             if (preview == null || piece < 0 || piece >= m_Pending.Count)
                 return;
             m_Pending.Apply(piece, preview);
+            m_StepsMade++;
             Mod.Log.Info($"{Tag} [pending] {what} of piece {piece + 1}: {TrailRules.LengthM(preview):F0} m ({m_Pending.UndoDepth} step(s) to undo)");
         }
 
@@ -398,25 +417,12 @@ namespace SkiResortMod.Systems
             m_Trails.ToolNotice(built ? "REFUSE_JOIN_PENDING" : "REFUSE_JOIN");
         }
 
-        /// <summary>A right click on a pending piece: it goes (the last one: Cancel); Shift cuts the section under the cursor out.</summary>
-        private void PendingRightClick(bool shift)
+        /// <summary>Shift+right click on a pending piece: the section under the cursor goes (one step back brings it again).</summary>
+        private void CutPendingSection()
         {
             int p = HoverPiece;
             if (p < 0 || p >= m_Pending.Count)
                 return;
-            if (!shift)
-            {
-                if (m_Pending.Count == 1)
-                {
-                    CancelPending("right click");
-                    return;
-                }
-                m_Pending.Apply(p);
-                m_FocusPiece = 0;
-                m_Trails.ToolNotice("DISCARDED");
-                Mod.Log.Info($"{Tag} [pending] piece {p + 1} removed (right click): {m_Pending.Count} piece(s) left");
-                return;
-            }
             TrailShape s = m_Pending[p];
             TrailRules.DistanceToSpine(s, m_Cursor, out float at, out float _);
             TrailEditRules.SectionAt(s, at, out int from, out int to);
@@ -442,19 +448,19 @@ namespace SkiResortMod.Systems
                 PendingFee = 0;
                 return;
             }
-            PendingBlock = TrailPending.Blocker(m_Pending.Pieces, BuildKind, BuildFlags, m_Trails.CityMoney, m_Trails.MajorRoads(), PricedFn, out int fee);
+            PendingBlock = TrailPending.Blocker(m_Pending.Pieces, BuildKind, NewFlags, m_Trails.CityMoney, m_Trails.MajorRoads(), PricedFn, out int fee);
             PendingFee = fee;
             int focus = math.clamp(m_FocusPiece, 0, m_Pending.Count - 1);
             TrailShape preview = m_DragPiece >= 0 ? DragPreview : null;
             bool previewMoved = preview != m_PendingLivePreview;
             bool changed = m_PendingLiveRev != m_Pending.Revision || m_PendingLiveFocus != focus || m_PendingLiveKind != BuildKind ||
-                           m_PendingLiveFlags != BuildFlags || (previewMoved && m_Frame % LiveEveryFrames == 0);
+                           m_PendingLiveFlags != NewFlags || (previewMoved && m_Frame % LiveEveryFrames == 0);
             if (changed)
             {
                 m_PendingLiveRev = m_Pending.Revision;
                 m_PendingLiveFocus = focus;
                 m_PendingLiveKind = BuildKind;
-                m_PendingLiveFlags = BuildFlags;
+                m_PendingLiveFlags = NewFlags;
                 m_PendingLivePreview = preview;
                 m_PendingLiveFrame = m_Frame;
                 // a drag's preview moves at the readout cadence: the profile's estimate until it holds still (TrailRules.RingDue)
@@ -479,7 +485,7 @@ namespace SkiResortMod.Systems
                     for (int i = 0; i < m_Pending.Count; i++)
                     {
                         TrailShape s = i == m_DragPiece && preview != null ? preview : PricedPiece(i);
-                        sum += math.max(0, TrailRules.Fee(BuildKind, BuildFlags, TrailRules.AreaM2(s)));
+                        sum += math.max(0, TrailRules.Fee(BuildKind, NewFlags, TrailRules.AreaM2(s)));
                     }
                     total = sum > int.MaxValue ? int.MaxValue : (int)sum;
                 }

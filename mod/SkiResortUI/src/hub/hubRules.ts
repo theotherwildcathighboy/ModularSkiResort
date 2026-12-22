@@ -850,7 +850,7 @@ export function toolKeyHints(tool: DockTool | null, keys: KeyChords, opts: { lif
   let out: KeyHint[];
   switch (tool) {
     case "trail":
-    case "catTrack": out = [k("", "LMB", "draw"), k("Ctrl", "wheel", "width"), k("", "RMB", "delete"), k("Ctrl+Z", "", "undo")]; break;
+    case "catTrack": out = [k("", "LMB", "draw"), k("Ctrl", "wheel", "width"), k("", "RMB", "stepBack"), k("Ctrl+Z", "", "undo")]; break;
     case "bowl": out = [k("", "LMB", "paint"), k("Shift", "LMB", "cut"), k("Ctrl", "wheel", "size"), k("Ctrl+Z", "", "undo")]; break;
     case "park":
       out = opts.parkPicking ? [k("", "LMB", "trail")]
