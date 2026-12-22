@@ -217,7 +217,7 @@ namespace SkiResortMod.Systems
             m_StaffWrites.Clear();
             foreach (Entity sign in m_Carriers)
             {
-                if (!EntityManager.Exists(sign) || EntityManager.HasComponent<Deleted>(sign) || EntityManager.HasComponent<Temp>(sign))
+                if (!EntityManager.LiveObject(sign) || EntityManager.HasComponent<Temp>(sign))
                 {
                     m_Gone.Add(sign);
                     continue;

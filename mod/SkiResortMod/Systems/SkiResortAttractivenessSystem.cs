@@ -3265,7 +3265,7 @@ namespace SkiResortMod.Systems
                 foreach (var pair in values)
                 {
                     Entity lodge = pair.Key;
-                    if (!EntityManager.Exists(lodge) || EntityManager.HasComponent<Deleted>(lodge))
+                    if (!EntityManager.LiveObject(lodge))
                     {
                         m_ScratchEntities.Add(lodge);
                         continue;

@@ -445,6 +445,10 @@ namespace SkiResortMod
             // The trails' load clear: the vanilla ClearSystem misses prefab-less entities, so a load from inside a city kept the session's
             // trails beside the file's (T2a re-check). Load-bearing: Deserialize, before ClearSystem (before the new city's entities exist).
             updateSystem.UpdateBefore<TrailClearSystem, Game.Serialization.ClearSystem>(SystemUpdatePhase.Deserialize);
+            // Leftover records (ours, on no object): the same gap. Cleared before the new city is read, and removed from the city that was read.
+            // Load-bearing: the repair runs after the entities exist and before any OnGameLoadingComplete counts or seeds from them.
+            updateSystem.UpdateBefore<LeftoverClearSystem, Game.Serialization.ClearSystem>(SystemUpdatePhase.Deserialize);
+            updateSystem.UpdateAfter<LeftoverRepairSystem, Game.Serialization.RequiredComponentSystem>(SystemUpdatePhase.Deserialize);
 
             // A removed station's stub node that only carries a player's power line becomes a plain node of it. The city therefore does not
             // need this mod for that node. Same anchor: its Updated tag has to reach the Modification phases.

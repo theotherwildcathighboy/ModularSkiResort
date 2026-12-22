@@ -77,7 +77,7 @@ Open the Ski Resort hub (button at the top left). Its Start card lists the steps
 	<!--Link to the forum post where the mod can be discussed. PLACEHOLDER: the FORUM_URL token stands for the Paradox forum bug-report thread (the owner creates it). Put the thread URL in its place before the public flip, or empty the value if only Discord is used: the public gate of tools/sync-listing.js fails while any token is left. Whether the publisher accepts a token here at the unlisted upload is UNVERIFIED: if the publish refuses it, fill or empty the value first. VERIFIED 2026-11-12: the publisher refuses the token ("forumLinks: Must be of acceptable format for a Paradox forum url"), so the value stays empty until the flip-->
 	<ForumLink Value="https://forum.paradoxplaza.com/forum/threads/modular-ski-resort.1949673/" />
 	<!--Version of the mod. Semver MAJOR.MINOR.PATCH (RELEASE-CHECKLIST section 0); first public upload = 1.0.0-->
-	<ModVersion Value="1.1.1" />
+	<ModVersion Value="1.1.2" />
 	<!--Recommended version of the base game, as MAJOR.MINOR.* (what the in-game asset publisher writes). The in-game Paradox Mods panel matches it as an anchored pattern against the game's full version string, which includes the build id: an exact patch string such as 1.7.0f1 never matches and shows "made for an older version of the game" to every player. Not a load gate. tools/game-surface-check.js keeps it on the lock's MAJOR.MINOR. Bump after each CS2 minor patch is checked; a metadata Update fixes it without a new version-->
 	<GameVersion Value="1.7.*" />
 	<!--Dependency for the mod, can be set multiple times-->
@@ -86,49 +86,9 @@ Open the Ski Resort hub (button at the top left). Its Start card lists the steps
 	<RequiredDLC Value="" />
 	<!--Change log for new version. Single line or multi line. Supports minimal markdown subset. Source: the newest entry of release/CHANGELOG.md (tools/sync-listing.js copies it)-->
 	<ChangeLog>
-**Lodges:**
-- People can walk to the Grand Lodge again. In 1.1.0 nobody could reach a new Grand Lodge on foot or by car, so it stayed without guests. The Grand Lodges in your saves are repaired when you load the city.
-- A lodge with no road whose cat track stops short of a road lodge or bus depot now says so in the hub, with the distance that is missing.
-- A lodge with no road that a cat track supplies has lit windows at night again. In 1.1.0 it stayed black.
-
-**Cat tracks:**
-- Cat tracks are now a mode of the trail tool. You draw them with the same brush, points and Undo as a trail. Pieces you have drawn stay when you switch between Trail and Cat track.
-- The Ski way check is now called "Dig only (steep slopes)". It cuts the track into the uphill side and never fills.
-- Ctrl + mouse wheel sets the width of a Dig only track from 8 to 12 m. The normal track and Dig only each keep their own width.
-- A track can start at a station and pass a building. The ground under the building stays, and the track blends in around it.
-- A track can cut into the ground under a lift line. It still refuses fill that comes too close to the rope, and any change at a tower.
-- Either end of a track snaps to either station of a lift.
-- New cat tracks get snow guns. A check in the dock turns this off.
-
-**Trail tool:**
-- Right click takes back one stroke. It never deletes a finished trail.
-- A Snapping check in the dock turns the snapping to lifts and trails off.
-- With the hub open, names show for closed trails and bowls too. A narrow trail shows its name once you zoom in. With the hub closed, bowl names follow the snow as trail names do.
-
-**Lifts:**
-- A lift keeps its number. A new lift takes the lowest free number, and no other lift changes. Until now the numbers followed the height of the top stations, so one new lift could renumber the others. The lifts in your saves keep the numbers they have now.
-
-**Season:**
-- A resort that has opened keeps its staff and its lodges until the open season ends, also while a thaw closes every trail.
-- In the open season with no open trail the hub says "waiting for snow", never "summer".
-- A lift stops when no open trail can be reached from its top. A lower lift that leads to an open upper lift keeps running.
-- A lower lift does not count the trails above a closed upper lift. A storm hold or a power cut at the upper lift counts after a game hour.
-- Skiers use a cat track or a bowl only while it has enough snow.
-
-**Jobs and money:**
-- Lodges and the ski school employ more people: A-frame 4, Chalet 8, Summit 6, Grand 16, ski school 6. Lifts now have staff: a fixed grip 1, a detachable or a gondola 2, a tram 3. They work at the nearest lodge with a road, or at the Welcome Sign.
-- Guests spend about 50 more each at the lodges, which pays for the staff. At a ticket of 100 it is 80 at a hut or A-frame, 100 at a Chalet and 140 at a Summit or Grand lodge. The option "Lodge spend per guest" now goes up to 200. If you had set your own value, it is raised by 50 once.
-
-**Looks:**
-- The roof of a snow shed no longer looks black in winter.
-- Ski racks, snow guns, snow sheds and terrain park features have simpler models for far views.
-
-**Performance:**
-- Drawing a long trail is much smoother. Our test with a 5 km stroke went from 31 to 13 ms per frame.
-- Several short stutters in large cities are gone, also right after loading.
-- The mod does much less work while the game is paused.
-- Trail names no longer cause a stutter in resorts with bowls.
-- The tram takes less time per frame.
+**Saves:**
+- Fixed a bug that could bloat your save. Leftover data from deleted Welcome Signs doubled every time you saved and loaded without restarting the game. In one large city it grew so big that the game could no longer save.
+- Cities that already have this problem are repaired when you load them. Save once afterward to keep the repair. Nothing in your resort changes.
 	</ChangeLog>
 	<!--External link, can be set multiple times. supported types are "discord", "github", "youtube", "twitch", "x", "paypal", "patreon", "buymeacoffee", "kofi", "crowdin", "gitlab", "gofundme". PLACEHOLDER: the DISCORD_URL token stands for the Discord bug-report thread (the owner creates it). Put the thread URL in its place before the public flip, or delete this line if only the forum thread is used (the same gate and the same UNVERIFIED publisher behavior as ForumLink)-->
 	<ExternalLink Type="discord" Url="https://discord.com/channels/263634513861541888/1570379334672326736" />

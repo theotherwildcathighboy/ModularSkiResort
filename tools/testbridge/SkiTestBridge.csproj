@@ -10,6 +10,7 @@
 		<Configurations>Debug;Release</Configurations>
 		<AssemblyName>SkiTestBridge</AssemblyName>
 		<RootNamespace>SkiTestBridge</RootNamespace>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 	</PropertyGroup>
 
 	<Import Project="$([System.Environment]::GetEnvironmentVariable('CSII_TOOLPATH', 'EnvironmentVariableTarget.User'))\Mod.props" />

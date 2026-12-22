@@ -25,6 +25,16 @@ Template (copy above the newest entry):
 Notes...
 ```
 
+## 1.1.2 (PDX version 9, 2026-12-22)
+
+- Save compatible with previous: yes
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1
+- Do not load in older versions: no
+
+**Saves:**
+- Fixed a bug that could bloat your save. Leftover data from deleted Welcome Signs doubled every time you saved and loaded without restarting the game. In one large city it grew so big that the game could no longer save.
+- Cities that already have this problem are repaired when you load them. Save once afterward to keep the repair. Nothing in your resort changes.
+
 ## 1.1.1 (PDX version 8, 2026-12-22)
 
 - Save compatible with previous: yes

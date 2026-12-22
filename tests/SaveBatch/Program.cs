@@ -9,7 +9,7 @@
 //     [FormerlySerializedAs] == SaveLayouts.Alias(row). No duplicate alias key, as in UpdateTypeTable :113-121.
 //     The saved AQN with any version strips to its own type through DeserializeType :51-65.
 //   * SL-AV AssemblyVersion == ModVersion + ".0" (T255); the 1.0.0-1.0.2 saves' Version=1.0.0.0 names still strip to their types.
-//   * SL-CL: ChangelogTests.
+//   * SL-CL: ChangelogTests. SL-LR: LeftoverTests (a saved record without its object is cleared at a load).
 //   * SL-R / SL-S: RulesStampTests (every release line against the table; the 1.0.2 rules stamp across saves).
 //   * SL-CV: CustodyVehicleTests (the 1.0.6 marker row; nonzero spares survive save + reload and the touch helpers).
 //   * SL-LU: LunchSaveTests (1.1 T351a: a lunch that ends within one job interval before a save leaves no entry after the load).
@@ -48,6 +48,7 @@ namespace SaveBatch
             LayoutTests.Run(Check);
             DllAliasTests.Run(Check, root);
             ChangelogTests.Run(Check, root);
+            LeftoverTests.Run(Check, root);   // SL-LR
             RulesStampTests.Run(Check, root);
             PassPlanTests.Run(Check, root);
             CustodyVehicleTests.Run(Check, root);
