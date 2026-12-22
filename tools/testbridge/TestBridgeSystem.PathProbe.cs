@@ -4,11 +4,7 @@
 //   free       no practical budget (100,000), traffic counted: a failure here means that no route exists
 //   freeNoFlow the same with PathfindFlags.IgnoreFlow: what the trip costs on empty roads
 // Read only for the city: each request is owned by a probe entity of ours, and no citizen changes. Bicycles are left out.
-//
-// Op {op:"pathprobe", action:...}:
-//   start   {to: "index:version", count (default 60, at most 200), minKm (0), maxKm (7), car: "any" | "yes" | "no", seed}
-//   status  pending, and when 0: one row per resident and a summary. The simulation must run for the pathfinder to answer.
-//   clear   removes the probe entities.
+// The op's actions and keys: ref/ops.md, pathprobe.
 
 using System;
 using System.Collections.Generic;

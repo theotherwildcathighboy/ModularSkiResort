@@ -559,6 +559,7 @@ type Game.Prefabs.SpawnLocationData struct b2ae49b244 m_ConnectionType:RouteConn
 type Game.Prefabs.SpawnableBuildingData struct b11ef6bba0 m_ZonePrefab:Entity m_Level:byte
 type Game.Prefabs.StaticObjectPrefab class c4bc4b85aa
 type Game.Prefabs.SubArea struct 6c12834770 m_Prefab:Entity m_NodeRange:int2
+type Game.Prefabs.SubAreaNode struct 5cb394b6cb m_Position:float3 m_ParentMesh:int
 type Game.Prefabs.SubLane struct afefe17a64 m_Prefab:Entity m_Curve:Bezier4x3 m_NodeIndex:int2 m_ParentMesh:int2
 type Game.Prefabs.SubMesh struct 8191983f2e m_SubMesh:Entity m_Position:float3 m_Rotation:quaternion m_Flags:SubMeshFlags m_LocaleFlags:LocaleMeshFlags m_RandomSeed:ushort
 type Game.Prefabs.SubMeshFlags enum 1f87bd2df5 RequireSafe=1 RequireLevelCrossing=2 RequireChild=4 RequireTeen=8 RequireAdult=16 RequireElderly=32 RequireDead=64 RequireStump=128 RequireEmpty=256 RequireFull=512 RequireEditor=1024 RequireClear=2048 RequireTrack=4096 IsStackStart=8192 IsStackMiddle=16384 IsStackEnd=32768 RequireLeftHandTraffic=65536 RequireRightHandTraffic=131072 DefaultMissingMesh=262144 RequirePartial1=524288 RequirePartial2=1048576 HasTransform=2097152 RequireForward=4194304 RequireBackward=8388608 OutlineOnly=16777216
@@ -662,6 +663,7 @@ type Game.Rendering.UndergroundPass class 2eaa51639c
 type Game.Rendering.UndergroundViewSystem class ef72630ff5
 type Game.Rendering.Viewer class 61c2e21eb0
 type Game.Rendering.WindTextureSystem class 36fe2c2ec2
+type Game.Routes.AccessLane struct 7b02834780 m_Lane:Entity m_CurvePos:float
 type Game.Routes.CarParking struct 10a21b7a4e burst:r:SkiLodgeParkingSystem
 type Game.Routes.Color struct 58f62b4d05 m_Color:Color32
 type Game.Routes.CurrentRoute struct b3541dadf4 burst:r:SkiDaySystem m_Route:Entity

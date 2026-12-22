@@ -62,21 +62,25 @@ namespace SkiResortMod.Systems
         protected override void OnUpdate()
         {
             long perfT0 = SkiPerfMeter.Begin();
-            if (m_Pending)
-            {
-                m_Pending = false;
-                try
-                {
-                    int rows = FixPrefabs();
-                    int seen = FixPlaced(out int repaired);
-                    Mod.Log.Info($"LodgeWalk: prefab area rows given the walk {rows}; {repaired} of {seen} placed Grand Lodge(s) repaired");
-                }
-                catch (Exception e)
-                {
-                    m_Error.Fail(nameof(LodgeWalkSystem), " - Grand Lodge walk skipped. Please report this stack", e);
-                }
-            }
+            OnUpdateBody();
             SkiPerfMeter.End(ref m_PerfSlot, nameof(LodgeWalkSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
+        {
+            if (!m_Pending)
+                return;
+            m_Pending = false;
+            try
+            {
+                int rows = FixPrefabs();
+                int seen = FixPlaced(out int repaired);
+                Mod.Log.Info($"LodgeWalk: prefab area rows given the walk {rows}; {repaired} of {seen} placed Grand Lodge(s) repaired");
+            }
+            catch (Exception e)
+            {
+                m_Error.Fail(nameof(LodgeWalkSystem), " - Grand Lodge walk skipped. Please report this stack", e);
+            }
         }
 
         private bool IsLodge(Entity prefab) =>
@@ -134,8 +138,8 @@ namespace SkiResortMod.Systems
                         if (EntityManager.HasComponent<Game.Routes.AccessLane>(sub.m_SubObject))
                             tag.Add(sub.m_SubObject);
             }
-            for (int i = 0; i < tag.Length; i++)
-                EntityManager.AddComponent<Updated>(tag[i]);
+            if (tag.Length > 0)
+                EntityManager.AddComponent<Updated>(tag.AsArray());   // perf-sync-ok: one batched call, once per load
             return seen;
         }
 
