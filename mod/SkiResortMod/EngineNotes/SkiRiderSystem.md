@@ -47,7 +47,8 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
   `SeatsTaken` scans only when the chair carries someone (`LoadOf`).
 - **load point**: `ChairPinSystem.TryLoadPoint` takes the point of the straight up lane nearest the station origin
   (`SkiLiftDayRules.FindLoadPoint`). Its travel is within `LoadAlignCos` of base-to-top. A coarse pass and two refines find it. A
-  sample on the back of a fixed-grip bullwheel has a lateral tangent and never counts.
+  sample on the back of a fixed-grip bullwheel has a lateral tangent and never counts. `LoadPointMemo` keeps the point between rebuilds
+  while the loop's length, segments and both station positions stay the same bit for bit.
 - **anchor pose**: `RefreshLoops` moves every live line anchor whose pose differs from `LinePose` (`SkiLiftDayRules.AnchorMoves`:
   0.25 m or about 3 deg). This moves the fallback pose of a new lift and an anchor from an older save to the corral beside the up
   lane. Each move writes one "Riders [anchor]" line (`LogAfterFrame`).

@@ -205,9 +205,12 @@ namespace SkiResortMod.Systems
                 if (!EntityManager.Exists(g) || EntityManager.HasComponent<Deleted>(g))
                     continue;
                 if (!EntityManager.HasComponent<InterpolatedTransform>(g))
-                    EntityManager.AddComponentData(g, new InterpolatedTransform(EntityManager.GetComponentData<Transform>(g)));
+                {
+                    m_StationTransformRO.TryGetComponent(g, out Transform pose);
+                    TagBuffer().AddComponent(g, new InterpolatedTransform(pose));
+                }
                 if (!EntityManager.HasComponent<Updated>(g) && !EntityManager.HasComponent<Created>(g))
-                    EntityManager.AddComponent<Updated>(g);
+                    TagBuffer().AddComponent<Updated>(g);
             }
             if (missing && !m_NoCarriageLogged)
             {
@@ -295,8 +298,7 @@ namespace SkiResortMod.Systems
         private MoveResult PlaceSplitOnPath(Run run, int chain, Entity cabin, Entity carriage, LiftLoopCache.Path path, double s,
                                             quaternion fallback, double timeS)
         {
-            if (!EntityManager.Exists(cabin) || EntityManager.HasComponent<Deleted>(cabin) ||
-                !EntityManager.TryGetComponent(cabin, out Transform transform))
+            if (!Posable(cabin))
                 return MoveResult.Missing;
             LiftLoopCache.Sample(path, s, out float3 rope, out float3 baseToTop);
             quaternion yaw = Game.Net.NetUtils.GetNodeRotation(-baseToTop, fallback);
@@ -324,9 +326,10 @@ namespace SkiResortMod.Systems
             }
             CarrierPose.Pose(rope, baseToTop, yaw, pivots, animated, swing,
                              out float3 gripPosition, out quaternion gripRotation, out float3 bodyPosition, out quaternion bodyRotation);
-            if (WriteCarriage(carriage, gripPosition, gripRotation))
-                m_DiagCarriageWrites++;
-            return Write(cabin, transform, bodyPosition, bodyRotation);
+            if (Posable(carriage))
+                QueuePose(carriage, gripPosition, gripRotation, carriage: true);
+            QueuePose(cabin, bodyPosition, bodyRotation, carriage: false);
+            return MoveResult.Queued;
         }
 
         /// <summary>The parked carriage: assembled over its cabin's hosted pose (no pitch, no swing).</summary>
@@ -350,11 +353,11 @@ namespace SkiResortMod.Systems
                 TagUpdated(carriage);
         }
 
-        /// <summary>True when the carriage moved (Write's idempotence).</summary>
+        /// <summary>A parked carriage's direct write. True when it moved (Write's idempotence).</summary>
         private bool WriteCarriage(Entity carriage, float3 position, quaternion rotation)
         {
             if (carriage == Entity.Null || !EntityManager.Exists(carriage) || EntityManager.HasComponent<Deleted>(carriage) ||
-                !EntityManager.TryGetComponent(carriage, out Transform transform))
+                !m_StationTransformRO.TryGetComponent(carriage, out Transform transform))
                 return false;
             return Write(carriage, transform, position, rotation) == MoveResult.Moved;
         }

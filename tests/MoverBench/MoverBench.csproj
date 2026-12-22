@@ -25,6 +25,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftLoopCache.cs" Link="LiftLoopCache.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LoadPointMemo.cs" Link="LoadPointMemo.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftLoopTopology.cs" Link="LiftLoopTopology.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftLoopSampler.cs" Link="LiftLoopSampler.cs" />
     <!-- the carrier grip round: the two-object pose and the swing (B-5) -->

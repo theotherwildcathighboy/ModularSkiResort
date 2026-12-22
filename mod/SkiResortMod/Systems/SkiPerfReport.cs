@@ -50,11 +50,17 @@ namespace SkiResortMod.Systems
 
         public static long Begin() => Stopwatch.GetTimestamp();
 
+        private static long s_Excluded;
+
+        /// <summary>Takes ticks of a diagnostics measurement off the running system update (the next End).</summary>
+        public static void Exclude(long ticks) => s_Excluded += ticks;
+
         /// <summary>One system update ends. <paramref name="slot"/> is the system's own field: 0 until this registers it (once), then its
         /// window slot + 1.</summary>
         public static void End(ref int slot, string name, long t0)
         {
-            long ticks = Stopwatch.GetTimestamp() - t0;
+            long ticks = Stopwatch.GetTimestamp() - t0 - s_Excluded;
+            s_Excluded = 0;
             if (slot == 0)
                 slot = Window.Register(name) + 1;
             s_FrameTicks += ticks;

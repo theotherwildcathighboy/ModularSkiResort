@@ -46,6 +46,7 @@ namespace SkiResortMod.Systems
             "TrailRibbonSystem",
             "TrailSignSystem",
             "TrainBoneSystem",
+            "TramShuttleSystem",
         };
 
         /// <summary>Burst code with a managed fallback instead of a switch-off (bit i of FallbackMask = Fallbacks[i]).</summary>
@@ -312,7 +313,7 @@ namespace SkiResortMod.Systems
             0x800u,   // Game.Objects.OutsideConnection: SkiDaySystem
             0x100200u,   // Game.Objects.Relative: SkiCustodyHeal, SkiRiderGearSystem, SkiSeatScanBurst
             0x8000u,   // Game.Objects.SubObject: SkiLodgeParkingSystem
-            0xc15da8au,   // Game.Objects.Transform: ChairPinSystem, PanoramaSystem, SkiCarrierSystem, SkiCustodyHeal, SkiDaySystem, SkiGroomerSystem, SkiLiftTicketSystem, SkiLodgeParkingSystem, SkiOutingSnapSystem, SkiReachCensusSystem, SkiRiderGearSystem, TrailRibbonSystem, TrailSignSystem
+            0x2c15da8au,   // Game.Objects.Transform: ChairPinSystem, PanoramaSystem, SkiCarrierSystem, SkiCustodyHeal, SkiDaySystem, SkiGroomerSystem, SkiLiftTicketSystem, SkiLodgeParkingSystem, SkiOutingSnapSystem, SkiReachCensusSystem, SkiRiderGearSystem, TrailRibbonSystem, TrailSignSystem, TramShuttleSystem
             0x4000088u,   // Game.Objects.Tree: PanoramaSystem, SkiCarrierSystem, TrailRibbonSystem
             0xa00u,   // Game.Objects.Unspawned: SkiCustodyHeal, SkiDaySystem
             0x200u,   // Game.Pathfind.PathElement: SkiCustodyHeal

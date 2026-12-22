@@ -427,7 +427,7 @@ namespace SkiResortMod.Systems
                               $"signature=\"{m_LastBuildSignature ?? "-"}\"");
                 sb.AppendLine($"  static: fullPassPending={m_FullPassPending} label={m_PendingPassLabel} retries={m_FullPassRetries} " +
                               $"updateAlive={m_UpdateAliveLogged} zeroMatch={m_ZeroMatchLogged} watchdog={m_WatchdogCountdown}");
-                sb.AppendLine($"  L1: loopGeneration={LoopGeneration} riderRevision={m_RiderRevision} sameRideView={m_DiagRideSkips} reorderedRideView={m_DiagRideReorders} immediateRequests={m_DiagImmediateRequests} " +
+                sb.AppendLine($"  L1: loopGeneration={LoopGeneration} riderRevision={m_RiderRevision} sameRideView={m_DiagRideSkips} reorderedRideView={m_DiagRideReorders} rideViewMs={m_DiagRideViewMs:F2} loadPoints kept={m_LoadPoints.Hits} searched={m_LoadPoints.Searches} immediateRequests={m_DiagImmediateRequests} " +
                               $"immediateBypassed={m_DiagImmediateRebuilds} lastImmediate=\"{m_ImmediateWhy}\" " +
                               $"seededLoops={m_DiagSeededLoops} seededChairs={m_DiagSeededChairs} gridLoops={m_DiagGridLoops} evenLoops={m_DiagEvenLoops}");
                 for (int l = 0; l < m_LoopCache.m_Loops.Count; l++)

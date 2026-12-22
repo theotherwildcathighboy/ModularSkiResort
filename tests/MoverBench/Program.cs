@@ -100,10 +100,97 @@ namespace MoverBench
             B4Pace(loops, chairArray, boxMin, boxMax);
             B5Grips(loops, chairArray, segs, segFirst);
             RiderGearBench.Run(Check);   // B-6
+            B7LoadPoints(loops);
 
             Console.WriteLine($"SUMMARY  MoverBench checks={s_Checks} failures={s_Failures}");
             Environment.ExitCode = s_Failures;
             return s_Failures;
+        }
+
+        // B-7 the load-point memo: a rebuilt loop with the same geometry takes the kept point (bit for bit the search's), any changed
+        // input searches again; the time of the search and of the memo per rebuild.
+        private static void B7LoadPoints(List<LiftLoopCache.Loop> loops)
+        {
+            const int Samples = 256;   // ChairPinSystem.LoadSamples
+            var ends = new (float3 Base, float3 Top)[loops.Count];
+            for (int l = 0; l < loops.Count; l++)
+            {
+                LiftLoopCache.Loop loop = loops[l];
+                LiftLoopCache.Sample(loop, 0.0, out ends[l].Base, out _);
+                LiftLoopCache.Sample(loop, loop.m_Length * 0.5, out ends[l].Top, out _);
+            }
+            var memo = new LoadPointMemo();
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int l = 0; l < loops.Count; l++)
+                {
+                    LiftLoopCache.Loop copy = CopyOf(loops[l]);   // a rebuild makes new objects with the same values
+                    bool want = LoadPointMemo.Search(copy, ends[l].Base, ends[l].Top, Samples, out float3 p, out float3 d);
+                    bool got = memo.Find(copy, ends[l].Base, ends[l].Top, Samples, out float3 mp, out float3 md);
+                    Check(want && got && p.Equals(mp) && d.Equals(md), "b7/same", $"loop {l} pass {pass}: {want}/{got} {p} {mp}");
+                }
+            }
+            Check(memo.Searches == loops.Count && memo.Hits == loops.Count, "b7/count", $"searched {memo.Searches}, kept {memo.Hits}");
+
+            // Every changed input searches again.
+            LiftLoopCache.Loop baseLoop = loops[0];
+            float3 bp = ends[0].Base, tp = ends[0].Top;
+            void Changed(string what, Action<LiftLoopCache.Loop> edit, float3 b, float3 t)
+            {
+                var m = new LoadPointMemo();
+                m.Find(CopyOf(baseLoop), bp, tp, Samples, out _, out _);
+                LiftLoopCache.Loop c = CopyOf(baseLoop);
+                edit?.Invoke(c);
+                bool got = m.Find(c, b, t, Samples, out float3 mp, out float3 md);
+                bool want = LoadPointMemo.Search(c, b, t, Samples, out float3 p, out float3 d);
+                Check(m.Searches == 2 && m.Hits == 0 && got == want && p.Equals(mp) && d.Equals(md), "b7/changed", what);
+            }
+            int arc = baseLoop.m_Segments.FindIndex(s => s.m_IsArc), lane = baseLoop.m_Segments.FindIndex(s => !s.m_IsArc);
+            void Edit(string what, int index, Func<LiftLoopCache.Segment, LiftLoopCache.Segment> f) =>
+                Changed(what, c => c.m_Segments[index] = f(c.m_Segments[index]), bp, tp);
+            Check(arc >= 0 && lane >= 0, "b7/segments", $"arc {arc}, lane {lane}");
+            var mm = new float3(0f, 0.001f, 0f);
+            Changed("base moved", null, bp + mm, tp);
+            Changed("top moved", null, bp, tp + mm);
+            Changed("length", c => c.m_Length += 0.001, bp, tp);
+            Changed("segment count", c => c.m_Segments.RemoveAt(c.m_Segments.Count - 1), bp, tp);
+            Edit("bezier a", lane, s => { s.m_Bezier.a += mm; return s; });
+            Edit("bezier b", lane, s => { s.m_Bezier.b += mm; return s; });
+            Edit("bezier c", lane, s => { s.m_Bezier.c += mm; return s; });
+            Edit("bezier d", lane, s => { s.m_Bezier.d += mm; return s; });
+            Edit("reversed", lane, s => { s.m_Reversed = !s.m_Reversed; return s; });
+            Edit("segment length", lane, s => { s.m_Length += 0.001f; return s; });
+            Edit("segment start", lane, s => { s.m_CumStart += 0.001; return s; });
+            Edit("arc center", arc, s => { s.m_ArcCenter += mm; return s; });
+            Edit("arc u", arc, s => { s.m_ArcU += mm; return s; });
+            Edit("arc b", arc, s => { s.m_ArcB += mm; return s; });
+            Edit("arc radius", arc, s => { s.m_ArcRadius += 0.001f; return s; });
+
+            // Time per rebuild (all loops), after warm-up.
+            double search = 0.0, kept = 0.0;
+            const int Runs = 200;
+            for (int r = -50; r < Runs; r++)
+            {
+                long t0 = Stopwatch.GetTimestamp();
+                for (int l = 0; l < loops.Count; l++)
+                    LoadPointMemo.Search(loops[l], ends[l].Base, ends[l].Top, Samples, out _, out _);
+                long t1 = Stopwatch.GetTimestamp();
+                for (int l = 0; l < loops.Count; l++)
+                    memo.Find(loops[l], ends[l].Base, ends[l].Top, Samples, out _, out _);
+                long t2 = Stopwatch.GetTimestamp();
+                if (r < 0)
+                    continue;
+                search += (t1 - t0) * 1000.0 / Stopwatch.Frequency;
+                kept += (t2 - t1) * 1000.0 / Stopwatch.Frequency;
+            }
+            Console.WriteLine($"BENCH  b7/load points of {loops.Count} loops per rebuild: search {search / Runs:F3} ms, kept {kept / Runs:F4} ms (.NET 8 JIT)");
+        }
+
+        private static LiftLoopCache.Loop CopyOf(LiftLoopCache.Loop loop)
+        {
+            var copy = new LiftLoopCache.Loop { m_Length = loop.m_Length, m_BaseStation = loop.m_BaseStation, m_TopStation = loop.m_TopStation };
+            copy.m_Segments.AddRange(loop.m_Segments);
+            return copy;
         }
 
         private static bool Check(bool cond, string where, string msg)

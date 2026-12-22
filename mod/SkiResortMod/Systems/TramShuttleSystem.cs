@@ -235,7 +235,7 @@ namespace SkiResortMod.Systems
                   .Append(Inv($"carrierPrefabs={m_Carriers.Count} shuttles={m_Runs.Count} parkedCabins={m_ParkedCabins.Count} cabinsFound={m_DiagCabinsFound} "))
                   .Append(Inv($"rebuilds={m_DiagRebuilds} riderRevision={m_RiderRevision} sameRideView={m_DiagRideSkips} lastRebuild={m_DiagLastRebuildFrame} why=\"{m_DiagLastRebuildWhy}\" probeHits={m_DiagProbeHits} "))
                   .Append(Inv($"powerReads={m_DiagPowerReads} pausedSkips={m_DiagPausedSkips} lastPass moved={m_DiagLastMoved} inPlace={m_DiagLastInPlace} "))
-                  .Append(Inv($"missing={m_DiagLastMissing} passUs={m_DiagPassUs:F1}/{m_DiagPassUsMax:F1} rebuildMs={m_DiagRebuildMs:F2}/{m_DiagRebuildMsMax:F2} scope=\"{m_DiagScopeMode}\" "))
+                  .Append(Inv($"missing={m_DiagLastMissing} passUs={m_DiagPassUs:F1}/{m_DiagPassUsMax:F1} rebuildMs={m_DiagRebuildMs:F2}/{m_DiagRebuildMsMax:F2} costMax=\"{m_Cost.MaximaText()}\" scope=\"{m_DiagScopeMode}\" "))
                   .Append(Inv($"timeS={m_LastTimeS:F2} lanes={m_DiagLanes} stations={m_StationList.Count} chains={m_Cache.m_ChainCount}/"))
                   .AppendLine(Inv($"{m_Cache.m_UnclosedChainCount} unclosed cabinBayMap={m_CabinBay.Count}"));
                 for (int r = 0; r < m_Runs.Count; r++)
@@ -307,6 +307,7 @@ namespace SkiResortMod.Systems
             m_RenderingSystem = World.GetOrCreateSystemManaged<RenderingSystem>();
             m_StationTransformRO = GetComponentLookup<Transform>(isReadOnly: true);   // the scoped station read (HarvestStations)
             CarriagesOnCreate();   // the wind map (TramShuttleSystem.Carriages.cs)
+            MoverOnCreate();       // the pose job and the tag barrier (TramShuttleSystem.Mover.cs)
 
             // Hosted cabins keep Game.Objects.Static (engine notes VANILLA FACTS). The Shuttle prefab filter is in the passes.
             m_ChangedCabinQuery = GetEntityQuery(new EntityQueryDesc
@@ -437,6 +438,7 @@ namespace SkiResortMod.Systems
             m_OwnerCabins.Clear();
             m_HostedCount.Clear();
             CarriagesReset();
+            MoverReset();
             m_Rows.Clear();
             m_StationList.Clear();
             m_CarrierGeneration = int.MinValue;
@@ -473,6 +475,7 @@ namespace SkiResortMod.Systems
             {
                 // nothing left to report to
             }
+            MoverOnDestroy();
             base.OnDestroy();
         }
 
@@ -486,7 +489,20 @@ namespace SkiResortMod.Systems
             SkiPerfMeter.End(ref m_PerfSlot, nameof(TramShuttleSystem), perfT0);
         }
 
+        /// <summary>UpdateCabins with its [cost] sections. The last pass's pose job completes first.</summary>
         private void OnUpdateBody()
+        {
+            long t0 = Stopwatch.GetTimestamp();
+            m_Cost.Start();
+            CompletePoses();
+            UpdateCabins();
+            SkiPerfMeter.Exclude(m_ProbeTicks);   // the diagnostics probe is not this system's cost
+            double ms = SkiFrameCost.Ms(t0 + m_ProbeTicks);
+            m_Cost.End(ms, m_RenderingSystem.frameIndex);
+            NotePassCost(ms);
+        }
+
+        private void UpdateCabins()
         {
             m_DiagUpdateCalls++;
             if (m_Disabled)
@@ -548,6 +564,7 @@ namespace SkiResortMod.Systems
                     LogArm(censusBuilt);
 
                 double timeS = ShuttleProfile.TimeSOf(m_RenderingSystem.frameIndex, m_RenderingSystem.frameTime);
+                m_StationTransformRO.Update(this);   // the rebuild's and the parked cabins' reads
 
                 // 3. Triggers. The cabin probe runs only once a tram exists (a Shuttle census row, a run or a parked
                 // cabin). A city without one never reads the query's chunks.
@@ -574,10 +591,12 @@ namespace SkiResortMod.Systems
                 if (m_Cooldown > 0)
                     m_Cooldown--;
                 bool rebuilt = false;
+                m_Cost.Lap(SecTriggers);
                 if (m_Dirty && (m_Cooldown <= 0 || m_Immediate))
                 {
                     Rebuild(timeS);
                     rebuilt = true;
+                    m_Cost.Lap(SecRebuild);
                 }
 
                 // 4. Power poll and the gate on a change. The kill switch re-gates everything.
@@ -589,6 +608,7 @@ namespace SkiResortMod.Systems
                     for (int r = 0; r < m_Runs.Count; r++)
                         ReGate(m_Runs[r], timeS);
                 }
+                m_Cost.Lap(SecPower);
 
                 // 5. Paused: the derived positions are identical, write nothing.
                 if (timeS == m_LastTimeS && !rebuilt && !m_AnyPoseDirty)
@@ -606,7 +626,9 @@ namespace SkiResortMod.Systems
                 MovePass(timeS);
                 TrailStateLogs();
 
-                double us = (Stopwatch.GetTimestamp() - moveStart) * 1e6 / Stopwatch.Frequency;
+                if (rebuilt)
+                    m_PassTraveling = false;   // a rebuild has its own line: not a mover sample
+                double us = (Stopwatch.GetTimestamp() - moveStart - m_ProbeTicks) * 1e6 / Stopwatch.Frequency;
                 m_DiagPassUs = us;
                 if (us > m_DiagPassUsMax)
                     m_DiagPassUsMax = us;
@@ -714,6 +736,7 @@ namespace SkiResortMod.Systems
         private void MovePass(double timeS)
         {
             PollTramWind(timeS);   // the carrier grip: the cabins' wind (every 512 render frames)
+            m_Cost.Lap(SecWind);
             int moved = 0, inPlace = 0, missing = 0, running = 0, cabinsRunning = 0;
             for (int r = 0; r < m_Runs.Count; r++)
             {
@@ -749,6 +772,7 @@ namespace SkiResortMod.Systems
                     running++;
                     cabinsRunning += run.Cabins;
                     u = ShuttleProfile.FractionA(Clock(run, timeS), run.L, run.Def.SpeedMps, run.Def.AccelMps2, run.Def.DwellS, out leg);
+                    m_PassTraveling |= leg == ShuttleLeg.Up || leg == ShuttleLeg.Down;
                 }
                 else
                 {
@@ -794,9 +818,11 @@ namespace SkiResortMod.Systems
                     Count(result, ref moved, ref inPlace, ref missing);
                     if (tag && result != MoveResult.Missing)
                     {
+                        m_Cost.Lap(SecPose);
                         TagUpdated(cabin);
                         if (carriage != Entity.Null)
                             TagUpdated(carriage);
+                        m_Cost.Lap(SecTags);
                     }
                 }
                 if (tag)
@@ -804,7 +830,15 @@ namespace SkiResortMod.Systems
                 run.PoseDirty = false;
             }
             m_AnyPoseDirty = false;
+            m_Cost.Lap(SecPose);
+            ProbeOldWaits();
+            m_Cost.Lap(SecProbe);
+            SchedulePoses();
+            m_Cost.Lap(SecSchedule);
 
+            // The direct writes of this pass plus the last pass's job (its counts are known one update later).
+            moved += m_JobMoved;
+            inPlace += m_JobInPlace;
             if (missing > 0)
                 MarkDirty("cabin missing", immediate: true);
             m_DiagLastMoved = moved;
@@ -821,7 +855,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private enum MoveResult : byte { Moved, InPlace, Missing }
+        private enum MoveResult : byte { Moved, InPlace, Missing, Queued }   // Queued: the pose job writes it and counts it
 
         private static void Count(MoveResult result, ref int moved, ref int inPlace, ref int missing)
         {
@@ -829,6 +863,7 @@ namespace SkiResortMod.Systems
             {
                 case MoveResult.Moved: moved++; break;
                 case MoveResult.InPlace: inPlace++; break;
+                case MoveResult.Queued: break;
                 default: missing++; break;
             }
         }
@@ -836,22 +871,22 @@ namespace SkiResortMod.Systems
         /// <summary>HOW A CABIN IS PLACED (engine notes, ChairPinSystem.MoveChair).</summary>
         private MoveResult PlaceOnPath(Entity cabin, LiftLoopCache.Path path, double s, float drop, quaternion fallback)
         {
-            if (!EntityManager.Exists(cabin) || EntityManager.HasComponent<Deleted>(cabin) ||
-                !EntityManager.TryGetComponent(cabin, out Transform transform))
+            if (!Posable(cabin))
                 return MoveResult.Missing;
             LiftLoopCache.Sample(path, s, out float3 rope, out float3 baseToTop);
             float3 position = rope;
             position.y -= drop;
             // -t_up, never the travel direction (no 180-degree turn at a reversal). y zeroed: level cabins.
             quaternion rotation = NetUtils.GetNodeRotation(-baseToTop, fallback);
-            return Write(cabin, transform, position, rotation);
+            QueuePose(cabin, position, rotation, carriage: false);
+            return MoveResult.Queued;
         }
 
         /// <summary>The hosted pose. One Updated tag when it moved the cabin.</summary>
         private MoveResult Park(Entity cabin, Transform pose)
         {
             if (!EntityManager.Exists(cabin) || EntityManager.HasComponent<Deleted>(cabin) ||
-                !EntityManager.TryGetComponent(cabin, out Transform transform))
+                !m_StationTransformRO.TryGetComponent(cabin, out Transform transform))
                 return MoveResult.Missing;
             MoveResult result = Write(cabin, transform, pose.m_Position, pose.m_Rotation);
             if (result == MoveResult.Moved)
@@ -861,7 +896,7 @@ namespace SkiResortMod.Systems
 
         private MoveResult Write(Entity cabin, Transform transform, float3 position, quaternion rotation)
         {
-            // Idempotence (as ChairPinSystem.MoveChair).
+            // A direct write (parked cabins only). Idempotence (as ChairPinSystem.MoveChair).
             if (math.distancesq(position, transform.m_Position) < 1e-6f &&
                 math.abs(math.dot(rotation, transform.m_Rotation)) > 0.99999f)
                 return MoveResult.InPlace;
@@ -872,14 +907,17 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Updated for CullingInfo, the static search tree and UpdateGroupSystem's InterpolatedTransform copy.
-        /// CleanUpSystem strips it the same frame (engine notes TRIGGERS).</summary>
+        /// CleanUpSystem strips it the same frame (engine notes TRIGGERS). A ModificationBarrier4B command (TramShuttleSystem.Mover.cs).</summary>
         private void TagUpdated(Entity cabin)
         {
             if (EntityManager.Exists(cabin) &&
                 !EntityManager.HasComponent<Deleted>(cabin) &&
                 !EntityManager.HasComponent<Updated>(cabin) &&
                 !EntityManager.HasComponent<Created>(cabin))
-                EntityManager.AddComponent<Updated>(cabin);
+            {
+                TagBuffer().AddComponent<Updated>(cabin);
+                m_PassTags++;
+            }
         }
 
 
@@ -1030,7 +1068,7 @@ namespace SkiResortMod.Systems
                 {
                     Entity cabin = run.Cabin[c];
                     if (cabin == Entity.Null || !(run.Drop[c] > 0f) || !EntityManager.Exists(cabin) ||
-                        !EntityManager.TryGetComponent(cabin, out Transform t))
+                        !m_StationTransformRO.TryGetComponent(cabin, out Transform t))
                         continue;
                     cost += math.distance(t.m_Position, PathTarget(run, c, u, run.Drop[c]));
                     counted++;
@@ -1486,7 +1524,7 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_ScopeScratch = new List<Entity>();
         private readonly List<Entity> m_CarrierScope = new List<Entity>();
         private bool m_CarrierScoped;                                   // HarvestCabins read the census scope this rebuild
-        private ComponentLookup<Transform> m_StationTransformRO;        // OnCreate
+        private ComponentLookup<Transform> m_StationTransformRO;        // OnCreate; refreshed once per update
         private string m_DiagScopeMode = "-";                           // dev tab: which path the last rebuild took
 
         private void BuildRuns(double timeS)
@@ -1638,12 +1676,12 @@ namespace SkiResortMod.Systems
                     continue;
                 if (!EntityManager.HasComponent<InterpolatedTransform>(cabin))
                 {
-                    var transform = EntityManager.GetComponentData<Transform>(cabin);
-                    EntityManager.AddComponentData(cabin, new InterpolatedTransform(transform));
+                    m_StationTransformRO.TryGetComponent(cabin, out Transform transform);
+                    TagBuffer().AddComponent(cabin, new InterpolatedTransform(transform));
                     m_DiagEnrolled++;
                 }
                 if (!EntityManager.HasComponent<Updated>(cabin) && !EntityManager.HasComponent<Created>(cabin))
-                    EntityManager.AddComponent<Updated>(cabin);
+                    TagBuffer().AddComponent<Updated>(cabin);
             }
             EnrollCarriages(run);   // the carrier grip: the carriages ride with their cabins
         }
@@ -1822,7 +1860,7 @@ namespace SkiResortMod.Systems
 
         private float3 PositionOf(Entity cabin)
         {
-            return EntityManager.Exists(cabin) && EntityManager.TryGetComponent(cabin, out Transform t)
+            return EntityManager.Exists(cabin) && m_StationTransformRO.TryGetComponent(cabin, out Transform t)
                 ? t.m_Position
                 : new float3(float.NaN);
         }
@@ -1950,7 +1988,7 @@ namespace SkiResortMod.Systems
         {
             into.Clear();
             if (owner == Entity.Null || !EntityManager.Exists(owner) ||
-                !EntityManager.TryGetComponent(owner, out Transform ownerTransform) ||
+                !m_StationTransformRO.TryGetComponent(owner, out Transform ownerTransform) ||
                 !EntityManager.TryGetComponent(owner, out PrefabRef ownerPrefab) ||
                 !EntityManager.TryGetBuffer<Game.Prefabs.SubObject>(ownerPrefab.m_Prefab, isReadOnly: true, out var entries))
                 return;
