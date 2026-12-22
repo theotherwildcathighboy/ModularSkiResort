@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <svg width="100%" height="100%" viewBox="0 0 128 128" version="1.1" xmlns="http://www.w3.org/2000/svg" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
     <!-- "Lodge not connected": the vanilla warning diamond (same frame and yellow as SkiLiftLineNeeded.svg) with an A-frame
-         lodge. The way to its door is broken: one piece ends at the door, the other stops short, with a gap between them.
+         lodge. The road to its door is broken: one piece ends at the door, the other stops short, with a gap between them.
          Grays and oranges are the vanilla warning-icon palette. -->
     <g transform="matrix(0.976563,0,0,0.976563,1.5,1.5)">
         <path d="M64,0L128,64L64,128L0,64L64,0Z" style="fill:rgb(255,184,14);"/>
@@ -20,9 +20,12 @@
             <!-- window band and door -->
             <path d="M57,46L71,46L74.5,53L53.5,53Z" style="fill:rgb(63,63,63);"/>
             <path d="M58,58L70,58L70,73L58,73Z" style="fill:rgb(63,63,63);"/>
-            <!-- the way to the door, cut by a gap -->
-            <path d="M57,77L71,77L72,86L66,83.5L61,88L56,85Z" style="fill:rgb(63,63,63);"/>
-            <path d="M54.5,99L60,102L65,97.5L73.5,100L78,128L50,128Z" style="fill:rgb(63,63,63);"/>
+            <!-- the road to the door, cut by a gap; the center line makes it read as a road -->
+            <path d="M51,76L77,76L80,87L71,84L63,89.5L55,85.5L48.5,88Z" style="fill:rgb(63,63,63);"/>
+            <path d="M46.5,98L55,102L63,97L72,101.5L82,98.5L90,128L38,128Z" style="fill:rgb(63,63,63);"/>
+            <path d="M62.5,77.5L65.5,77.5L65.8,83L62.2,83Z" style="fill:white;"/>
+            <path d="M61.8,103L66.2,103L66.8,110L61.2,110Z" style="fill:white;"/>
+            <path d="M60.8,114L67.2,114L68,122L60,122Z" style="fill:white;"/>
         </g>
     </g>
 </svg>
