@@ -66,6 +66,7 @@ namespace SkiResortMod.Systems
             m_TopBlocked.Clear();   // entity indices are reused across loads (the graph publishes again after the load)
             m_TopWaits.Clear();
             m_TopBlockedSince.Clear();
+            m_OutageSince.Clear();
             m_Downloaded = 0;
             m_Intercepted =m_Boarded = m_Laps = m_Leaving = m_LeftDay = m_VisitsEnded = m_Rerouted = m_CloseApplied = m_OpenApplied = 0;
             m_SkiLaps = m_SkiHome = 0;
@@ -182,6 +183,23 @@ namespace SkiResortMod.Systems
             debris = DebrisClosed(baseStation) || DebrisClosed(top);   // either end, as the player's Close
             storm = SkiHazardSystem.StormHeld(baseStation);   // a timed wait (H1): it stops boarding and the loop; the line leaves (WaitsAt)
         }
+
+        /// <summary>The lift takes the skiers a top transfer brings, for the reach of the lifts below it (HazardRules.LeadsOn). A storm hold
+        /// or a power cut counts after a game hour, from the first call that sees it (memory only). Main thread.</summary>
+        internal bool LeadsOn(Entity baseStation, Entity top)
+        {
+            ReadClose(baseStation, top, out bool player, out bool debris, out bool storm, out bool baseDestroyed, out bool topDestroyed);
+            bool outage = storm || (m_Charge != null && top != Entity.Null && m_Charge.IsNoPowerHeld(baseStation, top));
+            uint now = m_Simulation.frameIndex, since = now;
+            if (!outage)
+                m_OutageSince.Remove((baseStation, top));
+            else if (!m_OutageSince.TryGetValue((baseStation, top), out since))
+                m_OutageSince[(baseStation, top)] = since = now;
+            return HazardRules.LeadsOn(player, debris, baseDestroyed || topDestroyed, outage, since, now);
+        }
+
+        // Per lift (base, top): the frame its storm hold or power cut began
+        private readonly Dictionary<(Entity, Entity), uint> m_OutageSince = new Dictionary<(Entity, Entity), uint>();
 
         /// <summary>A slide's debris closed this lift (SkiLiftService bit 1 + m_Spare0 on the base station) and the close holds
         /// now, with "Mountain hazards" live (HZ-OFF: off reads the player's Close only).</summary>

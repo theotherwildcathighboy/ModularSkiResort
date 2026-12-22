@@ -863,37 +863,53 @@ namespace SkiResortMod.Systems
         /// <summary>The runs in the reach of a lift's top without skiing a closed one: its own top runs plus those of every lift its top
         /// transfers lead to, over any number of transfers (<paramref name="tops"/> = each lift's own top, by lift index). An open run
         /// anywhere in it is open terrain, so a lower lift whose own trails are closed keeps running while it feeds an open upper lift, and
-        /// one that only leads to other closed terrain does not. Timed = Runs when some lift in the reach has only timed closures at its
+        /// one that only leads to other closed terrain does not. <paramref name="leadsOn"/> (by lift index; null = all): the lift takes the
+        /// skiers a transfer brings (HazardRules.LeadsOn). The runs behind one that does not count as closed. Timed = Runs when some lift in the reach has only timed closures at its
         /// own top (it opens by itself: the line waits), else 0. The input of HazardRules.TopBlocksBoarding and TopWaitsForOpening.</summary>
-        public static TopTally TopReachOf(LiftGraph lg, int lift, IReadOnlyList<TopTally> tops)
+        public static TopTally TopReachOf(LiftGraph lg, int lift, IReadOnlyList<TopTally> tops, IReadOnlyList<bool> leadsOn = null)
         {
             var sum = new TopTally();
             int n = tops?.Count ?? 0;
             if (lift < 0 || lift >= n)
                 return sum;
+            bool[] linked = TransferReach(lg, lift, n, null);
+            bool[] ridden = leadsOn == null ? linked : TransferReach(lg, lift, n, leadsOn);
+            bool waits = false;
+            for (int l = 0; l < n; l++)
+            {
+                TopTally t = tops[l];
+                if (linked[l])
+                    sum.Runs += t.Runs;
+                if (!ridden[l])
+                    continue;
+                sum.Open += t.Open;
+                waits |= t.Runs > 0 && t.Open <= 0 && t.Timed >= t.Runs;
+            }
+            sum.Timed = waits ? sum.Runs : 0;
+            return sum;
+        }
+
+        /// <summary>The lifts a rider of <paramref name="lift"/> gets to over top transfers, itself included. A transfer to a lift with
+        /// <paramref name="leadsOn"/> false is not taken (null = every transfer is).</summary>
+        private static bool[] TransferReach(LiftGraph lg, int lift, int n, IReadOnlyList<bool> leadsOn)
+        {
             var seen = new bool[n];
             var stack = new Stack<int>();
             seen[lift] = true;
             stack.Push(lift);
-            bool waits = false;
             while (stack.Count > 0)
             {
                 int l = stack.Pop();
-                TopTally t = tops[l];
-                sum.Runs += t.Runs;
-                sum.Open += t.Open;
-                waits |= t.Runs > 0 && t.Open <= 0 && t.Timed >= t.Runs;
                 if (lg?.Links == null || l >= lg.Links.Length || lg.Links[l] == null)
                     continue;
                 foreach (LiftLink k in lg.Links[l])
-                    if (k.Target >= 0 && k.Target < n && !seen[k.Target])
+                    if (k.Target >= 0 && k.Target < n && !seen[k.Target] && (leadsOn == null || k.Target >= leadsOn.Count || leadsOn[k.Target]))
                     {
                         seen[k.Target] = true;
                         stack.Push(k.Target);
                     }
             }
-            sum.Timed = waits ? sum.Runs : 0;
-            return sum;
+            return seen;
         }
 
         /// <summary>The runs skiers can reach from the fed lifts (<paramref name="seedLifts"/>; null = every lift): a fed lift's top runs and

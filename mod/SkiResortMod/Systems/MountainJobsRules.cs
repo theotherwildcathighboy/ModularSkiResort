@@ -71,6 +71,15 @@ namespace SkiResortMod.Systems
             return now;
         }
 
+        /// <summary>The jobs of the lifts the player closed on one base station, one step on. A lift under repair is in no read, so the part
+        /// of <paramref name="shown"/> (the last answer) that is missing from <paramref name="closedNow"/> stays while
+        /// <paramref name="held"/> (HeldLiftJobs of this step) keeps the missing lift's jobs. So a closed lift under repair offers none.</summary>
+        public static int HeldClosedJobs(int shown, int closedNow, int held, int now)
+        {
+            int missing = Math.Max(0, held - now);
+            return closedNow + Math.Min(missing, Math.Max(0, shown - closedNow));
+        }
+
         /// <summary>The jobs the lifts of one base station put on the carrier now: the held full jobs less those of the lifts the player
         /// closed (<paramref name="playerClosed"/>), 0 while the lift needs no staff (<see cref="LiftStaffed"/>).</summary>
         public static int LiftJobsFor(int held, int playerClosed, bool staffed)

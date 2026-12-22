@@ -27,6 +27,7 @@ carrier too (`LodgeSupplyRule.JobsLeave`).
   with a lodge in reach is (`TramIntake`: it runs for sightseers). A lift the player closed has none. A power cut changes nothing.
 - The hold: fewer complete lifts on a base station count only after one game hour (`LodgeSupplyRule.HoldFrames`). So a section taken out
   and drawn again lays nobody off. A deleted base station drops its jobs at once. A season change applies at once.
+- A lift the player closed stays closed for the hold too (`HeldClosedJobs`). An unfinished lift is in no read, so its last answer counts.
 - Loading: the first sums wait for the lift snapshot (`TramLodgesKnown`, at most 64 polls). Until then the saved workplaces stay.
 - An area with a sign and no building has a season too (OffSeasonStaffSystem steps every sign of the snapshot since r257). Without that, the
   sign's write would wait for a first observation that never came.

@@ -402,6 +402,34 @@ namespace BuildingBatch
             }
             Check(held == 0 && steps == 171, "J9g", $"a lift left unfinished drops its staff after a game hour: {steps} polls (171 x 64 frames)");
 
+            // J9h: a closed lift under repair stays closed. Each step: the complete lifts' jobs, those the player closed -> the jobs offered.
+            string Offered(params (int Now, int Closed)[] reads)
+            {
+                int full = 0, closed = 0, low = 0;
+                string s = "";
+                foreach ((int now, int closedNow) in reads)
+                {
+                    full = MountainJobsRules.HeldLiftJobs(full, now, ref low, 64, 10923);
+                    closed = MountainJobsRules.HeldClosedJobs(closed, closedNow, full, now);
+                    s += MountainJobsRules.LiftJobsFor(full, closed, true) + " ";
+                }
+                return s.Trim();
+            }
+            string repair = Offered((2, 2), (0, 0), (0, 0), (2, 2), (2, 0));
+            Check(repair == "0 0 0 0 2", "J9h", "a closed lift, a section out, drawn again, opened: " + repair);
+            string openRepair = Offered((2, 0), (0, 0), (2, 2));
+            Check(openRepair == "2 2 0", "J9i", "an open lift keeps its jobs under repair and drops them when closed: " + openRepair);
+            string pair = Offered((4, 2), (2, 0), (4, 2), (2, 2), (4, 0));
+            Check(pair == "2 2 2 2 4", "J9j", "two lifts on a base, one closed: the closed one, then the open one under repair: " + pair);
+            string reopened = Offered((4, 4), (2, 2), (2, 0));
+            Check(reopened == "0 0 2", "J9k", "both closed, one under repair, the other opened: only its jobs: " + reopened);
+            var hour = new (int, int)[173];
+            hour[0] = (4, 2);
+            for (int i = 1; i < hour.Length; i++)
+                hour[i] = (2, 0);
+            string after = Offered(hour);
+            Check(after.EndsWith(" 2") && !after.Contains("4"), "J9l", "the closed lift is gone after a game hour: the open one keeps its 2");
+
             // J8: the sign prefab keeps WorkplaceData (Workplace block, m_Workplaces 0).
             string gate = Path.Combine("gamedata-mirror", "ImportedData", "SkiResortGate", "SkiResortGate.Prefab");
             string text = File.Exists(gate) ? File.ReadAllText(gate) : string.Empty;

@@ -22,6 +22,7 @@
 //   LD-H-12 (r33) A top whose only trail the player closed stops boarding: trail flags -> TakesSkiers -> TallyTopRun (CountAtTop's tally) ->
 //           TopBlocksBoarding; another open trail in the reach, a transfer or a tram keeps it boarding.
 //   LD-H-13 The block reads the whole reach of a top, transfers included (ReachOfTop).
+//   LD-H-14 A lift that takes no transfers leads to no open terrain (ClosedUpperLift).
 // The ECS side (SkiCarrierSystem.PublishTopBlocked, SkiRiderSystem.IsLiftClosedForRiders) is test slot 8 (T354A-REPORT).
 
 using System;
@@ -49,6 +50,60 @@ namespace LiftBatch
             StormWait();
             ClosedTrailTop();
             ReachOfTop();
+            ClosedUpperLift();
+        }
+
+        // LD-H-14: lift 0 (the village gondola, its trails closed) -> lift 1 -> lift 2 (the summit, open), lift 1 -> lift 0. An upper lift that takes
+        // nobody (HazardRules.LeadsOn) cuts the way up, a short storm hold or power cut does not.
+        private static void ClosedUpperLift()
+        {
+            var lg = new LiftGraph { Links = new[] { new List<LiftLink>(), new List<LiftLink>(), new List<LiftLink>() } };
+            lg.Links[0].Add(new LiftLink { Target = 1, DistanceM = 40f });
+            lg.Links[1].Add(new LiftLink { Target = 2, DistanceM = 40f });
+            lg.Links[1].Add(new LiftLink { Target = 0, DistanceM = 40f });
+            string All(TopTally[] tops, params bool[] leadsOn)
+            {
+                var s = new string[tops.Length];
+                for (int l = 0; l < tops.Length; l++)
+                {
+                    TopTally r = SkiRunGraphRules.TopReachOf(lg, l, tops, leadsOn);
+                    s[l] = !HazardRules.TopBlocksBoarding(r.Runs, r.Open, 0, false) ? "runs"
+                        : HazardRules.TopWaitsForOpening(r.Runs, r.Open, r.Timed, 0, false) ? "waits" : "closed";
+                }
+                return string.Join(" ", s);
+            }
+            TopTally T(int runs, int open, int timed = 0) => new TopTally { Runs = runs, Open = open, Timed = timed };
+            TopTally[] summit = { T(3, 0), T(2, 0), T(2, 2) };
+            string s1 = All(summit, true, true, true), s2 = All(summit, true, true, false), s3 = All(summit, true, false, true), s4 = All(summit, false, true, true);
+            Check(s1 == "runs runs runs", "LD-H-14", "every lift takes riders: " + s1);
+            Check(s2 == "closed closed runs", "LD-H-14", "the summit lift is closed, the lifts below still run (its own top has open trails): " + s2);
+            Check(s3 == "closed runs runs", "LD-H-14", "the middle lift is closed, the gondola still runs: " + s3);
+            Check(s4 == "runs runs runs", "LD-H-14", "a lift's own close is not its top block: " + s4);
+            string own = All(new[] { T(3, 1), T(2, 0), T(2, 2) }, true, true, false);
+            Check(own == "runs runs runs", "LD-H-14", "an open trail at the bottom keeps both lower lifts running: " + own);
+            string bare = All(new[] { T(0, 0), T(0, 0), T(2, 2) }, true, true, false);
+            Check(bare == "closed closed runs", "LD-H-14", "a gondola with no trail of its own runs to a closed summit lift: " + bare);
+            string none = All(new[] { T(0, 0), T(0, 0), T(0, 0) }, true, false, true);
+            Check(none == "runs runs runs", "LD-H-14", "no trail in the graph (an old area resort) must not block: " + none);
+            string timed = All(new[] { T(3, 0), T(2, 0), T(2, 0, 2) }, true, true, true), timedShut = All(new[] { T(3, 0), T(2, 0), T(2, 0, 2) }, true, true, false);
+            Check(timed == "waits waits waits" && timedShut == "closed closed waits", "LD-H-14",
+                  $"a morning control at the summit: the lines wait only for a lift that will take them: {timed} / {timedShut}");
+
+            const uint start = uint.MaxValue - 100u, hour = HazardRules.OutageHoldFrames;   // the frame counter wraps
+            bool Out(uint after) => HazardRules.LeadsOn(false, false, false, true, start, unchecked(start + after));
+            Check(HazardRules.LeadsOn(false, false, false, false, 0u, 5u) && !HazardRules.LeadsOn(true, false, false, false, 0u, 5u) &&
+                  !HazardRules.LeadsOn(false, true, false, false, 0u, 5u) && !HazardRules.LeadsOn(false, false, true, false, 0u, 5u), "LD-H-14",
+                  "the player's Close, debris and a ruin count at once");
+            Check(hour == 10923u && Out(0) && Out(hour - 1) && !Out(hour) && !Out(20 * hour), "LD-H-14", "a storm hold or a power cut counts after a game hour");
+
+            string graph = CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiCarrierSystem.Graph.cs"), day = CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiRiderSystem.Day.cs");
+            string g = graph == null ? "" : System.IO.File.ReadAllText(graph), d = day == null ? "" : System.IO.File.ReadAllText(day);
+            int at = d.IndexOf("internal bool LeadsOn(", StringComparison.Ordinal);
+            string body = at < 0 ? "" : d.Substring(at, d.IndexOf("m_OutageSince = new", at, StringComparison.Ordinal) - at);
+            Check(g.Contains("SyncLiftService();") && g.Contains("TopReachOf(m_LiftGraph, l, m_TopTallyScratch, m_LiftLeadsOn)"), "LD-H-14",
+                  "the graph does not read which lifts take transfers, or a change owes no open pass");
+            Check(body.Length > 0 && !body.Contains("m_TopBlocked") && !body.Contains("IsLiftClosedForRiders") && !body.Contains("IsOutOfHours"), "LD-H-14",
+                  "LeadsOn must not read the top block (circular) or the night");
         }
 
         // LD-H-13: the block reads the whole reach of a top, its own runs and those of the lifts its top transfers lead to (SkiRunGraphRules.

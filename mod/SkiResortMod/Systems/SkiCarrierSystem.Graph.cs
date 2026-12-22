@@ -49,6 +49,7 @@ namespace SkiResortMod.Systems
         /// <summary>While it waits, it looks for a spine every this many frames (a rehost scans every spine).</summary>
         private const int RehostEveryFrames = 15;
         private const int GraphRefreshFrames = 8192;
+        private const int LiftServiceFrames = 64;        // system frames between two reads of which lifts take transfers (SyncLiftService)
         private const int TrafficSampleFrames = 16;      // system frames between samples
         private const uint TrafficPushFrames = 2048;     // simulation frames between pushes (about 11 game minutes)
         private const uint TrafficMaxGapFrames = 4096;   // a longer gap between two samples (a pause, a load) is not counted
@@ -121,6 +122,9 @@ namespace SkiResortMod.Systems
             m_GraphLiftTop.Clear();
             m_GraphLiftShuttle.Clear();
             m_TopRunScratch.Clear();
+            m_LiftLeadsOn.Clear();
+            m_LiftServiceRev = int.MinValue;
+            m_LiftServiceFrame = 0;
             m_LiftGraph = null;
             m_Graph = null;
             m_GraphLiftsRev = int.MinValue;
@@ -201,6 +205,8 @@ namespace SkiResortMod.Systems
                 if (moved != null)
                     OweGeometry("terrain: " + moved);
             }
+            if (!m_GeoOwed)
+                SyncLiftService();
             double geoMs = -1.0;
             string geoWhy = null;
             if (m_GeoOwed || m_OpenOwed)
@@ -236,6 +242,28 @@ namespace SkiResortMod.Systems
                   $"the last run spine build {buildText} ms (its own frame) {tally}"
                 : $"Skiers [rebuild] open pass only: {openWhy ?? "-"}; {counts}; {openText} ms ({topText} ms of it the lift tops) {tally}");
         }
+
+        /// <summary>Owes the open pass when a lift began or stopped taking the skiers its top transfers bring (SkiRiderSystem.LeadsOn): the
+        /// reach of the lifts below it changed with no trail opened or closed. Read at a close or a reopening (ServiceRevision), else every
+        /// LiftServiceFrames.</summary>
+        private void SyncLiftService()
+        {
+            int rev = m_Riders.ServiceRevision;
+            if (rev == m_LiftServiceRev && m_Frame - m_LiftServiceFrame < LiftServiceFrames)
+                return;
+            m_LiftServiceRev = rev;
+            m_LiftServiceFrame = m_Frame;
+            for (int l = 0; l < m_LiftLeadsOn.Count && l < m_GraphLifts.Count; l++)
+            {
+                bool leadsOn = m_Riders.LeadsOn(m_GraphLiftBase[l], m_GraphLiftTop[l]);
+                if (leadsOn != m_LiftLeadsOn[l])
+                    OweOpenPass($"the lift at station {m_GraphLiftBase[l].Index}:{m_GraphLiftBase[l].Version} " +
+                                (leadsOn ? "takes transfers again" : "takes no transfers"));
+            }
+        }
+
+        private readonly List<bool> m_LiftLeadsOn = new List<bool>();   // each graph lift at the last open pass (PublishTopBlocked)
+        private int m_LiftServiceRev = int.MinValue, m_LiftServiceFrame;
 
         /// <summary>The lifts of ours with a live base station: their stations' places, the base and top entities, the tram flag.</summary>
         private void CollectLifts(List<GraphLift> lifts, List<Entity> bases, List<Entity> tops, List<bool> shuttles)
@@ -386,25 +414,28 @@ namespace SkiResortMod.Systems
         /// <summary>The lifts with no open terrain in reach of their top go to SkiRiderSystem, which stops boarding there
         /// (IsLiftClosedForRiders): runs in reach, at the top or over top transfers (SkiRunGraphRules.TopReachOf), every one closed (the
         /// player's Close, a hazard or the snow: the run's Open; HazardRules.TopBlocksBoarding). Without it a summit whose trails all
-        /// closed keeps loading pointless laps. A tram is never top-blocked: it is a sightseeing ride. The
+        /// closed keeps loading pointless laps. A transfer to a lift that takes nobody leads to no open terrain
+        /// (SkiRiderSystem.LeadsOn). A tram is never top-blocked: it is a sightseeing ride. The
         /// loop gate never reads this list: carriers keep moving, empty.</summary>
         private void PublishTopBlocked()
         {
             m_TopBlockedScratch.Clear();
             m_TopWaitsScratch.Clear();
             m_TopTallyScratch.Clear();
+            m_LiftLeadsOn.Clear();
             for (int l = 0; l < m_GraphLifts.Count; l++)
             {
                 var own = new TopTally();
                 if (m_GraphLiftTop[l] != Entity.Null)
                     CountAtTop(m_GraphLiftTop[l], out own.Runs, out own.Open, out own.Timed);
                 m_TopTallyScratch.Add(own);
+                m_LiftLeadsOn.Add(m_Riders.LeadsOn(m_GraphLiftBase[l], m_GraphLiftTop[l]));
             }
             for (int l = 0; l < m_GraphLifts.Count; l++)
             {
                 if (m_GraphLiftTop[l] == Entity.Null)
                     continue;
-                TopTally reach = SkiRunGraphRules.TopReachOf(m_LiftGraph, l, m_TopTallyScratch);
+                TopTally reach = SkiRunGraphRules.TopReachOf(m_LiftGraph, l, m_TopTallyScratch, m_LiftLeadsOn);
                 if (HazardRules.TopBlocksBoarding(reach.Runs, reach.Open, 0, m_GraphLiftShuttle[l]))
                 {
                     m_TopBlockedScratch.Add(m_GraphLiftBase[l]);

@@ -35,6 +35,7 @@ Notes...
 - A resort that has opened keeps its staff and its lodges until the open season ends, also while a thaw closes every trail.
 - In the open season with no open trail the hub says "waiting for snow", never "summer".
 - A lift stops when no open trail can be reached from its top. A lower lift that leads to an open upper lift keeps running.
+- A lower lift does not count the trails above a closed upper lift. A storm hold or a power cut at the upper lift counts after a game hour.
 - Skiers use a cat track or a bowl only while it has enough snow.
 
 **Lifts:**

@@ -65,7 +65,7 @@ namespace SkiResortMod.Systems
         private struct LiftStaff
         {
             public EntityRef Sign;
-            public int Type, Now, Held, PlayerClosed, LowerFrames;
+            public int Type, Now, ClosedNow, Held, PlayerClosed, LowerFrames;   // Now, ClosedNow: this read; Held, PlayerClosed: with a lift under repair
             public bool TramIntake;
         }
 
@@ -335,7 +335,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_LiftKeys.Count; i++)
             {
                 LiftStaff s = m_Lifts[m_LiftKeys[i]];
-                s.Now = s.PlayerClosed = 0;
+                s.Now = s.ClosedNow = 0;
                 m_Lifts[m_LiftKeys[i]] = s;
             }
             for (int i = 0; i < m_LiftRows.Count; i++)
@@ -347,7 +347,7 @@ namespace SkiResortMod.Systems
                 s.Sign = r.Sign == Entity.Null ? EntityRef.Null : LiftCensusSystem.Ref(r.Sign);
                 s.Type = r.Type;
                 s.Now += jobs;
-                s.PlayerClosed += r.PlayerClosed ? jobs : 0;
+                s.ClosedNow += r.PlayerClosed ? jobs : 0;
                 s.TramIntake = r.TramIntake;
                 m_Lifts[r.Base] = s;
             }
@@ -361,6 +361,7 @@ namespace SkiResortMod.Systems
                     continue;
                 }
                 s.Held = MountainJobsRules.HeldLiftJobs(s.Held, s.Now, ref s.LowerFrames, PollFrames, (int)LodgeSupplyRule.HoldFrames);
+                s.PlayerClosed = MountainJobsRules.HeldClosedJobs(s.PlayerClosed, s.ClosedNow, s.Held, s.Now);
                 if (s.Held <= 0)
                 {
                     m_Lifts.Remove(station);

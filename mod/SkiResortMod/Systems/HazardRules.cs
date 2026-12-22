@@ -113,6 +113,17 @@ namespace SkiResortMod.Systems
         public static bool IsClosedForRiders(bool playerClosed, bool topBlocked, bool baseDestroyed, bool topDestroyed) =>
             playerClosed || topBlocked || baseDestroyed || topDestroyed;
 
+        /// <summary>This lift takes the skiers a lower lift's top transfer brings, so the open runs behind it count for the lower lift
+        /// (SkiRunGraphRules.TopReachOf). The player's Close, a debris close and a destroyed station end that at once. A storm hold or a power
+        /// cut (<paramref name="outage"/>, standing since <paramref name="outageSince"/>) ends it after OutageHoldFrames, so a short one does
+        /// not stop the lower lifts; its end counts at once. Not read here: the lift's own top block (the reach already sees its closed
+        /// runs) and the night. Uint-wrap safe.</summary>
+        public static bool LeadsOn(bool playerClosed, bool debrisClosed, bool destroyed, bool outage, uint outageSince, uint now) =>
+            !playerClosed && !debrisClosed && !destroyed && !(outage && unchecked(now - outageSince) >= OutageHoldFrames);
+
+        /// <summary>How long a storm hold or a power cut stands before the lifts below read the held lift as closed: one game hour.</summary>
+        public const uint OutageHoldFrames = LiftClosedRule.HoldFrames;
+
         /// <summary>The loop gate's close input: the player's Close at either station, nothing else (a top block never stops carriers).</summary>
         public static bool IsClosedForLoop(bool playerClosed, bool topBlocked) => playerClosed;
 
