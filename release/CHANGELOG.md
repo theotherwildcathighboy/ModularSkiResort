@@ -46,6 +46,7 @@ Notes...
 - People can walk to the Grand Lodge again. In 1.1.0 nobody could reach a new Grand Lodge on foot or by car, so it stayed without guests.
   The Grand Lodges in your saves are repaired when you load the city.
 - A lodge with no road whose cat track stops short of a road lodge or bus depot now says so in the hub, with the distance that is missing.
+- A lodge with no road that a cat track supplies has lit windows at night again. In 1.1.0 it stayed black.
 
 **Jobs and money:**
 - Lodges and the ski school employ more people: A-frame 4, Chalet 8, Summit 6, Grand 16, ski school 6. Lifts now have staff: a fixed grip 1,
@@ -64,7 +65,7 @@ Notes...
 **Trail tool:**
 - Right click takes back one stroke. It never deletes a finished trail.
 - A Snapping check in the dock turns the snapping to lifts and trails off.
-- With the hub open, the names of all trails and bowls show on the terrain. With the hub closed, bowl names follow the snow as trail names do.
+- With the hub open, names show for closed trails and bowls too. A narrow trail shows its name once you zoom in. With the hub closed, bowl names follow the snow as trail names do.
 
 **Performance:**
 - Trail names no longer cause a stutter in resorts with bowls.

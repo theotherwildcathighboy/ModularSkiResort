@@ -232,6 +232,8 @@ namespace SkiResortMod.Systems
         /// <summary>The held samples that force more than the ends do (-1 = none), and whether a lot holds one of them.</summary>
         public int HeldFrom = -1, HeldTo = -1;
         public bool HeldByLot;
+        /// <summary>The held sample nearest the building when a lot holds one: the one with the least room to move the ground (-1 = none).</summary>
+        public int HeldLot = -1;
 
         /// <summary><paramref name="pinTol"/> (null = none): per sample, NaN = free. Otherwise the profile stays within that many meters of
         /// the ground there. 0 = held to the ground like the two ends: a crossing's fade band. The tolerance goes up to InsideMaxM inside a
@@ -381,7 +383,10 @@ namespace SkiResortMod.Systems
             {
                 prof.HeldFrom = heldA;
                 prof.HeldTo = heldB;
+                float roomA = byLots && !float.IsNaN(lots.Down[heldA]) ? lots.Down[heldA] + lots.Up[heldA] : float.PositiveInfinity;
+                float roomB = byLots && !float.IsNaN(lots.Down[heldB]) ? lots.Down[heldB] + lots.Up[heldB] : float.PositiveInfinity;
                 prof.HeldByLot = byLots && (!float.IsNaN(lots.Down[heldA]) || !float.IsNaN(lots.Down[heldB]));
+                prof.HeldLot = !prof.HeldByLot ? -1 : float.IsNaN(lots.Down[heldA]) || roomB < roomA ? heldB : heldA;
                 float apart = path.S[heldB] - path.S[heldA];
                 prof.ShortfallM = math.max(prof.ShortfallM, heldNeed / g * apart - apart);
             }
@@ -1741,8 +1746,21 @@ namespace SkiResortMod.Systems
     /// <summary>The plan's words and ground (pure): the plan line, the Ski way line, the ground a profile is solved against.</summary>
     public static class GradeInput
     {
-        /// <summary>The plan line: length, steepest part against the limit, earthwork, or what is wrong in words. Whole numbers only.</summary>
-        public static GradeMsg PlanMsg(GradePath path, GradeProfile prof, GradeRaster raster, GradeParams p)
+        /// <summary>Well over the limit with little length missing: the track is steep at one spot, where a switchback is no help. A long climb
+        /// just over the limit misses little too, and there more length is the answer.</summary>
+        public const float SpotShortM = 5f, SpotOverLimit = 1.2f;
+
+        private static bool SteepSpot(GradeProfile prof, GradeParams p) =>
+            prof.ShortfallM < SpotShortM && math.max(prof.MaxGradeAbs, prof.NeedGradeAbs) > SpotOverLimit * p.MaxGrade;
+
+        /// <summary>The refusal of a create whose profile is too steep.</summary>
+        public static GradeMsg SteepMsg(GradeProfile prof, GradeParams p) =>
+            SteepSpot(prof, p) ? GradeMsg.Of("TOO_STEEP_SPOT") : GradeMsg.Of("TOO_STEEP", ("SHORT", (float)Math.Ceiling(prof.ShortfallM)));
+
+        /// <summary>The plan line: length, steepest part against the limit, earthwork, or what is wrong in words. Whole numbers only. With
+        /// <paramref name="guard"/> Lot the solved profile is within the limit but the ground held at a building is not, so the line leaves
+        /// the steepest part out.</summary>
+        public static GradeMsg PlanMsg(GradePath path, GradeProfile prof, GradeRaster raster, GradeParams p, GradeGuardKind guard = GradeGuardKind.None)
         {
             if (path == null || prof == null)
                 return GradeMsg.Empty;
@@ -1752,8 +1770,12 @@ namespace SkiResortMod.Systems
                 // the grade the fixed points need, not the solved profile's: rounded up to a whole degree when it would read as the limit
                 float need = DisplayUnits.Deg1(math.max(prof.MaxGradeAbs, prof.NeedGradeAbs));
                 max = math.round(need) <= math.round(limit) ? math.max(math.ceil(need), math.round(limit) + 1f) : need;
-                return GradeMsg.Of("PLAN_STEEP", ("MAX", max), ("LIMIT", limit), ("SHORT", (float)Math.Ceiling(prof.ShortfallM)));
+                return SteepSpot(prof, p)
+                    ? GradeMsg.Of("PLAN_STEEP_SPOT", ("MAX", max), ("LIMIT", limit))
+                    : GradeMsg.Of("PLAN_STEEP", ("MAX", max), ("LIMIT", limit), ("SHORT", (float)Math.Ceiling(prof.ShortfallM)));
             }
+            if (guard == GradeGuardKind.Lot && raster != null)
+                return GradeMsg.Of("PLAN_EARTH", ("LENGTH", path.LengthM), ("CUT", raster.CutM3), ("FILL", raster.FillM3));
             if (raster == null)
                 return GradeMsg.Of("PLAN_LENGTH", ("LENGTH", path.LengthM), ("MAX", max), ("LIMIT", limit));
             if (p.NoFill)

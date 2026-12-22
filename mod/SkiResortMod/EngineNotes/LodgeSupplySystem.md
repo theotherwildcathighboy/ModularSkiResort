@@ -93,13 +93,10 @@ It is a field-only change. Names, types and CIDs of the shipped prefabs stay. Th
 - Effect 3: no connection warning (`ConnectionWarningSystem.cs:1902-1905`).
 - A power line that reaches the lodge powers it. Our lodges are `CityServiceBuilding`, so the electricity fee factor is 1 for them
   (`AdjustElectricityConsumptionSystem`).
-- The switch is `LodgeSupplyRule.KeepsElectricity` with one const, `OffGridKeepsElectricity`.
-  OffGrid now removes water, garbage, mail and crime. It keeps the power consumer and its two factors.
-- An old save's off-grid lodge lost the consumer in 1.0.x. One Updated tag brings it back.
-  The game re-adds power, water and garbage. The next frame removes water and garbage again.
-- A prefab without the flag keeps the 1.0.x shape.
+- The switch is `LodgeSupplyRule.KeepsElectricity` with one const, `OffGridKeepsElectricity`. It is **false** since 1.1.1.
+  OffGrid removes all five consumers: power, water, garbage, mail and crime.
+- 1.1.0 kept the power consumer (true). A 1.1.0 save's off-grid lodge loses it at the first switch after the load.
 - The first-sight "saved shape" of the chain answer now reads the `WaterConsumer`. A supplied lodge never keeps water.
-- Cost, unverified in game: a building with an `ElectricityConsumer` lights its windows by `Connected`
+- Why false: a building with an `ElectricityConsumer` lights its windows by `Connected`
   (`ObjectInterpolateSystem.cs:337, 1370-1383`). A building without one lights them by its efficiency.
-  So an unpowered optional-power lodge may be dark at night where the 1.0.x off-grid lodge was lit.
-- Fallback: set `OffGridKeepsElectricity` to false. That one line restores the 1.0.x shape. The prefab flag stays harmless.
+  In 1.1.0 a supplied off-road Chalet was black at night beside a lit lift station. The prefab flag stays harmless.

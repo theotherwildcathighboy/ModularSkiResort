@@ -423,7 +423,7 @@ namespace SkiResortMod.Systems
                 FinishGradeNow(e);
                 GradeMsg why = e.NoGrading || e.Prof == null ? GradeMsg.Of("NO_GRADING")
                     : e.Guard != GradeGuardKind.None ? GradeGuards.Reason(e.Guard)
-                    : !e.Prof.Feasible ? GradeMsg.Of("TOO_STEEP", ("SHORT", math.ceil(e.Prof.ShortfallM)))
+                    : !e.Prof.Feasible ? GradeInput.SteepMsg(e.Prof, e.PlanParams ?? e.Params)
                     : e.Ring == null ? GradeGuards.Reason(GradeGuardKind.RunShape) : GradeMsg.Empty;
                 if (why.IsEmpty)
                     continue;

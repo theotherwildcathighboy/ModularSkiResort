@@ -192,7 +192,7 @@ namespace SkiResortMod.Systems
         public static GradeGuardKind LotGuard(GradeMap map, GradePath path, GradeProfile prof, GradeRaster raster, float maxGrade, GradeLots skip, out float2 at)
         {
             at = default;
-            int i = !prof.Feasible && prof.HeldByLot ? prof.HeldFrom : raster.LotSteepSample(map, path, maxGrade, skip);
+            int i = !prof.Feasible && prof.HeldByLot ? prof.HeldLot : raster.LotSteepSample(map, path, maxGrade, skip);
             if (i >= 0)
             {
                 at = path.Xz[i];

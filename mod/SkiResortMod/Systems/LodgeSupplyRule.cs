@@ -56,12 +56,10 @@ namespace SkiResortMod.Systems
         /// costs nothing, and it has to outlast deleting and redrawing a track section at any game speed.</summary>
         public const uint HoldFrames = 10923u;
 
-        /// <summary>An off-grid lodge whose prefab carries the game's OptionalElectricity keeps its ElectricityConsumer. The game
-        /// then asks for no power line (no cooldown, no warning, no efficiency factor below 1: DispatchElectricitySystem.HandleCooldown) and
-        /// the lodge takes power when a line reaches it. False restores the 1.0.x shape (all five consumers off), the one-line fallback if
-        /// the night look of an unpowered lodge is not wanted (a building with a consumer lights its windows by Connected, one without by
-        /// efficiency: ObjectInterpolateSystem.cs:337).</summary>
-        public const bool OffGridKeepsElectricity = true;
+        /// <summary>False: an off-grid lodge loses its power consumer with the other four. The game lights a building that has the consumer
+        /// only when a power line reaches it, and one without it by its efficiency (ObjectInterpolateSystem.cs:337, 1368-1377). A kept
+        /// consumer left every off-grid lodge black at night. True would keep it on a prefab with the game's OptionalElectricity.</summary>
+        public const bool OffGridKeepsElectricity = false;
 
         /// <summary>Off-grid keeps power: the prefab has the flag and the switch is on.</summary>
         public static bool KeepsElectricity(bool prefabOptionalElectricity)

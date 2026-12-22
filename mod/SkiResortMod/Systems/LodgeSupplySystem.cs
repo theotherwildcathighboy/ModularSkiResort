@@ -154,8 +154,8 @@ namespace SkiResortMod.Systems
                 string did;
                 if (mode == LodgeSupplyMode.OffGrid)
                 {
-                    // A prefab with the game's OptionalElectricity keeps its power consumer (no warning, no penalty, a line
-                    // powers it). Only the other four go. An old save's lodge lost it: the game re-adds it through one Updated tag.
+                    // Off by LodgeSupplyRule.OffGridKeepsElectricity: all five consumers go. On, a prefab with the game's OptionalElectricity
+                    // keeps its power consumer, and one Updated tag brings it back to a lodge that lost it.
                     bool keepsPower = LodgeSupplyRule.KeepsElectricity(PrefabHasOptionalElectricity(lodge));
                     did = RemoveConsumers(lodge, keepsPower);
                     if (did != null && !changed)

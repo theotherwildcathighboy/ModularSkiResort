@@ -3,7 +3,7 @@
 // - LS4-LS9: the chain walk over real RunLinks
 // - LS10: the hold
 // - LS11-LS13: the switch's decisions and the per-building road test
-// - LS14: B5 optional power (OffGridKeepsElectricity, the three prefabs carry OptionalElectricity)
+// - LS14: an off-grid lodge loses its power consumer (else its windows stay dark), the three prefabs carry OptionalElectricity
 // - LC1-LC6: the carrier rule (b1)
 // - LC7: the SignNoRoad row
 // - LN1-LN12: the same-tier lodge numbers and the custom name shown instead (LodgeNumberRule).
@@ -213,9 +213,9 @@ namespace BuildingBatch
             check(LodgeSupplyRule.JobsLeave(opt, false, true) && !LodgeSupplyRule.JobsLeave(opt, true, true) && !LodgeSupplyRule.JobsLeave(opt, false, false) &&
                   !LodgeSupplyRule.JobsLeave(LodgeRoadRule.Mountain, false, true), "LS13g", "own jobs leave only an off-road lodge on a chain");
 
-            // LS14 (B5, OPP #3): an off-grid lodge keeps its power consumer when its prefab carries OptionalElectricity.
-            check(LodgeSupplyRule.OffGridKeepsElectricity && LodgeSupplyRule.KeepsElectricity(true) && !LodgeSupplyRule.KeepsElectricity(false), "LS14",
-                  "power is kept only for a prefab with the flag (a prefab set without it keeps the 1.0.x shape)");
+            // LS14: with a power consumer and no power line the game keeps every window dark, so an off-grid lodge has none.
+            check(!LodgeSupplyRule.KeepsElectricity(true) && !LodgeSupplyRule.KeepsElectricity(false), "LS14",
+                  "an off-grid lodge keeps no power consumer, so its windows light at night");
             check(LodgeSupplyRule.ShouldTagUpdated(LodgeSupplyMode.OffGrid, true, false, -1, true) && !LodgeSupplyRule.ShouldTagUpdated(LodgeSupplyMode.OffGrid, true, false, -1, false) &&
                   !LodgeSupplyRule.ShouldTagUpdated(LodgeSupplyMode.OffGrid, false, false, -1, true) && !LodgeSupplyRule.ShouldTagUpdated(LodgeSupplyMode.OffGrid, true, true, -1, true), "LS14b",
                   "an old save's off-grid lodge that lost its power consumer is tagged back, only with the flag, and never destroyed or abandoned");

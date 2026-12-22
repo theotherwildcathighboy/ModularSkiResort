@@ -33,7 +33,7 @@ namespace SkiResortMod.Systems
             if (noPlan || !m_Tool.CatTrackMode)
                 return false;
             TrackPieceGrade g = m_Tool.FocusGrade;
-            return g != null && !g.NoGrading && g.Quick && !GradeInput.PlanMsg(g.Path, g.Prof, g.Raster, g.PlanParams ?? g.Params).IsEmpty;
+            return g != null && !g.NoGrading && g.Quick && !GradeInput.PlanMsg(g.Path, g.Prof, g.Raster, g.PlanParams ?? g.Params, g.Guard).IsEmpty;
         }
 
         /// <summary>The Cat track mode's lines (nothing in another mode), two at most: the plan, then the first of the guard, the create
@@ -61,7 +61,7 @@ namespace SkiResortMod.Systems
             bool solved = g != null && g.Quick;
             if (solved)
             {
-                GradeMsg plan = GradeInput.PlanMsg(g.Path, g.Prof, g.Raster, g.PlanParams ?? g.Params);
+                GradeMsg plan = GradeInput.PlanMsg(g.Path, g.Prof, g.Raster, g.PlanParams ?? g.Params, g.Guard);
                 if (!plan.IsEmpty)
                 {
                     m_GradePlan.color = g.Prof != null && g.Prof.Feasible && g.Guard == GradeGuardKind.None ? TooltipColor.Success : TooltipColor.Warning;

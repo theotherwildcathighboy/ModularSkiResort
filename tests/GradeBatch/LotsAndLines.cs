@@ -185,6 +185,18 @@ namespace GradeBatch
                 Check(s.Guard == GradeGuardKind.Lot && !s.Prof.Feasible && s.Prof.HeldByLot && s.Prof.NeedGradeAbs > 0.35f, "GR-32f two held lots",
                       $"{s.Guard}, need {s.Prof.NeedGradeAbs:P0}");
                 Check(s.Prof.ShortfallM > 20f && s.Prof.ShortfallM < 60f, "GR-32f shortfall", $"{s.Prof.ShortfallM:F0} m");
+                Check(math.min(math.abs(s.GuardAt.x - 110f), math.abs(s.GuardAt.x - 190f)) < 25f, "GR-32f the mark stands at a lot", $"{s.GuardAt}");
+                // one lot in a climb the free ground could make: the mark stands at the lot, not at the other end of the forced stretch
+                Func<float2, float> rise = xz => 1500f + 24f * math.saturate((xz.x - 130f) / 60f);
+                s = Full(Line(new float2(60, 0), new float2(210, 0)), rise, p, With(LotAt(new float2(110, 0), new float2(10, 10))), out path);
+                Check(s.Guard != GradeGuardKind.Lot || math.abs(s.GuardAt.x - 110f) < 30f, "GR-32f the mark with one lot", $"{s.Guard} {s.GuardAt}");
+                // the plan line of a lot refusal states no steepest part, and a tiny shortfall asks for no switchback
+                GradeMsg earth = GradeInput.PlanMsg(path, new GradeProfile { MaxGradeAbs = p.MaxGrade }, s.Raster, p, GradeGuardKind.Lot);
+                Check(earth.Key == "PLAN_EARTH", "GR-32f the plan line of a lot refusal", earth.Key);
+                var spot = new GradeProfile { MaxGradeAbs = 0.36f, NeedGradeAbs = 0.36f, ShortfallM = 1f };
+                Check(GradeInput.PlanMsg(path, spot, s.Raster, p).Key == "PLAN_STEEP_SPOT" && GradeInput.SteepMsg(spot, p).Key == "TOO_STEEP_SPOT", "GR-32f a steep spot", "");
+                spot.ShortfallM = 30f;
+                Check(GradeInput.PlanMsg(path, spot, s.Raster, p).Key == "PLAN_STEEP" && GradeInput.SteepMsg(spot, p).Key == "TOO_STEEP", "GR-32f a long climb", "");
                 // a cut down a 60 % face right below a lot: the bank would be over 1:1
                 Func<float2, float> face = xz => 1500f + 0.60f * math.min(0f, xz.y - 20f) + 10f * math.exp(-(xz.x - 200f) * (xz.x - 200f) / 700f);
                 obs = With(LotAt(new float2(200, 34), new float2(16, 10)));
