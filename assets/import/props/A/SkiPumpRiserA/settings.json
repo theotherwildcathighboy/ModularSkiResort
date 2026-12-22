@@ -1,0 +1,11 @@
+{
+  "sharedAssets": {
+    "SkiPumpRiserA_LOD1_BaseColor.png": "SkiPumpRiserA_BaseColor.png",
+    "SkiPumpRiserA_LOD1_ControlMask.png": "SkiPumpRiserA_ControlMask.png",
+    "SkiPumpRiserA_LOD1_MaskMap.png": "SkiPumpRiserA_MaskMap.png",
+    "SkiPumpRiserA_LOD1_Normal.png": "SkiPumpRiserA_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  }
+}

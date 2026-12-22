@@ -151,6 +151,28 @@
         "_MaskMap": "SkiDressSkiRackB_MaskMap",
         "_ControlMask": "SkiDressSkiRackB_ControlMask"
       }
+    },
+    {
+      "surface": "SkiGroomingShedA",
+      "why": "r267: the grooming shed is imported alone with 64 px placeholders; every texel its LOD0 reads is the same in the branch sheet (hash 515d416f2c7da8a5) and the shipped T sheet, so it draws the T sheet in full and adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSchoolT_BaseColor",
+        "_NormalMap": "SkiSchoolT_Normal",
+        "_ControlMask": "SkiSchoolT_ControlMask",
+        "_EmissiveColorMap": "SkiSchoolT_Emissive",
+        "_MaskMap": "SkiSchoolT_MaskMap"
+      }
+    },
+    {
+      "surface": "SkiPumpHouseA",
+      "why": "r267: the snowmaking pump house, as SkiGroomingShedA",
+      "set": {
+        "_BaseColorMap": "SkiSchoolT_BaseColor",
+        "_NormalMap": "SkiSchoolT_Normal",
+        "_ControlMask": "SkiSchoolT_ControlMask",
+        "_EmissiveColorMap": "SkiSchoolT_Emissive",
+        "_MaskMap": "SkiSchoolT_MaskMap"
+      }
     }
   ]
 }
