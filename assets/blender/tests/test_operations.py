@@ -17,6 +17,7 @@ The buildings are complete only with the props that code adds later, so most che
       lot and clear of the door and of the ground props. The riser's own lamp is clear too.
   O7  riser mesh: at most 420 tris, starts at grade, nothing behind the wall line, the hand wheel on the slot 2 zone.
   O8  budgets: blockout LOD0 under the cap with room for the tile cuts.
+  O9  the plain blockout (no kit flags, as test_lodge_contracts builds it) passes the build checks too.
 Each audit also runs on a broken input (NEG) and must fail there. Exit 1 on the first failure.
 """
 
@@ -304,11 +305,35 @@ def budgets():
         ok(f"O8 {key}: blockout {t} tris, cap {rec.budget.lod0_cap}")
 
 
+def plain():
+    import tempfile
+
+    def run(key):
+        with tempfile.TemporaryDirectory(prefix="ops_") as d:
+            return lodge.run(R.get_recipe(key), lodge.parse_args(["--recipe", key, "--letter", "A", "--blockout", "--out", d]))
+    tris = {key: run(key)["tris"][0] for key in ("shed", "pumphouse")}
+    unit = K.door_unit
+    K.door_unit = lambda *a, **k: unit(*a, **dict(k, casing=None))
+
+    def no_overlap():
+        try:
+            run("pumphouse")
+        except RuntimeError as e:
+            assert "coplanar overlap" not in str(e), str(e)
+            raise
+    try:
+        raises(no_overlap, "O9 the post casing on a door that is mounted on the wall face")
+    finally:
+        K.door_unit = unit
+    ok(f"O9 plain blockouts: {tris}")
+
+
 def main():
     stats = riser()
     shed()
     pump(stats)
     budgets()
+    plain()
     print(f"PASS test_operations: {len(CHECKS)} checks")
 
 

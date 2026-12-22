@@ -127,6 +127,12 @@ def door_kit_v2(fn):
     return build
 
 
+def door_casing(K):
+    """Casing kind for K.door_unit: the family's own, but the plain one for a door mounted on the wall face. There the header box
+    of the post casing lies in the plane of the door lining."""
+    return "u" if K.DOOR_KIT["holes"] == "none" else None
+
+
 def louver(K, name, wall, u0, u1, z0, z1, blades, frame=0.07, proud=0.06):
     """Wall louver: dark back panel and `blades` sloped blades (`louv_<name>`, `louv_<name>bl`: 2 tris a blade, in every LOD)
     and four frame boards (`fit_`, LOD0 only). The vanilla ACVentWall props are at most 0.4 m wide."""
@@ -375,14 +381,14 @@ def build_shed(recipe, opts):
                         "safety_yellow", segs=8, cap0=False)
 
     # ---- workshop: door, window, canopy. Yard door. Side and back windows -----------------------------------------------
-    P += K.door_unit("work", front, wd, SHED_WDOOR[1], SHED_WDOOR[2], FLOOR_Z, room="work")
+    P += K.door_unit("work", front, wd, SHED_WDOOR[1], SHED_WDOOR[2], FLOOR_Z, room="work", casing=door_casing(K))
     P += K.box_part("pad_shedwork", (x1, wd - gd + 0.01, 0.02), (x1 + 1.10, wd + gd - 0.01, FLOOR_Z), "concrete",
                     drop=("-X",))
     wa, wb, ws, wh = SHED_WWIN
     P += K.window_bay("wf", front, wa, wb, WinSpec(wb - wa, wh, ws, lights=2), room="work")
     P += _shed_canopy(K, x1)
     east, west, back = WallRef("+Y", y1), WallRef("-Y", y0), WallRef("-X", x0)
-    P += K.door_unit("yard", east, -yd, SHED_YDOOR[1], SHED_YDOOR[2], FLOOR_Z, room="bay3")
+    P += K.door_unit("yard", east, -yd, SHED_YDOOR[1], SHED_YDOOR[2], FLOOR_Z, room="bay3", casing=door_casing(K))
     P += K.box_part("pad_shedyard", (yd - gd + 0.01, y1, 0.02), (yd + gd - 0.01, y1 + 1.10, FLOOR_Z), "concrete",
                     drop=("-Y",))
     for k, xc in enumerate((-1.60, -5.00, -8.40)):
@@ -584,7 +590,8 @@ def build_pump(recipe, opts):
                           ("b1", x0 - 0.12, "-X", y1 - 0.32)):
         P += K.downspout(f"pump{tag}", x, y, gz, nx, wall_gap=gx - 0.12, z_bottom=0.05)
     # ---- double service door, pad --------------------------------------------------------------------------------------
-    P += K.door_unit("pump", front, dy, dw, dh, FLOOR_Z, room="pump", vision_rect=(-0.22, 0.22, 1.70, 2.30))
+    P += K.door_unit("pump", front, dy, dw, dh, FLOOR_Z, room="pump", vision_rect=(-0.22, 0.22, 1.70, 2.30),
+                     casing=door_casing(K))
     P += K.box_part("pad_pump", (x1, da + 0.01, 0.02), (x1 + 1.60, db - 0.01, FLOOR_Z), "concrete", drop=("-X",))
     # ---- pump bays: louver, number, capped flange at grade and on the wall ------------------------------------------------
     la, lb, lz0, lz1 = PUMP_LOUVER
