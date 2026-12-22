@@ -2,7 +2,7 @@
 // upkeep's too) and is debited from PlayerMoney. Each lift's share is booked in the ledger under its ski area.
 // A lift bills in full only while it can run (SkiMoneyRules.LiftChargeBillingOf). It bills 25 % while it is unfinished, while it has had no
 // power past the debounce (LiftClosedRule.NoPowerHeld), or while it is held for the season (no counted run in its ski area; a tram runs
-// off-season only with a lodge within SkiLiftSpreadRules.TramReachM of its base, its sightseers). The night hold changes no bill.
+// off-season only with a summer lodge, its sightseers: SkiLiftSpreadRules.SummerLodge). The night hold changes no bill.
 // Phase: GameSimulation, UpdateAfter<SkiLiftChargeSystem, SkiRunUpkeepSystem> (Mod.cs, not load-bearing), interval 4 = the upkeep's slot
 // (UpdateSystem.cs:400-431), self-gated cadence. A snapshot is a Transform sync point: once per snapshot, never per frame.
 // Engine notes: EngineNotes/SkiLiftChargeSystem.md
@@ -60,8 +60,8 @@ namespace SkiResortMod.Systems
             // linked or not complete.
             public bool SeasonClosed, OutOfHours, Rests;
             // Never saved. NoPowerHeld: complete and without power past the debounce (LiftClosedRule.NoPowerHeld): it cannot run, bills
-            // NoPower (25 %), takes no new line and its line leaves (SkiRiderSystem.ClosedForRiders). TramIntake: a tram with a lodge
-            // within SkiLiftSpreadRules.TramReachM of its base (its sightseers' source off-season); true for every other row.
+            // NoPower (25 %), takes no new line and its line leaves (SkiRiderSystem.ClosedForRiders). TramIntake: a tram with a summer lodge
+            // (SkiLiftSpreadRules.SummerLodge, its sightseers' source off-season); true for every other row.
             public bool NoPowerHeld, TramIntake;
         }
 
@@ -88,6 +88,7 @@ namespace SkiResortMod.Systems
         private const string WhyLoad = "load";
         private const string WhyPass = "charge pass";
         private const string WhyCensus = "lift census changed";
+        private const string WhyBases = "base areas changed";
         private const string WhyPower = "lift power changed";
 
         // TimeSystem.kTicksPerDay (Game.Simulation/TimeSystem.cs:18) copied into a static field so the arm-time check against
@@ -168,7 +169,7 @@ namespace SkiResortMod.Systems
         /// <summary>The lift cannot run for want of power (LiftCharge.NoPowerHeld, past the debounce). Main thread.</summary>
         internal bool IsNoPowerHeld(Entity stationA, Entity stationB) => PairFlag(stationA, stationB, PairNoPower);
 
-        /// <summary><paramref name="lodge"/> stands within SkiLiftSpreadRules.TramReachM of a complete tram's base: off-season it stays
+        /// <summary><paramref name="lodge"/> is a complete tram's summer lodge (SkiLiftSpreadRules.SummerLodge): off-season it stays
         /// open for the sightseers (OffSeasonStaffSystem). False before the first snapshot. Main thread.</summary>
         internal bool ServesTram(Entity lodge) => lodge != Entity.Null && m_TramLodges.Contains(lodge);
 
@@ -177,7 +178,7 @@ namespace SkiResortMod.Systems
         /// held for a system that does not run). OffSeasonStaffSystem holds a lodge's off-season close until then. Main thread.</summary>
         internal bool TramLodgesKnown => m_Disabled || !m_Meter.Armed || m_TramKnown;
 
-        /// <summary><paramref name="lodge"/> stands within TramReachM of a complete tram that carries sightseers now
+        /// <summary><paramref name="lodge"/> is the summer lodge of a complete tram that carries sightseers now
         /// (SkiMoneyRules.TramSellsRides: powered, inside its lift hours, not closed by the player): a guest arriving there while no
         /// trail is open pays the sightseeing fare (SkiMoneyRules.SightseeingFare). False before the first snapshot. Main thread.</summary>
         internal bool TakesSightseers(Entity lodge) => lodge != Entity.Null && m_SightseeingLodges.Contains(lodge);
@@ -233,10 +234,10 @@ namespace SkiResortMod.Systems
         // The first frame each complete lift was seen without power (carried snapshot to snapshot; a powered or gone row drops out)
         private Dictionary<LiftKey, uint> m_UnpoweredSince = new Dictionary<LiftKey, uint>();
         private Dictionary<LiftKey, uint> m_UnpoweredSinceNext = new Dictionary<LiftKey, uint>();
-        // The lodges within TramReachM of a complete tram's base (ServesTram), and this snapshot's lodge spots (built once, only with a tram)
+        // The summer lodges of the complete trams (ServesTram), and this snapshot's lodge spots (built once, only with a tram)
         private HashSet<Entity> m_TramLodges = new HashSet<Entity>();
         private HashSet<Entity> m_TramLodgesNext = new HashSet<Entity>();
-        // The lodges within TramReachM of a complete tram that can run (not held for power): their guests pay the sightseeing fare while
+        // The summer lodges of the complete trams that can run (not held for power): their guests pay the sightseeing fare while
         // no trail is open (TakesSightseers, SkiLiftTicketSystem)
         private HashSet<Entity> m_SightseeingLodges = new HashSet<Entity>();
         private HashSet<Entity> m_SightseeingLodgesNext = new HashSet<Entity>();
@@ -257,6 +258,8 @@ namespace SkiResortMod.Systems
         private uint m_LastSnapshotFrame;
         private string m_SnapshotDue;
         private string m_LastSnapshotWhy = "-";
+        private SkiBaseAreaSystem m_Bases;   // a tram's summer lodges
+        private int m_SnapshotBaseRevision;
         private int m_SnapshotCensusRevision, m_SnapshotPowerSignature;
         private bool m_ListedThisLoad;
         private int m_PollTicks, m_Snapshots, m_PowerSnapshots, m_Polls;
@@ -434,6 +437,8 @@ namespace SkiResortMod.Systems
                     }
                     if (m_SnapshotDue == null && m_Census.Revision != m_SnapshotCensusRevision)
                         m_SnapshotDue = WhyCensus;
+                    if (m_SnapshotDue == null && m_Bases != null && m_Bases.Revision != m_SnapshotBaseRevision)
+                        m_SnapshotDue = WhyBases;
                     if (m_SnapshotDue != null && frame - m_LastSnapshotFrame >= (uint)Tuning.SnapshotMinFrames)
                     {
                         if (ReferenceEquals(m_SnapshotDue, WhyPower))
@@ -460,6 +465,8 @@ namespace SkiResortMod.Systems
             m_SnapshotDue = null;
             m_Snapshots++;
             m_SnapshotCensusRevision = m_Census.Revision;
+            m_Bases ??= World.GetExistingSystemManaged<SkiBaseAreaSystem>();
+            m_SnapshotBaseRevision = m_Bases != null ? m_Bases.Revision : 0;
 
             m_LiftsNext.Clear();
             m_LiftListNext.Clear();
@@ -697,7 +704,7 @@ namespace SkiResortMod.Systems
                    $"{c.LengthM:F0} m — billed {billed} {c.RatePerMonth:F2}/month" +
                    // the chairs / cabins stand while the area has no open run (held one game hour, LiftClosedRule)
                    (c.Closed ? $" — closed: no open run in {SkiLog.Ent(c.Sign)}" : string.Empty) +
-                   (c.SeasonClosed && !c.TramIntake ? $" (a tram with no lodge within {SkiLiftSpreadRules.TramReachM:F0} m of its base: no sightseers, held)" : string.Empty);
+                   (c.SeasonClosed && !c.TramIntake ? $" (a tram with no lodge within {SkiLiftSpreadRules.TramReachM:F0} m of its base station or in its base area: no sightseers, held)" : string.Empty);
         }
 
         private static bool Same(LiftCharge a, LiftCharge b)
@@ -727,7 +734,11 @@ namespace SkiResortMod.Systems
             return LiftClosedRule.NoPowerHeld(complete, powered, frame - since);
         }
 
-        /// <summary>Whether a lodge stands within SkiLiftSpreadRules.TramReachM of this tram base; every such lodge joins the snapshot's
+        /// <summary>Is this lodge the tram's summer lodge (SkiLiftSpreadRules.SummerLodge)?</summary>
+        private bool SummerLodge((Entity Lodge, float2 Xz) spot, Entity baseStation, float2 baseXz) =>
+            SkiLiftSpreadRules.SummerLodge(math.distance(spot.Xz, baseXz), m_Bases != null && BaseLinkRules.SameBase(m_Bases.BaseOf(spot.Lodge), m_Bases.BaseOf(baseStation)));
+
+        /// <summary>Whether a summer lodge of this tram base stands (SummerLodge); every such lodge joins the snapshot's
         /// tram lodges (ServesTram). The lodge spots are read once per snapshot (a Transform sync point, only for a snapshot with a tram).
         /// A lodge the player switched off does not count; one the resort closed off-season does (it opens again for the tram).</summary>
         private bool TramLodgeNear(Entity baseStation)
@@ -742,7 +753,7 @@ namespace SkiResortMod.Systems
             bool any = false;
             for (int i = 0; i < m_LodgeSpots.Count; i++)
             {
-                if (math.distance(m_LodgeSpots[i].Xz, t.m_Position.xz) > SkiLiftSpreadRules.TramReachM)
+                if (!SummerLodge(m_LodgeSpots[i], baseStation, t.m_Position.xz))
                     continue;
                 any = true;
                 m_TramLodgesNext.Add(m_LodgeSpots[i].Lodge);
@@ -795,14 +806,14 @@ namespace SkiResortMod.Systems
         private bool PlayerClosed(Entity station) =>
             station != Entity.Null && EntityManager.Exists(station) && EntityManager.TryGetComponent(station, out SkiLiftService s) && s.CloseRequested;
 
-        /// <summary>Every lodge spot within TramReachM of this tram base joins the snapshot's sightseeing lodges (TakesSightseers).
+        /// <summary>Every summer lodge of this tram base joins the snapshot's sightseeing lodges (TakesSightseers).
         /// The spots are built: TramLodgeNear ran for this base first.</summary>
         private void AddSightseeingLodges(Entity baseStation)
         {
             if (baseStation == Entity.Null || !m_TransformRO.TryGetComponent(baseStation, out Game.Objects.Transform t))
                 return;
             for (int i = 0; i < m_LodgeSpots.Count; i++)
-                if (math.distance(m_LodgeSpots[i].Xz, t.m_Position.xz) <= SkiLiftSpreadRules.TramReachM)
+                if (SummerLodge(m_LodgeSpots[i], baseStation, t.m_Position.xz))
                     m_SightseeingLodgesNext.Add(m_LodgeSpots[i].Lodge);
         }
 

@@ -508,7 +508,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"OffSeason [close] {name} {SkiLog.Ent(b)} " +
                              (close
                                  ? $"deactivated: ski area {SkiLog.Ent(sign)} off-season (vanilla Inactive: upkeep x0.1, no wages)"
-                                 : "activated again: " + (tram ? $"within {SkiLiftSpreadRules.TramReachM:F0} m of a tram base (its summer sightseers)"
+                                 : "activated again: " + (tram ? $"within {SkiLiftSpreadRules.TramReachM:F0} m of a tram's base station or in its base area (its summer sightseers)"
                                      : !enabled ? "closing turned off" : !linked ? "not linked to a ski area" : $"ski area {SkiLog.Ent(sign)} in season")));
             }
             if (heldThisPoll)
@@ -537,7 +537,7 @@ namespace SkiResortMod.Systems
             return m_Charge == null || m_Charge.TramLodgesKnown;
         }
 
-        /// <summary>The lodge stands within SkiLiftSpreadRules.TramReachM of a complete tram base (the lift charge snapshot).</summary>
+        /// <summary>The lodge is a complete tram's summer lodge (SkiLiftSpreadRules.SummerLodge, the lift charge snapshot).</summary>
         private bool TramLodge(Entity b)
         {
             if (m_Charge == null)

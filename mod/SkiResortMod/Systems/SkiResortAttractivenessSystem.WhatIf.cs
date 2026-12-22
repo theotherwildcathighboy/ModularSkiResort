@@ -209,7 +209,7 @@ namespace SkiResortMod.Systems
                     LodgeDef def = SkiCatalog.Lodges[info.LodgeIndex];
                     if (def.MuSummit > def.Mu && m_LodgeXz.TryGetValue(info.Lodge, out float2 xz))
                     {
-                        served = LiftServedRule.SummitServed(xz, m_WhatIfAreaLifts, SkiCatalog.Ladder.SummitServedRadiusM);
+                        served = LiftServedRule.SummitServed(xz, m_WhatIfAreaLifts, SkiCatalog.Ladder.SummitServedRadiusM, TopsInBaseOf(info.Lodge, m_WhatIfAreaLifts));
                         for (int r = 0; !served && r < m_RunRefs.Count && r < m_RunOutlines.Count; r++)
                         {
                             RunRef rr = m_RunRefs[r];

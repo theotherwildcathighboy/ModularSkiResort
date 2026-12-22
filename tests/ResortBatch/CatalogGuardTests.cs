@@ -315,7 +315,7 @@ namespace ResortBatch
                   "the luxury tolerance is " + luxuryTolerance + " (hub buildItems.ts LUXURY_PRICE_TOLERANCE 40, full demand up to 80)");
             // T6c: the road-optional lodge text states the cat track link distance, the parking texts the census radius (per lodge). r34: as
             // placeholders the hub fills in the player's length unit (hubRules RULE_DIST_M, T-units.3 ties each copy to the C# constant:
-            // LiftServedRule.LinkMeters, SkiParkingRules.RadiusM, SkiDayRules.WalkMaxM).
+            // BaseAreaRules.OutlineM, SkiParkingRules.RadiusM, SkiDayRules.WalkMaxM).
             Contains(loc, "SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", W + "-t6c", "within {DIST} linked");
             Contains(loc, "SkiResort.Hub.GUESTS_TIP[CarSpaces]", W + "-t6c", "within {DIST} of this lodge");
             Contains(loc, "SkiResort.Hub.GUESTS_TIP[CarSpacesAll]", W + "-t6c", "within {DIST} of the active road lodges");

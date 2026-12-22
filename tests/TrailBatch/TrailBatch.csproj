@@ -80,6 +80,11 @@
     <Compile Include="TrailMap.cs" />
     <!-- BaseAreas.cs: the base areas of two real cities -->
     <Compile Include="BaseAreas.cs" />
+    <!-- BaseLinks.cs: what those base areas link, with the rules that ask -->
+    <Compile Include="BaseLinks.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\BaseLinkRules.cs" Link="BaseLinkRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LodgeSupplyRule.cs" Link="LodgeSupplyRule.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLunchRules.cs" Link="SkiLunchRules.cs" />
     <!-- T328 (Relief.cs): the map relief texture, per pixel, and the harness picture -->
     <Compile Include="Relief.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailMapRules.cs" Link="TrailMapRules.cs" />

@@ -21,7 +21,7 @@ namespace SkiResortMod.Systems
 
         private static readonly WarmWalk s_Warm = new WarmWalk("Riders [warm]: the rider system's call tree",
             typeof(SkiRiderSystem), typeof(SkiLunchRules), typeof(LunchBufferRule), typeof(SkiLiftDayRules), typeof(SkiOutingRules), typeof(SkiDayRules),
-            typeof(BootWalkRules), typeof(SkiCustodyRules), typeof(SkiCustodyRelease));
+            typeof(BootWalkRules), typeof(SkiCustodyRules), typeof(SkiCustodyRelease), typeof(BaseLinkRules));
 
         private void WarmReleasePath()
         {
