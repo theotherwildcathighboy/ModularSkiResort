@@ -72,8 +72,8 @@ the mod-set compare, the mod-log proof and the own-game rule (no game, no files)
 What it refuses (exit 2), before any measurement time where it can:
 - Cities2 runs, or `world.ps1 -World Status` is not PLAYER (in another world a dev copy in Mods loads with the no-ski playset too), or
   its playset is not OK or the bridge is off (the run could not put the playset back through the bridge).
-- The save cannot be copied. The run loads a byte copy, `bridgePerf-<hash>` (`copy-save.mjs`, made while the game is closed, about 200 MB, kept
-  and used again). The original is only read, and its hash is compared at the end (`originalSaveUnchanged`).
+- The save cannot be copied. The run loads a byte copy (`copy-save.mjs`, made while the game is closed, about 200 MB, kept and used again):
+  `bridgePerf-<hash>`, or any `bridge*` save with the same content. The game lists only one of several byte-identical saves. The original is only read, and its hash is compared at the end (`originalSaveUnchanged`).
 - `deploy-check.ps1` with the game closed has a FAIL, or a STALE other than the rows that need a game start (log-stamp, log-time,
   ui-source, bridge-log). After the first start it must read ALL PASS with the same stamp and commit. The result names the build by that
   stamp and commit, not by free text (`-Note` adds a remark).

@@ -128,6 +128,13 @@ test('copy-save: one copy per content, reused, the original only read', async ()
     fs.writeFileSync(path.join(dir, 'My City.cok'), 'two');
     assert.equal((await call('--check', first.hash)).same, false);
     assert.equal((await run('copy-save.mjs', ['--save', 'No Such City'], e)).code, 1);
+    // another bridge copy with the same content is used and no second one is made; a copy without its id file does not count
+    fs.writeFileSync(path.join(dir, 'bridgeOld.cok'), 'two'); fs.writeFileSync(path.join(dir, 'bridgeOther.cok'), 'six'); fs.writeFileSync(path.join(dir, 'bridgeOther.cok.cid'), 'x');
+    fs.writeFileSync(path.join(dir, 'bridgeOld.cok.cid'), 'x');
+    const twin = await call();
+    assert.deepEqual([twin.name, twin.names, twin.reused], ['bridgeOld', ['bridgeOld'], true]);
+    fs.rmSync(path.join(dir, 'bridgeOld.cok.cid'));
+    assert.match((await call()).name, /^bridgePerf-/);
 });
 
 // ---- the command line tools -------------------------------------------------------------------------------------------------------------

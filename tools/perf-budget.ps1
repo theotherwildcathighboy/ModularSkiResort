@@ -457,10 +457,17 @@ function Measure-Sitting([string]$tag, [bool]$modIn, [int]$index) {
         $why = Test-ModSet $set $modIn
         if ($why) { $script:refusal = "$tag : the mod set is not the in set$(if (-not $modIn) { ' minus the ski mod' }): $why"; return $null }
     }
-    Write-Log "$tag : load '$($script:loadName)' (the copy of '$Save')"
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $bridge 'load-save.ps1') -Name $script:loadName |
-        Out-File -LiteralPath (Join-Path $Out "$tag-load.txt")
-    if ($LASTEXITCODE -ne 0) { Write-Log "$tag : load-save exit $LASTEXITCODE"; return $null }
+    # The game lists only one of several byte-identical saves: take the first copy it lists, and keep to it in the later sittings.
+    foreach ($name in $script:loadNames) {
+        Write-Log "$tag : load '$name' (a byte copy of '$Save')"
+        $loadOut = @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $bridge 'load-save.ps1') -Name $name)
+        $loadExit = $LASTEXITCODE
+        $loadOut | Out-File -Append -LiteralPath (Join-Path $Out "$tag-load.txt")
+        if ($loadExit -eq 0) { $script:loadName = $name; $script:loadNames = @($name); break }
+        Write-Log "$tag : load-save exit $loadExit$(if (($loadOut -join ' ') -match 'no save ') { ' (the game does not list this copy)' })"
+        if (($loadOut -join ' ') -notmatch 'no save ') { break }
+    }
+    if ($loadExit -ne 0) { return $null }
     Save-Reply "$tag-pre.json" (Invoke-BridgeJs '(async()=>await __dclearPopups())()' 90)
     # Autosave off for this run of the game, checked: an autosave of the test city would prune the player's real autosaves.
     $as = Invoke-Bridge '{"op":"autosave","on":false}'
@@ -665,6 +672,7 @@ $originalPlayset = $w.playset
 $copy = Invoke-CopySave @('--save', $Save)
 if (-not $copy.ok) { Write-Log "REFUSED: no copy of '$Save': $($copy.error)"; exit 2 }
 $script:loadName = $copy.name
+$script:loadNames = @($copy.names)
 Write-Log "save: '$Save' is only read; the run loads '$($copy.name)' ($(if ($copy.reused) { 'made by an earlier run' } else { 'new copy' }), sha256 $($copy.hash.Substring(0, 16)))"
 $runStart = Get-Date
 
