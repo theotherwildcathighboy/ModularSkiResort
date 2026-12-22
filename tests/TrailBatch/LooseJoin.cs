@@ -305,6 +305,9 @@ namespace TrailBatch
             }
             var near = new List<float2> { new float2(15f, d) };
             Check(Ends(near, JlNone, noLots).Count == 0 && Ends(JlNone, near, noLots).Count == 0, "TB-JL12", "a top or a base station at a cat track's end holds it");
+            float beside = TrailEndRules.StationReachM + 6f + TrailEndRules.BuildingLinkM;
+            Check(Ends(new List<float2> { new float2(beside - 0.5f, d) }, JlNone, noLots).Count == 0, "TB-JL12", $"a cat track that ends {beside - 0.5f:F0} m from a station is beside it");
+            Check(Ends(new List<float2> { new float2(beside + 0.5f, d) }, JlNone, noLots).Count == 1, "TB-JL12", "a station farther off holds nothing");
             kinds[1] = JlG;
             Check(Ends(near, JlNone, noLots).Count == 1 && Ends(JlNone, near, noLots).Count == 0, "TB-JL12", "a trail's bottom is held by a base station only");
             Check(Ends(JlNone, JlNone, new List<float2[]> { JlLot(new float2(30f, d)) }).Count == 1, "TB-JL13", "a building holds no trail end");

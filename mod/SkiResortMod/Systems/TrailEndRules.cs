@@ -2,7 +2,7 @@
 // The trail tool (strokes, pending pieces, handles), the joins at build and the hub's Connect all ask here.
 //   * Stations: a trail's top takes a lift's top station, its bottom a base station. A cat track is driven both ways: either end takes either.
 //   * Snap: a station within SnapLiftM, else another trail whose corridor touches. OnHost: the end lies on one of them (HoldM).
-//   * Held: nothing to connect. A station within SnapLiftM, a trail within HoldM, or (a cat track) a resort building it may serve.
+//   * Held: nothing to connect. A station within SnapLiftM, a trail within HoldM, or (a cat track) a station or resort building beside it.
 // Pure file: System + Unity.Mathematics (tests/TrailBatch LooseJoin.cs, StepBack.cs).
 
 using System.Collections.Generic;
@@ -25,6 +25,9 @@ namespace SkiResortMod.Systems
         /// <summary>A cat track's outline serves a building this near its lot (m): LiftServedRule.LinkMeters (TrailBatch TB-JL13).</summary>
         public const float BuildingLinkM = 25f;
 
+        /// <summary>From a station's middle to its edge (m), the smallest station: a cat track that ends beside one arrived there.</summary>
+        public const float StationReachM = 14f;
+
         /// <summary>Either end of a trail of this kind takes a top or a bottom station.</summary>
         public static bool EitherStation(byte kind) => kind == TrailRules.TrailCatTrack;
 
@@ -44,18 +47,20 @@ namespace SkiResortMod.Systems
         /// <summary>Is the end held, so that there is nothing to connect? See the header.</summary>
         public static bool Held(bool start, float2 p, float widthM, int self, byte kind, in TrailEndTargets t)
         {
-            if (NearStation(p, start ? t.LiftTops : t.LiftBottoms) || (EitherStation(kind) && NearStation(p, start ? t.LiftBottoms : t.LiftTops)))
+            bool either = EitherStation(kind);
+            float reach = either ? StationReachM + 0.5f * widthM + BuildingLinkM : TrailEditRules.SnapLiftM;
+            if (NearStation(p, start ? t.LiftTops : t.LiftBottoms, reach) || (either && NearStation(p, start ? t.LiftBottoms : t.LiftTops, reach)))
                 return true;
             if (TrailEditRules.SnapToTrail(p, t.Trails, self, true, -1f, t.Boxes).Snapped)
                 return true;
             return kind == TrailRules.TrailCatTrack && NearBuilding(p, widthM, t.Buildings);
         }
 
-        private static bool NearStation(float2 p, IReadOnlyList<float2> lifts)
+        private static bool NearStation(float2 p, IReadOnlyList<float2> lifts, float reach)
         {
             int n = lifts == null ? 0 : lifts.Count;
             for (int i = 0; i < n; i++)
-                if (math.distance(p, lifts[i]) <= TrailEditRules.SnapLiftM)
+                if (math.distance(p, lifts[i]) <= reach)
                     return true;
             return false;
         }

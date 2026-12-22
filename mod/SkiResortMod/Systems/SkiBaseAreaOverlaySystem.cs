@@ -1,8 +1,8 @@
 // The base areas on the ground while the hub is open: the shown ski area's outlines (SkiBaseAreaSystem) as thin projected lines, and each
 // base's name below its outline as the camera sees it, so the name never lies under the base's own buildings.
 // Projected lines cover the whole terrain height range, so no terrain sampling is needed for them. The width is the piste map's line scale
-// (VanillaOutline). The names are the same TextMeshPro ground labels as ResortPlanLabelSystem, on vanilla's district name size curve, and are
-// built only when the bases, the ski area or the language change.
+// (VanillaOutline). One Burst job writes them (TrailOverlayBurst's pattern). The names are the same TextMeshPro ground labels as
+// ResortPlanLabelSystem, on vanilla's district name size curve, and are built only when the bases, the ski area or the language change.
 // Phase Rendering, before OverlayRenderSystem: that renderer uploads and clears its lists in the same frame. Game mode only.
 // Logs: ARMED once per load, one WARN without the overlay text material. An exception switches it off until the next load.
 
@@ -16,6 +16,8 @@ using Game.City;
 using Game.Prefabs;
 using Game.Rendering;
 using Game.Simulation;
+using Unity.Burst;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Jobs;
 using Unity.Mathematics;
@@ -62,6 +64,9 @@ namespace SkiResortMod.Systems
         private int m_LabelQueue;                 // RunLabelRules.QueueAbove: the names draw over the outlines
         private ResortBases m_BuiltFor;           // a reference compare: a new object per change
         private string m_BuiltLocale;
+        private NativeArray<float4> m_Segments;   // the outlines of m_SegmentsFor: a line's two ends (x, z, x, z)
+        private ResortBases m_SegmentsFor;
+        private JobHandle m_DrawJob;
         private bool m_Armed, m_Disabled, m_NoMaterialLogged;
         private ErrorLatch m_Error;
 
@@ -124,6 +129,8 @@ namespace SkiResortMod.Systems
                 {
                     if (m_BuiltFor != null)
                         ReleaseLabels();
+                    if (m_SegmentsFor != null)
+                        ReleaseSegments();
                     return;
                 }
                 Camera cam = m_Camera.activeCamera;
@@ -148,15 +155,49 @@ namespace SkiResortMod.Systems
 
         private void DrawOutlines(ResortBases resort, float zoom)
         {
-            float width = Tuning.WidthM * VanillaOutline.Read(m_OutlineQuery).LineScaleAt(zoom);
+            if (!ReferenceEquals(resort, m_SegmentsFor))
+                BuildSegments(resort);
             OverlayRenderSystem.Buffer buffer = m_Overlay.GetBuffer(out JobHandle deps);
-            deps.Complete();   // a main-thread write
-            var round = new float2(1f, 1f);
+            var job = new BaseOutlineBurst.DrawJob
+            {
+                Segments = m_Segments,
+                Color = s_Line,
+                Width = Tuning.WidthM * VanillaOutline.Read(m_OutlineQuery).LineScaleAt(zoom),
+                Overlay = buffer,
+            };
+            if (!GameLayoutGuardSystem.BurstOk(nameof(BaseOutlineBurst)))
+            {
+                deps.Complete();
+                job.Execute();
+                return;
+            }
+            m_DrawJob = job.Schedule(deps);
+            m_Overlay.AddBufferWriter(m_DrawJob);
+        }
+
+        private void BuildSegments(ResortBases resort)
+        {
+            ReleaseSegments();
+            int count = 0;
+            foreach (List<float2[]> outline in resort.Outlines)
+                foreach (float2[] line in outline)
+                    count += math.max(0, line.Length - 1);
+            m_Segments = new NativeArray<float4>(count, Allocator.Persistent);
+            int n = 0;
             foreach (List<float2[]> outline in resort.Outlines)
                 foreach (float2[] line in outline)
                     for (int i = 1; i < line.Length; i++)
-                        buffer.DrawLine(s_Line, s_Line, 0f, OverlayRenderSystem.StyleFlags.Projected,
-                            new Line3.Segment(new float3(line[i - 1].x, 0f, line[i - 1].y), new float3(line[i].x, 0f, line[i].y)), width, round);
+                        m_Segments[n++] = new float4(line[i - 1], line[i]);
+            m_SegmentsFor = resort;
+        }
+
+        private void ReleaseSegments()
+        {
+            m_DrawJob.Complete();   // it reads the array
+            m_DrawJob = default;
+            if (m_Segments.IsCreated)
+                m_Segments.Dispose();
+            m_SegmentsFor = null;
         }
 
         private void BuildLabels(ResortBases resort, string locale)
@@ -245,12 +286,35 @@ namespace SkiResortMod.Systems
         private void ReleaseAll()
         {
             ReleaseLabels();
+            ReleaseSegments();
             foreach (Material m in m_Materials.Values)
                 if (m != null)
                     UnityEngine.Object.Destroy(m);
             m_Materials.Clear();
             m_TextSource = null;
             m_LabelQueue = 0;
+        }
+    }
+
+    internal static class BaseOutlineBurst
+    {
+        [BurstCompile]
+        internal struct DrawJob : IJob
+        {
+            [ReadOnly] public NativeArray<float4> Segments;
+            public Color Color;
+            public float Width;
+            public OverlayRenderSystem.Buffer Overlay;
+
+            public void Execute()
+            {
+                for (int i = 0; i < Segments.Length; i++)
+                {
+                    float4 s = Segments[i];
+                    Overlay.DrawLine(Color, Color, 0f, OverlayRenderSystem.StyleFlags.Projected,
+                        new Line3.Segment(new float3(s.x, 0f, s.y), new float3(s.z, 0f, s.w)), Width, new float2(1f, 1f));
+                }
+            }
         }
     }
 }
