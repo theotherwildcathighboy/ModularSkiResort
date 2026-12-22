@@ -56,6 +56,7 @@ namespace PanoramaBatch
     internal sealed class TrailIn
     {
         public string Name;
+        public bool Pale;   // a trail of another part (PanoTrail.Pale)
         public byte Kind;   // PanoramaRules.Kind*
         public int Band;    // 1 green .. 4 double black
         public float WidthM;
@@ -69,6 +70,7 @@ namespace PanoramaBatch
     internal sealed class LiftIn
     {
         public string Name;
+        public int Shows;   // PanoLift.Shows
         public float2 Base, Top;
         public float2[] Towers;   // null = synthesize
         public string Type;       // T346: LiftTypeDef.Id, null = not known
@@ -199,6 +201,7 @@ namespace PanoramaBatch
     internal sealed class Scene
     {
         public string Name;
+        public bool Part;   // the picture of one part (PanoramaState.Part)
         public string Title;   // the resort's name (extras.json title), null = none
         public float CapacityPerHour = -1f, SnowmakingPct = -1f;   // T346 (extras.json), -1 = no value
         /// <summary>r12: the poster as the game wrote it: heights in feet (extras.json "imperial": true) and the key's service lines
@@ -294,6 +297,26 @@ namespace PanoramaBatch
                 if (l < lifts.Length && lifts[l])
                     s.Lifts.Add(Lifts[l]);
             s.SmoothTrails();
+            return s;
+        }
+
+        /// <summary>The scene of one part's picture (PanoramaParts): every trail and lift stays, those of the other parts pale. A link lift
+        /// belongs to both of its parts.</summary>
+        public Scene PartOf(int part, int[] trail, int[] liftBase, int[] liftTop)
+        {
+            var all = new bool[math.max(Trails.Count, Lifts.Count)];
+            for (int i = 0; i < all.Length; i++)
+                all[i] = true;
+            Scene s = Subset(all, all, null);
+            s.Name = Name + "-part" + part;
+            s.Part = true;
+            for (int t = 0; t < s.Trails.Count; t++)
+                s.Trails[t].Pale = trail[t] != part;
+            for (int l = 0; l < s.Lifts.Count; l++)
+            {
+                LiftIn o = s.Lifts[l];
+                s.Lifts[l] = new LiftIn { Name = o.Name, Base = o.Base, Top = o.Top, Towers = o.Towers, Type = o.Type, Shows = PanoramaParts.ShowsOf(liftBase[l] == part, liftTop[l] == part) };
+            }
             return s;
         }
 

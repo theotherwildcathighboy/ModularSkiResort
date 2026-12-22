@@ -271,19 +271,22 @@ namespace PanoramaBatch
             for (int l = 0; l < p.S.Lifts.Count; l++)
             {
                 var pts = new List<(float2 S, float Z, bool Vis, bool Tower, float2 Shadow, bool ShVis)>();
+                bool link = p.S.Lifts[l].Shows == PanoramaParts.LiftBase || p.S.Lifts[l].Shows == PanoramaParts.LiftTop;
                 foreach (var e in Renderer.Supports(p, r, l))
                 {
                     float3 s = PanoramaRules.Project(ref ft, ref ct, v, e.P.x, e.P.y, e.Top);
                     float2 q = e.P + shadowDir * (e.Top - e.G) * perM;
                     float3 sh = PanoramaRules.Project(ref ft, ref ct, v, q.x, q.y, p.F.Height(q.x, q.y));
-                    pts.Add((s.xy, s.z, Renderer.PointVisible(r, PanoramaRules.Project(ref ft, ref ct, v, e.P.x, e.P.y, e.G)), e.Tower, sh.xy, Renderer.PointVisible(r, sh)));
+                    float3 foot = PanoramaRules.Project(ref ft, ref ct, v, e.P.x, e.P.y, e.G);
+                    bool off = foot.x < 0f || foot.y < 0f || foot.x >= v.Width || foot.y >= v.Height;
+                    pts.Add((s.xy, s.z, Renderer.PointVisible(r, foot) || link && off, e.Tower, sh.xy, Renderer.PointVisible(r, sh)));
                 }
                 liftPts.Add(pts);
             }
             var cuts = new List<(int L, int Seg, float T)>();
             for (int l1 = 0; l1 < liftPts.Count; l1++)
                 for (int l2 = l1 + 1; l2 < liftPts.Count; l2++)
-                    for (int i = 0; i + 1 < liftPts[l1].Count; i++)
+                    for (int i = 0; i + 1 < liftPts[l1].Count && p.S.Lifts[l1].Shows != PanoramaParts.LiftPale && p.S.Lifts[l2].Shows != PanoramaParts.LiftPale; i++)
                         for (int j = 0; j + 1 < liftPts[l2].Count; j++)
                         {
                             var a0 = liftPts[l1][i]; var a1 = liftPts[l1][i + 1]; var b0 = liftPts[l2][j]; var b1 = liftPts[l2][j + 1];
@@ -312,9 +315,22 @@ namespace PanoramaBatch
             // T352b (PanoramaWork.BakeLines): one smooth inked line per open trail, every casing in one stroke, then one stroke per ink
             HFloats line = HFloats.New(), raw = HFloats.New(), mask = HFloats.New();
             for (int t = 0; t < p.S.Trails.Count; t++)
-                if (!p.S.Trails[t].Loop)
+                if (!p.S.Trails[t].Loop && p.S.Trails[t].Pale)
                     AppendInk(p, r, t, kl, ref raw, ref line);
             mask.Resize(w * h);
+            if (line.Count > 0)
+            {
+                int4 pale = PanoramaRules.InkBoxEmpty;
+                for (int at = 0; at + 1 < line.Count; at += 2 + PanoramaRules.InkStride * (int)line.Get(at + 1))
+                    PanoramaRules.InkCoverScaled(ref mask, w, h, ref line, at + 2, (int)line.Get(at + 1), PanoramaParts.PaleAlpha, PanoramaParts.PaleAlpha, PanoramaParts.PaleWidth, 0f, 0f, 0f, ref pale);
+                PanoramaRules.InkBlend(ref img, ref mask, w, h, pale, PanoramaParts.PaleInk);
+                line.Clear();
+                mask.Clear();
+                mask.Resize(w * h);
+            }
+            for (int t = 0; t < p.S.Trails.Count; t++)
+                if (!p.S.Trails[t].Loop && !p.S.Trails[t].Pale)
+                    AppendInk(p, r, t, kl, ref raw, ref line);
             for (int pass = 0; pass <= PanoramaPasses.InkCount; pass++)
             {
                 int4 box = PanoramaRules.InkBoxEmpty;
@@ -336,8 +352,26 @@ namespace PanoramaBatch
             var (liftPts, cuts) = LiftGeometry(p, r);
             float gap = 4f * kl;
             float3 ink = new float3(34f, 32f, 40f), red = new float3(142f, 27f, 36f), shadow = new float3(70f, 82f, 124f);
+            bool Pale(int l) => p.S.Lifts[l].Shows == PanoramaParts.LiftPale;
             for (int l = 0; l < liftPts.Count; l++)
             {
+                if (!Pale(l))
+                    continue;
+                var pts = liftPts[l];
+                for (int i = 0; i + 1 < pts.Count; i++)
+                    if (pts[i].Vis && pts[i + 1].Vis)
+                        PanoramaRules.PaintLine(ref img, w, h, pts[i].S, pts[i + 1].S, PanoramaParts.PaleInk, LiftLinePx * PanoramaParts.PaleWidth * kl, PanoramaParts.PaleAlpha);
+                foreach (var e in pts)
+                    if (e.Vis && !e.Tower)
+                    {
+                        float2 half = new float2(PanoramaParts.PaleStationPx * kl, 0f);
+                        PanoramaRules.PaintLine(ref img, w, h, e.S - half, e.S + half, PanoramaParts.PaleInk, 2f * half.x, 1f);
+                    }
+            }
+            for (int l = 0; l < liftPts.Count; l++)
+            {
+                if (Pale(l))
+                    continue;
                 var pts = liftPts[l];
                 for (int i = 0; i + 1 < pts.Count; i++)
                     if (pts[i].ShVis && pts[i + 1].ShVis)
@@ -357,6 +391,8 @@ namespace PanoramaBatch
             order.Sort((a, b) => MeanZ(b).CompareTo(MeanZ(a)));
             foreach (int l in order)
             {
+                if (Pale(l))
+                    continue;
                 var pts = liftPts[l];
                 for (int pass = 0; pass < 2; pass++)
                     for (int i = 0; i + 1 < pts.Count; i++)

@@ -121,17 +121,22 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The base anchor: the lodge-kind building nearest the lift bases' center when one stands within BaseLodgeM of it, else the
-        /// lift base nearest that center. False without lifts.</summary>
+        /// lift base nearest that center (in a part's picture, of the bases it shows). False without lifts.</summary>
         public static bool BaseAnchor<TL, TB>(ref TL lifts, ref TB buildings, out float2 at)
             where TL : struct, PanoramaPasses.IItems<PanoLift> where TB : struct, PanoramaPasses.IItems<PanoBuilding>
         {
             at = default;
-            if (lifts.Count == 0)
-                return false;
             float2 c = float2.zero;
+            int bases = 0;
             for (int i = 0; i < lifts.Count; i++)
-                c += lifts.Get(i).Base;
-            c /= lifts.Count;
+                if (PanoramaParts.BaseShown(lifts.Get(i).Shows))
+                {
+                    c += lifts.Get(i).Base;
+                    bases++;
+                }
+            if (bases == 0)
+                return false;
+            c /= bases;
             float best = BaseLodgeM * BaseLodgeM;
             bool lodge = false;
             for (int i = 0; i < buildings.Count; i++)
@@ -153,7 +158,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < lifts.Count; i++)
             {
                 float d = math.distancesq(lifts.Get(i).Base, c);
-                if (d < best)
+                if (d < best && PanoramaParts.BaseShown(lifts.Get(i).Shows))
                 {
                     best = d;
                     at = lifts.Get(i).Base;

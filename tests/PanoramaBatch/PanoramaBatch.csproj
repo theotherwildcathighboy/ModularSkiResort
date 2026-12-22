@@ -41,6 +41,8 @@
     <Compile Include="PlacesGate.cs" />
     <Compile Include="BackFixtures.cs" />
     <Compile Include="BackGate.cs" />
+    <!-- the split into parts: PB-parts, the part pictures (the parts mode) -->
+    <Compile Include="Parts.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaPlaces.cs" Link="PanoramaPlaces.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DisplayUnits.cs" Link="DisplayUnits.cs" />
     <!-- r9: the painting's stages in the job chain's order (the export threads run them; PT-14) -->
@@ -52,6 +54,10 @@
     <!-- T352d: the road set, the band, the fade and the sketch jitter (the game's snapshot and the host run the same code) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaRoads.cs" Link="PanoramaRoads.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaRules.cs" Link="PanoramaRules.cs" />
+    <!-- the framing: the squeeze of far ground, the front drop, the view score -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaFraming.cs" Link="PanoramaFraming.cs" />
+    <!-- the split of a ski area into parts with a picture of their own -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaParts.cs" Link="PanoramaParts.cs" />
     <!-- the forest cover (T337 ForestShares: one tree pass feeds the plan map's forest and the panorama's floor) and DistanceToSegment -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailMapRules.cs" Link="TrailMapRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\BaseAreaRules.cs" Link="BaseAreaRules.cs" />

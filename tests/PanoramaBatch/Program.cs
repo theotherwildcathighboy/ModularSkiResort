@@ -252,6 +252,8 @@ namespace PanoramaBatch
             s_HarnessDir = Arg(args, "--harness");
             Directory.CreateDirectory(outDir);
 
+            if (Array.IndexOf(args, "--parts") >= 0)
+                goto scenes;
             ViewTests();
             PaletteTests();
             Poster.FontTests(outDir, Check, Info);   // T346: the game's fonts drawn into pixels
@@ -264,6 +266,7 @@ namespace PanoramaBatch
                 Console.WriteLine($"SUMMARY PanoramaBatch (fonts only): {s_Checks} checks, {s_Failures} failure(s)");
                 return Environment.ExitCode = s_Failures;
             }
+            scenes:
             if (sceneDir == null)
             {
                 sceneDir = Path.Combine(outDir, "fixture-ashflat");
@@ -274,6 +277,12 @@ namespace PanoramaBatch
             // output names: pano-<scene>-..., the fixture as "ashflat", an exported scene folder without its "panorama-" prefix
             string tag = scene.Name == "fixture-ashflat" ? "ashflat" : scene.Name.Replace("panorama-", "");
             string pre = "pano-" + tag, iterPre = tag == "ashflat" ? "after" : "after-" + tag;
+            if (Array.IndexOf(args, "--parts") >= 0)
+            {
+                Parts.Pictures(scene, tag, outDir, Check, Info);
+                Console.WriteLine($"SUMMARY PanoramaBatch (parts): {s_Checks} checks, {s_Failures} failure(s)");
+                return Environment.ExitCode = s_Failures;
+            }
             FormatTests(scene, sceneDir);
             scene.SmoothTrails();   // T352b: the game smooths before every paint (PrepareJob); the poster and export tests below painted raw trails
             Poster.CapTests(scene, Check);   // T352a: PT-cap, the lift table's capacity column

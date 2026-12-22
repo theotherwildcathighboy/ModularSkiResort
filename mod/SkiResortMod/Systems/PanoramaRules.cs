@@ -200,18 +200,21 @@ namespace SkiResortMod.Systems
         /// 30th-percentile row, the near layer SynthNearLift..+SynthNearAmp (three layers, the middle one between).</summary>
         public const float SynthNeedShare = 0.6f, SynthFarLift = 0.045f, SynthFarAmp = 0.085f, SynthNearLift = 0.01f, SynthNearAmp = 0.065f;
         public const int SynthLayers = 3;
+        public const float SynthSoftEdge = 0.8f;
         /// <summary>A synthesized range pixel: <paramref name="layer"/> 0 far .. SynthLayers - 1 near, <paramref name="x01"/> across
         /// the frame, <paramref name="below"/> 0 at the crest .. 1 at the layer's foot, <paramref name="sunSlope"/> the crest profile's
         /// slope signed toward the sun, measured over a window that widens down the flank (SynthFlankWindow: the small peaks model the
         /// crest, the big flanks the foot, so the lit / shade split runs down from each peak like a spur). Each layer a step darker and
-        /// more modeled toward the viewer (at most a third of the resort's contrast), a short haze band only at its foot.</summary>
-        public static float3 SynthRidgeColor(int layer, float x01, float below, float sunSlope, uint seed)
+        /// more modeled toward the viewer (at most a third of the resort's contrast), a short haze band only at its foot.
+        /// <paramref name="soft"/>: the split is a wide blend, so a broad flank shows no upright edge.</summary>
+        public static float3 SynthRidgeColor(int layer, float x01, float below, float sunSlope, uint seed, bool soft)
         {
             float lt = layer / (SynthLayers - 1f);
             float3 bas = math.lerp(math.lerp(BackFar, SkyHorizon, 0.3f), BackNear * 0.94f, lt);
             float con = math.lerp(0.07f, 0.16f, lt);
             float wob = (Noise(x01 * 30f + below * 2f, layer * 3.7f, seed + 11u) - 0.5f) * 0.2f;
-            float lit = math.smoothstep(-0.12f, 0.12f, sunSlope * 14f + wob);
+            float edge = soft ? SynthSoftEdge : 0.12f;
+            float lit = math.smoothstep(-edge, edge, sunSlope * 14f + wob);
             float3 shade = bas * (1f - con * new float3(1.15f, 1f, 0.55f)), litC = math.lerp(bas, BackSun, math.saturate(con * 3.2f));
             float3 c = math.lerp(shade, litC, lit);
             // snow on the crest of the lit flank (a painter's light edge), fading within the top tenth
@@ -397,6 +400,11 @@ namespace SkiResortMod.Systems
             public int Width, Height;
             /// <summary>The sun's side: -1 behind the left shoulder, +1 behind the right (picked per view: more trail length in sun).</summary>
             public float SunSign;
+            /// <summary>The squeeze (PanoramaFraming.Squeeze): past a knee the ground is drawn at the kept scale, eased in over EaseU / EaseL
+            /// (m); a kept scale of 0 = no squeeze there. KneeL0 / KneeL1: the left and the right side.</summary>
+            public float KneeU, KeepU, EaseU, KneeL0, KeepL0, KneeL1, KeepL1, EaseL;
+            /// <summary>How far (m of screen-up) the front edge drops below its true place (PanoramaFraming.FrontShort), 0 at DA.</summary>
+            public float FrontDrop;
         }
 
         /// <summary>A view frame for azimuth <paramref name="azDeg"/> (0 = looking north, +z; 90 = looking east, +x). Tables and the
@@ -426,6 +434,11 @@ namespace SkiResortMod.Systems
 
         public static float LateralOf(in View v, float x, float z) => (x - v.Center.x) * v.Right.x + (z - v.Center.y) * v.Right.y;
 
+        /// <summary>The screen column of a lateral value, and the lateral value of a screen column.</summary>
+        public static float ColOf(in View v, float l) => v.ColCenter + PanoramaFraming.SideOf(v, l) * v.Scale;
+
+        public static float LateralAt(in View v, float col) => PanoramaFraming.SideFrom(v, (col - v.ColCenter) / v.Scale);
+
         public static float2 WorldOf(in View v, float l, float d) => v.Center + v.Right * l + v.Fwd * d;
 
         /// <summary>The progressive pitch (radians): Phi0 up to the resort's front, easing to Phi1 at its back, then to Phi2 over BackRampM.</summary>
@@ -450,7 +463,7 @@ namespace SkiResortMod.Systems
                 float d = v.DMin + i * TableStepM;
                 if (i > 0)
                     f += math.sin(PhiAt(v, d - TableStepM * 0.5f)) * TableStepM;
-                fTab.Set(i, f);
+                fTab.Set(i, v.FrontDrop > 0f && d < v.DA ? f - v.FrontDrop * math.pow((v.DA - d) / (v.DA - v.DMin), 2f) : f);
                 cTab.Set(i, KAt(v, d) * math.cos(PhiAt(v, d)));
             }
         }
@@ -471,13 +484,17 @@ namespace SkiResortMod.Systems
 
         /// <summary>Screen-up (m, before Scale) of a point at depth <paramref name="d"/> and height <paramref name="h"/>.</summary>
         public static float UpOf<T>(ref T fTab, ref T cTab, in View v, float d, float h) where T : struct, TrailMapRules.IFloatGrid =>
+            PanoramaFraming.UpwardOf(v, RawUpOf(ref fTab, ref cTab, v, d, h));
+
+        /// <summary>UpOf before the view's squeeze (the frame step measures with it).</summary>
+        public static float RawUpOf<T>(ref T fTab, ref T cTab, in View v, float d, float h) where T : struct, TrailMapRules.IFloatGrid =>
             Tab(ref fTab, v, d, true) + Tab(ref cTab, v, d, false) * (h - v.HRef);
 
         /// <summary>A world point to the screen: (column, row, depth). Pixel centers sit at integer + 0.5.</summary>
         public static float3 Project<T>(ref T fTab, ref T cTab, in View v, float x, float z, float h) where T : struct, TrailMapRules.IFloatGrid
         {
             float d = DepthOf(v, x, z);
-            return new float3(v.ColCenter + LateralOf(v, x, z) * v.Scale, v.RowBase - UpOf(ref fTab, ref cTab, v, d, h) * v.Scale, d);
+            return new float3(ColOf(v, LateralOf(v, x, z)), v.RowBase - UpOf(ref fTab, ref cTab, v, d, h) * v.Scale, d);
         }
 
         /// <summary>The screen fit: the content box (lateral lMin..lMax, screen-up uMin..uMax, m) into a <paramref name="w"/> x
@@ -508,7 +525,7 @@ namespace SkiResortMod.Systems
             where TH : struct, IHeightField where TT : struct, TrailMapRules.IFloatGrid where TO : struct, TrailMapRules.IFloatGrid
         {
             int w = v.Width, hgt = v.Height;
-            float l = (col + 0.5f - v.ColCenter) / v.Scale;
+            float l = LateralAt(v, col + 0.5f);
             int ybuf = hgt;   // rows >= ybuf are filled
             float d = v.DMin;
             float2 p = WorldOf(v, l, d);
