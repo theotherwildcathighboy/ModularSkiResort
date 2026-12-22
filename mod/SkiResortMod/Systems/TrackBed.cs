@@ -26,7 +26,13 @@ namespace SkiResortMod.Systems
 {
     internal sealed class TrackBed
     {
-        public const float LiftClearanceM = 6f;   // a changed texel this close to a lift line refuses
+        /// <summary>A lift tower's foot, center to the outer corner. A chairlift's single post stands on a 1.8 m pad (lift_tower.py pad_size).
+        /// The gondola's lattice tower: base 5.2 m, 0.9 m pedestals (tram_tower.py). A tram tower: LiftAlignMath.TramBaseHalfM of its
+        /// tallest member and its piers.</summary>
+        public const float ChairFootM = 1.3f, GondolaFootM = 4.4f;
+        private const float TramTopM = 60f;
+        private const float LotMarginM = 24f;     // lots this far outside the rect still shape the banks inside it (GradeLots)
+        private const int MaxRopeSamples = LiftClearanceSystem.MaxSamples;
         public const float WetDepthM = 0.1f;      // water deeper than this on a changed texel refuses
         private const int MaxSnapshotTexels = 4 * 1024 * 1024;   // 8 MB of heights. A bigger rect solves inline on the engine sampler
 
@@ -37,6 +43,7 @@ namespace SkiResortMod.Systems
         private readonly Game.Objects.SearchSystem m_Search;
         private readonly SkiPrefabCatalogSystem m_Catalog;
         private readonly SkiRunOwnershipSystem m_Ownership;
+        private readonly LiftCensusSystem m_Census;
         private readonly HeightmapWriter m_Writer;
         private readonly EntityQuery m_NetEdgeQuery, m_RunAreaQuery;
         private readonly WetMask m_WetMask = new WetMask();
@@ -50,6 +57,7 @@ namespace SkiResortMod.Systems
             m_Search = world.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
             m_Catalog = world.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_Ownership = world.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
+            m_Census = world.GetOrCreateSystemManaged<LiftCensusSystem>();
             m_Writer = new HeightmapWriter(terrain, m_Water);
             m_NetEdgeQuery = m_Em.CreateEntityQuery(new EntityQueryDesc
             {
@@ -101,7 +109,7 @@ namespace SkiResortMod.Systems
                 // Synchronous read (the glade tool's CensusTrees idiom, SearchSystem.cs:421-425)
                 NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_Search.GetStaticSearchTree(readOnly: true, out JobHandle deps);
                 deps.Complete();
-                var it = new BoundsIterator { m_Bounds = area, m_Results = found };
+                var it = new BoundsIterator { m_Bounds = new Bounds2(area.min - LotMarginM, area.max + LotMarginM), m_Results = found };
                 tree.Iterate(ref it);
                 for (int k = 0; k < found.Length; k++)
                 {
@@ -121,12 +129,19 @@ namespace SkiResortMod.Systems
                         Right = math.normalizesafe(right.xz, new float2(1f, 0f)),
                         Forward = math.normalizesafe(fwd.xz, new float2(0f, 1f)),
                         Half = (float2)bd.m_LotSize * 4f,   // BuildingUtils.CalculateCorners: lot cells of 8 m, centered
+                        PlaneY = tr.m_Position.y,
                     };
                     // The ground the lot holds past its rectangle: a pad-cutting base station's runway (12 m on the line side) is the
                     // station's terrain, so a track graded there is cut away by the lot.
                     if (m_Em.TryGetComponent(pr.m_Prefab, out BuildingTerraformData td))
+                    {
                         lot.HasWindow = GradeObstacles.LotWindow(td.m_Smooth, td.m_FlatX0.y, td.m_FlatZ0.y, td.m_FlatX1.y, td.m_FlatZ1.y,
                                                                  td.m_DontRaise, td.m_DontLower, out lot.WinMin, out lot.WinMax);
+                        lot.PlaneY += td.m_HeightOffset;
+                        lot.Cuts = !td.m_DontLower;
+                        // a building raised off the ground fills nothing (BuildingUtils.CalculateLotInfo)
+                        lot.Fills = !td.m_DontRaise && !(m_Em.TryGetComponent(e, out Game.Objects.Elevation up) && up.m_Elevation > 0f);
+                    }
                     obs.Lots.Add(lot);
                 }
             }
@@ -139,12 +154,8 @@ namespace SkiResortMod.Systems
             using (var prefabs = m_NetEdgeQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp))
             {
                 for (int k = 0; k < edges.Length; k++)
-                {
-                    if (!m_Catalog.LiftLineTypes.ContainsKey(prefabs[k].m_Prefab))
-                        continue;
-                    Bezier4x3 c = m_Em.GetComponentData<Game.Net.Curve>(edges[k]).m_Bezier;
-                    obs.Lines.Add(new GradeObstacles.Line { A = c.a.xz, B = c.d.xz, Clearance = LiftClearanceM });
-                }
+                    if (m_Catalog.LiftLineTypes.TryGetValue(prefabs[k].m_Prefab, out LiftTypeDef def))
+                        LiftEdge(edges[k], def, area, math.length(map.Cell), obs);
             }
 
             // Every run area of ours but cat tracks (a shadowed area: its trails stand for it, one crossed run, not two)
@@ -180,6 +191,54 @@ namespace SkiResortMod.Systems
                     obs.Runs.Add((float2[])v.Outline.Clone());   // the worker job holds it past the next trail change
             }
             return obs;
+        }
+
+        /// <summary>One lift edge as obstacles: each rope lane with the highest ground its carriers allow, and the towers at its ends.
+        /// The clearance is the hub's low-span rule, measured the same way (LiftClearanceSystem.MeasureEdge): the carrier's lowest point
+        /// over the ground at least FloorM less LowSpanTolM. Near a station the floor ramps to 0 as the planner's does (ApproachFloor).
+        /// <paramref name="reachM"/> = a texel's diagonal: a changed texel moves the ground that far around it.</summary>
+        private void LiftEdge(Entity edge, LiftTypeDef def, Bounds2 area, float reachM, GradeObstacles obs)
+        {
+            if (!m_Em.TryGetComponent(edge, out Game.Net.Edge ends))
+                return;
+            Bezier4x3 chord = m_Em.GetComponentData<Game.Net.Curve>(edge).m_Bezier;
+            float foot = reachM + (def.Id == "tram" ? math.SQRT2 * (LiftAlignMath.TramBaseHalfM(TramTopM) + LiftAlignMath.TramPierHalfM)
+                                 : def.Id == "gondola" ? GondolaFootM : ChairFootM);
+            float margin = math.max(foot, def.GaugeHalfM + def.CarrierHalfWidthM + reachM);
+            float2 lo = math.min(chord.a.xz, chord.d.xz) - margin, hi = math.max(chord.a.xz, chord.d.xz) + margin;
+            if (!MathUtils.Intersect(new Bounds2(lo, hi), area))
+                return;
+            bool stationA = m_Census.IsStationNode(ends.m_Start), stationB = m_Census.IsStationNode(ends.m_End);
+            if (!stationA)
+                obs.Towers.Add(new GradeObstacles.Tower { At = chord.a.xz, Radius = foot });
+            if (!stationB)
+                obs.Towers.Add(new GradeObstacles.Tower { At = chord.d.xz, Radius = foot });
+            LiftTowerPlanConstants c = LiftTowerPlanConstants.For(def);
+            if (c == null || !m_Em.TryGetBuffer(edge, true, out DynamicBuffer<Game.Net.SubLane> lanes))
+                return;
+            for (int l = 0; l < lanes.Length; l++)
+            {
+                Entity lane = lanes[l].m_SubLane;
+                if (m_Em.HasComponent<Deleted>(lane) || !m_Em.TryGetComponent(lane, out Game.Net.Curve curve) ||
+                    !m_Em.TryGetComponent(lane, out PrefabRef lanePrefab) || !CableLanePrefabs.IsHighVoltage(m_Em, lanePrefab.m_Prefab))
+                    continue;
+                int n = math.clamp((int)math.ceil(curve.m_Length / c.StepM), 4, MaxRopeSamples);
+                var caps = new float3[n + 1];
+                float2 cmin = new float2(float.MaxValue), cmax = new float2(float.MinValue);
+                for (int q = 0; q <= n; q++)
+                {
+                    float3 rope = MathUtils.Position(curve.m_Bezier, q / (float)n);
+                    float floor = c.FloorM;
+                    if (stationA)
+                        floor = math.min(floor, c.ApproachFloor(math.distance(rope.xz, chord.a.xz)));
+                    if (stationB)
+                        floor = math.min(floor, c.ApproachFloor(math.distance(rope.xz, chord.d.xz)));
+                    caps[q] = new float3(rope.x, rope.y - c.CarrierDropM - math.max(0f, floor - LiftTowerPlanner.LowSpanTolM), rope.z);
+                    cmin = math.min(cmin, rope.xz);
+                    cmax = math.max(cmax, rope.xz);
+                }
+                obs.Lines.Add(new GradeObstacles.Line { A = cmin, B = cmax, Clearance = def.CarrierHalfWidthM + reachM, Caps = caps });
+            }
         }
 
         // ------------------------------------------------------------------------------------------------------------ solve inputs
@@ -293,13 +352,18 @@ namespace SkiResortMod.Systems
             double readMs = sw.Elapsed.TotalMilliseconds;   // the pre-image readback and the earlier after-images laid over it
             GradeObstacles obs = Obstacles(map, rect, trails);
             double obsMs = sw.Elapsed.TotalMilliseconds;
-            GradeRaster raster = GradeRaster.Build(map, rect, path, prof, p, reach, (i, j) => map.ToHeight(pre[(j - rect.y) * rect.z + (i - rect.x)]), obs.Runs);
+            GradeLots lots = GradeLots.Of(map, obs.Lots);
+            GradeRaster raster = GradeRaster.Build(map, rect, path, prof, p, reach, (i, j) => map.ToHeight(pre[(j - rect.y) * rect.z + (i - rect.x)]), obs.Runs,
+                                                   lots);
             double rasterMs = sw.Elapsed.TotalMilliseconds;
             GradeGuardKind guard = CheckGuards(map, raster, obs, out float2 at);
             double guardsMs = sw.Elapsed.TotalMilliseconds;
+            // the base map holds no building overlay, so the ground on a lot and its apron is judged in the preview only (skip = the lots)
+            if (guard == GradeGuardKind.None && lots != null)
+                guard = GradeSolver.LotGuard(map, path, prof, raster, p.MaxGrade, lots, out at);
             if (guard == GradeGuardKind.None && obs.Runs.Count > 0)
             {
-                int steep = raster.AlongTrackSteepSample(map, path, obs.Runs, p.CrossBlendM, p.MaxGrade);
+                int steep = raster.AlongTrackSteepSample(map, path, obs.Runs, p.CrossBlendM, p.MaxGrade, lots);
                 if (steep >= 0)
                 {
                     guard = GradeGuardKind.CrossingSteep;

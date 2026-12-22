@@ -73,6 +73,7 @@ namespace GradeBatch
             GroomerCenterlines();
             PlayerText();
             SplitSolve();
+            LotsAndLines();
             Console.WriteLine($"SUMMARY GradeBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

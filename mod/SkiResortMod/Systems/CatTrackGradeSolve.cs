@@ -73,11 +73,11 @@ namespace SkiResortMod.Systems
     {
         /// <summary>The profile of the first inside-allowance step: what the preview shows while the full solve is not finished. Equal to
         /// the full solve's profile when no crossed run changes the allowance (always without a crossing).</summary>
-        public static GradeProfile QuickProfile(GradePath path, float[] ground, GradeParams p, IList<float2[]> runs)
+        public static GradeProfile QuickProfile(GradePath path, float[] ground, GradeParams p, IList<float2[]> runs, GradeLots lots = null)
         {
             GradeParams pa = p.Clone();
             pa.InsideMaxM = GradeParams.InsideAllowanceSteps[0];
-            return GradeProfile.Solve(path, ground, pa, GradeRaster.PinTolerance(path, runs, pa));
+            return GradeProfile.Solve(path, ground, pa, GradeRaster.PinTolerance(path, runs, pa), lots?.Pins(path, ground, pa));
         }
 
         /// <summary>The full solve: raster at the largest inside allowance that keeps every crossed run's band (all steps tried), then the guards,
@@ -91,6 +91,8 @@ namespace SkiResortMod.Systems
             GradePath path = inp.Path;
             GradeParams p = inp.Params;
             IList<float2[]> runs = inp.Obstacles.Runs;
+            GradeLots lots = GradeLots.Of(map, inp.Obstacles.Lots);
+            GradePins lotPins = lots?.Pins(path, inp.Ground, p);
             Func<int, int, float> baseHeight = (i, j) =>
             {
                 float2 c = map.TexelCenter(i, j);
@@ -115,8 +117,8 @@ namespace SkiResortMod.Systems
                 double t0 = sw.Elapsed.TotalMilliseconds;
                 pa = p.Clone();
                 pa.InsideMaxM = a;
-                prof = GradeProfile.Solve(path, inp.Ground, pa, GradeRaster.PinTolerance(path, runs, pa));
-                raster = GradeRaster.Build(map, inp.Rect, path, prof, pa, inp.Reach, baseHeight, runs);
+                prof = GradeProfile.Solve(path, inp.Ground, pa, GradeRaster.PinTolerance(path, runs, pa), lotPins);
+                raster = GradeRaster.Build(map, inp.Rect, path, prof, pa, inp.Reach, baseHeight, runs, lots);
                 if (!crossing)
                     return true;
                 if (bandsBefore == null)
@@ -143,6 +145,8 @@ namespace SkiResortMod.Systems
 
             double g0 = sw.Elapsed.TotalMilliseconds;
             res.Guard = CheckGuards(inp, raster, out res.GuardAt);
+            if (res.Guard == GradeGuardKind.None && lots != null)
+                res.Guard = LotGuard(map, path, prof, raster, pa.MaxGrade, null, out res.GuardAt);
             if (res.Guard == GradeGuardKind.None && runs.Count > 0)
             {
                 int i = raster.AlongTrackSteepSample(map, path, runs, pa.CrossBlendM, pa.MaxGrade);
@@ -180,6 +184,21 @@ namespace SkiResortMod.Systems
             }
             res.TotalMs = sw.Elapsed.TotalMilliseconds;
             return res;
+        }
+
+        /// <summary>What the lots' held ground does to the track: too steep along it (Lot), or a bank over GradeRaster.MaxLotBank beside a lot
+        /// (LotBank). A lot the track can live with is no guard. <paramref name="skip"/>: the lots, for a raster on the base map
+        /// (GradeRaster.LotSteepSample).</summary>
+        public static GradeGuardKind LotGuard(GradeMap map, GradePath path, GradeProfile prof, GradeRaster raster, float maxGrade, GradeLots skip, out float2 at)
+        {
+            at = default;
+            int i = !prof.Feasible && prof.HeldByLot ? prof.HeldFrom : raster.LotSteepSample(map, path, maxGrade, skip);
+            if (i >= 0)
+            {
+                at = path.Xz[i];
+                return GradeGuardKind.Lot;
+            }
+            return raster.ExtremeLotBank(map, out at, out float _, skip) ? GradeGuardKind.LotBank : GradeGuardKind.None;
         }
 
         private static bool Canceled(GradeSolveInput inp) => inp.Cancel != null && inp.Cancel.Requested;

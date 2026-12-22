@@ -57,8 +57,9 @@ One solve per change, never per frame.
      ground, 7.4 % surface). `ChooseInsideAllowance` walks InsideAllowanceSteps 2 / 1 / 0.5 / 0 with a band check (the tool rates the
      crossed runs, GR-22b: a 40 m 23.5 % green run turns Blue at 2 m and stays Green at 1 m).
 4. `GradeGuards.Check` tests the changed texels (and the flat top) against the obstacles that the engine half collected:
-   - building lots (oriented rects)
-   - lift lines (segments + clearance)
+   - building lots (oriented rects). Only a raster built without `GradeLots` (a halfpipe) tests them.
+   - lift lines: a rope with the highest ground allowed under it. For a halfpipe: a segment + clearance.
+   - lift tower feet
    - water (texels flagged wet)
 
    The first hit refuses the grade with its kind and place.
@@ -69,6 +70,24 @@ One solve per change, never per frame.
    for Space (Game.Areas/ValidationHelpers.cs:887-943, AreaUtils.cs:55-58). Otherwise guard `RunShape` applies (switchback legs closer
    than the width). There is no closing duplicate: the engine half adds it (GenerateAreasSystem.cs:282-291). A 1.5 km zigzag at 20 m:
    ~170 nodes, 2 ms.
+
+## Lots: held ground (GradeLots, GradeBatch GR-32)
+
+A lot is no refusal. The ground under it stays, as in a crossed run, and the track blends outside it.
+
+- Raster: beside a lot a texel may change by at most distance / cut run (down) or distance / fill run (up). The distance is from the lot to
+  the whole stretch between the texel and its nearest centerline point. So the bank meets the lot at its ground, and nothing is
+  piled up behind it. This also holds for a lot that the track clips with one side.
+- Profile: the same limit is a band around the ground at each sample (`GradePins`). The band is tight on a lot and opens beside it. A lot
+  beside the track counts by its distance across the track.
+- When held points (or the ends) force more than the max grade, the profile takes the grade they force (`NeedGradeAbs`). It meets every held
+  point and is infeasible. Both ends stay on the ground whenever anything is held. The plan line shows that grade, never one that
+  rounds to the limit.
+- Refusals: `Lot` = the held profile, or the final surface where a lot held it, is too steep along the track. The surface is measured over
+  8 m, with 2 points of slack for the height steps. `LotBank` = a new bank over 1:1 beside a lot.
+- An overlay hides the base ground, so the texels right outside its window may move. An overlay that only cuts (a base station's pad) hides
+  it only above the pad. There, within a texel's diagonal, the ground may go down to the pad and no lower.
+- With Diagnostics on, each refused solve logs a `[grade] replay` line: points, ground, lots and towers.
 
 ## Height encoding (TerrainSystem, 1.6.0f1 decompile)
 

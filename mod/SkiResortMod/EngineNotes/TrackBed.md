@@ -5,12 +5,18 @@
 
 ## Obstacles (`Obstacles`)
 
-The guards never let a grade reach lifts, lots or water.
+The grade holds the ground of lots, and the guards never let it reach towers, the carriers' clearance or water.
 
 - Lots: every `Building` / `Extension` lot (`BuildingData.m_LotSize` x 8 m, BuildingUtils.cs:72-86) in the static object search tree
-  over the rect. Each lot also guards its cut / fill window from `BuildingTerraformData` (`GradeObstacles.LotWindow`,
-  BuildingUtils.cs:571-617). GradeBatch GR-10b.
-- Lift lines: every lift-line net edge (`SkiPrefabCatalogSystem.LiftLineTypes`), straight a -> d, `LiftClearanceM` (6 m) each side.
+  over the rect and `LotMarginM` (24 m) around it. `BuildingTerraformData` gives each lot its cut / fill window
+  (`GradeObstacles.LotWindow`, BuildingUtils.cs:571-617). It also says whether the lot cuts, fills or both, and the plane height.
+  A lot holds its ground (`GradeLots`, EngineNotes/CatTrackGrade.md). GradeBatch GR-10b, GR-32.
+- Lift lines (`LiftEdge`): each rope lane of every lift-line net edge. Cuts pass. Fill must leave the carrier's lowest point
+  `LiftTowerPlanConstants.FloorM` less `LiftTowerPlanner.LowSpanTolM` over the ground. Near a station the floor is lower
+  (`ApproachFloor`). This is the rule of the hub's low-span warning. A span that is already too low refuses any fill under it.
+- Lift towers: every lift node that is not a station. Any changed texel within the foot (`ChairFootM`, `GondolaFootM`, or the tram's
+  footing) plus a texel's diagonal refuses.
+- A halfpipe (TrailSystem.PipeEarth.cs) keeps the older rule: no change on a lot, or within 6 m of a line.
 - Crossed runs: every run area of ours but cat tracks and shadowed areas, and every trail outline but cat tracks. Inside them the
   raster applies only the limited along-track correction (EngineNotes/CatTrackGrade.md).
 - Water: the surface depth (`WaterUtils.SampleDepth`, WaterUtils.cs:80) above `WetDepthM` (0.1 m) on any texel the grade changes.
@@ -28,6 +34,7 @@ The worker gets a `HeightSnapshot` of the rect plus the entered crossed runs (Pl
 2. Lay the earlier pieces' after-images over it (`Overlay`).
 3. Re-raster on that ground (`GradeRaster.Build`) and check the guards (`CheckGuards`). Then check the along-track grade where a crossed
    outline reaches (`CrossingSteep`) and the crossed runs' bands before and after (`CrossedRunBand`).
+   The base map has no building overlay. So on a lot and its 8 m apron the along-track and bank checks are left to the preview.
 4. `Write` writes the after-image and verifies it bit-exact by readback (`HeightmapWriter.Write`). A mismatch writes the pre-image back.
 
 `NoteChanged` tells the run catalog to re-rate (the terrain epoch). The grade is free, like the vanilla terrain tool. The trail pays the

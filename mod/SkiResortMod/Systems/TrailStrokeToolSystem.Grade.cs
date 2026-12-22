@@ -238,14 +238,15 @@ namespace SkiResortMod.Systems
             GradePath path = GradePath.Build(CatTrackModeRules.PathPoints(e.Shape), p.SampleStepM);
             if (path == null)
                 return;
-            // the centerline ground, or the lowest ground across the Ski way's top: the full solve takes the same array
-            float[] ground = GradeInput.SolveGround(path, p, xz => TerrainUtils.SampleHeight(ref hd, new float3(xz.x, 0f, xz.y)));
-            // the rect and the obstacles before the profile: in a crossed run the profile is held to that run's ground
+            // the rect and the obstacles before the profile: in a crossed run and at a lot the profile is held to the ground
             bool haveRect = GradeRaster.Bounds(map, path, null, p, out int4 rect, out float reach);
             bool tooLarge = haveRect && GradeRaster.TooLarge(rect);
             GradeObstacles obs = haveRect && !tooLarge ? m_Trails.TrackObstacles(map, rect) : new GradeObstacles();
+            GradeLots lots = GradeLots.Of(map, obs.Lots);
+            // the centerline ground, or the lowest ground across the Ski way's top: the full solve takes the same array
+            float[] ground = GradeInput.SolveGround(path, p, xz => TerrainUtils.SampleHeight(ref hd, new float3(xz.x, 0f, xz.y)), lots);
             e.Path = path;
-            e.Prof = haveRect && !tooLarge ? GradeSolver.QuickProfile(path, ground, p, obs.Runs) : GradeProfile.Solve(path, ground, p);
+            e.Prof = haveRect && !tooLarge ? GradeSolver.QuickProfile(path, ground, p, obs.Runs, lots) : GradeProfile.Solve(path, ground, p);
             GradeQuickSolves++;
             BuildGradeLines(e);
             if (!haveRect || tooLarge)
@@ -369,6 +370,40 @@ namespace SkiResortMod.Systems
                 e.Ring != null ? e.Ring.Length + " node(s)" : "none", res.Raster.Describe(), c.QuickMs + snapMs, c.QuickMs, snapMs, res.TotalMs,
                 res.RasterMs, res.GuardMs, res.RingMs, c.Rect.z, c.Rect.w, res.Crossing ? $", crossed run(s), allowance {res.Allowance:F1} m" : string.Empty,
                 SkiFrameCost.Ms(c.EditTicks), probe != null ? $"; snapshot vs engine height max {probe.ParityM:F3} m" : string.Empty));
+            ReplayLine(e, c);
+        }
+
+        /// <summary>A refused solve as numbers (Diagnostics on): the drawn points, the ground under the track every 8 m, the lots and towers
+        /// near it. A test host can solve it again from this line.</summary>
+        private void ReplayLine(TrackPieceGrade e, SolveCtx c)
+        {
+            if (!SkiResortSettings.DiagnosticsOn || (e.Guard == GradeGuardKind.None && e.Prof.Feasible))
+                return;
+            CultureInfo inv = CultureInfo.InvariantCulture;
+            var sb = new System.Text.StringBuilder();
+            sb.Append(Tag).Append(" [grade] replay: ").Append(e.Params.Describe()).Append("; need ")
+              .Append((e.Prof.NeedGradeAbs * 100f).ToString("F1", inv)).Append(" %; points");
+            foreach (float2 v in CatTrackModeRules.PathPoints(e.Shape))
+                sb.Append(' ').Append(v.x.ToString("F1", inv)).Append(',').Append(v.y.ToString("F1", inv));
+            sb.Append("; ground every 4 samples of ").Append(e.Path.StepM.ToString("F3", inv)).Append(" m");
+            for (int i = 0; i < e.Path.Count; i += 4)
+                sb.Append(' ').Append(c.Ground[i].ToString("F1", inv));
+            sb.Append("; lots (center, right, half, window)");
+            int far = 0;
+            foreach (GradeObstacles.Lot l in c.Obstacles.Lots)
+            {
+                if (e.Path.Nearest(l.Center, out float _, out int _) > c.Reach + math.length(l.Half))
+                {
+                    far++;
+                    continue;
+                }
+                sb.AppendFormat(inv, " [{0:F1},{1:F1} {2:F3},{3:F3} {4:F0}x{5:F0} {6:F1},{7:F1},{8:F1},{9:F1} {10}{11} y{12:F1}]", l.Center.x, l.Center.y,
+                    l.Right.x, l.Right.y, l.Half.x, l.Half.y, l.WinMin.x, l.WinMin.y, l.WinMax.x, l.WinMax.y, l.Cuts ? "cut" : "-", l.Fills ? "fill" : "-", l.PlaneY);
+            }
+            sb.Append(", ").Append(far).Append(" farther; towers");
+            foreach (GradeObstacles.Tower t in c.Obstacles.Towers)
+                sb.AppendFormat(inv, " {0:F1},{1:F1}", t.At.x, t.At.y);
+            Mod.Log.Info(sb.ToString());
         }
 
         // ------------------------------------------------------------------------------------------------------------ create

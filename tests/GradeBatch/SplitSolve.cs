@@ -15,6 +15,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
@@ -94,7 +95,7 @@ namespace GradeBatch
             q.Obstacles.Lots.AddRange(c.Lots);
             if (!GradeRaster.Bounds(Map, q.Path, null, c.P, out q.Rect, out q.Reach) || GradeRaster.TooLarge(q.Rect))
                 return null;
-            q.Prof = GradeSolver.QuickProfile(q.Path, q.Ground, c.P, q.Obstacles.Runs);
+            q.Prof = GradeSolver.QuickProfile(q.Path, q.Ground, c.P, q.Obstacles.Runs, GradeLots.Of(Map, q.Obstacles.Lots));
             return q;
         }
 
@@ -169,6 +170,7 @@ namespace GradeBatch
             GradePath path = inp.Path;
             GradeParams p = inp.Params;
             var runs = inp.Obstacles.Runs;
+            GradeLots lots = GradeLots.Of(map, inp.Obstacles.Lots);   // the lots' held ground, the same calls as GradeSolver.Run
             Func<int, int, float> baseHeight = (i, j) =>
             {
                 float2 c = map.TexelCenter(i, j);
@@ -209,8 +211,8 @@ namespace GradeBatch
             {
                 pa = p.Clone();
                 pa.InsideMaxM = a;
-                prof = GradeProfile.Solve(path, inp.Ground, pa, GradeRaster.PinTolerance(path, runs, pa));
-                raster = GradeRaster.Build(map, inp.Rect, path, prof, pa, inp.Reach, baseHeight, runs);
+                prof = GradeProfile.Solve(path, inp.Ground, pa, GradeRaster.PinTolerance(path, runs, pa), lots?.Pins(path, inp.Ground, pa));
+                raster = GradeRaster.Build(map, inp.Rect, path, prof, pa, inp.Reach, baseHeight, runs, lots);
                 if (!crossing)
                     return true;
                 if (bandsBefore == null)
@@ -248,6 +250,8 @@ namespace GradeBatch
                     if (raster.Zone[j * raster.W + i] != 0 && inp.IsWet != null && inp.IsWet(raster.X0 + i, raster.Z0 + j))
                         inp.Obstacles.WetTexels.Add(new int2(raster.X0 + i, raster.Z0 + j));
             res.Guard = GradeGuards.Check(map, raster, inp.Obstacles, out res.GuardAt);
+            if (res.Guard == GradeGuardKind.None && lots != null)
+                res.Guard = GradeSolver.LotGuard(map, path, prof, raster, p.MaxGrade, null, out res.GuardAt);
             if (res.Guard == GradeGuardKind.None && runs.Count > 0)
             {
                 int s = raster.AlongTrackSteepSample(map, path, runs, p.CrossBlendM, p.MaxGrade);
@@ -318,7 +322,7 @@ namespace GradeBatch
             crossed.Runs.Add(new[] { new float2(300, -150), new float2(360, -150), new float2(360, 150), new float2(300, 150) });
             crossed.Runs.Add(new[] { new float2(800, -150), new float2(860, -150), new float2(860, 150), new float2(800, 150) });
             cases.Add(crossed);
-            var lot = new SplitCase { Name = "12 points, a lot on the track (guard Lot)", Points = Winding(12, 60f, 50f) };
+            var lot = new SplitCase { Name = "12 points, a lot on the track (held)", Points = Winding(12, 60f, 50f) };
             float2 mid = lot.Points[6];
             lot.Lots.Add(new GradeObstacles.Lot { Center = mid, Right = new float2(1, 0), Forward = new float2(0, 1), Half = new float2(16, 16) });
             cases.Add(lot);
@@ -355,7 +359,9 @@ namespace GradeBatch
                     Check(missT.Misses > 0, W + " tight crop is caught", $"{missT.Misses} read(s) outside a crop with no margin");
                 }
                 if (c.Name.Contains("lot"))
-                    Check(now.Guard == GradeGuardKind.Lot, W + " lot guard", now.Guard.ToString());
+                    Check(now.Guard != GradeGuardKind.LiftLine && now.Raster.LotTexels > 0 &&
+                          Enumerable.Range(0, now.Raster.Zone.Length).All(t => !Under(c.Lots[0], now.Raster, t) || now.Raster.After[t] == now.Raster.Before[t]),
+                          W + " lot held", now.Guard + "; " + now.Raster.Describe());
                 if (c.Name.Contains("water"))
                     Check(now.Guard == GradeGuardKind.Water, W + " water guard", now.Guard.ToString());
                 if (c.Name.Contains("open"))
