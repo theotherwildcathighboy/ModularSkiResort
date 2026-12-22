@@ -28,6 +28,7 @@ namespace SkiTestBridge
         private uint m_PerfSimStart;
         private int m_PerfGc0Start, m_PerfGc1Start, m_PerfGc2Start;
         private string m_PerfLabel = "";
+        private int m_PerfMinLead, m_PerfShortLeads, m_PerfMaxRequests;   // the pathfinding state that cuts the steps per frame (PerfAbRun.Lead)
         private readonly HashSet<ComponentSystemBase> m_PerfSwitchedOff = new HashSet<ComponentSystemBase>();
 
         private ComponentSystemBase[] m_CostSystems;
@@ -148,6 +149,7 @@ namespace SkiTestBridge
         private void TickPerf()
         {
             TickSystemCost();
+            TickAb();
             if (!m_PerfOn)
                 return;
             if (m_PerfFrame.IsRunning && m_PerfCount < PerfCapacity)
@@ -156,6 +158,12 @@ namespace SkiTestBridge
                 m_PerfMs[m_PerfCount++] = (float)m_PerfFrame.Elapsed.TotalMilliseconds;
             }
             m_PerfFrame.Restart();
+            int lead = PerfAbRun.Lead(m_PathResults.pendingSimulationFrame, m_Simulation.frameIndex);
+            if (lead >= 0 && (m_PerfMinLead < 0 || lead < m_PerfMinLead))
+                m_PerfMinLead = lead;
+            if (lead >= 0 && lead < PerfAbRun.ShortLead)
+                m_PerfShortLeads++;
+            m_PerfMaxRequests = Math.Max(m_PerfMaxRequests, m_PathResults.pendingRequestCount);
         }
 
         private JObject PerfCommand(JObject args)
@@ -166,6 +174,9 @@ namespace SkiTestBridge
                 case "start":
                     m_PerfLabel = (string)args["label"] ?? "";
                     m_PerfCount = 0;
+                    m_PathResults ??= World.GetOrCreateSystemManaged<Game.Pathfind.PathfindResultSystem>();
+                    m_PerfMinLead = -1;
+                    m_PerfShortLeads = m_PerfMaxRequests = 0;
                     m_PerfFrame.Reset();
                     m_PerfWall.Restart();
                     m_PerfSimStart = m_Simulation.frameIndex;
@@ -188,6 +199,13 @@ namespace SkiTestBridge
                     return SystemCostStart(args);
                 case "systemCostRead":
                     return SystemCostRead();
+                case "abStart":
+                    return AbStart(args);
+                case "abRead":
+                    return AbRead(args);
+                case "abStop":
+                    StopAb();
+                    return AbRead(new JObject { ["from"] = int.MaxValue });
                 default:
                     throw new ArgumentException($"unknown perf action '{action}'");
             }
@@ -220,6 +238,9 @@ namespace SkiTestBridge
                 ["simFramesPerSecond"] = wall > 0 ? Math.Round((m_Simulation.frameIndex - m_PerfSimStart) / wall, 2) : 0,
                 ["gc"] = new JArray(GC.CollectionCount(0) - m_PerfGc0Start, GC.CollectionCount(1) - m_PerfGc1Start, GC.CollectionCount(2) - m_PerfGc2Start),
                 ["worst"] = WorstFrames(5),
+                ["minLead"] = m_PerfMinLead,
+                ["shortLeadFrames"] = m_PerfShortLeads,
+                ["maxRequests"] = m_PerfMaxRequests,
             };
             Mod.Log.Info($"Perf: {result.ToString(Newtonsoft.Json.Formatting.None)}");
             return result;

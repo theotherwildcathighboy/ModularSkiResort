@@ -52,6 +52,7 @@ namespace ResortBatch
             ParkScopeTests.Run(Check);   // the attractiveness park scope replay equals a fresh walk (PSC-1..PSC-6)
             FrameCostTests.Run(Check);   // the cost lines' pure clauses, the snow-line grid over frames (GC-*, SL-STAGE, LOG-RG)
             SystemCostTests.Run(Check);   // the test bridge's perf systemCost phase rule (tools/testbridge/SystemCostRules.cs)
+            PerfAbTests.Run(Check);        // the on/off alternation of the perf budget gate (tools/testbridge/PerfAbRules.cs)
             SkiDayTests.Run(Check);
             SkiDayTimingTests.Run(Check);
             ResortDayTests.Run(Check);

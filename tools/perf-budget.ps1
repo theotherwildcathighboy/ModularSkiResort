@@ -1,8 +1,8 @@
 # perf-budget.ps1: the release perf gate. What the mod costs per simulation step on the 1M-citizen test city, against the noise of the method.
-# -Method toggle (default): the mod's systems on and off inside one running game, in balanced blocks (on off off on, then off on on off).
+# -Method toggle (default): the mod's systems on and off every 1024 simulation steps (about 32 s) inside one running game, in pairs of random order.
 # -Method launch: mod in against mod out (another playset), one game start each. It also sees what a toggle cannot, but launches differ.
 # Needs a PLAYER world with the build under test, deploy-check clean, game closed. It starts and quits the game and restores what it sets.
-# Exit 0 PASS, 1 FAIL, 2 refused, 3 no valid measurement (a take failed, the noise is too high, or the cost is too near the limit to tell).
+# Exit 0 PASS, 1 FAIL, 2 refused, 3 no valid measurement (a take failed, a pathfinding backlog, too much noise, or too near the limit).
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File tools\perf-budget.ps1 [-Method launch] [-WhatIf | -SelfTest | -Replay <run folders>]
 # Method, noise, limits and evidence: tools/testbridge/ref/measuring.md "Perf budget gate".
 param(
@@ -11,19 +11,20 @@ param(
     [string]$PlaysetIn = 'MSR Base Test',
     [string]$PlaysetOut = 'SRM Test MSR Base Test no ski',
     [string]$Order,                      # sittings; default in,in (toggle) or in,out,out,in (launch: the k-th in and the k-th out are a pair)
-    [int]$Blocks = 2,                    # toggle: blocks of four windows per sitting
+    [int]$Pairs = 20,                    # toggle: valid on/off pairs per sitting (up to half as many again are run to get them)
+    [int]$HalfSteps = 1024,              # toggle: simulation steps per half; a power of two holds whole rounds of the game's systems
+    [int]$GuardSteps = 256,              # toggle: the first steps of every half, on or off, are counted apart (the mod catches up there)
     [int]$Windows = 2,                   # launch: windows per sitting
     [double]$BaselineMs = 0.13,          # ms per step the released mod is known to cost
-    [double]$WindowSd = 0.40,            # expected noise, ms per step: one window inside one game process
+    [double]$PairSd = 1.5,               # expected noise, ms per step: one on/off pair. It sets the limit; the verdict uses the noise of the run
     [double]$LaunchSd = 0.65,            # expected noise, ms per step: one game start against another
     [int64]$Affinity = 0x55,
     [int]$SettleSteps = 9400,            # simulation steps from the load to the first window (the cost per step falls until then)
     [int]$StrideSteps = 4000,            # launch: steps from one window start to the next, the same in every sitting
-    [int]$SwitchSec = 45,                # toggle: after each switch, before the window
-    [int]$WindowSec = 120,
-    [int]$Retakes = 2,                   # extra tries per window
-    [double]$ExpectN = 6.0,              # steps per frame at speed 3 with the preference pinned
-    [double]$NTolerance = 0.35,
+    [int]$WindowSec = 120,               # launch
+    [int]$Retakes = 2,                   # launch: extra tries per window
+    [double]$MinN = 5.9,                 # steps per frame, 6 at speed 3 with the preference pinned; a pair under it is dropped as a whole
+    [int]$PollSec = 20,
     [string]$Camera = '{"op":"camera","wx":-4583,"wz":5498,"zoom":300,"yaw":123.8,"tilt":35}',
     [string]$Note = '',                  # free text for result.json; the build is named by deploy-check (stamp, commit)
     [string]$Out,
@@ -77,26 +78,24 @@ $z95 = 1.645
 $spreadFactor = @(1.96, 1.73, 1.61, 1.54, 1.49, 1.45, 1.42, 1.39, 1.37, 1.35, 1.34)
 $t95 = @(6.31, 2.92, 2.35, 2.13, 2.02, 1.94, 1.89, 1.86, 1.83, 1.81, 1.80)
 
-# The differences (on - off per block, or in - out per pair) against the baseline and the expected SD of one difference.
-# Limit = baseline + 2 margins, one margin = 1.645 standard errors. PASS: the whole 95 % bound is under the limit. FAIL: it is over it.
-function Get-Verdict($diffs, [double]$sdOne, [double]$baseline, [int]$minCount) {
+# Launch: the in - out differences against the baseline and the expected SD of one difference; two or three pairs cannot show their own noise.
+# Limit = baseline + 2 margins, one margin = 1.645 standard errors of the $planned pairs. PASS: the whole 95 % bound is under the limit. FAIL: it is over it.
+function Get-Verdict($diffs, [double]$sdOne, [double]$baseline, [int]$minCount, [int]$planned = 0) {
     $d = @($diffs | ForEach-Object { [double]$_ })
     $n = $d.Count
     $v = [ordered]@{ verdict = 'NO MEASUREMENT'; why = ''; count = $n; cost = $null; margin = $null; limit = $null; passAt = $null; failOver = $null; spread = $null; spreadMax = $null }
-    if ($n -lt $minCount) { $v.why = "$n differences, at least $minCount needed"; return [pscustomobject]$v }
-    $cost = ($d | Measure-Object -Average).Average
-    $sum = 0.0
-    foreach ($x in $d) { $sum += ($x - $cost) * ($x - $cost) }
-    $spread = [math]::Sqrt($sum / ($n - 1))
+    if ($n -lt $minCount) { $v.why = "$n valid differences, at least $minCount needed"; return [pscustomobject]$v }
+    $s = Get-MeanSpread $d
+    $cost = $s.mean; $spread = $s.sd
     $df = [math]::Min($n - 1, $spreadFactor.Count) - 1
     $margin = $z95 * $sdOne / [math]::Sqrt($n)
-    $limit = $baseline + 2 * $margin
+    $limit = $baseline + 2 * $z95 * $sdOne / [math]::Sqrt([math]::Max($n, $planned))
     $spreadMax = $sdOne * $spreadFactor[$df]
     $v.cost = [math]::Round($cost, 3); $v.margin = [math]::Round($margin, 3); $v.limit = [math]::Round($limit, 3)
     $v.passAt = [math]::Round($limit - $margin, 3); $v.failOver = [math]::Round($limit + $margin, 3)
     $v.spread = [math]::Round($spread, 3); $v.spreadMax = [math]::Round($spreadMax, 3)
     if ($spread -gt $spreadMax) {
-        if ($cost - $t95[$df] * $spread / [math]::Sqrt($n) -gt $limit) { $v.verdict = 'FAIL'; $v.why = 'noisy, and over the limit even with the noise it showed' }
+        if ($cost - (Get-T95 ($n - 1)) * $spread / [math]::Sqrt($n) -gt $limit) { $v.verdict = 'FAIL'; $v.why = 'noisy, and over the limit even with the noise it showed' }
         else { $v.why = 'the noise is too high: the differences spread more than this method does' }
     } elseif ($cost -lt $baseline - 3 * $margin) { $v.why = 'the mod reads as a gain far beyond the noise: something else changed between the windows' }
     elseif ($cost -le $limit - $margin) { $v.verdict = 'PASS'; $v.why = 'under the limit with 95 % confidence' }
@@ -104,54 +103,120 @@ function Get-Verdict($diffs, [double]$sdOne, [double]$baseline, [int]$minCount) 
     else { $v.why = 'too near the limit to tell' }
     return [pscustomobject]$v
 }
-# One difference: a block is (on + on - off - off) / 2, so its SD is that of one window; a pair is one launch minus another.
-function Get-MethodVerdict([string]$how, $diffs) {
-    if ($how -eq 'toggle') { return Get-Verdict $diffs $WindowSd $BaselineMs 3 }
-    return Get-Verdict $diffs ($LaunchSd * [math]::Sqrt(2)) $BaselineMs 2
+function Get-MeanSpread($values) {
+    $d = @($values | ForEach-Object { [double]$_ })
+    if ($d.Count -eq 0) { return [pscustomobject]@{ mean = 0.0; sd = 0.0; se = 0.0; n = 0 } }
+    $mean = ($d | Measure-Object -Average).Average
+    $sum = 0.0
+    foreach ($x in $d) { $sum += ($x - $mean) * ($x - $mean) }
+    $sd = if ($d.Count -gt 1) { [math]::Sqrt($sum / ($d.Count - 1)) } else { 0.0 }
+    return [pscustomobject]@{ mean = $mean; sd = $sd; se = $sd / [math]::Sqrt($d.Count); n = $d.Count }
 }
+function Get-T95([int]$df) { if ($df -lt 1) { return [double]::PositiveInfinity } elseif ($df -le $t95.Count) { return $t95[$df - 1] } else { return $z95 + 1.6 / $df } }
+
+# Toggle: the pairs judge themselves. The limit is fixed before the run by the expected noise and the planned count, so a noisy run or dropped
+# pairs never raise it; the 95 % bounds around the cost come from the spread of the pairs that were measured.
+# $all: every pair at full speed, the dropped ones too. They can take a PASS away, not give one.
+function Get-PairVerdict($rows, [int]$planned) {
+    $limit = $BaselineMs + 2 * $z95 * $PairSd / [math]::Sqrt([math]::Max(1, $planned))
+    $all = @($rows | Where-Object { -not $_.offSpeed }); $kept = @($all | Where-Object { -not $_.lowN })
+    $v = [ordered]@{ verdict = 'NO MEASUREMENT'; why = ''; count = $kept.Count; planned = $planned; dropped = @($rows).Count - $kept.Count; cost = $null; margin = $null; limit = [math]::Round($limit, 3); spread = $null
+        allPairsCost = $null; nOnMinusOff = $null }
+    $need = [math]::Max(8, [math]::Ceiling(0.75 * $planned))
+    if ($all.Count -gt 1) {
+        $a = Get-MeanSpread @($all | ForEach-Object { $_.cost }); $dn = Get-MeanSpread @($all | ForEach-Object { $_.nOn - $_.nOff })
+        $tAll = Get-T95 ($all.Count - 1)
+        $v.allPairsCost = [math]::Round($a.mean, 3); $v.nOnMinusOff = [math]::Round($dn.mean, 3)
+    }
+    if ($kept.Count -lt $need) { $v.why = "$($kept.Count) valid pairs, at least $need of $planned needed (dropped: fewer than $MinN steps per frame, or not at speed 3)"; return [pscustomobject]$v }
+    $s = Get-MeanSpread @($kept | ForEach-Object { $_.cost })
+    $margin = (Get-T95 ($kept.Count - 1)) * $s.se
+    $v.cost = [math]::Round($s.mean, 3); $v.spread = [math]::Round($s.sd, 3); $v.margin = [math]::Round($margin, 3)
+    if ($s.mean - $margin -gt $limit) { $v.verdict = 'FAIL'; $v.why = 'over the limit with 95 % confidence' }
+    elseif ($s.mean + 2 * $margin -lt 0) { $v.why = 'the mod reads as a gain far beyond the noise: the pairs are not a fair comparison' }
+    elseif ($s.mean + $margin -gt $limit) { $v.why = 'the 95 % bounds reach over the limit: too much noise, or too near the limit to tell' }
+    elseif ($dn.mean + $tAll * $dn.se -lt -0.02) { $v.why = 'fewer steps per frame with the mod on: the mod loads the pathfinding, which the cost per step of the valid pairs does not show' }
+    elseif ($a.mean - $tAll * $a.se -gt $limit) { $v.why = 'the valid pairs pass, but with the dropped ones the cost is over the limit' }
+    else { $v.verdict = 'PASS'; $v.why = 'under the limit with 95 % confidence' }
+    return [pscustomobject]$v
+}
+function Get-LaunchVerdict($diffs, [int]$planned) { return Get-Verdict $diffs ($LaunchSd * [math]::Sqrt(2)) $BaselineMs 2 $planned }
 function Get-VerdictExit([string]$verdict) { if ($verdict -eq 'PASS') { 0 } elseif ($verdict -eq 'FAIL') { 1 } else { 3 } }
 function Format-Verdict([string]$how, $v) {
     if ($null -eq $v.cost) { return "$($v.verdict) | $how | $($v.why)" }
+    if ($how -eq 'toggle') {
+        return ('{0} | toggle | cost {1:+0.00;-0.00} +- {2:F2} ms per step over {3} pairs (spread {4:F2}, {5} dropped) | limit {6:F2} | {7}' -f $v.verdict, $v.cost, $v.margin, $v.count, $v.spread, $v.dropped, $v.limit, $v.why)
+    }
     return ('{0} | {1} | cost {2:+0.00;-0.00} ms per step over {3} differences (spread {4:F2}, at most {5:F2}) | limit {6:F2}: PASS up to {7:F2}, FAIL over {8:F2} | {9}' -f
         $v.verdict, $how, $v.cost, $v.count, $v.spread, $v.spreadMax, $v.limit, $v.passAt, $v.failOver, $v.why)
 }
-# The states of block $block (0-based) of sitting $sitting (0-based). Both layouts cancel a linear drift; alternating them evens out who is first.
-function Get-BlockLayout([int]$sitting, [int]$block) {
-    if (($sitting + $block) % 2 -eq 0) { return @('on', 'off', 'off', 'on') }
-    return @('off', 'on', 'on', 'off')
+# The halves of `perf abRead` as pairs. The steps per frame that decide on a pair are those of its two halves together, so the rule does not
+# know which side was slow. cost: on minus off after the guard; early and late: the same for each part of it; guardMs: extra ms per on guard.
+function Get-AbPairs($halves) {
+    $rows = @()
+    $h = @($halves)
+    for ($k = 0; $k + 1 -lt $h.Count; $k += 2) {
+        $on = if ($h[$k].on) { $h[$k] } else { $h[$k + 1] }
+        $off = if ($h[$k].on) { $h[$k + 1] } else { $h[$k] }
+        $onSteps = $on.earlySteps + $on.lateSteps; $offSteps = $off.earlySteps + $off.lateSteps
+        $offSpeed = [bool]($on.offSpeed -or $off.offSpeed) -or $on.earlySteps -le 0 -or $on.lateSteps -le 0 -or $off.earlySteps -le 0 -or $off.lateSteps -le 0
+        $row = [ordered]@{ pair = [int][math]::Floor($h[$k].half / 2); onFirst = [bool]$h[$k].on; offSpeed = $offSpeed; lowN = $false; cost = $null; n = 0.0; nOn = 0.0; nOff = 0.0
+            onMs = $null; offMs = $null; early = $null; late = $null; guardMs = $null; minLead = $null; maxRequests = [math]::Max($on.maxRequests, $off.maxRequests) }
+        $leads = @(@($on.minLead, $off.minLead) | Where-Object { $_ -ge 0 })
+        $row.minLead = if ($leads.Count) { ($leads | Measure-Object -Minimum).Minimum } else { -1 }
+        if (-not $offSpeed) {
+            $row.n = [math]::Round(($onSteps + $offSteps) / ($on.frames + $off.frames), 3)
+            $row.nOn = [math]::Round($onSteps / $on.frames, 3); $row.nOff = [math]::Round($offSteps / $off.frames, 3)
+            $row.lowN = $row.n -lt $MinN
+            $row.onMs = [math]::Round(($on.earlyMs + $on.lateMs) / $onSteps, 3); $row.offMs = [math]::Round(($off.earlyMs + $off.lateMs) / $offSteps, 3)
+            $row.cost = [math]::Round($row.onMs - $row.offMs, 3)
+            $row.early = [math]::Round($on.earlyMs / $on.earlySteps - $off.earlyMs / $off.earlySteps, 3)
+            $row.late = [math]::Round($on.lateMs / $on.lateSteps - $off.lateMs / $off.lateSteps, 3)
+            if ($on.guardSteps -gt 0 -and $off.guardSteps -gt 0) { $row.guardMs = [math]::Round($on.guardMs - $off.guardMs * $on.guardSteps / $off.guardSteps, 1) }
+        }
+        $rows += [pscustomobject]$row
+    }
+    return , $rows
 }
-# on minus off of one block; $null unless it holds two valid windows of each state.
-function Get-BlockCost($windows) {
-    $on = @($windows | Where-Object { $_.state -eq 'on' }); $off = @($windows | Where-Object { $_.state -eq 'off' })
-    if ($on.Count -ne 2 -or $off.Count -ne 2) { return $null }
-    return ($on[0].msPerStep + $on[1].msPerStep - $off[0].msPerStep - $off[1].msPerStep) / 2
-}
-# The differences in a result.json: the blocks of a toggle run, or the k-th in sitting minus the k-th out sitting.
-function Get-ResultDiffs($r) {
-    if ($r.blocks) { return , @($r.blocks | ForEach-Object { [double]$_.costMsPerStep }) }
+# The k-th in sitting minus the k-th out sitting. A pair with a window under $MinN steps per frame, on whichever side, is no difference.
+function Get-LaunchPairs($r) {
     $in = @($r.sittings | Where-Object { $_.sitting -like 'in*' }); $out = @($r.sittings | Where-Object { $_.sitting -like 'out*' })
-    $d = @()
-    for ($k = 0; $k -lt [math]::Min($in.Count, $out.Count); $k++) { $d += [double]$in[$k].msPerStep - [double]$out[$k].msPerStep }
-    return , $d
+    $d = @(); $low = @()
+    for ($k = 0; $k -lt [math]::Min($in.Count, $out.Count); $k++) {
+        $ns = @(@($in[$k].windows) + @($out[$k].windows) | Where-Object { $_ -and $_.n } | ForEach-Object { [double]$_.n })
+        if ($ns.Count -and ($ns | Measure-Object -Minimum).Minimum -lt $MinN) { $low += "in$($k + 1) / out$($k + 1)"; continue }
+        $d += [double]$in[$k].msPerStep - [double]$out[$k].msPerStep
+    }
+    return [pscustomobject]@{ diffs = $d; low = $low; planned = [math]::Min($in.Count, $out.Count) }
 }
 
 if ($Replay) {
-    $all = @(); $hows = @()
+    $all = @(); $hows = @(); $planned = 0
     foreach ($dir in @($Replay -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
         $file = Join-Path $dir 'result.json'
         if (-not (Test-Path -LiteralPath $file)) { Write-Output "perf-budget: no result.json in $dir"; exit 2 }
         $r = Get-Content -Raw -LiteralPath $file | ConvertFrom-Json
-        $how = if ($r.blocks) { 'toggle' } else { 'launch' }
-        $diffs = Get-ResultDiffs $r
-        $all += $diffs; $hows += $how
-        $v = Get-MethodVerdict $how $diffs
+        if ($r.method -eq 'toggle') {
+            $how = 'toggle'
+            if (-not $r.pairs) { Write-Output "$(Split-Path $dir -Leaf) (then: $($r.verdict)): toggle, no on/off pairs in result.json"; $hows += $how; continue }
+            $rows = @($r.pairs); $n = [int]$r.pairsPlanned
+            $v = Get-PairVerdict $rows $n
+        } else {
+            $how = 'launch'
+            $p = Get-LaunchPairs $r
+            $rows = @($p.diffs); $n = $p.planned
+            $v = Get-LaunchVerdict $rows $n
+            if ($p.low.Count) { Write-Output "$(Split-Path $dir -Leaf): dropped, under $MinN steps per frame: $($p.low -join ', ')" }
+        }
+        $all += $rows; $hows += $how; $planned += $n
         Write-Output "$(Split-Path $dir -Leaf) (then: $($r.verdict)): $(Format-Verdict $how $v)"
     }
     if (@($hows | Select-Object -Unique).Count -gt 1) { Write-Output 'perf-budget: runs of two methods are not pooled'; exit 2 }
     if ($hows.Count -gt 1) {
-        $v = Get-MethodVerdict $hows[0] $all
+        $v = if ($hows[0] -eq 'toggle') { Get-PairVerdict $all $planned } else { Get-LaunchVerdict $all $planned }
         Write-Output "pooled: $(Format-Verdict $hows[0] $v)"
     }
+    if (-not $v) { exit 3 }
     exit (Get-VerdictExit $v.verdict)
 }
 
@@ -161,9 +226,9 @@ if ($WhatIf) {
         "WOULD back up $settings and set performancePreference SimulationSpeed (restored at the end)"
         "WOULD watch affinity 0x$('{0:X}' -f $Affinity) on Cities2"
         "WOULD load a byte copy of '$Save' (made with the game closed, kept for the next run; the original's hash is compared after)"
-        "WOULD run the sittings $($sittings -join ' > ') (in = '$PlaysetIn', out = '$PlaysetOut'): settle $SettleSteps steps, then $(if ($Method -eq 'toggle') { "$Blocks blocks of 4 x $WindowSec s, the mod's systems switched on and off" } else { "$Windows x $WindowSec s at the same steps in every sitting" }), speed 3"
+        "WOULD run the sittings $($sittings -join ' > ') (in = '$PlaysetIn', out = '$PlaysetOut'): settle $SettleSteps steps, then $(if ($Method -eq 'toggle') { "$Pairs pairs of 2 x $HalfSteps steps (guard $GuardSteps), the mod's systems switched on and off by the bridge" } else { "$Windows x $WindowSec s at the same steps in every sitting" }), speed 3"
         "WOULD after the first READY: deploy-check ALL PASS, the same stamp and commit; every sitting: autosave off (checked), the mod set against the first in sitting"
-        "WOULD judge with $(if ($Method -eq 'toggle') { $p = Get-MethodVerdict 'toggle' (@($BaselineMs) * ($sittings.Count * $Blocks)) } else { $p = Get-MethodVerdict 'launch' (@($BaselineMs) * $nIn) })$(if ($null -eq $p.limit) { $p.why } else { "limit $($p.limit) ms per step: PASS up to $($p.passAt), FAIL over $($p.failOver), between them no verdict" }); output to $Out"
+        "WOULD judge with $(if ($Method -eq 'toggle') { "limit $((Get-PairVerdict @() ($sittings.Count * $Pairs)).limit) ms per step, against the 95 % bounds of the measured pairs" } else { $p = Get-LaunchVerdict (@($BaselineMs) * $nIn) $nIn; if ($null -eq $p.limit) { $p.why } else { "limit $($p.limit) ms per step: PASS up to $($p.passAt), FAIL over $($p.failOver), between them no verdict" } }); output to $Out"
         "WOULD at the end: Diagnostics as it was, the playset that was active before, Settings.coc byte-identical; report any new save file"
     ) | ForEach-Object { Write-Output $_ }
     exit 0
@@ -368,19 +433,69 @@ function Wait-SimStep([int64]$target, [string]$tag, [int]$timeoutS = 1500) {
     return $false
 }
 
-# Switches every system of the mod and reads the reply: off leaves none enabled, on brings back exactly the ones the last off took.
-function Set-ModSystems([string]$state, [string]$tag) {
-    $on = $state -eq 'on'
-    $r = Invoke-Bridge "{`"op`":`"perf`",`"action`":`"modSystems`",`"enabled`":$(if ($on) { 'true' } else { 'false' })}"
-    Save-Reply "$tag-modsystems.json" $r
-    $ok = $r.ok -and $(if ($on) { [int]$r.enabled -gt 0 -and [int]$r.enabled -eq $script:switchedOff } else { [int]$r.enabled -eq 0 -and @($r.names).Count -gt 0 })
-    if (-not $on) { $script:switchedOff = @($r.names).Count }
-    Write-Log "$tag : mod systems $state ($($r.enabled) of $($r.modSystems) enabled)$(if (-not $ok) { ': NOT as asked, sitting abandoned' })"
-    return $ok
+# The on/off alternation of one sitting. The bridge switches and times inside the game loop (TestBridgeSystem.PerfAb.cs); this only waits, keeps every
+# frame (<tag>-ab.jsonl) and stops when $Pairs pairs are valid or half as many again were run. Returns all pairs, or $null when a step failed.
+function Measure-Alternation([string]$tag, [int]$index) {
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $bridge 'focus-game.ps1') | Out-File -Append -LiteralPath (Join-Path $Out 'focus.txt')
+    if (-not (Set-Speed 3 $tag)) { Write-Log "$tag : speed 3 not taken"; return $null }
+    if ((Get-GameAffinity) -ne $Affinity) { Write-Log ('{0} : affinity {1:X}' -f $tag, (Get-GameAffinity)); return $null }
+    $most = [int][math]::Ceiling(1.5 * $Pairs)
+    $seed = [int]((Get-Date).ToString('MMddHHmm')) + $index
+    $start = Invoke-Bridge "{`"op`":`"perf`",`"action`":`"abStart`",`"half`":$HalfSteps,`"guard`":$GuardSteps,`"pairs`":$most,`"seed`":$seed}"
+    Save-Reply "$tag-ab-start.json" $start
+    if (-not $start.ok) { Write-Log "$tag : the alternation did not start ($($start.error))"; return $null }
+    Write-Log "$tag : on/off pairs of 2 x $HalfSteps steps, seed $seed, $($start.enabled) of $($start.modSystems) mod systems on"
+    $halves = @(); $rows = @(); $failed = ''; $lastNew = Get-Date; $polls = 0
+    while ($true) {
+        Start-Sleep -Seconds $PollSec
+        $polls++
+        $r = Invoke-Bridge "{`"op`":`"perf`",`"action`":`"abRead`",`"from`":$($halves.Count)}"
+        if (-not $r.ok -or $r.error) { $failed = "abRead: $($r.error)"; break }
+        if (@($r.halves).Count -gt 0) {
+            $lastNew = Get-Date
+            foreach ($h in @($r.halves)) { Save-Reply "$tag-ab.jsonl" $h; $halves += ($h | Select-Object -Property * -ExcludeProperty ms, steps, lead) }
+            $before = $rows.Count
+            $rows = Get-AbPairs $halves
+            for ($k = $before; $k -lt $rows.Count; $k++) {
+                $p = $rows[$k]
+                if ($p.offSpeed) { Write-Log "$tag pair $($k + 1): dropped, not at speed 3 the whole pair" }
+                else {
+                    Write-Log ('{0} pair {1}: on {2:F2}, off {3:F2}, cost {4:+0.00;-0.00} ms per step, N {5:F2}{6}' -f $tag, ($k + 1), $p.onMs, $p.offMs, $p.cost, $p.n,
+                        $(if ($p.lowN) { " (on $($p.nOn), off $($p.nOff)): dropped; pathfinding lead down to $($p.minLead) of 48 steps, up to $($p.maxRequests) requests pending" } else { '' }))
+                }
+            }
+        }
+        if ($r.finished -or @($rows | Where-Object { -not $_.offSpeed -and -not $_.lowN }).Count -ge $Pairs) { break }
+        if (-not $r.running) { $failed = 'the alternation stopped by itself'; break }
+        if (((Get-Date) - $lastNew).TotalSeconds -gt 300) { $failed = 'no half ended in 5 minutes'; break }
+        if ((Get-GameAffinity) -ne $Affinity) { $failed = 'affinity {0:X}' -f (Get-GameAffinity); break }
+        $s = Invoke-Bridge '{"op":"sim"}'
+        if ($s.ok -and [math]::Abs([double]$s.speed - 3) -ge 0.01) { Write-Log "$tag : speed $($s.speed), set back to 3"; if (-not (Set-Speed 3 $tag)) { $failed = 'speed 3 not taken'; break } }
+        if ($polls % 8 -eq 0) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $bridge 'focus-game.ps1') | Out-File -Append -LiteralPath (Join-Path $Out 'focus.txt') }
+    }
+    $stop = Invoke-Bridge '{"op":"perf","action":"abStop"}'
+    $sys = Invoke-Bridge '{"op":"perf","action":"modSystems"}'   # no "enabled": reads only
+    Save-Reply "$tag-ab-start.json" $sys
+    if (-not $failed -and (-not $stop.ok -or -not $stop.on -or [int]$sys.enabled -ne [int]$start.enabled)) { $failed = "$($sys.enabled) mod systems on at the end, $($start.enabled) at the start" }
+    if ($failed) { Write-Log "$tag : $failed; sitting abandoned"; return $null }
+    return , $rows
 }
 
-# One window with its retakes. $state 'on' or 'off' is checked at the end of the window ('' = no toggle). Returns the window, or $null.
-function Measure-Window([string]$name, [string]$state, [int64]$loaded) {
+# What the pairs say beside the cost: the catch-up of the mod after a switch, steps per frame on each side, and a mean without the outermost pairs.
+function Get-PairNotes($rows) {
+    $kept = @($rows | Where-Object { -not $_.offSpeed -and -not $_.lowN })
+    if ($kept.Count -lt 3) { return 'too few valid pairs for notes' }
+    $sorted = @($kept | ForEach-Object { [double]$_.cost } | Sort-Object); $cutOff = [int][math]::Floor(0.1 * $sorted.Count)
+    $trim = Get-MeanSpread @($sorted[$cutOff..($sorted.Count - 1 - $cutOff)])
+    $lag = Get-MeanSpread @($kept | ForEach-Object { $_.early - $_.late })
+    $guard = Get-MeanSpread @($kept | Where-Object { $null -ne $_.guardMs } | ForEach-Object { $_.guardMs })
+    return ('without the outer 10 % of pairs {0:+0.00;-0.00}; first minus second part of a half {1:+0.00;-0.00} +- {2:F2} (above 0: the mod still catches up after the guard); in the guard {3:+0;-0} +- {4:F0} ms more with the mod on' -f
+        $trim.mean, $lag.mean, ((Get-T95 ($lag.n - 1)) * $lag.se), $guard.mean, ((Get-T95 ($guard.n - 1)) * $guard.se))
+}
+
+# Launch: one window with its retakes. Few steps per frame are no reason for a retake (it would move the window to later steps): the window is
+# kept with its N, and Get-LaunchPairs drops the pair. Returns the window, or $null.
+function Measure-Window([string]$name, [int64]$loaded) {
     for ($try = 0; $try -le $Retakes; $try++) {
         $wt = $name + $(if ($try -gt 0) { "-retake$try" } else { '' })
         $affBefore = Get-GameAffinity
@@ -403,28 +518,25 @@ function Measure-Window([string]$name, [string]$state, [int64]$loaded) {
         if (-not $r.ok -or $r.label -ne $wt) { $why += 'no window reply' }
         else {
             if ([double]$r.fps -gt 0) { $n = [double]$r.simFramesPerSecond / [double]$r.fps }
+            if ($n -le 0) { $why += 'no simulation steps' }
             if ([double]$r.seconds -lt 0.9 * $WindowSec -or [double]$r.seconds -gt 1.25 * $WindowSec) { $why += "ran $($r.seconds) s" }
             if ([math]::Abs([double]$r.simSpeed - 3) -ge 0.01) { $why += "speed $($r.simSpeed)" }
-            if ([math]::Abs($n - $ExpectN) -gt $NTolerance) { $why += ("N {0:F2} (not pinned at {1})" -f $n, $ExpectN) }
         }
         if (-not $steady) { $why += 'the speed was not 3 the whole window' }
         if ($affBefore -ne $Affinity -or $affAfter -ne $Affinity) { $why += ('affinity {0:X} / {1:X}' -f $affBefore, $affAfter) }
-        if ($state) {
-            $sys = Invoke-Bridge '{"op":"perf","action":"modSystems"}'   # no "enabled": reads only
-            if (-not $sys.ok -or ($state -eq 'off') -ne ([int]$sys.enabled -eq 0)) { $why += "mod systems not $state ($($sys.enabled) enabled)" }
-        }
         if ($why.Count -gt 0) { Write-Log "$wt : INVALID ($($why -join '; '))"; continue }
         $msStep = [double]$r.meanMs / $n
         $step = if ($startStep) { [int64]$startStep - $loaded } else { -1 }
-        Write-Log ("{0} : step +{1}, mean {2:F1} ms, N {3:F2}, {4:F2} ms per step" -f $wt, $step, [double]$r.meanMs, $n, $msStep)
-        return [pscustomobject]@{ window = $wt; state = $state; step = $step; meanMs = [double]$r.meanMs; n = [math]::Round($n, 3); msPerStep = [math]::Round($msStep, 3); seconds = [double]$r.seconds }
+        Write-Log ("{0} : step +{1}, mean {2:F1} ms, N {3:F2}, {4:F2} ms per step{5}" -f $wt, $step, [double]$r.meanMs, $n, $msStep,
+            $(if ($n -lt $MinN) { "; under $MinN, its pair will be dropped (pathfinding lead down to $($r.minLead) of 48 steps, short in $($r.shortLeadFrames) of $($r.frames) frames)" } else { '' }))
+        return [pscustomobject]@{ window = $wt; step = $step; meanMs = [double]$r.meanMs; n = [math]::Round($n, 3); msPerStep = [math]::Round($msStep, 3); seconds = [double]$r.seconds }
     }
     Write-Log "$name : no valid take"
     return $null
 }
 
 # One sitting: start on the playset, check the build (first READY) and the mod set, load, autosave off, prove the mod in or out, settle,
-# the windows. Returns the blocks (toggle) or the valid windows (launch), or $null ($script:refusal set when the run must not count at all).
+# the measurement. Returns the pairs (toggle) or the valid windows (launch), or $null ($script:refusal set when the run must not count at all).
 function Measure-Sitting([string]$tag, [bool]$modIn, [int]$index) {
     $playset = if ($modIn) { $PlaysetIn } else { $PlaysetOut }
     if (-not (Set-PinnedPreference)) { $script:refusal = 'Settings.coc has no autoSaveCount line to put the preference after'; return $null }
@@ -448,6 +560,10 @@ function Measure-Sitting([string]$tag, [bool]$modIn, [int]$index) {
         }
         $script:buildChecked = $true
     }
+    if ($Method -eq 'toggle') {
+        $can = Invoke-Bridge '{"op":"perf","action":"abRead"}'
+        if (-not $can.ok) { $script:refusal = "the test bridge in the game has no on/off alternation ($($can.error)): build and deploy tools/testbridge"; return $null }
+    }
     $set = Get-ModSet
     Save-Reply "$tag-modset.json" $set
     if (-not $script:refSet) {
@@ -463,7 +579,7 @@ function Measure-Sitting([string]$tag, [bool]$modIn, [int]$index) {
         $loadOut = @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $bridge 'load-save.ps1') -Name $name)
         $loadExit = $LASTEXITCODE
         $loadOut | Out-File -Append -LiteralPath (Join-Path $Out "$tag-load.txt")
-        if ($loadExit -eq 0) { $script:loadName = $name; $script:loadNames = @($name); break }
+        if ($loadExit -eq 0) { $result.loaded = $name; $script:loadNames = @($name); break }
         Write-Log "$tag : load-save exit $loadExit$(if (($loadOut -join ' ') -match 'no save ') { ' (the game does not list this copy)' })"
         if (($loadOut -join ' ') -notmatch 'no save ') { break }
     }
@@ -490,30 +606,12 @@ function Measure-Sitting([string]$tag, [bool]$modIn, [int]$index) {
 
     $measured = @()
     if ($Method -eq 'toggle') {
-        $state = 'on'
-        for ($b = 0; $b -lt $Blocks; $b++) {
-            $layout = Get-BlockLayout $index $b
-            $win = @()
-            for ($w = 0; $w -lt $layout.Count; $w++) {
-                if ($layout[$w] -ne $state) {
-                    $state = $layout[$w]
-                    if (-not (Set-ModSystems $state $tag)) { return $null }
-                    Start-Sleep -Seconds $SwitchSec
-                }
-                $one = Measure-Window "$tag-b$($b + 1)w$($w + 1)-$state" $state ([int64]$loaded)
-                if (-not $one) { return $null }
-                $win += $one
-            }
-            $cost = Get-BlockCost $win
-            if ($null -eq $cost) { Write-Log "$tag : block $($b + 1) is not two windows of each state"; return $null }
-            Write-Log ("{0} block {1}: systems on - off {2:+0.00;-0.00} ms per step" -f $tag, ($b + 1), $cost)
-            $measured += [pscustomobject]@{ block = "$tag-b$($b + 1)"; layout = ($layout -join ','); costMsPerStep = [math]::Round($cost, 3); windows = $win }
-        }
-        if ($state -eq 'off' -and -not (Set-ModSystems 'on' $tag)) { return $null }
+        $measured = Measure-Alternation $tag $index
+        if ($null -eq $measured) { return $null }
     } else {
         for ($w = 1; $w -le $Windows; $w++) {
             if (-not (Wait-SimStep ([int64]$loaded + $SettleSteps + ($w - 1) * $StrideSteps) $tag)) { return $null }
-            $one = Measure-Window "$tag-w$w" '' ([int64]$loaded)
+            $one = Measure-Window "$tag-w$w" ([int64]$loaded)
             if (-not $one) { return $null }
             $measured += $one
         }
@@ -575,35 +673,59 @@ function Get-NewSaves([datetime]$since) {
 if ($SelfTest) {
     $fails = 0
     function Test-Case([string]$name, [bool]$ok) { if ($ok) { Write-Output "PASS  $name" } else { Write-Output "FAIL  $name"; $script:fails++ } }
-    function Test-Verdict([string]$name, [string]$how, $diffs, [string]$want) {
-        $v = Get-MethodVerdict $how $diffs
-        Test-Case "verdict: $name -> $want" ($v.verdict -eq $want)
-        Write-Output "      $(Format-Verdict $how $v)"
+    function Test-Launch([string]$name, $diffs, [string]$want) {
+        $v = Get-LaunchVerdict $diffs @($diffs).Count
+        Test-Case "launch verdict: $name -> $want" ($v.verdict -eq $want)
+        Write-Output "      $(Format-Verdict 'launch' $v)"
     }
-    $WindowSd = 0.40; $LaunchSd = 0.65; $BaselineMs = 0.13
-    # Planted, toggle
-    Test-Verdict 'toggle, the baseline cost with normal noise' 'toggle' @(0.4, -0.3, 0.5, 0.0) 'PASS'
-    Test-Verdict 'toggle, the same blocks with 1.5 ms added' 'toggle' @(1.9, 1.2, 2.0, 1.5) 'FAIL'
-    Test-Verdict 'toggle, 0.7 ms: between the bounds' 'toggle' @(1.0, 0.4, 0.9, 0.5) 'NO MEASUREMENT'
-    Test-Verdict 'toggle, a small mean out of wild blocks' 'toggle' @(2.0, -1.8, 1.5, -1.4) 'NO MEASUREMENT'
-    Test-Verdict 'toggle, wild blocks that are all far over the limit' 'toggle' @(4.0, 6.0, 5.0, 7.0) 'FAIL'
-    Test-Verdict 'toggle, a gain far beyond the noise' 'toggle' @(-1.5, -1.2, -1.4, -1.6) 'NO MEASUREMENT'
-    Test-Verdict 'toggle, two blocks are too few' 'toggle' @(0.1, 0.1) 'NO MEASUREMENT'
+    function Test-Pairs([string]$name, $rows, [int]$planned, [string]$want, [string]$why = '') {
+        $v = Get-PairVerdict $rows $planned
+        Test-Case "toggle verdict: $name -> $want" ($v.verdict -eq $want -and $v.why -like "*$why*")
+        Write-Output "      $(Format-Verdict 'toggle' $v)"
+    }
+    # Pairs with a cost, a spread (even steps of a flat spread, SD about 0.58 of the half width) and steps per frame.
+    function New-Pairs([int]$count, [double]$cost, [double]$width, [double]$nOn = 6.0, [double]$nOff = 6.0) {
+        for ($i = 0; $i -lt $count; $i++) {
+            $k = ($i * 7) % $count
+            $n = ($nOn + $nOff) / 2
+            [pscustomobject]@{ pair = $i; offSpeed = $false; lowN = ($n -lt $MinN); cost = $cost + $width * (2.0 * $k / ($count - 1) - 1); n = $n; nOn = $nOn + 0.002 * ($i % 3); nOff = $nOff; early = 0.1; late = 0.1; guardMs = 20.0 }
+        }
+    }
+    $PairSd = 1.5; $LaunchSd = 0.65; $BaselineMs = 0.13; $MinN = 5.9
+    # Planted pairs. Width 2.6 is a spread of about 1.5, the expected one.
+    Test-Pairs 'the baseline cost with the expected noise' (New-Pairs 40 0.13 2.6) 40 'PASS'
+    Test-Pairs '2 ms per step' (New-Pairs 40 2.0 2.6) 40 'FAIL' 'over the limit'
+    Test-Pairs '0.8 ms per step: near the limit' (New-Pairs 40 0.8 2.6) 40 'NO MEASUREMENT' 'bounds'
+    Test-Pairs '0.8 ms per step with little noise passes the same limit' (New-Pairs 40 0.8 0.3) 40 'PASS'
+    Test-Pairs 'the baseline with three times the noise' (New-Pairs 40 0.13 7.8) 40 'NO MEASUREMENT' 'noise'
+    Test-Pairs 'a gain far beyond the noise' (New-Pairs 40 -2.0 2.6) 40 'NO MEASUREMENT' 'gain'
+    Test-Pairs 'a sitting lost to a backlog' (@(New-Pairs 20 0.13 2.6) + @(New-Pairs 30 0.13 2.6 5.5 5.5)) 40 'NO MEASUREMENT' '20 valid pairs'
+    Test-Pairs 'some pairs lost to a backlog on both sides' (@(New-Pairs 34 0.13 2.6) + @(New-Pairs 12 0.13 2.6 5.5 5.5)) 40 'PASS'
+    Test-Pairs 'fewer steps per frame only with the mod on' (@(New-Pairs 34 0.13 1.0) + @(New-Pairs 14 0.5 1.0 5.5 6.0)) 40 'NO MEASUREMENT' 'fewer steps'
+    Test-Pairs 'the cost sits in the dropped pairs' (@(New-Pairs 34 0.13 1.0) + @(New-Pairs 14 6.0 1.0 5.5 5.5)) 40 'NO MEASUREMENT' 'dropped ones'
+    Test-Case 'toggle verdict: dropped pairs do not raise the limit' ((Get-PairVerdict (New-Pairs 31 0.13 2.6) 40).limit -eq (Get-PairVerdict (New-Pairs 40 0.13 2.6) 40).limit)
+    # Halves as the bridge sends them
+    function New-Half([int]$i, [bool]$on, [double]$msStep, [double]$n = 6.0, [double]$guardExtra = 0) {
+        [pscustomobject]@{ half = $i; on = $on; offSpeed = $false; guardMs = 256 * $msStep + $guardExtra; guardSteps = 256; earlyMs = 384 * $msStep; earlySteps = 384; lateMs = 384 * $msStep; lateSteps = 384
+            frames = 768 / $n; cutFrames = 0; minLead = 30; maxRequests = 900; maxMs = 500 }
+    }
+    $rows = Get-AbPairs @((New-Half 0 $true 31.0 6.0 90), (New-Half 1 $false 30.0), (New-Half 2 $false 30.5), (New-Half 3 $true 31.0), (New-Half 4 $true 31.0))
+    Test-Case 'pairs: on minus off whichever comes first, a lone half waits' ($rows.Count -eq 2 -and $rows[0].cost -eq 1.0 -and $rows[1].cost -eq 0.5 -and $rows[0].onFirst -and -not $rows[1].onFirst)
+    Test-Case 'pairs: the catch-up after a switch is in the guard, not in the cost' ($rows[0].guardMs -eq 346 -and $rows[0].early -eq 1.0 -and $rows[0].late -eq 1.0)
+    $a = (Get-AbPairs @((New-Half 0 $true 33 5.7), (New-Half 1 $false 31 6.0)))[0]; $b = (Get-AbPairs @((New-Half 0 $true 31 6.0), (New-Half 1 $false 33 5.7)))[0]
+    Test-Case 'pairs: few steps per frame drop the pair, the same on either side' ($a.lowN -and $b.lowN -and $a.n -eq $b.n -and $a.minLead -eq 30)
+    $paused = New-Half 1 $false 30.0; $paused.offSpeed = $true
+    Test-Case 'pairs: a pause drops the pair' ((Get-AbPairs @((New-Half 0 $true 31.0), $paused))[0].offSpeed)
     # Recorded launch runs of the 2.0 ms gate (in minus out per pair): none can carry a verdict alone, pooled they do
-    Test-Verdict 'recorded run A, one pair' 'launch' @(2.17) 'NO MEASUREMENT'
-    Test-Verdict 'recorded run B' 'launch' @(1.70, 2.33) 'NO MEASUREMENT'
-    Test-Verdict 'recorded run C' 'launch' @(3.33, 1.93) 'NO MEASUREMENT'
-    Test-Verdict 'recorded runs A to C pooled' 'launch' @(2.17, 1.70, 2.33, 3.33, 1.93) 'FAIL'
+    Test-Launch 'recorded run A, one pair' @(2.17) 'NO MEASUREMENT'
+    Test-Launch 'recorded run B' @(1.70, 2.33) 'NO MEASUREMENT'
+    Test-Launch 'recorded run C' @(3.33, 1.93) 'NO MEASUREMENT'
+    Test-Launch 'recorded runs A to C pooled' @(2.17, 1.70, 2.33, 3.33, 1.93) 'FAIL'
     Test-Case 'verdict: exit codes' ((Get-VerdictExit 'PASS') -eq 0 -and (Get-VerdictExit 'FAIL') -eq 1 -and (Get-VerdictExit 'NO MEASUREMENT') -eq 3)
-    # Blocks
-    $drift = { param($layout, $cost) $i = 0; $layout | ForEach-Object { [pscustomobject]@{ state = $_; msPerStep = 33.0 - 0.5 * $i + $(if ($_ -eq 'on') { $cost } else { 0 }) }; $i++ } }
-    Test-Case 'block: both layouts cancel a linear drift' ([math]::Abs((Get-BlockCost (& $drift (Get-BlockLayout 0 0) 0.3)) - 0.3) -lt 1e-9 -and [math]::Abs((Get-BlockCost (& $drift (Get-BlockLayout 0 1) 0.3)) - 0.3) -lt 1e-9)
-    Test-Case 'block: the layouts alternate over blocks and sittings' ((Get-BlockLayout 0 0)[0] -eq 'on' -and (Get-BlockLayout 0 1)[0] -eq 'off' -and (Get-BlockLayout 1 0)[0] -eq 'off' -and (Get-BlockLayout 1 1)[0] -eq 'on')
-    Test-Case 'block: three windows give no cost' ($null -eq (Get-BlockCost @(& $drift @('on', 'off', 'off') 0.3)))
-    $toggleJson = '{"blocks":[{"costMsPerStep":0.1},{"costMsPerStep":0.3}]}' | ConvertFrom-Json
-    $launchJson = '{"sittings":[{"sitting":"in1","msPerStep":36},{"sitting":"in2","msPerStep":37},{"sitting":"out1","msPerStep":34},{"sitting":"out2","msPerStep":34.5}]}' | ConvertFrom-Json
-    Test-Case 'replay: the blocks of a toggle result' (((Get-ResultDiffs $toggleJson) -join ' ') -eq '0.1 0.3')
-    Test-Case 'replay: the pairs of a launch result' (((Get-ResultDiffs $launchJson) -join ' ') -eq '2 2.5')
+    $launchJson = '{"sittings":[{"sitting":"in1","msPerStep":36,"windows":[{"n":6}]},{"sitting":"in2","msPerStep":37,"windows":[{"n":6}]},{"sitting":"in3","msPerStep":37,"windows":[{"n":5.99}]},{"sitting":"out1","msPerStep":34,"windows":[{"n":5.95}]},{"sitting":"out2","msPerStep":34.5,"windows":[{"n":5.98}]},{"sitting":"out3","msPerStep":34.5,"windows":[{"n":6},{"n":5.6}]}]}' | ConvertFrom-Json
+    $lp = Get-LaunchPairs $launchJson
+    Test-Case 'launch: one window with a backlog drops its pair, the others count' (($lp.diffs -join ' ') -eq '2 2.5' -and $lp.low.Count -eq 1 -and $lp.planned -eq 3)
+    Test-Case 'launch: a dropped pair does not raise the limit' ((Get-LaunchVerdict @(0.1, 0.1) 3).limit -eq (Get-LaunchVerdict @(0.1, 0.1, 0.1) 3).limit)
     $base = 'MSR Base Test'; $noSki = 'SRM Test MSR Base Test no ski'
     Test-Case 'restore: a switch to the out set that failed after it took (start-game exit 5)' ((Get-PlaysetToRestore $base $noSki $noSki) -eq $base)
     Test-Case 'restore: the switch took although the last start asked for the in set' ((Get-PlaysetToRestore $base $base $noSki) -eq $base)
@@ -671,9 +793,8 @@ Write-Log "build under test: stamp $($dc0.stamp), commit $($dc0.commit) (deploy-
 $originalPlayset = $w.playset
 $copy = Invoke-CopySave @('--save', $Save)
 if (-not $copy.ok) { Write-Log "REFUSED: no copy of '$Save': $($copy.error)"; exit 2 }
-$script:loadName = $copy.name
 $script:loadNames = @($copy.names)
-Write-Log "save: '$Save' is only read; the run loads '$($copy.name)' ($(if ($copy.reused) { 'made by an earlier run' } else { 'new copy' }), sha256 $($copy.hash.Substring(0, 16)))"
+Write-Log "save: '$Save' is only read; the run loads a byte copy, '$($copy.name)' ($(if ($copy.reused) { 'made by an earlier run' } else { 'new copy' }), sha256 $($copy.hash.Substring(0, 16)))"
 $runStart = Get-Date
 
 $claimFlag = Join-Path $Out 'starting.flag'   # up while start-game runs: a Cities2 first seen then is ours
@@ -709,14 +830,13 @@ $script:diagBefore = $null
 $script:lastPlayset = $originalPlayset
 $script:gamePid = $null
 $script:foreignGame = $false
-$script:switchedOff = 0
 $result = [ordered]@{
-    build = "stamp $($dc0.stamp), commit $($dc0.commit)"; note = $Note; save = $Save; loaded = $script:loadName; method = $Method; order = ($sittings -join ',')
-    baselineMsPerStep = $BaselineMs; windowSd = $WindowSd; launchSd = $LaunchSd
+    build = "stamp $($dc0.stamp), commit $($dc0.commit)"; note = $Note; save = $Save; loaded = $null; method = $Method; order = ($sittings -join ',')
+    baselineMsPerStep = $BaselineMs; pairSd = $PairSd; launchSd = $LaunchSd
     affinity = ('0x{0:X}' -f $Affinity); world = $w.line; playsetBefore = $originalPlayset
 }
 try {
-    $ins = @(); $outs = @(); $blockRows = @(); $all = $true
+    $ins = @(); $outs = @(); $pairRows = @(); $all = $true
     for ($i = 0; $i -lt $sittings.Count -and $all; $i++) {
         $modIn = $sittings[$i] -eq 'in'
         $k = if ($modIn) { $ins.Count + 1 } else { $outs.Count + 1 }
@@ -724,7 +844,12 @@ try {
         $win = Measure-Sitting $tag $modIn $i
         Stop-Game $tag
         if ($script:foreignGame -or -not $win) { $all = $false; break }
-        if ($Method -eq 'toggle') { $blockRows += @($win); $ins += $tag; continue }
+        if ($Method -eq 'toggle') {
+            $pairRows += @($win | ForEach-Object { $_ | Add-Member -NotePropertyName sitting -NotePropertyValue $tag -PassThru })
+            Write-Log "$tag : $(@($win | Where-Object { -not $_.offSpeed -and -not $_.lowN }).Count) valid pairs of $(@($win).Count); $(Get-PairNotes $win)"
+            $ins += $tag
+            continue
+        }
         $entry = [pscustomobject]@{ sitting = $tag; msPerStep = [math]::Round(($win | Measure-Object -Property msPerStep -Average).Average, 3); windows = $win }
         if ($modIn) { $ins += $entry } else { $outs += $entry }
     }
@@ -738,14 +863,22 @@ try {
         $result.refusal = $script:refusal
         Write-Log "perf-budget: REFUSED: $($script:refusal)"
     } elseif ($all) {
-        if ($Method -eq 'toggle') { $result.blocks = $blockRows } else { $result.sittings = @($ins) + @($outs) }
-        $diffs = Get-ResultDiffs ([pscustomobject]$result)
-        $v = Get-MethodVerdict $Method $diffs
-        $result.differencesMsPerStep = @($diffs | ForEach-Object { [math]::Round($_, 3) })
+        if ($Method -eq 'toggle') {
+            $planned = $Pairs * $sittings.Count
+            $result.pairsPlanned = $planned; $result.halfSteps = $HalfSteps; $result.guardSteps = $GuardSteps; $result.minN = $MinN; $result.pairs = $pairRows
+            $v = Get-PairVerdict $pairRows $planned
+            $result.notes = Get-PairNotes $pairRows
+            Write-Log "all sittings: $($result.notes); steps per frame on minus off $($v.nOnMinusOff); cost with the dropped pairs $($v.allPairsCost)"
+        } else {
+            $result.sittings = @($ins) + @($outs)
+            $p = Get-LaunchPairs ([pscustomobject]$result)
+            $v = Get-LaunchVerdict $p.diffs $p.planned
+            $result.differencesMsPerStep = @($p.diffs | ForEach-Object { [math]::Round($_, 3) }); $result.droppedPairs = $p.low
+            Write-Log "differences: $(($p.diffs | ForEach-Object { '{0:+0.00;-0.00}' -f $_ }) -join ' ') ms per step$(if ($p.low.Count) { "; dropped, under $MinN steps per frame: $($p.low -join ', ')" })"
+        }
         $result.costMsPerStep = $v.cost; $result.limitMsPerStep = $v.limit; $result.judged = $v
         $result.verdict = $v.verdict
         $exit = Get-VerdictExit $v.verdict
-        Write-Log "differences: $(($diffs | ForEach-Object { '{0:+0.00;-0.00}' -f $_ }) -join ' ') ms per step"
         Write-Log "perf-budget: $(Format-Verdict $Method $v) | build $($result.build)"
     }
     if ($exit -eq 3) { $result.verdict = 'NO MEASUREMENT'; Write-Log 'perf-budget: NO MEASUREMENT (see the lines above); not a verdict' }
