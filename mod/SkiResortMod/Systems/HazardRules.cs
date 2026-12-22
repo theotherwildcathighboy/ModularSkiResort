@@ -2,8 +2,8 @@
 // tests/ResortBatch (HZ-OFF, HZ-GATE) and tests/LiftBatch (LD-H).
 //   TakesSkiers          a trail takes new skiers: the player has not closed it and, with "Mountain hazards" on, no hazard closes it.
 //                        Closures are ENTRY-ONLY: a skier on a closing trail skis it out (PickExit / Finish as for the player's Close).
-//   TopBlocksBoarding    a loop lift (chair, gondola) whose top offers runs, every one of them closed (player or hazard), and no top
-//                        transfer, takes no new riders. A tram never blocks: it is a sightseeing ride (LiftServedRule.HoldsWhenClosed's
+//   TopBlocksBoarding    a loop lift (chair, gondola) with runs in the reach of its top (its own, and those of the lifts its top
+//                        transfers lead to), every one of them closed (player, hazard or snow), takes no new riders. A tram never blocks: it is a sightseeing ride (LiftServedRule.HoldsWhenClosed's
 //                        exemption). Independent of the hazard switch: it fixes the player's own Close too.
 //                        Without it a day rider that reaches such a top takes the hidden lap down to its line and the Close reroute
 //                        (SkiRiderSystem.UnloadAtTop, DayAtTop); only a non-day rider, or one whose line anchor cannot be made, is
@@ -36,7 +36,7 @@ namespace SkiResortMod.Systems
         // Gate: LiftBatch LD-H asserts each equals its TrailRules constant.
         public const int FlagPlayerClosed = 1 << 1;   // TrailRules.FlagClosed
         public const int FlagSnowOpen = 1 << 7;       // TrailRules.FlagOpen
-        public const byte TrailKindGroomed = 1, TrailKindNatural = 2, TrailKindBowl = 4;   // TrailRules.TrailGroomed / TrailNatural / TrailBowl
+        public const byte TrailKindGroomed = 1, TrailKindNatural = 2, TrailKindCatTrack = 3, TrailKindBowl = 4;   // TrailRules.TrailGroomed / TrailNatural / TrailCatTrack / TrailBowl
 
         /// <summary>Updates the trail facts and the forest anchor may wait for the static search tree's writer: at most this many
         /// in a row (256 frames each), then the update completes it on the main thread as before.</summary>
@@ -58,12 +58,27 @@ namespace SkiResortMod.Systems
 
         /// <summary>A run the skier graph routes new skiers onto: it takes skiers (<paramref name="takesSkiers"/>, the
         /// catalog's Open, TakesSkiers) and its snow holds it open (FlagSnowOpen, the bit the trail signs read, TrailSignRules.ShowsClosed).
-        /// Gated by snow are the pistes only (<paramref name="trailKind"/> groomed or natural), the trails the signs rope off
-        /// (TrailSignSystem.IsPiste): a bowl (no snow-open bit, its snow stays on the grid), a cat track and a run with no SkiTrail (kind 0,
-        /// a 1.0.x area run) are not. The snow bit already carries its own hysteresis (RunSnowRules.NextState), so a "Patchy" trail does not
-        /// flip the graph each poll.</summary>
-        public static bool RoutesSkiers(bool takesSkiers, byte trailKind, int trailFlags) =>
-            takesSkiers && (!(trailKind == TrailKindGroomed || trailKind == TrailKindNatural) || (trailFlags & FlagSnowOpen) != 0);
+        /// The bit gates the pistes and the cat tracks (<paramref name="trailKind"/>; a bare cat track kept a lift running with nothing to
+        /// ski): the snow model writes it for each of them, once a day at the patrol's morning check (TrailSnowRules.GatedState), so it does
+        /// not flip the graph each poll. A bowl has no snow-open bit: <paramref name="bowlSnowOpen"/> is its measured state with a one-hour
+        /// hold (SkiSnowInjectionSystem.BowlRoutes; true until it is measured). A run with no SkiTrail (kind 0, a 1.0.x area run) is not
+        /// gated.</summary>
+        public static bool RoutesSkiers(bool takesSkiers, byte trailKind, int trailFlags, bool bowlSnowOpen = true)
+        {
+            if (!takesSkiers)
+                return false;
+            switch (trailKind)
+            {
+                case TrailKindGroomed:
+                case TrailKindNatural:
+                case TrailKindCatTrack:
+                    return (trailFlags & FlagSnowOpen) != 0;
+                case TrailKindBowl:
+                    return bowlSnowOpen;
+                default:
+                    return true;
+            }
+        }
 
         /// <summary>A run with no SkiTrail (a 1.0.x area run) the skier graph routes new skiers onto: it takes skiers (<paramref name="takesSkiers"/>,
         /// the catalog's Open, always true for such a row) and the old-run conversion does not keep it out of service (<paramref name="outOfService"/>,
@@ -72,10 +87,11 @@ namespace SkiResortMod.Systems
         /// (Finish: no chain onto a closed run). After the conversion the old run leaves the catalog and its trails route as any trail.</summary>
         public static bool LegacyRoutesSkiers(bool takesSkiers, bool outOfService) => takesSkiers && !outOfService;
 
-        /// <summary>The lift's top offers <paramref name="runsAtTop"/> runs (open or closed), <paramref name="openRunsAtTop"/> of them open,
-        /// and <paramref name="transfersAtTop"/> top transfers. Blocks boarding only for a loop lift (not <paramref name="shuttle"/>) when
-        /// there are runs and none is open and no transfer leads on. A top with no run at all (a lift before any trail, a 1.0.x area resort
-        /// the graph does not see) never blocks.</summary>
+        /// <summary>The lift's top reaches <paramref name="runsAtTop"/> runs (open or closed), <paramref name="openRunsAtTop"/> of them open.
+        /// The game passes the sums over the lift and the lifts its top transfers lead to (SkiRunGraphRules.TopReachOf) and no
+        /// <paramref name="transfersAtTop"/>: a transfer alone is not open terrain. Blocks boarding only for a loop lift (not
+        /// <paramref name="shuttle"/>) when there are runs and none is open. A reach with no run at all (a lift before any trail, a 1.0.x
+        /// area resort the graph does not see) never blocks.</summary>
         public static bool TopBlocksBoarding(int runsAtTop, int openRunsAtTop, int transfersAtTop, bool shuttle) =>
             !shuttle && runsAtTop > 0 && openRunsAtTop <= 0 && transfersAtTop <= 0;
 

@@ -98,7 +98,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>No new riders at this lift (HazardRules.IsClosedForRiders): the player's Close at either station, its top
-        /// blocked (every run from the top closed, no top transfer: SkiCarrierSystem's graph, SetTopBlocked), a destroyed base or top
+        /// blocked (every run in the top's reach closed: SkiCarrierSystem's graph, SetTopBlocked), a destroyed base or top
         /// station (DestroyedRules, call 1 = B), or a slide's debris close on the base (HazardRules.LiftDebrisClosed). BOARDING readers
         /// only (the proximity pass, the reroute, the board lamp); the loop gate reads IsLiftClosedForLoop, the ski day's capacity
         /// CountsForSkiDay and the hub's Close button keeps IsPlayerClosed. <paramref name="top"/> may be Null. The Destroyed reads run
@@ -192,7 +192,7 @@ namespace SkiResortMod.Systems
                    HazardRules.LiftDebrisClosed(s.m_Flags, s.m_Spare0, m_Simulation.frameIndex, SkiHazardSystem.Live);
         }
 
-        /// <summary>The base stations whose top offers runs but none open and no top transfer (HazardRules.TopBlocksBoarding),
+        /// <summary>The base stations whose top reaches runs, over top transfers too, but no open one (HazardRules.TopBlocksBoarding),
         /// from each carrier graph build; an empty set when the skiers are off or the graph is gone. Memory only. Logs a change.
         /// <paramref name="waits"/> = the blocked ones whose closed runs are all timed Control closures. A change bumps
         /// ServiceRevision, so the hub word and the ski day's lift term follow at once, as for the player's Close.</summary>
@@ -223,8 +223,8 @@ namespace SkiResortMod.Systems
             ServiceRevision++;
             foreach (Entity b in m_TopBlocked)
                 m_DirtyLines.Add(b);
-            Mod.Log.Info($"Riders [top] {m_TopBlocked.Count} lift(s) take no riders: every run from the top is closed and no top transfer " +
-                         $"leads on (was {was}); {m_TopWaits.Count} of them wait for a timed avalanche control opening (was {wasWaits})");
+            Mod.Log.Info($"Riders [top] {m_TopBlocked.Count} lift(s) take no riders: every run in reach of the top is closed, over top transfers " +
+                         $"too (was {was}); {m_TopWaits.Count} of them wait for a timed avalanche control opening (was {wasWaits})");
         }
 
         private readonly HashSet<Entity> m_TopBlocked = new HashSet<Entity>();

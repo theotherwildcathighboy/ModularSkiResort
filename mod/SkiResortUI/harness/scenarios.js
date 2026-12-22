@@ -140,6 +140,7 @@
     // Contract 103: the lodge base's season (0 full: the area is open for skiing)
     lodgeSeason: 0,
     outOfHours: false,
+    openSeason: true,
   };
   const live2 = Object.assign({}, live, { terrainSum: 0, signPanel: { efficiencyPct: -1, jobs: 0, filled: 0, eduJobs: [0, 0, 0, 0, 0], eduFilled: [0, 0, 0, 0, 0], upkeepMonth: -1, wagesMonth: -1, factors: [] }, bonusPct: 0, bonusSizePct: 0, bonusLiftLines: 0, bonusTierPoints: 0, bonusOpenSharePct: 0, hotelGuests: -1, hotelRented: -1, hotelRooms: -1, sign: SIGN2, status: 0, runsOpen: 0, runsPartly: 0, snowPct: 0, attraction: 0, attractionFull: 0, lodgesActive: 0, estKnown: false, estTourists: 0, nextStep: 1, netMonth: 0, skiDaysState: 3, guestsThisMonth: 0, ticketIncomeMonth: 0 });
   const problems = [
@@ -476,7 +477,7 @@
   const SIGNS_NA = ["naGreen", "naBlue", "naBlack", "naDouble", "caution", "slow", "merge", "rope"];
   const SIGNS_EU = ["euGreen", "euBlue", "euRed", "euBlack", "euRoute", "caution", "slow", "merge", "rope"];
   const signTool = (kinds, active) => ({ active: active || "", kinds, costs: kinds.map((k) => (k === "rope" ? 100 : 50)) });
-  const base = { hubOpen: false, contract: 107, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 108, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -698,7 +699,7 @@
   // Overview says so as a fact, the problems band lists no lodge row.
   window.SkiScenarios["Ash Flat, closed for the summer"] = Object.assign({}, base, { hubOpen: true, resorts, selectedResort: SIGN, runs, runLive, lifts,
     history, build: buildItems({ built: ["school"] }), city: Object.assign({}, city, { month: 7 }),
-    resortLive: [Object.assign({}, live, { status: 1, runsOpen: 0, runsPartly: 0, snowPct: 0, snowDepthCm: 0, seasonHint: 7, summer: true,
+    resortLive: [Object.assign({}, live, { status: 1, runsOpen: 0, runsPartly: 0, snowPct: 0, snowDepthCm: 0, seasonHint: 7, summer: true, openSeason: false,
       lodgesActive: 0, lodgesOffSeason: 5, schoolOffSeason: true, schoolValue: 0, attraction: 12, attractionFull: 34, topTempC: 14,
       liftsClosed: 2, lodgeSeason: 4 }), live2], problems: [] });   // no lift takes riders in summer (C# ClosedForLift): the tile reads 0 / 3
   // r133: summer with a tram open for sightseeing (its row reads riders/h · sightseeing), the other lifts closed (state only on line 2).
@@ -722,11 +723,20 @@
   window.SkiScenarios["Ash Flat (runs, lifts, problems), a quiet summer, lodges open"] = Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"], {
     resortLive: [Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"].resortLive[0],
       { lodgesActive: 2, lodgesOffSeason: 0, lodgeSeason: 4, lodgePart: 6, attraction: 18, attractionFull: 22 }), live2] });
+  // A November thaw after the opening: every trail closed, the lodges and their staff stay. Status line, Today note, price line and
+  // the school's reason say "waiting for snow", never summer or off-season (ResortLive.openSeason). The second with the tram running.
+  window.SkiScenarios["Ash Flat (runs, lifts, problems), waiting for snow"] = Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"], {
+    city: Object.assign({}, city, { month: 10 }),
+    resortLive: [Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"].resortLive[0],
+      { openSeason: true, seasonHint: 5, seasonMonth: 4, topTempC: 6, lodgesActive: 5, lodgesOffSeason: 0, lodgeSeason: 3, lodgePart: 6, liftsClosed: 3 }), live2] });
+  window.SkiScenarios["Ash Flat (runs, lifts, problems), waiting for snow, a tram open"] = Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer, a tram open"], {
+    resortLive: [Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer, a tram open"].resortLive[0],
+      { openSeason: true, seasonHint: 5, seasonMonth: 4, topTempC: 6, lodgesActive: 5, lodgesOffSeason: 0, lodgeSeason: 3 }), live2] });
   // r160 O1: an old 1.0 save in a closed February, the old runs waiting for the conversion (frozen: the score's summer mode, the lodge
   // season Winter). The school and the lodges say why they are closed (no off-season in winter); the notice button is an action.
   window.SkiScenarios["Ash Flat (runs, lifts, problems), a closed winter, old runs wait"] = Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"], {
     city: Object.assign({}, city, { month: 1 }),
-    resortLive: [Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"].resortLive[0], { lodgeSeason: 5, seasonMonth: 7, topTempC: -15 }), live2],
+    resortLive: [Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"].resortLive[0], { lodgeSeason: 5, seasonMonth: 7, topTempC: -15, openSeason: true }), live2],
     convert: Object.assign({}, convertNone, { phase: 2, open: false, runs: 11, done: 11, total: 11 }) });
   // r163 F2: the same closed winter with the Summit Tram scoring for sightseeing (30 points, the only lift term in the summer mode) at
   // night: the Lifts tile reads 0 / 3 (the tram out of its hours, the chairlifts held) while the receipt's Lifts row reads 30; its
@@ -1123,7 +1133,7 @@
     // 1.1 T345b: the lodge seats in summer, no skier at lunch (town visitors only).
     S["Ash Flat (runs, lifts, problems), summer"] = ashWith({ skiDay: { ready: true, areas: [Object.assign({}, dayEmpty(SIGN), { sinceLoad: false, events: [] }), dayEmpty(SIGN2)] },
       lodgeSeats: seatsOf((r) => ({ skiers: r.inside >= 0 ? 0 : -1, sinceLoad: false })) },
-      { summer: true, status: 1, runsOpen: 0, runsPartly: 0, seasonHint: 7, snowPct: 0, snowDepthCm: 0, skiDaysPowderPct: 0 });
+      { summer: true, openSeason: false, status: 1, runsOpen: 0, runsPartly: 0, seasonHint: 7, snowPct: 0, snowDepthCm: 0, skiDaysPowderPct: 0 });
     // 1.1 T345b (contract 79): the Lodge seats fold. Just loaded: seats known, nothing read yet (every inside, skiers, fullest and visitors per month
     // -1: "–" and empty tracks). Empty: the area has no lodge row (the fold is not drawn). Summer is below (no skier at lunch).
     S["Ash Flat (runs, lifts, problems), lodge seats unknown"] = ashWith({ lodgeSeats: seatsOf(() => ({ inside: -1, skiers: -1, fullest: -1, fullestMin: -1, perMonth: -1 })) });

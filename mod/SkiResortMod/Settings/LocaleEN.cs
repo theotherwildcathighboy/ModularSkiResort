@@ -333,7 +333,8 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.OffSeasonHalfStaff)),
                     "On: after half a day with no open trail in a ski area, its lodges and ski school keep half their " +
-                    "staff. They also pay half the wages. This lasts until a trail opens again. Upkeep stays. A " +
+                    "staff. They also pay half the wages. This lasts until a trail opens again. A resort that has opened stays " +
+                    "in season until the open season ends. Upkeep stays. A " +
                     "deactivated lodge costs a tenth of its upkeep and no wages. Default on."
                 },
                 {

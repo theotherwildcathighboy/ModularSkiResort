@@ -238,7 +238,7 @@ export function TodayCard(): JSX.Element {
   const closedIds = useMemo(() => closedLiftIds(riders && riders.ready ? riders.lifts : null), [riders]);
   const nightIds = useMemo(() => nightLiftIds(riders && riders.ready ? riders.lifts : null), [riders]);   // Outside the lift hours
   const summer = todaySummer(l);
-  // which closed season (hubRules.closedSeasonLine): the old runs waiting for the conversion, a closed winter (never the summer word),
+  // which closed season (hubRules.closedSeasonLine): the old runs waiting for the conversion, the open season waiting for snow,
   // one or two months before the open season (the note says the season comes), else the summer
   const seasonNote = summer ? closedSeasonLine(l, waiting) : "summer";
   const autumn = seasonNote === "autumn";
@@ -324,7 +324,7 @@ export function TodayCard(): JSX.Element {
         <div className={styles.noteArea}>
           {/* A running tram (the Lifts tile counts it open) is said, never "the lifts are closed" under "1 / 5" */}
           <div className={styles.note2}>{seasonNote === "convert" ? t(HUB_LOC.todayConvert)
-            : seasonNote === "winter" ? t(HUB_LOC.todayWinterClosed)
+            : seasonNote === "snow" ? t(tramRuns ? HUB_LOC.todayWinterTram : HUB_LOC.todayWinterClosed)
             : autumn
             ? (tramRuns
               ? <LocText entry={HUB_FMT.todayAutumnTram} args={{ MONTH: openMonth }} />

@@ -383,26 +383,33 @@ namespace SkiResortMod.Systems
             LogGraph();
         }
 
-        /// <summary>The lifts whose top offers runs, every one closed (the player's Close or a hazard: the run's Open), and no
-        /// top transfer (HazardRules.TopBlocksBoarding) go to SkiRiderSystem, which stops boarding there (IsLiftClosedForRiders). Without
-        /// it a summit whose trails all closed keeps loading pointless laps. A tram is never top-blocked: it is a sightseeing ride. The
+        /// <summary>The lifts with no open terrain in reach of their top go to SkiRiderSystem, which stops boarding there
+        /// (IsLiftClosedForRiders): runs in reach, at the top or over top transfers (SkiRunGraphRules.TopReachOf), every one closed (the
+        /// player's Close, a hazard or the snow: the run's Open; HazardRules.TopBlocksBoarding). Without it a summit whose trails all
+        /// closed keeps loading pointless laps. A tram is never top-blocked: it is a sightseeing ride. The
         /// loop gate never reads this list: carriers keep moving, empty.</summary>
         private void PublishTopBlocked()
         {
             m_TopBlockedScratch.Clear();
             m_TopWaitsScratch.Clear();
+            m_TopTallyScratch.Clear();
             for (int l = 0; l < m_GraphLifts.Count; l++)
             {
-                Entity ts = m_GraphLiftTop[l];
-                if (ts == Entity.Null)
+                var own = new TopTally();
+                if (m_GraphLiftTop[l] != Entity.Null)
+                    CountAtTop(m_GraphLiftTop[l], out own.Runs, out own.Open, out own.Timed);
+                m_TopTallyScratch.Add(own);
+            }
+            for (int l = 0; l < m_GraphLifts.Count; l++)
+            {
+                if (m_GraphLiftTop[l] == Entity.Null)
                     continue;
-                CountAtTop(ts, out int all, out int open, out int timed);
-                int transfers = m_LiftGraph?.Links != null && l < m_LiftGraph.Links.Length && m_LiftGraph.Links[l] != null ? m_LiftGraph.Links[l].Count : 0;
-                if (HazardRules.TopBlocksBoarding(all, open, transfers, m_GraphLiftShuttle[l]))
+                TopTally reach = SkiRunGraphRules.TopReachOf(m_LiftGraph, l, m_TopTallyScratch);
+                if (HazardRules.TopBlocksBoarding(reach.Runs, reach.Open, 0, m_GraphLiftShuttle[l]))
                 {
                     m_TopBlockedScratch.Add(m_GraphLiftBase[l]);
-                    // Every closed run at the top is a timed morning Control: the line waits for the opening
-                    if (HazardRules.TopWaitsForOpening(all, open, timed, transfers, m_GraphLiftShuttle[l]))
+                    // A top in reach has only timed morning Control closures: the line waits for the opening
+                    if (HazardRules.TopWaitsForOpening(reach.Runs, reach.Open, reach.Timed, 0, m_GraphLiftShuttle[l]))
                         m_TopWaitsScratch.Add(m_GraphLiftBase[l]);
                 }
             }
@@ -411,6 +418,7 @@ namespace SkiResortMod.Systems
 
         private readonly HashSet<Entity> m_TopBlockedScratch = new HashSet<Entity>();
         private readonly HashSet<Entity> m_TopWaitsScratch = new HashSet<Entity>();
+        private readonly List<TopTally> m_TopTallyScratch = new List<TopTally>();   // each graph lift's own top
 
         /// <summary>"Skiers [graph]" when the counts or the dead-end runs changed (not per rebuild).</summary>
         private void LogGraph()

@@ -147,6 +147,10 @@ namespace SkiResortMod.Systems
             // Unknown kinds, flag bits and m_Aux are kept as read (SkiTrailFeature.WithPlace). After SkiTrailNumber.
             new Layout("SkiTrailFeature", "TrailFeature", KindBuffer,
                 new LayoutVersion(1, 23, "m_X:i32 m_Z:i32 m_Kind:u8 m_Size:u8 m_Flags:i32 m_Paid:i32 m_Aux:i32")),
+            // 1.1.1: the open season in which a ski area last had an open run, on the Welcome Sign, a NEW type. Absent = an older save
+            // (OffSeasonRules.OpenedBySavedBuildings reads the saved buildings once).
+            new Layout("SkiSeasonOpened", "SeasonOpened", KindComponent,
+                new LayoutVersion(1, 5, "m_OpenKey:i32")),
         };
         // FROZEN-END
 

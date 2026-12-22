@@ -1,10 +1,9 @@
-// OffSeasonRules - the pure rules of the off-season half staffing. Linked into tests/BuildingBatch.
-//
-// A ski area is off-season once its released score has counted no open run for HoldToOffFrames (12 game hours). It is in season again once
-// a run has counted for HoldToOnFrames (one game hour, LiftClosedRule.HoldFrames). While off-season and the setting is on, each lodge and
-// the ski school of that area keeps HalfJobs(full) workplaces (A-frame 4 to 2, chalet 12 to 6, grand lodge 18 to 9, school 4 to 2, plus the
-// hut's 4 to 2 and the summit lodge's 8 to 4 on the Welcome Sign). Patrol stays full (rescue is a year-round job). Not linked / no score
-// yet / score held: in season. Staff is halved, upkeep is not. With OffSeasonCloseLodges on, the same buildings are deactivated when the area
+// OffSeasonRules - the pure rules of the off-season half staffing. Linked into tests/BuildingBatch and TrailBatch.
+// A ski area is off-season once its released score has counted no open run for HoldToOffFrames (12 game hours), in season again once a run
+// has counted for HoldToOnFrames (one game hour). One that has opened this season (SkiSeasonOpened) stays in season until the calendar's
+// open season ends (SnowGunPlumeRules.InOpenSeason): a thaw closes the trails, never the resort. While off-season and the setting is on,
+// each lodge and the ski school keeps HalfJobs(full) workplaces, plus the hut's and the summit lodge's on the Welcome Sign. Patrol stays
+// full (rescue is a year-round job). Not linked / no score yet / score held: in season. Staff is halved, upkeep is not. With OffSeasonCloseLodges on, the same buildings are deactivated when the area
 // turns off-season (vanilla's Inactive: upkeep x0.1, no wages) and the ones this mod deactivated are activated in season (CloseActionOf).
 // Engine notes: EngineNotes/OffSeasonRules.md
 
@@ -30,13 +29,15 @@ namespace SkiResortMod.Systems
         public const bool DefaultEnabled = true;
 
         /// <summary>Feed one observation: <paramref name="noOpenRun"/> = the area's released score counts no run. The first
-        /// observation after a load is taken at once (the saved staff already match it). Returns Off.</summary>
-        public static bool Step(ref OffSeasonState s, bool noOpenRun, uint nowFrame)
+        /// observation after a load is taken at once (the saved staff already match it). <paramref name="staysInSeason"/>
+        /// (StaysInSeason) keeps the area in season with no open run, on the first observation too; the 12-hour clock runs meanwhile, so
+        /// an area that has been closed that long turns off-season when the calendar season ends. Returns Off.</summary>
+        public static bool Step(ref OffSeasonState s, bool noOpenRun, uint nowFrame, bool staysInSeason = false)
         {
             if (!s.Known)
             {
                 s.Known = true;
-                s.Off = noOpenRun;
+                s.Off = noOpenRun && !staysInSeason;
                 s.Pending = false;
                 return s.Off;
             }
@@ -50,6 +51,8 @@ namespace SkiResortMod.Systems
                 s.Pending = true;
                 s.PendingSince = nowFrame;
             }
+            if (noOpenRun && staysInSeason)
+                return s.Off;
             uint hold = noOpenRun ? HoldToOffFrames : HoldToOnFrames;
             if (unchecked(nowFrame - s.PendingSince) >= hold)
             {
@@ -58,6 +61,26 @@ namespace SkiResortMod.Systems
             }
             return s.Off;
         }
+
+        /// <summary>SkiSeasonOpened.m_OpenKey of an area that has not opened in any season this mod saw.</summary>
+        public const int NeverOpened = int.MinValue;
+
+        /// <summary>The area stays in season without an open run: the calendar's open season runs (<paramref name="inOpenSeason"/>,
+        /// SnowGunPlumeRules.InOpenSeason) and the area has opened in it (<paramref name="openedKey"/> = <paramref name="seasonKey"/>,
+        /// SnowGunPlumeRules.OpenSeasonKey).</summary>
+        public static bool StaysInSeason(bool inOpenSeason, int openedKey, int seasonKey) => inOpenSeason && openedKey == seasonKey;
+
+        /// <summary>The area has opened this season: after a Step it is in season with an open run while the calendar's open season runs. A
+        /// run that opens for less than HoldToOnFrames does not count (the area is still off-season then).</summary>
+        public static bool MarksOpened(in OffSeasonState s, bool noOpenRun, bool inOpenSeason) => inOpenSeason && s.Known && !s.Off && !noOpenRun;
+
+        /// <summary>The first look at an area whose save holds no SkiSeasonOpened (made before that type existed): did it open this
+        /// season? The saved buildings answer: the older builds closed an area's lodges when it turned off-season, so with that setting on
+        /// (<paramref name="closeSetting"/>), no building closed by the resort and at least one switched on, the area was in season when it
+        /// was saved. False for an area that was not in the save (<paramref name="inSave"/>: a new one has not opened) and with the setting
+        /// off (nothing in the save tells: the 12-hour rule stands).</summary>
+        public static bool OpenedBySavedBuildings(bool inSave, bool closeSetting, int closedByResort, int switchedOn) =>
+            inSave && closeSetting && closedByResort == 0 && switchedOn > 0;
 
         /// <summary>Half the workplaces, rounded up (a staffed building never drops to 0). 0 stays 0, a negative reads 0</summary>
         public static int HalfJobs(int full)

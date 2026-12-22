@@ -910,14 +910,20 @@ namespace SkiResortMod.Systems
         /// blocks (PublishTopBlocked at the open pass).</summary>
         private int m_SyncedSnow = int.MinValue;
 
+        /// <summary>SkiSnowInjectionSystem.BowlRouteVersion at the last sync: a bowl's snow opened or closed it for the skiers.</summary>
+        private int m_SyncedBowls = int.MinValue;
+        private SkiSnowInjectionSystem m_BowlSnow;   // lazily: the bowls' measured state (BowlRoutes)
+
         /// <summary>TrailSystem.FrozenVersion at the last sync: the conversion froze or released old runs, so every old-run row's Open
         /// is read again (HazardRules.LegacyRoutesSkiers) without waiting for a catalog rebuild.</summary>
         private int m_SyncedFrozen = int.MinValue;
 
         private void SyncSpines()
         {
-            if (m_Catalog.Rebuilds != m_SyncedRebuilds || TrailSnowSystem.OpenVersion != m_SyncedSnow || m_Trails.FrozenVersion != m_SyncedFrozen)
+            if (m_Catalog.Rebuilds != m_SyncedRebuilds || TrailSnowSystem.OpenVersion != m_SyncedSnow || m_Trails.FrozenVersion != m_SyncedFrozen ||
+                SkiSnowInjectionSystem.BowlRouteVersion != m_SyncedBowls)
             {
+                m_SyncedBowls = SkiSnowInjectionSystem.BowlRouteVersion;
                 m_SyncedRebuilds = m_Catalog.Rebuilds;
                 m_SyncedSnow = TrailSnowSystem.OpenVersion;
                 m_SyncedFrozen = m_Trails.FrozenVersion;
@@ -996,15 +1002,18 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The row's Open for the skier graph: the catalog's (the player's Close and a hazard) and, for a piste, its snow
-        /// (HazardRules.RoutesSkiers, LiftBatch LH108-ROUTE). An old 1.0.x run (no SkiTrail) that the conversion keeps out of service
+        /// <summary>The row's Open for the skier graph: the catalog's (the player's Close and a hazard) and a trail's snow, the snow-open bit
+        /// or a bowl's measured state (HazardRules.RoutesSkiers, LiftBatch LH108-ROUTE). An old 1.0.x run (no SkiTrail) that the conversion keeps out of service
         /// (frozen until the player chooses) takes no new skier, the patrol's rule (HazardRules.LegacyRoutesSkiers, LiftBatch LH163-*).
         /// One component read per row, at a sync only.</summary>
         private bool RoutesSkiers(SkiRunCatalogSystem.RunRow row, out bool frozen)
         {
             frozen = false;
             if (row.Entity != Entity.Null && EntityManager.HasComponent<SkiTrail>(row.Entity))
-                return RoutesSkiers(row.Open, EntityManager.GetComponentData<SkiTrail>(row.Entity));
+            {
+                SkiTrail trail = EntityManager.GetComponentData<SkiTrail>(row.Entity);
+                return HazardRules.RoutesSkiers(row.Open, trail.m_Kind, trail.m_Flags, trail.m_Kind != TrailRules.TrailBowl || BowlRoutes(row.Entity));
+            }
             frozen = row.Entity != Entity.Null && m_Trails.IsOutOfService(row.Entity);
             return HazardRules.LegacyRoutesSkiers(row.Open, frozen);
         }
@@ -1016,7 +1025,11 @@ namespace SkiResortMod.Systems
         private string m_SummaryLine;   // the "Skiers:" summary, written after the frame's timer (FlushLoadLine)
         private string m_SummaryLast;   // the last summary written (SkiLogLine.Changed)
 
-        private static bool RoutesSkiers(bool open, SkiTrail trail) => HazardRules.RoutesSkiers(open, trail.m_Kind, trail.m_Flags);
+        private bool BowlRoutes(Entity bowl)
+        {
+            m_BowlSnow ??= World.GetExistingSystemManaged<SkiSnowInjectionSystem>();
+            return m_BowlSnow == null || m_BowlSnow.BowlRoutes(bowl);
+        }
 
         private void DropRun(int i)
         {

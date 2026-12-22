@@ -1,9 +1,9 @@
 // Lodges and the ski school run at half staff while their ski area is off-season. Pure rules and engine citations: OffSeasonRules.cs. Phase
 // GameSimulation, not load-bearing (WorkProviderSystem's tick reads the value whenever it runs).
 // Every PollFrames sim frames (Game mode, setting SkiResortSettings.OffSeasonHalfStaff), this system does two things. Per Welcome Sign, it
-// runs OffSeasonRules.Step on its released score (no released score: not stepped, reads in season). Per top-level lodge / school with its
-// own WorkProvider, it sets m_MaxWorkers = OffSeasonRules.Target. The hut's and summit lodge's jobs ride on the carrier (MountainJobsSystem
-// asks IsHalf).
+// runs OffSeasonRules.Step on its released score (none: not stepped, reads in season) and keeps the season it opened in (SkiSeasonOpened).
+// Per top-level lodge / school with its own WorkProvider, it sets m_MaxWorkers = OffSeasonRules.Target. The hut's and summit lodge's jobs
+// ride on the carrier (MountainJobsSystem asks IsHalf).
 // Nothing vanilla rewrites m_MaxWorkers after the Created frame, so this re-asserts on every poll. With the setting off, it restores all.
 // The one writer of a lodge's m_MaxWorkers: its own target plus what it carries as its area's job carrier (MountainJobsSystem.CarriedBy,
 // MountainJobsRules.CarrierTarget). An off-road lodge on a cat track chain hands its own jobs to the carrier. Its target goes to 0, and the
@@ -31,6 +31,7 @@ using Game.Policies;
 using Game.Prefabs;
 using Game.Simulation;
 using Game.Tools;
+using Unity.Collections;
 using Unity.Entities;
 
 namespace SkiResortMod.Systems
@@ -47,12 +48,15 @@ namespace SkiResortMod.Systems
         private MountainJobsSystem m_MountainJobs;  // what a carrier lodge carries
         private SimulationSystem m_Simulation;
         private IconCommandSystem m_IconCommands;
+        private SkiSnowInjectionSystem m_Injection;    // the calendar's open season (OpenSeasonForTrails, OpenSeasonKey)
         private SkiLiftChargeSystem m_Charge;          // lazily: the tram lodges (ServesTram)
         private EntityQuery m_EfficiencyParamQuery;
         private EntityQuery m_WorkProviderParamQuery;
 
         private EntityQuery m_BuildingConfigQuery;      // the vanilla turned-off icon (BuildingConfigurationData.m_TurnedOffNotification)
         private readonly HashSet<Entity> m_IconCleared = new HashSet<Entity>();   // resort-closed buildings whose turned-off icon we removed (runtime)
+        private EntityQuery m_SavedSignQuery;           // the Welcome Signs of the save (each carries its month in progress)
+        private readonly HashSet<Entity> m_SavedSigns = new HashSet<Entity>();   // ... at this load: a sign placed later has not opened yet
         private EntityQuery m_PolicyQuery;              // building policies (PoliciesUISystem's m_BuildingPoliciesQuery, options half)
         private EntityArchetype m_PolicyEventArchetype; // Event + Modify, as PoliciesUISystem.OnCreate builds it
 
@@ -103,7 +107,7 @@ namespace SkiResortMod.Systems
                    m_Areas.TryGetValue(sign, out OffSeasonState s) && s.Known && s.Off;
         }
 
-        /// <summary>True while <paramref name="sign"/>'s area is off-season (no open run for 12 game hours), whatever the staff setting says.
+        /// <summary>True while <paramref name="sign"/>'s area is off-season (OffSeasonRules.Step), whatever the staff setting says.
         /// The hub's season hint reads it ("Closed for the summer"). False for Entity.Null, an unknown area, or before the first poll.</summary>
         internal bool IsOffSeason(Entity sign)
         {
@@ -135,6 +139,7 @@ namespace SkiResortMod.Systems
             m_MountainJobs = World.GetOrCreateSystemManaged<MountainJobsSystem>();
             m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_IconCommands = World.GetOrCreateSystemManaged<IconCommandSystem>();
+            m_Injection = World.GetOrCreateSystemManaged<SkiSnowInjectionSystem>();
             // Vanilla singleton query (CityServiceWorkplaceInitializeSystem.__AssignQueries: IncludeSystems), as MountainJobsSystem
             m_EfficiencyParamQuery = GetEntityQuery(new EntityQueryDesc
             {
@@ -147,6 +152,7 @@ namespace SkiResortMod.Systems
                 Options = EntityQueryOptions.IncludeSystems,
             });
             m_PolicyQuery = GetEntityQuery(ComponentType.ReadOnly<PolicyData>(), ComponentType.ReadOnly<BuildingOptionData>());
+            m_SavedSignQuery = GetEntityQuery(ComponentType.ReadOnly<SkiResortMonthInProgress>());
             m_BuildingConfigQuery = GetEntityQuery(ComponentType.ReadOnly<BuildingConfigurationData>());
             m_PolicyEventArchetype = EntityManager.CreateArchetype(ComponentType.ReadWrite<Game.Common.Event>(), ComponentType.ReadWrite<Modify>());
             m_Rows = new StaffRows();
@@ -182,9 +188,16 @@ namespace SkiResortMod.Systems
             m_PolicyLogged = false;
             m_LastEnabled = EnabledSetting;
             m_LastCloseEnabled = CloseSetting;
+            m_SavedSigns.Clear();
+            if (m_Armed)
+            {
+                using (NativeArray<Entity> saved = m_SavedSignQuery.ToEntityArray(Allocator.Temp))
+                    foreach (Entity e in saved)
+                        m_SavedSigns.Add(e);
+            }
             if (m_Armed)
                 SkiLog.Armed("OffSeason", $"OffSeason: ARMED — setting {(m_LastEnabled ? "on" : "off")}; an area is off-season after " +
-                             $"{OffSeasonRules.HoldToOffFrames} sim frames (12 game hours) with no open run, in season after " +
+                             $"{OffSeasonRules.HoldToOffFrames} sim frames (12 game hours) with no open run, never while the open season runs once it has opened, in season after " +
                              $"{OffSeasonRules.HoldToOnFrames} (one game hour) with one; off-season the A-frame, chalet, grand lodge and " +
                              "school keep half their workplaces (rounded up) and the hut / summit jobs on the sign halve; patrol stays full; " +
                              "upkeep is not halved (vanilla's budget formula has no honest half for it; Inactive = upkeep x0.1, no wages); " +
@@ -252,6 +265,7 @@ namespace SkiResortMod.Systems
             uint now = m_Simulation.frameIndex;
 
             m_Attractiveness.CopyTopLevelLinks(m_Buildings, m_Signs);
+            ResolveInactivePolicy();   // before the areas: a first look may read the saved buildings (SavedOpened)
             m_SeenSigns.Clear();
             m_ObservedThisPoll.Clear();
             for (int i = 0; i < m_Signs.Count; i++)
@@ -286,7 +300,6 @@ namespace SkiResortMod.Systems
             }
             m_PollEnabled = enabled;
             m_PollCloseEnabled = closeEnabled;
-            ResolveInactivePolicy();
 
             // The rows of the seasonal buildings: a Burst job on Dependency, taken at the next update (no wait for the hiring and efficiency
             // jobs). After a game patch that resized one of its structs, read through EntityManager now.
@@ -613,8 +626,24 @@ namespace SkiResortMod.Systems
                 return;   // no released score: not stepped, reads in season
             m_Areas.TryGetValue(sign, out OffSeasonState st);
             bool wasKnown = st.Known, wasOff = st.Off;
-            OffSeasonRules.Step(ref st, v.Result.SeasonRuns == 0, now);   // The area-season state
+            bool noRun = v.Result.SeasonRuns == 0;   // The area-season state
+            bool inOpenSeason = m_Injection.OpenSeasonForTrails;
+            int seasonKey = m_Injection.OpenSeasonKey;
+            bool marked = EntityManager.HasComponent<SkiSeasonOpened>(sign);
+            int openedKey = marked ? EntityManager.GetComponentData<SkiSeasonOpened>(sign).m_OpenKey
+                : noRun && inOpenSeason && SavedOpened(sign) ? seasonKey : OffSeasonRules.NeverOpened;
+            bool stays = OffSeasonRules.StaysInSeason(inOpenSeason, openedKey, seasonKey);
+            OffSeasonRules.Step(ref st, noRun, now, stays);
             m_Areas[sign] = st;
+            int mark = OffSeasonRules.MarksOpened(st, noRun, inOpenSeason) ? seasonKey : openedKey;
+            if (!marked)
+                m_EndFrameBarrier.CreateCommandBuffer().AddComponent(sign, new SkiSeasonOpened(mark));   // once per sign (a second poll before it plays back adds the same)
+            else if (mark != openedKey)
+                EntityManager.SetComponentData(sign, new SkiSeasonOpened(mark));   // our own component: once per season
+            if (!marked || mark != openedKey)
+                Mod.Log.Info($"OffSeason [opened] Welcome Sign {SkiLog.Ent(sign)}: " + (mark == seasonKey
+                    ? $"opened in season {seasonKey}{(noRun ? " (read from the saved buildings)" : string.Empty)}: in season until the open season ends"
+                    : $"not opened yet in season {seasonKey}") + $" (open season now: {(inOpenSeason ? "yes" : "no")})");
             if (!wasKnown && st.Known)
                 m_ObservedThisPoll.Add(sign);
             if (st.Known && st.Off && (!wasKnown || !wasOff))
@@ -625,7 +654,27 @@ namespace SkiResortMod.Systems
                          (st.Off
                              ? $"off-season (no open run{(wasKnown ? " for 12 game hours" : " at load")}) — " +
                                (enabled ? "lodges and the school at half staff" : "setting off: staff stay full")
+                             : noRun ? "in season (no open run at load, but it has opened this season) — full staff"
                              : $"in season (an open run{(wasKnown ? " for one game hour" : " at load")}) — full staff"));
+        }
+
+        /// <summary>OffSeasonRules.OpenedBySavedBuildings on the area's lodges and school as the save left them: at the first look nothing
+        /// of ours has written them yet (AwaitsFirstObservation).</summary>
+        private bool SavedOpened(Entity sign)
+        {
+            int closed = 0, on = 0;
+            m_PrefabRO.Update(this);
+            for (int i = 0; i < m_Buildings.Count; i++)
+            {
+                Entity b = m_Buildings[i];
+                if (m_Signs[i] != sign || !m_PrefabRO.TryGetComponent(b, out PrefabRef pr) || !IsSeasonal(pr.m_Prefab, out _))
+                    continue;
+                if (ClosedByResortNow(b))
+                    closed++;
+                else if (!InactiveNow(b))
+                    on++;
+            }
+            return OffSeasonRules.OpenedBySavedBuildings(m_SavedSigns.Contains(sign), CloseSetting && m_InactivePolicy != Entity.Null, closed, on);
         }
 
         private bool IsSeasonal(Entity prefab, out string name)

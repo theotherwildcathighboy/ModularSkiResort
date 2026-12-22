@@ -351,7 +351,7 @@ function demandText(pct: number, who: "guests" | "buyers", t: Translate): string
  *  above the limit and under DEMAND_EXAMPLE_BELOW), the lever line (676: maxed with a luxury-tier lodge counted), and the pass holders.
  *  `price` = hubRules.areaTicketOf (the area's own price, else the Options price): -1 ("–", no thumb) until C# sends the city. The label is one text node (check-bundle rule R13). */
 function PriceLine({ sign, own, price, tolerance, passPrice, passShare, mode, t }: {
-  sign: Entity; own: boolean; price: number; tolerance: number; passPrice: number; passShare: number; mode: "ski" | "tram" | "off"; t: Translate;
+  sign: Entity; own: boolean; price: number; tolerance: number; passPrice: number; passShare: number; mode: "ski" | "tram" | "off" | "snow"; t: Translate;
 }): JSX.Element {
   // The slider's shown value, tied to the price it was shown against: after a load the price is another one, and a value kept from
   // before must not be read for a frame. The slider reports its value in an effect, one render late.
@@ -384,9 +384,10 @@ function PriceLine({ sign, own, price, tolerance, passPrice, passShare, mode, t 
     <div className={styles.priceBlock}>
       <Tip tip={tip}>
         <div className={styles.priceRowText}>
-          {/* in summer only the truth of summer: a tram's sightseeing fare, or the off-season (no demand word) */}
+          {/* with no trail open: a tram's sightseeing fare, the wait for snow, or the off-season (no demand word) */}
           {pct < 0 ? DASH : now === 0 ? t(HUB_LOC.moneyPriceLineOff)
             : mode === "tram" ? <LocText entry={HUB_FMT.moneyPriceLineTram} args={{ PRICE: numArg(now, Unit.Money), FARE: numArg(sightseeingFare(now), Unit.Money) }} />
+            : mode === "snow" ? <LocText entry={HUB_FMT.moneyPriceLineSnow} args={{ PRICE: numArg(now, Unit.Money) }} />
             : mode === "off" ? <LocText entry={HUB_FMT.moneyPriceLineOffSeason} args={{ PRICE: numArg(now, Unit.Money) }} />
             : <LocText entry={HUB_FMT.moneyPriceLine} args={{ PRICE: numArg(now, Unit.Money), WORD: tolKnown ? demandText(pct, "guests", t) : DASH }} />}
         </div>

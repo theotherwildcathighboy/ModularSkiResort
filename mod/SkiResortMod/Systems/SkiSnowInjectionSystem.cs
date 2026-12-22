@@ -985,6 +985,10 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The open season OpenSeasonForTrails tests, as one number (SnowGunPlumeRules.OpenSeasonKey). Read after it.</summary>
+        internal int OpenSeasonKey =>
+            m_TimeSystem == null ? 0 : SnowGunPlumeRules.OpenSeasonKey(m_TimeSystem.year, m_TimeSystem.normalizedDate, m_GunWinterStart);
+
         internal bool GunSeasonForTrails
         {
             get
@@ -1571,6 +1575,7 @@ namespace SkiResortMod.Systems
             m_LastIdleReason = null;
             m_TopupLog.Reset();           // flushed in OnGamePreload. Nothing carries over
             m_RunTexels.Clear();          // the previous city's runs are gone
+            m_BowlSnow.Clear();
             m_RunTexelsNext.Clear();
             m_RunStopped.Clear();
             m_RunStoppedNext.Clear();

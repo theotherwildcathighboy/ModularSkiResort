@@ -25,6 +25,62 @@ namespace TrailBatch
             R125Pure();
             R125Year();
             R125Header();
+            R254Season();
+        }
+
+        // TB-R254: the area's season (OffSeasonRules.Step with StaysInSeason) on real dates, one game day per month, as OffSeasonStaffSystem runs
+        // it: a resort that opens in early November and loses every trail stays in season to June; a save loaded in between too
+        private static void R254Season()
+        {
+            const string W = "TB-R254";
+            float ws = 11f / 12f, we = 14f / 12f;
+            int Key(double t) => SnowGunPlumeRules.OpenSeasonKey((int)Math.Floor(t), (float)(t - Math.Floor(t)), ws);
+            bool InSeason(double t) => SnowGunPlumeRules.InOpenSeason("SeasonAutumn", (float)(t - Math.Floor(t)), ws, we);
+            // one key per window: the same from November 1 over the New Year to the next October 31, for every climate's winter start
+            foreach (float start in new[] { 11f / 12f, 10.5f / 12f, 0.5f, 1f / 12f, 0f })
+            {
+                double open = 2026.0 + start - 1.0 / 12.0;
+                int k = SnowGunPlumeRules.OpenSeasonKey((int)Math.Floor(open), (float)(open - Math.Floor(open)), start);
+                for (int i = 1; i < 120; i++)
+                {
+                    double t = open + i / 120.0;
+                    int now = SnowGunPlumeRules.OpenSeasonKey((int)Math.Floor(t), (float)(t - Math.Floor(t)), start);
+                    Check(now == k, W, FormattableString.Invariant($"winter start {start:0.000}: key {now} at {t:0.000}, {k} at the opening {open:0.000}"));
+                }
+                double next = open + 1.0;
+                Check(SnowGunPlumeRules.OpenSeasonKey((int)Math.Floor(next), (float)(next - Math.Floor(next)), start) == k + 1, W, "the next season has the same key");
+            }
+            // the replay: closed before, open November 3 to 9 (a cold week), closed from then on
+            const double day = 262144.0;
+            var s = default(OffSeasonState);
+            int opened = OffSeasonRules.NeverOpened;
+            double origin = 2026.0 + 9.0 / 12.0, onAt = -1, offAt = -1;
+            double openFrom = 2026.0 + (10.0 + 2.0 / 30.0) / 12.0, openTo = 2026.0 + (10.0 + 9.0 / 30.0) / 12.0;
+            int flips = 0;
+            for (uint f = 0; f < 12u * 262144u; f += 256u)
+            {
+                double t = origin + f / day / 12.0;
+                bool noRun = !(t >= openFrom && t < openTo), was = s.Off, known = s.Known;
+                bool stays = OffSeasonRules.StaysInSeason(InSeason(t), opened, Key(t));
+                OffSeasonRules.Step(ref s, noRun, f, stays);
+                if (OffSeasonRules.MarksOpened(s, noRun, InSeason(t)))
+                    opened = Key(t);
+                if (known && was != s.Off)
+                {
+                    flips++;
+                    if (!s.Off) onAt = t; else offAt = t;
+                }
+                // the November checkpoint and any later one: the first look after a load, from the saved key
+                if (f % (262144u / 8u) == 0u && onAt > 0)
+                {
+                    var loaded = default(OffSeasonState);
+                    OffSeasonRules.Step(ref loaded, noRun, f, OffSeasonRules.StaysInSeason(InSeason(t), opened, Key(t)));
+                    Check(loaded.Off == s.Off, W, FormattableString.Invariant($"a save at {t:0.000} loads off-season {loaded.Off}, the running game says {s.Off}"));
+                }
+            }
+            double june = 2027.0 + 5.0 / 12.0;
+            Check(flips == 2 && onAt > openFrom && onAt < openTo && Math.Abs(offAt - june) < 0.002, W, FormattableString.Invariant(
+                  $"opened early in November, bare since: in season at {onAt:0.000}, off at {offAt:0.000} (June 1 is {june:0.000}), {flips} changes"));
         }
 
         // TB-R125-1

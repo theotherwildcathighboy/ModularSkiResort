@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 107;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 108;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -4177,6 +4177,8 @@ namespace SkiResortMod.Systems
                 // Outside the area's lift hours now (the trail rows' "Closed for the night"). Every path writes it.
                 writer.PropertyName("outOfHours");
                 writer.Write(r.OutOfHours);
+                writer.PropertyName("openSeason");
+                writer.Write(r.OpenSeason);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

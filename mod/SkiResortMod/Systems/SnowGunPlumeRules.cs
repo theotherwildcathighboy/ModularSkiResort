@@ -141,6 +141,11 @@ namespace SkiResortMod.Systems
             return d - (float)Math.Floor(d) < span;
         }
 
+        /// <summary>One number per open season: the same from the window's start (InOpenSeason) over the New Year to the next window's
+        /// start. OffSeasonRules asks with it whether a ski area has opened this season.</summary>
+        public static int OpenSeasonKey(int year, float normalizedDate, float winterStart) =>
+            (int)Math.Floor(year + (double)normalizedDate + 1e-5 - (winterStart - OpenMonthsBeforeWinter / 12f));
+
         /// <summary>RaisesThisPass inside the season only.</summary>
         public static bool RaisesThisPass(GunState state, bool inSeason)
         {

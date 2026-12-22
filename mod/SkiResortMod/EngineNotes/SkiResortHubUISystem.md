@@ -459,7 +459,8 @@ Appended fields and bindings by contract:
   The merge card now shows beside the game's panel only while the hub is open, the merge overlay is armed, or the building is merged
   (`MergeCardMayShow`). Before, it showed for any mergeable building once a sign existed.
   `SEASON_HINT.ClosedForSummer` = 7. `HubRules.Season` returns it, instead of `TooWarm`, when the area is off-season
-  (`OffSeasonStaffSystem.IsOffSeason`: no run open for 12 game hours, whatever the staff setting says). It is not in `SEASON_HINT_WARN`.
+  (`OffSeasonStaffSystem.IsOffSeason`: no run open for 12 game hours, whatever the staff setting says). Never while `openSeason` is
+  true (108). It is not in `SEASON_HINT_WARN`.
   The status slot shows its word, not the snow numbers.
   `ResortLive` gains `lodgesOffSeason` (our lodges the resort closed, `OffSeasonStaffSystem.IsClosedByResort`: the Inactive policy with
   `CloseMarker`) and `schoolOffSeason` (the same for the ski school). `HubProblemInput` gains `OffSeason` and `LodgesClosedByResort`.
@@ -580,6 +581,9 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 108 (open season): `ResortLive` appends `openSeason`: the calendar's open season runs (`SkiSnowInjectionSystem.OpenSeasonForTrails`).
+  With no open trail the hub then says "waiting for snow", never "summer" or "off-season". False on the Not linked row. Every path
+  writes it.
 - 107 (r247 cat track mode): the cat track tool is now the trail tool's Cat track mode. `DrawRun` appends `catTrack` (the mode is on)
   and `skiWay` (its Ski way profile). `setDrawRun` takes `"catTrack"` (the Mode row) and `"skiWay"` (the mode's check). The
   `catTrackDeleteMode` and `catTrackSkiWay` values and the `setCatTrackDeleteMode` / `setCatTrackSkiWay` triggers are REMOVED.

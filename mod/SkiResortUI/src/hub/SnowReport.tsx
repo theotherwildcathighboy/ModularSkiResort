@@ -14,7 +14,7 @@ import { useT } from "../l10n";
 import styles from "./hub.module.scss";
 import { snowStake } from "./hubRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
-import { LocText, cx, depthValue, numArg, useUnits } from "./parts";
+import { LocText, Tip, cx, depthValue, numArg, useUnits } from "./parts";
 
 /** A depth or a snowfall in whole cm as one text node, cm or in. Unknown (negative) gives "–". */
 function snowArg(cm: number, inches: boolean): JSX.Element | string {
@@ -106,7 +106,9 @@ export function SnowReportRows({ report: r, notes = true }: { report: SnowReport
       </div>
       <BoardRow alt label={t(HUB_LOC.snowReportTemp)} summit={temp(r.summitTempC)} base={temp(r.baseTempC)} />
       <BoardRow label={t(HUB_LOC.snowReportDepth)} summit={snowArg(r.summitDepthCm, inches)} base={snowArg(r.baseDepthCm, inches)} />
-      <BoardRow alt label={t(HUB_LOC.snowReportNew24)} summit={snowArg(r.summitNew24Cm, inches)} base={snowArg(r.baseNew24Cm, inches)} />
+      <Tip tip={t(HUB_LOC.snowReportNew24Tip)}>
+        <div><BoardRow alt label={t(HUB_LOC.snowReportNew24)} summit={snowArg(r.summitNew24Cm, inches)} base={snowArg(r.baseNew24Cm, inches)} /></div>
+      </Tip>
       <BoardRow label={t(HUB_LOC.snowReportSeason)} summit={snowArg(r.summitSeasonCm, inches)} base={snowArg(r.baseSeasonCm, inches)} />
       {notes && <SnowReportNotes report={r} />}
     </>
