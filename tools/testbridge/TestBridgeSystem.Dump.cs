@@ -78,7 +78,7 @@ namespace SkiTestBridge
             {
                 Type type = componentType.GetManagedType();
                 if (type != null)
-                    components[type.FullName] = only == null || only.Contains(type) ? ReadComponent(entity, type) : "";
+                    components[type.FullName] = only == null || only.Contains(type) ? ReadComponent(entity, type, (int?)args["bufferLimit"] ?? kDefaultLimit) : "";
             }
             return new JObject { ["entity"] = EntityId(entity), ["prefab"] = PrefabNameOf(entity), ["components"] = components };
         }

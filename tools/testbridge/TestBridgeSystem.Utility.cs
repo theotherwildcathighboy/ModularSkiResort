@@ -33,6 +33,7 @@ namespace SkiTestBridge
         protected override void OnUpdate()
         {
             m_Bridge.TickOffGrid();
+            m_Bridge.TickMarkUpdated();
         }
     }
 

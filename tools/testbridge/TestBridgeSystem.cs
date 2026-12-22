@@ -154,6 +154,8 @@ namespace SkiTestBridge
                 case "autosave": return SetAutoSave(args);
                 case "saveTarget": return SaveTarget(args);
                 case "saveat": return SaveAtCommand(args);   // save the instant a condition holds
+                case "pathprobe": return PathProbeCommand(args);   // why a home-to-building trip finds no route (TestBridgeSystem.PathProbe.cs)
+                case "areanodes": return AreaNodesCommand(args);   // reshape one area of a placed building (TestBridgeSystem.AreaNodes.cs)
                 case "trains": return TrainsCommand(args);
                 case "campath": return CamPathCommand(args);
                 case "ui": return UiCommand(args);
