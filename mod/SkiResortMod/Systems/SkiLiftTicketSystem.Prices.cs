@@ -76,7 +76,8 @@ namespace SkiResortMod.Systems
             {
                 Entity sign = m_PriceSigns[i];
                 if (sign == Entity.Null || !EntityManager.Exists(sign) || EntityManager.HasComponent<Temp>(sign) ||
-                    EntityManager.HasComponent<Deleted>(sign) || m_AreaPrices.ContainsKey(sign))
+                    EntityManager.HasComponent<Deleted>(sign) || !EntityManager.HasComponent<Game.Prefabs.PrefabRef>(sign) ||
+                    m_AreaPrices.ContainsKey(sign))
                     continue;
                 AreaPrice ap = ResolveArea(sign, season, pos, firstMonth, ws, we, lockNow: true);
                 m_AreaPrices[sign] = ap;
@@ -178,7 +179,8 @@ namespace SkiResortMod.Systems
         /// default again (the ticket at once, the plan from the season whose sale has not started).</summary>
         internal string EditArea(Entity sign, AreaEdit edit, int value)
         {
-            if (sign == Entity.Null || !EntityManager.Exists(sign) || EntityManager.HasComponent<Deleted>(sign))
+            if (sign == Entity.Null || !EntityManager.Exists(sign) || EntityManager.HasComponent<Deleted>(sign) ||
+                !EntityManager.HasComponent<Game.Prefabs.PrefabRef>(sign))
                 return null;
             SeasonClock(out int season, out double pos, out int firstMonth, out double ws, out double we);
             bool has = EntityManager.HasComponent<SkiPassPlan>(sign);

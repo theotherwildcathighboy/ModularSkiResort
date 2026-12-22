@@ -491,6 +491,8 @@ namespace SkiResortMod.Systems
                 return;
             if (!EntityManager.Exists(sign) || EntityManager.HasComponent<Deleted>(sign) || EntityManager.HasComponent<Game.Tools.Temp>(sign))
                 return;
+            if (!EntityManager.HasComponent<Game.Prefabs.PrefabRef>(sign))
+                return;   // no object any more: a record written here would be saved without a sign (LeftoverClearSystem)
             m_Signs.Add(sign);
         }
 

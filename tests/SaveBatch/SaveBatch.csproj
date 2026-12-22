@@ -25,6 +25,7 @@
     <Compile Include="LayoutTests.cs" />
     <Compile Include="DllAliasTests.cs" />
     <Compile Include="ChangelogTests.cs" />
+    <Compile Include="LeftoverTests.cs" />
     <Compile Include="RulesStampTests.cs" />
     <Compile Include="PassPlanTests.cs" />
     <Compile Include="CustodyVehicleTests.cs" />
