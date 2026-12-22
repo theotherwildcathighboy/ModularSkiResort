@@ -14,7 +14,7 @@ using Unity.Mathematics;
 
 namespace PanoramaBatch
 {
-    internal static class Poster
+    internal static partial class Poster
     {
         /// <summary>The game's UI font folder, null when no install is found.</summary>
         public static string FontDir()

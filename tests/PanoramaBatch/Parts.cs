@@ -93,38 +93,19 @@ namespace PanoramaBatch
         {
             Prepared prep = Prepared.Of(scene);
             Describe(scene, Of(scene), info);
-            if (Environment.GetEnvironmentVariable("PT_SPLIT") != null)
-                return;
             List<ViewResult> scan = Renderer.ScanAzimuths(prep, 256, 256, 24);
             ViewResult best = scan[0];
             foreach (ViewResult r in scan)
             {
-                info($"  {r.V.AzDeg,5:F0} | {r.Score,6:F1} | {r.VisibleShare * 100f,5:F1} | {r.VisibleWeighted,6:F1} | {r.HiddenLiftEnds} | cells {r.Cells} | x4 scale {r.V.Scale * 4f:F3} | keep {r.V.KeepU:F2} {r.V.KeepL0:F2} {r.V.KeepL1:F2} | drop {r.V.FrontDrop:F0}");
+                info($"  {r.V.AzDeg,5:F0} | {r.Score,6:F1} | {r.VisibleShare * 100f,5:F1} | {r.VisibleWeighted,6:F1} | {r.HiddenLiftEnds} | cells {r.Cells} spread {r.Cells / (prep.TrailLenM.Sum() * r.V.Scale * 64f / r.V.Width):F2} | x4 scale {r.V.Scale * 4f:F3} | keep {r.V.KeepU:F2} {r.V.KeepL0:F2} {r.V.KeepL1:F2} | drop {r.V.FrontDrop:F0}");
                 if (r.Score > best.Score)
                     best = r;
-            }
-            if (Environment.GetEnvironmentVariable("PT_AZ") is string azs)
-            {
-                foreach (string a in azs.Split(','))
-                {
-                    Look(prep, $"whole-{tag}-{a}", float.Parse(a), 1024, 1024, outDir, info);
-                    Look(prep, $"whole-{tag}-{a}-wide", float.Parse(a), 1600, 820, outDir, info);
-                }
-                return;
             }
             Split split = Of(scene);
             for (int k = 0; split.Count > 1 && k < split.Count; k++)
             {
                 Prepared pp = Prepared.Of(scene.PartOf(k, split.Trail, split.LiftBase, split.LiftTop));
-                ViewResult pb = null;
-                foreach (ViewResult r in Renderer.ScanAzimuths(pp, 256, 256, 24))
-                    if (pb == null || r.Score > pb.Score)
-                        pb = r;
-                if (Environment.GetEnvironmentVariable("PT_PAZ") is string paz)
-                {
-                    Look(pp, $"part{k}-{tag}-at{paz}", float.Parse(paz), 1024, 1024, outDir, info);
-                    continue;
-                }
+                ViewResult pb = Best(pp);
                 Look(pp, $"part{k}-{tag}-1024", pb.V.AzDeg, 1024, 1024, outDir, info);
                 Look(pp, $"part{k}-{tag}-wide", pb.V.AzDeg, 1600, 820, outDir, info);
             }

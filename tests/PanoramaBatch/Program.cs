@@ -288,6 +288,8 @@ namespace PanoramaBatch
                 if (Arg(args, "--write-lines") is string lines)
                     PartsGate.WriteLines(scene, lines);   // refreshes data/parts-*.txt from a capture
                 Parts.Pictures(scene, tag, outDir, Check, Info);
+                if (Array.IndexOf(args, "--poster") >= 0)
+                    Poster.PartsPoster(scene, tag, outDir, Check, Info);
                 Console.WriteLine($"SUMMARY PanoramaBatch (parts): {s_Checks} checks, {s_Failures} failure(s)");
                 return Environment.ExitCode = s_Failures;
             }
@@ -296,6 +298,7 @@ namespace PanoramaBatch
             Poster.CapTests(scene, Check);   // T352a: PT-cap, the lift table's capacity column
             Poster.RoadSelectChecks(scene, Check, Info);   // T352d: RD, the road selection (the access road, joined names, far roads dropped)
             Poster.ExportTests(scene, tag, outDir, Check, Info);   // T346: the poster, no-label and screen pictures
+            Poster.PartsPoster(scene, tag, outDir, Check, Info);   // PB-poster: the poster of a resort in parts
             ExportBench.ThreadTests(scene, Check, Info);            // r9: the export threads' split paints the one-thread image (PT-14)
             ExportBench.MemoryTests(scene, Check, Info);            // r9: the export's peak native memory at poster size (PT-15)
             LineGate.Run(scene, tag, outDir, Check, Info);           // T352b: PB-line, the inked lines on the poster and the panel (no wiggle, no beads)

@@ -1882,10 +1882,22 @@ namespace SkiResortMod.Systems
             int w0 = st.Width, h0 = st.Height, n = PanoramaPasses.ScanPx;
             st.Width = n;
             st.Height = n;
+            if (st.Framing == PanoramaFraming.Fitted)
+            {
+                // the picture's own shape: the best view of a wide picture is not always the best view of a square one
+                float k = n / (float)math.max(w0, h0);
+                st.Width = math.max(16, (int)math.round(w0 * k));
+                st.Height = math.max(16, (int)math.round(h0 * k));
+            }
             float2 up = float2.zero;
+            int shown = 0;
             for (int l = 0; l < Lifts.Count; l++)
                 if (Lifts.Get(l).Shows != PanoramaParts.LiftPale)
+                {
                     up += math.normalizesafe(Lifts.Get(l).Top - Lifts.Get(l).Base);
+                    shown++;
+                }
+            float agree = math.length(up) / math.max(1, shown);
             float upAz = math.lengthsq(up) < 1e-6f ? 0f : math.degrees(math.atan2(up.x, up.y));
             Depth.Resize(n * n);
             Wx.Resize(n * n);
@@ -1899,7 +1911,7 @@ namespace SkiResortMod.Systems
                 float az = i * 360f / steps;
                 st.AzDeg = az;
                 FrameView(ref st);
-                float score = ScanScore(st.V, math.cos(math.radians(az - upAz)), st.Framing == PanoramaFraming.Fitted);
+                float score = ScanScore(st.V, math.cos(math.radians(az - upAz)), agree, st.Framing == PanoramaFraming.Fitted);
                 if (i == prevStep)
                     prevScore = score;
                 if (i == 0 || score > best)
@@ -1949,7 +1961,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>One scan view's score (Renderer.March + Visibility + AzimuthScore, the scan's part only).</summary>
-        private float ScanScore(in PanoramaRules.View v, float uphillCos, bool fitted)
+        private float ScanScore(in PanoramaRules.View v, float uphillCos, float agree, bool fitted)
         {
             float dMax = v.DMin + (v.TableCount - 1) * PanoramaRules.TableStepM;
             for (int c = 0; c < v.Width; c++)
@@ -1992,7 +2004,12 @@ namespace SkiResortMod.Systems
                     weighted += c.W;
             }
             float score = PanoramaRules.AzimuthScore(weighted, uphillCos, hidden);
-            return fitted ? PanoramaFraming.ViewScore(score, Cells(v)) : score;
+            if (!fitted)
+                return score;
+            float trailM = 0f;
+            for (int t = 0; t < nt; t++)
+                trailM += TrailLenM.Get(t);
+            return PanoramaFraming.ViewScore(score, Cells(v), trailM, uphillCos, agree, v);
         }
 
         /// <summary>The view only (Frame's first part; the scan's frame): the foreground band, the best of five pitches, the winner's tables.</summary>

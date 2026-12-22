@@ -122,6 +122,7 @@ namespace PanoramaBatch
         public static void Run(string dataDir, Action<bool, string, string> check, Action<string> info)
         {
             Framing(check);
+            Layout(check);
             Scene many = ReadLines(Path.Combine(dataDir, "parts-tappan.txt")), one = ReadLines(Path.Combine(dataDir, "parts-corwen.txt")), bowl = Bowl();
             foreach ((Scene s, int want) in new[] { (many, 3), (one, 1), (bowl, 2) })
             {
@@ -215,6 +216,22 @@ namespace PanoramaBatch
         }
 
         /// <summary>The squeeze's map and its inverse, and that a compact resort is not squeezed.</summary>
+        /// <summary>PB-poster: the part pictures stay in the painting, off each other and off the whole mountain, at a usable shape.</summary>
+        private static void Layout(Action<bool, string, string> check)
+        {
+            foreach (int[] names in new[] { new[] { 5, 5 }, new[] { 19, 13, 2 }, new[] { 14, 14, 21 }, new[] { 3, 30, 4 }, new[] { 9, 1, 2, 12 } })
+            {
+                int n = names.Length, w = PosterRules.PosterW, h = PosterRules.PosterH - PosterRules.MaxBandH;
+                var b = Enumerable.Range(0, n).Select(i => PosterRules.PartLayoutOf(w, h, n, i, names)).ToArray();
+                bool ok = b.All(q => q.X >= PosterRules.PartsMainW(w) && q.Y >= 0f && q.X + q.W <= w && q.Y + q.H <= h && q.PicW > 0 && q.PicH > 0
+                    && q.PicX + q.PicW <= q.X + q.W && q.PicY + q.PicH <= q.Y + q.H && q.PicW / (float)q.PicH > 0.6f && q.PicW / (float)q.PicH < 2.6f);
+                for (int i = 0; i < n; i++)
+                    for (int k = 0; k < i; k++)
+                        ok &= b[i].X + b[i].W <= b[k].X || b[k].X + b[k].W <= b[i].X || b[i].Y + b[i].H <= b[k].Y || b[k].Y + b[k].H <= b[i].Y;
+                check(ok, "PB-poster", $"{n} part pictures ({string.Join(", ", names)} names) stand beside the whole mountain, apart: {string.Join("; ", b.Select(q => $"{q.PicW} x {q.PicH}"))}");
+            }
+        }
+
         private static void Framing(Action<bool, string, string> check)
         {
             float worst = 0f;

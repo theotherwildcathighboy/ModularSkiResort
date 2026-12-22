@@ -1197,6 +1197,8 @@ namespace SkiResortMod.Systems
                 nameW = math.max(nameW, PosterText.Measure(ref Font, m_Faces, PosterText.WeightBold, ref Text, nf, nn, LegendPx, 0f, out _));
                 plateW = math.max(plateW, Placed.Get(k + 4));
             }
+            if (nameW <= 0f)
+                rows = 0;   // plates without a name to tell (the part pictures name them): no legend
             Out.Set(OutLegend, rows);
             if (rows == 0)
                 return;

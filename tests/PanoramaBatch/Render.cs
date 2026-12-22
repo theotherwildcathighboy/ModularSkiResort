@@ -1069,6 +1069,20 @@ namespace PanoramaBatch
             return math.degrees(math.atan2(sum.x, sum.y));   // 0 = north (+z), 90 = east
         }
 
+        /// <summary>How far the shown lifts agree on a direction (PanoramaWork.ScanAzimuth).</summary>
+        private static float UphillAgree(Prepared p)
+        {
+            float2 sum = float2.zero;
+            int n = 0;
+            foreach (LiftIn l in p.S.Lifts)
+                if (l.Shows != PanoramaParts.LiftPale)
+                {
+                    sum += math.normalizesafe(l.Top - l.Base);
+                    n++;
+                }
+            return math.length(sum) / math.max(1, n);
+        }
+
         /// <summary>The framing this run paints with (PanoramaState.Framing): Fitted, or Plain with PT_FRAMING=0 (the before pictures).</summary>
         public static int Framing = Environment.GetEnvironmentVariable("PT_FRAMING") == "0" ? PanoramaFraming.Plain : PanoramaFraming.Fitted;
 
@@ -1098,7 +1112,9 @@ namespace PanoramaBatch
 
         public static List<ViewResult> ScanAzimuths(Prepared p, int w, int h, int steps)
         {
-            float up = UphillAz(p);
+            float up = UphillAz(p), agree = UphillAgree(p), trailM = 0f;
+            foreach (float m in p.TrailLenM)
+                trailM += m;
             var list = new List<ViewResult>();
             for (int i = 0; i < steps; i++)
             {
@@ -1110,7 +1126,7 @@ namespace PanoramaBatch
                 r.Score = PanoramaRules.AzimuthScore(r.VisibleWeighted, r.ScoreUphill, r.HiddenLiftEnds);
                 r.Cells = CellsOf(p, r);
                 if (Framing == PanoramaFraming.Fitted)
-                    r.Score = PanoramaFraming.ViewScore(r.Score, r.Cells);
+                    r.Score = PanoramaFraming.ViewScore(r.Score, r.Cells, trailM, r.ScoreUphill, agree, r.V);
                 r.Depth = r.Wx = r.Wz = r.Wh = null;
                 list.Add(r);
             }

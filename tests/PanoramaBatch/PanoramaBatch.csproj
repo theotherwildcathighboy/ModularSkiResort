@@ -44,6 +44,7 @@
     <!-- the split into parts: PB-parts, the part pictures (the parts mode) -->
     <Compile Include="Parts.cs" />
     <Compile Include="PartsGate.cs" />
+    <Compile Include="PartsPoster.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaPlaces.cs" Link="PanoramaPlaces.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DisplayUnits.cs" Link="DisplayUnits.cs" />
     <!-- r9: the painting's stages in the job chain's order (the export threads run them; PT-14) -->

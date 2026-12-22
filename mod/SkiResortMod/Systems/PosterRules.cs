@@ -1254,6 +1254,48 @@ namespace SkiResortMod.Systems
             return false;
         }
 
+        // ---- The part pictures beside the whole mountain (PanoramaParts) -------------------------------------------------------------
+
+        /// <summary>The whole mountain's share of the painting's width beside the part pictures.</summary>
+        public const float PartsMainShare = 0.56f;
+
+        /// <summary>The part pictures' lettering against the whole mountain's.</summary>
+        public const float PartsLetterShare = 0.86f;
+
+        public static int PartsMainW(int w) => (int)math.floor(w * PartsMainShare) & ~1;
+
+        /// <summary>Part picture <paramref name="i"/> of <paramref name="n"/> (2 to PanoramaParts.MaxParts) in the column right of the whole
+        /// mountain: two share the column's height; of three the one with the most names takes its upper half and the others share the lower one;
+        /// four stand two by two. Two side by side share the width by what they name
+        /// (<paramref name="names"/>: each part's trails and lifts), so the fuller one keeps room for its names.</summary>
+        public static InsetLayout PartLayoutOf(int w, int paintH, int n, int i, int[] names)
+        {
+            if (n == 3)
+            {
+                int top = names[1] > names[0] && names[1] >= names[2] ? 1 : names[2] > names[0] ? 2 : 0;
+                names = top == 0 ? names : top == 1 ? new[] { names[1], names[0], names[2] } : new[] { names[2], names[0], names[1] };
+                i = i == top ? 0 : i < top ? i + 1 : i;
+            }
+            float k = paintH / 1900f, gap = math.max(6f, 14f * k), edge = NeatlineReserve * k + gap;
+            float x0 = PartsMainW(w) + gap, y0 = edge, cw = w - edge - x0, ch = paintH - 2f * edge;
+            bool pair = n >= 4 || n == 3 && i > 0;
+            int row = n == 2 ? i : n == 3 ? math.min(i, 1) : i / 2, col = !pair ? 0 : n == 3 ? i - 1 : i % 2;
+            float h = math.floor((ch - gap) * 0.5f), bw = math.floor(cw), left = 0f;
+            if (pair)
+            {
+                int a = i - col;
+                left = math.floor((cw - gap) * math.clamp(names[a] / (float)math.max(1, names[a] + names[a + 1]), 0.38f, 0.62f));
+                bw = col == 0 ? left : math.floor(cw - gap - left);
+            }
+            float pad = math.max(6f, 12f * k), head = math.max(14f, paintH * 0.02f);
+            var lay = new InsetLayout { X = math.floor(x0 + col * (left + gap)), Y = math.floor(y0 + row * (h + gap)), W = bw, H = h, Pad = pad, HeadPx = head, K = k };
+            lay.PicX = math.floor(lay.X + pad);
+            lay.PicY = math.floor(lay.Y + pad + head * 1.6f);
+            lay.PicW = (int)math.floor(lay.X + lay.W - pad - lay.PicX) & ~1;
+            lay.PicH = (int)math.floor(lay.Y + lay.H - pad - lay.PicY) & ~1;
+            return lay;
+        }
+
         /// <summary>The side of the mountain a view at <paramref name="azDeg"/> shows (the face turned toward the viewer, opposite the view's
         /// direction), as an index into the eight sides (0 north, 1 northeast, ... 7 northwest; LocaleEN TRAIL_MAP_SIDE).</summary>
         public static int SideIndex(float azDeg) => (int)math.round(((azDeg + 180f) % 360f + 360f) % 360f / 45f) % 8;

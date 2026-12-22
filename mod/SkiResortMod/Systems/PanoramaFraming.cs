@@ -35,12 +35,22 @@ namespace SkiResortMod.Systems
         /// <summary>The view score's picture grid: Cells x Cells over the frame.</summary>
         public const int Cells = 64;
 
-        /// <summary>Trails that cross this many cells fill the picture: past it only visibility and the uphill direction choose the view.</summary>
-        public const int FullCells = 300;
+        /// <summary>From this scale on (px/m in a 1024 px picture) a larger drawing is worth nothing more to the view's score, and from this
+        /// spread on (the cells the trails cross over the cells their full length would cross at the view's scale) a wider one.</summary>
+        public const float FullScale = 0.42f, FullSpread = 0.70f;
 
-        /// <summary>The azimuth score times the square root of the share of picture cells a visible trail crosses: drawn large and spread out
-        /// beats drawn small or on top of each other, yet a hidden trail still costs more than a smaller picture.</summary>
-        public static float ViewScore(float azimuthScore, int cells) => azimuthScore * math.sqrt(math.clamp(cells, 1, FullCells) / (float)FullCells);
+        /// <summary>What a view straight down the mountain loses of its score (ViewScore).</summary>
+        public const float DownLoss = 0.6f;
+
+        /// <summary>The azimuth score times the square roots of the drawn size and of the spread: trails drawn large and side by side beat
+        /// trails drawn small or on top of each other, yet a hidden trail still costs more than a smaller picture. A view down the mountain (<paramref name="uphillCos"/> below 0)
+        /// loses up to DownLoss, by how far the lifts agree on a direction (<paramref name="agree"/>: 1 = all the same, 0 = they cancel).</summary>
+        public static float ViewScore(float azimuthScore, int cells, float trailM, float uphillCos, float agree, in PanoramaRules.View v)
+        {
+            float size = v.Scale * 1024f / v.Width / FullScale;
+            float spread = trailM > 0f ? cells / (trailM * v.Scale * Cells / v.Width) / FullSpread : 1f;
+            return azimuthScore * (1f + DownLoss * agree * math.min(0f, uphillCos)) * math.sqrt(math.clamp(size, 0.05f, 1f) * math.clamp(spread, 0.05f, 1f));
+        }
 
         /// <summary>A distance <paramref name="s"/> past a knee, drawn at scale 1 easing to <paramref name="keep"/> over <paramref name="ease"/>.</summary>
         public static float Ease(float s, float keep, float ease) =>
