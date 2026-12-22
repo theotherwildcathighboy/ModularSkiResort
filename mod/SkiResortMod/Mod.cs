@@ -545,6 +545,11 @@ namespace SkiResortMod
             // frame. The anchor must stay at Modification4B or the census silently never runs.
             updateSystem.UpdateBefore<LiftCensusSystem, ChairPinSystem>(SystemUpdatePhase.Modification4B);
 
+            // Lift numbers: each lift gets a persisted number per ski area (SkiLiftNumber on both stations, LiftNumberRule). AFTER
+            // LiftCensusSystem at Modification4B so it reads this frame's rows, paused too: an old save's lifts are numbered before the
+            // player can build. The phase must stay Modification4B or the anchor is skipped. Gate: ResortBatch LN-12.
+            updateSystem.UpdateAfter<LiftNumberSystem, LiftCensusSystem>(SystemUpdatePhase.Modification4B);
+
             // Tram shuttle mover (moves the two cabins of a tram base station along the track ropes, no save data). AFTER LiftCensusSystem
             // at Modification4B so the census rows are this frame's. The phase must stay Modification4B or the anchor is skipped.
             updateSystem.UpdateAfter<TramShuttleSystem, LiftCensusSystem>(SystemUpdatePhase.Modification4B);

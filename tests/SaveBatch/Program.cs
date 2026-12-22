@@ -15,7 +15,7 @@
 //   * SL-LU: LunchSaveTests (1.1 T351a: a lunch that ends within one job interval before a save leaves no entry after the load).
 //   * SL-LS: LiftServiceTests (the 1.1 lift service row; Close lift is bit 0, spares survive save + reload and the touch helper).
 //   * SL-TR: TrailLayoutTests (the 1.1 trail rows, the spare rule, ten trails saved / reloaded / deleted / undone).
-//   * SL-TN: TrailNumberLayoutTests (T355a: a piste's saved number on the trail; sign, number and spare survive save + reload).
+//   * SL-TN: TrailNumberLayoutTests (T355a: a piste's saved number on the trail; sign, number and spare survive save + reload). SL-LN: LiftNumberLayoutTests.
 //   * SL-TF: TrailFeatureLayoutTests (T355c: a park trail's saved features; every field and the spare survive save + reload).
 //   * SL-TS: TrailSnowLayoutTests (the 1.1 per-segment trail snow row 19 and its spare rule, T3).
 //   * SL-CR: CoverageLayoutTests (T4: the bowl coverage row; a 20 ha bowl with a tree island saved / reloaded; save growth <= 1 MB).
@@ -55,6 +55,7 @@ namespace SaveBatch
             LiftServiceTests.Run(Check);
             TrailLayoutTests.Run(Check, root);
             TrailNumberLayoutTests.Run(Check, root);   // 1.1 T355a: SL-TN
+            LiftNumberLayoutTests.Run(Check, root);   // 1.1.1: SL-LN
             TrailFeatureLayoutTests.Run(Check, root);   // 1.1 T355c: SL-TF
             TrailSnowLayoutTests.Run(Check, root);
             CoverageLayoutTests.Run(Check, root);

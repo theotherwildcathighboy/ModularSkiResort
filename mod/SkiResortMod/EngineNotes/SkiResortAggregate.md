@@ -47,8 +47,9 @@ resortCount + 1 entries. The last entry is the Not linked row. It is always last
 
 ## Lift ordinals
 
-`LiftOrdinals` numbers lifts per resort by top-station height, descending. Rows without a top come last. Ties go by Id (Index, Version).
-The label is "Lift N" for a lift whose station has no name.
+The label is "Lift N" for a lift whose station has no name. N is the lift's saved number ([`LiftNumberSystem.md`](LiftNumberSystem.md)).
+`LiftOrdinals` is the order an old save's lifts are first numbered in, and the hub's backstop while that system is off: top-station height,
+descending. Rows without a top come last. Ties go by Id (Index, Version).
 
 ## Resort names
 

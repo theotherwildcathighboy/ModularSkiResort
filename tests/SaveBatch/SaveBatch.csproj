@@ -32,7 +32,9 @@
     <Compile Include="LiftServiceTests.cs" />
     <Compile Include="TrailLayoutTests.cs" />
     <Compile Include="TrailNumberLayoutTests.cs" />
+    <Compile Include="LiftNumberLayoutTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailNumber.cs" Link="SkiTrailNumber.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLiftNumber.cs" Link="SkiLiftNumber.cs" />
     <Compile Include="TrailFeatureLayoutTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailFeature.cs" Link="SkiTrailFeature.cs" />
     <Compile Include="TrailSnowLayoutTests.cs" />

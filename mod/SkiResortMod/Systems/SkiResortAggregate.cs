@@ -194,7 +194,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>Per-resort lift ordinals: resort by resort, top-station tip height
         /// descending, lifts without a top station last, ties by Id (Index, Version). ordinals[k]
-        /// is lift k's N (1-based). <paramref name="order"/> is caller-owned scratch.</summary>
+        /// is lift k's N (1-based). The hub's backstop while LiftNumberSystem is off, and the order an old save's lifts are first numbered in
+        /// (LiftNumberRule). <paramref name="order"/> is caller-owned scratch.</summary>
         public static void LiftOrdinals(List<LiftIn> lifts, List<int> order, List<int> ordinals)
         {
             order.Clear();
