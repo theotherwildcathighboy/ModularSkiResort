@@ -17,6 +17,7 @@ using Colossal.Entities;
 using Colossal.UI.Binding;
 using Game.Buildings;
 using Game.Common;
+using Game.Companies;
 using Game.Prefabs;
 using Game.Tools;
 using Unity.Entities;
@@ -37,10 +38,81 @@ namespace SkiResortMod.Systems
         private int m_BuildingSigAttract = int.MinValue, m_BuildingSigNumbers = int.MinValue, m_BuildingSigMerged = int.MinValue,
                     m_BuildingFrames, m_BuildingRevision;
 
-        /// <summary>OnCreate: the off-season system that says whether the resort closed a building.</summary>
+        private const int StaffCardFrames = 30;
+        private MountainJobsSystem m_MountainJobs;
+        private ComponentLookup<WorkProvider> m_StaffProviderRO;
+        private ValueBinding<HubStaffCardState> m_StaffCard;
+        private Entity m_StaffCardSelected, m_StaffCardLodge;
+        private int m_StaffCardTicks;
+
+        /// <summary>bindings.ts StaffCardState.</summary>
+        public struct HubStaffCardState : IJsonWritable, IEquatable<HubStaffCardState>
+        {
+            public bool Shown;
+            public int Jobs, Staff, Carried;
+
+            public void Write(IJsonWriter writer)
+            {
+                writer.TypeBegin("SkiResortMod.StaffCardState");
+                writer.PropertyName("shown");
+                writer.Write(Shown);
+                writer.PropertyName("jobs");
+                writer.Write(Jobs);
+                writer.PropertyName("staff");
+                writer.Write(Staff);
+                writer.PropertyName("carried");
+                writer.Write(Carried);
+                writer.TypeEnd();
+            }
+
+            public bool Equals(HubStaffCardState o) => Shown == o.Shown && Jobs == o.Jobs && Staff == o.Staff && Carried == o.Carried;
+            public override bool Equals(object obj) => obj is HubStaffCardState o && Equals(o);
+            public override int GetHashCode() => (Jobs * 397) ^ (Staff * 31) ^ Carried ^ (Shown ? 1 << 30 : 0);
+        }
+
+        /// <summary>OnCreate: the off-season system that says whether the resort closed a building, and the staff's sources.</summary>
         private void InitBuildings()
         {
             m_OffSeason = World.GetOrCreateSystemManaged<OffSeasonStaffSystem>();
+            m_MountainJobs = World.GetOrCreateSystemManaged<MountainJobsSystem>();
+            m_StaffProviderRO = GetComponentLookup<WorkProvider>(isReadOnly: true);
+        }
+
+        /// <summary>A building's workplaces now (WorkProvider.m_MaxWorkers, written by this mod only for our buildings, so the read-only
+        /// lookup waits for no job), the people employed at the last staff poll and the jobs it carries for its ski area.
+        /// Jobs -1 = no workplaces here. Call m_StaffProviderRO.Update first.</summary>
+        private void StaffNumbers(Entity building, out int jobs, out int staff, out int carried)
+        {
+            bool has = m_StaffProviderRO.TryGetComponent(building, out WorkProvider provider);
+            jobs = has ? provider.m_MaxWorkers : -1;
+            staff = has ? m_OffSeason.StaffOf(building) : -1;
+            carried = has ? Math.Min(Math.Max(0, jobs), m_MountainJobs.CarriedBy(building)) : 0;
+        }
+
+        /// <summary>`staffCard` (bindings.ts StaffCardState): the card beside the game's panel for a selected lodge that carries jobs of its
+        /// ski area. Always observed like busCard: a compare per frame until one of our lodges is selected, then StaffNumbers every
+        /// StaffCardFrames.</summary>
+        private void PushStaffCard()
+        {
+            Entity selected = m_StaffCard.active ? m_SelectedInfo.selectedEntity : Entity.Null;
+            if (selected != m_StaffCardSelected)
+            {
+                m_StaffCardSelected = selected;
+                m_StaffCardLodge = selected != Entity.Null && EntityManager.TryGetComponent(selected, out PrefabRef prefabRef) &&
+                                   m_PrefabCatalog.LodgeDefs.ContainsKey(prefabRef.m_Prefab) ? selected : Entity.Null;
+                m_StaffCardTicks = 0;
+            }
+            if (m_StaffCardLodge == Entity.Null || !EntityManager.Exists(m_StaffCardLodge) || EntityManager.HasComponent<Deleted>(m_StaffCardLodge))
+            {
+                m_StaffCard.Update(default);
+                return;
+            }
+            if (--m_StaffCardTicks > 0)
+                return;
+            m_StaffCardTicks = StaffCardFrames;
+            m_StaffProviderRO.Update(this);
+            StaffNumbers(m_StaffCardLodge, out int jobs, out int staff, out int carried);
+            m_StaffCard.Update(carried > 0 ? new HubStaffCardState { Shown = true, Jobs = jobs, Staff = staff, Carried = carried } : default);
         }
 
         /// <summary>A load: no rows known, a fresh push.</summary>
@@ -51,6 +123,8 @@ namespace SkiResortMod.Systems
             m_BuildingSigAttract = m_BuildingSigNumbers = m_BuildingSigMerged = int.MinValue;
             m_BuildingFrames = 0;
             m_BuildingRevision++;
+            m_StaffCardSelected = m_StaffCardLodge = Entity.Null;
+            m_StaffCardTicks = 0;
         }
 
         /// <summary>OnUpdate: rebuilds the rows while observed, polls the names, then pushes (PushArray dedups by revision).</summary>
@@ -81,6 +155,7 @@ namespace SkiResortMod.Systems
 
             List<BuildingRowRules.Row> rows = m_BuildingScratch;
             rows.Clear();
+            m_StaffProviderRO.Update(this);
             m_Attractiveness.CopySigns(m_BuildingSigns);
             m_Attractiveness.CopyTopLevelLinks(m_BuildingTop, m_BuildingTopSigns);
             IReadOnlyDictionary<Entity, LodgeDef> lodgeDefs = m_PrefabCatalog.LodgeDefs;
@@ -127,6 +202,7 @@ namespace SkiResortMod.Systems
                 bool closed = hasData && !switchedOn && !destroyed && m_OffSeason.IsClosedByResort(b);
                 string raw = m_NameSystem.TryGetCustomName(b, out string custom) ? custom : null;
                 Entity sign = m_BuildingTopSigns[i];
+                StaffNumbers(b, out int jobs, out int staff, out int carried);
                 rows.Add(new BuildingRowRules.Row
                 {
                     Sign = LiftCensusSystem.Ref(sign),
@@ -140,6 +216,9 @@ namespace SkiResortMod.Systems
                     Tier = -1,
                     Merge = -1,
                     Monthly = 0,
+                    Jobs = jobs,
+                    Staff = staff,
+                    Carried = carried,
                     Rank = RankOf(sign),
                 });
             }
@@ -160,6 +239,9 @@ namespace SkiResortMod.Systems
                     Tier = m.Tier,
                     Merge = m.State,
                     Monthly = m.Monthly,
+                    Jobs = -1,   // a merged building's own staff are not the resort's
+                    Staff = -1,
+                    Carried = 0,
                     Rank = RankOf(m.Sign),
                 });
             }

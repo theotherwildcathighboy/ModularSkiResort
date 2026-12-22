@@ -135,6 +135,9 @@ namespace SkiResortMod.Systems
         public float RoomHalfXM, RoomHalfZM;
         public MoverKind Mover;
         public int SeatsPerCarrier;
+        /// <summary>The staff one complete lift of this type needs while it runs for the season. The area's job carrier employs them
+        /// (MountainJobsSystem), the stations have no workplaces of their own.</summary>
+        public int Jobs;
         /// <summary>Half the carrier's width across the line, from its rope point (carriers.json: tr / dq bench_m / 2, gd8 max
         /// |bounds_lat_m|, tram bounds_lat_half_m. Test: LiftBatch carriers-json drift). The lift tree corridor (LiftTreeCorridor) adds it
         /// to GaugeHalfM.</summary>
@@ -190,6 +193,7 @@ namespace SkiResortMod.Systems
         public readonly IReadOnlyList<CarrierDef> Carriers;    // the same carriers with their numbers and flags
         public readonly MoverKind Mover;
         public readonly int SeatsPerCarrier;
+        public readonly int Jobs;                              // staff of one running lift, on the area's job carrier (LiftTypeSpec)
         public readonly float SpeedMps;
         public readonly float GaugeHalfM;                      // rope lane |x|
         public readonly float CarrierHalfWidthM;               // half the carrier's width across the line (LiftTypeSpec)
@@ -248,6 +252,7 @@ namespace SkiResortMod.Systems
             BuildItemId = s.LineItemId;
             Mover = s.Mover;
             SeatsPerCarrier = s.SeatsPerCarrier;
+            Jobs = s.Jobs;
             SpeedMps = s.SpeedMps;
             GaugeHalfM = s.GaugeHalfM;
             CarrierHalfWidthM = s.CarrierHalfWidthM;
@@ -496,13 +501,15 @@ namespace SkiResortMod.Systems
         public readonly string Prefab, BuildItemId;
         public readonly double ScoreValue, DemandFactor;
         public readonly int Jobs, BuildCost, Upkeep;
+        public readonly int PrefabJobs;          // the shipped prefab file's Workplace.m_Workplaces (CT-12). Jobs replaces it in game
         public readonly bool ForbidMultiple;
         public readonly LodgeRoadRule RoadRule;
         public readonly bool Expected;
 
         public SchoolDef(string prefab, string buildItemId, double scoreValue, double demandFactor, int jobs, int buildCost,
-                         int upkeep, bool forbidMultiple, LodgeRoadRule roadRule, bool expected)
+                         int upkeep, bool forbidMultiple, LodgeRoadRule roadRule, bool expected, int prefabJobs = -1)
         {
+            PrefabJobs = prefabJobs < 0 ? jobs : prefabJobs;
             Prefab = prefab;
             BuildItemId = buildItemId;
             ScoreValue = scoreValue;
@@ -902,6 +909,7 @@ namespace SkiResortMod.Systems
                     {
                         Id = FixedGrip.Id, LinePrefab = Names.LineFixedGrip, PiecePrefab = "SkiChairliftPiece",
                         LineItemId = FixedGrip.BuildItemId, CarrierPrefabs = new[] { Names.CarrierFixedGrip },
+                        Jobs = 1,
                         Mover = MoverKind.Loop, SeatsPerCarrier = FixedGrip.SeatsPerCarrier, SpeedMps = FixedGrip.SpeedMps,
                         GaugeHalfM = FixedGrip.GaugeHalfM, HangM = FixedGrip.HangM, GripTopAboveRopeM = FixedGrip.GripTopAboveRopeM,
                         CarrierHalfWidthM = 0.9f,                                       // carriers.json tr bench_m 1.8 / 2
@@ -932,6 +940,7 @@ namespace SkiResortMod.Systems
                     {
                         Id = "detachable", LinePrefab = Names.LineDetachable, PiecePrefab = "SkiDetachablePiece",
                         LineItemId = "liftDetachable", CarrierPrefabs = new[] { Names.CarrierDetachable },
+                        Jobs = 2,
                         Mover = MoverKind.Loop, SeatsPerCarrier = 4, SpeedMps = 5.0f,     // carriers.json dq seats 4
                         GaugeHalfM = 2.6f, HangM = 3.3f, GripTopAboveRopeM = 0.22f,      // carriers.json dq
                         CarrierHalfWidthM = 1.2f,                                       // carriers.json dq bench_m 2.4 / 2
@@ -961,6 +970,7 @@ namespace SkiResortMod.Systems
                     {
                         Id = "gondola", LinePrefab = Names.LineGondola, PiecePrefab = "SkiGondolaPiece",
                         LineItemId = "liftGondola", CarrierPrefabs = new[] { Names.CarrierGondola },
+                        Jobs = 2,
                         Mover = MoverKind.Loop, SeatsPerCarrier = 8, SpeedMps = 5.5f,     // carriers.json gd8
                         GaugeHalfM = 3.0f, HangM = 4.5f, GripTopAboveRopeM = 0.08f,      // carriers.json gd8 (cabin lens)
                         CarrierHalfWidthM = 1.28f,                                      // carriers.json gd8 bounds_lat_m [-1.05, 1.28]: the skis in the holders
@@ -991,6 +1001,7 @@ namespace SkiResortMod.Systems
                     {
                         Id = "tram", LinePrefab = Names.LineTram, PiecePrefab = "SkiTramPiece",
                         LineItemId = "liftTram", CarrierPrefabs = new[] { Names.CarrierTram },
+                        Jobs = 3,
                         Mover = MoverKind.Shuttle, SeatsPerCarrier = 100, SpeedMps = 10.0f,  // cabins.md §8.1
                         GaugeHalfM = 5.5f,                                              // the track ropes = the HV lanes
                         CarrierHalfWidthM = 1.9f,                                       // carriers.json tram bounds_lat_half_m
@@ -1054,17 +1065,18 @@ namespace SkiResortMod.Systems
                 };
 
                 // Lodge ladder. Jobs and Upkeep are the running numbers: ResortParkRulesSystem writes them over the prefab's at every load,
-                // so a save keeps its lodges and bills these. prefabJobs / prefabUpkeep are the shipped files (CT-12). Each lodge costs about
-                // what a vanilla leisure park of its pull costs (balance-pass anchors): A-frame and hut ~ CCP4_Park04 (3,500 + 2 jobs), the
-                // chalet ~ CCP4_Park01 (6,000 + 5), the summit restaurant ~ ParkRestaurant02 (16.4k all in), the Grand = CCP4_Park03
-                // (10,000 + 10, attraction 40 = its base score). Every row is top-level (BuildCost = PlaceableObject.m_ConstructionCost). The
-                // hut, the summit lodge and both patrol huts demand nothing: jobs 0 = no Workplace. Their jobs (hut 2, summit 4, patrol
-                // 2 + 2) are signJobs. The WorkProvider of the linked Welcome Sign carries them (MountainJobsSystem, staff ride up).
+                // so a save keeps its lodges and bills these. prefabJobs / prefabUpkeep are the shipped files (CT-12). The upkeep of each lodge
+                // is about what a vanilla leisure park of its pull costs (balance-pass anchors): A-frame and hut ~ CCP4_Park04 (3,500), the
+                // chalet ~ CCP4_Park01 (6,000), the summit restaurant ~ ParkRestaurant02 (16.4k all in), the Grand = CCP4_Park03 (10,000,
+                // attraction 40 = its base score). The jobs are above those parks: a lodge serves meals and rents skis, a park does not (r257).
+                // Every row is top-level (BuildCost = PlaceableObject.m_ConstructionCost). The hut, the summit lodge and both patrol huts
+                // demand nothing: jobs 0 = no Workplace. Their jobs (hut 2, summit 6, patrol 2 + 2) are signJobs, which the area's job carrier
+                // holds, a road lodge or else the Welcome Sign (MountainJobsSystem, staff ride up). The lifts' jobs ride there too (LiftTypeSpec.Jobs).
                 lodges = new[]
                 {
                     // The A-frame = SkiAFrameDayLodge.Prefab (m_UpgradeCost 40000, m_Upkeep 3000, m_Workplaces 4, ForbidMultiple false).
                     new LodgeDef(0, "aFrame", Names.LodgeAFrame, "lodge", b: 20, e: 4, mu: 0.5, muSummit: 0.5, capacity: 360,
-                                 priceTolerance: 0, jobs: 2, buildCost: 40000, upkeep: 1500, forbidMultiple: false,
+                                 priceTolerance: 0, jobs: 4, buildCost: 40000, upkeep: 1500, forbidMultiple: false,
                                  luxury: false, spendMultiplier: 1.0f, roadRule: LodgeRoadRule.RoadOptional, expected: true,
                                  prefabJobs: 4, prefabUpkeep: 3000),
                     new LodgeDef(1, "hut", Names.LodgeHut, "lodgeHut", b: 16, e: 4, mu: 0.5, muSummit: 0.75, capacity: 200,
@@ -1072,15 +1084,15 @@ namespace SkiResortMod.Systems
                                  luxury: false, spendMultiplier: 1.0f, roadRule: LodgeRoadRule.Mountain, expected: true, signJobs: 2,
                                  prefabUpkeep: 3000),
                     new LodgeDef(2, "mid", Names.LodgeMid, "lodgeMid", b: 30, e: 8, mu: 0.5, muSummit: 0.5, capacity: 720,
-                                 priceTolerance: 20, jobs: 6, buildCost: 200000, upkeep: 4000, forbidMultiple: false,
+                                 priceTolerance: 20, jobs: 8, buildCost: 200000, upkeep: 4000, forbidMultiple: false,
                                  luxury: false, spendMultiplier: 1.5f, roadRule: LodgeRoadRule.RoadOptional, expected: true,
                                  prefabJobs: 12, prefabUpkeep: 8000),
                     new LodgeDef(3, "summit", Names.LodgeSummit, "lodgeSummit", b: 40, e: 12, mu: 0.5, muSummit: 1.0, capacity: 480,
                                  priceTolerance: 40, jobs: 0, buildCost: 1500000, upkeep: 8000, forbidMultiple: false,
-                                 luxury: true, spendMultiplier: 3.0f, roadRule: LodgeRoadRule.Mountain, expected: true, signJobs: 4,
+                                 luxury: true, spendMultiplier: 3.0f, roadRule: LodgeRoadRule.Mountain, expected: true, signJobs: 6,
                                  prefabUpkeep: 18000),
                     new LodgeDef(4, "grand", Names.LodgeGrand, "lodgeGrand", b: 40, e: 12, mu: 0.6, muSummit: 0.6, capacity: 1080,
-                                 priceTolerance: 40, jobs: 10, buildCost: 1200000, upkeep: 10000, forbidMultiple: false,
+                                 priceTolerance: 40, jobs: 16, buildCost: 1200000, upkeep: 10000, forbidMultiple: false,
                                  luxury: true, spendMultiplier: 3.0f, roadRule: LodgeRoadRule.RoadOptional, expected: true,
                                  prefabJobs: 18, prefabUpkeep: 20000),
                 };
@@ -1094,9 +1106,9 @@ namespace SkiResortMod.Systems
                 // School and patrol (the school is a Base road row, patrol huts stay roadless and are not written)
                 schools = new[]
                 {
-                    // SkiSchool.Prefab: jobs 4, upkeep 3,000
-                    new SchoolDef(Names.School, "school", School.ScoreValue, School.DemandFactor, jobs: 4, buildCost: 80000,
-                                  upkeep: 3000, forbidMultiple: true, roadRule: LodgeRoadRule.Base, expected: true),
+                    // SkiSchool.Prefab: jobs 4 in the file, upkeep 3,000. The running jobs are written at load like a lodge's.
+                    new SchoolDef(Names.School, "school", School.ScoreValue, School.DemandFactor, jobs: 6, buildCost: 80000,
+                                  upkeep: 3000, forbidMultiple: true, roadRule: LodgeRoadRule.Base, expected: true, prefabJobs: 4),
                 };
                 patrols = new[]
                 {
@@ -1392,6 +1404,8 @@ namespace SkiResortMod.Systems
                     problems.Add(at + " has CarrierHalfWidthM " + l.CarrierHalfWidthM);
                 if (l.SeatsPerCarrier <= 0)
                     problems.Add(at + " has SeatsPerCarrier " + l.SeatsPerCarrier);
+                if (l.Jobs <= 0)
+                    problems.Add(at + " has Jobs " + l.Jobs);
                 if (!(l.SummerShare > 0.0 && l.SummerShare <= 1.0))
                     problems.Add(at + " has SummerShare " + l.SummerShare + " (want 0 < λ ≤ 1)");
             }

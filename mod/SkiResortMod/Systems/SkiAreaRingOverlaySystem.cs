@@ -5,12 +5,11 @@
 //                           whether the thing lands in an area. Lodges, lifts and runs link to the nearest sign within the ring.
 // The lodge parking radius (SkiParkingRules.RadiusM) in parking blue, the second layer, independent of the first:
 //   Placing a road lodge    a bright ring around the ghost lodge (where the new lodge would count car spaces) and a faint ring around
-//                           every road lodge of the last parking census.
+//                           every road lodge of the last parking census. Off-road (no Building.m_RoadEdge): no ring.
 //   A road lodge selected   a bright ring around it (it has a census row), faint rings around the other road lodges.
 //                           "Road lodge" = a lodge whose road rule takes arrivals at a road (LodgeSupplyRule.IsRoadLodge): the A-frame,
 //                           Chalet and Grand, never the Hut or Summit.
-// Gated by the ShowSnowLineWhilePlacing option's sibling ShowSkiAreaRadius (both layers). Game mode only.
-// Geometry: SkiAreaRadiusRules.RingSegments chords per ring, StyleFlags.Projected. A projected overlay covers the whole terrain height
+// Gated by the option ShowSkiAreaRadius (both layers). Game mode only. Geometry: SkiAreaRadiusRules.RingSegments chords per ring, StyleFlags.Projected. A projected overlay covers the whole terrain height
 // range (OverlayRenderSystem.GetBuffer passes heightScaleOffset.y - 50 .. heightScaleOffset.x + 100, OverlayRenderSystem.cs:633 in
 // 1.6.2f1). So a chord drapes over a ridge between its ends and no terrain sampling is needed.
 // Game 1.7: the ring width is the piste map's line scale (VanillaOutline), one line family with the trail outlines and the 1.7
@@ -48,7 +47,7 @@ namespace SkiResortMod.Systems
 
         public enum RingMode : byte { None = 0, PlacingSign = 1, SignSelected = 2, PlacingLinked = 3 }
 
-        public enum ParkingRingMode : byte { None = 0, PlacingLodge = 1, LodgeSelected = 2 }
+        public enum ParkingRingMode : byte { None = 0, PlacingLodge = 1, LodgeSelected = 2, PlacingOffRoad = 3, PlacingSupplied = 4 }
 
         // Warm amber, distinct from the snow line's pale ice (sRGB / 255). OverlayRenderSystem converts with Color.linear.
         private static readonly UnityEngine.Color s_Bright = new UnityEngine.Color(1f, 200f / 255f, 80f / 255f, 0.95f);
@@ -68,6 +67,7 @@ namespace SkiResortMod.Systems
         private OverlayRenderSystem m_Overlay;
         private CameraUpdateSystem m_Camera;
         private SkiLodgeParkingSystem m_Parking;
+        private SkiResortAttractivenessSystem m_Attractiveness;   // the cat track chains (a lodge ghost without a road)
         private EntityQuery m_TempBuildingQuery;   // the ghost of the object tool (Temp building)
         private EntityQuery m_OutlineQuery;        // AreaOutlineSettingsData, the line width (VanillaOutline)
 
@@ -109,6 +109,7 @@ namespace SkiResortMod.Systems
             m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
             m_Camera = World.GetOrCreateSystemManaged<CameraUpdateSystem>();
             m_Parking = World.GetOrCreateSystemManaged<SkiLodgeParkingSystem>();
+            m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_OutlineQuery = GetEntityQuery(ComponentType.ReadOnly<AreaOutlineSettingsData>());
             m_TempBuildingQuery = GetEntityQuery(new EntityQueryDesc
             {
@@ -143,7 +144,7 @@ namespace SkiResortMod.Systems
                              "SkiAreaRadiusKm) as a ring: bright around the cursor while a Welcome Sign is placed and around a selected sign, " +
                              "faint around every sign while a sign, run, lift or resort building is placed (option ShowSkiAreaRadius); " +
                              $"{SkiAreaRadiusRules.RingSegments} projected chords per ring, sign scan every {Tuning.RescanFrames} frames; " +
-                             $"the lodge parking radius ({SkiParkingRules.RadiusM:F0} m) in blue: bright around a road lodge being placed or " +
+                             $"the lodge parking radius ({SkiParkingRules.RadiusM:F0} m) in blue: bright around a lodge being placed at a road or " +
                              "selected, faint around the other road lodges of the parking census");
         }
 
@@ -168,7 +169,8 @@ namespace SkiResortMod.Systems
                 ParkingMode = parking;
                 if (mode == RingMode.None)
                     m_Active = false;
-                if (mode == RingMode.None && parking == ParkingRingMode.None)
+                bool parkingRings = parking == ParkingRingMode.PlacingLodge || parking == ParkingRingMode.LodgeSelected;
+                if (mode == RingMode.None && !parkingRings)
                     return;
 
                 float zoom = ReadZoom();
@@ -177,7 +179,7 @@ namespace SkiResortMod.Systems
                 deps.Complete();                                                               // main-thread write, no AddBufferWriter
                 if (mode != RingMode.None)
                     DrawAreaRings(ref buffer, mode, selected, scale);
-                if (parking != ParkingRingMode.None)
+                if (parkingRings)
                     DrawParkingRings(ref buffer, parkAt, parkLodge, scale);
             }
             catch (Exception e)
@@ -240,7 +242,7 @@ namespace SkiResortMod.Systems
             ParkingDraws++;
         }
 
-        /// <summary>What the parking layer draws this frame. <paramref name="at"/>: the bright ring's center (the ghost lodge, else the
+        /// <summary>What the parking layer draws this frame (PlacingOffRoad and PlacingSupplied draw nothing, the tooltip reads them). <paramref name="at"/>: the bright ring's center (the ghost lodge, else the
         /// cursor, or the selected lodge), NaN for none. <paramref name="lodge"/>: the selected lodge (no faint ring for it), else
         /// Entity.Null.</summary>
         private ParkingRingMode DecideParking(out float2 at, out Entity lodge)
@@ -257,11 +259,23 @@ namespace SkiResortMod.Systems
                 RefreshObjectPrefab();
                 if (m_ObjectIsRoadLodge)
                 {
-                    if (TryGhostPosition(m_ObjectPrefabEntity, out float2 ghost))
-                        at = ghost;
-                    else if (m_Raycast.GetRaycastResult(out RaycastResult hit) && math.all(math.isfinite(hit.m_Hit.m_HitPosition)))
-                        at = hit.m_Hit.m_HitPosition.xz;   // no ghost this frame: the cursor
-                    return ParkingRingMode.PlacingLodge;
+                    if (TryGhost(m_ObjectPrefabEntity, out Entity ghost, out float2 ghostAt))
+                    {
+                        at = ghostAt;
+                        bool hasRoad = EntityManager.GetComponentData<Game.Buildings.Building>(ghost).m_RoadEdge != Entity.Null;
+                        switch (LodgeSupplyRule.ModeOf(hasRoad, !hasRoad && m_Attractiveness.NearSuppliedTrack(ghost)))
+                        {
+                            case LodgeSupplyMode.Road: return ParkingRingMode.PlacingLodge;
+                            case LodgeSupplyMode.OffGrid: return ParkingRingMode.PlacingSupplied;
+                            default: return ParkingRingMode.PlacingOffRoad;
+                        }
+                    }
+                    // No ghost this frame: nothing says whether there is a road, so the last frame's answer stays, at the cursor.
+                    if (ParkingMode == ParkingRingMode.LodgeSelected)
+                        return ParkingRingMode.None;
+                    if (m_Raycast.GetRaycastResult(out RaycastResult hit) && math.all(math.isfinite(hit.m_Hit.m_HitPosition)))
+                        at = hit.m_Hit.m_HitPosition.xz;
+                    return ParkingMode;
                 }
             }
             // A selected road lodge with a census row (default tool / info panel).
@@ -275,9 +289,10 @@ namespace SkiResortMod.Systems
             return ParkingRingMode.None;
         }
 
-        /// <summary>The object tool's ghost of <paramref name="prefab"/> (a Temp building): its plan position. False when there is none.</summary>
-        private bool TryGhostPosition(Entity prefab, out float2 position)
+        /// <summary>The object tool's ghost of <paramref name="prefab"/> (a Temp building) and its plan position. False when there is none.</summary>
+        private bool TryGhost(Entity prefab, out Entity ghost, out float2 position)
         {
+            ghost = Entity.Null;
             position = default;
             if (prefab == Entity.Null || m_TempBuildingQuery.IsEmptyIgnoreFilter)
                 return false;
@@ -290,6 +305,7 @@ namespace SkiResortMod.Systems
                     float3 pos = EntityManager.GetComponentData<Game.Objects.Transform>(temps[i]).m_Position;
                     if (!math.all(math.isfinite(pos)))
                         continue;
+                    ghost = temps[i];
                     position = pos.xz;
                     return true;
                 }

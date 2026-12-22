@@ -1624,7 +1624,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_TIP[DepotNoRoad]", "A depot with no road sends nobody and bills nothing." },
                 // The cat track supply rule (LodgeSupplyRule: a track within 25 m, its chain reaching a road lodge or depot).
                 { "SkiResort.Hub.PROBLEM_TIP[LodgeNoRoad]", "Schools need a road. The A-Frame, Chalet and Grand need a road, or a cat track to a road lodge or bus depot." },
-                { "SkiResort.Hub.PROBLEM_TIP[SignNoRoad]", "No active lodge with a road. The sign hosts the Hut, Summit, patrol and off-road lodge jobs, so their staff come by road." },
+                { "SkiResort.Hub.PROBLEM_TIP[SignNoRoad]", "No active lodge with a road. The sign hosts the lift, Hut, Summit, patrol and off-road lodge jobs, so their staff come by road." },
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysNoGuestsNear]", "Ski-day guests come from homes and hotels within the longest ski-day trip in Options. To reach a farther town, build a Ski Bus Depot there." },
                 { "SkiResort.Hub.PROBLEM_TIP[NoParkingNearLodge]", "No car spaces within {PARK}. Tourists from outside the city drive here, so none arrive. Hotel guests within {WALK} walk." },
                 { "SkiResort.Hub.PROBLEM_TIP[LodgeNotSlopeside]", "Ski-day guests only go to a lodge within {DIST} of this ski area's trails or lift stations." },
@@ -2003,7 +2003,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_TIP[RunsBooked]", "Trail upkeep. Today's rate per month, by kind:" },
                 { "SkiResort.Hub.MONEY_ROW[Buildings]", "Building upkeep" },
                 { "SkiResort.Hub.MONEY_ROW[Wages]", "Staff wages" },
-                { "SkiResort.Hub.MONEY_TIP[OffSeason]", "With no trail open, lodges and the ski school keep half their staff (Options)." },
+                { "SkiResort.Hub.MONEY_TIP[OffSeason]", "With no trail open, lodges and the ski school keep half their staff (Options). Lifts need no staff then, except a tram that runs." },
                 { "SkiResort.Hub.MONEY_NET", "Net so far" },
                 { "SkiResort.Hub.MONEY_TIP[Net]", "Income minus all costs: the rows above add up to it." },
                 { "SkiResort.Hub.SECTION[Also]", "Other figures" },
@@ -2213,6 +2213,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM[SummitLodgeNotLiftServed]", "Summit lodges unreached: {N}" },
                 { "SkiResort.Hub.PROBLEM[NoParkingAt]", "No parking: {NAME}" },
                 { "SkiResort.Hub.PROBLEM[NoParkingAtMore]", "No parking: {NAME} and {N} more" },
+                { "SkiResort.Hub.PROBLEM[LodgeNoRoadAt]", "Road required: {NAME}" },
+                { "SkiResort.Hub.PROBLEM[LodgeNoRoadAtMore]", "Road required: {NAME} and {N} more" },
                 { "SkiResort.Hub.PROBLEM[RunsUnserved]", "Trails without a lift: {N}" },
                 { "SkiResort.Hub.PROBLEM[RunsUnrateable]", "Trails that cannot be rated: {N}" },
                 { "SkiResort.Hub.PROBLEM[RunsRating]", "Trails being rated: {N}" },
@@ -2311,7 +2313,11 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SIGN_ROW[Efficiency]", "Efficiency" },
                 { "SkiResort.Hub.SIGN_TIP[Efficiency]", "The Welcome Sign alone, now. The score above also counts its lodges and averages a day." },
                 { "SkiResort.Hub.SIGN_ROW[Staff]", "Staff" },
-                { "SkiResort.Hub.SIGN_TIP[Jobs]", "The sign hosts the jobs of the Hut, Summit, patrol and off-road lodges." },
+                { "SkiResort.Hub.STAFF_CARD[Filled]", "Jobs filled" },
+                { "SkiResort.Hub.STAFF_CARD[Own]", "Jobs for the lodge" },
+                { "SkiResort.Hub.STAFF_CARD[Area]", "Jobs for the ski area" },
+                { "SkiResort.Hub.STAFF_CARD[Note]", "The lifts, the patrol and the buildings without a road have their jobs at this lodge." },
+                { "SkiResort.Hub.SIGN_TIP[Jobs]", "The sign hosts the jobs of the lifts, Hut, Summit, patrol and off-road lodges." },
                 { "SkiResort.Hub.SIGN_ROW[Cost]", "Upkeep and wages" },
                 { "SkiResort.Hub.SIGN_TIP[Cost]", "The Welcome Sign alone. Finances shows the whole ski area." },
                 { "SkiResort.Hub.SKIERS_FMT[MissingTip]", "{N} skiers at the {LEVEL} level found no trail of their level from a lift top today. They skied easier trails." },
@@ -2837,6 +2843,10 @@ namespace SkiResortMod
                 // SkiParkingRingTooltipSystem, the line under the cursor while a road lodge is placed. {RADIUS} is a length (m / yd, km / mi
                 // by the unit setting). SkiParkingRules.RadiusM is the radius.
                 { "SkiResort.Tooltip.PARKING_RING", "Guests who drive need car spaces inside the bright blue ring, {RADIUS} around this lodge." },
+                // The same line while the lodge stands off-road: no ring. {DIST} is a length (LiftServedRule.LinkMeters). The second one while
+                // such a cat track is already there.
+                { "SkiResort.Tooltip.LODGE_OFF_ROAD", "No road here. This lodge needs a cat track within {DIST} linked to a road lodge or bus depot." },
+                { "SkiResort.Tooltip.LODGE_SUPPLIED", "No road here. The cat track supplies this lodge, and it needs no parking." },
                 // SnowShedTooltipSystem, the line under the cursor while a snow shed is drawn: a road, track or path near it runs more
                 // than SnowShedRules.BandDyM above or below the shed along a quarter of its length or more. {HEIGHT} is the median height
                 // difference (m / ft by the unit setting).

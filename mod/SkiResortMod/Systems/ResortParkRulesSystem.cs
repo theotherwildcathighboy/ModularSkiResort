@@ -4,7 +4,7 @@
 //  P2 visitor icons: VisitorNotifications is removed from our buildings (the game re-adds it at every load, so the pass repeats).
 //  P3 capacity: the VisitLocationData of our prefab entities is removed (lodges get their lunch seats as capacity instead).
 //  P4 bus depot leisure: the depot's LeisureProvider data and instance tag are removed, so leisure seekers skip it.
-//  P5 lodge running costs: each lodge prefab entity's upkeep and workplaces are set to its SkiCatalog row at every Game load.
+//  P5 running costs: each lodge prefab entity's upkeep and workplaces, and the ski school's workplaces, become the SkiCatalog row at every Game load.
 // LeisureProvider, LocationVisitor and the vanilla Park component stay on the other buildings: the ski day (SkiDaySystem) and vanilla
 // leisure use them.
 // Anchor (Mod.cs): AFTER ParkAISystem with its interval (1024 frames), so this inherits its offset and runs in its frame.
@@ -260,14 +260,35 @@ namespace SkiResortMod.Systems
                     m_DepotLeisureDataRemoved++;
                 }
             }
-            string costs = WriteRunningCosts(changes);
+            string costs = WriteRunningCosts(changes) + WriteSchoolJobs(changes);
             SkiLog.Armed("ParkRules", $"ParkRules: ARMED - {m_OurPrefabs.Count} resort Park prefabs ({string.Join(", ", found)}): park maintenance kept " +
                          $"full (factor 1, no Low maintenance icon, no van), no visitor icons, lodge capacity = lunch seats ({m_SeatsSet} set:{seatsLine}), " +
                          "no visitor capacity on the others; bus depot no leisure venue; " +
-                         $"lodge running costs ({m_CostsSet} set:{costs})");
+                         $"running costs ({m_CostsSet} set:{costs})");
             Mod.Log.Info(changes.Length == 0 && m_CapacityRemoved == 0 && m_DepotLeisureDataRemoved == 0
                 ? "ParkRules [prefabs]: no change needed (the prefabs hold the catalog's values)"
                 : $"ParkRules [prefabs]: changed{changes}; {m_CapacityRemoved} visitor capacities removed, {m_DepotLeisureDataRemoved} depot leisure data removed");
+        }
+
+        /// <summary>P5 for the ski school: its prefab's workplaces become its catalog row (SchoolDef.Jobs). Its upkeep is the file's.</summary>
+        private string WriteSchoolJobs(System.Text.StringBuilder changes)
+        {
+            var line = new System.Text.StringBuilder();
+            for (int i = 0; i < SkiCatalog.Schools.Count; i++)
+            {
+                SchoolDef d = SkiCatalog.Schools[i];
+                Entity prefab = m_PrefabCatalog.EntityOf(d.Prefab);
+                if (prefab == Entity.Null || !EntityManager.TryGetComponent(prefab, out WorkplaceData workplace))
+                    continue;
+                int was = workplace.m_MaxWorkers;
+                workplace.m_MaxWorkers = d.Jobs;
+                EntityManager.SetComponentData(prefab, workplace);   // perf-sync-ok: once per load
+                m_CostsSet++;
+                line.Append(' ').Append(d.Prefab).Append(" jobs ").Append(d.Jobs).Append(';');
+                if (was != d.Jobs)
+                    changes.Append(' ').Append(d.Prefab).Append(" jobs ").Append(was).Append(" -> ").Append(d.Jobs).Append(';');
+            }
+            return line.ToString();
         }
 
         /// <summary>P5: each lodge prefab's money upkeep and workplaces become its catalog row (LodgeDef.Upkeep / Jobs). A prefab without

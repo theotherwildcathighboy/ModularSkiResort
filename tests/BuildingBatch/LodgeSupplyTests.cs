@@ -230,8 +230,8 @@ namespace BuildingBatch
             check(MountainJobsRules.CarrierTarget(-3, -1) == 0 && MountainJobsRules.CarrierTarget(0, 12) == 12, "LC2c", "a negative reads 0; a lodge with own 0 still carries");
 
             // LC3: an off-road lodge's jobs through the sign path: same row arithmetic.
-            check(MountainJobsRules.SignJobsFor(Lodge("mid").Jobs, false, true, false) == 6 && MountainJobsRules.SignJobsFor(Lodge("mid").Jobs, true, true, false) == 0 &&
-                  MountainJobsRules.SignJobsFor(Lodge("grand").Jobs, false, true, true) == 5, "LC3", "moved Chalet 6, Inactive 0, moved Grand off-season 5");
+            check(MountainJobsRules.SignJobsFor(Lodge("mid").Jobs, false, true, false) == 8 && MountainJobsRules.SignJobsFor(Lodge("mid").Jobs, true, true, false) == 0 &&
+                  MountainJobsRules.SignJobsFor(Lodge("grand").Jobs, false, true, true) == 8, "LC3", "moved Chalet 8, Inactive 0, moved Grand off-season 8");
 
             // LC4: the totals. However the jobs are arranged, the area's workplaces do not change.
             int hut = Lodge("hut").SignJobs, summit = Lodge("summit").SignJobs, mid = Lodge("mid").Jobs, aFrame = Lodge("aFrame").Jobs, grand = Lodge("grand").Jobs;
@@ -239,8 +239,8 @@ namespace BuildingBatch
             int onLodge = MountainJobsRules.CarrierTarget(mid, hut + summit);             // Chalet at a road carries
             check(onLodge == signOnly + mid, "LC4", $"Hut + Summit move from the sign to a Chalet at a road: {onLodge} = {signOnly} + {mid}");
             int offRoad = MountainJobsRules.CarrierTarget(mid, grand + hut);              // Grand off-road on a chain, Chalet carries
-            check(offRoad + 0 == mid + grand + hut, "LC4b", $"an off-road Grand's 10 move too: {offRoad}");
-            check(MountainJobsRules.SignJobsFor(aFrame, false, true, false) == 2, "LC4c", "an off-road A-frame hands over its 2");
+            check(offRoad + 0 == mid + grand + hut, "LC4b", $"an off-road Grand's 16 move too: {offRoad}");
+            check(MountainJobsRules.SignJobsFor(aFrame, false, true, false) == 4, "LC4c", "an off-road A-frame hands over its 4");
 
             // LC5: the off-road lodge's WorkProvider: gone only once the game's tick has laid the staff off, back when its jobs return.
             check(!MountainJobsRules.CanDropProvider(true, 12, 12), "LC5", "jobs just left: first to 0 workplaces");
@@ -254,7 +254,13 @@ namespace BuildingBatch
             // LC6: a depot-only chain has no lodge carrier, so the off-road lodge's jobs stay on the sign (the sum rule keys by sign).
             var rows = new Dictionary<EntityRef, int>();
             MountainJobsRules.SumBySign(new[] { new EntityRef(1, 1) }, new[] { mid }, new[] { true }, rows);
-            check(rows[new EntityRef(1, 1)] == 6, "LC6", "no carrier lodge: an off-road Chalet's 6 on the sign");
+            check(rows[new EntityRef(1, 1)] == 8, "LC6", "no carrier lodge: an off-road Chalet's 8 on the sign");
+            // LS (r257): a lodge being placed off-road, near a reached track, an unreached one or none.
+            var lot = new[] { new float2(0, 0), new float2(20, 0), new float2(20, 20), new float2(0, 20) };
+            var near = new[] { new float2(30, 0), new float2(60, 0), new float2(60, 5), new float2(30, 5) };
+            var far = new[] { new float2(130, 0), new float2(160, 0), new float2(160, 5), new float2(130, 5) };
+            check(LodgeSupplyRule.NearReached(lot, new[] { far, near }, new[] { true, true }) && !LodgeSupplyRule.NearReached(lot, new[] { far, near }, new[] { true, false }) &&
+                  !LodgeSupplyRule.NearReached(lot, new float2[0][], new bool[0]), "LP1", "a lodge ghost is supplied only near a track whose chain reaches a root");
 
             // LC7: the SignNoRoad row only while the sign carries jobs.
             check(MountainJobsRules.SignCarriesJobs(true, 12, true, 0) && !MountainJobsRules.SignCarriesJobs(true, 0, true, 16), "LC7",

@@ -8,7 +8,7 @@
 // The carrier rule: while the area has an active road lodge, the nearest one to the sign carries these jobs instead of the sign. It also
 // carries the own jobs of any off-road lodge on a cat track chain (LodgeSupplyRule.JobsLeave). With none, the sign carries them, so a chain
 // that touches only a depot keeps its staff on the sign. A carrier lodge's own staffing factors then cover its own and the carried jobs.
-// Pure file: System and System.Collections.Generic only (+ EntityRef). Linked into tests/BuildingBatch.
+// The lifts' jobs ride there too (LiftStaffed). Pure file: System and System.Collections.Generic only (+ EntityRef). Linked into tests/BuildingBatch.
 
 using System;
 using System.Collections.Generic;
@@ -41,11 +41,41 @@ namespace SkiResortMod.Systems
             return hasProvider ? current != target : target > 0;
         }
 
-        /// <summary>Vanilla's new-workplace grace (CityServiceWorkplaceInitializeSystem.cs:111, :119) applies when a sign goes from no
-        /// workplaces to some.</summary>
+        /// <summary>Vanilla's new-workplace grace (CityServiceWorkplaceInitializeSystem.cs:111, :119) applies whenever a sign gets more
+        /// workplaces than it had, as for a lodge: a new lift must not lower the efficiency before anyone could take the job.</summary>
         public static bool StartsGrace(bool hasProvider, int current, int target)
         {
-            return target > 0 && (!hasProvider || current <= 0);
+            return target > (hasProvider ? Math.Max(0, current) : 0);
+        }
+
+        /// <summary>A linked lift needs its staff: in season always, off-season only a tram that takes sightseers
+        /// (SkiLiftChargeSystem.LiftCharge.TramIntake). A power cut changes nothing, the staff wait for the power.</summary>
+        public static bool LiftStaffed(bool offSeason, bool tram, bool tramIntake)
+        {
+            return !offSeason || (tram && tramIntake);
+        }
+
+        /// <summary>The full jobs of the lifts on one base station, one step on. More jobs count at once. Fewer count only after
+        /// <paramref name="holdFrames"/> in a row, so a lift under repair (one section taken out and drawn again) keeps its staff.</summary>
+        public static int HeldLiftJobs(int shown, int now, ref int lowerFrames, int stepFrames, int holdFrames)
+        {
+            if (now >= shown)
+            {
+                lowerFrames = 0;
+                return now;
+            }
+            lowerFrames += stepFrames;
+            if (lowerFrames < holdFrames)
+                return shown;
+            lowerFrames = 0;
+            return now;
+        }
+
+        /// <summary>The jobs the lifts of one base station put on the carrier now: the held full jobs less those of the lifts the player
+        /// closed (<paramref name="playerClosed"/>), 0 while the lift needs no staff (<see cref="LiftStaffed"/>).</summary>
+        public static int LiftJobsFor(int held, int playerClosed, bool staffed)
+        {
+            return staffed ? Math.Max(0, held - Math.Max(0, playerClosed)) : 0;
         }
 
         /// <summary>The sign's efficiency without its staffing factors when a mountain lodge carries them in the mean.</summary>
@@ -122,7 +152,7 @@ namespace SkiResortMod.Systems
             return noRoad && carriesJobs;
         }
 
-        /// <summary>Log word list of a sign's carried jobs, e.g. "summit 8 + patrol hut 2".</summary>
+        /// <summary>Log word list of a sign's carried jobs, e.g. "summit 6 + patrol hut 2".</summary>
         public static string Breakdown(IReadOnlyList<string> names, IReadOnlyList<int> jobs)
         {
             if (names.Count == 0)

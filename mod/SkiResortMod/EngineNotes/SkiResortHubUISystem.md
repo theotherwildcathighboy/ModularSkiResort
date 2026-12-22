@@ -580,6 +580,11 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 108 (r257 lodge jobs): `BuildingRow` appends `jobs`, `staff` and `carried`. `jobs` is the building's workplaces now
+  (WorkProvider.m_MaxWorkers), -1 without any. `staff` is the people who work there at the last staff poll (OffSeasonStaffSystem.StaffOf,
+  every 256 frames, so the hub waits for no hiring job). `carried` is the part of `jobs` that the lodge carries for its ski area
+  (MountainJobsSystem.CarriedBy). The new `staffCard` binding has the same three numbers for the selected lodge. It shows only while
+  the lodge carries jobs. Every path writes every field.
 - 107 (r247 cat track mode): the cat track tool is now the trail tool's Cat track mode. `DrawRun` appends `catTrack` (the mode is on)
   and `skiWay` (its Ski way profile). `setDrawRun` takes `"catTrack"` (the Mode row) and `"skiWay"` (the mode's check). The
   `catTrackDeleteMode` and `catTrackSkiWay` values and the `setCatTrackDeleteMode` / `setCatTrackSkiWay` triggers are REMOVED.

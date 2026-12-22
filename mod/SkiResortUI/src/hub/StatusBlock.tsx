@@ -14,8 +14,9 @@ import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { NULL_ENTITY, PROBLEM, REACH_CAUSE, SEASON_HINT, city$, convert$, hubTriggers, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, runs$, sameEntity, selectedResort$ } from "../bindings";
+import { NULL_ENTITY, PROBLEM, REACH_CAUSE, SEASON_HINT, buildings$, city$, convert$, hubTriggers, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, runs$, sameEntity, selectedResort$ } from "../bindings";
 import type { BuildItemId, CityStats, ProblemRow, ResortLive, ResortRow } from "../bindings";
+import { ownWord } from "./BuildingsView";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import {
@@ -167,7 +168,7 @@ export function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Elem
     case "hazardClosed": return <LocText entry={HUB_FMT.problemHazardClosed} args={{ N }} />;
     case "hazardDebris": return <LocText entry={HUB_FMT.problemHazardDebris} args={{ N }} />;
     case "signNoRoad": return <>{t(HUB_LOC.problemSignNoRoad)}</>;
-    case "lodgeNoRoad": return <>{t(HUB_LOC.problemLodgeNoRoad)}</>;
+    case "lodgeNoRoad": return <NoRoadProblemText p={p} t={t} />;
     case "skiDaysCannotReach": return <>{t(HUB_LOC.problemSkiDaysCannotReach)}</>;
     case "skiDaysNoGuestsNear": return <LocText entry={HUB_FMT.problemSkiDaysNoGuestsNear} args={{ KM: numArg(p.detail * 100, Unit.Length) }} />;
     case "noParkingNearLodge": return <ParkingProblemText p={p} t={t} />;
@@ -222,6 +223,17 @@ function ParkingProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Elem
   return p.count > 1
     ? <LocText entry={HUB_FMT.problemNoParkingAtMore} args={{ NAME, N: numArg(p.count - 1, Unit.Integer) }} />
     : <LocText entry={HUB_FMT.problemNoParkingAt} args={{ NAME }} />;
+}
+
+/** The road row names its building the same way, a ski school too (C#'s subject, found in the buildings rows): "Road required: Chalet 2". */
+function NoRoadProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
+  const rows = useValue(buildings$);
+  const r = (rows ?? []).find((x) => x && sameEntity(x.building, p.subject));
+  if (!r) return <>{t(HUB_LOC.problemLodgeNoRoad)}</>;
+  const NAME = r.name !== "" ? r.name : ownWord(r, t);
+  return p.count > 1
+    ? <LocText entry={HUB_FMT.problemLodgeNoRoadAtMore} args={{ NAME, N: numArg(p.count - 1, Unit.Integer) }} />
+    : <LocText entry={HUB_FMT.problemLodgeNoRoadAt} args={{ NAME }} />;
 }
 
 /** The loose-end row names its trail and the trail it stops short of (C#'s subject and subjectTop, their names from the runs rows):

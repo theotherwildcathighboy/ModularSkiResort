@@ -9,6 +9,7 @@
 import type { ModRegistrar } from "cs2/modding";
 import "./base.module.scss"; // LOAD-BEARING: keeps SkiResortMod.css in existence (EngineNotes/index.tsx.md)
 import { BusCard } from "./hub/BusCard";
+import { StaffCard } from "./hub/StaffCard";
 import { MergeCard } from "./hub/MergeCard";
 import { SnowCard } from "./hub/SnowReport";
 import { ErrorBoundary } from "./hub/ErrorBoundary";
@@ -65,6 +66,15 @@ function SkiMergeCardRoot(): JSX.Element {
   );
 }
 
+/** "Game": the staff card, beside the game's panel for a selected lodge that carries jobs of its ski area. */
+function SkiStaffCardRoot(): JSX.Element {
+  return (
+    <ErrorBoundary where="staffCard">
+      <StaffCard />
+    </ErrorBoundary>
+  );
+}
+
 /** "Game": the snow report card, beside the game's panel for a selected Welcome Sign. */
 function SkiSnowCardRoot(): JSX.Element {
   return (
@@ -105,6 +115,11 @@ const register: ModRegistrar = (moduleRegistry) => {
       moduleRegistry.append("Game", SkiSnowCardRoot);
     } catch (e) {
       queueRegistrarError("append Game snowCard", e);
+    }
+    try {
+      moduleRegistry.append("Game", SkiStaffCardRoot);
+    } catch (e) {
+      queueRegistrarError("append Game staffCard", e);
     }
   } catch (e) {
     try { console.error("SkiResortMod UI: registrar failed", e); } catch { /* never throw */ }

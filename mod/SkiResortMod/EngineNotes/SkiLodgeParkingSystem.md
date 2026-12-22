@@ -192,6 +192,9 @@ The bright blue ring around a road lodge being placed is the parking radius `Ski
 (SkiAreaRingOverlaySystem, `ParkingRingMode.PlacingLodge`). The 1.0.3 sanity pass found that nothing said so.
 `SkiParkingRingTooltipSystem` adds one mouse tooltip line while that mode is on. The key is `SkiResort.Tooltip.PARKING_RING`.
 The text names the radius as a length (m or yd by the unit setting). The line is rebuilt when `DisplayState.Packed` changes.
+While the ghost stands off-road (r257), there is no parking ring. The line then says what the lodge needs (`LODGE_OFF_ROAD`). With a
+cat track of a supplied chain within reach, it says that instead (`LODGE_SUPPLIED`, `SkiResortAttractivenessSystem.NearSuppliedTrack`). The road is the
+ghost's own `Building.m_RoadEdge`: the game's RoadConnectionSystem (Modification4B) writes it on Temp buildings too (decompile 1.7.0f1).
 A selected lodge shows its ring without the line, because there is no cursor. The faint blue rings around the other road lodges
 have the same radius. The distance runs to a lane's nearest point or to a garage entrance. So a space just outside the ring can count.
 DECISIONS 477 guessed that the blue ring was the ski area ring. That is wrong: the ski area ring is amber (the Tether radius).

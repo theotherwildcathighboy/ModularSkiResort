@@ -40,7 +40,8 @@ whose prefab has ParkData. Game 1.7.0 gave every Park three rules that 1.6.4 did
 - Nothing re-adds the tag at load: RequiredComponentSystem's re-add query m_LeisureQuery needs CompanyData.
 - LocationVisitor stays. Park adds it too, and vanilla empties it as visitors leave.
 
-## P5 lodge running costs
+## P5 running costs
+- The ski school's workplaces are written the same way (SchoolDef.Jobs, r257). Its upkeep is the file's.
 - Each lodge prefab entity's money upkeep and workplaces are set to its SkiCatalog row (LodgeDef.Upkeep / Jobs) at every Game load.
   So a released save keeps its buildings and bills the catalog.
 - Decompile 1.6.0f1: the budget and the upkeep payment read the prefab's ServiceUpkeepData buffer on every update

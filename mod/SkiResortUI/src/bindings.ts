@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 107;
+export const HUB_CONTRACT = 108;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1879,6 +1879,21 @@ export interface BuildingRow {
   merge: number;
   /** Merged: its monthly fee while billed, else 0. Own: 0. */
   monthly: number;
+  /** Own: its workplaces now, the carried ones included. -1 = no workplaces of its own (merged, or its jobs are at the area's carrier). */
+  jobs: number;
+  /** The people employed there, -1 = no workplaces or not known. */
+  staff: number;
+  /** Of `jobs`, the ones it carries for its ski area: the lifts', the patrol's and those of buildings without a road. */
+  carried: number;
+}
+
+/** The staff card beside the game's selected-info panel. Shown for a selected lodge that carries jobs of its ski area. */
+export interface StaffCardState {
+  shown: boolean;
+  /** As BuildingRow. */
+  jobs: number;
+  staff: number;
+  carried: number;
 }
 
 /** City-wide settings and session facts. */
@@ -2025,6 +2040,7 @@ export const BINDING = {
   displayUnits: "displayUnits",  // the resolved unit and slope choices (UNITS bits), always observed
   sync: "sync",  // Sync Resort (the Overview's button and card)
   snowCard: "snowCard",  // the snow report card, always observed
+  staffCard: "staffCard",  // a selected lodge's jobs, always observed
   liftRiders: "liftRiders",  // the Lifts view's riders, Close lift and wait
   convert: "convert",  // the old-run conversion card
   trailMap: "trailMap",  // the trail map
@@ -2187,6 +2203,7 @@ export const FALLBACK = {
   mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 0 } as MergeOverlayState,
   sync: { ready: false, areas: [], open: false, sign: { index: 0, version: 0 }, rows: [], running: false, done: 0, failed: 0, total: 0 } as SyncState,
   snowCard: { shown: false, report: UNKNOWN_SNOW_REPORT } as SnowCardState,
+  staffCard: { shown: false, jobs: 0, staff: 0, carried: 0 } as StaffCardState,
   liftRiders: { ready: false, sign: { index: 0, version: 0 }, lifts: [], open: { index: 0, version: 0 }, riders: [], more: 0 } as LiftRidersState,
   convert: { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0, bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 } as ConvertState,
   trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoBack: false, panoLines: [], panoSpots: [], numbersOn: false, places: [], panoPlaces: [], lotSpaces: 0, streetSpaces: 0, exportState: 0, exportFile: "", exportFail: 0, trails: [], lifts: [], spots: [], more: 0, summitM: -1, baseM: -1 } as TrailMapState,
@@ -2221,6 +2238,7 @@ export const busCard$: ValueBinding<BusCardState> = bindValue<BusCardState>(GROU
 export const mergeCard$: ValueBinding<MergeCardState> = bindValue<MergeCardState>(GROUP, BINDING.mergeCard, FALLBACK.mergeCard);
 /** The snow report card. Always mounted: C# sends it only while a Welcome Sign is selected. */
 export const snowCard$: ValueBinding<SnowCardState> = bindValue<SnowCardState>(GROUP, BINDING.snowCard, FALLBACK.snowCard);
+export const staffCard$: ValueBinding<StaffCardState> = bindValue<StaffCardState>(GROUP, BINDING.staffCard, FALLBACK.staffCard);
 /** Every merged building, any state. Panel only. No view subscribes it (buildings$ carries the merged rows). */
 export const mergedLodges$: ValueBinding<readonly MergedLodgeRow[]> = bindValue<readonly MergedLodgeRow[]>(GROUP, BINDING.mergedLodges, FALLBACK.mergedLodges);
 /** Every building of every area, own and merged. Panel only: the Buildings view and the view tiles (no Demand). */

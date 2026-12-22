@@ -135,7 +135,7 @@ export const HUB_LOC = {
   problemTipDepotNoRoad: ["SkiResort.Hub.PROBLEM_TIP[DepotNoRoad]", "A depot with no road sends nobody and bills nothing."],
   problemTipLodgeNoRoad: ["SkiResort.Hub.PROBLEM_TIP[LodgeNoRoad]", "Schools need a road. The A-Frame, Chalet and Grand need a road, or a cat track to a road lodge or bus depot."],
   /* the row shows only while the sign carries jobs (MountainJobsRules.SignNoRoadRow): no active road lodge in the area */
-  problemTipSignNoRoad: ["SkiResort.Hub.PROBLEM_TIP[SignNoRoad]", "No active lodge with a road. The sign hosts the Hut, Summit, patrol and off-road lodge jobs, so their staff come by road."],
+  problemTipSignNoRoad: ["SkiResort.Hub.PROBLEM_TIP[SignNoRoad]", "No active lodge with a road. The sign hosts the lift, Hut, Summit, patrol and off-road lodge jobs, so their staff come by road."],
   problemNoParkingNearLodge: ["SkiResort.Hub.PROBLEM[NoParkingNearLodge]", "Lodge without parking"],
   problemLodgeNotSlopeside: ["SkiResort.Hub.PROBLEM[LodgeNotSlopeside]", "Lodge is far from the trails"],
   problemSchoolNoGreenRun: ["SkiResort.Hub.PROBLEM[SchoolNoGreenRun]", "Ski school: no green trail or cat track"],
@@ -634,7 +634,7 @@ export const HUB_LOC = {
   moneyRowBuildings: ["SkiResort.Hub.MONEY_ROW[Buildings]", "Building upkeep"],
   moneyRowWages: ["SkiResort.Hub.MONEY_ROW[Wages]", "Staff wages"],
   /* the Staff wages tooltip's last line (OffSeasonRules, the Options setting Half staff off-season, default on) */
-  moneyTipOffSeason: ["SkiResort.Hub.MONEY_TIP[OffSeason]", "With no trail open, lodges and the ski school keep half their staff (Options)."],
+  moneyTipOffSeason: ["SkiResort.Hub.MONEY_TIP[OffSeason]", "With no trail open, lodges and the ski school keep half their staff (Options). Lifts need no staff then, except a tram that runs."],
   moneyNet: ["SkiResort.Hub.MONEY_NET", "Net so far"],
   moneyTipNet: ["SkiResort.Hub.MONEY_TIP[Net]", "Income minus all costs: the rows above add up to it."],
   sectionAlso: ["SkiResort.Hub.SECTION[Also]", "Other figures"],
@@ -1078,8 +1078,13 @@ export const HUB_LOC = {
   signRowEfficiency: ["SkiResort.Hub.SIGN_ROW[Efficiency]", "Efficiency"],
   signTipEfficiency: ["SkiResort.Hub.SIGN_TIP[Efficiency]", "The Welcome Sign alone, now. The score above also counts its lodges and averages a day."],
   signRowStaff: ["SkiResort.Hub.SIGN_ROW[Staff]", "Staff"],
-  signTipJobs: ["SkiResort.Hub.SIGN_TIP[Jobs]", "The sign hosts the jobs of the Hut, Summit, patrol and off-road lodges."],
+  signTipJobs: ["SkiResort.Hub.SIGN_TIP[Jobs]", "The sign hosts the jobs of the lifts, Hut, Summit, patrol and off-road lodges."],
   signRowCost: ["SkiResort.Hub.SIGN_ROW[Cost]", "Upkeep and wages"],
+  /* the staff card beside a selected lodge that carries jobs of its ski area, and the Buildings view's staff line */
+  staffCardFilled: ["SkiResort.Hub.STAFF_CARD[Filled]", "Jobs filled"],
+  staffCardOwn: ["SkiResort.Hub.STAFF_CARD[Own]", "Jobs for the lodge"],
+  staffCardArea: ["SkiResort.Hub.STAFF_CARD[Area]", "Jobs for the ski area"],
+  staffCardNote: ["SkiResort.Hub.STAFF_CARD[Note]", "The lifts, the patrol and the buildings without a road have their jobs at this lodge."],
   signTipCost: ["SkiResort.Hub.SIGN_TIP[Cost]", "The Welcome Sign alone. Finances shows the whole ski area."],
   /* mountain hazards in the hub */
   mountainPatrol: ["SkiResort.Hub.MOUNTAIN[Patrol]", "Patrol coverage"],
@@ -1209,6 +1214,9 @@ export const HUB_FMT = {
   /* the parking row when its lodge is one of the area's car space rows (lodgeParking$, hubRules.parkingLodgeOf). {NAME} = the
      player's name for it, else its LODGE_BUILDING word or LODGE_BUILDING_NUMBERED. {N} = the other lodges without parking */
   problemNoParkingAt: ["SkiResort.Hub.PROBLEM[NoParkingAt]", "No parking: {NAME}"],
+  /* the road row, named the same way (its building from the buildings$ rows, a ski school too) */
+  problemLodgeNoRoadAt: ["SkiResort.Hub.PROBLEM[LodgeNoRoadAt]", "Road required: {NAME}"],
+  problemLodgeNoRoadAtMore: ["SkiResort.Hub.PROBLEM[LodgeNoRoadAtMore]", "Road required: {NAME} and {N} more"],
   problemNoParkingAtMore: ["SkiResort.Hub.PROBLEM[NoParkingAtMore]", "No parking: {NAME} and {N} more"],
   problemSummitLodgeNotLiftServed: ["SkiResort.Hub.PROBLEM[SummitLodgeNotLiftServed]", "Summit lodges unreached: {N}"],
   problemRunsUnserved: ["SkiResort.Hub.PROBLEM[RunsUnserved]", "Trails without a lift: {N}"],

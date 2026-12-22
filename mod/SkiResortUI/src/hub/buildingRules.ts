@@ -59,16 +59,17 @@ export function buildingsTileShown(all: readonly BuildingRow[] | null | undefine
   return !all || all.length === 0 ? null : buildingsTile(rows);
 }
 
-/** What a row's fold holds: seats and car spaces for an own lodge (each only while C# lists that lodge there), the tier and fee for a merged
+/** What a row's fold holds: the staff of a building with workplaces, seats and car spaces for an own lodge (each only while C# lists that lodge there), the tier and fee for a merged
  *  building. A row with nothing to fold draws no chevron (a click only flies). */
 export function buildingFold(r: BuildingRow, seat: LodgeSeatRow | null | undefined, parking: LodgeParkingRow | null | undefined): {
-  seats: boolean; carSpaces: boolean; merged: boolean; any: boolean;
+  staff: boolean; seats: boolean; carSpaces: boolean; merged: boolean; any: boolean;
 } {
   const lodge = r.kind === BUILDING_KIND.Lodge;
   const merged = r.kind === BUILDING_KIND.Merged;
   const seats = lodge && !!seat;
   const carSpaces = lodge && !!parking;
-  return { seats, carSpaces, merged, any: seats || carSpaces || merged };
+  const staff = !merged && r.jobs > 0;
+  return { staff, seats, carSpaces, merged, any: staff || seats || carSpaces || merged };
 }
 
 /** The fold id of a row (folds$ "buildings"): its entity. */

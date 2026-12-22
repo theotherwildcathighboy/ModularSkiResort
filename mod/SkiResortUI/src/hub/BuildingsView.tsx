@@ -22,6 +22,7 @@ import { RULE_DIST_M, SLOPESIDE_M } from "./hubRules";
 import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
 import { BUILDING_WORD, BUILD_LABEL, HUB_FMT, HUB_LOC, LODGE_BUILDING, LODGE_TIER } from "./hubText";
 import { SeatLine } from "./LodgeSeats";
+import { staffOf } from "./StaffCard";
 import { MERGE_STATE, MERGE_TIER_ITEM } from "./MergeCard";
 import { AssetIcon, Divider, Glyph, InfoLine, LocText, Num, StableWidth, Tip, TipLines, cx, numArg } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
@@ -39,7 +40,7 @@ const SERVICE_WORD: Readonly<Partial<Record<BuildItemId, LocEntry>>> = {
 };
 
 /** An own building's word, numbered while its area has two or more of it ("Chalet 2", "Patrol hut 2"). */
-function ownWord(r: BuildingRow, t: Translate): JSX.Element | string {
+export function ownWord(r: BuildingRow, t: Translate): JSX.Element | string {
   const id = r.item as BuildItemId;
   const entry = r.kind === BUILDING_KIND.Lodge ? LODGE_BUILDING[id] : SERVICE_WORD[id];
   if (!entry) return DASH;
@@ -98,6 +99,15 @@ function BuildingLine({ r, seat, parking, words, t }: {
           <StableWidth samples={words} align="end" className={cx(styles.bldWord, dim && styles.flagTextDim)}>{t(BUILDING_WORD[word])}</StableWidth>
         </Button>
       </Tip>
+      {open && fold.staff && (
+        <InfoLine sub label={t(HUB_LOC.signRowStaff)} value={staffOf(r)}
+          tip={r.carried > 0 ? (
+            <TipLines lines={[
+              { label: t(HUB_LOC.staffCardOwn), value: numArg(Math.max(0, r.jobs - r.carried), Unit.Integer) },
+              { label: t(HUB_LOC.staffCardArea), value: numArg(r.carried, Unit.Integer) },
+            ]} />
+          ) : undefined} />
+      )}
       {open && fold.seats && seat && <SeatLine r={seat} t={t} />}
       {open && fold.carSpaces && parking && (
         <InfoLine sub label={t(HUB_LOC.guestsGroupCarSpaces)} value={numArg(parking.carSpaces, Unit.Integer)}

@@ -328,11 +328,11 @@ namespace BuildingBatch
 
             // J1: one sign carries every live linked mountain building. A base lodge (own Workplace) adds 0.
             var j1 = Sum((SignA, summit.SignJobs, true), (SignA, hut.SignJobs, true), (SignA, ph.SignJobs, true), (SignA, mid.SignJobs, true));
-            Check(At(j1, SignA) == 8 && j1.Count == 1, "J1", $"summit 4 + hut 2 + patrol hut 2 + mid 0 on sign A = {At(j1, SignA)} (8)");
+            Check(At(j1, SignA) == 10 && j1.Count == 1, "J1", $"summit 6 + hut 2 + patrol hut 2 + mid 0 on sign A = {At(j1, SignA)} (10)");
 
-            // J2: the summit relinks to B (Move It, or a nearer new sign): A drops 4, B gains 4.
+            // J2: the summit relinks to B (Move It, or a nearer new sign): A drops 6, B gains 6.
             var j2 = Sum((SignB, summit.SignJobs, true), (SignA, hut.SignJobs, true), (SignA, ph.SignJobs, true));
-            Check(At(j2, SignA) == 4 && At(j2, SignB) == 4, "J2", $"relink: A {At(j2, SignA)} (4), B {At(j2, SignB)} (4)");
+            Check(At(j2, SignA) == 4 && At(j2, SignB) == 6, "J2", $"relink: A {At(j2, SignA)} (4), B {At(j2, SignB)} (6)");
             Check(MountainJobsRules.NeedsWrite(true, 14, 6) && MountainJobsRules.NeedsWrite(false, 0, 8) &&
                   !MountainJobsRules.StartsGrace(true, 14, 6) && MountainJobsRules.StartsGrace(false, 0, 8), "J2b",
                   "relink writes both signs; only B (new workplaces) gets the vanilla grace");
@@ -346,11 +346,12 @@ namespace BuildingBatch
 
             // J4: the write rule table.
             Check(!MountainJobsRules.NeedsWrite(true, 8, 8) && MountainJobsRules.NeedsWrite(true, 0, 8) && MountainJobsRules.StartsGrace(true, 0, 8) &&
-                  !MountainJobsRules.StartsGrace(true, 8, 0), "J4", "equal = no write; 0 -> 8 writes with grace; 8 -> 0 without grace");
+                  !MountainJobsRules.StartsGrace(true, 8, 0) && MountainJobsRules.StartsGrace(true, 8, 10) && !MountainJobsRules.StartsGrace(true, 8, 8), "J4",
+                  "equal = no write; 0 -> 8 and 8 -> 10 (a new lift) write with grace; 8 -> 0 without grace");
 
             // J5: the catalog rows, carried only by roadless rows with no own jobs.
-            Check(hut.SignJobs == 2 && summit.SignJobs == 4 && ph.SignJobs == 2 && pq.SignJobs == 2, "J5",
-                  $"SignJobs hut {hut.SignJobs} summit {summit.SignJobs} patrol hut {ph.SignJobs} patrol HQ {pq.SignJobs} (2 / 4 / 2 / 2)");
+            Check(hut.SignJobs == 2 && summit.SignJobs == 6 && ph.SignJobs == 2 && pq.SignJobs == 2, "J5",
+                  $"SignJobs hut {hut.SignJobs} summit {summit.SignJobs} patrol hut {ph.SignJobs} patrol HQ {pq.SignJobs} (2 / 6 / 2 / 2)");
             bool rowsOk = true;
             foreach (LodgeDef l in SkiCatalog.Lodges)
                 rowsOk &= l.SignJobs == 0 || (l.Jobs == 0 && l.RoadRule != LodgeRoadRule.Base);
@@ -368,11 +369,38 @@ namespace BuildingBatch
             Check(MountainJobsRules.MountainEfficiency(0.9f, float.NaN) == 0f && MountainJobsRules.MountainEfficiency(0.9f, -1f) == 0f,
                   "J6c", "non-finite / negative staffing reads 0");
 
-            // J7: the four mountain buildings by one sign = 10.
+            // J7: the four mountain buildings by one sign = 12.
             var j7 = Sum((SignA, summit.SignJobs, true), (SignA, hut.SignJobs, true), (SignA, pq.SignJobs, true), (SignA, ph.SignJobs, true));
-            Check(At(j7, SignA) == 10, "J7", $"the four mountain buildings on one sign: {At(j7, SignA)} jobs (10)");
+            Check(At(j7, SignA) == 12, "J7", $"the four mountain buildings on one sign: {At(j7, SignA)} jobs (12)");
             Check(MountainJobsRules.Breakdown(new[] { "summit 1:1", "hut 2:1" }, new[] { 8, 4 }) == "summit 1:1 8 + hut 2:1 4" &&
                   MountainJobsRules.Breakdown(new string[0], new int[0]) == "none linked", "J7b", "log breakdown words");
+
+            // J9: the lifts' staff (r257). The catalog's jobs per type, then the season, the player's close and the section-redo hold.
+            string perType = "";
+            foreach (LiftTypeDef t in SkiCatalog.Lifts)
+                perType += t.Id + " " + t.Jobs + ";";
+            Check(perType == "fixedGrip 1;detachable 2;gondola 2;tram 3;", "J9", "jobs per lift type: " + perType);
+            Check(MountainJobsRules.LiftStaffed(false, false, true) && MountainJobsRules.LiftStaffed(false, true, false) &&
+                  !MountainJobsRules.LiftStaffed(true, false, true) && MountainJobsRules.LiftStaffed(true, true, true) &&
+                  !MountainJobsRules.LiftStaffed(true, true, false), "J9b",
+                  "in season every lift is staffed; off-season only a tram that takes sightseers");
+            Check(MountainJobsRules.LiftJobsFor(4, 0, true) == 4 && MountainJobsRules.LiftJobsFor(4, 2, true) == 2 &&
+                  MountainJobsRules.LiftJobsFor(2, 4, true) == 0 && MountainJobsRules.LiftJobsFor(4, 0, false) == 0, "J9c",
+                  "two quads 4; one closed by the player 2; never below 0; off-season 0");
+            int lower = 0, held = 0, steps = 0;
+            held = MountainJobsRules.HeldLiftJobs(held, 2, ref lower, 64, 10923);
+            Check(held == 2 && lower == 0, "J9d", "a finished lift counts on the first read");
+            for (int i = 0; i < 20; i++)
+                held = MountainJobsRules.HeldLiftJobs(held, 0, ref lower, 64, 10923);
+            Check(held == 2 && lower == 20 * 64, "J9e", "a section taken out keeps the staff");
+            held = MountainJobsRules.HeldLiftJobs(held, 2, ref lower, 64, 10923);
+            Check(held == 2 && lower == 0, "J9f", "drawn again: the hold starts over");
+            while (held > 0 && steps < 1000)
+            {
+                held = MountainJobsRules.HeldLiftJobs(held, 0, ref lower, 64, 10923);
+                steps++;
+            }
+            Check(held == 0 && steps == 171, "J9g", $"a lift left unfinished drops its staff after a game hour: {steps} polls (171 x 64 frames)");
 
             // J8: the sign prefab keeps WorkplaceData (Workplace block, m_Workplaces 0).
             string gate = Path.Combine("gamedata-mirror", "ImportedData", "SkiResortGate", "SkiResortGate.Prefab");
@@ -429,7 +457,7 @@ namespace BuildingBatch
                 }
             }
             SchoolDef s = SkiCatalog.SchoolByPrefab(prefab);
-            if (s != null) { cost = s.BuildCost; jobs = s.Jobs; upkeep = s.Upkeep; return true; }
+            if (s != null) { cost = s.BuildCost; jobs = s.PrefabJobs; upkeep = s.Upkeep; return true; }
             PatrolDef p = SkiCatalog.PatrolByPrefab(prefab);
             if (p != null) { cost = p.BuildCost; jobs = p.Jobs; upkeep = p.Upkeep; return true; }
             DepotDef d = SkiCatalog.DepotByPrefab(prefab);

@@ -124,11 +124,11 @@ namespace BuildingBatch
             check(MergeRules.MergeFee(40000, -5) == 40000 && MergeRules.MonthlyFee(3000, -1) == 3000, "MF8", "negative own costs read as 0");
 
             // MJ: carried jobs.
-            check(MergeRules.TierJobs(lodges[0]) == 2 && MergeRules.TierJobs(lodges[1]) == 2 && MergeRules.TierJobs(lodges[2]) == 6 &&
-                  MergeRules.TierJobs(lodges[3]) == 4 && MergeRules.TierJobs(lodges[4]) == 10, "MJ1", "tier jobs 2, 2, 6, 4, 10");
+            check(MergeRules.TierJobs(lodges[0]) == 4 && MergeRules.TierJobs(lodges[1]) == 2 && MergeRules.TierJobs(lodges[2]) == 8 &&
+                  MergeRules.TierJobs(lodges[3]) == 6 && MergeRules.TierJobs(lodges[4]) == 16, "MJ1", "tier jobs 4, 2, 8, 6, 16");
             check(MergeRules.CarriedJobs(grand, 30) == 0, "MJ2", "OldCastle01 (30 own) as Grand carries 0");
-            check(MergeRules.CarriedJobs(aFrame, 0) == 2, "MJ3", "a signature as an A-frame carries 2");
-            check(MergeRules.CarriedJobs(mid, 5) == 1, "MJ4", "a park with 5 own jobs as a Chalet carries 1");
+            check(MergeRules.CarriedJobs(aFrame, 0) == 4, "MJ3", "a signature as an A-frame carries 4");
+            check(MergeRules.CarriedJobs(mid, 5) == 3, "MJ4", "a park with 5 own jobs as a Chalet carries 3");
             check(MergeRules.CarriedJobs(null, 0) == 0, "MJ5", "no row, no jobs");
 
             // MA: attraction.

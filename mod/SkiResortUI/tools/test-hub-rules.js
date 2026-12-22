@@ -1064,10 +1064,13 @@ function run(srcDir) {
     // r43: a lodge row with prefabUpkeep / prefabJobs bills its running Upkeep / Jobs (ResortParkRulesSystem P5 writes them over the
     // prefab at every load), so the tile shows the running numbers, not the shipped file's.
     const runUpkeep = own && /prefabUpkeep:/.test(own) ? Number(/ upkeep: (\d+)/.exec(own)[1]) : -1;
+    // A base station shows the jobs of its finished lift (LiftTypeSpec.Jobs, in catalog order)
+    const stationAt = ["baseStation", "baseStationDetachable", "baseStationGondola", "baseStationTram"].indexOf(id);
+    const liftJobs = stationAt < 0 ? 0 : Number((/ Jobs = (\d+),/.exec(catalogCs.split("new LiftTypeSpec\n")[stationAt + 1] || "") || [])[1]);
     const runJobs = own && /prefabJobs:/.test(own) ? Number(/ jobs: (\d+)/.exec(own)[1]) : -1;
     return { prefab, upkeep: cons && billed ? (runUpkeep >= 0 ? runUpkeep : num(cons.text, "m_Upkeep")) : 0, power: cons ? num(cons.text, "m_ElectricityConsumption") : 0,
       water: cons ? num(cons.text, "m_WaterConsumption") : 0, garbage: cons ? num(cons.text, "m_GarbageAccumulation") : 0,
-      workers: (runJobs >= 0 ? runJobs : (work ? num(work.text, "m_Workplaces") : 0)) || signJobs,
+      workers: (runJobs >= 0 ? runJobs : (work ? num(work.text, "m_Workplaces") : 0)) || signJobs || liftJobs,
       terrain: terrainOf(tf) };
   };
   const drawIds = Object.keys(ITEMS.BUILDING_DRAW);
@@ -1251,7 +1254,8 @@ function run(srcDir) {
     // overview 19300 adds the folded loose-end line and the depth labels that name what they average. 19200 held the loose-end band row (two forms and its two-line tip) and the snow stake's units, plus a margin.
     // tools 13300: 13200 held the halfpipe earthworks notices (the bed depth, water, a building, another trail, the ground; the Earthworks line)
     // and the measured value with its limit in the slope, bend and evenness notices; 13300 adds the park wait lines and the morning-check closed line.
-    const HUB_TEXT_BUDGET = { overview: 19300, trails: 10500, lifts: 2790, guests: 5650, buildings: 307, money: 5250, history: 2250, build: 3300, tools: 13300 };
+    // buildings 355 holds the staff line and the split of a lodge that carries the ski area's jobs and a margin.
+    const HUB_TEXT_BUDGET = { overview: 19300, trails: 10500, lifts: 2790, guests: 5650, buildings: 355, money: 5250, history: 2250, build: 3300, tools: 13300 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -3703,9 +3707,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r257 lodge jobs: 108)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 107, true]);
+      [true, 108, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4095,7 +4099,7 @@ function run(srcDir) {
   {
     const K = BIND.BUILDING_KIND, ST = BIND.BUILDING_STATE;
     const b = (sign, building, kind, state, o) => Object.assign({ sign, building, kind, item: kind === K.Merged ? "" : "lodge", number: 0, name: "", state,
-      tier: -1, merge: -1, monthly: 0 }, o || {});
+      tier: -1, merge: -1, monthly: 0, jobs: -1, staff: -1, carried: 0 }, o || {});
     const s1 = E(1), s2 = E(2);
     const rows = [b(s1, E(10), K.Lodge, ST.Open), b(s1, E(11), K.Merged, ST.NotCounted, { tier: 2, merge: 2 }), b(s1, E(12), K.School, ST.Closed),
       b(s2, E(20), K.Patrol, ST.Off), b(NUL, E(30), K.Depot, ST.Destroyed)];
@@ -4117,12 +4121,19 @@ function run(srcDir) {
       [BR.buildingsTile(BR.buildingsOf(rows, s1)), BR.buildingsTile([]), BR.buildingsTile([rows[0], b(s1, E(16), K.Lodge, ST.Open)])],
       [{ open: 1, total: 3, notOpen: 2 }, { open: 0, total: 0, notOpen: 0 }, { open: 2, total: 2, notOpen: 0 }]);
     const park = { carSpaces: 10 };
-    eq("TB.6 buildingFold: an own lodge folds its seats and car spaces only while C# lists it there; a merged row always folds; school, patrol, depot never",
+    eq("TB.6 buildingFold: an own lodge folds its seats and car spaces only while C# lists it there; a merged row always folds; any own building with jobs folds its staff (a hut's jobs are at the carrier: -1, no fold)",
       [BR.buildingFold(rows[0], seat(1, 0), park), BR.buildingFold(rows[0], seat(1, 0), null), BR.buildingFold(rows[0], null, park), BR.buildingFold(rows[0], null, null),
-        BR.buildingFold(rows[1], seat(1, 0), park), BR.buildingFold(rows[2], seat(1, 0), park)],
-      [{ seats: true, carSpaces: true, merged: false, any: true }, { seats: true, carSpaces: false, merged: false, any: true },
-        { seats: false, carSpaces: true, merged: false, any: true }, { seats: false, carSpaces: false, merged: false, any: false },
-        { seats: false, carSpaces: false, merged: true, any: true }, { seats: false, carSpaces: false, merged: false, any: false }]);
+        BR.buildingFold(rows[1], seat(1, 0), park), BR.buildingFold(rows[2], seat(1, 0), park), BR.buildingFold(b(s1, E(12), K.School, ST.Open, { jobs: 6, staff: 5 }), null, null),
+        BR.buildingFold(b(s1, E(12), K.School, ST.Open, { jobs: 0, staff: 0 }), null, null)],
+      [{ staff: false, seats: true, carSpaces: true, merged: false, any: true }, { staff: false, seats: true, carSpaces: false, merged: false, any: true },
+        { staff: false, seats: false, carSpaces: true, merged: false, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, any: false },
+        { staff: false, seats: false, carSpaces: false, merged: true, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, any: false },
+        { staff: true, seats: false, carSpaces: false, merged: false, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, any: false }]);
+    eq("TB.6b (r257) the road row names its building from the buildings$ rows (a school too), the staff card reads only staffCard$",
+      [read(path.join("hub", "StatusBlock.tsx")).includes('case "lodgeNoRoad": return <NoRoadProblemText p={p} t={t} />;'),
+        read(path.join("hub", "StatusBlock.tsx")).includes("sameEntity(x.building, p.subject)"),
+        [...read(path.join("hub", "StaffCard.tsx")).matchAll(/useValue\((\w+\$)\)/g)].map((m) => m[1])],
+      [true, true, ["staffCard$"]]);
     eq("TB.7 buildingFoldId: one id per building (its entity); byEntity joins by entity and skips holes",
       [BR.buildingFoldId(rows[0]), BR.buildingFoldId(b(s1, E(10, 2), K.Lodge, 0)), [...BR.byEntity([{ lodge: E(10) }, null, { lodge: E(11, 3) }], (r) => r.lodge).keys()],
         BR.byEntity(null, (r) => r.lodge).size],
@@ -4131,9 +4142,9 @@ function run(srcDir) {
     const sc = harnessWin.SkiScenarios;
     const hb = sc["Ash Flat (runs, lifts, problems)"];
     const key = (e) => e.index + ":" + e.version;
-    eq("TB.8 harness: every buildings row has the one shape of BIND BuildingRow (contract 95)",
+    eq("TB.8 harness: every buildings row has the one shape of BIND BuildingRow (contract 95, jobs / staff / carried 108)",
       [...new Set(Object.values(sc).flatMap((x) => (x.buildings || []).map((r) => Object.keys(r).join(","))))],
-      ["sign,building,kind,item,number,name,state,tier,merge,monthly"]);
+      ["sign,building,kind,item,number,name,state,tier,merge,monthly,jobs,staff,carried"]);
     const order = (r) => [r.kind === K.Lodge ? 0 : r.kind === K.Merged ? 1 : r.kind === K.School ? 2 : r.kind === K.Patrol ? 3 : 4, r.kind === K.Merged ? r.name : "", r.building.index];
     const cmp = (x, y) => x[0] - y[0] || (x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0) || x[2] - y[2];
     const sorted = (rs) => rs.every((r, i) => i === 0 || cmp(order(rs[i - 1]), order(r)) <= 0);
