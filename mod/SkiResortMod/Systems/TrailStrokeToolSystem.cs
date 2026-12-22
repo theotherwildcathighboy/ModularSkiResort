@@ -657,8 +657,7 @@ namespace SkiResortMod.Systems
                 List<TrailShape> targets = pending ? StrokeTargets() : m_Shapes;   // first: it refreshes m_StrokeBoxes
                 List<TrailBox> boxes = pending ? m_StrokeBoxes : m_ShapeBoxes;
                 int skip = pending && self >= 0 ? m_Shapes.Count + self : self;
-                snap = start ? TrailEditRules.SnapStart(p, m_LiftTops, targets, skip, widthM, boxes, catTrack ? m_LiftBottoms : null)
-                             : TrailEditRules.SnapEnd(p, m_LiftBottoms, targets, skip, widthM, boxes, catTrack ? m_LiftTops : null);
+                snap = TrailEndRules.Snap(start, p, widthM, skip, EndKind(catTrack), EndTargets(targets, boxes));
             }
             else if (pending && HasPending)
             {
@@ -667,6 +666,11 @@ namespace SkiResortMod.Systems
             SnapDone(t0);
             return snap;
         }
+
+        private static byte EndKind(bool catTrack) => catTrack ? TrailRules.TrailCatTrack : TrailRules.TrailGroomed;
+
+        private TrailEndTargets EndTargets(List<TrailShape> trails, List<TrailBox> boxes) =>
+            new TrailEndTargets { LiftTops = m_LiftTops, LiftBottoms = m_LiftBottoms, Trails = trails, Boxes = boxes };
 
         /// <summary>The pins of the stroke's ends: the snaps of an end that joins no pending piece.</summary>
         private SnapPoint StartPin => m_StartJoin.Joined ? SnapPoint.None(float2.zero) : m_StartAhead;
@@ -807,7 +811,7 @@ namespace SkiResortMod.Systems
             m_DragSelf = m_Trails.IndexOf(trail);
             m_DragHeld = false;
             if (mode == Mode.DragEdge && (node == 0 || node == m_DragBase.Count - 1))
-                m_DragHeld = TrailEditRules.Held(m_DragBase.Pos[node], node == 0, m_LiftTops, m_LiftBottoms, m_Shapes, m_DragSelf, m_ShapeBoxes, DragIsCatTrack).Snapped;
+                m_DragHeld = TrailEndRules.OnHost(node == 0, m_DragBase.Pos[node], m_DragSelf, EndKind(DragIsCatTrack), EndTargets(m_Shapes, m_ShapeBoxes));
             m_Mode = mode;
             DragPreview = null;
             DragWidthM = m_DragBase.Width[node];

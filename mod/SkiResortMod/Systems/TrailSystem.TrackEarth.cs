@@ -1,10 +1,9 @@
 // The cat track grade's apply, the terrain door of the trail tool's Cat track mode (gate TRAILTERRAIN: the only file that names TrackBed).
 // ApplyCatTracks (PostTool, one request with every pending piece in join order):
-//   1. the trail rules and the money of all pieces, then a dry pass: each piece re-rastered on the map after the earlier writes, every
-//      guard. Any refusal: nothing is written.
-//   2. the writes in join order, each verified. A failed write puts its pre-image back and stops. Earlier pieces get trails, the tool
-//      keeps the others pending (LastCatTracks, CatTrackModeRules.AfterCreate).
-//   3. the terrain epoch once, then a trail per written piece (fee, undo step, trees felled, joins). The ground stays graded on undo.
+// trail rules and money, a dry pass with every guard (any refusal: nothing is written), the verified writes, then a trail per written piece.
+// The ground stays graded on undo. A failed write stops; the tool keeps the pieces not built (LastCatTracks).
+// JoinTrackEnds (PostTool, the hub's Connect): each loose end of a cat track bends onto its host and only the bent stretch is graded. An end
+// that cannot be graded stays and says why (JoinRefusal, RefusalTooltipSystem). One undo step takes the shape and the ground back.
 // Logs: one "[track]" line per apply and per refusal. Engine notes: EngineNotes/TrailSystem.TrackEarth.md
 
 using System.Collections.Generic;
@@ -41,6 +40,7 @@ namespace SkiResortMod.Systems
 
         private void TrackEarthOnLoad()
         {
+            JoinRefusal = default;
             m_TrackBed?.ResetGate();
             GradeNotice = GradeMsg.Empty;
             GradeNoticeFrame = -100000;
@@ -168,6 +168,183 @@ namespace SkiResortMod.Systems
             for (int k = 0; k < plans.Count; k++)
                 lines.Append(k == 0 ? "" : " | ").Append(plans[k].Line);
             TrackLine($"{(failed ? "PARTLY GRADED" : "GRADED")}: {written}/{n} piece(s), {texels} texel(s) written, fee {fee}; {phases}; {lines}", source);
+        }
+
+        // ---- Connect
+
+        /// <summary>Why the last Connect of a cat track left an end as it was: what happened (Head) and the reason. Seq moves with each one
+        /// (0 = none; a later Connect that joins every end clears it).</summary>
+        internal struct TrackJoinRefusal
+        {
+            public int Seq;
+            public float At;   // UnityEngine.Time.realtimeSinceStartup
+            public GradeMsg Head, Why;
+        }
+
+        internal TrackJoinRefusal JoinRefusal { get; private set; }
+        private int m_JoinRefusals;
+
+        /// <summary>One joined end ready to write: the track's shape with it (and the ends before it), and the grade of its stretch.</summary>
+        private sealed class TrackEnd
+        {
+            public LooseJoin Join;
+            public TrailShape Shape;
+            public int Seam;
+            public TrackBed.Plan Plan;
+        }
+
+        /// <summary>Connect on a cat track: <paramref name="ends"/> (its loose ends, top first) bent onto their hosts, only the bent stretches
+        /// graded. Every end is planned before the first write.</summary>
+        private void JoinTrackEnds(Entity e, List<LooseJoin> ends, IReadOnlyList<Entry> trails, string source)
+        {
+            TrailShape old = ShapeOf(e);
+            var plans = new List<TrackEnd>(2);
+            GradeMsg why = GradeMsg.Empty;
+            string left = "";
+            TrackBed bed = Bed;
+            if (!bed.TryMap(out GradeMap map, out string gate))
+            {
+                RefuseJoin(e, GradeMsg.Of("NO_GRADING"), false, "heightmap gate: " + gate, source);
+                return;
+            }
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            foreach (LooseJoin j in ends)
+            {
+                TrailShape from = plans.Count > 0 ? plans[plans.Count - 1].Shape : old;
+                var end = new TrackEnd { Join = j, Shape = TrailEditRules.BendEnd(from, j.AtStart, j.Snap.Pos) };
+                end.Seam = TrailEndRules.Seam(from, end.Shape, j.AtStart);
+                string refused;
+                string key = TrailRules.Refusal(end.Shape, MajorRoads(true), old);
+                if (key != null)
+                {
+                    why = key == "REFUSE_HIGHWAY" ? GradeMsg.Of("JOIN_HIGHWAY") : GradeMsg.Of("JOIN_SHAPE");
+                    refused = key;
+                }
+                else if (end.Seam < 0 || (plans.Count > 0 && end.Seam < plans[plans.Count - 1].Seam))
+                    refused = "its stretch reaches the other end's: a second Connect joins it";   // a short track: one end at a time
+                else
+                {
+                    end.Plan = PlanTrackEnd(bed, map, e, end, plans);
+                    refused = end.Plan.Refusal.IsEmpty ? null : end.Plan.Line;
+                    if (refused != null)
+                        why = end.Plan.Refusal;
+                }
+                if (refused == null)
+                    plans.Add(end);
+                else
+                    left += $"; {JoinText(j, trails)} NOT joined: {refused}";
+            }
+            double planMs = sw.Elapsed.TotalMilliseconds;
+            var step = new UndoStep { What = "connect cat track" };
+            int written = 0, texels = 0;
+            string done = "";
+            foreach (TrackEnd end in plans)
+            {
+                if (!bed.Write(map, end.Plan, "connect " + (end.Join.AtStart ? "top" : "bottom")))
+                {
+                    why = GradeMsg.Of("WRITE_FAILED");
+                    left += $"; {JoinText(end.Join, trails)} NOT joined: the write failed";
+                    break;
+                }
+                if (end.Plan.Changed > 0)
+                    step.Ground.Add(new GroundPatch { Rect = end.Plan.Rect, Pre = end.Plan.Pre, After = end.Plan.After });
+                written++;
+                texels += end.Plan.Changed;
+                done += $"{(done.Length > 0 ? ", " : "")}{JoinText(end.Join, trails)}: {end.Plan.Line}";
+            }
+            if (texels > 0)
+                bed.NoteChanged("cat track connect");
+            if (written == 0)
+            {
+                RefuseJoin(e, why, false, left.TrimStart(';', ' '), source);
+                return;
+            }
+            if (!JoinShape(e, plans[written - 1].Shape, step, "connect cat track", source, true))
+            {
+                TakeGroundBack(step, source);
+                RefuseJoin(e, GradeMsg.Of("WRITE_FAILED"), false, "the shape was not written", source);
+                return;
+            }
+            PushUndo(step);
+            Version++;
+            JoinRefusal = default;
+            Notice("JOINED_FREE", 0);
+            TrackLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "CONNECTED {0}: {1}; {2} texel(s) written, free, one undo step; ms plan {3:F1}, total {4:F1}{5}",
+                SkiLog.Ent(e), done, texels, planMs, sw.Elapsed.TotalMilliseconds, left), source);
+            if (!why.IsEmpty)
+                RefuseJoin(e, why, true, left.TrimStart(';', ' '), source);
+        }
+
+        /// <summary>The grade of one joined end's stretch, solved on the map now and planned after the ends before it. A refusal is in the
+        /// plan (Refusal, Line).</summary>
+        private TrackBed.Plan PlanTrackEnd(TrackBed bed, GradeMap map, Entity e, TrackEnd end, List<TrackEnd> before)
+        {
+            bool atStart = end.Join.AtStart;
+            TrailShape s = end.Shape;
+            string label = "connect " + (atStart ? "top" : "bottom");
+            GradeParams p = TrackSettings();
+            p.TopWidthM = s.Width[atStart ? 0 : s.Count - 1];
+            p.Mode = GradeProfileMode.FollowGround;   // one straight ramp would miss the bed or the host
+            TrackBed.Plan No(GradeMsg why, string line) => new TrackBed.Plan { Refusal = why, Line = label + ": " + line };
+            GradePath path = GradePath.Build(TrailEndRules.Side(s, end.Seam, atStart, true), p.SampleStepM);
+            if (path == null)
+                return No(GradeGuards.Reason(GradeGuardKind.RunShape), "the stretch has no length");
+            if (!GradeRaster.Bounds(map, path, null, p, out int4 rect, out float reach))
+                return No(GradeGuards.Reason(GradeGuardKind.OffMap), "off the map");
+            if (GradeRaster.TooLarge(rect))
+                return No(GradeGuards.Reason(GradeGuardKind.TooLarge), $"the rect is {rect.z} x {rect.w} texels");
+            GradeObstacles obs = bed.Obstacles(map, rect, this);
+            var hold = new GradeHold(path.Xz, TrailEndRules.Side(s, end.Seam, atStart, false), bed.CatTracks(map, rect, this, e), reach);
+            obs.Runs.AddRange(hold.Corridors);
+            if (!bed.TryInput(map, path, null, p, rect, reach, obs, false, out GradeSolveInput input, out GradeSnapshotProbe _))
+                return No(GradeMsg.Of("TERRAIN_UNREAD"), "no terrain heights");
+            input.Hold = hold;
+            input.Ground = GradeInput.SolveGround(path, p, xz => input.Height(new float3(xz.x, 0f, xz.y)), GradeLots.Of(map, obs.Lots));
+            GradeSolveResult solved = GradeSolver.Run(input);
+            if (solved.Guard != GradeGuardKind.None)
+                return No(GradeGuards.Reason(solved.Guard), $"guard {solved.Guard} at ({solved.GuardAt.x:F0}, {solved.GuardAt.y:F0})");
+            if (!solved.Prof.Feasible)
+                return No(GradeInput.SteepMsg(solved.Prof, solved.PlanParams), $"too steep over {path.LengthM:F0} m, {solved.Prof.ShortfallM:F0} m short");
+            var earlier = new List<TrackBed.Plan>(before.Count);
+            foreach (TrackEnd b in before)
+                earlier.Add(b.Plan);
+            return bed.PlanOn(map, path, solved.Prof, solved.PlanParams, earlier, this, label, hold);
+        }
+
+        private void RefuseJoin(Entity e, GradeMsg why, bool partly, string line, string source)
+        {
+            JoinRefusal = new TrackJoinRefusal
+            {
+                Seq = ++m_JoinRefusals, At = UnityEngine.Time.realtimeSinceStartup, Head = partly ? GradeMsg.Of("JOIN_PARTLY") : GradeMsg.Of("JOIN_REFUSED"),
+                Why = why.IsEmpty ? GradeMsg.Of("JOIN_SHAPE") : why,
+            };
+            TrackLine($"{(partly ? "PARTLY CONNECTED" : "NOT CONNECTED")} {SkiLog.Ent(e)}: {line}", source);
+        }
+
+        /// <summary>The ground of an undone step back as it was before it (texels changed since keep theirs). False: the map refused it.</summary>
+        private bool TakeGroundBack(UndoStep step, string source)
+        {
+            if (step.Ground.Count == 0 || Bed.TakeBack(step.Ground, step.What))
+                return true;
+            SayGrade(GradeMsg.Of("WRITE_FAILED"));
+            Mod.Log.Warn($"{Tag} [undo] the {step.What} stays: its ground could not be written back, the step is kept ({source})");
+            return false;
+        }
+
+        /// <summary>The settings' grade knobs (Options are in degrees; 14 = 25 %), at the default width.</summary>
+        internal static GradeParams TrackSettings()
+        {
+            var p = new GradeParams();
+            var s = Mod.Settings;
+            if (s != null)
+            {
+                p.MaxGrade = DisplayUnits.CatTrackMaxGrade(s.CatTrackGradeMaxDeg);
+                p.CutRun = math.clamp(s.CatTrackGradeCutRun, 1f, 3f);
+                p.FillRun = math.clamp(s.CatTrackGradeFillRun, 1f, 4f);
+                p.Mode = s.CatTrackGradeConstant ? GradeProfileMode.ConstantGrade : GradeProfileMode.FollowGround;
+            }
+            return p;
         }
 
         private void TrackLine(string line, string source)

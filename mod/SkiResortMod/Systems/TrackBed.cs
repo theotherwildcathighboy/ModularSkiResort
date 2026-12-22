@@ -1,10 +1,10 @@
 // The cat track grade's engine half: the obstacles, the solve inputs and the base heightmap write. Only TrailSystem.TrackEarth.cs may
 // name this class (gate TRAILTERRAIN). The pure solve is CatTrackGrade.cs + CatTrackGradeSolve.cs (GradeBatch).
-//   * Obstacles of a rect: building lots (the static search tree), lift lines, and the outlines of every other run and trail but cat tracks.
-//   * Solve inputs: the heights and water of the rect copied now (HeightSnapshot, for the worker), or the engine's samplers (main thread).
+//   * Obstacles of a rect: building lots, lift lines, and the outlines of every other run and trail but cat tracks. Solve inputs: the
+//     heights and water of the rect copied now (HeightSnapshot, for the worker), or the engine's samplers (main thread).
 //   * Plan: the base pre-image of the rect, the earlier pieces' after-images laid over it (the map after their writes), the re-raster,
-//     the guards (water, lots, lift lines, the crossing grade, the crossed runs' bands), the after-image. Write: write, verify, pre-image
-//     back on a mismatch.
+//     the guards (water, lots, lift lines, the crossing grade, the crossed runs' bands), the after-image; a GradeHold's ground stays.
+//   * Write: write, verify, pre-image back on a mismatch. TakeBack: the undo of a write (GroundPatch).
 // Main thread only. Engine notes: EngineNotes/TrackBed.md
 
 using System;
@@ -158,39 +158,66 @@ namespace SkiResortMod.Systems
                         LiftEdge(edges[k], def, area, math.length(map.Cell), obs);
             }
 
-            // Every run area of ours but cat tracks (a shadowed area: its trails stand for it, one crossed run, not two)
+            // Every run of ours but cat tracks: the area runs and the trails (a trail has no area entity)
+            AreaOutlines(false, area, trails, obs.Runs);
+            TrailOutlines(false, Entity.Null, area, trails, obs.Runs);
+            return obs;
+        }
+
+        /// <summary>The outlines of the cat tracks whose box meets the rect, without <paramref name="self"/>: trails, and run areas of the 1.0
+        /// releases that no trail stands for.</summary>
+        public List<float2[]> CatTracks(GradeMap map, int4 rect, TrailSystem trails, Entity self)
+        {
+            var into = new List<float2[]>();
+            Bounds2 area = HeightmapWriter.WorldBounds(map, rect);
+            AreaOutlines(true, area, trails, into);
+            TrailOutlines(true, self, area, trails, into);
+            return into;
+        }
+
+        /// <summary>The run areas of the 1.0 releases whose box meets <paramref name="area"/>: the cat tracks or all the others. A shadowed
+        /// area is skipped: its trails stand for it, one crossed run, not two.</summary>
+        private void AreaOutlines(bool catTracks, Bounds2 area, TrailSystem trails, List<float2[]> into)
+        {
             using (var runs = m_RunAreaQuery.ToEntityArray(Allocator.Temp))
             using (var prefabs = m_RunAreaQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp))
             {
                 for (int k = 0; k < runs.Length; k++)
                 {
                     int kind = m_Ownership.KindOf(prefabs[k].m_Prefab);
-                    if (kind < 0 || kind == (int)RunKind.CatTrack || trails.IsShadowedArea(runs[k]))
+                    if (kind < 0 || (kind == (int)RunKind.CatTrack) != catTracks || trails.IsShadowedArea(runs[k]))
                         continue;
                     float2[] outline = RunAreaEmit.ReadRing(m_Em, runs[k], out Bounds2 b);
                     if (outline != null && MathUtils.Intersect(b, area))
-                        obs.Runs.Add(outline);
+                        into.Add(outline);
                 }
             }
+        }
 
-            // Every trail of ours but cat tracks, by its outline ring (a trail has no area entity)
+        /// <summary>The same for the trails, by their outline rings, without <paramref name="self"/>. Copies: a worker job holds them past the
+        /// next trail change.</summary>
+        private static void TrailOutlines(bool catTracks, Entity self, Bounds2 area, TrailSystem trails, List<float2[]> into)
+        {
             TrailRunSource source = trails.RunSource;
             int count = source.Count;
             for (int i = 0; i < count; i++)
             {
                 RunSourceView v = source.Get(i);
-                if (v.Outline == null || v.Outline.Length < 3 || !v.Features.Known || v.Features.IsCatTrack)
-                    continue;
-                float2 lo = v.Outline[0], hi = v.Outline[0];
-                for (int k = 1; k < v.Outline.Length; k++)
-                {
-                    lo = math.min(lo, v.Outline[k]);
-                    hi = math.max(hi, v.Outline[k]);
-                }
-                if (MathUtils.Intersect(new Bounds2(lo, hi), area))
-                    obs.Runs.Add((float2[])v.Outline.Clone());   // the worker job holds it past the next trail change
+                if (v.Run != self && v.Outline != null && v.Outline.Length >= 3 && v.Features.Known && v.Features.IsCatTrack == catTracks &&
+                    MathUtils.Intersect(BoxOf(v.Outline), area))
+                    into.Add((float2[])v.Outline.Clone());
             }
-            return obs;
+        }
+
+        private static Bounds2 BoxOf(float2[] ring)
+        {
+            float2 lo = ring[0], hi = ring[0];
+            for (int k = 1; k < ring.Length; k++)
+            {
+                lo = math.min(lo, ring[k]);
+                hi = math.max(hi, ring[k]);
+            }
+            return new Bounds2(lo, hi);
         }
 
         /// <summary>One lift edge as obstacles: each rope lane with the highest ground its carriers allow, and the towers at its ends.
@@ -333,8 +360,10 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Re-rasters one piece on the base map as it will be when the earlier plans are written (their after-images laid over this
-        /// rect's pre-image) and runs every guard. Writes nothing.</summary>
-        public Plan PlanOn(GradeMap map, GradePath path, GradeProfile prof, GradeParams p, IReadOnlyList<Plan> earlier, TrailSystem trails, string label)
+        /// rect's pre-image) and runs every guard. Writes nothing. <paramref name="hold"/> (null = none): the path is the end stretch of a
+        /// built track, and this ground stays.</summary>
+        public Plan PlanOn(GradeMap map, GradePath path, GradeProfile prof, GradeParams p, IReadOnlyList<Plan> earlier, TrailSystem trails, string label,
+                           GradeHold hold = null)
         {
             var plan = new Plan();
             if (!GradeRaster.Bounds(map, path, prof, p, out int4 rect, out float reach))
@@ -351,10 +380,13 @@ namespace SkiResortMod.Systems
             plan.Pre = pre;
             double readMs = sw.Elapsed.TotalMilliseconds;   // the pre-image readback and the earlier after-images laid over it
             GradeObstacles obs = Obstacles(map, rect, trails);
+            if (hold != null)
+                obs.Runs.AddRange(hold.Corridors);
             double obsMs = sw.Elapsed.TotalMilliseconds;
             GradeLots lots = GradeLots.Of(map, obs.Lots);
             GradeRaster raster = GradeRaster.Build(map, rect, path, prof, p, reach, (i, j) => map.ToHeight(pre[(j - rect.y) * rect.z + (i - rect.x)]), obs.Runs,
                                                    lots);
+            hold?.Apply(map, raster);
             double rasterMs = sw.Elapsed.TotalMilliseconds;
             GradeGuardKind guard = CheckGuards(map, raster, obs, out float2 at);
             double guardsMs = sw.Elapsed.TotalMilliseconds;
@@ -439,6 +471,41 @@ namespace SkiResortMod.Systems
             }
             Mod.Log.Warn($"Grade [apply:{label}]: the verify readback failed; the write is assumed to have landed");
             return true;
+        }
+
+        /// <summary>Takes the writes of <paramref name="patches"/> back, the last one first (GroundPatch.TakeBack: ground changed since stays).
+        /// False when the map could not be read or written: then the patches not taken back are left in the list.</summary>
+        public bool TakeBack(List<GroundPatch> patches, string label)
+        {
+            if (!TryMap(out GradeMap map, out string gate))
+            {
+                Mod.Log.Warn($"Grade [undo:{label}]: heightmap gate: {gate}; the ground stays as graded");
+                return false;
+            }
+            int restored = 0, foreign = 0;
+            bool ok = true;
+            while (ok && patches.Count > 0)
+            {
+                GroundPatch g = patches[patches.Count - 1];
+                ushort[] now = m_Writer.Read(g.Rect, label + " undo");
+                if (now == null)
+                {
+                    ok = false;
+                    break;
+                }
+                ushort[] back = g.TakeBack(now, out int r, out int f);
+                ok = Write(map, new Plan { Rect = g.Rect, Pre = now, After = back, Changed = r }, label + " undo");
+                if (!ok)
+                    break;
+                restored += r;
+                foreign += f;
+                patches.RemoveAt(patches.Count - 1);
+            }
+            if (restored > 0)
+                NoteChanged("undo of " + label);
+            Mod.Log.Info($"Grade [undo:{label}]: {restored} texel(s) back to the ground before, {foreign} changed since and kept" +
+                         (ok ? "" : $"; FAILED with {patches.Count} rect(s) left"));
+            return ok;
         }
 
         // ------------------------------------------------------------------------------------------------------------ guards
