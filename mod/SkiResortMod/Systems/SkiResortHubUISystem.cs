@@ -5243,6 +5243,7 @@ namespace SkiResortMod.Systems
             World.GetExistingSystemManaged<LeisureDistrictCheckSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<ResortParkRulesSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<LodgeNumberSystem>()?.AppendDump(sb);
+            World.GetExistingSystemManaged<LiftNumberSystem>()?.AppendDump(sb);
         }
 
         /// <summary>The lodge road system's lines (per lodge and sign: road edge, "Lodge roads: n lodge(s), c with a road"). Resolved

@@ -31,6 +31,7 @@ namespace ResortBatch
             TourismTests();
             AggregateTests();
             LiftOrdinalTests();
+            LiftNumberTests.Run(Check);   // the saved lift numbers (LN-1..LN-12)
             RatingKeyTests();
             RatingQueueTests();
             RowBandAndUnrateableTests();

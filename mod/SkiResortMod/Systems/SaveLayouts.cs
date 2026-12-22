@@ -151,6 +151,12 @@ namespace SkiResortMod.Systems
             // (OffSeasonRules.OpenedBySavedBuildings reads the saved buildings once).
             new Layout("SkiSeasonOpened", "SeasonOpened", KindComponent,
                 new LayoutVersion(1, 5, "m_OpenKey:i32")),
+            // 1.1.1 (lift numbers): a lift's number on both of its station buildings, a NEW type. Absent = not numbered yet
+            // (LiftNumberSystem seeds an old save in the height order the hub showed). m_Sign = the Welcome Sign it was given for; m_Partner =
+            // the lift's other station; m_Flags bit 0 = a complete lift had it, the other bits and m_Spare reserved.
+            // Spare rule: SkiLiftNumber.WithNumber. Row order: after SkiTrailFeature.
+            new Layout("SkiLiftNumber", "LiftNumber", KindComponent,
+                new LayoutVersion(1, 21, "m_Sign:entity m_Number:i32 m_Partner:entity m_Flags:i32 m_Spare:i32")),
         };
         // FROZEN-END
 

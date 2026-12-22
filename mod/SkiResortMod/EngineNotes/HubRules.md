@@ -181,9 +181,9 @@ state-4 station left over whose other kind waits on an Unfinished line's end als
 station with no partner anywhere keeps Detail 1 / 2.
 
 The pair row sits at the row whose name the finished lift keeps. This follows the stats system's lift-name rule: the base's custom name,
-else the top's custom name, else "Lift N" numbered by top-station height with rows without a top last (`SkiResortAggregate.LiftOrdinals`).
-So the pair row is the base's row when the base has a custom name, else the top's row. Otherwise the band names a lift "Lift 2" that the
-hub calls "Lift 1" once its line is drawn.
+else the top's custom name, else "Lift N" with the lift's saved number (`LiftNumberSystem`).
+So the pair row is the base's row when the base has a custom name, else the top's row. The stats system gives both stations of a pair one
+number, and the finished lift keeps it.
 
 The pairing runs per lift type. A lone fixed-grip base never pairs with a lone detachable top (that line would be Mixed). A Mixed row is
 not an unfinished line of its stations' kind, so it does not count as one. The code allocates nothing: per-type counts are rescans (an

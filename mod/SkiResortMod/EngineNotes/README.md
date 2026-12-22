@@ -57,6 +57,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`LiftTowerFitSystem.md`](LiftTowerFitSystem.md) -> LiftTowerFitSystem: what the fit writes into the engine's line, why it holds, and when it runs
 - [`LiftTowerPlanner.md`](LiftTowerPlanner.md) -> LiftTowerPlanner: the planner's ground model and phases, the engine facts behind a fitted node, and the tram's 3 km span
 - [`LocaleEN.md`](LocaleEN.md) -> LocaleEN: how the English text source is keyed, gated and worded
+- [`LiftNumberSystem.md`](LiftNumberSystem.md) -> LiftNumberSystem and SkiLiftNumber: why a lift carries a persisted number, where it is stored and how it is given
 - [`LodgeNumberSystem.md`](LodgeNumberSystem.md) -> LodgeNumberSystem and SkiLodgeNumber: why same-tier lodges carry a persisted number, and how it is given
 - [`LodgeRoadSystem.md`](LodgeRoadSystem.md) -> LodgeRoadSystem: why roadless top-level buildings and the cat track need prefab flag writes, and what each write touches
 - [`LodgeSupplySystem.md`](LodgeSupplySystem.md) -> LodgeSupplySystem: how a road-optional lodge drops and regains city utilities, and why it runs in Modification1

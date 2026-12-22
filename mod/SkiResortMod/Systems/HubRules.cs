@@ -1170,7 +1170,7 @@ namespace SkiResortMod.Systems
             // The stats system already merged a lone base and a lone top of one type into one row (HubRules.PairLoneStations). So the
             // pre-scan below finds pairs only in lists built without it. Pre-scan: the i-th lone base of state 4 pairs with the i-th lone
             // top of state 4. The pair gives one Detail 0 "draw the lift line" row, build "lift". The other station's row is not listed.
-            // The pair row sits at the row whose name the finished lift keeps (SkiResortAggregate.LiftOrdinals).
+            // The pair row sits at the row whose name the finished lift keeps (LiftNumberSystem).
             // Pairing runs per lift type (a fixed-grip base never pairs with a detachable top: Mixed). A Mixed row does not count as an
             // unfinished line. No allocation: per-type counts are rescans.
             // Details: EngineNotes/HubRules.md, "Near HubProblems.Build, step 4".

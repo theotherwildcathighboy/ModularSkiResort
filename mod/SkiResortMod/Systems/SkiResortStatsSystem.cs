@@ -565,6 +565,7 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_RowBase = new List<Entity>(8), m_RowTop = new List<Entity>(8);   // per m_LiftsNext row, for its name
         private readonly List<HubRules.LoneStationRow> m_LonePairIn = new List<HubRules.LoneStationRow>(8);
         private readonly List<int> m_LonePairTop = new List<int>(8);
+        private LiftNumberSystem m_LiftNumbers;
         private readonly List<int> m_LiftOrder = new List<int>(8);
         private readonly List<int> m_LiftOrdinals = new List<int>(8);
         private readonly Dictionary<Entity, int> m_BaseUse = new Dictionary<Entity, int>();
@@ -784,6 +785,7 @@ namespace SkiResortMod.Systems
             m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
             m_RunProps = World.GetOrCreateSystemManaged<SkiRunPropSystem>();
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
+            m_LiftNumbers = World.GetOrCreateSystemManaged<LiftNumberSystem>();
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_RunLinks.Peer = m_Attractiveness.RunLinks;   // the same catalog arrays: a pair one graph tested, the other takes
             m_Attractiveness.RunLinks.Peer = m_RunLinks;
@@ -2522,6 +2524,7 @@ namespace SkiResortMod.Systems
             m_BaseUse.Clear();
             m_TopUse.Clear();
             m_LongLineNext.Clear();
+            bool numbered = m_LiftNumbers.NumbersNow(m_LiftOrdinals) && m_LiftOrdinals.Count == m_CensusRows.Count;   // per census row
             for (int k = 0; k < m_CensusRows.Count; k++)
             {
                 LiftCensus.Row c = m_CensusRows[k];
@@ -2752,11 +2755,12 @@ namespace SkiResortMod.Systems
                 m_RowBase.Add(baseStation);
                 m_RowTop.Add(topStation);
             }
-            MergeLoneStationPairs();
+            MergeLoneStationPairs(numbered);
             (m_LongLine, m_LongLineNext) = (m_LongLineNext, m_LongLine);   // the lifts seen this pass keep their state, the rest are dropped
 
-            // Names: ordinals per resort by top height, no-top last.
-            SkiResortAggregate.LiftOrdinals(m_LiftIn, m_LiftOrder, m_LiftOrdinals);
+            // Names: each lift's saved number (LiftNumberSystem). While that system is off: per resort by top height, no-top last.
+            if (!numbered)
+                SkiResortAggregate.LiftOrdinals(m_LiftIn, m_LiftOrder, m_LiftOrdinals);
             for (int k = 0; k < m_LiftsNext.Count; k++)
             {
                 LiftStats l = m_LiftsNext[k];
@@ -2789,14 +2793,14 @@ namespace SkiResortMod.Systems
                 l.LastRideMin = LastRideMinOf(in l, baseE);
                 m_LiftsNext[k] = l;
             }
-            // Row order: by resort (Not linked last), then the name ordinal.
+            // Row order: by resort (Not linked last), then the lift's number.
             SortLifts();
         }
 
         /// <summary>A lone base and a lone top of one lift type in one area become one row, counted as one lift (HubRules.PairLoneStations).
         /// The top's row takes the base as its id, the shape a finished lift's row has. So it keeps the name the finished lift will carry.
         /// The base's row leaves m_LiftsNext, m_LiftIn, m_RowBase and m_RowTop together. The census-indexed lists stay as they are.</summary>
-        private void MergeLoneStationPairs()
+        private void MergeLoneStationPairs(bool numbered)
         {
             m_LonePairIn.Clear();
             for (int k = 0; k < m_LiftsNext.Count; k++)
@@ -2829,6 +2833,8 @@ namespace SkiResortMod.Systems
                 m_LiftIn.RemoveAt(k);
                 m_RowBase.RemoveAt(k);
                 m_RowTop.RemoveAt(k);
+                if (numbered)
+                    m_LiftOrdinals.RemoveAt(k);   // both rows of a pair have one number
                 for (int b = 0; b < k; b++)
                 {
                     if (m_LonePairTop[b] > k)

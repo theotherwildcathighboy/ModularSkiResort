@@ -67,6 +67,8 @@
     <Compile Include="AccrualMeterTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AccrualMeter.cs" Link="AccrualMeter.cs" />
     <Compile Include="FinanceReferenceTests.cs" />
+    <Compile Include="LiftNumberTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LiftNumberRule.cs" Link="LiftNumberRule.cs" />
     <Compile Include="HubRulesTests.cs" />
     <Compile Include="HubGainTests.cs" />
     <Compile Include="AreaSeasonTests.cs" />
