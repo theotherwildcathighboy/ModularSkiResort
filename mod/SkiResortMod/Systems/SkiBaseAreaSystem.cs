@@ -1,4 +1,4 @@
-// The base areas of every ski area (BaseAreaRules): collects the lodges, lift stations and Welcome Signs and derives the bases again only
+// The base areas of every ski area (BaseAreaRules): collects the lodges, merged hotels, lift stations and Welcome Signs and derives the bases again only
 // when one of them was added, removed, moved or linked to another sign. Readers: SkiBaseAreaOverlaySystem and the hub's trail map.
 // The members come from the lists other systems already keep (the lift census, the resort links, the sign cache): no walk over the city.
 // They are compared every PollFrames frames, paused too, and at once when the census or the resort links report a change.
@@ -103,7 +103,7 @@ namespace SkiResortMod.Systems
             m_SeenCensus = m_SeenLinks = int.MinValue;
             Clear();
             if (m_Armed)
-                SkiLog.Armed("BaseAreas", $"BaseAreas: ARMED — lodges, lift stations and the Welcome Sign within {BaseAreaRules.LinkM:F0} m of each other " +
+                SkiLog.Armed("BaseAreas", $"BaseAreas: ARMED — lodges, merged hotels, lift stations and the Welcome Sign within {BaseAreaRules.LinkM:F0} m of each other " +
                              $"make one base; outline {BaseAreaRules.OutlineM:F0} m around each; members compared every {PollFrames} frames");
         }
 
@@ -173,9 +173,14 @@ namespace SkiResortMod.Systems
             IReadOnlyDictionary<Entity, LodgeDef> lodges = m_Catalog.LodgeDefs;
             for (int i = 0; i < m_Tops.Count; i++)
             {
-                if (m_TopSigns[i] == Entity.Null || !m_PrefabRO.TryGetComponent(m_Tops[i], out PrefabRef prefab) ||
-                    !lodges.TryGetValue(prefab.m_Prefab, out LodgeDef def))
+                if (m_TopSigns[i] == Entity.Null || !m_PrefabRO.TryGetComponent(m_Tops[i], out PrefabRef prefab))
                     continue;
+                if (!lodges.TryGetValue(prefab.m_Prefab, out LodgeDef def))
+                {
+                    if (m_Attractiveness.IsMergedLodge(m_Tops[i]))
+                        Add(m_TopSigns[i], m_Tops[i], BaseMemberKind.Hotel, false);
+                    continue;
+                }
                 bool hasRoad = m_BuildingRO.TryGetComponent(m_Tops[i], out Building building) && building.m_RoadEdge != Entity.Null;
                 Add(m_TopSigns[i], m_Tops[i], BaseMemberKind.Lodge, LodgeSupplyRule.IsRoadLodge(def.RoadRule, hasRoad));
             }

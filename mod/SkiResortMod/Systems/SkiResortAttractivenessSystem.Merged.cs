@@ -146,6 +146,9 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>A merged building of the last walk (SkiBaseAreaSystem: a hotel in a base).</summary>
+        internal bool IsMergedLodge(Entity building) => m_MergedTier.ContainsKey(building);
+
         /// <summary>The tier row of a merged building of this walk (LodgeIdentity.Resolve with no catalog row). Null when not merged.</summary>
         private LodgeDef MergedDefOf(Entity building)
         {

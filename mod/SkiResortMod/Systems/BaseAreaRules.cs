@@ -11,7 +11,7 @@ using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
-    public enum BaseMemberKind : byte { Lodge = 0, LiftBottom = 1, LiftTop = 2, Sign = 3 }
+    public enum BaseMemberKind : byte { Lodge = 0, LiftBottom = 1, LiftTop = 2, Sign = 3, Hotel = 4 }
 
     /// <summary>The automatic names. Main is where most lifts start; Summit and Mid are the groups without a lift bottom above it; the rest
     /// go by the compass from the main base.</summary>
@@ -51,7 +51,7 @@ namespace SkiResortMod.Systems
         private const float ArcStep = 2f * math.PI / 24f;
         private const float MinArc = 0.005f;
 
-        /// <summary>A group with one of these is a base. A lift top or a sign alone is not.</summary>
+        /// <summary>A group with one of these is a base. A lift top, a sign or a merged hotel alone is not: a hotel joins a base within LinkM.</summary>
         public static bool MakesBase(BaseMemberKind kind) => kind == BaseMemberKind.Lodge || kind == BaseMemberKind.LiftBottom;
 
         /// <summary>What a member adds to its group's score for the main base (the weights of TrailMapRules.BaseArea).</summary>

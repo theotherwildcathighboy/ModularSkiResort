@@ -1,11 +1,11 @@
-// The base areas (BaseAreaRules.cs) on the building positions of two real cities, one with a single valley and one large. Cases TB-BS1..TB-BS7:
+// The base areas (BaseAreaRules.cs) on the building positions of two real cities, one with a single valley and one large. Cases TB-BS1..TB-BS8:
 // - TB-BS1 Corwen: 5 groups, 4 bases with their names, sizes and spans; the lone lift top is no base
 // - TB-BS2 Old Tappan: 10 groups, 6 bases with their names, sizes and spans; the 4 lone lift tops are no bases
 // - TB-BS3 the same answer for any member order and for a link distance of 300 m or 400 m
 // - TB-BS4 the main base holds the station the trail map's base height comes from (TrailMapRules.BaseArea)
 // - TB-BS5 the outline: every point 125 m from its nearest member; one circle, two apart, two at the link distance, two on one spot
-// - TB-BS6 names and edges: no members, a sign alone, a valley lodge is not a summit, the compass, a tie, a position that is not finite
-// - TB-BS7 the outline on the trail map (north up, not clamped, empty off the map) and the name's place on the ground
+// - TB-BS6 names and edges (a sign alone, a valley lodge, the compass, a tie, not finite); TB-BS7 the outline on the map, the name's place
+// - TB-BS8 a merged hotel: joins a base within 250 m, not at 251 m, makes no base alone and never moves the main base
 
 using System.Collections.Generic;
 using System.Linq;
@@ -66,6 +66,24 @@ namespace TrailBatch
             BaseOutline();
             BaseNames();
             BaseDrawn();
+            BaseHotels();
+        }
+
+        private static void BaseHotels()
+        {
+            const string W = "base-areas/TB-BS8";
+            string near = BaseText(new[] { Lodge(0f, 0f, 0f), Bm(BaseMemberKind.Hotel, 250f, 0f, 0f) }, out int groups);
+            Check(near == "Main 2 in 250 m" && groups == 1, W, $"a hotel 250 m from a lodge is in its base ({near})");
+            string far = BaseText(new[] { Lodge(0f, 0f, 0f), Bm(BaseMemberKind.Hotel, 251f, 0f, 0f) }, out groups);
+            Check(far == "Main 1 in 0 m" && groups == 2, W, $"a hotel 251 m away is not, and makes no base alone ({far}, {groups} groups)");
+            string withTop = BaseText(new[] { Bm(BaseMemberKind.Hotel, 0f, 0f, 0f), Top(50f, 0f, 0f), SignAt(90f, 0f, 0f) }, out groups);
+            Check(withTop.Length == 0 && groups == 1, W, "a hotel with a lift top and a sign makes no base");
+            var city = new List<BaseMember>(s_Corwen);
+            for (int i = 0; i < 5; i++)
+                city.Add(Bm(BaseMemberKind.Hotel, -1636.5f + 10f * i, 888f, -2716f));   // five hotels at the summit
+            List<BaseGroup> bases = BaseAreaRules.Derive(city, out groups);
+            Check(bases[0].Name == BaseName.Main && bases[0].Members.Length == 7 && bases.Count == 4, W,
+                $"hotels at the summit do not move the main base ({BaseText(city, out groups)})");
         }
 
         private static void BaseDrawn()
