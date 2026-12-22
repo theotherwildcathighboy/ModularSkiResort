@@ -2,7 +2,7 @@
 // runs. Members within LinkM of each other are one group (single linkage), so any two members that close are always in the same base.
 // The outline is OutlineM = half of LinkM around every member: two circles touch exactly when their members link, so the picture and the
 // rule agree. The bus depot, the ski school and the patrol buildings are not members.
-// A new member kind joins in three places: BaseMemberKind, MakesBase, MainScore. The collector is SkiBaseAreaSystem.Collect.
+// What the bases link: BaseLinkRules. A new member kind joins in three places: BaseMemberKind, MakesBase, MainScore. The collector is SkiBaseAreaSystem.Collect.
 // Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch and tests/PanoramaBatch.
 
 using System;

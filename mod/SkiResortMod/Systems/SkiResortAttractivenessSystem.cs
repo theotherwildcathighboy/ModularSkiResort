@@ -63,6 +63,7 @@ namespace SkiResortMod.Systems
         internal const string ReasonTimer = "periodic refresh";
         internal const string ReasonBinding = "run binding changed";
         internal const string ReasonCensus = "lift census changed";
+        internal const string ReasonBases = "base areas changed";
         internal const string ReasonSettings = "settings changed";
         internal const string ReasonHold = "rating hold expired";
         internal const string ReasonRating = "run rating changed";
@@ -442,6 +443,11 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_SupplyLodges = new List<Entity>(4);
         private readonly List<float2[]> m_SupplyRings = new List<float2[]>(4);
         private readonly List<int> m_SupplyAreas = new List<int>(4);
+        // The base areas (SkiBaseAreaSystem): each root's and each off-road lodge's base as the lists above, and the bases a linked cat track enters
+        private SkiBaseAreaSystem m_Bases;
+        private int m_LastBaseRevision;
+        private readonly List<BasePlace> m_RootPlaces = new List<BasePlace>(4), m_SupplyPlaces = new List<BasePlace>(4), m_SuppliedPlaces = new List<BasePlace>(4);
+        private readonly List<bool> m_TopInBase = new List<bool>(8);
         private readonly Dictionary<Entity, float2[]> m_RingCache = new Dictionary<Entity, float2[]>();
         private List<float2[]> m_BuildingLots = new List<float2[]>(8), m_BuildingLotsNext = new List<float2[]>(8);
         private bool m_BuildingLotsKnown;
@@ -985,7 +991,7 @@ namespace SkiResortMod.Systems
         /// <summary>The first recompute of a process pays the first-use compile of the recompute's call tree (31.9 ms where the next ones
         /// take 1 to 2 ms): it is compiled on a worker (SkiWarmUp) at the first Game-mode preload. The [warm] line needs diagnostics.</summary>
         private static readonly WarmWalk s_Warm = new WarmWalk("Attractiveness [warm]: the recompute's call tree",
-            typeof(SkiResortAttractivenessSystem), typeof(SkiResortScore), typeof(LiftServedRule));
+            typeof(SkiResortAttractivenessSystem), typeof(SkiResortScore), typeof(LiftServedRule), typeof(SkiBaseAreaSystem), typeof(BaseAreaRules), typeof(BaseLinkRules));
 
         /// <summary>A load (or leaving to the menu) writes the folded area lines of the city being left.
         /// Never throws: GameSystemBase.GamePreload DISABLES a system whose OnGamePreload throws
@@ -1247,6 +1253,7 @@ namespace SkiResortMod.Systems
         {
             int bind = m_Ownership.BindGeneration;
             int census = m_Census.Revision;
+            int bases = m_Bases != null ? m_Bases.Revision : 0;
             int rating = m_Catalog.RatingRevision;
             int snow = m_Injection.RunSnowGeneration;
             ReadSettings(out int k, out int backcountry, out bool gating);
@@ -1258,6 +1265,7 @@ namespace SkiResortMod.Systems
                 m_CountersPrimed = true;
                 m_LastBindGeneration = bind;
                 m_LastCensusRevision = census;
+                m_LastBaseRevision = bases;
                 m_LastRatingRevision = rating;
                 m_LastSnowGeneration = snow;
                 m_LastK = k;
@@ -1276,6 +1284,11 @@ namespace SkiResortMod.Systems
                 {
                     m_LastCensusRevision = census;
                     RequestRecompute(ReasonCensus);
+                }
+                if (bases != m_LastBaseRevision)
+                {
+                    m_LastBaseRevision = bases;   // a member moved outside a recompute (RefreshBases notes the changes a recompute finds)
+                    RequestRecompute(ReasonBases);
                 }
                 if (k != m_LastK || backcountry != m_LastBackcountry || gating != m_LastGating)
                 {
@@ -1396,6 +1409,7 @@ namespace SkiResortMod.Systems
             for (int s = 0; s < next.SlotCount; s++)
                 ReadSign(next.Slots[s].Sign, next.Slots[s], ref stateHash);
             LinkTopLevel(next, ref stateHash);  // top-level buildings by distance (after the signs)
+            RefreshBases();                     // the base areas of these links, for the supply and the summit lodges below
             ReadPatrolPositions(next);  // each area's active patrol huts' xz
 
             // 2. Member runs (bound-run walk): rating, snow, top node.
@@ -1453,7 +1467,7 @@ namespace SkiResortMod.Systems
                 slot.Runs[rr.Index] = input;
             }
             next.Chords = m_Chords.Count;
-            UpdateSupply(censusArmed);
+            UpdateSupply(next, censusArmed);
 
             // 4. Lifts (census rows with both stations live), resolved to an area.
             CollectLifts(next, readPositions);
@@ -2135,9 +2149,8 @@ namespace SkiResortMod.Systems
             return ring;
         }
 
-        /// <summary>A lodge being placed (<paramref name="ghost"/>, a Temp building) would stand within LiftServedRule.LinkMeters of a cat
-        /// track whose chain reaches a road lodge or bus depot (the last walk's answer, LodgeSupplyRule.Reach). Not cached: the ghost
-        /// moves. A new lodge joins the nearest sign's area, whose tracks these are in all but a border case. False before the first
+        /// <summary>A lodge being placed (<paramref name="ghost"/>, a Temp building) would be supplied by a cat track whose
+        /// chain reaches a road lodge or bus depot (the last walk's answer, LodgeSupplyRule.NearReached). Not cached: the ghost moves. A new lodge joins the nearest sign's area, whose tracks these are in all but a border case. False before the first
         /// walk. Main thread, called per frame only while such a lodge is placed off-road.</summary>
         internal bool NearSuppliedTrack(Entity ghost)
         {
@@ -2151,7 +2164,7 @@ namespace SkiResortMod.Systems
             m_GhostRing[1] = corners.b.xz;
             m_GhostRing[2] = corners.c.xz;
             m_GhostRing[3] = corners.d.xz;
-            return LodgeSupplyRule.NearReached(m_GhostRing, m_RunOutlines, m_SupplyReached);
+            return LodgeSupplyRule.NearReached(m_GhostRing, m_RunOutlines, m_SupplyReached, transform.m_Position.xz, m_Bases != null && m_Bases.Places.Count > 0, m_SuppliedPlaces);
         }
 
         private readonly float2[] m_GhostRing = new float2[4];
@@ -2169,9 +2182,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>After the run links of this recompute:
         /// - publish the watch list,
-        /// - walk the chains if an input changed (the links rebuilt, a track flag, a root, a lodge's lot or area),
+        /// - walk the chains if an input changed (the links rebuilt, a track flag, a root, a lodge's lot or area, a base area),
         /// - step every hold.</summary>
-        private void UpdateSupply(bool linksReady)
+        private void UpdateSupply(Snapshot next, bool linksReady)
         {
             if (!SameEntities(m_SupplyWatch, m_SupplyWatchNext))
             {
@@ -2194,22 +2207,25 @@ namespace SkiResortMod.Systems
                     signature = SkiRunRatingRules.Mix(signature, m_TrackRuns[i] ? 1u : 0u);
                 signature = MixRings(signature, m_RootRings, m_RootAreas);
                 signature = MixRings(signature, m_SupplyRings, m_SupplyAreas);
+                signature = SkiRunRatingRules.Mix(signature, unchecked((uint)m_LastBaseRevision));
                 if (signature != m_SupplySignature || !m_SupplyRawKnown)
                 {
                     m_SupplySignature = signature;
                     m_SupplyWalks++;
-                    LodgeSupplyRule.Reach(m_RunOutlines, m_RunAreas, m_TrackRuns, m_RunLinks, m_RootRings, m_RootAreas, m_SupplyReached, m_SupplyStack);
+                    PlaceSupply(next);
+                    LodgeSupplyRule.Reach(m_RunOutlines, m_RunAreas, m_TrackRuns, m_RunLinks, m_RootRings, m_RootAreas, m_SupplyReached, m_SupplyStack, m_RootPlaces);
+                    FindSuppliedPlaces(next);
                     m_SupplyRaw.Clear();
                     m_SupplyGaps.Clear();
                     for (int i = 0; i < m_SupplyLodges.Count; i++)
                     {
                         Entity lodge = m_SupplyLodges[i];
-                        bool raw = LodgeSupplyRule.Supplied(m_SupplyRings[i], m_SupplyAreas[i], m_RunOutlines, m_RunAreas, m_SupplyReached);
+                        bool raw = LodgeSupplyRule.Supplied(m_SupplyRings[i], m_SupplyAreas[i], m_RunOutlines, m_RunAreas, m_SupplyReached, m_SupplyPlaces[i]);
                         m_SupplyRaw[lodge] = raw;
                         if (raw)
                             continue;
                         LodgeSupplyGap gap = LodgeSupplyRule.Gap(m_SupplyRings[i], m_SupplyAreas[i], m_RunOutlines, m_RunAreas, m_TrackRuns, m_RunLinks,
-                                                                 m_RootRings, m_RootAreas, m_SupplyReached, m_SupplyOwn, m_SupplyStack);
+                                                                 m_RootRings, m_RootAreas, m_SupplyReached, m_SupplyOwn, m_SupplyStack, m_RootPlaces, m_SupplyPlaces[i]);
                         if (gap.Kind != LodgeSupplyGapKind.None)
                             m_SupplyGaps[lodge] = ((int)Math.Ceiling(gap.Meters),
                                 gap.Kind == LodgeSupplyGapKind.ToRoot ? m_RootEntities[gap.Root] : gap.Kind == LodgeSupplyGapKind.ToLodge ? lodge : Entity.Null);
@@ -2218,6 +2234,51 @@ namespace SkiResortMod.Systems
                 m_SupplyRawKnown = true;
             }
             StepSupply();
+        }
+
+        /// <summary>The base areas of this recompute's links, right after LinkTopLevel. A change found here asks for no second recompute.</summary>
+        private void RefreshBases()
+        {
+            m_Bases ??= World.GetExistingSystemManaged<SkiBaseAreaSystem>();
+            if (m_Bases == null)
+                return;
+            m_Bases.Refresh();
+            m_LastBaseRevision = m_Bases.Revision;
+        }
+
+        /// <summary>Each root's and each off-road lodge's base (null = none). A bus depot is no member: it takes the base whose outline holds the
+        /// middle of its lot.</summary>
+        private void PlaceSupply(Snapshot next)
+        {
+            m_RootPlaces.Clear();
+            m_SupplyPlaces.Clear();
+            for (int i = 0; i < m_RootEntities.Count; i++)
+            {
+                BasePlace place = m_Bases?.PlaceOf(m_RootEntities[i]);
+                if (place == null && m_Bases != null)
+                    place = m_Bases.PlaceAt(next.Slots[m_RootAreas[i]].Sign, 0.5f * (m_RootRings[i][0] + m_RootRings[i][2]));
+                m_RootPlaces.Add(place);
+            }
+            for (int i = 0; i < m_SupplyLodges.Count; i++)
+                m_SupplyPlaces.Add(m_Bases?.PlaceOf(m_SupplyLodges[i]));
+        }
+
+        /// <summary>The bases a linked cat track of their ski area enters: a lodge placed next to a member is supplied (NearSuppliedTrack).</summary>
+        private void FindSuppliedPlaces(Snapshot next)
+        {
+            m_SuppliedPlaces.Clear();
+            for (int b = 0; m_Bases != null && b < m_Bases.Places.Count; b++)
+            {
+                if (!next.SlotOfSign.TryGetValue(m_Bases.PlaceSigns[b], out int area))
+                    continue;
+                for (int i = 0; i < m_SupplyReached.Count; i++)
+                {
+                    if (!m_SupplyReached[i] || m_RunAreas[i] != area || !BaseLinkRules.Enters(m_Bases.Places[b], m_RunOutlines[i]))
+                        continue;
+                    m_SuppliedPlaces.Add(m_Bases.Places[b]);
+                    break;
+                }
+            }
         }
 
         private static ulong MixRings(ulong hash, List<float2[]> rings, List<int> areas)
@@ -2275,7 +2336,7 @@ namespace SkiResortMod.Systems
             return staffing;
         }
 
-        /// <summary>An off-road lodge whose cat track stops short: the gap in whole meters (0 = no such track) and what it stops short of: the
+        /// <summary>An off-road lodge whose cat track stops short: what it lacks in whole meters (0 = no such track) and what it stops short of: the
         /// road lodge or depot, the lodge itself, or Null for another linked cat track.</summary>
         internal int SupplyGapOf(Entity lodge, out Entity target)
         {
@@ -2841,7 +2902,7 @@ namespace SkiResortMod.Systems
         /// <summary>slot.Lodges (the score's AreaInput.Lodges) from slot.ActiveInfo. SummitServed is evaluated for the rows whose
         /// summer share rises when served (μ summit &gt; μ). It is true when the lodge's xz (m_LodgeXz, read when due) is:
         /// - within Ladder.SummitServedRadiusM of the top stub tip of a complete, powered lift of this area (LiftServedRule.SummitServed
-        ///   over the area's m_ServeLifts rows), or
+        ///   over the area's m_ServeLifts rows), or that top station stands in the lodge's base area, or
         /// - within Ladder.SummitRunRadiusM of a served run of this area (LiftServedRule.OutlineWithin).
         /// Allocation-free once grown.</summary>
         /// <summary>The area's score as if fully open, for the pre-season pass sale (a household buys a pass for the coming season, not for
@@ -2881,6 +2942,15 @@ namespace SkiResortMod.Systems
 
         private readonly List<SkiResortScore.LodgeInput> m_PresaleLodges = new List<SkiResortScore.LodgeInput>(6);
 
+        /// <summary>Per lift, whether its top stands in the lodge's base area. Null without bases.</summary>
+        private List<bool> TopsInBaseOf(Entity lodge, List<LiftServedRule.Lift> lifts)
+        {
+            if (m_Bases == null)
+                return null;
+            m_Bases.TopsInBaseOf(lodge, lifts, m_TopInBase);
+            return m_TopInBase;
+        }
+
         private void BuildLodgeInputs(int slotIndex, AreaSlot slot)
         {
             slot.Lodges.Clear();
@@ -2905,7 +2975,7 @@ namespace SkiResortMod.Systems
                             }
                             liftsCopied = true;
                         }
-                        served = LiftServedRule.SummitServed(xz, m_AreaServeLifts, SkiCatalog.Ladder.SummitServedRadiusM);
+                        served = LiftServedRule.SummitServed(xz, m_AreaServeLifts, SkiCatalog.Ladder.SummitServedRadiusM, TopsInBaseOf(info.Lodge, m_AreaServeLifts));
                         for (int r = 0; !served && r < m_RunRefs.Count && r < m_RunOutlines.Count; r++)
                         {
                             RunRef rr = m_RunRefs[r];

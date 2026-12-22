@@ -393,10 +393,16 @@ namespace LiftBatch
             Check(LiftServedRule.SummitServed(top + new float2(300f, 0f), lifts, radius), W, "300.0 m served (inclusive)");
             Check(!LiftServedRule.SummitServed(top + new float2(300.1f, 0f), lifts, radius), W, "300.1 m not served");
             Check(LiftServedRule.SummitServed(top + new float2(0f, -250f), lifts, radius), W, "below the top along the line: served");
+            float2 beyond = top + new float2(350f, 0f);
+            var inBase = new List<bool>();
+            foreach (LiftServedRule.Lift _ in lifts)
+                inBase.Add(true);
+            Check(LiftServedRule.SummitServed(beyond, lifts, radius, inBase) && !LiftServedRule.SummitServed(beyond, lifts, radius, new List<bool>()) &&
+                  !LiftServedRule.SummitServed(beyond, lifts, radius), W, "350 m served only when the top stands in the lodge's base area");
 
             LiftServedRule.Lift l = lifts[0];
             l.Power = LiftPower.NoPower;
-            Check(!LiftServedRule.SummitServed(top, new List<LiftServedRule.Lift> { l }, radius), W, "unpowered → false");
+            Check(!LiftServedRule.SummitServed(top, new List<LiftServedRule.Lift> { l }, radius, new List<bool> { true }), W, "unpowered → false, in the base too");
             l = lifts[0];
             l.Complete = false;
             Check(!LiftServedRule.SummitServed(top, new List<LiftServedRule.Lift> { l }, radius), W, "Open (incomplete) → false");

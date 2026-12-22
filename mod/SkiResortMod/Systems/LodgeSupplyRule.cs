@@ -1,8 +1,8 @@
 // LodgeSupplyRule - the pure rules of the road-optional lodges (A-frame, Chalet, Grand: LodgeRoadRule.RoadOptional).
-// At a road a lodge takes vanilla's services. Off-road, a cat track within LinkMeters whose chain reaches a road lodge or a bus depot
-// supplies it: city utilities off, no warnings, no fee (LodgeSupplySystem). With neither, vanilla's consumers stay and our one "not
-// connected" icon stands in for their icons (ReplacesUtilityIcons). The chain walks
-// LiftServedRule.RunLinks over tracks only, inside one ski area. A lost link is held for HoldFrames so a section redo does not flip it.
+// At a road a lodge takes vanilla's services. Off-road, a cat track whose chain reaches a road lodge or a bus depot supplies it: city
+// utilities off, no warnings, no fee (LodgeSupplySystem). A track reaches a building within LinkMeters of its lot, or anywhere in the outline
+// of its base area (BaseLinkRules). Without a chain vanilla's consumers stay, and our "not connected" icon replaces theirs (ReplacesUtilityIcons).
+// The chain walks LiftServedRule.RunLinks over tracks only, in one ski area. A lost link is held for HoldFrames so a section redo flips nothing.
 // Guests still arrive only through a road lodge or the depot: an off-road lodge is never a ski-day target and has no parking row.
 // Pure file: linked into tests/BuildingBatch (LodgeSupplyTests). Engine notes: EngineNotes/LodgeSupplySystem.md
 
@@ -32,7 +32,7 @@ namespace SkiResortMod.Systems
         ToLodge = 3,
     }
 
-    /// <summary>The gap in meters. Root is the index of the chain root for ToRoot, else -1.</summary>
+    /// <summary>Meters: how much longer the track has to be to link. Root is the index of the chain root for ToRoot, else -1.</summary>
     internal struct LodgeSupplyGap
     {
         public LodgeSupplyGapKind Kind;
@@ -266,11 +266,19 @@ namespace SkiResortMod.Systems
             s.Losing = false;
         }
 
-        /// <summary>Marks every track a root reaches: a track within LinkMeters of a root of its area (LiftServedRule.OutlinesLinked), then along
-        /// the links over tracks only. Allocation-free once <paramref name="reached"/> and <paramref name="stack"/> have grown. Links never
-        /// cross areas (RunLinks.Build), so the walk stays in the ski area it started in.</summary>
+        /// <summary>Does a track arrive at a building? Within LinkMeters of its lot (LiftServedRule.OutlinesLinked), or in the outline of its base
+        /// (<paramref name="place"/>, null = no base known).</summary>
+        public static bool Arrives(float2[] lot, BasePlace place, float2[] track) =>
+            LiftServedRule.OutlinesLinked(lot, track) || BaseLinkRules.Enters(place, track);
+
+        private static BasePlace At(IReadOnlyList<BasePlace> places, int i) => places != null && i < places.Count ? places[i] : null;
+
+        /// <summary>Marks every track a root reaches: a track that Arrives at a root of its area, then along the links over tracks only.
+        /// <paramref name="rootPlaces"/>: each root's base, as roots. Allocation-free once <paramref name="reached"/> and <paramref name="stack"/>
+        /// have grown. Links never cross areas (RunLinks.Build), so the walk stays in the ski area it started in.</summary>
         public static void Reach(IReadOnlyList<float2[]> outlines, IReadOnlyList<int> areas, IReadOnlyList<bool> isTrack, LiftServedRule.RunLinks links,
-                                 IReadOnlyList<float2[]> roots, IReadOnlyList<int> rootAreas, List<bool> reached, List<int> stack)
+                                 IReadOnlyList<float2[]> roots, IReadOnlyList<int> rootAreas, List<bool> reached, List<int> stack,
+                                 IReadOnlyList<BasePlace> rootPlaces = null)
         {
             reached.Clear();
             stack.Clear();
@@ -284,7 +292,7 @@ namespace SkiResortMod.Systems
             {
                 for (int i = 0; i < n; i++)
                 {
-                    if (reached[i] || !isTrack[i] || areas[i] != rootAreas[r] || !LiftServedRule.OutlinesLinked(roots[r], outlines[i]))
+                    if (reached[i] || !isTrack[i] || areas[i] != rootAreas[r] || !Arrives(roots[r], At(rootPlaces, r), outlines[i]))
                         continue;
                     reached[i] = true;
                     stack.Add(i);
@@ -306,30 +314,33 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The raw answer for one off-road lodge: a reached track of its area within LinkMeters of its lot.</summary>
-        public static bool Supplied(float2[] lodge, int lodgeArea, IReadOnlyList<float2[]> outlines, IReadOnlyList<int> areas, IReadOnlyList<bool> reached)
+        /// <summary>The raw answer for one off-road lodge: a reached track of its area Arrives at it.</summary>
+        public static bool Supplied(float2[] lodge, int lodgeArea, IReadOnlyList<float2[]> outlines, IReadOnlyList<int> areas, IReadOnlyList<bool> reached,
+                                    BasePlace place = null)
         {
             for (int i = 0; i < reached.Count; i++)
             {
-                if (reached[i] && areas[i] == lodgeArea && LiftServedRule.OutlinesLinked(lodge, outlines[i]))
+                if (reached[i] && areas[i] == lodgeArea && Arrives(lodge, place, outlines[i]))
                     return true;
             }
             return false;
         }
 
-        /// <summary>A linked cat track farther than this from an off-road lodge is not taken for the lodge's own.</summary>
+        /// <summary>A linked cat track farther than this from an off-road lodge's lot is not taken for the lodge's own.</summary>
         public const float NearTrackMeters = 150f;
 
         /// <summary>Why an unsupplied off-road lodge has no chain although a cat track is there: where the track stops short and by how much.
-        ///   * The lodge has a track within LinkMeters: the gap from that track's chain to the nearest chain root, or to a track a root reaches.
-        ///   * It has none: the gap from the lodge to the nearest reached track, up to NearTrackMeters.
+        ///   * A track arrives at the lodge: what that track's chain lacks to the nearest chain root, or to a track a root reaches.
+        ///   * None does: what the nearest reached track lacks to the lodge, up to NearTrackMeters from its lot.
+        /// The distance left out is the one the link allows: LinkMeters, or the edge of the base's outline.
         /// Same area only. Runs with the chain walk, so only when an input changed.</summary>
         internal static LodgeSupplyGap Gap(float2[] lodge, int lodgeArea, IReadOnlyList<float2[]> outlines, IReadOnlyList<int> areas,
                                          IReadOnlyList<bool> isTrack, LiftServedRule.RunLinks links, IReadOnlyList<float2[]> roots,
-                                         IReadOnlyList<int> rootAreas, IReadOnlyList<bool> reached, List<bool> own, List<int> stack)
+                                         IReadOnlyList<int> rootAreas, IReadOnlyList<bool> reached, List<bool> own, List<int> stack,
+                                         IReadOnlyList<BasePlace> rootPlaces = null, BasePlace place = null)
         {
             // The lodge as the one root: the tracks it could be supplied through.
-            Reach(outlines, areas, isTrack, links, new[] { lodge }, new[] { lodgeArea }, own, stack);
+            Reach(outlines, areas, isTrack, links, new[] { lodge }, new[] { lodgeArea }, own, stack, new[] { place });
             var gap = new LodgeSupplyGap { Root = -1 };
             float best = float.MaxValue;
             bool any = false;
@@ -342,7 +353,7 @@ namespace SkiResortMod.Systems
                 any = true;
                 for (int r = 0; r < roots.Count && r < rootAreas.Count; r++)
                 {
-                    float d = rootAreas[r] == lodgeArea ? OutlineDistance(outlines[i], roots[r]) : float.MaxValue;
+                    float d = rootAreas[r] == lodgeArea ? MissingM(roots[r], At(rootPlaces, r), outlines[i]) : float.MaxValue;
                     if (d >= best)
                         continue;
                     best = d;
@@ -350,7 +361,7 @@ namespace SkiResortMod.Systems
                 }
                 for (int k = 0; k < reached.Count; k++)
                 {
-                    float d = reached[k] && areas[k] == lodgeArea ? OutlineDistance(outlines[i], outlines[k]) : float.MaxValue;
+                    float d = reached[k] && areas[k] == lodgeArea ? MissingM(outlines[i], null, outlines[k]) : float.MaxValue;
                     if (d >= best)
                         continue;
                     best = d;
@@ -361,14 +372,22 @@ namespace SkiResortMod.Systems
                 return gap;
             for (int k = 0; k < reached.Count; k++)
             {
-                float d = reached[k] && areas[k] == lodgeArea ? OutlineDistance(lodge, outlines[k]) : float.MaxValue;
-                if (d >= best || d > NearTrackMeters)
+                if (!reached[k] || areas[k] != lodgeArea || OutlineDistance(lodge, outlines[k]) > NearTrackMeters)
+                    continue;
+                float d = MissingM(lodge, place, outlines[k]);
+                if (d >= best)
                     continue;
                 best = d;
                 gap = new LodgeSupplyGap { Kind = LodgeSupplyGapKind.ToLodge, Meters = d, Root = -1 };
             }
             return gap;
         }
+
+        /// <summary>How much longer <paramref name="track"/> has to be to Arrive.</summary>
+        private static float MissingM(float2[] lot, BasePlace place, float2[] track) =>
+            math.max(0f, math.min(OutlineDistance(lot, track) - LiftServedRule.LinkMeters, BaseLinkRules.MissingM(place, track, AnyDistanceM)));
+
+        private const float AnyDistanceM = 1e6f;
 
         /// <summary>The ground distance between two closed outlines that do not cross (linked outlines never get here).</summary>
         internal static float OutlineDistance(float2[] a, float2[] b)
@@ -395,13 +414,21 @@ namespace SkiResortMod.Systems
             return math.lengthsq(a + ab * t - p);
         }
 
-        /// <summary>The raw answer for a lodge that is only being placed, whose area is not known yet: a reached track of any area within
-        /// LinkMeters of its lot.</summary>
-        public static bool NearReached(float2[] lodge, IReadOnlyList<float2[]> outlines, IReadOnlyList<bool> reached)
+        /// <summary>The raw answer for a lodge that is only being placed at <paramref name="at"/>, whose area is not known yet: a reached track
+        /// of any area within LinkMeters of its lot or, with <paramref name="basesOn"/>, in the circle it brings to a base, or in the outline of
+        /// a base it would join (<paramref name="supplied"/>: the bases a reached track enters). A lift top that is in no base yet is left out:
+        /// the line may still read "needs a cat track" where the built lodge is supplied through it.</summary>
+        public static bool NearReached(float2[] lodge, IReadOnlyList<float2[]> outlines, IReadOnlyList<bool> reached, float2 at = default, bool basesOn = false,
+                                       IReadOnlyList<BasePlace> supplied = null)
         {
             for (int i = 0; i < reached.Count && i < outlines.Count; i++)
             {
-                if (reached[i] && LiftServedRule.OutlinesLinked(lodge, outlines[i]))
+                if (reached[i] && (LiftServedRule.OutlinesLinked(lodge, outlines[i]) || (basesOn && BaseLinkRules.EntersCircle(at, outlines[i]))))
+                    return true;
+            }
+            for (int b = 0; basesOn && supplied != null && b < supplied.Count; b++)
+            {
+                if (BaseLinkRules.WouldJoin(supplied[b], at))
                     return true;
             }
             return false;

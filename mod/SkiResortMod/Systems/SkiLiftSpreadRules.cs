@@ -47,12 +47,15 @@ namespace SkiResortMod.Systems
 
         /// <summary>A tram draws its riders from farther away (m, lodge to base station): guests walk across the base village to the big
         /// lift to the summit, so a lodge within this reach feeds a tram whatever its nearest lift is (EntryWeight still falls with the
-        /// extra walk). Off-season the same reach makes a lodge the tram's summer lodge: it stays open for the sightseers
-        /// (OffSeasonRules.CloseActionOf) and the tram runs only while one stands (LiftClosedRule.ClosedForLift with the intake).</summary>
+        /// extra walk). Off-season SummerLodge has the same reach.</summary>
         public const float TramReachM = 400f;
 
+        /// <summary>A tram's summer lodge: within TramReachM of its base station, or in its base area. It stays open for the sightseers
+        /// (OffSeasonRules.CloseActionOf), and the tram runs only while one stands (LiftClosedRule.ClosedForLift with the intake).</summary>
+        public static bool SummerLodge(float distanceM, bool sameBase) => distanceM <= TramReachM || sameBase;
+
         /// <summary>The lodge feeds this base as an entry lift: within EntryExtraM of its nearest lift's distance, or a tram within
-        /// TramReachM of the lodge.</summary>
+        /// TramReachM of the lodge. The base area plays no part: it could only add a walk over TramReachM to a guest who has a nearer lift.</summary>
         public static bool FeedsEntry(float distanceM, float nearestM, bool tram) =>
             distanceM - nearestM <= EntryExtraM || (tram && distanceM <= TramReachM);
 

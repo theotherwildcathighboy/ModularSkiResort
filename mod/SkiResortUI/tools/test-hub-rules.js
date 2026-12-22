@@ -1356,7 +1356,7 @@ function run(srcDir) {
       ["summitTrail", /public const float SummitRunRadiusM = (\d+)f;/.exec(catalog)],
       ["liftServe", /public const float ServeRadiusM = (\d+)f;/.exec(fixedGrip)],
       ["liftTopMargin", /public const float TopMarginM = (\d+)f;/.exec(fixedGrip)],
-      ["catTrackLink", /public const float LinkMeters = (\d+)f;/.exec(cs("LiftServedRule.cs"))],
+      ["catTrackLink", ((m) => m && /OutlineM = 0\.5f \* LinkM;/.test(cs("BaseAreaRules.cs")) ? [m[0], String(m[1] / 2)] : null)(/public const float LinkM = (\d+)f;/.exec(cs("BaseAreaRules.cs")))],
       ["patrol", /public const float RadiusM = (\d+)f;/.exec(patrolBlock)],
       ["slopeOverlay", /public static class Tuning[\s\S]*?public const float RadiusM = (\d+)f;/.exec(tuning)],
       ["plannerScanSide", /public const float MaxScanSideM = (\d+)f;/.exec(cs("PlanGeometry.cs"))],   // r36: QUICK_STATUS[TooLarge]

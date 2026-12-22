@@ -127,6 +127,7 @@ namespace TrailBatch
             OverlayThinTests();   // TB-OV: the trail tool overlay, fewer lines for the same picture (OverlayThin.cs)
             CatTrackModeTests();   // TB-CT: the trail tool's Cat track mode (CatTrackMode.cs)
             BaseAreaTests();   // TB-BS: the base areas of two real cities (BaseAreas.cs)
+            BaseLinkTests();   // TB-BL: what they link (BaseLinks.cs)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

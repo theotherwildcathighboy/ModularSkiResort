@@ -134,7 +134,7 @@ namespace SkiResortMod.Systems
             m_State.Clear();
             if (m_Armed)
                 SkiLog.Armed("LodgeSupply", "LodgeSupply: ARMED — A-frame, chalet and grand lodge: at a road, the city's utilities (plus mail and crime); " +
-                             $"off-road with a cat track within {LiftServedRule.LinkMeters:0} m whose chain reaches a road lodge or a bus depot, " +
+                             $"off-road with a cat track within {LiftServedRule.LinkMeters:0} m of the lot or in the lodge's base area, whose chain reaches a road lodge or a bus depot the same way, " +
                              "power, water, garbage, mail and crime off (no warnings, no fee); with neither, " +
                              (m_IconPrefab != Entity.Null ? "the \"not connected\" icon in place of the game's" : "the game's warnings") + ". A lost chain " +
                              $"holds for {LodgeSupplyRule.HoldFrames} sim frames (one game hour)");
