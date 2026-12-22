@@ -218,11 +218,16 @@ namespace SkiResortMod.Settings
         public int LiftTicketPrice { get; set; }
 
         /// <summary>What each paying ski guest also spends at the lodges (x the tier's SpendMultiplier): the arrival part with the ticket, the
-        /// lunch part (SkiMoneyRules.LunchSpendPercent) at the lodge where the guest lunches. Max 100. Read live by SkiLiftTicketSystem
-        /// through SkiMoneyRules.ClampLodgeSpend. 0 = off. The default is 30 (DefaultLodgeSpendPerGuest). unit "money" as LiftTicketPrice.</summary>
+        /// lunch part (SkiMoneyRules.LunchSpendPercent) at the lodge where the guest lunches. Read live by SkiLiftTicketSystem
+        /// through SkiMoneyRules.ClampLodgeSpend. 0 = off. Range and default: SkiCatalog.LodgeSpend. unit "money" as LiftTicketPrice.</summary>
         [SettingsUISlider(min = 0f, max = LodgeSpendPerGuestMax, step = LodgeSpendPerGuestStep, unit = "money")]
         [SettingsUISection(SectionMain, GroupBalance)]
         public int LodgeSpendPerGuest { get; set; }
+
+        /// <summary>True once a lodge spend from before the smaller tier multipliers got its raise (Mod.MigrateSettings). False in the
+        /// defaults, so an options file without this key migrates once. The Reset button sets it true. Never rename.</summary>
+        [SettingsUIHidden]
+        public bool LodgeSpendMigrated { get; set; }
 
         /// <summary>The share, in percent, of resident households that buy a season pass (rolled in the pre-season sale, or at the first
         /// ski of the season for households outside it). 0 = passes off. Read live by SkiLiftTicketSystem through
@@ -689,6 +694,7 @@ namespace SkiResortMod.Settings
                 // overwrite a pass price set after the reset with 4 x the ticket price.
                 SeasonPassPriceMigrated = true;
                 ColdThresholdMigrated = true;
+                LodgeSpendMigrated = true;
                 // ResetKeyBindings regenerates the attribute defaults (SetDefaults must not) and saves. Without registered bindings, save
                 // here
                 if (keyBindingRegistered) ResetKeyBindings();
@@ -732,6 +738,7 @@ namespace SkiResortMod.Settings
             BackcountryValuePercent = DefaultBackcountryValuePercent;
             LiftTicketPrice = SkiMoneyRules.TicketPriceDefault;
             LodgeSpendPerGuest = DefaultLodgeSpendPerGuest;
+            LodgeSpendMigrated = false;
             SeasonPassShare = DefaultSeasonPassShare;
             SeasonPassMultiplier = DefaultSeasonPassMultiplier;
             SeasonPassPrice = DefaultSeasonPassPrice;

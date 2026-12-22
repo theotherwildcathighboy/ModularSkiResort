@@ -28,6 +28,13 @@ an old options file still reads.
 `Mod.MigrateSettings` moves the value once. While the hidden flag `SeasonPassPriceMigrated` is false, it sets `SeasonPassPrice =
 PassPriceFromMultiplier(multiplier, LiftTicketPrice)`. With tickets off it uses the default ticket 100. Then it sets the flag and saves.
 
+## Lodge spend per guest (1.1.1)
+
+The default went from 30 to 80 and the tier multipliers from 1 / 1.5 / 3 to 1 / 1.25 / 1.75. The options file stores only values that differ
+from the defaults (next section). So a player who never moved the slider reads 80 without any move. A value the player had set gets +50
+once (`SkiMoneyRules.LodgeSpendFromOldScale`, hidden flag `LodgeSpendMigrated`). A stored 80 stays 80: it equals the new default.
+Up to an old value of 70 no lodge tier earns less than before. Above it a summit or grand lodge earns a little less (100: 300 to 263).
+
 ## Deleting a property
 
 A property may be deleted, for example a dead developer switch. An options file that still holds its key loads:

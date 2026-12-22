@@ -95,7 +95,7 @@ hold moves the attraction Generation, so the watch leaves NotKnownYet on that pa
 
 ## Lodge spend
 
-Lodge spend is optional. The setting is Options -> Balance, 0-50, default 15, 0 = off. The system reads it live
+Lodge spend is optional. The setting is Options -> Balance, 0-200, default 80, 0 = off. The system reads it live
 (`SkiMoneyRules.ClampLodgeSpend`).
 
 - Per request, on the main thread: SpendPerPerson = `SkiMoneyRules.LodgeSpendOf(setting, the lodge row's SpendMultiplier)` when the

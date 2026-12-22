@@ -42,6 +42,12 @@ Notes...
 - A lift keeps its number. A new lift takes the lowest free number, and no other lift changes. Until now the numbers followed the
   height of the top stations, so one new lift could renumber the others. The lifts in your saves keep the numbers they have now.
 
+**Jobs and money:**
+- Lodges and the ski school employ more people: A-frame 4, Chalet 8, Summit 6, Grand 16, ski school 6. Lifts now have staff: a fixed grip 1,
+  a detachable or a gondola 2, a tram 3. They work at the nearest lodge with a road, or at the Welcome Sign.
+- Guests spend about 50 more each at the lodges, which pays for the staff. At a ticket of 100 it is 80 at a hut or A-frame, 100 at a Chalet
+  and 140 at a Summit or Grand lodge. The option "Lodge spend per guest" now goes up to 200. If you had set your own value, it is raised by 50 once.
+
 ## 1.1.0 (PDX version 7, 2026-12-16)
 
 - Save compatible with previous: yes

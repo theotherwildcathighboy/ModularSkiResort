@@ -547,8 +547,8 @@ namespace LiftBatch
             Eq(1000f, SkiCatalog.Patrol.RadiusM, W, "Patrol.RadiusM (R13)");
             Eq(1.15, SkiCatalog.Patrol.ExpertFactor, W, "Patrol.ExpertFactor (R13)");
             Eq(0.70, SkiCatalog.Patrol.BackcountryServedMin, W, "Patrol.BackcountryServedMin (R13)");
-            Eq(30, SkiCatalog.LodgeSpend.Default, W, "LodgeSpend.Default (30: about half the ticket at a typical arrival mix)");
-            Eq(100, SkiCatalog.LodgeSpend.Max, W, "LodgeSpend.Max (r44: 50 -> 100)");
+            Eq(80, SkiCatalog.LodgeSpend.Default, W, "LodgeSpend.Default (80: the staff of a small and a mid-size resort is paid for)");
+            Eq(200, SkiCatalog.LodgeSpend.Max, W, "LodgeSpend.Max");
             Eq(40, SkiCatalog.LodgeSpend.LunchPercent, W, "LodgeSpend.LunchPercent (r44: the lunch part, booked at the lunch lodge)");
             Eq(5, SkiCatalog.LodgeSpend.Step, W, "LodgeSpend.Step");
             Eq(4.0f, SkiCatalog.ApproachPinCeilingFloorM, W, "ApproachPinCeilingFloorM (D9)");
@@ -586,9 +586,9 @@ namespace LiftBatch
             {
                 new object[] { "aFrame", "SkiAFrameDayLodge", "lodge", 20.0, 4.0, 0.5, 0.5, 360, 0, 4, 40000, 1500, false, false, 1.0f, LodgeRoadRule.RoadOptional, true },
                 new object[] { "hut", "SkiLodgeHut", "lodgeHut", 16.0, 4.0, 0.5, 0.75, 200, 0, 0, 50000, 1500, false, false, 1.0f, LodgeRoadRule.Mountain, true }, // jobs 0: roadless
-                new object[] { "mid", "SkiLodgeMid", "lodgeMid", 30.0, 8.0, 0.5, 0.5, 720, 20, 8, 200000, 4000, false, false, 1.5f, LodgeRoadRule.RoadOptional, true },
-                new object[] { "summit", "SkiLodgeSummit", "lodgeSummit", 40.0, 12.0, 0.5, 1.0, 480, 40, 0, 1500000, 8000, false, true, 3.0f, LodgeRoadRule.Mountain, true }, // jobs 0: roadless
-                new object[] { "grand", "SkiLodgeGrand", "lodgeGrand", 40.0, 12.0, 0.6, 0.6, 1080, 40, 16, 1200000, 10000, false, true, 3.0f, LodgeRoadRule.RoadOptional, true },
+                new object[] { "mid", "SkiLodgeMid", "lodgeMid", 30.0, 8.0, 0.5, 0.5, 720, 20, 8, 200000, 4000, false, false, 1.25f, LodgeRoadRule.RoadOptional, true },
+                new object[] { "summit", "SkiLodgeSummit", "lodgeSummit", 40.0, 12.0, 0.5, 1.0, 480, 40, 0, 1500000, 8000, false, true, 1.75f, LodgeRoadRule.Mountain, true }, // jobs 0: roadless
+                new object[] { "grand", "SkiLodgeGrand", "lodgeGrand", 40.0, 12.0, 0.6, 0.6, 1080, 40, 16, 1200000, 10000, false, true, 1.75f, LodgeRoadRule.RoadOptional, true },
             };
             Eq(rows.Length, SkiCatalog.Lodges.Count, W, "Lodges.Count");
             for (int i = 0; i < rows.Length && i < SkiCatalog.Lodges.Count; i++)
