@@ -166,6 +166,7 @@ namespace SkiTestBridge
                 case "pointer": return PointerCommand(args);
                 case "package": return PackageCommand(args);
                 case "loadcheck": return LoadCheckCommand(args);
+                case "census": return CensusCommand(args);   // what differs between two loads (TestBridgeSystem.Census.cs)
                 case "leftovers": return LeftoversCommand(args);   // saved records without an object: count, plant (TestBridgeSystem.Leftovers.cs)
                 case "prefabalias": return PrefabAliasCommand(args);
                 case "playset": return PlaysetCommand(args);
