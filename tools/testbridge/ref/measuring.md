@@ -28,16 +28,52 @@ The scripts are tested against a stand-in for the game: `node tools/testbridge/t
 
 ## Perf budget gate
 
-`tools/perf-budget.ps1` measures what the mod costs per simulation step on "SRM Huge City Test Case" at affinity 0x55 (4 cores). It runs
-four sittings in one session, in the order mod in, mod out, mod out, mod in (`-Order`). Mod in is the playset "MSR Base Test". Mod out
-is the playset "SRM Test MSR Base Test no ski". The game's Performance preference is set to "Simulation speed", so the steps per frame
-are pinned (N = 6 at speed 3). Cost per step = mean frame ms / N, mod in minus mod out, over all windows. Each pair (in1 - out1,
-in2 - out2) is reported on its own: a large difference between the pairs shows an order or warm-up bias. It FAILs (exit 1) over
-`-BudgetMs` (default 2.0; r237 +2.8, r238 +1.9, r239 +1.1). About 45 minutes.
+`tools/perf-budget.ps1` measures what the mod costs per simulation step on "SRM Huge City Test Case" at affinity 0x55 (4 cores), and says
+so only when the noise allows it. The game's Performance preference is set to "Simulation speed", so the steps per frame are pinned (N = 6
+at speed 3). Cost per step = mean frame ms / N.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\perf-budget.ps1
+```
+
+| | `-Method toggle` (default, the gate) | `-Method launch` |
+|---|---|---|
+| Compares | the mod's systems on and off inside one running game | mod in and mod out (playset "SRM Test MSR Base Test no ski"), one game start each |
+| Run | 2 game starts, 2 blocks of 4 windows of 120 s each: on off off on, then off on on off (the second start begins with the other one) | in, out, out, in; 2 windows each, at the same simulation steps after the load |
+| One difference | (on + on - off - off) / 2 of a block; a steady drift cancels | k-th in minus k-th out |
+| Expected noise (SD of one difference) | 0.40 ms per step | 0.92 (0.65 per game start, times the root of 2) |
+| Limit with the default run | 0.79: PASS up to 0.46, FAIL over 1.12 | 2.27: PASS up to 1.20, FAIL over 3.34 |
+| Time (estimate) | about 55 minutes | about 50 minutes |
+| Does not see | what the mod costs by being there: its prefabs, placed content, UI page, and data its systems already wrote | nothing, but only a very large cost shows |
+
+**The limit comes from the noise.** One margin = 1.645 x SD / root of the number of differences (one-sided 95 %). Limit = baseline + 2 margins,
+the baseline being what the released mod is known to cost (`-BaselineMs`, 0.13: its own timed main thread). The verdict:
+- **PASS** (exit 0): the cost is at least one margin under the limit.
+- **FAIL** (exit 1): the cost is more than one margin over the limit, or the blocks were noisy and it is over the limit even with the noise they showed.
+- **No valid measurement** (exit 3, not a verdict): the cost is within one margin of the limit; or the differences spread more than the expected
+  noise explains (95 % point, 0.64 for 4 blocks); or the mod reads as a gain far beyond the noise; or a take failed. Run it again on a quiet
+  machine. For a cost near the limit use `-Blocks 3`: more blocks give smaller margins and a lower limit.
+
+At the expected noise a build that costs the baseline passes about 9 times in 10 and never fails; one that costs 1.5 ms per step fails about
+93 % of the time and 2.0 practically always. Raise the baseline only for a cost that was measured and accepted, never to turn a FAIL into a PASS.
+
+**Why a toggle.** Two starts of the same build on the same save differ by about 0.65 ms per step (SD, up to 1.9 between two), also at the same
+simulation steps, so matching windows across starts does not remove it. Windows inside one process differ by 0.40. A pair of starts costs about
+25 minutes, a block about 10. Use `-Method launch` when a change adds prefabs, placed content or data rather than systems, and pool several
+runs of the same build with `-Replay`.
+
+**Windows start at simulation steps, not at seconds.** The cost per step falls by about 2.5 ms in the first 9,400 steps after a load. The first
+window starts after that (`-SettleSteps`, about 6 minutes). After every switch the run waits 45 s, so the mod's catch-up is not in a window.
+
+`-Replay <run folders>` gives the verdict over the result.json of earlier runs, offline, older in / out runs included. Comma-separated folders are
+also pooled: pool only runs of one build. `-SelfTest` checks the verdict rule on planted and recorded numbers, the block layout, the restore rule,
+the mod-set compare, the mod-log proof and the own-game rule (no game, no files). `-WhatIf` prints the plan and the limits.
 
 What it refuses (exit 2), before any measurement time where it can:
 - Cities2 runs, or `world.ps1 -World Status` is not PLAYER (in another world a dev copy in Mods loads with the no-ski playset too), or
   its playset is not OK or the bridge is off (the run could not put the playset back through the bridge).
+- The save cannot be copied. The run loads a byte copy, `bridgePerf-<hash>` (`copy-save.mjs`, made while the game is closed, about 200 MB, kept
+  and used again). The original is only read, and its hash is compared at the end (`originalSaveUnchanged`).
 - `deploy-check.ps1` with the game closed has a FAIL, or a STALE other than the rows that need a game start (log-stamp, log-time,
   ui-source, bridge-log). After the first start it must read ALL PASS with the same stamp and commit. The result names the build by that
   stamp and commit, not by free text (`-Note` adds a remark).
@@ -48,8 +84,9 @@ What it refuses (exit 2), before any measurement time where it can:
 What it checks in each sitting: autosave off through the bridge, confirmed by the reply (`enabled` false), else the sitting is abandoned
 (an autosave of the test city would prune the player's real autosaves). Mod in or out, proven twice: the bridge reply to the
 Diagnostics setting ("SkiResortMod.Mod is not loaded" on the out side) and whether SkiResortMod.Mod.log was written after the measured game started (a playset switch first boots the old set, which writes the log too).
-A window counts when it ran its length at speed 3 (polled), at 0x55 (read back before and after) and at the pinned N; else it is taken
-again. With no valid windows the exit is 3 (no verdict). A background job sets 0x55 on every Cities2 process within 250 ms of its start
+A window counts when it ran its length at speed 3 (polled), at 0x55 (read back before and after) and at the pinned N, and when the mod's systems
+were still in the state asked for (read after the window); else it is taken again. After a switch the reply must show no system on, or exactly
+the ones that were on before. With no valid windows the exit is 3 (no verdict). A background job sets 0x55 on every Cities2 process within 250 ms of its start
 (before the job system sizes its workers). Sim speed sets go through `bridge-call --retry` and are read back.
 
 What it puts back: Settings.coc (byte-identical, hash checked), the Diagnostics option (its value before the first in sitting, set back at
@@ -57,8 +94,8 @@ the end of each in sitting), and the playset that was active before the run: at 
 original when they differ (a start that switched the playset and then failed is covered). It reports any save file (`*.cok`
 in the game's Saves folder or the game's Steam Cloud folder) written during the run. Evidence (every reply, the window JSON, the logs of
 every sitting, deploy-check output, result.json) goes to `docs/research/field/<date>/perf-budget-<time>/` in the main checkout.
-`-SelfTest` checks the restore rule, the mod-set compare, the mod-log proof and the own-game rule on planted cases (no game, no files). The run quits only the Cities2 it started (by PID) and pins only that one to 0x55. When another Cities2 runs (you started one during the run), the run leaves it alone, skips the playset restore and ends with exit 3. Each quit injects helpers.js first (a boot at the main menu has none) and records only an exit line newer than the quit (`<tag>-quit.txt`). Release step:
-docs/RELEASE-CHECKLIST.md section 8, step 5.4. The method behind it: docs/research/field/2026-12-18/perf-huge-4core/BISECT.md.
+The run quits only the Cities2 it started (by PID) and pins only that one to 0x55. When another Cities2 runs (you started one during the run), the run leaves it alone, skips the playset restore and ends with exit 3. Each quit injects helpers.js first (a boot at the main menu has none) and records only an exit line newer than the quit (`<tag>-quit.txt`). Release step:
+docs/RELEASE-CHECKLIST.md section 8, step 5.4. The noise figures and the replay of old runs: docs/research/1.2/PERF-GATE.md.
 
 ## Custody riders (seat and fixture)
 

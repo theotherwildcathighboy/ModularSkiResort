@@ -115,6 +115,21 @@ test('the docs: short start page, every link and every cited section exists', ()
     assert.ok(cited >= 10, `${cited} citations found`);
 });
 
+test('copy-save: one copy per content, reused, the original only read', async () => {
+    const data = path.join(tmp, 'copy-save'), dir = path.join(data, 'Saves', '1'), e = { SRM_GAME_DATA: data };
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'My City.cok'), 'one');
+    const call = async (...a) => JSON.parse((await run('copy-save.mjs', ['--save', 'My City', ...a], e)).out);
+    const first = await call(), second = await call();
+    assert.match(first.name, /^bridgePerf-[0-9a-f]{8}$/); assert.equal(first.reused, false);
+    assert.deepEqual([second.name, second.reused], [first.name, true]);
+    assert.equal(fs.readFileSync(path.join(dir, `${first.name}.cok`), 'utf8'), 'one');
+    assert.equal((await call('--check', first.hash)).same, true);
+    fs.writeFileSync(path.join(dir, 'My City.cok'), 'two');
+    assert.equal((await call('--check', first.hash)).same, false);
+    assert.equal((await run('copy-save.mjs', ['--save', 'No Such City'], e)).code, 1);
+});
+
 // ---- the command line tools -------------------------------------------------------------------------------------------------------------
 test('bridge-call: an op, a promise, an inject and a dead port', () => withGame({ startHours: at('2028-01-11 10:00') }, async (g) => {
     const e = { GAMEFACE_HOST: '127.0.0.1', GAMEFACE_PORT: String(g.port), SRM_STEAM_GAMEPROCESS_LOG: path.join(tmp, 'none.log') };
