@@ -32,9 +32,8 @@ Notes...
 - Do not load in older versions: no
 
 **Saves:**
-- Fixed: old season records of deleted Welcome Signs could stay in a city, double with each save and load in the same game session, and carry over into the next city you load. In a large city they could grow to millions, and one player's city could then no longer be saved.
-- Your cities are cleaned when you load them. Save the city once to keep it clean. Trails, lifts, passes and month history stay as they are.
-- Fixed: when another mod keeps part of a deleted Welcome Sign or lodge in the city, this mod no longer writes jobs, prices or season records to it.
+- Fixed a bug that could bloat your save. Leftover data from deleted Welcome Signs doubled every time you saved and loaded without restarting the game. In one large city it grew so big that the game could no longer save.
+- Cities that already have this problem are repaired when you load them. Save once afterward to keep the repair. Nothing in your resort changes.
 
 ## 1.1.1 (PDX version 8, 2026-12-22)
 
