@@ -246,6 +246,11 @@ namespace SkiResortMod
             // frame end). No anchor to a vanilla system.
             updateSystem.UpdateAt<TramLampBackfillSystem>(SystemUpdatePhase.Modification1);
 
+            // Grand Lodge walk: once per load, joins the front guest area of 1.1.0 lodges (and of the prefab) to the street. Load-bearing
+            // slot: Modification1, BEFORE Areas.GeometrySystem (2B) and the lane and link systems in the same frame (Updated is cleared at the
+            // frame end). No anchor to a vanilla system.
+            updateSystem.UpdateAt<LodgeWalkSystem>(SystemUpdatePhase.Modification1);
+
             // FG LV stub move: once per load, moves an old FG base's LV stub, riser and wire ends to the prefab's new corner and
             // tags them Updated. Load-bearing slot: Modification1, BEFORE SubObjectSystem (2B), GeometrySystem and LaneSystem (4) in the
             // same frame (Updated is cleared at the frame end). No anchor to a vanilla system.

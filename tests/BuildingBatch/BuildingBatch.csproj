@@ -53,6 +53,8 @@
     <!-- r23 tram lamp backfill, TB1-TB5. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\TramLampBackfillRules.cs" Link="TramLampBackfillRules.cs" />
     <Compile Include="TramLampTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LodgeWalkRules.cs" Link="LodgeWalkRules.cs" />
+    <Compile Include="LodgeWalkTests.cs" />
     <!-- summer ski racks, RS1-RS5. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\RackSeasonRules.cs" Link="RackSeasonRules.cs" />
     <Compile Include="RackSeasonTests.cs" />

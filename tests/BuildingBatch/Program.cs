@@ -57,6 +57,7 @@ namespace BuildingBatch
             MergeTests.Run(Check);
             LightTests.Run(Check);
             TramLampTests.Run(Check);   // r23
+            LodgeWalkTests.Run(Check);
             RackSeasonTests.Run(Check);
             SeasonDressTests.Run(Check);
             ClockHandTests.Run(Check);
