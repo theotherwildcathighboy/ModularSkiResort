@@ -762,7 +762,8 @@ export const HUB_LOC = {
   quickStepLifts: ["SkiResort.Hub.QUICK_STEP[Lifts]", "Lifts"],
   quickStepTipTrees: ["SkiResort.Hub.QUICK_STEP_TIP[Trees]", "A lift line clears the trees in its path when it builds. Trees planted after it grow back into the line."],
   quickStepTipLifts: ["SkiResort.Hub.QUICK_STEP_TIP[Lifts]", "Lifts that need a hand fit open in the lift tool after the others. The planner opens again when the lifts are done."],
-  catTrackSkiWay: ["SkiResort.Hub.CAT_TRACK_SKI_WAY", "Ski way"],
+  catTrackSkiWay: ["SkiResort.Hub.CAT_TRACK_SKI_WAY", "Dig only (steep slopes)"],
+  catTrackSkiWayTip: ["SkiResort.Hub.CAT_TRACK_SKI_WAY_TIP", "Cuts the track into the uphill side and never fills, so no dirt spills downhill."],
   /* the Runs tab's Slope colors chip; the tip follows the run grading */
   slopeOverlay: ["SkiResort.Hub.SLOPE_OVERLAY", "Slope colors"],
   quickUnavailable: ["SkiResort.Hub.QUICK_UNAVAILABLE", "The Resort Planner is not available right now."],
@@ -1627,7 +1628,6 @@ export const HUB_FMT = {
   buildTipPatrol: ["SkiResort.Hub.BUILD_TIP_PATROL", "Within {DIST}, <icon:black> and <icon:dblack> trails score 15% more. Trails there without a lift still score at least 70%."],
   slopeOverlayTip: ["SkiResort.Hub.SLOPE_OVERLAY_TIP", "Slope within {DIST} of the cursor: <icon:green> under 25%, <icon:blue> to 40%, <icon:black> to 60%, <icon:dblack> above."],
   slopeOverlayTipEu: ["SkiResort.Hub.SLOPE_OVERLAY_TIP[European]", "Slope within {DIST} of the cursor: green under 15%, blue to 25%, red to 40%, black to 60%, ski route above."],
-  catTrackSkiWayTip: ["SkiResort.Hub.CAT_TRACK_SKI_WAY_TIP", "Ski way: {DIST} wide, cut into the hillside, nothing filled below. For steep faces."],
   /* a C#-sent status (quickRuns.status) with a rule distance: {DIST} = RULE_DIST_M.plannerScanSide (C# PlanGeometry.MaxScanSideM). Moved
    * here from SENT_KEYS: NoticeLines fills it, every other status stays a plain sent key. */
   quickStatusTooLarge: ["SkiResort.Tooltip.QUICK_STATUS[TooLarge]", "Over the size limit shown beside it, or wider than about {DIST} across."],

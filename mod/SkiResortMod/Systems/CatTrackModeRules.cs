@@ -302,24 +302,34 @@ namespace SkiResortMod.Systems
     }
 
     /// <summary>The Ctrl + wheel width of Cat track mode. The brush follows each tick. The pieces take the width once the wheel has
-    /// rested RestFrames updates, so a wheel spin re-solves the pieces once, not per tick.</summary>
+    /// rested RestFrames updates, so a wheel spin re-solves the pieces once, not per tick. The standard profile and Dig only have one each.</summary>
     public sealed class WheelWidth
     {
         public const int RestFrames = 8;
+        private readonly float m_Min, m_Max;
         private int m_Rest;
         /// <summary>The brush ring's width (each tick) and the pieces' width (after the rest).</summary>
-        public float Shown { get; private set; } = GradeParams.DefaultTopWidthM;
-        public float Applied { get; private set; } = GradeParams.DefaultTopWidthM;
+        public float Shown { get; private set; }
+        public float Applied { get; private set; }
+
+        public WheelWidth(float minM = GradeParams.MinTopWidthM, float maxM = GradeParams.MaxTopWidthM, float startM = GradeParams.DefaultTopWidthM)
+        {
+            m_Min = minM;
+            m_Max = maxM;
+            Reset(startM);
+        }
+
+        private float Clamp(float widthM) => math.clamp(CatTrackModeRules.ClampWidth(widthM), m_Min, m_Max);
 
         public void Reset(float widthM)
         {
-            Shown = Applied = CatTrackModeRules.ClampWidth(widthM);
+            Shown = Applied = Clamp(widthM);
             m_Rest = 0;
         }
 
         public void Spin(float factor)
         {
-            Shown = CatTrackModeRules.ClampWidth(Shown * factor);
+            Shown = Clamp(Shown * factor);
             m_Rest = RestFrames;
         }
 

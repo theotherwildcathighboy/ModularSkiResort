@@ -233,7 +233,8 @@ namespace SkiResortMod.Systems
             m_LiftsFrame = int.MinValue;
             Strokes = Edits = BowlStrokes = PendingCreated = PendingDiscarded = 0;
             AreaMode = false;
-            CatTrackMode = SkiWay = false;   // the Ski way resets on load
+            CatTrackMode = SkiWay = false;   // Dig only resets on load
+            m_DigWheel.Reset(GradeParams.NarrowTopWidthM);
             m_WheelOption = float.NaN;       // the Cat track width starts from Options after a load
             ForgetLots();   // the lot warning's prefab table and lots belong to the city (TrailStrokeToolSystem.Lots.cs)
             if (m_Game)
@@ -431,7 +432,7 @@ namespace SkiResortMod.Systems
             {
                 float wheel = mouse.scroll.ReadValue().y;
                 if (wheel != 0f && CatTrackMode)
-                    CatWheel(wheel > 0f ? SizeStep : 1f / SizeStep);   // TrailStrokeToolSystem.Grade.cs: 8-32 m
+                    CatWheel(wheel > 0f ? SizeStep : 1f / SizeStep);   // TrailStrokeToolSystem.Grade.cs: 8-32 m, Dig only 8-12 m
                 else if (wheel != 0f)
                     m_WidthM = math.clamp(m_WidthM * (wheel > 0f ? SizeStep : 1f / SizeStep), TrailRules.MinWidthM, TrailRules.MaxWidthM);
             }

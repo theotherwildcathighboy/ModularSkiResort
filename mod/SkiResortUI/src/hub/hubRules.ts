@@ -1680,8 +1680,6 @@ export const RULE_DIST_M = {
   patrol: 1000,
   /** the slope colors' radius around the cursor (C# SkiSlopeOverlaySystem.Tuning.RadiusM) */
   slopeOverlay: 300,
-  /** the Ski way's top width (C# GradeParams.NarrowTopWidthM, CatTrackGrade.cs) */
-  skiWay: 10,
   /** The widest square region the Resort Planner scans on a vanilla map (C# PlanGeometry.MaxScanSideM; QUICK_STATUS[TooLarge]) */
   plannerScanSide: 10000,
 } as const;

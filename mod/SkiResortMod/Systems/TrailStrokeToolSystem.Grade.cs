@@ -51,15 +51,18 @@ namespace SkiResortMod.Systems
 
         /// <summary>The tool draws cat tracks (the dock's Mode row).</summary>
         internal bool CatTrackMode { get; private set; }
-        /// <summary>The Ski way profile (narrow, cut only). Off at each load.</summary>
+        /// <summary>The dock's Dig only check, code name Ski way (narrow, cut only). Off at each load.</summary>
         internal bool SkiWay { get; private set; }
         private readonly WheelWidth m_Wheel = new WheelWidth();
+        /// <summary>Dig only's own width (8-12 m, 10 at the start and after a load).</summary>
+        private readonly WheelWidth m_DigWheel = new WheelWidth(GradeParams.NarrowMinTopWidthM, GradeParams.NarrowMaxTopWidthM, GradeParams.NarrowTopWidthM);
+        private WheelWidth WheelNow => SkiWay ? m_DigWheel : m_Wheel;
         /// <summary>The Options width the wheel was last reset to (NaN after a load).</summary>
         private float m_WheelOption = float.NaN;
-        /// <summary>The brush width: the Ski way's, or the mode's (8-32 m, each Ctrl + wheel tick).</summary>
-        internal float CatWidthM => SkiWay ? GradeParams.NarrowTopWidthM : m_Wheel.Shown;
-        /// <summary>The one width of every piece: the Ski way's, or the mode's once the wheel has rested.</summary>
-        private float CatPieceWidthM => SkiWay ? GradeParams.NarrowTopWidthM : m_Wheel.Applied;
+        /// <summary>The brush width of the profile in use (8-32 m, Dig only 8-12 m; each Ctrl + wheel tick).</summary>
+        internal float CatWidthM => WheelNow.Shown;
+        /// <summary>The one width of every piece: the profile's in use, once its wheel has rested.</summary>
+        private float CatPieceWidthM => WheelNow.Applied;
         /// <summary>The kind and flags Create builds: the dock's, or a two-way cat track.</summary>
         internal byte BuildKind => CatTrackMode ? TrailRules.TrailCatTrack : Kind;
         internal int BuildFlags => CatTrackMode ? TrailRules.FlagTwoWay : Flags;
@@ -70,7 +73,7 @@ namespace SkiResortMod.Systems
         private long m_BookWorld = long.MinValue;
         private int m_CatSeq = -1, m_CatWait;          // a graded create in flight: its sequence, the updates waited
         private List<TrailShape> m_CatSent;             // its pending pieces, in join order
-        /// <summary>A graded create waits for its report: the pending pieces take no edit (input, width, Ski way width) until then.</summary>
+        /// <summary>A graded create waits for its report: the pending pieces take no edit (input, width, Dig only) until then.</summary>
         internal bool CatCreateInFlight => m_CatSeq >= 0;
         private Task<GradeSolveResult> m_GradeTask;
         private TrackPieceGrade m_GradeTaskOf;
@@ -122,26 +125,23 @@ namespace SkiResortMod.Systems
             if (m_Pending.Count > 0)
                 Mod.Log.Info($"{Tag} [pending] mode switch keeps {m_Pending.Count} piece(s) and {m_Pending.UndoDepth} undo step(s)" +
                              (on ? $", {changed} shape(s) set to the cat track width and corners" : ", their solves canceled"));
-            Mod.Log.Info($"{Tag} [mode] {(on ? $"cat track, {CatWidthM:F0} m{(SkiWay ? ", Ski way" : "")}; {GradeParamsNow().Describe()}" : "trail")} ({source})");
+            Mod.Log.Info($"{Tag} [mode] {(on ? $"cat track, {CatWidthM:F0} m{(SkiWay ? ", dig only" : "")}; {GradeParamsNow().Describe()}" : "trail")} ({source})");
         }
 
-        /// <summary>The Ski way (the dock's check): the pieces re-solve with its params.</summary>
+        /// <summary>Dig only (the dock's check): the pieces take its width and re-solve with its params.</summary>
         internal string SetSkiWay(bool on, string source)
         {
             if (SkiWay != on)
             {
                 SkiWay = on;
-                Mod.Log.Info($"{Tag} [grade] Ski way {(on ? "on" : "off")}: {GradeParamsNow().Describe()} ({source})");
+                Mod.Log.Info($"{Tag} [grade] dig only {(on ? "on" : "off")}: {GradeParamsNow().Describe()} ({source})");
             }
             return "ski way " + (on ? "on" : "off");
         }
 
-        /// <summary>Ctrl + wheel in Cat track mode: the brush within 8-32 m now, the pieces once the wheel rests (the Ski way keeps its own).</summary>
-        private void CatWheel(float factor)
-        {
-            if (!SkiWay)
-                m_Wheel.Spin(factor);
-        }
+        /// <summary>Ctrl + wheel in Cat track mode: the brush within the profile's range now, the pieces once the wheel rests. Each profile
+        /// keeps its own width.</summary>
+        private void CatWheel(float factor) => WheelNow.Spin(factor);
 
         private System.Func<int, TrailShape> m_Priced;
 
@@ -153,7 +153,7 @@ namespace SkiResortMod.Systems
         /// <summary>PricedPiece for TrailPending.Blocker in Cat track mode, null in Trail mode (each piece priced as it is).</summary>
         private System.Func<int, TrailShape> PricedFn => CatTrackMode ? m_Priced = m_Priced ?? PricedPiece : null;
 
-        /// <summary>The settings' grade knobs (Options are in degrees; 14 = 25 %), at the mode's width or as the Ski way.</summary>
+        /// <summary>The settings' grade knobs (Options are in degrees; 14 = 25 %), at the width of the profile in use.</summary>
         private GradeParams GradeParamsNow()
         {
             var p = new GradeParams();
@@ -166,8 +166,8 @@ namespace SkiResortMod.Systems
                 p.Mode = s.CatTrackGradeConstant ? GradeProfileMode.ConstantGrade : GradeProfileMode.FollowGround;
             }
             if (SkiWay)
-                return GradeParams.SkiWay(p);
-            p.TopWidthM = m_Wheel.Applied;
+                return GradeParams.SkiWay(p, CatPieceWidthM);
+            p.TopWidthM = CatPieceWidthM;
             return p;
         }
 
@@ -202,6 +202,7 @@ namespace SkiResortMod.Systems
             if (!CatTrackMode || CatCreateInFlight)
                 return;   // in flight: no width or solve change until the report (the built pieces are matched by object)
             m_Wheel.Tick();
+            m_DigWheel.Tick();   // a spin right before the check switched still lands on its own profile
             m_Pending.OneWidth(CatPieceWidthM);
             GradeParams p = GradeParamsNow();
             // the world under the solves: a trail built or changed, or a terrain epoch, re-solves every piece
@@ -243,7 +244,7 @@ namespace SkiResortMod.Systems
             bool tooLarge = haveRect && GradeRaster.TooLarge(rect);
             GradeObstacles obs = haveRect && !tooLarge ? m_Trails.TrackObstacles(map, rect) : new GradeObstacles();
             GradeLots lots = GradeLots.Of(map, obs.Lots);
-            // the centerline ground, or the lowest ground across the Ski way's top: the full solve takes the same array
+            // the centerline ground, or the lowest ground across Dig only's top: the full solve takes the same array
             float[] ground = GradeInput.SolveGround(path, p, xz => TerrainUtils.SampleHeight(ref hd, new float3(xz.x, 0f, xz.y)), lots);
             e.Path = path;
             e.Prof = haveRect && !tooLarge ? GradeSolver.QuickProfile(path, ground, p, obs.Runs, lots) : GradeProfile.Solve(path, ground, p);
@@ -558,7 +559,7 @@ namespace SkiResortMod.Systems
         internal string GradeStatus()
         {
             var sb = new System.Text.StringBuilder();
-            sb.Append($"cat track {(CatTrackMode ? "on" : "off")}, ski way {(SkiWay ? "on" : "off")}, width {CatWidthM:F0} m, {m_Book.Count} graded piece(s): ");
+            sb.Append($"cat track {(CatTrackMode ? "on" : "off")}, dig only {(SkiWay ? "on" : "off")}, width {CatWidthM:F0} m, {m_Book.Count} graded piece(s): ");
             for (int i = 0; i < m_Book.Count; i++)
             {
                 TrackPieceGrade e = m_Book[i];

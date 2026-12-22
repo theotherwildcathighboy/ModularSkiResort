@@ -48,6 +48,23 @@ Notes...
 - Guests spend about 50 more each at the lodges, which pays for the staff. At a ticket of 100 it is 80 at a hut or A-frame, 100 at a Chalet
   and 140 at a Summit or Grand lodge. The option "Lodge spend per guest" now goes up to 200. If you had set your own value, it is raised by 50 once.
 
+**Cat tracks:**
+- The Ski way check is now called "Dig only (steep slopes)". It cuts the track into the uphill side and never fills.
+- Ctrl + mouse wheel sets the width of a Dig only track from 8 to 12 m. The normal track and Dig only each keep their own width.
+- A track can start at a station and pass a building. The ground under the building stays, and the track blends in around it.
+- A track can cut into the ground under a lift line. It still refuses fill that comes too close to the rope, and any change at a tower.
+- Either end of a track snaps to either station of a lift.
+- New cat tracks get snow guns. A check in the dock turns this off.
+
+**Trail tool:**
+- Right click takes back one stroke. It never deletes a finished trail.
+- A Snapping check in the dock turns the snapping to lifts and trails off.
+- With the hub open, the names of all trails and bowls show on the terrain. With the hub closed, bowl names follow the snow as trail names do.
+
+**Performance:**
+- Trail names no longer cause a stutter in resorts with bowls.
+- The tram takes less time per frame.
+
 ## 1.1.0 (PDX version 7, 2026-12-16)
 
 - Save compatible with previous: yes

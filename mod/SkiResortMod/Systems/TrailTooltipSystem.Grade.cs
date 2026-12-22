@@ -1,6 +1,6 @@
 // TrailTooltipSystem.Grade.cs - the Cat track mode's grade lines after the rating, two at most: the focus piece's plan (length, steepest
 // part against the limit, earthwork; green when it may be graded), then the first of the guard, the last grade refusal of Create
-// (TrailSystem.SayGrade), "Checking the ground...", the steep-bank note and the Ski way. Every line is a LocaleEN key SkiResort.CatTrack.*
+// (TrailSystem.SayGrade), "Checking the ground...", the steep-bank note and Dig only. Every line is a LocaleEN key SkiResort.CatTrack.*
 // (GradeMsg) with its {ARG} values in display units (GradeMsg.UnitOf). The player text check is GradeBatch GR-23.
 // Engine notes: EngineNotes/TrailStrokeToolSystem.Grade.md
 
@@ -37,7 +37,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The Cat track mode's lines (nothing in another mode), two at most: the plan, then the first of the guard, the create
-        /// notice, "Checking the ground", the steep bank and the Ski way. A drag or a stroke being drawn shows no plan: the plan is of the
+        /// notice, "Checking the ground", the steep bank and Dig only. A drag or a stroke being drawn shows no plan: the plan is of the
         /// focus piece as it is.</summary>
         private void GradeLines(bool noPlan)
         {

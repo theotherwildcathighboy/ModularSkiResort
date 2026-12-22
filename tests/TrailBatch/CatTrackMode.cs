@@ -249,6 +249,31 @@ namespace TrailBatch
             Check(mode > 0 && reset > g.IndexOf("if (option != m_WheelOption)", mode, StringComparison.Ordinal) && g.IndexOf("if (option != m_WheelOption)", mode, StringComparison.Ordinal) > mode &&
                   CtSrc("TrailStrokeToolSystem.cs").Contains("m_WheelOption = float.NaN;"), W,
                   "a Ctrl + wheel width stays across Trail <-> Cat track; a load or a new Options width resets it");
+
+            // Dig only: its own wheel, 8-12 m from 10, the same steps and rest; neither profile's width moves the other's
+            WheelWidth std = new WheelWidth(), dig = new WheelWidth(GradeParams.NarrowMinTopWidthM, GradeParams.NarrowMaxTopWidthM, GradeParams.NarrowTopWidthM);
+            void Rest()
+            {
+                for (int t = 0; t < WheelWidth.RestFrames; t++)
+                {
+                    std.Tick();
+                    dig.Tick();
+                }
+            }
+            Check(std.Applied == 20f && dig.Applied == 10f, W, "the starts: 20 m, Dig only 10 m");
+            dig.Spin(1.12f);
+            Check(dig.Shown == 10f * 1.12f && dig.Applied == 10f, W, "Dig only: the brush first");
+            std.Spin(1.12f);   // the check switched off before the rest: both spins land, each on its own profile
+            Rest();
+            Check(dig.Applied == 10f * 1.12f && std.Applied == 20f * 1.12f, W, $"each profile keeps its own width ({std.Applied:F1} and {dig.Applied:F1} m)");
+            dig.Spin(9f);
+            Rest();
+            float top = dig.Applied;
+            dig.Spin(0.01f);
+            Rest();
+            Check(top == GradeParams.NarrowMaxTopWidthM && dig.Applied == GradeParams.NarrowMinTopWidthM && std.Applied == 20f * 1.12f, W, "Dig only stays within 8-12 m");
+            Check(g.Contains("CatWidthM => WheelNow.Shown;") && g.Contains("CatPieceWidthM => WheelNow.Applied;") && g.Contains("GradeParams.SkiWay(p, CatPieceWidthM)") &&
+                  !g.Contains("SkiWay ? GradeParams.NarrowTopWidthM"), W, "the brush, the pieces and the solve read the same wheel");
         }
 
         private static void CtTooltipCap()

@@ -12,13 +12,13 @@ r247 (DESIGN option A) folded the cat track tool into the trail tool. Cat track 
   wheel width stays across mode switches (`m_WheelOption`, TB-CT11). Ctrl + wheel
   changes it (8-32 m, `CatTrackModeRules.ClampWidth`). The brush ring follows each wheel tick. The pieces take the width when the
   wheel has rested for `WheelWidth.RestFrames` (8) updates, so a wheel spin re-solves the pieces once (TrailBatch TB-CT11).
-  `TrailPending.OneWidth` sets every piece to that width, with no history step. The Ski way has its own fixed width
-  (`GradeParams.NarrowTopWidthM`).
+  `TrailPending.OneWidth` sets every piece to that width, with no history step. Dig only has its own
+  wheel (`m_DigWheel`, 8-12 m, 10 at the start and after a load). So the check changes neither width.
 - Hard corners stay. `CatTrackModeRules.SmoothCornered` cuts the stroke at each turn of 60 degrees or more and smooths each
   part alone. The corner point gets `PointControl | PointCorner`.
 - No edge handles in this mode. The control nodes move as in Trail mode.
 - The build kind is `TrailCatTrack` with `FlagTwoWay` (`BuildKind`, `BuildFlags`). The dock's groomed, guns and lights do not apply.
-- The Ski way is a check of the mode (`setDrawRun("skiWay")`). It stays on until the next load.
+- Dig only (code name Ski way) is a check of the mode (`setDrawRun("skiWay")`). It stays on until the next load.
 
 ## Switch between Trail and Cat track
 
@@ -83,7 +83,7 @@ the money check at the dock is the check of the apply (TrailBatch TB-CT14).
 - `TrailTooltipSystem.Grade.cs` adds two lines at most, right after the rating. The first is the plan line of the focus piece. While
   it shows, the rating line stays off: the plan names the graded steepest part, the rating that of today's ground (one steepest
   value). A drag or a stroke being drawn shows no plan, so the rating shows then. A cat track has no skiers line (`TrailRules.ReadoutSkiers`). The
-  second is the first of these: the guard, the last refusal of Create, "Checking the ground...", the steep-bank note, the Ski way. The Cat track readout is five
+  second is the first of these: the guard, the last refusal of Create, "Checking the ground...", the steep-bank note, Dig only. The Cat track readout is five
   lines at most (`TooltipFlipRules.Cap` after `WarningsFirst`, TB-CT12). The keys are `SkiResort.CatTrack.*` (GradeBatch GR-23).
 
 ## Rate on release (all modes)

@@ -239,17 +239,16 @@ function signCells(s: SignToolState, t: Translate): DockCell[] {
     .filter((c): c is DockCell => c !== null);
 }
 
-/** Cat track mode: the Mode chips (or Create and Cancel while pieces wait), snowmaking on new tracks, snapping and the Ski way profile (behind
- *  the fold). One width over every piece. */
+/** Cat track mode: the Mode chips (or Create and Cancel while pieces wait), snowmaking on new tracks, snapping and Dig only (behind the fold:
+ *  the first page has no free cell; wide, so its label fits at every text scale). One width over every piece. */
 function catTrackCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
   return [
     ...(draw.pending ? pendingCells(draw, buildKey, t) : [modeCell(draw, t)]),
     { key: "trackGuns", label: t(HUB_LOC.runPropsGuns),
       control: <Check on={draw.trackGuns} tip={featureTip(t, "guns", true)} onSet={(on) => hubTriggers.setDrawRun("trackGuns", on ? 1 : 0)} /> },
     snapCell(draw, t),
-    { key: "skiWay", label: t(HUB_LOC.catTrackSkiWay),
-      control: <Check on={draw.skiWay} tip={<LocText entry={HUB_FMT.catTrackSkiWayTip} args={{ DIST: numArg(RULE_DIST_M.skiWay, Unit.Length) }} />}
-        onSet={(on) => hubTriggers.setDrawRun("skiWay", on ? 1 : 0)} /> },
+    { key: "skiWay", label: t(HUB_LOC.catTrackSkiWay), wide: true,
+      control: <Check on={draw.skiWay} tip={t(HUB_LOC.catTrackSkiWayTip)} onSet={(on) => hubTriggers.setDrawRun("skiWay", on ? 1 : 0)} /> },
   ];
 }
 

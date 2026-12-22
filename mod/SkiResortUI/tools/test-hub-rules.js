@@ -1197,7 +1197,7 @@ function run(srcDir) {
   eq("T32.3 OkFooter reads no cat track tool value (the mode comes with drawRun; ok panel only: the mismatch footer has no dock)",
     [stripSrc.includes("catTrackDeleteMode$"), stripSrc.includes("catTrackSkiWay$"),
       /dock/.test(stripSrc.slice(stripSrc.indexOf("export const MISMATCH_FOOTER"), stripSrc.indexOf("export const MISMATCH_FOOTER") + 120))], [false, false, false]);
-  eq("T32.4 Ski way: a check of Cat track mode that sends setDrawRun(\"skiWay\", on); pending pieces show Create and Cancel in the Mode row's place",
+  eq("T32.4 Dig only: a check of Cat track mode that sends setDrawRun(\"skiWay\", on); pending pieces show Create and Cancel in the Mode row's place",
     [dockSrc.includes('hubTriggers.setDrawRun("skiWay", on ? 1 : 0)'), /function catTrackCells\(draw: DrawRun[^]*?draw\.pending \? pendingCells/.test(dockSrc)], [true, true]);
   eq("T32.5 (contract 108) Snowmaking on new cat tracks and Snapping start on; Snapping is a check of Trail and Cat track mode, one drawRun value",
     [BIND.FALLBACK.drawRun.trackGuns, BIND.FALLBACK.drawRun.snap, dockSrc.includes('hubTriggers.setDrawRun("trackGuns", on ? 1 : 0)'),
@@ -1358,7 +1358,6 @@ function run(srcDir) {
       ["catTrackLink", /public const float LinkMeters = (\d+)f;/.exec(cs("LiftServedRule.cs"))],
       ["patrol", /public const float RadiusM = (\d+)f;/.exec(patrolBlock)],
       ["slopeOverlay", /public static class Tuning[\s\S]*?public const float RadiusM = (\d+)f;/.exec(tuning)],
-      ["skiWay", /public const float NarrowTopWidthM = (\d+)f;/.exec(cs("CatTrackGrade.cs"))],
       ["plannerScanSide", /public const float MaxScanSideM = (\d+)f;/.exec(cs("PlanGeometry.cs"))],   // r36: QUICK_STATUS[TooLarge]
     ];
     eq("T-units.3 every RULE_DIST_M copy equals its C# constant; every along-line lift row serves within liftServe and liftTopMargin (name: hub / C#)",
@@ -1388,7 +1387,6 @@ function run(srcDir) {
       ["buildTiles", "buildTipPatrol", `DIST: ${L("RULE_DIST_M.patrol")}`, ["DIST"]],
       ["BuildDock", "slopeOverlayTip", `DIST: ${L("RULE_DIST_M.slopeOverlay")}`, ["DIST"]],
       ["BuildDock", "slopeOverlayTipEu", `DIST: ${L("RULE_DIST_M.slopeOverlay")}`, ["DIST"]],
-      ["BuildDock", "catTrackSkiWayTip", `DIST: ${L("RULE_DIST_M.skiWay")}`, ["DIST"]],
       ["QuickRunsControls", "quickStatusTooLarge", `DIST: ${L("RULE_DIST_M.plannerScanSide")}`, ["DIST"]],
     ];
     const hubSrc = fs.readdirSync(path.join(srcDir, "hub")).filter((n) => /\.tsx?$/.test(n)).map((n) => read(path.join("hub", n))).join("\n");
@@ -1400,7 +1398,7 @@ function run(srcDir) {
           !read(path.join("hub", f + ".tsx")).replace(/\s+/g, " ").includes(`entry={HUB_FMT.${e}} args={{ ${args} }}`) || new RegExp("HUB_LOC\\." + e + "\\b").test(hubSrc);
       }).map(([f, e]) => f + ":" + e),
         status.includes(`const LIFT_SERVE = ${L("RULE_DIST_M.liftServe")}, LIFT_RISE = numArg(RULE_DIST_M.liftTopMargin, Unit.Height);`)],
-      [18, [], true]);
+      [17, [], true]);
     const liftTip = cs("SkiLiftTooltipSystem.cs");
     eq("T-units.5 ALIGN_NO_PARTNER: {DIST} in LocaleEN, filled from SkiStationAlignSystem.PartnerRadiusM by DisplayText.Length at show time",
       [/\{ "SkiResort\.LiftTooltip\.ALIGN_NO_PARTNER", "[^"]*within \{DIST\}" \}/.test(locale),
