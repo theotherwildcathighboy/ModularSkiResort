@@ -581,6 +581,9 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 109 (base areas): `TrailMapState` appends `bases`, the shown area's bases (`SkiBaseAreaSystem`). A row is `TrailMapBase` {entity, name,
+  lines}. `entity` is the building the name flies to (a lodge, else a lift bottom). `lines` is the outline in map units, one flat x, y list
+  per arc, not clamped to the map. The map's base height does not come from it. Every path writes it.
 - 108 (open season): `ResortLive` appends `openSeason`: the calendar's open season runs (`SkiSnowInjectionSystem.OpenSeasonForTrails`).
   With no open trail the hub then says "waiting for snow", never "summer" or "off-season". False on the Not linked row. Every path
   writes it.

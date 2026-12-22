@@ -975,6 +975,7 @@ anchor ResortPlanMarksSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor ResortTourismBonusSystem after Game.Simulation.CityModifierUpdateSystem GameSimulation interval{return 256;}
 anchor SkiAreaRingOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor SkiAvalancheCloudWindSystem after Game.Effects.VFXSystem Rendering
+anchor SkiBaseAreaOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor SkiBuildingLightsSystem after Game.Simulation.CitizenPresenceSystem GameSimulation interval{return 64;}
 anchor SkiCatTrackDeleteSystem before Game.Objects.SubElementDeleteSystem PostTool
 anchor SkiCoachLiverySystem after Game.Serialization.RequiredComponentSystem Deserialize

@@ -1206,6 +1206,15 @@ namespace SkiResortMod
                 { "SkiResort.Label.PLAN_POD", "Trails from {ID}: {CLASS}" },
                 { "SkiResort.Label.PLAN_OTHER", "Other trails" },
                 { "SkiResort.Label.PLAN_TRACK", "Cat track" },
+                // The base areas (BaseAreaRules.BaseName), on the ground and on the trail map
+                { "SkiResort.Label.BASE_AREA[Main]", "Main base" },
+                { "SkiResort.Label.BASE_AREA[Summit]", "Summit" },
+                { "SkiResort.Label.BASE_AREA[Mid]", "Mid-mountain" },
+                { "SkiResort.Label.BASE_AREA[North]", "North base" },
+                { "SkiResort.Label.BASE_AREA[East]", "East base" },
+                { "SkiResort.Label.BASE_AREA[South]", "South base" },
+                { "SkiResort.Label.BASE_AREA[West]", "West base" },
+                { "SkiResort.Label.BASE_AREA_NUMBERED", "{NAME} {N}" },
                 { "SkiResort.Hub.RESORT_DEFAULT", "Ski area {N}" },
                 { "SkiResort.Hub.RESORT_FLY", "Fly to the Welcome Sign" },
                 // Header selector: caption, the open list's note, an item's counts.

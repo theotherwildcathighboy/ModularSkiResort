@@ -126,6 +126,7 @@ namespace TrailBatch
             PropPlanCostTests();   // TB-PP: the prop plan's slot test, the same plans for less work (PropPlanCost.cs)
             OverlayThinTests();   // TB-OV: the trail tool overlay, fewer lines for the same picture (OverlayThin.cs)
             CatTrackModeTests();   // TB-CT: the trail tool's Cat track mode (CatTrackMode.cs)
+            BaseAreaTests();   // TB-BS: the base areas of two real cities (BaseAreas.cs)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;
