@@ -1520,6 +1520,9 @@ const JOINS = [];
     ["join-03-band-1080", 1080, { scenario: LOOSE, view: 0 }],
     ["join-04-band-tip-1080", 1080, { scenario: LOOSE, view: 0, hover: "Trail 2: its bottom" }],
     ["join-05-picked-trail-fs125-1080", 1080, { scenario: LOOSE, view: 1, clickRun: "Trail 2", fs: 1.25 }],
+    ["join-06-refused-1080", 1080, { scenario: LOOSE + " refused", view: 1, clickRun: "Trail 2" }],
+    ["join-07-too-steep-1080", 1080, { scenario: LOOSE + " too steep", view: 1, clickRun: "Trail 2" }],
+    ["join-08-refused-fs150-2160", 2160, { scenario: LOOSE + " refused", view: 1, clickRun: "Trail 2", fs: 1.5 }],
   );
 }
 
