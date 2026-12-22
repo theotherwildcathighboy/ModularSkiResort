@@ -1,0 +1,255 @@
+// Base areas: which lodges, lift stations and Welcome Sign of one ski area stand together, what each group is called and where its outline
+// runs. Members within LinkM of each other are one group (single linkage), so any two members that close are always in the same base.
+// The outline is OutlineM = half of LinkM around every member: two circles touch exactly when their members link, so the picture and the
+// rule agree. The bus depot, the ski school and the patrol buildings are not members.
+// A new member kind joins in three places: BaseMemberKind, MakesBase, MainScore. The collector is SkiBaseAreaSystem.Collect.
+// Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch and tests/PanoramaBatch.
+
+using System;
+using System.Collections.Generic;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    public enum BaseMemberKind : byte { Lodge = 0, LiftBottom = 1, LiftTop = 2, Sign = 3 }
+
+    /// <summary>The automatic names. Main is where most lifts start; Summit and Mid are the groups without a lift bottom above it; the rest
+    /// go by the compass from the main base.</summary>
+    public enum BaseName : byte { Main = 0, Summit = 1, Mid = 2, North = 3, East = 4, South = 5, West = 6 }
+
+    /// <summary>One building that can belong to a base. Road: a lodge that takes arrivals at a road (LodgeSupplyRule.IsRoadLodge).</summary>
+    public struct BaseMember
+    {
+        public float3 At;
+        public BaseMemberKind Kind;
+        public bool Road;
+    }
+
+    /// <summary>One base. Number: 0 for the first of its name, then 2, 3, ... by distance from the main base. Members: indices into the input.
+    /// Center: the members' mean. SpanM: the widest plan distance between two members.</summary>
+    public sealed class BaseGroup
+    {
+        public BaseName Name;
+        public int Number;
+        public int[] Members;
+        public float3 Center;
+        public float SpanM;
+        public int Bottoms;
+        public float HighM;
+    }
+
+    public static class BaseAreaRules
+    {
+        public const float LinkM = 250f;
+        public const float OutlineM = 0.5f * LinkM;
+
+        /// <summary>A group without a lift bottom is called Summit or Mid-mountain only when it lies at least this far above the main base
+        /// (center to center). A second lodge on the valley floor goes by the compass.</summary>
+        public const float UphillM = 50f;
+
+        /// <summary>The outline's chord step: 24 chords per full circle.</summary>
+        private const float ArcStep = 2f * math.PI / 24f;
+        private const float MinArc = 0.005f;
+
+        /// <summary>A group with one of these is a base. A lift top or a sign alone is not.</summary>
+        public static bool MakesBase(BaseMemberKind kind) => kind == BaseMemberKind.Lodge || kind == BaseMemberKind.LiftBottom;
+
+        /// <summary>What a member adds to its group's score for the main base (the weights of TrailMapRules.BaseArea).</summary>
+        public static int MainScore(BaseMemberKind kind, bool road)
+        {
+            switch (kind)
+            {
+                case BaseMemberKind.LiftBottom: return 2;
+                case BaseMemberKind.Lodge: return road ? 1 : 0;
+                case BaseMemberKind.Sign: return 1;
+                default: return 0;
+            }
+        }
+
+        /// <summary>Single-linkage labels: each point's label is the lowest index of its cluster (points within <paramref name="linkM"/> link).
+        /// A point that is not finite links to nothing.</summary>
+        public static int[] Link(IReadOnlyList<float2> pts, int n, float linkM)
+        {
+            var label = new int[n];
+            for (int i = 0; i < n; i++)
+                label[i] = i;
+            for (int i = 0; i < n; i++)
+                for (int j = i + 1; j < n; j++)
+                    if (label[i] != label[j] && math.distance(pts[i], pts[j]) <= linkM)
+                    {
+                        int keep = math.min(label[i], label[j]), drop = math.max(label[i], label[j]);
+                        for (int k = 0; k < n; k++)
+                            if (label[k] == drop)
+                                label[k] = keep;
+                    }
+            return label;
+        }
+
+        /// <summary>The bases of one ski area's <paramref name="members"/>, the main base first, then by name and number. Members that are not
+        /// finite are left out. <paramref name="groups"/>: every group, the ones that are no base included. The result does not depend on the
+        /// members' order, except between members at exactly equal scores, heights and distances.</summary>
+        public static List<BaseGroup> Derive(IReadOnlyList<BaseMember> members, out int groups)
+        {
+            groups = 0;
+            var bases = new List<BaseGroup>();
+            int n = members?.Count ?? 0;
+            var pts = new List<float2>(n);
+            for (int i = 0; i < n; i++)
+                pts.Add(members[i].At.xz);
+            int[] label = Link(pts, n, LinkM);
+            var own = new List<int>();
+            int main = -1, mainScore = -1;
+            float mainLow = 0f;
+            for (int c = 0; c < n; c++)
+            {
+                own.Clear();
+                int bottoms = 0, score = 0;
+                bool makes = false;
+                float low = float.PositiveInfinity, lowBottom = float.PositiveInfinity, high = float.NegativeInfinity;
+                float3 sum = default;
+                for (int i = 0; i < n; i++)
+                {
+                    BaseMember m = members[i];
+                    if (label[i] != c || !math.all(math.isfinite(m.At)))
+                        continue;
+                    own.Add(i);
+                    makes |= MakesBase(m.Kind);
+                    score += MainScore(m.Kind, m.Road);
+                    sum += m.At;
+                    low = math.min(low, m.At.y);
+                    high = math.max(high, m.At.y);
+                    if (m.Kind == BaseMemberKind.LiftBottom)
+                    {
+                        bottoms++;
+                        lowBottom = math.min(lowBottom, m.At.y);
+                    }
+                }
+                if (own.Count == 0)
+                    continue;
+                groups++;
+                if (!makes)
+                    continue;
+                float span = 0f;
+                for (int a = 0; a < own.Count; a++)
+                    for (int b = a + 1; b < own.Count; b++)
+                        span = math.max(span, math.distance(pts[own[a]], pts[own[b]]));
+                bases.Add(new BaseGroup { Members = own.ToArray(), Center = sum / own.Count, SpanM = span, Bottoms = bottoms, HighM = high });
+                if (bottoms > 0)
+                    low = lowBottom;
+                if (score > mainScore || (score == mainScore && low < mainLow))
+                {
+                    main = bases.Count - 1;
+                    mainScore = score;
+                    mainLow = low;
+                }
+            }
+            if (main >= 0)
+                NameAll(bases, bases[main]);
+            return bases;
+        }
+
+        private static void NameAll(List<BaseGroup> bases, BaseGroup main)
+        {
+            BaseGroup summit = null;
+            foreach (BaseGroup g in bases)
+            {
+                if (g == main)
+                    g.Name = BaseName.Main;
+                else if (g.Bottoms == 0 && g.Center.y - main.Center.y >= UphillM)
+                {
+                    g.Name = BaseName.Mid;
+                    if (summit == null || g.HighM > summit.HighM)
+                        summit = g;
+                }
+                else
+                    g.Name = Compass(g.Center.xz - main.Center.xz);
+            }
+            if (summit != null)
+                summit.Name = BaseName.Summit;
+            float Far(BaseGroup g) => math.distance(g.Center.xz, main.Center.xz);
+            bases.Sort((a, b) => a.Name != b.Name ? a.Name.CompareTo(b.Name)
+                : Far(a) != Far(b) ? Far(a).CompareTo(Far(b)) : a.Members[0].CompareTo(b.Members[0]));
+            for (int i = 1; i < bases.Count; i++)
+                if (bases[i].Name == bases[i - 1].Name)
+                    bases[i].Number = math.max(bases[i - 1].Number, 1) + 1;
+        }
+
+        /// <summary>The compass name of a direction from the main base (x east, y north).</summary>
+        public static BaseName Compass(float2 d) =>
+            math.abs(d.x) > math.abs(d.y) ? (d.x > 0f ? BaseName.East : BaseName.West) : (d.y >= 0f ? BaseName.North : BaseName.South);
+
+        /// <summary>The border of the circles of <paramref name="radiusM"/> around <paramref name="centers"/>: each circle's arcs that lie in
+        /// no other circle, as open lines of chords (a circle on its own is one closed line).</summary>
+        public static List<float2[]> Outline(IReadOnlyList<float2> centers, float radiusM)
+        {
+            var lines = new List<float2[]>();
+            var cover = new List<float2>();
+            for (int i = 0; i < centers.Count; i++)
+            {
+                cover.Clear();
+                bool twin = false;
+                for (int j = 0; j < centers.Count && !twin; j++)
+                {
+                    float2 to = centers[j] - centers[i];
+                    float d = math.length(to);
+                    if (j == i || !(d < 2f * radiusM))
+                        continue;
+                    if (d < 0.01f)
+                    {
+                        twin = j < i;   // two members on one spot share one circle
+                        continue;
+                    }
+                    float half = math.acos(d / (2f * radiusM)), from = math.atan2(to.y, to.x) - half;
+                    if (from < 0f)
+                        from += 2f * math.PI;
+                    float end = from + 2f * half;
+                    cover.Add(new float2(from, math.min(end, 2f * math.PI)));
+                    if (end > 2f * math.PI)
+                        cover.Add(new float2(0f, end - 2f * math.PI));
+                }
+                if (twin)
+                    continue;
+                if (cover.Count == 0)
+                {
+                    lines.Add(Arc(centers[i], radiusM, 0f, 2f * math.PI));
+                    continue;
+                }
+                cover.Sort((a, b) => a.x.CompareTo(b.x));
+                // The open arcs lie between the covered ones; the last one runs on through 0 to the first covered angle
+                float at = cover[0].y;
+                for (int k = 1; k < cover.Count; k++)
+                {
+                    if (cover[k].x - at > MinArc)
+                        lines.Add(Arc(centers[i], radiusM, at, cover[k].x));
+                    at = math.max(at, cover[k].y);
+                }
+                if (cover[0].x + 2f * math.PI - at > MinArc)
+                    lines.Add(Arc(centers[i], radiusM, at, cover[0].x + 2f * math.PI));
+            }
+            return lines;
+        }
+
+        /// <summary>Where a base's name sits: under the outline on the side <paramref name="down"/> points to (the bottom of the screen), level with the
+        /// members' mean, half a text height clear of the outline.</summary>
+        public static float2 LabelAt(IReadOnlyList<float2> members, float2 center, float2 down, float halfTextM)
+        {
+            down = math.normalizesafe(down);
+            float far = 0f;
+            for (int i = 0; i < members.Count; i++)
+                far = math.max(far, math.dot(members[i] - center, down));
+            return center + down * (far + OutlineM + 1.5f * halfTextM);
+        }
+
+        private static float2[] Arc(float2 c, float r, float from, float to)
+        {
+            int n = math.max(1, (int)math.ceil((to - from) / ArcStep - 0.001f));
+            var line = new float2[n + 1];
+            for (int k = 0; k <= n; k++)
+            {
+                float a = math.lerp(from, to, (float)k / n);
+                line[k] = c + r * new float2(math.cos(a), math.sin(a));
+            }
+            return line;
+        }
+    }
+}

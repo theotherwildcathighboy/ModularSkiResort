@@ -535,7 +535,7 @@ namespace SkiResortMod
             // the lists. ONE registration only: an UpdateAt as well would run it twice a frame (UpdateSystem.cs:158-176).
             updateSystem.UpdateBefore<SkiRunOutlineSystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
 
-            // Ski Resort hub. All five run at UIUpdate (every frame, paused included, UIUpdateSystem.cs:17-20). The ORDER of these lines is
+            // Ski Resort hub. All six run at UIUpdate (every frame, paused included, UIUpdateSystem.cs:17-20). The ORDER of these lines is
             // load-bearing (plain UpdateAt runs in add order, UpdateSystem.cs:158-161). Sign names come first, then trail names.
             // SkiRunBindTriggerSystem and TrailSystem queue them, and NameSystem.SetCustomName needs EndFrameBarrier (re-allowed at
             // SystemOrder.cs:62). Then come the catalog, the stats and the hub, in that order. The hub's OnCreate runs here.
@@ -544,6 +544,7 @@ namespace SkiResortMod
             updateSystem.UpdateAt<TrailNameSystem>(SystemUpdatePhase.UIUpdate);
             updateSystem.UpdateAt<SkiRunCatalogSystem>(SystemUpdatePhase.UIUpdate);
             updateSystem.UpdateAt<SkiResortStatsSystem>(SystemUpdatePhase.UIUpdate);
+            updateSystem.UpdateAt<SkiBaseAreaSystem>(SystemUpdatePhase.UIUpdate);   // the base areas; before the hub, whose trail map reads them
             updateSystem.UpdateAt<SkiResortHubUISystem>(SystemUpdatePhase.UIUpdate);
             // the trail map's relief texture (two Burst jobs, an upload when they are done). After the hub, so a box the hub asks for
             // this frame is scheduled this frame; NOT load-bearing (the hub reads the URL one frame late at most). Its own system so the
@@ -752,6 +753,8 @@ namespace SkiResortMod
             // Ski area ring (the radius option on the ground). Before OverlayRenderSystem (same reason as the snow line). ONE anchor only.
             // Gated by ShowSkiAreaRadius inside. Game mode only.
             updateSystem.UpdateBefore<SkiAreaRingOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
+            // Base area outlines and names while the hub is open. Before OverlayRenderSystem (same reason). ONE anchor only.
+            updateSystem.UpdateBefore<SkiBaseAreaOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
 
             // LV stub marker: where a base station takes power (its own LV stub, never its road). Before OverlayRenderSystem (same reason
             // as the snow line: the renderer uploads and clears its lists in the same frame). ONE anchor only. Gated by LiftBuildAids inside.

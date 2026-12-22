@@ -34,7 +34,7 @@ import {
   isSpine,
   mapColorKey, pointsAttr, reliefHas, reliefRect, reliefShown, labelLineU, scaleBar, shadeBase, shadeFill,
   shadeRuns, smoothLine, strokeWidthU, subPolyline, numberedMap, PLAN_NORTH_ZONE, planLabels, planDropped, panoDiscNumber, paintOrder,
-  EXPORT_NOTE_MS, panoOverlaySig, PICTO_PANEL_U, PICTO_PLAN_U, exportNoteVisible, pictoBadge, pictoRow, pictoShown, placeRowsOf, planBadges,
+  EXPORT_NOTE_MS, panoOverlaySig, PICTO_PANEL_U, PICTO_PLAN_U, exportNoteVisible, pictoBadge, pictoRow, pictoShown, placeRowsOf, planBadges, planBaseNames,
 } from "./trailMapRules";
 import { textScale } from "./iconKey";
 import type { BadgePlaced, FrameCell, MapColorKey, MapFrame, MapRect, PanoGlyph, PictoEl } from "./trailMapRules";
@@ -60,7 +60,7 @@ function useStableBy<T>(sig: number, value: T): T {
 /** The chip border class of a rating color (hub.module.scss: the color is the rating token). */
 const CHIP_CLASS: Readonly<Record<MapColorKey, string>> = {
   flat: styles.mapChipFlat, green: styles.mapChipGreen, blue: styles.mapChipBlue, red: styles.mapChipRed, route: styles.mapChipRoute,
-  black: styles.mapChipBlack, paper: styles.mapChipFlat, lift: styles.mapLabelLift, thin: styles.mapChipFlat, icy: styles.mapChipFlat, edge: styles.mapChipFlat,
+  black: styles.mapChipBlack, paper: styles.mapChipFlat, lift: styles.mapLabelLift, thin: styles.mapChipFlat, icy: styles.mapChipFlat, base: styles.mapLabelBase, edge: styles.mapChipFlat,
 };
 
 /** The scale bar may take at most this many map units of width. */
@@ -564,9 +564,8 @@ export function TrailMapPanel(): JSX.Element | null {
   // vanishes: its disc, a paper-ringed one over other labels as the last resort)
   const labels = useMemo(() => planLabels({ trails: trailsS, lifts: map.lifts, spots, numbersOn: !!map.numbersOn, scale: fs, barU: bar ? bar.u : null }),
     [trailsS, map.lifts, spots, bar, fs, map.numbersOn]);
-  // The Plan's badge rows after the names (trailMapRules planBadges): off every name, leader, reserved corner and drawn line
-  const planBadgeRows = useMemo(() => {
-    if (planPlaces.length === 0) return [];
+  // What the base names and the badge rows keep off: every name, leader, reserved corner and drawn line
+  const planTaken = useMemo(() => {
     const lineU = labelLineU(fs);
     const boxes: MapRect[] = [NORTH_ZONE, ...labels.map((k) => ({ x: k.x, y: k.y, w: k.w, h: lineU }))];
     if (bar) boxes.push({ x: 0, y: 915, w: Math.max(bar.u, 70) + 60, h: 85 });
@@ -575,8 +574,16 @@ export function TrailMapPanel(): JSX.Element | null {
     const lines: number[][] = [...trailsS.map((r) => (!isSpine(r.trailKind, r.loop) && r.pts.length >= 2 ? [...r.pts, r.pts[0], r.pts[1]] : r.pts)),
       ...map.lifts.map((l) => [l.x0, l.y0, l.x1, l.y1]),
       ...labels.filter((k) => !!k.pin).map((k) => [k.pin![0], k.pin![1], k.x + k.w / 2, k.y + lineU / 2])];
+    return { boxes, lines };
+  }, [labels, trailsS, map.lifts, bar, fs]);
+  // The base names after the trail and lift names (trailMapRules planBaseNames), then the badge rows (planBadges)
+  const baseNames = useMemo(() => planBaseNames(map.bases ?? [], planTaken.boxes, planTaken.lines, fs), [map.bases, planTaken, fs]);
+  const planBadgeRows = useMemo(() => {
+    if (planPlaces.length === 0) return [];
+    const { lines } = planTaken;
+    const boxes: MapRect[] = [...planTaken.boxes, ...baseNames.map((k) => ({ x: k.x, y: k.y, w: k.w, h: labelLineU(fs) }))];
     return planBadges(planPlaces, boxes, lines);
-  }, [planPlaces, labels, trailsS, map.lifts, bar, fs]);
+  }, [planPlaces, planTaken, baseNames, fs]);
   // Every named trail and lift that found no free spot (the unnamed ones have nothing to show); a numbered trail never counts
   const dropped = useMemo(() => planDropped(map.trails, map.lifts, labels, !!map.numbersOn), [labels, map.trails, map.lifts, map.numbersOn]);
 
@@ -865,6 +872,9 @@ export function TrailMapPanel(): JSX.Element | null {
             {shade.map((s, i) => (
               <rect key={`s${i}`} x={s.c0 * cell} y={s.r * cell} width={(s.c1 - s.c0) * cell + 0.5} height={s.h * cell + 0.5} fill={shadeFill(s.d)} />
             ))}
+            {/* The base outlines, under everything drawn: first the light edge of all of them, so they read on dark forest too */}
+            {[MAP_COLOR.edge, MAP_COLOR.base].map((color, pass) => (map.bases ?? []).map((b, i) => b.lines.map((l, j) => (
+              <polyline key={`ba${pass}-${i}-${j}`} points={pointsAttr(l)} fill="none" stroke={color} strokeWidth={pass === 0 ? 6 : 2.5} strokeLinecap="round" strokeLinejoin="round" />))))}
             {trailsS.map((r, i) => (!isSpine(r.trailKind, r.loop) && r.pts.length >= 6
               ? <Outline key={`o${i}`} r={r} color={MAP_COLOR[mapColorKey(r.band, scheme, r.gradePct)]} /> : null))}
             {trailsS.map((r, i) => (isSpine(r.trailKind, r.loop) && r.pts.length >= 4
@@ -925,6 +935,17 @@ export function TrailMapPanel(): JSX.Element | null {
                     {r && <BandMarker band={r.band} gradePct={r.gradePct} />}
                     <div className={styles.mapLabelName}>{name}</div>
                   </div>
+                </Button>
+              </div>
+            );
+          })}
+          {!panoView && baseNames.map((k) => {
+            const b = map.bases[k.i];
+            return (
+              <div key={`ba${k.i}`} className={styles.mapLabelSlot} style={{ left: `${k.x / 10}%`, top: `${k.y / 10}%` }}>
+                <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.mapLabel, styles.mapLabelBase) }}
+                  onSelect={() => { if (!isNullEntity(b.entity)) hubTriggers.focusBuilding(b.entity); }}>
+                  <div className={styles.mapLabelName}>{b.name}</div>
                 </Button>
               </div>
             );

@@ -6,7 +6,7 @@
  * test-hub-rules checks that every MAP_COLOR value equals its token (MAP_COLOR_TOKEN), so the palette keeps one definition in effect.
  */
 import { BAND, OPEN_STATE, TRAIL_KIND, entityId, TRAIL_MAP_EXPORT, TRAIL_MAP_EXPORT_FAIL, TRAIL_MAP_PANO_LINE, TRAIL_MAP_SPOT, TRAIL_MAP_UNITS } from "../bindings";
-import type { TrailMapLift, TrailMapSpot, TrailMapState, TrailMapTrail } from "../bindings";
+import type { TrailMapBase, TrailMapLift, TrailMapSpot, TrailMapState, TrailMapTrail } from "../bindings";
 import { EU_CLASS, euClassOf, isEuropean } from "./units";
 
 /** The map's colors, each the value of the token named in MAP_COLOR_TOKEN (test-hub-rules T-map.1). */
@@ -21,6 +21,7 @@ export const MAP_COLOR = {
   lift: "rgba(64, 68, 78, 1)",
   thin: "rgba(150, 105, 60, 1)",
   icy: "rgba(120, 210, 250, 1)",
+  base: "rgba(118, 82, 190, 1)",
   edge: "rgba(255, 255, 255, 0.85)",
 } as const;
 
@@ -38,6 +39,7 @@ export const MAP_COLOR_TOKEN: Readonly<Record<MapColorKey, string>> = {
   lift: "--hubMapLift",
   thin: "--hubMapThin",
   icy: "--hubMapIcy",
+  base: "--hubMapBase",
   edge: "--hubDiffEdge",
 };
 
@@ -2339,6 +2341,33 @@ export const EXPORT_NOTE_MS = 10000;
 export function exportNoteVisible(note: ExportNote, ageMs: number): boolean {
   if (note === "") return false;
   return note === "saving" || ageMs < EXPORT_NOTE_MS;
+}
+
+/** The base names on the Plan, after every trail and lift name (they never move one): under the outline, above it, at its sides, then in
+ *  its middle. A spot is inside the map, off every box and every name before it; one that covers no drawn line first. A name without a spot
+ *  is left out (its outline still draws). `boxes`: the placed names and the reserved rectangles. */
+export function planBaseNames(bases: readonly TrailMapBase[], boxes: readonly MapRect[], lines: readonly (readonly number[])[], scale = 1): PlacedLabel[] {
+  const h = labelLineU(scale), gap = 4;
+  const taken: MapRect[] = [...boxes];
+  const out: PlacedLabel[] = [];
+  bases.forEach((b, i) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const l of b.lines) for (let k = 0; k + 1 < l.length; k += 2) {
+      x0 = Math.min(x0, l[k]); x1 = Math.max(x1, l[k]); y0 = Math.min(y0, l[k + 1]); y1 = Math.max(y1, l[k + 1]);
+    }
+    if (!b.name || !(x1 >= x0)) return;
+    const w = labelWidthU(b.name.length, false, scale), cx = (x0 + x1) / 2 - w / 2, cy = (y0 + y1) / 2 - h / 2;
+    const spots: [number, number][] = [];
+    for (const dx of [0, -w / 2, w / 2]) spots.push([cx + dx, y1 + gap], [cx + dx, y0 - gap - h]);
+    spots.push([x1 + gap, cy], [x0 - gap - w, cy], [cx, cy]);
+    const free = spots.filter(([x, y]) => x >= 0 && y >= 0 && x + w <= TRAIL_MAP_UNITS && y + h <= TRAIL_MAP_UNITS
+      && !taken.some((k) => x < k.x + k.w && k.x < x + w && y < k.y + k.h && k.y < y + h));
+    const at = free.find(([x, y]) => !lines.some((l) => lineHitsRect(l, { x, y, w, h }))) ?? free[0];
+    if (!at) return;
+    taken.push({ x: at[0], y: at[1], w, h });
+    out.push({ i, x: at[0], y: at[1], w });
+  });
+  return out;
 }
 
 /** The Plan's badge side in map units (PICTO_PLAN_REM over the 520 rem picture). */

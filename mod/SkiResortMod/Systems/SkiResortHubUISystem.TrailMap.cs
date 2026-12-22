@@ -68,6 +68,17 @@ namespace SkiResortMod.Systems
             public int Status;
         }
 
+        private struct MapBase
+        {
+            public Entity Entity;
+            public string Name;
+            public List<List<int>> Lines;
+        }
+
+        /// <summary>The shown area's bases (SkiBaseAreaSystem): outline and name only. The base height above (m_MapBaseM) is not read from them.</summary>
+        private readonly List<MapBase> m_MapBases = new List<MapBase>();
+        private SkiBaseAreaSystem m_BaseAreas;
+
         private RawValueBinding m_TrailMapBinding;
         private bool m_TrailMapOpen, m_TrailMapReady;
         private float2 m_MapMin;
@@ -222,6 +233,8 @@ namespace SkiResortMod.Systems
             // the panel's lines keep the old ink until a trail changed), and so are the places scan and the parking groups
             long sig = PanoramaPlaces.MapSignature(m_Stats.RunsRevision, m_Stats.RunLiveRevision, m_Stats.LiftsRevision, trails != null ? trails.Version : 0,
                 m_SelectedResort.Index, m_SelectedResort.Version, (int)DisplayState.Scheme, DisplayState.Packed, PlacesRevisionForMap, ParkingRevisionForMap);
+            m_BaseAreas = m_BaseAreas ?? World.GetExistingSystemManaged<SkiBaseAreaSystem>();
+            sig = unchecked(sig * 31L + (m_BaseAreas != null ? m_BaseAreas.Revision : 0));
             int frame = UnityEngine.Time.frameCount;
             // the relief texture of this box got built (or turned off): push the URL (one re-serialize per build, not per frame).
             // Poll first, so a build that finished on the workers is uploaded now and its box goes out in this frame's push.
@@ -283,6 +296,7 @@ namespace SkiResortMod.Systems
             m_MapTrails.Clear();
             m_MapLifts.Clear();
             m_MapSpots.Clear();
+            m_MapBases.Clear();
             m_MapTopM = m_MapLowM = float.NaN;
             m_MapTopAt = m_MapLowAt = m_MapBaseAt = new float2(float.NaN);
             m_MapBaseM = float.NaN;
@@ -563,7 +577,19 @@ namespace SkiResortMod.Systems
             TrailMapRules.PickSpots(m_MapSpotPts, m_MapKeep, areaSpots ? TrailMapRules.SpotCapPlan : TrailMapRules.SpotCap);
             foreach (int k in m_MapKeep)
                 m_MapSpots.Add(cands[k]);
+            AddMapBases(area);
             m_TrailMapReady = true;
+        }
+
+        private void AddMapBases(Entity area)
+        {
+            ResortBases resort = m_BaseAreas?.Of(area);
+            for (int i = 0; resort != null && i < resort.Bases.Count; i++)
+            {
+                List<List<int>> lines = TrailMapRules.OutlineOnMap(resort.Outlines[i], m_MapMin, m_MapSize);
+                if (lines.Count > 0)
+                    m_MapBases.Add(new MapBase { Entity = resort.Anchors[i], Name = SkiBaseAreaSystem.NameOf(resort.Bases[i]), Lines = lines });
+            }
         }
 
         /// <summary>hands the panorama the area's points: the summit, the base area, the lowest trail point (its quiet height only when
@@ -766,6 +792,25 @@ namespace SkiResortMod.Systems
             writer.ArrayEnd();
             writer.PropertyName("more");
             writer.Write(ready ? m_MapMore : 0);
+            writer.PropertyName("bases");
+            int nb = ready ? m_MapBases.Count : 0;
+            writer.ArrayBegin((uint)nb);
+            for (int i = 0; i < nb; i++)
+            {
+                MapBase b = m_MapBases[i];
+                writer.TypeBegin("SkiResortMod.TrailMapBase");
+                writer.PropertyName("entity");
+                UnityWriters.Write(writer, b.Entity);
+                writer.PropertyName("name");
+                writer.Write(b.Name ?? "");
+                writer.PropertyName("lines");
+                writer.ArrayBegin((uint)b.Lines.Count);
+                foreach (List<int> line in b.Lines)
+                    WriteInts(writer, line);
+                writer.ArrayEnd();
+                writer.TypeEnd();
+            }
+            writer.ArrayEnd();
             writer.TypeEnd();
         }
 

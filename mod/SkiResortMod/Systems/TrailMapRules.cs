@@ -538,6 +538,29 @@ namespace SkiResortMod.Systems
 
         // ---- the base area, the lowest-point mark and the secondary peaks ------------------------------------------------------
 
+        /// <summary>A base area's outline (plan, m) in map units, one flat x, y list per line. Not clamped to the map, so a line that leaves it
+        /// keeps its shape (the picture cuts it). Empty when no point lies on the map.</summary>
+        public static List<List<int>> OutlineOnMap(IReadOnlyList<float2[]> outline, float2 min, float size)
+        {
+            var lines = new List<List<int>>();
+            bool seen = false;
+            for (int i = 0; size > 0f && i < outline.Count; i++)
+            {
+                var line = new List<int>(outline[i].Length * 2);
+                foreach (float2 p in outline[i])
+                {
+                    float2 u = (p - min) / size;
+                    seen |= math.all(u >= 0f) && math.all(u <= 1f);
+                    line.Add((int)math.round(u.x * MapUnits));
+                    line.Add((int)math.round((1f - u.y) * MapUnits));
+                }
+                lines.Add(line);
+            }
+            if (!seen)
+                lines.Clear();
+            return lines;
+        }
+
         /// <summary>Lift bottoms within this distance (m, single linkage) of each other make one base cluster; a road lodge or the Welcome
         /// Sign counts for a cluster when it lies within this of one of its bottoms.</summary>
         public const float BaseClusterM = 250f;
@@ -567,7 +590,7 @@ namespace SkiResortMod.Systems
             int n = bottoms?.Count ?? 0;
             if (n == 0 || bottomM == null || bottomM.Count < n)
                 return -1;
-            int[] label = Link(bottoms, n, BaseClusterM);
+            int[] label = BaseAreaRules.Link(bottoms, n, BaseClusterM);
             int best = -1, bestScore = -1, bestAnchor = -1;
             for (int c = 0; c < n; c++)
             {
@@ -603,24 +626,6 @@ namespace SkiResortMod.Systems
             return bestAnchor;
         }
 
-        /// <summary>Single-linkage labels: each point's label is the lowest index of its cluster (points within <paramref name="linkM"/> link).</summary>
-        private static int[] Link(IReadOnlyList<float2> pts, int n, float linkM)
-        {
-            var label = new int[n];
-            for (int i = 0; i < n; i++)
-                label[i] = i;
-            for (int i = 0; i < n; i++)
-                for (int j = i + 1; j < n; j++)
-                    if (label[i] != label[j] && math.distance(pts[i], pts[j]) <= linkM)
-                    {
-                        int keep = math.min(label[i], label[j]), drop = math.max(label[i], label[j]);
-                        for (int k = 0; k < n; k++)
-                            if (label[k] == drop)
-                                label[k] = keep;
-                    }
-            return label;
-        }
-
         private static bool NearCluster(float2 p, IReadOnlyList<float2> pts, int[] label, int cluster)
         {
             for (int i = 0; i < label.Length; i++)
@@ -644,7 +649,7 @@ namespace SkiResortMod.Systems
             int n = tops?.Count ?? 0;
             if (n == 0 || topM == null || topM.Count < n || float.IsNaN(summitM) || float.IsNaN(baseM) || !math.all(math.isfinite(summitAt)))
                 return;
-            int[] label = Link(tops, n, PeakClusterM);
+            int[] label = BaseAreaRules.Link(tops, n, PeakClusterM);
             float need = baseM + PeakMinShare * (summitM - baseM);
             var cands = new List<int>();
             for (int c = 0; c < n; c++)
