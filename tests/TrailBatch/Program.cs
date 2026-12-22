@@ -31,7 +31,7 @@
 // - r29 (Closed.cs, TB-CL1..TB-CL5): the hub's Closed check: FlagClosed set and clear, no other bit, the save round trip, the readers' bit
 // - SkierRibbon.cs (SR-1..SR-4): the skiers stand on the drawn ribbon (SkierRibbonRules vs TrailRibbonRules.Lay), the ramps, and
 //   SC-12R / SC-16R: the ski and board edges measured against the ribbon (LiftBatch SC-12 / SC-16 measure them against the terrain)
-// - Pending.cs, TB-PD1..TB-PD8 + StrokeJoin.cs, TB-SJ1..TB-SJ10: the pending trail, strokes joined into one, undo, edits, the blocker
+// - Pending.cs, TB-PD1..8 + StrokeJoin.cs, TB-SJ1..10 + StepBack.cs, TB-RC1..7: the pending trail, joins, undo, edits, blocker, right click
 // Run from the repo root: dotnet run --project tests/TrailBatch/TrailBatch.csproj -c Release
 // Prints `FAIL  where: msg` lines and one SUMMARY line. Environment.ExitCode = failures (the LiftBatch convention).
 
@@ -93,6 +93,7 @@ namespace TrailBatch
             PipeEarthTests();
             ClosedTests();   // r29 objectactions: the Closed check's writer (Closed.cs)
             PendingTests();   // the trail tool's pending trail (Pending.cs)
+            StepBackTests();   // TB-RC: the right click, Snapping, a cat track's stations and guns (StepBack.cs)
             StrokeJoinTests();   // a trail drawn in several strokes joins into one; corridor-touch snaps (StrokeJoin.cs)
             SchemeColorTests();   // r37: the trail tool paints in the shown grading scheme (SchemeColors.cs)
             RatingNameTests();    // r39: the trail tool names ratings in the shown grading scheme (RatingNames.cs)

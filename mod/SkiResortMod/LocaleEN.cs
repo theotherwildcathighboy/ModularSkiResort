@@ -423,7 +423,7 @@ namespace SkiResortMod
 
                 // --- The trail tool (TrailTooltipSystem) ---------------------------------------------------------
                 { "SkiResort.Trail.PROMPT", "Draw a trail" },
-                { "SkiResort.Trail.PROMPT_HOVER", "Right-click deletes this trail, Shift+right-click this section. Alt+drag adds a point" },
+                { "SkiResort.Trail.PROMPT_HOVER", "Shift+right-click deletes this section. Alt+drag adds a point" },
                 { "SkiResort.Trail.PROMPT_NODE", "Shift+click splits the trail here" },
                 { "SkiResort.Trail.PROMPT_END", "Shift+click joins the trail it meets" },
                 { "SkiResort.Trail.PROMPT_PENDING", "New trail, not built yet" },
@@ -485,6 +485,9 @@ namespace SkiResortMod
                 { "SkiResort.Trail.NOTICE_REFUSE_JOIN_PENDING", "Not joined yet: a new trail joins a built one after Create" },
                 { "SkiResort.Trail.NOTICE_DISCARDED", "New trail discarded" },
                 { "SkiResort.Trail.NOTICE_PENDING_CUT", "Section removed" },
+                { "SkiResort.Trail.NOTICE_REFUSE_CUT_ALL", "Not deleted: this is the whole trail. The trash button in the hub deletes it" },
+                // a graded create that built only some pieces: the rest has no steps back (TrailPending.StepsLost)
+                { "SkiResort.Trail.NOTICE_REFUSE_STEP_BACK", "No step back: part of this trail is already built. Cancel drops the rest" },
                 { "SkiResort.Trail.NOTICE_REFUSE_JOIN_KIND", "Not joined: the two trails differ in kind, features or origin" },
                 { "SkiResort.Trail.NOTICE_REFUSE_KIND", "Not changed: this trail keeps its kind" },
                 { "SkiResort.Trail.NOTICE_UNDO_NONE", "Nothing to undo" },
@@ -497,8 +500,8 @@ namespace SkiResortMod
                 { "SkiResort.Trail.NOTICE_REFUSE_UNDO_MONEY", "Not restored: it costs {MONEY}, more than the city has" },
                 // The bowl brush (the trail tool's area mode; TrailTooltipSystem.Bowls.cs, TrailSystem.Bowls.cs)
                 { "SkiResort.Trail.PROMPT_BOWL", "Drag to paint a bowl" },
-                { "SkiResort.Trail.PROMPT_BOWL_HOVER", "Shift+drag makes it smaller. Right-click deletes it" },
-                { "SkiResort.Trail.PROMPT_HOVER_BOWL", "Right-click deletes this bowl. The bowl brush reshapes it" },
+                { "SkiResort.Trail.PROMPT_BOWL_HOVER", "Shift+drag makes it smaller" },
+                { "SkiResort.Trail.PROMPT_HOVER_BOWL", "The bowl brush reshapes this bowl" },
                 { "SkiResort.Trail.BRUSH", "Brush {W}" },
                 { "SkiResort.Trail.BOWL_RATING", "{BAND}, rated on its outline" },
                 { "SkiResort.Trail.BOWL_SIZE", "Area {A}" },
@@ -2074,7 +2077,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUILD_FAMILY[Safety]", "Safety" },
                 { "SkiResort.Hub.KEY_WORD[Draw]", "Draw" },
                 { "SkiResort.Hub.KEY_WORD[Width]", "Width" },
-                { "SkiResort.Hub.KEY_WORD[Delete]", "Delete" },
+                { "SkiResort.Hub.KEY_WORD[StepBack]", "Step back" },
                 { "SkiResort.Hub.KEY_WORD[Undo]", "Undo" },
                 { "SkiResort.Hub.KEY_WORD[Paint]", "Paint" },
                 { "SkiResort.Hub.KEY_WORD[Cut]", "Cut" },
@@ -2109,6 +2112,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.DOCK[Power]", "Electricity" },
                 { "SkiResort.Hub.DOCK[Water]", "Water" },
                 { "SkiResort.Hub.DOCK[Garbage]", "Garbage" },
+                { "SkiResort.Hub.DOCK[Snapping]", "Snapping" },
+                { "SkiResort.Hub.DOCK[SnappingTip]", "Trail ends meet lift stations and nearby trails. Off: only your new strokes join each other." },
                 { "SkiResort.Hub.DOCK[SignsTip]", "A new trail gets its own trail signs at its junctions." },
                 { "SkiResort.Hub.DOCK[Difficulty]", "Difficulty" },
                 { "SkiResort.Hub.DOCK[Hazard]", "Hazard" },

@@ -1,6 +1,6 @@
 // The trail tool's area mode: paint a bowl with the brush. The partial of
 // TrailStrokeToolSystem; the main file dispatches here while AreaMode is on. Same raycast, same Ctrl + wheel brush size, same Ctrl+Z undo,
-// same right-click delete; it never writes the terrain either (preflight TRAILTERRAIN).
+// it never writes the terrain either (preflight TRAILTERRAIN).
 //   * Entry: the toggle key cycles trail tool -> bowl brush -> closed (Toggle in the main file); the dev trigger opens it directly.
 //   * Paint: a left drag paints a feathered stroke into a working copy of the mask (CoverageRules.Stroke). A press on a bowl, or with the
 //     brush touching one, paints that bowl; anywhere else it starts a new bowl. Shift + drag erases (on a bowl only). On release the mask
@@ -146,17 +146,12 @@ namespace SkiResortMod.Systems
                 UpdateAreaHover();
             if (mouse == null)
                 return;
-            if (mouse.rightButton.wasPressedThisFrame && overWorld)
+            // a right click drops the paint stroke in progress; a built bowl goes by the hub's trash only
+            if (RightClicked(mouse, overWorld) && m_Mode == Mode.Drawing)
             {
-                m_RightDown = true;
-                m_RightDownAt = mouse.position.ReadValue();
-            }
-            else if (m_RightDown && mouse.rightButton.wasReleasedThisFrame)
-            {
-                m_RightDown = false;
-                bool click = (mouse.position.ReadValue() - m_RightDownAt).magnitude <= ClickPixels;
-                if (click && m_Mode == Mode.Idle && Hover != Entity.Null)
-                    m_Trails.RequestDelete(Hover, "right click (bowl brush)");
+                m_Mode = Mode.Idle;
+                AreaClosed();
+                Mod.Log.Info($"{Tag} [bowl] the paint stroke is dropped, nothing changed (right click)");
             }
         }
 

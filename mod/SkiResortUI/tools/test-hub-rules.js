@@ -1199,6 +1199,10 @@ function run(srcDir) {
       /dock/.test(stripSrc.slice(stripSrc.indexOf("export const MISMATCH_FOOTER"), stripSrc.indexOf("export const MISMATCH_FOOTER") + 120))], [false, false, false]);
   eq("T32.4 Ski way: a check of Cat track mode that sends setDrawRun(\"skiWay\", on); pending pieces show Create and Cancel in the Mode row's place",
     [dockSrc.includes('hubTriggers.setDrawRun("skiWay", on ? 1 : 0)'), /function catTrackCells\(draw: DrawRun[^]*?draw\.pending \? pendingCells/.test(dockSrc)], [true, true]);
+  eq("T32.5 (contract 108) Snowmaking on new cat tracks and Snapping start on; Snapping is a check of Trail and Cat track mode, one drawRun value",
+    [BIND.FALLBACK.drawRun.trackGuns, BIND.FALLBACK.drawRun.snap, dockSrc.includes('hubTriggers.setDrawRun("trackGuns", on ? 1 : 0)'),
+      dockSrc.includes('hubTriggers.setDrawRun("snap", on ? 1 : 0)'), (dockSrc.match(/^    snapCell\(draw, t\),/gm) ?? []).length, BIND.HUB_CONTRACT >= 108],
+    [true, true, true, true, 2, true]);
   // T34 hub text states what a player cannot find by trying: no how-to for a road snap, a tool's stop or a plain click (PIPELINE).
   const obvious = /\bsnap\b|like a path|point at a (bar|tile)|click (here |again )?to (stop|close|turn|fly|open|show|list|pick)|^pick (the|a) /i;
   const hubTuples = read(path.join("hub", "hubText.ts")).split("\n")
@@ -1256,7 +1260,9 @@ function run(srcDir) {
     // tools 13300: 13200 held the halfpipe earthworks notices (the bed depth, water, a building, another trail, the ground; the Earthworks line)
     // and the measured value with its limit in the slope, bend and evenness notices; 13300 adds the park wait lines and the morning-check closed line.
     // buildings 355 holds the staff line and the split of a lodge that carries the ski area's jobs and a margin.
-    const HUB_TEXT_BUDGET = { overview: 19400, trails: 10500, lifts: 2790, guests: 5650, buildings: 355, money: 5250, history: 2250, build: 3300, tools: 13300 };
+    // build 3400 holds the trail tool's Snapping check (its name and its one tip, which says what still joins when it is off; the
+    // tip is 92 characters), plus a small margin.
+    const HUB_TEXT_BUDGET = { overview: 19400, trails: 10500, lifts: 2790, guests: 5650, buildings: 355, money: 5250, history: 2250, build: 3400, tools: 13300 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -2383,12 +2389,12 @@ function run(srcDir) {
     const words = (hs) => hs.map((h) => (h.cap ? h.cap + " " : "") + (h.mouse ? h.mouse + " " : "") + h.word);
     eq("T246.16 key hints: trail, bowl, park (picking / placing), at most 4",
       [words(R.toolKeyHints("trail", K)), words(R.toolKeyHints("bowl", K)), words(R.toolKeyHints("park", K, { parkPicking: true })), words(R.toolKeyHints("park", K))],
-      [["LMB draw", "Ctrl wheel width", "RMB delete", "Ctrl+Z undo"], ["LMB paint", "Shift LMB cut", "Ctrl wheel size", "Ctrl+Z undo"], ["LMB trail"],
+      [["LMB draw", "Ctrl wheel width", "RMB stepBack", "Ctrl+Z undo"], ["LMB paint", "Shift LMB cut", "Ctrl wheel size", "Ctrl+Z undo"], ["LMB trail"],
         ["1-8 feature", "LMB place", "RMB remove", "Ctrl+Z undo"]]);
     eq("T246.17 key hints: cat track (the trail tool's), trees, planner, lift (stations / towers), vanilla and none",
       [words(R.toolKeyHints("catTrack", K)), words(R.toolKeyHints("trees", K)), words(R.toolKeyHints("planner", K)),
         words(R.toolKeyHints("liftLine", K, { liftStep: "PickTop" })), words(R.toolKeyHints("liftLine", K, { liftStep: "Edit" })), R.toolKeyHints("vanilla", K), R.toolKeyHints(null, K)],
-      [["LMB draw", "Ctrl wheel width", "RMB delete", "Ctrl+Z undo"], ["LMB apply", "Ctrl+Shift+N density", "Ctrl+Shift+M target"],
+      [["LMB draw", "Ctrl wheel width", "RMB stepBack", "Ctrl+Z undo"], ["LMB apply", "Ctrl+Shift+N density", "Ctrl+Shift+M target"],
         ["LMB corner", "Enter scan", "RMB back"], ["LMB station", "Esc back"], ["LMB tower", "RMB towerOff", "Enter build", "Esc back"], [], []]);
     eq("T246.17b key hints: signs place / rotate / back", words(R.toolKeyHints("signs", K)), ["LMB place", "RMB rotate", "Esc back"]);
     const UNBOUND = { build: "", gladeDensity: "", gladeTarget: "" };
@@ -3729,7 +3735,7 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs: 108)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
       [true, 108, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row

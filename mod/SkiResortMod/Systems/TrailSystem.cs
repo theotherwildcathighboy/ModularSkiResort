@@ -384,7 +384,7 @@ namespace SkiResortMod.Systems
                     JoinLooseEnds(r.Target, r.Source);   // TrailSystem.Joins.cs
                     break;
                 case Op.CatTracks:
-                    ApplyCatTracks(r.Tracks, r.Index, r.Source);   // TrailSystem.TrackEarth.cs
+                    ApplyCatTracks(r.Tracks, r.Index, r.Flags, r.Source);   // TrailSystem.TrackEarth.cs
                     break;
             }
         }

@@ -99,7 +99,7 @@ trigger setAreaPassMonths (Entity, number)
 trigger setAreaPassRise (Entity, number)
 trigger setAreaTicket (Entity, number)
 trigger setAreaUseDefault (Entity, 1 | 2)
-trigger setDrawRun ("bowl" | "catTrack" | "skiWay" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "create" | "cancel", number)
+trigger setDrawRun ("bowl" | "catTrack" | "skiWay" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "create" | "cancel", number)
 trigger setHubOpen (boolean)
 trigger setLiftClosed (Entity, boolean)
 trigger setPassPrice (number)
@@ -228,6 +228,8 @@ shape DrawRun.pending : boolean
 shape DrawRun.pendingBlock : string
 shape DrawRun.signs : boolean
 shape DrawRun.skiWay : boolean
+shape DrawRun.snap : boolean
+shape DrawRun.trackGuns : boolean
 shape GladeState.active : boolean
 shape GladeState.available : boolean
 shape GladeState.level : number

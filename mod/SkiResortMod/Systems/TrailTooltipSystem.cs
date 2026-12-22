@@ -311,7 +311,7 @@ namespace SkiResortMod.Systems
             NoticeLine();
         }
 
-        /// <summary>A hovered trail or bowl: its name, rating and the refund a right click gives.</summary>
+        /// <summary>A hovered trail or bowl: its name, rating and the refund its delete gives (the hub's trash).</summary>
         private void HoverLines()
         {
             m_HoverName.value = m_Tool.HoverPinned

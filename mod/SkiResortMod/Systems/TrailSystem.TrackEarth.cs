@@ -69,16 +69,20 @@ namespace SkiResortMod.Systems
         /// <summary>The last graded create's report (the tool keeps the pieces not built, CatTrackModeRules.AfterCreate).</summary>
         internal CatTracksResult LastCatTracks { get; private set; } = new CatTracksResult { Seq = -1, Failed = -1 };
 
+        /// <summary>The flags the next graded create builds with (the tool sets them before RequestCatTracks: two-way, and snowmaking by the
+        /// dock's check). The request takes them when it is queued.</summary>
+        internal int CatTrackFlags = TrailRules.FlagTwoWay;
+
         /// <summary>Queues a graded create of <paramref name="pieces"/>, in this order (the join order), at the next PostTool. Returns its
         /// sequence number: LastCatTracks carries it once the apply ran.</summary>
         internal int RequestCatTracks(List<TrackPiece> pieces, string source)
         {
             int seq = ++m_CatTracksSeq;
-            m_Requests.Add(new Request { Op = Op.CatTracks, Tracks = pieces, Index = seq, Source = source });
+            m_Requests.Add(new Request { Op = Op.CatTracks, Tracks = pieces, Index = seq, Flags = CatTrackFlags, Source = source });
             return seq;
         }
 
-        private void ApplyCatTracks(List<TrackPiece> pieces, int seq, string source)
+        private void ApplyCatTracks(List<TrackPiece> pieces, int seq, int flags, string source)
         {
             int n = pieces?.Count ?? 0;
             LastCatTracks = new CatTracksResult { Seq = seq, Built = 0, Failed = -1 };   // an exception below: nothing built, every piece kept
@@ -96,7 +100,7 @@ namespace SkiResortMod.Systems
                     TrackLine($"REFUSED, piece {k + 1}/{n}: {why} ({s?.Count ?? 0} points); nothing graded", source);
                     return;
                 }
-                total += math.max(0, TrailRules.Fee(TrailRules.TrailCatTrack, TrailRules.FlagTwoWay, TrailRules.AreaM2(s)));
+                total += math.max(0, TrailRules.Fee(TrailRules.TrailCatTrack, flags, TrailRules.AreaM2(s)));
             }
             int fee = total > int.MaxValue ? int.MaxValue : (int)total;
             if (!TrailRules.CanPay(CityMoney, fee))
@@ -148,7 +152,7 @@ namespace SkiResortMod.Systems
             for (int k = 0; k < written; k++)
             {
                 TrackPiece t = pieces[k];
-                Entity made = Create(t.Shape, TrailRules.TrailCatTrack, TrailRules.FlagTwoWay, $"cat track {k + 1}/{n} ({source})", true);
+                Entity made = Create(t.Shape, TrailRules.TrailCatTrack, flags, $"cat track {k + 1}/{n} ({source})", true);
                 if (made == Entity.Null)
                     continue;
                 FellTreesIn(made, t.Shape, null, "cat track " + source);   // the one tree rule (TrailSystem.Trees.cs)

@@ -449,26 +449,30 @@ namespace SkiResortMod.Systems
         /// <summary>The snap of a stroke's start: a lift top station within SnapLiftM (nearest), else another trail (see SnapToTrail).
         /// <paramref name="self"/> = the index of the trail being edited in <paramref name="trails"/> (-1 for a new stroke).
         /// <paramref name="selfWidthM"/> = the stroke's width there: another trail's spine is in reach when the corridors touch
-        /// (TouchReachM); negative = no width (half the other's width + SnapTrailMarginM). <paramref name="boxes"/>: as in SnapToTrail.</summary>
+        /// (TouchReachM); negative = no width (half the other's width + SnapTrailMarginM). <paramref name="boxes"/>: as in SnapToTrail.
+        /// <paramref name="liftBottoms"/> (a cat track, driven both ways): the start takes a bottom station too, the nearest of both.</summary>
         public static SnapPoint SnapStart(float2 p, IReadOnlyList<float2> liftTops, IReadOnlyList<TrailShape> trails, int self, float selfWidthM = -1f,
-                                           IReadOnlyList<TrailBox> boxes = null) =>
-            Snap(p, liftTops, SnapKind.LiftTop, trails, self, false, selfWidthM, boxes);
+                                           IReadOnlyList<TrailBox> boxes = null, IReadOnlyList<float2> liftBottoms = null) =>
+            Snap(p, liftTops, SnapKind.LiftTop, trails, self, false, selfWidthM, boxes, liftBottoms);
 
-        /// <summary>The snap of a stroke's end: a lift bottom station within SnapLiftM, else another trail (SnapStart's width rule).</summary>
+        /// <summary>The snap of a stroke's end: a lift bottom station within SnapLiftM, else another trail (SnapStart's width rule).
+        /// <paramref name="liftTops"/> (a cat track): the end takes a top station too, the nearest of both.</summary>
         public static SnapPoint SnapEnd(float2 p, IReadOnlyList<float2> liftBottoms, IReadOnlyList<TrailShape> trails, int self, float selfWidthM = -1f,
-                                         IReadOnlyList<TrailBox> boxes = null) =>
-            Snap(p, liftBottoms, SnapKind.LiftBottom, trails, self, false, selfWidthM, boxes);
+                                         IReadOnlyList<TrailBox> boxes = null, IReadOnlyList<float2> liftTops = null) =>
+            Snap(p, liftBottoms, SnapKind.LiftBottom, trails, self, false, selfWidthM, boxes, liftTops);
 
         /// <summary>The reach (m, from the other trail's spine) at which two corridors touch: both half widths + TouchMarginM.</summary>
         public static float TouchReachM(float otherWidthM, float selfWidthM) => 0.5f * (otherWidthM + selfWidthM) + TouchMarginM;
 
-        /// <summary>Is a saved end snapped (within HoldM of its lift station or another trail)? Rebuilt at load: snaps are never saved.</summary>
+        /// <summary>Is a saved end snapped (within HoldM of its lift station or another trail)? Rebuilt at load: snaps are never saved.
+        /// <paramref name="eitherStation"/>: a cat track's end, held by a top or a bottom station.</summary>
         public static SnapPoint Held(float2 p, bool start, IReadOnlyList<float2> liftTops, IReadOnlyList<float2> liftBottoms,
-                                     IReadOnlyList<TrailShape> trails, int self, IReadOnlyList<TrailBox> boxes = null) =>
-            Snap(p, start ? liftTops : liftBottoms, start ? SnapKind.LiftTop : SnapKind.LiftBottom, trails, self, true, -1f, boxes);
+                                     IReadOnlyList<TrailShape> trails, int self, IReadOnlyList<TrailBox> boxes = null, bool eitherStation = false) =>
+            Snap(p, start ? liftTops : liftBottoms, start ? SnapKind.LiftTop : SnapKind.LiftBottom, trails, self, true, -1f, boxes,
+                 !eitherStation ? null : start ? liftBottoms : liftTops);
 
         private static SnapPoint Snap(float2 p, IReadOnlyList<float2> lifts, SnapKind liftKind, IReadOnlyList<TrailShape> trails, int self, bool hold,
-                                      float selfWidthM = -1f, IReadOnlyList<TrailBox> boxes = null)
+                                      float selfWidthM = -1f, IReadOnlyList<TrailBox> boxes = null, IReadOnlyList<float2> otherLifts = null)
         {
             SnapPoint best = SnapPoint.None(p);
             float liftR = hold ? HoldM : SnapLiftM;
@@ -478,6 +482,16 @@ namespace SkiResortMod.Systems
                 float d = math.distance(p, lifts[i]);
                 if (d <= liftR && d < best.DistanceM)
                     best = new SnapPoint { Kind = liftKind, Pos = lifts[i], Target = i, DistanceM = d };
+            }
+            int no = otherLifts == null ? 0 : otherLifts.Count;
+            for (int i = 0; i < no; i++)
+            {
+                float d = math.distance(p, otherLifts[i]);
+                if (d <= liftR && d < best.DistanceM)
+                    best = new SnapPoint
+                    {
+                        Kind = liftKind == SnapKind.LiftTop ? SnapKind.LiftBottom : SnapKind.LiftTop, Pos = otherLifts[i], Target = i, DistanceM = d,
+                    };
             }
             if (best.Snapped)
                 return best;   // a lift station wins over a trail

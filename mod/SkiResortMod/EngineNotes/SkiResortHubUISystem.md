@@ -589,6 +589,8 @@ Appended fields and bindings by contract:
   every 256 frames, so the hub waits for no hiring job). `carried` is the part of `jobs` that the lodge carries for its ski area
   (MountainJobsSystem.CarriedBy). The new `staffCard` binding has the same three numbers for the selected lodge. It shows only while
   the lodge carries jobs. Every path writes every field.
+- 108 (r255): `DrawRun` appends `trackGuns` (snowmaking on new cat tracks) and `snap` (the trail tool's snapping). Both start on.
+  `setDrawRun` takes `"trackGuns"` and `"snap"`. Every path writes both.
 - 107 (r247 cat track mode): the cat track tool is now the trail tool's Cat track mode. `DrawRun` appends `catTrack` (the mode is on)
   and `skiWay` (its Ski way profile). `setDrawRun` takes `"catTrack"` (the Mode row) and `"skiWay"` (the mode's check). The
   `catTrackDeleteMode` and `catTrackSkiWay` values and the `setCatTrackDeleteMode` / `setCatTrackSkiWay` triggers are REMOVED.

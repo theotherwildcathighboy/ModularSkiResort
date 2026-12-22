@@ -2,8 +2,8 @@
 // dock cell or the Build key, Enter by default). Cancel, Esc and closing the tool discard it. Nothing is charged until Create.
 // Pure: the pieces (a split or a section cut makes two), their edit history for Ctrl+Z, and the rule that blocks Create. The tool
 // (TrailStrokeToolSystem.Pending.cs) drives it with the pure edit rules a built trail uses (TrailEditRules); tests/TrailBatch TB-PD*.
-// A stroke joins the piece whose end it meets (TrailStrokeJoinRules), else it is one more piece. Each stroke and edit is one Ctrl+Z
-// step (TrailRules.UndoDepth deep); with no step left Ctrl+Z discards the pending trail, then goes on to the built trails (TrailSystem).
+// A stroke joins the piece whose end it meets (TrailStrokeJoinRules), else it is one more piece. Each stroke and edit is one step back
+// (Ctrl+Z or a right click), all kept; past them the first stroke goes. Only Ctrl+Z goes on to the built trails (TrailRightClick).
 // Create is blocked by the first refusal of any piece (TrailRules.Refusal), an unknown kind, or a total fee the city cannot pay.
 // Never saved: it lives in the tool only. A load, a tool switch or a mode change drops it.
 
@@ -22,8 +22,12 @@ namespace SkiResortMod.Systems
         public int Count => m_Pieces.Count;
         public TrailShape this[int i] => m_Pieces[i];
         public IReadOnlyList<TrailShape> Pieces => m_Pieces;
-        /// <summary>Steps Ctrl+Z can take back before it discards the pending trail.</summary>
+        /// <summary>Steps back before the pending trail is its first stroke. Not capped: a dropped old step would leave several strokes
+        /// for the last step back to discard at once.</summary>
         public int UndoDepth => m_History.Count;
+        /// <summary>A partly built graded create took the steps away (RemoveBuilt): the pieces under the oldest step may be several
+        /// strokes, so no step back discards them (only Cancel).</summary>
+        public bool StepsLost { get; private set; }
         /// <summary>Bumped on every change (the tool recomputes its readout and redraw on it).</summary>
         public int Revision { get; private set; }
 
@@ -43,7 +47,10 @@ namespace SkiResortMod.Systems
             if (m_Pieces.Count > 0)
                 Push();
             else
+            {
                 m_History.Clear();   // everything was cut away: the new stroke starts fresh (its first Ctrl+Z discards it)
+                StepsLost = false;
+            }
             if (slot >= 0 && joined != null)
             {
                 m_Pieces[slot] = joined;
@@ -141,9 +148,11 @@ namespace SkiResortMod.Systems
         public int Retype(System.Func<TrailShape, TrailShape> map)
         {
             int changed = 0;
+            var done = new Dictionary<TrailShape, TrailShape>();   // the steps share most shapes: each is mapped once
+            TrailShape Map(TrailShape s) => done.TryGetValue(s, out TrailShape r) ? r : done[s] = map(s);
             for (int i = 0; i < m_Pieces.Count; i++)
             {
-                TrailShape r = map(m_Pieces[i]);
+                TrailShape r = Map(m_Pieces[i]);
                 if (r != null && !ReferenceEquals(r, m_Pieces[i]))
                 {
                     m_Pieces[i] = r;
@@ -153,7 +162,7 @@ namespace SkiResortMod.Systems
             foreach (TrailShape[] step in m_History)
                 for (int i = 0; i < step.Length; i++)
                 {
-                    TrailShape r = map(step[i]);
+                    TrailShape r = Map(step[i]);
                     if (r != null)
                         step[i] = r;
                 }
@@ -163,7 +172,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A graded create built <paramref name="built"/> (by object): they leave, the other pieces stay. The undo steps go too,
-        /// because an older step still holds a built piece. Returns the pieces removed.</summary>
+        /// because an older step still holds a built piece (StepsLost). Returns the pieces removed.</summary>
         public int RemoveBuilt(IReadOnlyList<TrailShape> built)
         {
             int removed = 0;
@@ -178,6 +187,7 @@ namespace SkiResortMod.Systems
             if (removed > 0)
             {
                 m_History.Clear();
+                StepsLost = m_Pieces.Count > 0;
                 Revision++;
             }
             return removed;
@@ -190,15 +200,11 @@ namespace SkiResortMod.Systems
                 return;
             m_Pieces.Clear();
             m_History.Clear();
+            StepsLost = false;
             Revision++;
         }
 
-        private void Push()
-        {
-            m_History.Add(m_Pieces.ToArray());
-            if (m_History.Count > TrailRules.UndoDepth)
-                m_History.RemoveAt(0);
-        }
+        private void Push() => m_History.Add(m_Pieces.ToArray());
 
         /// <summary>Why Create is off: the first piece's TrailRules.Refusal key (with <paramref name="roads"/>, "REFUSE_HIGHWAY" for a
         /// piece across a major road), "REFUSE_SHAPE" for a kind without a fee, "REFUSE_MONEY" when the city cannot pay the total; null =
@@ -230,6 +236,42 @@ namespace SkiResortMod.Systems
             }
             fee = sum > int.MaxValue ? int.MaxValue : (int)sum;
             return TrailRules.CanPay(money, fee) ? null : "REFUSE_MONEY";
+        }
+    }
+
+    /// <summary>What a right click of the trail tool does (TrailRightClick.Decide).</summary>
+    public enum RightClickAct : byte { None, DropStroke, DropDrag, StepBack, CutPending, CutBuilt, RefuseBowlCut }
+
+    /// <summary>The trail tool's right click: at most one stroke back, wherever the cursor is, and never a delete of a built trail or bowl
+    /// (the hub's trash does that). Shift+right click cuts the section under the cursor.</summary>
+    public static class TrailRightClick
+    {
+        /// <summary>A press and release within this many pixels is a click; a longer way is a camera drag.</summary>
+        public const float ClickPixels = 6f;
+        /// <summary>With a stroke or a handle in the left hand the mouse moves: a press this short is a click at any distance.</summary>
+        public const float TapSeconds = 0.3f;
+
+        /// <summary><paramref name="busyAtPress"/>: a stroke or a handle drag was in progress when the button went down.</summary>
+        public static bool IsClick(float movedPx, float heldS, bool busyAtPress) =>
+            movedPx <= ClickPixels || (busyAtPress && heldS <= TapSeconds);
+
+        /// <summary>The act of a click. <paramref name="drawing"/>, <paramref name="dragging"/>: now, at the release. When the left button
+        /// came up between the press and the release, the click still means that stroke or drag: <paramref name="stepMade"/> = it became a
+        /// step, which goes; else nothing does. <paramref name="canStep"/>: a pending piece or step exists.</summary>
+        public static RightClickAct Decide(bool drawing, bool dragging, bool busyAtPress, bool stepMade, bool shift, bool overPending, bool overBuilt,
+                                           bool overBowl, bool canStep)
+        {
+            if (drawing)
+                return RightClickAct.DropStroke;
+            if (dragging)
+                return RightClickAct.DropDrag;
+            if (busyAtPress)
+                return stepMade ? RightClickAct.StepBack : RightClickAct.None;
+            if (shift)
+                return overPending ? RightClickAct.CutPending
+                    : !overBuilt ? RightClickAct.None
+                    : overBowl ? RightClickAct.RefuseBowlCut : RightClickAct.CutBuilt;
+            return canStep ? RightClickAct.StepBack : RightClickAct.None;
         }
     }
 }
