@@ -253,13 +253,13 @@ namespace BuildingBatch
             check(LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.Road, false, dry, alert, maxPollution) == LodgeUtilityIcons.None, "LS16d",
                   "our icon was never there (a road lodge from an old save): the game's icons are untouched");
 
-            // LS16e: missing workers come back at a road and on a chain, as the lodge can be reached then. Not while it is not connected.
+            // LS16e: missing workers come back at a road. Not on a chain (the jobs move to the road lodge), and not while it is not connected.
             var empty = new LodgeUtilityState { Workers = true, EducatedWorkers = true };
             const LodgeUtilityIcons both = LodgeUtilityIcons.Workers | LodgeUtilityIcons.EducatedWorkers;
             check(LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.Road, true, empty, alert, maxPollution) == both &&
-                  LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.OffGrid, true, empty, alert, maxPollution) == both &&
+                  LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.OffGrid, true, empty, alert, maxPollution) == LodgeUtilityIcons.None &&
                   LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.Unsupplied, true, empty, alert, maxPollution) == LodgeUtilityIcons.None &&
-                  LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.Road, false, empty, alert, maxPollution) == LodgeUtilityIcons.None, "LS16e", "the missing-worker icons follow the connection");
+                  LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.Road, false, empty, alert, maxPollution) == LodgeUtilityIcons.None, "LS16e", "the missing-worker icons come back only at a road");
 
             // LS17: on a chain the consumers go, and while not connected nothing comes back.
             check(LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.OffGrid, true, dry, alert, maxPollution) == LodgeUtilityIcons.None &&

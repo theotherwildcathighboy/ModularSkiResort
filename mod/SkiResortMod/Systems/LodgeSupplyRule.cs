@@ -93,12 +93,10 @@ namespace SkiResortMod.Systems
         public static LodgeUtilityIcons IconsToRestore(LodgeSupplyMode mode, bool hadOurIcon, in LodgeUtilityState s, int waterAlert, float maxPollution)
         {
             var icons = LodgeUtilityIcons.None;
-            if (mode == LodgeSupplyMode.Unsupplied || !hadOurIcon)
-                return icons;
+            if (mode != LodgeSupplyMode.Road || !hadOurIcon)
+                return icons;   // on a chain the utility consumers are gone and the jobs move to the road lodge
             if (s.Workers) icons |= LodgeUtilityIcons.Workers;
             if (s.EducatedWorkers) icons |= LodgeUtilityIcons.EducatedWorkers;
-            if (mode != LodgeSupplyMode.Road)
-                return icons;   // on a chain the utility consumers are gone
             if (s.NoElectricity) icons |= LodgeUtilityIcons.NoElectricity;
             if (s.BuildingBottleneck) icons |= LodgeUtilityIcons.BuildingBottleneck;
             if (s.FreshCooldown >= waterAlert) icons |= LodgeUtilityIcons.Water;

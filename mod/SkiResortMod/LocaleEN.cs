@@ -2736,8 +2736,8 @@ namespace SkiResortMod
                 // (yaw beyond 90°), OTHER = its partner (this station sits behind the partner's stub, StationAlign READOUT CLASS).
                 { "SkiResort.LiftTooltip.ALIGN_AWAY[ThisBase]", "This base station faces away from the top station. Turn it around." },
                 { "SkiResort.LiftTooltip.ALIGN_AWAY[ThisTop]", "This top station faces away from the base station. Turn it around." },
-                { "SkiResort.LiftTooltip.ALIGN_AWAY[OtherBase]", "The base station faces away from this one. Turn it around." },
-                { "SkiResort.LiftTooltip.ALIGN_AWAY[OtherTop]", "The top station faces away from this one. Turn it around." },
+                { "SkiResort.LiftTooltip.ALIGN_AWAY[OtherBase]", "The base station faces away from this one. Turn the base station around." },
+                { "SkiResort.LiftTooltip.ALIGN_AWAY[OtherTop]", "The top station faces away from this one. Turn the top station around." },
                 { "SkiResort.LiftTooltip.BULLDOZE_SECTION", "Removes 1 lift section. The lift stops until you redraw it." },
                 { "SkiResort.LiftTooltip.BULLDOZE_TOWER", "Removes every section attached to this tower." },
                 // A bulldozer drag over several cables is not "a tower".

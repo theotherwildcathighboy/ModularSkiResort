@@ -10,11 +10,11 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { Unit } from "cs2/l10n";
 import { NULL_ENTITY, PARK_PICKS, PARK_WAIT, RUN_KIND, RUN_PAID, RUN_PROP_SPACING_OFF, TRAIL_KIND, hubTriggers } from "../bindings";
-import type { DrawRun, RunLive, RunRow } from "../bindings";
+import type { DrawRun, JoinRefused, RunLive, RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { RUN_PROP_SPACING_STOPS, isCatTrackRow } from "./hubRules";
-import { HUB_FMT, HUB_LOC } from "./hubText";
+import { HUB_FMT, HUB_LOC, JOIN_WHY } from "./hubText";
 import { Act, BandMarker, Caption, LocText, Tip, TipLines, ToggleAct, TrashButton, cx, depthValue, numArg, useUnits } from "./parts";
 import { Slider } from "./Slider";
 import { reshapeRun$ } from "./hubState";
@@ -132,7 +132,7 @@ type ParkWhy = "trailParkUncountedClosed" | "trailParkUncountedNoLift" | null;
 interface StatsProps { live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: boolean; closedSeason?: boolean }
 
 /** The names of the trails the picked trail's loose top / bottom stops short of (RunRow.joinTop / joinBottom), null = none. */
-export interface JoinNames { top: string | null; bottom: string | null }
+export interface JoinNames { top: string | null; bottom: string | null; refused: JoinRefused | null }
 
 /* The picked run's title: band marker and name (area-name size, bold), the row's buttons at the right. The full name is the tooltip. */
 function DetailTitle({ row, children }: { row: RunRow; children?: ReactNode }): JSX.Element {
@@ -143,6 +143,20 @@ function DetailTitle({ row, children }: { row: RunRow; children?: ReactNode }): 
       <BandMarker band={row.band} gradePct={row.gradePct} catTrack={isCatTrackRow(row)} />
       <Tip tip={name}><div className={styles.quickLineText}>{name}</div></Tip>
       {children}
+    </div>
+  );
+}
+
+/* Why Connect left the picked cat track's end as it was. */
+function JoinRefusedNote({ r }: { r: JoinRefused }): JSX.Element {
+  const t = useT();
+  const why = JOIN_WHY[r.why];
+  return (
+    <div className={styles.noteArea}>
+      <div className={styles.note1}>{t(r.partly ? HUB_LOC.joinPartly : HUB_LOC.joinRefused)}</div>
+      <div className={styles.note1}>
+        {why ? t(why) : <LocText entry={HUB_FMT.joinWhyTooSteep} args={{ SHORT: numArg(r.shortM, Unit.Length) }} />}
+      </div>
     </div>
   );
 }
@@ -177,6 +191,7 @@ function TrailPropRows({ row, editing, draw, parkWhy, stats, joins }: { row: Run
         )}
         <TrashButton lines={del} armed={armed} setArmed={setArmed} onDelete={() => hubTriggers.deleteTrail(row.entity)} />
       </DetailTitle>
+      {joins.refused && (joins.top !== null || joins.bottom !== null) && <JoinRefusedNote r={joins.refused} />}
       <div className={styles.quickRow}>
         <ToggleAct label={t(HUB_LOC.trailClose)} tip={t(HUB_LOC.trailClosedTip)} on={!!row.closed}
           onSelect={() => hubTriggers.setTrailClosed(row.entity, !row.closed)} />

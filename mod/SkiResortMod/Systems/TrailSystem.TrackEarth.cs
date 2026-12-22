@@ -3,7 +3,7 @@
 // trail rules and money, a dry pass with every guard (any refusal: nothing is written), the verified writes, then a trail per written piece.
 // The ground stays graded on undo. A failed write stops; the tool keeps the pieces not built (LastCatTracks).
 // JoinTrackEnds (PostTool, the hub's Connect): each loose end of a cat track bends onto its host and only the bent stretch is graded. An end
-// that cannot be graded stays and says why (JoinRefusal, RefusalTooltipSystem). One undo step takes the shape and the ground back.
+// that cannot be graded stays and says why (JoinRefusal, the trail's row in the hub). One undo step takes the shape and the ground back.
 // Logs: one "[track]" line per apply and per refusal. Engine notes: EngineNotes/TrailSystem.TrackEarth.md
 
 using System.Collections.Generic;
@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
 
         private void TrackEarthOnLoad()
         {
-            JoinRefusal = default;
+            m_JoinRefusal = default;
             m_TrackBed?.ResetGate();
             GradeNotice = GradeMsg.Empty;
             GradeNoticeFrame = -100000;
@@ -172,17 +172,18 @@ namespace SkiResortMod.Systems
 
         // ---- Connect
 
-        /// <summary>Why the last Connect of a cat track left an end as it was: what happened (Head) and the reason. Seq moves with each one
-        /// (0 = none; a later Connect that joins every end clears it).</summary>
+        /// <summary>Why the last Connect of a cat track left an end as it was. It holds until the next edit of any trail (Version), as the
+        /// reason can be gone then.</summary>
         internal struct TrackJoinRefusal
         {
-            public int Seq;
-            public float At;   // UnityEngine.Time.realtimeSinceStartup
-            public GradeMsg Head, Why;
+            public Entity Trail;
+            public bool Partly;   // the other end was connected
+            public GradeMsg Why;
+            public int Version;
         }
 
-        internal TrackJoinRefusal JoinRefusal { get; private set; }
-        private int m_JoinRefusals;
+        private TrackJoinRefusal m_JoinRefusal;
+        internal TrackJoinRefusal JoinRefusal => m_JoinRefusal.Version == Version ? m_JoinRefusal : default;
 
         /// <summary>One joined end ready to write: the track's shape with it (and the ends before it), and the grade of its stretch.</summary>
         private sealed class TrackEnd
@@ -267,7 +268,7 @@ namespace SkiResortMod.Systems
             }
             PushUndo(step);
             Version++;
-            JoinRefusal = default;
+            m_JoinRefusal = default;
             Notice("JOINED_FREE", 0);
             TrackLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "CONNECTED {0}: {1}; {2} texel(s) written, free, one undo step; ms plan {3:F1}, total {4:F1}{5}",
@@ -314,11 +315,7 @@ namespace SkiResortMod.Systems
 
         private void RefuseJoin(Entity e, GradeMsg why, bool partly, string line, string source)
         {
-            JoinRefusal = new TrackJoinRefusal
-            {
-                Seq = ++m_JoinRefusals, At = UnityEngine.Time.realtimeSinceStartup, Head = partly ? GradeMsg.Of("JOIN_PARTLY") : GradeMsg.Of("JOIN_REFUSED"),
-                Why = why.IsEmpty ? GradeMsg.Of("JOIN_SHAPE") : why,
-            };
+            m_JoinRefusal = new TrackJoinRefusal { Trail = e, Partly = partly, Why = why.IsEmpty ? GradeMsg.Of("JOIN_SHAPE") : why, Version = Version };
             TrackLine($"{(partly ? "PARTLY CONNECTED" : "NOT CONNECTED")} {SkiLog.Ent(e)}: {line}", source);
         }
 

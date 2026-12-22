@@ -13,7 +13,7 @@ import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { NULL_ENTITY, SEASON_HINT, city$, drawRun$, entityId, isNullEntity, sameEntity, hubTriggers, liftRiders$, lifts$, pisteMap$, quickRuns$, resortLive$, runLive$, runs$, selectedResort$ } from "../bindings";
+import { NULL_ENTITY, SEASON_HINT, city$, drawRun$, entityId, isNullEntity, joinRefused$, sameEntity, hubTriggers, liftRiders$, lifts$, pisteMap$, quickRuns$, resortLive$, runLive$, runs$, selectedResort$ } from "../bindings";
 import type { Entity } from "cs2/utils";
 import type { RunRow } from "../bindings";
 import { useT } from "../l10n";
@@ -29,13 +29,14 @@ import styles from "./hub.module.scss";
 
 /** A run row's rename id. */
 const runId = (row: RunRow): string => entityId(row.entity);
-const NO_JOINS = { top: null, bottom: null };
+const NO_JOINS = { top: null, bottom: null, refused: null };
 
 export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): JSX.Element {
   const t = useT();
   const samples = useNumberSamples();
   const selected = useValue(selectedResort$);
   const runs = useValue(runs$);
+  const refused = useValue(joinRefused$);
   const runLive = useValue(runLive$);
   const lifts = useValue(lifts$);
   const riders = useValue(liftRiders$);
@@ -92,7 +93,10 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
     const r = (runs ?? []).find((x) => x && sameEntity(x.entity, e));
     return r ? runTitle(r, t) : "–";
   };
-  const joins = focusedRow ? { top: joinName(focusedRow.joinTop), bottom: joinName(focusedRow.joinBottom) } : NO_JOINS;
+  const joins = focusedRow ? {
+    top: joinName(focusedRow.joinTop), bottom: joinName(focusedRow.joinBottom),
+    refused: refused.why !== "" && sameEntity(refused.trail, focusedRow.entity) ? refused : null,   // why the last Connect did nothing
+  } : NO_JOINS;
   const toolRows = quick?.active ? <QuickRunsRows />
     : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={night} closedSeason={closedSeason} joins={joins} />
     : null;

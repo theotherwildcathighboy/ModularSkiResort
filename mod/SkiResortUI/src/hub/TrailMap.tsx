@@ -585,7 +585,8 @@ export function TrailMapPanel(): JSX.Element | null {
     return planBadges(planPlaces, boxes, lines);
   }, [planPlaces, planTaken, baseNames, fs]);
   // Every named trail and lift that found no free spot (the unnamed ones have nothing to show); a numbered trail never counts
-  const dropped = useMemo(() => planDropped(map.trails, map.lifts, labels, !!map.numbersOn), [labels, map.trails, map.lifts, map.numbersOn]);
+  const dropped = useMemo(() => planDropped(map.trails, map.lifts, labels, !!map.numbersOn, map.bases ?? [], baseNames.length),
+    [labels, map.trails, map.lifts, map.numbersOn, map.bases, baseNames]);
 
   // The panorama's text. The chip row's corner follows the text scale; the lettering itself has a fixed size.
   const panoLines = overlay.lines;

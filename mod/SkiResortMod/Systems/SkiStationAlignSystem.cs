@@ -573,7 +573,9 @@ namespace SkiResortMod.Systems
             }
 
             float3 ps = SubjectTip;
-            DrawChevrons(buffer, color == NeutralColor ? ChevronColor : color, ps, m_SubjectAxis);
+            // Red marks the station to turn. This one stands right when only the partner faces away.
+            bool plain = color == NeutralColor || (cls == StationAlign.Readout.PartnerFacingAway && !StationAlign.BothFaceAway(r));
+            DrawChevrons(buffer, plain ? ChevronColor : color, ps, m_SubjectAxis);
 
             if (r.AlongM > 0f && math.abs(r.LateralM) > 0.01f)
             {

@@ -788,10 +788,11 @@ export function planLabels(p: PlanLabelIn): PlacedLabel[] {
 }
 
 /** The Plan's "N names not shown" count: the named trails and lifts without a label; a numbered trail never counts (its disc
- *  always shows). */
-export function planDropped(trails: readonly TrailMapTrail[], lifts: readonly TrailMapLift[], placed: readonly PlacedLabel[], numbersOn: boolean): number {
+ *  always shows), and the base names without a spot (`bases`, `basesPlaced`: planBaseNames). */
+export function planDropped(trails: readonly TrailMapTrail[], lifts: readonly TrailMapLift[], placed: readonly PlacedLabel[], numbersOn: boolean,
+  bases: readonly TrailMapBase[] = [], basesPlaced = 0): number {
   const shown = new Set(placed.map((k) => k.i));
-  let n = 0;
+  let n = Math.max(0, bases.filter((b) => !!b.name).length - basesPlaced);
   trails.forEach((r, i) => { if (r.name && !planDiscOn(r, numbersOn) && !shown.has(i)) n++; });
   lifts.forEach((l, j) => { if (l.name && !shown.has(trails.length + j)) n++; });
   return n;
