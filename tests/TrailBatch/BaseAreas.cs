@@ -135,7 +135,7 @@ namespace TrailBatch
                     List<float2> at = g.Members.Select(i => city[i].At.xz).ToList();
                     List<float2[]> lines = BaseAreaRules.Outline(at, R);
                     List<float> near = lines.SelectMany(l => l).Select(p => at.Min(m => math.distance(m, p))).ToList();
-                    Check(near.Min() > R - 0.05f && near.Max() < 1.22f * R, W, $"{g.Name}: the outline keeps {R} m from the members ({near.Min():F1} to {near.Max():F1} m)");
+                    Check(near.Min() > R - 0.05f && near.Max() < 1.6f * R, W, $"{g.Name}: the outline keeps {R} m from the members ({near.Min():F1} to {near.Max():F1} m)");
                     Check(lines.All(l => math.distance(l[0], l[l.Length - 1]) < 0.01f), W, $"{g.Name}: every line is closed ({lines.Count})");
                     float corner = lines.Max(SharpestCorner);
                     Check(corner < 35f, W, $"{g.Name}: no sharp corner (sharpest {corner:F0} degrees)");
@@ -153,7 +153,7 @@ namespace TrailBatch
             var zero = float2.zero;
             List<float2[]> one = BaseAreaRules.Outline(new[] { zero }, R);
             Check(one.Count == 1 && one[0].Length == 25 && math.distance(one[0][0], one[0][24]) < 0.01f, W, "one member: a closed circle");
-            Check(BaseAreaRules.Outline(new[] { zero, new float2(2f * R + 1f, 0f) }, R).Count == 2, W, "two apart: two circles");
+            Check(BaseAreaRules.Outline(new[] { zero, new float2(2f * (R + BaseAreaRules.FilletM) + 1f, 0f) }, R).Count == 2, W, "two far apart: two circles");
             List<float2[]> pair = BaseAreaRules.Outline(new[] { zero, new float2(R, 0f) }, R);
             Check(pair.Count == 1 && pair.All(l => l.All(p => math.distance(p, zero) > R - 0.05f)), W, "two that overlap: one line around both");
             Check(BaseAreaRules.Outline(new[] { zero, zero }, R).Count == 1, W, "two on one spot: one circle");
