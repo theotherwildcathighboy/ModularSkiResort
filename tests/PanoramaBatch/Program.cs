@@ -259,6 +259,12 @@ namespace PanoramaBatch
             Poster.FontTests(outDir, Check, Info);   // T346: the game's fonts drawn into pixels
             Poster.RuleTests(Check);                 // T346: file name, sizes, band layout, lettering
             Places.RuleTests(Check, Info);           // T353c: PICTO (the glyph table, MergeRows), XR (the export reserve guard)
+            PartsGate.Run(DataDir, Check, Info);     // PB-parts, PB-frame: the split into parts, the fitted framing
+            if (Array.IndexOf(args, "--parts-only") >= 0)
+            {
+                Console.WriteLine($"SUMMARY PanoramaBatch (parts only): {s_Checks} checks, {s_Failures} failure(s)");
+                return Environment.ExitCode = s_Failures;
+            }
             if (Environment.GetEnvironmentVariable("PT_PICTO_SHEET") is string sheet && sheet.Length > 0)
                 Info("PICTO sheet: " + Places.Sheet(sheet, new[] { 41, 82, 24 }));   // T353c: the poster's own raster of every glyph (the critique sheet)
             if (Array.IndexOf(args, "--fonts-only") >= 0)
@@ -279,6 +285,8 @@ namespace PanoramaBatch
             string pre = "pano-" + tag, iterPre = tag == "ashflat" ? "after" : "after-" + tag;
             if (Array.IndexOf(args, "--parts") >= 0)
             {
+                if (Arg(args, "--write-lines") is string lines)
+                    PartsGate.WriteLines(scene, lines);   // refreshes data/parts-*.txt from a capture
                 Parts.Pictures(scene, tag, outDir, Check, Info);
                 Console.WriteLine($"SUMMARY PanoramaBatch (parts): {s_Checks} checks, {s_Failures} failure(s)");
                 return Environment.ExitCode = s_Failures;
@@ -308,6 +316,7 @@ namespace PanoramaBatch
                 Console.WriteLine($"SUMMARY PanoramaBatch (export only): {s_Checks} checks, {s_Failures} failure(s)");
                 return Environment.ExitCode = s_Failures;
             }
+            PartsGate.SceneChecks(scene, tag, DataDir, Check, Info); // PB-parts on the scene (the same split as its line scene; parity of a part's picture)
             Prepared prep = Prepared.Of(scene);
             s_Prep = prep;
             Poster.SpaceTests(prep, Check, Info);   // T352a: PB-space, the painted buildings keep their gap
@@ -420,7 +429,8 @@ namespace PanoramaBatch
             return s_Failures;
         }
 
-        private const string RefPath = "tests/PanoramaBatch/data/ashflat-auto-384.png";
+        private const string DataDir = "tests/PanoramaBatch/data";
+        private const string RefPath = DataDir + "/ashflat-auto-384.png";
 
         private static void ReferencePicture(Prepared p, float az, bool write)
         {

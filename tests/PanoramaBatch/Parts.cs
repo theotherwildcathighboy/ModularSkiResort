@@ -12,6 +12,15 @@ namespace PanoramaBatch
 {
     internal static class Parts
     {
+        public static ViewResult Best(Prepared p)
+        {
+            ViewResult best = null;
+            foreach (ViewResult r in Renderer.ScanAzimuths(p, 256, 256, 24))
+                if (best == null || r.Score > best.Score)
+                    best = r;
+            return best;
+        }
+
         private static void Look(Prepared prep, string name, float az, int w, int h, string outDir, Action<string> info)
         {
             ViewResult r = Renderer.Render(prep, az, w, h);
@@ -25,8 +34,17 @@ namespace PanoramaBatch
         {
             public int Count;
             public int[] Trail, LiftBase, LiftTop;
+            public float[] Own;
+            public string[] Names;
             public float Gain;
             public double Ms;
+        }
+
+        /// <summary>The English part names as the hub would show them.</summary>
+        public static string NameText(PartName n, int number)
+        {
+            string s = n == PartName.Main ? "Main base" : n == PartName.Upper ? "Upper mountain" : n == PartName.Summit ? "Summit" : n + " side";
+            return number > 1 ? s + " " + number : s;
         }
 
         /// <summary>PanoramaParts.Split over a scene; <paramref name="kept"/>: the earlier split's Own array (-1 = new), or null.</summary>
@@ -50,7 +68,11 @@ namespace PanoramaBatch
                     b.Own.Add(v);
             var sw = Stopwatch.StartNew();
             var r = new Split { Count = PanoramaParts.Split(ref f, ref pts, ref trails, ref lifts, ref b, kept != null, out float gain) };
+            HFloats names = HFloats.New();
+            PanoramaParts.OrderAndName(ref f, ref pts, ref trails, ref lifts, ref b, r.Count, ref names);
             r.Ms = sw.Elapsed.TotalMilliseconds;
+            r.Names = Enumerable.Range(0, r.Count).Select(k => NameText((PartName)(int)names.Get(k * PanoramaParts.NameStride), (int)names.Get(k * PanoramaParts.NameStride + 1))).ToArray();
+            r.Own = Enumerable.Range(0, b.Own.Count).Select(k => b.Own.Get(k)).ToArray();
             r.Gain = gain;
             int nt = s.Trails.Count;
             r.Trail = Enumerable.Range(0, nt).Select(i => (int)b.Own.Get(i)).ToArray();
@@ -63,7 +85,7 @@ namespace PanoramaBatch
         {
             info($"parts: {p.Count}, gain {p.Gain * 100f:F1} %, {p.Ms:F1} ms");
             for (int k = 0; k < p.Count; k++)
-                info($"  part {k}: lifts {string.Join(", ", Enumerable.Range(0, s.Lifts.Count).Where(l => p.LiftBase[l] == k || p.LiftTop[l] == k).Select(l => s.Lifts[l].Name + (p.LiftBase[l] == p.LiftTop[l] ? "" : p.LiftBase[l] == k ? " (base)" : " (top)")))}" +
+                info($"  part {k} \"{p.Names[k]}\": lifts {string.Join(", ", Enumerable.Range(0, s.Lifts.Count).Where(l => p.LiftBase[l] == k || p.LiftTop[l] == k).Select(l => s.Lifts[l].Name + (p.LiftBase[l] == p.LiftTop[l] ? "" : p.LiftBase[l] == k ? " (base)" : " (top)")))}" +
                      $" | trails {string.Join(", ", Enumerable.Range(0, s.Trails.Count).Where(t => p.Trail[t] == k).Select(t => s.Trails[t].Name))}");
         }
 
@@ -98,6 +120,11 @@ namespace PanoramaBatch
                 foreach (ViewResult r in Renderer.ScanAzimuths(pp, 256, 256, 24))
                     if (pb == null || r.Score > pb.Score)
                         pb = r;
+                if (Environment.GetEnvironmentVariable("PT_PAZ") is string paz)
+                {
+                    Look(pp, $"part{k}-{tag}-at{paz}", float.Parse(paz), 1024, 1024, outDir, info);
+                    continue;
+                }
                 Look(pp, $"part{k}-{tag}-1024", pb.V.AzDeg, 1024, 1024, outDir, info);
                 Look(pp, $"part{k}-{tag}-wide", pb.V.AzDeg, 1600, 820, outDir, info);
             }

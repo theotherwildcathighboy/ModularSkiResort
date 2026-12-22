@@ -26,11 +26,14 @@ namespace SkiResortMod.Systems
 
         /// <summary>Shares of the whole area's weight: what one more part costs, what a split must gain over one picture to be made at all
         /// (a resort that reads well in one picture is not split), and what must be gained to give up a kept split.</summary>
-        public const float PartCost = 0.025f, SplitGain = 0.08f, KeepGain = 0.03f;
+        public const float PartCost = 0.03f, SplitGain = 0.08f, KeepGain = 0.03f;
 
         /// <summary>The cost of a trail end cut from the station it starts or ends at, as a share of the trail's weight, and of a lift
         /// line cut between two parts, in the weight's unit (the square root of a meter).</summary>
-        public const float CutTrail = 0.10f, CutLift = 6f;
+        public const float CutTrail = 0.20f, CutLift = 6f;
+
+        /// <summary>The cost of two lift bases of one base area (BaseAreaRules.LinkM) in two parts: never paid, a base area is not cut.</summary>
+        public const float CutBase = 1e4f;
 
         /// <summary>A trail end belongs to the nearest station within this distance; a trail end within JoinM of another trail joins it.</summary>
         public const float StationM = 250f, JoinM = 60f;
@@ -219,7 +222,12 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < n * n; i++)
                 b.Link.Set(i, 0f);
             for (int l = 0; l < lifts.Count; l++)
+            {
                 Join(ref b.Link, n, nt + 2 * l, nt + 2 * l + 1, CutLift);
+                for (int o = 0; o < l; o++)
+                    if (math.distance(lifts.Get(l).Base, lifts.Get(o).Base) <= BaseAreaRules.LinkM)
+                        Join(ref b.Link, n, nt + 2 * l, nt + 2 * o, CutBase);
+            }
             for (int t = 0; t < nt; t++)
             {
                 PanoTrail tr = trails.Get(t);
@@ -538,20 +546,117 @@ namespace SkiResortMod.Systems
             return parts;
         }
 
-        // ---- names ----------------------------------------------------------------------------------------------------------------------
+        // ---- order and names --------------------------------------------------------------------------------------------------------------
 
-        /// <summary>A part's center lies at least this far above the main part's to be called by its height.</summary>
+        /// <summary>A part's middle lies at least this far (m) above the main part's to be called by its height.</summary>
         public const float UpperM = 200f;
 
-        /// <summary>A part's name: Main for the part of the main base; for a part far above it Summit (the highest one) or Upper; else the
-        /// compass direction from the main part.</summary>
-        public static PartName NameOf(bool main, bool highest, float3 center, float3 mainCenter)
+        /// <summary>A part's record in the names list: name (PartName), number (0 the first of its name, then 2, 3, ...), the middle x, height, z.</summary>
+        public const int NameStride = 5;
+
+        /// <summary>Renumbers the parts of b.Own (the main part first, then from the lowest to the highest) and writes a NameStride record per
+        /// part. The main part has the base where most lifts start together (ties: the lowest), so a new trail never makes another part the main one. A part far above it is the upper mountain, the highest of
+        /// several the summit; the rest go by the compass from the main part.</summary>
+        public static void OrderAndName<TH, TF, TT, TL, TP>(ref TH hf, ref TP pts, ref TT trails, ref TL lifts, ref Buffers<TF> b, int parts, ref TF names)
+            where TH : struct, PanoramaRules.IHeightField where TF : struct, PanoramaPasses.IFloats
+            where TT : struct, PanoramaPasses.IItems<PanoTrail> where TL : struct, PanoramaPasses.IItems<PanoLift> where TP : struct, PanoramaPasses.IItems<float2>
         {
-            if (main)
-                return PartName.Main;
-            if (center.y - mainCenter.y >= UpperM)
-                return highest ? PartName.Summit : PartName.Upper;
-            return (PartName)((int)BaseAreaRules.Compass(center.xz - mainCenter.xz));
+            int nt = trails.Count, n = nt + 2 * lifts.Count;
+            // per part: middle x, height, z, weight, the most lift bases that stand together, the new number, their height
+            const int stride = 7;
+            b.Tmp.Resize(parts * stride);
+            for (int i = 0; i < parts * stride; i++)
+                b.Tmp.Set(i, i % stride == 6 ? float.MaxValue : 0f);
+            for (int e = 0; e < n; e++)
+            {
+                float2 at;
+                float w = 1f;
+                if (e < nt)
+                {
+                    PanoTrail tr = trails.Get(e);
+                    if (tr.Count == 0)
+                        continue;
+                    at = float2.zero;
+                    for (int i = 0; i < tr.Count; i++)
+                        at += pts.Get(tr.First + i) / tr.Count;
+                }
+                else
+                {
+                    PanoLift lift = lifts.Get((e - nt) / 2);
+                    at = ((e - nt) & 1) == 0 ? lift.Base : lift.Top;
+                }
+                int r = (int)b.Own.Get(e) * stride;
+                b.Tmp.Set(r, b.Tmp.Get(r) + at.x);
+                b.Tmp.Set(r + 1, b.Tmp.Get(r + 1) + hf.Height(at.x, at.y));
+                b.Tmp.Set(r + 2, b.Tmp.Get(r + 2) + at.y);
+                b.Tmp.Set(r + 3, b.Tmp.Get(r + 3) + w);
+                if (e >= nt && ((e - nt) & 1) == 0)
+                {
+                    int near = 0;
+                    for (int l = 0; l < lifts.Count; l++)
+                        if (math.distance(lifts.Get(l).Base, at) <= BaseAreaRules.LinkM)
+                            near++;
+                    float h = hf.Height(at.x, at.y);
+                    if (near > b.Tmp.Get(r + 4) || near == b.Tmp.Get(r + 4) && h < b.Tmp.Get(r + 6))
+                    {
+                        b.Tmp.Set(r + 4, near);
+                        b.Tmp.Set(r + 6, h);
+                    }
+                }
+            }
+            int main = 0;
+            for (int p = 0; p < parts; p++)
+            {
+                int r = p * stride, m = main * stride;
+                float w = math.max(b.Tmp.Get(r + 3), 1f);
+                for (int f = 0; f < 3; f++)
+                    b.Tmp.Set(r + f, b.Tmp.Get(r + f) / w);
+                if (b.Tmp.Get(r + 4) > b.Tmp.Get(m + 4) || b.Tmp.Get(r + 4) == b.Tmp.Get(m + 4) && b.Tmp.Get(r + 6) < b.Tmp.Get(m + 6))
+                    main = p;
+            }
+            int upper = 0, top = main;
+            for (int p = 0; p < parts; p++)
+            {
+                int before = 0;
+                float h = b.Tmp.Get(p * stride + 1);
+                for (int q = 0; q < parts; q++)
+                {
+                    float o = b.Tmp.Get(q * stride + 1);
+                    if (q != p && (q == main || p != main && (o < h || o == h && q < p)))
+                        before++;
+                }
+                b.Tmp.Set(p * stride + 5, p == main ? 0f : before);
+                if (h - b.Tmp.Get(main * stride + 1) >= UpperM)
+                {
+                    upper++;
+                    if (h > b.Tmp.Get(top * stride + 1))
+                        top = p;
+                }
+            }
+            names.Resize(parts * NameStride);
+            float3 At(ref TF t, int p) => new float3(t.Get(p * stride), t.Get(p * stride + 1), t.Get(p * stride + 2));
+            float3 mid = At(ref b.Tmp, main);
+            for (int p = 0; p < parts; p++)
+            {
+                float3 at = At(ref b.Tmp, p);
+                PartName name = p == main ? PartName.Main : at.y - mid.y >= UpperM ? (upper > 1 && p == top ? PartName.Summit : PartName.Upper) : (PartName)(int)BaseAreaRules.Compass(at.xz - mid.xz);
+                int r = (int)b.Tmp.Get(p * stride + 5) * NameStride;
+                names.Set(r, (int)name);
+                names.Set(r + 1, 0f);
+                names.Set(r + 2, at.x);
+                names.Set(r + 3, at.y);
+                names.Set(r + 4, at.z);
+            }
+            for (int p = 0; p < parts; p++)
+            {
+                int same = 0;
+                for (int q = 0; q < p; q++)
+                    if (names.Get(q * NameStride) == names.Get(p * NameStride))
+                        same++;
+                names.Set(p * NameStride + 1, same > 0 ? same + 1 : 0f);
+            }
+            for (int e = 0; e < n; e++)
+                b.Own.Set(e, b.Tmp.Get((int)b.Own.Get(e) * stride + 5));
         }
     }
 }
