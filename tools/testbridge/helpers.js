@@ -1,6 +1,6 @@
 // Page helpers for driving the game through tools/testbridge from the gameface MCP. Paste the file into game_eval once per
 // UI view (they vanish on a view reload. Check `typeof __st`). game_eval times out at 15 s, so keep one call under about 13 s.
-// Facts behind the coordinates: tools/testbridge/README.md.
+// Facts behind the coordinates: tools/testbridge/ref/calling.md. br.mjs puts this file into the page by itself when it is missing or older.
 window.__st=(ops) => engine.call("skitest.cmd", JSON.stringify(ops)).then(() => new Promise(r => { const t0 = Date.now(); const poll = () => engine.call("skitest.cmd", JSON.stringify({ op: "seqStatus" })).then(s => { const j = JSON.parse(s); if (j.done || Date.now() - t0 > 13000) r(s); else setTimeout(poll, 100); }); poll(); }));
 window.__cmd=(o) => engine.call("skitest.cmd", JSON.stringify(o));
 
@@ -130,7 +130,7 @@ window.__trigCheck=(name, args) => {
 window.__trig=(name, ...args) => { const err = window.__trigCheck(name, args); if (err) { window.__trigGuard.refused++; window.__trigGuard.last = err; throw new Error(err); } return (engine.__rawTrigger || engine.trigger).apply(engine, [name, ...args]); };
 // END TRIGGER GUARD
 
-// r48 deny-name check before a photo (README "Names in a photo"). __riderNames(): the rider names the hub's Lifts view shows.
+// r48 deny-name check before a photo (ref/filming.md "Names in a photo"). __riderNames(): the rider names the hub's Lifts view shows.
 // __denyCheck(extra = []): sends them and every visible text leaf of the page to the bridge's denyNames op, which compares each word with
 // the local deny list (%LOCALAPPDATA%\SkiTestBridge\deny-names.txt, untracked) plus `extra`. The reply: pass, riders, flaggedRiders,
 // flaggedTexts, denyWords, why. No deny list and no extra: pass is false. Shoot only on pass: true.
@@ -162,7 +162,7 @@ window.__nodes=()=>__cmd({op:"dump",all:["Game.Net.Node"],none:["Game.Common.Del
 window.__subs=async(id)=>{const c=JSON.parse(await __cmd({op:"entity",id,only:["Game.Net.SubNet"]})).components["Game.Net.SubNet"].elements; const out=[]; for(const e of c){const r=JSON.parse(await __cmd({op:"entity",id:e.m_SubNet,only:["Game.Net.Node","Game.Net.Curve","Game.Net.Edge"]})); const k=r.components; const cu=k["Game.Net.Curve"]; const no=k["Game.Net.Node"]; out.push(r.prefab+" "+e.m_SubNet+" "+(cu&&cu.m_Bezier?[cu.m_Bezier.a,cu.m_Bezier.d].map(p=>[p.x,p.y,p.z].map(v=>Math.round(v*10)/10)).join(">"):"")+(no&&no.m_Position?" node "+[no.m_Position.x,no.m_Position.y,no.m_Position.z].map(v=>Math.round(v*10)/10):""));} return out.join("\n");};
 window.__runs=async()=>JSON.parse(await __cmd({op:"dump",all:["Game.Areas.Area"],none:["Game.Common.Deleted","Game.Tools.Temp"],limit:20000})).rows.filter(r=>/^SkiRun/.test(r.prefab)).map(r=>r.entity+" "+r.prefab);
 
-// The hub. The helpers find tiles by label. Draw run polygons slightly off square (README: right-angle snap).
+// The hub. The helpers find tiles by label. Draw run polygons slightly off square (ref/calling.md: right-angle snap).
 window.__run=async(tile,pts,after=20)=>{const r0=__tile("Runs",1000); if(r0) await __clk(r0[0],r0[1]); const p=__tile(tile); if(!p) return "nf "+tile; await __clk(p[0],p[1]); const steps=[]; for(const [x,z] of pts){steps.push({op:"move",wx:x,wz:z,frames:3},{op:"wait",frames:8},{op:"click",after:8});} steps.push({op:"move",wx:pts[0][0],wz:pts[0][1],frames:3},{op:"wait",frames:15}); const r=JSON.parse(await __st({op:"seq",steps})); const tip=__tips().split(" | ").filter(t=>!/Anarchy|Snapping|Megalopolis/.test(t)).join(" | "); const r2=JSON.parse(await __st({op:"seq",steps:[{op:"click",after:after},{op:"key",keys:"esc",after:12}]})); return (r.error||r2.error||"ok")+" :: "+tip+" tool "+JSON.parse(await __cmd({op:"hover"})).tool;};
 window.__liftTile=(type,tile)=>async()=>{const t=__tile("Lifts",1000); if(t) await __clk(t[0],t[1]); const a=__tile(type); if(!a) return "nf "+type; await __clk(a[0],a[1]); const b=__tile(tile); if(!b) return "nf "+tile; await __clk(b[0],b[1]);};
 // Places an object at a wanted yaw (degrees): the tool remembers the last rotation, right drag turns it 0.72 degrees per pixel.
@@ -188,7 +188,7 @@ window.__it=async(e)=>{const k=JSON.parse(await __cmd({op:"entity",id:e,only:["G
 window.__coach=async()=>{const d=JSON.parse(await __cmd({op:"dump",all:["Game.Vehicles.PublicTransport","Game.Common.Owner"],show:["Game.Vehicles.Odometer"],limit:600})); return d.rows.filter(r=>r.prefab==="SkiCoachBus").map(r=>({e:r.entity,odo:r.Odometer?Math.round(r.Odometer.m_Distance):null}));};
 window.__shot=async(name,yaw,zoom=24,tilt=22)=>{const c=(await __coach())[0]; const t=await __it(c.e); const a=await __aim(t.p.x,t.p.y+1.5,t.p.z,zoom,tilt,yaw); await __cmd({op:"photo",name}); return {p:t.p,a,odo:c.odo};};
 
-// The Editor's file browser (README, Editor import).
+// The Editor's file browser (ref/release.md, "Editor import").
 window.__rows=()=>__all(2900,250).split(" | ").filter(x=>{const y=+x.split(",").pop(); return y<1880}).map(x=>x.split("@")[0]);
 window.__enter=async(n)=>{const f=__find(n).filter(p=>p[0]>2920&&p[1]>250&&p[1]<1880)[0]; if(!f) return false; await __clk(f[0],f[1],[{op:"wait",frames:15}]); await new Promise(r=>setTimeout(r,350)); return true;};
 
@@ -245,7 +245,7 @@ window.__probeTip=async(ms=2000)=>{
 };
 
 // Round 2: UI clicks by DOM events, from r1e (bridge-r1e/data/scripts/dom2.js). No OS input, so no window focus and no mouse: the
-// game may sit behind other windows. Same technique as the README's "dead corner" fix: mouseenter, mouseover, mousedown, mouseup, click
+// game may sit behind other windows. Same technique as the "dead corner" fix in ref/calling.md: mouseenter, mouseover, mousedown, mouseup, click
 // dispatched on the element (Gameface has no Element.click and no PointerEvent). tools/loadcheck.ps1 uses these three: __dload, __dsave,
 // __dexit. The coordinate helpers above (__load, __save, __exitToDesktop) stay for tests that need real input.
 // The pause menu opens from the Gear button of the top-right group ([class*=pause-menu-layout]). `pause-menu-toggle` is the ADVISOR button,
@@ -333,13 +333,32 @@ window.__dload = async (name) => {
 // A vanilla save from before some unlocks queues dozens of "New Signature Building Available" panels after the load (45 in Royston).
 // Each one pauses the simulation (TimeUISystem forced pause) until its OK is pressed, and only the React onClick prop dismisses it (DOM mouse
 // events and real clicks did nothing). Presses OK until none is left; replies the count. tools/loadcheck.ps1 calls it after every load.
+// A milestone panel and the game's error dialog also pause it, and their buttons read Close and Continue: those two count only in the middle of
+// the screen (the pause menu's list and the toolbars are outside it) and never inside our hub (its classes start with "sr-").
+// __lastPopups keeps what was closed: [{button, text}]. Exit, Quit and Yes are never pressed.
+window.__dpopupButton = () => {
+  const w = window.innerWidth, h = window.innerHeight;
+  for (const el of document.querySelectorAll("*")) {
+    if (el.children.length) continue;
+    const t = el.textContent.trim().toLowerCase();
+    if (t !== "ok" && t !== "close" && t !== "continue") continue;
+    const r = el.getBoundingClientRect(); if (!(r.width > 0)) continue;
+    if (t !== "ok" && (r.left < w * 0.26 || r.left > w * 0.74 || r.top < h * 0.13 || r.top > h * 0.89 || el.closest('[class*="sr-"]'))) continue;
+    const b = el.closest("button"); if (!b) continue;
+    const k = Object.keys(b).find(x => x.startsWith("__reactProps")); if (!k || !b[k].onClick) continue;
+    return { b, t, click: b[k].onClick };
+  }
+  return null;
+};
 window.__dclearPopups = async () => {
   let n = 0;
+  window.__lastPopups = [];
   for (let i = 0; i < 200; i++) {
-    const o = __dfind("OK")[0]; if (!o) break;
-    const b = o.closest("button"); if (!b) break;
-    const k = Object.keys(b).find(x => x.startsWith("__reactProps")); if (!k || !b[k].onClick) break;
-    b[k].onClick({ stopPropagation() {}, preventDefault() {}, target: b, currentTarget: b }); n++;
+    const p = __dpopupButton(); if (!p) break;
+    if (__lastPopups.length > 9 && __lastPopups.slice(-10).every(x => x.text === __lastPopups[__lastPopups.length - 1].text && x.button !== "ok")) break;   // the button closes nothing
+    let box = p.b; for (let u = 0; u < 4 && box.parentElement && box.parentElement !== document.body; u++) box = box.parentElement;
+    __lastPopups.push({ button: p.t, text: (box.textContent || "").trim().slice(0, 160) });
+    p.click({ stopPropagation() {}, preventDefault() {}, target: p.b, currentTarget: p.b }); n++;
     await __sleep(450);
   }
   return "popups cleared: " + n;
@@ -364,7 +383,7 @@ window.__dbinding = (group, name) => new Promise(res => {
 // Saves under a NEW name to the Local target (saveTarget is restored afterward). Replies "saved <name> resume <0|1> target <previous> | ...".
 // The name goes to the game with the panel's own trigger (menu.saveGame), not through the text field: the panel keeps the name in React
 // state, and a value set on the DOM input did not always reach it, so the save came out under the default (city) name.
-// The trigger needs the open save panel (it holds the preview texture; without it the game throws, README), so the panel opens first.
+// The trigger needs the open save panel (it holds the preview texture; without it the game throws, ref/saves.md), so the panel opens first.
 // "saved" is replied only when the game's menu.lastSaveName reads the name (it updates after the file is written).
 // Stops without clicking when an overwrite "Yes" shows (an existing name), same rule as __save.
 window.__dsave = async (name) => {

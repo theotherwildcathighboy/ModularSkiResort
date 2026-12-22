@@ -133,6 +133,8 @@ jobs:
         run: node tools/check-chirps.js --self-test && node tools/check-chirps.js
       - name: Test bridge trigger guard table matches the C# trigger registrations (TRIGGERS)
         run: node tools/testbridge/trigger-table.mjs --self-test && node tools/testbridge/trigger-table.mjs --check
+      - name: Test bridge scripts and docs against a stand-in for the game (BRIDGESCRIPTS)
+        run: node tools/testbridge/test-bridge-scripts.mjs
       - name: Docs-site symbol table matches the hub icon table
         run: node tools/export-hub-symbols.js --check
       - name: Demand-curve page matches the code constants

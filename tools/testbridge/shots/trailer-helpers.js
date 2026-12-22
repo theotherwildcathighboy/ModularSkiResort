@@ -1,6 +1,6 @@
 // Page helpers for filmed takes. Paste tools/testbridge/helpers.js first, then this file (game_eval, once per UI view).
 // Each call stays under the 13 s budget of one game_eval: a take is started here and read later with __takeResult().
-// The ops behind them: tools/testbridge/README.md, "Filming".
+// The ops behind them: tools/testbridge/ref/filming.md, "Filming".
 
 window.__j = async (o) => JSON.parse(await __cmd(o));
 window.__sleep = (ms) => new Promise((r) => setTimeout(r, ms));

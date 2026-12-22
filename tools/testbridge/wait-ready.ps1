@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Waits until SkiTestBridge reports READY in its log, without one call into the game's UI (README "Wait for ready").
+  Waits until SkiTestBridge reports READY in its log, without one call into the game's UI (ref/start.md "Wait for ready").
 
 .DESCRIPTION
   The bridge samples its readiness parts twice a second and logs each change as a READY or NOT READY line

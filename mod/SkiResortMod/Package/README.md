@@ -17,7 +17,7 @@ therefore never put a `.cok` beside ImportedData.
 
 The bridge route (DECISIONS 655) replaces the hand selection. It runs the game's own package code, never an upload:
 
-1. Start the game in the Editor with the bridge active (`--startEditor --developerMode --uiDeveloperMode`, `tools/testbridge/README.md`).
+1. Start the game in the Editor with the bridge active (`--startEditor --developerMode --uiDeveloperMode`, `tools/testbridge/ref/release.md`).
    Dry run first, through the gameface MCP (`game_eval`):
 
    ```js

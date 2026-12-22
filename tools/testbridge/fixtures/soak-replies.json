@@ -1,0 +1,168 @@
+{
+ "about": "Replies of the running game, recorded in bridge runs of December 2026, for test-bridge-scripts.mjs. The welcome sign of the runs and lifts was set to that of the ski area; type names left out, lists cut short. liftRiders, runLive, rider day and perf mod are not recorded: the test writes them in the shape of bindings.ts and the C# ops.",
+ "status": {
+  "bridgeBuild": "db455d52",
+  "errorSerial": 79,
+  "frame": 10541,
+  "gameMode": "Game",
+  "ready": { "ready": true, "quietFor": 28.2, "parts": { "state": "WorldReady", "mode": "Game", "mods": { "ok": true, "loaded": 10, "code": 11, "enabled": 16, "pdxRegistered": true }, "vt": { "ok": true, "toLoad": 0, "duplicates": 0, "busyRequests": 0 }, "tasks": { "ok": true, "running": [], "queued": 1, "queues": [ "Ping" ] }, "ui": { "ok": true, "bindings": true, "pageLoads": 0 }, "prefabs": 52428 }, "pageLoads": 0, "sinceMode": 29.1
+  },
+  "preloads": 1,
+  "focused": true,
+  "seq": { "id": 4, "done": true, "step": 2, "of": 2, "error": null, "results": []
+  },
+  "camera": { "pivot": [ -190, 602.89, 1650 ], "position": [ -190, 1270.24, 830.85 ], "zoom": 1000, "yaw": 0, "tilt": 35
+  },
+  "sim": { "speed": 1, "frameIndex": 22712186
+  },
+  "time": { "dateTime": "2029-01-02 11:15", "normalizedTime": 0.4688, "normalizedDate": 0.1224
+  },
+  "money": 193559451,
+  "climate": { "prefab": "ContinentalMountainVillageClimate", "date": { "value": 0.122, "overridden": false }, "temperature": { "value": 8.367, "overridden": false }, "precipitation": { "value": 0, "overridden": false }, "cloudiness": { "value": 0.122, "overridden": false }
+  },
+  "ok": true
+ },
+ "perf": {
+  "frames": 6063,
+  "seconds": 120.47,
+  "fps": 50.33,
+  "meanMs": 19.869,
+  "p50Ms": 19.483,
+  "p95Ms": 24.105,
+  "p99Ms": 27.465,
+  "maxMs": 38.848,
+  "simSpeed": 3,
+  "simFramesPerSecond": 179.72,
+  "gc": [ 1, 1, 1
+  ],
+  "worst": [ [ 38.85, 65.37 ], [ 36.06, 110.96 ], [ 35.53, 19.81 ], [ 34.52, 79.83 ], [ 34.15, 88.16 ]
+  ],
+  "ok": true
+ },
+ "rider": {
+  "riders": 7,
+  "line": 4,
+  "chair": 3,
+  "anchors": 1,
+  "loops": 11,
+  "seated": 7,
+  "tagged": 844,
+  "anchorsMade": 1,
+  "baseSearches": 7,
+  "ringWarmed": 7,
+  "ringFrames": 117,
+  "ringStepMaxUs": 2863,
+  "stationSearches": 11,
+  "intercepted": 7,
+  "boarded": 3,
+  "dayRiders": 7,
+  "groupSkipped": 40,
+  "walkPlanned": 7,
+  "walkRetries": 1,
+  "walkRefused": 6,
+  "parties": 1,
+  "partyMembers": 2,
+  "partiesTaken": 1,
+  "partyMembersTaken": 2,
+  "dissolved": 1,
+  "regroups": 1,
+  "lunchPassMeanMs": 0.0037,
+  "lunchPassMaxMs": 0.0056,
+  "lunchPasses": 185,
+  "lunchPassFirstMs": 0.0035,
+  "lunchFirstEndMs": -1,
+  "outingIntercepted": 7,
+  "outingRiders": 7,
+  "outingSeenToday": 7,
+  "outingTakenToday": 7,
+  "costP50": 0.0121,
+  "costP95": 0.5407,
+  "costMax": 3.7034,
+  "costSamples": 600,
+  "treeWaitMax": 0.0058,
+  "spikes": 3,
+  "engaged": 7,
+  "frame": 8657468
+ },
+ "resorts": [
+  { "sign": { "index": 740834, "version": 5 }, "kind": 0, "name": "Mt Corwen", "customName": true, "runs": 11, "rated": 11, "flat": 0, "green": 5, "euGreen": 0, "blue": 2, "black": 2, "doubleBlack": 2, "areaM2": 494477.3125, "verticalM": 372.88067626953125, "verticalApprox": false, "lodges": 6, "freeLodges": 0, "liftRows": 5, "liftLengthM": 5842.552734375, "capacityPerHour": 1734.4715576171875
+  },
+  { "sign": { "index": 0, "version": 0 }, "kind": 1, "name": "Not linked to a ski area", "customName": false, "runs": 0, "rated": 0, "flat": 0, "green": 0, "euGreen": 0, "blue": 0, "black": 0, "doubleBlack": 0, "areaM2": 0, "verticalM": -1, "verticalApprox": false, "lodges": 0, "freeLodges": 0, "liftRows": 0, "liftLengthM": 0, "capacityPerHour": -1
+  }
+ ],
+ "resortLive": [
+  { "sign": { "index": 740834, "version": 5 }, "status": 1, "runsOpen": 0, "runsPartly": 0, "snowEstimated": false, "snowPct": 83.568603515625, "snowDepthCm": 93.22266387939453, "seasonHint": 4, "topTempKnown": true, "topTempC": -8.876148223876953, "snowReport": { "known": true, "baseM": 534.0706787109375, "summitM": 906.4241333007812, "tempKnown": true, "baseTempC": -6.692303657531738, "summitTempC": -10.415838241577148, "baseDepthCm": 89, "summitDepthCm": 93, "baseNew24Cm": 89, "summitNew24Cm": 93, "baseSeasonCm": 1332, "summitSeasonCm": 1565, "seasonFirstMonth": 10 }, "attraction": 36, "attractionFull": 36, "attractionHeld": false, "lodgesActive": 3, "summer": true, "lodgePart": 14, "terrain": 21.908903121948242, "runsValue": 0, "runsValueFull": 198.74179077148438, "openSharePct": 0, "liftsValue": 30, "liftsComplete": 5, "liftsCounted": 5, "varietyMultiplier": 1, "verticalMultiplier": 1, "scoreVerticalM": 0, "efficiencyPct": 100, "sharePct": 3.0256597995758057, "estKnown": true, "estTourists": 30, "nextStep": 0, "thisMonthSinceLoad": true, "lastMonthFull": false, "guestsThisMonth": 334, "touristsThisMonth": 189, "touristGroupsThisMonth": 77, "residentsThisMonth": 145, "paidThisMonth": 163, "unpaidThisMonth": 0, "freeThisMonth": 171, "ticketsThisMonth": 11410, "guestsLastMonth": -1, "touristsLastMonth": -1, "touristGroupsLastMonth": -1, "residentsLastMonth": -1, "paidLastMonth": -1, "ticketsLastMonth": -1, "ticketGate": 3, "ticketIncomeMonth": 33887, "ticketPaidMonth": 484, "ticketIncomeEstimated": true, "costGroomingMonth": 3209, "costSnowmakingMonth": 1954, "costLightsMonth": 2353, "costCatTracksMonth": 1666, "haNatural": 23.169801712036133, "haGroomed": 18.595008850097656, "haSnowmaking": 5.582391738891602, "haLit": 7.844476222991943, "haCatTracks": 7.683099269866943, "liftCostMonth": 11876, "liftsBilled": 5, "liftsBilledReduced": 4, "buildingsMonth": 28150, "wagesMonth": 22500, "jobs": 17, "jobsFilled": 17, "netMonth": -12317, "netEstimated": false, "skiDaysState": 3, "skiDaysThisMonth": 0, "skiDaysLastMonth": -1, "skiDaysSent": 0, "skiDaysSentCar": 0, "skiDaysSentNoCar": 0, "skiDaysNow": 0, "skiDaysCap": 0, "skiDaysLimit": 1, "skiDaysPowderPct": -1, "lodgeBest": "lodgeGrand", "lodgeExtra": 4, "luxuryIgnored": 0, "schoolValue": 0, "patrolledRuns": 11, "priceTolerance": 40, "lodgeSpendMonth": 8939, "passesSoldSeason": 0, "passIncomeSeason": 0, "passHoldersThisMonth": 0, "passHoldersLastMonth": -1, "priceTurnedThisMonth": 0, "priceTurnedLastMonth": -1, "lessonsThisMonth": 0, "lessonsLastMonth": -1, "lessonIncomeMonth": 0, "passesPreSeason": 0, "passIncomePreSeason": 0, "cityIncomeEst": 17283, "passIncomeMonth": 0, "passIncomePreMonth": 0, "lodgeIncomeMonth": 3010, "liftChargedMonth": 4424, "runCostMonth": 4437, "buildingsSoFar": 9478, "wagesSoFar": 7576, "monthShare": 0.3367118835449219, "busChargedMonth": 822, "depots": 1, "busGuestsMonth": 0, "busBillMonth": 2447, "incomeMonth": 14420, "costsMonth": 26737, "varietyBands": 0, "verticalShortM": 600, "bandsWhenOpen": 15, "bonusPct": 0.6229732036590576, "bonusSizePct": 4.75, "bonusLiftLines": 5, "bonusTierPoints": 6, "bonusOpenSharePct": 13, "hotelGuests": 2, "hotelRented": 1, "hotelRooms": 6840, "lodgesOffSeason": 3, "schoolOffSeason": true, "passesSoldMonth": 0, "areaTicket": 135, "ticketOwn": false, "passEarly": 960, "passRisePct": 15, "passSaleMask": 30, "passRiseMask": 8, "passNextEarly": 960, "passNextRisePct": 15, "passNextSaleMask": 30, "passNextRiseMask": 8, "planOwn": false, "planLocked": true, "planOnDefault": true, "passNow": 0, "passDemandPct": -1, "valueLeftPct": 45, "seasonMonth": 6, "seasonFirstMonth": 7, "winterStart": 5, "winterEnd": 8.000000953674316, "signPanel": { "efficiencyPct": 100, "jobs": 0, "filled": 0, "eduJobs": [ 0, 0, 0, 0, 0 ], "eduFilled": [ 0, 0, 0, 0, 0 ], "upkeepMonth": 0, "wagesMonth": 0, "factors": [] }, "terrainSum": 30, "hazardsOn": true, "dangerLevel": 3, "patrolCoveragePct": 59, "runsClosed": 0, "liftsClosed": 4, "parkValue": 0, "parksCounted": 0, "cutOffRoad": "", "liftsHeld": 4, "lodgeSeason": 5, "outOfHours": false
+  },
+  { "sign": { "index": 0, "version": 0 }, "status": 0, "runsOpen": -1, "runsPartly": -1, "snowEstimated": false, "snowPct": -1, "snowDepthCm": -1, "seasonHint": 0, "topTempKnown": false, "topTempC": 0, "snowReport": { "known": false, "baseM": 0, "summitM": 0, "tempKnown": false, "baseTempC": 0, "summitTempC": 0, "baseDepthCm": -1, "summitDepthCm": -1, "baseNew24Cm": -1, "summitNew24Cm": -1, "baseSeasonCm": -1, "summitSeasonCm": -1, "seasonFirstMonth": 0 }, "attraction": -1, "attractionFull": -1, "attractionHeld": false, "lodgesActive": -1, "summer": false, "lodgePart": 0, "terrain": 0, "runsValue": 0, "runsValueFull": 0, "openSharePct": -1, "liftsValue": 0, "liftsComplete": -1, "liftsCounted": -1, "varietyMultiplier": 1, "verticalMultiplier": 1, "scoreVerticalM": 0, "efficiencyPct": -1, "sharePct": -1, "estKnown": false, "estTourists": 0, "nextStep": 0, "thisMonthSinceLoad": false, "lastMonthFull": false, "guestsThisMonth": -1, "touristsThisMonth": -1, "touristGroupsThisMonth": -1, "residentsThisMonth": -1, "paidThisMonth": -1, "unpaidThisMonth": -1, "freeThisMonth": -1, "ticketsThisMonth": -1, "guestsLastMonth": -1, "touristsLastMonth": -1, "touristGroupsLastMonth": -1, "residentsLastMonth": -1, "paidLastMonth": -1, "ticketsLastMonth": -1, "ticketGate": -1, "ticketIncomeMonth": -1, "ticketPaidMonth": -1, "ticketIncomeEstimated": false, "costGroomingMonth": 0, "costSnowmakingMonth": 0, "costLightsMonth": 0, "costCatTracksMonth": 0, "haNatural": 0, "haGroomed": 0, "haSnowmaking": 0, "haLit": 0, "haCatTracks": 0, "liftCostMonth": 0, "liftsBilled": 0, "liftsBilledReduced": 0, "buildingsMonth": -1, "wagesMonth": -1, "jobs": 0, "jobsFilled": 0, "netMonth": 0, "netEstimated": false, "skiDaysState": 0, "skiDaysThisMonth": -1, "skiDaysLastMonth": -1, "skiDaysSent": -1, "skiDaysSentCar": -1, "skiDaysSentNoCar": -1, "skiDaysNow": -1, "skiDaysCap": -1, "skiDaysLimit": 0, "skiDaysPowderPct": -1, "lodgeBest": "", "lodgeExtra": 0, "luxuryIgnored": 0, "schoolValue": 0, "patrolledRuns": 0, "priceTolerance": -1, "lodgeSpendMonth": -1, "passesSoldSeason": -1, "passIncomeSeason": -1, "passHoldersThisMonth": -1, "passHoldersLastMonth": -1, "priceTurnedThisMonth": -1, "priceTurnedLastMonth": -1, "lessonsThisMonth": -1, "lessonsLastMonth": -1, "lessonIncomeMonth": -1, "passesPreSeason": -1, "passIncomePreSeason": -1, "cityIncomeEst": -1, "passIncomeMonth": -1, "passIncomePreMonth": -1, "lodgeIncomeMonth": -1, "liftChargedMonth": 0, "runCostMonth": 0, "buildingsSoFar": -1, "wagesSoFar": -1, "monthShare": -1, "busChargedMonth": 0, "depots": 0, "busGuestsMonth": -1, "busBillMonth": 0, "incomeMonth": 0, "costsMonth": 0, "varietyBands": -1, "verticalShortM": -1, "bandsWhenOpen": -1, "bonusPct": -1, "bonusSizePct": -1, "bonusLiftLines": -1, "bonusTierPoints": -1, "bonusOpenSharePct": -1, "hotelGuests": -1, "hotelRented": -1, "hotelRooms": -1, "lodgesOffSeason": 0, "schoolOffSeason": false, "passesSoldMonth": -1, "areaTicket": -1, "ticketOwn": false, "passEarly": -1, "passRisePct": -1, "passSaleMask": -1, "passRiseMask": -1, "passNextEarly": -1, "passNextRisePct": -1, "passNextSaleMask": -1, "passNextRiseMask": -1, "planOwn": false, "planLocked": false, "planOnDefault": false, "passNow": -1, "passDemandPct": -1, "valueLeftPct": -1, "seasonMonth": -1, "seasonFirstMonth": -1, "winterStart": -1, "winterEnd": -1, "signPanel": { "efficiencyPct": -1, "jobs": 0, "filled": 0, "eduJobs": [ 0, 0, 0, 0, 0 ], "eduFilled": [ 0, 0, 0, 0, 0 ], "upkeepMonth": -1, "wagesMonth": -1, "factors": [] }, "terrainSum": -1, "hazardsOn": false, "dangerLevel": -1, "patrolCoveragePct": -1, "runsClosed": -1, "liftsClosed": -1, "parkValue": 0, "parksCounted": 0, "cutOffRoad": "", "liftsHeld": -1, "lodgeSeason": -1, "outOfHours": false
+  }
+ ],
+ "problems": [
+  { "sign": { "index": 740834, "version": 5 }, "code": 32, "severity": 1, "subject": { "index": 901776, "version": 5 }, "subjectTop": { "index": 0, "version": 0 }, "name": "Lift 4", "count": 5, "pct": 0, "factor": "", "more": 0, "detail": 22, "ifFixed": -1, "buildItem": ""
+  },
+  { "sign": { "index": 740834, "version": 5 }, "code": 37, "severity": 1, "subject": { "index": 71508, "version": 21 }, "subjectTop": { "index": 67247, "version": 9 }, "name": "", "count": 10, "pct": -1, "factor": "", "more": 0, "detail": 0, "ifFixed": -1, "buildItem": ""
+  },
+  { "sign": { "index": 740834, "version": 5 }, "code": 37, "severity": 1, "subject": { "index": 71508, "version": 21 }, "subjectTop": { "index": 67249, "version": 13 }, "name": "", "count": 10, "pct": -1, "factor": "", "more": 0, "detail": 1, "ifFixed": -1, "buildItem": ""
+  },
+  { "sign": { "index": 740834, "version": 5 }, "code": 37, "severity": 1, "subject": { "index": 71513, "version": 13 }, "subjectTop": { "index": 67248, "version": 9 }, "name": "", "count": 10, "pct": -1, "factor": "", "more": 0, "detail": 0, "ifFixed": -1, "buildItem": ""
+  },
+  { "sign": { "index": 740834, "version": 5 }, "code": 37, "severity": 1, "subject": { "index": 71513, "version": 13 }, "subjectTop": { "index": 269763, "version": 5 }, "name": "", "count": 10, "pct": -1, "factor": "", "more": 0, "detail": 1, "ifFixed": -1, "buildItem": ""
+  },
+  { "sign": { "index": 740834, "version": 5 }, "code": 37, "severity": 1, "subject": { "index": 71515, "version": 9 }, "subjectTop": { "index": 67248, "version": 9 }, "name": "", "count": 10, "pct": -1, "factor": "", "more": 0, "detail": 0, "ifFixed": -1, "buildItem": ""
+  }
+ ],
+ "city": {
+  "known": true,
+  "daysPerYear": 12,
+  "scaleK": 4,
+  "backcountryPct": 40,
+  "ticketPrice": 135,
+  "snowGating": true,
+  "snowmakingMarginC": 3.299999952316284,
+  "snowVisualsOff": false,
+  "tourismOverhaul": false,
+  "realisticWorkplaces": false,
+  "tripPlanner": "",
+  "tripPlannerBlocksSkiDays": false,
+  "passShare": 50,
+  "passPrice": 960,
+  "month": 0,
+  "tourismBonusPct": 0.6229732036590576,
+  "tourismBonusSumPct": 0.6229732036590576,
+  "tourismBonusCapPct": 10,
+  "touristsDayMean": -1,
+  "seasonFirstMonth": 7,
+  "parkDistrictBuildings": 0
+ },
+ "runs": [
+  { "entity": { "index": 1123097, "version": 5 }, "name": "Upper Village Way", "kind": 4, "bound": true, "lengthM": 944.3168334960938, "dropM": 80.3760986328125, "areaM2": 18887.0859375, "sign": { "index": 740834, "version": 5 }, "ordinal": 1, "customName": false, "band": 1, "gradePct": 24.56085205078125, "steepestPct": 25.018310546875, "approx": false, "member": false, "served": false, "servedBy": { "index": 0, "version": 0 }, "valueFull": 0, "bandValue": 0, "sizeFactor": 0, "typeFactor": 0, "servedFactor": 0, "gunSpacingM": 60, "lightSpacingM": 0, "paidSteps": 0, "trailKind": 0, "signsOff": false
+  },
+  { "entity": { "index": 1138622, "version": 5 }, "name": "Steep Gullies", "kind": 3, "bound": true, "lengthM": 643.6144409179688, "dropM": 288.00469970703125, "areaM2": 144850.96875, "sign": { "index": 740834, "version": 5 }, "ordinal": 1, "customName": true, "band": 4, "gradePct": 73.9117431640625, "steepestPct": 196.6400146484375, "approx": false, "member": false, "served": false, "servedBy": { "index": 0, "version": 0 }, "valueFull": 0, "bandValue": 0, "sizeFactor": 0, "typeFactor": 0, "servedFactor": 0, "gunSpacingM": -1, "lightSpacingM": -1, "paidSteps": 0, "trailKind": 0, "signsOff": false
+  },
+  { "entity": { "index": 2103402, "version": 1 }, "name": "Mountain Goat", "kind": 3, "bound": true, "lengthM": 791.8385009765625, "dropM": 275.50408935546875, "areaM2": 38840.0625, "sign": { "index": 740834, "version": 5 }, "ordinal": 2, "customName": false, "band": 3, "gradePct": 52.017818450927734, "steepestPct": 109.88800811767578, "approx": false, "member": false, "served": false, "servedBy": { "index": 0, "version": 0 }, "valueFull": 0, "bandValue": 0, "sizeFactor": 0, "typeFactor": 0, "servedFactor": 0, "gunSpacingM": -1, "lightSpacingM": -1, "paidSteps": 0, "trailKind": 0, "signsOff": false
+  },
+  { "entity": { "index": 1138623, "version": 5 }, "name": "Gully Washer", "kind": 3, "bound": true, "lengthM": 1283.8250732421875, "dropM": 328.38006591796875, "areaM2": 34916.828125, "sign": { "index": 740834, "version": 5 }, "ordinal": 3, "customName": true, "band": 4, "gradePct": 61.91253662109375, "steepestPct": 91.67144775390625, "approx": false, "member": false, "served": false, "servedBy": { "index": 0, "version": 0 }, "valueFull": 0, "bandValue": 0, "sizeFactor": 0, "typeFactor": 0, "servedFactor": 0, "gunSpacingM": -1, "lightSpacingM": -1, "paidSteps": 0, "trailKind": 0, "signsOff": false
+  },
+  { "entity": { "index": 2153197, "version": 1 }, "name": "Falcon Plunge", "kind": 0, "bound": true, "lengthM": 1217.5479736328125, "dropM": 321.44244384765625, "areaM2": 58481.56640625, "sign": { "index": 740834, "version": 5 }, "ordinal": 4, "customName": false, "band": 3, "gradePct": 54.5880126953125, "steepestPct": 60.14862060546875, "approx": false, "member": false, "served": false, "servedBy": { "index": 0, "version": 0 }, "valueFull": 0, "bandValue": 0, "sizeFactor": 0, "typeFactor": 0, "servedFactor": 0, "gunSpacingM": 50, "lightSpacingM": 50, "paidSteps": 28, "trailKind": 0, "signsOff": false
+  },
+  { "entity": { "index": 1123099, "version": 5 }, "name": "Promenade", "kind": 4, "bound": true, "lengthM": 2259.4697265625, "dropM": 316.94232177734375, "areaM2": 45143.2421875, "sign": { "index": 740834, "version": 5 }, "ordinal": 2, "customName": false, "band": 1, "gradePct": 28.41387176513672, "steepestPct": 35.980224609375, "approx": false, "member": false, "served": false, "servedBy": { "index": 0, "version": 0 }, "valueFull": 0, "bandValue": 0, "sizeFactor": 0, "typeFactor": 0, "servedFactor": 0, "gunSpacingM": 60, "lightSpacingM": 0, "paidSteps": 0, "trailKind": 0, "signsOff": false
+  },
+  { "entity": { "index": 1123096, "version": 5 }, "name": "Upper Badger Way", "kind": 4, "bound": true, "lengthM": 105.54251861572266, "dropM": 14.62548828125, "areaM2": 1057.12646484375, "sign": { "index": 740834, "version": 5 }, "ordinal": 3, "customName": false, "band": 1, "gradePct": 27.198760986328125, "steepestPct": 50.15380859375, "approx": false, "member": false, "served": false, "servedBy": { "index": 0, "version": 0 }, "valueFull": 0, "bandValue": 0, "sizeFactor": 0, "typeFactor": 0, "servedFactor": 0, "gunSpacingM": 60, "lightSpacingM": 0, "paidSteps": 0, "trailKind": 0, "signsOff": false
+  },
+  { "entity": { "index": 2153196, "version": 1 }, "name": "Sawmill", "kind": 0, "bound": true, "lengthM": 923.1776733398438, "dropM": 204.315673828125, "areaM2": 52317.359375, "sign": { "index": 740834, "version": 5 }, "ordinal": 5, "customName": false, "band": 2, "gradePct": 36.12945556640625, "steepestPct": 45.79010009765625, "approx": false, "member": false, "served": false, "servedBy": { "index": 0, "version": 0 }, "valueFull": 0, "bandValue": 0, "sizeFactor": 0, "typeFactor": 0, "servedFactor": 0, "gunSpacingM": 80, "lightSpacingM": 0, "paidSteps": 12, "trailKind": 0, "signsOff": false
+  },
+  { "entity": { "index": 2153195, "version": 1 }, "name": "Lower Whistle Stop", "kind": 0, "bound": true, "lengthM": 923.28955078125, "dropM": 204.87811279296875, "areaM2": 54686.2265625, "sign": { "index": 740834, "version": 5 }, "ordinal": 6, "customName": false, "band": 2, "gradePct": 39.3438720703125, "steepestPct": 48.14178466796875, "approx": false, "member": false, "served": false, "servedBy": { "index": 0, "version": 0 }, "valueFull": 0, "bandValue": 0, "sizeFactor": 0, "typeFactor": 0, "servedFactor": 0, "gunSpacingM": 80, "lightSpacingM": 0, "paidSteps": 12, "trailKind": 0, "signsOff": false
+  },
+  { "entity": { "index": 1123100, "version": 5 }, "name": "Lower Highland Way", "kind": 4, "bound": true, "lengthM": 1318.8756103515625, "dropM": 82.376220703125, "areaM2": 13175.599609375, "sign": { "index": 740834, "version": 5 }, "ordinal": 4, "customName": false, "band": 1, "gradePct": 24.48225212097168, "steepestPct": 17.962646484375, "approx": false, "member": false, "served": false, "servedBy": { "index": 0, "version": 0 }, "valueFull": 0, "bandValue": 0, "sizeFactor": 0, "typeFactor": 0, "servedFactor": 0, "gunSpacingM": 60, "lightSpacingM": 0, "paidSteps": 0, "trailKind": 0, "signsOff": false
+  },
+  { "entity": { "index": 2153194, "version": 1 }, "name": "Lower Chickadee", "kind": 0, "bound": true, "lengthM": 401.04156494140625, "dropM": 41.000732421875, "areaM2": 19797.689453125, "sign": { "index": 740834, "version": 5 }, "ordinal": 7, "customName": false, "band": 1, "gradePct": 19.39697265625, "steepestPct": 21.46881103515625, "approx": false, "member": false, "served": false, "servedBy": { "index": 0, "version": 0 }, "valueFull": 0, "bandValue": 0, "sizeFactor": 0, "typeFactor": 0, "servedFactor": 0, "gunSpacingM": 80, "lightSpacingM": 40, "paidSteps": 28, "trailKind": 0, "signsOff": false
+  }
+ ],
+ "lifts": [
+  { "entity": { "index": 65513, "version": 1 }, "top": { "index": 58578, "version": 1 }, "sign": { "index": 740834, "version": 5 }, "name": "Village Gondola", "customName": true, "state": 0, "sections": 13, "towers": 12, "chairs": 56, "chairsRiding": 56, "gaps": 0, "towersRemoved": 0, "lengthM": 1664.302978515625, "riseM": 360.5506591796875, "horizontalM": 1600.5328369140625, "alignKnown": true, "alignOffsetM": 1.3859238624572754, "alignYawDeg": 0.05443062260746956, "capacityPerHour": 2574.538818359375, "hasBase": true, "hasTop": true, "powered": true, "counted": true, "status": 0, "rideTimeS": 313.2211608886719, "runsServed": 1, "costMonth": 12993, "billedReduced": false, "type": "gondola", "seats": 8, "speedMps": 5.5, "lastRideMin": 1216
+  },
+  { "entity": { "index": 346086, "version": 1 }, "top": { "index": 58579, "version": 1 }, "sign": { "index": 740834, "version": 5 }, "name": "Lift 2", "customName": false, "state": 0, "sections": 2, "towers": 1, "chairs": 2, "chairsRiding": 2, "gaps": 0, "towersRemoved": 0, "lengthM": 1334.3011474609375, "riseM": 332.92877197265625, "horizontalM": 1290.293701171875, "alignKnown": true, "alignOffsetM": 2.2914395332336426, "alignYawDeg": 0.11410846561193466, "capacityPerHour": 1734.4715576171875, "hasBase": true, "hasTop": true, "powered": true, "counted": true, "status": 0, "rideTimeS": 147.55599975585938, "runsServed": 3, "costMonth": 17004, "billedReduced": false, "type": "tram", "seats": 100, "speedMps": 10, "lastRideMin": 1260
+  },
+  { "entity": { "index": 76029, "version": 1 }, "top": { "index": 498764, "version": 1 }, "sign": { "index": 740834, "version": 5 }, "name": "Gully Express", "customName": true, "state": 0, "sections": 15, "towers": 14, "chairs": 276, "chairsRiding": 276, "gaps": 0, "towersRemoved": 0, "lengthM": 1284.3538818359375, "riseM": 324.72674560546875, "horizontalM": 1230.0272216796875, "alignKnown": true, "alignOffsetM": 0.01175085548311472, "alignYawDeg": -0.12959203124046326, "capacityPerHour": 2833.974609375, "hasBase": true, "hasTop": true, "powered": true, "counted": true, "status": 0, "rideTimeS": 525.9044799804688, "runsServed": 4, "costMonth": 3784, "billedReduced": false, "type": "fixedGrip", "seats": 3, "speedMps": 2.5, "lastRideMin": 1146
+  }
+ ]
+}

@@ -1,4 +1,4 @@
-// The command surface: one call binding, JSON in and out (README.md). Bindings run on the main thread, so commands read and write
+// The command surface: one call binding, JSON in and out (ref/ops.md). Bindings run on the main thread, so commands read and write
 // directly, like the game's own debug menu buttons. Timed input runs as a step sequence in TestBridgeSystem.Steps.cs.
 
 using System;

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Turns Gameface live reload off or on for bridge runs, or shows its state (tools/testbridge/README.md, "Turning live reload off").
+  Turns Gameface live reload off or on for bridge runs, or shows its state (tools/testbridge/ref/start.md, "Turning live reload off").
 
 .DESCRIPTION
   With --uiDeveloperMode, UIManager sets liveReload = developerMode. About 6 to 10 s after every mode change a "media" reload
