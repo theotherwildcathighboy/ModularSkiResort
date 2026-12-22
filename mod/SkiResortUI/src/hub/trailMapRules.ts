@@ -1881,12 +1881,12 @@ export function mapSideRem(viewRem: number, fs: number, lay: MapLayout): number 
 export const MAP_COL_REM = 400;
 export const MAP_COL_INNER_REM = MAP_COL_REM - 20;   // the legend's text width in the column (a narrow column cuts a word sooner than the estimate says)
 export const MAP_COL_STAT_COLS = 2;
-/** The panel is side by side when the stacked layout would shrink the picture AND the side-by-side one fits the screen (with a note). stackedLay is the
+/** The panel is side by side when the stacked layout would shrink the picture AND the side-by-side one fits the screen (the note is a plate on the picture: no height). stackedLay is the
  *  stacked legend's layout, colLay the one in the facts column. On a very wide, low screen (rem follows the width: an ultrawide at text scale 1.5) neither
  *  fits at 520 rem: the stacked layout then shrinks the picture as before (bars at its sides) rather than run off the screen. */
 export function mapSideBySide(viewRem: number, fs: number, stackedLay: MapLayout, colLay: MapLayout): boolean {
   return viewRem > 0 && mapSideRem(viewRem, fs, stackedLay) < MAP_SIDE_REM
-    && mapSbsHeightRem(fs, colLay, true) + mapHeaderRem(fs) + MAP_PANEL_MARGIN_REM <= viewRem + 1;
+    && mapSbsHeightRem(fs, colLay, false) + mapHeaderRem(fs) + MAP_PANEL_MARGIN_REM <= viewRem + 1;
 }
 export function mapColStatRows(): number { return Math.ceil(MAP_CELLS / MAP_COL_STAT_COLS); }
 /** The side-by-side stack. The picture column holds the view chips and the 520 rem picture at its

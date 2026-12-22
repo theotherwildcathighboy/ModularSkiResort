@@ -498,6 +498,8 @@ namespace GradeBatch
             string locPath = RepoFile("mod/SkiResortMod/LocaleEN.cs");
             // the Cat track mode (tool, tooltip), the graded create and its engine half show these keys
             string[] sources = { "TrailStrokeToolSystem.Grade.cs", "TrailTooltipSystem.Grade.cs", "TrailSystem.TrackEarth.cs", "TrackBed.cs", "CatTrackGrade.cs" };
+            // Connect's refusal: the hub's trail row shows the two titles (hubText.ts) and every reason
+            string hubTextPath = RepoFile("mod/SkiResortUI/src/hub/hubText.ts");
             string[] paths = sources.Select(n => RepoFile("mod/SkiResortMod/Systems/" + n)).ToArray();
             if (!Check(locPath != null && paths.All(x => x != null), W, "LocaleEN.cs or the cat track sources not found"))
                 return;
@@ -511,6 +513,9 @@ namespace GradeBatch
                 foreach (Match m in new Regex("GradeMsg\\.Of\\(\"([A-Z_]+)\"").Matches(File.ReadAllText(path)))
                     used.Add(m.Groups[1].Value);
             used.Add(GradeInput.ModeKey(GradeParams.SkiWay(new GradeParams())));   // the tooltip's mode line (T194)
+            if (Check(hubTextPath != null, W, "hubText.ts not found"))
+                foreach (Match m in new Regex("(joinRefused|joinPartly|joinWhy\\w+): \\[\"" + Regex.Escape(prefix) + "([A-Z_]+)\"").Matches(File.ReadAllText(hubTextPath)))
+                    used.Add(m.Groups[2].Value);
             foreach (GradeGuardKind g in Enum.GetValues(typeof(GradeGuardKind)))
                 if (!GradeGuards.Reason(g).IsEmpty)
                     used.Add(GradeGuards.Reason(g).Key);

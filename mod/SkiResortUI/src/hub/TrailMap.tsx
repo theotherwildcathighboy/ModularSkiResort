@@ -685,8 +685,8 @@ export function TrailMapPanel(): JSX.Element | null {
   const parts = sbs ? mapSbsParts(tscale, lay, noteOn) : mapStackParts(tscale, lay, noteOn);
   // One length in rem, no em (Gameface resolved the em of this height against the parent's font size: trailMapRules mapStackHeightCss)
   const stackHeight = mapStackHeightCss(parts, tscale, sbs ? 0 : side);
-  // The panel's top below the game's top-left buttons, from its predicted height (with the note's lines, as the cap)
-  const panelH = mapPanelHeightRem(tscale, sbs ? mapSbsParts(tscale, lay, true) : mapStackParts(tscale, lay, true), sbs ? 0 : side);
+  // The panel's top below the game's top-left buttons, from its predicted height
+  const panelH = mapPanelHeightRem(tscale, sbs ? mapSbsParts(tscale, lay, noteOn) : mapStackParts(tscale, lay, true), sbs ? 0 : side);
   // the game keeps a panel's initialPosition from its mount: a new layout mode is a new panel, so the game places it again
   const panelKey = `${tscale}|${sbs ? 1 : 0}|${Math.round(viewRem)}`;
   const sbsAt = sbs ? mapSbsPlace(tscale, lay) : { exportRight: true, moreRight: true };
