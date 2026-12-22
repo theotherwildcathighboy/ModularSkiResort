@@ -1,4 +1,4 @@
-// Station alignment aid: subject, partner, overlay guide lines, the line direction arrow and the placement log. Read-only guide + readout +
+// Station alignment aid: subject, partner, overlay guide lines, the line direction chevrons and the placement log. Read-only guide + readout +
 // an "aligned" state at 0.5 m / 0.5 deg. The math is the pure StationAlign. The readout tooltip is SkiLiftTooltipSystem, which reads this system's state.
 // Read-only by design: snapping is not possible inside the vanilla object tool (rotation is private, ObjectToolSystem.cs:54-63, :2275).
 // This system never writes to a tool, a station or a definition. It is active only while Settings > Lifts > LiftBuildAids is on.
@@ -30,7 +30,6 @@ namespace SkiResortMod.Systems
         internal const float MovedWindowS = 2f;
         internal const float SwitchMarginDeg = 5f;
         internal const int SwitchFrames = 10;
-        internal const float SubjectAxisM = 60f;
         internal const float PartnerAxisExtraM = 60f;
         internal const float PartnerAxisMinM = 200f;
         internal const float NearOffsetM = 5f;             // amber band
@@ -38,10 +37,11 @@ namespace SkiResortMod.Systems
         internal const float AxisWidthM = 1.0f;
         internal const float TickWidthM = 0.6f;
         internal const float DashM = 6f, GapM = 4f;
-        internal const float ArrowHeadM = 12f;
+        internal const float ChevronWidthM = 2.2f, ChevronRimM = 0.35f;
         internal const int PlacementLinesPerFrame = 4;
 
         private static readonly UnityEngine.Color NeutralColor = new UnityEngine.Color(1f, 1f, 1f, 0.6f);
+        private static readonly UnityEngine.Color ChevronColor = new UnityEngine.Color(0.62f, 0.88f, 1f, 0.95f);   // no partner yet
         private static readonly UnityEngine.Color AmberColor = new UnityEngine.Color(1f, 0.72f, 0.1f, 0.85f);
         private static readonly UnityEngine.Color RedColor = new UnityEngine.Color(1f, 0.22f, 0.15f, 0.9f);   // a station faces away
         private static readonly UnityEngine.Color GreenColor = new UnityEngine.Color(0.25f, 1f, 0.35f, 0.9f);
@@ -127,10 +127,10 @@ namespace SkiResortMod.Systems
                          $"other station, else the opposite kind within {PartnerRadiusM} m in " +
                          $"front, best bearing then nearest, switch only {SwitchMarginDeg}° better for {SwitchFrames} frames, else the " +
                          $"nearest one that faces away (guide red, switch {StationAlign.AwaySwitchM} m); " +
-                         $"a station being placed or moved always shows its line direction arrow; " +
+                         $"a station being placed or moved always shows its line direction as chevrons; " +
                          $"aligned |offset| ≤ {StationAlign.AlignedOffsetM} m, |yaw| ≤ {StationAlign.AlignedYawDeg}°, amber " +
                          $"≤ {NearOffsetM} m / {NearYawDeg}°; guide: partner axis dashed to max(along + {PartnerAxisExtraM}, " +
-                         $"{PartnerAxisMinM}) m, subject axis {SubjectAxisM} m, widths {AxisWidthM}/{TickWidthM} m, dash " +
+                         $"{PartnerAxisMinM}) m, {StationAlign.ChevronCount} chevrons every {StationAlign.ChevronStepM} m, widths {AxisWidthM}/{TickWidthM} m, dash " +
                          $"{DashM}/{GapM} m; readout: 'facing away' beyond {StationAlign.FacingAwayDeg}° yaw, 'the other " +
                          "station faces away' when behind its stub; logs: placed (≤ " +
                          $"{PlacementLinesPerFrame}/frame), moved and settled once per station move episode (closes " +
@@ -201,7 +201,7 @@ namespace SkiResortMod.Systems
                 {
                     // The first station of a lift: only the direction its line leaves in.
                     if (isTemp || isMoved)
-                        DrawArrow(OverlayBuffer(), NeutralColor, SubjectTip, m_SubjectAxis, SubjectAxisM, dashed: false);
+                        DrawChevrons(OverlayBuffer(), ChevronColor, SubjectTip, m_SubjectAxis);
                     return;
                 }
 
@@ -526,22 +526,24 @@ namespace SkiResortMod.Systems
             return buffer;
         }
 
-        /// <summary>A station's line direction: its axis from the stub tip with an arrow head at the far end.</summary>
-        private static void DrawArrow(OverlayRenderSystem.Buffer buffer, UnityEngine.Color color, float3 tip, float2 axis, float lengthM, bool dashed)
+        /// <summary>A station's line direction: a row of chevrons from the stub tip (StationAlign.Chevron). The dark rim keeps them readable on
+        /// snow.</summary>
+        private static void DrawChevrons(OverlayRenderSystem.Buffer buffer, UnityEngine.Color color, float3 tip, float2 axis)
         {
             if (math.lengthsq(axis) <= 0.25f)
                 return;
-            const OverlayRenderSystem.StyleFlags flags = OverlayRenderSystem.StyleFlags.Projected;
-            var round = new float2(1f, 1f);
-            float3 end = tip + new float3(axis.x, 0f, axis.y) * lengthM;
-            if (dashed)
-                buffer.DrawDashedLine(color, color, 0f, flags, new Line3.Segment(tip, end), AxisWidthM, DashM, GapM);
-            else
-                buffer.DrawLine(color, color, 0f, flags, new Line3.Segment(tip, end), AxisWidthM, round);
-            StationAlign.ArrowHead(end.xz, axis, ArrowHeadM, out float2 left, out float2 right);
-            buffer.DrawLine(color, color, 0f, flags, new Line3.Segment(end, new float3(left.x, end.y, left.y)), AxisWidthM, round);
-            buffer.DrawLine(color, color, 0f, flags, new Line3.Segment(end, new float3(right.x, end.y, right.y)), AxisWidthM, round);
+            for (int i = 0; i < StationAlign.ChevronCount; i++)
+            {
+                StationAlign.Chevron(tip.xz, axis, i, out float2 a, out float2 b, out float2 c, out float2 d);
+                float fade = StationAlign.ChevronFade(i);
+                UnityEngine.Color fill = color;
+                fill.a *= fade;
+                buffer.DrawCurve(new UnityEngine.Color(0.05f, 0.09f, 0.14f, 0.7f * fade), fill, ChevronRimM, OverlayRenderSystem.StyleFlags.Projected,
+                    new Bezier4x3(At(a, tip.y), At(b, tip.y), At(c, tip.y), At(d, tip.y)), ChevronWidthM, new float2(1f, 1f));
+            }
         }
+
+        private static float3 At(float2 p, float y) => new float3(p.x, y, p.y);
 
         private void Draw()
         {
@@ -561,8 +563,8 @@ namespace SkiResortMod.Systems
             float length = math.max(r.AlongM + PartnerAxisExtraM, PartnerAxisMinM);
             if (cls == StationAlign.Readout.PartnerFacingAway)
             {
-                // The partner's line leaves the other way: its arrow says so, and a thin line leads the eye to a partner far off.
-                DrawArrow(buffer, color, pp, m_PartnerAxis, PartnerAxisMinM, dashed: true);
+                // The partner's line leaves the other way: its chevrons say so, and a thin line leads the eye to a partner far off.
+                DrawChevrons(buffer, color, pp, m_PartnerAxis);
                 buffer.DrawDashedLine(color, color, 0f, flags, new Line3.Segment(SubjectTip, pp), TickWidthM, DashM, GapM);
             }
             else
@@ -571,7 +573,7 @@ namespace SkiResortMod.Systems
             }
 
             float3 ps = SubjectTip;
-            DrawArrow(buffer, color, ps, m_SubjectAxis, SubjectAxisM, dashed: false);
+            DrawChevrons(buffer, color == NeutralColor ? ChevronColor : color, ps, m_SubjectAxis);
 
             if (r.AlongM > 0f && math.abs(r.LateralM) > 0.01f)
             {

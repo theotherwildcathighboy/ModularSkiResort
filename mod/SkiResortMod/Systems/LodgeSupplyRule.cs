@@ -51,7 +51,7 @@ namespace SkiResortMod.Systems
         OffGrid = 2,
     }
 
-    /// <summary>The vanilla utility icons that our "not connected" icon stands in for.</summary>
+    /// <summary>The vanilla icons that our "not connected" icon stands in for: the utilities, and the missing workers, who cannot get there.</summary>
     [System.Flags]
     public enum LodgeUtilityIcons : byte
     {
@@ -62,6 +62,8 @@ namespace SkiResortMod.Systems
         Sewage = 8,
         DirtyWater = 16,
         Garbage = 32,
+        Workers = 64,
+        EducatedWorkers = 128,
     }
 
     /// <summary>What the city's utility systems last judged on one building: the state behind their icons. A missing consumer leaves its
@@ -72,6 +74,7 @@ namespace SkiResortMod.Systems
         public int FreshCooldown, SewageCooldown;        // WaterConsumer
         public float Pollution;                          // WaterConsumer
         public bool GarbagePiledUp;                      // GarbageProducerFlags
+        public bool Workers, EducatedWorkers;            // WorkProvider: the game holds its icon as raised
     }
 
     public static class LodgeSupplyRule
@@ -90,8 +93,12 @@ namespace SkiResortMod.Systems
         public static LodgeUtilityIcons IconsToRestore(LodgeSupplyMode mode, bool hadOurIcon, in LodgeUtilityState s, int waterAlert, float maxPollution)
         {
             var icons = LodgeUtilityIcons.None;
-            if (mode != LodgeSupplyMode.Road || !hadOurIcon)
+            if (mode == LodgeSupplyMode.Unsupplied || !hadOurIcon)
                 return icons;
+            if (s.Workers) icons |= LodgeUtilityIcons.Workers;
+            if (s.EducatedWorkers) icons |= LodgeUtilityIcons.EducatedWorkers;
+            if (mode != LodgeSupplyMode.Road)
+                return icons;   // on a chain the utility consumers are gone
             if (s.NoElectricity) icons |= LodgeUtilityIcons.NoElectricity;
             if (s.BuildingBottleneck) icons |= LodgeUtilityIcons.BuildingBottleneck;
             if (s.FreshCooldown >= waterAlert) icons |= LodgeUtilityIcons.Water;

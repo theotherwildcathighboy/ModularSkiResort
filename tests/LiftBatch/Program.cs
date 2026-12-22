@@ -1301,9 +1301,18 @@ namespace LiftBatch
             Check(StationAlign.AwayRank(500f, false) < StationAlign.AwayRank(600f, false), W, "the nearer station wins");
             Check(StationAlign.AwayRank(510f, true) < StationAlign.AwayRank(500f, false), W, "10 m nearer does not take the place");
             Check(StationAlign.AwayRank(530f, true) > StationAlign.AwayRank(500f, false), W, "30 m nearer does");
-            // The arrow head points along the axis, symmetric.
-            StationAlign.ArrowHead(new float2(0f, 60f), north, 12f, out float2 left, out float2 right);
-            Check(math.distance(left, new float2(-6f, 48f)) < 1e-4f && math.distance(right, new float2(6f, 48f)) < 1e-4f, W, $"head of a north arrow: {left}, {right}");
+            // The chevrons: in a row along the axis, each symmetric with its middle in front, none touching the next, and fading.
+            float last = 0f;
+            for (int i = 0; i < StationAlign.ChevronCount; i++)
+            {
+                StationAlign.Chevron(new float2(0f, 60f), north, i, out float2 p0, out float2 p1, out float2 p2, out float2 p3);
+                float2 mid = (p0 + 3f * p1 + 3f * p2 + p3) / 8f;
+                Check(math.distance(mid, new float2(0f, 60f + StationAlign.ChevronFirstM + i * StationAlign.ChevronStepM)) < 1e-3f, W, $"chevron {i}: its middle is at {mid}");
+                Check(math.abs(p0.x + p3.x) < 1e-4f && math.abs(p0.y - p3.y) < 1e-4f && math.abs(mid.y - p0.y - StationAlign.ChevronDepthM) < 1e-3f, W, $"chevron {i}: symmetric, the ends behind the middle");
+                Check(i == 0 || p0.y > last, W, $"chevron {i} starts past the one before it");
+                Check(StationAlign.ChevronFade(i) > 0.2f && StationAlign.ChevronFade(i) <= 1f, W, $"chevron {i} is visible");
+                last = mid.y - StationAlign.ChevronDepthM * 0.5f;
+            }
         }
 
         /// <summary>Where the readout goes for every (preview, just moved, default tool) combination</summary>

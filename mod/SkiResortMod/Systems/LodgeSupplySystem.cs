@@ -20,6 +20,7 @@ using Colossal.Entities;
 using Colossal.Serialization.Entities;
 using Game;
 using Game.Buildings;
+using Game.Companies;
 using Game.Common;
 using Game.Notifications;
 using Game.Prefabs;
@@ -60,6 +61,7 @@ namespace SkiResortMod.Systems
         private EntityQuery m_ElectricityParamQuery;
         private EntityQuery m_WaterParamQuery;
         private EntityQuery m_GarbageParamQuery;
+        private EntityQuery m_WorkParamQuery;
         private EntityQuery m_TrafficParamQuery;
 
         // The "not connected" icon.
@@ -88,6 +90,7 @@ namespace SkiResortMod.Systems
             m_ElectricityParamQuery = GetEntityQuery(ComponentType.ReadOnly<ElectricityParameterData>());
             m_WaterParamQuery = GetEntityQuery(ComponentType.ReadOnly<WaterPipeParameterData>());
             m_GarbageParamQuery = GetEntityQuery(ComponentType.ReadOnly<GarbageParameterData>());
+            m_WorkParamQuery = GetEntityQuery(ComponentType.ReadOnly<WorkProviderParameterData>());
             m_TrafficParamQuery = GetEntityQuery(ComponentType.ReadOnly<TrafficConfigurationData>());
             Mod.Log.Info($"{nameof(LodgeSupplySystem)} created (road-optional lodges: off-road on a cat track chain, city utilities off)");
         }
@@ -346,6 +349,7 @@ namespace SkiResortMod.Systems
             if (LodgeSupplyRule.ReplacesUtilityIcons(mode))
             {
                 ClearIcons(lodge);
+                ClearWorkerIcons(lodge);
                 if (ours)
                     return null;
                 m_IconCommands.CreateCommandBuffer().Add(lodge, m_IconPrefab, IconPriority.Warning);
@@ -359,6 +363,17 @@ namespace SkiResortMod.Systems
             m_IconsCleared++;
             LodgeUtilityIcons back = Restore(lodge, mode, icons);
             return "\"not connected\" icon off" + (back != LodgeUtilityIcons.None ? $", the game's icons back: {back}" : string.Empty);
+        }
+
+        /// <summary>The two missing-worker icons. WorkProvider keeps its own record of them (UpdateNotification), so Restore can read it.</summary>
+        private void ClearWorkerIcons(Entity lodge)
+        {
+            if (m_WorkParamQuery.IsEmptyIgnoreFilter)
+                return;
+            WorkProviderParameterData work = m_WorkParamQuery.GetSingleton<WorkProviderParameterData>();
+            IconCommandBuffer icons = m_IconCommands.CreateCommandBuffer();
+            icons.Remove(lodge, work.m_UneducatedNotificationPrefab);
+            icons.Remove(lodge, work.m_EducatedNotificationPrefab);
         }
 
         private bool HasOurIcon(Entity lodge)
@@ -376,7 +391,8 @@ namespace SkiResortMod.Systems
 
         private LodgeUtilityIcons Restore(Entity lodge, LodgeSupplyMode mode, IconCommandBuffer icons)
         {
-            if (m_ElectricityParamQuery.IsEmptyIgnoreFilter || m_WaterParamQuery.IsEmptyIgnoreFilter || m_GarbageParamQuery.IsEmptyIgnoreFilter)
+            if (m_ElectricityParamQuery.IsEmptyIgnoreFilter || m_WaterParamQuery.IsEmptyIgnoreFilter || m_GarbageParamQuery.IsEmptyIgnoreFilter ||
+                m_WorkParamQuery.IsEmptyIgnoreFilter)
                 return LodgeUtilityIcons.None;
             var state = new LodgeUtilityState();
             if (EntityManager.TryGetComponent(lodge, out ElectricityConsumer power))
@@ -392,6 +408,12 @@ namespace SkiResortMod.Systems
             }
             if (EntityManager.TryGetComponent(lodge, out GarbageProducer garbage))
                 state.GarbagePiledUp = (garbage.m_Flags & GarbageProducerFlags.GarbagePilingUpWarning) != 0;
+            if (EntityManager.TryGetComponent(lodge, out WorkProvider work))
+            {
+                state.Workers = work.m_UneducatedNotificationEntity != Entity.Null;
+                state.EducatedWorkers = work.m_EducatedNotificationEntity != Entity.Null;
+            }
+            WorkProviderParameterData workIcons = m_WorkParamQuery.GetSingleton<WorkProviderParameterData>();
             ElectricityParameterData electricityIcons = m_ElectricityParamQuery.GetSingleton<ElectricityParameterData>();
             WaterPipeParameterData waterIcons = m_WaterParamQuery.GetSingleton<WaterPipeParameterData>();
             LodgeUtilityIcons back = LodgeSupplyRule.IconsToRestore(mode, true, state, DispatchWaterSystem.kAlertCooldown, waterIcons.m_MaxToleratedPollution);
@@ -408,6 +430,8 @@ namespace SkiResortMod.Systems
             Raise(LodgeUtilityIcons.Sewage, waterIcons.m_SewageNotification);
             Raise(LodgeUtilityIcons.DirtyWater, waterIcons.m_DirtyWaterNotification);
             Raise(LodgeUtilityIcons.Garbage, m_GarbageParamQuery.GetSingleton<GarbageParameterData>().m_GarbageNotificationPrefab);
+            Raise(LodgeUtilityIcons.Workers, workIcons.m_UneducatedNotificationPrefab);
+            Raise(LodgeUtilityIcons.EducatedWorkers, workIcons.m_EducatedNotificationPrefab);
             return back;
         }
 

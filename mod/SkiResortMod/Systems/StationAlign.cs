@@ -181,14 +181,25 @@ namespace SkiResortMod.Systems
             return isCurrent ? distanceM - AwaySwitchM : distanceM;
         }
 
-        /// <summary>The two outer ends of the arrow head at <paramref name="tipXz"/>, <paramref name="sizeM"/> back along the axis and half of
-        /// that to each side. <paramref name="axis"/> is a unit direction.</summary>
-        public static void ArrowHead(float2 tipXz, float2 axis, float sizeM, out float2 left, out float2 right)
+        /// <summary>The direction marks of a station: ChevronCount chevrons in a row along its line direction, fading out.</summary>
+        public const int ChevronCount = 4;
+        public const float ChevronFirstM = 14f, ChevronStepM = 12f, ChevronHalfWidthM = 6.5f, ChevronDepthM = 6f;
+
+        /// <summary>Chevron <paramref name="i"/> from the stub tip, as one cubic curve (a, b, c, d) whose middle is the point that shows the
+        /// direction. <paramref name="axis"/> is a unit direction. One curve, not two lines: translucent lines would show a blotch where they meet.</summary>
+        public static void Chevron(float2 tipXz, float2 axis, int i, out float2 a, out float2 b, out float2 c, out float2 d)
         {
-            float2 back = tipXz - axis * sizeM, side = new float2(-axis.y, axis.x) * (sizeM * 0.5f);
-            left = back + side;
-            right = back - side;
+            float2 side = new float2(-axis.y, axis.x) * ChevronHalfWidthM;
+            float2 back = tipXz + axis * (ChevronFirstM + ChevronStepM * i - ChevronDepthM);
+            float2 control = back + axis * (ChevronDepthM / 0.75f);   // a cubic's middle takes 3/4 of its control points
+            a = back + side;
+            b = control + side * 0.12f;
+            c = control - side * 0.12f;
+            d = back - side;
         }
+
+        /// <summary>The opacity of chevron <paramref name="i"/>, as a share of the color's own: 1 at the station, then less.</summary>
+        public static float ChevronFade(int i) => 1f - 0.22f * i;
 
         /// <summary>The line tool's check: the other end of the line lies behind this station's stub, so the line would run back through
         /// the building. False for a degenerate axis.</summary>
