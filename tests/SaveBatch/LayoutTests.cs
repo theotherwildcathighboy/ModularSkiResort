@@ -103,6 +103,9 @@ namespace SaveBatch
                 "m_DebrisUntilFrame:i32 m_Spare:i32 m_Spare2:i32",
             "SkiTrailNumber v1 13 m_Sign:entity m_Number:i32 m_Spare:i32",
             "SkiTrailFeature v1 23 m_X:i32 m_Z:i32 m_Kind:u8 m_Size:u8 m_Flags:i32 m_Paid:i32 m_Aux:i32",
+            // The season-opened key and the lift number (saved on both stations). Ship in 1.1.1 (PDX 8).
+            "SkiSeasonOpened v1 5 m_OpenKey:i32",
+            "SkiLiftNumber v1 21 m_Sign:entity m_Number:i32 m_Partner:entity m_Flags:i32 m_Spare:i32",
         };
 
         /// <summary>True when release/CHANGELOG.md has a dated (not "unreleased") heading for this version. The 1.1 row guards
@@ -112,6 +115,10 @@ namespace SaveBatch
             string path = Path.Combine(root, "release", "CHANGELOG.md");
             return File.Exists(path) && File.ReadAllLines(path).Any(l => l.StartsWith("## " + version + " ") && !l.Contains("unreleased"));
         }
+
+        /// <summary>True for the dated changelog heading of a release older than <paramref name="version"/> ("## 1.0.5 (PDX version 6, ...)").</summary>
+        internal static bool DatedBefore(string heading, string version) =>
+            !heading.Contains("unreleased") && Version.TryParse(heading.Substring(3).Split(' ')[0], out Version v) && v < Version.Parse(version);
 
         public static void Run(Func<bool, string, string, bool> check)
         {

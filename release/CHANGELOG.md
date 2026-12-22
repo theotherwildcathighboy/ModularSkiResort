@@ -25,22 +25,11 @@ Template (copy above the newest entry):
 Notes...
 ```
 
-## 1.1.1 (unreleased)
+## 1.1.1 (PDX version 8, 2026-12-22)
 
 - Save compatible with previous: yes
 - Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1
 - Do not load in older versions: yes
-
-**Season:**
-- A resort that has opened keeps its staff and its lodges until the open season ends, also while a thaw closes every trail.
-- In the open season with no open trail the hub says "waiting for snow", never "summer".
-- A lift stops when no open trail can be reached from its top. A lower lift that leads to an open upper lift keeps running.
-- A lower lift does not count the trails above a closed upper lift. A storm hold or a power cut at the upper lift counts after a game hour.
-- Skiers use a cat track or a bowl only while it has enough snow.
-
-**Lifts:**
-- A lift keeps its number. A new lift takes the lowest free number, and no other lift changes. Until now the numbers followed the
-  height of the top stations, so one new lift could renumber the others. The lifts in your saves keep the numbers they have now.
 
 **Lodges:**
 - People can walk to the Grand Lodge again. In 1.1.0 nobody could reach a new Grand Lodge on foot or by car, so it stayed without guests.
@@ -48,13 +37,9 @@ Notes...
 - A lodge with no road whose cat track stops short of a road lodge or bus depot now says so in the hub, with the distance that is missing.
 - A lodge with no road that a cat track supplies has lit windows at night again. In 1.1.0 it stayed black.
 
-**Jobs and money:**
-- Lodges and the ski school employ more people: A-frame 4, Chalet 8, Summit 6, Grand 16, ski school 6. Lifts now have staff: a fixed grip 1,
-  a detachable or a gondola 2, a tram 3. They work at the nearest lodge with a road, or at the Welcome Sign.
-- Guests spend about 50 more each at the lodges, which pays for the staff. At a ticket of 100 it is 80 at a hut or A-frame, 100 at a Chalet
-  and 140 at a Summit or Grand lodge. The option "Lodge spend per guest" now goes up to 200. If you had set your own value, it is raised by 50 once.
-
 **Cat tracks:**
+- Cat tracks are now a mode of the trail tool. You draw them with the same brush, points and Undo as a trail. Pieces you have drawn stay when you
+  switch between Trail and Cat track.
 - The Ski way check is now called "Dig only (steep slopes)". It cuts the track into the uphill side and never fills.
 - Ctrl + mouse wheel sets the width of a Dig only track from 8 to 12 m. The normal track and Dig only each keep their own width.
 - A track can start at a station and pass a building. The ground under the building stays, and the track blends in around it.
@@ -67,7 +52,31 @@ Notes...
 - A Snapping check in the dock turns the snapping to lifts and trails off.
 - With the hub open, names show for closed trails and bowls too. A narrow trail shows its name once you zoom in. With the hub closed, bowl names follow the snow as trail names do.
 
+**Lifts:**
+- A lift keeps its number. A new lift takes the lowest free number, and no other lift changes. Until now the numbers followed the
+  height of the top stations, so one new lift could renumber the others. The lifts in your saves keep the numbers they have now.
+
+**Season:**
+- A resort that has opened keeps its staff and its lodges until the open season ends, also while a thaw closes every trail.
+- In the open season with no open trail the hub says "waiting for snow", never "summer".
+- A lift stops when no open trail can be reached from its top. A lower lift that leads to an open upper lift keeps running.
+- A lower lift does not count the trails above a closed upper lift. A storm hold or a power cut at the upper lift counts after a game hour.
+- Skiers use a cat track or a bowl only while it has enough snow.
+
+**Jobs and money:**
+- Lodges and the ski school employ more people: A-frame 4, Chalet 8, Summit 6, Grand 16, ski school 6. Lifts now have staff: a fixed grip 1,
+  a detachable or a gondola 2, a tram 3. They work at the nearest lodge with a road, or at the Welcome Sign.
+- Guests spend about 50 more each at the lodges, which pays for the staff. At a ticket of 100 it is 80 at a hut or A-frame, 100 at a Chalet
+  and 140 at a Summit or Grand lodge. The option "Lodge spend per guest" now goes up to 200. If you had set your own value, it is raised by 50 once.
+
+**Looks:**
+- The roof of a snow shed no longer looks black in winter.
+- Ski racks, snow guns, snow sheds and terrain park features have simpler models for far views.
+
 **Performance:**
+- Drawing a long trail is much smoother. Our test with a 5 km stroke went from 31 to 13 ms per frame.
+- Several short stutters in large cities are gone, also right after loading.
+- The mod does much less work while the game is paused.
 - Trail names no longer cause a stutter in resorts with bowls.
 - The tram takes less time per frame.
 

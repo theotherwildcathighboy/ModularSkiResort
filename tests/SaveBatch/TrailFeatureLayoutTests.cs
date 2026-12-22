@@ -39,7 +39,7 @@ namespace SaveBatch
                 foreach (string l in System.IO.File.ReadAllLines(path))
                 {
                     if (l.StartsWith("## "))
-                        dated = l.Contains("unreleased") || l.StartsWith("## 1.1.0 ") ? null : l; // 1.1.0 is the release that adds the row
+                        dated = LayoutTests.DatedBefore(l, "1.1.0") ? l : null; // 1.1.0 is the release that adds the row
                     else if (dated != null && l.Contains("Layout versions:"))
                         C(!l.Contains("TrailFeature"), "SL-TF1", "a dated release before 1.1.0 already names the trail feature row: " + dated);
                 }
