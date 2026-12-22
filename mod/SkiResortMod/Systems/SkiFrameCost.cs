@@ -196,6 +196,18 @@ namespace SkiResortMod.Systems
             Mod.Log.Info(sb.ToString());
         }
 
+        /// <summary>This frame's time in <paramref name="section"/>, ms (valid until the next Start).</summary>
+        public double FrameMs(int section) => m_Frame[section];
+
+        /// <summary>"pose 0.02, tags 0.01 ms": each section's largest frame since the load.</summary>
+        public string MaximaText()
+        {
+            var sb = new StringBuilder(128);
+            for (int i = 0; i < m_Names.Length; i++)
+                sb.Append(i > 0 ? ", " : "").Append(m_Names[i]).Append(' ').Append(m_Max[i].ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
+            return sb.Append(" ms").ToString();
+        }
+
         /// <summary>JSON members (no braces): "sections":{name: max ms since the load}, "treeWaitMax".</summary>
         public string Json()
         {

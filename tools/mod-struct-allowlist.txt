@@ -16,9 +16,6 @@ PowerBridgeSystem.cs BridgeStations 1 | one Updated tag per bridged station so t
 LvServiceBackfillSystem.cs Run 1 | one Updated tag per backfilled service at the load's first pass (once per load)
 LvStubMoveSystem.cs FlushTags 1 | the moved stubs' Updated tags, one per stub after a station move (edit only)
 TramLampBackfillSystem.cs OnUpdateBody 1 | one Updated tag per tram lamp at the load's backfill (once per load)
-TramShuttleSystem.cs FillRun 2 | a cabin's mover enrollment when a tram run is built (load, edits): the run writes the cabin this update
-TramShuttleSystem.cs TagUpdated 1 | recurring: the cabin bounds tag, one per cabin per refresh distance (candidate: ModificationBarrier4B like ChairPin)
-TramShuttleSystem.Carriages.cs EnrollCarriages 2 | carriage mover enrollment when a tram run is built (load, edits)
 
 # Resort buildings and runs: the load, edits, the season (rare)
 LodgeSupplySystem.cs Tick 4 | Updated tags and mail / crime adds on a lodge whose supply mode changed or whose consumers are missing (edits, old saves)

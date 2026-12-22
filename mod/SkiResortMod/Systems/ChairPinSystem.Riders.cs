@@ -28,6 +28,7 @@ namespace SkiResortMod.Systems
         /// rebuild that only reordered the carriers or loops counts in reorderedRideView (dev dump).</summary>
         private void NoteRideView()
         {
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             m_RideScratch.Clear();
             CopyRideLoops(m_RideScratch);
             int before = m_RiderRevision;
@@ -41,6 +42,7 @@ namespace SkiResortMod.Systems
             }
             m_RideOrder = order;
             m_RideScratch.Clear();
+            m_DiagRideViewMs = SkiFrameCost.Ms(t0);
         }
 
         /// <summary>A load cleared the loops: the revision moves once, and the first rebuild moves it again.</summary>
@@ -50,6 +52,8 @@ namespace SkiResortMod.Systems
             m_RideSignature = RideRevisionRules.Unbuilt;
             m_DiagRideSkips = m_DiagRideReorders = 0;
             m_RideOrder = 0UL;
+            m_LoadPoints.Clear();
+            m_DiagRideViewMs = 0.0;
         }
 
         /// <summary>The power / closed gate is live: Game mode, the census armed and built (PollHolds' "ready"). False = every loop runs
@@ -77,6 +81,8 @@ namespace SkiResortMod.Systems
         }
 
         private const int LoadSamples = 256;
+        private readonly LoadPointMemo m_LoadPoints = new LoadPointMemo();   // cleared at every load (ResetRideView)
+        private double m_DiagRideViewMs;   // the last rebuild's ride view (NoteRideView: the load points and the hash)
 
         /// <summary>The load point: the point of the straight up lane nearest the base station (xz), with the travel direction there
         /// (SkiLiftDayRules.FindLoadPoint: LoadSamples even samples, then a fine pass). False without both stations, a loop length or an
@@ -91,12 +97,7 @@ namespace SkiResortMod.Systems
                 return false;
             float3 b = em.GetComponentData<Transform>(loop.m_BaseStation).m_Position;
             float3 t = em.GetComponentData<Transform>(loop.m_TopStation).m_Position;
-            float2 up = math.normalizesafe(t.xz - b.xz);
-            if (!SkiLiftDayRules.FindLoadPoint(loop.m_Length, LoadSamples, b.xz, up,
-                    (double s, out float3 p, out float3 tan) => LiftLoopCache.Sample(loop, s, out p, out tan), out double at))
-                return false;
-            LiftLoopCache.Sample(loop, at, out point, out dir);
-            return true;
+            return m_LoadPoints.Find(loop, b, t, LoadSamples, out point, out dir);   // searched again only when the geometry changed
         }
 
         /// <summary>The gate of the loop between these stations at the last hold poll: held (no power or closed) and whether its census row

@@ -113,8 +113,8 @@ The system writes the pose exactly as `ChairPinSystem.MoveChair` does (ChairPinS
   and the hanger is modeled plumb. The system uses -t_up, never the travel direction, so the cabin makes no 180-degree turn at a
   reversal. The cabin is front / back symmetric. At the base dock -t_up = station +Z, so the running pose there equals the hosted
   identity pose (rope 16.00 - 10.00 = pivot 6.00).
-- Idempotence: distance^2 < 1e-6 and |dot(q, q')| > 0.99999 -> no write (ChairPinSystem.cs:1168-1171). Otherwise the system calls
-  EntityManager.SetComponentData(cabin, transform). It leaves elevation untouched (ChairPinSystem.cs:1177-1181). It never writes
+- Idempotence: distance^2 < 1e-6 and |dot(q, q')| > 0.99999 -> no write (ChairPinSystem.cs:1168-1171). Otherwise the pose job
+  writes the Transform (`WriteCabinPosesJob`, "Writes and waits" below). It leaves elevation untouched (ChairPinSystem.cs:1177-1181). It never writes
   InterpolatedTransform per frame (ChairPinSystem.cs:1183-1185), because vanilla copies Transform into it (see Vanilla facts).
 - A level carriage on a pitched rope leaves its wheel ends +-2.80 * tan(pitch) off the rope. The design accepts this.
 
@@ -191,9 +191,36 @@ catalog entry is `SkiTramCarriage`, kind Grip. It is pending until the art impor
 - The track-rope lanes are final (LaneSystem, Modification4, :155).
 - Our Transform write lands before Game.Objects.SearchSystem (Modification5, :197), UpdateGroupSystem (:214) and PreCulling (:633).
 
-The system runs after the census, so the census rows (Complete / Mixed / Revision) are this frame's. It runs on the main thread with no
-job. It makes at most 2 Transform writes per tram per frame. The phase must stay Modification4B. Otherwise the anchor is skipped and the
+The system runs after the census, so the census rows (Complete / Mixed / Revision) are this frame's. It computes the poses on the
+main thread. One small job writes at most 4 Transforms per tram per frame (2 cabins, 2 carriages). The phase must stay Modification4B. Otherwise the anchor is skipped and the
 system silently never runs.
+
+### Writes and waits (TramShuttleSystem.Mover.cs)
+
+The simulation runs in LateUpdate, so its jobs are often still running when Modification4B comes in the next frame. Three calls stop the
+main thread there (Unity.Entities EntityDataAccess, 1.7.0f1):
+
+- `EntityManager.SetComponentData<Transform>` completes every job that reads or writes any Transform (cars, pedestrians).
+- `EntityManager.TryGetComponent(out Transform)` completes every job that writes one.
+- `EntityManager.AddComponent` is a structural change: it completes every tracked job.
+
+Until 1.1.0 a running tram did the first two every frame and the third every 2 m of travel. Its pose math is a few microseconds. Now:
+
+- **Path poses** are queued and written by one Burst job on `Dependency`. The next update completes that job first (`CompletePoses`),
+  before the main thread reads any cabin. Its moved / in place counts are therefore those of the pass before.
+- **Tags and enrollments** are ModificationBarrier4B commands: the same frame, before Modification5 and PreCulling, as the chairs' are.
+  The playback itself still completes the jobs in flight. The chairs' tags share it.
+- **Rare direct writes** stay: a parked cabin or carriage that is not in its parked pose (a gate change, a load).
+- **Reads** go through `m_StationTransformRO` (refreshed once per update), with no wait. Only this system's job and vanilla's re-host
+  (Modification2B, played back before this phase) write these Transforms.
+
+[cost] lines:
+
+- "TramShuttle [cost] mover": one line per 600 traveling passes with the mean, p50, p95, maximum and the sections. One line per load,
+  up to 20 with Options > Diagnostics on.
+- With Diagnostics on, one traveling pass in 32 also times what a direct Transform write, then a structural change, would wait at that
+  point (`ProbeOldWaits`). The probe changes nothing, and its time is not in the pass or in the perf self-report.
+- "TramShuttle [cost] spike": any update of 3 ms or more, by section (Diagnostics on).
 
 ## Triggers -> rebuild
 
@@ -207,7 +234,7 @@ These events trigger a rebuild:
 - The watchdog (4096 frames, only while tram stations or cabins exist).
 
 Event triggers bypass the 30-frame cooldown. The watchdog does not (ChairPinSystem.cs:1017-1044). The system adds its own Updated tags
-after the probe at 4B, and CleanUpSystem strips them (SystemOrder.cs:54) the same frame. So they never re-trigger.
+through ModificationBarrier4B after the probe, and CleanUpSystem strips them (SystemOrder.cs:54) the same frame. So they never re-trigger.
 
 Census gate: the system writes nothing until the census builds once in this load (IsArmed && Builds > 0). Builds resets per load. After
 120 frames without a build, the system runs on the cable path alone and logs one WARN. In that case there are no census rows: Complete is
@@ -257,7 +284,7 @@ with no station index. Only its build notes in dumps carry station indices.
   - PreCullingSystem.cs:1918-1920 sets the flag by component presence.
   - UpdateGroupSystem.cs:613 (query :724 {Updated, InterpolatedTransform}, =1.6.2) copies Transform for an Updated entity. This refreshes
     a FAR cabin (not NearCamera) at every bounds refresh.
-  - The system enrolls the cabin ONCE per rebuild (AddComponentData when missing + Updated, ChairPinSystem.cs:1494-1504 verbatim).
+  - The system enrolls the cabin ONCE per rebuild (when missing, + Updated: ModificationBarrier4B commands).
   - Vanilla InterpolatedTransform is IEmptySerializable (InterpolatedTransform.cs:9). There is no save-format change.
 - CullingInfo and the static search tree re-read Transform only on Updated. PreCullingSystem.cs:709-718 reads, per object, the cabin's own
   Transform. Owner only feeds the layer mask (:701). The system adds one Updated tag per BoundsRefreshMeters (2 m) of travel.

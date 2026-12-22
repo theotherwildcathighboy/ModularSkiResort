@@ -46,7 +46,7 @@ cost that grows with the city. Engine citations are `File.cs:line` against the G
   Entities dependency manager makes every later reader or writer of Transform in this frame wait for the job. These readers and writers
   include Modification5 `Objects.SearchSystem` via `UpdateCollectSystem`, PreCulling, and the copy that
   `ObjectInterpolateSystem.UpdateStaticAnimations` makes into InterpolatedTransform. A later main-thread EntityManager read or write of
-  Transform completes the job first. Examples are the cabin pass of `TramShuttleSystem` and a structural change by a barrier. The main
+  Transform completes the job first. Examples are a parked tram cabin's write (`TramShuttleSystem`) and a structural change by a barrier. The main
   thread then waits for what is left of the job.
 - Timing: Modification4B. Vanilla's Modification4B systems and `ModificationBarrier4B` run after this system (`SystemOrder.cs:83,:91`).
   Our job is done by the time PreCulling / Rendering read the Transforms.
