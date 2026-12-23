@@ -145,7 +145,7 @@ export function ConvertLine({ state }: { state: ConvertState }): JSX.Element | n
   if (!convertDue(state)) {
     return (
       <div className={styles.syncLine}>
-        <LocText entry={HUB_FMT.convertTrailsLost} args={{ N: numArg(state.trailsLost, Unit.Integer) }} />
+        <div className={styles.syncWords}><LocText entry={HUB_FMT.convertTrailsLost} args={{ N: numArg(state.trailsLost, Unit.Integer) }} /></div>
         <div className={styles.syncGap}>
           <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.actionButton, styles.fitText)} onSelect={() => hubTriggers.convertCard(false)}>
             {t(HUB_LOC.convertLineDismiss)}

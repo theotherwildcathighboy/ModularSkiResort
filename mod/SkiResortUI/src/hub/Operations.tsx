@@ -35,7 +35,7 @@ export function OperationsNotice({ state }: { state: OperationsState }): JSX.Ele
   const t = useT();
   return (
     <div className={styles.syncLine}>
-      <LocText entry={HUB_FMT.opsNotice} args={{ MONTH: monthName(state.startMonth, t) }} />
+      <div className={styles.syncWords}><LocText entry={HUB_FMT.opsNotice} args={{ MONTH: monthName(state.startMonth, t) }} /></div>
       <div className={styles.syncGap}>
         <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.actionButton, styles.fitText)} onSelect={() => hubTriggers.operationsNoticeClose()}>
           {t(HUB_LOC.opsNoticeClose)}

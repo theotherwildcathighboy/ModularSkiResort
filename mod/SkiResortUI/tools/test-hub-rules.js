@@ -167,6 +167,9 @@ function run(srcDir) {
     [R.statusHint(row(5), sn({ seasonHint: 7, snowDepthCm: 0, snowPct: 0 })), R.statusHint(row(5), sn({ summer: true, seasonHint: 3 })), R.statusHint(row(5), lv(3, false, { seasonHint: 7 }))],
     ["none", "none", "none"]);
   {
+    // The game never shrinks a bare text node, so a long text beside a button pushed the button out of the panel (seen in the game, not here).
+    eq("T3.10b the words of a .syncLine stand in .syncWords", fs.readdirSync(path.join(srcDir, "hub")).filter((n) => n.endsWith(".tsx") &&
+      /className=\{styles\.syncLine\}>\s*<LocText/.test(fs.readFileSync(path.join(srcDir, "hub", n), "utf8"))), []);
     const sb = fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8");
     eq("T126.11 the summer sentence comes before the night and closed lift states", sb.indexOf("if (todaySummer(live))") > 0 && sb.indexOf("if (todaySummer(live))") < sb.indexOf("if (lifts.kind === \"night\")"), true);
   }

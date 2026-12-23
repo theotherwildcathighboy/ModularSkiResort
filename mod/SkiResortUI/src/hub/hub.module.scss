@@ -5203,6 +5203,14 @@ $tabH: calc(24rem * var(--fontScale));
   padding: 6rem 10rem 6rem 10rem;
 }
 
+// The words beside a button in .syncLine. The game never shrinks a bare text node: a long one pushes the button out of the panel.
+.syncWords {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
 .syncCard {
   display: flex;
   flex-direction: column;

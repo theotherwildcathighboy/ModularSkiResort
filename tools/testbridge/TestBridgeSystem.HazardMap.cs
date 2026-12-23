@@ -6,6 +6,7 @@
 //   list: N        the first N paths that reach something, the largest arriving size first (release, end, what is in them): places for the camera.
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Game.Prefabs;
 using Game.Tools;
 using Newtonsoft.Json.Linq;
@@ -26,7 +27,7 @@ namespace SkiTestBridge
                 if ((bool)args["view"])
                 {
                     var prefabs = World.GetExistingSystemManaged<PrefabSystem>();
-                    var name = (string)t.GetField("ViewName", kAny).GetValue(null);
+                    var name = (string)t.GetField("ViewName", BindingFlags.Static | BindingFlags.Public).GetValue(null);
                     // PrefabID name-only: vanilla
                     if (!prefabs.TryGetPrefab(new PrefabID(nameof(InfoviewPrefab), name), out PrefabBase p) || (view = p as InfoviewPrefab) == null)
                         throw new InvalidOperationException($"the game has no info view {name}");
