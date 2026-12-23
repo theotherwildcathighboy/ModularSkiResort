@@ -97,6 +97,10 @@ a claim has the 22:00 cap only. While the night run is not known yet (after a lo
 A day rider still in line past that deadline, or too late for the ride plus the grace, leaves. The carriers run until they are empty and nobody waits at the top.
 `LiftLoopHold.ClosedForGate` in `ChairPinSystem` and `TramShuttleSystem` reads `OccupiedLift`.
 
+The same deadline caps the way home from a lift (`HomeReadyAt`). A guest leaves custody at most half an hour after it left a closed lift. A
+reroute asks for the arrival (`ReachesInTime`): a guest who would come after the last ride of the other lift goes home at once. A resting lift
+starts for a guest in its line only when that guest may still board (`LineWaitingAt`). It starts for a patroller at any time.
+
 ## Close lift
 
 `RequestClose` and `RequestOpen` queue a change of `SkiLiftService` bit 0 on the lift's base station. This is the only saved bit. When a

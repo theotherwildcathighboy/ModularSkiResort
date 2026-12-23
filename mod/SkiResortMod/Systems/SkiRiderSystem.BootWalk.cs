@@ -137,7 +137,7 @@ namespace SkiResortMod.Systems
             if (r.Day && r.State == CustodyState.Line && !EntityManager.HasComponent<Unspawned>(body))
             {
                 r.Leaving = true;
-                r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(r.Host, r.Lodge)), r.Deadline);
+                r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(r.Host, r.Lodge)), LiftDeadlineOf(r));
                 if (TryHomeWalk(r, now))
                 {
                     r.HomeWait = false;
@@ -168,7 +168,7 @@ namespace SkiResortMod.Systems
                 return false;
             uint now = m_Simulation.frameIndex;
             float m = BootRouteLength(d.Lodge, baseStation);
-            uint hidden = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(baseStation, d.Lodge)), d.Deadline) - now;
+            uint hidden = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(baseStation, d.Lodge)), LiftDeadlineAt(baseStation, d.Deadline)) - now;
             if (m < 0f || !BootWalkRules.TimingOk(BootWalkRules.WalkFrames(m), hidden))
                 return false;
             Anchor a = AnchorAt(baseStation, SkiCustodyRules.KindLineAnchor);

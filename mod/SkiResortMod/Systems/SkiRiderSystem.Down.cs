@@ -231,7 +231,7 @@ namespace SkiResortMod.Systems
         private void HomeAfterRide(Rider r, uint now)
         {
             r.Leaving = true;
-            r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(r.Host, r.Lodge)), r.Deadline);
+            r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(r.Host, r.Lodge)), LiftDeadlineOf(r));
             m_Leaving++;
             PlanHomeWalk(r, now, HomeExit.Top);
         }

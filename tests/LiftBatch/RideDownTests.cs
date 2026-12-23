@@ -4,7 +4,7 @@
 // - RD-5  the boarding place: the mirror of the base's load point; the lines stand clear of the shipped top halls
 // - RD-6  a day in a model: every stop, a load in the middle and a top nobody serves end every rider's custody
 // - RD-7  a line left at a top when its own lift goes, who leaves a blocked cabin, custody switched off
-// - RD-8  two lifts with one top: only the one whose line stands there boards it; RD-9 the last ride up; RD-10 a dark trail is no way to ski
+// - RD-8  two lifts with one top: only the one whose line stands there boards it; RD-9 the last ride up; RD-10 a dark trail; RD-11 after closing
 // - RD-SRC the wiring of the custody core, the movers and the graph
 
 using System;
@@ -32,6 +32,7 @@ namespace LiftBatch
             Review(check);
             SharedTop(check);
             LastRideUp(check);
+            AfterClosing(check);
             DarkTop(check);
             Sources(check);
         }
@@ -56,6 +57,22 @@ namespace LiftBatch
             // August: sunset at 19:50, the ride at 17:10 ends in time
             check(SkiLiftDayRules.MayBoard(At(17.17), SkiLiftDayRules.LiftDeadline(late, At(19.83)), ride), W, "a summer tram still boards at 17:10");
             check(SkiLiftDayRules.LiftDeadline(5u, uint.MaxValue - 10u) == uint.MaxValue - 10u, W, "wrap-safe");
+        }
+
+        // The area closed at 16:13. A guest with a deadline of 21:59 and a lodge 3 km away goes home; another is rerouted 1 km to a tram.
+        private static void AfterClosing(Func<bool, string, string, bool> check)
+        {
+            const string W = "down/RD-11";
+            const uint closing = 9000000u, late = closing + 6u * Hour, ride = 23667u;
+            uint walk = SkiLiftDayRules.WalkFrames(3000f), now = closing + Hour;
+            uint cap = SkiLiftDayRules.AfterCloseHomeFrames;
+            check(SkiLiftDayRules.HomeReadyAt(now, walk, late) > now + 5u * Hour, W, "the case: its own deadline keeps it hidden for hours");
+            check(SkiLiftDayRules.HomeReadyAt(now, walk, SkiLiftDayRules.LiftDeadline(late, closing)) == now + cap, W, "home half an hour after it left the closed lift");
+            uint noon = closing - 4u * Hour;
+            check(SkiLiftDayRules.HomeReadyAt(noon, 5000u, SkiLiftDayRules.LiftDeadline(late, closing)) == noon + 5000u, W, "a way home in the day is as long as it is");
+            bool Reaches(uint at, float meters) => SkiLiftDayRules.MayBoard(at + SkiLiftDayRules.WalkFrames(meters), SkiLiftDayRules.LiftDeadline(late, closing), ride);
+            check(!Reaches(closing + Hour / 2u, 1000f) && !Reaches(closing - 2u * Hour, 1000f), W, "no walk to a lift whose last ride is gone on arrival");
+            check(Reaches(closing - 6u * Hour, 1000f) && Reaches(closing - 2u * Hour, 100f), W, "a reroute that arrives in time stays");
         }
 
         private static void DarkTop(Func<bool, string, string, bool> check)
@@ -468,8 +485,15 @@ namespace LiftBatch
                   line.Contains("SkiLiftDayRules.InLine(now, LiftDeadlineOf(r), r.ReadyAt, RideFramesAt(r.Host)) == LineExit.Leave"), W,
                   "the cabin and the line ask the lift's closing, not the guest's deadline alone");
             string closing = Body(day, "private uint? LiftClosingAt(");
+            string party = Read("SkiRiderSystem.PartyLine.cs"), walks = Read("SkiRiderSystem.BootWalk.cs");
+            check(!Regex.IsMatch(day + down + walks, @"HomeReadyAt\([^;]*\)\), [rd]\.Deadline\)"), W, "no way home from a lift is capped by the guest's own deadline alone");
+            check(Body(day, "internal bool LineWaitingAt(").Contains("(!r.Day || SkiLiftDayRules.MayBoard(now, LiftDeadlineOf(r), RideFramesAt(r.Host)))"), W,
+                  "a resting lift does not start for a guest who may not board");
+            string target = Body(party, "private Entity RerouteTarget(");
+            check(Order(target, "!ClosedForRiders(p.RerouteTo) &&", "ReachesInTime(r, from, p.RerouteTo))", "NearestOpenLift(near, from);", "!ReachesInTime(r, from, to))", "m_RerouteMemo[(p.Id, from)] = to;"), W,
+                  "a reroute asks for the last ride at the arrival");
             check(Order(closing, "TryNightRunKnown(lift.Sign, out bool night)", "return null;", "SkiDayRules.TryClosingFrame(now, m_Time.normalizedTime, night, out uint closing, DaylightSystem.DayClose)") &&
-                  Body(day, "private uint LiftDeadlineOf(").Contains("SkiLiftDayRules.LiftDeadline(r.Deadline, closing.Value)"), W, "the closing is the area's, and unknown is no closing");
+                  Body(day, "private uint LiftDeadlineAt(").Contains("SkiLiftDayRules.LiftDeadline(deadline, closing.Value)"), W, "the closing is the area's, and unknown is no closing");
             check(!Regex.IsMatch(down, @"AddComponentData|SkiCustodyVehicle\("), W, "the ride down saves nothing of its own");
         }
     }

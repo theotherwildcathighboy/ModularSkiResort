@@ -140,7 +140,8 @@ namespace SkiResortMod.Systems
         private uint m_ReadyLineFrame = uint.MaxValue;
 
         /// <summary>A rider stands in this base station's line ready to board now (in line, not leaving, its walk done: ReadyAt
-        /// reached). Hidden riders still walking or on a hidden run down do not count. One walk over the table per sim frame (the
+        /// reached). Hidden riders still walking or on a hidden run down do not count, nor a day guest too late to board: no lift starts for
+        /// one the line pass sends home. One walk over the table per sim frame (the
         /// set is cached for the frame). Main thread.</summary>
         internal bool LineWaitingAt(Entity baseStation)
         {
@@ -150,7 +151,8 @@ namespace SkiResortMod.Systems
                 m_ReadyLineFrame = now;
                 m_ReadyLineBases.Clear();
                 foreach (Rider r in m_Riders.Values)
-                    if (r.State == CustodyState.Line && !r.Leaving && !r.Down && r.Host != Entity.Null && SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
+                    if (r.State == CustodyState.Line && !r.Leaving && !r.Down && r.Host != Entity.Null && SkiLiftDayRules.AtOrAfter(now, r.ReadyAt) &&
+                        !m_ReadyLineBases.Contains(r.Host) && (!r.Day || SkiLiftDayRules.MayBoard(now, LiftDeadlineOf(r), RideFramesAt(r.Host))))
                         m_ReadyLineBases.Add(r.Host);
             }
             return m_ReadyLineBases.Contains(baseStation);
@@ -1026,7 +1028,7 @@ namespace SkiResortMod.Systems
             {
                 r.Leaving = true;
                 // the way home after closing is capped (HomeReadyAt), so the lift empties within the closing's grace
-                r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, run + SkiLiftDayRules.WalkFrames(DistanceTo(loop.Base, r.Lodge)), r.Deadline);
+                r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, run + SkiLiftDayRules.WalkFrames(DistanceTo(loop.Base, r.Lodge)), LiftDeadlineOf(r));
                 m_Leaving++;
                 // at the base after the hidden run down, the visible way home (TryPlannedHomeWalk); refused, the hidden way home as before
                 PlanHomeWalk(r, SkiLiftDayRules.AtOrAfter(now + run, r.ReadyAt) ? r.ReadyAt : now + run, HomeExit.Top);
@@ -1043,7 +1045,7 @@ namespace SkiResortMod.Systems
             r.Leaving = true;
             r.WalkPlanned = false;
             r.WalkHome = false;
-            r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(from, r.Lodge)), r.Deadline);
+            r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(from, r.Lodge)), LiftDeadlineOf(r));
             if (standing && TryHomeWalk(r, now))
             {
                 m_Leaving++;
@@ -1686,8 +1688,11 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, uint?> m_LiftClosing = new Dictionary<Entity, uint?>();   // base station -> LiftClosingAt, one frame
         private uint m_LiftClosingFrame = uint.MaxValue;
 
-        /// <summary>The deadline this rider boards by at the lift of its line (SkiLiftDayRules.LiftDeadline).</summary>
-        private uint LiftDeadlineOf(Rider r)
+        /// <summary>The deadline this rider boards by at the lift of its line (SkiLiftDayRules.LiftDeadline). Its way home is capped by it too
+        /// (HomeReadyAt): after the lifts closed nobody stays in custody for a later deadline of its own.</summary>
+        private uint LiftDeadlineOf(Rider r) => LiftDeadlineAt(r.Host, r.Deadline);
+
+        private uint LiftDeadlineAt(Entity baseStation, uint deadline)
         {
             uint now = m_Simulation.frameIndex;
             if (now != m_LiftClosingFrame)
@@ -1695,10 +1700,15 @@ namespace SkiResortMod.Systems
                 m_LiftClosingFrame = now;
                 m_LiftClosing.Clear();
             }
-            if (!m_LiftClosing.TryGetValue(r.Host, out uint? closing))
-                m_LiftClosing[r.Host] = closing = LiftClosingAt(r.Host, now);
-            return closing.HasValue ? SkiLiftDayRules.LiftDeadline(r.Deadline, closing.Value) : r.Deadline;
+            if (!m_LiftClosing.TryGetValue(baseStation, out uint? closing))
+                m_LiftClosing[baseStation] = closing = LiftClosingAt(baseStation, now);
+            return closing.HasValue ? SkiLiftDayRules.LiftDeadline(deadline, closing.Value) : deadline;
         }
+
+        /// <summary>A rerouted day guest reaches the line of <paramref name="to"/> while it may still board there. The walk is hidden and at a
+        /// real walking pace: 1 km is over three game hours.</summary>
+        private bool ReachesInTime(Rider r, Entity from, Entity to) =>
+            !r.Day || SkiLiftDayRules.MayBoard(m_Simulation.frameIndex + SkiLiftDayRules.WalkFrames(DistanceTo(from, to)), LiftDeadlineAt(to, r.Deadline), RideFramesAt(to));
 
         /// <summary>Today's closing frame of the lift at this base station, by its area as the hub's "Last ride" reads it; the frame before
         /// <paramref name="now"/> outside the lift day. Null (no cap) for a lift in no area, and until the area's night run is known: after
