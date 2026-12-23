@@ -633,7 +633,7 @@ export function TrailMapPanel(): JSX.Element | null {
   // Stacked while the picture keeps its full side, side by side (picture left, facts right) when it would shrink: no bars at the
   // picture's sides. The note takes its two lines only while it shows (the cap still reserves them).
   const viewRem = screenRem();
-  const chips = viewChips(map, t), canChange = panoView && (map.panoAreas ?? []).length > 0;
+  const chips = viewChips(map, t), canChange = panoView;
   const chipRows = viewRows(chips.map((c) => c.label.length), tscale, paintedAreas(map).length > 0);
   const legendBreaks = legend.map((i) => !!i.br);
   const stackedRows = legendRows(legendChars, tscale, legendExtras, undefined, legendBreaks);
@@ -678,7 +678,7 @@ export function TrailMapPanel(): JSX.Element | null {
               : <LocText entry={HUB_FMT.mapMore} args={{ N: numArg(map.more, Unit.Integer) }} />}</div>}
           </div>
   ) : null;
-  // The areas can be changed: the card takes the place of the frame and the legend
+  // The map can be changed: the card takes the place of the frame and the legend
   const shownArea = panoView ? (map.panoAreas ?? []).find((a) => a.id === map.panoWanted) : undefined;
   const card = editing && canChange;
   const factsCol = (

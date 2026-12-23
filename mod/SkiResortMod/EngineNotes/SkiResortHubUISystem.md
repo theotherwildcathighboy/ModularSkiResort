@@ -581,6 +581,9 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 125 (art style of the trail map): `TrailMapState` has `panoStyle` after `panoEdited` (`PanoramaStyle`: 0 Classic, 1 Alpine, 2
+  Watercolor), new trigger `trailMapStyle(int)`. The number is saved per ski area (`SkiMapStyle` on the Welcome Sign). The map's pen now also
+  shows for a ski area painted as one mountain, because the style row is there.
 - 124 (lesson demand): `ResortLive` has `lessonDefault` after `areaLesson`: the lesson price without an own one, and demand is judged
   against it. 0 = no lessons, -1 unknown. Every path writes it.
 - 123 (lesson price of a ski area): `ResortLive` has `areaLesson` and `lessonOwn` after `ticketOwn`. `areaLesson` is what a lesson costs

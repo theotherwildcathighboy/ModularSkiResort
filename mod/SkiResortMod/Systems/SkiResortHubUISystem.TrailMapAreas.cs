@@ -1,11 +1,12 @@
 // SkiResortHubUISystem.TrailMapAreas.cs - the painted trail map's part of the hub: what PanoramaSystem paints (trails, lifts, bases, heights, places
 // and texts of the shown ski area), the areas of the map as buttons, the printed names as click boxes, and the player's area changes.
 // Binding fields (TrailMapState): panoArea (on screen), panoWanted (asked for), panoBusy, panoAreas, panoNames, panoMask (the pictograms drawn),
-// panoCanEdit; TrailMapLift.area, .areaTop. Triggers: trailMapArea and the trailMapArea* changes.
-// The changes are saved with the city as two buffers on the Welcome Sign (SkiMapArea.cs); the only writes of the trail map.
+// panoCanEdit, panoStyle; TrailMapLift.area, .areaTop. Triggers: trailMapArea, the trailMapArea* changes and trailMapStyle.
+// The changes are saved with the city on the Welcome Sign (SkiMapArea.cs, SkiMapStyle.cs); the only writes of the trail map.
 
 using System;
 using System.Collections.Generic;
+using Colossal.Entities;
 using Colossal.UI.Binding;
 using Game.Tools;
 using Unity.Entities;
@@ -155,6 +156,29 @@ namespace SkiResortMod.Systems
             }
         }
 
+        private void OnTrailMapStyle(int style) => Trigger("trailMapStyle", new Request { Kind = RequestKind.TrailMapStyle, Int = style });
+
+        /// <summary>The art style of the shown ski area's map, as saved (AreaEditsOf).</summary>
+        private int m_MapStyle;
+
+        /// <summary>Paints the shown ski area's map in another art style (PanoramaStyle) from now on.</summary>
+        private void ApplyTrailMapStyle(int style, string source)
+        {
+            Entity sign = m_SelectedResort;
+            bool done = style >= 0 && style < PanoramaStyle.Count && EntityManager.LiveObject(sign) && !EntityManager.HasComponent<Temp>(sign);
+            if (done)
+            {
+                if (EntityManager.TryGetComponent(sign, out SkiMapStyle held))
+                    EntityManager.SetComponentData(sign, held.WithStyle(style));
+                else if (style != PanoramaStyle.Classic)
+                    EntityManager.AddComponentData(sign, new SkiMapStyle(style));   // SPARE-OK: only without a value
+                Panorama?.SetEdits(AreaEditsOf(sign));
+            }
+            LastTriggerText = $"trailMapStyle({style}){(done ? "" : ": refused")}";
+            Mod.Log.Info($"Hub [trail map] style {style}{(done ? "" : ": refused")} ({source})");
+            m_TrailMapBinding?.Update();
+        }
+
         /// <summary>One change: the saved rows, changed against the lifts there are now, written back and shown. Refused while the areas of a changed
         /// resort are not known yet (its map is being painted).</summary>
         private void EditAreas(string what, Func<PanoramaAreaEdits, List<PanoramaAreaEdits.LiftNow>, int, bool> change, string source)
@@ -192,7 +216,9 @@ namespace SkiResortMod.Systems
             if (sign != Entity.Null && EntityManager.HasBuffer<SkiMapLift>(sign))
                 foreach (SkiMapLift l in EntityManager.GetBuffer<SkiMapLift>(sign, isReadOnly: true))
                     m_AreaLifts.Add(l);
-            return MapAreaRows.Read(m_AreaRows, m_AreaLifts);
+            PanoramaAreaEdits edits = MapAreaRows.Read(m_AreaRows, m_AreaLifts);
+            edits.Style = m_MapStyle = sign != Entity.Null && EntityManager.TryGetComponent(sign, out SkiMapStyle style) ? style.m_Style : PanoramaStyle.Classic;
+            return edits;
         }
 
         /// <summary>Writes the rows AreaEditsOf read last with their changes (MapAreaRows.Write keeps what an old row holds beside them); no change

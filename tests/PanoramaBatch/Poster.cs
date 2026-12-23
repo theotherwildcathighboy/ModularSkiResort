@@ -134,7 +134,7 @@ namespace PanoramaBatch
                 if (s_Az.TryGetValue(s, out object hit) && ((double[])hit)[0] == key)
                     return (float)((double[])hit)[1];
             var wk = Parity.Work(s);
-            var st = new PanoramaState { Framing = Renderer.Framing, AzAuto = 1, Width = PanoramaPasses.ScanPx, Height = PanoramaPasses.ScanPx };
+            var st = new PanoramaState { Framing = Renderer.Framing, Style = Renderer.Look, AzAuto = 1, Width = PanoramaPasses.ScanPx, Height = PanoramaPasses.ScanPx };
             wk.Prepare(ref st);
             wk.ScanAzimuth(ref st);
             float az = st.AzDeg;

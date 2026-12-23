@@ -131,7 +131,7 @@ namespace PanoramaBatch
             List<Dictionary<string, long>> held = null, int stop = int.MaxValue)
         {
             var ms = new double[PanoramaPlan.Kind.Length];
-            st = new PanoramaState { Framing = Renderer.Framing, AzDeg = az, Width = width, Height = height };
+            st = new PanoramaState { Framing = Renderer.Framing, Style = Renderer.Look, AzDeg = az, Width = width, Height = height };
             for (int s = 0; s < PanoramaPlan.Kind.Length; s++)
             {
                 var sw = Stopwatch.StartNew();

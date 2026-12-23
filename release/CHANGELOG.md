@@ -28,7 +28,7 @@ Notes...
 ## 1.2.0 (unreleased)
 
 - Save compatible with previous: yes
-- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, OperationsGrace 1, TrailSlide 1, SnowOrder 1, NoticesClosed 1, MapSlide 1, LessonPrice 1
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, OperationsGrace 1, TrailSlide 1, SnowOrder 1, NoticesClosed 1, MapSlide 1, LessonPrice 1, MapStyle 1
 - Do not load in older versions: yes
 
 **New buildings: grooming shed and pump house:**
@@ -44,6 +44,7 @@ Notes...
 **Trail map:**
 - The painted map now shows the names of the lifts, trails and base areas. Click a name to fly there.
 - A large resort gets one picture for each part of the mountain, in the hub and on the poster. You can rename a part, turn its picture, move a lift to another part, or leave a part off the poster.
+- Each ski area's painted map has an art style: Classic, Alpine or Watercolor. The pen on the trail map changes it.
 - The poster lists every trail with its length, elevations and drop. With 25 or more trails, the list gets its own sheet.
 - The poster also shows how many percent of the trails have each difficulty.
 - Lodges and lift stations that stand close together form a base area. With the hub open, each base area has an outline and a name on the ground.

@@ -673,6 +673,8 @@ namespace SkiResortMod.Systems
             writer.Write(painted && painter?.Areas != null && painter.CurrentSplit != null && m_SelectedResort != Entity.Null);
             writer.PropertyName("panoEdited");
             writer.Write(painter?.Areas != null && painter.Areas.Edited);
+            writer.PropertyName("panoStyle");
+            writer.Write(m_MapStyle);
             writer.PropertyName("panoAreas");
             WritePanoAreas(writer, painter);
             writer.PropertyName("panoNames");

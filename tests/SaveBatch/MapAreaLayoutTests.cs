@@ -1,10 +1,11 @@
-// SL-MA: the player's changes to the trail map's areas, two buffers on the Welcome Sign. See the Program.cs header.
+// SL-MA: the player's changes to the trail map, its areas (two buffers) and its art style (a component), all on the Welcome Sign. See the Program.cs header.
 //   SL-MA1 both rows are v1 (MapArea 81 bytes, MapLift 37 bytes), buffers, appended after LiftNumber; no dated release names them before 1.2.0.
 //   SL-MA2 rows with every field nonzero survive save + reload, the version byte first; the self-aliases are the stripped saved AQNs.
 //   SL-MA3 the spare rule: MapAreaRows.Write keeps the spare fields and the unknown flag bits of a row that was there.
 //   SL-MA4 edits made in one session come back in the next: names (64 bytes, cut at a whole character), views, picture off, a moved lift.
 //   SL-MA5 a save without the buffers has no edits, and damaged rows are left out without an error.
 //   SL-MA6 a lift that was gone at save time loads as Entity.Null: its row waits, and the lift built again in its place takes its area.
+//   SL-MA7 the art style is a v1 component of 9 bytes after NoticesClosed; the style and the spare survive save + reload and a change of style.
 
 using System;
 using System.Collections.Generic;
@@ -111,7 +112,20 @@ namespace SaveBatch
             var again = new List<PanoramaAreaEdits.LiftNow>(less) { Lift(55, 340f, 0) };
             shown = r.Resolve(again, none, 2);
             check(shown.LiftBase[3] == 1 && r.Lifts.All(x => !x.Gone), "SL-MA6", "the lift built again in the same place did not take its old area");
-            Program.Info("SL-MA MapArea v1 = 81 B, MapLift v1 = 37 B; edits, spare fields and waiting rows kept across reload");
+
+            SaveLayouts.Layout look = SaveLayouts.All.FirstOrDefault(x => x.TypeName == "SkiMapStyle");
+            check(look != null && look.Kind == SaveLayouts.KindComponent && look.Versions.Length == 1 && look.Current.Bytes == 9 && look.Current.Appended == "m_Style:i32 m_Spare:i32" &&
+                  Array.IndexOf(SaveLayouts.All, look) > Array.FindIndex(SaveLayouts.All, x => x.TypeName == "SkiNoticesClosed"), "SL-MA7", "MapStyle is one component layout of 9 bytes after NoticesClosed");
+            foreach (int style in new[] { 0, 1, 2, 77, -1 })
+                foreach (int spare in new[] { 0, 99, int.MinValue })
+                {
+                    SkiMapStyle back = Reload(new SkiMapStyle(style) { m_Spare = spare }, out int ns, out byte vs), other = back.WithStyle(2);
+                    check(ns == 9 && vs == SkiMapStyle.CurrentVersion && back.m_Style == style && back.m_Spare == spare && other.m_Style == 2 && other.m_Spare == spare, "SL-MA7",
+                        "style " + style + " with spare " + spare + " did not come back");
+                }
+            check(((FormerlySerializedAsAttribute)typeof(SkiMapStyle).GetCustomAttributes(typeof(FormerlySerializedAsAttribute), false).Single()).oldName == "SkiResortMod.Systems.SkiMapStyle, SkiResortMod",
+                "SL-MA7", "SkiMapStyle: the self-alias is not the stripped saved AQN");
+            Program.Info("SL-MA MapArea v1 = 81 B, MapLift v1 = 37 B, MapStyle v1 = 9 B; edits, spare fields and waiting rows kept across reload");
         }
 
         private static PanoramaAreaEdits.LiftNow Lift(int index, float x, int part) => new PanoramaAreaEdits.LiftNow { Key = MapAreaRows.KeyOf(new Entity { Index = index, Version = 1 }), Base = new float2(x, 0f), Top = new float2(x, 900f), AutoBase = part, AutoTop = part };

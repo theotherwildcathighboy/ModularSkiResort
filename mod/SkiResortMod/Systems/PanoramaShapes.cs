@@ -52,13 +52,13 @@ namespace SkiResortMod.Systems
 
         /// <summary>A turbine, a mast or a water tower at (x, z) on ground height <paramref name="g"/>, <paramref name="tallM"/> high: a slim pale shape
         /// with a thin cool edge that holds on snow and on forest. No pad and no cast shadow of a house, only a turbine stands on a short contact shadow.</summary>
-        public static void Paint<TC, TT>(ref TC img, ref TT fTab, ref TT cTab, in PanoramaRules.View v, int shape, float x, float z, float g, float tallM, float fog, uint seed)
+        public static void Paint<TC, TT>(ref TC img, ref TT fTab, ref TT cTab, in PanoramaRules.View v, int shape, float x, float z, float g, float tallM, float fog, uint seed, in PanoramaStyle look)
             where TC : struct, PanoramaRules.IColorBuffer where TT : struct, TrailMapRules.IFloatGrid
         {
             float2 foot = PanoramaRules.Project(ref fTab, ref cTab, v, x, z, g).xy, top = PanoramaRules.Project(ref fTab, ref cTab, v, x, z, g + tallM).xy;
             float tall = math.max(math.distance(foot, top), 4f), line = math.clamp(0.035f * tall, 0.8f, 3f);
             top = foot - new float2(0f, tall);
-            float3 haze = PanoramaRules.Haze, edge = math.lerp(new float3(72f, 84f, 108f), haze, fog), body = math.lerp(new float3(246f, 248f, 252f), haze, fog),
+            float3 haze = look.Haze, edge = math.lerp(new float3(72f, 84f, 108f), haze, fog), body = math.lerp(new float3(246f, 248f, 252f), haze, fog),
                 red = math.lerp(new float3(184f, 52f, 44f), haze, fog);
             if (shape == Turbine)
             {
@@ -71,7 +71,7 @@ namespace SkiResortMod.Systems
                 float3 shade = math.lerp(new float3(158f, 172f, 208f), haze, fog);
                 // its shadow lies short on the snow, away from the sun
                 for (int k = 0; k < 3; k++)
-                    PanoramaRules.PaintLine(ref img, v.Width, v.Height, foot, foot + new float2(away * (0.12f + 0.09f * k) * tall, 0.012f * (k + 1) * tall), math.lerp(PanoramaRules.SnowShadow, haze, fog), wide * (1.1f - 0.25f * k), 0.28f);
+                    PanoramaRules.PaintLine(ref img, v.Width, v.Height, foot, foot + new float2(away * (0.12f + 0.09f * k) * tall, 0.012f * (k + 1) * tall), math.lerp(look.SnowShadow, haze, fog), wide * (1.1f - 0.25f * k), 0.28f);
                 for (int pass = 0; pass < 3; pass++)
                 {
                     // a cool edge that holds on snow, the white body, the side away from the sun

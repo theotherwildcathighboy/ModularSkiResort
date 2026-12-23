@@ -44,7 +44,7 @@ namespace PanoramaBatch
                     float x = wk.Wx.Get(i), z = wk.Wz.Get(i);
                     float2 slope = new float2(hf.Height(x + SlopeM, z) - hf.Height(x - SlopeM, z), hf.Height(x, z + SlopeM) - hf.Height(x, z - SlopeM)) / (2f * SlopeM);
                     var light = new PanoramaRules.LightSample { SlopeDeg = math.degrees(math.atan(math.length(slope))) };
-                    cover[i] = PanoramaRocks.At(ref hf, ref wk.Depth, ref wk.Wx, ref wk.Wz, ref wk.Wh, i, st.V, light, float2.zero, 0f).Cover;
+                    cover[i] = PanoramaRocks.At(ref hf, ref wk.Depth, ref wk.Wx, ref wk.Wz, ref wk.Wh, i, st.V, light, float2.zero, 0f, Renderer.Look.Rock).Cover;
                     rockPx += cover[i] > 0.5f ? 1 : 0;
                 }
                 foreach (int step in new[] { 1, size.x })

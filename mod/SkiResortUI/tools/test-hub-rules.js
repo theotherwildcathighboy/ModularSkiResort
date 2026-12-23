@@ -3607,9 +3607,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r307 map slide line: 122; r310 lesson price: 123; r311 lesson demand: 124)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 124, true]);
+      [true, 125, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -3723,8 +3723,8 @@ function run(srcDir) {
         [sigCall.includes("(int)DisplayState.Scheme"), sigCall.includes("DisplayState.Packed"), sigCall.includes("PlacesRevisionForMap"), sigCall.includes("ParkingRevisionForMap"),
           placesCs.includes("h = MixInt(h, scheme);") && placesCs.includes("h = MixInt(h, units);")], [true, true, true, true, true]);
       eq("T353b.2 C# writes places, the painted view's fields, lotSpaces and streetSpaces every time (one shape), the fallback has them",
-        ["places", "panoAreas", "panoNames", "panoBusy", "panoArea", "panoWanted", "panoMask", "panoCanEdit", "panoEdited", "exportList", "lotSpaces", "streetSpaces"].map((k) => mapCs.includes('writer.PropertyName("' + k + '");') && k in BIND.FALLBACK.trailMap),
-        Array(12).fill(true));
+        ["places", "panoAreas", "panoNames", "panoBusy", "panoArea", "panoWanted", "panoMask", "panoCanEdit", "panoEdited", "panoStyle", "exportList", "lotSpaces", "streetSpaces"].map((k) => mapCs.includes('writer.PropertyName("' + k + '");') && k in BIND.FALLBACK.trailMap),
+        Array(13).fill(true));
       const rowFields = (hubPlacesCs.match(/TypeBegin\("SkiResortMod\.TrailMapPlace"\);([\s\S]*?)TypeEnd/) || ["", ""])[1].match(/PropertyName\("(\w+)"\)/g) || [];
       eq("T353b.3 TrailMapPlace: C# writes exactly the TS fields in order (x, y, facts, spaces, members, kind, rank)",
         rowFields.map((p) => p.slice(14, -2)), ["x", "y", "facts", "spaces", "members", "kind", "rank"]);

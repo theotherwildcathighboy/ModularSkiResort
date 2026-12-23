@@ -170,6 +170,7 @@
     trailMapAreaPoster: (id, on) => editArea(id, (a) => { a.poster = !!on; }),
     trailMapAreaTurn: (id, right) => editArea(id, (a) => { a.view = (a.view + (right ? 1 : 23)) % 24; }),
     trailMapAreaLift: (lift, id) => { const g = get("trailMap"); if (g) set("trailMap", Object.assign({}, g, { panoEdited: true, lifts: g.lifts.map((l) => (l.entity.index === lift.index ? Object.assign({}, l, { area: id, areaTop: id }) : l)) })); },
+    trailMapStyle: (style) => { const g = get("trailMap"); if (g) set("trailMap", Object.assign({}, g, { panoStyle: style })); },
     trailMapAreaReset: () => { const g = get("trailMap"), p = window.SkiPanorama.large; if (g) set("trailMap", Object.assign({}, g, { panoEdited: false, panoAreas: p.areas, lifts: g.lifts.map((l, i) => Object.assign({}, l, { area: p.lifts[i].area, areaTop: p.lifts[i].areaTop })) })); },
     // contract 81 (1.1 T346): Save as picture: saving, then saved after a short wait (the harness writes no file)
     trailMapExport: (size, labels) => {

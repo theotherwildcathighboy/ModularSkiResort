@@ -57,6 +57,7 @@ namespace SkiResortMod.Systems
                     ComponentType.ReadOnly<SkiNoticesClosed>(),
                     ComponentType.ReadOnly<SkiMapSlide>(),
                     ComponentType.ReadOnly<SkiLessonPrice>(),
+                    ComponentType.ReadOnly<SkiMapStyle>(),
                 },
                 None = new[]
                 {
