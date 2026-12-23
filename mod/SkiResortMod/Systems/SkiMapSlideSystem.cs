@@ -2,7 +2,7 @@
 // map. The rules: MapSlideRules. What it needs of the resort: IMapSlideHost.
 //   Hour     the danger of the snow at the paths' heights, once a game hour, and a dice for the whole city (.Hour.cs).
 //   Slide    Due (the warning runs, when the city has early warning) -> Running (cloud, front; each building is hit as the front reaches
-//            it) -> Lying (debris until it melts into the city's own winter). One Due or Running at a time.
+//            it) -> Lying (debris until it melts into the city's own winter). Several at once, never on the same ground.
 //   Damage   the game's own: a Damage event, at 100 % its Destroy flow (ruin, icon, rescue, rebuild). What the game never destroys stays.
 //   Saved    SkiMapSlide rows on the city entity while something goes on. Everything else is the game's own data.
 // Option off, or nothing going on: one test per update. EngineNotes/SkiMapSlideSystem.md
@@ -42,7 +42,6 @@ namespace SkiResortMod.Systems
             public HashSet<Entity> Inside;
             public int Next, Damaged, Destroyed, Spared;
             public float Pace = 1f;
-            public bool Gone;                   // its snow melted; the row stays until the next slide may come (KeepsAway)
         }
 
         private enum Ask : byte { None, Sizes, Start, Test }
@@ -58,6 +57,7 @@ namespace SkiResortMod.Systems
         private readonly List<float3> m_Points = new List<float3>();
         private readonly HashSet<Entity> m_Inside = new HashSet<Entity>();
         private Ask m_Ask;
+        private Live m_Asked;                 // Ask.Start: the slide that asked
         private int m_Keys;
         private bool m_Game, m_Disabled, m_Looked;
         private ErrorLatch m_Error;
@@ -146,7 +146,7 @@ namespace SkiResortMod.Systems
                 Answer(city, map, host, now);
                 if (m_Live.Count > 0)
                     StepRows(city, map, host, now);
-                StepHour(city, map, host, now);
+                StepHour(city, map, host);
                 m_MaxMs = Math.Max(m_MaxMs, SkiFrameCost.Ms(t0));
             }
             catch (Exception e)
@@ -196,9 +196,8 @@ namespace SkiResortMod.Systems
                 bool drawn = live.Path != null;
                 if (r.m_State < SkiMapSlide.Due || r.m_State > SkiMapSlide.Lying)
                     continue;   // a later build's
-                bool melted = r.m_State == SkiMapSlide.Lying && !AvalancheRules.FrameAfter(r.m_UntilFrame, now);
                 string drop = r.m_State != SkiMapSlide.Lying && !host.DisastersOn ? "the city's Natural disasters setting is off" :
-                    melted ? r.Small || !MapSlideRules.KeepsAway(r.m_StartFrame, now) ? "its snow is gone" : null :
+                    r.m_State == SkiMapSlide.Lying && !AvalancheRules.FrameAfter(r.m_UntilFrame, now) ? "its snow is gone" :
                     !Walk(map, r, live) ? "no slope there any more" : null;
                 if (drop != null)
                 {
@@ -207,13 +206,6 @@ namespace SkiResortMod.Systems
                     if (!EntityManager.HasBuffer<SkiMapSlide>(city))
                         return;
                     rows = EntityManager.GetBuffer<SkiMapSlide>(city);
-                    continue;
-                }
-                if (melted)
-                {
-                    if (!live.Gone)
-                        host.Hide(live.Key);
-                    live.Gone = true;
                     continue;
                 }
                 if (r.m_State == SkiMapSlide.Due)
@@ -250,8 +242,10 @@ namespace SkiResortMod.Systems
             if (MapSlideRules.Lay(map.Ground(), ref s, m_Points) == null)
                 return;
             m_Slides.Add(s);
-            if (map.AskReach(m_Slides, m_Points))
-                m_Ask = Ask.Start;
+            if (!map.AskReach(m_Slides, m_Points))
+                return;
+            m_Ask = Ask.Start;
+            m_Asked = live;
         }
 
         /// <summary>The map's answer, for the one who asked.</summary>
@@ -271,7 +265,7 @@ namespace SkiResortMod.Systems
                 Start(city, host, now);
         }
 
-        /// <summary>The Due row starts, or a Running one of the save goes on.</summary>
+        /// <summary>The Due row that asked starts, or a Running one of the save goes on. Nothing when it is gone meanwhile.</summary>
         private void Start(Entity city, IMapSlideHost host, uint now)
         {
             if (!EntityManager.TryGetBuffer(city, false, out DynamicBuffer<SkiMapSlide> rows) || rows.Length != m_Live.Count)
@@ -280,7 +274,7 @@ namespace SkiResortMod.Systems
             {
                 SkiMapSlide r = rows[i];
                 Live live = m_Live[i];
-                if ((r.m_State != SkiMapSlide.Due && r.m_State != SkiMapSlide.Running) || live.Hits != null || live.Path == null)
+                if (live != m_Asked || (r.m_State != SkiMapSlide.Due && r.m_State != SkiMapSlide.Running))
                     continue;
                 if (m_Slides[0].Own != 0)   // Running too: something of the ski area was built there in the pause after a load
                 {
@@ -405,13 +399,9 @@ namespace SkiResortMod.Systems
             m_Live.RemoveAt(i);
             DynamicBuffer<SkiMapSlide> rows = EntityManager.GetBuffer<SkiMapSlide>(city);
             rows.RemoveAt(i);
-            bool any = false;
-            for (int k = 0; k < rows.Length; k++)
-                any |= rows[k].m_State != SkiMapSlide.Lying;
             if (rows.Length == 0)
                 EntityManager.RemoveComponent<SkiMapSlide>(city);
-            if (!any)
-                EndWarning(city);
+            EndWarning(city);
         }
 
         private void DropAll(Entity city, string why)
